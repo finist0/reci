@@ -42,21 +42,32 @@ struct GrammarScreen: View {
 
     // A deck without a reference has the comparisons and the notes only.
     private var withGrammar: Bool { !model.deck.grammar.isEmpty }
-    private var tab: Int { chosen ?? (withGrammar ? 0 : 1) }
+    private var tab: Int {
+        // A tab chosen in another deck may have no place in this one (no phrases in the Russian decks).
+        guard let chosen, chosen == 0 ? withGrammar : chosen < 3 || model.repo.words.contains(where: { $0.pos == "phrase" }) else {
+            return withGrammar ? 0 : 1
+        }
+        return chosen
+    }
 
     var body: some View {
         let p = model.palette
         let n = { (pos: String) in model.repo.words.filter { $0.pos == pos }.count }
         VStack(spacing: 0) {
             Header(title: t("Справочник"))
-            Picker("", selection: Binding(get: { tab }, set: { chosen = $0 })) {
-                if withGrammar { Text(t("Грамматика")).tag(0) }
-                Text(t("Похожие") + " · \(n("compare"))").tag(1)
-                Text(t("Заметки") + " · \(n("note"))").tag(2)
-                // The Russian decks have no phrases: no empty tab for them.
-                if n("phrase") > 0 { Text(t("Выражения") + " · \(n("phrase"))").tag(3) }
+            // Chips that scroll, as on Android: four segments with their counts do not fit a
+            // narrow iPhone.
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    if withGrammar { tabChip(t("Грамматика"), 0) }
+                    tabChip(t("Похожие") + " · \(n("compare"))", 1)
+                    tabChip(t("Заметки") + " · \(n("note"))", 2)
+                    // The Russian decks have no phrases: no empty tab for them.
+                    if n("phrase") > 0 { tabChip(t("Выражения") + " · \(n("phrase"))", 3) }
+                }
+                .padding(.horizontal, 14)
             }
-            .pickerStyle(.segmented).padding(.horizontal, 14).padding(.bottom, 10)
+            .padding(.bottom, 10)
             if tab > 0 {
                 TextField(t("найти по слову или названию"), text: $q).textInputAutocapitalization(.never).autocorrectionDisabled()
                     .padding(12).background(RoundedRectangle(cornerRadius: 14).fill(p.card)).padding(.horizontal, 14)
@@ -86,6 +97,18 @@ struct GrammarScreen: View {
             }
         }
         .background(p.bg.ignoresSafeArea())
+    }
+
+    private func tabChip(_ title: String, _ index: Int) -> some View {
+        let p = model.palette, on = tab == index
+        return Button { chosen = index; q = "" } label: {
+            Text(title).font(.ui(14, .medium)).foregroundStyle(on ? .white : p.text)
+                .padding(.horizontal, 14).padding(.vertical, 8)
+                .background(Capsule().fill(on ? p.accent : p.card))
+                .overlay(Capsule().stroke(on ? p.accent : p.divider))
+        }
+        .accessibilityIdentifier("tab:\(index)")
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 
     // A group's topics are not contiguous in the file, so group them before listing.
