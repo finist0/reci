@@ -158,10 +158,17 @@ function openRef(id) {
     else go("topic", id);
 }
 
+// The card a Serbian word a card mentions opens; a word's own card is no link from itself. Both
+// the look of the word (wordLink) and its tap go by it.
+function cardOf(word, self) {
+    const target = R.wordByCyr(word);
+    return target && target.key !== self ? target : null;
+}
+
 // A Serbian word mentioned on a card: its own card if the dictionary has one, else its sound.
 function openWord(sr, from) {
-    const target = R.wordByCyr(sr);
-    if (target && target.key !== from) go("detail", target.key);
+    const target = cardOf(sr, from);
+    if (target) go("detail", target.key);
     else speak(sr);
 }
 
@@ -245,7 +252,12 @@ function grammarLinks(w) {
 
 const sectionLabel = t => `<div class="label">${esc(t)}</div>`;
 const divider = '<div class="divider"></div>';
-const more = word => (R.wordByCyr(word) ? '<span class="more"> ›</span>' : "");
+// A Serbian word a card mentions (see appendWord in WordBody.kt): one with a card of its own reads
+// as a link, in the link colour with a "›", and opens that card; any other only says itself aloud,
+// and a speaker says so. One element either way, as some lists stack their children.
+const wordLink = (word, acc, self = "") => (cardOf(word, self)
+    ? `<b class="linkword">${esc(linked(word, acc))} ›</b>`
+    : `<b>${esc(linked(word, acc))} ${icon("volume", "say-icon")}</b>`);
 
 function details(w) {
     let out = "";
@@ -258,14 +270,14 @@ function details(w) {
     if (w.syn.length || w.ant.length) {
         out += divider;
         const chips = (items, accs, cls) => `<div class="chips">${items.map((s, i) =>
-            `<button class="wchip ${cls}" ${act("word", s)}>${esc(linked(s, accs[i] ?? ""))}${more(s)}</button>`).join("")}</div>`;
+            `<button class="wchip ${cls}" ${act("word", s)}>${wordLink(s, accs[i] ?? "", w.key)}</button>`).join("")}</div>`;
         if (w.syn.length) out += sectionLabel(t("Синонимы")) + chips(w.syn, w.synAcc, "syn");
         if (w.syn.length && w.ant.length) out += '<div class="gap"></div>';
         if (w.ant.length) out += sectionLabel(t("Антонимы")) + chips(w.ant, w.antAcc, "ant");
     }
     if (w.related.length) {
         out += divider + sectionLabel(t("Ещё по теме")) + '<div class="related">' + w.related.map(r => `
-            <button class="rel" ${act("word", r.word)}><b>${esc(linked(r.word, r.acc))}</b>${more(r.word)}<span class="dash">—</span>${esc(native(r.tr))}</button>`).join("") + "</div>";
+            <button class="rel" ${act("word", r.word)}>${wordLink(r.word, r.acc, w.key)}<span class="dash">—</span>${esc(native(r.tr))}</button>`).join("") + "</div>";
     }
     const notes = [w.note, ...w.tips].filter(Boolean);
     if (notes.length) {
@@ -315,13 +327,13 @@ function articleBody(w) {
         `<div class="article-title">${esc(compare ? (native(w.meanings[0] ?? "") || primary(w.cyr)) : native(w.cyr))}</div>`;
     if (compare) {
         out += '<div class="items">' + w.related.map(r => `
-            <button class="item" ${act("word", r.word)}><b>${esc(linked(r.word, r.acc))}${more(r.word)}</b><span>${esc(native(r.tr))}</span></button>`).join("") + "</div>";
+            <button class="item" ${act("word", r.word)}>${wordLink(r.word, r.acc)}<span>${esc(native(r.tr))}</span></button>`).join("") + "</div>";
         if (w.note) out += `<p class="article-text">${esc(native(marked(w.note)))}</p>`;
     } else {
         out += `<p class="article-text">${esc(native(marked(w.note)))}</p>`;
         if (w.related.length) {
             out += sectionLabel(t("Слова")) + '<div class="related">' + w.related.map(r => `
-                <button class="rel" ${act("word", r.word)}><b>${esc(linked(r.word, r.acc))}</b><span class="dash">—</span>${esc(native(r.tr))}</button>`).join("") + "</div>";
+                <button class="rel" ${act("word", r.word)}>${wordLink(r.word, r.acc)}<span class="dash">—</span>${esc(native(r.tr))}</button>`).join("") + "</div>";
         }
     }
     if (w.examples.length) {

@@ -394,7 +394,9 @@ input { font: inherit; color: var(--text); }
 .wchip { font-size: 15px; font-weight: 600; border-radius: 999px; padding: 6px 14px; }
 .wchip.syn { color: var(--word); background: var(--panel); }
 .wchip.ant { color: var(--accent); background: var(--hl); }
-.more { color: var(--accent); }
+.rel b.linkword, .item b.linkword, .wchip .linkword { color: var(--accent); }
+.wchip b { font-weight: inherit; color: var(--word); }
+.ic.say-icon { width: .9em; height: .9em; vertical-align: -.1em; fill: var(--faint); }
 
 .related { display: flex; flex-direction: column; gap: 6px; }
 .rel { font-size: 15px; color: var(--text); }
