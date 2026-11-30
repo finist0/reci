@@ -377,6 +377,7 @@ class DeckTest {
 
     @Test
     fun aVerbLinksItsAspectFromTheGrammarLineAndNoLongerThePresentTense() {
+        waitIo()
         val verb = Repo.word("погинути")!!
         assertEquals("aspect", Grammar.inlineLinkFor(verb))
         assertTrue(Grammar.linksFor(verb).isEmpty())
