@@ -8,6 +8,15 @@ object Accents {
     private const val LENGTH = '̄'
     private const val VOWELS = "аеиоурАЕИОУРяюыэёЯЮЫЭЁ"
 
+    // The marks of full accentuation on a sample vowel, with their names for t().
+    val legend = listOf(
+        "а̏" to "краткое нисходящее",
+        "а̀" to "краткое восходящее",
+        "а̑" to "долгое нисходящее",
+        "а́" to "долгое восходящее",
+        "а̄" to "долгий безударный гласный",
+    )
+
     // Keeps where the stress falls and drops its type and the length marks.
     fun placeOnly(acc: String): String {
         val sb = StringBuilder()

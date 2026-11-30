@@ -19,9 +19,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -95,6 +97,9 @@ fun WordBody(
         Prefs.secondary(w.cyr)?.let {
             Text(it, fontSize = 15.sp, color = p.secondary, modifier = Modifier.padding(end = 40.dp))
         }
+        // With full accentuation the marks need a key: a tap on the word in the app shows it.
+        var legend by remember { mutableStateOf(false) }
+        val withLegend = onGrammar != null && Decks.current.target == "sr" && Prefs.accentMode == 0 && w.acc.isNotEmpty()
         Text(
             Prefs.headword(w),
             fontFamily = Serif,
@@ -102,8 +107,9 @@ fun WordBody(
             lineHeight = (size * 1.2f).sp,
             fontWeight = FontWeight.SemiBold,
             color = p.word,
-            modifier = Modifier.padding(end = 40.dp),
+            modifier = Modifier.padding(end = 40.dp).then(if (withLegend) Modifier.clickable { legend = true } else Modifier),
         )
+        if (legend && onGrammar != null) AccentLegend(onGrammar) { legend = false }
         Spacer(Modifier.height(10.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
@@ -213,6 +219,30 @@ private fun GramMark(w: Word) {
                 .padding(horizontal = 8.dp, vertical = 2.dp),
         )
     }
+}
+
+@Composable
+private fun AccentLegend(onGrammar: (String) -> Unit, onDismiss: () -> Unit) {
+    val p = LocalPalette.current
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(t("Знаки ударения")) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                for ((mark, name) in Accents.legend) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(mark, fontFamily = Serif, fontSize = 22.sp, color = p.word, modifier = Modifier.width(36.dp))
+                        Text(t(name), fontSize = 16.sp, color = p.text)
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(t("Понятно")) } },
+        // The reference tells how to read the marks; the decks without it have the key only.
+        dismissButton = Grammar.topic("alphabet")?.let {
+            { TextButton(onClick = { onDismiss(); onGrammar("alphabet") }) { Text(t("Подробнее в справочнике")) } }
+        },
+    )
 }
 
 // A link to a topic of the grammar reference.
