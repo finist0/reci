@@ -1,6 +1,5 @@
 package org.kostja.reci
 
-import android.content.Context
 import android.content.Intent
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -36,7 +35,6 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.kostja.reci.data.Decks
 import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
 import org.kostja.reci.data.State
@@ -64,14 +62,7 @@ class CardScreenTest {
     @Before
     fun freshStart() {
         FakeServer.install(closeNotice = true)
-        // The app process may have started on a deck an earlier run left in the settings.
-        if (Decks.current.id != "sr-ru") {
-            val switched = CountDownLatch(1)
-            Repo.switchDeck("sr-ru") { switched.countDown() }
-            assertTrue("deck did not switch", switched.await(60, TimeUnit.SECONDS))
-        }
-        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
-        ctx.getSharedPreferences("prefs", Context.MODE_PRIVATE).edit().clear().putString("ui_lang", "ru").putString("deck", "sr-ru").commit()
+        freshPrefs()
         waitIo()
         Repo.resetAll()
         waitIo()

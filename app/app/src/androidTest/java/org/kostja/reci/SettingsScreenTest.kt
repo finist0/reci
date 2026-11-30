@@ -1,7 +1,6 @@
 package org.kostja.reci
 
 import android.Manifest
-import android.content.Context
 import android.os.Build
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.SemanticsActions
@@ -65,8 +64,7 @@ class SettingsScreenTest {
     @Before
     fun freshStart() {
         FakeServer.install(closeNotice = true)
-        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
-        ctx.getSharedPreferences("prefs", Context.MODE_PRIVATE).edit().clear().putString("ui_lang", "ru").putString("deck", "sr-ru").commit()
+        freshPrefs()
         waitIo()
         Repo.resetAll()
         waitIo()

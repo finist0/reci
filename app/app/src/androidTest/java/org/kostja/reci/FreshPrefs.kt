@@ -1,0 +1,24 @@
+package org.kostja.reci
+
+import android.content.Context
+import android.content.SharedPreferences
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.assertTrue
+import org.kostja.reci.data.Prefs
+import org.kostja.reci.data.Repo
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+
+// The settings of a new install on the sr-ru deck. The dictionary in use goes over to sr-ru
+// first: the settings name the deck it was loaded for, and once they say sr-ru a switch finds
+// nothing to do and leaves the cards of the deck an earlier test class ended on.
+fun freshPrefs(more: SharedPreferences.Editor.() -> Unit = {}) {
+    if (Prefs.deck != "sr-ru") {
+        val switched = CountDownLatch(1)
+        Repo.switchDeck("sr-ru") { switched.countDown() }
+        assertTrue("deck did not switch", switched.await(60, TimeUnit.SECONDS))
+    }
+    val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+    ctx.getSharedPreferences("prefs", Context.MODE_PRIVATE).edit().clear()
+        .putString("ui_lang", "ru").putString("deck", "sr-ru").also { it.more() }.commit()
+}

@@ -154,8 +154,10 @@ class StoreScreenshots {
         val theme = Prefs.theme
         try {
             FakeServer.install(closeNotice = true)
-            ctx.getSharedPreferences("prefs", Context.MODE_PRIVATE).edit().clear().putString("ui_lang", lang).commit()
-            // The app has already loaded the deck the phone language picked.
+            // The settings keep naming the deck the dictionary was loaded for: else the switch to
+            // the deck shot may find nothing to do and leave another deck's cards.
+            ctx.getSharedPreferences("prefs", Context.MODE_PRIVATE).edit().clear()
+                .putString("ui_lang", lang).putString("deck", Prefs.deck).commit()
             Repo.switchDeck(deck)
             waitIo()
             Repo.resetAll()

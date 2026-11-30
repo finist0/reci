@@ -1,13 +1,11 @@
 package org.kostja.reci
 
-import android.content.Context
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -29,7 +27,6 @@ class WhatsNewUiTest {
     val compose = createEmptyComposeRule()
 
     private var activity: ActivityScenario<MainActivity>? = null
-    private val ctx = InstrumentationRegistry.getInstrumentation().targetContext
 
     private val two = """[
         {"version": "9.9", "items": [{"text": "Новое в 9.9"}, {"text": "Только для iPhone", "only": ["ios"]}]},
@@ -39,7 +36,7 @@ class WhatsNewUiTest {
     @Before
     fun start() {
         FakeServer.install(closeNotice = true)
-        ctx.getSharedPreferences("prefs", Context.MODE_PRIVATE).edit().clear().putString("ui_lang", "ru").putString("deck", "sr-ru").commit()
+        freshPrefs()
         val done = CountDownLatch(1)
         Repo.afterLoad { done.countDown() }
         assertTrue("dictionary did not load", done.await(60, TimeUnit.SECONDS))

@@ -1,6 +1,5 @@
 package org.kostja.reci
 
-import android.content.Context
 import android.app.Instrumentation
 import android.content.Intent
 import androidx.compose.ui.input.key.Key
@@ -58,7 +57,7 @@ class FeedbackTest {
 
     @Before
     fun freshStart() {
-        ctx.getSharedPreferences("prefs", Context.MODE_PRIVATE).edit().clear().putString("ui_lang", "ru").putString("deck", "sr-ru").commit()
+        freshPrefs()
         waitIo()
         Repo.resetAll()
         waitIo()

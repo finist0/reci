@@ -1,7 +1,6 @@
 package org.kostja.reci
 
 import android.Manifest
-import android.content.Context
 import android.os.Build
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -51,8 +50,7 @@ class IntroUiTest {
         FakeServer.install(closeNotice = true)
         WhatsNew.close()
         Intro.leftScreen()
-        ctx.getSharedPreferences("prefs", Context.MODE_PRIVATE).edit().clear()
-            .putString("ui_lang", "ru").putString("deck", "sr-ru").putBoolean("lock_enabled", lockEnabled).commit()
+        freshPrefs { putBoolean("lock_enabled", lockEnabled) }
         Prefs.intro = intro
         if (news) {
             Prefs.whatsNewSeen = "9.8"
