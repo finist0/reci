@@ -512,6 +512,15 @@ final class DeckTests: XCTestCase {
         I18n.lang = "ru"
     }
 
+    func testAMessageOverTheLimitKeepsWhatFitsOfTheInsertedText() {
+        XCTAssertEqual(MessageLimit.fit(old: "ab", new: "abc", limit: 4), "abc")
+        XCTAssertEqual(MessageLimit.fit(old: "", new: "xxxxxx", limit: 4), "xxxx")
+        XCTAssertEqual(MessageLimit.fit(old: "abcd", new: "abXcd", limit: 4), "abcd")
+        XCTAssertEqual(MessageLimit.fit(old: "abcd", new: "abXYZcd", limit: 6), "abXYcd")
+        XCTAssertEqual(MessageLimit.fit(old: "abc", new: "abc😀", limit: 4), "abc", "an emoji is two units and is not cut")
+        XCTAssertEqual(MessageLimit.fit(old: "abcd", new: "aXYZWd", limit: 4), "aXYd")
+    }
+
     func testSearchOffersTheSerbianLettersOnlyForSerbianDecks() {
         XCTAssertEqual(Decks.deck("sr-ru").searchLetters.joined(), "ђјљњћџčćđšž")
         XCTAssertEqual(Decks.deck("sr-en").searchLetters.joined(), "ђјљњћџčćđšž")
