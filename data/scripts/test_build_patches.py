@@ -73,7 +73,7 @@ class Releases(unittest.TestCase):
             env.update(GIT_AUTHOR_DATE=date, GIT_COMMITTER_DATE=date)
         subprocess.run(["git", "-C", str(self.root), *args], check=True, capture_output=True, env=env)
 
-    def commit(self, words, date, updater=True, grammar=None, strip=False, braces=False):
+    def commit(self, words, date, updater=True, grammar=None, strip=False, braces=False, recall=False):
         assets = self.root / bp.ASSETS
         assets.mkdir(parents=True, exist_ok=True)
         (assets / "words.json").write_text(json.dumps(words, ensure_ascii=False))
@@ -89,6 +89,8 @@ class Releases(unittest.TestCase):
         acc.write_text("fun strip(text: String)" if strip else "fun placeOnly(acc: String)")
         tr = self.root / bp.TRANSLIT
         tr.write_text("fun mixed(text: String)" if braces else "fun toLatin(text: String)")
+        wj = self.root / bp.WORDJSON
+        wj.write_text('"recall" -> recall = strings(r)' if recall else '"tips" -> tips = strings(r)')
         self.git("add", "-A")
         self.git("commit", "-q", "-m", "c", date=date)
 
@@ -193,6 +195,19 @@ class Releases(unittest.TestCase):
         got = {e["release"]: json.loads(files[e["file"]])["words"][0]
                for e in json.loads(files["manifest.json"])["patches"].values()}
         self.assertEqual(got["v1.2"]["forms"], "{мн.} паре ({деньги})")
+
+    def test_only_releases_that_read_recall_get_it(self):
+        base = card("а", 1, ["a"])
+        self.commit([base], "2026-10-01T20:00:00+01:00")
+        self.tag("v1.0", "2026-10-01T20:00:00+01:00")
+        self.commit([card("а", 1, ["b"])], "2026-10-02T20:00:00+01:00", recall=True)
+        self.tag("v1.1", "2026-10-02T20:00:00+01:00")
+        self.commit([{**base, "meanings": ["a (а се)"], "recall": ["a (…)"]}], "2026-10-03T20:00:00+01:00", recall=True)
+        files = bp.build()
+        got = {e["release"]: json.loads(files[e["file"]])["words"][0]
+               for e in json.loads(files["manifest.json"])["patches"].values()}
+        self.assertNotIn("recall", got["v1.0"])
+        self.assertEqual(got["v1.1"]["recall"], ["a (…)"])
 
     def test_latin_letters_keep_their_marks(self):
         self.assertEqual(bp.bare("ćevapi, с́, ку̏ћа, ср̏це"), "ćevapi, с́, кућа, срце")
