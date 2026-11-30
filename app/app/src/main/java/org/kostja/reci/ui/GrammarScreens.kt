@@ -108,7 +108,7 @@ fun GrammarIndexScreen(open: (String) -> Unit, openCard: (String) -> Unit, back:
     val all = Grammar.topics
     // A deck without a reference has the comparisons and the notes only.
     val withGrammar = Decks.current.grammar.isNotEmpty()
-    var tab by rememberSaveable { mutableIntStateOf(if (withGrammar) 0 else 1) }
+    var chosen by rememberSaveable { mutableIntStateOf(-1) }
     var query by rememberSaveable { mutableStateOf("") }
     val q = query.trim().lowercase()
     // Comparisons, notes and phrases are cards in the dictionary; the reference lists them for
@@ -116,12 +116,16 @@ fun GrammarIndexScreen(open: (String) -> Unit, openCard: (String) -> Unit, back:
     val articles = remember(Repo.version.intValue) {
         Repo.words.filter { it.pos in REFERENCE_CARDS }.groupBy { it.pos }
     }
+    val counts = listOf(all.size) + REFERENCE_CARDS.map { articles[it].orEmpty().size }
+    // The Russian decks have no phrases: no empty tab for them.
+    val shown = { i: Int -> if (i == 0) withGrammar else i < 3 || counts[i] > 0 }
+    // A tab chosen in another deck may have no place in this one.
+    val tab = chosen.takeIf { it >= 0 && shown(it) } ?: if (withGrammar) 0 else 1
     val cards = if (tab == 0) emptyList() else articles[REFERENCE_CARDS[tab - 1]].orEmpty().filter { w ->
         val cyr = Translit.plain(w.cyr).lowercase()
         q.isEmpty() || cyr.contains(q) || Translit.toLatin(cyr).contains(q) ||
             w.meanings.any { Translit.plain(it).lowercase().contains(q) } || w.related.any { it.word.contains(q) }
     }
-    val counts = listOf(all.size) + REFERENCE_CARDS.map { articles[it].orEmpty().size }
 
     Column(Modifier.fillMaxSize().background(p.bg).systemBarsPadding()) {
         Header(t("Справочник"), back)
@@ -130,10 +134,7 @@ fun GrammarIndexScreen(open: (String) -> Unit, openCard: (String) -> Unit, back:
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             listOf(t("Грамматика"), t("Похожие"), t("Заметки"), t("Выражения")).forEachIndexed { i, name ->
-                // The Russian decks have no phrases: no empty tab for them.
-                if (if (i == 0) withGrammar else i < 3 || counts[i] > 0) {
-                    SelectChip(if (i == 0) name else "$name · ${counts[i]}", tab == i) { tab = i; query = "" }
-                }
+                if (shown(i)) SelectChip(if (i == 0) name else "$name · ${counts[i]}", tab == i) { chosen = i; query = "" }
             }
         }
         if (tab != 0) {
