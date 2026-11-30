@@ -60,6 +60,11 @@ public final class Repo {
         return Array((compareIndex[w.cyr] ?? []).prefix(2))
     }
 
+    // The topic shown on the grammar line itself, next to the part of speech (see Grammar.kt).
+    public func inlineLinkFor(_ w: Word) -> String? {
+        w.pos == "verb" && w.key != "бити" && topic("aspect") != nil ? "aspect" : nil
+    }
+
     // Topics worth opening from a word card, most specific first.
     public func linksFor(_ w: Word) -> [String] {
         var ids: [String] = []
@@ -69,7 +74,7 @@ public final class Repo {
             let own = g.hasPrefix("м") ? "noun-m" : g.hasPrefix("ср") ? "noun-n"
                 : g.hasPrefix("ж") && w.cyr.hasSuffix("а") ? "noun-f-a" : g.hasPrefix("ж") ? "noun-f-cons" : "cases"
             ids = [own, "prepositions"]
-        case "verb": ids = w.key == "бити" ? ["biti", "perfect"] : ["present", "aspect"]
+        case "verb": ids = w.key == "бити" ? ["biti", "perfect"] : []
         case "prep": ids = ["prepositions", "cases"]
         case "pron": ids = ["pronouns", "clitics"]
         case "adj": ids = ["adjectives", "comparison"]

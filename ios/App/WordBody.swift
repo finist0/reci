@@ -119,7 +119,7 @@ struct WordBody: View {
                 }
                 .accessibilityLabel(t("Произнести"))
                 VStack(alignment: .leading, spacing: 2) {
-                    GramLine(w: w)
+                    GramLine(w: w, links: true)
                     if !w.forms.isEmpty { Text(prefs.primary(w.forms)).font(.ui(14)).foregroundStyle(p.secondary) }
                 }
             }
@@ -143,9 +143,20 @@ struct WordBody: View {
 
 struct GramLine: View {
     @EnvironmentObject var model: AppModel
+    @EnvironmentObject var router: Router
     let w: Word
+    // With links, the line also carries the topic that belongs on it (Repo.inlineLinkFor).
+    var links = false
     var body: some View {
-        Text(line()).font(.ui(14)).foregroundStyle(model.palette.secondary)
+        let text = Text(line()).font(.ui(14)).foregroundStyle(model.palette.secondary)
+        if links, let id = model.repo.inlineLinkFor(w) {
+            HStack(spacing: 8) {
+                text
+                LinkChip(title: "§ " + (model.repo.topic(id)?.title ?? id)) { router.go(.topic(id)) }
+            }
+        } else {
+            text
+        }
     }
 
     private func line() -> AttributedString {
@@ -195,18 +206,23 @@ struct GrammarLinks: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     ForEach(compares) { c in
-                        link("≈ " + (c.meanings.first.map { model.prefs.native($0) } ?? model.prefs.primary(c.cyr))) { router.go(.detail(c.key)) }
+                        LinkChip(title: "≈ " + (c.meanings.first.map { model.prefs.native($0) } ?? model.prefs.primary(c.cyr))) { router.go(.detail(c.key)) }
                     }
                     ForEach(links, id: \.self) { id in
-                        link("§ " + (model.repo.topic(id)?.title ?? id)) { router.go(.topic(id)) }
+                        LinkChip(title: "§ " + (model.repo.topic(id)?.title ?? id)) { router.go(.topic(id)) }
                     }
                 }
             }
             .padding(.top, 10)
         }
     }
+}
 
-    private func link(_ title: String, _ action: @escaping () -> Void) -> some View {
+struct LinkChip: View {
+    @EnvironmentObject var model: AppModel
+    let title: String
+    let action: () -> Void
+    var body: some View {
         Button(action: action) {
             Text(title).font(.ui(13)).foregroundStyle(model.palette.accent)
                 .multilineTextAlignment(.leading)
