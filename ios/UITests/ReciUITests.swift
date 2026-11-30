@@ -29,6 +29,53 @@ final class ReciUITests: XCTestCase {
 
     private var headword: String { app.staticTexts["headword"].label }
 
+    func testTheReferenceListsThePhrasesWithTheirMeaning() {
+        app.buttons["Грамматика"].tap()
+        XCTAssertTrue(app.buttons["tab:3"].waitForExistence(timeout: 5))
+        app.buttons["tab:3"].tap()
+        let field = app.textFields["найти по слову или названию"]
+        field.tap()
+        field.typeText("мачка ти")
+        let tile = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'мачка ти је појела језик'")).firstMatch
+        XCTAssertTrue(tile.waitForExistence(timeout: 3))
+        XCTAssertTrue(tile.label.contains("Кошка язык съела"))
+        tile.tap()
+        let example = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'кошка язык съела?'")).firstMatch
+        XCTAssertTrue(example.waitForExistence(timeout: 5))
+    }
+
+    func testSearchOffersTheSerbianLettersAKeyboardLacks() {
+        app.buttons["Поиск"].tap()
+        let field = app.textFields["searchField"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["ћирилица"].exists)
+        XCTAssertTrue(app.staticTexts["latinica"].exists)
+        field.tap()
+        field.typeText("ку")
+        app.buttons["letter:ћ"].tap()
+        field.typeText("а")
+        XCTAssertEqual(field.value as? String, "кућа")
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'кућа'")).firstMatch.waitForExistence(timeout: 3))
+        app.segmentedControls.buttons["Перевод"].tap()
+        XCTAssertFalse(app.buttons["letter:ћ"].exists)
+    }
+
+    func testWordsWithACardReadAsLinksTheOthersAsSounds() {
+        app.buttons["Грамматика"].tap()
+        XCTAssertTrue(app.buttons["tab:2"].waitForExistence(timeout: 5))
+        app.buttons["tab:2"].tap()
+        let field = app.textFields["найти по слову или названию"]
+        field.tap()
+        field.typeText("кошек")
+        let tile = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Как называют кошек'")).firstMatch
+        XCTAssertTrue(tile.waitForExistence(timeout: 3))
+        tile.tap()
+        // Seven words: five with a card of their own, two only to hear.
+        let links = app.buttons.matching(NSPredicate(format: "label CONTAINS ' ›'"))
+        XCTAssertTrue(links.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertEqual(links.count, 5)
+    }
+
     func testAWordsOwnCardDoesNotLinkToItself() {
         app.buttons["Поиск"].tap()
         let field = app.textFields["searchField"]
@@ -42,23 +89,6 @@ final class ReciUITests: XCTestCase {
         let chip = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'нар' AND label CONTAINS ' ›'"))
         XCTAssertTrue(app.staticTexts["headword"].waitForExistence(timeout: 5))
         XCTAssertEqual(chip.count, 0)
-    }
-
-    func testWordsWithACardReadAsLinksTheOthersAsSounds() {
-        app.buttons["Грамматика"].tap()
-        let notes = app.segmentedControls.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Заметки'")).firstMatch
-        XCTAssertTrue(notes.waitForExistence(timeout: 5))
-        notes.tap()
-        let field = app.textFields["найти по слову или названию"]
-        field.tap()
-        field.typeText("кошек")
-        let tile = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Как называют кошек'")).firstMatch
-        XCTAssertTrue(tile.waitForExistence(timeout: 3))
-        tile.tap()
-        // Seven words: five with a card of their own, two only to hear.
-        let links = app.buttons.matching(NSPredicate(format: "label CONTAINS ' ›'"))
-        XCTAssertTrue(links.firstMatch.waitForExistence(timeout: 5))
-        XCTAssertEqual(links.count, 5)
     }
 
     private func openSettings() {
@@ -324,7 +354,7 @@ final class FeedbackUITests: XCTestCase {
         XCTAssertEqual(app.textFields["email"].value as? String, "me@example.org")
     }
 
-    func testTheMessageFieldsTakeSeveralLinesAndCountUpToTheServersLimit() {
+    func testTheMessageFieldsTakeSeveralLinesAndCountAsTheServerDoes() {
         launch()
         report(problem: "other")
         XCTAssertEqual(app.staticTexts["count"].label, "0 / 2000")
@@ -332,36 +362,14 @@ final class FeedbackUITests: XCTestCase {
         let field = app.textFields["message"].exists ? app.textFields["message"] : app.textViews["message"]
         XCTAssertEqual(field.value as? String, "перевод\nи пример")
         XCTAssertEqual(app.staticTexts["count"].label, "16 / 2000")
-    }
-
-    func testTheReferenceListsThePhrasesWithTheirMeaning() {
-        launch()
-        app.buttons["Грамматика"].tap()
-        let tab = app.segmentedControls.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Выражения · '")).firstMatch
-        XCTAssertTrue(tab.waitForExistence(timeout: 5))
-        tab.tap()
-        let field = app.textFields["найти по слову или названию"]
-        field.tap()
-        field.typeText("мачка ти")
-        XCTAssertTrue(app.staticTexts["мачка ти је појела језик"].waitForExistence(timeout: 3))
-        XCTAssertTrue(app.staticTexts["Кошка язык съела? (почему молчишь?)"].exists)
-        app.staticTexts["мачка ти је појела језик"].tap()
-        XCTAssertTrue(app.staticTexts["Что такое, кошка язык съела?"].waitForExistence(timeout: 5))
-    }
-
-    func testSearchOffersTheSerbianLettersAKeyboardLacks() {
-        launch()
-        app.buttons["Поиск"].tap()
-        let field = app.textFields["searchField"]
-        XCTAssertTrue(field.waitForExistence(timeout: 5))
-        field.tap()
-        field.typeText("ку")
-        app.buttons["letter:ћ"].tap()
-        field.typeText("а")
-        XCTAssertEqual(field.value as? String, "кућа")
-        XCTAssertTrue(app.staticTexts["кућа"].waitForExistence(timeout: 3))
-        app.segmentedControls.buttons["Перевод"].tap()
-        XCTAssertFalse(app.buttons["letter:ћ"].exists)
+        // An emoji is two units for the server, as for Android and the web.
+        field.typeText("😀")
+        XCTAssertEqual(app.staticTexts["count"].label, "18 / 2000")
+        app.buttons["cancel"].tap()
+        openSettings()
+        reach(app.buttons["Написать разработчику"]).tap()
+        XCTAssertTrue(app.staticTexts["count"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts["count"].label, "0 / 4000")
     }
 
     func testAMistypedEmailIsCaughtBeforeSending() {
