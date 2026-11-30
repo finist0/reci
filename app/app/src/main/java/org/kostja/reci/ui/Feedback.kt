@@ -40,6 +40,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.json.JSONObject
@@ -158,6 +159,21 @@ private fun EmailField(value: String, onChange: (String) -> Unit) {
     )
 }
 
+// The server takes no longer text; the count under the field tells how much is left.
+@Composable
+private fun MessageField(value: String, onChange: (String) -> Unit, limit: Int, placeholder: String, minLines: Int, maxLines: Int, tag: String) {
+    OutlinedTextField(
+        value, { if (it.length <= limit) onChange(it) },
+        placeholder = { Text(placeholder) },
+        supportingText = {
+            Text("${value.length} / $limit", textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth().testTag("$tag-count"))
+        },
+        minLines = minLines,
+        maxLines = maxLines,
+        modifier = Modifier.fillMaxWidth().testTag(tag),
+    )
+}
+
 @Composable
 fun ReportDialog(w: Word, onDismiss: () -> Unit) {
     val p = LocalPalette.current
@@ -178,13 +194,7 @@ fun ReportDialog(w: Word, onDismiss: () -> Unit) {
                         SelectChip(t, problem == k) { problem = k }
                     }
                 }
-                OutlinedTextField(
-                    text, { if (it.length <= 2000) text = it },
-                    placeholder = { Text(t("Что именно не так")) },
-                    minLines = 4,
-                    maxLines = 10,
-                    modifier = Modifier.fillMaxWidth().testTag("comment"),
-                )
+                MessageField(text, { text = it }, 2000, t("Что именно не так"), 4, 10, "comment")
                 EmailField(email) { email = it }
                 if (error.isNotEmpty()) Text(error, color = MarkDontKnow, fontSize = 14.sp)
             }
@@ -222,13 +232,7 @@ fun WriteDialog(onDismiss: () -> Unit) {
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(t("Идея, ошибка, вопрос — что угодно."), color = LocalPalette.current.secondary)
-                OutlinedTextField(
-                    text, { if (it.length <= 4000) text = it },
-                    placeholder = { Text(t("Сообщение")) },
-                    minLines = 6,
-                    maxLines = 12,
-                    modifier = Modifier.fillMaxWidth().testTag("message"),
-                )
+                MessageField(text, { text = it }, 4000, t("Сообщение"), 6, 12, "message")
                 EmailField(email) { email = it }
                 if (error.isNotEmpty()) Text(error, color = MarkDontKnow, fontSize = 14.sp)
             }
