@@ -4,7 +4,9 @@ import android.Manifest
 import android.app.Activity
 import android.app.Notification
 import android.app.NotificationManager
+import android.content.ComponentName
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.media.AudioManager
 import android.os.Looper
 import android.provider.Settings
@@ -78,6 +80,12 @@ class LockSettingsTest {
     private fun cardStarts(): Boolean {
         LockActivity.show(app)
         return shadowOf(app).nextStartedActivity?.component?.className == LockActivity::class.java.name
+    }
+
+    @Test
+    fun theLockCardStaysUpright() {
+        val info = app.packageManager.getActivityInfo(ComponentName(app, LockActivity::class.java), 0)
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT, info.screenOrientation)
     }
 
     @Test
