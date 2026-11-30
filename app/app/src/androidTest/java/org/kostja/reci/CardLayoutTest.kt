@@ -21,9 +21,14 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
@@ -47,6 +52,7 @@ import org.kostja.reci.data.Telemetry
 import org.kostja.reci.ui.CardScreen
 import org.kostja.reci.ui.CardText
 import org.kostja.reci.ui.ReciTheme
+import org.kostja.reci.ui.SearchScreen
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
@@ -109,12 +115,29 @@ class CardLayoutTest {
         compose.waitUntil(10_000) { Repo.current() != null }
     }
 
+    private fun showSearch(width: Int, height: Int) {
+        compose.setContent {
+            ReciTheme {
+                Box(Modifier.size(width.dp, height.dp)) { SearchScreen(open = {}, back = {}) }
+            }
+        }
+    }
+
     private fun bounds(description: String) = compose.onNodeWithContentDescription(description).getBoundsInRoot()
 
     private fun sameRow(a: DpRect, b: DpRect) = a.top < b.bottom && b.top < a.bottom
 
     private val count = SemanticsMatcher("the known/total count") { node ->
         node.config.getOrNull(SemanticsProperties.Text)?.any { Regex("""\s*\d+/\d+""").matches(it.text) } == true
+    }
+
+    @Test
+    fun aSmallScreenScrollsTheSearchLettersToTheLastOne() {
+        showSearch(320, 568)
+        val last = compose.onNodeWithTag("letter:џ")
+        assertTrue("the last letter ends within 320dp: the row fits or is squeezed", last.getUnclippedBoundsInRoot().right > 320.dp)
+        last.performScrollTo().assertIsDisplayed().performClick()
+        compose.onNode(hasSetTextAction()).assert(hasText("џ"))
     }
 
     @Test
