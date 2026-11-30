@@ -168,6 +168,12 @@ export async function launch({ telemetry = { noticeShown: true, noticeClosed: tr
             await send("Input.insertText", { text });
             await sleep(150);
         },
+        async enter() {
+            for (const type of ["keyDown", "keyUp"]) {
+                await send("Input.dispatchKeyEvent", { type, key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, text: type === "keyDown" ? "\r" : undefined });
+            }
+            await sleep(150);
+        },
         async offline(on) {
             await send("Network.emulateNetworkConditions", { offline: on, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
         },

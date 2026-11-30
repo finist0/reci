@@ -211,6 +211,27 @@ test("writing to the developer from the settings", async t => {
     assert.deepEqual([m.kind, m.text, m.card, m.email], ["app", "Добавьте, пожалуйста, глаголы движения", undefined, undefined]);
 });
 
+test("the message fields take several lines and count their characters up to the server's limit", async t => {
+    const page = await app(t);
+    const counter = name => page.eval(`document.querySelector('[data-counter=${name}]').textContent`);
+    await page.tap('[data-act="report"]');
+    assert.equal(await counter("reporttext"), "0 / 2000");
+    await page.tap('[data-input="reporttext"]');
+    await page.type("перевод");
+    await page.enter();
+    await page.type("и пример");
+    assert.equal(await page.eval("document.querySelector('[data-input=reporttext]').value"), "перевод\nи пример");
+    assert.equal(await counter("reporttext"), "16 / 2000");
+    await page.tap('[data-act="closeform"]');
+    await page.tap('[data-act="settings"]');
+    await page.tap('[data-act="write"]');
+    assert.equal(await counter("writetext"), "0 / 4000");
+    await page.tap('[data-input="writetext"]');
+    await page.type("x".repeat(4100));
+    assert.equal(await page.eval("document.querySelector('[data-input=writetext]').value.length"), 4000);
+    assert.equal(await counter("writetext"), "4000 / 4000");
+});
+
 test("the privacy policy opens without network", async t => {
     const page = await app(t);
     await page.waitFor("caches.open('reci').then(c => c.match('privacy.html'))");
