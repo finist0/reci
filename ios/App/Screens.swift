@@ -200,19 +200,22 @@ struct SearchScreen: View {
             .pickerStyle(.segmented).padding(14)
             if !byMeaning {
                 // SwiftUI gives no cursor position, so a letter goes at the end, where the typing is.
+                // The Cyrillic row takes 368pt: it scrolls on a phone with Display Zoom.
                 ForEach(model.deck.searchLetters(latinFirst: model.prefs.latinFirst), id: \.alphabet) { row in
-                    HStack(spacing: 6) {
-                        Text(row.alphabet).font(.ui(12)).foregroundStyle(p.secondary).frame(width: 64, alignment: .leading)
-                        ForEach(row.letters, id: \.self) { letter in
-                            Button { q += letter; focused = true } label: {
-                                Text(letter).font(.ui(18)).foregroundStyle(p.text).frame(width: 40, height: 40)
-                                    .background(RoundedRectangle(cornerRadius: 10).fill(p.card))
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 6) {
+                            Text(row.alphabet).font(.ui(12)).foregroundStyle(p.secondary).frame(width: 64, alignment: .leading)
+                            ForEach(row.letters, id: \.self) { letter in
+                                Button { q += letter; focused = true } label: {
+                                    Text(letter).font(.ui(18)).foregroundStyle(p.text).frame(width: 40, height: 40)
+                                        .background(RoundedRectangle(cornerRadius: 10).fill(p.card))
+                                }
+                                .accessibilityIdentifier("letter:\(letter)")
                             }
-                            .accessibilityIdentifier("letter:\(letter)")
                         }
-                        Spacer()
+                        .padding(.horizontal, 14)
                     }
-                    .padding(.horizontal, 14).padding(.bottom, 6)
+                    .padding(.bottom, 6)
                 }
             }
             List(results(), id: \.key) { w in
