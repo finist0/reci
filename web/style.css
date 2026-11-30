@@ -545,7 +545,8 @@ input { font: inherit; color: var(--text); }
 
 .tiles { padding: 4px 14px 20px; display: flex; flex-direction: column; gap: 6px; }
 .tiles .group { padding-left: 12px; padding-right: 12px; }
-.letters { display: flex; align-items: center; gap: 6px; padding: 0 14px 6px; }
+/* The Cyrillic row is wider than a 360px phone: it scrolls there. */
+.letters { display: flex; align-items: center; gap: 6px; padding: 0 14px 6px; overflow-x: auto; }
 .alphabet { flex: none; width: 64px; font-size: 12px; color: var(--secondary); }
 .letter { flex: none; width: 40px; height: 40px; border-radius: 10px; background: var(--card); font-size: 18px; text-align: center; }
 .tile-sub { display: block; margin-top: 2px; color: var(--secondary); font-size: 14px; }
