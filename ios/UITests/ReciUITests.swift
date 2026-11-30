@@ -292,6 +292,16 @@ final class FeedbackUITests: XCTestCase {
         XCTAssertEqual(app.textFields["email"].value as? String, "me@example.org")
     }
 
+    func testTheMessageFieldsTakeSeveralLinesAndCountUpToTheServersLimit() {
+        launch()
+        report(problem: "other")
+        XCTAssertEqual(app.staticTexts["count"].label, "0 / 2000")
+        type("message", "перевод\nи пример")
+        let field = app.textFields["message"].exists ? app.textFields["message"] : app.textViews["message"]
+        XCTAssertEqual(field.value as? String, "перевод\nи пример")
+        XCTAssertEqual(app.staticTexts["count"].label, "16 / 2000")
+    }
+
     func testAMistypedEmailIsCaughtBeforeSending() {
         launch()
         report(problem: "translation")
