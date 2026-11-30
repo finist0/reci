@@ -320,7 +320,7 @@ private fun cardOf(word: String, self: String = "") = Repo.wordByCyr(word)?.take
 // that card; any other only says itself aloud, and a speaker says so.
 private fun AnnotatedString.Builder.appendWord(word: String, acc: String, p: Palette, self: String = "") {
     if (cardOf(word, self) != null) {
-        withStyle(SpanStyle(color = p.accent)) { append(Prefs.linked(word, acc) + " ›") }
+        withStyle(SpanStyle(color = p.link)) { append(Prefs.linked(word, acc) + " ›") }
     } else {
         withStyle(SpanStyle(color = p.word)) { append(Prefs.linked(word, acc) + " ") }
         // What a screen reader says for the icon: the tap's action, not the name of an emoji.
@@ -333,7 +333,7 @@ private fun speakerContent(size: TextUnit): Map<String, InlineTextContent> {
     val p = LocalPalette.current
     return mapOf(
         SPEAKER to InlineTextContent(Placeholder(size, size, PlaceholderVerticalAlign.TextCenter)) {
-            Icon(painterResource(R.drawable.ic_volume), null, tint = p.faint, modifier = Modifier.fillMaxSize())
+            Icon(painterResource(R.drawable.ic_volume), null, tint = p.secondary, modifier = Modifier.fillMaxSize())
         },
     )
 }

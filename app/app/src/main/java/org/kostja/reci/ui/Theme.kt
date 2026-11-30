@@ -37,6 +37,9 @@ data class Palette(
     val word: Color,
     val highlight: Color,
     val dark: Boolean,
+    // The accent of a word that is a link: in some light themes the accent itself reads too faint
+    // as text on their light backgrounds, so those darken it to 4.5:1 at least on every one.
+    val link: Color = accent,
 ) {
     val band get() = bg
     val content get() = bg
@@ -56,11 +59,11 @@ val MarkDontKnow = Color(0xFFD64545)
 val MarkUnsure = Color(0xFFE0A526)
 
 val Palettes = listOf(
-    Palette("Кајмак", Color(0xFFF5EFE6), Color(0xFFFFFCF7), Color(0xFFC2502D), Color(0xFF2B2D42), Color(0xFFF6DDD2), false),
-    Palette("Дунав", Color(0xFFEAF1F2), Color(0xFFFFFFFF), Color(0xFF1F7A8C), Color(0xFF103B52), Color(0xFFD3E9EE), false),
-    Palette("Липа", Color(0xFFEEF2E6), Color(0xFFFFFFFB), Color(0xFF4F7F34), Color(0xFF263D1A), Color(0xFFDCE9CF), false),
+    Palette("Кајмак", Color(0xFFF5EFE6), Color(0xFFFFFCF7), Color(0xFFC2502D), Color(0xFF2B2D42), Color(0xFFF6DDD2), false, Color(0xFFA54426)),
+    Palette("Дунав", Color(0xFFEAF1F2), Color(0xFFFFFFFF), Color(0xFF1F7A8C), Color(0xFF103B52), Color(0xFFD3E9EE), false, Color(0xFF1B6B7B)),
+    Palette("Липа", Color(0xFFEEF2E6), Color(0xFFFFFFFB), Color(0xFF4F7F34), Color(0xFF263D1A), Color(0xFFDCE9CF), false, Color(0xFF446D2D)),
     Palette("Шљива", Color(0xFFF3EDF2), Color(0xFFFFFCFE), Color(0xFF8A3D6E), Color(0xFF3E1834), Color(0xFFEFDCE9), false),
-    Palette("Сунцокрет", Color(0xFFFAF4E3), Color(0xFFFFFDF6), Color(0xFFB87A00), Color(0xFF4A3400), Color(0xFFF6E6B8), false),
+    Palette("Сунцокрет", Color(0xFFFAF4E3), Color(0xFFFFFDF6), Color(0xFFB87A00), Color(0xFF4A3400), Color(0xFFF6E6B8), false, Color(0xFF8A5C00)),
     Palette("Ноћ", Color(0xFF14161B), Color(0xFF1D2027), Color(0xFFE59A55), Color(0xFFF3E7D9), Color(0xFF3A2C20), true),
     Palette("Мастило", Color(0xFF0E1626), Color(0xFF172238), Color(0xFF6CB4D4), Color(0xFFE2EEF7), Color(0xFF1E3A4D), true),
     Palette("Шума", Color(0xFF111612), Color(0xFF1A211B), Color(0xFF8DC26F), Color(0xFFE6F0E0), Color(0xFF26382A), true),
