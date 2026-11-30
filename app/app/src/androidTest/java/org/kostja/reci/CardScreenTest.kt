@@ -3,6 +3,9 @@ package org.kostja.reci
 import android.content.Context
 import android.content.Intent
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -158,10 +161,11 @@ class CardScreenTest {
     @Test
     fun searchOffersTheSerbianLettersAKeyboardLacks() {
         compose.onNodeWithContentDescription("Поиск").performClick()
-        compose.onNode(hasSetTextAction()).performTextInput("ку")
+        compose.onNode(hasSetTextAction()).performTextInput("куа")
+        // The letter goes where the cursor is, and the field keeps the focus and the keyboard.
+        compose.onNode(hasSetTextAction()).performTextInputSelection(TextRange(2))
         compose.onNodeWithTag("letter:ћ").performClick()
-        compose.onNode(hasSetTextAction()).performTextInput("а")
-        compose.onNode(hasSetTextAction()).assert(hasText("кућа"))
+        compose.onNode(hasSetTextAction()).assert(hasText("кућа")).assertIsFocused()
         compose.onAllNodesWithText("кућа")[1].assertIsDisplayed()
         compose.onNodeWithText("Перевод").performClick()
         compose.onAllNodesWithTag("letter:ћ").assertCountEquals(0)
@@ -169,17 +173,21 @@ class CardScreenTest {
 
     @Test
     fun withFullAccentuationATapOnTheWordExplainsTheMarks() {
-        Prefs.accentMode = 0
         compose.onNodeWithContentDescription("Поиск").performClick()
         compose.onNode(hasSetTextAction()).performTextInput("кућа")
         compose.onAllNodesWithText("кућа")[1].performClick()
+        compose.waitForIdle()
+        // With the place of the stress only there is nothing to explain.
+        compose.onNodeWithText("ку́ћа").performClick()
+        compose.onAllNodesWithText("Знаки ударения").assertCountEquals(0)
+        Prefs.accentMode = 0
         compose.waitForIdle()
         compose.onNodeWithText("ку̏ћа").performClick()
         compose.onNodeWithText("Знаки ударения").assertIsDisplayed()
         compose.onNodeWithText("долгий безударный гласный").assertIsDisplayed()
         compose.onNodeWithText("Подробнее в справочнике").performClick()
         compose.waitForIdle()
-        compose.onNodeWithText("Алфавит и произношение").assertIsDisplayed()
+        compose.onNodeWithText("двумя равноправными алфавитами", substring = true).assertIsDisplayed()
     }
 
     @Test
@@ -234,6 +242,23 @@ class CardScreenTest {
         compose.onAllNodesWithText("пробудити", substring = true).assertCountEquals(0)
         compose.onNodeWithText("Показать слово").performClick()
         compose.onNodeWithText("проснуться (пробудити се)").assertIsDisplayed()
+    }
+
+    @Test
+    fun aReferenceTabTheNewDeckLacksGivesWayToOneItHas() {
+        compose.onNodeWithContentDescription("Грамматика").performClick()
+        compose.onNodeWithText("Выражения", substring = true).performClick()
+        compose.waitForIdle()
+        // The settings, opened over the reference, switch to the Russian deck, which has no phrases.
+        val switched = CountDownLatch(1)
+        Repo.switchDeck("ru-sr") { switched.countDown() }
+        assertTrue(switched.await(60, TimeUnit.SECONDS))
+        compose.waitForIdle()
+        compose.onAllNodesWithText("Выражения", substring = true).assertCountEquals(0)
+        compose.onNodeWithText("живот или жизнь?").performScrollTo().assertIsDisplayed()
+        val back = CountDownLatch(1)
+        Repo.switchDeck("sr-ru") { back.countDown() }
+        assertTrue(back.await(60, TimeUnit.SECONDS))
     }
 
     @Test
