@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -35,6 +36,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.text.InlineTextContent
+import androidx.compose.foundation.text.appendInlineContent
+import androidx.compose.ui.text.Placeholder
+import androidx.compose.ui.text.PlaceholderVerticalAlign
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -304,13 +310,41 @@ fun SectionLabel(text: String) {
     )
 }
 
+private const val SPEAKER = "speaker"
+
+// The card a Serbian word a card mentions opens; a word's own card is no link from itself. Both
+// the look of the word and its tap go by it.
+private fun cardOf(word: String, self: String = "") = Repo.wordByCyr(word)?.takeIf { it.key != self }
+
+// A word with a card of its own reads as a link, in the link colour with a "›", and a tap opens
+// that card; any other only says itself aloud, and a speaker says so.
+private fun AnnotatedString.Builder.appendWord(word: String, acc: String, p: Palette, self: String = "") {
+    if (cardOf(word, self) != null) {
+        withStyle(SpanStyle(color = p.accent)) { append(Prefs.linked(word, acc) + " ›") }
+    } else {
+        withStyle(SpanStyle(color = p.word)) { append(Prefs.linked(word, acc) + " ") }
+        // What a screen reader says for the icon: the tap's action, not the name of an emoji.
+        appendInlineContent(SPEAKER, t("Произнести"))
+    }
+}
+
+@Composable
+private fun speakerContent(size: TextUnit): Map<String, InlineTextContent> {
+    val p = LocalPalette.current
+    return mapOf(
+        SPEAKER to InlineTextContent(Placeholder(size, size, PlaceholderVerticalAlign.TextCenter)) {
+            Icon(painterResource(R.drawable.ic_volume), null, tint = p.faint, modifier = Modifier.fillMaxSize())
+        },
+    )
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Details(w: Word, onGrammar: ((String) -> Unit)?) {
     // "w:" marks a word key for the same navigation callback that opens grammar topics.
     val open = { sr: String ->
-        val target = Repo.wordByCyr(sr)
-        if (target != null && onGrammar != null && target.key != w.key) onGrammar("w:" + target.key) else Speaker.speak(sr)
+        val target = cardOf(sr, w.key)
+        if (target != null && onGrammar != null) onGrammar("w:" + target.key) else Speaker.speak(sr)
     }
     val p = LocalPalette.current
     if (w.examples.isNotEmpty()) {
@@ -339,12 +373,12 @@ private fun Details(w: Word, onGrammar: ((String) -> Unit)?) {
         HorizontalDivider(Modifier.padding(vertical = 20.dp), color = p.divider)
         if (w.syn.isNotEmpty()) {
             SectionLabel(t("Синонимы"))
-            Chips(w.syn, w.synAcc, p.word, p.panel, open)
+            Chips(w.syn, w.synAcc, p.panel, w.key, open)
         }
         if (w.syn.isNotEmpty() && w.ant.isNotEmpty()) Spacer(Modifier.height(14.dp))
         if (w.ant.isNotEmpty()) {
             SectionLabel(t("Антонимы"))
-            Chips(w.ant, w.antAcc, p.accent, p.highlight, open)
+            Chips(w.ant, w.antAcc, p.highlight, w.key, open)
         }
     }
 
@@ -355,13 +389,13 @@ private fun Details(w: Word, onGrammar: ((String) -> Unit)?) {
             for (r in w.related) {
                 Text(
                     buildAnnotatedString {
-                        withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, color = p.word)) { append(Prefs.linked(r.word, r.acc)) }
-                        if (Repo.wordByCyr(r.word) != null) withStyle(SpanStyle(color = p.accent)) { append(" ›") }
+                        withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { appendWord(r.word, r.acc, p, w.key) }
                         withStyle(SpanStyle(color = p.faint)) { append("  —  ") }
                         append(Prefs.native(r.tr))
                     },
                     fontSize = 15.sp,
                     color = p.text,
+                    inlineContent = speakerContent(15.sp),
                     modifier = Modifier.clickable { open(r.word) },
                 )
             }
@@ -391,14 +425,15 @@ private fun Details(w: Word, onGrammar: ((String) -> Unit)?) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Chips(items: List<String>, accs: List<String>, color: Color, bg: Color, open: (String) -> Unit) {
+private fun Chips(items: List<String>, accs: List<String>, bg: Color, self: String, open: (String) -> Unit) {
+    val p = LocalPalette.current
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         for ((i, s) in items.withIndex()) {
             Text(
-                Prefs.linked(s, accs.getOrElse(i) { "" }) + if (Repo.wordByCyr(s) != null) " ›" else "",
+                buildAnnotatedString { appendWord(s, accs.getOrElse(i) { "" }, p, self) },
                 fontSize = 15.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = color,
+                inlineContent = speakerContent(15.sp),
                 modifier = Modifier
                     .clip(RoundedCornerShape(50))
                     .background(bg)
@@ -414,7 +449,7 @@ private fun Chips(items: List<String>, accs: List<String>, color: Color, bg: Col
 private fun ArticleBody(w: Word, onGrammar: ((String) -> Unit)?) {
     val p = LocalPalette.current
     val open = { sr: String ->
-        val target = Repo.wordByCyr(sr)
+        val target = cardOf(sr)
         if (target != null && onGrammar != null) onGrammar("w:" + target.key) else Speaker.speak(sr)
     }
     val compare = w.pos == "compare"
@@ -443,11 +478,11 @@ private fun ArticleBody(w: Word, onGrammar: ((String) -> Unit)?) {
                     ) {
                         Column {
                             Text(
-                                Prefs.linked(r.word, r.acc) + if (Repo.wordByCyr(r.word) != null) " ›" else "",
+                                buildAnnotatedString { appendWord(r.word, r.acc, p) },
                                 fontFamily = Serif,
                                 fontSize = 19.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = p.word,
+                                inlineContent = speakerContent(19.sp),
                             )
                             Text(Prefs.native(r.tr), fontSize = 14.sp, color = p.text, lineHeight = 19.sp)
                         }
@@ -467,12 +502,13 @@ private fun ArticleBody(w: Word, onGrammar: ((String) -> Unit)?) {
                     for (r in w.related) {
                         Text(
                             buildAnnotatedString {
-                                withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, color = p.word)) { append(Prefs.linked(r.word, r.acc)) }
+                                withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { appendWord(r.word, r.acc, p) }
                                 withStyle(SpanStyle(color = p.faint)) { append("  —  ") }
                                 append(Prefs.native(r.tr))
                             },
                             fontSize = 15.sp,
                             color = p.text,
+                            inlineContent = speakerContent(15.sp),
                             modifier = Modifier.clickable { open(r.word) },
                         )
                     }
