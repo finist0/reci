@@ -84,12 +84,18 @@ public struct Word: Codable, Hashable, Identifiable {
     // The synonyms and antonyms with stress marks, when the dictionary has them.
     public var synAcc: [String]
     public var antAcc: [String]
+    // The meanings shown while the word is hidden: those that quote it have "…" for the quote.
+    // Empty when no meaning does.
+    public var recall: [String]
 
     public var id: String { key }
 
+    // What a card shows for the meanings while it hides the word.
+    public var hiddenMeanings: [String] { recall.isEmpty ? meanings : recall }
+
     enum CodingKeys: String, CodingKey {
         case key, cyr, acc, pos, gram, ruGram, ruNoun, forms, meanings, level, topic, rank, examples, syn, ant, related, note, tips
-        case synAcc, antAcc
+        case synAcc, antAcc, recall
     }
 
     public init(from decoder: Decoder) throws {
@@ -114,6 +120,7 @@ public struct Word: Codable, Hashable, Identifiable {
         tips = try c.decodeIfPresent([String].self, forKey: .tips) ?? []
         synAcc = try c.decodeIfPresent([String].self, forKey: .synAcc) ?? []
         antAcc = try c.decodeIfPresent([String].self, forKey: .antAcc) ?? []
+        recall = try c.decodeIfPresent([String].self, forKey: .recall) ?? []
     }
 
     // The cards of a deck's dictionary file.

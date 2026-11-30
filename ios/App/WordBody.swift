@@ -194,10 +194,12 @@ struct GramLine: View {
 struct Meanings: View {
     @EnvironmentObject var model: AppModel
     let w: Word
+    // While the word is hidden: the meanings that would give it away have "…" (Word.recall).
+    var hidden = false
     var body: some View {
         let p = model.palette
         VStack(alignment: .leading, spacing: 8) {
-            ForEach(Array(w.meanings.enumerated()), id: \.offset) { i, m in
+            ForEach(Array((hidden ? w.hiddenMeanings : w.meanings).enumerated()), id: \.offset) { i, m in
                 HStack(alignment: .top, spacing: 10) {
                     Text("\(i + 1)").font(.ui(12, .bold)).foregroundStyle(p.accent)
                         .frame(width: 22, height: 22).background(Circle().fill(p.highlight))
@@ -377,7 +379,7 @@ struct RecallBody: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("· · ·").font(.serif(CGFloat(model.prefs.wordSize))).foregroundStyle(p.faint)
             GramLine(w: w)
-            Meanings(w: w)
+            Meanings(w: w, hidden: true)
             // The translations of the examples as a hint; the examples themselves would give the word away.
             if !w.examples.isEmpty {
                 Divider().overlay(p.divider)

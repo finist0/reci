@@ -177,7 +177,7 @@ struct WallpaperCard: View {
         return VStack(alignment: .leading, spacing: 18 * s) {
             if recall {
                 Text(t("Вспомните слово")).font(.ui(34 * f, .semibold)).foregroundStyle(palette.accent)
-                meanings(w, size: 58 * f)
+                meanings(w.hiddenMeanings, size: 58 * f)
                 // The examples would give the word away; their translations are the hints.
                 ForEach(Array(w.examples.prefix(examples).enumerated()), id: \.offset) { _, e in
                     Text("«\(prefs.native(e.tr))»").font(.ui(36 * f)).foregroundStyle(palette.secondary)
@@ -189,7 +189,7 @@ struct WallpaperCard: View {
                 if !w.isArticle {
                     let gram = [Labels.pos(w.pos), prefs.native(w.gram), prefs.primary(w.forms)].filter { !$0.isEmpty }.joined(separator: " · ")
                     if !gram.isEmpty { Text(gram).font(.ui(34 * f)).foregroundStyle(palette.secondary) }
-                    meanings(w, size: 54 * f)
+                    meanings(w.meanings, size: 54 * f)
                 }
                 ForEach(Array(w.examples.prefix(examples).enumerated()), id: \.offset) { _, e in
                     VStack(alignment: .leading, spacing: 4 * s) {
@@ -206,8 +206,8 @@ struct WallpaperCard: View {
         }
     }
 
-    private func meanings(_ w: Word, size: CGFloat) -> some View {
-        ForEach(Array(w.meanings.prefix(3).enumerated()), id: \.offset) { i, m in
+    private func meanings(_ list: [String], size: CGFloat) -> some View {
+        ForEach(Array(list.prefix(3).enumerated()), id: \.offset) { i, m in
             Text("\(i + 1). \(prefs.native(m))").font(.serif(size)).foregroundStyle(palette.text)
         }
     }

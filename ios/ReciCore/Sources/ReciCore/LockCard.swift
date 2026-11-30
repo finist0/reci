@@ -24,7 +24,8 @@ public struct LockCard: Equatable {
         // A word to recall shows its translation; the word itself opens with the app.
         let first = w.examples.first
         if repo.asksRecall(w) {
-            return LockCard(title: meanings, subtitle: t("вспомните слово"), recall: true, example: first.map { "«\(prefs.native($0.tr))»" })
+            return LockCard(title: prefs.native(w.hiddenMeanings.prefix(2).joined(separator: ", ")), subtitle: t("вспомните слово"),
+                            recall: true, example: first.map { "«\(prefs.native($0.tr))»" })
         }
         let text = first.map { prefs.primary(prefs.marked($0.text.replacingOccurrences(of: "[", with: "").replacingOccurrences(of: "]", with: ""))) }
         return LockCard(title: prefs.headword(w), subtitle: meanings, recall: false, example: text)
