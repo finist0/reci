@@ -240,7 +240,8 @@ function gramMark(w) {
 
 const topicLink = id => `<button class="link" ${act("ref", id)}>§ ${esc(R.topic(id).title)}</button>`;
 
-const meanings = w => `<div class="meanings">${w.meanings.map((m, i) =>
+// The meanings shown while the word is hidden quote no Serbian that would give it away (recall).
+const meanings = (w, hidden = false) => `<div class="meanings">${(hidden && w.recall?.length ? w.recall : w.meanings).map((m, i) =>
     `<div class="meaning"><span class="num">${i + 1}</span><span>${esc(native(m))}</span></div>`).join("")}</div>`;
 
 function grammarLinks(w) {
@@ -315,7 +316,7 @@ function recallBody(w) {
     return `
         <div class="hidden-word">· · ·</div>
         <div class="gram">${gramLine(w)}</div>
-        ${meanings(w)}
+        ${meanings(w, true)}
         ${hints}
         <button class="reveal" ${act("reveal")}>${t("Показать слово")}</button>`;
 }
