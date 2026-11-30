@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -175,6 +176,7 @@ fun CardScreen(
                     onReport = { if (onReport != null) onReport(w.key) else reporting = w },
                     onSchools = onSchools,
                     star = { Star(w, Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 10.dp)) },
+                    selectable = onDone == null,
                 ) {
                     if (stage != null) {
                         Text(stage, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = p.accent)
@@ -223,6 +225,8 @@ fun CardText(
     onReport: () -> Unit,
     onSchools: (() -> Unit)?,
     star: @Composable BoxScope.() -> Unit = {},
+    // In the app the text of a card can be selected and copied; not on the lock screen.
+    selectable: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val p = LocalPalette.current
@@ -230,7 +234,8 @@ fun CardText(
     BoxWithConstraints(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxWidth().verticalScroll(scroll).heightIn(min = maxHeight)) {
             Box(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(start = 24.dp, end = 24.dp, top = top), content = content)
+                val text = @Composable { Column(Modifier.padding(start = 24.dp, end = 24.dp, top = top), content = content) }
+                if (selectable) SelectionContainer { text() } else text()
                 star()
             }
             Spacer(Modifier.weight(1f))

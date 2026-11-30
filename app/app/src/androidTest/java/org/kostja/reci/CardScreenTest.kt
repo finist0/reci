@@ -182,6 +182,8 @@ class CardScreenTest {
         compose.onAllNodesWithText("Знаки ударения").assertCountEquals(0)
         Prefs.accentMode = 0
         compose.waitForIdle()
+        // The text can be selected: a second tap on the same place soon after is a double tap.
+        compose.mainClock.advanceTimeBy(android.view.ViewConfiguration.getDoubleTapTimeout() + 300L)
         compose.onNodeWithText("ку̏ћа").performClick()
         compose.onNodeWithText("Знаки ударения").assertIsDisplayed()
         compose.onNodeWithText("долгий безударный гласный").assertIsDisplayed()
