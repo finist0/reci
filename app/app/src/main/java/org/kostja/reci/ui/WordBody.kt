@@ -547,7 +547,7 @@ private fun RecallBody(w: Word, onReveal: () -> Unit) {
         Grammar(w, null)
         Spacer(Modifier.height(18.dp))
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            w.meanings.forEachIndexed { i, m -> Meaning(i + 1, Prefs.native(m)) }
+            w.recall.ifEmpty { w.meanings }.forEachIndexed { i, m -> Meaning(i + 1, Prefs.native(m)) }
         }
         // The Russian side of the examples as a hint; the Serbian sentences would give the word away.
         if (w.examples.isNotEmpty()) {

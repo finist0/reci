@@ -32,6 +32,9 @@ data class Word(
     // The synonyms and antonyms with stress marks, when the dictionary has them.
     val synAcc: List<String> = emptyList(),
     val antAcc: List<String> = emptyList(),
+    // The meanings shown while the word is hidden: those that quote it have "…" for the quote.
+    // Empty when no meaning does.
+    val recall: List<String> = emptyList(),
 )
 
 enum class State { NEW, DONT_KNOW, UNSURE, KNOWN }
