@@ -138,3 +138,26 @@ public enum Search {
         return c.hasPrefix(q) || Translit.toLatin(c).hasPrefix(q)
     }
 }
+
+// An edit of a message that would pass the server's limit keeps as much of the inserted text as
+// fits, as a browser does with maxlength. The limit counts UTF-16 units, as the server does; the
+// text is cut at whole characters, so no emoji is cut in half.
+public enum MessageLimit {
+    public static func fit(old: String, new: String, limit: Int) -> String {
+        if new.utf16.count <= limit { return new }
+        let o = Array(old), n = Array(new)
+        var head = 0
+        while head < o.count && head < n.count && o[head] == n[head] { head += 1 }
+        var tail = 0
+        while tail < o.count - head && tail < n.count - head && o[o.count - 1 - tail] == n[n.count - 1 - tail] { tail += 1 }
+        let kept = String(n[..<head]), end = String(n[(n.count - tail)...])
+        var room = limit - kept.utf16.count - end.utf16.count
+        var inserted = ""
+        for ch in n[head..<(n.count - tail)] {
+            room -= ch.utf16.count
+            if room < 0 { break }
+            inserted.append(ch)
+        }
+        return kept + inserted + end
+    }
+}

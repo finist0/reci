@@ -148,14 +148,8 @@ private struct Field: View {
             .background(RoundedRectangle(cornerRadius: 12).fill(p.bg))
             .overlay(RoundedRectangle(cornerRadius: 12).stroke(p.divider))
             .accessibilityIdentifier(email ? "email" : "message")
-            .onChange(of: text) { _, now in
-                guard now.utf16.count > limit else { return }
-                // Cut at a whole character: half of an emoji would not be text.
-                var units = 0
-                text = String(now.prefix { ch in
-                    units += ch.utf16.count
-                    return units <= limit
-                })
+            .onChange(of: text) { old, now in
+                if now.utf16.count > limit { text = MessageLimit.fit(old: old, new: now, limit: limit) }
             }
     }
 }
