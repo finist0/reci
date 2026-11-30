@@ -504,6 +504,14 @@ final class DeckTests: XCTestCase {
         XCTAssertNil(Repo(store: Fixtures.tempStore(), words: Fixtures.words).inlineLinkFor(try word("погинути")), "no reference, no link")
     }
 
+    func testTheAccentLegendNamesEveryMarkOfFullAccentuation() {
+        let marks = Set(Translit.legend.map { $0.mark.decomposedStringWithCanonicalMapping.unicodeScalars.last! })
+        XCTAssertEqual(marks, Set(["\u{30F}", "\u{300}", "\u{311}", "\u{301}", "\u{304}"].map { $0.unicodeScalars.first! }))
+        I18n.lang = "en"
+        XCTAssertEqual(t(Translit.legend[0].name), "short falling")
+        I18n.lang = "ru"
+    }
+
     func testSearchOffersTheSerbianLettersOnlyForSerbianDecks() {
         XCTAssertEqual(Decks.deck("sr-ru").searchLetters.joined(), "ђјљњћџčćđšž")
         XCTAssertEqual(Decks.deck("sr-en").searchLetters.joined(), "ђјљњћџčćđšž")

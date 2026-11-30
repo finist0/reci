@@ -142,6 +142,20 @@ test("search offers the Serbian letters a keyboard lacks, typed where the cursor
     assert.equal(await page.eval("document.querySelectorAll('.letter').length"), 0);
 });
 
+test("with full accentuation a tap on the word explains the marks", async t => {
+    const page = await app(t);
+    assert.equal(await page.eval("document.querySelector('button.headword')"), null, "no key with the stress place only");
+    await page.tap('[data-act="settings"]');
+    await page.tap('[data-act="accents"][data-arg="0"]');
+    await page.tap('[data-act="back"]');
+    await page.tap("button.headword");
+    assert.match(await page.text(), /Знаки ударения/);
+    assert.match(await page.text(), /краткое нисходящее/);
+    assert.match(await page.text(), /долгий безударный гласный/);
+    await page.tap('[data-act="legendmore"]');
+    await page.waitFor("!document.querySelector('.legend') && /Алфавит и произношение/.test(document.getElementById('app').innerText)");
+});
+
 test("grammar tables never break a word", async t => {
     const page = await app(t);
     await page.tap('[data-act="ref"]');

@@ -165,6 +165,21 @@ class CardScreenTest {
     }
 
     @Test
+    fun withFullAccentuationATapOnTheWordExplainsTheMarks() {
+        Prefs.accentMode = 0
+        compose.onNodeWithContentDescription("Поиск").performClick()
+        compose.onNode(hasSetTextAction()).performTextInput("кућа")
+        compose.onAllNodesWithText("кућа")[1].performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("ку̏ћа").performClick()
+        compose.onNodeWithText("Знаки ударения").assertIsDisplayed()
+        compose.onNodeWithText("долгий безударный гласный").assertIsDisplayed()
+        compose.onNodeWithText("Подробнее в справочнике").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Алфавит и произношение").assertIsDisplayed()
+    }
+
+    @Test
     fun articleCardsAskWhetherToShowThemAgain() {
         repeat(6) {
             if (!Repo.isArticle(Repo.current()!!)) {
