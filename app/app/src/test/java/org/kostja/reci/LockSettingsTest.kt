@@ -82,10 +82,39 @@ class LockSettingsTest {
         return shadowOf(app).nextStartedActivity?.component?.className == LockActivity::class.java.name
     }
 
+    // The manifest, not the code, makes a phone start upright: no relaunch when it is held sideways.
     @Test
-    fun theLockCardStaysUpright() {
-        val info = app.packageManager.getActivityInfo(ComponentName(app, LockActivity::class.java), 0)
-        assertEquals(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT, info.screenOrientation)
+    fun theAppAndTheLockCardStartUpright() {
+        for (activity in listOf(LockActivity::class.java, MainActivity::class.java)) {
+            val info = app.packageManager.getActivityInfo(ComponentName(app, activity), 0)
+            assertEquals(activity.simpleName, ActivityInfo.SCREEN_ORIENTATION_PORTRAIT, info.screenOrientation)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "+sw411dp-w411dp-h891dp-port")
+    fun aPhoneStaysUpright() {
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT, Robolectric.buildActivity(LockActivity::class.java).setup().get().requestedOrientation)
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT, Robolectric.buildActivity(MainActivity::class.java).setup().get().requestedOrientation)
+    }
+
+    @Test
+    @Config(qualifiers = "+sw800dp-w1280dp-h800dp-land")
+    fun aTabletTurnsFreely() {
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED, Robolectric.buildActivity(LockActivity::class.java).setup().get().requestedOrientation)
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED, Robolectric.buildActivity(MainActivity::class.java).setup().get().requestedOrientation)
+    }
+
+    @Test
+    @Config(qualifiers = "+sw411dp-w411dp-h891dp-port")
+    fun aFoldingPhoneTurnsOpenedAndStaysUprightFolded() {
+        val main = Robolectric.buildActivity(MainActivity::class.java).setup()
+        RuntimeEnvironment.setQualifiers("+sw673dp-w841dp-h673dp-land")
+        main.recreate()
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED, main.get().requestedOrientation)
+        RuntimeEnvironment.setQualifiers("+sw411dp-w411dp-h891dp-port")
+        main.recreate()
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT, main.get().requestedOrientation)
     }
 
     @Test
