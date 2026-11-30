@@ -98,6 +98,8 @@ fun grammarText(s: String, p: Palette): AnnotatedString = buildAnnotatedString {
     }
 }
 
+private val REFERENCE_CARDS = listOf("compare", "note", "phrase")
+
 @Composable
 fun GrammarIndexScreen(open: (String) -> Unit, openCard: (String) -> Unit, back: () -> Unit) {
     Prefs.version.intValue
@@ -109,16 +111,17 @@ fun GrammarIndexScreen(open: (String) -> Unit, openCard: (String) -> Unit, back:
     var tab by rememberSaveable { mutableIntStateOf(if (withGrammar) 0 else 1) }
     var query by rememberSaveable { mutableStateOf("") }
     val q = query.trim().lowercase()
-    // Comparisons and notes are cards in the dictionary; the reference lists them for browsing.
+    // Comparisons, notes and phrases are cards in the dictionary; the reference lists them for
+    // browsing, a tab each after the grammar.
     val articles = remember(Repo.version.intValue) {
-        Repo.words.filter { it.pos == "compare" || it.pos == "note" }.groupBy { it.pos }
+        Repo.words.filter { it.pos in REFERENCE_CARDS }.groupBy { it.pos }
     }
-    val cards = articles[if (tab == 1) "compare" else "note"].orEmpty().filter { w ->
+    val cards = if (tab == 0) emptyList() else articles[REFERENCE_CARDS[tab - 1]].orEmpty().filter { w ->
         val cyr = Translit.plain(w.cyr).lowercase()
         q.isEmpty() || cyr.contains(q) || Translit.toLatin(cyr).contains(q) ||
             w.meanings.any { Translit.plain(it).lowercase().contains(q) } || w.related.any { it.word.contains(q) }
     }
-    val counts = intArrayOf(all.size, articles["compare"].orEmpty().size, articles["note"].orEmpty().size)
+    val counts = listOf(all.size) + REFERENCE_CARDS.map { articles[it].orEmpty().size }
 
     Column(Modifier.fillMaxSize().background(p.bg).systemBarsPadding()) {
         Header(t("Справочник"), back)
@@ -126,8 +129,11 @@ fun GrammarIndexScreen(open: (String) -> Unit, openCard: (String) -> Unit, back:
             Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            listOf(t("Грамматика"), t("Похожие"), t("Заметки")).forEachIndexed { i, name ->
-                if (i > 0 || withGrammar) SelectChip(if (i == 0) name else "$name · ${counts[i]}", tab == i) { tab = i; query = "" }
+            listOf(t("Грамматика"), t("Похожие"), t("Заметки"), t("Выражения")).forEachIndexed { i, name ->
+                // The Russian decks have no phrases: no empty tab for them.
+                if (if (i == 0) withGrammar else counts[i] > 0) {
+                    SelectChip(if (i == 0) name else "$name · ${counts[i]}", tab == i) { tab = i; query = "" }
+                }
             }
         }
         if (tab != 0) {
@@ -171,12 +177,20 @@ fun GrammarIndexScreen(open: (String) -> Unit, openCard: (String) -> Unit, back:
                             .padding(horizontal = 18.dp, vertical = 14.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(
-                            if (w.pos == "compare") Prefs.native(w.meanings.firstOrNull().orEmpty()).ifBlank { Prefs.primary(w.cyr) } else Prefs.native(w.cyr),
-                            fontSize = 16.sp,
-                            color = p.text,
-                            modifier = Modifier.weight(1f),
-                        )
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                when (w.pos) {
+                                    "compare" -> Prefs.native(w.meanings.firstOrNull().orEmpty()).ifBlank { Prefs.primary(w.cyr) }
+                                    "phrase" -> Prefs.primary(w.cyr)
+                                    else -> Prefs.native(w.cyr)
+                                },
+                                fontSize = 16.sp,
+                                color = p.text,
+                            )
+                            if (w.pos == "phrase") {
+                                Text(Prefs.native(w.meanings.firstOrNull().orEmpty()), fontSize = 14.sp, color = p.secondary)
+                            }
+                        }
                         if (state != State.NEW) {
                             Box(
                                 Modifier.padding(start = 10.dp).size(8.dp).clip(CircleShape).background(
