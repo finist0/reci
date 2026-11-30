@@ -53,6 +53,8 @@ struct GrammarScreen: View {
                 if withGrammar { Text(t("Грамматика")).tag(0) }
                 Text(t("Похожие") + " · \(n("compare"))").tag(1)
                 Text(t("Заметки") + " · \(n("note"))").tag(2)
+                // The Russian decks have no phrases: no empty tab for them.
+                if n("phrase") > 0 { Text(t("Выражения") + " · \(n("phrase"))").tag(3) }
             }
             .pickerStyle(.segmented).padding(.horizontal, 14).padding(.bottom, 10)
             if tab > 0 {
@@ -68,8 +70,13 @@ struct GrammarScreen: View {
                         }
                     } else {
                         ForEach(articles()) { w in
-                            tile(w.pos == "compare" ? (w.meanings.first.map { model.prefs.native($0) } ?? w.cyr) : model.prefs.native(w.cyr)) {
-                                router.go(.detail(w.key))
+                            switch w.pos {
+                            case "compare":
+                                tile(w.meanings.first.map { model.prefs.native($0) } ?? w.cyr) { router.go(.detail(w.key)) }
+                            case "phrase":
+                                tile(model.prefs.primary(w.cyr), model.prefs.native(w.meanings.first ?? "")) { router.go(.detail(w.key)) }
+                            default:
+                                tile(model.prefs.native(w.cyr)) { router.go(.detail(w.key)) }
                             }
                         }
                     }
@@ -93,16 +100,20 @@ struct GrammarScreen: View {
 
     private func articles() -> [Word] {
         let q = q.trimmingCharacters(in: .whitespaces).lowercased()
-        return model.repo.words.filter { $0.pos == (tab == 1 ? "compare" : "note") }.filter { w in
+        let pos = ["compare", "note", "phrase"][tab - 1]
+        return model.repo.words.filter { $0.pos == pos }.filter { w in
             let cyr = Translit.plain(w.cyr).lowercased()
             return q.isEmpty || cyr.contains(q) || Translit.toLatin(cyr).contains(q)
                 || w.meanings.contains { Translit.plain($0).lowercased().contains(q) } || w.related.contains { $0.word.contains(q) }
         }
     }
 
-    private func tile(_ title: String, _ action: @escaping () -> Void) -> some View {
+    private func tile(_ title: String, _ subtitle: String = "", _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(title).font(.ui(16)).foregroundStyle(model.palette.text)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.ui(16)).foregroundStyle(model.palette.text)
+                if !subtitle.isEmpty { Text(subtitle).font(.ui(14)).foregroundStyle(model.palette.secondary) }
+            }
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading).padding(16)
                 .background(RoundedRectangle(cornerRadius: 16).fill(model.palette.card))
