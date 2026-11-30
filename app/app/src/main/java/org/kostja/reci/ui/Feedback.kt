@@ -159,12 +159,24 @@ private fun EmailField(value: String, onChange: (String) -> Unit) {
     )
 }
 
+// An edit that would pass the limit keeps as much of the inserted text as fits, as a browser does
+// with maxlength: the text around it stays whole, and no emoji is cut in half.
+internal fun fitToLimit(old: String, new: String, limit: Int): String {
+    if (new.length <= limit) return new
+    val head = old.commonPrefixWith(new).length
+    val tail = old.drop(head).commonSuffixWith(new.drop(head)).length
+    val inserted = new.substring(head, new.length - tail)
+    // The field never holds more than the limit, so what stays around the edit fits in it.
+    var keep = inserted.take(limit - head - tail)
+    if (keep.isNotEmpty() && keep.last().isHighSurrogate()) keep = keep.dropLast(1)
+    return new.take(head) + keep + new.takeLast(tail)
+}
+
 // The server takes no longer text; the count under the field tells how much of it is used.
 @Composable
 private fun MessageField(value: String, onChange: (String) -> Unit, limit: Int, placeholder: String, minLines: Int, maxLines: Int, tag: String) {
     OutlinedTextField(
-        // A longer paste is cut to the limit, as on the web and the iPhone.
-        value, { onChange(it.take(limit)) },
+        value, { onChange(fitToLimit(value, it, limit)) },
         placeholder = { Text(placeholder) },
         supportingText = {
             Text("${value.length} / $limit", textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth().testTag("$tag-count"))
