@@ -1,5 +1,6 @@
 import ReciCore
 import SwiftUI
+import UIKit
 
 enum Route: Hashable {
     case detail(String)
@@ -287,6 +288,38 @@ struct WordChip: View {
                 .padding(.horizontal, 12).padding(.vertical, 6)
                 .background(Capsule().fill(model.palette.panel))
         }
+        .copyable(model.prefs.linked(word, acc: acc, model.repo.wordByCyr(word)))
+    }
+}
+
+extension View {
+    // A button's text cannot be selected: a long press offers to copy it, and a tap keeps its action.
+    func copyable(_ text: String) -> some View {
+        contextMenu {
+            Button { UIPasteboard.general.string = text } label: { Label(t("Скопировать"), systemImage: "doc.on.doc") }
+                .accessibilityIdentifier("copy")
+        }
+    }
+}
+
+// An example and its translation; a tap says it.
+struct ExampleButton: View {
+    @EnvironmentObject var model: AppModel
+    let e: Example
+
+    var body: some View {
+        let p = model.palette
+        let text = highlighted(model.prefs.primary(model.prefs.marked(e.text)), p.accent)
+        let tr = model.prefs.native(e.tr)
+        Button { model.speech.speak(plain(e.text)) } label: {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(text).font(.serif(17)).foregroundStyle(p.text)
+                Text(tr).font(.ui(14)).foregroundStyle(p.secondary)
+            }
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .copyable(String(text.characters) + "\n" + tr)
     }
 }
 
@@ -302,15 +335,7 @@ struct Details: View {
                 Divider().overlay(p.divider).padding(.vertical, 16)
                 SectionLabel(text: t("Примеры"))
                 ForEach(Array(w.examples.enumerated()), id: \.offset) { _, e in
-                    Button { model.speech.speak(plain(e.text)) } label: {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(highlighted(model.prefs.primary(model.prefs.marked(e.text)), p.accent)).font(.serif(17)).foregroundStyle(p.text)
-                            Text(model.prefs.native(e.tr)).font(.ui(14)).foregroundStyle(p.secondary)
-                        }
-                        .multilineTextAlignment(.leading)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                    .padding(.bottom, 10)
+                    ExampleButton(e: e).padding(.bottom, 10)
                 }
             }
             if !w.syn.isEmpty || !w.ant.isEmpty {
@@ -372,6 +397,7 @@ struct RelatedList: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .multilineTextAlignment(.leading)
                 }
+                .copyable(model.prefs.linked(r.word, acc: r.acc, model.repo.wordByCyr(r.word)) + " — " + model.prefs.native(r.tr))
             }
         }
     }
@@ -433,14 +459,7 @@ struct ArticleBody: View {
                 Divider().overlay(p.divider)
                 SectionLabel(text: t("Примеры"))
                 ForEach(Array(w.examples.enumerated()), id: \.offset) { _, e in
-                    Button { model.speech.speak(plain(e.text)) } label: {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(highlighted(model.prefs.primary(model.prefs.marked(e.text)), p.accent)).font(.serif(17)).foregroundStyle(p.text)
-                            Text(model.prefs.native(e.tr)).font(.ui(14)).foregroundStyle(p.secondary)
-                        }
-                        .multilineTextAlignment(.leading)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    }
+                    ExampleButton(e: e)
                 }
             }
         }

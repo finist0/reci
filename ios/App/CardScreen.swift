@@ -76,6 +76,7 @@ struct CardText<Content: View>: View {
             ScrollView {
                 VStack(spacing: 0) {
                     content()
+                        .textSelection(.enabled)
                         .padding(.horizontal, 24).padding(.top, top)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .overlay(alignment: .topTrailing) { Star(w: w).padding(10) }
