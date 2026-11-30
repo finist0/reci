@@ -195,6 +195,35 @@ test("words with a card of their own read as links, the others as sounds", async
     await page.waitFor("!document.querySelector('.article-title') && !!document.querySelector('.headword')");
 });
 
+test("the text of a link or an example can be selected without acting on it", async t => {
+    const page = await app(t);
+    const selectable = sel => page.eval(`getComputedStyle(document.querySelector('.card-body ${sel}')).userSelect`);
+    assert.equal(await selectable(".example"), "text");
+    await page.tap('[data-act="ref"]');
+    await page.tap('[data-act="tab"]', "Заметки");
+    await page.tap('[data-input="grammar"]');
+    await page.type("кошек");
+    await page.tap(".tile", "Как называют кошек");
+    await page.waitFor("document.querySelector('.related')");
+    assert.equal(await selectable(".rel"), "text");
+    // A drag with the mouse over the translation of a linked word, as a desktop user selects.
+    const box = await page.eval(`(() => { const range = document.createRange();
+        range.selectNodeContents([...document.querySelectorAll('.rel')].find(e => e.querySelector('.linkword')).lastChild);
+        const r = range.getClientRects()[0]; return { x: r.right - 2, y: r.top + r.height / 2, from: r.left + 2 }; })()`);
+    const mouse = (type, x) => page.send("Input.dispatchMouseEvent", { type, x, y: box.y, button: "left", clickCount: 1 });
+    await mouse("mousePressed", box.from);
+    await mouse("mouseMoved", box.x);
+    await mouse("mouseReleased", box.x);
+    await page.sleep(200);
+    assert.ok((await page.eval("getSelection().toString()")).length > 0, "nothing selected");
+    assert.ok(await page.eval("!!document.querySelector('.article-title')"), "the selection opened the word");
+    // A click on what is selected still acts.
+    const mid = (box.from + box.x) / 2;
+    await mouse("mousePressed", mid);
+    await mouse("mouseReleased", mid);
+    await page.waitFor("!document.querySelector('.article-title') && !!document.querySelector('.headword')");
+});
+
 test("a comparison keeps the speaker on the line of its word", async t => {
     const page = await app(t);
     await page.tap('[data-act="ref"]');
