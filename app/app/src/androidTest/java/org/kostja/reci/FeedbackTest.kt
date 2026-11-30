@@ -3,7 +3,9 @@ package org.kostja.reci
 import android.content.Context
 import android.app.Instrumentation
 import android.content.Intent
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasText
@@ -13,9 +15,12 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.assertTextEquals
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -280,6 +285,28 @@ class FeedbackTest {
         activity!!.moveToState(androidx.lifecycle.Lifecycle.State.CREATED)
         activity!!.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
         compose.waitUntil(10_000) { Telemetry.waiting == 0 }
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun theMessageFieldsTakeSeveralLinesAndCountUpToTheServersLimit() {
+        launch()
+        report()
+        compose.onNodeWithTag("comment-count", useUnmergedTree = true).assertTextEquals("0 / 2000")
+        compose.onNodeWithTag("comment").performTextInput("перевод")
+        compose.onNodeWithTag("comment").performKeyInput { pressKey(Key.Enter) }
+        compose.onNodeWithTag("comment").performTextInput("и пример")
+        compose.onNodeWithTag("comment").assert(hasText("перевод\nи пример"))
+        compose.onNodeWithTag("comment-count", useUnmergedTree = true).assertTextEquals("16 / 2000")
+        click("Отмена")
+        compose.onNodeWithContentDescription("Настройки").performClick()
+        compose.waitForIdle()
+        click("Написать разработчику")
+        compose.onNodeWithTag("message-count", useUnmergedTree = true).assertTextEquals("0 / 4000")
+        compose.onNodeWithTag("message").performTextInput("x".repeat(4100))
+        compose.onNodeWithTag("message-count", useUnmergedTree = true).assertTextEquals("0 / 4000")
+        compose.onNodeWithTag("message").performTextInput("x".repeat(4000))
+        compose.onNodeWithTag("message-count", useUnmergedTree = true).assertTextEquals("4000 / 4000")
     }
 
     @Test
