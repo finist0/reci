@@ -31,25 +31,13 @@ enum LockDeck {
         set { UserDefaults(suiteName: appGroup)?.set(newValue, forKey: "wallpaperDrawn") }
     }
 
-    // The widgets have little memory, so they read a short copy of the dictionary: only the
-    // fields the learning rules and a lock screen card need, with the first example only. The
-    // app writes it at start and when the deck changes, one copy per deck: it holds the
-    // translations, which the decks of one language learned do not share.
+    // The short copy of the dictionary the widgets read (Word.shortDeck). The app writes it at
+    // start and when the deck changes, one copy per deck: it holds the translations, which the
+    // decks of one language learned do not share.
     private static func deckURL(_ deck: Deck) -> URL { dir.appendingPathComponent(deck.ownScoped("deck.json")) }
 
-    private struct Short: Encodable {
-        let key, cyr, acc, pos, gram, topic: String
-        let level: Int
-        let meanings: [String]
-        let examples: [Example]
-    }
-
     static func writeDeck(_ words: [Word], deck: Deck) {
-        let short = words.map { Short(key: $0.key, cyr: $0.cyr, acc: $0.acc, pos: $0.pos, gram: $0.gram, topic: $0.topic,
-                                      level: $0.level, meanings: Array($0.meanings.prefix(3)), examples: Array($0.examples.prefix(1))) }
-        let enc = JSONEncoder()
-        enc.userInfo[Deck.userInfoKey] = deck
-        if let data = try? enc.encode(short) { try? data.write(to: deckURL(deck), options: .atomic) }
+        if let data = try? Word.shortDeck(words, deck: deck) { try? data.write(to: deckURL(deck), options: .atomic) }
     }
 
     // The repository as a widget or an intent sees it, or nil before the app ran once.

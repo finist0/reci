@@ -123,6 +123,26 @@ public struct Word: Codable, Hashable, Identifiable {
         recall = try c.decodeIfPresent([String].self, forKey: .recall) ?? []
     }
 
+    // The widgets have little memory, so they read a short copy of the dictionary: only the
+    // fields the learning rules and a lock screen card need, with the first example only.
+    private struct Short: Encodable {
+        let key, cyr, acc, pos, gram, topic: String
+        let level: Int
+        let meanings: [String]
+        // Left out when empty, as for most cards: the widget's memory is short.
+        let recall: [String]?
+        let examples: [Example]
+    }
+
+    public static func shortDeck(_ words: [Word], deck: Deck) throws -> Data {
+        let short = words.map { Short(key: $0.key, cyr: $0.cyr, acc: $0.acc, pos: $0.pos, gram: $0.gram, topic: $0.topic,
+                                      level: $0.level, meanings: Array($0.meanings.prefix(3)), recall: $0.recall.isEmpty ? nil : Array($0.recall.prefix(3)),
+                                      examples: Array($0.examples.prefix(1))) }
+        let enc = JSONEncoder()
+        enc.userInfo[Deck.userInfoKey] = deck
+        return try enc.encode(short)
+    }
+
     // The cards of a deck's dictionary file.
     public static func decode(_ data: Data, deck: Deck) throws -> [Word] {
         let dec = JSONDecoder()
