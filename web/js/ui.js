@@ -200,6 +200,22 @@ function marksRow(answered, article) {
 
 // --- Word card body (ui/WordBody.kt) ---
 
+// With full accentuation the marks need a key: a tap on the word shows it (see WordBody.kt).
+const withLegend = w => Decks.current().target === "sr" && prefs.accentMode === 0 && !!w.acc;
+
+const ACCENT_LEGEND = [["а̏", "краткое нисходящее"], ["а̀", "краткое восходящее"], ["а̑", "долгое нисходящее"],
+    ["а́", "долгое восходящее"], ["а̄", "долгий безударный гласный"]];
+
+function legendDialog(e) {
+    if (!e.legend) return "";
+    return `<div class="modal"><div class="dialog form">
+        <div class="dialog-title">${t("Знаки ударения")}</div>
+        <div class="legend">${ACCENT_LEGEND.map(([mark, name]) => `<div><span class="legend-mark">${mark}</span>${esc(t(name))}</div>`).join("")}</div>
+        <div class="dialog-buttons">${R.topic("alphabet") ? `<button ${act("legendmore")}>${t("Подробнее в справочнике")}</button>` : ""}
+            <button ${act("closelegend")}>${t("Понятно")}</button></div>
+    </div></div>`;
+}
+
 // The part of speech and its marks; with links, also the topic that belongs on this line.
 function gramLine(w, links = false) {
     const link = links ? R.inlineLinkFor(w) : null;
@@ -267,7 +283,8 @@ function wordBody(w, { slide = false, covered = slide, hideWord = false } = {}) 
     const size = w.pos === "phrase" ? "calc(var(--word-size) * 0.72)" : "var(--word-size)";
     return `
         ${sec !== null ? `<div class="secondary">${esc(sec)}</div>` : ""}
-        <div class="headword" style="font-size:${size}">${esc(headword(w))}</div>
+        ${withLegend(w) ? `<button class="headword" ${act("legend")} style="font-size:${size}">${esc(headword(w))}</button>`
+            : `<div class="headword" style="font-size:${size}">${esc(headword(w))}</div>`}
         <div class="gramrow">
             <button class="speak" ${act("say", w.cyr)} aria-label="${t("Произнести")}">${icon("volume")}</button>
             <div><div class="gram">${gramLine(w, true)}</div>${w.forms ? `<div class="forms">${esc(primary(w.forms))}</div>` : ""}</div>
@@ -426,7 +443,8 @@ function cardScreen() {
             ${prefs.useMarks ? marksRow(s.answered, R.isArticle(w)) : ""}
             ${bottomNav()}
         </div>
-        ${reportDialog(top())}`;
+        ${reportDialog(top())}
+        ${legendDialog(top())}`;
 }
 
 // --- Statistics notice and messages to the developer ---
@@ -703,6 +721,7 @@ function detailScreen(e) {
             ${e.learned ? toast(t("Слово отмечено выученным")) : sentToast ? toast(sentToast) : ""}</div>
         ${marksRow(e.answered, R.isArticle(w))}
         ${reportDialog(e)}
+        ${legendDialog(e)}
     </div>`;
 }
 
@@ -1209,6 +1228,18 @@ const actions = {
     closenotice: () => {
         T.closeNotice();
         schedule();
+    },
+    legend: () => {
+        top().legend = true;
+        schedule();
+    },
+    closelegend: () => {
+        top().legend = false;
+        schedule();
+    },
+    legendmore: () => {
+        top().legend = false;
+        go("topic", "alphabet");
     },
     report: arg => {
         top().report = { key: arg, problem: null, text: "", email: T.state.email, error: "" };
