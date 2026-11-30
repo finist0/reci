@@ -491,6 +491,19 @@ final class DeckTests: XCTestCase {
         XCTAssertTrue(Repo(store: Fixtures.tempStore(), words: Fixtures.words).linksFor(Fixtures.words[0]).isEmpty, "no reference, no links")
     }
 
+    func testAVerbLinksItsAspectFromTheGrammarLineAndNoLongerThePresentTense() throws {
+        let url = Fixtures.root.appendingPathComponent("app/app/src/main/assets/grammar.json")
+        let topics = try JSONDecoder().decode([GrammarTopic].self, from: Data(contentsOf: url))
+        let repo = Repo(store: Fixtures.tempStore(), words: Fixtures.words, topics: topics)
+        let word = { (key: String) in try XCTUnwrap(Fixtures.words.first { $0.key == key }) }
+        XCTAssertEqual(repo.inlineLinkFor(try word("погинути")), "aspect")
+        XCTAssertEqual(repo.linksFor(try word("погинути")), [])
+        XCTAssertNil(repo.inlineLinkFor(try word("бити")))
+        XCTAssertEqual(repo.linksFor(try word("бити")), ["biti", "perfect"])
+        XCTAssertNil(repo.inlineLinkFor(try word("кућа")))
+        XCTAssertNil(Repo(store: Fixtures.tempStore(), words: Fixtures.words).inlineLinkFor(try word("погинути")), "no reference, no link")
+    }
+
     func testEnglishTranslationsAreFoundInLatinLettersAsSerbianLatinIs() throws {
         let w = try XCTUnwrap(Word.decode(Data(#"[{"key": "реч", "cyr": "реч", "meanings": ["word", "speech"]}]"#.utf8), deck: srEn).first)
         XCTAssertTrue(Search.matches(w, "speech", byMeaning: true))
