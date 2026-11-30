@@ -450,6 +450,13 @@ const cardScroll = (id, w, body, star = "") => `<div class="card-scroll" data-sc
 const emailField = (name, value) =>
     `<input type="email" inputmode="email" autocomplete="email" data-input="${name}" placeholder="${t("Почта для ответа, если нужен ответ")}" value="${esc(value)}">`;
 
+// The message field with the count of its characters under it: the server takes no more.
+const messageField = (name, value, rows, max, placeholder, extra = "") =>
+    `<textarea data-input="${name}" rows="${rows}" maxlength="${max}" placeholder="${placeholder}" ${extra}>${esc(value)}</textarea>
+        <div class="counter" data-counter="${name}">${counterText(value.length, max)}</div>`;
+
+const counterText = (n, max) => `${n} / ${max}`;
+
 const formError = f => (f.error ? `<div class="form-error">${esc(f.error)}</div>` : "");
 
 function reportDialog(e) {
@@ -461,7 +468,7 @@ function reportDialog(e) {
         <div class="dialog-title">${t("Что не так с карточкой?")}</div>
         <div class="dialog-text">${esc(w.pos === "note" ? native(w.cyr) : primary(w.cyr))}</div>
         <div class="chips">${problems.map(([k, label]) => chip(label, r.problem === k, "problem", k)).join("")}</div>
-        <textarea data-input="reporttext" rows="4" maxlength="2000" placeholder="${t("Что именно не так")}">${esc(r.text)}</textarea>
+        ${messageField("reporttext", r.text, 4, 2000, t("Что именно не так"))}
         ${emailField("reportemail", r.email)}
         ${formError(r)}
         <div class="dialog-buttons"><button ${act("closeform")}>${t("Отмена")}</button>
@@ -500,7 +507,7 @@ function writeDialog(e) {
     return `<div class="modal"><div class="dialog form">
         <div class="dialog-title">${t("Написать разработчику")}</div>
         <div class="dialog-text">${t("Идея, ошибка, вопрос — что угодно.")}</div>
-        <textarea data-input="writetext" rows="6" maxlength="4000" placeholder="${t("Сообщение")}" autofocus>${esc(f.text)}</textarea>
+        ${messageField("writetext", f.text, 6, 4000, t("Сообщение"), "autofocus")}
         ${emailField("writeemail", f.email)}
         ${formError(f)}
         <div class="dialog-buttons"><button ${act("closeform")}>${t("Отмена")}</button><button ${act("sendwrite")}>${t("Отправить")}</button></div>
@@ -1375,6 +1382,8 @@ root.addEventListener("input", ev => {
     }
     if (!inputs[name]) return;
     inputs[name](ev.target.value);
+    const counter = root.querySelector(`[data-counter="${name}"]`);
+    if (counter) counter.textContent = counterText(ev.target.value.length, ev.target.maxLength);
     // Re-render only the results, so the field keeps focus and the keyboard stays up.
     const results = root.querySelector("[data-results]");
     const e = top();

@@ -716,6 +716,7 @@ input[type="range"] { width: 100%; accent-color: var(--accent); margin-top: 8px;
 
 .dialog-buttons button[disabled] { opacity: .4; }
 .form-error { color: var(--red); font-size: 14px; }
+.counter { margin-top: -8px; align-self: flex-end; color: var(--faint); font-size: 12px; }
 .packet { margin: 0; padding: 10px; border-radius: 12px; background: var(--panel); font-size: 12px; white-space: pre-wrap; word-break: break-all; }
 .policy { color: var(--accent); font-size: 14px; }
 .ids { display: flex; flex-direction: column; gap: 2px; }
