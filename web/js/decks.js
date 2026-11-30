@@ -179,6 +179,8 @@ export const accentSamples = () => (target() === "sr" ? ["ку̏ћа", "ку́ћ
 // Search: a word in the user's language, or in the language learned.
 export const meaningHint = () =>
     (current().native === "sr" ? t("слово по-сербски") : current().native === "en" ? t("слово по-английски") : t("слово по-русски"));
+// Serbian letters that neither a Russian nor a Latin keyboard has, offered under the search field.
+export const searchLetters = () => (target() === "sr" ? ["ђ", "ј", "љ", "њ", "ћ", "џ", "č", "ć", "đ", "š", "ž"] : []);
 export const wordHint = () => (target() === "sr" ? "реч, reč" : target() === "ru" ? "слово" : "word");
 export const wordChip = () =>
     (target() === "ru" ? t("Русское слово") : target() === "en" ? t("Английское слово") : t("Сербское слово"));

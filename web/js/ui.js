@@ -689,6 +689,7 @@ function searchScreen(e) {
                 spellcheck="false" placeholder="${esc(e.byMeaning ? Decks.meaningHint() : Decks.wordHint())}" value="${esc(e.q ?? "")}" autofocus></label>
         </div>
         <div class="flow tabs">${chip(Decks.wordChip(), !e.byMeaning, "bymeaning", "0")}${chip(t("Перевод"), !!e.byMeaning, "bymeaning", "1")}</div>
+        ${e.byMeaning || !Decks.searchLetters().length ? "" : `<div class="letters">${Decks.searchLetters().map(l => `<button class="letter" ${act("letter", l)}>${l}</button>`).join("")}</div>`}
         <div class="scroll list" data-scroll="search" data-results>${searchResults(e)}</div>
     </div>`;
 }
@@ -1159,6 +1160,13 @@ const actions = {
         R.setCategories(e.sel, e.order);
         back();
     },
+    // The letter goes in where the cursor is, and the field keeps the keyboard up.
+    letter: arg => {
+        const input = root.querySelector('[data-input="search"]');
+        input.setRangeText(arg, input.selectionStart, input.selectionEnd, "end");
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        input.focus();
+    },
     bymeaning: arg => {
         top().byMeaning = arg === "1";
         schedule();
@@ -1347,6 +1355,8 @@ let longFired = false;
 root.addEventListener("pointerdown", ev => {
     // Some browsers send no click after a long press, so the flag must not outlive the gesture.
     longFired = false;
+    // A letter button must not take the focus from the search field and close the keyboard.
+    if (ev.target.closest(".letter")) ev.preventDefault();
     const el = ev.target.closest("[data-long]");
     if (!el) return;
     const [x, y] = [ev.clientX, ev.clientY];
