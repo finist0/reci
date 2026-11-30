@@ -374,8 +374,9 @@ fun SearchScreen(open: (String) -> Unit, back: () -> Unit) {
         }
         if (!byMeaning && Decks.searchLetters.isNotEmpty()) {
             for ((alphabet, letters) in Decks.searchLetters) {
+                // The Cyrillic row is wider than a 360dp phone: it scrolls there.
                 Row(
-                    Modifier.padding(horizontal = 14.dp, vertical = 3.dp),
+                    Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 3.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
