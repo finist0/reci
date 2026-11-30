@@ -62,7 +62,8 @@ struct GrammarScreen: View {
                     .padding(12).background(RoundedRectangle(cornerRadius: 14).fill(p.card)).padding(.horizontal, 14)
             }
             ScrollView {
-                VStack(alignment: .leading, spacing: 8) {
+                // Lazy: the phrases tab lists thousands of cards.
+                LazyVStack(alignment: .leading, spacing: 8) {
                     if tab == 0 {
                         ForEach(groups(), id: \.0) { group, topics in
                             GroupTitle(text: group)
