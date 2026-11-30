@@ -260,8 +260,8 @@ func cardOf(_ model: AppModel, _ word: String, from: String) -> Word? {
 @MainActor
 func wordLabel(_ model: AppModel, _ word: String, acc: String, from: String) -> Text {
     let text = model.prefs.linked(word, acc: acc, model.repo.wordByCyr(word))
-    if cardOf(model, word, from: from) != nil { return Text(text + " ›").foregroundColor(model.palette.accent) }
-    return Text(text + " ").foregroundColor(model.palette.word) + Text(Image(systemName: "speaker.wave.2")).foregroundColor(model.palette.faint)
+    if cardOf(model, word, from: from) != nil { return Text(text + " ›").foregroundColor(model.palette.link) }
+    return Text(text + " ").foregroundColor(model.palette.word) + Text(Image(systemName: "speaker.wave.2")).foregroundColor(model.palette.secondary)
 }
 
 struct WordChip: View {
