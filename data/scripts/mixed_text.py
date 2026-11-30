@@ -13,6 +13,7 @@ The language of a word is decided, in this order, by:
 - its neighbours in the same clause, for a word both languages have (на, и, живот).
 """
 import collections
+import functools
 import json
 import re
 import unicodedata
@@ -51,6 +52,23 @@ def words_of(text):
     return [bare(m.group()) for m in WORD.finditer(text.replace("[", "").replace("]", ""))]
 
 
+def replace_runs(text, found, flags, how, joints=r"[ \u00a0-]*"):
+    """text with each run of flagged word matches replaced by how(run). A run goes on over the
+    joints given (spaces and hyphens), not over punctuation."""
+    out, pos, i = [], 0, 0
+    while i < len(found):
+        if not flags[i]:
+            i += 1
+            continue
+        j = i
+        while j + 1 < len(found) and flags[j + 1] and re.fullmatch(joints, text[found[j].end():found[j + 1].start()]):
+            j += 1
+        start, end = found[i].start(), found[j].end()
+        out.append(text[pos:start] + how(text[start:end]))
+        pos, i = end, j + 1
+    return "".join(out) + text[pos:]
+
+
 class Lexicon:
     """How often each word is written in each language anywhere in the two decks."""
 
@@ -61,6 +79,7 @@ class Lexicon:
         self.count = {"ru": collections.Counter(), "sr": collections.Counter()}
 
     @classmethod
+    @functools.cache
     def load(cls, sources=SOURCES, ui=UI):
         lex = cls()
         for deck, path in sources.items():
@@ -182,17 +201,4 @@ class Marker:
             lit = text.find("дословно:")
             res = [(m, other if lit >= 0 and m.start() >= lit or LABEL.match(text, m.end()) else lang)
                    for m, lang in res]
-        out, pos, i = [], 0, 0
-        while i < len(res):
-            if res[i][1] == base:
-                i += 1
-                continue
-            j = i
-            # A run goes on over spaces and hyphens, not over punctuation.
-            while j + 1 < len(res) and res[j + 1][1] == other and \
-                    re.fullmatch(r"[ \u00a0-]*", text[res[j][0].end():res[j + 1][0].start()]):
-                j += 1
-            start, end = res[i][0].start(), res[j][0].end()
-            out.append(text[pos:start] + "{" + text[start:end] + "}")
-            pos, i = end, j + 1
-        return "".join(out) + text[pos:]
+        return replace_runs(text, [m for m, _ in res], [lang != base for _, lang in res], lambda run: "{" + run + "}")

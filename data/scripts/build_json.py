@@ -9,6 +9,7 @@ Levels are assigned here from the frequency order of the accepted words, so the
 generated entries only carry the frequency rank of their source candidate.
 """
 import difflib
+import functools
 import json
 import re
 import sys
@@ -17,6 +18,7 @@ from pathlib import Path
 
 import build_patches
 import mixed_text
+from accent_examples import to_lat
 
 ROOT = Path(__file__).resolve().parents[2]
 ASSETS = ROOT / "app" / "app" / "src" / "main" / "assets"
@@ -325,98 +327,155 @@ def mark_languages(words):
             x[n] = mark(x[n])
 
 
-# Serbian a translation may quote. In English text a word is Serbian when it is Cyrillic or has a
-# letter English lacks: anything else may be English (album, smog). In Russian text a letter
-# Russian lacks makes a word Serbian; other words count only inside a group a translation quotes
-# Serbian in, and only when no word of the group is Russian. Outside such a group only Serbian
-# that shares a stem with the card's own words gives the word away (the reply «Где си?» does not).
+# While a card hides the word to be recalled, its translations must not give it away: some quote
+# it, or another form of it ("проснуться (пробудити се)"). Only forms of the card's own word go,
+# known by their stem; a quote of other words gives nothing away («Где си?») and stays, as do the
+# labels around a form (мн., разг.).
 SR_LATIN = re.compile(r"[čćšđžČĆŠĐŽ]")
-CYRILLIC_WORD = re.compile(r"[\u0400-\u04ff]")
-# What a translation quotes in, in this order: quotes, brackets (a quote inside goes first, so the
-# rest of the brackets stays), the words before a dash at its start.
-QUOTES = re.compile(r"«([^«»]*)»")
-BRACKETS = re.compile(r"\(([^()]*)\)")
-LEAD = re.compile(r"^([^-()«»]+?) - ")
-
-
-def groups(meaning, hide):
-    """meaning with the text of each group hide() takes turned into "…"."""
-    for pattern in (QUOTES, BRACKETS, LEAD):
-        meaning = pattern.sub(lambda m: m.group().replace(m.group(1), "…", 1) if hide(m.group(1), pattern is LEAD)
-                              else m.group(), meaning)
-    return meaning
-TO_LATIN = dict(zip("абвгдђежзијклљмнњопрстћуфхцчџш", ["a", "b", "v", "g", "d", "đ", "e", "ž", "z", "i", "j", "k", "l", "lj",
-                                                       "m", "n", "nj", "o", "p", "r", "s", "t", "ć", "u", "f", "h", "c", "č",
-                                                       "dž", "š"]))
+# Where a translation quotes the language learned: brackets, quotes, the words before a dash at
+# its start ("жалити се - жаловаться").
+GROUP = re.compile(r"\([^()]*\)|«[^«»]*»|^[^-()«»]+? - ")
+# English words the English side of the Russian decks happens not to use, though a gloss of a
+# Serbian word is the word itself: added here when a build hides one.
+EN_EXTRA = {"adapter", "bermuda", "dinar", "enigma", "idol", "lira", "pion", "polo", "pore", "salsa", "tempera", "tester",
+            "vibrator", "zumba"}
 
 
 def plain_latin(word):
-    """A Serbian word in plain Latin letters, so Cyrillic and Latin spellings compare."""
-    return mixed_text.bare("".join(TO_LATIN.get(ch, ch) for ch in mixed_text.bare(word)))
+    """A Serbian word in plain Latin letters, so Cyrillic and Latin spellings compare. đ and dž
+    are one (pinđur, пинџур, Russian пинджур), and Russian я, ю are ja, ju (бадняк)."""
+    w = mixed_text.bare(to_lat(word.replace("я", "ја").replace("ю", "ју")))
+    return w.replace("đ", "dj").replace("dz", "dj")
 
 
-def stems(text):
-    """The stems of a card's own words: all but the last two letters, three at least."""
-    return {w[:max(3, len(w) - 2)] for w in map(plain_latin, mixed_text.words_of(text))}
+def own_words(e):
+    """The card's word and the forms its "forms" give, in plain Latin. Not their labels and
+    glosses: braced in the decks of Serbian and Russian, the only Latin in the English ones."""
+    forms = [w for w in mixed_text.words_of(re.sub(r"\{[^}]*\}", " ", e.get("forms", ""))) if CYR.search(w)]
+    return {plain_latin(w) for w in mixed_text.words_of(e["cyr"]) + forms}
 
 
-def related(word, own):
-    w = plain_latin(word)
-    return w in ("se",) or any(w.startswith(s) for s in own)
+def stems(words):
+    """All but the last two letters, three at least. Shorter words (је, на) are no stems: they
+    would match half of any text."""
+    return {w[:max(3, len(w) - 2)] for w in words if len(w) >= 3}
 
 
-def serbian_runs(text, serbian):
-    """text with each run of words serbian() takes for Serbian turned into "…"."""
-    found = list(mixed_text.WORD.finditer(text))
-    flags = [serbian(m.group()) for m in found]
-    out, pos, i = [], 0, 0
-    while i < len(found):
-        if not flags[i]:
-            i += 1
-            continue
-        j = i
-        # A run goes on over spaces, hyphens and slashes, as in "срећан/срећна/срећно".
-        while j + 1 < len(found) and flags[j + 1] and re.fullmatch(r"[ \u00a0/-]*", text[found[j].end():found[j + 1].start()]):
-            j += 1
-        out.append(text[pos:found[i].start()] + "…")
-        pos, i = found[j].end(), j + 1
-    return "".join(out) + text[pos:]
+@functools.cache
+def english_words():
+    """The words of the English side of the Russian decks and of the interface. The Serbian
+    words an English gloss borrows (kafana, slava) are not among them."""
+    words = set(EN_EXTRA)
+    add = lambda text: words.update(w.lower() for w in re.findall(r"[A-Za-z]+", text or ""))
+    for f in sorted(DECKS["ru-en"]["en"].glob("*.jsonl")):
+        for line in f.read_text(encoding="utf-8").splitlines():
+            if line.strip():
+                o = json.loads(line)
+                for text in o.get("meanings", []) + o.get("tips", []) + [o.get("note")]:
+                    add(text)
+                for x in o.get("examples", []) + o.get("related", []):
+                    add(x.get("en"))
+    for tr in json.loads((ASSETS / "ui.json").read_text(encoding="utf-8")).values():
+        add(tr.get("en"))
+    return words
 
 
-def recall_ru(meaning, marker, own):
-    def hide(inner, lead):
-        found = [w.group() for w in mixed_text.WORD.finditer(inner)]
-        langs = [marker.lang(w) for w in found]
-        # Sure signs: a Serbian spelling, "се", a form of the card's own word. The decks' words
-        # alone tell less (паре is Russian too), so two of them are needed, and none before a
-        # dash, where Russian sayings stand (век живи - век учись).
-        sure = any(marker.spelled(w) == "sr" or related(w, own) for w in found)
-        return "ru" not in langs and (sure or langs.count("sr") >= 2 and not lead)
-    return serbian_runs(groups(meaning, hide), lambda w: bool(SR_ONLY.search(w)) and related(w, own))
+def ru_known(word):
+    """Whether Russian has the word; pymorphy3 knows neither compounds (хлебом-солью) nor
+    пол- before a noun (полкилограмма)."""
+    # Only the stress goes before the lookup: bare() would turn й into и.
+    w = unicodedata.normalize("NFC", unicodedata.normalize("NFD", word.lower()).replace("\u0301", ""))
+    parts = w.split("-")
+    return MORPH.word_is_known(w) or all(MORPH.word_is_known(p) for p in parts if p) or \
+        any(w.startswith(p) and MORPH.word_is_known(w[len(p):]) for p in ("полу", "пол"))
 
 
-def recall_en(meaning, own):
-    serbian = lambda w: bool(CYRILLIC_WORD.search(w) or SR_LATIN.search(w)) and related(w, own)
-    # A quote with a form of the word goes whole: «купаћи …» would still give it away.
-    hide = lambda inner, lead: any(serbian(w.group()) for w in mixed_text.WORD.finditer(inner))
-    return serbian_runs(groups(meaning, hide), serbian)
+def name(text, m):
+    """A capitalized word inside a sentence: a name (Николе, Вибере), not the word learned."""
+    return m.group()[0].isupper() and not re.search(r"(^|[.!?]\s+|[«(\"„]\s*)$", text[:m.start()])
+
+
+def form_flags(e, marker):
+    """For a meaning: whether each of its words (mixed_text.WORD) is a form of the card's word."""
+    own = own_words(e)
+    stem = stems(own)
+    related = lambda w: w.lower() == "се" or any(plain_latin(w).startswith(s) for s in stem)
+    target, native = DECK["target"], DECK["native"]
+    if native == "en":
+        # English has neither Cyrillic nor č, ć, š, đ, ž. A plain Latin word that is the card's word
+        # may be English (album, student) or a name (Nikola); else it is the word: kafana, kolo.
+        def form(text, m):
+            w = m.group()
+            if CYR.search(w) or target == "sr" and SR_LATIN.search(w):
+                return related(w)
+            return target == "sr" and plain_latin(w) in own and w.lower() not in english_words() and not name(text, m)
+        return lambda text: [form(text, m) for m in mixed_text.WORD.finditer(text)]
+    if native == "sr":
+        # In Serbian text a Russian form shows by its letters or stress marks, or by the braces
+        # mark_languages() has put around it.
+        def flags(text):
+            braced = [range(b.start(), b.end()) for b in re.finditer(r"\{[^}]*\}", text)]
+            return [related(m.group()) and (marker.spelled(m.group()) == target or any(m.start() in b for b in braced))
+                    for m in mixed_text.WORD.finditer(text)]
+        return flags
+
+    # Russian shares Cyrillic and many words with Serbian: мама or дом in a translation is the
+    # translation itself. A form is a word Russian does not have, or one a quote of Serbian holds
+    # (мн. паре, бели сир, «црвени картон»): mixed_text tells the language there. A word's own
+    # forms are known as well; a phrase's are not, as its quotes are mostly the Russian words for
+    # it, word for word («мудрый как сова»).
+    if e["pos"] == "phrase":
+        own = set()
+
+    def flags(text):
+        groups = [range(g.start(), g.end()) for g in GROUP.finditer(text)]
+        out = []
+        for m, lang in marker.langs(text, "ru"):
+            w = m.group()
+            if w.lower() == "се":
+                out.append(True)
+            elif not related(w) or name(text, m):
+                out.append(False)
+            else:
+                quoted = any(m.start() in g for g in groups)
+                # A name in quotes is Russian too: «Мустанг» (автомобиль).
+                own_form = plain_latin(w) in own and not w[0].isupper()
+                out.append(not ru_known(w) or quoted and (lang == "sr" or own_form))
+        return out
+    return flags
+
+
+def recall_text(meaning, flags):
+    found = list(mixed_text.WORD.finditer(meaning))
+    # A run goes on over slashes too, as in "срећан/срећна/срећно".
+    return mixed_text.replace_runs(meaning, found, flags(meaning), lambda run: "…", joints=r"[ \u00a0/-]*")
+
+
+def given_recall_fits(meanings, recall):
+    """Whether each recall is its meaning with runs of words turned into "…", as recall_text()
+    makes them, and hides something."""
+    run = rf"{mixed_text.WORD.pattern}(?:[ \u00a0/-]*{mixed_text.WORD.pattern})*"
+    return recall != meanings and len(recall) == len(meanings) and all(
+        re.fullmatch(run.join(map(re.escape, r.split("…"))), m) for m, r in zip(meanings, recall))
 
 
 def mark_recall(words):
-    """While a card hides the Serbian word to be recalled, its translations must not give the
-    word away: some quote it, or another form of it. The apps show "recall", the meanings with
-    that Serbian turned into "…", on that side."""
-    if DECK["target"] != "sr":
-        return
-    marker = mixed_text.Marker(mixed_text.Lexicon.load()) if DECK["native"] == "ru" else None
+    """The apps show "recall" while a card hides its word: the meanings with each form of the
+    word turned into "…". A card in the sources may give its own, which then stands."""
+    marker = mixed_text.Marker(mixed_text.Lexicon.load(), stress="ru" if DECK["native"] == "sr" else None)
     for e in words:
+        if "recall" in e:
+            # A meaning edited since would leave its own recall behind.
+            if not given_recall_fits(e["meanings"], e["recall"]):
+                sys.exit(f"{e['key']}: \"recall\" is not the meanings with words turned into \"…\": {e['recall']}")
+            continue
         if e["pos"] in ("compare", "note"):
             continue
-        own = stems(e["cyr"])
-        if marker:
-            recall = [recall_ru(m, marker, own) for m in e["meanings"]]
-        else:
-            recall = [recall_en(m, own) for m in e["meanings"]]
+        flags = form_flags(e, marker)
+        recall = [recall_text(m, flags) for m in e["meanings"]]
+        # A meaning that would be nothing but "…" is a loanword the word itself is (тофу, зум):
+        # it is the only translation there is, and it stays.
+        recall = [r if re.search(r"[^\W\d_]", r) else m for m, r in zip(e["meanings"], recall)]
         if recall != e["meanings"]:
             e["recall"] = recall
 
@@ -470,6 +529,10 @@ def to_en(e, o):
              related=[{t: a[t], "en": b["en"]} for a, b in zip(rel, o["related"])])
     if e["pos"] == "note":
         e["cyr"] = o["title"]
+    # A hand-made recall belongs to the meanings it was made of: the English side gives its own.
+    e.pop("recall", None)
+    if o.get("recall"):
+        e["recall"] = o["recall"]
     if o.get("tips"):
         e["tips"] = o["tips"]
     return e, None
@@ -549,9 +612,13 @@ def main():
                     e["ruNoun"] = noun
                 mismatches += 1
     if MORPH is None and "--check" not in sys.argv:
-        print("pymorphy3 missing (see data/requirements.txt): gender mismatches are not flagged", file=sys.stderr)
-    mark_recall(out)
+        sys.exit("pymorphy3 missing (see data/requirements.txt): it checks the genders and tells the Russian words "
+                 "from the forms a card hides")
     mark_languages(out)
+    # After the braces, which the Russian words of a Serbian translation keep in "recall" too.
+    # A check of the cards alone can do without it.
+    if MORPH:
+        mark_recall(out)
     out = [{"key": e["key"], **{f: e[f] for f in FIELDS if f in e}} for e in out]
     if "--check" not in sys.argv:
         OUT.parent.mkdir(parents=True, exist_ok=True)

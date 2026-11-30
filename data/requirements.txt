@@ -1,5 +1,6 @@
-# build_json.py: Russian gender check of noun cards
+# build_json.py: Russian gender check of noun cards, and which words of a Russian translation
+# are forms of the Serbian word a card hides; a newer dictionary may change the decks
 pymorphy3==2.0.6
-pymorphy3-dicts-ru
+pymorphy3-dicts-ru==2.4.417150.4580142
 # lemmatize.py only: Serbian lemmatizer for the frequency list
 classla==2.2.3

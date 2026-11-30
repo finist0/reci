@@ -20,7 +20,13 @@ jobs:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
-      - name: Tests of the patch builder
-        run: python3 -m unittest discover -s data/scripts -p 'test_*.py'
+      # The rule of the meanings shown while a card hides its word needs pymorphy3; the rest of
+      # data/requirements.txt is for other scripts and heavy.
+      - name: pymorphy3
+        run: |
+          python3 -m venv .venv
+          .venv/bin/pip install $(grep '^pymorphy3' data/requirements.txt)
+      - name: Tests of the dictionary build
+        run: .venv/bin/python -m unittest discover -s data/scripts -p 'test_*.py'
       - name: dict/ matches the dictionary and the releases
-        run: python3 data/scripts/build_patches.py --check
+        run: .venv/bin/python data/scripts/build_patches.py --check

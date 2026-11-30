@@ -41,12 +41,20 @@ produce one card, with the smallest rank.
 | `ant` | 0-3 Serbian antonyms, only real ones |
 | `related` | 0-3 objects `{"sr", "ru"}`: common words of the same root (`радити` -> `рад`, `радник`) |
 | `note` | optional short Russian note, usually empty (see below) |
+| `recall` | optional: `meanings` with the forms of the word turned into `…`, shown while the card hides the word; the build makes it, give it only where the build misses a form (see below) |
 
 Forms:
 - noun: genitive singular when it is not obvious, plural when irregular: `ген. човека; мн. људи`
 - verb: present 1st person singular and 3rd person plural, and the aspect pair: `радим, раде; сов. урадити`
 - adjective: feminine and neuter, comparative when irregular: `добра, добро; сравн. бољи`
 - pronoun, numeral: key case forms if useful
+
+A translation may quote the word itself, or one of its forms: `войска (мн. трупе)`. While a card
+hides the word, the app shows `recall` instead: the build turns the forms into `…`, telling them
+from Russian words by pymorphy3 and by what quotes them. A form that is also a Russian word in a
+Russian context (`трупе`, `на челу`) it cannot tell: the card then gives `recall` itself, each
+meaning with only words turned into `…` (`"recall":["войска (мн. …)","труппа"]`). The build stops
+when a given `recall` no longer matches the meanings.
 
 The labels (`ген.`, `сов.`) and Russian glosses in the forms are wrapped in braces by the build, so
 the app keeps them in Cyrillic when it shows Serbian in Latin. A Serbian word in a Russian text
@@ -105,6 +113,6 @@ The text of both is written to be read on a phone:
 
 ## Validation
 
-`python3 -I data/scripts/build_json.py --check` checks every file in `data/words/`. It
+`python3 data/scripts/build_json.py --check` checks every file in `data/words/`. It
 reports Latin letters in Serbian text, Russian-only letters (ы э ъ ё щ), a missing
 `[headword]` mark, bad pos or topic values, and invalid JSON.
