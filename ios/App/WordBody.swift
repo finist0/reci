@@ -89,6 +89,9 @@ struct WordBody: View {
     var hideWord = false
     var onUncover: () -> Void = {}
     var onReveal: () -> Void = {}
+    @State private var legend = false
+
+    private var withLegend: Bool { model.deck.target == "sr" && model.prefs.accentMode == 0 && !w.acc.isEmpty }
 
     var body: some View {
         if w.isArticle {
@@ -112,6 +115,16 @@ struct WordBody: View {
             }
             Text(prefs.headword(w)).font(.serif(size, .semibold)).foregroundStyle(p.word).padding(.trailing, 40)
                 .accessibilityIdentifier("headword")
+                // With full accentuation the marks need a key: a tap on the word shows it.
+                .onTapGesture { if withLegend { legend = true } }
+                .alert(t("Знаки ударения"), isPresented: $legend) {
+                    if model.repo.topic("alphabet") != nil {
+                        Button(t("Подробнее в справочнике")) { router.go(.topic("alphabet")) }
+                    }
+                    Button(t("Понятно"), role: .cancel) {}
+                } message: {
+                    Text(Translit.legend.map { "\($0.mark)  \(t($0.name))" }.joined(separator: "\n"))
+                }
             HStack(spacing: 12) {
                 Button { model.speech.speak(w.cyr) } label: {
                     Image(systemName: "speaker.wave.2.fill").foregroundStyle(p.accent).frame(width: 38, height: 38)

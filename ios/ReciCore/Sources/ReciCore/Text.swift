@@ -36,6 +36,15 @@ public enum Translit {
 
     private static let stress: Set<String> = ["\u{30F}", "\u{311}", "\u{300}", "\u{301}"]
 
+    // The marks of full accentuation on a sample vowel, with their names for t().
+    public static let legend: [(mark: String, name: String)] = [
+        ("а̏", "краткое нисходящее"),
+        ("а̀", "краткое восходящее"),
+        ("а̑", "долгое нисходящее"),
+        ("а́", "долгое восходящее"),
+        ("а̄", "долгий безударный гласный"),
+    ]
+
     // Keeps where the stress falls and drops its type and the length marks.
     public static func placeOnly(_ acc: String) -> String {
         var out = ""
