@@ -145,6 +145,11 @@ object Decks {
                 else -> "слово по-русски"
             }
         )
+    // Serbian letters that neither a Russian nor a Latin keyboard has, offered under the search
+    // field: Cyrillic first, then Latin.
+    val searchLetters: List<String>
+        get() = if (current.target == "sr") SERBIAN_LETTERS else emptyList()
+
     val wordHint: String
         get() = when (current.target) {
             "ru" -> "слово"
@@ -234,3 +239,5 @@ fun plural(n: Int, one: String, few: String, many: String): String {
         }
     )
 }
+
+private val SERBIAN_LETTERS = listOf("ђ", "ј", "љ", "њ", "ћ", "џ", "č", "ć", "đ", "š", "ž")

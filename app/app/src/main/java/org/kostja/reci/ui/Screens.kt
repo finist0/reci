@@ -3,6 +3,7 @@ package org.kostja.reci.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -45,10 +46,13 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
@@ -324,11 +328,11 @@ fun SchoolsScreen(back: () -> Unit) {
 @Composable
 fun SearchScreen(open: (String) -> Unit, back: () -> Unit) {
     val p = LocalPalette.current
-    var query by rememberSaveable { mutableStateOf("") }
+    var query by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue()) }
     var byMeaning by rememberSaveable { mutableStateOf(false) }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
-    val q = query.trim().lowercase()
+    val q = query.text.trim().lowercase()
     val results = if (q.isEmpty()) emptyList() else Repo.words.filter { searchMatch(it, q, byMeaning) }.take(200)
 
     Column(Modifier.fillMaxSize().background(p.bg).systemBarsPadding()) {
@@ -350,7 +354,7 @@ fun SearchScreen(open: (String) -> Unit, back: () -> Unit) {
                 Icon(painterResource(R.drawable.ic_search), null, tint = p.faint, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(10.dp))
                 Box(Modifier.weight(1f)) {
-                    if (query.isEmpty()) {
+                    if (query.text.isEmpty()) {
                         Text(if (byMeaning) Decks.meaningHint else Decks.wordHint, color = p.faint, fontSize = 16.sp)
                     }
                     BasicTextField(
@@ -367,6 +371,27 @@ fun SearchScreen(open: (String) -> Unit, back: () -> Unit) {
         Row(Modifier.padding(start = 14.dp, top = 12.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SelectChip(Decks.wordChip, !byMeaning) { byMeaning = false }
             SelectChip(t("Перевод"), byMeaning) { byMeaning = true }
+        }
+        if (!byMeaning && Decks.searchLetters.isNotEmpty()) {
+            Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                for (letter in Decks.searchLetters) {
+                    Box(
+                        Modifier
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(p.card)
+                            .clickable {
+                                val sel = query.selection
+                                query = TextFieldValue(query.text.replaceRange(sel.min, sel.max, letter), TextRange(sel.min + letter.length))
+                                focus.requestFocus()
+                            }
+                            .testTag("letter:$letter"),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(letter, fontSize = 18.sp, color = p.text)
+                    }
+                }
+            }
         }
         LazyColumn(Modifier.weight(1f), state = rememberLazyListState()) {
             items(results, key = { it.key }) { w ->
