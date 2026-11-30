@@ -136,6 +136,19 @@ class CardScreenTest {
     }
 
     @Test
+    fun theReferenceListsThePhrasesWithTheirMeaning() {
+        compose.onNodeWithContentDescription("Грамматика").performClick()
+        compose.waitForIdle()
+        val phrases = Repo.words.count { it.pos == "phrase" }
+        compose.onNodeWithText("Выражения · $phrases").performClick()
+        compose.onNode(hasSetTextAction()).performTextInput("мачка ти")
+        compose.onNodeWithText("Кошка язык съела", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("мачка ти је појела језик").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Что такое, кошка язык съела?").assertIsDisplayed()
+    }
+
+    @Test
     fun articleCardsAskWhetherToShowThemAgain() {
         repeat(6) {
             if (!Repo.isArticle(Repo.current()!!)) {
