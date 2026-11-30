@@ -165,7 +165,7 @@ struct GramLine: View {
         if links, let id = model.repo.inlineLinkFor(w) {
             HStack(spacing: 8) {
                 text
-                LinkChip(title: "§ " + (model.repo.topic(id)?.title ?? id)) { router.go(.topic(id)) }
+                TopicLink(id: id)
             }
         } else {
             text
@@ -223,13 +223,21 @@ struct GrammarLinks: View {
                     ForEach(compares) { c in
                         LinkChip(title: "≈ " + (c.meanings.first.map { model.prefs.native($0) } ?? model.prefs.primary(c.cyr))) { router.go(.detail(c.key)) }
                     }
-                    ForEach(links, id: \.self) { id in
-                        LinkChip(title: "§ " + (model.repo.topic(id)?.title ?? id)) { router.go(.topic(id)) }
-                    }
+                    ForEach(links, id: \.self) { id in TopicLink(id: id) }
                 }
             }
             .padding(.top, 10)
         }
+    }
+}
+
+// A link to a topic of the grammar reference; its callers offer only the topics the reference has.
+struct TopicLink: View {
+    @EnvironmentObject var model: AppModel
+    @EnvironmentObject var router: Router
+    let id: String
+    var body: some View {
+        LinkChip(title: "§ " + model.repo.topic(id)!.title) { router.go(.topic(id)) }
     }
 }
 
