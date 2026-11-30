@@ -1396,10 +1396,13 @@ const longActions = {
 // Long press: a timer started on touch, cancelled when the finger moves or lifts.
 let pressTimer = 0;
 let longFired = false;
+// The selection as a press found it: a click that ends with another one selected text.
+let selectedAtPress = "";
 
 root.addEventListener("pointerdown", ev => {
     // Some browsers send no click after a long press, so the flag must not outlive the gesture.
     longFired = false;
+    selectedAtPress = getSelection().toString();
     // A letter button must not take the focus from the search field and close the keyboard.
     if (ev.target.closest(".letter")) ev.preventDefault();
     const el = ev.target.closest("[data-long]");
@@ -1429,6 +1432,11 @@ root.addEventListener("click", ev => {
     }
     const el = ev.target.closest("[data-act]");
     if (!el) return;
+    // The end of a selection made on a button's text, by a drag or a double click, is no tap on
+    // the button. A click from the keyboard (detail 0) always is.
+    const sel = getSelection();
+    if (ev.detail > 0 && !sel.isCollapsed && el.contains(sel.anchorNode) &&
+        (ev.detail > 1 || sel.toString() !== selectedAtPress)) return;
     actions[el.dataset.act]?.(el.dataset.arg);
 });
 

@@ -384,6 +384,8 @@ input { font: inherit; color: var(--text); }
 .gap { height: 14px; }
 
 .examples { display: flex; flex-direction: column; gap: 14px; }
+/* A card's text can be selected and copied, also where a tap speaks it or opens a word. */
+.card-body :is(.headword, .example, .rel, .item, .wchip) { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
 .example { display: flex; flex-direction: column; border-left: 3px solid var(--hl); padding-left: 12px; border-radius: 2px; }
 .example.plain { border: 0; padding: 0; }
 .sr-text { font: 17px/24px var(--serif); color: var(--text); }
