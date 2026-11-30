@@ -364,7 +364,10 @@ test("a verb links its aspect from the grammar line and no longer the present te
 
 test("search offers the Serbian letters only for the Serbian decks", async () => {
     await withEnglish(async () => {
-        assert.equal(Decks.searchLetters().join(""), "ђјљњћџčćđšž");
+        assert.deepEqual(Decks.searchLetters().map(([a, l]) => [a, l.join("")]), [["ћирилица", "ђјљњћџ"], ["latinica", "čćđšž"]]);
+        S.setPref("latinFirst", true);
+        assert.deepEqual(Decks.searchLetters().map(([a]) => a), ["latinica", "ћирилица"]);
+        S.setPref("latinFirst", false);
         await R.switchDeck("ru-sr");
         assert.deepEqual(Decks.searchLetters(), []);
     });

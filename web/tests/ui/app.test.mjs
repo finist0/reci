@@ -130,8 +130,8 @@ test("search offers the Serbian letters a keyboard lacks, typed where the cursor
     const page = await app(t);
     await page.tap('[data-act="search"]');
     await page.waitFor("document.activeElement?.dataset?.input === 'search'");
-    const letters = await page.eval("[...document.querySelectorAll('.letter')].map(e => e.textContent).join('')");
-    assert.equal(letters, "ђјљњћџčćđšž");
+    const rows = await page.eval("[...document.querySelectorAll('.letters')].map(r => r.querySelector('.alphabet').textContent + ':' + [...r.querySelectorAll('.letter')].map(e => e.textContent).join(''))");
+    assert.deepEqual(rows, ["ћирилица:ђјљњћџ", "latinica:čćđšž"]);
     await page.type("куа");
     await page.eval("document.querySelector('[data-input=search]').setSelectionRange(2, 2)");
     await page.tap('[data-act="letter"][data-arg="ћ"]');

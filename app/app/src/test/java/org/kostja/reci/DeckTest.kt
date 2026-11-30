@@ -398,7 +398,10 @@ class DeckTest {
 
     @Test
     fun searchOffersTheSerbianLettersOnlyForTheSerbianDecks() = withEnglish {
-        assertEquals("ђјљњћџčćđšž", Decks.searchLetters.joinToString(""))
+        assertEquals(listOf("ћирилица" to "ђјљњћџ", "latinica" to "čćđšž"), Decks.searchLetters.map { it.first to it.second.joinToString("") })
+        Prefs.latinFirst = true
+        assertEquals(listOf("latinica", "ћирилица"), Decks.searchLetters.map { it.first })
+        Prefs.latinFirst = false
         switchTo("ru-sr")
         assertTrue(Decks.searchLetters.isEmpty())
     }

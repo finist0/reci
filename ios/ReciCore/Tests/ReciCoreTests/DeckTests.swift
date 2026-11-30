@@ -522,10 +522,11 @@ final class DeckTests: XCTestCase {
     }
 
     func testSearchOffersTheSerbianLettersOnlyForSerbianDecks() {
-        XCTAssertEqual(Decks.deck("sr-ru").searchLetters.joined(), "ђјљњћџčćđšž")
-        XCTAssertEqual(Decks.deck("sr-en").searchLetters.joined(), "ђјљњћџčćđšž")
-        XCTAssertTrue(Decks.deck("ru-sr").searchLetters.isEmpty)
-        XCTAssertTrue(Decks.deck("ru-en").searchLetters.isEmpty)
+        let rows = { (id: String, latin: Bool) in Decks.deck(id).searchLetters(latinFirst: latin).map { "\($0.alphabet):\($0.letters.joined())" } }
+        XCTAssertEqual(rows("sr-ru", false), ["ћирилица:ђјљњћџ", "latinica:čćđšž"])
+        XCTAssertEqual(rows("sr-en", true), ["latinica:čćđšž", "ћирилица:ђјљњћџ"])
+        XCTAssertTrue(rows("ru-sr", false).isEmpty)
+        XCTAssertTrue(rows("ru-en", true).isEmpty)
     }
 
     func testEnglishTranslationsAreFoundInLatinLettersAsSerbianLatinIs() throws {
