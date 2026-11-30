@@ -148,6 +148,19 @@ test("search offers the Serbian letters a keyboard lacks, typed where the cursor
     assert.equal(await page.eval("document.querySelectorAll('.letter').length"), 0);
 });
 
+test("on a narrow phone the letter rows scroll, not the page", async t => {
+    const page = await app(t);
+    await page.send("Emulation.setDeviceMetricsOverride", { width: 320, height: 640, deviceScaleFactor: 2, mobile: true });
+    await page.tap('[data-act="search"]');
+    await page.waitFor("document.activeElement?.dataset?.input === 'search'");
+    const row = "document.querySelector('.letters')";
+    assert.ok(await page.eval(`${row}.scrollWidth > ${row}.clientWidth`), "the Cyrillic row is wider than the phone");
+    assert.ok(await page.eval("document.documentElement.scrollWidth <= innerWidth"), "the page does not scroll sideways");
+    await page.tap('[data-act="letter"][data-arg="џ"]');
+    assert.ok(await page.eval(`${row}.scrollLeft > 0`), "the row scrolled to its last letter");
+    assert.equal(await page.eval("document.querySelector('[data-input=search]').value"), "џ");
+});
+
 test("with full accentuation a tap on the word explains the marks", async t => {
     const page = await app(t);
     assert.equal(await page.eval("document.querySelector('button.headword')"), null, "no key with the stress place only");
