@@ -739,19 +739,32 @@ function grammarResults(e) {
             ts.map(tp => `<button class="tile" ${act("ref", tp.id)}>${esc(tp.title)}</button>`).join("")).join("");
     }
     const q = norm((e.q ?? "").trim());
-    return R.words.filter(w => w.pos === (e.tab === 1 ? "compare" : "note")).filter(w => !q || norm(w.cyr).includes(q) ||
+    return R.words.filter(w => w.pos === REFERENCE_CARDS[e.tab - 1]).filter(w => !q || norm(w.cyr).includes(q) ||
         D.toLatin(norm(w.cyr)).includes(q) || w.meanings.some(m => norm(m).includes(q)) || w.related.some(r => r.word.includes(q)))
-        .map(w => `<button class="tile" ${act("detail", w.key)}><span>${esc(w.pos === "compare" ? (native(w.meanings[0] ?? "") || primary(w.cyr)) : native(w.cyr))}</span>${dot(R.progress(w).state)}</button>`).join("");
+        .map(w => `<button class="tile" ${act("detail", w.key)}><span>${tileText(w)}</span>${dot(R.progress(w).state)}</button>`).join("");
+}
+
+// Comparisons, notes and phrases are cards in the dictionary; the reference lists them for
+// browsing, a tab each after the grammar.
+const REFERENCE_CARDS = ["compare", "note", "phrase"];
+
+function tileText(w) {
+    if (w.pos === "compare") return esc(native(w.meanings[0] ?? "") || primary(w.cyr));
+    if (w.pos === "phrase") return `${esc(primary(w.cyr))}<span class="tile-sub">${esc(native(w.meanings[0] ?? ""))}</span>`;
+    return esc(native(w.cyr));
 }
 
 function grammarScreen(e) {
     // A deck without a reference has the comparisons and the notes only.
     const withGrammar = !!Decks.current().grammar;
     e.tab ??= withGrammar ? 0 : 1;
-    const n = pos => R.words.filter(w => w.pos === pos).length;
-    const tabs = [t("Грамматика"), `${t("Похожие")} · ${n("compare")}`, `${t("Заметки")} · ${n("note")}`];
+    const n = REFERENCE_CARDS.map(pos => R.words.filter(w => w.pos === pos).length);
+    const names = [t("Похожие"), t("Заметки"), t("Выражения")];
+    // The Russian decks have no phrases: no empty tab for them.
+    const tabs = [withGrammar ? chip(t("Грамматика"), e.tab === 0, "tab", 0) : "",
+        ...names.map((name, i) => (n[i] ? chip(`${name} · ${n[i]}`, e.tab === i + 1, "tab", i + 1) : ""))];
     return `<div class="screen-col">${header(t("Справочник"))}
-        <div class="flow tabs">${tabs.map((name, i) => (i || withGrammar ? chip(name, e.tab === i, "tab", i) : "")).join("")}</div>
+        <div class="flow tabs">${tabs.join("")}</div>
         ${e.tab ? `<label class="field inset">${icon("search")}<input data-input="grammar" type="search" autocomplete="off" placeholder="${t("найти по слову или названию")}" value="${esc(e.q ?? "")}"></label>` : ""}
         <div class="scroll tiles" data-scroll="grammar-${e.tab}" data-results>${grammarResults(e)}</div>
     </div>`;

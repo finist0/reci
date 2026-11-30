@@ -543,6 +543,7 @@ input { font: inherit; color: var(--text); }
 
 .tiles { padding: 4px 14px 20px; display: flex; flex-direction: column; gap: 6px; }
 .tiles .group { padding-left: 12px; padding-right: 12px; }
+.tile-sub { display: block; margin-top: 2px; color: var(--secondary); font-size: 14px; }
 
 .tile {
     display: flex;
