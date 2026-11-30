@@ -146,9 +146,14 @@ object Decks {
             }
         )
     // Serbian letters that neither a Russian nor a Latin keyboard has, offered under the search
-    // field: Cyrillic first, then Latin.
-    val searchLetters: List<String>
-        get() = if (current.target == "sr") SERBIAN_LETTERS else emptyList()
+    // field a row per alphabet, named in itself: ј and j look alike. The script the user reads
+    // first comes first.
+    val searchLetters: List<Pair<String, List<String>>>
+        get() = when {
+            current.target != "sr" -> emptyList()
+            Prefs.latinFirst -> listOf(LATIN_LETTERS, CYRILLIC_LETTERS)
+            else -> listOf(CYRILLIC_LETTERS, LATIN_LETTERS)
+        }
 
     val wordHint: String
         get() = when (current.target) {
@@ -240,4 +245,5 @@ fun plural(n: Int, one: String, few: String, many: String): String {
     )
 }
 
-private val SERBIAN_LETTERS = listOf("ђ", "ј", "љ", "њ", "ћ", "џ", "č", "ć", "đ", "š", "ž")
+private val CYRILLIC_LETTERS = "ћирилица" to listOf("ђ", "ј", "љ", "њ", "ћ", "џ")
+private val LATIN_LETTERS = "latinica" to listOf("č", "ć", "đ", "š", "ž")

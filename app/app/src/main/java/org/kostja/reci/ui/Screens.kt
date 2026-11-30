@@ -373,25 +373,33 @@ fun SearchScreen(open: (String) -> Unit, back: () -> Unit) {
             SelectChip(t("Перевод"), byMeaning) { byMeaning = true }
         }
         if (!byMeaning && Decks.searchLetters.isNotEmpty()) {
-            Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                for (letter in Decks.searchLetters) {
-                    Box(
-                        Modifier
-                            .size(40.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(p.card)
-                            .clickable {
-                                val sel = query.selection
-                                query = TextFieldValue(query.text.replaceRange(sel.min, sel.max, letter), TextRange(sel.min + letter.length))
-                                focus.requestFocus()
-                            }
-                            .testTag("letter:$letter"),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(letter, fontSize = 18.sp, color = p.text)
+            for ((alphabet, letters) in Decks.searchLetters) {
+                Row(
+                    Modifier.padding(horizontal = 14.dp, vertical = 3.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(alphabet, fontSize = 12.sp, color = p.secondary, modifier = Modifier.width(64.dp))
+                    for (letter in letters) {
+                        Box(
+                            Modifier
+                                .size(40.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(p.card)
+                                .clickable {
+                                    val sel = query.selection
+                                    query = TextFieldValue(query.text.replaceRange(sel.min, sel.max, letter), TextRange(sel.min + letter.length))
+                                    focus.requestFocus()
+                                }
+                                .testTag("letter:$letter"),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(letter, fontSize = 18.sp, color = p.text)
+                        }
                     }
                 }
             }
+            Spacer(Modifier.height(5.dp))
         }
         LazyColumn(Modifier.weight(1f), state = rememberLazyListState()) {
             items(results, key = { it.key }) { w ->
