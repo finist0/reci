@@ -131,7 +131,7 @@ fun GrammarIndexScreen(open: (String) -> Unit, openCard: (String) -> Unit, back:
         ) {
             listOf(t("Грамматика"), t("Похожие"), t("Заметки"), t("Выражения")).forEachIndexed { i, name ->
                 // The Russian decks have no phrases: no empty tab for them.
-                if (if (i == 0) withGrammar else counts[i] > 0) {
+                if (if (i == 0) withGrammar else i < 3 || counts[i] > 0) {
                     SelectChip(if (i == 0) name else "$name · ${counts[i]}", tab == i) { tab = i; query = "" }
                 }
             }

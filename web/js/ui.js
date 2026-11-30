@@ -763,7 +763,7 @@ function grammarScreen(e) {
     const names = [t("Похожие"), t("Заметки"), t("Выражения")];
     // The Russian decks have no phrases: no empty tab for them.
     const tabs = [withGrammar ? chip(t("Грамматика"), e.tab === 0, "tab", 0) : "",
-        ...names.map((name, i) => (n[i] ? chip(`${name} · ${n[i]}`, e.tab === i + 1, "tab", i + 1) : ""))];
+        ...names.map((name, i) => (i < 2 || n[i] ? chip(`${name} · ${n[i]}`, e.tab === i + 1, "tab", i + 1) : ""))];
     return `<div class="screen-col">${header(t("Справочник"))}
         <div class="flow tabs">${tabs.join("")}</div>
         ${e.tab ? `<label class="field inset">${icon("search")}<input data-input="grammar" type="search" autocomplete="off" placeholder="${t("найти по слову или названию")}" value="${esc(e.q ?? "")}"></label>` : ""}
