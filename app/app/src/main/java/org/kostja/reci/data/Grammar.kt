@@ -116,6 +116,11 @@ object Grammar {
         )
     }
 
+    // The topic shown on the grammar line itself, next to the part of speech: the aspect of a verb
+    // is a word away from "сов." and "несов.", and the card is a line shorter without a row of
+    // links for it.
+    fun inlineLinkFor(w: Word): String? = if (w.pos == "verb" && w.key != "бити") "aspect".takeIf { topic(it) != null } else null
+
     // Topics worth opening from a word card, most specific first.
     fun linksFor(w: Word): List<String> = when (w.pos) {
         "noun" -> listOf(
@@ -128,7 +133,7 @@ object Grammar {
             },
             "prepositions",
         )
-        "verb" -> if (w.key == "бити") listOf("biti", "perfect") else listOf("present", "aspect")
+        "verb" -> if (w.key == "бити") listOf("biti", "perfect") else emptyList()
         "prep" -> listOf("prepositions", "cases")
         "pron" -> listOf("pronouns", "clitics")
         "adj" -> listOf("adjectives", "comparison")

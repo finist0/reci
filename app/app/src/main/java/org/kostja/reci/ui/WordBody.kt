@@ -118,7 +118,7 @@ fun WordBody(
             }
             Spacer(Modifier.width(12.dp))
             Column {
-                Grammar(w)
+                Grammar(w, onGrammar)
                 if (w.forms.isNotBlank()) {
                     Text(Prefs.primary(w.forms), fontSize = 14.sp, color = p.secondary, modifier = Modifier.padding(top = 2.dp))
                 }
@@ -172,36 +172,64 @@ private fun Meaning(n: Int, text: String) {
 }
 
 @Composable
-private fun Grammar(w: Word) {
+private fun Grammar(w: Word, onGrammar: ((String) -> Unit)?) {
     val p = LocalPalette.current
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(Labels.pos(w.pos), fontSize = 14.sp, color = p.secondary)
-        if (w.gram.isBlank()) return@Row
-        Spacer(Modifier.width(8.dp))
-        // The gender in Russian is a hint for those who read Russian translations only.
-        if (w.ruGram.isBlank() || Decks.current.native != "ru") {
-            Text(
-                Prefs.native(w.gram),
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = if (w.pos == "noun") p.word else p.secondary,
-            )
-        } else {
-            val strong = w.ruNoun.isNotBlank()
-            Text(
-                buildAnnotatedString {
-                    withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(w.gram) }
-                    if (strong) append(t("  ≠ рус. «%s» %s", w.ruNoun, w.ruGram)) else append(t("  · в рус. %s", w.ruGram))
-                },
-                fontSize = 13.sp,
-                color = if (strong) Color.White else MarkDontKnow,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(MarkDontKnow.copy(alpha = if (strong) 1f else 0.12f))
-                    .padding(horizontal = 8.dp, vertical = 2.dp),
-            )
+        GramMark(w)
+        val link = Grammar.inlineLinkFor(w)
+        if (onGrammar != null && link != null) {
+            Spacer(Modifier.width(8.dp))
+            TopicChip(link, onGrammar)
         }
     }
+}
+
+@Composable
+private fun GramMark(w: Word) {
+    val p = LocalPalette.current
+    if (w.gram.isBlank()) return
+    Spacer(Modifier.width(8.dp))
+    // The gender in Russian is a hint for those who read Russian translations only.
+    if (w.ruGram.isBlank() || Decks.current.native != "ru") {
+        Text(
+            Prefs.native(w.gram),
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = if (w.pos == "noun") p.word else p.secondary,
+        )
+    } else {
+        val strong = w.ruNoun.isNotBlank()
+        Text(
+            buildAnnotatedString {
+                withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(w.gram) }
+                if (strong) append(t("  ≠ рус. «%s» %s", w.ruNoun, w.ruGram)) else append(t("  · в рус. %s", w.ruGram))
+            },
+            fontSize = 13.sp,
+            color = if (strong) Color.White else MarkDontKnow,
+            modifier = Modifier
+                .clip(RoundedCornerShape(8.dp))
+                .background(MarkDontKnow.copy(alpha = if (strong) 1f else 0.12f))
+                .padding(horizontal = 8.dp, vertical = 2.dp),
+        )
+    }
+}
+
+// A link to a topic of the grammar reference.
+@Composable
+private fun TopicChip(id: String, onGrammar: (String) -> Unit) {
+    val p = LocalPalette.current
+    val topic = Grammar.topic(id) ?: return
+    Text(
+        "§ " + topic.title,
+        fontSize = 12.sp,
+        color = p.accent,
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .border(1.dp, p.accent.copy(alpha = 0.35f), RoundedCornerShape(50))
+            .clickable { onGrammar(id) }
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+    )
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -228,19 +256,7 @@ private fun GrammarLinks(w: Word, onGrammar: (String) -> Unit) {
                     .padding(horizontal = 10.dp, vertical = 4.dp),
             )
         }
-        for (id in links) {
-            val topic = Grammar.topic(id) ?: continue
-            Text(
-                "§ " + topic.title,
-                fontSize = 12.sp,
-                color = p.accent,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(50))
-                    .border(1.dp, p.accent.copy(alpha = 0.35f), RoundedCornerShape(50))
-                    .clickable { onGrammar(id) }
-                    .padding(horizontal = 10.dp, vertical = 4.dp),
-            )
-        }
+        for (id in links) TopicChip(id, onGrammar)
     }
 }
 
@@ -460,7 +476,7 @@ private fun RecallBody(w: Word, onReveal: () -> Unit) {
             modifier = Modifier.padding(end = 40.dp),
         )
         Spacer(Modifier.height(8.dp))
-        Grammar(w)
+        Grammar(w, null)
         Spacer(Modifier.height(18.dp))
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             w.meanings.forEachIndexed { i, m -> Meaning(i + 1, Prefs.native(m)) }
