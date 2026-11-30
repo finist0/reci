@@ -119,8 +119,21 @@ private struct Field: View {
     var limit = 4000
 
     var body: some View {
+        if lines > 1 {
+            // A message tells how much of the server's limit it has used.
+            VStack(alignment: .trailing, spacing: 4) {
+                field
+                Text("\(text.count) / \(limit)").font(.caption).foregroundStyle(model.palette.faint)
+                    .accessibilityIdentifier("count")
+            }
+        } else {
+            field
+        }
+    }
+
+    private var field: some View {
         let p = model.palette
-        Group {
+        return Group {
             if lines > 1 {
                 TextField(placeholder, text: $text, axis: .vertical).lineLimit(lines...lines + 6)
             } else {
