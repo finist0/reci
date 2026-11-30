@@ -34,9 +34,12 @@ final class LockCardTests: XCTestCase {
     }
 
     func testARecalledWordIsNotGivenAwayByItsTranslation() {
-        let w = Fixtures.words.first { $0.key == "пробудити" }!
-        XCTAssertEqual(w.hiddenMeanings, ["разбудить", "проснуться (…)"])
+        let full = Fixtures.words.first { $0.key == "пробудити" }!
+        XCTAssertEqual(full.hiddenMeanings, ["разбудить", "проснуться (…)"])
         XCTAssertEqual(Fixtures.words.first { $0.key == "мама" }!.hiddenMeanings, ["мама"])
+        // The widget reads the short copy of the deck the app writes for it.
+        let deck = Decks.deck("sr-ru")
+        let w = try! Word.decode(Word.shortDeck([full], deck: deck), deck: deck)[0]
         let r = Repo(store: Fixtures.tempStore(), words: [w])
         r.setCategories(["L\(w.level)"], order: 0)
         var p = r.prefs
@@ -44,6 +47,9 @@ final class LockCardTests: XCTestCase {
         r.prefs = p
         r.step(1)
         XCTAssertEqual(LockCard.of(r).title, "разбудить, проснуться (…)")
+        let mama = Fixtures.words.first { $0.key == "мама" }!
+        let short = String(decoding: try! Word.shortDeck([mama], deck: deck), as: UTF8.self)
+        XCTAssertFalse(short.contains("recall"), short)
     }
 
     func testShowingTheCardNeitherMovesOnNorCounts() {
