@@ -175,6 +175,11 @@ public extension Deck {
         }
     }
 
+    // Serbian letters that neither a Russian nor a Latin keyboard has, offered under the search field.
+    var searchLetters: [String] {
+        target == "sr" ? ["ђ", "ј", "љ", "њ", "ћ", "џ", "č", "ć", "đ", "š", "ž"] : []
+    }
+
     var wordHint: String {
         switch target {
         case "ru": return "слово"
