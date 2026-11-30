@@ -76,6 +76,33 @@ final class ReciUITests: XCTestCase {
         XCTAssertEqual(links.count, 5)
     }
 
+    func testTheTextOfACardCanBeCopiedAndItsLinksStillOpen() {
+        app.buttons["Грамматика"].tap()
+        XCTAssertTrue(app.buttons["tab:2"].waitForExistence(timeout: 5))
+        app.buttons["tab:2"].tap()
+        let field = app.textFields["найти по слову или названию"]
+        field.tap()
+        field.typeText("кошек")
+        let tile = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Как называют кошек'")).firstMatch
+        XCTAssertTrue(tile.waitForExistence(timeout: 3))
+        tile.tap()
+        let title = app.staticTexts["articleTitle"]
+        XCTAssertTrue(title.waitForExistence(timeout: 5))
+        title.press(forDuration: 1.2)
+        // The system's own Copy: a menu item or a button, depending on the iOS version.
+        let systemCopy = app.descendants(matching: .any).matching(NSPredicate(format: "label IN %@", ["Скопировать", "Copy"])).firstMatch
+        XCTAssertTrue(systemCopy.waitForExistence(timeout: 3), "the text cannot be selected")
+        systemCopy.tap()
+        let link = app.buttons.matching(NSPredicate(format: "label CONTAINS ' ›'")).firstMatch
+        link.press(forDuration: 1.2)
+        let copy = app.buttons["copy"]
+        XCTAssertTrue(copy.waitForExistence(timeout: 3))
+        copy.tap()
+        XCTAssertTrue(title.waitForExistence(timeout: 3), "a long press opened the word")
+        link.tap()
+        XCTAssertTrue(app.staticTexts["headword"].waitForExistence(timeout: 5))
+    }
+
     func testAWordsOwnCardDoesNotLinkToItself() {
         app.buttons["Поиск"].tap()
         let field = app.textFields["searchField"]
