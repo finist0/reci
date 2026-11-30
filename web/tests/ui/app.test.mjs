@@ -126,6 +126,22 @@ test("the reference lists the phrases with their meaning", async t => {
     await page.waitFor("/Что такое, кошка язык съела\\?/.test(document.getElementById('app').innerText)");
 });
 
+test("search offers the Serbian letters a keyboard lacks, typed where the cursor is", async t => {
+    const page = await app(t);
+    await page.tap('[data-act="search"]');
+    await page.waitFor("document.activeElement?.dataset?.input === 'search'");
+    const letters = await page.eval("[...document.querySelectorAll('.letter')].map(e => e.textContent).join('')");
+    assert.equal(letters, "ђјљњћџčćđšž");
+    await page.type("куа");
+    await page.eval("document.querySelector('[data-input=search]').setSelectionRange(2, 2)");
+    await page.tap('[data-act="letter"][data-arg="ћ"]');
+    assert.equal(await page.eval("document.querySelector('[data-input=search]').value"), "кућа");
+    assert.equal(await page.eval("document.activeElement?.dataset?.input"), "search");
+    assert.ok((await page.eval("[...document.querySelectorAll('.row-word')].map(e => e.textContent)")).includes("кућа"));
+    await page.tap('[data-act="bymeaning"]', "Перевод");
+    assert.equal(await page.eval("document.querySelectorAll('.letter').length"), 0);
+});
+
 test("grammar tables never break a word", async t => {
     const page = await app(t);
     await page.tap('[data-act="ref"]');

@@ -362,6 +362,14 @@ test("a verb links its aspect from the grammar line and no longer the present te
     assert.equal(R.inlineLinkFor(R.word("кућа")), null);
 });
 
+test("search offers the Serbian letters only for the Serbian decks", async () => {
+    await withEnglish(async () => {
+        assert.equal(Decks.searchLetters().join(""), "ђјљњћџčćđšž");
+        await R.switchDeck("ru-sr");
+        assert.deepEqual(Decks.searchLetters(), []);
+    });
+});
+
 test("a deck without a reference links to no topic", async () => {
     await withEnglish(async () => {
         assert.ok(R.linksFor(R.word("кућа")).length > 0);
