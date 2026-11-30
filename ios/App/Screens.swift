@@ -198,21 +198,22 @@ struct SearchScreen: View {
                 Text(t("Перевод")).tag(true)
             }
             .pickerStyle(.segmented).padding(14)
-            if !byMeaning && !model.deck.searchLetters.isEmpty {
+            if !byMeaning {
                 // SwiftUI gives no cursor position, so a letter goes at the end, where the typing is.
-                ScrollView(.horizontal, showsIndicators: false) {
+                ForEach(model.deck.searchLetters(latinFirst: model.prefs.latinFirst), id: \.alphabet) { row in
                     HStack(spacing: 6) {
-                        ForEach(model.deck.searchLetters, id: \.self) { letter in
+                        Text(row.alphabet).font(.ui(12)).foregroundStyle(p.secondary).frame(width: 64, alignment: .leading)
+                        ForEach(row.letters, id: \.self) { letter in
                             Button { q += letter; focused = true } label: {
                                 Text(letter).font(.ui(18)).foregroundStyle(p.text).frame(width: 40, height: 40)
                                     .background(RoundedRectangle(cornerRadius: 10).fill(p.card))
                             }
                             .accessibilityIdentifier("letter:\(letter)")
                         }
+                        Spacer()
                     }
-                    .padding(.horizontal, 14)
+                    .padding(.horizontal, 14).padding(.bottom, 6)
                 }
-                .padding(.bottom, 8)
             }
             List(results(), id: \.key) { w in
                 Button { router.go(.detail(w.key)) } label: {

@@ -175,9 +175,14 @@ public extension Deck {
         }
     }
 
-    // Serbian letters that neither a Russian nor a Latin keyboard has, offered under the search field.
-    var searchLetters: [String] {
-        target == "sr" ? ["ђ", "ј", "љ", "њ", "ћ", "џ", "č", "ć", "đ", "š", "ž"] : []
+    // Serbian letters that neither a Russian nor a Latin keyboard has, offered under the search field
+    // a row per alphabet, named in itself: ј and j look alike. The script the user reads first
+    // comes first (Deck.kt).
+    func searchLetters(latinFirst: Bool) -> [(alphabet: String, letters: [String])] {
+        guard target == "sr" else { return [] }
+        let cyrillic = (alphabet: "ћирилица", letters: ["ђ", "ј", "љ", "њ", "ћ", "џ"])
+        let latin = (alphabet: "latinica", letters: ["č", "ć", "đ", "š", "ž"])
+        return latinFirst ? [latin, cyrillic] : [cyrillic, latin]
     }
 
     var wordHint: String {
