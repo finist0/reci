@@ -1,6 +1,7 @@
 package org.kostja.reci
 
 import android.content.Context
+import android.content.Intent
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.assert
@@ -32,6 +33,7 @@ import org.kostja.reci.data.Decks
 import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
 import org.kostja.reci.data.State
+import org.kostja.reci.lock.LockActivity
 import org.kostja.reci.ui.MainActivity
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -177,6 +179,19 @@ class CardScreenTest {
         compose.onNodeWithText("Подробнее в справочнике").performClick()
         compose.waitForIdle()
         compose.onNodeWithText("Алфавит и произношение").assertIsDisplayed()
+    }
+
+    @Test
+    fun theLockScreenCardDoesNotExplainTheMarks() {
+        Prefs.accentMode = 0
+        activity.close()
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        val lock = ActivityScenario.launch<LockActivity>(Intent(ctx, LockActivity::class.java))
+        compose.waitUntil(10_000) { Repo.current() != null }
+        compose.onNodeWithText(Prefs.headword(Repo.current()!!)).performClick()
+        compose.waitForIdle()
+        compose.onAllNodesWithText("Знаки ударения").assertCountEquals(0)
+        lock.close()
     }
 
     @Test
