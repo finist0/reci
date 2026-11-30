@@ -720,7 +720,8 @@ function searchScreen(e) {
                 spellcheck="false" placeholder="${esc(e.byMeaning ? Decks.meaningHint() : Decks.wordHint())}" value="${esc(e.q ?? "")}" autofocus></label>
         </div>
         <div class="flow tabs">${chip(Decks.wordChip(), !e.byMeaning, "bymeaning", "0")}${chip(t("Перевод"), !!e.byMeaning, "bymeaning", "1")}</div>
-        ${e.byMeaning || !Decks.searchLetters().length ? "" : `<div class="letters">${Decks.searchLetters().map(l => `<button class="letter" ${act("letter", l)}>${l}</button>`).join("")}</div>`}
+        ${e.byMeaning ? "" : Decks.searchLetters().map(([alphabet, letters]) => `<div class="letters"><span class="alphabet">${alphabet}</span>${
+            letters.map(l => `<button class="letter" ${act("letter", l)}>${l}</button>`).join("")}</div>`).join("")}
         <div class="scroll list" data-scroll="search" data-results>${searchResults(e)}</div>
     </div>`;
 }
