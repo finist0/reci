@@ -29,6 +29,38 @@ final class ReciUITests: XCTestCase {
 
     private var headword: String { app.staticTexts["headword"].label }
 
+    func testAWordsOwnCardDoesNotLinkToItself() {
+        app.buttons["Поиск"].tap()
+        let field = app.textFields["searchField"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText("нарочито")
+        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'нар'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 3))
+        row.tap()
+        // Its synonyms list the word itself: that chip only says it, with no arrow.
+        let chip = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'нар' AND label CONTAINS ' ›'"))
+        XCTAssertTrue(app.staticTexts["headword"].waitForExistence(timeout: 5))
+        XCTAssertEqual(chip.count, 0)
+    }
+
+    func testWordsWithACardReadAsLinksTheOthersAsSounds() {
+        app.buttons["Грамматика"].tap()
+        let notes = app.segmentedControls.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Заметки'")).firstMatch
+        XCTAssertTrue(notes.waitForExistence(timeout: 5))
+        notes.tap()
+        let field = app.textFields["найти по слову или названию"]
+        field.tap()
+        field.typeText("кошек")
+        let tile = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Как называют кошек'")).firstMatch
+        XCTAssertTrue(tile.waitForExistence(timeout: 3))
+        tile.tap()
+        // Seven words: five with a card of their own, two only to hear.
+        let links = app.buttons.matching(NSPredicate(format: "label CONTAINS ' ›'"))
+        XCTAssertTrue(links.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertEqual(links.count, 5)
+    }
+
     private func openSettings() {
         app.buttons["Настройки"].tap()
         XCTAssertTrue(app.staticTexts["Настройки"].waitForExistence(timeout: 5))

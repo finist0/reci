@@ -195,6 +195,33 @@ class CardScreenTest {
     }
 
     @Test
+    fun wordsWithACardReadAsLinksTheOthersAsSounds() {
+        activity.close()
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        activity = ActivityScenario.launch(Intent(ctx, MainActivity::class.java).putExtra(MainActivity.EXTRA_ROUTE, "grammar:w:note:macka-mace"))
+        compose.waitForIdle()
+        // Seven words: five with a card of their own, two only to hear.
+        compose.onAllNodesWithText(" ›", substring = true).assertCountEquals(5)
+        compose.onAllNodesWithText("ма́чићи ›", substring = true).assertCountEquals(0)
+        // A screen reader hears the speaker's action at the two words without a card.
+        compose.onAllNodesWithText("Произнести", substring = true).assertCountEquals(2)
+        compose.onNodeWithText("ма́чка ›", substring = true).performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("ма́чка").assertIsDisplayed()
+    }
+
+    @Test
+    fun aWordsOwnCardDoesNotLinkToItself() {
+        compose.onNodeWithContentDescription("Поиск").performClick()
+        compose.onNode(hasSetTextAction()).performTextInput("нарочито")
+        compose.onAllNodesWithText("нарочито")[1].performClick()
+        compose.waitForIdle()
+        val self = Prefs.linked("нарочито")
+        compose.onAllNodesWithText("$self ›", substring = true).assertCountEquals(0)
+        compose.onNodeWithText("$self Произнести", substring = true).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
     fun articleCardsAskWhetherToShowThemAgain() {
         repeat(6) {
             if (!Repo.isArticle(Repo.current()!!)) {

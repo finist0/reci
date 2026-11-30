@@ -156,6 +156,61 @@ test("with full accentuation a tap on the word explains the marks", async t => {
     await page.waitFor("!document.querySelector('.legend') && /Алфавит и произношение/.test(document.getElementById('app').innerText)");
 });
 
+test("words with a card of their own read as links, the others as sounds", async t => {
+    const page = await app(t);
+    await page.tap('[data-act="ref"]');
+    await page.tap('[data-act="tab"]', "Заметки");
+    await page.tap('[data-input="grammar"]');
+    await page.type("кошек");
+    await page.tap(".tile", "Как называют кошек");
+    await page.waitFor("document.querySelector('.related')");
+    const rows = await page.eval(`[...document.querySelectorAll('.related .rel')].map(r => {
+        const b = r.querySelector('b');
+        return [b.textContent.normalize('NFD').replace(/\\p{M}/gu, '').trim(), b.classList.contains('linkword'), !!r.querySelector('.say-icon'), getComputedStyle(b).color];
+    })`);
+    const cat = rows.find(r => r[0].startsWith("мачка")), kittens = rows.find(r => r[0].startsWith("мачићи"));
+    assert.deepEqual(cat.slice(0, 3), ["мачка ›", true, false]);
+    assert.deepEqual(kittens.slice(0, 3), ["мачићи", false, true]);
+    assert.notEqual(cat[3], kittens[3], "a link has the link colour");
+    await page.tap(".rel .linkword");
+    await page.waitFor("!document.querySelector('.article-title') && !!document.querySelector('.headword')");
+});
+
+test("a comparison keeps the speaker on the line of its word", async t => {
+    const page = await app(t);
+    await page.tap('[data-act="ref"]');
+    await page.tap('[data-act="tab"]', "Похожие");
+    await page.waitFor("document.querySelector('.tile')");
+    // The first comparison with a word that has no card of its own.
+    const found = await page.eval(`(async () => {
+        for (let i = 0; i < document.querySelectorAll('.tile').length; i++) {
+            document.querySelectorAll('.tile')[i].click();
+            await new Promise(r => setTimeout(r, 150));
+            if (document.querySelector('.item .say-icon')) return true;
+            history.back();
+            await new Promise(r => setTimeout(r, 150));
+        }
+        return false;
+    })()`);
+    assert.ok(found, "no comparison lists a word without a card");
+    const [word, speaker] = await page.eval(`(() => {
+        const icon = document.querySelector('.item .say-icon');
+        return [icon.closest('b').getBoundingClientRect(), icon.getBoundingClientRect()].map(r => ({ top: r.top, bottom: r.bottom }));
+    })()`);
+    assert.ok(speaker.top >= word.top && speaker.bottom <= word.bottom + 1, JSON.stringify({ word, speaker }));
+});
+
+test("a word's own card does not link to itself", async t => {
+    const page = await app(t);
+    await page.tap('[data-act="search"]');
+    await page.type("нарочито");
+    await page.tap(".row-word", "нарочито");
+    await page.waitFor("document.querySelector('.wchip')");
+    const chips = await page.eval(`[...document.querySelectorAll('.wchip')].map(c =>
+        [c.textContent.normalize('NFD').replace(/\\p{M}/gu, '').trim(), !!c.querySelector('.linkword'), !!c.querySelector('.say-icon')])`);
+    assert.deepEqual(chips.find(c => c[0].startsWith("нарочито")), ["нарочито", false, true]);
+});
+
 test("grammar tables never break a word", async t => {
     const page = await app(t);
     await page.tap('[data-act="ref"]');
