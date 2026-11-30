@@ -1,6 +1,7 @@
 package org.kostja.reci.ui
 
 import android.app.Activity
+import android.content.pm.ActivityInfo
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -152,5 +153,17 @@ private fun Adaptive(p: Palette, content: @Composable () -> Unit) {
         Box(Modifier.fillMaxSize().background(p.bg), contentAlignment = Alignment.TopCenter) {
             Box(Modifier.widthIn(max = 680.dp).fillMaxSize()) { content() }
         }
+    }
+}
+
+// The manifest keeps both activities upright, so a phone starts in portrait with no relaunch. A
+// tablet has room for a card either way and gets its freedom back here. The request outlives a
+// relaunch, so a phone sets portrait again: a folding phone opened up turns, folded again it
+// does not.
+fun Activity.uprightOnPhonesOnly() {
+    requestedOrientation = if (resources.configuration.smallestScreenWidthDp < 600) {
+        ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+    } else {
+        ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
     }
 }

@@ -24,6 +24,7 @@ import org.kostja.reci.ui.CardScreen
 import org.kostja.reci.ui.MainActivity
 import org.kostja.reci.ui.ReciTheme
 import org.kostja.reci.ui.sendStats
+import org.kostja.reci.ui.uprightOnPhonesOnly
 
 class LockActivity : ComponentActivity() {
     private var spokenKey: String? = null
@@ -33,6 +34,7 @@ class LockActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        uprightOnPhonesOnly()
         enableEdgeToEdge()
         if (Prefs.autoSpeak) Speaker.connect()
         if (Build.VERSION.SDK_INT >= 31) {

@@ -97,6 +97,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        uprightOnPhonesOnly()
         enableEdgeToEdge()
         // The activity label is the short one for the launcher; recents get the full name.
         @Suppress("DEPRECATION")
