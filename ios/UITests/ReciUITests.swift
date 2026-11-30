@@ -302,6 +302,21 @@ final class FeedbackUITests: XCTestCase {
         XCTAssertEqual(app.staticTexts["count"].label, "16 / 2000")
     }
 
+    func testTheReferenceListsThePhrasesWithTheirMeaning() {
+        launch()
+        app.buttons["Грамматика"].tap()
+        let tab = app.segmentedControls.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Выражения · '")).firstMatch
+        XCTAssertTrue(tab.waitForExistence(timeout: 5))
+        tab.tap()
+        let field = app.textFields["найти по слову или названию"]
+        field.tap()
+        field.typeText("мачка ти")
+        XCTAssertTrue(app.staticTexts["мачка ти је појела језик"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts["Кошка язык съела? (почему молчишь?)"].exists)
+        app.staticTexts["мачка ти је појела језик"].tap()
+        XCTAssertTrue(app.staticTexts["Что такое, кошка язык съела?"].waitForExistence(timeout: 5))
+    }
+
     func testAMistypedEmailIsCaughtBeforeSending() {
         launch()
         report(problem: "translation")
