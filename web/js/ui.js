@@ -12,13 +12,13 @@ import * as W from "./whatsnew.js";
 
 const esc = D.esc;
 
-// name, bg, card, accent, word, highlight, dark: the palettes of ui/Theme.kt.
+// name, bg, card, accent, word, highlight, dark, link: the palettes of ui/Theme.kt.
 const palettes = [
-    ["Кајмак", "#F5EFE6", "#FFFCF7", "#C2502D", "#2B2D42", "#F6DDD2", false],
-    ["Дунав", "#EAF1F2", "#FFFFFF", "#1F7A8C", "#103B52", "#D3E9EE", false],
-    ["Липа", "#EEF2E6", "#FFFFFB", "#4F7F34", "#263D1A", "#DCE9CF", false],
+    ["Кајмак", "#F5EFE6", "#FFFCF7", "#C2502D", "#2B2D42", "#F6DDD2", false, "#A54426"],
+    ["Дунав", "#EAF1F2", "#FFFFFF", "#1F7A8C", "#103B52", "#D3E9EE", false, "#1B6B7B"],
+    ["Липа", "#EEF2E6", "#FFFFFB", "#4F7F34", "#263D1A", "#DCE9CF", false, "#446D2D"],
     ["Шљива", "#F3EDF2", "#FFFCFE", "#8A3D6E", "#3E1834", "#EFDCE9", false],
-    ["Сунцокрет", "#FAF4E3", "#FFFDF6", "#B87A00", "#4A3400", "#F6E6B8", false],
+    ["Сунцокрет", "#FAF4E3", "#FFFDF6", "#B87A00", "#4A3400", "#F6E6B8", false, "#8A5C00"],
     ["Ноћ", "#14161B", "#1D2027", "#E59A55", "#F3E7D9", "#3A2C20", true],
     ["Мастило", "#0E1626", "#172238", "#6CB4D4", "#E2EEF7", "#1E3A4D", true],
     ["Шума", "#111612", "#1A211B", "#8DC26F", "#E6F0E0", "#26382A", true],
@@ -32,9 +32,9 @@ function known(accent, dark) {
 }
 
 function applyTheme() {
-    const [, bg, card, accent, wordColor, hl, dark] = palettes[prefs.theme] ?? palettes[2];
+    const [, bg, card, accent, wordColor, hl, dark, link = accent] = palettes[prefs.theme] ?? palettes[2];
     const vars = {
-        bg, card, accent, word: wordColor, hl, known: known(accent, dark),
+        bg, card, accent, word: wordColor, hl, link, known: known(accent, dark),
         text: dark ? "#F1EFEC" : "#1E1F24",
         secondary: dark ? "#A3A7AF" : "#6E6A64",
         faint: dark ? "#6F737B" : "#A8A29A",
