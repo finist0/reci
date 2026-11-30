@@ -376,6 +376,17 @@ class DeckTest {
     }
 
     @Test
+    fun aVerbLinksItsAspectFromTheGrammarLineAndNoLongerThePresentTense() {
+        val verb = Repo.word("погинути")!!
+        assertEquals("aspect", Grammar.inlineLinkFor(verb))
+        assertTrue(Grammar.linksFor(verb).isEmpty())
+        val biti = Repo.word("бити")!!
+        assertEquals(null, Grammar.inlineLinkFor(biti))
+        assertEquals(listOf("biti", "perfect"), Grammar.linksFor(biti))
+        assertEquals(null, Grammar.inlineLinkFor(Repo.word("кућа")!!))
+    }
+
+    @Test
     fun aDeckWithoutGrammarLinksToNoTopicAndHidesTheRussianGender() = withEnglish {
         val kuca = Repo.word("кућа")!!
         assertTrue(Grammar.linksFor(kuca).isNotEmpty())
