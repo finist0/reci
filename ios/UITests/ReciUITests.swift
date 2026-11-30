@@ -317,6 +317,21 @@ final class FeedbackUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Что такое, кошка язык съела?"].waitForExistence(timeout: 5))
     }
 
+    func testSearchOffersTheSerbianLettersAKeyboardLacks() {
+        launch()
+        app.buttons["Поиск"].tap()
+        let field = app.textFields["searchField"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText("ку")
+        app.buttons["letter:ћ"].tap()
+        field.typeText("а")
+        XCTAssertEqual(field.value as? String, "кућа")
+        XCTAssertTrue(app.staticTexts["кућа"].waitForExistence(timeout: 3))
+        app.segmentedControls.buttons["Перевод"].tap()
+        XCTAssertFalse(app.buttons["letter:ћ"].exists)
+    }
+
     func testAMistypedEmailIsCaughtBeforeSending() {
         launch()
         report(problem: "translation")

@@ -504,6 +504,13 @@ final class DeckTests: XCTestCase {
         XCTAssertNil(Repo(store: Fixtures.tempStore(), words: Fixtures.words).inlineLinkFor(try word("погинути")), "no reference, no link")
     }
 
+    func testSearchOffersTheSerbianLettersOnlyForSerbianDecks() {
+        XCTAssertEqual(Decks.deck("sr-ru").searchLetters.joined(), "ђјљњћџčćđšž")
+        XCTAssertEqual(Decks.deck("sr-en").searchLetters.joined(), "ђјљњћџčćđšž")
+        XCTAssertTrue(Decks.deck("ru-sr").searchLetters.isEmpty)
+        XCTAssertTrue(Decks.deck("ru-en").searchLetters.isEmpty)
+    }
+
     func testEnglishTranslationsAreFoundInLatinLettersAsSerbianLatinIs() throws {
         let w = try XCTUnwrap(Word.decode(Data(#"[{"key": "реч", "cyr": "реч", "meanings": ["word", "speech"]}]"#.utf8), deck: srEn).first)
         XCTAssertTrue(Search.matches(w, "speech", byMeaning: true))
