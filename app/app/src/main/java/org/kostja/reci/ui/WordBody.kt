@@ -257,9 +257,9 @@ private fun AccentLegend(onGrammar: (String) -> Unit, onDismiss: () -> Unit) {
 @Composable
 private fun TopicChip(id: String, onGrammar: (String) -> Unit) {
     val p = LocalPalette.current
-    val topic = Grammar.topic(id) ?: return
+    // Both callers offer only the topics the reference has.
     Text(
-        "§ " + topic.title,
+        "§ " + Grammar.topic(id)!!.title,
         fontSize = 12.sp,
         color = p.accent,
         modifier = Modifier
