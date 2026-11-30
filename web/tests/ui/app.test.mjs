@@ -134,6 +134,12 @@ test("search offers the Serbian letters a keyboard lacks, typed where the cursor
     assert.deepEqual(rows, ["ћирилица:ђјљњћџ", "latinica:čćđšž"]);
     await page.type("куа");
     await page.eval("document.querySelector('[data-input=search]').setSelectionRange(2, 2)");
+    // A press on a letter keeps the focus where it is, so a phone keeps its keyboard up.
+    assert.ok(await page.eval(`(() => {
+        const ev = new PointerEvent("pointerdown", { bubbles: true, cancelable: true });
+        document.querySelector('[data-act="letter"]').dispatchEvent(ev);
+        return ev.defaultPrevented;
+    })()`));
     await page.tap('[data-act="letter"][data-arg="ћ"]');
     assert.equal(await page.eval("document.querySelector('[data-input=search]').value"), "кућа");
     assert.equal(await page.eval("document.activeElement?.dataset?.input"), "search");
@@ -153,7 +159,7 @@ test("with full accentuation a tap on the word explains the marks", async t => {
     assert.match(await page.text(), /краткое нисходящее/);
     assert.match(await page.text(), /долгий безударный гласный/);
     await page.tap('[data-act="legendmore"]');
-    await page.waitFor("!document.querySelector('.legend') && /Алфавит и произношение/.test(document.getElementById('app').innerText)");
+    await page.waitFor("!document.querySelector('.legend') && /двумя равноправными алфавитами/.test(document.getElementById('app').innerText)");
 });
 
 test("words with a card of their own read as links, the others as sounds", async t => {
