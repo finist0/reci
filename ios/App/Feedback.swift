@@ -115,7 +115,8 @@ private struct Field: View {
     @Binding var text: String
     var lines = 1
     var email = false
-    // The server takes no longer text; the web and Android forms have the same limits.
+    // The server takes no longer text, counted in UTF-16 units as on the web and Android: an emoji
+    // is two of them.
     var limit = 4000
 
     var body: some View {
@@ -123,7 +124,7 @@ private struct Field: View {
             // A message tells how much of the server's limit it has used.
             VStack(alignment: .trailing, spacing: 4) {
                 field
-                Text("\(text.count) / \(limit)").font(.caption).foregroundStyle(model.palette.faint)
+                Text("\(text.utf16.count) / \(limit)").font(.ui(12)).foregroundStyle(model.palette.faint)
                     .accessibilityIdentifier("count")
             }
         } else {
@@ -148,7 +149,13 @@ private struct Field: View {
             .overlay(RoundedRectangle(cornerRadius: 12).stroke(p.divider))
             .accessibilityIdentifier(email ? "email" : "message")
             .onChange(of: text) { _, now in
-                if now.count > limit { text = String(now.prefix(limit)) }
+                guard now.utf16.count > limit else { return }
+                // Cut at a whole character: half of an emoji would not be text.
+                var units = 0
+                text = String(now.prefix { ch in
+                    units += ch.utf16.count
+                    return units <= limit
+                })
             }
     }
 }
