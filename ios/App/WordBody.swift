@@ -245,8 +245,23 @@ struct LinkChip: View {
     }
 }
 
-// A word in the language learned mentioned on a card: its own card if the dictionary has one,
-// else its sound. acc is the word with stress marks, when the card gives it.
+// A word in the language learned mentioned on a card (see appendWord in WordBody.kt): one with a
+// card of its own reads as a link, in the link colour with a "›", and opens that card; any other
+// only says itself aloud, and a speaker says so. cardOf tells which, for the label and the tap
+// alike; a word's own card is no link from itself. acc is the word with stress marks, when the
+// card gives it.
+@MainActor
+func cardOf(_ model: AppModel, _ word: String, from: String) -> Word? {
+    model.repo.wordByCyr(word).flatMap { $0.key == from ? nil : $0 }
+}
+
+@MainActor
+func wordLabel(_ model: AppModel, _ word: String, acc: String, from: String) -> Text {
+    let text = model.prefs.linked(word, acc: acc, model.repo.wordByCyr(word))
+    if cardOf(model, word, from: from) != nil { return Text(text + " ›").foregroundColor(model.palette.accent) }
+    return Text(text + " ").foregroundColor(model.palette.word) + Text(Image(systemName: "speaker.wave.2")).foregroundColor(model.palette.faint)
+}
+
 struct WordChip: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var router: Router
@@ -254,11 +269,10 @@ struct WordChip: View {
     var acc: String = ""
     var from: String = ""
     var body: some View {
-        let target = model.repo.wordByCyr(word)
         Button {
-            if let target, target.key != from { router.go(.detail(target.key)) } else { model.speech.speak(word) }
+            if let target = cardOf(model, word, from: from) { router.go(.detail(target.key)) } else { model.speech.speak(word) }
         } label: {
-            Text(model.prefs.linked(word, acc: acc, target) + (target != nil ? " ›" : "")).font(.ui(15)).foregroundStyle(model.palette.text)
+            wordLabel(model, word, acc: acc, from: from).font(.ui(15))
                 .multilineTextAlignment(.leading)
                 .padding(.horizontal, 12).padding(.vertical, 6)
                 .background(Capsule().fill(model.palette.panel))
@@ -339,11 +353,10 @@ struct RelatedList: View {
         let p = model.palette
         VStack(alignment: .leading, spacing: 8) {
             ForEach(Array(items.enumerated()), id: \.offset) { _, r in
-                let target = model.repo.wordByCyr(r.word)
                 Button {
-                    if let target, target.key != from { router.go(.detail(target.key)) } else { model.speech.speak(r.word) }
+                    if let target = cardOf(model, r.word, from: from) { router.go(.detail(target.key)) } else { model.speech.speak(r.word) }
                 } label: {
-                    (Text(model.prefs.linked(r.word, acc: r.acc, target) + (target != nil ? " ›" : "")).fontWeight(.semibold).foregroundColor(p.word)
+                    (wordLabel(model, r.word, acc: r.acc, from: from).fontWeight(.semibold)
                         + Text("  —  ").foregroundColor(p.faint) + Text(model.prefs.native(r.tr)).foregroundColor(p.text))
                         .font(.ui(16))
                         .frame(maxWidth: .infinity, alignment: .leading)
