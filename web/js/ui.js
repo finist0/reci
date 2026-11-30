@@ -200,15 +200,22 @@ function marksRow(answered, article) {
 
 // --- Word card body (ui/WordBody.kt) ---
 
-function gramLine(w) {
-    let out = `<span>${esc(D.pos(w.pos))}</span>`;
-    if (!w.gram) return out;
+// The part of speech and its marks; with links, also the topic that belongs on this line.
+function gramLine(w, links = false) {
+    const link = links ? R.inlineLinkFor(w) : null;
+    return `<span>${esc(D.pos(w.pos))}</span>${gramMark(w)}${link ? topicLink(link) : ""}`;
+}
+
+function gramMark(w) {
+    if (!w.gram) return "";
     // The gender in Russian is a hint for those who read Russian translations only.
-    if (!w.ruGram || Decks.current().native !== "ru") return out + `<b class="${w.pos === "noun" ? "noun-gram" : ""}">${esc(native(w.gram))}</b>`;
+    if (!w.ruGram || Decks.current().native !== "ru") return `<b class="${w.pos === "noun" ? "noun-gram" : ""}">${esc(native(w.gram))}</b>`;
     const strong = !!w.ruNoun;
     const rest = strong ? t("  ≠ рус. «%s» %s", w.ruNoun, w.ruGram) : t("  · в рус. %s", w.ruGram);
-    return out + `<span class="gender ${strong ? "strong" : ""}"><b>${esc(native(w.gram))}</b>${esc(rest)}</span>`;
+    return `<span class="gender ${strong ? "strong" : ""}"><b>${esc(native(w.gram))}</b>${esc(rest)}</span>`;
 }
+
+const topicLink = id => `<button class="link" ${act("ref", id)}>§ ${esc(R.topic(id).title)}</button>`;
 
 const meanings = w => `<div class="meanings">${w.meanings.map((m, i) =>
     `<div class="meaning"><span class="num">${i + 1}</span><span>${esc(native(m))}</span></div>`).join("")}</div>`;
@@ -217,8 +224,7 @@ function grammarLinks(w) {
     const compares = R.comparesFor(w), links = R.linksFor(w);
     if (!compares.length && !links.length) return "";
     return `<div class="links">${compares.map(c =>
-        `<button class="link cmp" ${act("ref", c.key)}>≈ ${esc(native(c.meanings[0] ?? "") || primary(c.cyr))}</button>`).join("")}${links.map(id =>
-        `<button class="link" ${act("ref", id)}>§ ${esc(R.topic(id).title)}</button>`).join("")}</div>`;
+        `<button class="link cmp" ${act("ref", c.key)}>≈ ${esc(native(c.meanings[0] ?? "") || primary(c.cyr))}</button>`).join("")}${links.map(topicLink).join("")}</div>`;
 }
 
 const sectionLabel = t => `<div class="label">${esc(t)}</div>`;
@@ -264,7 +270,7 @@ function wordBody(w, { slide = false, covered = slide, hideWord = false } = {}) 
         <div class="headword" style="font-size:${size}">${esc(headword(w))}</div>
         <div class="gramrow">
             <button class="speak" ${act("say", w.cyr)} aria-label="${t("Произнести")}">${icon("volume")}</button>
-            <div><div class="gram">${gramLine(w)}</div>${w.forms ? `<div class="forms">${esc(primary(w.forms))}</div>` : ""}</div>
+            <div><div class="gram">${gramLine(w, true)}</div>${w.forms ? `<div class="forms">${esc(primary(w.forms))}</div>` : ""}</div>
         </div>
         ${grammarLinks(w)}
         <div class="meanings-box">${meanings(w)}${covered ? `<button class="cover" ${act("uncover")}>${t("Показать перевод")}</button>` : ""}</div>

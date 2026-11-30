@@ -91,6 +91,11 @@ export function comparesFor(w) {
     return (compareIndex.get(w.cyr) ?? []).slice(0, 2);
 }
 
+// The topic shown on the grammar line itself, next to the part of speech (see Grammar.kt).
+export function inlineLinkFor(w) {
+    return w.pos === "verb" && w.key !== "бити" && topic("aspect") ? "aspect" : null;
+}
+
 // Topics worth opening from a word card, most specific first.
 export function linksFor(w) {
     let ids = [];
@@ -102,7 +107,7 @@ export function linksFor(w) {
             ids = [own, "prepositions"];
             break;
         }
-        case "verb": ids = w.key === "бити" ? ["biti", "perfect"] : ["present", "aspect"]; break;
+        case "verb": ids = w.key === "бити" ? ["biti", "perfect"] : []; break;
         case "prep": ids = ["prepositions", "cases"]; break;
         case "pron": ids = ["pronouns", "clitics"]; break;
         case "adj": ids = ["adjectives", "comparison"]; break;
