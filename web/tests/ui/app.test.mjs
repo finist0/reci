@@ -114,6 +114,18 @@ test("a verb's aspect is linked from its grammar line, with no row of links unde
     await page.waitFor("/Виды те же, что в русском/.test(document.getElementById('app').innerText)");
 });
 
+test("the reference lists the phrases with their meaning", async t => {
+    const page = await app(t);
+    await page.tap('[data-act="ref"]');
+    await page.tap('[data-act="tab"]', "Выражения");
+    await page.tap('[data-input="grammar"]');
+    await page.type("мачка ти");
+    const tiles = await page.eval("[...document.querySelectorAll('.tile')].map(e => e.innerText)");
+    assert.deepEqual(tiles, ["мачка ти је појела језик\nКошка язык съела? (почему молчишь?)"]);
+    await page.tap(".tile");
+    await page.waitFor("/Что такое, кошка язык съела\\?/.test(document.getElementById('app').innerText)");
+});
+
 test("grammar tables never break a word", async t => {
     const page = await app(t);
     await page.tap('[data-act="ref"]');
