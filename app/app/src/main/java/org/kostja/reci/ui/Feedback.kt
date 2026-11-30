@@ -159,11 +159,12 @@ private fun EmailField(value: String, onChange: (String) -> Unit) {
     )
 }
 
-// The server takes no longer text; the count under the field tells how much is left.
+// The server takes no longer text; the count under the field tells how much of it is used.
 @Composable
 private fun MessageField(value: String, onChange: (String) -> Unit, limit: Int, placeholder: String, minLines: Int, maxLines: Int, tag: String) {
     OutlinedTextField(
-        value, { if (it.length <= limit) onChange(it) },
+        // A longer paste is cut to the limit, as on the web and the iPhone.
+        value, { onChange(it.take(limit)) },
         placeholder = { Text(placeholder) },
         supportingText = {
             Text("${value.length} / $limit", textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth().testTag("$tag-count"))

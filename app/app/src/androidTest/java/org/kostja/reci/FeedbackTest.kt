@@ -304,8 +304,6 @@ class FeedbackTest {
         click("Написать разработчику")
         compose.onNodeWithTag("message-count", useUnmergedTree = true).assertTextEquals("0 / 4000")
         compose.onNodeWithTag("message").performTextInput("x".repeat(4100))
-        compose.onNodeWithTag("message-count", useUnmergedTree = true).assertTextEquals("0 / 4000")
-        compose.onNodeWithTag("message").performTextInput("x".repeat(4000))
         compose.onNodeWithTag("message-count", useUnmergedTree = true).assertTextEquals("4000 / 4000")
     }
 
