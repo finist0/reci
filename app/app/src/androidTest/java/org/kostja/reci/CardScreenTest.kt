@@ -2,6 +2,10 @@ package org.kostja.reci
 
 import android.content.Context
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.longClick
@@ -146,6 +150,18 @@ class CardScreenTest {
         compose.onNodeWithText("мачка ти је појела језик").performClick()
         compose.waitForIdle()
         compose.onNodeWithText("Что такое, кошка язык съела?").assertIsDisplayed()
+    }
+
+    @Test
+    fun searchOffersTheSerbianLettersAKeyboardLacks() {
+        compose.onNodeWithContentDescription("Поиск").performClick()
+        compose.onNode(hasSetTextAction()).performTextInput("ку")
+        compose.onNodeWithTag("letter:ћ").performClick()
+        compose.onNode(hasSetTextAction()).performTextInput("а")
+        compose.onNode(hasSetTextAction()).assert(hasText("кућа"))
+        compose.onAllNodesWithText("кућа")[1].assertIsDisplayed()
+        compose.onNodeWithText("Перевод").performClick()
+        compose.onAllNodesWithTag("letter:ћ").assertCountEquals(0)
     }
 
     @Test

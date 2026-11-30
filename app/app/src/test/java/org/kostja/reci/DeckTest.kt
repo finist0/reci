@@ -387,6 +387,13 @@ class DeckTest {
     }
 
     @Test
+    fun searchOffersTheSerbianLettersOnlyForTheSerbianDecks() = withEnglish {
+        assertEquals("ђјљњћџčćđšž", Decks.searchLetters.joinToString(""))
+        switchTo("ru-sr")
+        assertTrue(Decks.searchLetters.isEmpty())
+    }
+
+    @Test
     fun aDeckWithoutGrammarLinksToNoTopicAndHidesTheRussianGender() = withEnglish {
         val kuca = Repo.word("кућа")!!
         assertTrue(Grammar.linksFor(kuca).isNotEmpty())
