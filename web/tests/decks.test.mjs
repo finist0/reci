@@ -353,12 +353,22 @@ test("Serbian words in English text follow the script setting, Russian ones do n
     });
 });
 
+test("a verb links its aspect from the grammar line and no longer the present tense", () => {
+    const verb = R.word("погинути");
+    assert.equal(R.inlineLinkFor(verb), "aspect");
+    assert.deepEqual(R.linksFor(verb), []);
+    assert.equal(R.inlineLinkFor(R.word("бити")), null);
+    assert.deepEqual(R.linksFor(R.word("бити")), ["biti", "perfect"]);
+    assert.equal(R.inlineLinkFor(R.word("кућа")), null);
+});
+
 test("a deck without a reference links to no topic", async () => {
     await withEnglish(async () => {
         assert.ok(R.linksFor(R.word("кућа")).length > 0);
         await R.switchDeck("sr-en");
         assert.deepEqual(R.topics, []);
         assert.deepEqual(R.linksFor(R.word("кућа")), []);
+        assert.equal(R.inlineLinkFor(R.word("погинути")), null);
     });
 });
 

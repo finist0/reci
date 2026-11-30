@@ -101,6 +101,19 @@ test("search keeps the keyboard focus and finds by Latin spelling and by transla
     assert.ok(words.includes("кућа"), `no кућа among ${words.slice(0, 5)}`);
 });
 
+test("a verb's aspect is linked from its grammar line, with no row of links under it", async t => {
+    const page = await app(t);
+    await page.tap('[data-act="search"]');
+    await page.type("погинути");
+    await page.tap(".row-word", "погинути");
+    await page.waitFor("document.querySelector('.gram .link')");
+    assert.equal(await page.eval("document.querySelector('.gram .link').textContent"), "§ Вид глагола");
+    assert.equal(await page.eval("document.querySelector('.links')"), null);
+    assert.doesNotMatch(await page.text(), /Настоящее время/);
+    await page.tap(".gram .link");
+    await page.waitFor("/Виды те же, что в русском/.test(document.getElementById('app').innerText)");
+});
+
 test("grammar tables never break a word", async t => {
     const page = await app(t);
     await page.tap('[data-act="ref"]');
