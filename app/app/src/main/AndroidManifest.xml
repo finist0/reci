@@ -41,6 +41,7 @@
             android:excludeFromRecents="true"
             android:exported="false"
             android:launchMode="singleTask"
+            android:screenOrientation="portrait"
             android:showWhenLocked="true"
             android:taskAffinity="org.kostja.reci.lock"
             android:theme="@style/Theme.Reci.Lock" />
