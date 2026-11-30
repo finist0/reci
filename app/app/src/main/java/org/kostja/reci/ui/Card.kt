@@ -186,6 +186,7 @@ fun CardScreen(
                         onGrammar = onGrammar,
                         hideWord = recall && !revealed,
                         onReveal = { revealed = true },
+                        explainMarks = onDone == null,
                     )
                 }
             }

@@ -79,6 +79,8 @@ fun WordBody(
     // The Serbian side is hidden until onReveal, so the user can recall it from the translation.
     hideWord: Boolean = false,
     onReveal: () -> Unit = {},
+    // Off on the lock screen card: a dialog over the keyguard would lead into the locked app.
+    explainMarks: Boolean = true,
 ) {
     if (w.pos == "compare" || w.pos == "note") {
         ArticleBody(w, onGrammar)
@@ -97,9 +99,9 @@ fun WordBody(
         Prefs.secondary(w.cyr)?.let {
             Text(it, fontSize = 15.sp, color = p.secondary, modifier = Modifier.padding(end = 40.dp))
         }
-        // With full accentuation the marks need a key: a tap on the word in the app shows it.
+        // With full accentuation the marks need a key: a tap on the word shows it.
         var legend by remember { mutableStateOf(false) }
-        val withLegend = onGrammar != null && Decks.current.target == "sr" && Prefs.accentMode == 0 && w.acc.isNotEmpty()
+        val withLegend = explainMarks && onGrammar != null && Decks.current.target == "sr" && Prefs.accentMode == 0 && w.acc.isNotEmpty()
         Text(
             Prefs.headword(w),
             fontFamily = Serif,
