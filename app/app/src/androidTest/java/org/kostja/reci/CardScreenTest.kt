@@ -2,6 +2,10 @@ package org.kostja.reci
 
 import android.content.Context
 import android.content.Intent
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.test.assertIsFocused
@@ -192,6 +196,7 @@ class CardScreenTest {
         compose.onNodeWithText("двумя равноправными алфавитами", substring = true).assertIsDisplayed()
     }
 
+    @OptIn(ExperimentalTestApi::class)
     @Test
     fun theLockScreenCardDoesNotExplainTheMarks() {
         Prefs.accentMode = 0
@@ -202,6 +207,18 @@ class CardScreenTest {
         compose.onNodeWithText(Prefs.headword(Repo.current()!!)).performClick()
         compose.waitForIdle()
         compose.onAllNodesWithText("Знаки ударения").assertCountEquals(0)
+        // Nor does its text get selected: copying belongs to the app, after unlocking.
+        val clipboard = ctx.getSystemService(android.content.ClipboardManager::class.java)
+        InstrumentationRegistry.getInstrumentation().runOnMainSync { clipboard.clearPrimaryClip() }
+        val meaning = Prefs.native(Repo.current()!!.meanings.first())
+        compose.onNodeWithText(meaning).performTouchInput { longClick() }
+        compose.onNodeWithText(meaning).performKeyInput {
+            keyDown(Key.CtrlLeft)
+            pressKey(Key.C)
+            keyUp(Key.CtrlLeft)
+        }
+        compose.waitForIdle()
+        assertEquals(null, clipboard.primaryClip?.getItemAt(0)?.text)
         lock.close()
     }
 
@@ -261,6 +278,26 @@ class CardScreenTest {
         val back = CountDownLatch(1)
         Repo.switchDeck("sr-ru") { back.countDown() }
         assertTrue(back.await(60, TimeUnit.SECONDS))
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun theTextOfACardCanBeSelectedAndCopied() {
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        val clipboard = ctx.getSystemService(android.content.ClipboardManager::class.java)
+        InstrumentationRegistry.getInstrumentation().runOnMainSync { clipboard.clearPrimaryClip() }
+        val meaning = Prefs.native(Repo.current()!!.meanings.first())
+        compose.onNodeWithText(meaning).performTouchInput { longClick() }
+        compose.waitForIdle()
+        // The selection takes the word pressed; Ctrl+C copies it, as the toolbar's Copy does.
+        compose.onNodeWithText(meaning).performKeyInput {
+            keyDown(Key.CtrlLeft)
+            pressKey(Key.C)
+            keyUp(Key.CtrlLeft)
+        }
+        compose.waitForIdle()
+        val clip = clipboard.primaryClip?.getItemAt(0)?.text?.toString()
+        assertTrue("copied «$clip» from «$meaning»", !clip.isNullOrBlank() && meaning.contains(clip.trim()))
     }
 
     @Test
