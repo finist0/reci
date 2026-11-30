@@ -407,3 +407,8 @@ test("English translations are found in Latin letters, as Serbian Latin is", () 
     assert.ok(!D.searchMatch(w, "word", false), "an English word is not a Serbian one");
     assert.ok(!D.searchMatch(w, "reč", true));
 });
+
+test("a hidden word has its own meanings that do not give it away", () => {
+    assert.deepEqual(R.word("пробудити").recall, ["разбудить", "проснуться (…)"]);
+    assert.equal(R.word("мама").recall, undefined);
+});

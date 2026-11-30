@@ -33,6 +33,7 @@ import org.kostja.reci.data.Decks
 import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
 import org.kostja.reci.data.State
+import org.kostja.reci.data.WordJson
 import org.kostja.reci.lock.LockActivity
 import org.kostja.reci.ui.MainActivity
 import java.util.concurrent.CountDownLatch
@@ -219,6 +220,20 @@ class CardScreenTest {
         val self = Prefs.linked("нарочито")
         compose.onAllNodesWithText("$self ›", substring = true).assertCountEquals(0)
         compose.onNodeWithText("$self Произнести", substring = true).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun aHiddenWordKeepsItsSerbianFormsOutOfTheTranslations() {
+        activity.close()
+        val w = Repo.word("пробудити")!!
+        Prefs.cardMode = 1
+        Prefs.setCurrent(Prefs.position, w.key, WordJson.write(w))
+        activity = ActivityScenario.launch(MainActivity::class.java)
+        compose.waitUntil(10_000) { Repo.current()?.key == w.key }
+        compose.onNodeWithText("проснуться (…)").assertIsDisplayed()
+        compose.onAllNodesWithText("пробудити", substring = true).assertCountEquals(0)
+        compose.onNodeWithText("Показать слово").performClick()
+        compose.onNodeWithText("проснуться (пробудити се)").assertIsDisplayed()
     }
 
     @Test

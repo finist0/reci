@@ -376,6 +376,15 @@ class DeckTest {
     }
 
     @Test
+    fun aHiddenWordHasItsOwnMeaningsThatDoNotGiveItAway() {
+        waitIo()
+        val w = Repo.word("пробудити")!!
+        assertEquals(listOf("разбудить", "проснуться (…)"), w.recall)
+        assertEquals(w.recall, WordJson.parse(WordJson.write(w))!!.recall)
+        assertTrue(Repo.word("мама")!!.recall.isEmpty())
+    }
+
+    @Test
     fun aVerbLinksItsAspectFromTheGrammarLineAndNoLongerThePresentTense() {
         waitIo()
         val verb = Repo.word("погинути")!!

@@ -9,8 +9,8 @@ let server;
 before(async () => (server = await serve()));
 after(() => server.close());
 
-async function app(t) {
-    const page = await launch();
+async function app(t, options) {
+    const page = await launch(options);
     t.after(() => page.close());
     await page.open(server.url);
     return page;
@@ -55,6 +55,16 @@ test("What to learn: with nothing left the card says so and offers a choice", as
     assert.match(await page.text(), /Здесь пока пусто/);
     await page.tap(".primary", "Выбрать слова");
     assert.match(await page.text(), /Что учим/);
+});
+
+test("a hidden word keeps its Serbian forms out of the translations", async t => {
+    const page = await app(t, { storage: { "reci.prefs": JSON.stringify({ currentKey: "пробудити", cardMode: 1 }) } });
+    await page.waitFor("document.querySelector('.reveal')");
+    const shown = await page.eval("document.querySelector('.meanings').innerText");
+    assert.match(shown, /проснуться \(…\)/);
+    assert.doesNotMatch(shown, /пробудити/);
+    await page.tap(".reveal", "Показать слово");
+    assert.match(await page.eval("document.querySelector('.meanings').innerText"), /проснуться \(пробудити се\)/);
 });
 
 test("Cards: translation only hides the word, word only covers the translation", async t => {

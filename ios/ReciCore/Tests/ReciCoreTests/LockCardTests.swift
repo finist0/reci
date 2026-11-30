@@ -33,6 +33,19 @@ final class LockCardTests: XCTestCase {
         XCTAssertEqual(LockCard.of(r).example, "«\(w.examples[0].tr)»")
     }
 
+    func testARecalledWordIsNotGivenAwayByItsTranslation() {
+        let w = Fixtures.words.first { $0.key == "пробудити" }!
+        XCTAssertEqual(w.hiddenMeanings, ["разбудить", "проснуться (…)"])
+        XCTAssertEqual(Fixtures.words.first { $0.key == "мама" }!.hiddenMeanings, ["мама"])
+        let r = Repo(store: Fixtures.tempStore(), words: [w])
+        r.setCategories(["L\(w.level)"], order: 0)
+        var p = r.prefs
+        p.cardMode = 1
+        r.prefs = p
+        r.step(1)
+        XCTAssertEqual(LockCard.of(r).title, "разбудить, проснуться (…)")
+    }
+
     func testShowingTheCardNeitherMovesOnNorCounts() {
         let r = repo()
         r.step(1)
