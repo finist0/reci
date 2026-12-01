@@ -21,6 +21,7 @@ const defaults = {
     useMarks: true,
     reviewKnown: true,
     accentMode: 1,
+    accentKey: true,
     theme: 2,
     wordSize: 42,
     order: 0,

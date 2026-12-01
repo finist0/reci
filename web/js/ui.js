@@ -208,7 +208,7 @@ function marksRow(answered, article) {
 // --- Word card body (ui/WordBody.kt) ---
 
 // With full accentuation the marks need a key: a tap on the word shows it (see WordBody.kt).
-const withLegend = w => Decks.current().target === "sr" && prefs.accentMode === 0 && !!w.acc;
+const withLegend = w => Decks.current().target === "sr" && prefs.accentMode === 0 && prefs.accentKey && !!w.acc;
 
 const ACCENT_LEGEND = [["а̏", "краткое нисходящее"], ["а̀", "краткое восходящее"], ["а̑", "долгое нисходящее"],
     ["а́", "долгое восходящее"], ["а̄", "долгий безударный гласный"]];
@@ -888,7 +888,8 @@ function settingsScreen(e) {
     const languages = groupTitle(t("Язык")) + panel(menu(t("Учу"), Decks.targets(), deck.target, Decks.name, "target") + line +
         menu(t("Перевод на"), Decks.natives(deck.target), deck.native, Decks.name, "native") + line +
         menu(t("Язык интерфейса"), Decks.UI_LANGS, prefs.uiLang, Decks.uiName, "uilang"));
-    const accents = serbian ? choice(t("Ударения"), Decks.accentSamples(), prefs.accentMode, "accents")
+    const accents = serbian ? choice(t("Ударения"), Decks.accentSamples(), prefs.accentMode, "accents") +
+            (prefs.accentMode === 0 ? line + toggle(t("Пояснять ударения по тапу на слово"), null, prefs.accentKey, "accentkey") : "")
         // One kind of mark only: "with" is mode 1, "without" is mode 2.
         : choice(t("Ударения"), Decks.accentSamples(), prefs.accentMode === 2 ? 1 : 0, "stressplace");
 
@@ -1217,6 +1218,7 @@ const actions = {
     bothscripts: () => setPref("showBothScripts", !prefs.showBothScripts),
     accents: arg => setPref("accentMode", Number(arg)),
     stressplace: arg => setPref("accentMode", Number(arg) + 1),
+    accentkey: () => setPref("accentKey", !prefs.accentKey),
     autospeak: () => setPref("autoSpeak", !prefs.autoSpeak),
     testvoice: () => speak(Decks.greeting()),
     export: exportProgress,
