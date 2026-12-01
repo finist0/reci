@@ -307,6 +307,10 @@ fun SettingsScreen(openCategories: () -> Unit, openSchools: () -> Unit, back: ()
                     Toggle(t("Подпись другим алфавитом"), null, Prefs.showBothScripts) { Prefs.showBothScripts = it }
                     Line()
                     Choice(t("Ударения"), Decks.accentSamples, Prefs.accentMode) { Prefs.accentMode = it }
+                    if (Prefs.accentMode == 0) {
+                        Line()
+                        Toggle(t("Пояснять ударения по тапу на слово"), null, Prefs.accentKey) { Prefs.accentKey = it }
+                    }
                 } else {
                     // One kind of mark only: "with" is mode 1, "without" is mode 2.
                     Choice(t("Ударения"), Decks.accentSamples, if (Prefs.accentMode == 2) 1 else 0) { Prefs.accentMode = it + 1 }

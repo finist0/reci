@@ -159,6 +159,11 @@ object Prefs {
         get() = int("accent_mode", 1)
         set(v) = setInt("accent_mode", v)
 
+    // With full accentuation a tap on the headword explains the marks.
+    var accentKey: Boolean
+        get() = bool("accent_key", true)
+        set(v) = setBool("accent_key", v)
+
     var theme: Int
         get() = int("theme", 2)
         set(v) = setInt("theme", v)
@@ -264,7 +269,7 @@ object Prefs {
         "latinFirst" to "latin_first", "showBothScripts" to "show_both", "autoSpeak" to "auto_speak",
         "useMarks" to "use_marks", "reviewKnown" to "review_known", "hintDone" to "hint_done",
         "cardMode" to "card_mode", "activeSize" to "active_size", "cardCount" to Decks.scoped("card_count"),
-        "accentMode" to "accent_mode", "theme" to "theme", "wordSize" to "word_size", "order" to "order",
+        "accentMode" to "accent_mode", "accentKey" to "accent_key", "theme" to "theme", "wordSize" to "word_size", "order" to "order",
         "newKnownCount" to "new_known_count", "shuffleSeed" to Decks.scoped("shuffle_seed"), "uiLang" to "ui_lang",
     )
 

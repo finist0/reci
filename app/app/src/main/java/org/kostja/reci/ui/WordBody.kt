@@ -107,7 +107,7 @@ fun WordBody(
         }
         // With full accentuation the marks need a key: a tap on the word shows it.
         var legend by remember { mutableStateOf(false) }
-        val withLegend = explainMarks && onGrammar != null && Decks.current.target == "sr" && Prefs.accentMode == 0 && w.acc.isNotEmpty()
+        val withLegend = explainMarks && onGrammar != null && Decks.current.target == "sr" && Prefs.accentMode == 0 && Prefs.accentKey && w.acc.isNotEmpty()
         Text(
             Prefs.headword(w),
             fontFamily = Serif,

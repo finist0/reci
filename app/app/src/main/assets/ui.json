@@ -767,6 +767,10 @@
   "en": "Caption in the other script",
   "sr": "Потпис другим писмом"
  },
+ "Пояснять ударения по тапу на слово": {
+  "en": "Explain the stress marks when the word is tapped",
+  "sr": "Објашњење акцената додиром речи"
+ },
  "Подтвердите PIN-кодом или отпечатком.": {
   "en": "Confirm with the PIN or a fingerprint.",
   "sr": "Потврдите PIN-ом или отиском прста."
