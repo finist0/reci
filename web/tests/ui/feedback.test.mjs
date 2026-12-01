@@ -271,8 +271,12 @@ test("a removed picture stays behind, and one that cannot be read is said so", a
     await choosePicture(page, { w: 400, h: 300 });
     await page.waitFor("document.querySelector('.picture-thumb')");
     assert.doesNotMatch(await page.text(), /Эту картинку не удалось открыть/);
+    // The icon on the line of the count gives way to the picture, and comes back when it goes.
+    assert.ok(!(await has(page, '[data-act="attach"]')));
     await page.tap('[data-act="unattach"]');
     assert.ok(!(await has(page, ".picture-thumb")));
+    assert.equal(await page.eval(`(() => { const b = document.querySelector('.counter-row [data-act="attach"]');
+        return [b.getAttribute("aria-label"), b.textContent.trim(), !!b.querySelector("svg")].join("|"); })()`), "Приложить картинку||true");
     await page.tap('[data-act="problem"][data-arg="translation"]');
     await page.tap('[data-input="reporttext"]');
     await page.type("не тот перевод");
