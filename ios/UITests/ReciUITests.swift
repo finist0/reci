@@ -103,6 +103,25 @@ final class ReciUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["headword"].waitForExistence(timeout: 5))
     }
 
+    func testANoteThatOnlyListsWordsGoesFromItsTitleStraightToTheWords() {
+        app.buttons["Грамматика"].tap()
+        XCTAssertTrue(app.buttons["tab:2"].waitForExistence(timeout: 5))
+        app.buttons["tab:2"].tap()
+        let field = app.textFields["найти по слову или названию"]
+        field.tap()
+        field.typeText("спортзал")
+        let tile = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'В спортзале'")).firstMatch
+        XCTAssertTrue(tile.waitForExistence(timeout: 3))
+        tile.tap()
+        let title = app.staticTexts["articleTitle"]
+        XCTAssertTrue(title.waitForExistence(timeout: 5))
+        let words = app.staticTexts["СЛОВА"]
+        XCTAssertTrue(words.exists)
+        // One spacing of the stack between them: an empty text would add a second one.
+        let gap = words.frame.minY - title.frame.maxY
+        XCTAssertLessThan(gap, 20, "gap \(gap)")
+    }
+
     func testAWordsOwnCardDoesNotLinkToItself() {
         app.buttons["Поиск"].tap()
         let field = app.textFields["searchField"]
