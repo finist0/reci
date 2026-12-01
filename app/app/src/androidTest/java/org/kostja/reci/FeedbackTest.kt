@@ -24,6 +24,17 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.assertTextEquals
+import android.view.KeyCharacterMap
+import android.view.KeyEvent
+import android.view.View
+import android.view.inputmethod.EditorInfo
+import androidx.test.espresso.Espresso.onView
+import androidx.test.espresso.UiController
+import androidx.test.espresso.ViewAction
+import androidx.test.espresso.matcher.RootMatchers.isDialog
+import androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom
+import androidx.test.espresso.matcher.ViewMatchers.isFocused
+import org.hamcrest.Matcher
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -310,6 +321,35 @@ class FeedbackTest {
         compose.onNodeWithTag("message-count", useUnmergedTree = true).assertTextEquals("0 / 4000")
         compose.onNodeWithTag("message").performTextInput("x".repeat(4100))
         compose.onNodeWithTag("message-count", useUnmergedTree = true).assertTextEquals("4000 / 4000")
+    }
+
+    // Microsoft SwiftKey sends Enter after a space as one batch: it drops the space, then presses Enter.
+    @Test
+    fun enterAfterASpaceBreaksTheLineWithAKeyboardThatTrimsTheSpace() {
+        launch()
+        compose.onNodeWithContentDescription("Настройки").performClick()
+        compose.waitForIdle()
+        click("Написать разработчику")
+        compose.onNodeWithTag("message").performTextInput("Hi hi ")
+        onView(isFocused()).inRoot(isDialog()).perform(object : ViewAction {
+            override fun getConstraints(): Matcher<View> = isAssignableFrom(View::class.java)
+            override fun getDescription() = "type as SwiftKey does"
+            override fun perform(uiController: UiController, view: View) {
+                val ic = view.onCreateInputConnection(EditorInfo())!!
+                ic.beginBatchEdit()
+                ic.deleteSurroundingText(1, 0)
+                ic.finishComposingText()
+                val now = android.os.SystemClock.uptimeMillis()
+                val flags = KeyEvent.FLAG_SOFT_KEYBOARD or KeyEvent.FLAG_KEEP_TOUCH_MODE
+                for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP))
+                    ic.sendKeyEvent(KeyEvent(now, now, action, KeyEvent.KEYCODE_ENTER, 0, 0, KeyCharacterMap.VIRTUAL_KEYBOARD, 0, flags))
+                ic.endBatchEdit()
+                uiController.loopMainThreadUntilIdle()
+                ic.commitText("и", 1)
+            }
+        })
+        compose.waitForIdle()
+        compose.onNodeWithTag("message").assert(hasText("Hi hi\nи"))
     }
 
     @Test
