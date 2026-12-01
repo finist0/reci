@@ -92,6 +92,23 @@ class RecallTest(unittest.TestCase):
         self.assertEqual(recall(["to blow-dry into curls"], "исфенирати на локне", "sr-en", pos="phrase",
                                 forms="literally: to blow-dry into curls"), ["to blow-dry into curls"])
 
+    def test_english_hides_the_word_in_an_english_spelling(self):
+        for meaning, word, shown in [("pljeskavica (grilled burger patty)", "плескавица", "… (grilled burger patty)"),
+                                     ("koshava (a cold wind)", "кошава", "… (a cold wind)"),
+                                     ("paprikash (stewed meat or fish with paprika)", "паприкаш",
+                                      "… (stewed meat or fish with paprika)"),
+                                     ("chakshire (traditional tight trousers)", "чакшире", "… (traditional tight trousers)"),
+                                     ("tamburitza player", "тамбураш", "… player")]:
+            self.assertEqual(recall([meaning], word, "sr-en", pos="noun"), [shown], meaning)
+
+    def test_english_words_that_spell_like_the_word_stay(self):
+        # English words: the same letters once ch is c (charter, chili), or the beginning of the
+        # word with no English spelling in them (replica, pedagogue).
+        for meaning, word in [("charter flight", "чартер"), ("chili (pepper)", "чили"), ("shopping", "шопинг"),
+                              ("replica, copy", "реплика"), ("laminate flooring", "ламинат"),
+                              ("school pedagogue", "педагог"), ("vanilla sugar", "ванилин шећер")]:
+            self.assertEqual(recall([meaning], word, "sr-en", pos="noun"), [meaning], meaning)
+
     def test_the_russian_decks_hide_the_russian_word(self):
         self.assertEqual(recall(["«повести себя» to behave"], "повести", "ru-en"), ["«… себя» to behave"])
         self.assertEqual(recall(["паре (мн. {ба́бки})"], "бабка", "ru-sr"), ["паре (мн. {…})"])

@@ -340,8 +340,8 @@ SR_LATIN = re.compile(r"[čćšđžČĆŠĐŽ]")
 GROUP = re.compile(r"\([^()]*\)|«[^«»]*»|^[^-()«»]+? - ")
 # English words the English side of the Russian decks happens not to use, though a gloss of a
 # Serbian word is the word itself: added here when a build hides one.
-EN_EXTRA = {"adapter", "bermuda", "dinar", "enigma", "idol", "lira", "pion", "polo", "pore", "salsa", "tempera", "tester",
-            "vibrator", "zumba"}
+EN_EXTRA = {"adapter", "bermuda", "charter", "chili", "dinar", "enigma", "idol", "lira", "pion", "polo", "pore", "salsa",
+            "tempera", "tester", "vibrator", "zumba"}
 
 
 def plain_latin(word):
@@ -349,6 +349,19 @@ def plain_latin(word):
     are one (pinđur, пинџур, Russian пинджур), and Russian я, ю are ja, ju (бадняк)."""
     w = mixed_text.bare(to_lat(word.replace("я", "ја").replace("ю", "ју")))
     return w.replace("đ", "dj").replace("dz", "dj")
+
+
+# How English text spells a Serbian word: sh, ch, zh for š, č or ć, ž (koshava, chakshire,
+# paprikash), and ijekavian lje for ekavian le (pljeskavica for плескавица).
+EN_SPELLING = (("sh", "s"), ("ch", "c"), ("zh", "z"), ("tz", "c"), ("lje", "le"))
+
+
+def en_spelled(word):
+    """plain_latin() with the English spellings of a Serbian word made one with its own."""
+    w = plain_latin(word)
+    for spelling, letter in EN_SPELLING:
+        w = w.replace(spelling, letter)
+    return w
 
 
 def own_words(e):
@@ -406,12 +419,21 @@ def form_flags(e, marker):
     target, native = DECK["target"], DECK["native"]
     if native == "en":
         # English has neither Cyrillic nor č, ć, š, đ, ž. A plain Latin word that is the card's word
-        # may be English (album, student) or a name (Nikola); else it is the word: kafana, kolo.
+        # may be English (album, student) or a name (Nikola); else it is the word: kafana, kolo,
+        # also in an English spelling (koshava). A word in an English spelling may be another word
+        # of the same root (tamburitza for тамбураш), known by a stem of five letters at least; a
+        # word without one that only shares the stem is English (replica for реплика).
+        own_en = {en_spelled(w) for w in own}
+        stem_en = {w[:len(w) - 2] for w in own_en if len(w) >= 7}
+
         def form(text, m):
             w = m.group()
             if CYR.search(w) or target == "sr" and SR_LATIN.search(w):
                 return related(w)
-            return target == "sr" and plain_latin(w) in own and w.lower() not in english_words() and not name(text, m)
+            if target != "sr" or w.lower() in english_words() or name(text, m):
+                return False
+            s = en_spelled(w)
+            return s in own_en or s != plain_latin(w) and any(s.startswith(x) for x in stem_en)
         return lambda text: [form(text, m) for m in mixed_text.WORD.finditer(text)]
     if native == "sr":
         # In Serbian text a Russian form shows by its letters or stress marks, or by the braces
