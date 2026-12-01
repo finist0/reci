@@ -15,8 +15,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.isDialog
-import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.core.app.ActivityScenario
@@ -275,19 +273,16 @@ class SettingsScreenTest {
 
     @Test
     fun theKeyOfTheMarksIsOfferedAndCanBeTurnedOffWithFullAccentuationOnly() {
-        repeat(20) { if (word().acc.isEmpty()) next() }
-        assertTrue("no word with stress marks in the first cards", word().acc.isNotEmpty())
+        repeat(20) { if (word().acc.isEmpty() || Repo.isArticle(word())) next() }
+        assertTrue("no word with stress marks in the first cards", word().acc.isNotEmpty() && !Repo.isArticle(word()))
         val key = "Пояснять ударения по тапу на слово"
         val tapHeadword = {
             // Taps apart, or the text selection takes the second one for a double tap.
             compose.mainClock.advanceTimeBy(android.view.ViewConfiguration.getDoubleTapTimeout() + 300L)
             compose.onNodeWithText(Prefs.headword(word())).performClick()
             compose.waitForIdle()
-            val shown = exists("Знаки ударения")
-            if (shown) {
-                compose.onNode(hasText("Понятно") and hasAnyAncestor(isDialog())).performClick()
-                compose.waitForIdle()
-            }
+            val shown = exists("Ударение и долгота")
+            if (shown) back()
             shown
         }
         compose.onNodeWithContentDescription("Настройки").performClick()
@@ -303,6 +298,7 @@ class SettingsScreenTest {
         settings(key)
         assertFalse(Prefs.accentKey)
         assertFalse("the key is off", tapHeadword())
+        assertFalse("no short key either", exists("Знаки ударения"))
         settings(key)
         assertTrue(tapHeadword())
 

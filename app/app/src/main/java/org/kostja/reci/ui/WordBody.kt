@@ -3,6 +3,8 @@ package org.kostja.reci.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,10 +23,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -105,9 +108,11 @@ fun WordBody(
         Prefs.secondary(w.cyr)?.let {
             Text(it, fontSize = 15.sp, color = p.secondary, modifier = Modifier.padding(end = 40.dp))
         }
-        // With full accentuation the marks need a key: a tap on the word shows it.
+        // With full accentuation the marks need a key: a tap on the word opens the article on them,
+        // or a short key in the decks without the reference.
         var legend by remember { mutableStateOf(false) }
         val withLegend = explainMarks && onGrammar != null && Decks.current.target == "sr" && Prefs.accentMode == 0 && Prefs.accentKey && w.acc.isNotEmpty()
+        val toArticle = onGrammar?.takeIf { Grammar.topic("stress") != null }
         Text(
             Prefs.headword(w),
             fontFamily = Serif,
@@ -115,9 +120,9 @@ fun WordBody(
             lineHeight = (size * 1.2f).sp,
             fontWeight = FontWeight.SemiBold,
             color = p.word,
-            modifier = Modifier.padding(end = 40.dp).then(if (withLegend) Modifier.clickable { legend = true } else Modifier),
+            modifier = Modifier.padding(end = 40.dp).then(if (withLegend) Modifier.clickable { if (toArticle != null) toArticle("stress") else legend = true } else Modifier),
         )
-        if (legend && onGrammar != null) AccentLegend(onGrammar) { legend = false }
+        if (legend) AccentLegend { legend = false }
         Spacer(Modifier.height(10.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
@@ -230,13 +235,13 @@ private fun GramMark(w: Word) {
 }
 
 @Composable
-private fun AccentLegend(onGrammar: (String) -> Unit, onDismiss: () -> Unit) {
+private fun AccentLegend(onDismiss: () -> Unit) {
     val p = LocalPalette.current
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(t("Знаки ударения")) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 for ((mark, name) in Accents.legend) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(mark, fontFamily = Serif, fontSize = 22.sp, color = p.word, modifier = Modifier.width(36.dp))
@@ -245,10 +250,14 @@ private fun AccentLegend(onGrammar: (String) -> Unit, onDismiss: () -> Unit) {
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(t("Понятно")) } },
-        // The reference tells how to read the marks; the decks without it have the key only.
-        dismissButton = Grammar.topic("alphabet")?.let {
-            { TextButton(onClick = { onDismiss(); onGrammar("alphabet") }) { Text(t("Подробнее в справочнике")) } }
+        confirmButton = {
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Button(
+                    onClick = onDismiss,
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = p.accent, contentColor = Color.White),
+                ) { Text(t("Понятно")) }
+            }
         },
     )
 }

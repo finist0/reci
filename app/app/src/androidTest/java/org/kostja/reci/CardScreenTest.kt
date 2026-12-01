@@ -3,6 +3,11 @@ package org.kostja.reci
 import android.content.Intent
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.assertCountEquals
@@ -167,24 +172,48 @@ class CardScreenTest {
     }
 
     @Test
-    fun withFullAccentuationATapOnTheWordExplainsTheMarks() {
+    fun withFullAccentuationATapOnTheWordOpensTheArticleOnTheMarks() {
         compose.onNodeWithContentDescription("Поиск").performClick()
         compose.onNode(hasSetTextAction()).performTextInput("кућа")
         compose.onAllNodesWithText("кућа")[1].performClick()
         compose.waitForIdle()
         // With the place of the stress only there is nothing to explain.
         compose.onNodeWithText("ку́ћа").performClick()
-        compose.onAllNodesWithText("Знаки ударения").assertCountEquals(0)
+        compose.waitForIdle()
+        compose.onNodeWithText("ку́ћа").assertIsDisplayed()
         Prefs.accentMode = 0
         compose.waitForIdle()
         // The text can be selected: a second tap on the same place soon after is a double tap.
         compose.mainClock.advanceTimeBy(android.view.ViewConfiguration.getDoubleTapTimeout() + 300L)
         compose.onNodeWithText("ку̏ћа").performClick()
+        compose.waitForIdle()
+        compose.onAllNodesWithText("Знаки ударения").assertCountEquals(0)
+        compose.onNodeWithText("кажется сдвинутым на следующий слог", substring = true).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun withoutTheReferenceATapOnTheWordShowsAShortKey() {
+        val switched = CountDownLatch(1)
+        Repo.switchDeck("sr-en") { switched.countDown() }
+        assertTrue("deck did not switch", switched.await(60, TimeUnit.SECONDS))
+        Prefs.accentMode = 0
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Поиск").performClick()
+        compose.onNode(hasSetTextAction()).performTextInput("кућа")
+        compose.onAllNodesWithText("кућа")[1].performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("ку̏ћа").performClick()
         compose.onNodeWithText("Знаки ударения").assertIsDisplayed()
         compose.onNodeWithText("долгий безударный гласный").assertIsDisplayed()
-        compose.onNodeWithText("Подробнее в справочнике").performClick()
+        val ok = compose.onNode(hasText("Понятно") and hasAnyAncestor(isDialog()))
+        val dialog = compose.onNode(isDialog() and hasAnyDescendant(hasText("Знаки ударения"))).getUnclippedBoundsInRoot()
+        val button = ok.getUnclippedBoundsInRoot()
+        assertEquals("the button is centred", ((dialog.left + dialog.right) / 2).value, ((button.left + button.right) / 2).value, 2f)
+        compose.onAllNodes(hasClickAction() and hasAnyAncestor(isDialog())).assertCountEquals(1)
+        ok.performClick()
         compose.waitForIdle()
-        compose.onNodeWithText("двумя равноправными алфавитами", substring = true).assertIsDisplayed()
+        compose.onAllNodesWithText("Знаки ударения").assertCountEquals(0)
+        compose.onNodeWithText("ку̏ћа").assertIsDisplayed()
     }
 
     @OptIn(ExperimentalTestApi::class)
