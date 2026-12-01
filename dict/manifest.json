@@ -4,32 +4,32 @@
   "20021aa10b21bd008f47ecd8137e5ee7": {
    "release": "v2.4",
    "file": "patch-20021aa10b21bd008f47ecd8137e5ee7.json",
-   "sha256": "6756cda492b475a08a4c82a84e4295a308e525b92c0a079015cec7c34d1b37a1",
-   "size": 333053
+   "sha256": "8ec1297a2482114ea07289fb137e4a9b6593e56cc1784a0002403b39b9fe6eb0",
+   "size": 333014
   },
   "0ce8db31bcb7cefc8522fc3ae62d3a79": {
    "release": "v2.1",
    "file": "patch-0ce8db31bcb7cefc8522fc3ae62d3a79.json",
-   "sha256": "4dea32196268d9d233a1324a6a1f678d6af1a02f532552fe07d0dcb1cb59897a",
-   "size": 1657497
+   "sha256": "13aa6e43fae55e902feb2dce00aa9e354baafd72c172fe4ad919eea88d2992d6",
+   "size": 1657458
   },
   "fa1e77a8019d8198b47ad8b162884ee0": {
    "release": "v2.0",
    "file": "patch-fa1e77a8019d8198b47ad8b162884ee0.json",
-   "sha256": "fc6598fab3df94d216234f5db95f57a424249abc0698ccc743e356c4b3d176eb",
-   "size": 1664615
+   "sha256": "7ffc29db06aad3dbfcd3997126a50539c575173edac8b939e13c8497eb2e39d7",
+   "size": 1664576
   },
   "8b1d981ed242235f80677348e7f75738": {
    "release": "v1.5",
    "file": "patch-8b1d981ed242235f80677348e7f75738.json",
-   "sha256": "eb5fe858bccb8a567a54da8087e8314bd36ee110e12bdf6c6a94c12360e8bfdc",
-   "size": 11729378
+   "sha256": "ff4784eba560580dfde360780dceb87e31fc531d364e5111eefb6d15c62cdabf",
+   "size": 11729339
   },
   "819db8c5e4e189d7751babac6067f100": {
    "release": "v1.1",
    "file": "patch-819db8c5e4e189d7751babac6067f100.json",
-   "sha256": "391f52de09e39551af9e171849171ca6304c0e790fc66a87e8412f7c355dec39",
-   "size": 11188584
+   "sha256": "50861828a219b52a11aceb9f6723891df8cd3b08f3698c1f0cc947bcd722f73c",
+   "size": 11188545
   }
  }
 }
