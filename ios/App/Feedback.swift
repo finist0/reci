@@ -1,5 +1,8 @@
+import ImageIO
+import PhotosUI
 import ReciCore
 import SwiftUI
+import UIKit
 
 struct StatsNotice: View {
     @EnvironmentObject var model: AppModel
@@ -154,18 +157,122 @@ private struct Field: View {
     }
 }
 
+// A picture to send along, such as a screenshot, from the system photo picker, which needs no
+// permission. It is kept as the JPEG that will go out, so its size is what the message carries.
+// A photo of a modern camera takes a while to decode: that happens off the main actor, scaled
+// while it is decoded, and sending waits for it.
+private struct PictureField: View {
+    @EnvironmentObject var model: AppModel
+    @Binding var picture: Picture?
+    @Binding var busy: Bool
+    @State private var item: PhotosPickerItem?
+    @State private var thumb: UIImage?
+    @State private var size = 0
+    @State private var failed = false
+
+    // UI tests cannot drive the photo picker: a made-up picture stands for the one picked.
+    private let fake = ProcessInfo.processInfo.arguments.contains("-uitest-picture")
+
+    var body: some View {
+        let p = model.palette
+        VStack(alignment: .leading, spacing: 6) {
+            if busy {
+                Text(t("Готовлю картинку…")).font(.ui(14)).foregroundStyle(p.secondary).accessibilityIdentifier("preparing")
+            } else if picture != nil, let thumb {
+                HStack(spacing: 12) {
+                    Image(uiImage: thumb).resizable().scaledToFill().frame(width: 56, height: 56)
+                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                        .accessibilityLabel(t("Картинка")).accessibilityIdentifier("picture")
+                    Text(t("%d КБ", (size + 1023) / 1024)).font(.ui(14)).foregroundStyle(p.secondary)
+                    Spacer()
+                    Button(t("Убрать")) { picture = nil }
+                        .accessibilityLabel(t("Убрать картинку")).accessibilityIdentifier("unattach")
+                }
+                Text(t("Картинка уйдёт только разработчику, на почту.")).font(.ui(12)).foregroundStyle(p.secondary)
+            } else if fake {
+                Button(t("Приложить картинку")) { take { Self.noise() } }.accessibilityIdentifier("attach")
+            } else {
+                PhotosPicker(selection: $item, matching: .images) { Text(t("Приложить картинку")) }
+                    .accessibilityIdentifier("attach")
+            }
+            if failed { Text(t("Эту картинку не удалось открыть")).font(.ui(14)).foregroundStyle(markDontKnow) }
+        }
+        .onChange(of: item) { _, now in
+            guard let now else { return }
+            item = nil
+            take { try? await now.loadTransferable(type: Data.self) }
+        }
+    }
+
+    private func take(_ load: @escaping @Sendable () async -> Data?) {
+        busy = true
+        failed = false
+        Task {
+            let made = await Task.detached { await load().flatMap { Self.jpeg($0) } }.value
+            if let made, let small = Self.scaled(made, 168).flatMap(UIImage.init(data:)) {
+                picture = Picture(jpeg: made)
+                size = made.count
+                thumb = small
+            } else {
+                failed = true
+            }
+            busy = false
+        }
+    }
+
+    // The picture at most `side` pixels on its longer side, turned as the camera meant, as a JPEG
+    // of the given quality.
+    nonisolated private static func scaled(_ data: Data, _ side: Int, quality: CGFloat = 0.85) -> Data? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: side,
+        ]
+        guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
+        return UIImage(cgImage: image).jpegData(compressionQuality: quality)
+    }
+
+    // The JPEG to send: Picture.maxSide on its longer side, under Picture.maxBytes, the quality
+    // lowered when it has to; nil when even the lowest does not fit.
+    nonisolated static func jpeg(_ data: Data) -> Data? {
+        for q in [0.85, 0.7, 0.55, 0.4] {
+            if let out = scaled(data, Picture.maxSide, quality: q), out.count <= Picture.maxBytes { return out }
+        }
+        return nil
+    }
+
+    // A screenshot-sized picture of noise, the worst case for JPEG.
+    nonisolated private static func noise() -> Data? {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        return UIGraphicsImageRenderer(size: CGSize(width: 1290, height: 2796), format: format).pngData { c in
+            var g = SystemRandomNumberGenerator()
+            for y in stride(from: 0, to: 2796, by: 4) {
+                for x in stride(from: 0, to: 1290, by: 4) {
+                    UIColor(red: .random(in: 0...1, using: &g), green: .random(in: 0...1, using: &g),
+                            blue: .random(in: 0...1, using: &g), alpha: 1).setFill()
+                    c.fill(CGRect(x: x, y: y, width: 4, height: 4))
+                }
+            }
+        }
+    }
+}
+
 struct ReportSheet: View {
     @EnvironmentObject var model: AppModel
     let w: Word
     @State private var problem: String?
     @State private var text = ""
     @State private var email = ""
+    @State private var picture: Picture?
+    @State private var preparing = false
     @State private var error = ""
     @State private var started = false
 
     var body: some View {
         let p = model.palette
-        FormFrame(title: t("Что не так?"), sendTitle: t("Отправить"), canSend: problem != nil, onSend: send) {
+        FormFrame(title: t("Что не так?"), sendTitle: t("Отправить"), canSend: problem != nil && !preparing, onSend: send) {
             Text(w.pos == "note" ? model.prefs.native(w.cyr) : model.prefs.primary(w.cyr)).foregroundStyle(p.secondary)
             FlowLayout(spacing: 8) {
                 ForEach(w.isArticle ? articleProblems : wordProblems, id: \.0) { k, title in
@@ -179,6 +286,7 @@ struct ReportSheet: View {
                 }
             }
             Field(placeholder: t("Что именно не так"), text: $text, lines: 4, limit: 2000)
+            PictureField(picture: $picture, busy: $preparing)
             Field(placeholder: t("Почта для ответа, если нужен ответ"), text: $email, email: true)
             if !error.isEmpty { Text(error).foregroundStyle(markDontKnow).font(.ui(14)) }
         }
@@ -205,7 +313,7 @@ struct ReportSheet: View {
         let card = CardInfo(key: String(w.key.prefix(120)), word: String(Translit.plain(w.cyr).prefix(120)), problem: problem,
                             latin: model.prefs.latinFirst, stress: model.prefs.accentMode,
                             deck: model.prefs.deckId)
-        model.sendFeedback(kind: "card", text: body, card: card, email: mail)
+        model.sendFeedback(kind: "card", text: body, card: card, email: mail, image: picture)
         return true
     }
 }
@@ -214,13 +322,16 @@ struct WriteSheet: View {
     @EnvironmentObject var model: AppModel
     @State private var text = ""
     @State private var email = ""
+    @State private var picture: Picture?
+    @State private var preparing = false
     @State private var error = ""
     @State private var started = false
 
     var body: some View {
-        FormFrame(title: t("Сообщение"), sendTitle: t("Отправить"), canSend: true, onSend: send) {
+        FormFrame(title: t("Сообщение"), sendTitle: t("Отправить"), canSend: !preparing, onSend: send) {
             Text(t("Идея, ошибка, вопрос — что угодно.")).foregroundStyle(model.palette.secondary)
             Field(placeholder: t("Сообщение"), text: $text, lines: 6)
+            PictureField(picture: $picture, busy: $preparing)
             Field(placeholder: t("Почта для ответа, если нужен ответ"), text: $email, email: true)
             if !error.isEmpty { Text(error).foregroundStyle(markDontKnow).font(.ui(14)) }
         }
@@ -243,7 +354,7 @@ struct WriteSheet: View {
             error = t("Проверьте адрес почты")
             return false
         }
-        model.sendFeedback(kind: "app", text: body, card: nil, email: mail)
+        model.sendFeedback(kind: "app", text: body, card: nil, email: mail, image: picture)
         return true
     }
 }

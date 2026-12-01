@@ -104,6 +104,36 @@ public struct Message: Codable, Equatable {
     public var email: String?
     public var card: CardInfo?
     public var env: [String: String]?
+    public var image: Picture?
+    // The name of a waiting message's picture, kept apart from the queue; it never leaves the device.
+    public var picture: String?
+}
+
+// The picture of a waiting message.
+struct WaitingPicture: Codable {
+    var name: String
+    var image: Picture
+    // Failed tries with the network up; absent until the first.
+    var tries: Int?
+}
+
+// A picture for a message to the developer, such as a screenshot (data/Picture.kt): a JPEG in
+// base64. The server takes up to 1 MB and only mails it on.
+public struct Picture: Codable, Equatable {
+    public static let maxSide = 1600
+    public static let maxBytes = 700_000
+
+    public var type = "image/jpeg"
+    public var data: String
+
+    public init(jpeg: Data) { data = jpeg.base64EncodedString() }
+
+    // The size to scale w x h to: the longer side at most `max`, the shape kept.
+    public static func fit(_ w: Int, _ h: Int, max: Int = maxSide) -> (Int, Int) {
+        if w <= max && h <= max { return (w, h) }
+        let s = Double(max) / Double(Swift.max(w, h))
+        return (Swift.max(1, Int((Double(w) * s).rounded())), Swift.max(1, Int((Double(h) * s).rounded())))
+    }
 }
 
 public enum Env {
@@ -189,6 +219,10 @@ public struct TelemetryState: Codable {
 @MainActor
 public final class Telemetry {
     public static let server = "https://reci.finist.workers.dev"
+    // What post answers when the request could not be sent, or got no answer in time.
+    nonisolated public static let noNetwork = -1
+    nonisolated public static let timedOut = -2
+    static let pictureTries = 3
     public static let privacy = "https://finist0.github.io/reci/web/privacy.html"
     public static let licenses = "https://finist0.github.io/reci/web/licenses.html"
     static let retry: TimeInterval = 60 * 60
@@ -205,6 +239,23 @@ public final class Telemetry {
         self.post = post
         state = TelemetryState()
         update { _ in }
+    }
+
+    // The picture of a waiting message, apart from the queue: the counts beside the queue are
+    // written on every answer, by the widgets too, and a picture is up to a megabyte. One waits at
+    // most.
+    private var pictureFile: URL { file.deletingLastPathComponent().appendingPathComponent("telemetry-picture.json") }
+
+    private func waiting(_ name: String?) -> WaitingPicture? {
+        guard let name, let data = try? Data(contentsOf: pictureFile),
+              let w = try? JSONDecoder().decode(WaitingPicture.self, from: data), w.name == name else { return nil }
+        return w
+    }
+
+    private func waitingPicture(_ name: String?) -> Picture? { waiting(name)?.image }
+
+    private func dropPicture(_ name: String?) {
+        if name == nil || waitingPicture(name) != nil { try? FileManager.default.removeItem(at: pictureFile) }
     }
 
     private static func load(_ file: URL) -> TelemetryState? {
@@ -366,12 +417,43 @@ public final class Telemetry {
         await task.value
     }
 
+    // A message with a picture that does not get through waits without holding up the ones behind
+    // it: a slow uplink or a proxy may never pass a big body. After pictureTries such failures with
+    // the network up (a timeout or an error from the server other than its limit) the text goes alone.
     private func drain() async {
-        while let m = state.queue.first, let body = try? JSONEncoder().encode(m) {
+        var i = 0
+        while i < state.queue.count {
+            let m = state.queue[i]
+            let picture = waiting(m.picture)
+            var out = m
+            out.picture = nil
+            out.image = picture?.image
+            guard let body = try? JSONEncoder().encode(out) else { return }
             let status = await post(Self.server + "/feedback", body)
-            if status == -1 || status == 429 || status >= 500 { return }
+            let failed = status < 0 || status == 429 || status >= 500
+            guard var picture else {
+                if failed { return }
+                update { s in if let k = s.queue.firstIndex(of: m) { s.queue.remove(at: k) } }
+                // No picture of its own waits: the one on file, if any, belongs to a later message.
+                continue
+            }
+            // The server's own limit on messages is no fault of the picture.
+            let tries = (picture.tries ?? 0) + (status == Self.noNetwork || status == 429 ? 0 : 1)
+            picture.tries = tries
+            // A server from before pictures refuses the field: the text goes alone.
+            let drop = failed ? tries >= Self.pictureTries : status == 400 || status == 413
             update { s in
-                if s.queue.first == m { s.queue.removeFirst() }
+                guard let k = s.queue.firstIndex(of: m) else { return }
+                if drop { s.queue[k].picture = nil } else if !failed { s.queue.remove(at: k) }
+            }
+            if failed && !drop {
+                i += 1
+                // A newer message may have brought its own picture during the upload: that one stays.
+                if waiting(m.picture) != nil, let data = try? JSONEncoder().encode(picture) {
+                    try? data.write(to: pictureFile, options: .atomic)
+                }
+            } else {
+                dropPicture(m.picture)
             }
         }
     }
@@ -405,6 +487,7 @@ public final class Telemetry {
             s.email = ""
             s.counts = Counts()
         }
+        dropPicture(nil)
         return true
     }
 
@@ -413,17 +496,24 @@ public final class Telemetry {
     // no email and leaves the remembered one alone.
     @discardableResult
     public func sendFeedback(kind: String, text: String, card: CardInfo?, email: String, app: String, os: String,
-                             env: [String: String]? = nil) async -> Bool {
+                             env: [String: String]? = nil, image: Picture? = nil) async -> Bool {
         let email = kind == "crash" ? "" : email
         // The server refuses control characters; pasted text may carry some.
         let clean = String(String.UnicodeScalarView(text.unicodeScalars.filter {
             !(0...8 ~= $0.value || $0.value == 0x0B || $0.value == 0x0C || 0x0E...0x1F ~= $0.value || $0.value == 0x7F)
         }))
+        // A picture that cannot be stored is left out: the text still goes.
+        var name: String?
+        if let image {
+            let n = UUID().uuidString
+            if let data = try? JSONEncoder().encode(WaitingPicture(name: n, image: image)),
+               (try? data.write(to: pictureFile, options: .atomic)) != nil { name = n }
+        }
         let m = update { s -> Message in
             if kind != "crash" { s.email = email }
             let m = Message(
                 id: s.feedbackId, kind: kind, platform: "ios", app: app, os: os,
-                text: clean.isEmpty ? nil : clean, email: email.isEmpty ? nil : email, card: card, env: env
+                text: clean.isEmpty ? nil : clean, email: email.isEmpty ? nil : email, card: card, env: env, picture: name
             )
             s.queue.append(m)
             return m

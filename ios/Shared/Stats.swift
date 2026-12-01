@@ -21,12 +21,19 @@ enum Stats {
     static var file: URL { dir.appendingPathComponent("telemetry.json") }
 
     static func post(_ url: String, _ body: Data) async -> Int {
-        var req = URLRequest(url: URL(string: url)!, timeoutInterval: 5)
+        // A message with a picture takes a while to upload.
+        var req = URLRequest(url: URL(string: url)!, timeoutInterval: body.count > 60_000 ? 30 : 5)
         req.httpMethod = "POST"
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         req.httpBody = body
-        guard let answer = try? await URLSession.shared.data(for: req) else { return -1 }
-        return (answer.1 as? HTTPURLResponse)?.statusCode ?? -1
+        do {
+            let answer = try await URLSession.shared.data(for: req)
+            return (answer.1 as? HTTPURLResponse)?.statusCode ?? Telemetry.noNetwork
+        } catch let e as URLError where e.code == .timedOut {
+            return Telemetry.timedOut
+        } catch {
+            return Telemetry.noNetwork
+        }
     }
 
     static var appVersion: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "unknown" }

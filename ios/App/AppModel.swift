@@ -291,10 +291,10 @@ final class AppModel: ObservableObject {
         telemetry.count("answers", what)
     }
 
-    func sendFeedback(kind: String, text: String, card: CardInfo?, email: String) {
+    func sendFeedback(kind: String, text: String, card: CardInfo?, email: String, image: Picture? = nil) {
         Task { @MainActor in
             let sent = await telemetry.sendFeedback(kind: kind, text: text, card: card, email: email, app: appVersion, os: osName,
-                                                    env: environment())
+                                                    env: environment(), image: image)
             sentToast = sent ? t("Спасибо! Сообщение отправлено") : t("Сообщение уйдёт, когда появится интернет")
             toastShown += 1
             let shown = toastShown
