@@ -12,6 +12,7 @@ import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.test.hasText
@@ -156,6 +157,21 @@ class CardScreenTest {
         compose.onNodeWithText("мачка ти је појела језик").performClick()
         compose.waitForIdle()
         compose.onNodeWithText("Что такое, кошка язык съела?").assertIsDisplayed()
+    }
+
+    @Test
+    fun aNoteThatOnlyListsWordsShowsNoEmptyText() {
+        compose.onNodeWithContentDescription("Грамматика").performClick()
+        compose.waitForIdle()
+        val notes = Repo.words.count { it.pos == "note" }
+        compose.onNodeWithText("Заметки · $notes").performClick()
+        compose.onNode(hasSetTextAction()).performTextInput("спортзал")
+        compose.onNodeWithText("В спортзале").performClick()
+        compose.waitForIdle()
+        // The words follow the title with the usual gap, not one widened by an empty line of text.
+        val title = compose.onNodeWithText("В спортзале").getUnclippedBoundsInRoot()
+        val words = compose.onNodeWithText("СЛОВА").assertIsDisplayed().getUnclippedBoundsInRoot()
+        assertTrue("gap ${words.top - title.bottom}", words.top - title.bottom < 24.dp)
     }
 
     @Test
