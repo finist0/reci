@@ -330,7 +330,7 @@ function articleBody(w) {
             <button class="item" ${act("word", r.word)}>${wordLink(r.word, r.acc)}<span>${esc(native(r.tr))}</span></button>`).join("") + "</div>";
         if (w.note) out += `<p class="article-text">${esc(native(marked(w.note)))}</p>`;
     } else {
-        out += `<p class="article-text">${esc(native(marked(w.note)))}</p>`;
+        if (w.note) out += `<p class="article-text">${esc(native(marked(w.note)))}</p>`;
         if (w.related.length) {
             out += sectionLabel(t("Слова")) + '<div class="related">' + w.related.map(r => `
                 <button class="rel" ${act("word", r.word)}>${wordLink(r.word, r.acc)}<span class="dash">—</span>${esc(native(r.tr))}</button>`).join("") + "</div>";
