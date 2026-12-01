@@ -15,7 +15,7 @@ SRC = ROOT / "data" / "grammar" / "grammar.json"
 OUT = ROOT / "app" / "app" / "src" / "main" / "assets" / "grammar.json"
 
 IDS = [
-    "alphabet", "gender", "cases", "noun-m", "noun-n", "noun-f-a", "noun-f-cons", "prepositions",
+    "alphabet", "stress", "gender", "cases", "noun-m", "noun-n", "noun-f-a", "noun-f-cons", "prepositions",
     "pronouns", "possessive", "clitics", "biti", "present", "perfect", "future", "aspect",
     "da-present", "modal", "imperative", "conditional", "questions", "negation", "adjectives",
     "comparison", "numbers", "false-friends",
