@@ -136,32 +136,33 @@ final class ReciUITests: XCTestCase {
         return el
     }
 
-    // The first cards may lack stress marks: the stressed syllable is marked by default.
+    // The first cards may lack stress marks or be articles without a headword.
     private func toAWordWithMarks() {
-        for _ in 0..<20 where headword.range(of: "[\\u0300-\\u036F]", options: .regularExpression) == nil {
+        let word = app.staticTexts["headword"]
+        let marked = { word.exists && word.label.range(of: "[\\u0300-\\u036F]", options: .regularExpression) != nil }
+        var left = 20
+        while left > 0 && !marked() {
             app.buttons["next"].tap()
-            XCTAssertTrue(app.staticTexts["headword"].waitForExistence(timeout: 5))
+            _ = word.waitForExistence(timeout: 3)
+            left -= 1
         }
+        XCTAssertTrue(marked(), "no word with stress marks in the first cards")
     }
 
-    private func fullAccentuation() {
+    private var stressArticle: XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "кажется сдвинутым на следующий слог")).firstMatch
+    }
+
+    func testWithFullAccentuationATapOnTheWordOpensTheArticleOnTheMarks() {
+        toAWordWithMarks()
+        app.staticTexts["headword"].tap()
+        XCTAssertFalse(stressArticle.waitForExistence(timeout: 2), "nothing to explain with the place only")
         openSettings()
         reach(app.buttons["ку̏ћа"].firstMatch).tap()
         back()
-    }
-
-    func testWithFullAccentuationATapOnTheWordExplainsTheMarks() {
-        toAWordWithMarks()
         app.staticTexts["headword"].tap()
-        XCTAssertFalse(app.alerts["Знаки ударения"].waitForExistence(timeout: 2), "nothing to explain with the place only")
-        fullAccentuation()
-        app.staticTexts["headword"].tap()
-        let key = app.alerts["Знаки ударения"]
-        XCTAssertTrue(key.waitForExistence(timeout: 5))
-        XCTAssertTrue(key.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "долгий безударный гласный")).count > 0)
-        key.buttons["Подробнее в справочнике"].tap()
-        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "кажется сдвинутым на следующий слог")).firstMatch
-            .waitForExistence(timeout: 5))
+        XCTAssertTrue(stressArticle.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.alerts["Знаки ударения"].exists)
     }
 
     func testTheKeyOfTheMarksCanBeTurnedOffWithFullAccentuationOnly() {
@@ -172,12 +173,34 @@ final class ReciUITests: XCTestCase {
         reach(app.buttons["ку̏ћа"].firstMatch).tap()
         // The label of a SwiftUI Toggle does not toggle it, so tap the switch itself at the right edge.
         reach(toggle).coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        XCTAssertEqual(toggle.value as? String, "0")
         back()
         app.staticTexts["headword"].tap()
-        XCTAssertFalse(app.alerts["Знаки ударения"].waitForExistence(timeout: 2), "the key is off")
+        XCTAssertFalse(stressArticle.waitForExistence(timeout: 2), "the key is off")
+        XCTAssertFalse(app.alerts["Знаки ударения"].exists, "no short key either")
         openSettings()
         reach(app.buttons["кућа"].firstMatch).tap()
-        XCTAssertFalse(toggle.exists, "no switch without marks")
+        XCTAssertFalse(toggle.waitForExistence(timeout: 2), "no switch without marks")
+    }
+
+    // English has no reference: a short key of the marks stands in for the article.
+    func testWithoutTheReferenceATapOnTheWordShowsAShortKey() {
+        app.terminate()
+        app.launchArguments = ["-uitest-reset", "-AppleLanguages", "(en)"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["headword"].waitForExistence(timeout: 20) || app.staticTexts["articleTitle"].exists)
+        toAWordWithMarks()
+        app.buttons["Settings"].tap()
+        XCTAssertTrue(app.staticTexts["Settings"].waitForExistence(timeout: 5))
+        reach(app.buttons["ку̏ћа"].firstMatch).tap()
+        app.buttons["Back"].firstMatch.tap()
+        app.staticTexts["headword"].tap()
+        let key = app.alerts["Stress marks"]
+        XCTAssertTrue(key.waitForExistence(timeout: 5))
+        XCTAssertTrue(key.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "long unstressed vowel")).count > 0)
+        XCTAssertEqual(key.buttons.count, 1)
+        key.buttons["Got it"].tap()
+        XCTAssertFalse(key.waitForExistence(timeout: 2))
     }
 
     func testNextShowsAnotherWord() {

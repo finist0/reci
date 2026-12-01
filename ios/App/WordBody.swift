@@ -116,12 +116,13 @@ struct WordBody: View {
             }
             Text(prefs.headword(w)).font(.serif(size, .semibold)).foregroundStyle(p.word).padding(.trailing, 40)
                 .accessibilityIdentifier("headword")
-                // With full accentuation the marks need a key: a tap on the word shows it.
-                .onTapGesture { if withLegend { legend = true } }
+                // With full accentuation the marks need a key: a tap on the word opens the article on
+                // them, or a short key in the decks without the reference.
+                .onTapGesture {
+                    guard withLegend else { return }
+                    if model.repo.topic("stress") != nil { router.go(.topic("stress")) } else { legend = true }
+                }
                 .alert(t("Знаки ударения"), isPresented: $legend) {
-                    if model.repo.topic("alphabet") != nil {
-                        Button(t("Подробнее в справочнике")) { router.go(.topic("alphabet")) }
-                    }
                     Button(t("Понятно"), role: .cancel) {}
                 } message: {
                     Text(Translit.legend.map { "\($0.mark)  \(t($0.name))" }.joined(separator: "\n"))
