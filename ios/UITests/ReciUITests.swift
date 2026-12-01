@@ -136,6 +136,50 @@ final class ReciUITests: XCTestCase {
         return el
     }
 
+    // The first cards may lack stress marks: the stressed syllable is marked by default.
+    private func toAWordWithMarks() {
+        for _ in 0..<20 where headword.range(of: "[\\u0300-\\u036F]", options: .regularExpression) == nil {
+            app.buttons["next"].tap()
+            XCTAssertTrue(app.staticTexts["headword"].waitForExistence(timeout: 5))
+        }
+    }
+
+    private func fullAccentuation() {
+        openSettings()
+        reach(app.buttons["ку̏ћа"].firstMatch).tap()
+        back()
+    }
+
+    func testWithFullAccentuationATapOnTheWordExplainsTheMarks() {
+        toAWordWithMarks()
+        app.staticTexts["headword"].tap()
+        XCTAssertFalse(app.alerts["Знаки ударения"].waitForExistence(timeout: 2), "nothing to explain with the place only")
+        fullAccentuation()
+        app.staticTexts["headword"].tap()
+        let key = app.alerts["Знаки ударения"]
+        XCTAssertTrue(key.waitForExistence(timeout: 5))
+        XCTAssertTrue(key.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "долгий безударный гласный")).count > 0)
+        key.buttons["Подробнее в справочнике"].tap()
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "кажется сдвинутым на следующий слог")).firstMatch
+            .waitForExistence(timeout: 5))
+    }
+
+    func testTheKeyOfTheMarksCanBeTurnedOffWithFullAccentuationOnly() {
+        toAWordWithMarks()
+        let toggle = app.switches["Пояснять ударения по тапу на слово"].firstMatch
+        openSettings()
+        XCTAssertFalse(toggle.exists, "no switch with the stressed syllable only")
+        reach(app.buttons["ку̏ћа"].firstMatch).tap()
+        // The label of a SwiftUI Toggle does not toggle it, so tap the switch itself at the right edge.
+        reach(toggle).coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        back()
+        app.staticTexts["headword"].tap()
+        XCTAssertFalse(app.alerts["Знаки ударения"].waitForExistence(timeout: 2), "the key is off")
+        openSettings()
+        reach(app.buttons["кућа"].firstMatch).tap()
+        XCTAssertFalse(toggle.exists, "no switch without marks")
+    }
+
     func testNextShowsAnotherWord() {
         let first = headword
         app.buttons["next"].tap()

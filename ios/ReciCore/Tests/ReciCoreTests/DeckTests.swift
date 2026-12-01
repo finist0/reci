@@ -167,6 +167,14 @@ final class DeckTests: XCTestCase {
         XCTAssertEqual(copy, [dom])
     }
 
+    func testTheKeyOfTheMarksIsOnUntilTurnedOff() throws {
+        let old = try JSONDecoder().decode(Prefs.self, from: Data(#"{"accentMode":0}"#.utf8))
+        XCTAssertTrue(old.accentKey, "settings saved before the switch keep the key")
+        var p = Prefs()
+        p.accentKey = false
+        XCTAssertFalse(try JSONDecoder().decode(Prefs.self, from: JSONEncoder().encode(p)).accentKey)
+    }
+
     func testTextGoesThroughTheScriptOfItsLanguage() throws {
         var p = Prefs()
         p.deckId = "ru-sr"
