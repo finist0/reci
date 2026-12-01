@@ -2,6 +2,9 @@ package org.kostja.reci
 
 import android.app.Instrumentation
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.util.Base64
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -10,6 +13,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -32,6 +36,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.kostja.reci.data.Picture
 import org.kostja.reci.data.Repo
 import org.kostja.reci.data.Telemetry
 import org.kostja.reci.ui.MainActivity
@@ -67,6 +72,7 @@ class FeedbackTest {
     @After
     fun close() {
         activity?.close()
+        Picture.picked = null
     }
 
     private fun launch(closeNotice: Boolean = true, route: String? = null) {
@@ -322,6 +328,68 @@ class FeedbackTest {
         assertEquals("Добавьте глаголы движения", m.getString("text"))
         assertFalse(m.has("card"))
         assertFalse(m.has("email"))
+    }
+
+    // A photo of noise, the hardest case for JPEG: it must still come under the limit.
+    private fun noise(w: Int, h: Int): Bitmap {
+        val r = java.util.Random(1)
+        return Bitmap.createBitmap(IntArray(w * h) { r.nextInt() or 0xff000000.toInt() }, w, h, Bitmap.Config.ARGB_8888)
+    }
+
+    // The picture is made off the main thread: wait until the form shows it or says it failed.
+    private fun attach() {
+        compose.onNodeWithTag("attach").performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitUntil(10_000) {
+            compose.onAllNodesWithTag("picture").fetchSemanticsNodes().isNotEmpty() || exists("Эту картинку не удалось открыть")
+        }
+    }
+
+    private fun writeToTheDeveloper() {
+        compose.onNodeWithContentDescription("Настройки").performClick()
+        compose.waitForIdle()
+        click("Написать разработчику")
+    }
+
+    @Test
+    fun aPictureGoesWithAMessageScaledDownAsAJpeg() {
+        launch()
+        // Square noise is the worst case for the size of the JPEG.
+        Picture.picked = { noise(3000, 3000) }
+        writeToTheDeveloper()
+        assertFalse(exists("Картинка уйдёт только разработчику", substring = true))
+        attach()
+        compose.onNodeWithTag("picture").assertExists()
+        assertTrue(exists("Картинка уйдёт только разработчику", substring = true))
+        compose.onNodeWithTag("message").performTextInput("Посмотрите на снимок")
+        click("Отправить")
+        waitPosts("feedback")
+        val image = FakeServer.of("feedback")[0].getJSONObject("image")
+        assertEquals("image/jpeg", image.getString("type"))
+        val jpeg = Base64.decode(image.getString("data"), Base64.DEFAULT)
+        assertTrue("${jpeg.size} bytes", jpeg.size <= Picture.MAX_BYTES)
+        val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size, o)
+        assertEquals(Picture.MAX_SIDE to Picture.MAX_SIDE, o.outWidth to o.outHeight)
+    }
+
+    @Test
+    fun aRemovedPictureStaysBehindAndAnUnreadableOneIsSaidSo() {
+        launch()
+        Picture.picked = { null }
+        report()
+        attach()
+        assertTrue(exists("Эту картинку не удалось открыть"))
+        Picture.picked = { noise(400, 300) }
+        attach()
+        assertFalse(exists("Эту картинку не удалось открыть"))
+        compose.onNodeWithTag("unattach").performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitForIdle()
+        compose.onNodeWithTag("picture").assertDoesNotExist()
+        click("Перевод")
+        compose.onNodeWithTag("comment").performTextInput("не тот перевод")
+        click("Отправить")
+        waitPosts("feedback")
+        assertFalse(FakeServer.of("feedback")[0].has("image"))
     }
 
     @Test

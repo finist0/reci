@@ -12,6 +12,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.kostja.reci.data.Backup
 import org.kostja.reci.data.Env
+import org.kostja.reci.data.Picture
 import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Telemetry
 import org.robolectric.RobolectricTestRunner
@@ -37,6 +38,7 @@ class TelemetryTest {
     @Before
     fun fresh() {
         app.getSharedPreferences("telemetry", Context.MODE_PRIVATE).edit().clear().commit()
+        app.getSharedPreferences("telemetry_picture", Context.MODE_PRIVATE).edit().clear().commit()
         Telemetry.init(app)
         Telemetry.markNoticeShown()
         Telemetry.post = { url, body ->
@@ -259,6 +261,143 @@ class TelemetryTest {
         assertFalse(m.has("text"))
         assertEquals("me@example.org", Telemetry.email)
         assertEquals(0, Telemetry.waiting)
+    }
+
+    @Test
+    fun aMessageCarriesItsPictureAsTheServerTakesIt() {
+        val jpeg = byteArrayOf(0xff.toByte(), 0xd8.toByte(), 0xff.toByte(), 0xe0.toByte(), 1, 2, 3)
+        assertTrue(feedback("app", "смотрите на снимок", image = Picture.json(jpeg)))
+        val image = posts.single().second.getJSONObject("image")
+        val spec = fields.getJSONObject("feedback").getJSONObject("image")
+        assertEquals(listOf("data", "type"), image.keys().asSequence().toList().sorted())
+        val types = spec.getJSONArray("types")
+        assertTrue((0 until types.length()).any { types.getString(it) == image.getString("type") })
+        assertEquals(jpeg.toList(), java.util.Base64.getDecoder().decode(image.getString("data")).toList())
+    }
+
+    private fun picture(vararg b: Int) = Picture.json(ByteArray(b.size) { b[it].toByte() })
+    private val storedQueue get() = app.getSharedPreferences("telemetry", Context.MODE_PRIVATE).getString("queue", "")!!
+
+    @Test
+    fun aWaitingPictureIsKeptApartFromTheCountersAndGoesOutLater() {
+        reply = { -1 }
+        val image = picture(0xff, 0xd8, 0xff, 1)
+        assertFalse(feedback("app", "без сети", image = image))
+        assertFalse("the picture is not in the queue", storedQueue.contains(image.getString("data")))
+        reply = { 204 }
+        assertEquals(0, flush())
+        val m = posts.last().second
+        assertEquals(image.toString(), m.getJSONObject("image").toString())
+        assertFalse("the local name of the picture does not leave", m.has("picture"))
+    }
+
+    @Test
+    fun oneWaitingPictureAtMostTheOlderMessageGoesWithoutIt() {
+        reply = { -1 }
+        feedback("app", "первое", image = picture(0xff, 0xd8, 0xff, 1))
+        feedback("app", "второе", image = picture(0xff, 0xd8, 0xff, 2))
+        posts.clear()
+        reply = { 204 }
+        assertEquals(0, flush())
+        val sent = posts.filter { it.first.endsWith("/feedback") }.map { it.second }
+        assertEquals(listOf("первое", "второе"), sent.map { it.getString("text") })
+        assertFalse(sent[0].has("image"))
+        assertTrue(sent[1].has("image"))
+    }
+
+    private fun sentTexts() = posts.filter { it.first.endsWith("/feedback") }.map { it.second.getString("text") to it.second.has("image") }
+
+    @Test
+    fun aPictureThatDoesNotGetThroughHoldsNoMessageUpAndGoesAloneAtLast() {
+        // The server answers in time to a message without a picture only.
+        reply = { if (it.endsWith("/feedback") && posts.last().second.has("image")) Telemetry.TIMED_OUT else 204 }
+        assertFalse(feedback("app", "с картинкой", image = picture(0xff, 0xd8, 0xff, 1)))
+        assertFalse(feedback("app", "без картинки"))
+        assertEquals(listOf("с картинкой" to true, "с картинкой" to true, "без картинки" to false), sentTexts())
+        assertEquals(1, Telemetry.waiting)
+        reply = { if (it.endsWith("/feedback") && posts.last().second.has("image")) 503 else 204 }
+        posts.clear()
+        assertEquals(0, flush())
+        assertEquals(listOf("с картинкой" to true, "с картинкой" to false), sentTexts())
+    }
+
+    @Test
+    fun aMessageWrittenWhileAnotherUploadsGoesOutInTheSameRun() {
+        val uploading = java.util.concurrent.CountDownLatch(1)
+        val gate = java.util.concurrent.CountDownLatch(1)
+        reply = {
+            if (posts.size == 1) {
+                uploading.countDown()
+                gate.await()
+            }
+            204
+        }
+        Telemetry.sendFeedback("app", "первое", null, "", null, picture(0xff, 0xd8, 0xff, 1))
+        for (i in 0 until 500) {
+            shadowOf(Looper.getMainLooper()).idle()
+            if (uploading.count == 0L) break
+            Thread.sleep(10)
+        }
+        assertEquals(0L, uploading.count)
+        var second: Boolean? = null
+        Telemetry.sendFeedback("app", "второе", null, "", null, null) { second = it }
+        gate.countDown()
+        for (i in 0 until 500) {
+            shadowOf(Looper.getMainLooper()).idle()
+            if (second != null) break
+            Thread.sleep(10)
+        }
+        assertEquals(true, second)
+        assertEquals(listOf("первое" to true, "второе" to false), sentTexts())
+    }
+
+    @Test
+    fun theServersLimitOnMessagesCostsAPictureNoTry() {
+        reply = { 429 }
+        feedback("app", "с картинкой", image = picture(0xff, 0xd8, 0xff, 1))
+        repeat(5) { assertEquals(1, flush()) }
+        reply = { 204 }
+        posts.clear()
+        assertEquals(0, flush())
+        assertEquals(listOf("с картинкой" to true), sentTexts())
+    }
+
+    @Test
+    fun aPictureWaitsOutAnyTimeWithoutNetwork() {
+        reply = { -1 }
+        feedback("app", "с картинкой", image = picture(0xff, 0xd8, 0xff, 1))
+        repeat(5) { assertEquals(1, flush()) }
+        reply = { 204 }
+        posts.clear()
+        assertEquals(0, flush())
+        assertEquals(listOf("с картинкой" to true), sentTexts())
+    }
+
+    @Test
+    fun aServerFromBeforePicturesGetsTheTextAlone() {
+        var tries = 0
+        reply = { if (it.endsWith("/feedback") && tries++ == 0) 413 else 204 }
+        assertTrue(feedback("card", "не тот перевод", JSONObject().put("key", "бити").put("word", "бити").put("problem", "translation"),
+                            image = picture(0xff, 0xd8, 0xff, 1)))
+        val sent = posts.filter { it.first.endsWith("/feedback") }.map { it.second }
+        assertEquals(2, sent.size)
+        assertTrue(sent[0].has("image"))
+        assertFalse(sent[1].has("image"))
+        assertEquals("не тот перевод", sent[1].getString("text"))
+    }
+
+    @Test
+    fun thePictureLimitOfTheAppIsWithinTheServers() {
+        val spec = fields.getJSONObject("feedback").getJSONObject("image")
+        assertTrue(Picture.MAX_BYTES <= spec.getInt("maxBytes"))
+    }
+
+    @Test
+    fun aPictureIsScaledToItsLongerSideKeepingItsShape() {
+        assertEquals(1080 to 1600, Picture.fit(1440, 2133))
+        assertEquals(1600 to 900, Picture.fit(3200, 1800))
+        assertEquals(800 to 600, Picture.fit(800, 600))
+        assertEquals(1600 to 1, Picture.fit(40000, 10))
     }
 
     @Test
