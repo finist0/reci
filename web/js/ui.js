@@ -495,6 +495,17 @@ const counterText = (n, max) => `${n} / ${max}`;
 
 const formError = f => (f.error ? `<div class="form-error">${esc(f.error)}</div>` : "");
 
+// A picture to send along, such as a screenshot, kept as the JPEG that will go out. `form` names
+// the form, "report" or "write".
+const pictureField = (form, f) => `<div class="picture">${f.busy ? `<div class="picture-note">${t("Готовлю картинку…")}</div>` : f.image
+    ? `<div class="picture-row"><img class="picture-thumb" src="${f.image.url}" alt="${t("Картинка")}">
+        <span class="picture-size">${t("%d КБ", Math.ceil(f.image.size / 1024))}</span>
+        <button ${act("unattach", form)} aria-label="${t("Убрать картинку")}">${t("Убрать")}</button></div>
+        <div class="picture-note">${t("Картинка уйдёт только разработчику, на почту.")}</div>`
+    : `<button class="attach" ${act("attach", form)}>${t("Приложить картинку")}</button>`}
+    <input type="file" accept="image/*" data-input="picture" data-form="${form}" hidden>
+    ${f.imageError ? `<div class="form-error">${t("Эту картинку не удалось открыть")}</div>` : ""}</div>`;
+
 function reportDialog(e) {
     const r = e.report;
     if (!r) return "";
@@ -505,10 +516,11 @@ function reportDialog(e) {
         <div class="dialog-text">${esc(w.pos === "note" ? native(w.cyr) : primary(w.cyr))}</div>
         <div class="chips">${problems.map(([k, label]) => chip(label, r.problem === k, "problem", k)).join("")}</div>
         ${messageField("reporttext", r.text, 4, 2000, t("Что именно не так"))}
+        ${pictureField("report", r)}
         ${emailField("reportemail", r.email)}
         ${formError(r)}
         <div class="dialog-buttons"><button ${act("closeform")}>${t("Отмена")}</button>
-            <button ${act("sendreport")} ${r.problem ? "" : "disabled"}>${t("Отправить")}</button></div>
+            <button ${act("sendreport")} ${r.problem && !r.busy ? "" : "disabled"}>${t("Отправить")}</button></div>
     </div></div>`;
 }
 
@@ -544,9 +556,10 @@ function writeDialog(e) {
         <div class="dialog-title">${t("Написать разработчику")}</div>
         <div class="dialog-text">${t("Идея, ошибка, вопрос — что угодно.")}</div>
         ${messageField("writetext", f.text, 6, 4000, t("Сообщение"), "autofocus")}
+        ${pictureField("write", f)}
         ${emailField("writeemail", f.email)}
         ${formError(f)}
-        <div class="dialog-buttons"><button ${act("closeform")}>${t("Отмена")}</button><button ${act("sendwrite")}>${t("Отправить")}</button></div>
+        <div class="dialog-buttons"><button ${act("closeform")}>${t("Отмена")}</button><button ${act("sendwrite")} ${f.busy ? "disabled" : ""}>${t("Отправить")}</button></div>
     </div></div>`;
 }
 
@@ -1222,6 +1235,12 @@ const actions = {
     testvoice: () => speak(Decks.greeting()),
     export: exportProgress,
     import: () => root.querySelector('[data-input="importfile"]')?.click(),
+    attach: () => root.querySelector('[data-input="picture"]')?.click(),
+    unattach: form => {
+        URL.revokeObjectURL(top()[form].image.url);
+        top()[form].image = null;
+        schedule();
+    },
     reset: () => {
         top().confirm = true;
         schedule();
@@ -1255,7 +1274,7 @@ const actions = {
         schedule();
     },
     report: arg => {
-        top().report = { key: arg, problem: null, text: "", email: T.state.email, error: "" };
+        top().report = { key: arg, problem: null, text: "", email: T.state.email, error: "", image: null, imageError: false };
         schedule();
     },
     problem: arg => {
@@ -1265,7 +1284,7 @@ const actions = {
     sendreport: () => {
         const r = top().report;
         const w = R.word(r.key);
-        if (!r.problem) return;
+        if (!r.problem || r.busy) return;
         if (!r.text.trim()) {
             r.error = t("Напишите, что не так");
             return schedule();
@@ -1273,21 +1292,22 @@ const actions = {
         if (!checkEmail(r)) return;
         const card = { key: w.key.slice(0, 120), word: w.cyr.slice(0, 120), problem: r.problem, latin: prefs.latinFirst, stress: prefs.accentMode, deck: Decks.current().id };
         top().report = null;
-        send({ kind: "card", text: r.text.trim(), card }, r.email.trim());
+        send({ kind: "card", text: r.text.trim(), card, ...picture(r) }, r.email.trim());
     },
     write: () => {
-        top().write = { text: "", email: T.state.email, error: "" };
+        top().write = { text: "", email: T.state.email, error: "", image: null, imageError: false };
         schedule();
     },
     sendwrite: () => {
         const f = top().write;
+        if (f.busy) return;
         if (!f.text.trim()) {
             f.error = t("Напишите сообщение");
             return schedule();
         }
         if (!checkEmail(f)) return;
         top().write = null;
-        send({ kind: "app", text: f.text.trim() }, f.email.trim());
+        send({ kind: "app", text: f.text.trim(), ...picture(f) }, f.email.trim());
     },
     sendcrash: () => {
         const text = crashOffer;
@@ -1481,6 +1501,24 @@ root.addEventListener("change", async ev => {
     menus[ev.target.dataset.menu]?.(ev.target.value);
     const name = ev.target.dataset.input;
     if (name === "wordsize") setPref("wordSize", Number(ev.target.value));
+    if (name === "picture") {
+        const file = ev.target.files?.[0];
+        const f = top()[ev.target.dataset.form];
+        if (!file || !f) return;
+        Object.assign(f, { busy: true, imageError: false });
+        schedule();
+        // Loaded on first use: a start without network must not need it. Whatever fails, the form
+        // must not stay busy: sending waits for it.
+        try {
+            const { jpegOf } = await import("./picture.js");
+            f.image = await jpegOf(file);
+        } catch {
+            f.image = null;
+        } finally {
+            Object.assign(f, { busy: false, imageError: !f.image });
+            schedule();
+        }
+    }
     if (name === "importfile") {
         const file = ev.target.files?.[0];
         if (!file) return;
@@ -1494,6 +1532,9 @@ root.addEventListener("change", async ev => {
         schedule();
     }
 });
+
+// The "image" field of a message, from a form's picture.
+const picture = f => (f.image ? { image: { type: f.image.type, data: f.image.data } } : {});
 
 function checkEmail(f) {
     const email = f.email.trim();

@@ -37,6 +37,32 @@ function read() {
 
 export const state = read();
 
+// The picture of a waiting message, {name, image, tries}, apart from the queue: the counts beside
+// the queue are saved on every answer. One waits at most; a message names it by "picture", a field
+// that never leaves the device. It is kept in the session storage, which has a quota of its own:
+// a megabyte of picture never crowds out the progress in the local storage, which the other
+// projects of the same site share too. A closed tab drops it, and the text goes alone, as it does
+// when another tab of the app sends the queue first. Without room there it waits in memory.
+const PICTURE_KEY = "reci.telemetry.picture";
+
+function readPicture() {
+    try {
+        return JSON.parse(sessionStorage.getItem(PICTURE_KEY));
+    } catch {
+        return null;
+    }
+}
+
+let waitingPicture = readPicture();
+
+function keepPicture(p) {
+    waitingPicture = p;
+    try {
+        if (p) sessionStorage.setItem(PICTURE_KEY, JSON.stringify(p));
+        else sessionStorage.removeItem(PICTURE_KEY);
+    } catch {}
+}
+
 // Another tab of the app wrote first: its switch, sums and queue are the current ones.
 globalThis.addEventListener?.("storage", e => {
     if (e.key === KEY) Object.assign(state, read());
@@ -262,18 +288,40 @@ export function flush() {
     return flushing;
 }
 
+// A message with a picture that does not get through waits without holding up the ones behind it:
+// a slow uplink or a proxy may never pass a big body. After PICTURE_TRIES such failures with the
+// network up (a timeout or an error from the server other than its limit) the text goes alone.
+const NO_NETWORK = -1, TIMED_OUT = -2, PICTURE_TRIES = 3;
+
 async function drain() {
-    while (state.queue.length) {
-        let res;
+    for (let i = 0; i < state.queue.length;) {
+        let status;
+        const { picture: name, ...m } = state.queue[i];
+        const picture = name && waitingPicture?.name === name ? waitingPicture : null;
+        const image = picture?.image;
+        if (image) m.image = image;
+        const body = JSON.stringify(m);
         try {
-            res = await fetch(server() + "/feedback", {
-                method: "POST", body: JSON.stringify(state.queue[0]), keepalive: true, signal: timeout(10000),
-            });
-        } catch {
-            return;
+            // keepalive lets a message leave with a closing page, but browsers refuse it past 64 KB
+            // in all: a message with a picture goes without it, and with time for the upload.
+            status = (await fetch(server() + "/feedback", {
+                method: "POST", body, keepalive: new TextEncoder().encode(body).length < 48_000,
+                signal: timeout(image ? 120_000 : 10_000),
+            })).status;
+        } catch (e) {
+            status = e?.name === "TimeoutError" ? TIMED_OUT : NO_NETWORK;
         }
-        if (res.status === 429 || res.status >= 500) return;
-        state.queue.shift();
+        const failed = status < 0 || status === 429 || status >= 500;
+        if (failed && !image) return;
+        // The server's own limit on messages is no fault of the picture.
+        const tries = (picture?.tries ?? 0) + (status === NO_NETWORK || status === 429 ? 0 : 1);
+        // A server from before pictures refuses the field: the text goes alone.
+        const dropPicture = failed ? tries >= PICTURE_TRIES : image && (status === 400 || status === 413);
+        if (dropPicture) delete state.queue[i].picture;
+        else if (failed) i++;
+        else state.queue.splice(i, 1);
+        // A newer message may have brought its own picture during the upload: that one stays.
+        if (picture && waitingPicture?.name === name) keepPicture(failed && !dropPicture ? { ...picture, tries } : null);
         save();
     }
 }
@@ -300,13 +348,14 @@ async function forgetNow() {
     if (!res.ok) return false;
     Object.assign(state, { id: uuid(), feedbackId: uuid(), queue: [], last: null, email: "", counts: {} });
     save();
+    keepPicture(null);
     return true;
 }
 
 // The server's check, so that a mistyped address is caught before the message is queued.
 export const isEmail = s => /^[^\s@<>"]{1,64}@[^\s@<>"]{1,128}\.[^\s@<>"]{2,32}$/.test(s);
 
-// Queues a message ({kind, text, card}) and tries to send it; true when it went out at once.
+// Queues a message ({kind, text, card, image}) and tries to send it; true when it went out at once.
 // It carries its own id, so that it cannot be tied to the statistics of the same install. A
 // crash report carries no email and leaves the remembered one alone.
 export async function sendFeedback(message, email, app) {
@@ -317,6 +366,11 @@ export async function sendFeedback(message, email, app) {
     m.text = (m.text ?? "").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "");
     if (!m.text) delete m.text;
     if (email && message.kind !== "crash") m.email = email;
+    if (m.image) {
+        m.picture = uuid();
+        keepPicture({ name: m.picture, image: m.image });
+        delete m.image;
+    }
     state.queue.push(m);
     save();
     // A flush already running may have passed the end of the queue before this message came.
