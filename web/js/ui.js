@@ -50,6 +50,7 @@ function applyTheme() {
 }
 
 const ICONS = {
+    add_photo: "M19,7v2.99s-1.99,0.01 -2,0L17,7h-3s0.01,-1.99 0,-2h3L17,2h2v3h3v2h-3zM16,11L16,8h-3L13,5L5,5c-1.1,0 -2,0.9 -2,2v12c0,1.1 0.9,2 2,2h12c1.1,0 2,-0.9 2,-2v-8h-3zM5,19l3,-4 2,3 3,-4 4,5L5,19z",
     arrow_forward: "M12,4l-1.41,1.41L16.17,11H4v2h12.17l-5.58,5.59L12,20l8,-8z",
     back: "M20,11H7.83l5.59,-5.59L12,4l-8,8 8,8 1.41,-1.41L7.83,13H20v-2z",
     book: "M21,5c-1.11,-0.35 -2.33,-0.5 -3.5,-0.5c-1.95,0 -4.05,0.4 -5.5,1.5c-1.45,-1.1 -3.55,-1.5 -5.5,-1.5S2.45,4.9 1,6v14.65c0,0.25 0.25,0.5 0.5,0.5c0.1,0 0.15,-0.05 0.25,-0.05C3.1,20.45 5.05,20 6.5,20c1.95,0 4.05,0.4 5.5,1.5c1.35,-0.85 3.8,-1.5 5.5,-1.5c1.65,0 3.35,0.3 4.75,1.05c0.1,0.05 0.15,0.05 0.25,0.05c0.25,0 0.5,-0.25 0.5,-0.5V6C22.4,5.55 21.75,5.25 21,5zM21,18.5c-1.1,-0.35 -2.3,-0.5 -3.5,-0.5c-1.7,0 -4.15,0.65 -5.5,1.5V8c1.35,-0.85 3.8,-1.5 5.5,-1.5c1.2,0 2.4,0.15 3.5,0.5V18.5z",
@@ -487,9 +488,12 @@ const emailField = (name, value) =>
     `<input type="email" inputmode="email" autocomplete="email" data-input="${name}" placeholder="${t("Почта для ответа, если нужен ответ")}" value="${esc(value)}">`;
 
 // The message field with the count of its characters under it: the server takes no more.
-const messageField = (name, value, rows, max, placeholder, extra = "") =>
+// The picture is seldom needed, so it takes no line of its own until there is one: its icon sits on
+// the line of the count.
+const messageField = (name, value, rows, max, placeholder, extra, form, f) =>
     `<textarea data-input="${name}" rows="${rows}" maxlength="${max}" placeholder="${placeholder}" ${extra}>${esc(value)}</textarea>
-        <div class="counter" data-counter="${name}">${counterText(value.length, max)}</div>`;
+        <div class="counter-row">${attachPicture(form, f)}
+            <input type="file" accept="image/*" data-input="picture" data-form="${form}" hidden><div class="counter" data-counter="${name}">${counterText(value.length, max)}</div></div>`;
 
 const counterText = (n, max) => `${n} / ${max}`;
 
@@ -497,14 +501,15 @@ const formError = f => (f.error ? `<div class="form-error">${esc(f.error)}</div>
 
 // A picture to send along, such as a screenshot, kept as the JPEG that will go out. `form` names
 // the form, "report" or "write".
-const pictureField = (form, f) => `<div class="picture">${f.busy ? `<div class="picture-note">${t("Готовлю картинку…")}</div>` : f.image
+const attachPicture = (form, f) => (f.busy ? `<span class="picture-note">${t("Готовлю картинку…")}</span>` : f.image ? ""
+    : `<button class="attach" ${act("attach", form)} aria-label="${t("Приложить картинку")}" title="${t("Приложить картинку")}">${icon("add_photo")}</button>`);
+
+const pictureField = (form, f) => (f.image && !f.busy || f.imageError ? `<div class="picture">${f.image && !f.busy
     ? `<div class="picture-row"><img class="picture-thumb" src="${f.image.url}" alt="${t("Картинка")}">
         <span class="picture-size">${t("%d КБ", Math.ceil(f.image.size / 1024))}</span>
         <button ${act("unattach", form)} aria-label="${t("Убрать картинку")}">${t("Убрать")}</button></div>
-        <div class="picture-note">${t("Картинка уйдёт только разработчику, на почту.")}</div>`
-    : `<button class="attach" ${act("attach", form)}>${t("Приложить картинку")}</button>`}
-    <input type="file" accept="image/*" data-input="picture" data-form="${form}" hidden>
-    ${f.imageError ? `<div class="form-error">${t("Эту картинку не удалось открыть")}</div>` : ""}</div>`;
+        <div class="picture-note">${t("Картинка уйдёт только разработчику, на почту.")}</div>` : ""}
+    ${f.imageError ? `<div class="form-error">${t("Эту картинку не удалось открыть")}</div>` : ""}</div>` : "");
 
 function reportDialog(e) {
     const r = e.report;
@@ -515,7 +520,7 @@ function reportDialog(e) {
         <div class="dialog-title">${t("Что не так с карточкой?")}</div>
         <div class="dialog-text">${esc(w.pos === "note" ? native(w.cyr) : primary(w.cyr))}</div>
         <div class="chips">${problems.map(([k, label]) => chip(label, r.problem === k, "problem", k)).join("")}</div>
-        ${messageField("reporttext", r.text, 4, 2000, t("Что именно не так"))}
+        ${messageField("reporttext", r.text, 4, 2000, t("Что именно не так"), "", "report", r)}
         ${pictureField("report", r)}
         ${emailField("reportemail", r.email)}
         ${formError(r)}
@@ -555,7 +560,7 @@ function writeDialog(e) {
     return `<div class="modal"><div class="dialog form">
         <div class="dialog-title">${t("Написать разработчику")}</div>
         <div class="dialog-text">${t("Идея, ошибка, вопрос — что угодно.")}</div>
-        ${messageField("writetext", f.text, 6, 4000, t("Сообщение"), "autofocus")}
+        ${messageField("writetext", f.text, 6, 4000, t("Сообщение"), "autofocus", "write", f)}
         ${pictureField("write", f)}
         ${emailField("writeemail", f.email)}
         ${formError(f)}

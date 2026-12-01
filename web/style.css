@@ -730,13 +730,15 @@ input[type="range"] { width: 100%; accent-color: var(--accent); margin-top: 8px;
 .legend-mark { display: inline-block; width: 36px; font-family: var(--serif); font-size: 22px; color: var(--word); }
 button.headword { display: block; text-align: left; }
 .picture { display: flex; flex-direction: column; gap: 6px; }
-.attach { align-self: flex-start; color: var(--accent); font-weight: 600; }
+.counter-row { display: flex; align-items: center; gap: 12px; min-height: 44px; margin-top: -8px; }
+.attach { display: flex; padding: 10px; margin-left: -10px; color: var(--accent); }
+.attach .ic { width: 24px; height: 24px; }
 .picture-row { display: flex; align-items: center; gap: 12px; }
 .picture-row button { color: var(--accent); font-weight: 600; }
 .picture-thumb { width: 56px; height: 56px; object-fit: cover; border-radius: 8px; }
 .picture-size { flex: 1; color: var(--secondary); font-size: 14px; }
 .picture-note { color: var(--secondary); font-size: 12px; }
-.counter { margin-top: -8px; align-self: flex-end; color: var(--faint); font-size: 12px; }
+.counter { margin-left: auto; color: var(--faint); font-size: 12px; }
 .packet { margin: 0; padding: 10px; border-radius: 12px; background: var(--panel); font-size: 12px; white-space: pre-wrap; word-break: break-all; }
 .policy { color: var(--accent); font-size: 14px; }
 .ids { display: flex; flex-direction: column; gap: 2px; }
