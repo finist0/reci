@@ -129,6 +129,37 @@ test("Alphabet and the second script line", async t => {
     assert.equal(await has(page, ".secondary"), false);
 });
 
+test("The key of the marks is offered and can be turned off with full accentuation only", async t => {
+    const page = await app(t);
+    for (let i = 0; i < 20 && !(await current(page)).acc; i++) await page.tap('[data-act="next"]');
+    assert.ok((await current(page)).acc, "no word with stress marks in the first cards");
+    const key = '[data-act="accentkey"]';
+    const tapHeadword = async () => {
+        if (!(await has(page, "button.headword"))) return false;
+        await page.tap("button.headword");
+        const shown = await has(page, ".legend");
+        if (shown) await page.tap('[data-act="closelegend"]');
+        return shown;
+    };
+    await page.tap('[data-act="settings"]');
+    assert.equal(await has(page, key), false, "no switch with the stressed syllable only");
+    await page.tap('[data-act="accents"][data-arg="2"]');
+    assert.equal(await has(page, key), false, "no switch without marks");
+    await page.tap('[data-act="accents"][data-arg="0"]');
+    assert.ok(await has(page, key));
+    await page.tap('[data-act="back"]');
+    assert.ok(await tapHeadword(), "the key is on by default");
+
+    await settings(page, key);
+    assert.equal((await prefs(page)).accentKey, false);
+    assert.equal(await tapHeadword(), false, "the key is off");
+    await settings(page, key);
+    assert.ok(await tapHeadword());
+
+    await settings(page, '[data-act="accents"][data-arg="1"]');
+    assert.equal(await tapHeadword(), false, "no key with the stressed syllable only");
+});
+
 test("Stress marks: full, the stressed vowel only, none", async t => {
     const page = await app(t);
     for (let i = 0; i < 20 && !(await current(page)).acc; i++) await page.tap('[data-act="next"]');
