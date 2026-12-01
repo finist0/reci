@@ -11,6 +11,7 @@
     "cardCount": 123,
     "useMarks": false,
     "reviewKnown": false,
+    "accentKey": false,
     "accentMode": 0,
     "theme": 5,
     "wordSize": 48,

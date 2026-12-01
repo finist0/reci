@@ -47,6 +47,7 @@ class BackupTest {
         assertEquals(30, Prefs.activeSize)
         assertEquals(123, Prefs.cardCount)
         assertEquals(false, Prefs.reviewKnown)
+        assertEquals(false, Prefs.accentKey)
         assertEquals(0, Prefs.accentMode)
         assertEquals(5, Prefs.theme)
         assertEquals(48, Prefs.wordSize)
