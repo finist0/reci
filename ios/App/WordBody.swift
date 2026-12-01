@@ -450,7 +450,7 @@ struct ArticleBody: View {
                 RelatedList(items: w.related, from: w.key)
                 if !w.note.isEmpty { Text(model.prefs.native(model.prefs.marked(w.note))).font(.ui(16)).foregroundStyle(p.text) }
             } else {
-                Text(model.prefs.native(model.prefs.marked(w.note))).font(.ui(16)).foregroundStyle(p.text)
+                if !w.note.isEmpty { Text(model.prefs.native(model.prefs.marked(w.note))).font(.ui(16)).foregroundStyle(p.text) }
                 if !w.related.isEmpty {
                     SectionLabel(text: t("Слова"))
                     RelatedList(items: w.related, from: w.key)
