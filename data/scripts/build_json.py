@@ -119,7 +119,10 @@ ARTICLES = {"compare", "note"}
 def check(e):
     if e.get("pos") in ARTICLES:
         # Articles: a Russian title or a list of words, an explanation and the words discussed.
-        errs = [f"missing {f}" for f in ("key", "cyr", "note", "rank") if not e.get(f)]
+        # A note that is only a list of words needs no text that would repeat the list.
+        errs = [f"missing {f}" for f in ("key", "cyr", "rank") if not e.get(f)]
+        if not e.get("note", "").strip() and not (e.get("pos") == "note" and e.get("related")):
+            errs.append("missing note")
         for r in e.get("related", []):
             if bad := stray(unstressed(r.get("sr", "")), SR_LETTERS | RU_LETTERS):
                 errs.append(f"foreign letters {bad} in {r.get('sr')!r}")
