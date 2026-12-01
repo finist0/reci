@@ -92,7 +92,7 @@ struct WordBody: View {
     var onReveal: () -> Void = {}
     @State private var legend = false
 
-    private var withLegend: Bool { model.deck.target == "sr" && model.prefs.accentMode == 0 && !w.acc.isEmpty }
+    private var withLegend: Bool { model.deck.target == "sr" && model.prefs.accentMode == 0 && model.prefs.accentKey && !w.acc.isEmpty }
 
     var body: some View {
         if w.isArticle {

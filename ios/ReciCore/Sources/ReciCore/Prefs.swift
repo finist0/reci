@@ -27,6 +27,8 @@ public struct Prefs: Codable, Equatable {
     public var reviewKnown = true
     // 0: full accentuation (ку̏ћа), 1: stressed syllable only (ку́ћа), 2: none.
     public var accentMode = 1
+    // With full accentuation a tap on the headword explains the marks.
+    public var accentKey = true
     public var theme = 2
     public var wordSize = 42
     public var order = 0
@@ -51,7 +53,7 @@ public struct Prefs: Codable, Equatable {
 
     enum CodingKeys: String, CodingKey, CaseIterable {
         case deckId = "deck"
-        case uiLang, latinFirst, showBothScripts, autoSpeak, cardMode, activeSize, cardCount, useMarks, reviewKnown, accentMode
+        case uiLang, latinFirst, showBothScripts, autoSpeak, cardMode, activeSize, cardCount, useMarks, reviewKnown, accentMode, accentKey
         case theme, wordSize, order, shuffleSeed, currentKey, categories, todayDate, todayCount, hintDone, newKnownCount
         case lockMode, lastShown, pendingAnswer
     }
@@ -70,6 +72,7 @@ public struct Prefs: Codable, Equatable {
         useMarks = try c.decodeIfPresent(Bool.self, forKey: .useMarks) ?? d.useMarks
         reviewKnown = try c.decodeIfPresent(Bool.self, forKey: .reviewKnown) ?? d.reviewKnown
         accentMode = try c.decodeIfPresent(Int.self, forKey: .accentMode) ?? d.accentMode
+        accentKey = try c.decodeIfPresent(Bool.self, forKey: .accentKey) ?? d.accentKey
         theme = try c.decodeIfPresent(Int.self, forKey: .theme) ?? d.theme
         wordSize = try c.decodeIfPresent(Int.self, forKey: .wordSize) ?? d.wordSize
         order = try c.decodeIfPresent(Int.self, forKey: .order) ?? d.order

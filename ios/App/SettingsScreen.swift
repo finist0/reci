@@ -114,6 +114,10 @@ struct SettingsScreen: View {
                                     toggle(t("Подпись другим алфавитом"), nil, prefs.showBothScripts) { v in model.set { $0.showBothScripts = v } }
                                     Line()
                                     choice(t("Ударения"), deck.accentSamples, prefs.accentMode) { i in model.set { $0.accentMode = i } }
+                                    if prefs.accentMode == 0 {
+                                        Line()
+                                        toggle(t("Пояснять ударения по тапу на слово"), nil, prefs.accentKey) { v in model.set { $0.accentKey = v } }
+                                    }
                                 } else {
                                     // One kind of mark only: "with" is mode 1, "without" is mode 2.
                                     choice(t("Ударения"), deck.accentSamples, prefs.accentMode == 2 ? 1 : 0) { i in model.set { $0.accentMode = i + 1 } }
