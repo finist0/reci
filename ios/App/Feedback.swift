@@ -121,14 +121,17 @@ private struct Field: View {
     // The server takes no longer text, counted in UTF-16 units as on the web and Android: an emoji
     // is two of them.
     var limit = 4000
+    // What goes on the line of the count, given the count to put on it.
+    var below: ((AnyView) -> AnyView)?
 
     var body: some View {
         if lines > 1 {
             // A message tells how much of the server's limit it has used.
+            let count = AnyView(Text("\(text.utf16.count) / \(limit)").font(.ui(12)).foregroundStyle(model.palette.faint)
+                .accessibilityIdentifier("count"))
             VStack(alignment: .trailing, spacing: 4) {
                 field
-                Text("\(text.utf16.count) / \(limit)").font(.ui(12)).foregroundStyle(model.palette.faint)
-                    .accessibilityIdentifier("count")
+                if let below { below(count) } else { count }
             }
         } else {
             field
@@ -161,10 +164,13 @@ private struct Field: View {
 // permission. It is kept as the JPEG that will go out, so its size is what the message carries.
 // A photo of a modern camera takes a while to decode: that happens off the main actor, scaled
 // while it is decoded, and sending waits for it.
+// The picture is seldom needed, so it takes no line of its own until there is one: its icon sits on
+// the line of the message's count.
 private struct PictureField: View {
     @EnvironmentObject var model: AppModel
     @Binding var picture: Picture?
     @Binding var busy: Bool
+    let count: AnyView
     @State private var item: PhotosPickerItem?
     @State private var thumb: UIImage?
     @State private var size = 0
@@ -176,9 +182,24 @@ private struct PictureField: View {
     var body: some View {
         let p = model.palette
         VStack(alignment: .leading, spacing: 6) {
-            if busy {
-                Text(t("Готовлю картинку…")).font(.ui(14)).foregroundStyle(p.secondary).accessibilityIdentifier("preparing")
-            } else if picture != nil, let thumb {
+            HStack {
+                if busy {
+                    Text(t("Готовлю картинку…")).font(.ui(14)).foregroundStyle(p.secondary).accessibilityIdentifier("preparing")
+                } else if picture == nil || thumb == nil {
+                    Group {
+                        if fake {
+                            Button { take { Self.noise() } } label: { icon }
+                        } else {
+                            PhotosPicker(selection: $item, matching: .images) { icon }
+                        }
+                    }
+                    .accessibilityLabel(t("Приложить картинку")).accessibilityIdentifier("attach")
+                }
+                Spacer()
+                count
+            }
+            .frame(minHeight: 44)
+            if !busy, picture != nil, let thumb {
                 HStack(spacing: 12) {
                     Image(uiImage: thumb).resizable().scaledToFill().frame(width: 56, height: 56)
                         .clipShape(RoundedRectangle(cornerRadius: 8))
@@ -189,11 +210,6 @@ private struct PictureField: View {
                         .accessibilityLabel(t("Убрать картинку")).accessibilityIdentifier("unattach")
                 }
                 Text(t("Картинка уйдёт только разработчику, на почту.")).font(.ui(12)).foregroundStyle(p.secondary)
-            } else if fake {
-                Button(t("Приложить картинку")) { take { Self.noise() } }.accessibilityIdentifier("attach")
-            } else {
-                PhotosPicker(selection: $item, matching: .images) { Text(t("Приложить картинку")) }
-                    .accessibilityIdentifier("attach")
             }
             if failed { Text(t("Эту картинку не удалось открыть")).font(.ui(14)).foregroundStyle(markDontKnow) }
         }
@@ -202,6 +218,12 @@ private struct PictureField: View {
             item = nil
             take { try? await now.loadTransferable(type: Data.self) }
         }
+    }
+
+    private var icon: some View {
+        Image(systemName: "photo.badge.plus").font(.system(size: 22)).foregroundStyle(model.palette.accent)
+            .frame(width: 44, height: 44, alignment: .leading)
+            .contentShape(Rectangle())
     }
 
     private func take(_ load: @escaping @Sendable () async -> Data?) {
@@ -285,8 +307,9 @@ struct ReportSheet: View {
                     .accessibilityIdentifier("problem:\(k)")
                 }
             }
-            Field(placeholder: t("Что именно не так"), text: $text, lines: 4, limit: 2000)
-            PictureField(picture: $picture, busy: $preparing)
+            Field(placeholder: t("Что именно не так"), text: $text, lines: 4, limit: 2000) {
+                AnyView(PictureField(picture: $picture, busy: $preparing, count: $0))
+            }
             Field(placeholder: t("Почта для ответа, если нужен ответ"), text: $email, email: true)
             if !error.isEmpty { Text(error).foregroundStyle(markDontKnow).font(.ui(14)) }
         }
@@ -330,8 +353,9 @@ struct WriteSheet: View {
     var body: some View {
         FormFrame(title: t("Сообщение"), sendTitle: t("Отправить"), canSend: !preparing, onSend: send) {
             Text(t("Идея, ошибка, вопрос — что угодно.")).foregroundStyle(model.palette.secondary)
-            Field(placeholder: t("Сообщение"), text: $text, lines: 6)
-            PictureField(picture: $picture, busy: $preparing)
+            Field(placeholder: t("Сообщение"), text: $text, lines: 6) {
+                AnyView(PictureField(picture: $picture, busy: $preparing, count: $0))
+            }
             Field(placeholder: t("Почта для ответа, если нужен ответ"), text: $email, email: true)
             if !error.isEmpty { Text(error).foregroundStyle(markDontKnow).font(.ui(14)) }
         }
