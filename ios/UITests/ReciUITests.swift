@@ -527,9 +527,12 @@ final class FeedbackUITests: XCTestCase {
         reach(app.buttons["Написать разработчику"]).tap()
         XCTAssertTrue(app.navigationBars["Сообщение"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.staticTexts["Картинка уйдёт только разработчику, на почту."].exists)
+        XCTAssertEqual(app.buttons["attach"].label, "Приложить картинку")
         app.buttons["attach"].tap()
         XCTAssertTrue(app.images["picture"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["Картинка уйдёт только разработчику, на почту."].exists)
+        // The icon on the line of the count gives way to the picture, and comes back when it goes.
+        XCTAssertFalse(app.buttons["attach"].exists)
         let size = app.staticTexts.matching(NSPredicate(format: "label ENDSWITH %@", " КБ")).firstMatch
         XCTAssertLessThanOrEqual(Int(size.label.split(separator: " ")[0]) ?? .max, 700_000 / 1024 + 1)
         app.buttons["unattach"].tap()
