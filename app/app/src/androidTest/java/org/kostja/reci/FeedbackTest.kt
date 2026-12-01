@@ -9,6 +9,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -422,9 +423,12 @@ class FeedbackTest {
         Picture.picked = { noise(400, 300) }
         attach()
         assertFalse(exists("Эту картинку не удалось открыть"))
+        // The icon on the line of the count gives way to the picture, and comes back when it goes.
+        compose.onNodeWithContentDescription("Приложить картинку").assertDoesNotExist()
         compose.onNodeWithTag("unattach").performSemanticsAction(SemanticsActions.OnClick)
         compose.waitForIdle()
         compose.onNodeWithTag("picture").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Приложить картинку").assertIsDisplayed()
         click("Перевод")
         compose.onNodeWithTag("comment").performTextInput("не тот перевод")
         click("Отправить")
