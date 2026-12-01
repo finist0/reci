@@ -15,6 +15,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.core.app.ActivityScenario
@@ -269,6 +271,43 @@ class SettingsScreenTest {
 
         settings("Подпись другим алфавитом")
         assertFalse(exists(w.cyr))
+    }
+
+    @Test
+    fun theKeyOfTheMarksIsOfferedAndCanBeTurnedOffWithFullAccentuationOnly() {
+        repeat(20) { if (word().acc.isEmpty()) next() }
+        assertTrue("no word with stress marks in the first cards", word().acc.isNotEmpty())
+        val key = "Пояснять ударения по тапу на слово"
+        val tapHeadword = {
+            // Taps apart, or the text selection takes the second one for a double tap.
+            compose.mainClock.advanceTimeBy(android.view.ViewConfiguration.getDoubleTapTimeout() + 300L)
+            compose.onNodeWithText(Prefs.headword(word())).performClick()
+            compose.waitForIdle()
+            val shown = exists("Знаки ударения")
+            if (shown) {
+                compose.onNode(hasText("Понятно") and hasAnyAncestor(isDialog())).performClick()
+                compose.waitForIdle()
+            }
+            shown
+        }
+        compose.onNodeWithContentDescription("Настройки").performClick()
+        compose.waitForIdle()
+        assertFalse("no switch with the stressed syllable only", exists(key))
+        click("кућа")
+        assertFalse("no switch without marks", exists(key))
+        click("ку̏ћа")
+        assertTrue(exists(key))
+        back()
+        assertTrue("the key is on by default", tapHeadword())
+
+        settings(key)
+        assertFalse(Prefs.accentKey)
+        assertFalse("the key is off", tapHeadword())
+        settings(key)
+        assertTrue(tapHeadword())
+
+        settings("ку́ћа")
+        assertFalse("no key with the stressed syllable only", tapHeadword())
     }
 
     @Test
