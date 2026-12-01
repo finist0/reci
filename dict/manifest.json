@@ -4,25 +4,25 @@
   "20021aa10b21bd008f47ecd8137e5ee7": {
    "release": "v2.4",
    "file": "patch-20021aa10b21bd008f47ecd8137e5ee7.json",
-   "sha256": "6112bd0e91fc87da61636faed5d58ee6a28ef1e26fc6266225a426673efbb105",
+   "sha256": "d38f9067824d925b6283899a6f64ccb7a010aa309761cb44ea46ad6b15c835e6",
    "size": 331951
   },
   "0ce8db31bcb7cefc8522fc3ae62d3a79": {
    "release": "v2.1",
    "file": "patch-0ce8db31bcb7cefc8522fc3ae62d3a79.json",
-   "sha256": "070123fb9ae4c74be664bd289c62bf8db42c551c14a784719e9c996971f1b17a",
+   "sha256": "3af267926f31d7744d3d7e075af01cdceb4d1a28a9d77284eee7bb66cc220f27",
    "size": 1656395
   },
   "fa1e77a8019d8198b47ad8b162884ee0": {
    "release": "v2.0",
    "file": "patch-fa1e77a8019d8198b47ad8b162884ee0.json",
-   "sha256": "f3c2ed9d694ba2bee964508b1bcfeb34533e3f838bbaf6767691f67834dd95c9",
+   "sha256": "3c9a63a9f98bb48dfa61ee9a2a93728f29009a2fb4875ed420760b17c31f62d9",
    "size": 1663515
   },
   "8b1d981ed242235f80677348e7f75738": {
    "release": "v1.5",
    "file": "patch-8b1d981ed242235f80677348e7f75738.json",
-   "sha256": "918544b9980e9236c1b5094498eda20a4e5f5a5e595d3266a27dea64853e1344",
+   "sha256": "b7195743f74f74cf237cec92b85a71f314c66aec38c60b095f64f4d228f359cf",
    "size": 11728808
   },
   "819db8c5e4e189d7751babac6067f100": {
