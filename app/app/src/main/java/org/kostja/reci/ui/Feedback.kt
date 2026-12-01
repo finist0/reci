@@ -25,6 +25,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldBuffer
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -52,6 +56,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -175,29 +180,40 @@ private fun EmailField(value: String, onChange: (String) -> Unit) {
 }
 
 // An edit that would pass the limit keeps as much of the inserted text as fits, as a browser does
-// with maxlength: the text around it stays whole, and no emoji is cut in half.
-internal fun fitToLimit(old: String, new: String, limit: Int): String {
-    if (new.length <= limit) return new
+// with maxlength: the text around it stays whole, and no emoji is cut in half. The number is where
+// the cursor goes: after what was kept.
+internal fun fitToLimit(old: String, new: String, limit: Int): Pair<String, Int> {
     val head = old.commonPrefixWith(new).length
     val tail = old.drop(head).commonSuffixWith(new.drop(head)).length
     val inserted = new.substring(head, new.length - tail)
     // The field never holds more than the limit, so what stays around the edit fits in it.
     var keep = inserted.take(limit - head - tail)
     if (keep.isNotEmpty() && keep.last().isHighSurrogate()) keep = keep.dropLast(1)
-    return new.take(head) + keep + new.takeLast(tail)
+    return new.take(head) + keep + new.takeLast(tail) to head + keep.length
+}
+
+private class MessageLimit(private val limit: Int) : InputTransformation {
+    override fun TextFieldBuffer.transformInput() {
+        if (length <= limit) return
+        val (text, cursor) = fitToLimit(originalText.toString(), toString(), limit)
+        replace(0, length, text)
+        selection = TextRange(cursor)
+    }
 }
 
 // The server takes no longer text; the count under the field tells how much of it is used.
+// The field keeps its text in a TextFieldState: a keyboard may send several edits as one batch, and
+// a field fed back a String applies each of them to the text as it was before the batch.
 @Composable
-private fun MessageField(value: String, onChange: (String) -> Unit, limit: Int, placeholder: String, minLines: Int, maxLines: Int, tag: String) {
+private fun MessageField(state: TextFieldState, limit: Int, placeholder: String, minLines: Int, maxLines: Int, tag: String) {
     OutlinedTextField(
-        value, { onChange(fitToLimit(value, it, limit)) },
+        state,
+        inputTransformation = remember(limit) { MessageLimit(limit) },
         placeholder = { Text(placeholder) },
         supportingText = {
-            Text("${value.length} / $limit", textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth().testTag("$tag-count"))
+            Text("${state.text.length} / $limit", textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth().testTag("$tag-count"))
         },
-        minLines = minLines,
-        maxLines = maxLines,
+        lineLimits = TextFieldLineLimits.MultiLine(minLines, maxLines),
         modifier = Modifier.fillMaxWidth().testTag(tag),
     )
 }
@@ -267,7 +283,9 @@ fun ReportDialog(w: Word, onDismiss: () -> Unit) {
     val ctx = LocalContext.current
     val toast = sentToast()
     var problem by remember { mutableStateOf<String?>(null) }
-    var text by remember { mutableStateOf("") }
+    // Not saveable: some screens close the form when recreated, and the text would come back in the
+    // next form opened there, maybe on another card.
+    val text = remember { TextFieldState() }
     var email by remember { mutableStateOf(Telemetry.email) }
     val picture = remember { PictureState() }
     var error by remember { mutableStateOf("") }
@@ -282,7 +300,7 @@ fun ReportDialog(w: Word, onDismiss: () -> Unit) {
                         SelectChip(t, problem == k) { problem = k }
                     }
                 }
-                MessageField(text, { text = it }, 2000, t("Что именно не так"), 4, 10, "comment")
+                MessageField(text, 2000, t("Что именно не так"), 4, 10, "comment")
                 PictureField(picture)
                 EmailField(email) { email = it }
                 if (error.isNotEmpty()) Text(error, color = MarkDontKnow, fontSize = 14.sp)
@@ -292,7 +310,7 @@ fun ReportDialog(w: Word, onDismiss: () -> Unit) {
             TextButton(enabled = problem != null && !picture.busy, onClick = {
                 val mail = email.trim()
                 error = when {
-                    text.isBlank() -> t("Напишите, что не так")
+                    text.text.isBlank() -> t("Напишите, что не так")
                     mail.isNotEmpty() && !Telemetry.isEmail(mail) -> t("Проверьте адрес почты")
                     else -> ""
                 }
@@ -300,7 +318,7 @@ fun ReportDialog(w: Word, onDismiss: () -> Unit) {
                 val card = JSONObject()
                     .put("key", w.key.take(120)).put("word", Translit.plain(w.cyr).take(120)).put("problem", problem)
                     .put("latin", Prefs.latinFirst).put("stress", Prefs.accentMode).put("deck", Decks.current.id)
-                Telemetry.sendFeedback("card", text.trim(), card, mail, Env.of(ctx), picture.json, toast)
+                Telemetry.sendFeedback("card", text.text.trim().toString(), card, mail, Env.of(ctx), picture.json, toast)
                 onDismiss()
             }) { Text(t("Отправить")) }
         },
@@ -312,7 +330,9 @@ fun ReportDialog(w: Word, onDismiss: () -> Unit) {
 fun WriteDialog(onDismiss: () -> Unit) {
     val ctx = LocalContext.current
     val toast = sentToast()
-    var text by remember { mutableStateOf("") }
+    // Not saveable: some screens close the form when recreated, and the text would come back in the
+    // next form opened there, maybe on another card.
+    val text = remember { TextFieldState() }
     var email by remember { mutableStateOf(Telemetry.email) }
     val picture = remember { PictureState() }
     var error by remember { mutableStateOf("") }
@@ -322,7 +342,7 @@ fun WriteDialog(onDismiss: () -> Unit) {
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(t("Идея, ошибка, вопрос — что угодно."), color = LocalPalette.current.secondary)
-                MessageField(text, { text = it }, 4000, t("Сообщение"), 6, 12, "message")
+                MessageField(text, 4000, t("Сообщение"), 6, 12, "message")
                 PictureField(picture)
                 EmailField(email) { email = it }
                 if (error.isNotEmpty()) Text(error, color = MarkDontKnow, fontSize = 14.sp)
@@ -332,12 +352,12 @@ fun WriteDialog(onDismiss: () -> Unit) {
             TextButton(enabled = !picture.busy, onClick = {
                 val mail = email.trim()
                 error = when {
-                    text.isBlank() -> t("Напишите сообщение")
+                    text.text.isBlank() -> t("Напишите сообщение")
                     mail.isNotEmpty() && !Telemetry.isEmail(mail) -> t("Проверьте адрес почты")
                     else -> ""
                 }
                 if (error.isNotEmpty()) return@TextButton
-                Telemetry.sendFeedback("app", text.trim(), null, mail, Env.of(ctx), picture.json, toast)
+                Telemetry.sendFeedback("app", text.text.trim().toString(), null, mail, Env.of(ctx), picture.json, toast)
                 onDismiss()
             }) { Text(t("Отправить")) }
         },
