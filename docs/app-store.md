@@ -393,6 +393,7 @@ Apple просит снимки iPhone с Dynamic Island среднего раз
 | Diagnostics → Crash Data (отчёт о падении, только если человек согласился) | App Functionality | нет | нет |
 | Diagnostics → Other Diagnostic Data (устройство, экран и настройки в сообщениях) | App Functionality | нет | нет |
 | User Content → Customer Support (текст сообщения разработчику) | App Functionality | да | нет |
+| User Content → Photos or Videos (картинка в сообщении, только если человек сам её приложил) | App Functionality | да | нет |
 | Contact Info → Email Address (только если человек сам указал её для ответа) | App Functionality | да | нет |
 
 Tracking (слежка между приложениями и сайтами других компаний): нет.
