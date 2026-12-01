@@ -263,6 +263,21 @@ test("a comparison keeps the speaker on the line of its word", async t => {
     assert.ok(speaker.top >= word.top && speaker.bottom <= word.bottom + 1, JSON.stringify({ word, speaker }));
 });
 
+test("a note that only lists words goes from its title straight to the words", async t => {
+    const page = await app(t);
+    await page.tap('[data-act="ref"]');
+    await page.tap('[data-act="tab"]', "Заметки");
+    await page.tap('[data-input="grammar"]');
+    await page.type("спортзал");
+    await page.tap(".tile", "В спортзале");
+    await page.waitFor("document.querySelector('.related')");
+    const after = await page.eval(`(() => { const e = document.querySelector('.article-title').nextElementSibling;
+        return [e.className, e.textContent]; })()`);
+    assert.deepEqual(after, ["label", "Слова"]);
+    assert.equal(await page.eval("document.querySelectorAll('.article-text').length"), 0);
+    assert.equal(await page.eval("document.querySelectorAll('.related .rel').length"), 16);
+});
+
 test("a word's own card does not link to itself", async t => {
     const page = await app(t);
     await page.tap('[data-act="search"]');
