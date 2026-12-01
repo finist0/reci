@@ -383,6 +383,23 @@ class SettingsScreenTest {
     }
 
     @Test
+    fun theCardKeepsItsTranslationAndIsNotSaidAgainAfterTheArticleOnTheMarks() {
+        repeat(20) { if (word().acc.isEmpty() || Repo.isArticle(word())) next() }
+        val spoken = ArrayList<String>()
+        Speaker.say = { spoken += it }
+        settings("Произносить слово сразу", "Слово", "ку̏ћа")
+        click("Показать перевод")
+        spoken.clear()
+        compose.mainClock.advanceTimeBy(android.view.ViewConfiguration.getDoubleTapTimeout() + 300L)
+        compose.onNodeWithText(Prefs.headword(word())).performClick()
+        compose.waitForIdle()
+        assertTrue(exists("Ударение и долгота"))
+        back()
+        assertFalse("the translation is covered again", exists("Показать перевод"))
+        assertEquals(emptyList<String>(), spoken)
+    }
+
+    @Test
     fun hiddenArticlesAreCountedAndShownAgain() {
         repeat(6) { if (!Repo.isArticle(word())) next() }
         val pos = word().pos
