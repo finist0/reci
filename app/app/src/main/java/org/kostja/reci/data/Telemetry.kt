@@ -11,6 +11,7 @@ import androidx.core.content.edit
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
+import java.net.SocketTimeoutException
 import java.net.URL
 import java.util.Calendar
 import java.util.Locale
@@ -25,6 +26,11 @@ object Telemetry {
     const val PRIVACY = "https://finist0.github.io/reci/web/privacy.html"
     const val LICENSES = "https://finist0.github.io/reci/web/licenses.html"
     private const val RETRY = 60 * 60 * 1000L
+    const val NO_NETWORK = -1
+    const val TIMED_OUT = -2
+    private const val PICTURE_TRIES = 3
+    // Failed tries of the waiting picture, kept next to it.
+    private const val TRIES = "tries"
     // The spaces \s matches in JavaScript, where the server checks the address.
     private const val SPACE = "\\s\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff"
     private val EMAIL = Regex("^[^$SPACE@<>\"]{1,64}@[^$SPACE@<>\"]{1,128}\\.[^$SPACE@<>\"]{2,32}$")
@@ -38,7 +44,8 @@ object Telemetry {
     private lateinit var sp: SharedPreferences
     private lateinit var appVersion: String
 
-    // Answers an HTTP POST with its status, or -1 when there was no answer. Tests replace it.
+    // Answers an HTTP POST with its status, NO_NETWORK when it could not be sent or TIMED_OUT when
+    // the server did not answer in time. Tests replace it.
     var post: (url: String, body: String) -> Int = ::httpPost
     var now: () -> Long = System::currentTimeMillis
     // Whether the lock card may start over the lock screen; without it the card never shows.
@@ -56,6 +63,7 @@ object Telemetry {
 
     fun init(ctx: Context) {
         sp = ctx.getSharedPreferences("telemetry", Context.MODE_PRIVATE)
+        pictures = ctx.getSharedPreferences("telemetry_picture", Context.MODE_PRIVATE)
         appVersion = clean(ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName)
         val app = ctx.applicationContext
         canShowLockCard = { Settings.canDrawOverlays(app) }
@@ -222,6 +230,11 @@ object Telemetry {
 
     private fun queue() = JSONArray(sp.getString("queue", "[]")!!)
 
+    // The picture of a waiting message, apart from the queue: the counters beside the queue are
+    // written on every answer, and a picture is up to a megabyte. One waits at most; a message
+    // names it by "picture", a field that never leaves the device.
+    private lateinit var pictures: SharedPreferences
+
     val waiting: Int
         get() {
             version.intValue
@@ -234,20 +247,44 @@ object Telemetry {
     // Sends the waiting messages in order. One that the server rejects is dropped; one that hit a
     // limit or no network waits for the next try. `done` gets the number still waiting, also when
     // a flush was already running.
+    // A message with a picture that does not get through waits without holding up the ones behind
+    // it: a slow uplink or a proxy may never pass a big body. After PICTURE_TRIES such failures
+    // with the network up (a timeout or an error from the server other than its limit) the text goes alone.
     fun flush(done: (Int) -> Unit = {}) {
         flushWaiters.add(done)
         if (flushing) return
         flushing = true
         io.execute {
+            var i = 0
             while (true) {
                 val q = queue()
-                if (q.length() == 0) break
-                val status = post("$SERVER/feedback", q.getJSONObject(0).toString())
-                if (status == -1 || status == 429 || status >= 500) break
+                if (i >= q.length()) break
+                val m = q.getJSONObject(i)
+                val name = m.remove("picture") as String?
+                val image = name?.let { pictures.getString(it, null) }?.let(::JSONObject)
+                if (image != null) m.put("image", image)
+                val status = post("$SERVER/feedback", m.toString())
+                val failed = status < 0 || status == 429 || status >= 500
+                if (failed && image == null) break
                 synchronized(this) {
                     val left = queue()
-                    left.remove(0)
+                    val dropPicture = when {
+                        // A server from before pictures refuses the field: the text goes alone.
+                        !failed -> image != null && (status == 400 || status == 413)
+                        // The server's own limit on messages is no fault of the picture.
+                        status == NO_NETWORK || status == 429 -> false
+                        else -> pictures.getInt(TRIES, 0) + 1 >= PICTURE_TRIES
+                    }
+                    when {
+                        dropPicture -> left.getJSONObject(i).remove("picture")
+                        failed -> i++
+                        else -> left.remove(i)
+                    }
                     sp.edit(commit = true) { putString("queue", left.toString()) }
+                    // Only the picture that went with this message is kept, with its tries.
+                    if (image != null) pictures.edit(commit = true) {
+                        if (!failed || dropPicture) clear() else if (status != NO_NETWORK && status != 429) putInt(TRIES, pictures.getInt(TRIES, 0) + 1)
+                    } else if (name != null) pictures.edit(commit = true) { remove(name) }
                 }
             }
             main.post {
@@ -261,11 +298,12 @@ object Telemetry {
         }
     }
 
-    // Queues a message (kind, text, card) and tries to send it; `done` gets true when it went out.
+    // Queues a message (kind, text, card, a picture as Picture.json) and tries to send it; `done`
+    // gets true when it went out.
     // It carries its own id, so that it cannot be tied to the statistics of the same install.
     // `env` says where the app runs (Env.of); a crash report carries no email and leaves the
     // remembered one alone.
-    fun sendFeedback(kind: String, text: String, card: JSONObject?, mail: String, env: JSONObject?, done: (Boolean) -> Unit = {}) {
+    fun sendFeedback(kind: String, text: String, card: JSONObject?, mail: String, env: JSONObject?, image: JSONObject?, done: (Boolean) -> Unit = {}) {
         if (kind != "crash") email = mail
         val m = JSONObject()
             .put("kind", kind).put("platform", "android").put("app", appVersion)
@@ -276,13 +314,24 @@ object Telemetry {
         if (card != null) m.put("card", card)
         if (mail.isNotEmpty()) m.put("email", mail)
         // The id is read under the lock forget takes, so a message never goes out with the id of
-        // an install that was just forgotten.
-        synchronized(this) {
-            m.put("id", feedbackId)
-            sp.edit(commit = true) { putString("queue", queue().put(m).toString()) }
+        // an install that was just forgotten. A picture makes a megabyte to write: that is done on
+        // the network thread, and the flush starts once it is written, as a flush running already
+        // would not see it.
+        io.execute {
+            synchronized(this) {
+                if (image != null) {
+                    val name = UUID.randomUUID().toString()
+                    pictures.edit(commit = true) { clear().putString(name, image.toString()) }
+                    m.put("picture", name)
+                }
+                m.put("id", feedbackId)
+                sp.edit(commit = true) { putString("queue", queue().put(m).toString()) }
+            }
+            main.post {
+                changed()
+                flush { done(it == 0) }
+            }
         }
-        changed()
-        flush { done(it == 0) }
     }
 
     // Asks the server to delete what this install sent: the statistics by its id and the messages
@@ -303,6 +352,7 @@ object Telemetry {
                         remove("email")
                         remove("counts")
                     }
+                    pictures.edit(commit = true) { clear() }
                 }
             }
             main.post {
@@ -316,18 +366,29 @@ object Telemetry {
         return try {
             val c = URL(url).openConnection() as HttpURLConnection
             try {
+                val bytes = body.toByteArray()
                 c.requestMethod = "POST"
                 c.connectTimeout = 5000
-                c.readTimeout = 5000
+                // A message with a picture takes a while to upload on a slow network.
+                c.readTimeout = if (bytes.size > 60_000) 30_000 else 5000
                 c.doOutput = true
+                c.setFixedLengthStreamingMode(bytes.size)
                 c.setRequestProperty("Content-Type", "application/json")
-                c.outputStream.use { it.write(body.toByteArray()) }
+                // A server out of reach is no network; only a slow upload or answer counts as a timeout.
+                try {
+                    c.connect()
+                } catch (e: SocketTimeoutException) {
+                    return NO_NETWORK
+                }
+                c.outputStream.use { it.write(bytes) }
                 c.responseCode
             } finally {
                 c.disconnect()
             }
+        } catch (e: SocketTimeoutException) {
+            TIMED_OUT
         } catch (e: Exception) {
-            -1
+            NO_NETWORK
         }
     }
 }

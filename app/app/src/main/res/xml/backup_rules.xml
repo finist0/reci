@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The statistics id must not move to another phone or survive a reinstall. -->
+<!-- The statistics id must not move to another phone or survive a reinstall, and a picture
+     waiting to go to the developer must not land in a backup. -->
 <full-backup-content>
     <exclude domain="sharedpref" path="telemetry.xml" />
+    <exclude domain="sharedpref" path="telemetry_picture.xml" />
 </full-backup-content>

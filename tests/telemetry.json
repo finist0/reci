@@ -12,9 +12,10 @@
     "wallpaper": ["48h", "week", "older", "never"],
     "feedback": {
         "required": ["id", "kind", "platform", "app", "os"],
-        "optional": ["text", "email", "card", "env"],
+        "optional": ["text", "email", "card", "env", "image"],
         "kinds": ["card", "app", "crash"],
         "crashText": 12000,
+        "image": {"types": ["image/jpeg", "image/png"], "maxBytes": 1000000, "kinds": ["card", "app"]},
         "env": {"maxEntries": 40, "maxString": 120, "name": "^[\\p{L}\\p{N}_:.-]{1,32}$"},
         "card": ["key", "word", "problem", "latin", "stress", "deck"],
         "problems": {

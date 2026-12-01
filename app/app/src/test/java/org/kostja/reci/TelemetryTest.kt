@@ -80,8 +80,9 @@ class TelemetryTest {
         assertEquals(before, posts.size)
     }
 
-    private fun feedback(kind: String, text: String, card: JSONObject? = null, mail: String = "", env: JSONObject? = null): Boolean =
-        await { done -> Telemetry.sendFeedback(kind, text, card, mail, env, done) }
+    private fun feedback(kind: String, text: String, card: JSONObject? = null, mail: String = "", env: JSONObject? = null,
+                         image: JSONObject? = null): Boolean =
+        await { done -> Telemetry.sendFeedback(kind, text, card, mail, env, image, done) }
 
     private fun flush(): Int = await { done -> Telemetry.flush(done) }
 

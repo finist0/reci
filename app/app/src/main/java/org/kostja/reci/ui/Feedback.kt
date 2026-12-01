@@ -1,6 +1,12 @@
 package org.kostja.reci.ui
 
 import android.content.ActivityNotFoundException
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -31,10 +37,18 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -48,6 +62,7 @@ import org.kostja.reci.R
 import org.kostja.reci.data.Crash
 import org.kostja.reci.data.Env
 import org.kostja.reci.data.Decks
+import org.kostja.reci.data.Picture
 import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Translit
 import org.kostja.reci.data.Repo
@@ -187,6 +202,65 @@ private fun MessageField(value: String, onChange: (String) -> Unit, limit: Int, 
     )
 }
 
+// A picture to send along, such as a screenshot, kept as the JPEG that will go out, so its size
+// is what the message carries. Sending waits while it is being made.
+private class PictureState {
+    var jpeg by mutableStateOf<ByteArray?>(null)
+    var busy by mutableStateOf(false)
+    var failed by mutableStateOf(false)
+
+    val json get() = jpeg?.let(Picture::json)
+}
+
+// The system photo picker gives the picture: it needs no permission. A photo of a modern camera
+// takes a while to decode and compress, so that happens off the main thread.
+@Composable
+private fun PictureField(state: PictureState) {
+    val ctx = LocalContext.current
+    val p = LocalPalette.current
+    val scope = rememberCoroutineScope()
+    val take = { load: () -> Bitmap? ->
+        state.busy = true
+        state.failed = false
+        scope.launch {
+            val jpeg = withContext(Dispatchers.Default) { load()?.let { Picture.jpeg(Picture.scaled(it)) } }
+            state.failed = jpeg == null
+            if (jpeg != null) state.jpeg = jpeg
+            state.busy = false
+        }
+    }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) take { Picture.load(ctx, uri) }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        val jpeg = state.jpeg
+        if (state.busy) {
+            Text(t("Готовлю картинку…"), color = p.secondary, fontSize = 14.sp, modifier = Modifier.testTag("preparing"))
+        } else if (jpeg == null) {
+            TextButton(onClick = {
+                val fake = Picture.picked
+                if (fake != null) take(fake) else launcher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            }, modifier = Modifier.testTag("attach")) { Text(t("Приложить картинку")) }
+        } else {
+            // A thumbnail needs an eighth of the picture's side, not a 10 MB bitmap.
+            val thumb = remember(jpeg) {
+                BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size, BitmapFactory.Options().apply { inSampleSize = 8 }).asImageBitmap()
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Image(thumb, t("Картинка"), contentScale = ContentScale.Crop,
+                      modifier = Modifier.size(56.dp).clip(RoundedCornerShape(8.dp)).testTag("picture"))
+                Text(t("%d КБ", (jpeg.size + 1023) / 1024), color = p.secondary, modifier = Modifier.padding(start = 12.dp).weight(1f))
+                TextButton(
+                    onClick = { state.jpeg = null },
+                    modifier = Modifier.testTag("unattach").semantics { contentDescription = t("Убрать картинку") },
+                ) { Text(t("Убрать")) }
+            }
+            Text(t("Картинка уйдёт только разработчику, на почту."), fontSize = 12.sp, color = p.secondary)
+        }
+        if (state.failed) Text(t("Эту картинку не удалось открыть"), color = MarkDontKnow, fontSize = 14.sp)
+    }
+}
+
 @Composable
 fun ReportDialog(w: Word, onDismiss: () -> Unit) {
     val p = LocalPalette.current
@@ -195,6 +269,7 @@ fun ReportDialog(w: Word, onDismiss: () -> Unit) {
     var problem by remember { mutableStateOf<String?>(null) }
     var text by remember { mutableStateOf("") }
     var email by remember { mutableStateOf(Telemetry.email) }
+    val picture = remember { PictureState() }
     var error by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -208,12 +283,13 @@ fun ReportDialog(w: Word, onDismiss: () -> Unit) {
                     }
                 }
                 MessageField(text, { text = it }, 2000, t("Что именно не так"), 4, 10, "comment")
+                PictureField(picture)
                 EmailField(email) { email = it }
                 if (error.isNotEmpty()) Text(error, color = MarkDontKnow, fontSize = 14.sp)
             }
         },
         confirmButton = {
-            TextButton(enabled = problem != null, onClick = {
+            TextButton(enabled = problem != null && !picture.busy, onClick = {
                 val mail = email.trim()
                 error = when {
                     text.isBlank() -> t("Напишите, что не так")
@@ -224,7 +300,7 @@ fun ReportDialog(w: Word, onDismiss: () -> Unit) {
                 val card = JSONObject()
                     .put("key", w.key.take(120)).put("word", Translit.plain(w.cyr).take(120)).put("problem", problem)
                     .put("latin", Prefs.latinFirst).put("stress", Prefs.accentMode).put("deck", Decks.current.id)
-                Telemetry.sendFeedback("card", text.trim(), card, mail, Env.of(ctx), toast)
+                Telemetry.sendFeedback("card", text.trim(), card, mail, Env.of(ctx), picture.json, toast)
                 onDismiss()
             }) { Text(t("Отправить")) }
         },
@@ -238,6 +314,7 @@ fun WriteDialog(onDismiss: () -> Unit) {
     val toast = sentToast()
     var text by remember { mutableStateOf("") }
     var email by remember { mutableStateOf(Telemetry.email) }
+    val picture = remember { PictureState() }
     var error by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -246,12 +323,13 @@ fun WriteDialog(onDismiss: () -> Unit) {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(t("Идея, ошибка, вопрос — что угодно."), color = LocalPalette.current.secondary)
                 MessageField(text, { text = it }, 4000, t("Сообщение"), 6, 12, "message")
+                PictureField(picture)
                 EmailField(email) { email = it }
                 if (error.isNotEmpty()) Text(error, color = MarkDontKnow, fontSize = 14.sp)
             }
         },
         confirmButton = {
-            TextButton(onClick = {
+            TextButton(enabled = !picture.busy, onClick = {
                 val mail = email.trim()
                 error = when {
                     text.isBlank() -> t("Напишите сообщение")
@@ -259,7 +337,7 @@ fun WriteDialog(onDismiss: () -> Unit) {
                     else -> ""
                 }
                 if (error.isNotEmpty()) return@TextButton
-                Telemetry.sendFeedback("app", text.trim(), null, mail, Env.of(ctx), toast)
+                Telemetry.sendFeedback("app", text.trim(), null, mail, Env.of(ctx), picture.json, toast)
                 onDismiss()
             }) { Text(t("Отправить")) }
         },
@@ -290,7 +368,7 @@ fun CrashDialog() {
         },
         confirmButton = {
             TextButton(onClick = {
-                Telemetry.sendFeedback("crash", r, null, "", Env.of(ctx), toast)
+                Telemetry.sendFeedback("crash", r, null, "", Env.of(ctx), null, toast)
                 close()
             }) { Text(t("Отправить")) }
         },
