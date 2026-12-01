@@ -506,9 +506,9 @@ private fun ArticleBody(w: Word, onGrammar: ((String) -> Unit)?) {
                 Text(Prefs.native(Prefs.marked(w.note)), fontSize = 16.sp, color = p.text, lineHeight = 23.sp)
             }
         } else {
-            Text(Prefs.native(Prefs.marked(w.note)), fontSize = 16.sp, color = p.text, lineHeight = 23.sp)
+            if (w.note.isNotBlank()) Text(Prefs.native(Prefs.marked(w.note)), fontSize = 16.sp, color = p.text, lineHeight = 23.sp)
             if (w.related.isNotEmpty()) {
-                Spacer(Modifier.height(16.dp))
+                if (w.note.isNotBlank()) Spacer(Modifier.height(16.dp))
                 SectionLabel(t("Слова"))
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     for (r in w.related) {
