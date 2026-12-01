@@ -500,6 +500,28 @@ final class FeedbackUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["sentToast"].firstMatch.waitForExistence(timeout: 5))
     }
 
+    // The photo picker is out of reach of a UI test: "-uitest-picture" makes the button take a
+    // screenshot-sized picture of noise in its place.
+    func testAPictureGoesWithAMessageAndCanBeRemoved() {
+        launch(fresh + ["-uitest-picture"])
+        openSettings()
+        reach(app.buttons["Написать разработчику"]).tap()
+        XCTAssertTrue(app.navigationBars["Сообщение"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["Картинка уйдёт только разработчику, на почту."].exists)
+        app.buttons["attach"].tap()
+        XCTAssertTrue(app.images["picture"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Картинка уйдёт только разработчику, на почту."].exists)
+        let size = app.staticTexts.matching(NSPredicate(format: "label ENDSWITH %@", " КБ")).firstMatch
+        XCTAssertLessThanOrEqual(Int(size.label.split(separator: " ")[0]) ?? .max, 700_000 / 1024 + 1)
+        app.buttons["unattach"].tap()
+        XCTAssertFalse(app.images["picture"].waitForExistence(timeout: 2))
+        app.buttons["attach"].tap()
+        XCTAssertTrue(app.images["picture"].waitForExistence(timeout: 10))
+        type("message", "Посмотрите на снимок")
+        app.buttons["send"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["sentToast"].firstMatch.waitForExistence(timeout: 5))
+    }
+
     func testHelpTheAuthor() {
         launch()
         openSettings()

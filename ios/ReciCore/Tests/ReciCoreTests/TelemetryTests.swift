@@ -403,6 +403,123 @@ final class TelemetryTests: XCTestCase {
         XCTAssertTrue(t.state.queue.isEmpty)
     }
 
+    func testAMessageCarriesItsPictureAsTheServerTakesIt() async throws {
+        let jpeg = Data([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3])
+        let sent = await t.sendFeedback(kind: "app", text: "смотрите на снимок", card: nil, email: "", app: "1.4", os: "iOS 18.6",
+                                        image: Picture(jpeg: jpeg))
+        XCTAssertTrue(sent)
+        let m = posts[0].body
+        XCTAssertEqual(Set(m.keys).subtracting(names("feedback", "required") + names("feedback", "optional")), [])
+        let image = try XCTUnwrap(m["image"] as? [String: Any])
+        XCTAssertEqual(Set(image.keys), ["type", "data"])
+        XCTAssertTrue(names("feedback", "image", "types").contains(image["type"] as! String))
+        XCTAssertEqual(Data(base64Encoded: image["data"] as! String), jpeg)
+    }
+
+    private func feedbackPosts() -> [[String: Any]] { posts.filter { $0.url.hasSuffix("/feedback") }.map(\.body) }
+
+    func testAWaitingPictureIsKeptApartFromTheCountsAndGoesOutLater() async throws {
+        reply = { _ in -1 }
+        let picture = Picture(jpeg: Data([0xff, 0xd8, 0xff, 1]))
+        let sent = await t.sendFeedback(kind: "app", text: "без сети", card: nil, email: "", app: "1.4", os: "iOS 18.6", image: picture)
+        XCTAssertFalse(sent)
+        let stored = try String(contentsOf: t.file, encoding: .utf8)
+        XCTAssertFalse(stored.contains(picture.data), "the picture is not saved with the counts")
+        reply = { _ in 204 }
+        posts = []
+        await t.flush()
+        let m = try XCTUnwrap(feedbackPosts().first)
+        XCTAssertEqual((m["image"] as? [String: Any])?["data"] as? String, picture.data)
+        XCTAssertNil(m["picture"], "the local name of the picture does not leave")
+    }
+
+    func testOneWaitingPictureAtMostTheOlderMessageGoesWithoutIt() async {
+        reply = { _ in -1 }
+        await t.sendFeedback(kind: "app", text: "первое", card: nil, email: "", app: "1.4", os: "iOS 18.6", image: Picture(jpeg: Data([0xff, 0xd8, 0xff, 1])))
+        await t.sendFeedback(kind: "app", text: "второе", card: nil, email: "", app: "1.4", os: "iOS 18.6", image: Picture(jpeg: Data([0xff, 0xd8, 0xff, 2])))
+        reply = { _ in 204 }
+        posts = []
+        await t.flush()
+        let sent = feedbackPosts()
+        XCTAssertEqual(sent.map { $0["text"] as? String }, ["первое", "второе"])
+        XCTAssertNil(sent[0]["image"])
+        XCTAssertNotNil(sent[1]["image"])
+    }
+
+    private func sentTexts() -> [String] { feedbackPosts().map { "\($0["text"] as! String)\($0["image"] == nil ? "" : " +")" } }
+
+    func testAPictureThatDoesNotGetThroughHoldsNoMessageUpAndGoesAloneAtLast() async {
+        // The server answers in time to a message without a picture only.
+        reply = { [unowned self] _ in posts.last!.body["image"] == nil ? 204 : Telemetry.timedOut }
+        let first = await t.sendFeedback(kind: "app", text: "с картинкой", card: nil, email: "", app: "1.4", os: "iOS 18.6",
+                                         image: Picture(jpeg: Data([0xff, 0xd8, 0xff, 1])))
+        let second = await t.sendFeedback(kind: "app", text: "без картинки", card: nil, email: "", app: "1.4", os: "iOS 18.6", image: nil)
+        XCTAssertEqual([first, second], [false, true])
+        XCTAssertEqual(sentTexts(), ["с картинкой +", "с картинкой +", "без картинки"])
+        XCTAssertEqual(t.state.queue.count, 1)
+        reply = { [unowned self] _ in posts.last!.body["image"] == nil ? 204 : 503 }
+        posts = []
+        await t.flush()
+        XCTAssertEqual(sentTexts(), ["с картинкой +", "с картинкой"])
+        XCTAssertTrue(t.state.queue.isEmpty)
+    }
+
+    func testTheServersLimitOnMessagesCostsAPictureNoTry() async {
+        reply = { _ in 429 }
+        await t.sendFeedback(kind: "app", text: "с картинкой", card: nil, email: "", app: "1.4", os: "iOS 18.6",
+                             image: Picture(jpeg: Data([0xff, 0xd8, 0xff, 1])))
+        for _ in 0..<5 { await t.flush() }
+        reply = { _ in 204 }
+        posts = []
+        await t.flush()
+        XCTAssertEqual(sentTexts(), ["с картинкой +"])
+    }
+
+    func testAPictureWaitsOutAnyTimeWithoutNetwork() async {
+        reply = { _ in Telemetry.noNetwork }
+        await t.sendFeedback(kind: "app", text: "с картинкой", card: nil, email: "", app: "1.4", os: "iOS 18.6",
+                             image: Picture(jpeg: Data([0xff, 0xd8, 0xff, 1])))
+        for _ in 0..<5 { await t.flush() }
+        reply = { _ in 204 }
+        posts = []
+        await t.flush()
+        XCTAssertEqual(sentTexts(), ["с картинкой +"])
+    }
+
+    func testAServerFromBeforePicturesGetsTheTextAlone() async {
+        var tries = 0
+        reply = { url in
+            guard url.hasSuffix("/feedback") else { return 204 }
+            tries += 1
+            return tries == 1 ? 413 : 204
+        }
+        let sent = await t.sendFeedback(kind: "app", text: "не тот перевод", card: nil, email: "", app: "1.4", os: "iOS 18.6",
+                                        image: Picture(jpeg: Data([0xff, 0xd8, 0xff, 1])))
+        XCTAssertTrue(sent)
+        let m = feedbackPosts()
+        XCTAssertEqual(m.count, 2)
+        XCTAssertNotNil(m[0]["image"])
+        XCTAssertNil(m[1]["image"])
+        XCTAssertEqual(m[1]["text"] as? String, "не тот перевод")
+    }
+
+    func testThePictureLimitOfTheAppIsWithinTheServers() {
+        let spec = fields["feedback"] as! [String: Any]
+        XCTAssertLessThanOrEqual(Picture.maxBytes, (spec["image"] as! [String: Any])["maxBytes"] as! Int)
+    }
+
+    func testAMessageWithoutAPictureSendsNoImageField() async {
+        _ = await t.sendFeedback(kind: "app", text: "без снимка", card: nil, email: "", app: "1.4", os: "iOS 18.6")
+        XCTAssertNil(posts[0].body["image"])
+    }
+
+    func testAPictureIsScaledToItsLongerSideKeepingItsShape() {
+        XCTAssertTrue(Picture.fit(1440, 2133) == (1080, 1600))
+        XCTAssertTrue(Picture.fit(3200, 1800) == (1600, 900))
+        XCTAssertTrue(Picture.fit(800, 600) == (800, 600))
+        XCTAssertTrue(Picture.fit(40000, 10) == (1600, 1))
+    }
+
     func testAMessageTellsWhereTheAppRunsWithinTheServerLimits() async throws {
         var prefs = Prefs()
         prefs.latinFirst = true
