@@ -16,6 +16,12 @@ globalThis.localStorage = {
     setItem: (k, v) => storage.set(k, String(v)),
     removeItem: k => storage.delete(k),
 };
+const session = new Map();
+globalThis.sessionStorage = {
+    getItem: k => session.get(k) ?? null,
+    setItem: (k, v) => session.set(k, String(v)),
+    removeItem: k => session.delete(k),
+};
 globalThis.document = { addEventListener() {}, visibilityState: "visible" };
 const ANDROID_UA = "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0 Mobile Safari/537.36";
 Object.defineProperty(globalThis, "navigator", {
@@ -28,7 +34,7 @@ const T = await import("../js/telemetry.js");
 
 let requests, reply;
 globalThis.fetch = async (url, init) => {
-    requests.push({ url, body: JSON.parse(init.body) });
+    requests.push({ url, body: JSON.parse(init.body), keepalive: init.keepalive });
     const r = await reply(url);
     if (r instanceof Error) throw r;
     return { ok: r >= 200 && r < 300, status: r };
@@ -164,6 +170,119 @@ test("the platform", () => {
     assert.equal(T.platform("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)", 0), "web-desktop");
     assert.equal(T.platform(ANDROID_UA, 5), "web-android");
     assert.equal(T.platform("Mozilla/5.0 (Windows NT 10.0; Win64; x64)", 0), "web-desktop");
+});
+
+test("a message with a picture goes out without keepalive, which browsers cap at 64 KB", async () => {
+    const image = { type: "image/jpeg", data: "/9j/" + "A".repeat(400_000) };
+    assert.equal(await T.sendFeedback({ kind: "app", text: "снимок", image }, "", "0.12"), true);
+    assert.equal(await T.sendFeedback({ kind: "app", text: "без снимка" }, "", "0.12"), true);
+    const [withPicture, without] = requests.filter(r => r.url.endsWith("/feedback"));
+    assert.deepEqual(withPicture.body.image, image);
+    assert.equal(withPicture.keepalive, false);
+    assert.equal(without.keepalive, true);
+    const spec = fields.feedback.image;
+    assert.ok(spec.types.includes(image.type) && spec.kinds.includes("app"));
+});
+
+const jpeg = n => ({ type: "image/jpeg", data: "/9j/" + String(n).repeat(8) });
+const sentFeedback = () => requests.filter(r => r.url.endsWith("/feedback")).map(r => r.body);
+
+test("a waiting picture is kept apart from the counts and goes out later", async () => {
+    reply = () => new Error("offline");
+    const image = jpeg(1);
+    assert.equal(await T.sendFeedback({ kind: "app", text: "без сети", image }, "", "0.12"), false);
+    assert.ok(!storage.get("reci.telemetry").includes(image.data), "the picture is not saved with the counts");
+    assert.ok(!storage.has("reci.telemetry.picture"), "nor anywhere else in the local storage");
+    assert.ok(session.get("reci.telemetry.picture").includes(image.data), "it waits in the session storage");
+    reply = () => 204;
+    requests = [];
+    await T.flush();
+    const [m] = sentFeedback();
+    assert.deepEqual(m.image, image);
+    assert.equal(m.picture, undefined, "the local name of the picture does not leave");
+    assert.equal(session.get("reci.telemetry.picture"), undefined, "a sent picture is not kept");
+});
+
+test("one waiting picture at most: the older message goes without it", async () => {
+    reply = () => new Error("offline");
+    await T.sendFeedback({ kind: "app", text: "первое", image: jpeg(1) }, "", "0.12");
+    await T.sendFeedback({ kind: "app", text: "второе", image: jpeg(2) }, "", "0.12");
+    reply = () => 204;
+    requests = [];
+    await T.flush();
+    const sent = sentFeedback();
+    assert.deepEqual(sent.map(m => m.text), ["первое", "второе"]);
+    assert.equal(sent[0].image, undefined);
+    assert.deepEqual(sent[1].image, jpeg(2));
+});
+
+const timedOut = () => Object.assign(new Error("timed out"), { name: "TimeoutError" });
+
+test("a picture that does not get through holds no message up and goes alone at last", async () => {
+    reply = () => (requests.at(-1).body.image ? timedOut() : 204);
+    assert.equal(await T.sendFeedback({ kind: "app", text: "с картинкой", image: jpeg(1) }, "", "0.12"), false);
+    assert.equal(await T.sendFeedback({ kind: "app", text: "без картинки" }, "", "0.12"), true);
+    assert.deepEqual(sentFeedback().map(m => [m.text, !!m.image]), [["с картинкой", true], ["с картинкой", true], ["без картинки", false]]);
+    assert.equal(T.state.queue.length, 1);
+    reply = () => (requests.at(-1).body.image ? 503 : 204);
+    requests = [];
+    await T.flush();
+    assert.deepEqual(sentFeedback().map(m => [m.text, !!m.image]), [["с картинкой", true], ["с картинкой", false]]);
+    assert.deepEqual(T.state.queue, []);
+    assert.equal(session.get("reci.telemetry.picture"), undefined);
+});
+
+test("a picture sent while an older one uploads keeps its own picture", async () => {
+    let release;
+    reply = () => new Promise(r => (release = () => r(204)));
+    const first = T.sendFeedback({ kind: "app", text: "A", image: jpeg(1) }, "", "0.12");
+    await new Promise(r => setTimeout(r, 10));
+    reply = () => new Error("offline");
+    const second = T.sendFeedback({ kind: "app", text: "B", image: jpeg(2) }, "", "0.12");
+    await new Promise(r => setTimeout(r, 10));
+    release();
+    await first;
+    await second;
+    reply = () => 204;
+    requests = [];
+    await T.flush();
+    assert.deepEqual(sentFeedback().map(m => [m.text, m.image]), [["B", jpeg(2)]]);
+});
+
+test("the server's limit on messages costs a picture no try", async () => {
+    reply = () => 429;
+    await T.sendFeedback({ kind: "app", text: "с картинкой", image: jpeg(1) }, "", "0.12");
+    for (let i = 0; i < 5; i++) await T.flush();
+    reply = () => 204;
+    requests = [];
+    await T.flush();
+    assert.deepEqual(sentFeedback().map(m => [m.text, !!m.image]), [["с картинкой", true]]);
+});
+
+test("a picture waits out any time without network", async () => {
+    reply = () => new Error("offline");
+    await T.sendFeedback({ kind: "app", text: "с картинкой", image: jpeg(1) }, "", "0.12");
+    for (let i = 0; i < 5; i++) await T.flush();
+    reply = () => 204;
+    requests = [];
+    await T.flush();
+    assert.deepEqual(sentFeedback().map(m => [m.text, !!m.image]), [["с картинкой", true]]);
+});
+
+test("a server from before pictures gets the text alone", async () => {
+    let tries = 0;
+    reply = url => (url.endsWith("/feedback") && tries++ === 0 ? 413 : 204);
+    assert.equal(await T.sendFeedback({ kind: "app", text: "не тот перевод", image: jpeg(1) }, "", "0.12"), true);
+    const sent = sentFeedback();
+    assert.equal(sent.length, 2);
+    assert.ok(sent[0].image);
+    assert.equal(sent[1].image, undefined);
+    assert.equal(sent[1].text, "не тот перевод");
+});
+
+test("the picture limit of the app is within the server's", async () => {
+    const { MAX_BYTES } = await import("../js/picture.js");
+    assert.ok(MAX_BYTES <= fields.feedback.image.maxBytes);
 });
 
 test("a message goes out with its own id and only the accepted fields", async () => {

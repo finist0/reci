@@ -211,6 +211,76 @@ test("writing to the developer from the settings", async t => {
     assert.deepEqual([m.kind, m.text, m.card, m.email], ["app", "Добавьте, пожалуйста, глаголы движения", undefined, undefined]);
 });
 
+// Hands the open form's file field a picture, as the browser's file chooser would: a PNG of noise,
+// the worst case for JPEG, made in the page, or a file that is no picture at all.
+async function choosePicture(page, { w, h, junk = false }) {
+    // The chooser itself is out of reach of a test: the button must only open it.
+    await page.eval("(() => { const i = document.querySelector('[data-input=picture]'); i.click = () => { window.chooserOpened = true; }; })()");
+    await page.tap('[data-act="attach"]');
+    assert.ok(await page.eval("window.chooserOpened"), "the button opens the file chooser");
+    await page.eval(`(async () => {
+        let file;
+        if (${junk}) file = new File(["not a picture"], "notes.txt", { type: "text/plain" });
+        else {
+            const c = document.createElement("canvas");
+            c.width = ${w};
+            c.height = ${h};
+            const g = c.getContext("2d");
+            const img = g.createImageData(${w}, ${h});
+            for (let i = 0; i < img.data.length; i++) img.data[i] = (i % 4 === 3) ? 255 : Math.random() * 256;
+            g.putImageData(img, 0, 0);
+            file = new File([await new Promise(ok => c.toBlob(ok, "image/png"))], "shot.png", { type: "image/png" });
+        }
+        const dt = new DataTransfer();
+        dt.items.add(file);
+        const input = document.querySelector("[data-input=picture]");
+        input.files = dt.files;
+        input.dispatchEvent(new Event("change", { bubbles: true }));
+    })()`);
+}
+
+test("a picture goes with a message, scaled down as a JPEG", async t => {
+    const page = await app(t);
+    await page.tap('[data-act="settings"]');
+    await page.tap('[data-act="write"]');
+    assert.doesNotMatch(await page.text(), /Картинка уйдёт только разработчику/);
+    // Square noise is the worst case for the size of the JPEG.
+    await choosePicture(page, { w: 3000, h: 3000 });
+    await page.waitFor("document.querySelector('.picture-thumb')");
+    assert.match(await page.text(), /Картинка уйдёт только разработчику, на почту\./);
+    await page.tap('[data-input="writetext"]');
+    await page.type("Посмотрите на снимок");
+    await page.tap('[data-act="sendwrite"]');
+    await waitPosts(page, "feedback");
+    const { image } = posts("feedback")[0];
+    assert.deepEqual(Object.keys(image).sort(), ["data", "type"]);
+    assert.equal(image.type, "image/jpeg");
+    const bytes = Buffer.from(image.data, "base64");
+    assert.ok(bytes.length <= 700_000, `${bytes.length} bytes`);
+    assert.deepEqual([...bytes.subarray(0, 3)], [0xff, 0xd8, 0xff]);
+    const size = await page.eval(`new Promise(ok => { const i = new Image(); i.onload = () => ok([i.naturalWidth, i.naturalHeight]);
+        i.src = "data:image/jpeg;base64,${image.data}"; })`);
+    assert.deepEqual(size, [1600, 1600]);
+});
+
+test("a removed picture stays behind, and one that cannot be read is said so", async t => {
+    const page = await app(t);
+    await page.tap('[data-act="report"]');
+    await choosePicture(page, { junk: true });
+    await page.waitFor("/Эту картинку не удалось открыть/.test(document.getElementById('app').innerText)");
+    await choosePicture(page, { w: 400, h: 300 });
+    await page.waitFor("document.querySelector('.picture-thumb')");
+    assert.doesNotMatch(await page.text(), /Эту картинку не удалось открыть/);
+    await page.tap('[data-act="unattach"]');
+    assert.ok(!(await has(page, ".picture-thumb")));
+    await page.tap('[data-act="problem"][data-arg="translation"]');
+    await page.tap('[data-input="reporttext"]');
+    await page.type("не тот перевод");
+    await page.tap('[data-act="sendreport"]');
+    await waitPosts(page, "feedback");
+    assert.equal(posts("feedback")[0].image, undefined);
+});
+
 test("the message fields take several lines and count their characters up to the server's limit", async t => {
     const page = await app(t);
     const counter = name => page.eval(`document.querySelector('[data-counter=${name}]').textContent`);
