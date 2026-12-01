@@ -32,6 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -96,7 +97,9 @@ fun WordBody(
         return
     }
     val p = LocalPalette.current
-    var covered by remember(w.key, slide) { mutableStateOf(slide) }
+    // Saveable: a visit to a topic or another card must not cover the translation again. The key
+    // names both, as a state restored on the way back would otherwise outlive a change of the mode.
+    var covered by rememberSaveable(w.key, slide, key = "covered:${w.key}:$slide") { mutableStateOf(slide) }
     // Phrases are several words long and would wrap badly at the headword size.
     val size = if (w.pos == "phrase") (Prefs.wordSize * 0.72f).toInt() else Prefs.wordSize
 

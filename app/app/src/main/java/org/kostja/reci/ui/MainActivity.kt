@@ -8,6 +8,10 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import org.kostja.reci.R
@@ -140,7 +144,14 @@ class MainActivity : ComponentActivity() {
                 when (s) {
                     Screen.Card -> {
                         val w = Repo.current()
-                        LaunchedEffect(w?.key) { if (w != null) Speaker.autoSpeak(w) }
+                        // Once per word shown: not again on the way back from a topic or the settings.
+                        var heard by rememberSaveable { mutableStateOf<String?>(null) }
+                        LaunchedEffect(w?.key) {
+                            if (w != null && w.key != heard) {
+                                heard = w.key
+                                Speaker.autoSpeak(w)
+                            }
+                        }
                         CardScreen(
                             onNext = { Repo.step(1) },
                             onSearch = { go(Screen.Search) },
