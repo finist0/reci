@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -33,6 +35,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -201,21 +204,30 @@ private class MessageLimit(private val limit: Int) : InputTransformation {
     }
 }
 
-// The server takes no longer text; the count under the field tells how much of it is used.
+// The server takes no longer text; the count under the field tells how much of it is used. The
+// picture is seldom needed, so it takes no line of its own until there is one: its icon sits on the
+// line of the count.
 // The field keeps its text in a TextFieldState: a keyboard may send several edits as one batch, and
 // a field fed back a String applies each of them to the text as it was before the batch.
 @Composable
-private fun MessageField(state: TextFieldState, limit: Int, placeholder: String, minLines: Int, maxLines: Int, tag: String) {
-    OutlinedTextField(
-        state,
-        inputTransformation = remember(limit) { MessageLimit(limit) },
-        placeholder = { Text(placeholder) },
-        supportingText = {
-            Text("${state.text.length} / $limit", textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth().testTag("$tag-count"))
-        },
-        lineLimits = TextFieldLineLimits.MultiLine(minLines, maxLines),
-        modifier = Modifier.fillMaxWidth().testTag(tag),
-    )
+private fun MessageField(state: TextFieldState, limit: Int, placeholder: String, minLines: Int, maxLines: Int, tag: String, picture: PictureState) {
+    Column {
+        OutlinedTextField(
+            state,
+            inputTransformation = remember(limit) { MessageLimit(limit) },
+            placeholder = { Text(placeholder) },
+            lineLimits = TextFieldLineLimits.MultiLine(minLines, maxLines),
+            modifier = Modifier.fillMaxWidth().testTag(tag),
+        )
+        Row(Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+            AttachPicture(picture)
+            Text(
+                "${state.text.length} / $limit", color = LocalPalette.current.secondary, fontSize = 12.sp, textAlign = TextAlign.End,
+                modifier = Modifier.weight(1f).padding(vertical = 14.dp).testTag("$tag-count"),
+            )
+        }
+        PictureField(picture)
+    }
 }
 
 // A picture to send along, such as a screenshot, kept as the JPEG that will go out, so its size
@@ -231,7 +243,7 @@ private class PictureState {
 // The system photo picker gives the picture: it needs no permission. A photo of a modern camera
 // takes a while to decode and compress, so that happens off the main thread.
 @Composable
-private fun PictureField(state: PictureState) {
+private fun AttachPicture(state: PictureState) {
     val ctx = LocalContext.current
     val p = LocalPalette.current
     val scope = rememberCoroutineScope()
@@ -248,16 +260,26 @@ private fun PictureField(state: PictureState) {
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) take { Picture.load(ctx, uri) }
     }
+    if (state.busy) {
+        Text(t("Готовлю картинку…"), color = p.secondary, fontSize = 14.sp, modifier = Modifier.testTag("preparing"))
+    } else if (state.jpeg == null) {
+        IconButton(onClick = {
+            val fake = Picture.picked
+            if (fake != null) take(fake) else launcher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+        }, modifier = Modifier.offset(x = (-12).dp).testTag("attach")) {
+            Icon(painterResource(R.drawable.ic_add_photo), t("Приложить картинку"), tint = p.link)
+        }
+    }
+}
+
+// The picture that goes with the message, or why the chosen one could not.
+@Composable
+private fun PictureField(state: PictureState) {
+    val p = LocalPalette.current
+    val jpeg = state.jpeg
+    if (jpeg == null && !state.failed) return
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        val jpeg = state.jpeg
-        if (state.busy) {
-            Text(t("Готовлю картинку…"), color = p.secondary, fontSize = 14.sp, modifier = Modifier.testTag("preparing"))
-        } else if (jpeg == null) {
-            TextButton(onClick = {
-                val fake = Picture.picked
-                if (fake != null) take(fake) else launcher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-            }, modifier = Modifier.testTag("attach")) { Text(t("Приложить картинку")) }
-        } else {
+        if (jpeg != null) {
             // A thumbnail needs an eighth of the picture's side, not a 10 MB bitmap.
             val thumb = remember(jpeg) {
                 BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size, BitmapFactory.Options().apply { inSampleSize = 8 }).asImageBitmap()
@@ -300,8 +322,7 @@ fun ReportDialog(w: Word, onDismiss: () -> Unit) {
                         SelectChip(t, problem == k) { problem = k }
                     }
                 }
-                MessageField(text, 2000, t("Что именно не так"), 4, 10, "comment")
-                PictureField(picture)
+                MessageField(text, 2000, t("Что именно не так"), 4, 10, "comment", picture)
                 EmailField(email) { email = it }
                 if (error.isNotEmpty()) Text(error, color = MarkDontKnow, fontSize = 14.sp)
             }
@@ -342,8 +363,7 @@ fun WriteDialog(onDismiss: () -> Unit) {
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(t("Идея, ошибка, вопрос — что угодно."), color = LocalPalette.current.secondary)
-                MessageField(text, 4000, t("Сообщение"), 6, 12, "message")
-                PictureField(picture)
+                MessageField(text, 4000, t("Сообщение"), 6, 12, "message", picture)
                 EmailField(email) { email = it }
                 if (error.isNotEmpty()) Text(error, color = MarkDontKnow, fontSize = 14.sp)
             }
