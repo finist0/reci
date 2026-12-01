@@ -410,5 +410,5 @@ The app teaches Serbian and Russian words with flashcards: Serbian with Russian 
 
 The main feature is on the lock screen: add the "Card" widget and the round "Know" and "Don't know" widgets to the Lock Screen. Settings -> "Card on the lock screen" shows the steps for the iOS version of the device. Answering from a round widget shows the next word in the card widget. The same switch also offers a wallpaper made by the app's Card Wallpaper action for Shortcuts.
 
-The app sends a daily anonymous usage count (cards shown, languages and sections chosen) that can be turned off in Settings, and messages the user writes to the developer. Details: https://finist0.github.io/reci/web/privacy.html
+The app sends a daily anonymous usage count (cards shown, languages and sections chosen) that can be turned off in Settings, and messages the user writes to the developer. A message may carry a picture the user attaches, such as a screenshot: it is mailed only to the developer and is not stored on the server. Details: https://finist0.github.io/reci/web/privacy.html
 ```
