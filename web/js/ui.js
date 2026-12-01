@@ -207,7 +207,7 @@ function marksRow(answered, article) {
 
 // --- Word card body (ui/WordBody.kt) ---
 
-// With full accentuation the marks need a key: a tap on the word shows it (see WordBody.kt).
+// With full accentuation the marks need a key: a tap on the word explains them (see WordBody.kt).
 const withLegend = w => Decks.current().target === "sr" && prefs.accentMode === 0 && prefs.accentKey && !!w.acc;
 
 const ACCENT_LEGEND = [["а̏", "краткое нисходящее"], ["а̀", "краткое восходящее"], ["а̑", "долгое нисходящее"],
@@ -218,8 +218,7 @@ function legendDialog(e) {
     return `<div class="modal"><div class="dialog form">
         <div class="dialog-title">${t("Знаки ударения")}</div>
         <div class="legend">${ACCENT_LEGEND.map(([mark, name]) => `<div><span class="legend-mark">${mark}</span>${esc(t(name))}</div>`).join("")}</div>
-        <div class="dialog-buttons">${R.topic("alphabet") ? `<button ${act("legendmore")}>${t("Подробнее в справочнике")}</button>` : ""}
-            <button ${act("closelegend")}>${t("Понятно")}</button></div>
+        <div class="dialog-buttons stacked"><button class="primary" ${act("closelegend")}>${t("Понятно")}</button></div>
     </div></div>`;
 }
 
@@ -1245,17 +1244,15 @@ const actions = {
         T.closeNotice();
         schedule();
     },
+    // The article on the marks, or a short key in the decks without the reference.
     legend: () => {
+        if (R.topic("stress")) return go("topic", "stress");
         top().legend = true;
         schedule();
     },
     closelegend: () => {
         top().legend = false;
         schedule();
-    },
-    legendmore: () => {
-        top().legend = false;
-        go("topic", "alphabet");
     },
     report: arg => {
         top().report = { key: arg, problem: null, text: "", email: T.state.email, error: "" };

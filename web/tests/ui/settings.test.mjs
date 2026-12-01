@@ -131,14 +131,16 @@ test("Alphabet and the second script line", async t => {
 
 test("The key of the marks is offered and can be turned off with full accentuation only", async t => {
     const page = await app(t);
-    for (let i = 0; i < 20 && !(await current(page)).acc; i++) await page.tap('[data-act="next"]');
-    assert.ok((await current(page)).acc, "no word with stress marks in the first cards");
+    const withMarks = w => w.acc && !["compare", "note"].includes(w.pos);
+    for (let i = 0; i < 20 && !withMarks(await current(page)); i++) await page.tap('[data-act="next"]');
+    assert.ok(withMarks(await current(page)), "no word with stress marks in the first cards");
     const key = '[data-act="accentkey"]';
     const tapHeadword = async () => {
         if (!(await has(page, "button.headword"))) return false;
         await page.tap("button.headword");
-        const shown = await has(page, ".legend");
-        if (shown) await page.tap('[data-act="closelegend"]');
+        await page.sleep(300);
+        const shown = /кажется сдвинутым на следующий слог/.test(await page.text());
+        if (shown) await page.tap('[data-act="back"]');
         return shown;
     };
     await page.tap('[data-act="settings"]');
@@ -153,6 +155,7 @@ test("The key of the marks is offered and can be turned off with full accentuati
     await settings(page, key);
     assert.equal((await prefs(page)).accentKey, false);
     assert.equal(await tapHeadword(), false, "the key is off");
+    assert.equal(await has(page, ".legend"), false, "no short key either");
     await settings(page, key);
     assert.ok(await tapHeadword());
 

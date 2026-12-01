@@ -161,18 +161,33 @@ test("on a narrow phone the letter rows scroll, not the page", async t => {
     assert.equal(await page.eval("document.querySelector('[data-input=search]').value"), "џ");
 });
 
-test("with full accentuation a tap on the word explains the marks", async t => {
+test("with full accentuation a tap on the word opens the article on the marks", async t => {
     const page = await app(t);
     assert.equal(await page.eval("document.querySelector('button.headword')"), null, "no key with the stress place only");
     await page.tap('[data-act="settings"]');
     await page.tap('[data-act="accents"][data-arg="0"]');
     await page.tap('[data-act="back"]');
     await page.tap("button.headword");
+    await page.waitFor("/кажется сдвинутым на следующий слог/.test(document.getElementById('app').innerText)");
+    assert.equal(await page.eval("!!document.querySelector('.legend')"), false, "no key on the way");
+});
+
+test("without the reference a tap on the word shows a short key", async t => {
+    const page = await launch({ storage: { "reci.prefs": JSON.stringify({ deck: "sr-en", uiLang: "ru", accentMode: 0 }) } });
+    t.after(() => page.close());
+    await page.open(server.url);
+    for (let i = 0; i < 20 && !(await page.eval("!!document.querySelector('button.headword')")); i++) await page.tap('[data-act="next"]');
+    await page.tap("button.headword");
     assert.match(await page.text(), /Знаки ударения/);
-    assert.match(await page.text(), /краткое нисходящее/);
     assert.match(await page.text(), /долгий безударный гласный/);
-    await page.tap('[data-act="legendmore"]');
-    await page.waitFor("!document.querySelector('.legend') && /двумя равноправными алфавитами/.test(document.getElementById('app').innerText)");
+    const [dialog, ok] = await page.eval(`[".dialog", '[data-act="closelegend"]'].map(sel => {
+        const r = document.querySelector(sel).getBoundingClientRect();
+        return r.left + r.width / 2;
+    })`);
+    assert.ok(Math.abs(dialog - ok) < 1, "the button is centred");
+    assert.equal(await page.eval("document.querySelectorAll('.dialog-buttons button').length"), 1);
+    await page.tap('[data-act="closelegend"]');
+    assert.equal(await page.eval("!!document.querySelector('.legend')"), false);
 });
 
 test("words with a card of their own read as links, the others as sounds", async t => {
