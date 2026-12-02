@@ -24,6 +24,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -46,6 +47,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextRange
@@ -486,7 +488,14 @@ fun WordListScreen(category: String, open: (String) -> Unit, back: () -> Unit, l
     Prefs.version.intValue
     val p = LocalPalette.current
     var query by rememberSaveable { mutableStateOf("") }
-    val all = remember(Repo.version.intValue, category) { Repo.words.filter { Repo.inCategory(it, category) } }
+    val favs = category == "M:fav"
+    // A word unstarred here keeps its row until the list is opened again, so a slip of the finger
+    // is undone in place.
+    var unstarred by rememberSaveable { mutableStateOf(emptySet<String>()) }
+    val all = remember(Repo.version.intValue, category, unstarred) {
+        Repo.words.filter { Repo.inCategory(it, category) || it.key in unstarred }
+    }
+    val count = if (favs) all.count { Repo.progress(it).fav } else all.size
     val q = query.trim().lowercase()
     val shown = if (q.isEmpty()) all else all.filter { w ->
         val cyr = Translit.plain(w.cyr).lowercase()
@@ -494,7 +503,7 @@ fun WordListScreen(category: String, open: (String) -> Unit, back: () -> Unit, l
     }
 
     Column(Modifier.fillMaxSize().background(p.bg).systemBarsPadding()) {
-        Header("${Labels.category(category)} · ${all.size}", back)
+        Header("${Labels.category(category)} · $count", back)
         Row(
             Modifier
                 .padding(horizontal = 14.dp)
@@ -526,7 +535,7 @@ fun WordListScreen(category: String, open: (String) -> Unit, back: () -> Unit, l
                     Modifier
                         .fillMaxWidth()
                         .clickable { open(w.key) }
-                        .padding(horizontal = 26.dp, vertical = 10.dp),
+                        .padding(start = 26.dp, end = if (favs) 14.dp else 26.dp, top = 10.dp, bottom = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
@@ -553,11 +562,27 @@ fun WordListScreen(category: String, open: (String) -> Unit, back: () -> Unit, l
                         Spacer(Modifier.width(10.dp))
                         StateMark(state)
                     }
+                    if (favs) {
+                        val fav = Repo.progress(w).fav
+                        Box(
+                            Modifier
+                                .size(48.dp)
+                                .clip(CircleShape)
+                                .toggleable(fav, role = Role.Checkbox) {
+                                    Repo.toggleFav(w)
+                                    unstarred = unstarred + w.key
+                                }
+                                .testTag("favStar:${w.key}"),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            StarIcon(fav)
+                        }
+                    }
                 }
                 HorizontalDivider(Modifier.padding(horizontal = 26.dp), color = p.divider)
             }
         }
-        if (learn != null && all.isNotEmpty()) {
+        if (learn != null && count > 0) {
             Row(
                 Modifier
                     .padding(14.dp)

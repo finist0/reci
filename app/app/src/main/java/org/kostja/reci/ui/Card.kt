@@ -505,7 +505,6 @@ private fun DeckChip(onCategories: () -> Unit, modifier: Modifier) {
 @Composable
 @OptIn(ExperimentalFoundationApi::class)
 private fun Star(w: Word, modifier: Modifier, onStarred: () -> Unit, onList: () -> Unit) {
-    val p = LocalPalette.current
     val fav = Repo.progress(w).fav
     Box(
         modifier
@@ -517,13 +516,19 @@ private fun Star(w: Word, modifier: Modifier, onStarred: () -> Unit, onList: () 
             },
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            painterResource(if (fav) R.drawable.ic_star else R.drawable.ic_star_border),
-            t("Избранное"),
-            tint = if (fav) MarkUnsure else p.faint,
-            modifier = Modifier.size(24.dp),
-        )
+        StarIcon(fav)
     }
+}
+
+// The star of a card and of a row in the list of starred cards.
+@Composable
+fun StarIcon(fav: Boolean) {
+    Icon(
+        painterResource(if (fav) R.drawable.ic_star else R.drawable.ic_star_border),
+        t("Избранное"),
+        tint = if (fav) MarkUnsure else LocalPalette.current.faint,
+        modifier = Modifier.size(24.dp),
+    )
 }
 
 @Composable
