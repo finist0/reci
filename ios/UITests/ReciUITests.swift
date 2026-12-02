@@ -429,6 +429,8 @@ final class ReciUITests: XCTestCase {
         app.buttons["back"].tap()
         let star = app.descendants(matching: .any)["favStar"]
         XCTAssertTrue(star.waitForExistence(timeout: 5))
+        // A hint shown by the list would still be up here, and the one below would prove nothing.
+        XCTAssertFalse(app.buttons["favHint"].exists, "the list showed the hint")
         star.tap()
         XCTAssertTrue(app.buttons["favHint"].waitForExistence(timeout: 3), "the list spent the hint")
     }
