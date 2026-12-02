@@ -212,6 +212,19 @@ class CardScreenTest {
     }
 
     @Test
+    fun aLearntWordIsTickedInAList() {
+        val w = Repo.current()!!
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            Repo.toggleFav(w)
+            Repo.answer(w, State.KNOWN, learned = true)
+        }
+        compose.onNodeWithContentDescription("Избранное").performTouchInput { longClick() }
+        compose.waitForIdle()
+        compose.onNodeWithText("Избранное · 1").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Выучено").assertIsDisplayed()
+    }
+
+    @Test
     fun aNoteThatOnlyListsWordsShowsNoEmptyText() {
         compose.onNodeWithContentDescription("Грамматика").performClick()
         compose.waitForIdle()
