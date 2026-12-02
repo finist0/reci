@@ -1,6 +1,7 @@
 package org.kostja.reci
 
 import android.content.Intent
+import android.content.Context
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -158,6 +159,56 @@ class CardScreenTest {
         compose.onNodeWithText("мачка ти је појела језик").performClick()
         compose.waitForIdle()
         compose.onNodeWithText("Что такое, кошка язык съела?").assertIsDisplayed()
+    }
+
+    // The hint on where the starred cards are comes on the first star and once more three days later.
+    @Test
+    fun theStarTellsTwiceWhereTheFavouritesAre() {
+        val star = compose.onNodeWithContentDescription("Избранное")
+        val restar = {
+            star.performClick()
+            star.performClick()
+            compose.waitForIdle()
+        }
+        val ago = { days: Int ->
+            InstrumentationRegistry.getInstrumentation().targetContext.getSharedPreferences("prefs", Context.MODE_PRIVATE).edit()
+                .putLong("fav_hint_at", System.currentTimeMillis() - days * 24 * 3600 * 1000L - 60_000).commit()
+        }
+        star.performClick()
+        compose.onNodeWithTag("favHint").assertIsDisplayed()
+        compose.mainClock.advanceTimeBy(6_000)
+        compose.onAllNodesWithTag("favHint").assertCountEquals(0)
+        restar()
+        compose.onAllNodesWithTag("favHint").assertCountEquals(0)
+        ago(2)
+        restar()
+        compose.onAllNodesWithTag("favHint").assertCountEquals(0)
+        ago(3)
+        restar()
+        compose.onNodeWithTag("favHint").assertIsDisplayed()
+        compose.mainClock.advanceTimeBy(6_000)
+        ago(30)
+        restar()
+        compose.onAllNodesWithTag("favHint").assertCountEquals(0)
+    }
+
+    @Test
+    fun theHintAndAHoldOnAnyStarOpenTheFavouritesToLearnOnTheirOwn() {
+        val star = compose.onNodeWithContentDescription("Избранное")
+        val word = current()
+        star.performClick()
+        compose.onNodeWithTag("favHint").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Избранное · 1").assertIsDisplayed()
+        compose.onNodeWithText("Учить только их").performClick()
+        compose.waitForIdle()
+        assertEquals(setOf("M:fav"), Prefs.categories)
+        compose.waitUntil(5_000) { Repo.current()?.key == word }
+        star.performClick()
+        assertTrue(Repo.progress(Repo.word(word)!!).fav.not())
+        star.performTouchInput { longClick() }
+        compose.waitForIdle()
+        compose.onNodeWithText("Избранное · 0").assertIsDisplayed()
     }
 
     @Test

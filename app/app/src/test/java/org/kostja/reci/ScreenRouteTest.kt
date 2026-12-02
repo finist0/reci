@@ -19,6 +19,7 @@ class ScreenRouteTest {
     @Test
     fun theRoutesOfTheLockCardKeepTheirMeaning() {
         assertEquals(Screen.Settings(), Screen.fromRoute("settings"))
+        assertEquals(Screen.Words("M:fav"), Screen.fromRoute("favorites"))
         assertEquals(Screen.Detail("кућа", report = true), Screen.fromRoute("report:кућа"))
         assertEquals(Screen.Detail("кућа"), Screen.fromRoute("grammar:w:кућа"))
         assertEquals(Screen.Detail("cmp:pa-a"), Screen.fromRoute("grammar:cmp:pa-a"))
