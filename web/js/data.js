@@ -123,14 +123,21 @@ export function placeOnly(acc) {
     return out.normalize("NFC");
 }
 
+const VOWELS = "аеиоурАЕИОУРяюыэёЯЮЫЭЁ";
+
 // Drops the marks of Cyrillic vowels and р only: the acute of ć or of Montenegrin с́ is part of the letter.
-export function strip(text) {
+export const strip = text => stripAfter(text, VOWELS);
+
+// Text copied from a card, in either script: pasted elsewhere the marks only get in the way.
+export const copied = text => stripAfter(text, VOWELS + "aeiourAEIOUR");
+
+function stripAfter(text, vowels) {
     const s = text.normalize("NFD");
     let out = "", vowel = false;
     for (const ch of s) {
         const mark = STRESS.has(ch) || ch === "̄";
         if (!mark || !vowel) out += ch;
-        if (!/\p{Mn}/u.test(ch)) vowel = "аеиоурАЕИОУРяюыэёЯЮЫЭЁ".includes(ch);
+        if (!/\p{Mn}/u.test(ch)) vowel = vowels.includes(ch);
     }
     return out.length === s.length ? text : out.normalize("NFC");
 }

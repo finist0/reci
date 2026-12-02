@@ -1448,6 +1448,17 @@ root.addEventListener("pointerdown", ev => {
 
 root.addEventListener("contextmenu", ev => ev.target.closest("[data-long]") && ev.preventDefault());
 
+// Text copied from the app leaves its stress marks behind: pasted elsewhere they only get in the way.
+// A field's own text is copied as it is.
+document.addEventListener("copy", ev => {
+    if (ev.target.closest?.("input, textarea")) return;
+    const text = getSelection().toString();
+    const plain = D.copied(text);
+    if (plain === text) return;
+    ev.clipboardData.setData("text/plain", plain);
+    ev.preventDefault();
+});
+
 root.addEventListener("click", ev => {
     if (longFired) {
         longFired = false;
