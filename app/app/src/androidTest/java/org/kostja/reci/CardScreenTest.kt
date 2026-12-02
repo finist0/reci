@@ -153,7 +153,7 @@ class CardScreenTest {
         compose.onNodeWithContentDescription("Грамматика").performClick()
         compose.waitForIdle()
         val phrases = Repo.words.count { it.pos == "phrase" }
-        compose.onNodeWithText("Выражения · $phrases").performClick()
+        compose.onNodeWithText("Выражения · $phrases").performScrollTo().performClick()
         compose.onNode(hasSetTextAction()).performTextInput("мачка ти")
         compose.onNodeWithText("Кошка язык съела", substring = true).assertIsDisplayed()
         compose.onNodeWithText("мачка ти је појела језик").performClick()
@@ -229,7 +229,7 @@ class CardScreenTest {
         compose.onNodeWithContentDescription("Грамматика").performClick()
         compose.waitForIdle()
         val notes = Repo.words.count { it.pos == "note" }
-        compose.onNodeWithText("Заметки · $notes").performClick()
+        compose.onNodeWithText("Заметки · $notes").performScrollTo().performClick()
         compose.onNode(hasSetTextAction()).performTextInput("спортзал")
         compose.onNodeWithText("В спортзале").performClick()
         compose.waitForIdle()
