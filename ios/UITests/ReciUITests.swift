@@ -346,6 +346,59 @@ final class ReciUITests: XCTestCase {
         XCTAssertNil(headword.range(of: "[\\u0400-\\u04FF]", options: .regularExpression))
     }
 
+    // A tap scrolls a theme into view along its row.
+    private func theme(_ id: String) -> XCUIElement {
+        _ = reach(app.buttons["theme-auto"])
+        return app.buttons["theme-\(id)"]
+    }
+
+    private func relaunch() {
+        app.terminate()
+        app.launchArguments = ["-uitest", "-AppleLanguages", "(ru)"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["headword"].waitForExistence(timeout: 20) || app.staticTexts["articleTitle"].exists)
+        openSettings()
+    }
+
+    // The appearance of the simulator stays light here: ThemeTests in ReciCore check Авто in the dark.
+    func testAFreshInstallFollowsTheSystemAndAPickedPaletteSticks() {
+        openSettings()
+        XCTAssertTrue(theme("auto").isSelected)
+        theme("Ноћ").tap()
+        XCTAssertTrue(theme("Ноћ").isSelected)
+        XCTAssertFalse(theme("auto").isSelected)
+        relaunch()
+        XCTAssertTrue(theme("Ноћ").isSelected)
+        theme("auto").tap()
+        XCTAssertTrue(theme("auto").isSelected)
+    }
+
+    func testTheCustomThemeEditorAppliesOnlyByItsButton() {
+        openSettings()
+        theme("custom").tap()
+        XCTAssertTrue(app.staticTexts["Своя тема"].waitForExistence(timeout: 5))
+        app.segmentedControls.buttons["Тёмная"].tap()
+        for s in ["bg-#000000", "card-#1E1E1E", "accent-#F2B84B", "word-#7D8594"] { reach(app.buttons["swatch-\(s)"]).tap() }
+        XCTAssertTrue(mark("warning-word").exists)
+        XCTAssertFalse(mark("warning-accent").exists)
+        reach(app.buttons["swatch-word-#FFFFFF"]).tap()
+        XCTAssertFalse(mark("warning-word").exists)
+        back()
+        XCTAssertTrue(theme("auto").isSelected)
+        theme("custom").tap()
+        app.segmentedControls.buttons["Тёмная"].tap()
+        reach(app.buttons["swatch-bg-#000000"]).tap()
+        app.buttons["apply"].tap()
+        XCTAssertTrue(app.staticTexts["Настройки"].waitForExistence(timeout: 5))
+        XCTAssertTrue(theme("custom").isSelected)
+        relaunch()
+        XCTAssertTrue(theme("custom").isSelected)
+        // Opened again, it starts from the colours applied.
+        theme("custom").tap()
+        XCTAssertTrue(reach(app.buttons["swatch-bg-#000000"]).isSelected)
+        XCTAssertFalse(app.buttons["swatch-bg-#111612"].isSelected)
+    }
+
     // An option of the open menu, not a menu row whose value reads the same.
     private func option(_ label: String) -> XCUIElement {
         let rows = ["Учу", "Перевод на", "Язык интерфейса", "Учим", "Превод на", "Језик интерфејса"]
