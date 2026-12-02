@@ -127,7 +127,8 @@ private struct Field: View {
     var body: some View {
         if lines > 1 {
             // A message tells how much of the server's limit it has used.
-            let count = AnyView(Text("\(text.utf16.count) / \(limit)").font(.ui(12)).foregroundStyle(model.palette.faint)
+            // Verbatim: a localized number would read "2 000" in Russian, unlike Android and the web.
+            let count = AnyView(Text(verbatim: "\(text.utf16.count) / \(limit)").font(.ui(12)).foregroundStyle(model.palette.faint)
                 .accessibilityIdentifier("count"))
             VStack(alignment: .trailing, spacing: 4) {
                 field
