@@ -1,0 +1,126 @@
+// Авто and Своя тема by tests/themes.json, which ThemeTest.kt and ReciCore's ThemeTests run too,
+// and how the choice travels to the versions before it.
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const WEB = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const fixture = JSON.parse(readFileSync(resolve(WEB, "../tests/themes.json"), "utf-8"));
+
+const storage = new Map();
+globalThis.localStorage = {
+    getItem: k => storage.get(k) ?? null,
+    setItem: (k, v) => storage.set(k, String(v)),
+    removeItem: k => storage.delete(k),
+};
+globalThis.document = { addEventListener() {}, visibilityState: "visible" };
+
+const S = await import("../js/store.js");
+const Th = await import("../js/theme.js");
+
+const file = prefs => ({ app: "reci", format: 1, prefs, progress: {} });
+const shown = dark => Th.currentPalette(S.prefs, dark);
+
+test("the swatches are the shared ones", () => {
+    assert.deepEqual(Th.swatches, fixture.swatches);
+});
+
+// The editor starts from the palette on screen.
+test("every palette is among the swatches of its base", () => {
+    for (const p of Th.palettes) {
+        const sw = Th.swatches[p[6] ? "dark" : "light"];
+        const c = Th.customOf(p);
+        assert.ok(sw.surface.includes(c.bg) && sw.surface.includes(c.card) && sw.accent.includes(c.accent) && sw.word.includes(c.word), p[0]);
+    }
+});
+
+test("derived colours are the shared ones", () => {
+    for (const o of fixture.custom) {
+        const c = { dark: o.dark, bg: o.bg, card: o.card, accent: o.accent, word: o.word };
+        const p = Th.customPalette(c);
+        assert.equal(p[5], o.highlight, JSON.stringify(o));
+        assert.equal(p[7], o.link, JSON.stringify(o));
+        assert.equal(Th.nearest(c), o.nearest, JSON.stringify(o));
+        assert.deepEqual(Th.warnings(c), o.warnings, JSON.stringify(o));
+    }
+});
+
+// The link at 4.5:1 on all its backgrounds, as palettes.test.mjs asks of the palettes, the text
+// at 4.5:1 and a speaker icon at 3:1, whatever swatches are picked.
+test("every choice of swatches reads", () => {
+    for (const [base, sw] of Object.entries(Th.swatches)) {
+        const dark = base === "dark";
+        for (const bg of sw.surface) for (const card of sw.surface) for (const accent of sw.accent) {
+            const v = Th.colors(Th.customPalette({ dark, bg, card, accent, word: sw.word[0] }));
+            for (const back of [v.bg, v.card, v.panel, v.hl]) {
+                const name = `${bg} ${card} ${accent} on ${back}`;
+                assert.ok(Th.contrast(v.link, back) >= 4.5, name);
+                assert.ok(Th.contrast(v.text, back) >= 4.5, name);
+                assert.ok(Th.contrast(v.secondary, back) >= 3, name);
+            }
+        }
+    }
+});
+
+test("the choice a progress file carries", () => {
+    for (const o of fixture.choice) {
+        S.importData(file(structuredClone(o.prefs)));
+        const want = o.palette === "custom" ? Th.customPalette(Th.storedCustom(S.prefs)) : Th.palettes[o.palette];
+        assert.deepEqual(shown(o.systemDark), want, o.why);
+    }
+});
+
+test("a picked palette stays whatever the system", () => {
+    S.setPrefs({ theme: 2, themeMode: "palette" });
+    assert.equal(shown(true), Th.palettes[2]);
+    S.setPrefs({ theme: 6, themeMode: "palette" });
+    assert.equal(shown(false), Th.palettes[6]);
+    S.setPrefs({ theme: 2, themeMode: "auto" });
+    assert.equal(shown(true), Th.palettes[7]);
+});
+
+// What any version reads from a file this one saves: theme, a number of one of the eight
+// palettes. A string there would break the import of the iPhone app and every later start of
+// the Android one, which reads it with getInt.
+test("a saved file gives older versions a palette", () => {
+    const custom = { dark: false, bg: "#E9EEF6", card: "#FFFFFF", accent: "#2F5DA8", word: "#1F3A5F" };
+    const picks = [[{ theme: 2, themeMode: "auto" }, 2], [{ theme: 4, themeMode: "palette" }, 4],
+        [{ themeMode: "custom", theme: Th.nearest(custom), customDark: false, customBg: custom.bg, customCard: custom.card,
+            customAccent: custom.accent, customWord: custom.word }, 1]];
+    for (const [pick, theme] of picks) {
+        S.setPrefs(pick);
+        const prefs = JSON.parse(JSON.stringify(S.exportData())).prefs;
+        assert.equal(prefs.theme, theme);
+        assert.ok(Number.isInteger(prefs.theme) && prefs.theme >= 0 && prefs.theme < 8);
+    }
+});
+
+test("a saved file brings the choice back", () => {
+    S.setPrefs({ themeMode: "custom", theme: 5, customDark: true, customBg: "#000000", customCard: "#1E1E1E",
+        customAccent: "#F2B84B", customWord: "#FFFFFF" });
+    const saved = JSON.parse(JSON.stringify(S.exportData()));
+    S.setPrefs({ theme: 2, themeMode: "auto" });
+    S.importData(saved);
+    assert.equal(Th.themeMode(S.prefs), "custom");
+    assert.deepEqual(shown(false), Th.customPalette({ dark: true, bg: "#000000", card: "#1E1E1E", accent: "#F2B84B", word: "#FFFFFF" }));
+});
+
+// tests/progress-sample.json, saved before there were modes, picks Ноћ: it replaces Своя.
+test("an old file replaces the choice", () => {
+    S.setPrefs({ themeMode: "custom", theme: 1, customDark: false, customBg: "#E9EEF6", customCard: "#FFFFFF",
+        customAccent: "#2F5DA8", customWord: "#1F3A5F" });
+    S.importData(JSON.parse(readFileSync(resolve(WEB, "../tests/progress-sample.json"), "utf-8")));
+    assert.equal(Th.themeMode(S.prefs), "palette");
+    assert.equal(shown(false), Th.palettes[5]);
+});
+
+test("broken colours are no theme", () => {
+    const c = { customDark: false, customBg: "#FFFFFF", customCard: "#FFFFFF", customAccent: "#2F5DA8", customWord: "#000000" };
+    assert.ok(Th.storedCustom(c));
+    assert.equal(Th.storedCustom({ ...c, customWord: null }), null);
+    assert.equal(Th.storedCustom({ ...c, customCard: "white" }), null);
+    assert.equal(Th.storedCustom({ ...c, customCard: "#FFFFFFF" }), null);
+});
