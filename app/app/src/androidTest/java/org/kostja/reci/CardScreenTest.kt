@@ -2,7 +2,13 @@ package org.kostja.reci
 
 import android.content.Intent
 import android.content.Context
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.isDialog
@@ -46,6 +52,7 @@ import org.kostja.reci.data.Accents
 import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
 import org.kostja.reci.data.State
+import org.kostja.reci.data.Word
 import org.kostja.reci.data.WordJson
 import org.kostja.reci.lock.LockActivity
 import org.kostja.reci.ui.MainActivity
@@ -425,6 +432,109 @@ class CardScreenTest {
         }
         compose.waitForIdle()
         assertEquals(Accents.copied(shown), clipboard.primaryClip?.getItemAt(0)?.text?.toString()?.trim())
+    }
+
+    private val toolbar by lazy { TextToolbar(activity) }
+
+    private val clipboard by lazy {
+        InstrumentationRegistry.getInstrumentation().targetContext.getSystemService(android.content.ClipboardManager::class.java)
+    }
+
+    private fun clearClipboard() = InstrumentationRegistry.getInstrumentation().runOnMainSync { clipboard.clearPrimaryClip() }
+
+    private fun clip() = clipboard.primaryClip?.getItemAt(0)?.text?.toString()
+
+    // Ctrl+C copies the selection, if there is one; the clipboard tells what it was.
+    @OptIn(ExperimentalTestApi::class)
+    private fun copyWithKeys(node: SemanticsNodeInteraction): String? {
+        node.performKeyInput {
+            keyDown(Key.CtrlLeft)
+            pressKey(Key.C)
+            keyUp(Key.CtrlLeft)
+        }
+        compose.waitForIdle()
+        return clip()
+    }
+
+    private fun meaning(w: Word = Repo.current()!!) = compose.onNodeWithText(Prefs.native(w.meanings.first()))
+
+    private fun selectWithToolbar(node: SemanticsNodeInteraction) {
+        node.performTouchInput { longClick() }
+        toolbar.await(true, "no toolbar after a long press")
+        assertTrue("no «${toolbar.copy}» in the toolbar", toolbar.copy in toolbar.items())
+        // A tap soon after the press, close to it, would count as its second tap.
+        compose.mainClock.advanceTimeBy(android.view.ViewConfiguration.getDoubleTapTimeout() + 300L)
+    }
+
+    @Test
+    fun aTapOnTheEmptyCardUnderTheTextDropsTheSelection() {
+        clearClipboard()
+        selectWithToolbar(meaning())
+        // The row of the flag runs across the card under the text; left of the flag it is empty.
+        val flag = compose.onNodeWithContentDescription("Сообщить об ошибке").performScrollTo()
+        val card = compose.onNode(hasScrollAction() and hasAnyDescendant(hasContentDescription("Сообщить об ошибке")))
+        val y = flag.getUnclippedBoundsInRoot().let { (it.top + it.bottom) / 2 } - card.getUnclippedBoundsInRoot().top
+        card.performTouchInput { click(Offset(24.dp.toPx(), y.toPx())) }
+        toolbar.await(false, "the toolbar stayed")
+        assertEquals(null, copyWithKeys(meaning()))
+    }
+
+    @Test
+    fun aTapOnOtherTextDropsTheSelectionAndItsToolbar() {
+        clearClipboard()
+        selectWithToolbar(meaning())
+        compose.onNodeWithText("Новое слово").performClick()
+        toolbar.await(false, "the toolbar stayed")
+        assertEquals(null, copyWithKeys(meaning()))
+    }
+
+    @Test
+    fun aTapOnTheSelectedWordItselfDropsTheSelection() {
+        clearClipboard()
+        selectWithToolbar(meaning())
+        meaning().performClick()
+        toolbar.await(false, "the toolbar stayed")
+        assertEquals(null, copyWithKeys(meaning()))
+    }
+
+    @Test
+    fun copyInTheToolbarLeavesTheStressMarksBehind() {
+        clearClipboard()
+        var tries = 0
+        while (Repo.current()!!.let { Repo.isArticle(it) || ' ' in it.acc || Prefs.marked(it.acc) == Accents.copied(it.acc) }) {
+            assertTrue("no such card", ++tries < 30)
+            compose.onNodeWithText("Дальше").performClick()
+            compose.waitForIdle()
+        }
+        val shown = Prefs.primary(Prefs.marked(Repo.current()!!.acc))
+        selectWithToolbar(compose.onAllNodesWithText(shown, substring = true)[0])
+        toolbar.tap(toolbar.copy)
+        toolbar.await(false, "the toolbar stayed after Copy")
+        assertEquals(Accents.copied(shown), clip()?.trim())
+    }
+
+    @Test
+    fun scrollingTheCardKeepsTheSelectionAndItsToolbar() {
+        clearClipboard()
+        selectWithToolbar(meaning())
+        compose.onNode(hasScrollAction() and hasAnyDescendant(hasContentDescription("Сообщить об ошибке")))
+            .performTouchInput { swipeUp(startY = bottom * 0.8f, endY = bottom * 0.5f) }
+        toolbar.await(true, "the toolbar went with the scroll")
+        val copied = copyWithKeys(meaning())
+        assertTrue("copied «$copied»", !copied.isNullOrBlank() && Prefs.native(Repo.current()!!.meanings.first()).contains(copied.trim()))
+    }
+
+    @Test
+    fun withASelectionATapOnTheWordStillOpensTheArticleOnTheMarks() {
+        Prefs.accentMode = 0
+        compose.onNodeWithContentDescription("Поиск").performClick()
+        compose.onNode(hasSetTextAction()).performTextInput("кућа")
+        compose.onAllNodesWithText("кућа")[1].performClick()
+        compose.waitForIdle()
+        selectWithToolbar(meaning(Repo.wordByCyr("кућа")!!))
+        compose.onNodeWithText("ку̏ћа").performClick()
+        toolbar.await(false, "the toolbar stayed over the article")
+        compose.onNodeWithText("кажется сдвинутым на следующий слог", substring = true).performScrollTo().assertIsDisplayed()
     }
 
     @Test

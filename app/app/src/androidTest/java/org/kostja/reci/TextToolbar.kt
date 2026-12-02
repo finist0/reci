@@ -1,0 +1,104 @@
+package org.kostja.reci
+
+import android.accessibilityservice.AccessibilityServiceInfo
+import android.app.Activity
+import android.graphics.Rect
+import android.os.ParcelFileDescriptor
+import android.os.SystemClock
+import android.view.ActionMode
+import android.view.Window
+import android.view.accessibility.AccessibilityNodeInfo
+import androidx.test.core.app.ActivityScenario
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.assertTrue
+import java.util.concurrent.CopyOnWriteArrayList
+
+// The floating toolbar of a text selection (Copy, Select all) in [activity]. It is a window of
+// its own: UiAutomation sees it, the compose rule does not. Its labels are the platform's, in the
+// language of the phone.
+class TextToolbar(private val activity: ActivityScenario<out Activity>) {
+    private val automation = InstrumentationRegistry.getInstrumentation().uiAutomation.also {
+        it.serviceInfo = it.serviceInfo.apply { flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS }
+    }
+
+    private fun label(id: Int): String {
+        var label = ""
+        activity.onActivity { label = it.getString(id) }
+        return label
+    }
+
+    val copy = label(android.R.string.copy)
+    val selectAll = label(android.R.string.selectAll)
+
+    // The menu of each toolbar as the platform closes it. Feedback #37 saw a lone "Select all"
+    // there: the menu of an empty selection, rebuilt while the toolbar was closing.
+    private val closedMenus = CopyOnWriteArrayList<List<String>>()
+
+    init {
+        activity.onActivity { a ->
+            val app = a.window.callback
+            a.window.callback = object : Window.Callback by app {
+                override fun onActionModeFinished(mode: ActionMode) {
+                    if (mode.type == ActionMode.TYPE_FLOATING) {
+                        closedMenus += (0 until mode.menu.size()).map { mode.menu.getItem(it).title.toString() }
+                    }
+                    app.onActionModeFinished(mode)
+                }
+            }
+        }
+    }
+
+    // On Android 17 the system draws the toolbar and lends it to the app as an embedded view,
+    // which a search by text does not enter: the tree is walked node by node. The window of
+    // the app itself, the active one, holds no toolbar and is left out.
+    private fun nodes(): List<AccessibilityNodeInfo> =
+        automation.windows.filter { !it.isActive }.mapNotNull { it.root }.flatMap(::walk)
+            .filter { it.text?.toString() in setOf(copy, selectAll) }
+
+    private fun walk(node: AccessibilityNodeInfo): List<AccessibilityNodeInfo> =
+        listOf(node) + (0 until node.childCount).mapNotNull { node.getChild(it) }.flatMap(::walk)
+
+    fun items(): Set<String> = nodes().map { it.text.toString() }.toSet()
+
+    fun await(shown: Boolean, why: String) {
+        val end = SystemClock.uptimeMillis() + 10_000
+        while ((selectAll in items()) != shown) {
+            assertTrue(why, SystemClock.uptimeMillis() < end)
+            SystemClock.sleep(50)
+        }
+    }
+
+    fun awaitClosedWhole(why: String) {
+        await(false, why)
+        val end = SystemClock.uptimeMillis() + 5_000
+        while (closedMenus.isEmpty()) {
+            assertTrue("the toolbar did not finish", SystemClock.uptimeMillis() < end)
+            SystemClock.sleep(50)
+        }
+        assertTrue("the toolbar closed showing ${closedMenus.last()}", copy in closedMenus.last())
+    }
+
+    // The embedded toolbar takes no accessibility click: a real tap goes on the item.
+    fun tap(item: String) {
+        val bounds = Rect().also { r -> nodes().first { it.text.toString() == item }.getBoundsInScreen(r) }
+        input("tap ${bounds.centerX()} ${bounds.centerY()}")
+    }
+
+    // Where a text or a description of the app is on screen. Compose answers no search by
+    // text, and it builds its accessibility tree only once UiAutomation asks for it, so the
+    // first walk may find nothing.
+    fun bounds(text: String): Rect {
+        val end = SystemClock.uptimeMillis() + 10_000
+        while (true) {
+            val node = automation.rootInActiveWindow?.let(::walk)?.firstOrNull { it.text?.toString() == text || it.contentDescription?.toString() == text }
+            if (node != null) return Rect().also { node.getBoundsInScreen(it) }
+            assertTrue("no «$text» on screen", SystemClock.uptimeMillis() < end)
+            SystemClock.sleep(100)
+        }
+    }
+
+    // A real touch through the input system, as a finger gives it.
+    fun input(command: String) {
+        ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand("input $command")).use { it.readBytes() }
+    }
+}
