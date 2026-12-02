@@ -235,13 +235,17 @@ struct GrammarLinks: View {
     }
 }
 
-// A link to a topic of the grammar reference; its callers offer only the topics the reference has.
+// A link to a topic of the grammar reference. Its callers offer only the topics the reference has,
+// but on a switch to another deck the card on screen may be drawn once more with the new deck's
+// reference, which may lack the topic.
 struct TopicLink: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var router: Router
     let id: String
     var body: some View {
-        LinkChip(title: "§ " + model.repo.topic(id)!.title) { router.go(.topic(id)) }
+        if let topic = model.repo.topic(id) {
+            LinkChip(title: "§ " + topic.title) { router.go(.topic(id)) }
+        }
     }
 }
 
