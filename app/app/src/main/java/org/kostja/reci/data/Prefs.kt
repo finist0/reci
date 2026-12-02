@@ -178,9 +178,44 @@ object Prefs {
         get() = bool("accent_key", true)
         set(v) = setBool("accent_key", v)
 
-    var theme: Int
+    // The palette of ui/Theme.kt. The versions before Авто and Своя read only this, so it always
+    // names one of the eight: Липа for Авто, the nearest palette for Своя.
+    val theme: Int
         get() = int("theme", 2)
-        set(v) = setInt("theme", v)
+
+    // "auto" follows the system between Липа and Шума, "custom" is Своя тема, anything else, a
+    // mode of a later version too, the palette of theme. A phone that never picked a theme gets
+    // auto; one that picked a palette before there were modes keeps it.
+    val themeMode: String
+        get() {
+            version.intValue
+            return sp.getString("theme_mode", null) ?: if (sp.contains("theme")) "palette" else "auto"
+        }
+
+    // Своя тема as last applied: its base and its colours, "#RRGGBB", which are null before.
+    val customDark: Boolean
+        get() = bool("custom_dark", false)
+
+    val customColors: List<String?>
+        get() {
+            version.intValue
+            return CUSTOM_COLORS.map { sp.getString(it, null) }
+        }
+
+    private val CUSTOM_COLORS = listOf("custom_bg", "custom_card", "custom_accent", "custom_word")
+
+    fun pickTheme(mode: String, theme: Int) {
+        sp.edit { putString("theme_mode", mode).putInt("theme", theme) }
+        changed()
+    }
+
+    fun saveCustomTheme(dark: Boolean, colors: List<String>, theme: Int) {
+        sp.edit {
+            putString("theme_mode", "custom").putInt("theme", theme).putBoolean("custom_dark", dark)
+            CUSTOM_COLORS.zip(colors).forEach { (key, c) -> putString(key, c) }
+        }
+        changed()
+    }
 
     var wordSize: Int
         get() = int("word_size", 42)
@@ -285,6 +320,8 @@ object Prefs {
         "cardMode" to "card_mode", "activeSize" to "active_size", "cardCount" to Decks.scoped("card_count"),
         "accentMode" to "accent_mode", "accentKey" to "accent_key", "theme" to "theme", "wordSize" to "word_size", "order" to "order",
         "newKnownCount" to "new_known_count", "shuffleSeed" to Decks.scoped("shuffle_seed"), "uiLang" to "ui_lang",
+        "themeMode" to "theme_mode", "customDark" to "custom_dark", "customBg" to "custom_bg", "customCard" to "custom_card",
+        "customAccent" to "custom_accent", "customWord" to "custom_word",
     )
 
     fun exportJson(): JSONObject {
@@ -306,6 +343,14 @@ object Prefs {
                     is String -> putString(key, v)
                     is Number -> if (key == Decks.scoped("shuffle_seed")) putLong(key, v.toLong()) else putInt(key, v.toInt())
                 }
+            }
+            // A file of a version without modes, or of the web one that never had one picked: its
+            // theme is the palette picked, or Липа, the default then, which now stands for Авто. A
+            // file without a theme never had one picked and gets the Липа of Авто as well.
+            if (o.opt("themeMode") !is String) {
+                val auto = o.optInt("theme", 2) == 2
+                putString("theme_mode", if (auto) "auto" else "palette")
+                if (auto) putInt("theme", 2)
             }
             o.optJSONArray("categories")?.let { a ->
                 putStringSet(Decks.scoped("categories"), (0 until a.length()).map { a.getString(it) }.toSet())

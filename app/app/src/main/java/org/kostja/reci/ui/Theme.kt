@@ -3,6 +3,7 @@ package org.kostja.reci.ui
 import android.app.Activity
 import android.content.pm.ActivityInfo
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.widthIn
@@ -89,9 +90,22 @@ val Palette.titleRed get() = if (dark) Color(0xFFE5574A) else Color(0xFFB8322A)
 
 val LocalPalette =staticCompositionLocalOf { Palettes[2] }
 
+// The palette on screen: Авто is Липа or Шума as the system is light or dark, Своя is built from
+// its colours, and with those broken the palette stored for older versions stands in.
+fun themePalette(systemDark: Boolean): Palette {
+    val picked = Palettes.getOrElse(Prefs.theme) { Palettes[2] }
+    return when (Prefs.themeMode) {
+        "auto" -> Palettes[if (systemDark) 7 else 2]
+        "custom" -> CustomTheme.stored?.palette ?: picked
+        else -> picked
+    }
+}
+
+// A change of the system theme recreates the activities, the lock card's too, and they read it
+// again here.
 @Composable
 fun ReciTheme(content: @Composable () -> Unit) {
-    val p = Palettes.getOrElse(Prefs.theme) { Palettes[2] }
+    val p = themePalette(isSystemInDarkTheme())
     // Dialogs, fields and menus take the surface containers and outlines; left out, they come
     // in the default lavender of Material 3.
     val scheme = if (p.dark) {

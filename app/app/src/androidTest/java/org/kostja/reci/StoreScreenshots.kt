@@ -104,7 +104,7 @@ class StoreScreenshots {
         shot("1-article")
     }
 
-    private fun storeShots(theme: Int) {
+    private fun storeShots(theme: Pair<String, Int>) {
         compose.onAllNodesWithContentDescription(t("Сообщить об ошибке"))[0].performScrollTo().performClick()
         click("Ударение")
         shot("7-report")
@@ -134,10 +134,10 @@ class StoreScreenshots {
         shot("3-compare")
 
         Repo.setCategories(setOf("L3", "L4"))
-        Prefs.theme = 5
+        Prefs.pickTheme("palette", 5)
         compose.waitUntil(10_000) { Repo.current()?.key?.startsWith("cmp:") == false }
         shot("4-dark")
-        Prefs.theme = theme
+        Prefs.pickTheme(theme.first, theme.second)
     }
 
     @Test
@@ -151,7 +151,7 @@ class StoreScreenshots {
         shell("settings put system font_scale ${args.getString("fontScale") ?: "1.0"}")
         val cardOnly = args.getString("cardOnly") == "true"
         demoStatusBar()
-        val theme = Prefs.theme
+        val theme = Prefs.themeMode to Prefs.theme
         try {
             FakeServer.install(closeNotice = true)
             // The settings keep naming the deck the dictionary was loaded for: else the switch to
@@ -193,7 +193,7 @@ class StoreScreenshots {
             shot("2-lock-phrase")
             inst.runOnMainSync { card?.finish() }
         } finally {
-            Prefs.theme = theme
+            Prefs.pickTheme(theme.first, theme.second)
             Prefs.lockEnabled = false
             LockService.sync(ctx)
             shell("wm dismiss-keyguard")

@@ -805,9 +805,9 @@ private fun Themes() {
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Palettes.forEachIndexed { i, pal ->
-                val on = Prefs.theme == i
+                val on = Prefs.themeMode != "auto" && Prefs.theme == i
                 Column(
-                    Modifier.clip(RoundedCornerShape(12.dp)).clickable { Prefs.theme = i }.padding(4.dp),
+                    Modifier.clip(RoundedCornerShape(12.dp)).clickable { Prefs.pickTheme("palette", i) }.padding(4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Box(
