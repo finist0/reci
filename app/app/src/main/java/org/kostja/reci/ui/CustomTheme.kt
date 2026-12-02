@@ -35,6 +35,16 @@ data class CustomTheme(val dark: Boolean, val bg: Int, val card: Int, val accent
 
     val hex get() = listOf(bg, card, accent, word).map { "#%06X".format(it) }
 
+    // The swatches the editor offers for bg, card, accent and word: those of the base, and first
+    // the colour of kept, the theme applied before, that is not among them, one picked from an
+    // older set of swatches, so that it shows picked and can be picked back.
+    fun offers(kept: CustomTheme?): List<List<Int>> {
+        val sw = if (dark) DarkSwatches else LightSwatches
+        val old = kept?.takeIf { it.dark == dark }
+        return listOf(sw.bg to old?.bg, sw.card to old?.card, sw.accent to old?.accent, sw.word to old?.word)
+            .map { (colors, k) -> if (k == null || k in colors) colors else listOf(k) + colors }
+    }
+
     companion object {
         const val NAME = "Своя"
 
@@ -53,13 +63,16 @@ data class CustomTheme(val dark: Boolean, val bg: Int, val card: Int, val accent
     }
 }
 
-class Swatches(val surface: List<Int>, val accent: List<Int>, val word: List<Int>)
+class Swatches(val bg: List<Int>, val card: List<Int>, val accent: List<Int>, val word: List<Int>)
+
+private val LightSurfaces = listOf(
+    0xF5EFE6, 0xFFFCF7, 0xEAF1F2, 0xFFFFFF, 0xEEF2E6, 0xFFFFFB, 0xF3EDF2, 0xFFFCFE, 0xFAF4E3, 0xFFFDF6,
+    0xF2F2EF, 0xE9EEF6, 0xF7ECEB, 0xEFEAF6, 0xE6F2EC, 0xF4EEDD, 0xFCF3EA, 0xEBEBE4, 0xF0F5F9, 0xFAF0F4,
+)
 
 val LightSwatches = Swatches(
-    listOf(
-        0xF5EFE6, 0xFFFCF7, 0xEAF1F2, 0xFFFFFF, 0xEEF2E6, 0xFFFFFB, 0xF3EDF2, 0xFFFCFE, 0xFAF4E3, 0xFFFDF6,
-        0xF2F2EF, 0xE9EEF6, 0xF7ECEB, 0xEFEAF6, 0xE6F2EC, 0xF4EEDD, 0xFCF3EA, 0xEBEBE4, 0xF0F5F9, 0xFAF0F4,
-    ),
+    LightSurfaces,
+    LightSurfaces,
     listOf(
         0xC2502D, 0x1F7A8C, 0x4F7F34, 0x8A3D6E, 0xB87A00, 0xB23A3A, 0xC8611E, 0x7A7A1F, 0x2E8A4E, 0x0E7C7B,
         0x0A72A0, 0x2F5DA8, 0x4B4FB5, 0x7445A8, 0xA63D8C, 0xC23A6E, 0x8C5A2B, 0x4E6378, 0x555A63, 0xD99A1E,
@@ -70,19 +83,13 @@ val LightSwatches = Swatches(
     ),
 )
 
+// Near black, only hue sets colours apart: graphite, navy, forest, black, wine, brown, teal,
+// purple, olive and blue, each card a lighter shade of the background of the same place.
 val DarkSwatches = Swatches(
-    listOf(
-        0x14161B, 0x1D2027, 0x0E1626, 0x172238, 0x111612, 0x1A211B, 0x000000, 0x121212, 0x1E1E1E, 0x1B1726,
-        0x241A1F, 0x1F1A14, 0x101C1C, 0x202428, 0x0F1419, 0x1A1410, 0x151B24, 0x1C2420, 0x221E2A, 0x2A2522,
-    ),
-    listOf(
-        0xE59A55, 0x6CB4D4, 0x8DC26F, 0xF07B6A, 0xF2B84B, 0xE8D25A, 0xB7D86B, 0x5CC8A8, 0x4FC3D9, 0x7AA7F0,
-        0x9C8CF0, 0xC58AE8, 0xE88AC4, 0xE06C75, 0xD4A373, 0xA8B4C4, 0xFFB4A2, 0xC9A0DC, 0x5E7F4A, 0x8A4E7A,
-    ),
-    listOf(
-        0xF3E7D9, 0xE2EEF7, 0xE6F0E0, 0xF1EFEC, 0xFFFFFF, 0xF5E6C8, 0xE8DDF5, 0xF7DCE0, 0xDDF3EE, 0xE0E6FF,
-        0xFFE9B3, 0xD7E3C7, 0xF0D9C0, 0xC9D6E3, 0xBFD9C2, 0xE5C8A8, 0xA9B4C2, 0x9FB89A, 0xB89F8F, 0x7D8594,
-    ),
+    listOf(0x14161B, 0x0E1626, 0x111612, 0x000000, 0x2E0F1A, 0x2A1A0F, 0x0B2529, 0x21123A, 0x24260F, 0x0B2245),
+    listOf(0x1D2027, 0x172238, 0x1A211B, 0x2C2C2C, 0x3D1824, 0x362417, 0x123236, 0x2C1D45, 0x30331A, 0x14305A),
+    listOf(0xE59A55, 0x6CB4D4, 0x8DC26F, 0xDF7262, 0xC89B22, 0xCDBB4F, 0x51B296, 0x719BE0, 0x9082DF, 0xB780D8, 0xD880B6, 0x98A2B1),
+    listOf(0xF3E7D9, 0xE2EEF7, 0xE6F0E0, 0xFFFFFF, 0xFFE4A8, 0xFFD3C7, 0xE3D4FF, 0xC4EEE2, 0xF7C9DA, 0xA9B4C2, 0x8E96A3),
 )
 
 val Color.rgb get() = toArgb() and 0xFFFFFF

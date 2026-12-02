@@ -64,6 +64,8 @@ import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -857,7 +859,7 @@ private val CustomSaver = listSaver<CustomTheme, Any>(
 fun ThemeEditorScreen(back: () -> Unit) {
     val p = LocalPalette.current
     var c by rememberSaveable(stateSaver = CustomSaver) { mutableStateOf(CustomTheme.stored ?: CustomTheme.from(p)) }
-    val swatches = if (c.dark) DarkSwatches else LightSwatches
+    val (bg, card, accent, word) = c.offers(CustomTheme.stored)
     Column(Modifier.fillMaxSize().background(p.bg).systemBarsPadding()) {
         Header(t("Своя тема"), back)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
@@ -876,13 +878,13 @@ fun ThemeEditorScreen(back: () -> Unit) {
                     if ((it == 1) != c.dark) c = CustomTheme.from(Palettes[if (it == 1) 7 else 2])
                 }
                 Line()
-                SwatchRow(t("Фон"), "bg", swatches.surface, c.bg) { c = c.copy(bg = it) }
+                SwatchRow(t("Фон"), "bg", bg, c.bg) { c = c.copy(bg = it) }
                 Line()
-                SwatchRow(t("Карточка"), "card", swatches.surface, c.card) { c = c.copy(card = it) }
+                SwatchRow(t("Карточка"), "card", card, c.card) { c = c.copy(card = it) }
                 Line()
-                SwatchRow(t("Акцент"), "accent", swatches.accent, c.accent) { c = c.copy(accent = it) }
+                SwatchRow(t("Акцент"), "accent", accent, c.accent) { c = c.copy(accent = it) }
                 Line()
-                SwatchRow(t("Слово"), "word", swatches.word, c.word) { c = c.copy(word = it) }
+                SwatchRow(t("Слово"), "word", word, c.word) { c = c.copy(word = it) }
             }
             Spacer(Modifier.height(16.dp))
         }
@@ -941,6 +943,7 @@ private fun SwatchRow(title: String, role: String, colors: List<Int>, value: Int
                 Box(
                     Modifier
                         .testTag("swatch:$role:#%06X".format(rgb))
+                        .semantics { selected = on }
                         .size(34.dp)
                         .clip(CircleShape)
                         .background(Color(0xFF000000.toInt() or rgb))
