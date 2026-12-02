@@ -33,7 +33,27 @@ test("every palette is among the swatches of its base", () => {
     for (const p of Th.palettes) {
         const sw = Th.swatches[p[6] ? "dark" : "light"];
         const c = Th.customOf(p);
-        assert.ok(sw.surface.includes(c.bg) && sw.surface.includes(c.card) && sw.accent.includes(c.accent) && sw.word.includes(c.word), p[0]);
+        assert.ok(sw.bg.includes(c.bg) && sw.card.includes(c.card) && sw.accent.includes(c.accent) && sw.word.includes(c.word), p[0]);
+    }
+});
+
+// A swatch twice would be two circles picked at once.
+test("no swatch repeats", () => {
+    for (const sw of Object.values(Th.swatches)) for (const colors of Object.values(sw)) assert.equal(new Set(colors).size, colors.length, colors);
+});
+
+// A dark card stands out of the background in the same place of its row.
+test("a dark card is lighter than its background", () => {
+    const { bg, card } = Th.swatches.dark;
+    assert.equal(bg.length, card.length);
+    bg.forEach((b, i) => assert.ok(Th.luminance(card[i]) > Th.luminance(b), card[i]));
+});
+
+test("the editor offers the colours applied before", () => {
+    for (const o of fixture.offers) {
+        const sw = Th.swatches[o.dark ? "dark" : "light"];
+        const want = Object.fromEntries(Object.entries(sw).map(([role, colors]) => [role, [...(o.extra[role] ? [o.extra[role]] : []), ...colors]]));
+        assert.deepEqual(Th.offers(Th.customOf(Th.palettes[o.dark ? 7 : 2]), o.kept), want, o.why);
     }
 });
 
@@ -53,7 +73,7 @@ test("derived colours are the shared ones", () => {
 test("every choice of swatches reads", () => {
     for (const [base, sw] of Object.entries(Th.swatches)) {
         const dark = base === "dark";
-        for (const bg of sw.surface) for (const card of sw.surface) for (const accent of sw.accent) {
+        for (const bg of sw.bg) for (const card of sw.card) for (const accent of sw.accent) {
             const v = Th.colors(Th.customPalette({ dark, bg, card, accent, word: sw.word[0] }));
             for (const back of [v.bg, v.card, v.panel, v.hl]) {
                 const name = `${bg} ${card} ${accent} on ${back}`;

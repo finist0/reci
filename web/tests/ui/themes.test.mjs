@@ -86,7 +86,7 @@ test("the editor applies the colours picked, and only them", async t => {
     // It starts from the palette on screen.
     assert.equal(await page.eval("document.querySelector('.pick.on').getAttribute('aria-label')"), LIPA);
     await page.tap('[data-act="themebase"]', "Тёмная");
-    for (const s of ["bg:#000000", "card:#1E1E1E", "accent:#F2B84B", "word:#7D8594"]) await page.tap(`[data-arg="${s}"]`);
+    for (const s of ["bg:#000000", "card:#14305A", "accent:#C89B22", "word:#8E96A3"]) await page.tap(`[data-arg="${s}"]`);
     assert.deepEqual(await page.eval("[...document.querySelectorAll('[data-warning]')].map(e => e.dataset.warning)"), ["word"]);
     assert.equal(await page.eval("document.querySelector('.preview').style.background"), "rgb(0, 0, 0)");
     await page.tap('[data-arg="word:#FFFFFF"]');
@@ -99,7 +99,7 @@ test("the editor applies the colours picked, and only them", async t => {
     assert.equal(await bg(page), "#000000");
     const prefs = await stored(page);
     assert.deepEqual([prefs.themeMode, prefs.theme, prefs.customDark, prefs.customBg, prefs.customCard, prefs.customAccent, prefs.customWord],
-        ["custom", 5, true, "#000000", "#1E1E1E", "#F2B84B", "#FFFFFF"]);
+        ["custom", 5, true, "#000000", "#14305A", "#C89B22", "#FFFFFF"]);
     assert.deepEqual(await on(page), ["Своя"]);
     await night(page, true);
     await night(page, false);
@@ -110,10 +110,10 @@ test("the editor applies the colours picked, and only them", async t => {
     // Opened again, it shows the colours applied; leaving it by Back keeps them.
     await settings(page);
     await page.tap('[data-act="customtheme"]');
-    await page.tap('[data-arg="accent:#5CC8A8"]');
+    await page.tap('[data-arg="accent:#51B296"]');
     await page.tap('[data-act="back"]');
     await page.waitFor("document.querySelector('.screen.settings')");
-    assert.equal((await stored(page)).customAccent, "#F2B84B");
+    assert.equal((await stored(page)).customAccent, "#C89B22");
     assert.deepEqual(page.errors, []);
 });
 
@@ -123,9 +123,53 @@ test("switching the base starts from its palette", async t => {
     await page.tap('[data-act="customtheme"]');
     await page.tap('[data-act="themebase"]', "Тёмная");
     assert.equal(await page.eval("document.querySelector('.pick.on').getAttribute('aria-label')"), SUMA);
-    assert.equal(await page.eval("document.querySelectorAll('.pick').length"), 80);
+    assert.equal(await page.eval("document.querySelectorAll('.pick').length"), 43);
     await page.tap('[data-act="themebase"]', "Светлая");
     assert.equal(await page.eval("document.querySelector('.pick.on').getAttribute('aria-label')"), LIPA);
+});
+
+const picked = page => page.eval("[...document.querySelectorAll('.pick.on')].map(e => e.dataset.arg)");
+const OLD = { customBg: "#121212", customCard: "#241A1F", customAccent: "#8A4E7A", customWord: "#7D8594" };
+
+// Colours applied from the swatches of an older version show picked, first in their rows, and
+// stay there to be picked back.
+test("the editor keeps colours of old swatches", async t => {
+    const page = await app(t, { "reci.prefs": JSON.stringify({ deck: "sr-ru", theme: 7, themeMode: "custom", customDark: true, ...OLD }) });
+    assert.equal(await bg(page), "#121212");
+    await settings(page);
+    await page.tap('[data-act="customtheme"]');
+    const old = ["bg:#121212", "card:#241A1F", "accent:#8A4E7A", "word:#7D8594"];
+    assert.deepEqual(await picked(page), old);
+    assert.deepEqual(await page.eval("[...document.querySelectorAll('.swatches')].map(e => e.firstElementChild.dataset.arg)"), old);
+    assert.deepEqual(await page.eval("[...document.querySelectorAll('[data-warning]')].map(e => e.dataset.warning)"), ["accent"]);
+    await page.tap('[data-arg="bg:#0B2245"]');
+    assert.equal((await picked(page))[0], "bg:#0B2245");
+    await page.tap('[data-arg="bg:#121212"]');
+    await page.tap('[data-act="themebase"]', "Светлая");
+    assert.equal(await page.eval("document.querySelector('[data-arg=\"bg:#121212\"]')"), null);
+    await page.tap('[data-act="themebase"]', "Тёмная");
+    assert.deepEqual(await picked(page), ["bg:#111612", "card:#1A211B", "accent:#8DC26F", "word:#E6F0E0"]);
+    for (const s of old) await page.tap(`[data-arg="${s}"]`);
+    await page.tap('[data-act="applytheme"]', "Применить");
+    await page.waitFor("document.querySelector('.screen.settings')");
+    const prefs = await stored(page);
+    assert.deepEqual([prefs.customBg, prefs.customCard, prefs.customAccent, prefs.customWord], Object.values(OLD));
+    assert.equal(await bg(page), "#121212");
+    assert.deepEqual(page.errors, []);
+});
+
+test("old colours applied untouched stay as they were", async t => {
+    const prefs = { deck: "sr-ru", theme: 5, themeMode: "custom", customDark: true, customBg: "#000000", customCard: "#1E1E1E",
+        customAccent: "#F2B84B", customWord: "#FFFFFF" };
+    const page = await app(t, { "reci.prefs": JSON.stringify(prefs) });
+    await settings(page);
+    await page.tap('[data-act="customtheme"]');
+    assert.deepEqual(await picked(page), ["bg:#000000", "card:#1E1E1E", "accent:#F2B84B", "word:#FFFFFF"]);
+    await page.tap('[data-act="applytheme"]', "Применить");
+    await page.waitFor("document.querySelector('.screen.settings')");
+    const after = await stored(page);
+    assert.deepEqual([after.themeMode, after.theme, after.customBg, after.customCard, after.customAccent, after.customWord],
+        ["custom", 5, "#000000", "#1E1E1E", "#F2B84B", "#FFFFFF"]);
 });
 
 // A file saved by a version before the modes, with Ноћ picked, replaces Своя.
