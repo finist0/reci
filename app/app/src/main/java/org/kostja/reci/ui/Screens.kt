@@ -537,6 +537,7 @@ fun WordListScreen(category: String, open: (String) -> Unit, back: () -> Unit, l
         LazyColumn(Modifier.weight(1f).padding(top = 8.dp), state = rememberLazyListState()) {
             items(shown, key = { it.key }) { w ->
                 val state = Repo.progress(w).state
+                val title = if (w.pos == "compare") Prefs.native(w.meanings.firstOrNull().orEmpty()).ifBlank { Prefs.primary(w.cyr) } else Prefs.headword(w)
                 Row(
                     Modifier
                         .fillMaxWidth()
@@ -546,7 +547,7 @@ fun WordListScreen(category: String, open: (String) -> Unit, back: () -> Unit, l
                 ) {
                     Column(Modifier.weight(1f)) {
                         Text(
-                            if (w.pos == "compare") Prefs.native(w.meanings.firstOrNull().orEmpty()).ifBlank { Prefs.primary(w.cyr) } else Prefs.headword(w),
+                            title,
                             fontFamily = Serif,
                             fontSize = 18.sp,
                             fontWeight = FontWeight.SemiBold,
@@ -578,7 +579,8 @@ fun WordListScreen(category: String, open: (String) -> Unit, back: () -> Unit, l
                                 .testTag("favStar:${w.key}"),
                             contentAlignment = Alignment.Center,
                         ) {
-                            StarIcon(fav)
+                            // A screen reader comes to the stars one after another: each names its word.
+                            StarIcon(fav, t("Избранное: %s", title))
                         }
                     }
                 }

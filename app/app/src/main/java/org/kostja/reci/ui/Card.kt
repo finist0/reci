@@ -502,16 +502,16 @@ private fun Star(w: Word, modifier: Modifier, onStarred: () -> Unit, onList: () 
             },
         contentAlignment = Alignment.Center,
     ) {
-        StarIcon(fav)
+        StarIcon(fav, t("Избранное"))
     }
 }
 
 // The star of a card and of a row in the list of starred cards.
 @Composable
-fun StarIcon(fav: Boolean) {
+fun StarIcon(fav: Boolean, label: String) {
     Icon(
         painterResource(if (fav) R.drawable.ic_star else R.drawable.ic_star_border),
-        t("Избранное"),
+        label,
         tint = if (fav) MarkUnsure else LocalPalette.current.faint,
         modifier = Modifier.size(24.dp),
     )
