@@ -254,20 +254,32 @@ fun CardText(
     selectable: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    if (selectable) {
+        // The container takes the whole card: a tap anywhere on it, below the text too, drops
+        // the selection.
+        val clipboard = LocalClipboard.current
+        CompositionLocalProvider(LocalClipboard provides remember(clipboard) { Unstressed(clipboard) }) {
+            SelectionContainer(Modifier.fillMaxSize()) { CardScroll(top, onReport, onSchools, star, content) }
+        }
+    } else {
+        CardScroll(top, onReport, onSchools, star, content)
+    }
+}
+
+@Composable
+private fun CardScroll(
+    top: Dp,
+    onReport: () -> Unit,
+    onSchools: (() -> Unit)?,
+    star: @Composable BoxScope.() -> Unit,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     val p = LocalPalette.current
     val scroll = rememberScrollState()
     BoxWithConstraints(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxWidth().verticalScroll(scroll).heightIn(min = maxHeight)) {
             Box(Modifier.fillMaxWidth()) {
-                val text = @Composable { Column(Modifier.padding(start = 24.dp, end = 24.dp, top = top), content = content) }
-                if (selectable) {
-                    val clipboard = LocalClipboard.current
-                    CompositionLocalProvider(LocalClipboard provides remember(clipboard) { Unstressed(clipboard) }) {
-                        SelectionContainer { text() }
-                    }
-                } else {
-                    text()
-                }
+                Column(Modifier.padding(start = 24.dp, end = 24.dp, top = top), content = content)
                 star()
             }
             Spacer(Modifier.weight(1f))
