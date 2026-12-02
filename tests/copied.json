@@ -1,0 +1,12 @@
+{
+  "_comment": "Text copied from a card loses its stress and length marks; letters that carry an accent of their own keep it. Checked by Android AccentsTest, web accents.test.mjs and iOS TextTests.",
+  "cases": [
+    ["ку̏ћа̄", "кућа"],
+    ["Пра́зан фрижѝдер", "Празан фрижидер"],
+    ["kȕća, sȑce, rúka", "kuća, srce, ruka"],
+    ["ćevapi, đak, с́", "ćevapi, đak, с́"],
+    ["ёлка и йод", "ёлка и йод"],
+    ["сло́во", "слово"],
+    ["no marks at all", "no marks at all"]
+  ]
+}

@@ -1,6 +1,7 @@
 package org.kostja.reci
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.kostja.reci.data.Accents
 import org.kostja.reci.data.Translit
@@ -14,6 +15,14 @@ class AccentsTest {
         assertEquals("Имамо малу [ку́ћу] на [се́лу].", Accents.show(ex, 1))
         assertEquals("Имамо малу [кућу] на [селу].", Accents.show(ex, 2))
         assertEquals("Imamo malu [kúću] na [sélu].", Translit.toLatin(Accents.show(ex, 1)))
+    }
+
+    @Test
+    fun copiedTextLosesTheMarksOfBothScripts() {
+        // org.json is a stub in plain unit tests; the cases are pairs of plain strings.
+        val cases = Regex("""\["([^"]*)", "([^"]*)"]""").findAll(java.io.File("../../tests/copied.json").readText()).toList()
+        assertTrue(cases.isNotEmpty())
+        for (c in cases) assertEquals(c.groupValues[2], Accents.copied(c.groupValues[1]))
     }
 
     @Test

@@ -21,6 +21,11 @@ final class TextTests: XCTestCase {
         XCTAssertEqual(Translit.toLatin(Translit.showAccents(ex, 1)), "Imamo malu [kúću] na [sélu].")
     }
 
+    func testCopiedTextLosesTheMarksOfBothScripts() {
+        let cases = (Fixtures.json("tests/copied.json") as! [String: Any])["cases"] as! [[String]]
+        for c in cases { XCTAssertEqual(Translit.copied(c[0]), c[1], c[0]) }
+    }
+
     func testStripLeavesOtherMarksAlone() {
         XCTAssertEqual(Translit.strip("йё ку̏ћа̄"), "йё кућа")
         XCTAssertEqual(Translit.strip("кућа"), "кућа")
