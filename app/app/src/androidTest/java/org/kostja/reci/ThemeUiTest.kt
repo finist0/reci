@@ -33,8 +33,6 @@ import org.kostja.reci.ui.CustomTheme
 import org.kostja.reci.ui.MainActivity
 import org.kostja.reci.ui.Palette
 import org.kostja.reci.ui.Palettes
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 
 // Авто, the palettes and Своя тема picked in the settings and seen on the screen as the system
 // goes dark and light: `cmd uimode night` switches it for the whole emulator, as the quick
@@ -46,12 +44,6 @@ class ThemeUiTest {
 
     private lateinit var activity: ActivityScenario<MainActivity>
     private val inst get() = InstrumentationRegistry.getInstrumentation()
-
-    private fun waitIo() {
-        val done = CountDownLatch(1)
-        Repo.afterLoad { done.countDown() }
-        assertTrue("dictionary did not load", done.await(60, TimeUnit.SECONDS))
-    }
 
     private fun night(on: Boolean) {
         ParcelFileDescriptor.AutoCloseInputStream(inst.uiAutomation.executeShellCommand("cmd uimode night ${if (on) "yes" else "no"}"))

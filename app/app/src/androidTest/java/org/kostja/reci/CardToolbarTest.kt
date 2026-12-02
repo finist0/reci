@@ -12,8 +12,6 @@ import org.junit.runner.RunWith
 import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
 import org.kostja.reci.ui.MainActivity
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 
 // The text toolbar of a card under real touches. No compose rule here: it runs the coroutines
 // of the app its own way, and under it the toolbar always closes before its menu changes.
@@ -21,12 +19,6 @@ import java.util.concurrent.TimeUnit
 class CardToolbarTest {
     private lateinit var activity: ActivityScenario<MainActivity>
     private lateinit var toolbar: TextToolbar
-
-    private fun waitIo() {
-        val done = CountDownLatch(1)
-        Repo.afterLoad { done.countDown() }
-        assertTrue("dictionary did not load", done.await(60, TimeUnit.SECONDS))
-    }
 
     @Before
     fun freshStart() {

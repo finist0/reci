@@ -69,12 +69,6 @@ class CardScreenTest {
 
     private lateinit var activity: ActivityScenario<MainActivity>
 
-    private fun waitIo() {
-        val done = CountDownLatch(1)
-        Repo.afterLoad { done.countDown() }
-        assertTrue("dictionary did not load", done.await(60, TimeUnit.SECONDS))
-    }
-
     @Before
     fun freshStart() {
         FakeServer.install(closeNotice = true)

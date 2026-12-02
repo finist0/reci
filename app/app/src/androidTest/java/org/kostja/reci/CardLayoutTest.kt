@@ -53,8 +53,6 @@ import org.kostja.reci.ui.CardScreen
 import org.kostja.reci.ui.CardText
 import org.kostja.reci.ui.ReciTheme
 import org.kostja.reci.ui.SearchScreen
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 
 // How the card screen fits small and ordinary screens. The screen size and the font scale are
 // set inside the test, so it checks the same on any emulator.
@@ -76,12 +74,6 @@ class CardLayoutTest {
         Repo.resetAll()
         waitIo()
         Repo.resetPosition()
-    }
-
-    private fun waitIo() {
-        val done = CountDownLatch(1)
-        Repo.afterLoad { done.countDown() }
-        assertTrue("dictionary did not load", done.await(60, TimeUnit.SECONDS))
     }
 
     private fun show(width: Int, height: Int, scale: Float = 1f, lock: Boolean = false) {

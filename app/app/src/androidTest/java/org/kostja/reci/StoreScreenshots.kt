@@ -27,8 +27,6 @@ import org.kostja.reci.lock.LockActivity
 import org.kostja.reci.lock.LockService
 import org.kostja.reci.ui.MainActivity
 import java.io.File
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 
 // The screenshots for Google Play and the README, at 1080x2160: Google Play takes no phone
 // screenshot longer than twice its width. Skipped unless asked for, see docs/development.md.
@@ -58,12 +56,6 @@ class StoreScreenshots {
         inst.uiAutomation.executeShellCommand(cmd).use { pfd ->
             android.os.ParcelFileDescriptor.AutoCloseInputStream(pfd).readBytes()
         }
-    }
-
-    private fun waitIo() {
-        val done = CountDownLatch(1)
-        Repo.afterLoad { done.countDown() }
-        done.await(60, TimeUnit.SECONDS)
     }
 
     private fun shot(name: String) {

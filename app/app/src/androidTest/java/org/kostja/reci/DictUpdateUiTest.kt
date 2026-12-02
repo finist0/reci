@@ -9,7 +9,6 @@ import androidx.test.platform.app.InstrumentationRegistry
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
-import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -20,8 +19,6 @@ import org.kostja.reci.data.WordJson
 import org.kostja.reci.ui.MainActivity
 import java.io.File
 import java.security.MessageDigest
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 
 // A card fix published on the site reaches the card on screen without restarting the app:
 // ./gradlew connectedDebugAndroidTest.
@@ -32,12 +29,6 @@ class DictUpdateUiTest {
 
     private val ctx = InstrumentationRegistry.getInstrumentation().targetContext
     private var activity: ActivityScenario<MainActivity>? = null
-
-    private fun waitIo() {
-        val done = CountDownLatch(1)
-        Repo.afterLoad { done.countDown() }
-        assertTrue("dictionary did not load", done.await(60, TimeUnit.SECONDS))
-    }
 
     @Before
     fun freshStart() {

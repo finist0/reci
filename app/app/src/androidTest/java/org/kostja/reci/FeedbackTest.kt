@@ -53,8 +53,6 @@ import org.kostja.reci.data.Repo
 import org.kostja.reci.data.Telemetry
 import org.kostja.reci.ui.MainActivity
 import java.io.File
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 
 // The statistics notice and switch, reporting a card and writing to the developer, on a device
 // with the server faked: ./gradlew connectedDebugAndroidTest.
@@ -65,12 +63,6 @@ class FeedbackTest {
 
     private var activity: ActivityScenario<MainActivity>? = null
     private val ctx = InstrumentationRegistry.getInstrumentation().targetContext
-
-    private fun waitIo() {
-        val done = CountDownLatch(1)
-        Repo.afterLoad { done.countDown() }
-        assertTrue("dictionary did not load", done.await(60, TimeUnit.SECONDS))
-    }
 
     @Before
     fun freshStart() {

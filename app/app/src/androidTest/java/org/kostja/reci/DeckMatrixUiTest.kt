@@ -25,8 +25,6 @@ import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
 import org.kostja.reci.data.Word
 import org.kostja.reci.ui.MainActivity
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 
 // A deck and an interface language picked from the settings menus, then seen on the card.
 @RunWith(AndroidJUnit4::class)
@@ -35,12 +33,6 @@ class DeckMatrixUiTest {
     val compose = createEmptyComposeRule()
 
     private lateinit var activity: ActivityScenario<MainActivity>
-
-    private fun waitIo() {
-        val done = CountDownLatch(1)
-        Repo.afterLoad { done.countDown() }
-        assertTrue("dictionary did not load", done.await(60, TimeUnit.SECONDS))
-    }
 
     @Before
     fun freshStart() {

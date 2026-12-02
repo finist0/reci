@@ -35,8 +35,6 @@ import org.kostja.reci.data.Repo
 import org.kostja.reci.data.Translit
 import org.kostja.reci.data.Word
 import org.kostja.reci.ui.MainActivity
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 
 // The stars of the list of starred cards: ./gradlew connectedDebugAndroidTest
 //   -Pandroid.testInstrumentationRunnerArguments.class=org.kostja.reci.FavouritesListTest
@@ -51,12 +49,6 @@ class FavouritesListTest {
     private lateinit var a: Word
     private lateinit var b: Word
     private lateinit var c: Word
-
-    private fun waitIo() {
-        val done = CountDownLatch(1)
-        Repo.afterLoad { done.countDown() }
-        assertTrue("dictionary did not load", done.await(60, TimeUnit.SECONDS))
-    }
 
     @Before
     fun openTheList() {

@@ -22,3 +22,10 @@ fun freshPrefs(more: SharedPreferences.Editor.() -> Unit = {}) {
     ctx.getSharedPreferences("prefs", Context.MODE_PRIVATE).edit().clear()
         .putString("ui_lang", "ru").putString("deck", "sr-ru").also { it.more() }.commit()
 }
+
+// Waits until the dictionary is loaded, after any load or deck switch started before.
+fun waitIo() {
+    val done = CountDownLatch(1)
+    Repo.afterLoad { done.countDown() }
+    assertTrue("dictionary did not load", done.await(60, TimeUnit.SECONDS))
+}

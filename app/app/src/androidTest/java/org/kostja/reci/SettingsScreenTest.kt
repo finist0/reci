@@ -44,8 +44,6 @@ import org.kostja.reci.ui.MainActivity
 import org.kostja.reci.ui.Palettes
 import java.text.Collator
 import java.util.Locale
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 
 // Every setting of the app, changed on the settings screen and checked on the card.
 @RunWith(AndroidJUnit4::class)
@@ -54,12 +52,6 @@ class SettingsScreenTest {
     val compose = createEmptyComposeRule()
 
     private lateinit var activity: ActivityScenario<MainActivity>
-
-    private fun waitIo() {
-        val done = CountDownLatch(1)
-        Repo.afterLoad { done.countDown() }
-        assertTrue("dictionary did not load", done.await(60, TimeUnit.SECONDS))
-    }
 
     @Before
     fun freshStart() {

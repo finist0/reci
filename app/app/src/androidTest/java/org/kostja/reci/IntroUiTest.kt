@@ -25,8 +25,6 @@ import org.kostja.reci.data.WhatsNew
 import org.kostja.reci.lock.LockService
 import org.kostja.reci.ui.MainActivity
 import java.io.File
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 
 // The first start screens: the language pair, the lock screen offer and the steps it shows in
 // the settings: ./gradlew connectedDebugAndroidTest.
@@ -38,12 +36,6 @@ class IntroUiTest {
     private var activity: ActivityScenario<MainActivity>? = null
     private val inst = InstrumentationRegistry.getInstrumentation()
     private val ctx = inst.targetContext
-
-    private fun waitIo() {
-        val done = CountDownLatch(1)
-        Repo.afterLoad { done.countDown() }
-        assertTrue("dictionary did not load", done.await(60, TimeUnit.SECONDS))
-    }
 
     // Earlier test classes may have left news open in this process.
     private fun start(intro: Intro.State, lockEnabled: Boolean = false, news: Boolean = false, crash: Boolean = false) {
