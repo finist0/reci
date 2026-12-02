@@ -513,10 +513,10 @@ class CardScreenTest {
         clearClipboard()
         val card = compose.onNode(hasScrollAction() and hasAnyDescendant(hasContentDescription("Сообщить об ошибке")))
         val scroll = { card.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange] }
-        // A card longer than the screen, or the swipe has nothing to scroll.
+        // A word card longer than the screen: the swipe needs something to scroll, the test a meaning.
         var tries = 0
-        while (scroll().maxValue() <= 0f) {
-            assertTrue("no long card", ++tries < 30)
+        while (Repo.isArticle(Repo.current()!!) || scroll().maxValue() <= 0f) {
+            assertTrue("no long word card", ++tries < 30)
             compose.onNodeWithText("Дальше").performClick()
             compose.waitForIdle()
         }
