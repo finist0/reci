@@ -761,14 +761,19 @@ function detailScreen(e) {
 
 function listResults(e) {
     const q = norm((e.q ?? "").trim());
-    const all = R.words.filter(w => R.inCategory(w, e.arg));
+    const all = R.words.filter(w => R.inCategory(w, e.arg) || e.unstarred?.has(w.key));
     const shown = !q ? all : all.filter(w => norm(w.cyr).includes(q) || D.toLatin(norm(w.cyr)).includes(q) ||
         w.meanings.some(m => norm(m).includes(q) || D.toLatin(norm(m)).includes(q)));
-    return shown.map(w => `
+    return shown.map(w => {
+        const row = `
         <button class="row" ${act("detail", w.key)}>
             <span class="row-top"><span class="row-word">${esc(w.pos === "compare" ? (native(w.meanings[0] ?? "") || primary(w.cyr)) : headword(w))}</span>${dot(R.progress(w).state)}</span>
             ${w.pos !== "note" && w.pos !== "compare" ? `<span class="row-sub">${esc(native(w.meanings.join(" · ")))}</span>` : ""}
-        </button>`).join("");
+        </button>`;
+        if (e.arg !== "M:fav") return row;
+        const fav = R.progress(w).fav;
+        return `<div class="fav-row">${row}<button class="row-star ${fav ? "on" : ""}" ${act("rowfav", w.key)} aria-pressed="${fav}" aria-label="${t("Избранное")}">${icon(fav ? "star" : "star_border")}</button></div>`;
+    }).join("");
 }
 
 function listScreen(e) {
@@ -1229,6 +1234,12 @@ const actions = {
     favorites: () => {
         favHint = false;
         go("list", "M:fav");
+    },
+    // A word unstarred in the list keeps its row until the list is opened again, so a slip of
+    // the finger is undone in place. No hint here: it tells where this very list is.
+    rowfav: arg => {
+        (top().unstarred ??= new Set()).add(arg);
+        R.toggleFav(R.word(arg));
     },
     // The starred cards are a list of one's own: it is learnt on its own straight from the list.
     learnfav: () => {

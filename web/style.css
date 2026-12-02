@@ -172,8 +172,8 @@ input { font: inherit; color: var(--text); }
     color: var(--faint);
 }
 
-.star .ic { width: 24px; height: 24px; }
-.star.on { color: var(--unsure); }
+.star .ic, .row-star .ic { width: 24px; height: 24px; }
+.star.on, .row-star.on { color: var(--unsure); }
 
 .stage { font-size: 12px; font-weight: 600; color: var(--accent); margin-bottom: 6px; padding-right: 40px; }
 
@@ -540,6 +540,25 @@ input { font: inherit; color: var(--text); }
     margin: 0 26px;
     padding: 11px 0;
     border-bottom: 1px solid var(--divider);
+}
+
+.fav-row {
+    display: flex;
+    align-items: center;
+    margin: 0 14px 0 26px;
+    border-bottom: 1px solid var(--divider);
+}
+
+.fav-row .row { flex: 1; min-width: 0; width: auto; margin: 0; border-bottom: 0; }
+
+.row-star {
+    flex: none;
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    color: var(--faint);
 }
 
 .row-top { display: flex; align-items: center; gap: 10px; }
