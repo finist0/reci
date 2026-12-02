@@ -35,6 +35,7 @@ sealed interface Screen {
     data class Words(val category: String) : Screen
     data object GrammarIndex : Screen
     data class GrammarTopic(val id: String) : Screen
+    data object ThemeEditor : Screen
 
     // The screen's name in the statistics of opened screens.
     val statName: String
@@ -48,6 +49,7 @@ sealed interface Screen {
             is Words -> "list"
             GrammarIndex -> "grammar"
             is GrammarTopic -> "topic"
+            ThemeEditor -> "theme"
         }
 
     // The route back to this screen, which fromSaved reads: a recreated activity keeps the stack.
@@ -62,6 +64,7 @@ sealed interface Screen {
             is Words -> "list:$category"
             GrammarIndex -> "grammar"
             is GrammarTopic -> "grammar:$id"
+            ThemeEditor -> "theme"
         }
 
     companion object {
@@ -91,6 +94,7 @@ sealed interface Screen {
         fun fromSaved(route: String): Screen? = when {
             route == "card" -> Card
             route == "settings:guide" -> Settings(lockGuide = true)
+            route == "theme" -> ThemeEditor
             route.startsWith("list:") -> Words(route.removePrefix("list:"))
             else -> fromRoute(route)
         }
@@ -175,8 +179,10 @@ class MainActivity : ComponentActivity() {
                         lockGuide = s.lockGuide,
                         openCategories = { go(Screen.Categories) },
                         openSchools = { go(Screen.Schools) },
+                        openThemeEditor = { go(Screen.ThemeEditor) },
                         back = back,
                     )
+                    Screen.ThemeEditor -> ThemeEditorScreen(back)
                     Screen.Schools -> SchoolsScreen(back)
                     is Screen.Detail -> DetailScreen(s.key, back, s.report, onSchools = { go(Screen.Schools) }) { go(Screen.fromGrammar(it)) }
                     Screen.GrammarIndex -> GrammarIndexScreen(

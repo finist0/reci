@@ -167,7 +167,7 @@ private fun LanguageOption(code: String, sample: String?, on: Boolean, enabled: 
 }
 
 @Composable
-private fun PrimaryButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
+fun PrimaryButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
     val p = LocalPalette.current
     Box(
         modifier

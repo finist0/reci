@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The window before the first frame: Авто, the default, draws Шума in the dark. -->
+    <color name="bg">#FF111612</color>
+    <color name="lock_bg">#FF111612</color>
+</resources>
