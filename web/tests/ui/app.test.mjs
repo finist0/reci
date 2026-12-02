@@ -371,6 +371,48 @@ test("an answer survives a reload and can still be changed", async t => {
     assert.equal(await page.eval("import('./js/repo.js').then(R => R.progress(R.current()).phase)"), 1);
 });
 
+const favHint = page => page.eval("!!document.querySelector('.fav-hint')");
+const favHints = page => page.eval("import('./js/store.js').then(S => S.prefs.favHints)");
+const hintAgo = (page, days) => page.eval(`import('./js/store.js').then(S => S.setPrefs({ favHintAt: Date.now() - ${days} * 864e5 - 6e4 }))`);
+
+test("the star tells twice where the favourites are", async t => {
+    const page = await app(t);
+    await page.tap(".star");
+    assert.ok(await favHint(page));
+    const restar = async () => {
+        await page.tap(".star");
+        await page.tap(".star");
+    };
+    await restar();
+    assert.equal(await favHints(page), 1, "not again at once");
+    await hintAgo(page, 2);
+    await restar();
+    assert.equal(await favHints(page), 1, "not again within three days");
+    await hintAgo(page, 3);
+    await restar();
+    assert.equal(await favHints(page), 2);
+    assert.ok(await favHint(page));
+    await hintAgo(page, 30);
+    await restar();
+    assert.equal(await favHints(page), 2, "never a third time");
+});
+
+test("the hint and a hold on any star open the favourites, to be learnt on their own", async t => {
+    const page = await app(t);
+    const word = await currentKey(page);
+    await page.tap(".star");
+    await page.tap(".fav-hint");
+    assert.match(await page.eval("document.querySelector('h1, .title')?.textContent ?? document.body.innerText"), /Избранное · 1/);
+    await page.tap(".learn-fav");
+    await page.waitFor("!!document.querySelector('.star')");
+    assert.deepEqual(await page.eval("import('./js/store.js').then(S => S.prefs.categories)"), ["M:fav"]);
+    assert.equal(await currentKey(page), word);
+    await page.tap(".star");
+    await page.longPress(".star");
+    await page.waitFor("/Избранное · 0/.test(document.body.innerText)");
+    assert.ok(!(await page.eval("!!document.querySelector('.learn-fav')")), "nothing to learn in an empty list");
+});
+
 test("article cards ask whether to show them again", async t => {
     const page = await app(t);
     for (let i = 0; i < 6 && !(await page.eval("!!document.querySelector('.article-title')")); i++) {
