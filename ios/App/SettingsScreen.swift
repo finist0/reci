@@ -439,7 +439,7 @@ struct ThemeEditor: View {
     var body: some View {
         let p = model.palette
         let c = custom ?? model.prefs.customTheme ?? CustomTheme(model.prefs.palette(systemDark: model.systemDark))
-        let sw = c.dark ? Swatches.dark : Swatches.light
+        let sw = c.offers(kept: model.prefs.customTheme)
         VStack(spacing: 0) {
             Header(title: t("Своя тема"))
             ScrollView {
@@ -466,13 +466,13 @@ struct ThemeEditor: View {
                         }
                         .padding(.horizontal, 18).padding(.vertical, 12)
                         Line()
-                        swatches(t("Фон"), "bg", sw.surface, c.bg) { var n = c; n.bg = $0; custom = n }
+                        swatches(t("Фон"), "bg", sw[0], c.bg) { var n = c; n.bg = $0; custom = n }
                         Line()
-                        swatches(t("Карточка"), "card", sw.surface, c.card) { var n = c; n.card = $0; custom = n }
+                        swatches(t("Карточка"), "card", sw[1], c.card) { var n = c; n.card = $0; custom = n }
                         Line()
-                        swatches(t("Акцент"), "accent", sw.accent, c.accent) { var n = c; n.accent = $0; custom = n }
+                        swatches(t("Акцент"), "accent", sw[2], c.accent) { var n = c; n.accent = $0; custom = n }
                         Line()
-                        swatches(t("Слово"), "word", sw.word, c.word) { var n = c; n.word = $0; custom = n }
+                        swatches(t("Слово"), "word", sw[3], c.word) { var n = c; n.word = $0; custom = n }
                     }
                     .padding(.top, 8).padding(.bottom, 16)
                 }
