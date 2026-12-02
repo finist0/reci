@@ -29,7 +29,15 @@ public struct Prefs: Codable, Equatable {
     public var accentMode = 1
     // With full accentuation a tap on the headword explains the marks.
     public var accentKey = true
+    // The palette of Themes.swift, all that the versions before Авто and Своя read; themeMode
+    // and Своя тема tell the one on screen (Prefs.palette).
     public var theme = 2
+    public var themeMode: String? = nil
+    public var customDark = false
+    public var customBg: String? = nil
+    public var customCard: String? = nil
+    public var customAccent: String? = nil
+    public var customWord: String? = nil
     public var wordSize = 42
     public var order = 0
     public var shuffleSeed = 1
@@ -59,6 +67,7 @@ public struct Prefs: Codable, Equatable {
         case uiLang, latinFirst, showBothScripts, autoSpeak, cardMode, activeSize, cardCount, useMarks, reviewKnown, accentMode, accentKey
         case theme, wordSize, order, shuffleSeed, currentKey, categories, todayDate, todayCount, hintDone, newKnownCount
         case favHints, favHintAt, lockMode, lastShown, pendingAnswer
+        case themeMode, customDark, customBg, customCard, customAccent, customWord
     }
 
     public init(from decoder: Decoder) throws {
@@ -91,6 +100,12 @@ public struct Prefs: Codable, Equatable {
         lockMode = try c.decodeIfPresent(Int.self, forKey: .lockMode) ?? d.lockMode
         lastShown = try c.decodeIfPresent(String.self, forKey: .lastShown) ?? d.lastShown
         pendingAnswer = try c.decodeIfPresent(PendingAnswer.self, forKey: .pendingAnswer)
+        themeMode = try c.decodeIfPresent(String.self, forKey: .themeMode)
+        customDark = try c.decodeIfPresent(Bool.self, forKey: .customDark) ?? d.customDark
+        customBg = try c.decodeIfPresent(String.self, forKey: .customBg)
+        customCard = try c.decodeIfPresent(String.self, forKey: .customCard)
+        customAccent = try c.decodeIfPresent(String.self, forKey: .customAccent)
+        customWord = try c.decodeIfPresent(String.self, forKey: .customWord)
     }
 
     // The long-press hint is shown on the 1st, 10th and 30th «Знаю» given to a new word, until

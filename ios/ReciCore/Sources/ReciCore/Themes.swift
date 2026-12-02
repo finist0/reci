@@ -1,0 +1,175 @@
+import Foundation
+
+// The palettes, Авто and Своя тема of ui/Theme.kt and ui/CustomTheme.kt, in 0xRRGGBB colours;
+// App/Theme.swift makes them SwiftUI ones.
+public struct ThemeColors: Equatable {
+    public let name: String
+    public let bg, card, accent, word, highlight: UInt32
+    public let dark: Bool
+    // The accent of a word that is a link (Theme.kt).
+    public let link: UInt32
+
+    init(_ name: String, _ bg: UInt32, _ card: UInt32, _ accent: UInt32, _ word: UInt32, _ highlight: UInt32, _ dark: Bool,
+         link: UInt32? = nil) {
+        self.name = name
+        self.bg = bg
+        self.card = card
+        self.accent = accent
+        self.word = word
+        self.highlight = highlight
+        self.dark = dark
+        self.link = link ?? accent
+    }
+
+    // What a palette takes from its base alone, as in Theme.kt.
+    public var panel: UInt32 { dark ? 0x262A32 : 0xF3EDE3 }
+}
+
+public let themePalettes = [
+    ThemeColors("Кајмак", 0xF5EFE6, 0xFFFCF7, 0xC2502D, 0x2B2D42, 0xF6DDD2, false, link: 0xA54426),
+    ThemeColors("Дунав", 0xEAF1F2, 0xFFFFFF, 0x1F7A8C, 0x103B52, 0xD3E9EE, false, link: 0x1B6B7B),
+    ThemeColors("Липа", 0xEEF2E6, 0xFFFFFB, 0x4F7F34, 0x263D1A, 0xDCE9CF, false, link: 0x446D2D),
+    ThemeColors("Шљива", 0xF3EDF2, 0xFFFCFE, 0x8A3D6E, 0x3E1834, 0xEFDCE9, false),
+    ThemeColors("Сунцокрет", 0xFAF4E3, 0xFFFDF6, 0xB87A00, 0x4A3400, 0xF6E6B8, false, link: 0x8A5C00),
+    ThemeColors("Ноћ", 0x14161B, 0x1D2027, 0xE59A55, 0xF3E7D9, 0x3A2C20, true),
+    ThemeColors("Мастило", 0x0E1626, 0x172238, 0x6CB4D4, 0xE2EEF7, 0x1E3A4D, true),
+    ThemeColors("Шума", 0x111612, 0x1A211B, 0x8DC26F, 0xE6F0E0, 0x26382A, true),
+]
+
+// The colours Своя тема offers on a base, the same as ui/CustomTheme.kt.
+public struct Swatches {
+    public let surface, accent, word: [UInt32]
+
+    public static let light = Swatches(
+        surface: [0xF5EFE6, 0xFFFCF7, 0xEAF1F2, 0xFFFFFF, 0xEEF2E6, 0xFFFFFB, 0xF3EDF2, 0xFFFCFE, 0xFAF4E3, 0xFFFDF6,
+                  0xF2F2EF, 0xE9EEF6, 0xF7ECEB, 0xEFEAF6, 0xE6F2EC, 0xF4EEDD, 0xFCF3EA, 0xEBEBE4, 0xF0F5F9, 0xFAF0F4],
+        accent: [0xC2502D, 0x1F7A8C, 0x4F7F34, 0x8A3D6E, 0xB87A00, 0xB23A3A, 0xC8611E, 0x7A7A1F, 0x2E8A4E, 0x0E7C7B,
+                 0x0A72A0, 0x2F5DA8, 0x4B4FB5, 0x7445A8, 0xA63D8C, 0xC23A6E, 0x8C5A2B, 0x4E6378, 0x555A63, 0xD99A1E],
+        word: [0x2B2D42, 0x103B52, 0x263D1A, 0x3E1834, 0x4A3400, 0x1E1F24, 0x3A2A1E, 0x1F3A5F, 0x4A1C1C, 0x2E2A4F,
+               0x0F3D3A, 0x3B3B3B, 0x5A2D0C, 0x2D4A2B, 0x45304A, 0x5C4033, 0x5C6B7A, 0x7B6F63, 0x6E5A8A, 0x8A6A3C])
+
+    public static let dark = Swatches(
+        surface: [0x14161B, 0x1D2027, 0x0E1626, 0x172238, 0x111612, 0x1A211B, 0x000000, 0x121212, 0x1E1E1E, 0x1B1726,
+                  0x241A1F, 0x1F1A14, 0x101C1C, 0x202428, 0x0F1419, 0x1A1410, 0x151B24, 0x1C2420, 0x221E2A, 0x2A2522],
+        accent: [0xE59A55, 0x6CB4D4, 0x8DC26F, 0xF07B6A, 0xF2B84B, 0xE8D25A, 0xB7D86B, 0x5CC8A8, 0x4FC3D9, 0x7AA7F0,
+                 0x9C8CF0, 0xC58AE8, 0xE88AC4, 0xE06C75, 0xD4A373, 0xA8B4C4, 0xFFB4A2, 0xC9A0DC, 0x5E7F4A, 0x8A4E7A],
+        word: [0xF3E7D9, 0xE2EEF7, 0xE6F0E0, 0xF1EFEC, 0xFFFFFF, 0xF5E6C8, 0xE8DDF5, 0xF7DCE0, 0xDDF3EE, 0xE0E6FF,
+               0xFFE9B3, 0xD7E3C7, 0xF0D9C0, 0xC9D6E3, 0xBFD9C2, 0xE5C8A8, 0xA9B4C2, 0x9FB89A, 0xB89F8F, 0x7D8594])
+}
+
+private func channels(_ c: UInt32) -> [Double] { [Double((c >> 16) & 0xFF), Double((c >> 8) & 0xFF), Double(c & 0xFF)] }
+
+// Rounded half up on every platform, so the three apps derive the same colours.
+func mix(_ a: UInt32, _ b: UInt32, _ t: Double) -> UInt32 {
+    zip(channels(a), channels(b)).reduce(0) { c, ch in c << 8 | UInt32((ch.0 + (ch.1 - ch.0) * t + 0.5).rounded(.down)) }
+}
+
+// WCAG 2 relative luminance and contrast ratio.
+func luminance(_ c: UInt32) -> Double {
+    let v: [Double] = channels(c).map { x in
+        let s = x / 255
+        return s <= 0.03928 ? s / 12.92 : pow((s + 0.055) / 1.055, 2.4)
+    }
+    return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]
+}
+
+func contrast(_ a: UInt32, _ b: UInt32) -> Double {
+    let (x, y) = (max(luminance(a), luminance(b)), min(luminance(a), luminance(b)))
+    return (x + 0.05) / (y + 0.05)
+}
+
+// Своя тема: a light or dark base and four colours, each from the swatches of that base; the
+// rest of a palette follows from them, as web/js/theme.js and ui/CustomTheme.kt derive it, all
+// three checked against tests/themes.json.
+public struct CustomTheme: Equatable {
+    public var dark: Bool
+    public var bg, card, accent, word: UInt32
+
+    public init(dark: Bool, bg: UInt32, card: UInt32, accent: UInt32, word: UInt32) {
+        self.dark = dark
+        self.bg = bg
+        self.card = card
+        self.accent = accent
+        self.word = word
+    }
+
+    // The colours as Prefs keeps them, "#RRGGBB"; nil while any of them is missing or broken.
+    public init?(dark: Bool, hex: [String?]) {
+        let c = hex.compactMap { h in
+            h.flatMap { $0.count == 7 && $0.first == "#" && $0.dropFirst().allSatisfy(\.isHexDigit) ? UInt32($0.dropFirst(), radix: 16) : nil }
+        }
+        guard c.count == 4 else { return nil }
+        self.init(dark: dark, bg: c[0], card: c[1], accent: c[2], word: c[3])
+    }
+
+    // Opening the editor on a palette starts from its colours: each one is among the swatches.
+    public init(_ p: ThemeColors) {
+        self.init(dark: p.dark, bg: p.bg, card: p.card, accent: p.accent, word: p.word)
+    }
+
+    public static let name = "Своя"
+
+    // The link goes toward black, or white on a dark base, as the light palettes darken theirs
+    // by hand, until it reads at 4.5:1 on every background it may sit on.
+    public var palette: ThemeColors {
+        let hl = mix(card, accent, dark ? 0.15 : 0.2)
+        let p = ThemeColors(Self.name, bg, card, accent, word, hl, dark)
+        let steps = (0...20).map { mix(accent, dark ? 0xFFFFFF : 0, Double($0) / 20) }
+        let link = steps.first { l in [bg, card, p.panel, hl].allSatisfy { contrast(l, $0) >= 4.5 } } ?? steps[20]
+        return ThemeColors(Self.name, bg, card, accent, word, hl, dark, link: link)
+    }
+
+    // What the editor warns about: "word" reads poorly on the card, "accent" hardly shows on it.
+    // The text colours of the base read on every surface swatch.
+    public var warnings: [String] {
+        (contrast(word, card) < 4.5 ? ["word"] : []) + (contrast(accent, card) < 3 ? ["accent"] : [])
+    }
+
+    // The palette of the same base closest in its four colours: the one stored as the theme for
+    // the versions without Своя.
+    public var nearest: Int {
+        func distance(_ a: UInt32, _ b: UInt32) -> Double {
+            zip(channels(a), channels(b)).reduce(0) { $0 + ($1.0 - $1.1) * ($1.0 - $1.1) }
+        }
+        return themePalettes.indices.filter { themePalettes[$0].dark == dark }.min { i, j in
+            let (p, q) = (themePalettes[i], themePalettes[j])
+            let dp = distance(bg, p.bg) + distance(card, p.card) + distance(accent, p.accent) + distance(word, p.word)
+            let dq = distance(bg, q.bg) + distance(card, q.card) + distance(accent, q.accent) + distance(word, q.word)
+            return dp < dq
+        }!
+    }
+
+    public var hex: [String] { [bg, card, accent, word].map { String(format: "#%06X", $0) } }
+}
+
+extension Prefs {
+    // "auto" follows the system between Липа and Шума, "custom" is Своя тема, anything else, a
+    // mode of a later version too, the palette of theme. Without a mode, from a version before
+    // them, Липа, the default then, stands for Авто.
+    public var currentThemeMode: String { themeMode ?? (theme == 2 ? "auto" : "palette") }
+
+    // Своя тема as last applied; nil until then, or with a colour missing or broken.
+    public var customTheme: CustomTheme? { CustomTheme(dark: customDark, hex: [customBg, customCard, customAccent, customWord]) }
+
+    // The palette on screen; with the colours of Своя broken the palette stored for older
+    // versions stands in.
+    public func palette(systemDark: Bool) -> ThemeColors {
+        let picked = themePalettes.indices.contains(theme) ? themePalettes[theme] : themePalettes[2]
+        switch currentThemeMode {
+        case "auto": return themePalettes[systemDark ? 7 : 2]
+        case "custom": return customTheme?.palette ?? picked
+        default: return picked
+        }
+    }
+
+    public mutating func pickTheme(_ mode: String, _ theme: Int) {
+        themeMode = mode
+        self.theme = theme
+    }
+
+    public mutating func saveCustomTheme(_ c: CustomTheme) {
+        pickTheme("custom", c.nearest)
+        customDark = c.dark
+        (customBg, customCard, customAccent, customWord) = (c.hex[0], c.hex[1], c.hex[2], c.hex[3])
+    }
+}
