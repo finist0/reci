@@ -1,0 +1,225 @@
+package org.kostja.reci
+
+import android.content.Intent
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertWidthIsAtLeast
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.kostja.reci.data.Prefs
+import org.kostja.reci.data.Repo
+import org.kostja.reci.data.Translit
+import org.kostja.reci.data.Word
+import org.kostja.reci.ui.MainActivity
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+
+// The stars of the list of starred cards: ./gradlew connectedDebugAndroidTest
+//   -Pandroid.testInstrumentationRunnerArguments.class=org.kostja.reci.FavouritesListTest
+@RunWith(AndroidJUnit4::class)
+class FavouritesListTest {
+    @get:Rule
+    val compose = createEmptyComposeRule()
+
+    private lateinit var activity: ActivityScenario<MainActivity>
+
+    // Three starred words with a translation line.
+    private lateinit var a: Word
+    private lateinit var b: Word
+    private lateinit var c: Word
+
+    private fun waitIo() {
+        val done = CountDownLatch(1)
+        Repo.afterLoad { done.countDown() }
+        assertTrue("dictionary did not load", done.await(60, TimeUnit.SECONDS))
+    }
+
+    @Before
+    fun openTheList() {
+        FakeServer.install(closeNotice = true)
+        freshPrefs()
+        waitIo()
+        Repo.resetAll()
+        waitIo()
+        Repo.resetPosition()
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        activity = ActivityScenario.launch(Intent(ctx, MainActivity::class.java).putExtra(MainActivity.EXTRA_ROUTE, "favorites"))
+        // From the end of the dictionary, far from the first card the card screen will pick.
+        val picked = Repo.words.asReversed().filter { it.pos != "note" && it.pos != "compare" && it.meanings.isNotEmpty() }
+            .distinctBy { Prefs.headword(it) }.take(3)
+        a = picked[0]
+        b = picked[1]
+        c = picked[2]
+        InstrumentationRegistry.getInstrumentation().runOnMainSync { picked.forEach(Repo::toggleFav) }
+        compose.waitForIdle()
+        compose.onNodeWithText("Избранное · 3").assertIsDisplayed()
+    }
+
+    @After
+    fun close() = activity.close()
+
+    private fun star(w: Word) = compose.onNodeWithTag("favStar:${w.key}")
+
+    private fun row(w: Word) = compose.onNodeWithText(Prefs.headword(w))
+
+    private fun fav(w: Word) = Repo.progress(w).fav
+
+    private fun reopen() {
+        compose.onNodeWithContentDescription("Назад").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Избранное").performTouchInput { longClick() }
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun everyRowHasAFilledStarOfItsOwnSizeForAFinger() {
+        for (w in listOf(a, b, c)) {
+            star(w).assertIsDisplayed().assertIsOn().assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
+        }
+        compose.onNodeWithText("Учить только их").assertIsDisplayed()
+    }
+
+    @Test
+    fun anUnstarredRowStaysWithAHollowStarAndStarsAgain() {
+        star(b).performClick()
+        compose.waitForIdle()
+        assertFalse(fav(b))
+        star(b).assertIsOff()
+        row(b).assertIsDisplayed()
+        star(a).assertIsOn()
+        star(c).assertIsOn()
+        compose.onNodeWithText("Избранное · 2").assertIsDisplayed()
+
+        star(b).performClick()
+        compose.waitForIdle()
+        assertTrue(fav(b))
+        star(b).assertIsOn()
+        compose.onNodeWithText("Избранное · 3").assertIsDisplayed()
+    }
+
+    @Test
+    fun theUnstarredRowsLeaveWhenTheListIsOpenedAgain() {
+        star(b).performClick()
+        star(c).performClick()
+        star(c).performClick()
+        compose.waitForIdle()
+        reopen()
+        compose.onNodeWithText("Избранное · 2").assertIsDisplayed()
+        compose.onAllNodesWithText(Prefs.headword(b)).assertCountEquals(0)
+        compose.onAllNodesWithTag("favStar:${b.key}").assertCountEquals(0)
+        star(a).assertIsOn()
+        star(c).assertIsOn()
+    }
+
+    @Test
+    fun aRowTapStillOpensTheWordAndTheWayBackKeepsTheHollowStar() {
+        star(b).performClick()
+        compose.waitForIdle()
+        row(a).performClick()
+        compose.waitForIdle()
+        compose.onAllNodesWithText("Избранное · 2").assertCountEquals(0)
+        compose.onAllNodesWithTag("favStar:${a.key}").assertCountEquals(0)
+        compose.onNodeWithText(Prefs.headword(a), substring = true).assertIsDisplayed()
+        assertTrue("opening a word does not unstar it", fav(a))
+
+        compose.onNodeWithContentDescription("Назад").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Избранное · 2").assertIsDisplayed()
+        star(b).assertIsOff()
+
+        // The unstarred row opens its word too.
+        row(b).performClick()
+        compose.waitForIdle()
+        compose.onAllNodesWithTag("favStar:${b.key}").assertCountEquals(0)
+        compose.onNodeWithText(Prefs.headword(b), substring = true).assertIsDisplayed()
+        assertFalse(fav(b))
+    }
+
+    @Test
+    fun withEveryStarOffTheRowsStayAndThereIsNothingToLearn() {
+        listOf(a, b, c).forEach { star(it).performClick() }
+        compose.waitForIdle()
+        compose.onNodeWithText("Избранное · 0").assertIsDisplayed()
+        listOf(a, b, c).forEach { row(it).assertIsDisplayed(); star(it).assertIsOff() }
+        compose.onAllNodesWithText("Учить только их").assertCountEquals(0)
+
+        star(c).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Избранное · 1").assertIsDisplayed()
+        compose.onNodeWithText("Учить только их").assertIsDisplayed()
+    }
+
+    @Test
+    fun learningOnlyThemSkipsTheUnstarredWord() {
+        star(b).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Учить только их").performClick()
+        compose.waitForIdle()
+        assertEquals(setOf("M:fav"), Prefs.categories)
+        val shown = mutableSetOf<String>()
+        repeat(6) {
+            compose.waitUntil(5_000) { Repo.current() != null }
+            shown += Repo.current()!!.key
+            InstrumentationRegistry.getInstrumentation().runOnMainSync { Repo.step(1) }
+        }
+        assertEquals(setOf(a.key, c.key), shown)
+    }
+
+    @Test
+    fun theSearchFindsAnUnstarredRow() {
+        star(b).performClick()
+        compose.waitForIdle()
+        compose.onNode(hasSetTextAction()).performTextInput(Translit.plain(b.cyr))
+        compose.waitForIdle()
+        row(b).assertIsDisplayed()
+        star(b).assertIsOff()
+    }
+
+    @Test
+    fun aRecreatedScreenKeepsTheHollowRow() {
+        star(b).performClick()
+        compose.waitForIdle()
+        activity.recreate()
+        compose.waitForIdle()
+        compose.onNodeWithText("Избранное · 2").assertIsDisplayed()
+        row(b).assertIsDisplayed()
+        star(b).assertIsOff()
+    }
+
+    // The hint on where the starred cards are belongs to the card's star: the list does not spend it.
+    @Test
+    fun starringInTheListLeavesTheHintToTheCard() {
+        star(b).performClick()
+        star(b).performClick()
+        compose.waitForIdle()
+        compose.onAllNodesWithTag("favHint").assertCountEquals(0)
+        compose.onNodeWithContentDescription("Назад").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Избранное").performClick()
+        compose.onNodeWithTag("favHint").assertIsDisplayed()
+    }
+}
