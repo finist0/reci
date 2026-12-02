@@ -1,15 +1,17 @@
 {
-  "comment": "Своя тема and Авто on all three apps (ui/CustomTheme.kt, web/js/theme.js, ios/ReciCore/Sources/ReciCore/Themes.swift). swatches: the colours the editor offers for each base, in order. custom: chosen colours with what they derive to (highlight, link), the palette index stored as theme for the versions before Своя (nearest) and the editor's warnings. choice: settings as a progress file carries them and the palette shown, by index, while the system is light or dark.",
+  "comment": "Своя тема and Авто on all three apps (ui/CustomTheme.kt, web/js/theme.js, ios/ReciCore/Sources/ReciCore/Themes.swift). swatches: the colours the editor offers for each base and colour, in order. custom: chosen colours with what they derive to (highlight, link), the palette index stored as theme for the versions before Своя (nearest) and the editor's warnings. offers: the colour of the theme applied before (kept) that the editor of a base adds in front of the swatches of each colour, as it is not among them; none for a theme of the other base. choice: settings as a progress file carries them and the palette shown, by index, while the system is light or dark.",
   "swatches": {
     "light": {
-      "surface": ["#F5EFE6", "#FFFCF7", "#EAF1F2", "#FFFFFF", "#EEF2E6", "#FFFFFB", "#F3EDF2", "#FFFCFE", "#FAF4E3", "#FFFDF6", "#F2F2EF", "#E9EEF6", "#F7ECEB", "#EFEAF6", "#E6F2EC", "#F4EEDD", "#FCF3EA", "#EBEBE4", "#F0F5F9", "#FAF0F4"],
+      "bg": ["#F5EFE6", "#FFFCF7", "#EAF1F2", "#FFFFFF", "#EEF2E6", "#FFFFFB", "#F3EDF2", "#FFFCFE", "#FAF4E3", "#FFFDF6", "#F2F2EF", "#E9EEF6", "#F7ECEB", "#EFEAF6", "#E6F2EC", "#F4EEDD", "#FCF3EA", "#EBEBE4", "#F0F5F9", "#FAF0F4"],
+      "card": ["#F5EFE6", "#FFFCF7", "#EAF1F2", "#FFFFFF", "#EEF2E6", "#FFFFFB", "#F3EDF2", "#FFFCFE", "#FAF4E3", "#FFFDF6", "#F2F2EF", "#E9EEF6", "#F7ECEB", "#EFEAF6", "#E6F2EC", "#F4EEDD", "#FCF3EA", "#EBEBE4", "#F0F5F9", "#FAF0F4"],
       "accent": ["#C2502D", "#1F7A8C", "#4F7F34", "#8A3D6E", "#B87A00", "#B23A3A", "#C8611E", "#7A7A1F", "#2E8A4E", "#0E7C7B", "#0A72A0", "#2F5DA8", "#4B4FB5", "#7445A8", "#A63D8C", "#C23A6E", "#8C5A2B", "#4E6378", "#555A63", "#D99A1E"],
       "word": ["#2B2D42", "#103B52", "#263D1A", "#3E1834", "#4A3400", "#1E1F24", "#3A2A1E", "#1F3A5F", "#4A1C1C", "#2E2A4F", "#0F3D3A", "#3B3B3B", "#5A2D0C", "#2D4A2B", "#45304A", "#5C4033", "#5C6B7A", "#7B6F63", "#6E5A8A", "#8A6A3C"]
     },
     "dark": {
-      "surface": ["#14161B", "#1D2027", "#0E1626", "#172238", "#111612", "#1A211B", "#000000", "#121212", "#1E1E1E", "#1B1726", "#241A1F", "#1F1A14", "#101C1C", "#202428", "#0F1419", "#1A1410", "#151B24", "#1C2420", "#221E2A", "#2A2522"],
-      "accent": ["#E59A55", "#6CB4D4", "#8DC26F", "#F07B6A", "#F2B84B", "#E8D25A", "#B7D86B", "#5CC8A8", "#4FC3D9", "#7AA7F0", "#9C8CF0", "#C58AE8", "#E88AC4", "#E06C75", "#D4A373", "#A8B4C4", "#FFB4A2", "#C9A0DC", "#5E7F4A", "#8A4E7A"],
-      "word": ["#F3E7D9", "#E2EEF7", "#E6F0E0", "#F1EFEC", "#FFFFFF", "#F5E6C8", "#E8DDF5", "#F7DCE0", "#DDF3EE", "#E0E6FF", "#FFE9B3", "#D7E3C7", "#F0D9C0", "#C9D6E3", "#BFD9C2", "#E5C8A8", "#A9B4C2", "#9FB89A", "#B89F8F", "#7D8594"]
+      "bg": ["#14161B", "#0E1626", "#111612", "#000000", "#2E0F1A", "#2A1A0F", "#0B2529", "#21123A", "#24260F", "#0B2245"],
+      "card": ["#1D2027", "#172238", "#1A211B", "#2C2C2C", "#3D1824", "#362417", "#123236", "#2C1D45", "#30331A", "#14305A"],
+      "accent": ["#E59A55", "#6CB4D4", "#8DC26F", "#DF7262", "#C89B22", "#CDBB4F", "#51B296", "#719BE0", "#9082DF", "#B780D8", "#D880B6", "#98A2B1"],
+      "word": ["#F3E7D9", "#E2EEF7", "#E6F0E0", "#FFFFFF", "#FFE4A8", "#FFD3C7", "#E3D4FF", "#C4EEE2", "#F7C9DA", "#A9B4C2", "#8E96A3"]
     }
   },
   "custom": [
@@ -44,7 +46,28 @@
     {"dark": true, "bg": "#0E1626", "card": "#151B24", "accent": "#5E7F4A", "word": "#FFE9B3", "highlight": "#202A2A", "link": "#7E996E", "nearest": 7, "warnings": []},
     {"dark": true, "bg": "#151B24", "card": "#000000", "accent": "#9C8CF0", "word": "#F1EFEC", "highlight": "#171524", "link": "#9C8CF0", "nearest": 6, "warnings": []},
     {"dark": true, "bg": "#14161B", "card": "#1D2027", "accent": "#6CB4D4", "word": "#7D8594", "highlight": "#293641", "link": "#6CB4D4", "nearest": 6, "warnings": ["word"]},
-    {"dark": true, "bg": "#14161B", "card": "#14161B", "accent": "#8A4E7A", "word": "#F3E7D9", "highlight": "#261E29", "link": "#B38CA9", "nearest": 7, "warnings": ["accent"]}
+    {"dark": true, "bg": "#14161B", "card": "#14161B", "accent": "#8A4E7A", "word": "#F3E7D9", "highlight": "#261E29", "link": "#B38CA9", "nearest": 7, "warnings": ["accent"]},
+    {"dark": true, "bg": "#0B2245", "card": "#14305A", "accent": "#DF7262", "word": "#FFFFFF", "highlight": "#323A5B", "link": "#E58E81", "nearest": 5, "warnings": []},
+    {"dark": true, "bg": "#2E0F1A", "card": "#3D1824", "accent": "#C89B22", "word": "#FFE4A8", "highlight": "#522C24", "link": "#C89B22", "nearest": 5, "warnings": []},
+    {"dark": true, "bg": "#0B2529", "card": "#123236", "accent": "#51B296", "word": "#C4EEE2", "highlight": "#1B4544", "link": "#62BAA1", "nearest": 6, "warnings": []},
+    {"dark": true, "bg": "#21123A", "card": "#2C1D45", "accent": "#D880B6", "word": "#E3D4FF", "highlight": "#462C56", "link": "#DA86BA", "nearest": 5, "warnings": []},
+    {"dark": true, "bg": "#2A1A0F", "card": "#362417", "accent": "#E59A55", "word": "#F3E7D9", "highlight": "#503620", "link": "#E59A55", "nearest": 5, "warnings": []},
+    {"dark": true, "bg": "#000000", "card": "#14305A", "accent": "#C89B22", "word": "#8E96A3", "highlight": "#2F4052", "link": "#CEA538", "nearest": 5, "warnings": ["word"]},
+    {"dark": true, "bg": "#24260F", "card": "#30331A", "accent": "#9082DF", "word": "#8E96A3", "highlight": "#3E3F38", "link": "#ACA1E7", "nearest": 6, "warnings": ["word"]},
+    {"dark": true, "bg": "#000000", "card": "#2C2C2C", "accent": "#98A2B1", "word": "#8E96A3", "highlight": "#3C3E40", "link": "#A2ABB9", "nearest": 7, "warnings": []},
+    {"dark": true, "bg": "#0B2245", "card": "#14305A", "accent": "#9082DF", "word": "#A9B4C2", "highlight": "#273C6E", "link": "#ACA1E7", "nearest": 6, "warnings": []},
+    {"dark": true, "bg": "#000000", "card": "#14305A", "accent": "#C89B22", "word": "#FFFFFF", "highlight": "#2F4052", "link": "#CEA538", "nearest": 5, "warnings": []}
+  ],
+  "offers": [
+    {"why": "nothing applied yet", "dark": true, "kept": null, "extra": {}},
+    {"why": "colours of the old dark swatches", "dark": true, "kept": {"dark": true, "bg": "#121212", "card": "#241A1F", "accent": "#8A4E7A", "word": "#7D8594"}, "extra": {"bg": "#121212", "card": "#241A1F", "accent": "#8A4E7A", "word": "#7D8594"}},
+    {"why": "the card and the accent are old ones", "dark": true, "kept": {"dark": true, "bg": "#000000", "card": "#1E1E1E", "accent": "#F2B84B", "word": "#FFFFFF"}, "extra": {"card": "#1E1E1E", "accent": "#F2B84B"}},
+    {"why": "a card swatch as the background and a background one as the card", "dark": true, "kept": {"dark": true, "bg": "#1D2027", "card": "#14161B", "accent": "#E59A55", "word": "#F3E7D9"}, "extra": {"bg": "#1D2027", "card": "#14161B"}},
+    {"why": "all among the swatches", "dark": true, "kept": {"dark": true, "bg": "#0B2245", "card": "#14305A", "accent": "#DF7262", "word": "#FFFFFF"}, "extra": {}},
+    {"why": "a light theme applied, the dark base being edited", "dark": true, "kept": {"dark": false, "bg": "#E9EEF6", "card": "#FAFAFA", "accent": "#2F5DA8", "word": "#000000"}, "extra": {}},
+    {"why": "a dark theme applied, the light base being edited", "dark": false, "kept": {"dark": true, "bg": "#121212", "card": "#241A1F", "accent": "#8A4E7A", "word": "#7D8594"}, "extra": {}},
+    {"why": "all among the light swatches", "dark": false, "kept": {"dark": false, "bg": "#E9EEF6", "card": "#FFFFFF", "accent": "#2F5DA8", "word": "#1F3A5F"}, "extra": {}},
+    {"why": "light colours from no swatch", "dark": false, "kept": {"dark": false, "bg": "#E9EEF6", "card": "#FAFAFA", "accent": "#2F5DA8", "word": "#000000"}, "extra": {"card": "#FAFAFA", "word": "#000000"}}
   ],
   "choice": [
     {"why": "a new install follows the system", "prefs": {}, "systemDark": false, "palette": 2},
