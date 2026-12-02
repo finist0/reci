@@ -255,14 +255,14 @@ struct ListScreen: View {
     @EnvironmentObject var router: Router
     let id: String
     @State private var q = ""
-    // A word unstarred here keeps its row until the list is opened again, so a slip of the finger
-    // is undone in place.
-    @State private var unstarred: Set<String> = []
+    // The words starred when the list opened keep their rows until it is opened again, whatever
+    // unstars them meanwhile, so a slip of the finger is undone in place.
+    @State private var opened: Set<String>?
 
     var body: some View {
         let p = model.palette
         let favs = id == "M:fav"
-        let all = model.repo.words.filter { model.repo.inCategory($0, id) || unstarred.contains($0.key) }
+        let all = model.repo.words.filter { model.repo.inCategory($0, id) || opened?.contains($0.key) == true }
         let count = favs ? all.filter { model.repo.progress($0).fav }.count : all.count
         let query = q.trimmingCharacters(in: .whitespaces).lowercased()
         let shown = query.isEmpty ? all : all.filter { w in
@@ -282,7 +282,7 @@ struct ListScreen: View {
                         HStack(spacing: 4) {
                             Button { router.go(.detail(w.key)) } label: { row(w).contentShape(Rectangle()) }
                                 .buttonStyle(.borderless)
-                            RowStar(w: w) { unstarred.insert(w.key) }
+                            RowStar(w: w)
                         }
                     } else {
                         Button { router.go(.detail(w.key)) } label: { row(w) }
@@ -309,6 +309,9 @@ struct ListScreen: View {
             }
         }
         .background(p.bg.ignoresSafeArea())
+        .onAppear {
+            if favs && opened == nil { opened = Set(all.map(\.key)) }
+        }
     }
 
     private func row(_ w: Word) -> some View {
@@ -333,14 +336,9 @@ struct ListScreen: View {
 struct RowStar: View {
     @EnvironmentObject var model: AppModel
     let w: Word
-    let onTap: () -> Void
     var body: some View {
         let fav = model.repo.progress(w).fav
-        Button {
-            onTap()
-            model.repo.toggleFav(w)
-            model.changed()
-        } label: {
+        Button { model.toggleFav(w, hint: false) } label: {
             StarIcon(fav: fav).frame(width: 44, height: 44).contentShape(Rectangle())
         }
         .buttonStyle(.borderless)

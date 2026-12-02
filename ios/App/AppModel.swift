@@ -476,10 +476,10 @@ final class AppModel: ObservableObject {
         changed()
     }
 
-    func toggleFav(_ w: Word) {
+    func toggleFav(_ w: Word, hint: Bool = true) {
         repo.toggleFav(w)
         var p = repo.prefs
-        if repo.progress(w).fav && p.favHintNow(Date()) {
+        if hint && repo.progress(w).fav && p.favHintNow(Date()) {
             repo.prefs = p
             favHint = true
             Task { @MainActor in
