@@ -1,56 +1,93 @@
 # Описание для App Store
 
-Готовые тексты и ответы для страницы приложения в App Store Connect на трёх языках.
-Ограничения Apple указаны в скобках, длина каждого текста проверена скриптом (таблица после
-текстов). Как собирается и загружается сама сборка, написано в [ios.md](ios.md).
+Готовые тексты и ответы для страницы приложения в App Store Connect, четыре локализации,
+тексты для версии 2.7. Ограничения Apple указаны в скобках, длина каждого текста проверена
+скриптом (таблица после текстов). Как собирается и загружается сама сборка, написано в
+[ios.md](ios.md).
 
-Apple не разрешает упоминать в описании другие мобильные платформы, поэтому в текстах нет
-Android.
+Правила для всех текстов:
+
+- другие мобильные платформы не упоминаем (Apple, 2.3.10), поэтому в текстах нет Android;
+- названий чужих приложений и товарных знаков нет ни в текстах, ни в ключевых словах
+  (2.3.7);
+- не обещаем работу без интернета и не пишем, что приложение ничего не отправляет;
+- описание каждой локализации начинается с того, что приложение учит сербскому и
+  русскому, а переводы есть на сербский, русский и английский.
 
 ## Языки страницы
 
-Везде приложение учит сербскому и русскому, но каждый язык обращается к своему читателю:
+Каждая локализация обращается к своему читателю:
 
-- **русский** (Russian): ловушки сербского для тех, кто говорит по-русски;
-- **сербский**: ловушки русского для тех, кто говорит по-сербски;
-- **английский** (English U.S.): разборы и заметки, написанные для говорящих по-английски.
+- **русский** (Russian, основной язык): ловушки сербского для тех, кто говорит по-русски;
+- **сербский** (Croatian, латиница): ловушки русского для тех, кто говорит по-сербски;
+- **английский** (English (U.K.) и English (U.S.)): разборы и заметки для говорящих
+  по-английски.
 
-Сербского среди языков App Store Connect нет. В витринах Сербии, Черногории и Боснии и
-Герцеговины основной язык English (U.K.), дополнительный Croatian. Поэтому:
+Витрину человека определяет страна его Apple ID, а не язык телефона. Каждая витрина
+показывает и ищет только свои языки (таблица Apple на 2026-12-02):
 
-- English (U.K.) не заводим: название в каждой локализации должно быть своим, а второго
-  английского названия у нас нет. Витрина Сербии покажет English (U.S.);
-- сербский текст записан латиницей и кладётся в локализацию Croatian, читатель хорватского
-  его поймёт;
-- кто читает на языке, для которого локализации нет, видит основной язык (Primary
-  Language). Английский для этого подходит лучше русского.
+| Витрина | По умолчанию | Дополнительно |
+|---|---|---|
+| Россия | Russian | English (U.K.), Ukrainian |
+| США | English (U.S.) | Russian и ещё 8 |
+| Украина | English (U.K.) | Russian, Ukrainian |
+| Сербия, Черногория, Босния и Герцеговина, Хорватия | English (U.K.) | Croatian |
+| Германия, Австрия | German | English (U.K.) |
+| Казахстан, Грузия, Армения, Прибалтика, Израиль, Турция и другие | English (U.K.) | свой язык или нет |
+
+Отсюда:
+
+- **Сербский** кладём в Croatian: сербского среди языков App Store Connect нет, а
+  читатель хорватского сербскую латиницу поймёт.
+- **English (U.K.)** читают 172 витрины из 175, в 135 это язык по умолчанию. Её страницу
+  видят русскоговорящие в Сербии, Черногории, Казахстане и других странах, поэтому её
+  ключевые слова русские (раздел English (U.K.)).
+- **English (U.S.)** остаются США и Япония.
+- **Основной язык** (Primary Language) Russian. Его видят только там, где нет ни одной
+  нашей локализации, а с English (U.K.) таких витрин почти нет.
 
 Название в каждой локализации должно быть своим: имя, которое уже занято (в том числе
-другой локализацией), App Store Connect не сохраняет. Поэтому на иконке везде «НЕРодная
-речь», а в карточке магазина:
+другой локализацией), App Store Connect не сохраняет. Apple сильнее всего ищет по
+названию, поэтому после бренда в нём стоит, чему учит страница. На иконке везде
+«НЕРодная речь», название с ней сходится (2.3.8).
 
-| Локализация | Название |
-|---|---|
-| Russian | НЕРодная речь |
-| Croatian | Nerodna reč |
-| English (U.S.) | Nerodnaya Rech |
+| Локализация | Название | Где читается |
+|---|---|---|
+| Russian | НЕРодная речь: сербский язык | Россия, США, Украина |
+| Croatian | Nerodna reč: ruski jezik | Сербия, Черногория, Босния, Хорватия |
+| English (U.K.) | Nerodnaya Rech: Learn Serbian | почти все витрины, кроме США и Японии |
+| English (U.S.) | Nerodnaya Rech: Learn Russian | США, Япония |
 
-Ключевые слова Apple считает в байтах UTF-8: буква кириллицы или латиница с диакритикой
-(č, ć, š, ž, đ) занимает два байта. Слова из названия и подзаголовка Apple ищет и так, в
-ключевых словах их не повторяем.
+«Learn Serbian» отдано English (U.K.): её страница открывается по русскому запросу
+«сербский язык» у русскоговорящих за границей, название «Learn Russian» ему бы
+противоречило. В США «learn serbian» собирается из названия и подзаголовка.
+
+Ключевые слова:
+
+- Apple считает их в байтах UTF-8: буква кириллицы или латиница с диакритикой
+  (č, ć, š, ž, đ) занимает два байта.
+- Слова через запятую без пробелов, каждое длиннее двух символов.
+- Слова из названия и подзаголовка Apple ищет и так, в ключевых словах их не повторяем.
+- Фразы Apple собирает внутри одной локализации (название + подзаголовок + ключевые
+  слова), но не между локализациями.
+- Русские слова стоят в ключевых словах только English (U.K.). Сербские «srpski»,
+  «ruski» в английских локализациях и «руски» в Croatian — слова сербского, которые
+  набирают их читатели.
+- Название, подзаголовок и ключевые слова меняются только с новой версией, рекламный текст
+  в любой момент.
 
 ## Русский (Russian)
 
 ### Название (до 30 символов)
 
 ```
-НЕРодная речь
+НЕРодная речь: сербский язык
 ```
 
 ### Подзаголовок (до 30 символов)
 
 ```
-Учить сербский и русский
+Учить слова: карточки, словарь
 ```
 
 ### Рекламный текст (до 170 символов)
@@ -58,21 +95,29 @@ Android.
 Его можно менять без новой версии и без проверки.
 
 ```
-Сербское или русское слово на экране блокировки: с ударением, примерами и переводом на русский, сербский или английский. Десять секунд, и оно остаётся с вами.
+Сербский и русский с переводами на сербский, русский и английский: слово на экране блокировки с ударением и примерами. Десять секунд, и оно остаётся с вами.
 ```
 
 ### Ключевые слова (до 100 байт, через запятую)
 
 ```
-словарь,карточки,ударение,грамматика,srpski,serbian,виджет
+начинающих,фразы,идиомы,грамматика,русско,srpski,виджет
 ```
+
+- Вместе с названием и подзаголовком собираются запросы «сербский язык», «учить
+  сербский», «сербские слова», «сербский словарь», «сербский для начинающих», «сербские
+  фразы», «грамматика сербского», «русско-сербский словарь».
+- «Разговорник» не пишем: разговорника по ситуациям в приложении нет, есть выражения и
+  идиомы.
+- «Грамматика» честна только здесь: справочник по грамматике есть пока только в колоде
+  «сербский с русским переводом».
 
 ### Описание (до 4000 символов)
 
 ```
-Вы берёте телефон в руки десятки раз в день. НЕРодная речь превращает каждый такой момент в маленький урок сербского или русского: виджет на экране блокировки показывает слово с переводом, а круглые виджеты «Знаю» и «Не знаю» отвечают прямо оттуда. Десять секунд, и слово остаётся с вами.
+НЕРодная речь учит сербскому и русскому языку. Переводы есть на сербский, русский и английский.
 
-Сербский можно учить с переводом на русский или английский, русский с переводом на сербский или английский.
+Вы берёте телефон в руки десятки раз в день. Приложение превращает каждый такой момент в маленький урок: виджет на экране блокировки показывает слово с переводом, а круглые виджеты «Знаю» и «Не знаю» отвечают прямо оттуда. Десять секунд, и слово остаётся с вами.
 
 ПОЧЕМУ ЭТО РАБОТАЕТ
 
@@ -144,33 +189,41 @@ Android.
 ### Naziv (do 30 znakova)
 
 ```
-Nerodna reč
+Nerodna reč: ruski jezik
 ```
 
 ### Podnaslov (do 30 znakova)
 
 ```
-Ruski i srpski, reč po reč
+Učenje ruskog: kartice, rečnik
 ```
 
 ### Promotivni tekst (do 170 znakova)
 
 ```
-Ruska ili srpska reč na zaključanom ekranu: sa akcentom, primerima i prevodom na srpski, ruski ili engleski. Deset sekundi, i reč ostaje s vama.
+Ruski i srpski, sa prevodima na srpski, ruski i engleski: reč na zaključanom ekranu sa akcentom i primerima. Deset sekundi, i reč ostaje s vama.
 ```
 
 ### Ključne reči (do 100 bajtova, odvojene zarezom)
 
 ```
-ruski,rečnik,rječnik,kartice,akcenat,naglasak,riječi,učenje,widget,gramatika,ćirilica
+učiti,početnike,jezika,rječnik,riječi,reči,akcenat,ćirilica,srpski,vidžet,rusko,руски
 ```
+
+- Вместе с названием и подзаголовком собираются запросы «ruski jezik», «učiti ruski
+  jezik», «ruski za početnike», «ruske reči», «ruski rečnik» / «rječnik», «rusko-srpski
+  rečnik» и «руски» кириллицей.
+- Иекавские «rječnik» и «riječi» — для тех, кто ищет так в Хорватии, Боснии и
+  Черногории.
+- «Gramatika» не пишем: справочник только на русском и про сербский, учащему русский он
+  не помогает.
 
 ### Opis (do 4000 znakova)
 
 ```
-Telefon uzmete u ruke desetine puta dnevno. НЕРодная речь svaki taj trenutak pretvara u kratak čas ruskog ili srpskog: vidžet na zaključanom ekranu pokazuje reč sa prevodom, a okrugli vidžeti „Znam“ i „Ne znam“ odgovaraju pravo odatle. Deset sekundi, i reč ostaje s vama.
+Nerodna reč vas uči ruskom i srpskom jeziku, sa prevodima na srpski, ruski i engleski. Na ruskom se zove „НЕРодная речь“, što znači „nematernji govor“.
 
-Ruski može da se uči sa prevodom na srpski ili engleski, a srpski sa prevodom na ruski ili engleski. Ime na ruskom znači „nematernji govor“.
+Telefon uzmete u ruke desetine puta dnevno. Aplikacija svaki taj trenutak pretvara u kratak čas: vidžet na zaključanom ekranu pokazuje reč sa prevodom, a okrugli vidžeti „Znam“ i „Ne znam“ odgovaraju pravo odatle. Deset sekundi, i reč ostaje s vama.
 
 ZAŠTO TO FUNKCIONIŠE
 
@@ -241,33 +294,39 @@ POŠTENO
 ### Name (up to 30 characters)
 
 ```
-Nerodnaya Rech
+Nerodnaya Rech: Learn Russian
 ```
 
 ### Subtitle (up to 30 characters)
 
 ```
-Serbian and Russian flashcards
+Serbian Vocabulary Flashcards
 ```
 
 ### Promotional text (up to 170 characters)
 
 ```
-A Serbian or Russian word on your lock screen, with its stress, examples and an English translation. Ten seconds, and it stays with you. No sign-up.
+Serbian and Russian, with translations into Serbian, Russian and English: a word on your lock screen with its stress and examples. Ten seconds, and it stays with you.
 ```
 
 ### Keywords (up to 100 bytes, comma-separated)
 
 ```
-vocabulary,learn,lock screen,widget,cyrillic,srpski,ruski,words,dictionary,grammar,stress
+dictionary,words,cyrillic,latin,beginners,phrases,idioms,lock,screen,widget,srpski,ruski,cards
 ```
+
+- Вместе с названием и подзаголовком собираются «learn russian», «learn serbian»,
+  «serbian vocabulary», «flashcards», «serbian dictionary», «serbian cyrillic / latin»,
+  «for beginners», «phrases», «idioms», «lock screen widget», «srpski», «ruski».
+- Без «grammar»: в английском интерфейсе справочника грамматики нет. Без «stress»: оно
+  приводит запросы про стресс.
 
 ### Description (up to 4000 characters)
 
 ```
-You pick up your phone dozens of times a day. Nerodnaya Rech turns each of those moments into a short Serbian or Russian lesson: a widget on the lock screen shows a word with its English translation, and the round "Know" and "Don't know" widgets answer right from there. Ten seconds, and the word stays with you.
+Nerodnaya Rech teaches Serbian and Russian, with translations into Serbian, Russian and English. The name is Russian for "non-native speech".
 
-The name is Russian for "non-native speech".
+You pick up your phone dozens of times a day. The app turns each of those moments into a short lesson: a widget on the lock screen shows a word with its translation, and the round "Know" and "Don't know" widgets answer right from there. Ten seconds, and the word stays with you.
 
 WHY IT WORKS
 
@@ -322,17 +381,69 @@ HONEST
 • Open source: github.com/finist0/reci
 ```
 
+## English (U.K.)
+
+Новая локализация с версии 2.7. Английский текст для показа, русские ключевые слова для
+поиска: по ним приложение находят русскоговорящие в витринах, где русской локализации не
+читают (Сербия, Черногория, Босния, Казахстан, Грузия, Армения, Израиль, Турция,
+Прибалтика, Германия и другие).
+
+### Name (up to 30 characters)
+
+```
+Nerodnaya Rech: Learn Serbian
+```
+
+### Subtitle (up to 30 characters)
+
+```
+Russian Vocabulary Flashcards
+```
+
+### Promotional text (up to 170 characters)
+
+Как у English (U.S.).
+
+```
+Serbian and Russian, with translations into Serbian, Russian and English: a word on your lock screen with its stress and examples. Ten seconds, and it stays with you.
+```
+
+### Keywords (up to 100 bytes, comma-separated)
+
+```
+сербский,язык,учить,словарь,карточки,неродная,ruski,jezik
+```
+
+- Русские слова собирают «сербский язык», «учить сербский», «сербский словарь»,
+  «карточки» и «неродная речь» у русскоговорящих в 172 витринах.
+- `ruski,jezik` — для сербов в Германии, Австрии и Швейцарии, где Croatian не читается.
+- Английские запросы здесь держатся на названии и подзаголовке: «learn serbian», «learn
+  russian», «russian vocabulary flashcards». Английские ключевые слова English (U.S.)
+  (dictionary, cyrillic, lock screen, widget, beginners) за пределами США и Японии
+  перестают работать.
+- Слова честно описывают приложение, но это приём «чужой язык в дополнительной
+  локализации»: Apple его не любит, отказов за него пока не видно. Если проверка
+  спросит, ответ: приложение учит сербскому русскоговорящих, а в этих витринах русская
+  локализация не читается.
+
+### Description (up to 4000 characters)
+
+Как у English (U.S.), но с британским написанием: favorites → favourites, color → colour.
+
 ## Длина текстов
 
-Проверено скриптом: символы Unicode, а у ключевых слов байты UTF-8.
+Проверено скриптом, который берёт тексты прямо из этого файла: символы Unicode, а у
+ключевых слов байты UTF-8. Он же проверяет правила ключевых слов и что описание каждой
+локализации начинается с обоих языков. Описание English (U.K.) считается с британским
+написанием.
 
-| Текст | Предел | Russian | Croatian (сербский) | English |
-|---|---|---|---|---|
-| Название | 30 символов | 13 | 13 | 13 |
-| Подзаголовок | 30 символов | 24 | 26 | 30 |
-| Рекламный текст | 170 символов | 158 | 144 | 148 |
-| Ключевые слова | 100 байт | 97 | 90 | 89 |
-| Описание | 4000 символов | 3090 | 2889 | 2578 |
+| Текст | Предел | Russian | Croatian (сербский) | English (U.K.) | English (U.S.) |
+|---|---|---|---|---|---|
+| Название | 30 символов | 28 | 24 | 29 | 29 |
+| Подзаголовок | 30 символов | 30 | 30 | 29 | 29 |
+| Рекламный текст | 170 символов | 156 | 144 | 166 | 166 |
+| Ключевые слова | 100 байт | 98 | 97 | 97 | 94 |
+| Описание | 4000 символов | 3052 | 2878 | 2641 | 2639 |
 
 ## Что ещё понадобится в App Store Connect
 
@@ -370,7 +481,30 @@ Apple просит снимки iPhone с Dynamic Island среднего раз
 |---|---|---|---|
 | Russian | нет, `3-card.png` | сербский с русским переводом | русский |
 | English (U.S.) | `en-`, `en-3-card.png` | сербский с английским переводом | английский |
+| English (U.K.) | те же `en-` | сербский с английским переводом | английский |
 | Croatian (сербский) | `sr-`, `sr-3-card.png` | русский с сербским переводом | сербский, кириллица |
+
+Без своих снимков English (U.K.) показала бы русские снимки основного языка.
+
+### English (U.K.) в версии 2.7
+
+Название, подзаголовок и ключевые слова меняются только с новой версией, поэтому всё
+вводится вместе с 2.7:
+
+1. Добавить локализацию English (U.K.) с названием «Nerodnaya Rech: Learn Serbian».
+2. В English (U.S.) поменять название на «Nerodnaya Rech: Learn Russian»: два одинаковых
+   названия App Store Connect не сохранит.
+3. Вставить в English (U.K.) рекламный текст и ключевые слова из её раздела, описание
+   взять у English (U.S.) и поменять favorites → favourites, color → colour.
+4. Загрузить `en-` снимки iPhone и iPad.
+5. Обновить тексты остальных локализаций и отправить всё вместе с версией.
+
+Проверить до и после: на iPhone с Apple ID витрины Сербии поискать «сербский язык» и
+«неродная речь». Не проверено, какую страницу эта витрина показывает телефону с русским
+языком: английскую или русскую.
+
+Как мерить: App Store Connect → App Analytics → Sources → App Store Search, до и после
+версии. Через 4–6 недель заменить слова, которые не дали показов.
 
 ### Возрастной рейтинг
 

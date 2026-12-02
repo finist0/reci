@@ -1,46 +1,77 @@
 # Описание для Google Play
 
-Готовые тексты для карточки приложения в Google Play Console на трёх языках. Ограничения
-Google указаны в скобках, длина каждого текста проверена скриптом (таблица в конце раздела).
+Готовые тексты для карточки приложения в Google Play Console на трёх языках, для версии
+2.7. Ограничения Google указаны в скобках, длина каждого текста проверена скриптом
+(таблица после текстов).
 
-Везде приложение учит сербскому и русскому, но каждый язык обращается к своему читателю:
+Каждый язык обращается к своему читателю:
 
 - **русский** (ru-RU): ловушки сербского для тех, кто говорит по-русски;
 - **сербский** (sr): ловушки русского для тех, кто говорит по-сербски;
 - **английский** (en-US): разборы и заметки, написанные для говорящих по-английски.
 
+Как Play ищет:
+
+- Поля для ключевых слов нет. Ищут по названию, краткому и полному описанию на языке
+  страницы, поэтому в названии после бренда стоит, чему учит страница.
+- Нужные запросы вписаны в описания обычными фразами, каждый один-два раза, главные в
+  первом абзаце. Списки слов, повторы, «#1», «best» и эмодзи правила Google запрещают.
+- Краткое описание в полном не повторяем.
+- Пока приложение в закрытом тестировании, в поиске Play его нет: правки проявятся
+  после выхода в production.
+
+Правила для всех текстов:
+
+- полное описание каждого языка начинается с того, что приложение учит сербскому и
+  русскому, а переводы есть на сербский, русский и английский;
+- на Android нет виджета, есть карточка на экране блокировки: слово «виджет» не пишем;
+- не обещаем работу без интернета и не пишем, что приложение ничего не отправляет;
+- названий чужих приложений и товарных знаков нет.
+
 Сербский и английский добавляются в Play Console → Store presence → Main store listing →
-Manage translations → Add your own translations. Кто читает на языке, для которого перевода
-нет, видит язык по умолчанию. Поэтому английский разумно сделать языком по умолчанию, а
-русский оставить переводом.
+Manage translations → Add your own translations.
+
+### Язык по умолчанию
+
+Кто читает на языке, для которого перевода нет, видит язык по умолчанию (Google может
+показать к нему машинный перевод).
+
+- **Что стоит сейчас:** по плану выкладки приложение создавали с языком по умолчанию
+  «Русский – ru-RU». Что стоит в консоли сейчас, не проверено.
+- **Совет: английский (en-US).** Языки без своей страницы — хорватский, боснийский,
+  немецкий, казахский и другие. Читатель такой страницы скорее поймёт английский, чем
+  русский, а английское название «Nerodnaya Rech: Learn Serbian» записано латиницей.
+  Русскоговорящий с телефоном на русском всё равно увидит ru-RU.
+- Поменять, если консоль позволяет: Main store listing → Manage translations → Change
+  default language.
 
 ## Русский (ru-RU)
 
 ### Название (до 30 символов)
 
 ```
-НЕРодная речь
+НЕРодная речь: сербский язык
 ```
 
 ### Краткое описание (до 80 символов)
 
 ```
-Сербские и русские слова на экране блокировки: с ударением и переводом
+Учить сербский и русский: слова на экране блокировки, карточки, словарь
 ```
 
 ### Полное описание (до 4000 символов)
 
 ```
-Вы берёте телефон в руки десятки раз в день. НЕРодная речь превращает каждый раз в короткий урок сербского или русского: на экране блокировки вас ждёт слово с ударением, примерами и переводом. Десять секунд, и слово остаётся с вами.
+НЕРодная речь учит сербскому и русскому языку. Переводы есть на сербский, русский и английский.
 
-Сербский можно учить с переводом на русский или английский, русский с переводом на сербский или английский.
+Вы берёте телефон в руки десятки раз в день, и каждый раз, когда вы включаете экран, вас ждёт сербское слово с ударением, примерами и переводом. Так можно учить сербский язык, не выделяя на это время. Десять секунд, и слово остаётся с вами. Поиск по слову и по переводу работает как сербско-русский и русско-сербский словарь.
 
 КАК ЭТО РАБОТАЕТ
 
-• Учить можно, не выделяя время: карточка уже на экране блокировки.
-• Сначала самые частые слова живой речи.
-• Новое слово нужно вспомнить по переводу, а не просто прочитать.
-• Выученное возвращается на проверку через неделю, три недели, два месяца, полгода и год.
+• Учить можно между делом: карточка уже на экране блокировки.
+• Сербский для начинающих: сначала идут самые частые слова живой речи.
+• Флеш-карты: новое слово нужно вспомнить по переводу, а не просто прочитать.
+• Интервальное повторение: выученное возвращается на проверку через неделю, три недели, два месяца, полгода и год.
 • Слово с ответом «Не знаю» вернётся через пять карточек, пока оно ещё свежее.
 
 ЛОВУШКИ ДЛЯ ТЕХ, КТО ГОВОРИТ ПО-РУССКИ
@@ -55,7 +86,7 @@ Manage translations → Add your own translations. Кто читает на яз
 
 • 16 000 карточек: 12 500 слов, 2 500 выражений и идиом, 380 разборов похожих слов, 670 заметок о языке.
 • Почти 30 000 примеров с переводом.
-• Справочник по грамматике: 26 тем с таблицами.
+• Справочник по грамматике сербского языка: 26 тем с таблицами.
 
 РУССКИЙ
 
@@ -99,28 +130,28 @@ Manage translations → Add your own translations. Кто читает на яз
 ### Назив (до 30 знакова)
 
 ```
-НЕРодная речь
+Неродна реч: руски језик
 ```
 
 ### Кратак опис (до 80 знакова)
 
 ```
-Руске и српске речи на закључаном екрану: са акцентом, примерима и преводом
+Учите руски и српски: речи на закључаном екрану, картице, речник
 ```
 
 ### Пун опис (до 4000 знакова)
 
 ```
-Телефон узмете у руке десетине пута дневно. НЕРодная речь сваки тај тренутак претвара у кратак час руског или српског: на закључаном екрану чека вас реч са акцентом, примерима и преводом. Десет секунди, и реч остаје с вама.
+Неродна реч вас учи руском и српском језику, са преводима на српски, руски и енглески. На руском се зове „НЕРодная речь“, што значи „нематерњи говор“.
 
-Руски може да се учи са преводом на српски или енглески, а српски са преводом на руски или енглески. Име на руском значи „нематерњи говор“.
+Телефон узмете у руке десетине пута дневно, и сваки пут кад укључите екран, чека вас руска реч са акцентом, примерима и преводом. Тако учење руског језика не тражи посебно време. Десет секунди, и реч остаје с вама. Претрага по речи и по преводу ради као руско-српски и српско-руски речник.
 
 КАКО ТО ФУНКЦИОНИШЕ
 
-• Учите без одвајања времена: картица је већ на закључаном екрану.
-• Прво најчешће речи живог говора.
-• Нове речи треба да се сетите по преводу, а не само да их прочитате.
-• Научене речи се враћају на проверу после недељу дана, три недеље, два месеца, пола године и годину дана.
+• Учите успут: картица је већ на закључаном екрану.
+• Руски за почетнике: прво иду најчешће речи живог говора.
+• Картице: нове речи треба да се сетите по преводу, а не само да их прочитате.
+• Понављање: научене речи се враћају на проверу после недељу дана, три недеље, два месеца, пола године и годину дана.
 • Реч на коју одговорите „Не знам“ враћа се после пет картица, док је још свежа.
 
 ЗАМКЕ ЗА ОНЕ КОЈИ ГОВОРЕ СРПСКИ
@@ -134,7 +165,7 @@ Manage translations → Add your own translations. Кто читает на яз
 
 РУСКИ
 
-• 8.800 речи са акцентима, облицима и примерима.
+• Руске речи: 8.800, са акцентима, облицима и примерима.
 • 400 поређења сличних речи и белешки о језику и обичајима: „идти или ехать?“
 • Више од 18.000 примера са преводом.
 
@@ -179,41 +210,41 @@ Manage translations → Add your own translations. Кто читает на яз
 ### Title (up to 30 characters)
 
 ```
-НЕРодная речь
+Nerodnaya Rech: Learn Serbian
 ```
 
 ### Short description (up to 80 characters)
 
 ```
-Learn Serbian or Russian from your lock screen, one word at a time, in English
+Learn Serbian or Russian words: lock screen flashcards and a dictionary
 ```
 
 ### Full description (up to 4000 characters)
 
 ```
-You pick up your phone dozens of times a day. Nerodnaya Rech turns each of those moments into a short Serbian or Russian lesson: the lock screen shows a word with its stress, examples and English translation. Ten seconds, and the word stays with you.
+Nerodnaya Rech teaches Serbian and Russian, with translations into Serbian, Russian and English. The name is Russian for "non-native speech".
 
-The name is Russian for "non-native speech".
+You pick up your phone dozens of times a day, and each time you turn the screen on, a Serbian or Russian word waits for you with its stress marks, examples and English translation. This is how you learn Serbian or Russian vocabulary without setting time aside. Ten seconds, and the word stays with you. Search by word or by translation works as a Serbian-English and Russian-English dictionary.
 
 HOW IT WORKS
 
-• No time to set aside: the card is already on your lock screen.
-• The most common words of everyday speech come first.
-• Recall, not reread: you recall each new word from its translation.
-• Learned words come back for a check after a week, three weeks, two months, half a year and a year.
+• Learn on the go: the card is already on your lock screen.
+• Serbian or Russian for beginners: the most common words of everyday speech come first.
+• Flashcards to recall, not reread: you recall each new word from its translation.
+• Spaced repetition: learned words come back for a check after a week, three weeks, two months, half a year and a year.
 • A word you answer "Don't know" returns five cards later, while it is still fresh.
 
 SERBIAN WITH ENGLISH TRANSLATIONS
 
-• 16,000 cards: 12,500 words, 2,500 phrases and idioms.
+• Serbian vocabulary of 16,000 cards: 12,500 words, 2,500 phrases and idioms.
 • 380 comparisons of similar words, such as уговор or договор.
 • 630 short notes on the language and customs.
 • Almost 30,000 examples with translations.
-• Cyrillic or Latin script.
+• Serbian in Cyrillic or Latin script.
 
 RUSSIAN WITH ENGLISH TRANSLATIONS
 
-• 8,800 words with stress marks, forms and examples.
+• Russian vocabulary of 8,800 words with stress marks, forms and examples.
 • 340 comparisons and notes: идти or ехать, and why Russian has no "is" in the present tense.
 • Over 18,000 examples with translations.
 
@@ -230,8 +261,8 @@ HANDY
 • Pronunciation in the phone's voice.
 • A long press on "Know" marks a word you already know as learned.
 • The back button brings the last card back, and the answer can be changed.
-• Search by word or by translation, favourites.
-• Eight colour themes, light and dark.
+• Search by word or by translation, favorites.
+• Eight color themes, light and dark.
 • Card fixes arrive by themselves, without an app update.
 • Your progress moves with a file to another phone, an iPhone or a computer.
 • No card during a call, and no battery use while the screen is off.
@@ -243,15 +274,41 @@ HONEST
 • Open source: github.com/finist0/reci
 ```
 
+## Hrvatski (hr), позже
+
+Своей страницы для hr пока нет: телефоны на хорватском видят язык по умолчанию. Когда
+дойдут руки, завести её в Manage translations. Текст уже есть почти весь:
+
+- название и краткое описание ниже;
+- полное описание — Croatian из [app-store.md](app-store.md) без iOS: убрать раздел
+  ZAKLJUČANI EKRAN и «Radi i na iPad-u», вписать латиницей строки про звонок, батарею и
+  перенос на iPhone из сербской страницы;
+- в начале честно сказать, что переводы сербские (екавица), а не хорватские;
+- снимки и баннер: сербские (`sr-`).
+
+### Naziv (do 30 znakova)
+
+```
+Nerodna reč: ruski jezik
+```
+
+### Kratak opis (do 80 znakova)
+
+```
+Učite ruski i srpski: reči na zaključanom ekranu, kartice, rečnik
+```
+
 ## Длина текстов
 
-Проверено скриптом: символы Unicode, как их считает Play Console.
+Проверено скриптом, который берёт тексты прямо из этого файла: символы Unicode, как их
+считает Play Console. Он же проверяет, что краткое описание не повторяется в полном, а
+полное начинается с обоих языков.
 
-| Текст | Предел | ru-RU | sr | en-US |
-|---|---|---|---|---|
-| Название | 30 | 13 | 13 | 13 |
-| Краткое описание | 80 | 70 | 75 | 78 |
-| Полное описание | 4000 | 2405 | 2372 | 2062 |
+| Текст | Предел | ru-RU | sr | en-US | hr (позже) |
+|---|---|---|---|---|---|
+| Название | 30 | 28 | 24 | 29 | 24 |
+| Краткое описание | 80 | 71 | 64 | 71 | 65 |
+| Полное описание | 4000 | 2563 | 2486 | 2418 | — |
 
 ## Что ещё понадобится в Play Console
 
