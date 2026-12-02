@@ -265,13 +265,15 @@ private fun AccentLegend(onDismiss: () -> Unit) {
     )
 }
 
-// A link to a topic of the grammar reference.
+// A link to a topic of the grammar reference. Its callers offer only the topics the reference has,
+// but on a switch to another deck the card on screen may be drawn once more with the new deck's
+// reference, which may lack the topic.
 @Composable
 private fun TopicChip(id: String, onGrammar: (String) -> Unit) {
     val p = LocalPalette.current
-    // Both callers offer only the topics the reference has.
+    val topic = Grammar.topic(id) ?: return
     Text(
-        "§ " + Grammar.topic(id)!!.title,
+        "§ " + topic.title,
         fontSize = 12.sp,
         color = p.accent,
         modifier = Modifier
