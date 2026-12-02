@@ -162,6 +162,12 @@ test("a word unstarred outside the list keeps its row, one starred there joins i
     assert.ok(await hasRow(page, b));
     assert.equal(await pressed(page, b), "false");
     assert.equal(await pressed(page, d), "true");
+
+    // Unstarred in the list, the word that joined keeps its row as well.
+    await star(page, d);
+    await countIs(page, 2);
+    assert.ok(await hasRow(page, d));
+    assert.equal(await pressed(page, d), "false");
 });
 
 test("the keyboard stays on a star it toggles", async t => {
