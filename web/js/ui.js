@@ -447,8 +447,8 @@ function cardScreen() {
             ${cardScroll(`card-${esc(s.id)}`, w, `
                 ${s.stage ? `<div class="stage">${esc(s.stage)}</div>` : ""}
                 ${wordBody(w, { slide: prefs.cardMode === 2 && !R.isArticle(w), covered: s.covered, hideWord: s.recall && !s.revealed })}`,
-                `<button class="star ${fav ? "on" : ""}" ${act("fav", w.key)} aria-label="${t("Избранное")}">${icon(fav ? "star" : "star_border")}</button>`)}
-            ${learnedToast ? toast(t("Слово отмечено выученным")) : sentToast ? toast(sentToast) : ""}
+                `<button class="star ${fav ? "on" : ""}" ${act("fav", w.key)} data-long="favorites" aria-label="${t("Избранное")}">${icon(fav ? "star" : "star_border")}</button>`)}
+            ${learnedToast ? toast(t("Слово отмечено выученным")) : favHint ? favHintToast() : sentToast ? toast(sentToast) : ""}
         </div>
         ${statsNotice()}
         ${prefs.useMarks && s.hint ? longPressHint() : ""}
@@ -635,6 +635,31 @@ function hintAfterNewKnown() {
 
 const toast = text => `<div class="toast">${icon("check")}<span>${esc(text)}</span></div>`;
 
+// Where the starred cards are is told on the first star, and once more on a star three days later
+// at the earliest: by then the first hint may be forgotten. Never after that. The list opens from
+// the hint too.
+const FAV_HINT_GAP = 3 * 24 * 3600 * 1000;
+let favHint = false;
+let favHintTimer = 0;
+
+function favHintNow(now = Date.now()) {
+    const shown = prefs.favHints;
+    if (shown >= 2 || (shown === 1 && now - prefs.favHintAt < FAV_HINT_GAP)) return false;
+    setPrefs(shown === 0 ? { favHints: 1, favHintAt: now } : { favHints: 2 });
+    return true;
+}
+
+function showFavHint() {
+    favHint = true;
+    clearTimeout(favHintTimer);
+    favHintTimer = setTimeout(() => {
+        favHint = false;
+        schedule();
+    }, 5000);
+}
+
+const favHintToast = () => `<button class="toast fav-hint" ${act("favorites")}>${icon("star")}<span>${esc(t("Добавлено в избранное. Весь список — долгое нажатие на звёздочку"))}</span></button>`;
+
 // A long press on «Знаю» moves on at once, so a toast shows that it worked.
 let learnedToast = false;
 let toastTimer = 0;
@@ -773,6 +798,7 @@ function listScreen(e) {
     return `<div class="screen-col">${header(`${D.category(e.arg)} · ${n}`)}
         <label class="field inset">${icon("search")}<input data-input="list" type="search" autocomplete="off" placeholder="${t("найти в списке")}" value="${esc(e.q ?? "")}"></label>
         <div class="scroll list" data-scroll="list" data-results>${listResults(e)}</div>
+        ${e.arg === "M:fav" && n ? `<button class="primary wide learn-fav" ${act("learnfav")}>${t("Учить только их")}</button>` : ""}
     </div>`;
 }
 
@@ -1175,7 +1201,20 @@ const actions = {
         const e = top();
         openWord(arg, e.name === "detail" ? e.arg : R.current()?.key);
     },
-    fav: arg => R.toggleFav(R.word(arg)),
+    fav: arg => {
+        const w = R.word(arg);
+        R.toggleFav(w);
+        if (R.progress(w).fav && favHintNow()) showFavHint();
+    },
+    favorites: () => {
+        favHint = false;
+        go("list", "M:fav");
+    },
+    // The starred cards are a list of one's own: it is learnt on its own straight from the list.
+    learnfav: () => {
+        R.setCategories(["M:fav"], prefs.order);
+        history.go(1 - stack.length);
+    },
     reveal: () => {
         if (show) show.revealed = true;
         schedule();
@@ -1415,6 +1454,7 @@ function answer(a, learnedNow) {
 const longActions = {
     learned: () => answer(KNOWN, true),
     list: el => go("list", el.dataset.arg),
+    favorites: () => go("list", "M:fav"),
 };
 
 // Long press: a timer started on touch, cancelled when the finger moves or lifts.

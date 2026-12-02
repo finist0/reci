@@ -267,6 +267,7 @@ input { font: inherit; color: var(--text); }
     box-shadow: 0 2px 8px rgba(0, 0, 0, .2);
 }
 
+.toast.fav-hint { background: var(--unsure); white-space: normal; border-radius: 16px; width: max-content; text-align: start; }
 .toast .ic { width: 18px; height: 18px; }
 .toast span { overflow: hidden; text-overflow: ellipsis; }
 

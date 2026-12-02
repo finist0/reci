@@ -33,6 +33,8 @@ const defaults = {
     todayCount: 0,
     hintDone: false,
     newKnownCount: 0,
+    favHints: 0,
+    favHintAt: 0,
     lastShown: "",
     pendingAnswer: null,
 };
