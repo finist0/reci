@@ -148,7 +148,7 @@ test("the editor keeps colours of old swatches", async t => {
     await page.tap('[data-act="themebase"]', "Светлая");
     assert.equal(await page.eval("document.querySelector('[data-arg=\"bg:#121212\"]')"), null);
     await page.tap('[data-act="themebase"]', "Тёмная");
-    assert.deepEqual(await picked(page), ["bg:#111612", "card:#1A211B", "accent:#8DC26F", "word:#E6F0E0"]);
+    assert.deepEqual(await picked(page), ["bg:#111612", "card:#1A211B", "accent:#7EAF63", "word:#E6F0E0"]);
     for (const s of old) await page.tap(`[data-arg="${s}"]`);
     await page.tap('[data-act="applytheme"]', "Применить");
     await page.waitFor("document.querySelector('.screen.settings')");
