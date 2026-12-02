@@ -18,7 +18,8 @@ final class ThemeTests: XCTestCase {
     func testSwatchesAreTheSharedOnes() {
         let all = fixture["swatches"] as! [String: [String: [String]]]
         for (base, sw) in [("light", Swatches.light), ("dark", Swatches.dark)] {
-            XCTAssertEqual(all[base]!["surface"]!, sw.surface.map(hex), base)
+            XCTAssertEqual(all[base]!["bg"]!, sw.bg.map(hex), base)
+            XCTAssertEqual(all[base]!["card"]!, sw.card.map(hex), base)
             XCTAssertEqual(all[base]!["accent"]!, sw.accent.map(hex), base)
             XCTAssertEqual(all[base]!["word"]!, sw.word.map(hex), base)
         }
@@ -28,7 +29,37 @@ final class ThemeTests: XCTestCase {
     func testEveryPaletteIsAmongTheSwatchesOfItsBase() {
         for p in themePalettes {
             let sw = p.dark ? Swatches.dark : Swatches.light
-            XCTAssertTrue(sw.surface.contains(p.bg) && sw.surface.contains(p.card) && sw.accent.contains(p.accent) && sw.word.contains(p.word), p.name)
+            XCTAssertTrue(sw.bg.contains(p.bg) && sw.card.contains(p.card) && sw.accent.contains(p.accent) && sw.word.contains(p.word), p.name)
+        }
+    }
+
+    // A swatch twice would be two circles picked at once, and two views of one id in ForEach.
+    func testNoSwatchRepeats() {
+        for sw in [Swatches.light, Swatches.dark] {
+            for colors in [sw.bg, sw.card, sw.accent, sw.word] { XCTAssertEqual(Set(colors).count, colors.count, "\(colors.map(hex))") }
+        }
+    }
+
+    // A dark card stands out of the background in the same place of its row.
+    func testADarkCardIsLighterThanItsBackground() {
+        XCTAssertEqual(Swatches.dark.bg.count, Swatches.dark.card.count)
+        for (bg, card) in zip(Swatches.dark.bg, Swatches.dark.card) { XCTAssertGreaterThan(luminance(card), luminance(bg), hex(card)) }
+    }
+
+    func testTheEditorOffersTheColoursAppliedBefore() {
+        for o in fixture["offers"] as! [[String: Any]] {
+            let dark = o["dark"] as! Bool
+            let kept = (o["kept"] as? [String: Any]).map { k in
+                CustomTheme(dark: k["dark"] as! Bool, bg: hex(k["bg"] as! String), card: hex(k["card"] as! String),
+                            accent: hex(k["accent"] as! String), word: hex(k["word"] as! String))
+            }
+            let sw = dark ? Swatches.dark : Swatches.light
+            let extra = o["extra"] as! [String: String]
+            let want = [("bg", sw.bg), ("card", sw.card), ("accent", sw.accent), ("word", sw.word)].map { role, colors in
+                (extra[role].map { [$0] } ?? []) + colors.map(hex)
+            }
+            let start = CustomTheme(themePalettes[dark ? 7 : 2])
+            XCTAssertEqual(start.offers(kept: kept).map { $0.map(hex) }, want, o["why"] as! String)
         }
     }
 
@@ -50,8 +81,8 @@ final class ThemeTests: XCTestCase {
     func testEveryChoiceOfSwatchesReads() {
         for (dark, sw) in [(false, Swatches.light), (true, Swatches.dark)] {
             let (text, secondary): (UInt32, UInt32) = dark ? (0xF1EFEC, 0xA3A7AF) : (0x1E1F24, 0x6E6A64)
-            for bg in sw.surface {
-                for card in sw.surface {
+            for bg in sw.bg {
+                for card in sw.card {
                     for accent in sw.accent {
                         let p = CustomTheme(dark: dark, bg: bg, card: card, accent: accent, word: sw.word[0]).palette
                         for back in [p.bg, p.card, p.panel, p.highlight] {

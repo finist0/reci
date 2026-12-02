@@ -532,7 +532,7 @@ final class ReciUITests: XCTestCase {
         theme("custom").tap()
         XCTAssertTrue(app.staticTexts["Своя тема"].waitForExistence(timeout: 5))
         app.segmentedControls.buttons["Тёмная"].tap()
-        for s in ["bg-#000000", "card-#1E1E1E", "accent-#F2B84B", "word-#7D8594"] { reach(app.buttons["swatch-\(s)"]).tap() }
+        for s in ["bg-#000000", "card-#14305A", "accent-#C89B22", "word-#8E96A3"] { reach(app.buttons["swatch-\(s)"]).tap() }
         XCTAssertTrue(mark("warning-word").exists)
         XCTAssertFalse(mark("warning-accent").exists)
         reach(app.buttons["swatch-word-#FFFFFF"]).tap()
