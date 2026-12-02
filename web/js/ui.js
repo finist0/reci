@@ -761,7 +761,10 @@ function detailScreen(e) {
 
 function listResults(e) {
     const q = norm((e.q ?? "").trim());
-    const all = R.words.filter(w => R.inCategory(w, e.arg) || e.unstarred?.has(w.key));
+    // The words starred when the list opened keep their rows until it is opened again, whatever
+    // unstars them meanwhile, so a slip of the finger is undone in place.
+    if (e.arg === "M:fav") e.opened ??= new Set(R.words.filter(w => R.inCategory(w, e.arg)).map(w => w.key));
+    const all = R.words.filter(w => R.inCategory(w, e.arg) || e.opened?.has(w.key));
     const shown = !q ? all : all.filter(w => norm(w.cyr).includes(q) || D.toLatin(norm(w.cyr)).includes(q) ||
         w.meanings.some(m => norm(m).includes(q) || D.toLatin(norm(m)).includes(q)));
     return shown.map(w => {
@@ -1235,12 +1238,8 @@ const actions = {
         favHint = false;
         go("list", "M:fav");
     },
-    // A word unstarred in the list keeps its row until the list is opened again, so a slip of
-    // the finger is undone in place. No hint here: it tells where this very list is.
-    rowfav: arg => {
-        (top().unstarred ??= new Set()).add(arg);
-        R.toggleFav(R.word(arg));
-    },
+    // No hint here: it tells where this very list is.
+    rowfav: arg => R.toggleFav(R.word(arg)),
     // The starred cards are a list of one's own: it is learnt on its own straight from the list.
     learnfav: () => {
         R.setCategories(["M:fav"], prefs.order);
