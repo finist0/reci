@@ -210,6 +210,23 @@ test("words with a card of their own read as links, the others as sounds", async
     await page.waitFor("!document.querySelector('.article-title') && !!document.querySelector('.headword')");
 });
 
+test("a copied word leaves its stress marks behind", async t => {
+    const page = await app(t);
+    const [shown, copied] = await page.eval(`(() => {
+        const word = document.querySelector('.headword');
+        const range = document.createRange();
+        range.selectNodeContents(word);
+        getSelection().removeAllRanges();
+        getSelection().addRange(range);
+        // What a copy from the browser's menu fires; a test cannot reach the real clipboard.
+        const data = new DataTransfer();
+        word.dispatchEvent(new ClipboardEvent("copy", { clipboardData: data, bubbles: true, cancelable: true }));
+        return [getSelection().toString(), data.getData("text/plain")];
+    })()`);
+    assert.notEqual(shown.normalize("NFD"), shown.normalize("NFD").replace(/\p{Mn}/gu, ""), `«${shown}» shows a mark`);
+    assert.equal(copied, shown.normalize("NFD").replace(/[\u0300\u0301\u0304\u030f\u0311]/g, "").normalize("NFC"));
+});
+
 test("the text of a link or an example can be selected without acting on it", async t => {
     const page = await app(t);
     const selectable = sel => page.eval(`getComputedStyle(document.querySelector('.card-body ${sel}')).userSelect`);
