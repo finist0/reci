@@ -11,6 +11,32 @@ extension XCUIElement {
     }
 }
 
+extension XCUIApplication {
+    // On iOS 18 a tap does not scroll a button of a row wider than the screen into view, and asking
+    // whether such a button is hittable fails the test: bring it in by its frame instead.
+    func shown(_ el: XCUIElement) -> XCUIElement {
+        let screen = windows.firstMatch.frame
+        let origin = coordinate(withNormalizedOffset: .zero)
+        // Slow and held at the end, a drag moves the content by its own length and no further.
+        func drag(at point: CGVector, by shift: CGVector) {
+            let from = origin.withOffset(CGVector(dx: point.dx - shift.dx / 2, dy: point.dy - shift.dy / 2))
+            from.press(forDuration: 0.1, thenDragTo: from.withOffset(shift), withVelocity: .slow, thenHoldForDuration: 0.3)
+        }
+        // Clear of the bottom edge; along the right edge no control catches the drag.
+        for _ in 0..<15 {
+            if el.exists && el.frame.maxY <= screen.maxY - 100 { break }
+            drag(at: CGVector(dx: screen.maxX - 8, dy: screen.midY), by: CGVector(dx: 0, dy: -screen.height / 3))
+        }
+        for _ in 0..<6 {
+            let f = el.frame
+            if f.minX >= screen.minX && f.maxX <= screen.maxX { break }
+            drag(at: CGVector(dx: screen.midX, dy: f.midY), by: CGVector(dx: (f.midX > screen.midX ? -1 : 1) * screen.width / 3, dy: 0))
+        }
+        XCTAssertTrue(el.exists && screen.contains(el.frame), "\(el) is not on the screen")
+        return el
+    }
+}
+
 // A fresh install on a phone in Russian: a first start takes the interface language from it.
 let fresh = ["-uitest-reset", "-AppleLanguages", "(ru)"]
 
@@ -33,9 +59,7 @@ final class ReciUITests: XCTestCase {
         app.buttons["Грамматика"].tap()
         let phrases = app.buttons["tab:3"]
         XCTAssertTrue(phrases.waitForExistence(timeout: 5))
-        // On a narrow phone the last tab starts past the edge of its row.
-        if !phrases.isHittable { app.buttons["tab:1"].swipeLeft() }
-        phrases.tap()
+        app.shown(phrases).tap()
         let field = app.textFields["найти по слову или названию"]
         field.tap()
         field.typeText("мачка ти")
@@ -349,10 +373,8 @@ final class ReciUITests: XCTestCase {
         XCTAssertNil(headword.range(of: "[\\u0400-\\u04FF]", options: .regularExpression))
     }
 
-    // A tap scrolls a theme into view along its row.
     private func theme(_ id: String) -> XCUIElement {
-        _ = reach(app.buttons["theme-auto"])
-        return app.buttons["theme-\(id)"]
+        app.shown(app.buttons["theme-\(id)"])
     }
 
     private func relaunch() {
