@@ -29,6 +29,8 @@ struct CardScreen: View {
                         .id(s.id)
                         if model.learnedToast {
                             LearnedToast().frame(maxHeight: .infinity, alignment: .bottom).frame(maxWidth: .infinity).padding(.bottom, 14)
+                        } else if model.favHint {
+                            FavHint().frame(maxHeight: .infinity, alignment: .bottom).frame(maxWidth: .infinity).padding(.bottom, 14)
                         } else if let t = model.sentToast {
                             SentToast(text: t).frame(maxHeight: .infinity, alignment: .bottom).frame(maxWidth: .infinity).padding(.bottom, 14)
                         }
@@ -178,16 +180,44 @@ struct DeckChip: View {
     }
 }
 
+// A tap stars the card; a hold on any star, starred or not, opens the list of starred cards.
 struct Star: View {
     @EnvironmentObject var model: AppModel
+    @EnvironmentObject var router: Router
     let w: Word
     var body: some View {
         let fav = model.repo.progress(w).fav
-        Button { model.toggleFav(w) } label: {
-            Image(systemName: fav ? "star.fill" : "star").font(.ui(20))
-                .foregroundStyle(fav ? markUnsure : model.palette.faint).frame(width: 40, height: 40)
+        Image(systemName: fav ? "star.fill" : "star").font(.ui(20))
+            .foregroundStyle(fav ? markUnsure : model.palette.faint).frame(width: 40, height: 40)
+            .contentShape(Rectangle())
+            .gesture(
+                LongPressGesture(minimumDuration: 0.5).onEnded { _ in router.go(.list("M:fav")) }
+                    .exclusively(before: TapGesture().onEnded { model.toggleFav(w) })
+            )
+            .accessibilityElement()
+            .accessibilityLabel(t("Избранное"))
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { model.toggleFav(w) }
+            .accessibilityAction(named: t("Список избранного")) { router.go(.list("M:fav")) }
+            .accessibilityIdentifier("favStar")
+    }
+}
+
+struct FavHint: View {
+    @EnvironmentObject var model: AppModel
+    @EnvironmentObject var router: Router
+    var body: some View {
+        Button {
+            model.favHint = false
+            router.go(.list("M:fav"))
+        } label: {
+            Label(t("Добавлено в избранное. Весь список — долгое нажатие на звёздочку"), systemImage: "star.fill")
+                .font(.ui(14, .semibold)).foregroundStyle(.white).multilineTextAlignment(.leading)
+                .padding(.horizontal, 16).padding(.vertical, 9)
+                .background(RoundedRectangle(cornerRadius: 16).fill(markUnsure))
         }
-        .accessibilityLabel(t("Избранное"))
+        .padding(.horizontal, 12)
+        .accessibilityIdentifier("favHint")
     }
 }
 

@@ -39,6 +39,9 @@ public struct Prefs: Codable, Equatable {
     public var todayCount = 0
     public var hintDone = false
     public var newKnownCount = 0
+    // How often the hint on where the starred cards are was shown, and when first (ms since 1970).
+    public var favHints = 0
+    public var favHintAt: Double = 0
     // iPhone only: how the card reaches the lock screen, 0: widgets, 1: wallpaper via Shortcuts.
     public var lockMode = 0
     // The showing counted last, "<key>#<card number>".
@@ -55,7 +58,7 @@ public struct Prefs: Codable, Equatable {
         case deckId = "deck"
         case uiLang, latinFirst, showBothScripts, autoSpeak, cardMode, activeSize, cardCount, useMarks, reviewKnown, accentMode, accentKey
         case theme, wordSize, order, shuffleSeed, currentKey, categories, todayDate, todayCount, hintDone, newKnownCount
-        case lockMode, lastShown, pendingAnswer
+        case favHints, favHintAt, lockMode, lastShown, pendingAnswer
     }
 
     public init(from decoder: Decoder) throws {
@@ -83,6 +86,8 @@ public struct Prefs: Codable, Equatable {
         todayCount = try c.decodeIfPresent(Int.self, forKey: .todayCount) ?? d.todayCount
         hintDone = try c.decodeIfPresent(Bool.self, forKey: .hintDone) ?? d.hintDone
         newKnownCount = try c.decodeIfPresent(Int.self, forKey: .newKnownCount) ?? d.newKnownCount
+        favHints = try c.decodeIfPresent(Int.self, forKey: .favHints) ?? d.favHints
+        favHintAt = try c.decodeIfPresent(Double.self, forKey: .favHintAt) ?? d.favHintAt
         lockMode = try c.decodeIfPresent(Int.self, forKey: .lockMode) ?? d.lockMode
         lastShown = try c.decodeIfPresent(String.self, forKey: .lastShown) ?? d.lastShown
         pendingAnswer = try c.decodeIfPresent(PendingAnswer.self, forKey: .pendingAnswer)
@@ -95,5 +100,17 @@ public struct Prefs: Codable, Equatable {
         newKnownCount += 1
         if newKnownCount >= 30 { hintDone = true }
         return newKnownCount == 1 || newKnownCount == 10 || newKnownCount == 30
+    }
+
+    public static let favHintGap: Double = 3 * 24 * 3600 * 1000
+
+    // Where the starred cards are is told on the first star, and once more on a star three days
+    // later at the earliest: by then the first hint may be forgotten. Never after that.
+    public mutating func favHintNow(_ now: Date) -> Bool {
+        let ms = now.timeIntervalSince1970 * 1000
+        if favHints >= 2 || favHints == 1 && ms - favHintAt < Self.favHintGap { return false }
+        if favHints == 0 { favHintAt = ms }
+        favHints += 1
+        return true
     }
 }

@@ -18,7 +18,13 @@ struct DetailScreen: View {
                     .background(RoundedRectangle(cornerRadius: 28).fill(p.card))
                     .clipShape(RoundedRectangle(cornerRadius: 28))
                     .padding(.horizontal, 14)
-                if learned { LearnedToast().padding(.top, 10) } else if let t = model.sentToast { SentToast(text: t).padding(.top, 10) }
+                if learned {
+                    LearnedToast().padding(.top, 10)
+                } else if model.favHint {
+                    FavHint().padding(.top, 10)
+                } else if let t = model.sentToast {
+                    SentToast(text: t).padding(.top, 10)
+                }
                 MarksRow(answered: answered, article: w.isArticle) { a, l in
                     if model.repo.answer(w, a, learned: l) { model.countAnswer(w, a, learned: l) }
                     answered = a
@@ -277,6 +283,22 @@ struct ListScreen: View {
                 .listRowBackground(p.card)
             }
             .scrollContentBackground(.hidden)
+            // The starred cards are a list of one's own: it is learnt on its own straight from the list.
+            if id == "M:fav" && !all.isEmpty {
+                Button {
+                    model.repo.setCategories(["M:fav"], order: model.prefs.order)
+                    model.syncShowing()
+                    model.changed()
+                    router.path.removeAll()
+                } label: {
+                    Text(t("Учить только их"))
+                        .font(.ui(17, .semibold)).foregroundStyle(.white)
+                        .frame(maxWidth: .infinity).frame(height: 54)
+                        .background(Capsule().fill(p.accent))
+                }
+                .accessibilityIdentifier("learnFav")
+                .padding(14)
+            }
         }
         .background(p.bg.ignoresSafeArea())
     }

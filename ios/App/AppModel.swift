@@ -28,6 +28,8 @@ final class AppModel: ObservableObject {
     @Published private(set) var version = 0
     @Published private(set) var showing: Showing?
     @Published var learnedToast = false
+    // The hint on where the starred cards are; the list opens from it too.
+    @Published var favHint = false
     @Published var sentToast: String?
     private var toastShown = 0
     let speech = Speech()
@@ -469,6 +471,15 @@ final class AppModel: ObservableObject {
 
     func toggleFav(_ w: Word) {
         repo.toggleFav(w)
+        var p = repo.prefs
+        if repo.progress(w).fav && p.favHintNow(Date()) {
+            repo.prefs = p
+            favHint = true
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 5_000_000_000)
+                self.favHint = false
+            }
+        }
         changed()
     }
 }
