@@ -249,6 +249,25 @@ final class ReciUITests: XCTestCase {
         XCTAssertNotEqual(headword, first)
     }
 
+    // The second showing of the hint, three days later, is checked in ReciCore's FavHintTests.
+    func testTheStarTellsWhereTheFavouritesAreAndAHoldOpensThem() {
+        let star = app.descendants(matching: .any)["favStar"]
+        star.tap()
+        let hint = app.buttons["favHint"]
+        XCTAssertTrue(hint.waitForExistence(timeout: 3))
+        hint.tap()
+        XCTAssertTrue(app.staticTexts["Избранное · 1"].waitForExistence(timeout: 5))
+        let learn = app.buttons["learnFav"]
+        XCTAssertTrue(learn.exists)
+        learn.tap()
+        XCTAssertTrue(star.waitForExistence(timeout: 5))
+        star.tap()
+        XCTAssertFalse(hint.waitForExistence(timeout: 2), "no hint on taking the star off")
+        star.press(forDuration: 1.0)
+        XCTAssertTrue(app.staticTexts["Избранное · 0"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["learnFav"].exists, "nothing to learn in an empty list")
+    }
+
     func testTheFlagComesAfterTheTextAndTheStarScrollsAway() {
         let flag = app.buttons["Сообщить об ошибке"].firstMatch, star = app.buttons["Избранное"].firstMatch
         XCTAssertTrue(star.isHittable)
