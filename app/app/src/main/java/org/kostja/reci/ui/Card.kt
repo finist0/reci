@@ -3,6 +3,7 @@ package org.kostja.reci.ui
 import android.os.PowerManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -56,6 +57,7 @@ import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.Clipboard
 import android.content.ClipData
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
@@ -94,6 +96,7 @@ fun CardScreen(
     onSearch: () -> Unit,
     onSettings: () -> Unit,
     onCategories: () -> Unit,
+    onFavorites: () -> Unit,
     onGrammar: (String?) -> Unit,
     // Set on the lock screen, where a report is written in the app after unlocking.
     onReport: ((String) -> Unit)? = null,
@@ -122,6 +125,14 @@ fun CardScreen(
         if (learnedToast > 0) {
             delay(2500)
             learnedToast = 0
+        }
+    }
+    // A first star tells where the starred cards are; the list opens from the hint too.
+    var favHint by remember { mutableIntStateOf(0) }
+    LaunchedEffect(favHint) {
+        if (favHint > 0) {
+            delay(5000)
+            favHint = 0
         }
     }
     var reporting by remember { mutableStateOf<Word?>(null) }
@@ -182,7 +193,13 @@ fun CardScreen(
                     top = if (short()) 16.dp else 22.dp,
                     onReport = { if (onReport != null) onReport(w.key) else reporting = w },
                     onSchools = onSchools,
-                    star = { Star(w, Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 10.dp)) },
+                    star = {
+                        Star(
+                            w, Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 10.dp),
+                            onStarred = { if (Prefs.favHintNow()) favHint++ },
+                            onList = onFavorites,
+                        )
+                    },
                     selectable = onDone == null,
                 ) {
                     if (stage != null) {
@@ -200,6 +217,7 @@ fun CardScreen(
                 }
             }
             if (learnedToast > 0) LearnedToast(Modifier.align(Alignment.BottomCenter))
+            else if (favHint > 0) FavHint(Modifier.align(Alignment.BottomCenter)) { favHint = 0; onFavorites() }
         }
         if (onDone == null && w != null && !Telemetry.noticeClosed) StatsNotice()
         if (Prefs.useMarks && w != null && hint) LongPressHint { hint = false; Prefs.hintDone = true }
@@ -460,14 +478,18 @@ private fun DeckChip(onCategories: () -> Unit, modifier: Modifier) {
 }
 
 @Composable
-private fun Star(w: Word, modifier: Modifier) {
+@OptIn(ExperimentalFoundationApi::class)
+private fun Star(w: Word, modifier: Modifier, onStarred: () -> Unit, onList: () -> Unit) {
     val p = LocalPalette.current
     val fav = Repo.progress(w).fav
     Box(
         modifier
             .size(44.dp)
             .clip(CircleShape)
-            .clickable { Repo.toggleFav(w) },
+            .combinedClickable(onLongClickLabel = t("Список избранного"), onLongClick = onList) {
+                Repo.toggleFav(w)
+                if (!fav) onStarred()
+            },
         contentAlignment = Alignment.Center,
     ) {
         Icon(
@@ -476,6 +498,24 @@ private fun Star(w: Word, modifier: Modifier) {
             tint = if (fav) MarkUnsure else p.faint,
             modifier = Modifier.size(24.dp),
         )
+    }
+}
+
+@Composable
+private fun FavHint(modifier: Modifier, onClick: () -> Unit) {
+    Row(
+        modifier
+            .padding(start = 12.dp, end = 12.dp, bottom = 14.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(MarkUnsure)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 9.dp)
+            .testTag("favHint"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(painterResource(R.drawable.ic_star), null, tint = Color.White, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(t("Добавлено в избранное. Весь список — долгое нажатие на звёздочку"), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 

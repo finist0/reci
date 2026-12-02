@@ -481,7 +481,7 @@ fun DetailScreen(
 }
 
 @Composable
-fun WordListScreen(category: String, open: (String) -> Unit, back: () -> Unit) {
+fun WordListScreen(category: String, open: (String) -> Unit, back: () -> Unit, learn: (() -> Unit)? = null) {
     Repo.version.intValue
     Prefs.version.intValue
     val p = LocalPalette.current
@@ -563,6 +563,21 @@ fun WordListScreen(category: String, open: (String) -> Unit, back: () -> Unit) {
                     }
                 }
                 HorizontalDivider(Modifier.padding(horizontal = 26.dp), color = p.divider)
+            }
+        }
+        if (learn != null && all.isNotEmpty()) {
+            Row(
+                Modifier
+                    .padding(14.dp)
+                    .fillMaxWidth()
+                    .height(54.dp)
+                    .clip(RoundedCornerShape(27.dp))
+                    .background(p.accent)
+                    .clickable(onClick = learn),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(t("Учить только их"), color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
             }
         }
     }

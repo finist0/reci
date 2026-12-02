@@ -146,6 +146,20 @@ object Prefs {
         return n == 1 || n == 10 || n == 30
     }
 
+    // Where the starred cards are is told on the first star, and once more on a star three days
+    // later at the earliest: by then the first hint may be forgotten. Never after that.
+    fun favHintNow(now: Long = System.currentTimeMillis()): Boolean {
+        val shown = sp.getInt("fav_hints", 0)
+        if (shown >= 2 || shown == 1 && now - sp.getLong("fav_hint_at", 0L) < FAV_HINT_GAP) return false
+        sp.edit {
+            putInt("fav_hints", shown + 1)
+            if (shown == 0) putLong("fav_hint_at", now)
+        }
+        return true
+    }
+
+    const val FAV_HINT_GAP = 3 * 24 * 3600 * 1000L
+
     var reviewKnown: Boolean
         get() = bool("review_known", true)
         set(v) = setBool("review_known", v)

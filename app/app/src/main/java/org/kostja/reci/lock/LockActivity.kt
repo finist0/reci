@@ -52,6 +52,7 @@ class LockActivity : ComponentActivity() {
                     onSearch = { openApp("search") },
                     onSettings = { openApp("settings") },
                     onCategories = { openApp("categories") },
+                    onFavorites = { openApp("favorites") },
                     onGrammar = { id -> openApp(if (id == null) "grammar" else "grammar:$id") },
                     onReport = { key -> openApp("report:$key") },
                     onSchools = { openApp("schools") },

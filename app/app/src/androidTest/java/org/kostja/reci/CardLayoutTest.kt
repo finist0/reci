@@ -105,6 +105,7 @@ class CardLayoutTest {
                             onSearch = {},
                             onSettings = { settings = true },
                             onCategories = {},
+                            onFavorites = {},
                             onGrammar = {},
                             onSchools = {},
                         )

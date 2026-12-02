@@ -72,6 +72,7 @@ sealed interface Screen {
             "settings" -> Settings()
             "schools" -> Schools
             "grammar" -> GrammarIndex
+            "favorites" -> Words("M:fav")
             else -> when {
                 route?.startsWith("report:") == true -> Detail(route.removePrefix("report:"), report = true)
                 route?.startsWith("grammar:") == true -> fromGrammar(route.substringAfter(':'))
@@ -138,6 +139,7 @@ class MainActivity : ComponentActivity() {
                     }
                     Unit
                 }
+                val home = { while (stack.size > 1) back() }
                 BackHandler(enabled = stack.size > 1) { back() }
                 val s = stack.last()
                 holder.SaveableStateProvider(stateKey(stack.lastIndex)) {
@@ -157,12 +159,17 @@ class MainActivity : ComponentActivity() {
                             onSearch = { go(Screen.Search) },
                             onSettings = { go(Screen.Settings()) },
                             onCategories = { go(Screen.Categories) },
+                            onFavorites = { go(Screen.Words("M:fav")) },
                             onSchools = { go(Screen.Schools) },
                             onGrammar = { id -> go(if (id == null) Screen.GrammarIndex else Screen.fromGrammar(id)) },
                         )
                     }
                     Screen.Categories -> CategoriesScreen(openList = { go(Screen.Words(it)) }, back = back)
-                    is Screen.Words -> WordListScreen(s.category, open = { go(Screen.Detail(it)) }, back = back)
+                    // The starred cards are a list of one's own: it is learnt on its own straight from the list.
+                    is Screen.Words -> WordListScreen(
+                        s.category, open = { go(Screen.Detail(it)) }, back = back,
+                        learn = if (s.category == "M:fav") ({ Repo.setCategories(setOf("M:fav")); home() }) else null,
+                    )
                     Screen.Search -> SearchScreen(open = { go(Screen.Detail(it)) }, back = back)
                     is Screen.Settings -> SettingsScreen(
                         lockGuide = s.lockGuide,
