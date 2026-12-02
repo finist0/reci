@@ -282,7 +282,7 @@ struct ListScreen: View {
                         HStack(spacing: 4) {
                             Button { router.go(.detail(w.key)) } label: { row(w).contentShape(Rectangle()) }
                                 .buttonStyle(.borderless)
-                            RowStar(w: w)
+                            RowStar(w: w, title: title(w))
                         }
                     } else {
                         Button { router.go(.detail(w.key)) } label: { row(w) }
@@ -314,11 +314,15 @@ struct ListScreen: View {
         }
     }
 
+    private func title(_ w: Word) -> String {
+        w.pos == "compare" ? (w.meanings.first.map { model.prefs.native($0) } ?? w.cyr) : model.prefs.headword(w)
+    }
+
     private func row(_ w: Word) -> some View {
         let p = model.palette
         return HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(w.pos == "compare" ? (w.meanings.first.map { model.prefs.native($0) } ?? w.cyr) : model.prefs.headword(w))
+                Text(title(w))
                     .font(.serif(18, .semibold)).foregroundStyle(p.word)
                 if !w.isArticle {
                     Text(model.prefs.native(w.meanings.joined(separator: " · "))).font(.ui(14)).foregroundStyle(p.secondary)
@@ -336,13 +340,15 @@ struct ListScreen: View {
 struct RowStar: View {
     @EnvironmentObject var model: AppModel
     let w: Word
+    let title: String
     var body: some View {
         let fav = model.repo.progress(w).fav
         Button { model.toggleFav(w, hint: false) } label: {
             StarIcon(fav: fav).frame(width: 44, height: 44).contentShape(Rectangle())
         }
         .buttonStyle(.borderless)
-        .accessibilityLabel(t("Избранное"))
+        // VoiceOver comes to the stars one after another: each names its word.
+        .accessibilityLabel(t("Избранное: %s", title))
         .accessibilityAddTraits(fav ? .isSelected : [])
         .accessibilityIdentifier("rowStar")
     }
