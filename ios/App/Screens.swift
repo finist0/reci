@@ -20,8 +20,6 @@ struct DetailScreen: View {
                     .padding(.horizontal, 14)
                 if learned {
                     LearnedToast().padding(.top, 10)
-                } else if model.favHint {
-                    FavHint().padding(.top, 10)
                 } else if let t = model.sentToast {
                     SentToast(text: t).padding(.top, 10)
                 }

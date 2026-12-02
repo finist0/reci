@@ -69,8 +69,8 @@ struct CardText<Content: View>: View {
     let w: Word
     let top: CGFloat
     let onReport: () -> Void
-    // A word opened from a list has no star, as on Android and the web: its hold would open a
-    // second list of starred cards over the first.
+    // The word screen has no star, as on Android and the web: a hold on it would open a second
+    // list of starred cards over the first.
     var star = true
     @ViewBuilder let content: () -> Content
     @State private var more = false
