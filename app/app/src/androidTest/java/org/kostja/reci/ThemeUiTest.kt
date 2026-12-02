@@ -5,6 +5,8 @@ import android.content.res.Configuration
 import android.os.ParcelFileDescriptor
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -156,7 +158,7 @@ class ThemeUiTest {
         compose.onNodeWithTag("warning:word").assertDoesNotExist()
         compose.onNodeWithText("Тёмная").performSemanticsAction(SemanticsActions.OnClick)
         compose.waitForIdle()
-        for (s in listOf("bg:#000000", "card:#1E1E1E", "accent:#F2B84B", "word:#7D8594")) tap("swatch:$s")
+        for (s in listOf("bg:#000000", "card:#14305A", "accent:#C89B22", "word:#8E96A3")) tap("swatch:$s")
         compose.onNodeWithTag("warning:word").assertExists()
         compose.onNodeWithTag("warning:accent").assertDoesNotExist()
         tap("swatch:word:#FFFFFF")
@@ -166,7 +168,7 @@ class ThemeUiTest {
         shows(Palettes[2])
         compose.onNodeWithText("Применить").performClick()
         compose.waitForIdle()
-        val c = CustomTheme(true, 0x000000, 0x1E1E1E, 0xF2B84B, 0xFFFFFF)
+        val c = CustomTheme(true, 0x000000, 0x14305A, 0xC89B22, 0xFFFFFF)
         assertEquals("custom", Prefs.themeMode)
         assertEquals(c, CustomTheme.stored)
         assertEquals(5, Prefs.theme)
@@ -180,13 +182,67 @@ class ThemeUiTest {
 
         // Opened again, it shows the colours applied.
         tap("theme:Своя")
-        tap("swatch:accent:#5CC8A8")
+        tap("swatch:accent:#51B296")
         back()
         assertEquals(c, CustomTheme.stored)
         tap("theme:Своя")
         compose.onNodeWithTag("warning:word").assertDoesNotExist()
-        tap("swatch:word:#7D8594")
+        tap("swatch:word:#8E96A3")
         compose.onNodeWithTag("warning:word").assertExists()
+    }
+
+    // Colours applied from the swatches of an older version show picked, first in their rows,
+    // and stay there to be picked back.
+    @Test
+    fun theEditorKeepsColoursOfOldSwatches() {
+        val old = CustomTheme(true, 0x121212, 0x241A1F, 0x8A4E7A, 0x7D8594)
+        Prefs.saveCustomTheme(old.dark, old.hex, old.nearest)
+        shows(old.palette)
+        openSettings()
+        tap("theme:Своя")
+        for (s in listOf("bg:#121212", "card:#241A1F", "accent:#8A4E7A", "word:#7D8594")) {
+            compose.onNodeWithTag("swatch:$s").assertIsSelected()
+        }
+        compose.onNodeWithTag("warning:accent").assertExists()
+        tap("swatch:bg:#0B2245")
+        compose.onNodeWithTag("swatch:bg:#121212").assertIsNotSelected()
+        compose.onNodeWithTag("swatch:bg:#0B2245").assertIsSelected()
+        tap("swatch:bg:#121212")
+        tap("swatch:accent:#D880B6")
+        compose.onNodeWithTag("warning:accent").assertDoesNotExist()
+        tap("swatch:accent:#8A4E7A")
+        // The light base has none of them; back on the dark one they are offered again.
+        compose.onNodeWithText("Светлая").performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitForIdle()
+        compose.onNodeWithTag("swatch:bg:#121212").assertDoesNotExist()
+        compose.onNodeWithText("Тёмная").performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitForIdle()
+        compose.onNodeWithTag("swatch:bg:#111612").assertIsSelected()
+        tap("swatch:bg:#121212")
+        tap("swatch:card:#241A1F")
+        tap("swatch:accent:#8A4E7A")
+        tap("swatch:word:#7D8594")
+        compose.onNodeWithText("Применить").performClick()
+        compose.waitForIdle()
+        assertEquals(old, CustomTheme.stored)
+        shows(old.palette)
+    }
+
+    // Applied untouched, a theme of old swatches stays as it was.
+    @Test
+    fun theEditorAppliesOldColoursUntouched() {
+        val old = CustomTheme(true, 0x000000, 0x1E1E1E, 0xF2B84B, 0xFFFFFF)
+        Prefs.saveCustomTheme(old.dark, old.hex, old.nearest)
+        openSettings()
+        tap("theme:Своя")
+        compose.onNodeWithTag("swatch:card:#1E1E1E").assertIsSelected()
+        compose.onNodeWithTag("swatch:bg:#000000").assertIsSelected()
+        compose.onNodeWithTag("swatch:accent:#F2B84B").assertIsSelected()
+        compose.onNodeWithText("Применить").performClick()
+        compose.waitForIdle()
+        assertEquals(old, CustomTheme.stored)
+        assertEquals(5, Prefs.theme)
+        shows(old.palette)
     }
 
     @Test

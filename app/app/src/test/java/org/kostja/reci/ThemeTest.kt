@@ -16,6 +16,7 @@ import org.kostja.reci.ui.DarkSwatches
 import org.kostja.reci.ui.LightSwatches
 import org.kostja.reci.ui.Palettes
 import org.kostja.reci.ui.contrast
+import org.kostja.reci.ui.luminance
 import org.kostja.reci.ui.rgb
 import org.kostja.reci.ui.themePalette
 import org.robolectric.RobolectricTestRunner
@@ -47,7 +48,8 @@ class ThemeTest {
     fun swatchesAreTheSharedOnes() {
         for ((base, sw) in listOf("light" to LightSwatches, "dark" to DarkSwatches)) {
             val o = fixture.getJSONObject("swatches").getJSONObject(base)
-            assertEquals(base, list(o.getJSONArray("surface")), sw.surface.map(::hex))
+            assertEquals(base, list(o.getJSONArray("bg")), sw.bg.map(::hex))
+            assertEquals(base, list(o.getJSONArray("card")), sw.card.map(::hex))
             assertEquals(base, list(o.getJSONArray("accent")), sw.accent.map(::hex))
             assertEquals(base, list(o.getJSONArray("word")), sw.word.map(::hex))
         }
@@ -58,7 +60,39 @@ class ThemeTest {
     fun everyPaletteIsAmongTheSwatchesOfItsBase() {
         for (p in Palettes) {
             val sw = if (p.dark) DarkSwatches else LightSwatches
-            assertTrue(p.name, p.bg.rgb in sw.surface && p.card.rgb in sw.surface && p.accent.rgb in sw.accent && p.word.rgb in sw.word)
+            assertTrue(p.name, p.bg.rgb in sw.bg && p.card.rgb in sw.card && p.accent.rgb in sw.accent && p.word.rgb in sw.word)
+        }
+    }
+
+    // A swatch twice would be two circles picked at once.
+    @Test
+    fun noSwatchRepeats() {
+        for (sw in listOf(LightSwatches, DarkSwatches)) for (colors in listOf(sw.bg, sw.card, sw.accent, sw.word)) {
+            assertEquals(colors.map(::hex).toString(), colors.size, colors.toSet().size)
+        }
+    }
+
+    // A dark card stands out of the background in the same place of its row.
+    @Test
+    fun aDarkCardIsLighterThanItsBackground() {
+        assertEquals(DarkSwatches.bg.size, DarkSwatches.card.size)
+        for ((bg, card) in DarkSwatches.bg.zip(DarkSwatches.card)) assertTrue(hex(card), luminance(card) > luminance(bg))
+    }
+
+    @Test
+    fun theEditorOffersTheColoursAppliedBefore() {
+        val cases = fixture.getJSONArray("offers")
+        for (i in 0 until cases.length()) {
+            val o = cases.getJSONObject(i)
+            val dark = o.getBoolean("dark")
+            val kept = if (o.isNull("kept")) null else custom(o.getJSONObject("kept"))
+            val sw = if (dark) DarkSwatches else LightSwatches
+            val extra = o.getJSONObject("extra")
+            val want = listOf("bg" to sw.bg, "card" to sw.card, "accent" to sw.accent, "word" to sw.word).map { (role, colors) ->
+                listOfNotNull(extra.optString(role).takeIf { it.isNotEmpty() }) + colors.map(::hex)
+            }
+            val start = CustomTheme.from(Palettes[if (dark) 7 else 2])
+            assertEquals(o.getString("why"), want, start.offers(kept).map { it.map(::hex) })
         }
     }
 
@@ -82,7 +116,7 @@ class ThemeTest {
     fun everyChoiceOfSwatchesReads() {
         for (sw in listOf(LightSwatches, DarkSwatches)) {
             val dark = sw === DarkSwatches
-            for (bg in sw.surface) for (card in sw.surface) for (accent in sw.accent) {
+            for (bg in sw.bg) for (card in sw.card) for (accent in sw.accent) {
                 val p = CustomTheme(dark, bg, card, accent, sw.word[0]).palette
                 for (back in listOf(p.bg, p.card, p.panel, p.highlight)) {
                     val name = "${hex(bg)} ${hex(card)} ${hex(accent)} on ${hex(back.rgb)}"
