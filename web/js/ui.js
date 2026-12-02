@@ -1090,6 +1090,8 @@ function render() {
     // Re-rendering the same screen keeps its scroll; returning to a screen restores it.
     if (rendered === e) saveScroll(e);
     const focused = document.activeElement?.dataset?.input;
+    // A toggle stays where it was, and so does the focus of a keyboard or a screen reader on it.
+    const toggle = document.activeElement?.matches?.("[aria-pressed][data-act]") ? document.activeElement.dataset : null;
     applyTheme();
     document.documentElement.lang = Decks.lang();
     root.innerHTML = `<div class="screen ${e.name}">${screens[e.name](e)}</div>${crashDialog()}${newsDialog()}`;
@@ -1100,6 +1102,8 @@ function render() {
         const input = root.querySelector(`[data-input="${focused}"]`);
         input?.focus();
         input?.setSelectionRange?.(input.value.length, input.value.length);
+    } else if (toggle) {
+        root.querySelector(`[data-act="${toggle.act}"][data-arg="${CSS.escape(toggle.arg)}"]`)?.focus();
     }
     rendered = e;
     fit();
