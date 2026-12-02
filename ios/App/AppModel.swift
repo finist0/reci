@@ -77,10 +77,11 @@ final class AppModel: ObservableObject {
         news = Self.checkNews(fresh: repo.store.progress.isEmpty)
         if !introState.pairAsked { intro = .pair }
         checkIntro()
-        // UI tests: "-uitest-favs N" stars the last N words of the dictionary without the card's
-        // star, so the hint on where the starred cards are is still to come.
+        // UI tests: "-uitest-favs N" stars the last N words of the dictionary of a fresh install
+        // without the card's star, so the hint on where the starred cards are is still to come.
         let args = ProcessInfo.processInfo.arguments
-        if let i = args.firstIndex(of: "-uitest-favs"), i + 1 < args.count, let n = Int(args[i + 1]) {
+        if args.contains("-uitest-reset"), let i = args.firstIndex(of: "-uitest-favs"), i + 1 < args.count,
+           let n = Int(args[i + 1]) {
             for w in repo.words.filter({ !$0.isArticle }).suffix(n) where !repo.progress(w).fav { repo.toggleFav(w) }
         }
         crashWatcher = CrashWatcher { [weak self] text in
