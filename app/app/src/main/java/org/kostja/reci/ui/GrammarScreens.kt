@@ -192,17 +192,7 @@ fun GrammarIndexScreen(open: (String) -> Unit, openCard: (String) -> Unit, back:
                                 Text(Prefs.native(w.meanings.firstOrNull().orEmpty()), fontSize = 14.sp, color = p.secondary)
                             }
                         }
-                        if (state != State.NEW) {
-                            Box(
-                                Modifier.padding(start = 10.dp).size(8.dp).clip(CircleShape).background(
-                                    when (state) {
-                                        State.KNOWN -> p.known
-                                        State.UNSURE -> MarkUnsure
-                                        else -> MarkDontKnow
-                                    }
-                                )
-                            )
-                        }
+                        if (state != State.NEW) StateMark(state, Modifier.padding(start = 10.dp))
                     }
                 }
             }

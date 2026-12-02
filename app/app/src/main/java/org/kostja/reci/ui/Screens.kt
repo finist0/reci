@@ -551,15 +551,7 @@ fun WordListScreen(category: String, open: (String) -> Unit, back: () -> Unit, l
                     }
                     if (state != State.NEW) {
                         Spacer(Modifier.width(10.dp))
-                        Box(
-                            Modifier.size(9.dp).clip(CircleShape).background(
-                                when (state) {
-                                    State.KNOWN -> p.known
-                                    State.UNSURE -> MarkUnsure
-                                    else -> MarkDontKnow
-                                }
-                            )
-                        )
+                        StateMark(state)
                     }
                 }
                 HorizontalDivider(Modifier.padding(horizontal = 26.dp), color = p.divider)
@@ -580,5 +572,16 @@ fun WordListScreen(category: String, open: (String) -> Unit, back: () -> Unit, l
                 Text(t("Учить только их"), color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
             }
         }
+    }
+}
+
+// How far a word in a list has got: a tick when it is learnt, a dot of the answer otherwise.
+@Composable
+fun StateMark(state: State, modifier: Modifier = Modifier) {
+    val p = LocalPalette.current
+    if (state == State.KNOWN) {
+        Icon(painterResource(R.drawable.ic_check), t("Выучено"), tint = p.known, modifier = modifier.size(16.dp))
+    } else {
+        Box(modifier.size(9.dp).clip(CircleShape).background(if (state == State.UNSURE) MarkUnsure else MarkDontKnow))
     }
 }
