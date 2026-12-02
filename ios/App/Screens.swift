@@ -14,7 +14,7 @@ struct DetailScreen: View {
         VStack(spacing: 0) {
             Header(title: "")
             if let w = model.repo.word(key) {
-                CardText(w: w, top: 24, onReport: { reporting = true }) { WordBody(w: w) }
+                CardText(w: w, top: 24, onReport: { reporting = true }, star: false) { WordBody(w: w) }
                     .background(RoundedRectangle(cornerRadius: 28).fill(p.card))
                     .clipShape(RoundedRectangle(cornerRadius: 28))
                     .padding(.horizontal, 14)

@@ -69,6 +69,9 @@ struct CardText<Content: View>: View {
     let w: Word
     let top: CGFloat
     let onReport: () -> Void
+    // A word opened from a list has no star, as on Android and the web: its hold would open a
+    // second list of starred cards over the first.
+    var star = true
     @ViewBuilder let content: () -> Content
     @State private var more = false
 
@@ -81,7 +84,9 @@ struct CardText<Content: View>: View {
                         .textSelection(.enabled)
                         .padding(.horizontal, 24).padding(.top, top)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .overlay(alignment: .topTrailing) { Star(w: w).padding(10) }
+                        .overlay(alignment: .topTrailing) {
+                            if star { Star(w: w).padding(10) }
+                        }
                     Spacer(minLength: 4)
                     HStack(spacing: 0) {
                         Spacer()
