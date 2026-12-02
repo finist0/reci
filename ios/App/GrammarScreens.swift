@@ -82,13 +82,14 @@ struct GrammarScreen: View {
                         }
                     } else {
                         ForEach(articles()) { w in
+                            let state = model.repo.progress(w).state
                             switch w.pos {
                             case "compare":
-                                tile(w.meanings.first.map { model.prefs.native($0) } ?? w.cyr) { router.go(.detail(w.key)) }
+                                tile(w.meanings.first.map { model.prefs.native($0) } ?? w.cyr, state: state) { router.go(.detail(w.key)) }
                             case "phrase":
-                                tile(model.prefs.primary(w.cyr), model.prefs.native(w.meanings.first ?? "")) { router.go(.detail(w.key)) }
+                                tile(model.prefs.primary(w.cyr), model.prefs.native(w.meanings.first ?? ""), state: state) { router.go(.detail(w.key)) }
                             default:
-                                tile(model.prefs.native(w.cyr)) { router.go(.detail(w.key)) }
+                                tile(model.prefs.native(w.cyr), state: state) { router.go(.detail(w.key)) }
                             }
                         }
                     }
@@ -132,14 +133,18 @@ struct GrammarScreen: View {
         }
     }
 
-    private func tile(_ title: String, _ subtitle: String = "", _ action: @escaping () -> Void) -> some View {
+    private func tile(_ title: String, _ subtitle: String = "", state: Int = Mark.new, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.ui(16)).foregroundStyle(model.palette.text)
-                if !subtitle.isEmpty { Text(subtitle).font(.ui(14)).foregroundStyle(model.palette.secondary) }
-            }
+            HStack(spacing: 10) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(.ui(16)).foregroundStyle(model.palette.text)
+                    if !subtitle.isEmpty { Text(subtitle).font(.ui(14)).foregroundStyle(model.palette.secondary) }
+                }
                 .multilineTextAlignment(.leading)
-                .frame(maxWidth: .infinity, alignment: .leading).padding(16)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                StateMark(state: state)
+            }
+                .padding(16)
                 .background(RoundedRectangle(cornerRadius: 16).fill(model.palette.card))
         }
         .padding(.horizontal, 14)

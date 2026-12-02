@@ -271,14 +271,18 @@ struct ListScreen: View {
                 .padding(12).background(RoundedRectangle(cornerRadius: 14).fill(p.card)).padding(.horizontal, 14)
             List(shown, id: \.key) { w in
                 Button { router.go(.detail(w.key)) } label: {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(w.pos == "compare" ? (w.meanings.first.map { model.prefs.native($0) } ?? w.cyr) : model.prefs.headword(w))
-                            .font(.serif(18, .semibold)).foregroundStyle(p.word)
-                        if !w.isArticle {
-                            Text(model.prefs.native(w.meanings.joined(separator: " · "))).font(.ui(14)).foregroundStyle(p.secondary)
+                    HStack(spacing: 10) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(w.pos == "compare" ? (w.meanings.first.map { model.prefs.native($0) } ?? w.cyr) : model.prefs.headword(w))
+                                .font(.serif(18, .semibold)).foregroundStyle(p.word)
+                            if !w.isArticle {
+                                Text(model.prefs.native(w.meanings.joined(separator: " · "))).font(.ui(14)).foregroundStyle(p.secondary)
+                            }
                         }
+                        .multilineTextAlignment(.leading)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        StateMark(state: model.repo.progress(w).state)
                     }
-                    .multilineTextAlignment(.leading)
                 }
                 .listRowBackground(p.card)
             }
@@ -301,5 +305,21 @@ struct ListScreen: View {
             }
         }
         .background(p.bg.ignoresSafeArea())
+    }
+}
+
+// How far a word in a list has got: a tick when it is learnt, a dot of the answer otherwise.
+struct StateMark: View {
+    @EnvironmentObject var model: AppModel
+    let state: Int
+    var body: some View {
+        switch state {
+        case Mark.new: EmptyView()
+        case Mark.known:
+            Image(systemName: "checkmark").font(.system(size: 14, weight: .bold)).foregroundStyle(model.palette.known)
+                .accessibilityLabel(t("Выучено"))
+        default:
+            Circle().fill(state == Mark.unsure ? markUnsure : markDontKnow).frame(width: 9, height: 9)
+        }
     }
 }
