@@ -25,12 +25,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.contextmenu.data.TextContextMenuData
-import androidx.compose.foundation.text.contextmenu.data.TextContextMenuKeys
-import androidx.compose.foundation.text.contextmenu.provider.LocalTextContextMenuToolbarProvider
-import androidx.compose.foundation.text.contextmenu.provider.TextContextMenuDataProvider
-import androidx.compose.foundation.text.contextmenu.provider.TextContextMenuProvider
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -263,16 +257,8 @@ fun CardText(
         // The container takes the whole card: a tap anywhere on it, below the text too, drops
         // the selection.
         val clipboard = LocalClipboard.current
-        // The outer container only lends the platform's toolbar, which Compose does not make
-        // public otherwise, for KeepCopy to wrap.
-        SelectionContainer {
-            val toolbar = LocalTextContextMenuToolbarProvider.current
-            CompositionLocalProvider(
-                LocalClipboard provides remember(clipboard) { Unstressed(clipboard) },
-                LocalTextContextMenuToolbarProvider provides remember(toolbar) { toolbar?.let(::KeepCopy) },
-            ) {
-                SelectionContainer(Modifier.fillMaxSize()) { CardScroll(top, onReport, onSchools, star, content) }
-            }
+        CompositionLocalProvider(LocalClipboard provides remember(clipboard) { Unstressed(clipboard) }) {
+            TextSelection(Modifier.fillMaxSize()) { CardScroll(top, onReport, onSchools, star, content) }
         }
     } else {
         CardScroll(top, onReport, onSchools, star, content)
@@ -758,22 +744,6 @@ private fun NavCircle(icon: Int, description: String, size: Dp, onClick: () -> U
         contentAlignment = Alignment.Center,
     ) {
         Icon(painterResource(icon), description, tint = p.text, modifier = Modifier.size(28.dp))
-    }
-}
-
-// Copy in the toolbar, and a tap on the card, drop the selection and only then close the
-// toolbar, which meanwhile rebuilds its menu for the empty selection: a lone "Select all". The
-// toolbar keeps the last menu that had Copy in it, so it closes as it was.
-private class KeepCopy(private val platform: TextContextMenuProvider) : TextContextMenuProvider {
-    override suspend fun showTextContextMenu(dataProvider: TextContextMenuDataProvider) {
-        var shown: TextContextMenuData? = null
-        platform.showTextContextMenu(object : TextContextMenuDataProvider by dataProvider {
-            override fun data(): TextContextMenuData {
-                val data = dataProvider.data()
-                if (shown == null || data.components.any { it.key == TextContextMenuKeys.CopyKey }) shown = data
-                return shown!!
-            }
-        })
     }
 }
 

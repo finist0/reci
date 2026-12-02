@@ -31,7 +31,6 @@ import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldBuffer
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -445,7 +444,7 @@ fun WhatSentDialog(onDismiss: () -> Unit) {
                     )
                 }
                 // Quoted when asking about a message or the deletion of the data.
-                SelectionContainer {
+                TextSelection {
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(t("Номер этой установки, для статистики"), fontSize = 13.sp, color = p.secondary)
                         Text(Telemetry.id, fontFamily = FontFamily.Monospace, fontSize = 12.sp, color = p.text,
