@@ -489,11 +489,17 @@ fun WordListScreen(category: String, open: (String) -> Unit, back: () -> Unit, l
     val p = LocalPalette.current
     var query by rememberSaveable { mutableStateOf("") }
     val favs = category == "M:fav"
-    // A word unstarred here keeps its row until the list is opened again, so a slip of the finger
-    // is undone in place.
-    var unstarred by rememberSaveable { mutableStateOf(emptySet<String>()) }
-    val all = remember(Repo.version.intValue, category, unstarred) {
-        Repo.words.filter { Repo.inCategory(it, category) || it.key in unstarred }
+    // The words starred when the list opened keep their rows until it is opened again, whatever
+    // unstars them meanwhile, so a slip of the finger is undone in place. Taken once the
+    // dictionary is in: the list may open before it.
+    var opened by rememberSaveable { mutableStateOf<Set<String>?>(null) }
+    LaunchedEffect(Repo.isLoaded) {
+        if (favs && opened == null && Repo.isLoaded) {
+            opened = Repo.words.filter { Repo.inCategory(it, category) }.mapTo(HashSet()) { it.key }
+        }
+    }
+    val all = remember(Repo.version.intValue, category, opened) {
+        Repo.words.filter { Repo.inCategory(it, category) || opened?.contains(it.key) == true }
     }
     val count = if (favs) all.count { Repo.progress(it).fav } else all.size
     val q = query.trim().lowercase()
@@ -568,10 +574,7 @@ fun WordListScreen(category: String, open: (String) -> Unit, back: () -> Unit, l
                             Modifier
                                 .size(48.dp)
                                 .clip(CircleShape)
-                                .toggleable(fav, role = Role.Checkbox) {
-                                    Repo.toggleFav(w)
-                                    unstarred = unstarred + w.key
-                                }
+                                .toggleable(fav, role = Role.Checkbox) { Repo.toggleFav(w) }
                                 .testTag("favStar:${w.key}"),
                             contentAlignment = Alignment.Center,
                         ) {
