@@ -575,7 +575,11 @@ fun WordListScreen(category: String, open: (String) -> Unit, back: () -> Unit, l
                             Modifier
                                 .size(48.dp)
                                 .clip(CircleShape)
-                                .toggleable(fav, role = Role.Checkbox) { Repo.toggleFav(w) }
+                                .toggleable(fav, role = Role.Checkbox) {
+                                    Repo.toggleFav(w)
+                                    // A word starred since the list opened keeps its row too.
+                                    opened = opened.orEmpty() + w.key
+                                }
                                 .testTag("favStar:${w.key}"),
                             contentAlignment = Alignment.Center,
                         ) {
