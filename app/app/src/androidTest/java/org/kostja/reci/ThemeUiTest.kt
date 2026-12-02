@@ -1,0 +1,217 @@
+package org.kostja.reci
+
+import android.content.Intent
+import android.content.res.Configuration
+import android.os.ParcelFileDescriptor
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.kostja.reci.data.Backup
+import org.kostja.reci.data.Prefs
+import org.kostja.reci.data.Repo
+import org.kostja.reci.lock.LockActivity
+import org.kostja.reci.ui.CustomTheme
+import org.kostja.reci.ui.MainActivity
+import org.kostja.reci.ui.Palette
+import org.kostja.reci.ui.Palettes
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+
+// Авто, the palettes and Своя тема picked in the settings and seen on the screen as the system
+// goes dark and light: `cmd uimode night` switches it for the whole emulator, as the quick
+// settings tile does.
+@RunWith(AndroidJUnit4::class)
+class ThemeUiTest {
+    @get:Rule
+    val compose = createEmptyComposeRule()
+
+    private lateinit var activity: ActivityScenario<MainActivity>
+    private val inst get() = InstrumentationRegistry.getInstrumentation()
+
+    private fun waitIo() {
+        val done = CountDownLatch(1)
+        Repo.afterLoad { done.countDown() }
+        assertTrue("dictionary did not load", done.await(60, TimeUnit.SECONDS))
+    }
+
+    private fun night(on: Boolean) {
+        ParcelFileDescriptor.AutoCloseInputStream(inst.uiAutomation.executeShellCommand("cmd uimode night ${if (on) "yes" else "no"}"))
+            .use { it.readBytes() }
+        val mask = Configuration.UI_MODE_NIGHT_MASK
+        val want = if (on) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO
+        compose.waitUntil(10_000) { inst.targetContext.applicationContext.resources.configuration.uiMode and mask == want }
+        compose.waitForIdle()
+    }
+
+    @Before
+    fun freshStart() {
+        night(false)
+        FakeServer.install(closeNotice = true)
+        freshPrefs()
+        waitIo()
+        Repo.resetAll()
+        waitIo()
+        activity = ActivityScenario.launch(MainActivity::class.java)
+        compose.waitUntil(10_000) { Repo.current() != null }
+    }
+
+    // A test that fails halfway must not leave the next ones in the dark.
+    @After
+    fun close() {
+        night(false)
+        activity.close()
+    }
+
+    private fun background() = compose.onRoot().captureToImage().toPixelMap().let { it[2, it.height / 2] }
+
+    private fun shows(p: Palette) {
+        // The activity is recreated for the new theme; the old one may still be on screen.
+        runCatching { compose.waitUntil(10_000) { runCatching { background() == p.bg }.getOrDefault(false) } }
+        assertEquals(p.name, p.bg, background())
+    }
+
+    private fun tap(tag: String) {
+        compose.onNodeWithTag(tag).performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitForIdle()
+    }
+
+    private fun openSettings() {
+        compose.onNodeWithContentDescription("Настройки").performClick()
+        compose.waitForIdle()
+    }
+
+    private fun back() {
+        compose.onNodeWithContentDescription("Назад").performClick()
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun aNewInstallFollowsTheSystem() {
+        assertEquals("auto", Prefs.themeMode)
+        shows(Palettes[2])
+        night(true)
+        shows(Palettes[7])
+        openSettings()
+        shows(Palettes[7])
+        night(false)
+        shows(Palettes[2])
+    }
+
+    @Test
+    fun theLockCardFollowsTheSystemToo() {
+        activity.close()
+        night(true)
+        val ctx = inst.targetContext
+        val lock = ActivityScenario.launch<LockActivity>(Intent(ctx, LockActivity::class.java))
+        compose.waitUntil(10_000) { Repo.current() != null }
+        shows(Palettes[7])
+        night(false)
+        shows(Palettes[2])
+        lock.close()
+    }
+
+    @Test
+    fun aPickedPaletteStaysWhateverTheSystem() {
+        openSettings()
+        tap("theme:Ноћ")
+        assertEquals("palette", Prefs.themeMode)
+        assertEquals(5, Prefs.theme)
+        shows(Palettes[5])
+        night(true)
+        shows(Palettes[5])
+        tap("theme:Липа")
+        shows(Palettes[2])
+        night(false)
+        shows(Palettes[2])
+        tap("theme:Авто")
+        assertEquals("auto", Prefs.themeMode)
+        night(true)
+        shows(Palettes[7])
+    }
+
+    @Test
+    fun theEditorAppliesTheColoursPicked() {
+        openSettings()
+        tap("theme:Своя")
+        compose.onNodeWithText("Своя тема").assertExists()
+        // It starts from the palette on screen.
+        tap("swatch:bg:#EEF2E6")
+        compose.onNodeWithTag("warning:word").assertDoesNotExist()
+        compose.onNodeWithText("Тёмная").performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitForIdle()
+        for (s in listOf("bg:#000000", "card:#1E1E1E", "accent:#F2B84B", "word:#7D8594")) tap("swatch:$s")
+        compose.onNodeWithTag("warning:word").assertExists()
+        compose.onNodeWithTag("warning:accent").assertDoesNotExist()
+        tap("swatch:word:#FFFFFF")
+        compose.onNodeWithTag("warning:word").assertDoesNotExist()
+        // Nothing changes until the button.
+        assertEquals("auto", Prefs.themeMode)
+        shows(Palettes[2])
+        compose.onNodeWithText("Применить").performClick()
+        compose.waitForIdle()
+        val c = CustomTheme(true, 0x000000, 0x1E1E1E, 0xF2B84B, 0xFFFFFF)
+        assertEquals("custom", Prefs.themeMode)
+        assertEquals(c, CustomTheme.stored)
+        assertEquals(5, Prefs.theme)
+        compose.onNodeWithText("Настройки").assertExists()
+        shows(c.palette)
+        night(true)
+        night(false)
+        shows(c.palette)
+        activity.recreate()
+        shows(c.palette)
+
+        // Opened again, it shows the colours applied.
+        tap("theme:Своя")
+        tap("swatch:accent:#5CC8A8")
+        back()
+        assertEquals(c, CustomTheme.stored)
+        tap("theme:Своя")
+        compose.onNodeWithTag("warning:word").assertDoesNotExist()
+        tap("swatch:word:#7D8594")
+        compose.onNodeWithTag("warning:word").assertExists()
+    }
+
+    @Test
+    fun theEditorKeepsItsColoursThroughANightSwitch() {
+        openSettings()
+        tap("theme:Своя")
+        compose.onNodeWithText("Тёмная").performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitForIdle()
+        tap("swatch:bg:#000000")
+        night(true)
+        compose.waitUntil(10_000) { runCatching { compose.onNodeWithText("Применить").assertExists() }.isSuccess }
+        compose.onNodeWithText("Применить").performClick()
+        compose.waitForIdle()
+        assertEquals(0x000000, CustomTheme.stored!!.bg)
+        assertTrue(CustomTheme.stored!!.dark)
+    }
+
+    // A file saved by a version before the modes, with Ноћ picked, replaces Своя.
+    @Test
+    fun anOldFileBringsItsPalette() {
+        Prefs.saveCustomTheme(false, listOf("#E9EEF6", "#FFFFFF", "#2F5DA8", "#1F3A5F"), 1)
+        shows(CustomTheme.stored!!.palette)
+        Backup.import("""{"app": "reci", "format": 1, "prefs": {"theme": 5}, "progress": {}}""")
+        shows(Palettes[5])
+        night(true)
+        shows(Palettes[5])
+    }
+}
