@@ -26,7 +26,7 @@ async function favourites(t) {
 }
 
 const q = (sel, key) => JSON.stringify(`${sel}[data-arg="${key}"]`);
-const title = page => page.eval("document.querySelector('.screen h1, .screen .title')?.textContent ?? document.body.innerText");
+const title = page => page.eval("document.querySelector('.screen .head h1').textContent");
 const pressed = (page, key) => page.eval(`document.querySelector(${q(".row-star", key)})?.getAttribute("aria-pressed") ?? null`);
 const hasRow = (page, key) => page.eval(`!!document.querySelector(${q(".row", key)})`);
 const fav = (page, key) => page.eval(`import('./js/repo.js').then(R => R.progress(R.word(${JSON.stringify(key)})).fav)`);
@@ -46,9 +46,11 @@ test("every row of the starred cards has a lit star of its own, big enough for a
         assert.equal(await pressed(page, key), "true");
         const s = await page.eval(`(() => { const el = document.querySelector(${q(".row-star", key)}); const r = el.getBoundingClientRect();
             return { w: r.width, h: r.height, label: el.getAttribute("aria-label"), on: el.classList.contains("on"),
+                word: el.closest(".fav-row").querySelector(".row-word").textContent,
                 inRow: !!el.closest(".row") }; })()`);
         assert.ok(s.w >= 48 && s.h >= 48, `star of ${key} is ${s.w}x${s.h}`);
-        assert.equal(s.label, "Избранное");
+        assert.equal(s.label, `Избранное: ${s.word}`, "a screen reader hears which word the star is of");
+        assert.ok(s.word.length > 0);
         assert.ok(s.on);
         assert.ok(!s.inRow, "the star is no part of the button that opens the word");
     }
@@ -137,13 +139,43 @@ test("Learn only these skips the word unstarred in the list", async t => {
 });
 
 test("the search of the list finds an unstarred row", async t => {
-    const { page, b } = await favourites(t);
+    const { page, a, b, c } = await favourites(t);
     await star(page, b);
     const plain = await page.eval(`import('./js/repo.js').then(R => R.word(${JSON.stringify(b)}).cyr.replace(/[\\u0300-\\u036f]/g, ""))`);
     await page.tap('[data-input="list"]');
     await page.type(plain);
     assert.ok(await hasRow(page, b));
     assert.equal(await pressed(page, b), "false");
+    assert.ok(!(await hasRow(page, a)), "the search leaves out the rows it does not match");
+    assert.ok(!(await hasRow(page, c)));
+});
+
+test("a word unstarred outside the list keeps its row, one starred there joins it", async t => {
+    const { page, b } = await favourites(t);
+    const d = await page.eval(`import('./js/repo.js').then(R => {
+        R.toggleFav(R.word(${JSON.stringify(b)}));
+        const d = R.words.find(w => w.pos !== "note" && w.pos !== "compare" && w.meanings.length);
+        R.toggleFav(d);
+        return d.key;
+    })`);
+    await countIs(page, 3);
+    assert.ok(await hasRow(page, b));
+    assert.equal(await pressed(page, b), "false");
+    assert.equal(await pressed(page, d), "true");
+});
+
+test("the keyboard stays on a star it toggles", async t => {
+    const { page, b } = await favourites(t);
+    const focused = () => page.eval("document.activeElement?.matches('.row-star') ? document.activeElement.dataset.arg : null");
+    await page.eval(`document.querySelector(${q(".row-star", b)}).focus()`);
+    await page.enter();
+    await countIs(page, 2);
+    assert.equal(await pressed(page, b), "false");
+    assert.equal(await focused(), b);
+    await page.enter();
+    await countIs(page, 3);
+    assert.equal(await pressed(page, b), "true");
+    assert.equal(await focused(), b);
 });
 
 test("starring in the list leaves the hint on the favourites to the card", async t => {
