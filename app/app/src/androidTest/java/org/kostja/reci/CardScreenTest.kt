@@ -41,6 +41,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.kostja.reci.data.Accents
 import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
 import org.kostja.reci.data.State
@@ -334,6 +335,32 @@ class CardScreenTest {
         compose.waitForIdle()
         val clip = clipboard.primaryClip?.getItemAt(0)?.text?.toString()
         assertTrue("copied «$clip» from «$meaning»", !clip.isNullOrBlank() && meaning.contains(clip.trim()))
+    }
+
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun aCopiedWordLeavesItsStressMarksBehind() {
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        val clipboard = ctx.getSystemService(android.content.ClipboardManager::class.java)
+        InstrumentationRegistry.getInstrumentation().runOnMainSync { clipboard.clearPrimaryClip() }
+        // A one-word card that shows a stress mark.
+        var tries = 0
+        while (Repo.current()!!.let { Repo.isArticle(it) || ' ' in it.acc || Prefs.marked(it.acc) == Accents.copied(it.acc) }) {
+            assertTrue("no such card", ++tries < 30)
+            compose.onNodeWithText("Дальше").performClick()
+            compose.waitForIdle()
+        }
+        val shown = Prefs.primary(Prefs.marked(Repo.current()!!.acc))
+        assertNotEquals(shown, Accents.copied(shown))
+        compose.onAllNodesWithText(shown, substring = true)[0].performTouchInput { longClick() }
+        compose.waitForIdle()
+        compose.onAllNodesWithText(shown, substring = true)[0].performKeyInput {
+            keyDown(Key.CtrlLeft)
+            pressKey(Key.C)
+            keyUp(Key.CtrlLeft)
+        }
+        compose.waitForIdle()
+        assertEquals(Accents.copied(shown), clipboard.primaryClip?.getItemAt(0)?.text?.toString()?.trim())
     }
 
     @Test
