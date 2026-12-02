@@ -1,7 +1,13 @@
 package org.kostja.reci
 
 import android.content.Intent
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
@@ -58,8 +64,6 @@ class FavouritesListTest {
         Repo.resetAll()
         waitIo()
         Repo.resetPosition()
-        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
-        activity = ActivityScenario.launch(Intent(ctx, MainActivity::class.java).putExtra(MainActivity.EXTRA_ROUTE, "favorites"))
         // From the end of the dictionary, far from the first card the card screen will pick.
         val picked = Repo.words.asReversed().filter { it.pos != "note" && it.pos != "compare" && it.meanings.isNotEmpty() }
             .distinctBy { Prefs.headword(it) }.take(3)
@@ -67,12 +71,16 @@ class FavouritesListTest {
         b = picked[1]
         c = picked[2]
         InstrumentationRegistry.getInstrumentation().runOnMainSync { picked.forEach(Repo::toggleFav) }
+        activity = ActivityScenario.launch(favourites())
         compose.waitForIdle()
         compose.onNodeWithText("Избранное · 3").assertIsDisplayed()
     }
 
     @After
     fun close() = activity.close()
+
+    private fun favourites() = Intent(InstrumentationRegistry.getInstrumentation().targetContext, MainActivity::class.java)
+        .putExtra(MainActivity.EXTRA_ROUTE, "favorites")
 
     private fun star(w: Word) = compose.onNodeWithTag("favStar:${w.key}")
 
@@ -91,6 +99,7 @@ class FavouritesListTest {
     fun everyRowHasAFilledStarOfItsOwnSizeForAFinger() {
         for (w in listOf(a, b, c)) {
             star(w).assertIsDisplayed().assertIsOn().assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
+                .assert(hasContentDescription("Избранное: ${Prefs.headword(w)}"))
         }
         compose.onNodeWithText("Учить только их").assertIsDisplayed()
     }
@@ -189,6 +198,8 @@ class FavouritesListTest {
         compose.waitForIdle()
         row(b).assertIsDisplayed()
         star(b).assertIsOff()
+        compose.onAllNodesWithText(Prefs.headword(a)).assertCountEquals(0)
+        compose.onAllNodesWithText(Prefs.headword(c)).assertCountEquals(0)
     }
 
     @Test
@@ -200,6 +211,50 @@ class FavouritesListTest {
         compose.onNodeWithText("Избранное · 2").assertIsDisplayed()
         row(b).assertIsDisplayed()
         star(b).assertIsOff()
+    }
+
+    @Test
+    fun aWordUnstarredOutsideTheListKeepsItsRowAndOneStarredThereJoins() {
+        val d = Repo.words.first { it.pos != "note" && it.pos != "compare" && it.meanings.isNotEmpty() }
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            Repo.toggleFav(b)
+            Repo.toggleFav(d)
+        }
+        compose.waitForIdle()
+        compose.onNodeWithText("Избранное · 3").assertIsDisplayed()
+        row(b).assertIsDisplayed()
+        star(b).assertIsOff()
+        star(d).assertIsOn()
+    }
+
+    // The lock card opens the starred cards over themselves when they are already on screen.
+    @Test
+    fun theLockCardOpeningTheListAgainStartsAfresh() {
+        star(b).performClick()
+        compose.waitForIdle()
+        InstrumentationRegistry.getInstrumentation().targetContext.startActivity(favourites().addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Избранное · 2").fetchSemanticsNodes().size == 1 &&
+            compose.onAllNodesWithTag("favStar:${b.key}").fetchSemanticsNodes().isEmpty() }
+        star(a).assertIsOn()
+        star(c).assertIsOn()
+        compose.onNodeWithContentDescription("Назад").performClick()
+        compose.waitForIdle()
+        compose.onAllNodesWithText("Избранное · 2").assertCountEquals(0)
+        compose.onNodeWithContentDescription("Избранное").assertIsDisplayed()
+    }
+
+    @Test
+    fun otherWordListsHaveNoStars() {
+        compose.onNodeWithContentDescription("Назад").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Настройки").performClick()
+        compose.onNodeWithText("Что учим").performClick()
+        compose.waitForIdle()
+        compose.onAllNodesWithContentDescription("Список слов")[0].performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("найти в списке").assertIsDisplayed()
+        compose.onAllNodes(SemanticsMatcher("a list star") { it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("favStar:") == true })
+            .assertCountEquals(0)
     }
 
     // The hint on where the starred cards are belongs to the card's star: the list does not spend it.
