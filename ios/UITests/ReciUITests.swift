@@ -329,22 +329,20 @@ final class ReciUITests: XCTestCase {
     }
 
     // The star on the level of the row; the rows do not move while the list is open.
-    private func rowStar(_ word: String) -> XCUIElement {
+    private func rowStar(_ word: String) throws -> XCUIElement {
         let r = row(word)
         XCTAssertTrue(r.waitForExistence(timeout: 5), "no row of \(word)")
-        let stars = app.buttons.matching(identifier: "rowStar")
-        let star = stars.allElementsBoundByIndex.first { abs($0.frame.midY - r.frame.midY) < r.frame.height / 2 }
-        XCTAssertNotNil(star, "no star at \(word)")
-        return star ?? stars.element(boundBy: stars.count)
+        let stars = app.buttons.matching(identifier: "rowStar").allElementsBoundByIndex
+        return try XCTUnwrap(stars.first { abs($0.frame.midY - r.frame.midY) < r.frame.height / 2 }, "no star at \(word)")
     }
 
-    func testEveryRowOfTheFavouritesHasAStarOfItsOwn() {
+    func testEveryRowOfTheFavouritesHasAStarOfItsOwn() throws {
         let words = starWords(3)
         openFavourites(3)
         for w in words {
-            let star = rowStar(w)
+            let star = try rowStar(w)
             XCTAssertTrue(star.isSelected, "the star of \(w) is not lit")
-            XCTAssertEqual(star.label, "Избранное")
+            XCTAssertEqual(star.label, "Избранное: \(w)", "VoiceOver names the word of the star")
             XCTAssertGreaterThanOrEqual(star.frame.width, 44)
             XCTAssertGreaterThanOrEqual(star.frame.height, 44)
             XCTAssertFalse(row(w).frame.intersects(star.frame), "the star is no part of the row's button")
@@ -352,16 +350,16 @@ final class ReciUITests: XCTestCase {
         XCTAssertTrue(app.buttons["learnFav"].exists)
     }
 
-    func testAnUnstarredRowStaysHollowStarsAgainAndLeavesOnTheNextOpening() {
+    func testAnUnstarredRowStaysHollowStarsAgainAndLeavesOnTheNextOpening() throws {
         let words = starWords(3)
         openFavourites(3)
-        let star = rowStar(words[1])
+        let star = try rowStar(words[1])
         star.tap()
         XCTAssertTrue(app.staticTexts["Избранное · 2"].waitForExistence(timeout: 5))
         XCTAssertTrue(row(words[1]).exists)
         XCTAssertFalse(star.isSelected)
-        XCTAssertTrue(rowStar(words[0]).isSelected)
-        XCTAssertTrue(rowStar(words[2]).isSelected)
+        XCTAssertTrue(try rowStar(words[0]).isSelected)
+        XCTAssertTrue(try rowStar(words[2]).isSelected)
 
         star.tap()
         XCTAssertTrue(app.staticTexts["Избранное · 3"].waitForExistence(timeout: 5))
@@ -376,10 +374,10 @@ final class ReciUITests: XCTestCase {
         XCTAssertTrue(row(words[2]).exists)
     }
 
-    func testARowTapStillOpensTheWordAndTheWayBackKeepsTheHollowStar() {
+    func testARowTapStillOpensTheWordAndTheWayBackKeepsTheHollowStar() throws {
         let words = starWords(2)
         openFavourites(2)
-        rowStar(words[1]).tap()
+        try rowStar(words[1]).tap()
         XCTAssertTrue(app.staticTexts["Избранное · 1"].waitForExistence(timeout: 5))
         row(words[0]).tap()
         XCTAssertTrue(app.staticTexts["headword"].waitForExistence(timeout: 5))
@@ -387,32 +385,64 @@ final class ReciUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["Избранное · 1"].exists)
         app.buttons["back"].tap()
         XCTAssertTrue(app.staticTexts["Избранное · 1"].waitForExistence(timeout: 5))
-        XCTAssertFalse(rowStar(words[1]).isSelected)
+        XCTAssertFalse(try rowStar(words[1]).isSelected)
 
         row(words[1]).tap()
         XCTAssertTrue(app.staticTexts["headword"].waitForExistence(timeout: 5))
         XCTAssertEqual(headword, words[1])
+        // As on Android and the web: a hold on a star here would stack a second list of starred cards.
+        XCTAssertFalse(app.descendants(matching: .any)["favStar"].exists, "a star on the word screen")
     }
 
-    func testWithEveryStarOffTheRowsStayAndThereIsNothingToLearn() {
+    func testTheSearchOfTheFavouritesFindsAnUnstarredRow() throws {
+        let words = starWords(3)
+        // The longest word, the least likely to be a part of another.
+        let word = try XCTUnwrap(words.max { $0.count < $1.count })
+        openFavourites(3)
+        try rowStar(word).tap()
+        XCTAssertTrue(app.staticTexts["Избранное · 2"].waitForExistence(timeout: 5))
+        let plain = String(String.UnicodeScalarView(word.decomposedStringWithCanonicalMapping.unicodeScalars
+            .filter { !(0x300...0x36F).contains($0.value) }))
+        let field = app.textFields["найти в списке"]
+        field.tap()
+        field.typeText(plain)
+        XCTAssertFalse(try rowStar(word).isSelected)
+        for other in words where other != word {
+            expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: row(other))
+        }
+        waitForExpectations(timeout: 5)
+    }
+
+    func testOtherWordListsHaveNoStars() {
+        _ = starWords(1)
+        openSettings()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Что учим'")).firstMatch.tap()
+        let list = app.buttons["Список слов"].firstMatch
+        XCTAssertTrue(list.waitForExistence(timeout: 5))
+        list.tap()
+        XCTAssertTrue(app.textFields["найти в списке"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.buttons.matching(identifier: "rowStar").count, 0)
+    }
+
+    func testWithEveryStarOffTheRowsStayAndThereIsNothingToLearn() throws {
         let words = starWords(2)
         openFavourites(2)
-        for w in words { rowStar(w).tap() }
+        for w in words { try rowStar(w).tap() }
         XCTAssertTrue(app.staticTexts["Избранное · 0"].waitForExistence(timeout: 5))
         for w in words {
             XCTAssertTrue(row(w).exists)
-            XCTAssertFalse(rowStar(w).isSelected)
+            XCTAssertFalse(try rowStar(w).isSelected)
         }
         XCTAssertFalse(app.buttons["learnFav"].exists)
-        rowStar(words[0]).tap()
+        try rowStar(words[0]).tap()
         XCTAssertTrue(app.staticTexts["Избранное · 1"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["learnFav"].exists)
     }
 
-    func testLearnOnlyTheseSkipsTheWordUnstarredInTheList() {
+    func testLearnOnlyTheseSkipsTheWordUnstarredInTheList() throws {
         let words = starWords(3)
         openFavourites(3)
-        rowStar(words[1]).tap()
+        try rowStar(words[1]).tap()
         XCTAssertTrue(app.staticTexts["Избранное · 2"].waitForExistence(timeout: 5))
         app.buttons["learnFav"].tap()
         var seen = Set<String>()
