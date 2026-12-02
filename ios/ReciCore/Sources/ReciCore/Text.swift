@@ -55,15 +55,22 @@ public enum Translit {
         return out.precomposedStringWithCanonicalMapping
     }
 
+    private static let vowels = "аеиоурАЕИОУРяюыэёЯЮЫЭЁ"
+
     // Drops the marks of Cyrillic vowels and Serbian р only: the acute of ć or of Montenegrin с́ is part of the letter.
-    public static func strip(_ text: String) -> String {
+    public static func strip(_ text: String) -> String { strip(text, vowels) }
+
+    // Text copied from a card, in either script: pasted elsewhere the marks only get in the way.
+    public static func copied(_ text: String) -> String { strip(text, vowels + "aeiourAEIOUR") }
+
+    private static func strip(_ text: String, _ vowels: String) -> String {
         let s = text.decomposedStringWithCanonicalMapping.unicodeScalars
         var out = String.UnicodeScalarView()
         var vowel = false
         for sc in s {
             let mark = stress.contains(String(sc)) || sc == "\u{304}"
             if !mark || !vowel { out.append(sc) }
-            if sc.properties.generalCategory != .nonspacingMark { vowel = "аеиоурАЕИОУРяюыэёЯЮЫЭЁ".unicodeScalars.contains(sc) }
+            if sc.properties.generalCategory != .nonspacingMark { vowel = vowels.unicodeScalars.contains(sc) }
         }
         return out.count == s.count ? text : String(out).precomposedStringWithCanonicalMapping
     }

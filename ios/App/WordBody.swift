@@ -297,7 +297,7 @@ extension View {
     // A button's text cannot be selected: a long press offers to copy it, and a tap keeps its action.
     func copyable(_ text: String) -> some View {
         contextMenu {
-            Button { UIPasteboard.general.string = text } label: { Label(t("Скопировать"), systemImage: "doc.on.doc") }
+            Button { UIPasteboard.general.string = Translit.copied(text) } label: { Label(t("Скопировать"), systemImage: "doc.on.doc") }
                 .accessibilityIdentifier("copy")
         }
     }

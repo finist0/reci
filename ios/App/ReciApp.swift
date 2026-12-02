@@ -1,5 +1,6 @@
 import ReciCore
 import SwiftUI
+import UIKit
 
 @main
 struct ReciApp: App {
@@ -10,16 +11,25 @@ struct ReciApp: App {
 
     var body: some Scene {
         WindowGroup {
-            if let i = CommandLine.arguments.firstIndex(of: "-uitest-lockpreview"), i + 1 < CommandLine.arguments.count {
-                LockPreview(wallpaper: CommandLine.arguments[i + 1] == "wallpaper")
-                    .environmentObject(model)
-                    .onAppear { model.syncShowing() }
-            } else if model.intro == .pair {
-                PairScreen()
-                    .environmentObject(model)
-                    .preferredColorScheme(model.palette.dark ? .dark : .light)
-            } else {
-                main
+            Group {
+                if let i = CommandLine.arguments.firstIndex(of: "-uitest-lockpreview"), i + 1 < CommandLine.arguments.count {
+                    LockPreview(wallpaper: CommandLine.arguments[i + 1] == "wallpaper")
+                        .environmentObject(model)
+                        .onAppear { model.syncShowing() }
+                } else if model.intro == .pair {
+                    PairScreen()
+                        .environmentObject(model)
+                        .preferredColorScheme(model.palette.dark ? .dark : .light)
+                } else {
+                    main
+                }
+            }
+            // Text copied from the app leaves its stress marks behind: pasted elsewhere they only get
+            // in the way. The system copies a selected text itself, so its copy is rewritten after.
+            .onReceive(NotificationCenter.default.publisher(for: UIPasteboard.changedNotification)) { _ in
+                if let text = UIPasteboard.general.string, Translit.copied(text) != text {
+                    UIPasteboard.general.string = Translit.copied(text)
+                }
             }
         }
         .environment(\.locale, model.locale)
