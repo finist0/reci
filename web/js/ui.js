@@ -768,14 +768,15 @@ function listResults(e) {
     const shown = !q ? all : all.filter(w => norm(w.cyr).includes(q) || D.toLatin(norm(w.cyr)).includes(q) ||
         w.meanings.some(m => norm(m).includes(q) || D.toLatin(norm(m)).includes(q)));
     return shown.map(w => {
+        const title = w.pos === "compare" ? (native(w.meanings[0] ?? "") || primary(w.cyr)) : headword(w);
         const row = `
         <button class="row" ${act("detail", w.key)}>
-            <span class="row-top"><span class="row-word">${esc(w.pos === "compare" ? (native(w.meanings[0] ?? "") || primary(w.cyr)) : headword(w))}</span>${dot(R.progress(w).state)}</span>
+            <span class="row-top"><span class="row-word">${esc(title)}</span>${dot(R.progress(w).state)}</span>
             ${w.pos !== "note" && w.pos !== "compare" ? `<span class="row-sub">${esc(native(w.meanings.join(" · ")))}</span>` : ""}
         </button>`;
         if (e.arg !== "M:fav") return row;
         const fav = R.progress(w).fav;
-        return `<div class="fav-row">${row}<button class="row-star ${fav ? "on" : ""}" ${act("rowfav", w.key)} aria-pressed="${fav}" aria-label="${t("Избранное")}">${icon(fav ? "star" : "star_border")}</button></div>`;
+        return `<div class="fav-row">${row}<button class="row-star ${fav ? "on" : ""}" ${act("rowfav", w.key)} aria-pressed="${fav}" aria-label="${esc(t("Избранное: %s", title))}">${icon(fav ? "star" : "star_border")}</button></div>`;
     }).join("");
 }
 
