@@ -4,6 +4,7 @@ import android.content.Intent
 import android.content.Context
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasContentDescription
@@ -516,9 +517,18 @@ class CardScreenTest {
     @Test
     fun scrollingTheCardKeepsTheSelectionAndItsToolbar() {
         clearClipboard()
+        val card = compose.onNode(hasScrollAction() and hasAnyDescendant(hasContentDescription("Сообщить об ошибке")))
+        val scroll = { card.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange] }
+        // A card longer than the screen, or the swipe has nothing to scroll.
+        var tries = 0
+        while (scroll().maxValue() <= 0f) {
+            assertTrue("no long card", ++tries < 30)
+            compose.onNodeWithText("Дальше").performClick()
+            compose.waitForIdle()
+        }
         selectWithToolbar(meaning())
-        compose.onNode(hasScrollAction() and hasAnyDescendant(hasContentDescription("Сообщить об ошибке")))
-            .performTouchInput { swipeUp(startY = bottom * 0.8f, endY = bottom * 0.5f) }
+        card.performTouchInput { swipeUp(startY = bottom * 0.8f, endY = bottom * 0.5f) }
+        assertTrue("the card did not scroll", scroll().value() > 0f)
         toolbar.await(true, "the toolbar went with the scroll")
         val copied = copyWithKeys(meaning())
         assertTrue("copied «$copied»", !copied.isNullOrBlank() && Prefs.native(Repo.current()!!.meanings.first()).contains(copied.trim()))

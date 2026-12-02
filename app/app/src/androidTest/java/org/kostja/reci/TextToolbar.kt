@@ -68,14 +68,18 @@ class TextToolbar(private val activity: ActivityScenario<out Activity>) {
         }
     }
 
-    fun awaitClosedWhole(why: String) {
+    // Runs [action] and waits for the toolbar to close; it must close with Copy still in its
+    // menu. Only the toolbars closed after the action count.
+    fun closesWhole(why: String, action: () -> Unit) {
+        val before = closedMenus.size
+        action()
         await(false, why)
         val end = SystemClock.uptimeMillis() + 5_000
-        while (closedMenus.isEmpty()) {
+        while (closedMenus.size == before) {
             assertTrue("the toolbar did not finish", SystemClock.uptimeMillis() < end)
             SystemClock.sleep(50)
         }
-        assertTrue("the toolbar closed showing ${closedMenus.last()}", copy in closedMenus.last())
+        for (menu in closedMenus.drop(before)) assertTrue("the toolbar closed showing $menu", copy in menu)
     }
 
     // The embedded toolbar takes no accessibility click: a real tap goes on the item.

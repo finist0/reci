@@ -59,8 +59,7 @@ class CardToolbarTest {
     @Test
     fun copyClosesTheToolbarAsItWas() {
         selectMeaning()
-        toolbar.tap(toolbar.copy)
-        toolbar.awaitClosedWhole("the toolbar stayed after Copy")
+        toolbar.closesWhole("the toolbar stayed after Copy") { toolbar.tap(toolbar.copy) }
     }
 
     @Test
@@ -72,15 +71,13 @@ class CardToolbarTest {
         val screen = InstrumentationRegistry.getInstrumentation().targetContext.resources.displayMetrics.heightPixels
         repeat(3) { toolbar.input("swipe ${label.centerX()} ${label.bottom + screen * 2 / 5} ${label.centerX()} ${label.bottom} 500") }
         val flag = toolbar.bounds("Сообщить об ошибке")
-        toolbar.input("tap ${label.left} ${flag.centerY()}")
-        toolbar.awaitClosedWhole("the toolbar stayed")
+        toolbar.closesWhole("the toolbar stayed") { toolbar.input("tap ${label.left} ${flag.centerY()}") }
     }
 
     @Test
     fun aTapAboveTheSelectionClosesTheToolbarAsItWas() {
         selectMeaning()
         val label = toolbar.bounds("Новое слово")
-        toolbar.input("tap ${label.centerX()} ${label.centerY()}")
-        toolbar.awaitClosedWhole("the toolbar stayed")
+        toolbar.closesWhole("the toolbar stayed") { toolbar.input("tap ${label.centerX()} ${label.centerY()}") }
     }
 }
