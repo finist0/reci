@@ -1244,7 +1244,11 @@ const actions = {
         go("list", "M:fav");
     },
     // No hint here: it tells where this very list is.
-    rowfav: arg => R.toggleFav(R.word(arg)),
+    rowfav: arg => {
+        // A word starred since the list opened keeps its row too.
+        top().opened?.add(arg);
+        R.toggleFav(R.word(arg));
+    },
     // The starred cards are a list of one's own: it is learnt on its own straight from the list.
     learnfav: () => {
         R.setCategories(["M:fav"], prefs.order);
