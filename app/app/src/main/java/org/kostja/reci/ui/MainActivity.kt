@@ -12,6 +12,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import org.kostja.reci.R
@@ -104,6 +106,10 @@ sealed interface Screen {
 class MainActivity : ComponentActivity() {
     private val stack = mutableStateListOf<Screen>(Screen.Card)
 
+    // Counts the times the lock card opened the starred cards over themselves: each time the
+    // list starts afresh, without the rows unstarred the time before.
+    private val favouritesReopened = mutableIntStateOf(0)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         uprightOnPhonesOnly()
@@ -119,6 +125,7 @@ class MainActivity : ComponentActivity() {
         } else {
             stack.clear()
             stack.addAll(savedInstanceState.getStringArrayList(STACK)!!.map { Screen.fromSaved(it)!! })
+            favouritesReopened.intValue = savedInstanceState.getInt(REOPENED)
         }
         setContent {
             Prefs.version.intValue
@@ -170,10 +177,12 @@ class MainActivity : ComponentActivity() {
                     }
                     Screen.Categories -> CategoriesScreen(openList = { go(Screen.Words(it)) }, back = back)
                     // The starred cards are a list of one's own: it is learnt on its own straight from the list.
-                    is Screen.Words -> WordListScreen(
-                        s.category, open = { go(Screen.Detail(it)) }, back = back,
-                        learn = if (s.category == "M:fav") ({ Repo.setCategories(setOf("M:fav")); home() }) else null,
-                    )
+                    is Screen.Words -> key(if (s.category == "M:fav") favouritesReopened.intValue else 0) {
+                        WordListScreen(
+                            s.category, open = { go(Screen.Detail(it)) }, back = back,
+                            learn = if (s.category == "M:fav") ({ Repo.setCategories(setOf("M:fav")); home() }) else null,
+                        )
+                    }
                     Screen.Search -> SearchScreen(open = { go(Screen.Detail(it)) }, back = back)
                     is Screen.Settings -> SettingsScreen(
                         lockGuide = s.lockGuide,
@@ -220,6 +229,7 @@ class MainActivity : ComponentActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putStringArrayList(STACK, ArrayList(stack.map { it.route }))
+        outState.putInt(REOPENED, favouritesReopened.intValue)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -234,10 +244,12 @@ class MainActivity : ComponentActivity() {
         val s = Screen.fromRoute(intent.getStringExtra(EXTRA_ROUTE)) ?: return
         // The same word reported again from the lock card needs its form up again.
         if (stack.last() != s || (s is Screen.Detail && s.report)) stack.add(s)
+        else if (s == Screen.Words("M:fav")) favouritesReopened.intValue++
     }
 
     companion object {
         const val EXTRA_ROUTE = "route"
         private const val STACK = "stack"
+        private const val REOPENED = "favouritesReopened"
     }
 }
