@@ -65,9 +65,9 @@ val Palettes = listOf(
     Palette("Липа", Color(0xFFEEF2E6), Color(0xFFFFFFFB), Color(0xFF4F7F34), Color(0xFF263D1A), Color(0xFFDCE9CF), false, Color(0xFF446D2D)),
     Palette("Шљива", Color(0xFFF3EDF2), Color(0xFFFFFCFE), Color(0xFF8A3D6E), Color(0xFF3E1834), Color(0xFFEFDCE9), false),
     Palette("Сунцокрет", Color(0xFFFAF4E3), Color(0xFFFFFDF6), Color(0xFFB87A00), Color(0xFF4A3400), Color(0xFFF6E6B8), false, Color(0xFF8A5C00)),
-    Palette("Ноћ", Color(0xFF14161B), Color(0xFF1D2027), Color(0xFFE59A55), Color(0xFFF3E7D9), Color(0xFF3A2C20), true),
-    Palette("Мастило", Color(0xFF0E1626), Color(0xFF172238), Color(0xFF6CB4D4), Color(0xFFE2EEF7), Color(0xFF1E3A4D), true),
-    Palette("Шума", Color(0xFF111612), Color(0xFF1A211B), Color(0xFF8DC26F), Color(0xFFE6F0E0), Color(0xFF26382A), true),
+    Palette("Ноћ", Color(0xFF14161B), Color(0xFF1D2027), Color(0xFFD48F4E), Color(0xFFF3E7D9), Color(0xFF3A2C20), true),
+    Palette("Мастило", Color(0xFF0E1626), Color(0xFF172238), Color(0xFF66AAC9), Color(0xFFE2EEF7), Color(0xFF1E3A4D), true),
+    Palette("Шума", Color(0xFF111612), Color(0xFF1A211B), Color(0xFF7EAF63), Color(0xFFE6F0E0), Color(0xFF26382A), true),
 )
 
 val Serif = FontFamily(
