@@ -186,9 +186,7 @@ struct Star: View {
     @EnvironmentObject var router: Router
     let w: Word
     var body: some View {
-        let fav = model.repo.progress(w).fav
-        Image(systemName: fav ? "star.fill" : "star").font(.ui(20))
-            .foregroundStyle(fav ? markUnsure : model.palette.faint).frame(width: 40, height: 40)
+        StarIcon(fav: model.repo.progress(w).fav).frame(width: 40, height: 40)
             .contentShape(Rectangle())
             .gesture(
                 LongPressGesture(minimumDuration: 0.5).onEnded { _ in router.go(.list("M:fav")) }
@@ -200,6 +198,16 @@ struct Star: View {
             .accessibilityAction { model.toggleFav(w) }
             .accessibilityAction(named: t("Список избранного")) { router.go(.list("M:fav")) }
             .accessibilityIdentifier("favStar")
+    }
+}
+
+// The star of a card and of a row in the list of starred cards.
+struct StarIcon: View {
+    @EnvironmentObject var model: AppModel
+    let fav: Bool
+    var body: some View {
+        Image(systemName: fav ? "star.fill" : "star").font(.ui(20))
+            .foregroundStyle(fav ? markUnsure : model.palette.faint)
     }
 }
 

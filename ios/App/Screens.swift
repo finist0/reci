@@ -255,10 +255,15 @@ struct ListScreen: View {
     @EnvironmentObject var router: Router
     let id: String
     @State private var q = ""
+    // A word unstarred here keeps its row until the list is opened again, so a slip of the finger
+    // is undone in place.
+    @State private var unstarred: Set<String> = []
 
     var body: some View {
         let p = model.palette
-        let all = model.repo.words.filter { model.repo.inCategory($0, id) }
+        let favs = id == "M:fav"
+        let all = model.repo.words.filter { model.repo.inCategory($0, id) || unstarred.contains($0.key) }
+        let count = favs ? all.filter { model.repo.progress($0).fav }.count : all.count
         let query = q.trimmingCharacters(in: .whitespaces).lowercased()
         let shown = query.isEmpty ? all : all.filter { w in
             let cyr = Translit.plain(w.cyr).lowercased()
@@ -266,29 +271,28 @@ struct ListScreen: View {
                 || w.meanings.contains { Translit.plain($0).lowercased().contains(query) }
         }
         VStack(spacing: 0) {
-            Header(title: "\(Labels.category(id)) · \(all.count)")
+            Header(title: "\(Labels.category(id)) · \(count)")
             TextField(t("найти в списке"), text: $q).textInputAutocapitalization(.never).autocorrectionDisabled()
                 .padding(12).background(RoundedRectangle(cornerRadius: 14).fill(p.card)).padding(.horizontal, 14)
             List(shown, id: \.key) { w in
-                Button { router.go(.detail(w.key)) } label: {
-                    HStack(spacing: 10) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(w.pos == "compare" ? (w.meanings.first.map { model.prefs.native($0) } ?? w.cyr) : model.prefs.headword(w))
-                                .font(.serif(18, .semibold)).foregroundStyle(p.word)
-                            if !w.isArticle {
-                                Text(model.prefs.native(w.meanings.joined(separator: " · "))).font(.ui(14)).foregroundStyle(p.secondary)
-                            }
+                Group {
+                    if favs {
+                        // A tap in a row of a List fires every button of the row unless each one
+                        // keeps to its own frame.
+                        HStack(spacing: 4) {
+                            Button { router.go(.detail(w.key)) } label: { row(w).contentShape(Rectangle()) }
+                                .buttonStyle(.borderless)
+                            RowStar(w: w) { unstarred.insert(w.key) }
                         }
-                        .multilineTextAlignment(.leading)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        StateMark(state: model.repo.progress(w).state)
+                    } else {
+                        Button { router.go(.detail(w.key)) } label: { row(w) }
                     }
                 }
                 .listRowBackground(p.card)
             }
             .scrollContentBackground(.hidden)
             // The starred cards are a list of one's own: it is learnt on its own straight from the list.
-            if id == "M:fav" && !all.isEmpty {
+            if favs && count > 0 {
                 Button {
                     model.repo.setCategories(["M:fav"], order: model.prefs.order)
                     model.syncShowing()
@@ -305,6 +309,44 @@ struct ListScreen: View {
             }
         }
         .background(p.bg.ignoresSafeArea())
+    }
+
+    private func row(_ w: Word) -> some View {
+        let p = model.palette
+        return HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(w.pos == "compare" ? (w.meanings.first.map { model.prefs.native($0) } ?? w.cyr) : model.prefs.headword(w))
+                    .font(.serif(18, .semibold)).foregroundStyle(p.word)
+                if !w.isArticle {
+                    Text(model.prefs.native(w.meanings.joined(separator: " · "))).font(.ui(14)).foregroundStyle(p.secondary)
+                }
+            }
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            StateMark(state: model.repo.progress(w).state)
+        }
+    }
+}
+
+// The star of a row in the list of starred cards. Unlike the card's star it shows no hint on
+// where the starred cards are: they are on screen.
+struct RowStar: View {
+    @EnvironmentObject var model: AppModel
+    let w: Word
+    let onTap: () -> Void
+    var body: some View {
+        let fav = model.repo.progress(w).fav
+        Button {
+            onTap()
+            model.repo.toggleFav(w)
+            model.changed()
+        } label: {
+            StarIcon(fav: fav).frame(width: 44, height: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless)
+        .accessibilityLabel(t("Избранное"))
+        .accessibilityAddTraits(fav ? .isSelected : [])
+        .accessibilityIdentifier("rowStar")
     }
 }
 
