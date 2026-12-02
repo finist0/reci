@@ -1,4 +1,4 @@
-// The palettes of the three apps (ui/Theme.kt, web/js/ui.js, ios/App/Theme.swift) are one, and
+// The palettes of the three apps (ui/Theme.kt, web/js/theme.js, ios/App/Theme.swift) are one, and
 // every word that is a link reads at 4.5:1 at least, a speaker icon at 3:1, on every background.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -12,7 +12,7 @@ const read = path => readFileSync(resolve(ROOT, path), "utf-8");
 const hex = s => s.slice(-6).toUpperCase();
 const android = [...read("app/app/src/main/java/org/kostja/reci/ui/Theme.kt").matchAll(/Palette\("(\S+)", (.*?)\),?\n/g)]
     .map(([, name, rest]) => [name, ...[...rest.matchAll(/0xFF([0-9A-Fa-f]{6})/g)].map(m => hex(m[1])), /true/.test(rest)]);
-const web = [...read("web/js/ui.js").split("const palettes = [")[1].split("];")[0].matchAll(/\["(\S+)", (".*?)\],\n/g)]
+const web = [...read("web/js/theme.js").split("const palettes = [")[1].split("];")[0].matchAll(/\["(\S+)", (".*?)\],\n/g)]
     .map(([, name, rest]) => [name, ...[...rest.matchAll(/"#([0-9A-Fa-f]{6})"/g)].map(m => hex(m[1])), /true/.test(rest)]);
 const ios = [...read("ios/App/Theme.swift").matchAll(/Palette\("(\S+)", (.*?)\),?\n/g)]
     .map(([, name, rest]) => [name, ...[...rest.matchAll(/0x([0-9A-Fa-f]{6})/g)].map(m => hex(m[1])), /true/.test(rest)]);

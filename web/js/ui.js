@@ -9,44 +9,20 @@ import { prefs, setPref, setPrefs, onChange, exportData, importData, hasProgress
 import { speak, voiceName, onVoices, canSpeak } from "./speech.js";
 import * as T from "./telemetry.js";
 import * as W from "./whatsnew.js";
+import * as Th from "./theme.js";
 
 const esc = D.esc;
 
-// name, bg, card, accent, word, highlight, dark, link: the palettes of ui/Theme.kt.
-const palettes = [
-    ["Кајмак", "#F5EFE6", "#FFFCF7", "#C2502D", "#2B2D42", "#F6DDD2", false, "#A54426"],
-    ["Дунав", "#EAF1F2", "#FFFFFF", "#1F7A8C", "#103B52", "#D3E9EE", false, "#1B6B7B"],
-    ["Липа", "#EEF2E6", "#FFFFFB", "#4F7F34", "#263D1A", "#DCE9CF", false, "#446D2D"],
-    ["Шљива", "#F3EDF2", "#FFFCFE", "#8A3D6E", "#3E1834", "#EFDCE9", false],
-    ["Сунцокрет", "#FAF4E3", "#FFFDF6", "#B87A00", "#4A3400", "#F6E6B8", false, "#8A5C00"],
-    ["Ноћ", "#14161B", "#1D2027", "#E59A55", "#F3E7D9", "#3A2C20", true],
-    ["Мастило", "#0E1626", "#172238", "#6CB4D4", "#E2EEF7", "#1E3A4D", true],
-    ["Шума", "#111612", "#1A211B", "#8DC26F", "#E6F0E0", "#26382A", true],
-];
-
-// The Know mark is always green: the accent where it is green itself, the Lipa green elsewhere.
-function known(accent, dark) {
-    const [r, g, b] = [1, 3, 5].map(i => parseInt(accent.slice(i, i + 2), 16));
-    if (g > r && g > b) return accent;
-    return dark ? "#5B9440" : "#4F7F34";
-}
+// The system's light or dark, which Авто follows as it changes.
+const systemDark = matchMedia("(prefers-color-scheme: dark)");
 
 function applyTheme() {
-    const [, bg, card, accent, wordColor, hl, dark, link = accent] = palettes[prefs.theme] ?? palettes[2];
-    const vars = {
-        bg, card, accent, word: wordColor, hl, link, known: known(accent, dark),
-        text: dark ? "#F1EFEC" : "#1E1F24",
-        secondary: dark ? "#A3A7AF" : "#6E6A64",
-        faint: dark ? "#6F737B" : "#A8A29A",
-        divider: dark ? "#2B2E35" : "#EAE3D8",
-        panel: dark ? "#262A32" : "#F3EDE3",
-        title: dark ? "#E5574A" : "#B8322A",
-        "word-size": prefs.wordSize + "px",
-    };
+    const p = Th.currentPalette(prefs, systemDark.matches);
+    const vars = { ...Th.colors(p), "word-size": prefs.wordSize + "px" };
     const s = document.documentElement.style;
     for (const [k, v] of Object.entries(vars)) s.setProperty("--" + k, v);
-    s.colorScheme = dark ? "dark" : "light";
-    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", bg);
+    s.colorScheme = p[6] ? "dark" : "light";
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", p[1]);
 }
 
 const ICONS = {
@@ -919,10 +895,19 @@ function settingsScreen(e) {
     const sizes = [10, 15, 20, 30];
     const voice = voiceName();
     const serbian = Decks.current().target === "sr";
-    const themes = palettes.map(([name, bg, , accent], i) => `
-        <button class="theme ${prefs.theme === i ? "on" : ""}" ${act("theme", i)}>
+    // Авто first, showing its two palettes side by side, the palettes, then Своя, which opens its
+    // editor.
+    const mode = Th.themeMode(prefs), custom = Th.storedCustom(prefs);
+    const themeButton = (name, on, bg, accent, a, arg = "") => `
+        <button class="theme ${on ? "on" : ""}" ${act(a, arg)} data-theme="${esc(name)}">
             <span class="swatch" style="background:${bg}"><span style="background:${accent}"></span></span><span>${esc(name)}</span>
-        </button>`).join("");
+        </button>`;
+    const halves = i => `linear-gradient(90deg, ${Th.palettes[2][i]} 50%, ${Th.palettes[7][i]} 50%)`;
+    const own = custom ? Th.customPalette(custom) : Th.currentPalette(prefs, systemDark.matches);
+    const themes = themeButton(t("Авто"), mode === "auto", halves(1), halves(3), "autotheme") +
+        Th.palettes.map(([name, bg, , accent], i) =>
+            themeButton(name, mode !== "auto" && (mode !== "custom" || !custom) && prefs.theme === i, bg, accent, "theme", i)).join("") +
+        themeButton(t("Своя"), mode === "custom" && custom !== null, own[1], own[3], "customtheme");
 
     const install = standalone() ? "" : groupTitle(t("Как приложение")) + panel(`<div class="note">
         <b>iPhone:</b> ${t("откройте эту страницу в Safari, нажмите «Поделиться» и «На экран „Домой“».")}<br>
@@ -1048,11 +1033,43 @@ function pairScreen(e) {
     </div>`;
 }
 
+// Своя тема: the base and four colours from its swatches, seen at once on a sample card, and
+// applied only by the button, so that trying colours leaves the app as it was.
+function themeScreen(e) {
+    e.custom ??= Th.storedCustom(prefs) ?? Th.customOf(Th.currentPalette(prefs, systemDark.matches));
+    const c = e.custom, sw = Th.swatches[c.dark ? "dark" : "light"];
+    const v = Th.colors(Th.customPalette(c));
+    const row = (title, role, colors, value) => `
+        <div class="choice"><div class="setting-title">${esc(title)}</div>
+            <div class="swatches">${colors.map(h =>
+                `<button class="pick ${h === value ? "on" : ""}" style="background:${h}" ${act("swatch", role + ":" + h)} aria-label="${h}"></button>`).join("")}</div>
+        </div>`;
+    const warnings = Th.warnings(c).map(w => `<div class="warning" data-warning="${w}">${
+        w === "word" ? t("Слово плохо читается на карточке") : t("Акцент плохо виден на карточке")}</div>`).join("");
+    return `<div class="screen-col">${header(t("Своя тема"))}
+        <div class="scroll" data-scroll="theme">
+            <div class="preview" style="background:${v.bg}">
+                <div class="preview-card" style="background:${v.card}">
+                    <div class="preview-word" style="color:${v.word}">${esc(Decks.sample())}</div>
+                    <div style="color:${v.text}">${t("Так будет выглядеть карточка.")}</div>
+                    <span class="preview-link" style="background:${v.hl};color:${v.link}">${t("Ссылка на другое слово")} ›</span>
+                </div>
+                <span class="preview-button" style="background:${v.accent}">${t("Дальше")}</span>
+            </div>
+            ${warnings}
+            ${panel([choice(t("Основа"), [t("Светлая"), t("Тёмная")], c.dark ? 1 : 0, "themebase"),
+                row(t("Фон"), "bg", sw.surface, c.bg), row(t("Карточка"), "card", sw.surface, c.card),
+                row(t("Акцент"), "accent", sw.accent, c.accent), row(t("Слово"), "word", sw.word, c.word)].join(line))}
+        </div>
+        <button class="primary wide" ${act("applytheme")}>${t("Применить")}</button>
+    </div>`;
+}
+
 const screens = {
     pair: pairScreen,
     schools: schoolsScreen,
     card: cardScreen, categories: categoriesScreen, search: searchScreen, detail: detailScreen, list: listScreen,
-    grammar: grammarScreen, topic: topicScreen, settings: settingsScreen,
+    grammar: grammarScreen, topic: topicScreen, settings: settingsScreen, theme: themeScreen,
 };
 
 // --- Rendering ---
@@ -1119,6 +1136,7 @@ function schedule() {
 }
 
 onVoices(() => top().name === "settings" && schedule());
+systemDark.addEventListener("change", schedule);
 
 // The clock on the card ticks once a minute while the page is visible.
 setInterval(() => {
@@ -1271,7 +1289,24 @@ const actions = {
     activesize: arg => setPref("activeSize", [10, 15, 20, 30][Number(arg)]),
     usemarks: () => setPref("useMarks", !prefs.useMarks),
     reviewknown: () => setPref("reviewKnown", !prefs.reviewKnown),
-    theme: arg => setPref("theme", Number(arg)),
+    theme: arg => setPrefs({ theme: Number(arg), themeMode: "palette" }),
+    autotheme: () => setPrefs({ theme: 2, themeMode: "auto" }),
+    customtheme: () => go("theme"),
+    themebase: arg => {
+        const e = top(), dark = arg === "1";
+        if (dark !== e.custom.dark) e.custom = Th.customOf(Th.palettes[dark ? 7 : 2]);
+        schedule();
+    },
+    swatch: arg => {
+        const [role, color] = arg.split(":");
+        top().custom = { ...top().custom, [role]: color };
+        schedule();
+    },
+    applytheme: () => {
+        const c = top().custom;
+        setPrefs({ themeMode: "custom", theme: Th.nearest(c), customDark: c.dark, customBg: c.bg, customCard: c.card, customAccent: c.accent, customWord: c.word });
+        back();
+    },
     alphabet: arg => setPref("latinFirst", arg === "1"),
     bothscripts: () => setPref("showBothScripts", !prefs.showBothScripts),
     accents: arg => setPref("accentMode", Number(arg)),

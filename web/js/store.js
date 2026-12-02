@@ -22,7 +22,15 @@ const defaults = {
     reviewKnown: true,
     accentMode: 1,
     accentKey: true,
+    // The palette of theme.js, all that the versions before Авто and Своя read; themeMode and
+    // Своя тема there tell the one on screen.
     theme: 2,
+    themeMode: null,
+    customDark: false,
+    customBg: null,
+    customCard: null,
+    customAccent: null,
+    customWord: null,
     wordSize: 42,
     order: 0,
     shuffleSeed: 1,
