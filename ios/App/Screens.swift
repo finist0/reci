@@ -282,7 +282,8 @@ struct ListScreen: View {
                         HStack(spacing: 4) {
                             Button { router.go(.detail(w.key)) } label: { row(w).contentShape(Rectangle()) }
                                 .buttonStyle(.borderless)
-                            RowStar(w: w, title: title(w))
+                            // A word starred since the list opened keeps its row too.
+                            RowStar(w: w, title: title(w)) { opened?.insert(w.key) }
                         }
                     } else {
                         Button { router.go(.detail(w.key)) } label: { row(w) }
@@ -341,9 +342,13 @@ struct RowStar: View {
     @EnvironmentObject var model: AppModel
     let w: Word
     let title: String
+    let onTap: () -> Void
     var body: some View {
         let fav = model.repo.progress(w).fav
-        Button { model.toggleFav(w, hint: false) } label: {
+        Button {
+            onTap()
+            model.toggleFav(w, hint: false)
+        } label: {
             StarIcon(fav: fav).frame(width: 44, height: 44).contentShape(Rectangle())
         }
         .buttonStyle(.borderless)
