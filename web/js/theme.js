@@ -13,24 +13,38 @@ export const palettes = [
 ];
 
 // The colours Своя тема offers on each base, the same as ui/CustomTheme.kt.
+const lightSurfaces = ["#F5EFE6", "#FFFCF7", "#EAF1F2", "#FFFFFF", "#EEF2E6", "#FFFFFB", "#F3EDF2", "#FFFCFE", "#FAF4E3", "#FFFDF6",
+    "#F2F2EF", "#E9EEF6", "#F7ECEB", "#EFEAF6", "#E6F2EC", "#F4EEDD", "#FCF3EA", "#EBEBE4", "#F0F5F9", "#FAF0F4"];
+
 export const swatches = {
     light: {
-        surface: ["#F5EFE6", "#FFFCF7", "#EAF1F2", "#FFFFFF", "#EEF2E6", "#FFFFFB", "#F3EDF2", "#FFFCFE", "#FAF4E3", "#FFFDF6",
-            "#F2F2EF", "#E9EEF6", "#F7ECEB", "#EFEAF6", "#E6F2EC", "#F4EEDD", "#FCF3EA", "#EBEBE4", "#F0F5F9", "#FAF0F4"],
+        bg: lightSurfaces,
+        card: lightSurfaces,
         accent: ["#C2502D", "#1F7A8C", "#4F7F34", "#8A3D6E", "#B87A00", "#B23A3A", "#C8611E", "#7A7A1F", "#2E8A4E", "#0E7C7B",
             "#0A72A0", "#2F5DA8", "#4B4FB5", "#7445A8", "#A63D8C", "#C23A6E", "#8C5A2B", "#4E6378", "#555A63", "#D99A1E"],
         word: ["#2B2D42", "#103B52", "#263D1A", "#3E1834", "#4A3400", "#1E1F24", "#3A2A1E", "#1F3A5F", "#4A1C1C", "#2E2A4F",
             "#0F3D3A", "#3B3B3B", "#5A2D0C", "#2D4A2B", "#45304A", "#5C4033", "#5C6B7A", "#7B6F63", "#6E5A8A", "#8A6A3C"],
     },
+    // Near black, only hue sets colours apart: graphite, navy, forest, black, wine, brown, teal,
+    // purple, olive and blue, each card a lighter shade of the background of the same place.
     dark: {
-        surface: ["#14161B", "#1D2027", "#0E1626", "#172238", "#111612", "#1A211B", "#000000", "#121212", "#1E1E1E", "#1B1726",
-            "#241A1F", "#1F1A14", "#101C1C", "#202428", "#0F1419", "#1A1410", "#151B24", "#1C2420", "#221E2A", "#2A2522"],
-        accent: ["#E59A55", "#6CB4D4", "#8DC26F", "#F07B6A", "#F2B84B", "#E8D25A", "#B7D86B", "#5CC8A8", "#4FC3D9", "#7AA7F0",
-            "#9C8CF0", "#C58AE8", "#E88AC4", "#E06C75", "#D4A373", "#A8B4C4", "#FFB4A2", "#C9A0DC", "#5E7F4A", "#8A4E7A"],
-        word: ["#F3E7D9", "#E2EEF7", "#E6F0E0", "#F1EFEC", "#FFFFFF", "#F5E6C8", "#E8DDF5", "#F7DCE0", "#DDF3EE", "#E0E6FF",
-            "#FFE9B3", "#D7E3C7", "#F0D9C0", "#C9D6E3", "#BFD9C2", "#E5C8A8", "#A9B4C2", "#9FB89A", "#B89F8F", "#7D8594"],
+        bg: ["#14161B", "#0E1626", "#111612", "#000000", "#2E0F1A", "#2A1A0F", "#0B2529", "#21123A", "#24260F", "#0B2245"],
+        card: ["#1D2027", "#172238", "#1A211B", "#2C2C2C", "#3D1824", "#362417", "#123236", "#2C1D45", "#30331A", "#14305A"],
+        accent: ["#E59A55", "#6CB4D4", "#8DC26F", "#DF7262", "#C89B22", "#CDBB4F", "#51B296", "#719BE0", "#9082DF", "#B780D8",
+            "#D880B6", "#98A2B1"],
+        word: ["#F3E7D9", "#E2EEF7", "#E6F0E0", "#FFFFFF", "#FFE4A8", "#FFD3C7", "#E3D4FF", "#C4EEE2", "#F7C9DA", "#A9B4C2", "#8E96A3"],
     },
 };
+
+// The swatches the editor offers for each colour of c: those of its base, and first the colour
+// of kept, the theme applied before, that is not among them, one picked from an older set of
+// swatches, so that it shows picked and can be picked back.
+export function offers(c, kept) {
+    const sw = swatches[c.dark ? "dark" : "light"];
+    const old = kept?.dark === c.dark ? kept : null;
+    return Object.fromEntries(["bg", "card", "accent", "word"].map(role =>
+        [role, !old || sw[role].includes(old[role]) ? sw[role] : [old[role], ...sw[role]]]));
+}
 
 const channels = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
 

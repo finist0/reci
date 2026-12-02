@@ -1042,7 +1042,7 @@ function pairScreen(e) {
 // applied only by the button, so that trying colours leaves the app as it was.
 function themeScreen(e) {
     e.custom ??= Th.storedCustom(prefs) ?? Th.customOf(Th.currentPalette(prefs, systemDark.matches));
-    const c = e.custom, sw = Th.swatches[c.dark ? "dark" : "light"];
+    const c = e.custom, sw = Th.offers(c, Th.storedCustom(prefs));
     const v = Th.colors(Th.customPalette(c));
     const row = (title, role, colors, value) => `
         <div class="choice"><div class="setting-title">${esc(title)}</div>
@@ -1063,7 +1063,7 @@ function themeScreen(e) {
             </div>
             ${warnings}
             ${panel([choice(t("Основа"), [t("Светлая"), t("Тёмная")], c.dark ? 1 : 0, "themebase"),
-                row(t("Фон"), "bg", sw.surface, c.bg), row(t("Карточка"), "card", sw.surface, c.card),
+                row(t("Фон"), "bg", sw.bg, c.bg), row(t("Карточка"), "card", sw.card, c.card),
                 row(t("Акцент"), "accent", sw.accent, c.accent), row(t("Слово"), "word", sw.word, c.word)].join(line))}
         </div>
         <button class="primary wide" ${act("applytheme")}>${t("Применить")}</button>
