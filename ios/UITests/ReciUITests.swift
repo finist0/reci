@@ -16,23 +16,25 @@ extension XCUIApplication {
     // whether such a button is hittable fails the test: bring it in by its frame instead.
     func shown(_ el: XCUIElement) -> XCUIElement {
         let screen = windows.firstMatch.frame
+        // On an iPad the screens stand in a column down the middle: drags outside it scroll nothing.
+        let column = scrollViews.firstMatch.exists ? screen.intersection(scrollViews.firstMatch.frame) : screen
         let origin = coordinate(withNormalizedOffset: .zero)
         // Slow and held at the end, a drag moves the content by its own length and no further.
         func drag(at point: CGVector, by shift: CGVector) {
             let from = origin.withOffset(CGVector(dx: point.dx - shift.dx / 2, dy: point.dy - shift.dy / 2))
             from.press(forDuration: 0.1, thenDragTo: from.withOffset(shift), withVelocity: .slow, thenHoldForDuration: 0.3)
         }
-        // Clear of the bottom edge; along the right edge no control catches the drag.
+        // Clear of the bottom edge; along the column's right edge no control catches the drag.
         for _ in 0..<15 {
             if el.exists && el.frame.maxY <= screen.maxY - 100 { break }
-            drag(at: CGVector(dx: screen.maxX - 8, dy: screen.midY), by: CGVector(dx: 0, dy: -screen.height / 3))
+            drag(at: CGVector(dx: column.maxX - 8, dy: screen.midY), by: CGVector(dx: 0, dy: -screen.height / 3))
         }
         for _ in 0..<6 {
             let f = el.frame
-            if f.minX >= screen.minX && f.maxX <= screen.maxX { break }
-            drag(at: CGVector(dx: screen.midX, dy: f.midY), by: CGVector(dx: (f.midX > screen.midX ? -1 : 1) * screen.width / 3, dy: 0))
+            if f.minX >= column.minX && f.maxX <= column.maxX { break }
+            drag(at: CGVector(dx: column.midX, dy: f.midY), by: CGVector(dx: (f.midX > column.midX ? -1 : 1) * column.width / 3, dy: 0))
         }
-        XCTAssertTrue(el.exists && screen.contains(el.frame), "\(el) is not on the screen")
+        XCTAssertTrue(el.exists && screen.contains(el.frame) && column.minX <= el.frame.minX && el.frame.maxX <= column.maxX, "\(el) is not on the screen")
         return el
     }
 }
