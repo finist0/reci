@@ -225,6 +225,12 @@ class FavouritesListTest {
         row(b).assertIsDisplayed()
         star(b).assertIsOff()
         star(d).assertIsOn()
+
+        // Unstarred in the list, the word that joined keeps its row as well.
+        star(d).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Избранное · 2").assertIsDisplayed()
+        star(d).assertIsOff()
     }
 
     // The lock card opens the starred cards over themselves when they are already on screen.
