@@ -119,8 +119,10 @@ function grammarText(s) {
     return bold ? out + "</b>" : out;
 }
 
-const markColor = state => (state === KNOWN ? "var(--known)" : state === UNSURE ? "var(--unsure)" : "var(--red)");
-const dot = state => (state === NEW ? "" : `<span class="dot" style="background:${markColor(state)}"></span>`);
+// How far a word in a list has got: a tick when it is learnt, a dot of the answer otherwise.
+const dot = state => (state === NEW ? "" : state === KNOWN
+    ? `<span class="state-check" role="img" aria-label="${t("Выучено")}">${icon("check")}</span>`
+    : `<span class="dot" style="background:var(${state === UNSURE ? "--unsure" : "--red"})"></span>`);
 
 // --- Navigation ---
 
