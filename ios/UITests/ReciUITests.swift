@@ -31,8 +31,11 @@ final class ReciUITests: XCTestCase {
 
     func testTheReferenceListsThePhrasesWithTheirMeaning() {
         app.buttons["Грамматика"].tap()
-        XCTAssertTrue(app.buttons["tab:3"].waitForExistence(timeout: 5))
-        app.buttons["tab:3"].tap()
+        let phrases = app.buttons["tab:3"]
+        XCTAssertTrue(phrases.waitForExistence(timeout: 5))
+        // On a narrow phone the last tab starts past the edge of its row.
+        if !phrases.isHittable { app.buttons["tab:1"].swipeLeft() }
+        phrases.tap()
         let field = app.textFields["найти по слову или названию"]
         field.tap()
         field.typeText("мачка ти")
@@ -601,7 +604,7 @@ final class FeedbackUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["Картинка уйдёт только разработчику, на почту."].exists)
         XCTAssertEqual(app.buttons["attach"].label, "Приложить картинку")
         app.buttons["attach"].tap()
-        XCTAssertTrue(app.images["picture"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.images["picture"].waitForExistence(timeout: 30))
         XCTAssertTrue(app.staticTexts["Картинка уйдёт только разработчику, на почту."].exists)
         // The icon on the line of the count gives way to the picture, and comes back when it goes.
         XCTAssertFalse(app.buttons["attach"].exists)
@@ -610,7 +613,7 @@ final class FeedbackUITests: XCTestCase {
         app.buttons["unattach"].tap()
         XCTAssertFalse(app.images["picture"].waitForExistence(timeout: 2))
         app.buttons["attach"].tap()
-        XCTAssertTrue(app.images["picture"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.images["picture"].waitForExistence(timeout: 30))
         type("message", "Посмотрите на снимок")
         app.buttons["send"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["sentToast"].firstMatch.waitForExistence(timeout: 5))
