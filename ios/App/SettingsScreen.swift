@@ -288,30 +288,47 @@ struct SettingsScreen: View {
         .padding(.horizontal, 14).padding(.top, 8)
     }
 
+    // Авто first, showing its two palettes side by side, the palettes, then Своя, which opens its
+    // editor.
     private var themes: some View {
         let p = model.palette
+        let mode = model.prefs.currentThemeMode
+        let custom = model.prefs.customTheme
+        let own = custom.map { Palette($0.palette) } ?? p
         return VStack(alignment: .leading, spacing: 10) {
             Text(t("Тема")).font(.ui(16)).foregroundStyle(p.text).padding(.horizontal, 18)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 12) {
+                    themeButton(t("Авто"), mode == "auto", [palettes[2].bg, palettes[7].bg], [palettes[2].accent, palettes[7].accent], id: "auto") {
+                        model.set { $0.pickTheme("auto", 2) }
+                    }
                     ForEach(palettes.indices, id: \.self) { i in
                         let pal = palettes[i]
-                        let on = model.prefs.theme == i
-                        Button { model.set { $0.theme = i } } label: {
-                            VStack(spacing: 4) {
-                                Circle().fill(pal.bg).frame(width: 52, height: 52)
-                                    .overlay(Circle().fill(pal.accent).frame(width: 26, height: 26))
-                                    .overlay(Circle().stroke(on ? p.accent : p.divider, lineWidth: on ? 3 : 1))
-                                Text(pal.name).font(.ui(12)).foregroundStyle(on ? p.accent : p.secondary)
-                            }
+                        themeButton(pal.name, mode != "auto" && (mode != "custom" || custom == nil) && model.prefs.theme == i, [pal.bg], [pal.accent],
+                                    id: pal.name) {
+                            model.set { $0.pickTheme("palette", i) }
                         }
-                        .accessibilityIdentifier("theme-\(pal.name)")
                     }
+                    themeButton(t("Своя"), mode == "custom" && custom != nil, [own.bg], [own.accent], id: "custom") { router.go(.theme) }
                 }
                 .padding(.horizontal, 14)
             }
         }
         .padding(.vertical, 12)
+    }
+
+    private func themeButton(_ name: String, _ on: Bool, _ bg: [Color], _ accent: [Color], id: String, action: @escaping () -> Void) -> some View {
+        let p = model.palette
+        return Button(action: action) {
+            VStack(spacing: 4) {
+                Halves(colors: bg).frame(width: 52, height: 52).clipShape(Circle())
+                    .overlay(Halves(colors: accent).frame(width: 26, height: 26).clipShape(Circle()))
+                    .overlay(Circle().stroke(on ? p.accent : p.divider, lineWidth: on ? 3 : 1))
+                Text(name).font(.ui(12)).foregroundStyle(on ? p.accent : p.secondary)
+            }
+        }
+        .accessibilityIdentifier("theme-\(id)")
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 
     private var fontSize: some View {
@@ -400,6 +417,117 @@ struct SettingsScreen: View {
             }
             .pickerStyle(.segmented)
             .accessibilityIdentifier(title)
+        }
+        .padding(.horizontal, 18).padding(.vertical, 12)
+    }
+}
+
+struct Halves: View {
+    let colors: [Color]
+    var body: some View {
+        HStack(spacing: 0) { ForEach(colors.indices, id: \.self) { colors[$0] } }
+    }
+}
+
+// Своя тема: the base and four colours from its swatches, seen at once on a sample card, and
+// applied only by the button, so that trying colours leaves the app as it was.
+struct ThemeEditor: View {
+    @EnvironmentObject var model: AppModel
+    @Environment(\.dismiss) private var dismiss
+    @State private var custom: CustomTheme?
+
+    var body: some View {
+        let p = model.palette
+        let c = custom ?? model.prefs.customTheme ?? CustomTheme(model.prefs.palette(systemDark: model.systemDark))
+        let sw = c.dark ? Swatches.dark : Swatches.light
+        VStack(spacing: 0) {
+            Header(title: t("Своя тема"))
+            ScrollView {
+                VStack(spacing: 0) {
+                    preview(c)
+                    ForEach(c.warnings, id: \.self) { w in
+                        Text(w == "word" ? t("Слово плохо читается на карточке") : t("Акцент плохо виден на карточке"))
+                            .font(.ui(14)).foregroundStyle(p.titleRed)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 26).padding(.vertical, 4)
+                            .accessibilityIdentifier("warning-\(w)")
+                    }
+                    Panel {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text(t("Основа")).font(.ui(16)).foregroundStyle(p.text)
+                            Picker(t("Основа"), selection: Binding(get: { c.dark }, set: { dark in
+                                if dark != c.dark { custom = CustomTheme(themePalettes[dark ? 7 : 2]) }
+                            })) {
+                                Text(t("Светлая")).tag(false)
+                                Text(t("Тёмная")).tag(true)
+                            }
+                            .pickerStyle(.segmented)
+                            .accessibilityIdentifier("base")
+                        }
+                        .padding(.horizontal, 18).padding(.vertical, 12)
+                        Line()
+                        swatches(t("Фон"), "bg", sw.surface, c.bg) { var n = c; n.bg = $0; custom = n }
+                        Line()
+                        swatches(t("Карточка"), "card", sw.surface, c.card) { var n = c; n.card = $0; custom = n }
+                        Line()
+                        swatches(t("Акцент"), "accent", sw.accent, c.accent) { var n = c; n.accent = $0; custom = n }
+                        Line()
+                        swatches(t("Слово"), "word", sw.word, c.word) { var n = c; n.word = $0; custom = n }
+                    }
+                    .padding(.top, 8).padding(.bottom, 16)
+                }
+            }
+            PrimaryButton(title: t("Применить")) {
+                model.set { $0.saveCustomTheme(c) }
+                dismiss()
+            }
+            .padding(.horizontal, 14).padding(.vertical, 10)
+            .accessibilityIdentifier("apply")
+        }
+        .background(p.bg.ignoresSafeArea())
+    }
+
+    // A card in the colours being picked, with each kind of text that has to read on them.
+    private func preview(_ c: CustomTheme) -> some View {
+        let pal = Palette(c.palette)
+        return VStack(alignment: .trailing, spacing: 12) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(model.deck.sample).font(.serif(34, .semibold)).foregroundStyle(pal.word)
+                Text(t("Так будет выглядеть карточка.")).font(.ui(16)).foregroundStyle(pal.text)
+                Text(t("Ссылка на другое слово") + " ›").font(.ui(15)).foregroundStyle(pal.link)
+                    .padding(.horizontal, 10).padding(.vertical, 5)
+                    .background(RoundedRectangle(cornerRadius: 10).fill(pal.highlight))
+                    .padding(.top, 6)
+            }
+            .padding(18).frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 16).fill(pal.card))
+            Text(t("Дальше")).font(.ui(15, .semibold)).foregroundStyle(.white)
+                .padding(.horizontal, 22).padding(.vertical, 9)
+                .background(Capsule().fill(pal.accent))
+        }
+        .padding(14)
+        .background(RoundedRectangle(cornerRadius: 20).fill(pal.bg))
+        .overlay(RoundedRectangle(cornerRadius: 20).stroke(model.palette.divider))
+        .padding(.horizontal, 14).padding(.vertical, 8)
+        .accessibilityIdentifier("preview")
+    }
+
+    // The swatches of one colour; each is identified "swatch-<role>-#RRGGBB" for the UI tests.
+    private func swatches(_ title: String, _ role: String, _ colors: [UInt32], _ value: UInt32, _ pick: @escaping (UInt32) -> Void) -> some View {
+        let p = model.palette
+        return VStack(alignment: .leading, spacing: 10) {
+            Text(title).font(.ui(16)).foregroundStyle(p.text)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 34 * uiScale), spacing: 8)], alignment: .leading, spacing: 8) {
+                ForEach(colors, id: \.self) { rgb in
+                    let on = rgb == value
+                    Button { pick(rgb) } label: {
+                        Circle().fill(Color(hex: rgb)).frame(width: 34 * uiScale, height: 34 * uiScale)
+                            .overlay(Circle().stroke(on ? p.accent : p.divider, lineWidth: on ? 3 : 1))
+                    }
+                    .accessibilityIdentifier("swatch-\(role)-" + String(format: "#%06X", rgb))
+                    .accessibilityAddTraits(on ? .isSelected : [])
+                }
+            }
         }
         .padding(.horizontal, 18).padding(.vertical, 12)
     }

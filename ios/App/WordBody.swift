@@ -13,6 +13,7 @@ enum Route: Hashable {
     case lockSetup
     case schools
     case list(String)
+    case theme
 }
 
 // The screen's name in the statistics of opened screens.
@@ -27,6 +28,7 @@ extension Route {
         case .settings, .lockSetup: "settings"
         case .schools: "schools"
         case .list: "list"
+        case .theme: "theme"
         }
     }
 }

@@ -344,7 +344,14 @@ final class AppModel: ObservableObject {
             done?()
         }
     }
-    var palette: Palette { palettes.indices.contains(prefs.theme) ? palettes[prefs.theme] : palettes[2] }
+    // Whether the system is dark, which Авто follows (FollowSystemScheme); before the first view
+    // reads it, as UIKit tells.
+    @Published var systemDark = UITraitCollection.current.userInterfaceStyle == .dark
+
+    var palette: Palette { Palette(prefs.palette(systemDark: systemDark)) }
+
+    // Авто forces no scheme, so that the views see the system's; the others force their own.
+    var colorScheme: ColorScheme? { prefs.currentThemeMode == "auto" ? nil : (palette.dark ? .dark : .light) }
 
     func changed() {
         version += 1

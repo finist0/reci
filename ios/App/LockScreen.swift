@@ -237,8 +237,9 @@ struct CardWallpaperIntent: AppIntent {
         let repo = LockDeck.repo()
         let prefs = repo?.prefs ?? Prefs()
         let w = repo?.current().map { fullWord($0.key, prefs.deck) ?? $0 }
-        let palette = palettes.indices.contains(prefs.theme) ? palettes[prefs.theme] : palettes[2]
         let screen = UIScreen.main
+        // No view tells the system's scheme here; the screen does.
+        let palette = Palette(prefs.palette(systemDark: screen.traitCollection.userInterfaceStyle == .dark))
         let view = WallpaperCard(w: w, prefs: prefs, recall: repo?.current().map { repo?.asksRecall($0) ?? false } ?? false,
                                  palette: palette, screen: screen.bounds.size)
             .frame(width: WallpaperCard.width, height: WallpaperCard.height(screen.bounds.size))

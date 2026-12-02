@@ -19,7 +19,7 @@ struct ReciApp: App {
                 } else if model.intro == .pair {
                     PairScreen()
                         .environmentObject(model)
-                        .preferredColorScheme(model.palette.dark ? .dark : .light)
+                        .modifier(FollowSystemScheme(model: model))
                 } else {
                     main
                 }
@@ -60,6 +60,7 @@ struct ReciApp: App {
                         case .lockSetup: SettingsScreen(lockGuide: true)
                         case .schools: SchoolsScreen()
                         case .list(let id): ListScreen(id: id)
+                        case .theme: ThemeEditor()
                         }
                     }
                     .toolbar(.hidden, for: .navigationBar)
@@ -88,7 +89,7 @@ struct ReciApp: App {
             }
             .environmentObject(model)
         }
-        .preferredColorScheme(model.palette.dark ? .dark : .light)
+        .modifier(FollowSystemScheme(model: model))
         .alert(t("Приложение закрылось с ошибкой"), isPresented: .constant(model.crashOffer != nil)) {
             Button(t("Не отправлять"), role: .cancel) { model.answerCrash(send: false) }
             Button(t("Отправить")) { model.answerCrash(send: true) }
@@ -109,6 +110,20 @@ extension ReciApp {
         model.news.map { e in
             (model.news.count == 1 ? [] : [t("Версия %s", e.version)]) + e.items.map { "• \(t($0))" }
         }.map { $0.joined(separator: "\n") }.joined(separator: "\n\n")
+    }
+}
+
+// With no scheme forced, under Авто, the environment holds the system's, and a change of it
+// recolours the app. Under a forced one it holds that one, which nothing reads then; once Авто
+// lifts it, the system's comes back here.
+struct FollowSystemScheme: ViewModifier {
+    @ObservedObject var model: AppModel
+    @Environment(\.colorScheme) private var scheme
+
+    func body(content: Content) -> some View {
+        content
+            .preferredColorScheme(model.colorScheme)
+            .onChange(of: scheme, initial: true) { _, now in model.systemDark = now == .dark }
     }
 }
 
