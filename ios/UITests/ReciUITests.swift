@@ -413,6 +413,26 @@ final class ReciUITests: XCTestCase {
         waitForExpectations(timeout: 5)
     }
 
+    // The hint on where the starred cards are belongs to the card's star: the list does not spend it.
+    func testStarringInTheListLeavesTheHintToTheCard() {
+        app.terminate()
+        app.launchArguments = fresh + ["-uitest-favs", "3"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["headword"].waitForExistence(timeout: 20))
+        openFavourites(3)
+        let stars = app.buttons.matching(identifier: "rowStar")
+        XCTAssertEqual(stars.count, 3)
+        stars.element(boundBy: 0).tap()
+        stars.element(boundBy: 0).tap()
+        stars.element(boundBy: 1).tap()
+        XCTAssertTrue(app.staticTexts["Избранное · 2"].waitForExistence(timeout: 5))
+        app.buttons["back"].tap()
+        let star = app.descendants(matching: .any)["favStar"]
+        XCTAssertTrue(star.waitForExistence(timeout: 5))
+        star.tap()
+        XCTAssertTrue(app.buttons["favHint"].waitForExistence(timeout: 3), "the list spent the hint")
+    }
+
     func testOtherWordListsHaveNoStars() {
         _ = starWords(1)
         openSettings()
