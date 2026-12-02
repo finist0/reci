@@ -1894,5 +1894,41 @@
  "Ссылка на другое слово": {
   "en": "A link to another word",
   "sr": "Веза ка другој речи"
+ },
+ "Тёмная тема теперь включается сама вместе с тёмным режимом телефона. Можно выбрать любую тему или собрать свою из готовых цветов.": {
+  "en": "The dark theme now follows the phone's dark mode. You can also pick any theme or make one of your own from ready-made colours.",
+  "sr": "Тамна тема се сада сама укључује са тамним режимом телефона. Може се изабрати било која тема или направити своја од готових боја."
+ },
+ "Долгое нажатие на звёздочку открывает список избранного, а из списка можно учить только эти карточки.": {
+  "en": "Hold the star to see all your favourites, and learn just those cards straight from the list.",
+  "sr": "Задржите прст на звездици да видите сва омиљена, и учите само те картице право са списка."
+ },
+ "К сообщению разработчику и к жалобе на карточку можно приложить картинку, например снимок экрана. Она уходит только разработчику на почту.": {
+  "en": "A message to the developer or a card report can carry a picture, such as a screenshot. It goes only to the developer by mail.",
+  "sr": "Уз поруку програмеру и пријаву грешке на картици може да се приложи слика, на пример снимак екрана. Иде само програмеру, мејлом."
+ },
+ "При полных ударениях нажатие на слово объясняет знаки ударения. Пояснение можно выключить в настройках.": {
+  "en": "With full stress marks, a tap on the word explains them. The explanation can be turned off in the settings.",
+  "sr": "Са пуним акцентима додир речи објашњава знаке акцента. Објашњење може да се искључи у подешавањима."
+ },
+ "Текст карточки можно выделить и скопировать, и копия получается без знаков ударения.": {
+  "en": "The text of a card can be selected and copied, and the copy comes without the stress marks.",
+  "sr": "Текст картице може да се означи и копира, а копија је без знакова акцента."
+ },
+ "Выученные слова в списках отмечены галочкой. Слова, у которых есть своя карточка, видны как ссылки.": {
+  "en": "Learnt words are ticked in the lists. Words that have a card of their own read as links.",
+  "sr": "Научене речи су у списковима означене квачицом. Речи које имају своју картицу виде се као везе."
+ },
+ "В поиске есть кнопки с сербскими буквами, которых нет на клавиатуре, а в справочнике появился список выражений.": {
+  "en": "Search offers the Serbian letters your keyboard lacks, and the reference now lists the phrases.",
+  "sr": "Претрага нуди српска слова којих нема на тастатури, а приручник сада има списак израза."
+ },
+ "Пока слово скрыто, перевод больше его не выдаёт. Заметки-словарики стали короче, исправлены ударения во многих словах.": {
+  "en": "While a word is hidden, its translation no longer gives it away. Word-list notes are shorter, and stress marks are fixed in many words.",
+  "sr": "Док је реч скривена, превод је више не одаје. Белешке-речници су краће, исправљени су акценти у многим речима."
+ },
+ "С клавиатурой SwiftKey Enter после пробела снова переносит строку в сообщении.": {
+  "en": "With the SwiftKey keyboard, Enter after a space starts a new line in a message again.",
+  "sr": "Са тастатуром SwiftKey Enter после размака поново прелази у нови ред у поруци."
  }
 }
