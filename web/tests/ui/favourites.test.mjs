@@ -1,0 +1,168 @@
+// The stars of the list of starred cards in a phone-sized headless Chrome.
+// Usage: node --test web/tests/ui/favourites.test.mjs   (CHROME=/path/to/chrome if it is not google-chrome)
+
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import { serve, launch } from "./chrome.mjs";
+
+let server;
+before(async () => (server = await serve()));
+after(() => server.close());
+
+// Three starred words with a translation line, from the end of the dictionary so that none of
+// them is the card on screen; the list is opened by a hold on the card's star.
+async function favourites(t) {
+    const page = await launch();
+    t.after(() => page.close());
+    await page.open(server.url);
+    const keys = await page.eval(`import('./js/repo.js').then(R => {
+        const ws = R.words.filter(w => w.pos !== "note" && w.pos !== "compare" && w.meanings.length).slice(-3);
+        ws.forEach(R.toggleFav);
+        return ws.map(w => w.key);
+    })`);
+    await page.longPress(".star");
+    await page.waitFor("/Избранное · 3/.test(document.body.innerText)");
+    return { page, a: keys[0], b: keys[1], c: keys[2] };
+}
+
+const q = (sel, key) => JSON.stringify(`${sel}[data-arg="${key}"]`);
+const title = page => page.eval("document.querySelector('.screen h1, .screen .title')?.textContent ?? document.body.innerText");
+const pressed = (page, key) => page.eval(`document.querySelector(${q(".row-star", key)})?.getAttribute("aria-pressed") ?? null`);
+const hasRow = (page, key) => page.eval(`!!document.querySelector(${q(".row", key)})`);
+const fav = (page, key) => page.eval(`import('./js/repo.js').then(R => R.progress(R.word(${JSON.stringify(key)})).fav)`);
+const icon = (page, key) => page.eval(`document.querySelector(${q(".row-star", key)}).innerHTML`);
+const has = (page, sel) => page.eval(`!!document.querySelector(${JSON.stringify(sel)})`);
+const star = (page, key) => page.tap(`.row-star[data-arg="${key}"]`);
+const back = page => page.tap('[data-act="back"]');
+
+async function countIs(page, n) {
+    await page.waitFor(`/Избранное · ${n}(?!\\d)/.test(document.body.innerText)`);
+    assert.match(await title(page), new RegExp(`Избранное · ${n}(?!\\d)`));
+}
+
+test("every row of the starred cards has a lit star of its own, big enough for a finger", async t => {
+    const { page, a, b, c } = await favourites(t);
+    for (const key of [a, b, c]) {
+        assert.equal(await pressed(page, key), "true");
+        const s = await page.eval(`(() => { const el = document.querySelector(${q(".row-star", key)}); const r = el.getBoundingClientRect();
+            return { w: r.width, h: r.height, label: el.getAttribute("aria-label"), on: el.classList.contains("on"),
+                inRow: !!el.closest(".row") }; })()`);
+        assert.ok(s.w >= 48 && s.h >= 48, `star of ${key} is ${s.w}x${s.h}`);
+        assert.equal(s.label, "Избранное");
+        assert.ok(s.on);
+        assert.ok(!s.inRow, "the star is no part of the button that opens the word");
+    }
+    assert.ok(await has(page, ".learn-fav"));
+    assert.deepEqual(page.errors, []);
+});
+
+test("an unstarred row stays with a hollow star and stars again", async t => {
+    const { page, a, b, c } = await favourites(t);
+    await star(page, b);
+    assert.equal(await fav(page, b), false);
+    assert.ok(await hasRow(page, b));
+    assert.equal(await pressed(page, b), "false");
+    assert.notEqual(await icon(page, b), await icon(page, a), "a hollow star, not the filled one");
+    assert.ok(!(await page.eval(`document.querySelector(${q(".row-star", b)}).classList.contains("on")`)));
+    assert.equal(await pressed(page, a), "true");
+    assert.equal(await pressed(page, c), "true");
+    await countIs(page, 2);
+
+    await star(page, b);
+    assert.equal(await fav(page, b), true);
+    assert.equal(await pressed(page, b), "true");
+    assert.equal(await icon(page, b), await icon(page, a));
+    await countIs(page, 3);
+});
+
+test("the unstarred rows leave when the list is opened again", async t => {
+    const { page, a, b, c } = await favourites(t);
+    await star(page, b);
+    await star(page, c);
+    await star(page, c);
+    await back(page);
+    await page.longPress(".star");
+    await countIs(page, 2);
+    assert.ok(!(await hasRow(page, b)));
+    assert.equal(await pressed(page, b), null);
+    assert.equal(await pressed(page, a), "true");
+    assert.equal(await pressed(page, c), "true");
+});
+
+test("a row tap still opens the word, and the way back keeps the hollow star", async t => {
+    const { page, a, b } = await favourites(t);
+    await star(page, b);
+    await page.tap(`.row[data-arg="${a}"]`);
+    await page.waitFor("!!document.querySelector('.screen.detail')");
+    assert.equal(await fav(page, a), true, "opening a word does not unstar it");
+    await back(page);
+    await countIs(page, 2);
+    assert.equal(await pressed(page, b), "false");
+
+    await page.tap(`.row[data-arg="${b}"]`);
+    await page.waitFor("!!document.querySelector('.screen.detail')");
+    assert.equal(await fav(page, b), false);
+});
+
+test("with every star off the rows stay and there is nothing to learn", async t => {
+    const { page, a, b, c } = await favourites(t);
+    for (const key of [a, b, c]) await star(page, key);
+    await countIs(page, 0);
+    for (const key of [a, b, c]) {
+        assert.ok(await hasRow(page, key));
+        assert.equal(await pressed(page, key), "false");
+    }
+    assert.ok(!(await has(page, ".learn-fav")));
+
+    await star(page, c);
+    await countIs(page, 1);
+    assert.ok(await has(page, ".learn-fav"));
+});
+
+test("Learn only these skips the word unstarred in the list", async t => {
+    const { page, a, b, c } = await favourites(t);
+    await star(page, b);
+    await page.tap(".learn-fav");
+    await page.waitFor("!!document.querySelector('.screen.card .star')");
+    assert.deepEqual(await page.eval("import('./js/store.js').then(S => S.prefs.categories)"), ["M:fav"]);
+    const shown = await page.eval(`import('./js/repo.js').then(R => {
+        const seen = new Set();
+        for (let i = 0; i < 6; i++) {
+            seen.add(R.current()?.key);
+            R.step(1);
+        }
+        return [...seen].sort();
+    })`);
+    assert.deepEqual(shown, [a, c].sort());
+});
+
+test("the search of the list finds an unstarred row", async t => {
+    const { page, b } = await favourites(t);
+    await star(page, b);
+    const plain = await page.eval(`import('./js/repo.js').then(R => R.word(${JSON.stringify(b)}).cyr.replace(/[\\u0300-\\u036f]/g, ""))`);
+    await page.tap('[data-input="list"]');
+    await page.type(plain);
+    assert.ok(await hasRow(page, b));
+    assert.equal(await pressed(page, b), "false");
+});
+
+test("starring in the list leaves the hint on the favourites to the card", async t => {
+    const { page, b } = await favourites(t);
+    await star(page, b);
+    await star(page, b);
+    assert.ok(!(await has(page, ".fav-hint")));
+    assert.equal(await page.eval("import('./js/store.js').then(S => S.prefs.favHints ?? 0)"), 0);
+    await back(page);
+    await page.tap(".star");
+    assert.ok(await has(page, ".fav-hint"));
+});
+
+test("other word lists have no stars", async t => {
+    const { page } = await favourites(t);
+    await back(page);
+    await page.tap('[data-act="categories"]');
+    await page.tap('[data-act="list"]');
+    await page.waitFor("!!document.querySelector('.screen.list .row')");
+    assert.ok(!(await has(page, ".row-star")));
+    assert.ok(!(await has(page, ".fav-row")));
+});
