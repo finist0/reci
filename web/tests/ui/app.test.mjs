@@ -413,6 +413,16 @@ test("the hint and a hold on any star open the favourites, to be learnt on their
     assert.ok(!(await page.eval("!!document.querySelector('.learn-fav')")), "nothing to learn in an empty list");
 });
 
+test("a learnt word is ticked in a list", async t => {
+    const page = await app(t);
+    await page.eval(`import('./js/repo.js').then(R => { const w = R.current(); R.toggleFav(w); R.answer(w, 3, true); })`);
+    await page.longPress(".star");
+    await page.waitFor("/Избранное · 1/.test(document.body.innerText)");
+    assert.equal(await page.eval("document.querySelector('.list .state-check')?.getAttribute('aria-label')"), "Выучено");
+    assert.ok(await page.eval("!!document.querySelector('.list .state-check svg')"));
+    assert.ok(!(await page.eval("!!document.querySelector('.list .dot')")), "no dot for a learnt word");
+});
+
 test("article cards ask whether to show them again", async t => {
     const page = await app(t);
     for (let i = 0; i < 6 && !(await page.eval("!!document.querySelector('.article-title')")); i++) {
