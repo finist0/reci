@@ -49,6 +49,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import org.kostja.reci.data.Accents
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.toClipEntry
+import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.Clipboard
+import android.content.ClipData
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
@@ -235,7 +242,14 @@ fun CardText(
         Column(Modifier.fillMaxWidth().verticalScroll(scroll).heightIn(min = maxHeight)) {
             Box(Modifier.fillMaxWidth()) {
                 val text = @Composable { Column(Modifier.padding(start = 24.dp, end = 24.dp, top = top), content = content) }
-                if (selectable) SelectionContainer { text() } else text()
+                if (selectable) {
+                    val clipboard = LocalClipboard.current
+                    CompositionLocalProvider(LocalClipboard provides remember(clipboard) { Unstressed(clipboard) }) {
+                        SelectionContainer { text() }
+                    }
+                } else {
+                    text()
+                }
                 star()
             }
             Spacer(Modifier.weight(1f))
@@ -674,5 +688,13 @@ private fun NavCircle(icon: Int, description: String, size: Dp, onClick: () -> U
         contentAlignment = Alignment.Center,
     ) {
         Icon(painterResource(icon), description, tint = p.text, modifier = Modifier.size(28.dp))
+    }
+}
+
+// Text copied from a card leaves its stress marks behind: pasted elsewhere they only get in the way.
+private class Unstressed(private val base: Clipboard) : Clipboard by base {
+    override suspend fun setClipEntry(clipEntry: ClipEntry?) {
+        val text = clipEntry?.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text
+        base.setClipEntry(if (text == null) clipEntry else ClipData.newPlainText("text", Accents.copied(text.toString())).toClipEntry())
     }
 }

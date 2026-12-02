@@ -7,6 +7,7 @@ object Accents {
     private val stress = setOf('̏', '̑', '̀', '́')
     private const val LENGTH = '̄'
     private const val VOWELS = "аеиоурАЕИОУРяюыэёЯЮЫЭЁ"
+    private const val LATIN_VOWELS = "aeiourAEIOUR"
 
     // The marks of full accentuation on a sample vowel, with their names for t().
     val legend = listOf(
@@ -31,14 +32,19 @@ object Accents {
     }
 
     // Drops the marks of Cyrillic vowels and р only: the acute of ć or of Montenegrin с́ is part of the letter.
-    fun strip(text: String): String {
+    fun strip(text: String): String = strip(text, VOWELS)
+
+    // Text copied from a card, in either script: pasted elsewhere the marks only get in the way.
+    fun copied(text: String): String = strip(text, VOWELS + LATIN_VOWELS)
+
+    private fun strip(text: String, vowels: String): String {
         val s = Normalizer.normalize(text, Normalizer.Form.NFD)
         val sb = StringBuilder(s.length)
         var vowel = false
         for (ch in s) {
             val mark = ch in stress || ch == LENGTH
             if (!mark || !vowel) sb.append(ch)
-            if (Character.getType(ch) != Character.NON_SPACING_MARK.toInt()) vowel = ch in VOWELS
+            if (Character.getType(ch) != Character.NON_SPACING_MARK.toInt()) vowel = ch in vowels
         }
         return if (sb.length == s.length) text else Normalizer.normalize(sb, Normalizer.Form.NFC)
     }
