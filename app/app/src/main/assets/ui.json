@@ -2030,5 +2030,41 @@
  "Очистить": {
   "en": "Clear",
   "sr": "Обриши"
+ },
+ "Повторения подстраиваются под каждое слово: лёгкие приходят реже, трудные чаще. Ошибка на проверке откатывает слово на шаг-два, а не к самому началу.": {
+  "en": "Reviews now adapt to each word: easy words come back less often, hard ones more often. A miss on a check moves a word back a step or two, not to the very start.",
+  "sr": "Понављања се прилагођавају свакој речи: лаке долазе ређе, тешке чешће. Грешка на провери враћа реч корак-два уназад, а не на сам почетак."
+ },
+ "У существительных появилась таблица форм: нажмите на строку грамматики на карточке, и откроются все падежи в единственном и множественном числе.": {
+  "en": "Nouns have a table of forms: tap the grammar line on a card to see every case in the singular and the plural.",
+  "sr": "Именице имају табелу облика: додирни ред са граматиком на картици и отвориће се сви падежи у једнини и множини."
+ },
+ "Справочник по грамматике теперь есть и на английском, для тех, кто учит сербский с английским переводом.": {
+  "en": "The grammar reference now comes in English too, for those who learn Serbian with English translations.",
+  "sr": "Граматички приручник сада постоји и на енглеском, за оне који уче српски са преводом на енглески."
+ },
+ "В избранном звёздочки можно ставить и снимать прямо в списке.": {
+  "en": "In the favourites, stars can be set and removed right in the list.",
+  "sr": "У омиљеном звездице можеш да додаш и уклониш право у списку."
+ },
+ "В поиске есть кнопка очистки поля, а ряды с сербскими буквами можно спрятать.": {
+  "en": "Search has a button to clear the field, and the rows of Serbian letters can be hidden.",
+  "sr": "Претрага има дугме за брисање поља, а редове са српским словима можеш да сакријеш."
+ },
+ "Тёмные темы стали спокойнее, а цвета для своей темы разнообразнее.": {
+  "en": "The dark themes are calmer, and there are more distinct colours for a theme of your own.",
+  "sr": "Тамне теме су мирније, а боје за сопствену тему разноврсније."
+ },
+ "Карточки-двойники с ошибкой в написании объединены, и прогресс по ним сохранён. Исправлены формы и написание многих слов.": {
+  "en": "Duplicate cards with a misspelling are merged, and their progress is kept. The forms and spelling of many words are fixed.",
+  "sr": "Картице-двојнице са грешком у писању спојене су, а напредак је сачуван. Исправљени су облици и писање многих речи."
+ },
+ "Выделенный текст карточки больше не захватывает кнопку «Произнести», а приложение ставится и на устройства без вертикального экрана.": {
+  "en": "Selected card text no longer takes the \"Say it\" button along, and the app installs on devices without a portrait screen.",
+  "sr": "Изабрани текст картице више не захвата дугме „Изговори“, а апликација може да се инсталира и на уређаје без усправног екрана."
+ },
+ "Сайт предупреждает, если браузер не даёт сохранить прогресс.": {
+  "en": "The site warns when the browser does not let it save your progress.",
+  "sr": "Сајт упозорава када прегледач не дозвољава да се сачува напредак."
  }
 }
