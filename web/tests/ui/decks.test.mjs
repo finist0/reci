@@ -166,6 +166,22 @@ test("with a second deck for a language learned, the translations follow the lan
     assert.deepEqual(page.errors, []);
 });
 
+// Whichever decks of decks.json have a reference: the test holds before and after a deck gets one.
+test("every deck opens its reference on the grammar exactly when it has one", async t => {
+    const decks = JSON.parse(readFileSync(new URL("../../../app/app/src/main/assets/decks.json", import.meta.url), "utf-8"));
+    for (const d of decks) {
+        const page = await app(t, { storage: { "reci.prefs": JSON.stringify({ deck: d.id, uiLang: "ru" }) } });
+        assert.equal(await deck(page), d.id);
+        await page.tap('[data-act="ref"]');
+        await page.waitFor("document.querySelector('.screen.grammar')");
+        assert.equal(await has(page, '[data-act="tab"][data-arg="0"].on'), !!d.grammar, d.id);
+        assert.equal(await has(page, '[data-act="tab"][data-arg="1"].on'), !d.grammar, d.id);
+        assert.equal(await page.eval("document.querySelectorAll('.tile').length > 0"), true, d.id);
+        assert.deepEqual(page.errors, [], d.id);
+        await page.close();
+    }
+});
+
 test("a first start takes the interface language from the browser and keeps it", async t => {
     const ui = page => page.eval("import('./js/store.js').then(S => S.prefs.uiLang)");
     for (const [lang, want, title] of [["ru-RU", "ru", "Настройки"], ["sr-RS", "sr", "Подешавања"],

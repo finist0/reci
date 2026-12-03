@@ -3,7 +3,7 @@
 
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { writeFileSync, mkdtempSync, rmSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { serve, launch } from "./chrome.mjs";
@@ -186,9 +186,14 @@ test("with full accentuation a tap on the word opens the article on the marks", 
 });
 
 test("without the reference a tap on the word shows a short key", async t => {
+    // sr-en with no reference, whether or not decks.json gives it one.
+    const decks = JSON.parse(readFileSync(new URL("../../../app/app/src/main/assets/decks.json", import.meta.url), "utf-8"))
+        .map(d => (d.id === "sr-en" ? { ...d, grammar: "" } : d));
+    const bare = await serve({ files: { "/app/app/src/main/assets/decks.json": JSON.stringify(decks) } });
+    t.after(() => bare.close());
     const page = await launch({ storage: { "reci.prefs": JSON.stringify({ deck: "sr-en", uiLang: "ru", accentMode: 0 }) } });
     t.after(() => page.close());
-    await page.open(server.url);
+    await page.open(bare.url);
     for (let i = 0; i < 20 && !(await page.eval("!!document.querySelector('button.headword')")); i++) await page.tap('[data-act="next"]');
     await page.tap("button.headword");
     assert.match(await page.text(), /Знаки ударения/);

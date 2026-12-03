@@ -3,7 +3,10 @@
 
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { serve, launch } from "./chrome.mjs";
+
+const DECKS = JSON.parse(readFileSync(new URL("../../../app/app/src/main/assets/decks.json", import.meta.url), "utf-8"));
 
 let server;
 before(async () => (server = await serve()));
@@ -107,9 +110,24 @@ test("a noun without a table keeps its topic links", async t => {
     assert.ok(await page.eval("document.querySelectorAll('.links .link').length > 0"));
 });
 
-test("the English deck has the table but no reference to link to", async t => {
+test("the English deck has the table, and links from it exactly when it has a reference", async t => {
     const page = await app(t, { lang: "de-DE" });
     assert.equal(await page.eval("import('./js/decks.js').then(D => D.current().id)"), "sr-en");
+    await forms(page, "кућа");
+    assert.deepEqual(await row(page, "gen"), ["без нове куће", "без нових кућа"]);
+    // Whichever decks have a reference: the test holds before and after sr-en gets one.
+    const withReference = await page.eval("import('./js/repo.js').then(R => R.topics.length > 0)");
+    assert.equal(withReference, !!DECKS.find(d => d.id === "sr-en").grammar);
+    assert.equal(await page.eval("document.querySelectorAll('.forms-screen .links .link').length > 0"), withReference);
+});
+
+test("a deck without a reference has the table but no links under it", async t => {
+    const bare = await serve({ files: { "/app/app/src/main/assets/decks.json":
+        JSON.stringify(DECKS.map(d => (d.id === "sr-en" ? { ...d, grammar: "" } : d))) } });
+    t.after(() => bare.close());
+    const page = await launch({ lang: "de-DE" });
+    t.after(() => page.close());
+    await page.open(bare.url);
     await forms(page, "кућа");
     assert.deepEqual(await row(page, "gen"), ["без нове куће", "без нових кућа"]);
     assert.equal(await page.eval("document.querySelector('.forms-screen .links')"), null);
