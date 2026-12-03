@@ -137,10 +137,11 @@ export async function launch({ telemetry = { noticeShown: true, noticeClosed: tr
             await page.started(errs);
         },
         async reload() {
+            // The old document shows its screen until the new one replaces it.
+            await page.eval("window.reciOld = true");
             const errs = errors.length;
             await send("Page.reload", {});
-            await sleep(300);
-            await page.started(errs);
+            await page.started(errs, "!window.reciOld");
         },
         // A start that throws fails at once, one that is only slow gets a minute.
         async started(errs, also = "true") {
