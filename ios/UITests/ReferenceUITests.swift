@@ -222,4 +222,28 @@ final class PatchedReferenceUITests: XCTestCase {
         app.shown(link).tap()
         XCTAssertTrue(app.staticTexts["Глаголски вид: чита́ть — прочита́ть"].waitForExistence(timeout: 5))
     }
+
+    // A switch to ru-sr the same day looks for its patch and brings its reference in.
+    func testASwitchOfDecksLooksForThePatchOfTheNewDeck() {
+        app.terminate()
+        app.launchArguments = ["-uitest-reset", "-AppleLanguages", "(ru)", "-uitest-patch"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["headword"].waitForExistence(timeout: 20) || app.staticTexts["articleTitle"].exists)
+        app.buttons["grammar"].tap()
+        XCTAssertTrue(app.buttons["tab:0"].waitForExistence(timeout: 5), "sr-ru has a reference of its own")
+        XCTAssertFalse(tile.waitForExistence(timeout: 3), "the patch of ru-sr is not for sr-ru")
+        app.back()
+
+        app.buttons["settings"].tap()
+        XCTAssertTrue(app.staticTexts["Настройки"].waitForExistence(timeout: 5))
+        app.reach(app.buttons["Учу"].firstMatch).tap()
+        let rows = ["Учу", "Перевод на", "Язык интерфейса"]
+        let russian = app.buttons.matching(NSPredicate(format: "label == %@ AND NOT (identifier IN %@)", "Русский", rows)).firstMatch
+        XCTAssertTrue(russian.waitForExistence(timeout: 5))
+        russian.tap()
+        wait(for: [expectation(for: NSPredicate(format: "label ENDSWITH %@", "Русский"), evaluatedWith: app.buttons["Учу"].firstMatch)], timeout: 30)
+        app.back()
+        openReference()
+        XCTAssertTrue(tile.waitForExistence(timeout: 5), "the reference the patch of ru-sr brings")
+    }
 }
