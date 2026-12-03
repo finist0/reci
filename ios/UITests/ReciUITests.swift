@@ -89,6 +89,109 @@ final class ReciUITests: XCTestCase {
         XCTAssertFalse(app.buttons["letter:ћ"].exists)
     }
 
+    // The letters slide in from the right and away again; the results make room below them.
+    func testTheLettersSlideAwayAndBackTheResultsMakingRoomBelowThem() {
+        app.buttons["Поиск"].tap()
+        let field = app.textFields["searchField"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        let words = app.segmentedControls.buttons["Сербское слово"]
+        XCTAssertTrue(words.isSelected, "a fresh install looks for words")
+        let toggle = app.buttons["keysToggle"]
+        let panel = app.otherElements["searchKeys"]
+        XCTAssertEqual(toggle.label, "Скрыть буквы")
+        XCTAssertEqual(toggle.value as? String, "Развёрнуто", "VoiceOver hears that the letters are out")
+        XCTAssertEqual(toggle.frame.size, CGSize(width: 44, height: 44), "a 44pt target around the circle")
+        XCTAssertTrue(panel.exists)
+        field.tap()
+        field.typeText("ку")
+        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'ку'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 3))
+        let picker = app.segmentedControls.firstMatch
+        let fixed = [picker.frame, toggle.frame]
+        let out = row.frame
+        let height = panel.frame.height
+        XCTAssertGreaterThanOrEqual(out.minY, panel.frame.maxY, "the first result is below the letters")
+
+        toggle.tap()
+        XCTAssertTrue(panel.waitForNonExistence(timeout: 3))
+        XCTAssertFalse(app.buttons["letter:ћ"].exists, "hidden, no letter is left to tap or focus")
+        XCTAssertEqual(toggle.label, "Показать буквы")
+        XCTAssertEqual(toggle.value as? String, "Свёрнуто")
+        XCTAssertEqual([picker.frame, toggle.frame], fixed)
+        XCTAssertEqual(row.frame.minY, out.minY - height, accuracy: 1, "the results move up by the height of the letters")
+        XCTAssertEqual(field.value(forKey: "hasKeyboardFocus") as? Bool, true, "the field keeps the keyboard")
+        let screen = app.windows.firstMatch.frame
+        XCTAssertTrue(toggle.frame.maxX <= screen.maxX && toggle.frame.minX >= picker.frame.maxX, "the icon keeps to the edge")
+
+        toggle.tap()
+        XCTAssertTrue(panel.waitForExistence(timeout: 3))
+        XCTAssertEqual([picker.frame, toggle.frame], fixed)
+        XCTAssertEqual(row.frame.minY, out.minY, accuracy: 1)
+        XCTAssertEqual(toggle.label, "Скрыть буквы")
+        XCTAssertEqual(toggle.value as? String, "Развёрнуто")
+        app.shown(app.buttons["letter:ћ"]).tap()
+        field.typeText("а")
+        XCTAssertEqual(field.value as? String, "кућа")
+        XCTAssertEqual(field.value(forKey: "hasKeyboardFocus") as? Bool, true)
+    }
+
+    func testTheFirstResultOpensWithTheLettersOutAndWithThemHidden() {
+        for out in [true, false] {
+            app.buttons["Поиск"].tap()
+            let field = app.textFields["searchField"]
+            XCTAssertTrue(field.waitForExistence(timeout: 5))
+            if !out { app.buttons["keysToggle"].tap() }
+            XCTAssertEqual(app.otherElements["searchKeys"].exists, out)
+            field.tap()
+            field.typeText("кућа")
+            let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'кућа'")).firstMatch
+            XCTAssertTrue(row.waitForExistence(timeout: 3))
+            XCTAssertTrue(row.isHittable, "the first result is whole on the screen")
+            if out { XCTAssertGreaterThanOrEqual(row.frame.minY, app.otherElements["searchKeys"].frame.maxY) }
+            row.tap()
+            XCTAssertTrue(app.staticTexts["headword"].waitForExistence(timeout: 5))
+            back()
+            back()
+            XCTAssertTrue(app.buttons["Поиск"].waitForExistence(timeout: 5))
+        }
+    }
+
+    func testTheSearchIsAsLeftAfterARestart() {
+        app.buttons["Поиск"].tap()
+        let toggle = app.buttons["keysToggle"]
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+        toggle.tap()
+        XCTAssertTrue(app.otherElements["searchKeys"].waitForNonExistence(timeout: 3))
+        app.segmentedControls.buttons["Перевод"].tap()
+        XCTAssertFalse(toggle.exists, "no letters while translations are looked for")
+
+        restart()
+        app.buttons["Поиск"].tap()
+        let byMeaning = app.segmentedControls.buttons["Перевод"]
+        XCTAssertTrue(byMeaning.waitForExistence(timeout: 5))
+        XCTAssertTrue(byMeaning.isSelected)
+        XCTAssertFalse(toggle.exists)
+        XCTAssertFalse(app.buttons["letter:ћ"].exists)
+        let field = app.textFields["searchField"]
+        field.tap()
+        field.typeText("кошка")
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'мачка'")).firstMatch.waitForExistence(timeout: 3))
+
+        // Translations in between leave the letters as they were.
+        app.segmentedControls.buttons["Сербское слово"].tap()
+        XCTAssertTrue(toggle.waitForExistence(timeout: 3))
+        XCTAssertEqual(toggle.label, "Показать буквы")
+        XCTAssertFalse(app.buttons["letter:ћ"].exists)
+        toggle.tap()
+        XCTAssertTrue(app.buttons["letter:ћ"].waitForExistence(timeout: 3))
+
+        restart()
+        app.buttons["Поиск"].tap()
+        XCTAssertTrue(app.buttons["letter:ћ"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.segmentedControls.buttons["Сербское слово"].isSelected)
+        XCTAssertEqual(toggle.label, "Скрыть буквы")
+    }
+
     func testWordsWithACardReadAsLinksTheOthersAsSounds() {
         app.buttons["Грамматика"].tap()
         XCTAssertTrue(app.buttons["tab:2"].waitForExistence(timeout: 5))
@@ -558,11 +661,16 @@ final class ReciUITests: XCTestCase {
         app.shown(app.buttons["theme-\(id)"])
     }
 
-    private func relaunch() {
+    // Keeps what the app stored, as an update or a restart of the phone does.
+    private func restart() {
         app.terminate()
         app.launchArguments = ["-uitest", "-AppleLanguages", "(ru)"]
         app.launch()
         XCTAssertTrue(app.staticTexts["headword"].waitForExistence(timeout: 20) || app.staticTexts["articleTitle"].exists)
+    }
+
+    private func relaunch() {
+        restart()
         openSettings()
     }
 

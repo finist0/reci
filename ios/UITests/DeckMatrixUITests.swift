@@ -88,4 +88,31 @@ final class DeckMatrixUITests: XCTestCase {
         XCTAssertNotNil(all.range(of: "[ыэъьяюёйщ]", options: .regularExpression), "no Russian word: \(words)")
         XCTAssertNil(all.range(of: "[ђјљњћџ]", options: .regularExpression), "a Serbian word: \(words)")
     }
+
+    // The Serbian letters of the search are for Serbian only: the same checks find them on the
+    // Serbian deck first. The counterpart of
+    // SearchKeysTest.aDeckLearningRussianHasNoLettersToPullOutOneLearningSerbianHas and
+    // web/tests/ui/search-keys.test.mjs.
+    func testADeckLearningRussianHasNoLettersToPullOutOneLearningSerbianHas() {
+        XCTAssertTrue(app.buttons["Поиск"].waitForExistence(timeout: 10))
+        app.buttons["Поиск"].tap()
+        XCTAssertTrue(app.textFields["searchField"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["keysToggle"].exists)
+        XCTAssertTrue(app.otherElements["searchKeys"].exists)
+        XCTAssertTrue(app.buttons["letter:ћ"].exists)
+        app.buttons["Назад"].firstMatch.tap()
+
+        XCTAssertTrue(app.buttons["Настройки"].waitForExistence(timeout: 5))
+        app.buttons["Настройки"].tap()
+        XCTAssertTrue(app.staticTexts["Настройки"].waitForExistence(timeout: 5))
+        choose("Учу", "Русский")
+        shows("Учу", "Русский")
+        app.buttons["Назад"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Поиск"].waitForExistence(timeout: 10))
+        app.buttons["Поиск"].tap()
+        XCTAssertTrue(app.textFields["searchField"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["keysToggle"].exists)
+        XCTAssertFalse(app.otherElements["searchKeys"].exists)
+        XCTAssertFalse(app.buttons["letter:ћ"].exists)
+    }
 }
