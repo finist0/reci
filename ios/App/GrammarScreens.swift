@@ -39,6 +39,7 @@ struct GrammarScreen: View {
     @EnvironmentObject var router: Router
     @State private var chosen: Int?
     @State private var q = ""
+    @FocusState private var focused: Bool
 
     // A deck without a reference has the comparisons and the notes only.
     private var withGrammar: Bool { !model.deck.grammar.isEmpty }
@@ -70,7 +71,8 @@ struct GrammarScreen: View {
             .padding(.bottom, 10)
             if tab > 0 {
                 TextField(t("найти по слову или названию"), text: $q).textInputAutocapitalization(.never).autocorrectionDisabled()
-                    .padding(12).background(RoundedRectangle(cornerRadius: 14).fill(p.card)).padding(.horizontal, 14)
+                    .focused($focused)
+                    .searchField($q) { focused = true }.padding(.horizontal, 14)
             }
             ScrollView {
                 // Lazy: the phrases tab lists thousands of cards.

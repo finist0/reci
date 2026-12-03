@@ -196,9 +196,9 @@ struct SearchScreen: View {
             TextField(byMeaning ? model.deck.meaningHint : model.deck.wordHint, text: $q)
                 .textInputAutocapitalization(.never).autocorrectionDisabled()
                 .focused($focused)
-                .padding(12).background(RoundedRectangle(cornerRadius: 14).fill(p.card))
-                .padding(.horizontal, 14)
                 .accessibilityIdentifier("searchField")
+                .searchField($q) { focused = true }
+                .padding(.horizontal, 14)
             // The 44pt target of the icon takes 4pt of the paddings on each side, so its circle
             // keeps 14pt from the edge and the picker keeps its place.
             let inset: CGFloat = rows.isEmpty ? 0 : 4
@@ -295,6 +295,7 @@ struct ListScreen: View {
     @EnvironmentObject var router: Router
     let id: String
     @State private var q = ""
+    @FocusState private var focused: Bool
     // The words starred when the list opened keep their rows until it is opened again, whatever
     // unstars them meanwhile, so a slip of the finger is undone in place.
     @State private var opened: Set<String>?
@@ -313,7 +314,8 @@ struct ListScreen: View {
         VStack(spacing: 0) {
             Header(title: "\(Labels.category(id)) · \(count)")
             TextField(t("найти в списке"), text: $q).textInputAutocapitalization(.never).autocorrectionDisabled()
-                .padding(12).background(RoundedRectangle(cornerRadius: 14).fill(p.card)).padding(.horizontal, 14)
+                .focused($focused)
+                .searchField($q) { focused = true }.padding(.horizontal, 14)
             List(shown, id: \.key) { w in
                 Group {
                     if favs {
@@ -373,6 +375,43 @@ struct ListScreen: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             StateMark(state: model.repo.progress(w).state)
         }
+    }
+}
+
+// The pill of a search field, with a button that empties it at its end while it has text. The
+// button takes no focus and the field asks for it again, so the keyboard stays up. A 44pt target
+// around the circled cross, over the end padding of the field; the text stops short of it.
+struct SearchField: ViewModifier {
+    @EnvironmentObject var model: AppModel
+    @Binding var text: String
+    let refocus: () -> Void
+
+    func body(content: Content) -> some View {
+        let p = model.palette
+        content
+            .padding(.trailing, text.isEmpty ? 0 : 32)
+            .padding(12).background(RoundedRectangle(cornerRadius: 14).fill(p.card))
+            .overlay(alignment: .trailing) {
+                if !text.isEmpty {
+                    Button {
+                        text = ""
+                        refocus()
+                    } label: {
+                        Image(systemName: "xmark.circle.fill").font(.system(size: 17)).foregroundStyle(p.secondary)
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel(t("Очистить"))
+                    .accessibilityIdentifier("clearSearch")
+                }
+            }
+    }
+}
+
+extension View {
+    func searchField(_ text: Binding<String>, refocus: @escaping () -> Void) -> some View {
+        modifier(SearchField(text: text, refocus: refocus))
     }
 }
 
