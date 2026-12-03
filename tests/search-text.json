@@ -1,5 +1,5 @@
 {
- "_comment": "Folding of search text and match tiers, shared by Android SearchCoreTest, web search.test.mjs and iOS SearchCoreTests. fold: [lang, text, strict key, the loose form of it, which only Serbian fields and queries use]. plain: [query, looked up loosely]. items: [translation, its items as headwords]. tiers: [folded field, folded query, title tier, text tier], -1 for no match. pairs: Serbian headwords of sr-ru that only the marks of č ć š ž đ tell apart: [loose key, word, word]; a query in plain Latin finds both, each word typed with its marks or in Cyrillic finds only itself.",
+ "_comment": "Folding of search text and match tiers, shared by Android SearchCoreTest, web search.test.mjs and iOS SearchCoreTests. fold: [lang, text, strict key, the loose form of it, which only Serbian fields and queries use]. plain: [query, looked up loosely]. items: [translation, its items as headwords]. tiers: [folded field, folded query, title tier, text tier], -1 for no match. dir: [stored searchDir or null, stored searchByMeaning of older versions or null, target, native, the direction searched: the language of the query, empty for either]. off: [stored searchOff, the types left out]. pairs: Serbian headwords of sr-ru that only the marks of č ć š ž đ tell apart: [loose key, word, word]; a query in plain Latin finds both, each word typed with its marks or in Cyrillic finds only itself.",
  "fold": [
   ["sr", "кућа", "kuća", "kuca"],
   ["sr", "КУЋА", "kuća", "kuca"],
@@ -78,6 +78,26 @@
   ["ja sam kod kuce", "kod", 2, 3],
   ["ja sam kod kuce", "kod ku", 2, 3],
   ["ja sam kod kuce", "am", -1, -1]
+ ],
+ "dir": [
+  [null, null, "sr", "ru", ""],
+  [null, true, "sr", "ru", "ru"],
+  [null, false, "sr", "ru", ""],
+  ["sr", true, "sr", "ru", "sr"],
+  ["", true, "sr", "ru", ""],
+  ["ru", null, "sr", "ru", "ru"],
+  ["en", null, "sr", "ru", ""],
+  [null, true, "ru", "sr", "sr"],
+  ["ru", null, "sr", "en", ""]
+ ],
+ "off": [
+  ["", []],
+  ["compare", ["compare"]],
+  ["words,articles", ["words", "articles"]],
+  ["articles,words", ["words", "articles"]],
+  ["xx,compare", ["compare"]],
+  ["words,compare,articles", []],
+  [" compare ", ["compare"]]
  ],
  "pairs": [
   ["bez", "без", "беж"],
