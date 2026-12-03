@@ -55,6 +55,10 @@ public struct Prefs: Codable, Equatable {
     // The showing counted last, "<key>#<card number>".
     public var lastShown = ""
     public var pendingAnswer: PendingAnswer? = nil
+    // The search as left last time: the letters a phone keyboard lacks pulled out or hidden, the
+    // words or their translations looked for.
+    public var searchKeys = true
+    public var searchByMeaning = false
 
     public init() {}
 
@@ -68,6 +72,7 @@ public struct Prefs: Codable, Equatable {
         case theme, wordSize, order, shuffleSeed, currentKey, categories, todayDate, todayCount, hintDone, newKnownCount
         case favHints, favHintAt, lockMode, lastShown, pendingAnswer
         case themeMode, customDark, customBg, customCard, customAccent, customWord
+        case searchKeys, searchByMeaning
     }
 
     public init(from decoder: Decoder) throws {
@@ -106,6 +111,8 @@ public struct Prefs: Codable, Equatable {
         customCard = try c.decodeIfPresent(String.self, forKey: .customCard)
         customAccent = try c.decodeIfPresent(String.self, forKey: .customAccent)
         customWord = try c.decodeIfPresent(String.self, forKey: .customWord)
+        searchKeys = try c.decodeIfPresent(Bool.self, forKey: .searchKeys) ?? d.searchKeys
+        searchByMeaning = try c.decodeIfPresent(Bool.self, forKey: .searchByMeaning) ?? d.searchByMeaning
     }
 
     // The long-press hint is shown on the 1st, 10th and 30th «Знаю» given to a new word, until

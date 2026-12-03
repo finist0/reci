@@ -184,11 +184,13 @@ struct SearchScreen: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var router: Router
     @State private var q = ""
-    @State private var byMeaning = false
     @FocusState private var focused: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let p = model.palette
+        let byMeaning = model.prefs.searchByMeaning
+        let rows = model.deck.searchLetters(latinFirst: model.prefs.latinFirst)
         VStack(spacing: 0) {
             Header(title: t("Поиск"))
             TextField(byMeaning ? model.deck.meaningHint : model.deck.wordHint, text: $q)
@@ -197,30 +199,23 @@ struct SearchScreen: View {
                 .padding(12).background(RoundedRectangle(cornerRadius: 14).fill(p.card))
                 .padding(.horizontal, 14)
                 .accessibilityIdentifier("searchField")
-            Picker("", selection: $byMeaning) {
-                Text(model.deck.wordChip).tag(false)
-                Text(t("Перевод")).tag(true)
-            }
-            .pickerStyle(.segmented).padding(14)
-            if !byMeaning {
-                // SwiftUI gives no cursor position, so a letter goes at the end, where the typing is.
-                // The Cyrillic row takes 368pt: it scrolls on a phone with Display Zoom.
-                ForEach(model.deck.searchLetters(latinFirst: model.prefs.latinFirst), id: \.alphabet) { row in
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 6) {
-                            Text(row.alphabet).font(.ui(12)).foregroundStyle(p.secondary).frame(width: 64, alignment: .leading)
-                            ForEach(row.letters, id: \.self) { letter in
-                                Button { q += letter; focused = true } label: {
-                                    Text(letter).font(.ui(18)).foregroundStyle(p.text).frame(width: 40, height: 40)
-                                        .background(RoundedRectangle(cornerRadius: 10).fill(p.card))
-                                }
-                                .accessibilityIdentifier("letter:\(letter)")
-                            }
-                        }
-                        .padding(.horizontal, 14)
-                    }
-                    .padding(.bottom, 6)
+            // The 44pt target of the icon takes 4pt of the paddings on each side, so its circle
+            // keeps 14pt from the edge and the picker keeps its place.
+            let inset: CGFloat = rows.isEmpty ? 0 : 4
+            HStack(spacing: 10 - inset) {
+                Picker("", selection: Binding(get: { byMeaning }, set: { v in model.set { $0.searchByMeaning = v } })) {
+                    Text(model.deck.wordChip).tag(false)
+                    Text(t("Перевод")).tag(true)
                 }
+                .pickerStyle(.segmented)
+                // Kept in place while searching by translation, so the picker keeps its width.
+                if !rows.isEmpty { keysToggle.opacity(byMeaning ? 0 : 1).disabled(byMeaning).accessibilityHidden(byMeaning) }
+            }
+            .padding(.vertical, 14 - inset).padding(.leading, 14).padding(.trailing, 14 - inset)
+            // The letters slide in from the right, and the results make room below them. They
+            // fade as they go, so the list rising over them does not cover them half gone.
+            if !rows.isEmpty && !byMeaning && model.prefs.searchKeys {
+                keys(rows).transition(.move(edge: .trailing).combined(with: .opacity))
             }
             List(results(), id: \.key) { w in
                 Button { router.go(.detail(w.key)) } label: {
@@ -243,8 +238,55 @@ struct SearchScreen: View {
         .onAppear { focused = true }
     }
 
+    private var keysToggle: some View {
+        let p = model.palette
+        let open = model.prefs.searchKeys
+        return Button {
+            // With Reduce Motion on, the letters go and come back at once.
+            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { model.set { $0.searchKeys.toggle() } }
+            focused = true
+        } label: {
+            // A 44pt target around the 36pt circle.
+            Image(systemName: "keyboard").font(.system(size: 17)).foregroundStyle(open ? .white : p.secondary)
+                .frame(width: 36, height: 36)
+                .background(Circle().fill(open ? p.accent : p.card))
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel(open ? t("Скрыть буквы") : t("Показать буквы"))
+        .accessibilityValue(open ? t("Развёрнуто") : t("Свёрнуто"))
+        .accessibilityIdentifier("keysToggle")
+    }
+
+    private func keys(_ rows: [(alphabet: String, letters: [String])]) -> some View {
+        let p = model.palette
+        return VStack(spacing: 0) {
+            // SwiftUI gives no cursor position, so a letter goes at the end, where the typing is.
+            // The Cyrillic row takes 368pt: it scrolls on a phone with Display Zoom.
+            ForEach(rows, id: \.alphabet) { row in
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        Text(row.alphabet).font(.ui(12)).foregroundStyle(p.secondary).frame(width: 64, alignment: .leading)
+                        ForEach(row.letters, id: \.self) { letter in
+                            Button { q += letter; focused = true } label: {
+                                Text(letter).font(.ui(18)).foregroundStyle(p.text).frame(width: 40, height: 40)
+                                    .background(RoundedRectangle(cornerRadius: 10).fill(p.card))
+                            }
+                            .accessibilityIdentifier("letter:\(letter)")
+                        }
+                    }
+                    .padding(.horizontal, 14)
+                }
+                .padding(.bottom, 6)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("searchKeys")
+    }
+
     private func results() -> [Word] {
-        Array(model.repo.words.filter { Search.matches($0, q, byMeaning: byMeaning) }.prefix(200))
+        Array(model.repo.words.filter { Search.matches($0, q, byMeaning: model.prefs.searchByMeaning) }.prefix(200))
     }
 }
 
