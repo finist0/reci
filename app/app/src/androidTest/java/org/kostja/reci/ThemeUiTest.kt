@@ -77,8 +77,8 @@ class ThemeUiTest {
 
     private fun shows(p: Palette) {
         // The activity is recreated for the new theme; the old one may still be on screen.
-        runCatching { compose.waitUntil(10_000) { runCatching { background() == p.bg }.getOrDefault(false) } }
-        assertEquals(p.name, p.bg, background())
+        runCatching { compose.waitUntil(30_000) { runCatching { background() == p.bg }.getOrDefault(false) } }
+        assertEquals(p.name, p.bg, compose.screenColour())
     }
 
     private fun tap(tag: String) {

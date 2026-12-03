@@ -2,18 +2,15 @@ package org.kostja.reci
 
 import android.Manifest
 import android.os.Build
-import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertTextEquals
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
@@ -241,10 +238,9 @@ class SettingsScreenTest {
         val dark = Palettes.indexOfFirst { it.name == "Ноћ" }
         settings("Ноћ")
         assertEquals(dark, Prefs.theme)
-        val pixel = { compose.onRoot().captureToImage().toPixelMap().let { it[2, it.height / 2] } }
         // In a full run the screen is now and then still dimmed at 60%, as behind a closing dialog.
-        runCatching { compose.waitUntil(5_000) { pixel() == Palettes[dark].bg } }
-        assertEquals(Palettes[dark].bg, pixel())
+        runCatching { compose.waitUntil(5_000) { runCatching { compose.screenColour() == Palettes[dark].bg }.getOrDefault(false) } }
+        assertEquals(Palettes[dark].bg, compose.screenColour())
     }
 
     @Test

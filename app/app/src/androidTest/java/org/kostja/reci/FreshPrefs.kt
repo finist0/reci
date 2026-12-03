@@ -2,6 +2,12 @@ package org.kostja.reci
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.os.SystemClock
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.junit4.ComposeTestRule
+import androidx.compose.ui.test.onRoot
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertTrue
 import org.kostja.reci.data.Prefs
@@ -28,4 +34,17 @@ fun waitIo() {
     val done = CountDownLatch(1)
     Repo.afterLoad { done.countDown() }
     assertTrue("dictionary did not load", done.await(60, TimeUnit.SECONDS))
+}
+
+// The colour at the left edge, half way down; a screenshot PixelCopy missed is taken again.
+fun ComposeTestRule.screenColour(): Color {
+    val end = SystemClock.uptimeMillis() + 60_000
+    while (true) {
+        try {
+            return onRoot().captureToImage().toPixelMap().let { it[2, it.height / 2] }
+        } catch (e: AssertionError) {
+            if (e.message != "Failed waiting for PixelCopy!" || SystemClock.uptimeMillis() > end) throw e
+            waitForIdle()
+        }
+    }
 }
