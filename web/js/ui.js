@@ -10,6 +10,7 @@ import { speak, voiceName, onVoices, canSpeak } from "./speech.js";
 import * as T from "./telemetry.js";
 import * as W from "./whatsnew.js";
 import * as Th from "./theme.js";
+import * as G from "./grammar.js";
 
 const esc = D.esc;
 
@@ -71,31 +72,21 @@ const secondary = cyr =>
 const highlighted = text => esc(text).replace(/\[([^\]]*)\]/g, '<b class="hl">$1</b>');
 const plain = text => D.strip(text.replace(/[[\]]/g, ""));
 
-// {сербский текст} is shown in the chosen script and in the word color, the part after
-// "|" inside braces is an ending and gets the accent color; **x** is bold.
-function grammarText(s) {
-    let out = "", bold = false, i = 0;
-    while (i < s.length) {
-        if (s.startsWith("**", i)) {
-            out += bold ? "</b>" : "<b>";
-            bold = !bold;
-            i += 2;
-        } else if (s[i] === "{") {
-            let end = s.indexOf("}", i);
-            if (end < 0) end = s.length;
-            const [stem, ending = ""] = s.slice(i + 1, end).split("|");
-            out += `<span class="sr">${esc(primary(stem))}</span>`;
-            if (ending) out += `<span class="ending">${esc(primary(ending))}</span>`;
-            i = end + 1;
-        } else {
-            const cands = [s.indexOf("**", i), s.indexOf("{", i)].filter(x => x >= 0);
-            const next = cands.length ? Math.min(...cands) : s.length;
-            out += esc(s.slice(i, next));
-            i = next;
-        }
-    }
-    return bold ? out + "</b>" : out;
-}
+// The text of the reference in the deck's languages (grammar.js): the language learned, in {},
+// in the word colour, an ending after "|" in the accent colour, **x** bold. The topic on stress
+// keeps its marks whatever the setting.
+const reading = () => {
+    const d = Decks.current();
+    return [d.target, d.native, prefs.latinFirst, prefs.accentMode];
+};
+
+const grammarText = (s, keep = false) => G.segments(s, ...reading(), keep).map(x => {
+    const text = x.k === "p" ? esc(x.t) : `<span class="${x.k === "t" ? "sr" : "ending"}">${esc(x.t)}</span>`;
+    return x.b ? `<b>${text}</b>` : text;
+}).join("");
+
+// A title of a topic or of a group, as plain text.
+const topicTitle = s => G.title(s, ...reading());
 
 // How far a word in a list has got: a tick when it is learnt, a dot of the answer otherwise.
 const dot = state => (state === NEW ? "" : state === KNOWN
@@ -222,7 +213,7 @@ function gramMark(w) {
     return `<span class="gender ${strong ? "strong" : ""}"><b>${esc(native(w.gram))}</b>${esc(rest)}</span>`;
 }
 
-const topicLink = id => `<button class="link" ${act("ref", id)}>§ ${esc(R.topic(id).title)}</button>`;
+const topicLink = id => `<button class="link" ${act("ref", id)}>§ ${esc(topicTitle(R.topic(id).title))}</button>`;
 
 // The meanings shown while the word is hidden quote no Serbian that would give it away (recall).
 const meanings = (w, hidden = false) => `<div class="meanings">${(hidden && w.recall?.length ? w.recall : w.meanings).map((m, i) =>
@@ -826,8 +817,8 @@ function grammarResults(e) {
             if (!groups.has(tp.group)) groups.set(tp.group, []);
             groups.get(tp.group).push(tp);
         }
-        return [...groups].map(([g, ts]) => groupTitle(g) +
-            ts.map(tp => `<button class="tile" ${act("ref", tp.id)}>${esc(tp.title)}</button>`).join("")).join("");
+        return [...groups].map(([g, ts]) => groupTitle(topicTitle(g)) +
+            ts.map(tp => `<button class="tile" ${act("ref", tp.id)}>${esc(topicTitle(tp.title))}</button>`).join("")).join("");
     }
     const q = norm((e.q ?? "").trim());
     return R.words.filter(w => w.pos === REFERENCE_CARDS[e.tab - 1]).filter(w => !q || norm(w.cyr).includes(q) ||
@@ -846,9 +837,10 @@ function tileText(w) {
 }
 
 function grammarScreen(e) {
-    // A deck without a reference has the comparisons and the notes only.
-    const withGrammar = !!Decks.current().grammar;
-    e.tab ??= withGrammar ? 0 : 1;
+    // A deck without a reference has the comparisons and the notes only, and so has one whose
+    // reference did not load (offline before it was cached): no empty tab.
+    const withGrammar = R.topics.length > 0;
+    if (e.tab === undefined || (e.tab === 0 && !withGrammar)) e.tab = withGrammar ? 0 : 1;
     const n = REFERENCE_CARDS.map(pos => R.words.filter(w => w.pos === pos).length);
     const names = [t("Похожие"), t("Заметки"), t("Выражения")];
     // The Russian decks have no phrases: no empty tab for them.
@@ -861,14 +853,19 @@ function grammarScreen(e) {
     </div>`;
 }
 
-function block(b) {
+function block(b, keep) {
+    const text = s => grammarText(s, keep);
     switch (b.type) {
-        case "p": return `<p class="g-p">${grammarText(b.text)}</p>`;
-        case "tip": return `<p class="g-tip">${grammarText(b.text)}</p>`;
-        case "list": return `<div class="g-list">${b.items.map(it => `<div class="bullet"><span>•</span><span>${grammarText(it)}</span></div>`).join("")}</div>`;
-        case "ex": return `<button class="g-ex" ${act("say", plain(b.sr))}><span class="sr-text">${highlighted(primary(b.sr))}</span><span class="ru">${esc(b.ru)}</span></button>`;
-        case "table": return `<div class="g-table"><table><thead><tr>${b.head.map(h => `<th>${grammarText(h)}</th>`).join("")}</tr></thead>
-            <tbody>${b.rows.map(r => `<tr>${r.map(c => `<td>${grammarText(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+        case "p": return `<p class="g-p">${text(b.text)}</p>`;
+        case "tip": return `<p class="g-tip">${text(b.text)}</p>`;
+        case "list": return `<div class="g-list">${b.items.map(it => `<div class="bullet"><span>•</span><span>${text(it)}</span></div>`).join("")}</div>`;
+        case "ex": {
+            // The language learned first, highlighted, then the deck's own; read out as written.
+            const [first, second] = G.exLines(b, ...reading(), keep);
+            return `<button class="g-ex" ${act("say", G.say(b, Decks.current().target))}><span class="sr-text">${highlighted(first)}</span>${second ? `<span class="ru">${esc(second)}</span>` : ""}</button>`;
+        }
+        case "table": return `<div class="g-table"><table><thead><tr>${b.head.map(h => `<th>${text(h)}</th>`).join("")}</tr></thead>
+            <tbody>${b.rows.map(r => `<tr>${r.map(c => `<td>${text(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
         default: return "";
     }
 }
@@ -918,12 +915,11 @@ function formsScreen(e) {
 
 function topicScreen(e) {
     const tp = R.topic(e.arg);
-    if (!tp) return `<div class="screen-col">${header("")}</div>`;
     const next = R.topics[R.topics.indexOf(tp) + 1];
-    return `<div class="screen-col topic">${header(tp.title)}
+    return `<div class="screen-col topic">${header(topicTitle(tp.title))}
         <div class="scroll" data-scroll="topic">
-            ${tp.blocks.map(block).join("")}
-            ${next ? `<button class="next-topic" ${act("topic", next.id)}>${esc(t("Дальше: %s ›", next.title))}</button>` : ""}
+            ${tp.blocks.map(b => block(b, tp.id === "stress")).join("")}
+            ${next ? `<button class="next-topic" ${act("topic", next.id)}>${esc(t("Дальше: %s ›", topicTitle(next.title)))}</button>` : ""}
         </div>
     </div>`;
 }
@@ -1161,8 +1157,19 @@ const screens = {
 const root = document.getElementById("app");
 let rendered = null;
 
+// A topic the deck's reference does not have (one left on the way back after a deck switch)
+// opens the index of the reference instead of an empty screen.
+function reachable(e) {
+    if (e.name === "topic" && !R.topic(e.arg)) {
+        e.name = "grammar";
+        e.arg = undefined;
+        e.tab = undefined;
+    }
+    return e;
+}
+
 function render() {
-    const e = Decks.pairPending() ? pair : top();
+    const e = reachable(Decks.pairPending() ? pair : top());
     // Re-rendering the same screen keeps its scroll; returning to a screen restores it.
     if (rendered === e) saveScroll(e);
     const focused = document.activeElement?.dataset?.input;
