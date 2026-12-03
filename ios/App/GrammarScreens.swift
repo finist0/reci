@@ -69,7 +69,10 @@ struct GrammarScreen: View {
                     if tab == 0 {
                         ForEach(groups(), id: \.0) { group, topics in
                             GroupTitle(text: model.prefs.refTitle(group))
-                            ForEach(topics) { topic in tile(model.prefs.refTitle(topic.title)) { router.go(.topic(topic.id)) } }
+                            ForEach(topics) { topic in
+                                tile(model.prefs.refTitle(topic.title)) { router.go(.topic(topic.id)) }
+                                    .accessibilityIdentifier("topic:" + topic.id)
+                            }
                         }
                     } else {
                         ForEach(articles()) { w in
