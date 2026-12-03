@@ -269,14 +269,13 @@ final class ReciUITests: XCTestCase {
         let field = app.textFields["найти по слову или названию"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         XCTAssertFalse(clearButton.exists, "an empty field has no button")
-        field.tap()
-        // The first phrase of the tab: the first button below the field and above the keyboard.
-        let keyboard = app.keyboards.firstMatch
-        let top = keyboard.exists ? keyboard.frame.minY : app.windows.firstMatch.frame.maxY
-        let first = app.buttons.allElementsBoundByIndex.first { $0.frame.minY > field.frame.maxY && $0.frame.maxY < top }
+        // The first phrase of the tab: the first button of a scroll view below the field, taken
+        // before the keyboard is up. The bar over an iPad's keyboard has buttons of its own.
+        let first = app.scrollViews.buttons.allElementsBoundByIndex.first { $0.frame.minY > field.frame.maxY }
         let label = try XCTUnwrap(first?.label, "no phrase under the field")
         XCTAssertFalse(label.hasPrefix("мачка ти је појела језик"), "the first phrase is the one looked for")
         let firstTile = app.buttons.matching(NSPredicate(format: "label == %@", label)).firstMatch
+        field.tap()
         field.typeText("мачка ти")
         checkClearButton(after: field)
         let tile = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'мачка ти је појела језик'")).firstMatch
