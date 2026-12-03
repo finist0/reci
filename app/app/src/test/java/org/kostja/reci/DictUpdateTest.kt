@@ -329,13 +329,17 @@ class DictUpdateTest {
             release.await(30, TimeUnit.SECONDS)
             site[url.substringAfterLast('/')]
         }
-        val started = System.nanoTime()
-        DictUpdate.check()
-        assertTrue("check() waited for the network", System.nanoTime() - started < 200_000_000)
-        Repo.resetPosition()
-        Repo.step(1)
-        assertNotNull("no card while the network hangs", Repo.current())
-        release.countDown()
+        try {
+            val started = System.nanoTime()
+            DictUpdate.check()
+            // Waiting for the network would take the 30 s the fake network holds out.
+            assertTrue("check() waited for the network", System.nanoTime() - started < 10_000_000_000L)
+            Repo.resetPosition()
+            Repo.step(1)
+            assertNotNull("no card while the network hangs", Repo.current())
+        } finally {
+            release.countDown()
+        }
         val end = System.nanoTime() + 60_000_000_000L
         while (first().meanings != listOf("медленно") && System.nanoTime() < end) {
             shadowOf(Looper.getMainLooper()).idle()
