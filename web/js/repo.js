@@ -1,6 +1,7 @@
 // The dictionary and the learning rules, ported from data/Repo.kt; keep the two in step.
 
 import { lists } from "./data.js";
+import { nounForms, nounTable } from "./forms.js";
 import * as Decks from "./decks.js";
 import * as Schedule from "./schedule.js";
 import { prefs, setPref, setPrefs, getProgress, putProgress, clearProgress, emptyProgress, useDeck, NEW, DONT_KNOW, UNSURE, KNOWN } from "./store.js";
@@ -11,11 +12,16 @@ export let words = [];
 let byKey = new Map();
 export let topics = [];
 
+// The word lists of the noun forms (forms.json), the same for every deck that teaches Serbian.
+let formsData = null;
+
 export async function load() {
-    const [decks, ui] = await Promise.all([
+    const [decks, ui, forms] = await Promise.all([
         fetch(ASSETS + "decks.json").then(r => r.json()).catch(() => null),
         fetch(ASSETS + "ui.json").then(r => r.json()).catch(() => ({})),
+        fetch(ASSETS + "forms.json").then(r => r.json()).catch(() => null),
     ]);
+    formsData = forms?.nouns ?? null;
     Decks.init(decks, ui);
     install(...await fetchDeck(Decks.current()));
 }
@@ -97,15 +103,27 @@ export function inlineLinkFor(w) {
     return w.pos === "verb" && w.key !== "бити" && topic("aspect") ? "aspect" : null;
 }
 
-// Topics worth opening from a word card, most specific first.
+// The forms of a noun of a deck that teaches Serbian (data/Forms.kt), or null where it has no
+// table.
+export const formsOf = w => (formsData && Decks.current().target === "sr" ? nounForms(w, formsData) : null);
+export const formsTable = p => nounTable(p, formsData);
+
+const nounTopic = w => {
+    const g = w.gram;
+    return g.startsWith("м") ? "noun-m" : g.startsWith("ср") ? "noun-n"
+        : g.startsWith("ж") && w.cyr.endsWith("а") ? "noun-f-a" : g.startsWith("ж") ? "noun-f-cons" : "cases";
+};
+
+// The topics under the table of forms of a noun: its declension, the cases and the prepositions.
+export const formsLinksFor = w => [...new Set([nounTopic(w), "cases", "prepositions"])].filter(id => topic(id));
+
+// Topics worth opening from a word card, most specific first. A noun with a table of forms links
+// them from there.
 export function linksFor(w) {
     let ids = [];
     switch (w.pos) {
         case "noun": {
-            const g = w.gram;
-            const own = g.startsWith("м") ? "noun-m" : g.startsWith("ср") ? "noun-n"
-                : g.startsWith("ж") && w.cyr.endsWith("а") ? "noun-f-a" : g.startsWith("ж") ? "noun-f-cons" : "cases";
-            ids = [own, "prepositions"];
+            ids = formsOf(w) ? [] : [nounTopic(w), "prepositions"];
             break;
         }
         case "verb": ids = w.key === "бити" ? ["biti", "perfect"] : []; break;

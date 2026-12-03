@@ -121,18 +121,21 @@ object Grammar {
     // links for it.
     fun inlineLinkFor(w: Word): String? = if (w.pos == "verb" && w.key != "бити") "aspect".takeIf { topic(it) != null } else null
 
-    // Topics worth opening from a word card, most specific first.
+    private fun nounTopic(w: Word) = when {
+        w.gram.startsWith("м") -> "noun-m"
+        w.gram.startsWith("ср") -> "noun-n"
+        w.gram.startsWith("ж") && w.cyr.endsWith("а") -> "noun-f-a"
+        w.gram.startsWith("ж") -> "noun-f-cons"
+        else -> "cases"
+    }
+
+    // The topics under the table of forms of a noun: its declension, the cases and the prepositions.
+    fun formsLinksFor(w: Word): List<String> = listOf(nounTopic(w), "cases", "prepositions").distinct().filter { topic(it) != null }
+
+    // Topics worth opening from a word card, most specific first. A noun with a table of forms links
+    // them from there.
     fun linksFor(w: Word): List<String> = when (w.pos) {
-        "noun" -> listOf(
-            when {
-                w.gram.startsWith("м") -> "noun-m"
-                w.gram.startsWith("ср") -> "noun-n"
-                w.gram.startsWith("ж") && w.cyr.endsWith("а") -> "noun-f-a"
-                w.gram.startsWith("ж") -> "noun-f-cons"
-                else -> "cases"
-            },
-            "prepositions",
-        )
+        "noun" -> if (Forms.of(w) == null) listOf(nounTopic(w), "prepositions") else emptyList()
         "verb" -> if (w.key == "бити") listOf("biti", "perfect") else emptyList()
         "prep" -> listOf("prepositions", "cases")
         "pron" -> listOf("pronouns", "clitics")

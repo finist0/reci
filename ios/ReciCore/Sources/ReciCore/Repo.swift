@@ -63,15 +63,37 @@ public final class Repo {
         w.pos == "verb" && w.key != "бити" && topic("aspect") != nil ? "aspect" : nil
     }
 
-    // Topics worth opening from a word card, most specific first.
+    // The word lists of the noun forms, set for a deck that teaches Serbian and nil for the others.
+    public var forms: Forms.Data?
+
+    // The forms of a noun, or nil where it has no table (data/Forms.kt).
+    public func formsOf(_ w: Word) -> Forms.Paradigm? {
+        forms.flatMap { Forms.noun(pos: w.pos, cyr: w.cyr, gram: w.gram, forms: w.forms, anim: w.anim, data: $0) }
+    }
+
+    // The rows of the table of forms of a noun with one.
+    public func formsTable(_ p: Forms.Paradigm) -> [Forms.TableRow] { forms.map { Forms.table(p, $0) } ?? [] }
+
+    private func nounTopic(_ w: Word) -> String {
+        let g = w.gram
+        return g.hasPrefix("м") ? "noun-m" : g.hasPrefix("ср") ? "noun-n"
+            : g.hasPrefix("ж") && w.cyr.hasSuffix("а") ? "noun-f-a" : g.hasPrefix("ж") ? "noun-f-cons" : "cases"
+    }
+
+    // The topics under the table of forms of a noun: its declension, the cases and the prepositions.
+    public func formsLinksFor(_ w: Word) -> [String] {
+        var ids: [String] = []
+        for id in [nounTopic(w), "cases", "prepositions"] where !ids.contains(id) && topic(id) != nil { ids.append(id) }
+        return ids
+    }
+
+    // Topics worth opening from a word card, most specific first. A noun with a table of forms links
+    // them from there.
     public func linksFor(_ w: Word) -> [String] {
         var ids: [String] = []
         switch w.pos {
         case "noun":
-            let g = w.gram
-            let own = g.hasPrefix("м") ? "noun-m" : g.hasPrefix("ср") ? "noun-n"
-                : g.hasPrefix("ж") && w.cyr.hasSuffix("а") ? "noun-f-a" : g.hasPrefix("ж") ? "noun-f-cons" : "cases"
-            ids = [own, "prepositions"]
+            ids = formsOf(w) == nil ? [nounTopic(w), "prepositions"] : []
         case "verb": ids = w.key == "бити" ? ["biti", "perfect"] : []
         case "prep": ids = ["prepositions", "cases"]
         case "pron": ids = ["pronouns", "clitics"]

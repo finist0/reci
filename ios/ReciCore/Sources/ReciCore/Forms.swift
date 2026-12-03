@@ -49,8 +49,33 @@ public enum Forms {
         let vocIca: String
     }
 
+    // The question of a case and the word that typically governs it, and both for a living being
+    // where they differ: у новој кући but о новом брату, новом оловком but са новим братом.
+    public struct Case {
+        let q: String
+        let with: String
+        let qLiving: String?
+        let living: String?
+    }
+
+    // The words of a number in a row of the table: the word that governs the case, нов and the noun.
+    public struct Phrase: Equatable {
+        public let before: String
+        public let adj: String
+        public let noun: String
+    }
+
+    // A row of the table of forms: a case, its question and the phrase in each number.
+    public struct TableRow: Equatable {
+        public let caseName: String
+        public let question: String
+        public let sg: Phrase?
+        public let pl: Phrase?
+    }
+
     public struct Data {
         let agree: [String: String]
+        let cases: [String: Case]
         let rules: Rules
         let irregular: [String: Ready]
         let cells: [String: [String: String]]
@@ -75,7 +100,10 @@ public enum Forms {
             }
             let r = o["rules"] as! [String: String]
             let rules = Rules(aPluralAgree: r["aPluralAgree"]!, vocIca: r["vocIca"]!)
-            return Data(agree: o["agree"] as! [String: String], rules: rules, irregular: irregular,
+            let cases = (o["cases"] as! [String: [String: String]]).mapValues {
+                Case(q: $0["q"]!, with: $0["with"]!, qLiving: $0["qLiving"], living: $0["living"])
+            }
+            return Data(agree: o["agree"] as! [String: String], cases: cases, rules: rules, irregular: irregular,
                         cells: o["cells"] as! [String: [String: String]], fleeting: set("fleeting"), noOv: set("noOv"), ov: set("ov"),
                         sgOnly: set("sgOnly"), vocIco: set("vocIco"), sibAnimate: set("sibAnimate"), notPersons: set("notPersons"),
                         vocAlways: set("vocAlways"), hardC: set("hardC"))
@@ -514,5 +542,22 @@ public enum Forms {
             plAdj: called(pl.map { _ in adjective(data, p.agree["pl"] ?? p.gender + ".pl", false) }),
             count: count
         )
+    }
+
+    // The rows of the table a card shows: each case with its question and, in each number, the word
+    // that typically governs the case, нов and the noun (без нове куће, у новој кући, о новом брату,
+    // новом оловком but са новим братом); a living being has its own question and word where the
+    // case gives them. No vocative row where the noun has none. A number the noun lacks is nil.
+    public static func table(_ p: Paradigm, _ data: Data) -> [TableRow] {
+        cases.compactMap { c in
+            let meta = data.cases[c]!
+            let before = p.animate ? meta.living ?? meta.with : meta.with
+            func phrase(_ forms: Row?, _ adj: Row?) -> Phrase? {
+                guard let f = forms?[c], !f.isEmpty, let a = adj?[c]?.first else { return nil }
+                return Phrase(before: before, adj: a, noun: f.joined(separator: " / "))
+            }
+            let sg = phrase(p.sg, p.sgAdj), pl = phrase(p.pl, p.plAdj)
+            return sg == nil && pl == nil ? nil : TableRow(caseName: c, question: p.animate ? meta.qLiving ?? meta.q : meta.q, sg: sg, pl: pl)
+        }
     }
 }

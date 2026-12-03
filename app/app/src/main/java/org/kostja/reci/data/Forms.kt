@@ -1,5 +1,6 @@
 package org.kostja.reci.data
 
+import android.content.Context
 import org.json.JSONObject
 
 // A row of the seven cases in Forms.CASES order, each with its variants.
@@ -33,11 +34,22 @@ object Forms {
 
     class Ready(val gender: String, val mark: Boolean, val special: String?, val sg: String?, val pl: String?, val agree: Map<String, String>)
 
+    // The question of a case and the word that typically governs it, and both for a living being
+    // where they differ: у новој кући but о новом брату, новом оловком but са новим братом.
+    class Case(val q: String, val with: String, val qLiving: String?, val living: String?)
+
+    // The words of a number in a row of the table: the word that governs the case, нов and the noun.
+    data class Phrase(val before: String, val adj: String, val noun: String)
+
+    // A row of the table of forms: a case, its question and the phrase in each number.
+    data class TableRow(val case: String, val question: String, val sg: Phrase?, val pl: Phrase?)
+
     // The choices the norm leaves open, from "rules" of forms.json.
     class Rules(val aPluralAgree: String, val vocIca: String)
 
     class Data(
         val agree: Map<String, String>,
+        val cases: Map<String, Case>,
         val rules: Rules,
         val irregular: Map<String, Ready>,
         val cells: Map<String, Map<String, String>>,
@@ -69,7 +81,14 @@ object Forms {
                     m.keys().asSequence().associateWith { k -> m.getJSONObject(k).let { c -> c.keys().asSequence().associateWith { c.getString(it) } } }
                 }
                 val rules = strings("rules").let { Rules(it.getValue("aPluralAgree"), it.getValue("vocIca")) }
-                return Data(strings("agree"), rules, irregular, cells, set("fleeting"), set("noOv"), set("ov"),
+                val cases = o.getJSONObject("cases").let { m ->
+                    m.keys().asSequence().associateWith { k ->
+                        m.getJSONObject(k).let { c ->
+                            Case(c.getString("q"), c.getString("with"), c.optString("qLiving").ifEmpty { null }, c.optString("living").ifEmpty { null })
+                        }
+                    }
+                }
+                return Data(strings("agree"), cases, rules, irregular, cells, set("fleeting"), set("noOv"), set("ov"),
                     set("sgOnly"), set("vocIco"), set("sibAnimate"), set("notPersons"), set("vocAlways"), set("hardC"))
             }
         }
@@ -496,4 +515,34 @@ object Forms {
             count,
         )
     }
+
+    // The rows of the table a card shows: each case with its question and, in each number, the word
+    // that typically governs the case, нов and the noun (без нове куће, у новој кући, о новом брату,
+    // новом оловком but са новим братом); a living being has its own question and word where the
+    // case gives them. No vocative row where the noun has none. A number the noun lacks is null.
+    fun table(p: Paradigm, data: Data): List<TableRow> = CASES.mapNotNull { c ->
+        val meta = data.cases.getValue(c)
+        val before = if (p.animate) meta.living ?: meta.with else meta.with
+        fun phrase(forms: FormRow?, adj: FormRow?): Phrase? {
+            val f = forms?.get(c)?.takeIf { it.isNotEmpty() } ?: return null
+            return Phrase(before, adj!!.getValue(c)[0], f.joinToString(" / "))
+        }
+        val sg = phrase(p.sg, p.sgAdj)
+        val pl = phrase(p.pl, p.plAdj)
+        if (sg == null && pl == null) null else TableRow(c, if (p.animate) meta.qLiving ?: meta.q else meta.q, sg, pl)
+    }
+
+    private lateinit var ctx: Context
+
+    fun init(c: Context) {
+        ctx = c.applicationContext
+    }
+
+    private val data by lazy { Data.parse(ctx.assets.open("forms.json").bufferedReader().use { it.readText() }) }
+
+    // The forms of a noun of a deck that teaches Serbian, or null where it has no table.
+    fun of(w: Word): Paradigm? = if (Decks.current.target == "sr") noun(w.pos, w.cyr, w.gram, w.forms, w.anim, data) else null
+
+    // The rows of the table of forms of a noun with one.
+    fun tableOf(p: Paradigm): List<TableRow> = table(p, data)
 }

@@ -394,3 +394,19 @@ export function nounForms(w, data) {
     if (!animate && !data.vocAlways.includes(nom)) for (const r of [out.sg, out.pl, out.sgAdj, out.plAdj]) if (r) r.voc = [];
     return out;
 }
+
+// The rows of the table a card shows: each case with its question and, in each number, the word
+// that typically governs the case, нов and the noun (без нове куће, у новој кући, о новом брату,
+// новом оловком but са новим братом); a living being has its own question and word where the
+// case gives them. No vocative row where the noun has none. A number the noun lacks is null.
+export function nounTable(p, data) {
+    const rows = [];
+    for (const c of CASES) {
+        const meta = data.cases[c];
+        const before = p.animate ? meta.living ?? meta.with : meta.with;
+        const phrase = (forms, adj) => (forms && forms[c].length ? { before, adj: adj[c][0], noun: forms[c].join(" / ") } : null);
+        const sg = phrase(p.sg, p.sgAdj), pl = phrase(p.pl, p.plAdj);
+        if (sg || pl) rows.push({ case: c, question: p.animate ? meta.qLiving ?? meta.q : meta.q, sg, pl });
+    }
+    return rows;
+}

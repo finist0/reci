@@ -7,6 +7,7 @@ import org.kostja.reci.data.Crash
 import org.kostja.reci.data.Decks
 import org.kostja.reci.data.I18n
 import org.kostja.reci.data.DictUpdate
+import org.kostja.reci.data.Forms
 import org.kostja.reci.data.Grammar
 import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
@@ -30,6 +31,7 @@ class App : Application() {
         DictUpdate.init(this)
         Repo.init(this)
         Grammar.init(this)
+        Forms.init(this)
         Speaker.init(this)
         Repo.loadAsync()
         NotificationManagerCompat.from(this).createNotificationChannel(
