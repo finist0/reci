@@ -193,9 +193,11 @@ public struct Progress: Codable, Equatable {
         phase = try c.decodeIfPresent(Int.self, forKey: .phase) ?? 0
         streak = try c.decodeIfPresent(Int.self, forKey: .streak) ?? 0
         showAt = try c.decodeIfPresent(Int.self, forKey: .showAt) ?? 0
-        ivl = try c.decodeIfPresent(Int.self, forKey: .ivl) ?? 0
-        ease = try c.decodeIfPresent(Int.self, forKey: .ease) ?? 0
-        lapses = try c.decodeIfPresent(Int.self, forKey: .lapses) ?? 0
+        // The schedule reads 0 as unknown: a broken value of a progress file counts as 0 rather
+        // than refuse the whole file.
+        ivl = max(0, (try? c.decodeIfPresent(Int.self, forKey: .ivl)) ?? 0)
+        ease = max(0, (try? c.decodeIfPresent(Int.self, forKey: .ease)) ?? 0)
+        lapses = max(0, (try? c.decodeIfPresent(Int.self, forKey: .lapses)) ?? 0)
     }
 
     // The schedule fields are left out at 0, as the web version and the Android app save them.

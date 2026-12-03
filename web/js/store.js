@@ -150,11 +150,12 @@ export const emptyProgress = { state: NEW, fav: false, seen: 0, last: 0, due: 0,
 export const getProgress = key => progress.get(key);
 
 // The schedule fields at 0 are left out: most words never get them, and the storage is small.
+// What is not a positive whole number, as a broken progress file may have, counts as 0.
 const SPARSE = ["ivl", "ease", "lapses"];
 
 function sparse(p) {
     const out = { ...p };
-    for (const k of SPARSE) if (!out[k]) delete out[k];
+    for (const k of SPARSE) if (!(Number.isInteger(out[k]) && out[k] > 0)) delete out[k];
     return out;
 }
 

@@ -53,9 +53,10 @@ object Backup {
                 phase = p.optInt("phase"),
                 streak = p.optInt("streak"),
                 showAt = p.optInt("showAt"),
-                ivl = p.optInt("ivl"),
-                ease = p.optInt("ease"),
-                lapses = p.optInt("lapses"),
+                // The schedule reads 0 as unknown; a value below it is not one.
+                ivl = p.optInt("ivl").coerceAtLeast(0),
+                ease = p.optInt("ease").coerceAtLeast(0),
+                lapses = p.optInt("lapses").coerceAtLeast(0),
             )
         }
         o.optJSONObject("prefs")?.let { Prefs.importJson(it) }
