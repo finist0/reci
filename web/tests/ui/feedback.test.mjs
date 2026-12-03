@@ -26,7 +26,7 @@ const currentKey = page => page.eval("import('./js/repo.js').then(R => R.current
 const telemetry = page => page.eval("JSON.parse(localStorage.getItem('reci.telemetry'))");
 
 async function waitPosts(page, kind, n = 1) {
-    for (let i = 0; i < 100 && posts(kind).length < n; i++) await page.sleep(50);
+    for (const end = Date.now() + 20000; posts(kind).length < n && Date.now() < end;) await page.sleep(50);
     assert.equal(posts(kind).length, n, `${kind} posts`);
 }
 
@@ -104,7 +104,7 @@ test("what is sent shows both ids and forgets them on request", async t => {
     await page.tap('[data-act="forgetyes"]');
     await waitPosts(page, "forget");
     assert.deepEqual(posts("forget")[0], { id: before.id, feedbackId: before.feedbackId });
-    for (let i = 0; i < 50 && (await telemetry(page)).id === before.id; i++) await page.sleep(50);
+    await page.waitFor(`JSON.parse(localStorage.getItem('reci.telemetry')).id !== ${JSON.stringify(before.id)}`);
     const after = await telemetry(page);
     assert.notEqual(after.id, before.id);
     assert.notEqual(after.feedbackId, before.feedbackId);

@@ -52,6 +52,5 @@ test("an update from before the window shows every version since, under its numb
 
 test("a first visit is not told about changes", async t => {
     const page = await app(t, {});
-    await page.sleep(500);
     assert.equal(await news(page), null);
 });

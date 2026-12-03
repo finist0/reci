@@ -135,13 +135,13 @@ test("The key of the marks is offered and can be turned off with full accentuati
     for (let i = 0; i < 20 && !withMarks(await current(page)); i++) await page.tap('[data-act="next"]');
     assert.ok(withMarks(await current(page)), "no word with stress marks in the first cards");
     const key = '[data-act="accentkey"]';
+    // The headword is a button only when it opens the key.
     const tapHeadword = async () => {
         if (!(await has(page, "button.headword"))) return false;
         await page.tap("button.headword");
-        await page.sleep(300);
-        const shown = /кажется сдвинутым на следующий слог/.test(await page.text());
-        if (shown) await page.tap('[data-act="back"]');
-        return shown;
+        await page.waitFor("/кажется сдвинутым на следующий слог/.test(document.getElementById('app').innerText)");
+        await page.tap('[data-act="back"]');
+        return true;
     };
     await page.tap('[data-act="settings"]');
     assert.equal(await has(page, key), false, "no switch with the stressed syllable only");

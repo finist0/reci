@@ -185,6 +185,6 @@ test("an old progress file brings its palette", async t => {
         customBg: "#E9EEF6", customCard: "#FFFFFF", customAccent: "#2F5DA8", customWord: "#1F3A5F" }) });
     assert.equal(await bg(page), "#E9EEF6");
     await page.eval(`import('./js/store.js').then(S => S.importData({ app: "reci", format: 1, prefs: { theme: 5 }, progress: {} }))`);
-    await page.sleep(100);
+    await page.waitFor(`getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() === "${NOC}"`);
     assert.equal(await bg(page), NOC);
 });

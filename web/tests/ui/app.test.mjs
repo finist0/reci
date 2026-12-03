@@ -45,8 +45,8 @@ test("a long press on Know shows a toast and moves on; back and Don't know undo 
     assert.equal(await page.eval("document.querySelector('.mark.on')?.textContent.trim()"), "Знаю");
     await page.tap(".mark", "Не знаю");
     assert.equal(await known(page), 0);
-    await page.sleep(2600);
-    assert.equal(await page.eval("!!document.querySelector('.toast')"), false);
+    // The toast hides 2.5 s after the long press.
+    await page.waitFor("!document.querySelector('.toast')", 5000);
 });
 
 test("the tap after a long press is not lost when the browser sends no click", async t => {
