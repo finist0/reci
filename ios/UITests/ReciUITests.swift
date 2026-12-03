@@ -192,6 +192,99 @@ final class ReciUITests: XCTestCase {
         XCTAssertEqual(toggle.label, "Скрыть буквы")
     }
 
+    // The clear button of a search field (SearchClearTest.kt, web/tests/ui/search-clear.test.mjs).
+    private var clearButton: XCUIElement { app.buttons["clearSearch"] }
+
+    // A 44pt target named for VoiceOver, at the end of the row of its field and inside the screen.
+    // Whether the frame of the field takes in its padding is left open.
+    private func checkClearButton(after field: XCUIElement) {
+        XCTAssertTrue(clearButton.waitForExistence(timeout: 3), "no button with text in the field")
+        XCTAssertEqual(clearButton.label, "Очистить")
+        XCTAssertEqual(clearButton.frame.size, CGSize(width: 44, height: 44))
+        let b = clearButton.frame, f = field.frame
+        XCTAssertTrue(f.minY <= b.midY && b.midY <= f.maxY, "the button is in the row of the field: \(b) \(f)")
+        XCTAssertGreaterThan(b.midX, f.midX, "the button is at the end of the field")
+        XCTAssertLessThanOrEqual(b.maxX, app.windows.firstMatch.frame.maxX)
+    }
+
+    // Emptied, a field shows its hint again and keeps the keyboard.
+    private func checkCleared(_ field: XCUIElement) {
+        XCTAssertTrue(clearButton.waitForNonExistence(timeout: 3), "the button stays with the field empty")
+        XCTAssertEqual(field.value as? String, field.placeholderValue, "the field is empty")
+        XCTAssertEqual(field.value(forKey: "hasKeyboardFocus") as? Bool, true, "the field keeps the keyboard")
+    }
+
+    func testTheSearchFieldIsClearedAndKeepsTheKeyboard() {
+        app.buttons["Поиск"].tap()
+        let field = app.textFields["searchField"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        XCTAssertFalse(clearButton.exists, "an empty field has no button")
+        field.tap()
+        field.typeText("ку")
+        checkClearButton(after: field)
+        let toggle = app.buttons["keysToggle"]
+        XCTAssertFalse(clearButton.frame.intersects(toggle.frame), "the button does not cover the letters icon")
+        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'ку'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 3))
+
+        clearButton.tap()
+        checkCleared(field)
+        XCTAssertFalse(row.exists, "no results, as before typing")
+        XCTAssertEqual(toggle.label, "Скрыть буквы", "the letters stay out")
+        app.shown(app.buttons["letter:ћ"]).tap()
+        XCTAssertEqual(field.value as? String, "ћ")
+        XCTAssertTrue(clearButton.waitForExistence(timeout: 3))
+    }
+
+    func testTheFavouritesComeBackWholeAfterTheirSearchIsCleared() throws {
+        let words = starWords(3)
+        // The longest word, the least likely to be a part of another.
+        let word = try XCTUnwrap(words.max { $0.count < $1.count })
+        openFavourites(3)
+        let field = app.textFields["найти в списке"]
+        XCTAssertFalse(clearButton.exists, "an empty field has no button")
+        let plain = String(String.UnicodeScalarView(word.decomposedStringWithCanonicalMapping.unicodeScalars
+            .filter { !(0x300...0x36F).contains($0.value) }))
+        field.tap()
+        field.typeText(plain)
+        checkClearButton(after: field)
+        for other in words where other != word {
+            expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: row(other))
+        }
+        waitForExpectations(timeout: 5)
+
+        clearButton.tap()
+        checkCleared(field)
+        for w in words { XCTAssertTrue(row(w).waitForExistence(timeout: 3), "\(w) is not back") }
+    }
+
+    func testTheReferenceTabComesBackWholeAfterItsSearchIsCleared() throws {
+        app.buttons["Грамматика"].tap()
+        let phrases = app.buttons["tab:3"]
+        XCTAssertTrue(phrases.waitForExistence(timeout: 5))
+        app.shown(phrases).tap()
+        let field = app.textFields["найти по слову или названию"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        XCTAssertFalse(clearButton.exists, "an empty field has no button")
+        field.tap()
+        // The first phrase of the tab: the first button below the field and above the keyboard.
+        let keyboard = app.keyboards.firstMatch
+        let top = keyboard.exists ? keyboard.frame.minY : app.windows.firstMatch.frame.maxY
+        let first = app.buttons.allElementsBoundByIndex.first { $0.frame.minY > field.frame.maxY && $0.frame.maxY < top }
+        let label = try XCTUnwrap(first?.label, "no phrase under the field")
+        XCTAssertFalse(label.hasPrefix("мачка ти је појела језик"), "the first phrase is the one looked for")
+        let firstTile = app.buttons.matching(NSPredicate(format: "label == %@", label)).firstMatch
+        field.typeText("мачка ти")
+        checkClearButton(after: field)
+        let tile = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'мачка ти је појела језик'")).firstMatch
+        XCTAssertTrue(tile.waitForExistence(timeout: 3))
+        XCTAssertTrue(firstTile.waitForNonExistence(timeout: 3), "the query leaves the first phrase out")
+
+        clearButton.tap()
+        checkCleared(field)
+        XCTAssertTrue(firstTile.waitForExistence(timeout: 3), "the first phrase is back")
+    }
+
     func testWordsWithACardReadAsLinksTheOthersAsSounds() {
         app.buttons["Грамматика"].tap()
         XCTAssertTrue(app.buttons["tab:2"].waitForExistence(timeout: 5))
