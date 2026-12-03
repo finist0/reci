@@ -17,6 +17,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
 import org.kostja.reci.data.GrammarTopic
@@ -110,6 +112,7 @@ fun GrammarIndexScreen(open: (String) -> Unit, openCard: (String) -> Unit, back:
     val withGrammar = Decks.current.grammar.isNotEmpty()
     var chosen by rememberSaveable { mutableIntStateOf(-1) }
     var query by rememberSaveable { mutableStateOf("") }
+    val focus = remember { FocusRequester() }
     val q = query.trim().lowercase()
     // Comparisons, notes and phrases are cards in the dictionary; the reference lists them for
     // browsing, a tab each after the grammar.
@@ -138,14 +141,12 @@ fun GrammarIndexScreen(open: (String) -> Unit, openCard: (String) -> Unit, back:
             }
         }
         if (tab != 0) {
+            // The pill stands 2dp inside its 48dp row: the paddings around it give that up.
             Row(
                 Modifier
-                    .padding(start = 14.dp, end = 14.dp, top = 10.dp)
+                    .padding(start = 14.dp, end = 14.dp, top = 8.dp)
                     .fillMaxWidth()
-                    .height(44.dp)
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(p.card)
-                    .padding(horizontal = 16.dp),
+                    .searchPill(p.card, 44.dp, query.isEmpty()),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(Modifier.weight(1f)) {
@@ -156,14 +157,20 @@ fun GrammarIndexScreen(open: (String) -> Unit, openCard: (String) -> Unit, back:
                         singleLine = true,
                         textStyle = TextStyle(fontSize = 15.sp, color = p.text),
                         cursorBrush = SolidColor(p.accent),
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().focusRequester(focus),
                     )
+                }
+                if (query.isNotEmpty()) {
+                    ClearButton {
+                        query = ""
+                        focus.requestFocus()
+                    }
                 }
             }
         }
         LazyColumn(
             Modifier.weight(1f), state = rememberLazyListState(),
-            contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 20.dp),
+            contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = if (tab != 0) 8.dp else 10.dp, bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             if (tab != 0) {

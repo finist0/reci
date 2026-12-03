@@ -49,8 +49,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.painterResource
@@ -67,6 +71,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.kostja.reci.R
@@ -354,12 +359,7 @@ fun SearchScreen(open: (String) -> Unit, back: () -> Unit) {
             RoundIcon(R.drawable.ic_back, t("Назад"), back)
             Spacer(Modifier.width(10.dp))
             Row(
-                Modifier
-                    .weight(1f)
-                    .height(48.dp)
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(p.card)
-                    .padding(horizontal = 16.dp),
+                Modifier.weight(1f).searchPill(p.card, 48.dp, query.text.isEmpty()),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(painterResource(R.drawable.ic_search), null, tint = p.faint, modifier = Modifier.size(20.dp))
@@ -376,6 +376,12 @@ fun SearchScreen(open: (String) -> Unit, back: () -> Unit) {
                         cursorBrush = SolidColor(p.accent),
                         modifier = Modifier.fillMaxWidth().focusRequester(focus),
                     )
+                }
+                if (query.text.isNotEmpty()) {
+                    ClearButton {
+                        query = TextFieldValue()
+                        focus.requestFocus()
+                    }
                 }
             }
         }
@@ -485,6 +491,37 @@ private fun SearchKeys(visible: Boolean, type: (String) -> Unit) {
     }
 }
 
+// The pill of a search field, drawn inside a row 48dp high: a 44dp pill still holds the 48dp target
+// of its clear button, which takes the place of the end padding while it is there. The pill is
+// drawn, not clipped, so nothing cuts the corners of that target.
+internal fun Modifier.searchPill(color: Color, height: Dp, empty: Boolean) = this
+    .height(48.dp)
+    .drawBehind {
+        val h = height.toPx()
+        drawRoundRect(color, Offset(0f, (size.height - h) / 2), Size(size.width, h), CornerRadius(h / 2))
+    }
+    .padding(start = 16.dp, end = if (empty) 16.dp else 0.dp)
+
+// Empties a search field at once; shown only while the field has text. It takes no focus, so the
+// field keeps it and the keyboard stays up. A 48dp target around the 20dp icon.
+@Composable
+internal fun ClearButton(onClick: () -> Unit) {
+    val p = LocalPalette.current
+    Box(
+        Modifier
+            .size(48.dp)
+            .clickable(
+                interactionSource = null,
+                indication = ripple(bounded = false, radius = 20.dp),
+                role = Role.Button,
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(painterResource(R.drawable.ic_clear), t("Очистить"), tint = p.secondary, modifier = Modifier.size(20.dp))
+    }
+}
+
 // Pulls the letters of the search out and back; in the accent colour while they are out. A 48dp
 // target around the 36dp circle; TalkBack hears whether the letters are out.
 @Composable
@@ -563,6 +600,7 @@ fun WordListScreen(category: String, open: (String) -> Unit, back: () -> Unit, l
     Prefs.version.intValue
     val p = LocalPalette.current
     var query by rememberSaveable { mutableStateOf("") }
+    val focus = remember { FocusRequester() }
     val favs = category == "M:fav"
     // The words starred when the list opened keep their rows until it is opened again, whatever
     // unstars them meanwhile, so a slip of the finger is undone in place. Taken once the
@@ -586,13 +624,7 @@ fun WordListScreen(category: String, open: (String) -> Unit, back: () -> Unit, l
     Column(Modifier.fillMaxSize().background(p.bg).systemBarsPadding()) {
         Header("${Labels.category(category)} · $count", back)
         Row(
-            Modifier
-                .padding(horizontal = 14.dp)
-                .fillMaxWidth()
-                .height(44.dp)
-                .clip(RoundedCornerShape(22.dp))
-                .background(p.card)
-                .padding(horizontal = 16.dp),
+            Modifier.padding(horizontal = 14.dp).fillMaxWidth().searchPill(p.card, 44.dp, query.isEmpty()),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(painterResource(R.drawable.ic_search), null, tint = p.faint, modifier = Modifier.size(18.dp))
@@ -605,11 +637,26 @@ fun WordListScreen(category: String, open: (String) -> Unit, back: () -> Unit, l
                     singleLine = true,
                     textStyle = TextStyle(fontSize = 15.sp, color = p.text),
                     cursorBrush = SolidColor(p.accent),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().focusRequester(focus),
                 )
             }
+            if (query.isNotEmpty()) {
+                ClearButton {
+                    query = ""
+                    focus.requestFocus()
+                }
+            }
         }
-        LazyColumn(Modifier.weight(1f).padding(top = 8.dp), state = rememberLazyListState()) {
+        // An emptied query brings the list back from its top: left alone, it would keep in place
+        // the first match, now somewhere down the whole list. Not on a return from a card.
+        val list = rememberLazyListState()
+        var filtered by remember { mutableStateOf(query.isNotEmpty()) }
+        LaunchedEffect(query.isEmpty()) {
+            if (query.isEmpty() && filtered) list.scrollToItem(0)
+            filtered = query.isNotEmpty()
+        }
+        // The pill stands 2dp inside its row: the gap from it to the list stays 8dp.
+        LazyColumn(Modifier.weight(1f).padding(top = 6.dp), state = list) {
             items(shown, key = { it.key }) { w ->
                 val state = Repo.progress(w).state
                 val title = if (w.pos == "compare") Prefs.native(w.meanings.firstOrNull().orEmpty()).ifBlank { Prefs.primary(w.cyr) } else Prefs.headword(w)
