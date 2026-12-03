@@ -221,6 +221,8 @@ public struct Progress: Codable, Equatable {
     }
 }
 
+// A block of a topic of the reference. An example ("ex") is keyed by language code, as the
+// examples of the cards are: the deck picks its two lines (Grammar.exLines).
 public struct GrammarBlock: Codable, Hashable {
     public var type: String
     public var text: String?
@@ -229,6 +231,17 @@ public struct GrammarBlock: Codable, Hashable {
     public var rows: [[String]]?
     public var sr: String?
     public var ru: String?
+    public var en: String?
+
+    // The line of an example in a language; nil for a language it has no field for.
+    public func line(_ lang: String) -> String? {
+        switch lang {
+        case "sr": return sr
+        case "ru": return ru
+        case "en": return en
+        default: return nil
+        }
+    }
 }
 
 public struct GrammarTopic: Codable, Hashable, Identifiable {
