@@ -13,6 +13,8 @@ final class DictUpdateTests: XCTestCase {
     private var dir: URL!
     private var u: DictUpdate!
     private let base = "b" + String(repeating: "0", count: 31)
+    // The first deck, whose patch keeps the file names it had before there were others.
+    private let first = Deck(id: "sr-ru", target: "sr", native: "ru", words: "words.json", grammar: "grammar.json")
 
     // XCTest calls setUp off the main actor, where DictUpdate lives.
     override func setUp() async throws {
@@ -31,7 +33,7 @@ final class DictUpdateTests: XCTestCase {
 
     private func check() async -> DictUpdate.Result {
         let b = base
-        return await u.check { b }
+        return await u.check(first) { b }
     }
 
     private func json(_ o: Any) -> Data { try! JSONSerialization.data(withJSONObject: o) }
@@ -68,7 +70,7 @@ final class DictUpdateTests: XCTestCase {
         for c in fixture["cases"] as! [[String: Any]] {
             var p = c["patch"] as! [String: Any]
             p["base"] = "b"
-            let patch = try XCTUnwrap(DictPatch.parse(json(p), base: "b"), c["name"] as! String)
+            let patch = try XCTUnwrap(DictPatch.parse(json(p), base: "b", deck: first), c["name"] as! String)
             let words = patch.apply(to: base)
             XCTAssertEqual(words.map(\.key), c["keys"] as! [String], c["name"] as! String)
             for (k, m) in c["changed"] as! [String: [String]] {
@@ -89,7 +91,7 @@ final class DictUpdateTests: XCTestCase {
         XCTAssertEqual(r, .patch)
         XCTAssertEqual(gets, ["manifest.json", "patch-x.json"])
         fresh()
-        XCTAssertEqual(u.stored()?.words.first?.meanings, ["исправлено"])
+        XCTAssertEqual(u.stored(first)?.words.first?.meanings, ["исправлено"])
     }
 
     func testADayLaterOnlyTheManifestIsAskedAndAnUnchangedPatchIsNotFetched() async {
@@ -109,14 +111,14 @@ final class DictUpdateTests: XCTestCase {
         site["patch-x.json"]!.append(0x20)
         let r = await check()
         XCTAssertEqual(r, .none)
-        XCTAssertNil(u.stored())
+        XCTAssertNil(u.stored(first))
     }
 
     func testAPatchForAnotherDictionaryIsRefused() async {
         publish(words: [card("кућа", 1, ["чужой"])], forBase: "c" + String(repeating: "0", count: 31))
         let r = await check()
         XCTAssertEqual(r, .none)
-        XCTAssertNil(u.stored())
+        XCTAssertNil(u.stored(first))
     }
 
     func testBrokenJsonWithTheRightHashIsRefused() async {
@@ -125,7 +127,7 @@ final class DictUpdateTests: XCTestCase {
         site["manifest.json"] = json(["patches": [base: ["file": "patch-x.json", "sha256": SHA256.hex(broken)]]])
         let r = await check()
         XCTAssertEqual(r, .none)
-        XCTAssertNil(u.stored())
+        XCTAssertNil(u.stored(first))
     }
 
     func testAFileNameFromTheManifestCannotLeaveTheSite() async {
@@ -146,7 +148,7 @@ final class DictUpdateTests: XCTestCase {
         let r = await check()
         XCTAssertEqual(r, .patch)
         XCTAssertEqual(gets, ["manifest.json", "patch-x.json", "manifest.json", "patch-x.json"])
-        XCTAssertNotNil(u.stored())
+        XCTAssertNotNil(u.stored(first))
     }
 
     func testANewDictionaryKeepsTheWayBack() throws {
@@ -169,7 +171,7 @@ final class DictUpdateTests: XCTestCase {
         site["manifest.json"] = json(["patches": [base: ["file": "patch-x.json", "sha256": SHA256.hex(big)]]])
         let r = await check()
         XCTAssertEqual(r, .none)
-        XCTAssertNil(u.stored())
+        XCTAssertNil(u.stored(first))
     }
 
     func testNoNetworkTriesAgainAnHourLater() async {
@@ -199,22 +201,22 @@ final class DictUpdateTests: XCTestCase {
         clock += 24 * 3600
         let r = await check()
         XCTAssertEqual(r, .builtIn)
-        XCTAssertNil(u.stored())
+        XCTAssertNil(u.stored(first))
     }
 
     func testAPatchKeptForAnotherInstallIsNotApplied() async {
         publish(words: [card("кућа", 1, ["старая сборка"])])
         _ = await check()
         fresh(install: "1.1-13")
-        XCTAssertNil(u.stored())
+        XCTAssertNil(u.stored(first))
     }
 
     func testTheBaseIsHashedOncePerInstall() async {
         var hashed = 0
         publish()
-        _ = await u.check { hashed += 1; return self.base }
+        _ = await u.check(first) { hashed += 1; return self.base }
         clock += 24 * 3600
-        _ = await u.check { hashed += 1; return self.base }
+        _ = await u.check(first) { hashed += 1; return self.base }
         XCTAssertEqual(hashed, 1)
     }
 
@@ -237,7 +239,7 @@ final class DictUpdateTests: XCTestCase {
         let task = Task { await check() }
         while release == nil { await Task.yield() }
         // The main actor answers while the request hangs.
-        XCTAssertNil(u.stored())
+        XCTAssertNil(u.stored(first))
         release?.resume()
         release = nil
         while release == nil { await Task.yield() }

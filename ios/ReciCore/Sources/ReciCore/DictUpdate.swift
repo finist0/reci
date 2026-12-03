@@ -12,7 +12,8 @@ public struct DictPatch: Decodable {
         (self.format, self.base, self.words, self.removed, self.grammar) = (1, base, words, removed, grammar)
     }
 
-    // The id build_patches.py gives a dictionary: a hash of words.json, a newline and grammar.json.
+    // The id build_patches.py gives a dictionary: a hash of the cards of a deck, a newline and its
+    // reference, nothing for a deck without one.
     public static func baseId(words: Data, grammar: Data) -> String {
         var s = SHA256()
         s.update(words)
@@ -29,14 +30,41 @@ public struct DictPatch: Decodable {
         return byKey.values.sorted { $0.rank != $1.rank ? $0.rank < $1.rank : $0.key.unicodeScalars.lexicographicallyPrecedes($1.key.unicodeScalars) }
     }
 
-    public static func read(_ file: URL, base: String) -> DictPatch? {
-        (try? Data(contentsOf: file)).flatMap { parse($0, base: base) }
+    public static func read(_ file: URL, base: String, deck: Deck) -> DictPatch? {
+        (try? Data(contentsOf: file)).flatMap { parse($0, base: base, deck: deck) }
     }
 
-    public static func parse(_ data: Data, base: String) -> DictPatch? {
-        guard let p = try? JSONDecoder().decode(DictPatch.self, from: data), p.format == 1, p.base == base,
+    // The cards of a patch are cards of its deck: the deck tells which field of an example is
+    // its text and which its translation.
+    public static func parse(_ data: Data, base: String, deck: Deck) -> DictPatch? {
+        let dec = JSONDecoder()
+        dec.userInfo[Deck.userInfoKey] = deck
+        guard let p = try? dec.decode(DictPatch.self, from: data), p.format == 1, p.base == base,
               !p.words.contains(where: { $0.key.isEmpty }) else { return nil }
         return p
+    }
+}
+
+// The files of a deck as the app carries them: its cards and its reference, by their names in
+// decks.json. resource reads one of them (from the app's bundle, or the assets in tests).
+public enum DeckFiles {
+    private static func reference(_ deck: Deck, _ resource: (String) -> Data?) -> Data? {
+        deck.grammar.isEmpty ? nil : resource(deck.grammar)
+    }
+
+    // The cards and the reference of a deck, with its patch on top. A deck has only its own
+    // reference, and one a patch brings replaces it or switches one on.
+    public static func load(_ deck: Deck, patch: DictPatch?, resource: (String) -> Data?) -> (words: [Word], topics: [GrammarTopic]) {
+        let words = resource(deck.words).flatMap { try? Word.decode($0, deck: deck) } ?? []
+        let topics = reference(deck, resource).flatMap { try? JSONDecoder().decode([GrammarTopic].self, from: $0) } ?? []
+        guard let patch else { return (words, topics) }
+        return (patch.apply(to: words), patch.grammar ?? topics)
+    }
+
+    // The id build_patches.py gives the dictionary of a deck. Hashing it takes a while, so it is
+    // never called on the main actor.
+    public static func baseId(_ deck: Deck, resource: (String) -> Data?) -> String {
+        DictPatch.baseId(words: resource(deck.words) ?? Data(), grammar: reference(deck, resource) ?? Data())
     }
 }
 
@@ -50,8 +78,10 @@ struct DictState: Codable {
 }
 
 // Card fixes without a new release: once a day the app fetches the patch made for the dictionary
-// it carries, keeps it and applies it on top of that dictionary. Requests are awaited, never
-// waited for: until a patch is complete and checked, the cards come from what the app has.
+// of the deck in use, keeps it and applies it on top of that dictionary. Each deck has its own
+// patch and its own day; the first deck keeps the file names it had before there were others
+// (Deck.ownScoped). Requests are awaited, never waited for: until a patch is complete and
+// checked, the cards come from what the app has.
 @MainActor
 public final class DictUpdate {
     public static let site = "https://finist0.github.io/reci/dict/"
@@ -65,94 +95,117 @@ public final class DictUpdate {
         case builtIn
     }
 
+    // Where the patch kept for a deck is and the dictionary it is for, so that it can be read
+    // off the main actor.
+    public struct Kept: Sendable {
+        public let file: URL
+        public let base: String
+        public let deck: Deck
+
+        public func read() -> DictPatch? { DictPatch.read(file, base: base, deck: deck) }
+    }
+
+    // The state of one deck. A check of one deck neither waits for nor blocks that of another.
+    private final class Slot {
+        var state: DictState
+        var checking = false
+        init(_ state: DictState) { self.state = state }
+    }
+
     let dir: URL
     // Tells one install from another: a patch kept for one is never applied to the next.
     let install: String
-    private var state: DictState
+    private var slots: [String: Slot] = [:]
     // The body of a 200 answer, or nil on anything else.
     public var get: @MainActor (String) async -> Data?
     public var now: () -> Date = Date.init
     public var calendar = Calendar.current
-    private var checking = false
 
     public init(dir: URL, install: String, get: @escaping @MainActor (String) async -> Data?) {
         self.dir = dir
         self.install = install
         self.get = get
-        state = (try? Data(contentsOf: dir.appendingPathComponent("state.json"))).flatMap { try? JSONDecoder().decode(DictState.self, from: $0) } ?? DictState()
     }
 
-    private var patchFile: URL { dir.appendingPathComponent("patch.json") }
+    private func stateFile(_ deck: Deck) -> URL { dir.appendingPathComponent(deck.ownScoped("state.json")) }
+    private func patchFile(_ deck: Deck) -> URL { dir.appendingPathComponent(deck.ownScoped("patch.json")) }
 
-    private func save() {
+    private func slot(_ deck: Deck) -> Slot {
+        if let s = slots[deck.id] { return s }
+        let state = (try? Data(contentsOf: stateFile(deck))).flatMap { try? JSONDecoder().decode(DictState.self, from: $0) }
+        let s = Slot(state ?? DictState())
+        slots[deck.id] = s
+        return s
+    }
+
+    private func save(_ deck: Deck) {
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        if let data = try? JSONEncoder().encode(state) { try? data.write(to: dir.appendingPathComponent("state.json"), options: .atomic) }
+        if let data = try? JSONEncoder().encode(slot(deck).state) { try? data.write(to: stateFile(deck), options: .atomic) }
     }
 
-    // Where the patch kept for this install is and the dictionary it is for, so that it can be read
-    // off the main actor with DictPatch.read.
-    public var kept: (file: URL, base: String)? {
-        state.patchOf == install && !state.patchSha.isEmpty ? (patchFile, state.base) : nil
+    public func kept(_ deck: Deck) -> Kept? {
+        let state = slot(deck).state
+        return state.patchOf == install && !state.patchSha.isEmpty ? Kept(file: patchFile(deck), base: state.base, deck: deck) : nil
     }
 
-    // Which dictionary the cards come from, for reports.
-    public var describe: String { kept == nil ? "built-in" : "patch " + state.patchSha.prefix(8) }
+    // Which dictionary the cards of the deck come from, for reports.
+    public func describe(_ deck: Deck) -> String { kept(deck) == nil ? "built-in" : "patch " + slot(deck).state.patchSha.prefix(8) }
 
-    // The patch kept for this install, or nil. Reads only the small patch file.
-    public func stored() -> DictPatch? {
-        kept.flatMap { DictPatch.read($0.file, base: $0.base) }
-    }
+    // The patch kept for the deck in this install, or nil. Reads only the small patch file.
+    public func stored(_ deck: Deck) -> DictPatch? { kept(deck)?.read() }
 
     private func day(_ d: Date) -> String {
         let c = calendar.dateComponents([.year, .month, .day], from: d)
         return "\(c.year!)-\(c.month!)-\(c.day!)"
     }
 
-    // Looks for a new patch once a local day; a failed look is tried again an hour later at the
-    // earliest. `baseId` hashes the built-in dictionary, off the main actor, once per install.
-    public func check(baseId: @escaping @Sendable () async -> String) async -> Result {
+    // Looks for a new patch of the deck once a local day; a failed look is tried again an hour
+    // later at the earliest. `baseId` hashes the deck's built-in dictionary, off the main actor,
+    // once per install.
+    public func check(_ deck: Deck, baseId: @escaping @Sendable () async -> String) async -> Result {
+        let s = slot(deck)
         let t = now()
-        if checking || state.checkedDay == day(t) || t.timeIntervalSince1970 - state.triedAt < Self.retry { return .none }
-        checking = true
-        defer { checking = false }
-        state.triedAt = t.timeIntervalSince1970
-        save()
-        if state.baseOf != install {
-            state.base = await baseId()
-            state.baseOf = install
-            save()
+        if s.checking || s.state.checkedDay == day(t) || t.timeIntervalSince1970 - s.state.triedAt < Self.retry { return .none }
+        s.checking = true
+        defer { s.checking = false }
+        s.state.triedAt = t.timeIntervalSince1970
+        save(deck)
+        if s.state.baseOf != install {
+            s.state.base = await baseId()
+            s.state.baseOf = install
+            save(deck)
         }
-        guard let result = await fetch() else { return .none }
-        state.checkedDay = day(t)
-        save()
+        guard let result = await fetch(deck, s) else { return .none }
+        s.state.checkedDay = day(t)
+        save(deck)
         return result
     }
 
-    private func fetch() async -> Result? {
-        let base = state.base
+    private func fetch(_ deck: Deck, _ s: Slot) async -> Result? {
+        let base = s.state.base
+        let file = patchFile(deck)
         guard let m = await get(Self.site + "manifest.json"),
               let manifest = try? JSONSerialization.jsonObject(with: m) as? [String: Any] else { return nil }
         guard let entry = (manifest["patches"] as? [String: Any])?[base] as? [String: Any] else {
             // The manifest no longer has a patch for this dictionary: back to the built-in one.
-            guard state.patchOf == install, !state.patchSha.isEmpty else { return Result.none }
-            try? FileManager.default.removeItem(at: patchFile)
-            state.patchSha = ""
-            state.patchOf = ""
+            guard s.state.patchOf == install, !s.state.patchSha.isEmpty else { return Result.none }
+            try? FileManager.default.removeItem(at: file)
+            s.state.patchSha = ""
+            s.state.patchOf = ""
             return .builtIn
         }
         let sha = entry["sha256"] as? String ?? ""
-        let file = patchFile
-        if sha == state.patchSha, state.patchOf == install,
+        if sha == s.state.patchSha, s.state.patchOf == install,
            await Task.detached(operation: { (try? Data(contentsOf: file)).map(SHA256.hex) }).value == sha { return Result.none }
         guard let name = entry["file"] as? String, name.range(of: #"\A[A-Za-z0-9._-]+\.json\z"#, options: .regularExpression) != nil,
               let data = await get(Self.site + name), data.count <= Self.maxSize,
-              await Task.detached(operation: { SHA256.hex(data) == sha && DictPatch.parse(data, base: base) != nil }).value
+              await Task.detached(operation: { SHA256.hex(data) == sha && DictPatch.parse(data, base: base, deck: deck) != nil }).value
         else { return nil }
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        guard (try? data.write(to: patchFile, options: .atomic)) != nil else { return nil }
-        state.patchSha = sha
-        state.patchOf = install
-        save()
+        guard (try? data.write(to: file, options: .atomic)) != nil else { return nil }
+        s.state.patchSha = sha
+        s.state.patchOf = install
+        save(deck)
         return .patch
     }
 }

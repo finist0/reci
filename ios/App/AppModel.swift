@@ -73,7 +73,7 @@ final class AppModel: ObservableObject {
         dict = Dict.updater()
         let store = Store(dir: LockDeck.dir)
         let deck = store.prefs.deck
-        let (words, topics) = Dict.load(deck: deck, patch: deck.isFirst ? dict.stored() : nil)
+        let (words, topics) = Dict.load(deck: deck, patch: dict.stored(deck))
         repo = Repo(store: store, words: words, topics: topics)
         repo.forms = deck.target == "sr" ? Dict.forms : nil
         LockDeck.writeDeck(words, deck: deck)
@@ -207,7 +207,7 @@ final class AppModel: ObservableObject {
         e["font"] = UIApplication.shared.preferredContentSizeCategory.rawValue
         e["dark"] = "\(UITraitCollection.current.userInterfaceStyle == .dark)"
         e["locale"] = Locale.current.identifier(.bcp47)
-        e["dict"] = dict.describe
+        e["dict"] = dict.describe(deck)
         return e.mapValues { String($0.prefix(120)) }
     }
 
@@ -218,19 +218,22 @@ final class AppModel: ObservableObject {
         return withUnsafeBytes(of: &u.machine) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
     }
 
-    // Looks for a dictionary patch now and then; a new one is built off the main actor and swapped
-    // in, while the cards keep coming from the dictionary in use.
+    // Looks for a patch of the deck in use now and then; a new one is built off the main actor and
+    // swapped in, while the cards keep coming from the dictionary in use. Each deck has its own
+    // check, so one still running for the deck left does not hold up that of the new one.
     func checkDictionary() {
-        guard deck.isFirst else { return }
+        let d = deck
         Task { @MainActor in
-            let result = await dict.check { Dict.baseId() }
+            let result = await dict.check(d) { Dict.baseId(d) }
             guard result != .none else { return }
-            let kept = dict.kept
-            let first = Decks.deck(Decks.first)
-            let (words, topics) = await Task.detached { Dict.load(deck: first, patch: kept.flatMap { DictPatch.read($0.file, base: $0.base) }) }.value
-            // The patch is kept for the first deck; another one may be in use by now.
-            guard deck.isFirst, !switching else { return }
-            await Task.detached { LockDeck.writeDeck(words, deck: first) }.value
+            let kept = dict.kept(d)
+            let (words, topics) = await Task.detached { Dict.load(deck: d, patch: kept?.read()) }.value
+            // A switch under way loads the cards of its deck with the patch it found at its start:
+            // once it is done, the new patch goes on top if that deck is this one.
+            while switching { try? await Task.sleep(nanoseconds: 100_000_000) }
+            guard deck.id == d.id else { return }
+            await Task.detached { LockDeck.writeDeck(words, deck: d) }.value
+            guard deck.id == d.id, !switching else { return }
             let fresh = Repo(store: repo.store, words: words, topics: topics)
             fresh.takePlace(of: repo)
             repo = fresh
@@ -341,10 +344,10 @@ final class AppModel: ObservableObject {
     func switchDeck(_ id: String, then done: (@MainActor () -> Void)? = nil) {
         guard id != deck.id, !switching else { return }
         let d = Decks.deck(id)
-        let kept = d.isFirst ? dict.kept : nil
+        let kept = dict.kept(d)
         switching = true
         Task { @MainActor in
-            let (words, topics) = await Task.detached { Dict.load(deck: d, patch: kept.flatMap { DictPatch.read($0.file, base: $0.base) }) }.value
+            let (words, topics) = await Task.detached { Dict.load(deck: d, patch: kept?.read()) }.value
             await Task.detached { LockDeck.writeDeck(words, deck: d) }.value
             repo.store.switchDeck(d.id)
             repo = Repo(store: repo.store, words: words, topics: topics)
@@ -354,6 +357,8 @@ final class AppModel: ObservableObject {
             syncShowing()
             changed()
             WidgetCenter.shared.reloadTimelines(ofKind: "card")
+            // The new deck looks for its own patch, by its own day.
+            checkDictionary()
             done?()
         }
     }

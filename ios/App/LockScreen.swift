@@ -228,7 +228,7 @@ struct CardWallpaperIntent: AppIntent {
     // The widgets' short deck lacks examples, forms and synonyms; the app's own dictionary has them.
     @MainActor
     private func fullWord(_ key: String, _ deck: Deck) -> Word? {
-        Dict.load(deck: deck, patch: deck.isFirst ? Dict.updater().stored() : nil).words.first { $0.key == key }
+        Dict.load(deck: deck, patch: Dict.updater().stored(deck)).words.first { $0.key == key }
     }
 
     @MainActor

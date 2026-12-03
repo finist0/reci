@@ -26,7 +26,7 @@ public struct Deck: Codable, Hashable, Sendable {
         grammar = try c.decodeIfPresent(String.self, forKey: .grammar) ?? ""
     }
 
-    // The deck of words.json: the dictionary patches (DictUpdate) are made for it only.
+    // The deck of words.json, which keeps the storage names it had before there were others.
     public var isFirst: Bool { id == Decks.first }
 
     // Progress belongs to the language learned, not to the deck: a Serbian word learned with

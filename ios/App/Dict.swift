@@ -19,26 +19,21 @@ enum Dict {
         return "\(info["CFBundleShortVersionString"] ?? "")-\(info["CFBundleVersion"] ?? "")-\(size)"
     }
 
-    // The id build_patches.py gives the built-in dictionary. Hashing it takes a while, so it is
-    // never called on the main actor.
-    static func baseId() -> String {
-        DictPatch.baseId(words: bundled("words") ?? Data(), grammar: bundled("grammar") ?? Data())
-    }
-
     // A deck's cards and grammar reference, by their file names in decks.json.
     private static func resource(_ file: String) -> Data? {
         file.isEmpty ? nil : Bundle.main.url(forResource: file, withExtension: nil).flatMap { try? Data(contentsOf: $0) }
     }
 
+    // The id build_patches.py gives the built-in dictionary of a deck. Hashing it takes a while, so
+    // it is never called on the main actor.
+    static func baseId(_ deck: Deck) -> String { DeckFiles.baseId(deck, resource: resource) }
+
     // The word lists of the noun forms, the same for every deck that teaches Serbian.
     static let forms: Forms.Data? = bundled("forms").flatMap { try? Forms.Data.parse($0) }
 
-    // Patches from the server are made for the first deck only.
+    // The cards and the reference of a deck with the patch kept for it on top.
     static func load(deck: Deck, patch: DictPatch?) -> (words: [Word], topics: [GrammarTopic]) {
-        let words = resource(deck.words).flatMap { try? Word.decode($0, deck: deck) } ?? []
-        let topics = resource(deck.grammar).flatMap { try? JSONDecoder().decode([GrammarTopic].self, from: $0) } ?? []
-        guard deck.isFirst, let patch else { return (words, topics) }
-        return (patch.apply(to: words), patch.grammar ?? topics)
+        DeckFiles.load(deck, patch: patch, resource: resource)
     }
 
     // UI tests never reach the site.
