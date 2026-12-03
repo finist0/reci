@@ -1,5 +1,5 @@
 {
- "comment": "Data of the noun forms (web/js/forms.js, data/Forms.kt, ReciCore Forms.swift). agree: нов in the seven cases nom gen dat acc voc ins loc for each gender and number. rules: choices the norm leaves open: the agreement of the plural of a masculine like судија, the vocative ending of -ица. irregular: ready tables, the same seven cases, variants joined by /; agree.pl is the agreement of a collective plural; mark false keeps the word from being shown as irregular; special: the cell that shows what is irregular (nom.pl of брат). cells: single forms the rules get wrong, as case.number. fleeting: masculines without a gen. on the card that lose their а. noOv: masculines of one syllable or in -ао without -ов- in the plural; ov: other ones with it. sgOnly: nouns of a quality, a state, a process, a mass or a collective, shown without a plural. vocIco: nouns in -ица said of men and women alike, with the vocative -ицо. sibAnimate: living beings in -ка that still change к to ц in the dat. and loc. (девојци). notPersons: animals among the masculines in -а, counted as два, not двојица. vocAlways: nouns that name no living being but people are called by (душо, народе), so they keep a vocative. hardC: loanwords in -ц that keep it before -ев- (блицеви) and take -ом (плацом).",
+ "comment": "Data of the noun forms (web/js/forms.js, data/Forms.kt, ReciCore Forms.swift). agree: нов in the seven cases nom gen dat acc voc ins loc for each gender and number. cases: the question of each case and the word shown before it in the table (with), and both for a living being where they differ (qLiving, living). rules: choices the norm leaves open: the agreement of the plural of a masculine like судија, the vocative ending of -ица. irregular: ready tables, the same seven cases, variants joined by /; agree.pl is the agreement of a collective plural; mark false keeps the word from being shown as irregular; special: the cell that shows what is irregular (nom.pl of брат). cells: single forms the rules get wrong, as case.number. fleeting: masculines without a gen. on the card that lose their а. noOv: masculines of one syllable or in -ао without -ов- in the plural; ov: other ones with it. sgOnly: nouns of a quality, a state, a process, a mass or a collective, shown without a plural. vocIco: nouns in -ица said of men and women alike, with the vocative -ицо. sibAnimate: living beings in -ка that still change к to ц in the dat. and loc. (девојци). notPersons: animals among the masculines in -а, counted as два, not двојица. vocAlways: nouns that name no living being but people are called by (душо, народе), so they keep a vocative. hardC: loanwords in -ц that keep it before -ев- (блицеви) and take -ом (плацом).",
  "nouns": {
   "agree": {
    "m": "нови новог новом нови нови новим новом",
@@ -8,6 +8,15 @@
    "m.pl": "нови нових новим нове нови новим новим",
    "f.pl": "нове нових новим нове нове новим новим",
    "n.pl": "нова нових новим нова нова новим новим"
+  },
+  "cases": {
+   "nom": {"q": "ко? шта?", "with": ""},
+   "gen": {"q": "кога? чега?", "with": "без"},
+   "dat": {"q": "коме? чему?", "with": "према"},
+   "acc": {"q": "кога? шта?", "with": "видим"},
+   "voc": {"q": "", "with": ""},
+   "ins": {"q": "чиме?", "with": "", "qLiving": "с ким?", "living": "са"},
+   "loc": {"q": "о коме? о чему?", "with": "у", "living": "о"}
   },
   "rules": {"aPluralAgree": "f.pl", "vocIca": "е"},
   "irregular": {
