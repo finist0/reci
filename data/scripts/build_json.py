@@ -161,6 +161,12 @@ def check(e):
         errs.append("meanings must be a list of strings")
     if e.get("pos") == "noun" and not (sr_gender(e.get("gram", "")) or e.get("gram", "").startswith("мн.")):
         errs.append(f"noun without gender in gram {e.get('gram')!r}")
+    # The forms of a noun depend on whether it names a living being (vidim brata, vidim grad), and
+    # nothing else on the card tells: each noun says it, so a new one cannot come in undecided.
+    if e.get("pos") == "noun" and not isinstance(e.get("anim"), bool):
+        errs.append('noun without "anim": true for a living being, false otherwise')
+    if e.get("pos") != "noun" and "anim" in e:
+        errs.append('"anim" on a card that is not a noun')
     # A phrase card keeps its literal Russian translation in forms.
     sr = [e.get("cyr", "")] + ([] if e.get("pos") == "phrase" else [e.get("forms", "")]) + words
     sr += [unstressed(x.get("sr", "")) for x in e.get("examples", [])]
