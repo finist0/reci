@@ -56,4 +56,21 @@ class ProgressDbTest {
         db.close()
         assertEquals(p, ProgressDb(app, "progress-v4b.db").loadAll()["бити"])
     }
+
+    @Test
+    fun aDatabaseOfALaterVersionOpensAndKeepsWorking() {
+        val path = app.getDatabasePath("progress-v6.db").apply { parentFile?.mkdirs() }
+        ProgressDb(app, "progress-v6.db").apply { loadAll() }.close()
+        SQLiteDatabase.openDatabase(path.path, null, SQLiteDatabase.OPEN_READWRITE).use { db ->
+            db.execSQL("ALTER TABLE progress ADD COLUMN later INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("INSERT INTO progress (key, state, fav, seen, last, due, step, phase, later) VALUES ('кућа', 3, 0, 8, 1, 1770000000000, 2, 3, 7)")
+            db.version = 6
+        }
+        val db = ProgressDb(app, "progress-v6.db")
+        assertEquals(Progress(State.KNOWN, false, 8, 1, due = 1770000000000, step = 2, phase = 3), db.loadAll()["кућа"])
+        val p = Progress(State.KNOWN, false, 9, 2, due = 1771000000000, step = 3, phase = 3, ivl = 65, ease = 320)
+        db.put("кућа", p)
+        assertEquals(p, db.loadAll()["кућа"])
+        db.close()
+    }
 }
