@@ -1,0 +1,12 @@
+[
+  {"name": "a word learned comes back in a week", "event": "learn", "now": 1767225600000, "before": {"step": 0, "due": 0}, "after": {"step": 0, "due": 1767830400000}},
+  {"name": "a word relearned comes back in a week too", "event": "learn", "now": 1767243600000, "before": {"step": 3, "due": 0}, "after": {"step": 0, "due": 1767848400000}},
+  {"name": "the first check passed: three weeks", "event": "pass", "now": 1767225600000, "before": {"step": 0, "due": 1767225600000}, "after": {"step": 1, "due": 1769040000000}},
+  {"name": "a late check gains nothing", "event": "pass", "now": 1769817600000, "before": {"step": 0, "due": 1767225600000}, "after": {"step": 1, "due": 1771632000000}},
+  {"name": "the second: 60 days", "event": "pass", "now": 1767225600000, "before": {"step": 1, "due": 1767225600000}, "after": {"step": 2, "due": 1772409600000}},
+  {"name": "the third: 180 days", "event": "pass", "now": 1767225600000, "before": {"step": 2, "due": 1767225600000}, "after": {"step": 3, "due": 1782777600000}},
+  {"name": "the fourth: a year", "event": "pass", "now": 1767225600000, "before": {"step": 3, "due": 1767225600000}, "after": {"step": 4, "due": 1798761600000}},
+  {"name": "then once a year", "event": "pass", "now": 1767225600000, "before": {"step": 7, "due": 1767225600000}, "after": {"step": 8, "due": 1798761600000}},
+  {"name": "a Know before the check is due moves it", "event": "pass", "now": 1767225600000, "before": {"step": 1, "due": 1768089600000}, "after": {"step": 2, "due": 1772409600000}},
+  {"name": "a lapse drops the check", "event": "fail", "now": 1767225600000, "before": {"step": 4, "due": 1767225600000}, "after": {"step": 0, "due": 0}}
+]
