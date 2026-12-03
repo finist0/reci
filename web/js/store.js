@@ -45,6 +45,10 @@ const defaults = {
     favHintAt: 0,
     lastShown: "",
     pendingAnswer: null,
+    // The search as left last time: the letters a phone keyboard lacks pulled out or hidden, the
+    // words or their translations looked for.
+    searchKeys: true,
+    searchByMeaning: false,
 };
 
 function read(key) {
@@ -96,9 +100,14 @@ for (const name of Object.keys(defaults)) {
     });
 }
 
-export function setPref(name, value) {
+// For a change the screen already shows: no redraw, which would stop its animation.
+export function keepPref(name, value) {
     prefs[name] = value;
     write(PREFS, stored);
+}
+
+export function setPref(name, value) {
+    keepPref(name, value);
     changed();
 }
 
