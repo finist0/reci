@@ -1,0 +1,59 @@
+// The offline copy has every module and reference, not the word lists. Usage: node --test web/tests/offline.test.mjs
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
+import { dirname, resolve, relative } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const WEB = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const sw = readFileSync(resolve(WEB, "sw.js"), "utf-8");
+
+// CORE as the service worker builds it, as paths relative to web/.
+const core = (() => {
+    const assets = JSON.parse(sw.match(/const ASSETS = ("[^"]*");/)[1]);
+    const list = new Function("ASSETS", `return ${sw.match(/const CORE = (\[[\s\S]*?\]);/)[1]}`)(assets);
+    return new Set(list.map(p => relative(WEB, resolve(WEB, p))));
+})();
+
+const modules = readdirSync(resolve(WEB, "js")).filter(f => f.endsWith(".js"));
+
+// The modules a module imports, statically or on first use (import("./x.js")).
+const importsOf = file => {
+    const src = readFileSync(resolve(WEB, "js", file), "utf-8");
+    return [...src.matchAll(/(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)["'](\.[^"']+)["']/g)].map(m => m[1]);
+};
+
+test("CORE is read from sw.js", () => {
+    assert.ok(core.has("index.html"));
+    assert.ok(core.has("js/app.js"));
+    assert.ok(core.has("../app/app/src/main/assets/decks.json"));
+});
+
+test("every module of the app is cached", () => {
+    assert.ok(modules.length > 10);
+    for (const f of modules) assert.ok(core.has("js/" + f), `js/${f} is not in CORE of sw.js`);
+});
+
+test("every module imported is cached, also one loaded on first use", () => {
+    const seen = new Set();
+    for (const f of modules) {
+        for (const spec of importsOf(f)) {
+            const path = relative(WEB, resolve(WEB, "js", spec));
+            seen.add(path);
+            assert.ok(core.has(path), `${path}, imported by js/${f}, is not in CORE of sw.js`);
+        }
+    }
+    assert.ok(seen.has("js/grammar.js") && seen.has("js/picture.js"), [...seen].join());
+    const page = readFileSync(resolve(WEB, "index.html"), "utf-8");
+    for (const m of page.matchAll(/<script[^>]*src="([^"]+)"/g)) assert.ok(core.has(m[1]), `${m[1]} of index.html is not in CORE`);
+});
+
+test("the reference of every deck that has one is cached", () => {
+    const decks = JSON.parse(readFileSync(resolve(WEB, "../app/app/src/main/assets/decks.json"), "utf-8"));
+    assert.ok(decks.some(d => d.grammar));
+    for (const d of decks.filter(x => x.grammar)) {
+        const path = "../app/app/src/main/assets/" + d.grammar;
+        assert.ok(core.has(path), `${d.grammar} of ${d.id} is not in CORE of sw.js`);
+    }
+});
