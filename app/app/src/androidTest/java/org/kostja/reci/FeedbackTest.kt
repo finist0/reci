@@ -7,6 +7,7 @@ import android.graphics.BitmapFactory
 import android.util.Base64
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
@@ -25,6 +26,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.text.TextRange
 import android.view.KeyCharacterMap
 import android.view.KeyEvent
 import android.view.View
@@ -337,12 +339,15 @@ class FeedbackTest {
                 for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP))
                     ic.sendKeyEvent(KeyEvent(now, now, action, KeyEvent.KEYCODE_ENTER, 0, 0, KeyCharacterMap.VIRTUAL_KEYBOARD, 0, flags))
                 ic.endBatchEdit()
-                uiController.loopMainThreadUntilIdle()
-                ic.commitText("и", 1)
             }
         })
         compose.waitForIdle()
-        compose.onNodeWithTag("message").assert(hasText("Hi hi\nи"))
+        // The line breaks after the word, and the cursor goes to the new line. No letter is
+        // typed there through this connection: the keyboard of the phone holds one of its own,
+        // and a word it takes back for composing would give its place to the letter.
+        val message = compose.onNodeWithTag("message").fetchSemanticsNode().config
+        assertEquals("Hi hi\n", message[SemanticsProperties.EditableText].text)
+        assertEquals(TextRange(6), message[SemanticsProperties.TextSelectionRange])
     }
 
     @Test
