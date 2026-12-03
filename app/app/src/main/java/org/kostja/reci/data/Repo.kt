@@ -169,8 +169,6 @@ object Repo {
         version.intValue++
     }
 
-    private const val DAY = 24 * 60 * 60 * 1000L
-
     // Tests move time forward to make checks due.
     internal var now: () -> Long = System::currentTimeMillis
 
@@ -185,16 +183,7 @@ object Repo {
     // A word answered «Не знаю» comes back this many cards later, while it is still fresh.
     private const val RETRY_AFTER = 5
 
-    // After five right answers in a row the first check comes in a week; each passed check
-    // roughly triples the gap, as in spaced-repetition schedules.
-    private val reviewIntervals = longArrayOf(7 * DAY, 21 * DAY, 60 * DAY, 180 * DAY, 365 * DAY)
-
-    private fun reviewDue(step: Int) = now() + reviewIntervals[minOf(step, reviewIntervals.size - 1)]
-
-    private fun learned(p: Progress) =
-        p.copy(phase = LEARNED, streak = 0, state = State.KNOWN, step = 0, due = reviewDue(0))
-
-    private fun passedCheck(p: Progress) = p.copy(step = p.step + 1, due = reviewDue(p.step + 1))
+    private fun learned(p: Progress) = Schedule.learned(p.copy(phase = LEARNED, streak = 0, state = State.KNOWN), now())
 
     fun isArticle(w: Word) = w.pos == "compare" || w.pos == "note"
 
@@ -285,8 +274,8 @@ object Repo {
                 else p.copy(state = State.NEW, phase = 0, streak = 0, due = 0)
             // A forgotten learned word skips the introduction and is asked again a full round later.
             p.phase == LEARNED ->
-                if (a == State.KNOWN) passedCheck(p)
-                else p.copy(phase = RECALL, streak = 0, state = a, step = 0, due = 0, showAt = n + Prefs.activeSize)
+                if (a == State.KNOWN) Schedule.passed(p, now())
+                else Schedule.failed(p.copy(phase = RECALL, streak = 0, state = a, showAt = n + Prefs.activeSize))
             p.phase == RECALL -> when (a) {
                 State.KNOWN -> if (p.streak + 1 >= RECALL_STREAK) learned(p) else p.copy(streak = p.streak + 1, state = State.NEW)
                 // A word once known is asked again, not shown: the count of «Знаю» starts over.

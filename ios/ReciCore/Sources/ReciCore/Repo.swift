@@ -10,8 +10,6 @@ public final class Repo {
     private static let recallStreak = 3
     // A word answered «Не знаю» comes back this many cards later, while it is still fresh.
     private static let retryAfter = 5
-    private static let day = 24 * 60 * 60 * 1000
-    private static let reviewIntervals = [7, 21, 60, 180, 365].map { $0 * day }
 
     public let store: Store
     public private(set) var words: [Word] = []
@@ -94,19 +92,10 @@ public final class Repo {
         store.put(w.key, f(progress(w)))
     }
 
-    private func reviewDue(_ step: Int) -> Int { now() + Repo.reviewIntervals[min(step, Repo.reviewIntervals.count - 1)] }
-
     private func learnedNow(_ p: Progress) -> Progress {
         var p = p
-        p.phase = Repo.learned; p.streak = 0; p.state = Mark.known; p.step = 0; p.due = reviewDue(0)
-        return p
-    }
-
-    private func passedCheck(_ p: Progress) -> Progress {
-        var p = p
-        p.step += 1
-        p.due = reviewDue(p.step)
-        return p
+        p.phase = Repo.learned; p.streak = 0; p.state = Mark.known
+        return Schedule.learned(p, now: now())
     }
 
     public func isDue(_ p: Progress?) -> Bool {
@@ -199,9 +188,9 @@ public final class Repo {
         }
         // A forgotten learned word skips the introduction and is asked again a full round later.
         if p.phase == Repo.learned {
-            if a == Mark.known { return passedCheck(p) }
-            p.phase = Repo.recall; p.streak = 0; p.state = a; p.step = 0; p.due = 0; p.showAt = n + prefs.activeSize
-            return p
+            if a == Mark.known { return Schedule.passed(p, now: now()) }
+            p.phase = Repo.recall; p.streak = 0; p.state = a; p.showAt = n + prefs.activeSize
+            return Schedule.failed(p)
         }
         if p.phase == Repo.recall {
             if a == Mark.known {

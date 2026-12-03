@@ -2,6 +2,7 @@
 
 import { lists } from "./data.js";
 import * as Decks from "./decks.js";
+import * as Schedule from "./schedule.js";
 import { prefs, setPref, setPrefs, getProgress, putProgress, clearProgress, emptyProgress, useDeck, NEW, DONT_KNOW, UNSURE, KNOWN } from "./store.js";
 
 export const ASSETS = "../app/app/src/main/assets/";
@@ -123,8 +124,6 @@ function update(w, f) {
     putProgress(w.key, f({ ...progress(w) }));
 }
 
-const DAY = 24 * 60 * 60 * 1000;
-
 // Tests move time forward to make checks due.
 export const clock = { now: () => Date.now() };
 
@@ -136,11 +135,7 @@ const INTRO_STREAK = 1, RECALL_STREAK = 3;
 // A word answered «Не знаю» comes back this many cards later, while it is still fresh.
 const RETRY_AFTER = 5;
 
-const reviewIntervals = [7 * DAY, 21 * DAY, 60 * DAY, 180 * DAY, 365 * DAY];
-
-const reviewDue = step => clock.now() + reviewIntervals[Math.min(step, reviewIntervals.length - 1)];
-const learned = p => ({ ...p, phase: LEARNED, streak: 0, state: KNOWN, step: 0, due: reviewDue(0) });
-const passedCheck = p => ({ ...p, step: p.step + 1, due: reviewDue(p.step + 1) });
+const learned = p => Schedule.learned({ ...p, phase: LEARNED, streak: 0, state: KNOWN }, clock.now());
 
 export const isArticle = w => w.pos === "compare" || w.pos === "note";
 
@@ -210,8 +205,8 @@ function advance(w, p, a) {
     }
     // A forgotten learned word skips the introduction and is asked again a full round later.
     if (p.phase === LEARNED) {
-        return a === KNOWN ? passedCheck(p)
-            : { ...p, phase: RECALL, streak: 0, state: a, step: 0, due: 0, showAt: n + prefs.activeSize };
+        return a === KNOWN ? Schedule.passed(p, clock.now())
+            : Schedule.failed({ ...p, phase: RECALL, streak: 0, state: a, showAt: n + prefs.activeSize });
     }
     if (p.phase === RECALL) {
         if (a === KNOWN) return p.streak + 1 >= RECALL_STREAK ? learned(p) : { ...p, streak: p.streak + 1, state: NEW };
