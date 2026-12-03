@@ -173,9 +173,16 @@ function saveProgress() {
 // Switches the settings of the cards and the progress to another deck.
 export function useDeck(id) {
     if (saveTimer) saveProgress();
+    const left = scoped(PROGRESS);
     stored.deck = id;
     write(PREFS, stored);
-    loadProgress();
+    // The decks of one language learned share the progress: the one in memory stays, which may
+    // be all there is when the browser refuses to store it. The progress of another language
+    // is read anew, and what was not stored of the one left is gone.
+    if (scoped(PROGRESS) !== left) {
+        refused.delete(left);
+        loadProgress();
+    }
     changed();
 }
 
