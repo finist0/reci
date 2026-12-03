@@ -54,6 +54,8 @@ class BackupTest {
         assertEquals(Order.RANDOM, Prefs.order)
         assertEquals(true, Prefs.hintDone)
         assertEquals(setOf("L2", "T:food", "X:note"), Prefs.categories)
+        assertEquals(false, Prefs.searchKeys)
+        assertEquals(true, Prefs.searchByMeaning)
     }
 
     @Test

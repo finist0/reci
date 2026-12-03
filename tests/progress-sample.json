@@ -22,7 +22,9 @@
     "todayDate": 20261020,
     "todayCount": 17,
     "hintDone": true,
-    "newKnownCount": 12
+    "newKnownCount": 12,
+    "searchKeys": false,
+    "searchByMeaning": true
   },
   "progress": {
     "бити": {"state": 3, "fav": true, "seen": 9, "last": 1760954400000, "due": 1761559200000, "step": 2, "phase": 3, "streak": 0, "showAt": 0},

@@ -28,6 +28,8 @@ final class BackupTests: XCTestCase {
         XCTAssertEqual(r.prefs.theme, 5)
         XCTAssertEqual(r.prefs.categories.sorted(), ["L2", "T:food", "X:note"])
         XCTAssertNil(r.prefs.currentKey)
+        XCTAssertFalse(r.prefs.searchKeys)
+        XCTAssertTrue(r.prefs.searchByMeaning)
     }
 
     func testSavedFileHasTheSameFields() throws {
