@@ -1,0 +1,225 @@
+import XCTest
+
+private func label(beginning text: String) -> NSPredicate { NSPredicate(format: "label BEGINSWITH %@", text) }
+
+extension XCUIApplication {
+    // Settings rows below the fold are not hittable until scrolled to.
+    fileprivate func reach(_ el: XCUIElement) -> XCUIElement {
+        for _ in 0..<12 {
+            if el.exists && el.isHittable { break }
+            swipeUp()
+        }
+        return el
+    }
+
+    fileprivate func back() { buttons["back"].firstMatch.tap() }
+}
+
+// The reference of a deck on screen, as GrammarUiTest.kt and web/tests/ui/reference.test.mjs.
+final class ReferenceUITests: XCTestCase {
+    private var app: XCUIApplication!
+
+    override func setUp() {
+        continueAfterFailure = false
+        app = XCUIApplication()
+    }
+
+    // A link opened at the start covers the card.
+    private func launch(_ args: [String] = fresh, card: Bool = true) {
+        app.launchArguments = args
+        app.launch()
+        guard card else { return }
+        XCTAssertTrue(app.staticTexts["headword"].waitForExistence(timeout: 20) || app.staticTexts["articleTitle"].exists)
+    }
+
+    private func openReference() {
+        XCTAssertTrue(app.buttons["grammar"].waitForExistence(timeout: 10))
+        app.buttons["grammar"].tap()
+        XCTAssertTrue(app.buttons["tab:1"].waitForExistence(timeout: 5))
+    }
+
+    // Opens the card of a word through the search.
+    private func card(_ word: String) {
+        app.buttons["search"].tap()
+        let field = app.textFields["searchField"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText(word)
+        let row = app.buttons.matching(label(beginning: word)).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 3))
+        row.tap()
+        XCTAssertTrue(app.staticTexts["headword"].waitForExistence(timeout: 5))
+    }
+
+    // The decks of decks.json with a reference of their own, by id.
+    private func decksWithAReference() throws -> [String: Bool] {
+        let url = try XCTUnwrap(Bundle(for: ReferenceUITests.self).url(forResource: "decks", withExtension: "json"))
+        let list = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [[String: Any]])
+        return Dictionary(uniqueKeysWithValues: list.map { ($0["id"] as? String ?? "", !($0["grammar"] as? String ?? "").isEmpty) })
+    }
+
+    // Offline a first start shows the tab for exactly the decks that carry a reference.
+    func testEachDeckShowsItsTopicsTabWhenItCarriesAReference() throws {
+        let has = try decksWithAReference()
+        for (lang, deck) in [("ru", "sr-ru"), ("en", "sr-en"), ("sr", "ru-sr")] {
+            let carries = try XCTUnwrap(has[deck], deck)
+            launch(["-uitest-reset", "-AppleLanguages", "(\(lang))"])
+            openReference()
+            XCTAssertEqual(app.buttons["tab:0"].exists, carries, deck)
+            XCTAssertEqual(app.buttons[carries ? "tab:0" : "tab:1"].isSelected, true, "\(deck) opens on its first tab")
+            app.terminate()
+        }
+    }
+
+    // A tile's title heads its topic, and the next-topic button names the topic it opens.
+    func testATopicOpensUnderItsTitleAndLeadsToTheNextOne() {
+        launch()
+        openReference()
+        XCTAssertTrue(app.buttons["tab:0"].isSelected)
+        let first = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'topic:'")).firstMatch
+        XCTAssertTrue(first.waitForExistence(timeout: 5))
+        let title = first.label
+        XCTAssertFalse(title.contains("{") || title.contains("**"), title)
+        first.tap()
+        XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 5), "the header of \(title)")
+        let button = app.shown(app.buttons.matching(label(beginning: "Дальше: ")).firstMatch)
+        let next = String(button.label.dropFirst("Дальше: ".count).dropLast(" ›".count))
+        XCTAssertFalse(next.isEmpty || next.contains("{"), button.label)
+        button.tap()
+        XCTAssertTrue(app.staticTexts[next].waitForExistence(timeout: 5), "the header of \(next)")
+    }
+
+    // A link kept from before, of a topic the reference of the deck lacks.
+    func testALinkToATopicTheDeckLacksOpensTheIndex() {
+        launch(fresh + ["-uitest-open", "no-such-topic"], card: false)
+        XCTAssertTrue(app.buttons["tab:0"].waitForExistence(timeout: 10), "the index, not an empty screen")
+        XCTAssertTrue(app.staticTexts["Справочник"].exists)
+        app.back()
+        XCTAssertTrue(app.staticTexts["headword"].waitForExistence(timeout: 5) || app.staticTexts["articleTitle"].exists)
+    }
+
+    func testALinkToATopicOfTheDeckOpensIt() {
+        launch(fresh + ["-uitest-open", "stress"], card: false)
+        XCTAssertTrue(app.buttons["back"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["tab:0"].exists)
+        XCTAssertFalse(app.staticTexts["Справочник"].exists)
+    }
+
+    // The topic on the stress marks shows them whatever the setting: they are what it explains.
+    func testTheTopicOnStressKeepsItsMarksWithTheMarksOff() {
+        launch()
+        app.buttons["settings"].tap()
+        XCTAssertTrue(app.staticTexts["Настройки"].waitForExistence(timeout: 5))
+        app.reach(app.buttons["кућа"].firstMatch).tap()
+        app.back()
+        app.terminate()
+        launch(["-uitest", "-AppleLanguages", "(ru)", "-uitest-open", "stress"], card: false)
+        XCTAssertTrue(app.buttons["back"].waitForExistence(timeout: 10))
+        let marked = app.staticTexts.allElementsBoundByIndex.contains { $0.label.range(of: "[\\u0300-\\u036F]", options: .regularExpression) != nil }
+        XCTAssertTrue(marked, "no stress mark left in the topic on them")
+    }
+
+    func testADeckWithoutAReferenceHasNoTopicsTabAndNoLinks() {
+        launch(fresh + ["-uitest-noref"])
+        openReference()
+        XCTAssertFalse(app.buttons["tab:0"].exists)
+        XCTAssertTrue(app.buttons["tab:1"].isSelected)
+        app.back()
+        // A noun without a table of forms links its topics from its card.
+        card("сафари")
+        XCTAssertFalse(app.buttons.matching(label(beginning: "§ ")).firstMatch.exists)
+    }
+}
+
+// ru-sr gets a reference of two topics by a patch; the phone is in Serbian.
+final class PatchedReferenceUITests: XCTestCase {
+    private var app: XCUIApplication!
+
+    override func setUp() {
+        continueAfterFailure = false
+        app = XCUIApplication()
+        app.launchArguments = ["-uitest-reset", "-AppleLanguages", "(sr)", "-uitest-patch"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["headword"].waitForExistence(timeout: 20) || app.staticTexts["articleTitle"].exists)
+    }
+
+    // The patch comes with the first check of the deck, soon after the start.
+    private func openReference() {
+        XCTAssertTrue(app.buttons["grammar"].waitForExistence(timeout: 10))
+        app.buttons["grammar"].tap()
+        XCTAssertTrue(app.buttons["tab:0"].waitForExistence(timeout: 30), "the patch brought no reference")
+    }
+
+    private func settings(_ change: () -> Void) {
+        app.buttons["settings"].tap()
+        XCTAssertTrue(app.buttons["back"].waitForExistence(timeout: 5))
+        change()
+        app.back()
+        XCTAssertTrue(app.buttons["grammar"].waitForExistence(timeout: 10))
+    }
+
+    private var tile: XCUIElement { app.buttons.matching(label(beginning: "Глаголски вид")).firstMatch }
+
+    // The example: Russian first, the language learned, and its Serbian translation under it.
+    private func example(_ translation: String) -> String {
+        let ex = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", translation)).firstMatch
+        XCTAssertTrue(ex.waitForExistence(timeout: 5), translation)
+        return ex.label
+    }
+
+    func testAPatchBringsAReferenceToADeckWithout() {
+        openReference()
+        XCTAssertTrue(app.buttons["tab:0"].isSelected)
+        XCTAssertTrue(app.staticTexts["ГЛАГОЛИ"].exists)
+        XCTAssertTrue(app.staticTexts["ИМЕНИЦЕ"].exists)
+        XCTAssertTrue(tile.label.hasPrefix("Глаголски вид: чита́ть — прочита́ть"), tile.label)
+        tile.tap()
+        XCTAssertTrue(app.staticTexts["Глаголски вид: чита́ть — прочита́ть"].waitForExistence(timeout: 5))
+        let ex = example("Ја читам књигу")
+        XCTAssertTrue(ex.hasPrefix("Я чита́ю кни́гу"), ex)
+        app.shown(app.buttons["Даље: Падежи ›"]).tap()
+        XCTAssertTrue(app.staticTexts["Падежи"].waitForExistence(timeout: 5))
+    }
+
+    // In Latin letters the Serbian text changes script, the Russian it quotes does not.
+    func testTheSerbianTextTurnsLatinAndTheRussianStays() {
+        settings { app.reach(app.buttons["Latinica"].firstMatch).tap() }
+        app.buttons["grammar"].tap()
+        XCTAssertTrue(app.buttons["tab:0"].waitForExistence(timeout: 30))
+        XCTAssertTrue(app.staticTexts["GLAGOLI"].exists)
+        let latin = app.buttons.matching(label(beginning: "Glagolski vid: чита́ть — прочита́ть")).firstMatch
+        XCTAssertTrue(latin.exists)
+        latin.tap()
+        XCTAssertTrue(app.staticTexts["Glagolski vid: чита́ть — прочита́ть"].waitForExistence(timeout: 5))
+        let ex = example("Ja čitam knjigu")
+        XCTAssertTrue(ex.hasPrefix("Я чита́ю кни́гу"), ex)
+        XCTAssertTrue(app.buttons["Dalje: Padeži ›"].exists)
+    }
+
+    // Without stress marks the Russian of the titles and the examples loses them too.
+    func testTheTitlesAndExamplesFollowTheStressSetting() {
+        settings { app.reach(app.buttons["дорога"].firstMatch).tap() }
+        openReference()
+        XCTAssertTrue(tile.label.hasPrefix("Глаголски вид: читать — прочитать"), tile.label)
+        tile.tap()
+        XCTAssertTrue(example("Ја читам књигу").hasPrefix("Я читаю книгу"))
+    }
+
+    // A Russian verb links the aspect topic of the patched reference from its grammar line.
+    func testAVerbLinksTheTopicOnAspectOfThePatchedReference() {
+        openReference()
+        app.back()
+        app.buttons["search"].tap()
+        let field = app.textFields["searchField"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText("читать")
+        let row = app.buttons.matching(label(beginning: "читать")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 3))
+        row.tap()
+        let link = app.buttons.matching(label(beginning: "§ Глаголски вид")).firstMatch
+        XCTAssertTrue(link.waitForExistence(timeout: 5))
+        app.shown(link).tap()
+        XCTAssertTrue(app.staticTexts["Глаголски вид: чита́ть — прочита́ть"].waitForExistence(timeout: 5))
+    }
+}

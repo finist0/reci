@@ -427,10 +427,10 @@ final class ReciUITests: XCTestCase {
         XCTAssertFalse(toggle.waitForExistence(timeout: 2), "no switch without marks")
     }
 
-    // English has no reference: a short key of the marks stands in for the article.
+    // A deck without a reference has the short key of the marks instead of the article.
     func testWithoutTheReferenceATapOnTheWordShowsAShortKey() {
         app.terminate()
-        app.launchArguments = ["-uitest-reset", "-AppleLanguages", "(en)"]
+        app.launchArguments = ["-uitest-reset", "-AppleLanguages", "(en)", "-uitest-noref"]
         app.launch()
         XCTAssertTrue(app.staticTexts["headword"].waitForExistence(timeout: 20) || app.staticTexts["articleTitle"].exists)
         toAWordWithMarks()
