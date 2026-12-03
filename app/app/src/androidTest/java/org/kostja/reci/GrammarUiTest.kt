@@ -166,6 +166,7 @@ class GrammarUiTest {
         launch()
         compose.waitUntil(10_000) { Repo.current() != null }
         compose.onNodeWithContentDescription("Поиск").performClick()
+        compose.awaitSearch()
         compose.onNode(hasSetTextAction()).performTextInput("знать")
         compose.onAllNodes(hasText("знать") and !hasSetTextAction())[0].performClick()
         compose.waitForIdle()

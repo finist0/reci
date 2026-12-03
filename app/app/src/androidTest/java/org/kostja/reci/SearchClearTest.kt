@@ -101,6 +101,7 @@ class SearchClearTest {
     @Test
     fun theSearchFieldIsClearedAndKeepsTheFocus() {
         compose.onNodeWithContentDescription("Поиск").performClick()
+        compose.awaitSearch()
         compose.waitForIdle()
         noClear()
         field.performTextInput("ку")
@@ -129,7 +130,8 @@ class SearchClearTest {
     @Test
     fun aClearedSearchByTranslationShowsNoResults() {
         compose.onNodeWithContentDescription("Поиск").performClick()
-        compose.onNodeWithText("Перевод").performClick()
+        compose.awaitSearch()
+        compose.onNodeWithContentDescription("Русский → Сербский").performClick()
         compose.waitForIdle()
         noClear()
         field.performTextInput("дом")
@@ -232,6 +234,7 @@ class SearchClearTest {
     @Test
     fun theSearchTakesTheFocusBackFromTheKeyboardsPress() {
         compose.onNodeWithContentDescription("Поиск").performClick()
+        compose.awaitSearch()
         compose.waitForIdle()
         clearFromTheKeyboard("ку")
     }

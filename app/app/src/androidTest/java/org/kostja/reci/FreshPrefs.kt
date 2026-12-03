@@ -10,8 +10,11 @@ import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.onRoot
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertTrue
+import org.kostja.reci.data.Decks
+import org.kostja.reci.data.Grammar
 import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
+import org.kostja.reci.ui.SearchCache
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
@@ -47,4 +50,10 @@ fun ComposeTestRule.screenColour(): Color {
             waitForIdle()
         }
     }
+}
+
+// The search index of the deck is made off the main thread: a test waits for it before it types.
+fun ComposeTestRule.awaitSearch() {
+    waitUntil(30_000) { SearchCache.peek(Decks.current, Repo.words, Grammar.topics) != null }
+    waitForIdle()
 }

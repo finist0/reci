@@ -291,6 +291,24 @@ object SearchCore {
         return Index(deck, docs)
     }
 
+    // The direction of the search a user left: the language of the query, "" for either. A
+    // setting stored by an older version, searchByMeaning, means the deck's native language when
+    // true. A language the deck does not have, after a change of deck, is either.
+    fun effectiveDir(stored: String?, legacy: Boolean?, target: String, native: String): String = when {
+        stored != null -> if (stored == target || stored == native) stored else ""
+        legacy == true -> native
+        else -> ""
+    }
+
+    // The types left out of the search, as stored: names parted by commas. Unknown names are
+    // passed over, and with every type left out none is: a search with nothing to look in is no
+    // search.
+    fun offTypes(stored: String?): List<String> {
+        val names = stored.orEmpty().split(",").map { it.trim() }.toSet()
+        val off = TYPES.filter { it in names }
+        return if (off.size == TYPES.size) emptyList() else off
+    }
+
     // What a search asks: learn, the language learned, whose sections come first; dir, the
     // language of the query ("" for any); off, the types left out; inText, whether the text of
     // the cards is searched too.
@@ -301,8 +319,9 @@ object SearchCore {
     private val hitOrder = compareBy<Hit>({ it.tier }, { it.di }, { it.order }, { it.rank }).thenBy { it.key }
 
     // The hits of a query in the indexes, the first one the deck learned, in sections by the
-    // language of the field matched and by type, each hit as "deck:key", all of them.
-    fun run(indexes: List<Index>, settings: Settings, query: String): List<Section> {
+    // language of the field matched and by type, each hit as "deck:key", all of them. check is
+    // called now and then on the way: a search off the main thread stops there once cancelled.
+    fun run(indexes: List<Index>, settings: Settings, query: String, check: () -> Unit = {}): List<Section> {
         val present = indexes.flatMap { listOf(it.deck.target, it.deck.native) }.distinct()
         var langs = (listOf(settings.learn) + present).distinct().filter { it in present }
         if (settings.dir.isNotEmpty()) langs = langs.filter { it == settings.dir }
@@ -321,6 +340,7 @@ object SearchCore {
         indexes.forEachIndexed { di, ix ->
             val all = if (settings.inText) ix.texts else null
             ix.docs.forEachIndexed { i, doc ->
+                if (i % 256 == 255) check()
                 if (doc.type in settings.off) return@forEachIndexed
                 val best = LinkedHashMap<String, Int>()
                 fun take(lang: String, tier: Int) {

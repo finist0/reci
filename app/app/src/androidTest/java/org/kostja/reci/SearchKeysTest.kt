@@ -35,10 +35,11 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.kostja.reci.data.Decks
+import org.kostja.reci.data.Grammar
+import org.kostja.reci.data.SearchCore
 import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
 import org.kostja.reci.ui.MainActivity
-import org.kostja.reci.ui.searchMatch
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
@@ -74,6 +75,7 @@ class SearchKeysTest {
 
     private fun openSearch() {
         compose.onNodeWithContentDescription("Поиск").performClick()
+        compose.awaitSearch()
         compose.waitForIdle()
     }
 
@@ -81,6 +83,14 @@ class SearchKeysTest {
     private val hide get() = compose.onNodeWithContentDescription("Скрыть буквы")
     private val show get() = compose.onNodeWithContentDescription("Показать буквы")
     private fun bounds(text: String) = compose.onNodeWithText(text).getUnclippedBoundsInRoot()
+    private fun chip(label: String) = compose.onNodeWithContentDescription(label).getUnclippedBoundsInRoot()
+
+    // The first Serbian word the search lists for a query.
+    private fun firstWord(q: String): String {
+        val ix = SearchCore.index(Decks.current, Repo.words, Grammar.topics)
+        val hit = SearchCore.run(listOf(ix), SearchCore.Settings(learn = "sr"), q).first { it.lang == "sr" && it.type == "words" }.hits.first()
+        return Prefs.primary(Repo.word(hit.removePrefix("sr-ru:"))!!.cyr)
+    }
     private fun toggle() = compose.onNode(hasContentDescription("Скрыть буквы") or hasContentDescription("Показать буквы"))
         .getUnclippedBoundsInRoot()
 
@@ -100,16 +110,16 @@ class SearchKeysTest {
         for (letter in listOf("ђ", "ј", "љ", "њ", "ћ", "џ", "č", "ć", "đ", "š", "ž")) {
             compose.onAllNodesWithTag("letter:$letter").assertCountEquals(1)
         }
-        compose.onNodeWithText(Decks.wordHint).assertIsDisplayed()
+        compose.onNodeWithText("${Decks.wordHint} / ${Decks.meaningHint}").assertIsDisplayed()
 
         // The chips stay put as the icon goes with the translations and comes back.
-        val chips = { listOf(bounds(Decks.wordChip), bounds("Перевод")) }
+        val chips = { listOf(chip("Оба направления"), chip("Русский → Сербский")) }
         val start = chips()
-        compose.onNodeWithText("Перевод").performClick()
+        compose.onNodeWithContentDescription("Русский → Сербский").performClick()
         compose.waitForIdle()
         compose.onAllNodesWithContentDescription("Скрыть буквы").assertCountEquals(0)
         assertEquals(start, chips())
-        compose.onNodeWithText(Decks.wordChip).performClick()
+        compose.onNodeWithContentDescription("Оба направления").performClick()
         compose.waitForIdle()
         hide.assertIsDisplayed()
         assertEquals(start, chips())
@@ -120,8 +130,8 @@ class SearchKeysTest {
         openSearch()
         field.performTextInput("ку")
         compose.waitForIdle()
-        val first = Prefs.primary(Repo.words.first { searchMatch(it, "ку", false) }.cyr)
-        val fixed = { listOf(bounds(Decks.wordChip), bounds("Перевод"), toggle()) }
+        val first = firstWord("ку")
+        val fixed = { listOf(chip("Оба направления"), chip("Русский → Сербский"), toggle()) }
         val start = fixed()
         val keys = compose.onNodeWithTag("searchKeys").getUnclippedBoundsInRoot()
         val out = bounds(first)
@@ -193,7 +203,7 @@ class SearchKeysTest {
     fun theSearchIsAsLeftAfterARestart() {
         openSearch()
         hide.performClick()
-        compose.onNodeWithText("Перевод").performClick()
+        compose.onNodeWithContentDescription("Русский → Сербский").performClick()
         compose.waitForIdle()
         compose.onAllNodesWithTag("letter:ћ").assertCountEquals(0)
         compose.onAllNodesWithContentDescription("Показать буквы").assertCountEquals(0)
@@ -208,7 +218,7 @@ class SearchKeysTest {
         compose.onNodeWithText(Prefs.primary("мачка")).assertIsDisplayed()
 
         // Translations in between leave the letters as they were.
-        compose.onNodeWithText(Decks.wordChip).performClick()
+        compose.onNodeWithContentDescription("Оба направления").performClick()
         compose.waitForIdle()
         show.assertIsDisplayed()
         compose.onAllNodesWithTag("letter:ћ").assertCountEquals(0)
@@ -217,7 +227,7 @@ class SearchKeysTest {
         activity.close()
         launch()
         openSearch()
-        compose.onNodeWithText(Decks.wordHint).assertIsDisplayed()
+        compose.onNodeWithText("${Decks.wordHint} / ${Decks.meaningHint}").assertIsDisplayed()
         compose.onNodeWithTag("letter:ћ").assertIsDisplayed()
         hide.assertIsDisplayed()
     }
@@ -232,16 +242,16 @@ class SearchKeysTest {
         compose.waitForIdle()
         compose.onAllNodesWithTag("letter:ћ").assertCountEquals(0)
         show.assertIsDisplayed()
-        compose.runOnUiThread { Prefs.searchByMeaning = true }
+        compose.runOnUiThread { Prefs.searchDir = "ru" }
         compose.waitForIdle()
         compose.onNodeWithText(Decks.meaningHint).assertIsDisplayed()
         compose.onAllNodesWithContentDescription("Показать буквы").assertCountEquals(0)
         compose.runOnUiThread {
-            Prefs.searchByMeaning = false
+            Prefs.searchDir = ""
             Prefs.searchKeys = true
         }
         compose.waitForIdle()
-        compose.onNodeWithText(Decks.wordHint).assertIsDisplayed()
+        compose.onNodeWithText("${Decks.wordHint} / ${Decks.meaningHint}").assertIsDisplayed()
         compose.onNodeWithTag("letter:ћ").assertIsDisplayed()
         hide.assertIsDisplayed()
     }
@@ -252,7 +262,7 @@ class SearchKeysTest {
         val icons = { compose.onAllNodes(hasContentDescription("Скрыть буквы") or hasContentDescription("Показать буквы")) }
         openSearch()
         compose.onNode(hasSetTextAction()).assertIsDisplayed()
-        compose.onNodeWithText("Перевод").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Оба направления").assertIsDisplayed()
         icons().assertCountEquals(1)
         compose.onAllNodesWithTag("searchKeys").assertCountEquals(1)
         compose.onAllNodesWithContentDescription("Назад")[0].performClick()
@@ -264,7 +274,7 @@ class SearchKeysTest {
         compose.waitForIdle()
         openSearch()
         compose.onNode(hasSetTextAction()).assertIsDisplayed()
-        compose.onNodeWithText("Перевод").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Оба направления").assertIsDisplayed()
         icons().assertCountEquals(0)
         compose.onAllNodesWithTag("searchKeys").assertCountEquals(0)
     }

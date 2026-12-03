@@ -164,14 +164,6 @@ object Decks {
             "en" -> "word"
             else -> "реч, reč"
         }
-    val wordChip: String
-        get() = t(
-            when (current.target) {
-                "ru" -> "Русское слово"
-                "en" -> "Английское слово"
-                else -> "Сербское слово"
-            }
-        )
 
     val noVoice: String
         get() = t(

@@ -6,12 +6,12 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.kostja.reci.data.Prefs
+import org.kostja.reci.data.SearchCore
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
-// The search opens as it was left: the letters pulled out or hidden, words or translations looked
-// for. The counterpart of web/tests/search-prefs.test.mjs and SearchPrefsTests.swift.
+// The search opens as it was left: the letters, the direction, the types of cards and the text.
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class SearchPrefsTest {
@@ -23,47 +23,62 @@ class SearchPrefsTest {
         sp.edit().clear().commit()
     }
 
+    private fun dir() = SearchCore.effectiveDir(Prefs.searchDir, Prefs.searchByMeaning, "sr", "ru")
+
     @Test
-    fun aFreshInstallShowsTheLettersAndLooksForWords() {
+    fun aFreshInstallShowsTheLettersAndSearchesBothWaysEveryTypeHeadwordsOnly() {
         assertEquals(true, Prefs.searchKeys)
-        assertEquals(false, Prefs.searchByMeaning)
+        assertEquals(null, Prefs.searchDir)
+        assertEquals("", dir())
+        assertEquals("", Prefs.searchOff)
+        assertEquals(false, Prefs.searchInText)
     }
 
     @Test
     fun theSearchIsAsLeftAfterARestart() {
         Prefs.searchKeys = false
-        Prefs.searchByMeaning = true
+        Prefs.searchDir = "ru"
+        Prefs.searchOff = "compare"
+        Prefs.searchInText = true
         Prefs.init(app)
         assertEquals(false, Prefs.searchKeys)
-        assertEquals(true, Prefs.searchByMeaning)
-        Prefs.searchKeys = true
-        Prefs.searchByMeaning = false
-        Prefs.init(app)
-        assertEquals(true, Prefs.searchKeys)
-        assertEquals(false, Prefs.searchByMeaning)
+        assertEquals("ru", Prefs.searchDir)
+        assertEquals("compare", Prefs.searchOff)
+        assertEquals(true, Prefs.searchInText)
     }
 
     @Test
     fun theSearchIsTheSameInEveryDeck() {
         Prefs.deck = "sr-ru"
         Prefs.searchKeys = false
-        Prefs.searchByMeaning = true
+        Prefs.searchDir = "sr"
+        Prefs.searchInText = true
         Prefs.deck = "sr-en"
         assertEquals(false, Prefs.searchKeys)
-        assertEquals(true, Prefs.searchByMeaning)
+        assertEquals("sr", Prefs.searchDir)
+        assertEquals(true, Prefs.searchInText)
     }
 
     @Test
     fun aProgressFileCarriesThemUnderTheWebNames() {
         Prefs.searchKeys = false
-        Prefs.searchByMeaning = true
+        Prefs.searchDir = "ru"
+        Prefs.searchOff = "words,articles"
+        Prefs.searchInText = true
         val out = Prefs.exportJson()
         assertEquals(false, out.getBoolean("searchKeys"))
-        assertEquals(true, out.getBoolean("searchByMeaning"))
+        assertEquals("ru", out.getString("searchDir"))
+        assertEquals("words,articles", out.getString("searchOff"))
+        assertEquals(true, out.getBoolean("searchInText"))
         Prefs.searchKeys = true
-        Prefs.searchByMeaning = false
+        Prefs.searchDir = ""
+        Prefs.searchOff = ""
+        Prefs.searchInText = false
         Prefs.importJson(out)
         assertEquals(false, Prefs.searchKeys)
-        assertEquals(true, Prefs.searchByMeaning)
+        assertEquals("ru", Prefs.searchDir)
+        assertEquals("words,articles", Prefs.searchOff)
+        assertEquals(true, Prefs.searchInText)
     }
+
 }

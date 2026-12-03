@@ -56,6 +56,7 @@ class FormsUiTest {
     // The card of a word, found by the search; its row shows it as `shown` (in Latin, say).
     private fun card(word: String, shown: String = word) {
         compose.onNodeWithContentDescription("Поиск").performClick()
+        compose.awaitSearch()
         compose.onNode(hasSetTextAction()).performTextInput(word)
         compose.onAllNodes(hasText(shown) and !hasSetTextAction())[0].performClick()
         compose.waitForIdle()

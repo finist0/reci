@@ -127,7 +127,7 @@ class CardLayoutTest {
         compose.setContent {
             Phone(width, height, scale) {
                 ReciTheme {
-                    Box(Modifier.size(width.dp, height.dp)) { SearchScreen(open = {}, back = {}) }
+                    Box(Modifier.size(width.dp, height.dp)) { SearchScreen(open = {}, openTopic = {}, back = {}) }
                 }
             }
         }
@@ -155,7 +155,7 @@ class CardLayoutTest {
         showSearch(320, 568)
         val icon = bounds("Скрыть буквы")
         assertTrue("the icon ends at ${icon.right}", icon.right <= 320.dp && icon.right > 290.dp)
-        assertTrue("the icon covers a chip", icon.left >= compose.onNodeWithText("Перевод").getBoundsInRoot().right)
+        assertTrue("the icon covers a chip", icon.left >= compose.onNodeWithContentDescription("Русский → Сербский").getBoundsInRoot().right)
         compose.onNodeWithContentDescription("Скрыть буквы").performClick()
         compose.onNodeWithContentDescription("Показать буквы").performClick()
         compose.onNodeWithTag("letter:џ").performScrollTo().assertIsDisplayed().performClick()
@@ -171,7 +171,7 @@ class CardLayoutTest {
         compose.onNodeWithContentDescription("Скрыть буквы").performClick()
         compose.onNodeWithContentDescription("Показать буквы").performClick()
         compose.onNodeWithTag("letter:ћ").assertIsDisplayed()
-        compose.onNodeWithText("Перевод").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Русский → Сербский").performScrollTo().performClick()
         compose.onNode(hasSetTextAction()).assertIsDisplayed()
         compose.onAllNodesWithTag("letter:ћ").assertCountEquals(0)
     }

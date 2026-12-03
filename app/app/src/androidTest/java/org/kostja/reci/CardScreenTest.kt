@@ -187,6 +187,7 @@ class CardScreenTest {
     @Test
     fun aVerbLinksItsAspectFromTheGrammarLineAndNotThePresentTense() {
         compose.onNodeWithContentDescription("Поиск").performClick()
+        compose.awaitSearch()
         compose.onNode(hasSetTextAction()).performTextInput("погинути")
         compose.onAllNodesWithText("погинути")[1].performClick()
         compose.waitForIdle()
@@ -291,19 +292,21 @@ class CardScreenTest {
     @Test
     fun searchOffersTheSerbianLettersAKeyboardLacks() {
         compose.onNodeWithContentDescription("Поиск").performClick()
+        compose.awaitSearch()
         compose.onNode(hasSetTextAction()).performTextInput("куа")
         // The letter goes where the cursor is, and the field keeps the focus and the keyboard.
         compose.onNode(hasSetTextAction()).performTextInputSelection(TextRange(2))
         compose.onNodeWithTag("letter:ћ").performClick()
         compose.onNode(hasSetTextAction()).assert(hasText("кућа")).assertIsFocused()
         compose.onAllNodesWithText("кућа")[1].assertIsDisplayed()
-        compose.onNodeWithText("Перевод").performClick()
+        compose.onNodeWithContentDescription("Русский → Сербский").performClick()
         compose.onAllNodesWithTag("letter:ћ").assertCountEquals(0)
     }
 
     @Test
     fun withFullAccentuationATapOnTheWordOpensTheArticleOnTheMarks() {
         compose.onNodeWithContentDescription("Поиск").performClick()
+        compose.awaitSearch()
         compose.onNode(hasSetTextAction()).performTextInput("кућа")
         compose.onAllNodesWithText("кућа")[1].performClick()
         compose.waitForIdle()
@@ -330,6 +333,7 @@ class CardScreenTest {
         Prefs.accentMode = 0
         compose.waitForIdle()
         compose.onNodeWithContentDescription("Поиск").performClick()
+        compose.awaitSearch()
         compose.onNode(hasSetTextAction()).performTextInput("кућа")
         compose.onAllNodesWithText("кућа")[1].performClick()
         compose.waitForIdle()
@@ -392,6 +396,7 @@ class CardScreenTest {
     @Test
     fun aWordsOwnCardDoesNotLinkToItself() {
         compose.onNodeWithContentDescription("Поиск").performClick()
+        compose.awaitSearch()
         compose.onNode(hasSetTextAction()).performTextInput("нарочито")
         compose.onAllNodesWithText("нарочито")[1].performClick()
         compose.waitForIdle()
@@ -682,6 +687,7 @@ class CardScreenTest {
     fun withASelectionATapOnTheWordStillOpensTheArticleOnTheMarks() {
         Prefs.accentMode = 0
         compose.onNodeWithContentDescription("Поиск").performClick()
+        compose.awaitSearch()
         compose.onNode(hasSetTextAction()).performTextInput("кућа")
         compose.onAllNodesWithText("кућа")[1].performClick()
         compose.waitForIdle()

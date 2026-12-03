@@ -165,14 +165,45 @@ object Prefs {
         set(v) = setBool("review_known", v)
 
     // The search as left last time: the letters a phone keyboard lacks pulled out or hidden, the
-    // words or their translations looked for.
+    // direction, the types of cards and the text.
     var searchKeys: Boolean
         get() = bool("search_keys", true)
         set(v) = setBool("search_keys", v)
 
-    var searchByMeaning: Boolean
-        get() = bool("search_by_meaning", false)
-        set(v) = setBool("search_by_meaning", v)
+    // The choice of an older version, words or their translations: read while searchDir is unset,
+    // null when never made.
+    val searchByMeaning: Boolean?
+        get() {
+            version.intValue
+            return if (sp.contains("search_by_meaning")) sp.getBoolean("search_by_meaning", false) else null
+        }
+
+    // The language of a query, "" for either; null until chosen (SearchCore.effectiveDir).
+    var searchDir: String?
+        get() {
+            version.intValue
+            return sp.getString("search_dir", null)
+        }
+        set(v) {
+            sp.edit { if (v == null) remove("search_dir") else putString("search_dir", v) }
+            changed()
+        }
+
+    // The types of cards left out of the search, names parted by commas (SearchCore.offTypes).
+    var searchOff: String
+        get() {
+            version.intValue
+            return sp.getString("search_off", "") ?: ""
+        }
+        set(v) {
+            sp.edit { putString("search_off", v) }
+            changed()
+        }
+
+    // Whether the text of the cards is searched too: their translations, examples and notes.
+    var searchInText: Boolean
+        get() = bool("search_in_text", false)
+        set(v) = setBool("search_in_text", v)
 
     // The current card, drawn at once on a cold start while the dictionary loads.
     val snapshot: String?
@@ -332,7 +363,8 @@ object Prefs {
         "newKnownCount" to "new_known_count", "shuffleSeed" to Decks.scoped("shuffle_seed"), "uiLang" to "ui_lang",
         "themeMode" to "theme_mode", "customDark" to "custom_dark", "customBg" to "custom_bg", "customCard" to "custom_card",
         "customAccent" to "custom_accent", "customWord" to "custom_word",
-        "searchKeys" to "search_keys", "searchByMeaning" to "search_by_meaning",
+        "searchKeys" to "search_keys", "searchByMeaning" to "search_by_meaning", "searchDir" to "search_dir",
+        "searchOff" to "search_off", "searchInText" to "search_in_text",
     )
 
     fun exportJson(): JSONObject {
@@ -362,6 +394,12 @@ object Prefs {
                 val auto = o.optInt("theme", 2) == 2
                 putString("theme_mode", if (auto) "auto" else "palette")
                 if (auto) putInt("theme", 2)
+            }
+            // A file that never chose a direction reads its older choice of translations, if any,
+            // and not one left on this phone.
+            if (o.opt("searchDir") !is String) {
+                remove("search_dir")
+                if (o.opt("searchByMeaning") !is Boolean) remove("search_by_meaning")
             }
             o.optJSONArray("categories")?.let { a ->
                 putStringSet(Decks.scoped("categories"), (0 until a.length()).map { a.getString(it) }.toSet())

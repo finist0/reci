@@ -21,7 +21,6 @@ import org.kostja.reci.data.State
 import org.kostja.reci.data.WordJson
 import org.kostja.reci.data.plural
 import org.kostja.reci.data.t
-import org.kostja.reci.ui.searchMatch
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
@@ -436,12 +435,10 @@ class DeckTest {
         switchTo("sr-en")
         assertEquals("NERodnaya rech: Serbian words for English speakers, cards with stress marks and examples. Free.", Decks.shareText)
         assertEquals("word in English", Decks.meaningHint)
-        assertEquals("Serbian word", Decks.wordChip)
         assertEquals("How to say it in Serbian", Decks.howToSay())
         assertEquals(3, Decks.accentSamples.size)
         switchTo("ru-en")
         assertEquals("NERodnaya rech: Russian words for English speakers, cards with stress marks and examples. Free.", Decks.shareText)
-        assertEquals("Russian word", Decks.wordChip)
         assertEquals(2, Decks.accentSamples.size)
         I18n.langOverride = "sr"
         assertEquals("реч на енглеском", Decks.meaningHint)
@@ -449,13 +446,14 @@ class DeckTest {
 
     @Test
     fun englishTranslationsAreFoundInLatinLettersAsSerbianLatinIs() {
-        val w = WordJson.parse("""{"key": "реч", "cyr": "реч", "meanings": ["word", "speech"]}""")!!
-        assertTrue(searchMatch(w, "speech", byMeaning = true))
-        assertTrue(searchMatch(w, "wor", byMeaning = true))
-        assertTrue("Serbian Latin", searchMatch(w, "reč", byMeaning = false))
-        assertTrue(searchMatch(w, "ре", byMeaning = false))
-        assertFalse("an English word is not a Serbian one", searchMatch(w, "word", byMeaning = false))
-        assertFalse(searchMatch(w, "reč", byMeaning = true))
+        val srEn = Decks.all.first { it.id == "sr-en" }
+        val w = WordJson.parse("""{"key": "реч", "cyr": "реч", "meanings": ["word", "speech"]}""", srEn)!!
+        assertTrue(finds(w, srEn, "speech", "en"))
+        assertTrue(finds(w, srEn, "wor", "en"))
+        assertTrue("Serbian Latin", finds(w, srEn, "reč", "sr"))
+        assertTrue(finds(w, srEn, "ре", "sr"))
+        assertFalse("an English word is not a Serbian one", finds(w, srEn, "word", "sr"))
+        assertFalse(finds(w, srEn, "reč", "en"))
     }
 
     @Test
@@ -472,8 +470,8 @@ class DeckTest {
             Prefs.latinFirst = false
             assertEquals("на мой взгляд = по мом мишљењу", Prefs.native("{на мой взгляд} = по мом мишљењу"))
             assertEquals("ген. взгля́да", Prefs.primary("{ген}. взгля́да"))
-            val w = WordJson.parse("""{"key": "cmp:живот-жизнь", "cyr": "живот · жизнь", "meanings": ["{живот} или {жизнь}?"]}""")!!
-            assertTrue(searchMatch(w, "живот или", byMeaning = true))
+            val w = WordJson.parse("""{"key": "cmp:живот-жизнь", "cyr": "живот · жизнь", "pos": "compare", "meanings": ["{живот} или {жизнь}?"]}""")!!
+            assertTrue(finds(w, Decks.current, "жизнь", "ru"))
         } finally {
             Prefs.latinFirst = false
             switchTo("sr-ru")

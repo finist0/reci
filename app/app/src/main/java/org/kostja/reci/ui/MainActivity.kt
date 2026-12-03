@@ -190,7 +190,7 @@ class MainActivity : ComponentActivity() {
                             learn = if (s.category == "M:fav") ({ Repo.setCategories(setOf("M:fav")); home() }) else null,
                         )
                     }
-                    Screen.Search -> SearchScreen(open = { go(Screen.Detail(it)) }, back = back)
+                    Screen.Search -> SearchScreen(open = { go(Screen.Detail(it)) }, openTopic = { go(Screen.GrammarTopic(it)) }, back = back)
                     is Screen.Settings -> SettingsScreen(
                         lockGuide = s.lockGuide,
                         openCategories = { go(Screen.Categories) },

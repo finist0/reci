@@ -8,8 +8,8 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,9 +27,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -42,7 +45,9 @@ import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -57,11 +62,15 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
@@ -74,17 +83,25 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 import org.kostja.reci.R
+import org.kostja.reci.data.Deck
+import org.kostja.reci.data.Decks
+import org.kostja.reci.data.Grammar
+import org.kostja.reci.data.GrammarTopic
 import org.kostja.reci.data.Labels
 import org.kostja.reci.data.Order
-import org.kostja.reci.data.Decks
 import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
+import org.kostja.reci.data.SearchCore
 import org.kostja.reci.data.State
 import org.kostja.reci.data.Translit
 import org.kostja.reci.data.Word
-import org.kostja.reci.data.t
 import org.kostja.reci.data.plural
+import org.kostja.reci.data.t
 
 @Composable
 fun Header(title: String, onBack: () -> Unit) {
@@ -314,15 +331,6 @@ private fun LevelRow(name: String, known: Int, total: Int, selected: Boolean, on
     }
 }
 
-// Serbian may be typed in either script, Russian without ё. Translations into English are
-// typed in Latin letters, as Serbian Latin is: the chips tell which one is looked for.
-internal fun searchMatch(w: Word, q0: String, byMeaning: Boolean): Boolean {
-    val q = q0.replace('ё', 'е')
-    fun norm(s: String) = Translit.plain(s).lowercase().replace('ё', 'е')
-    if (byMeaning) return w.meanings.any { norm(it).contains(q) || Translit.toLatin(norm(it)).contains(q) }
-    return norm(w.cyr).startsWith(q) || Translit.toLatin(norm(w.cyr)).startsWith(q)
-}
-
 // A place for Serbian language schools to tell about themselves; empty for now.
 @Composable
 fun SchoolsScreen(back: () -> Unit) {
@@ -341,15 +349,65 @@ fun SchoolsScreen(back: () -> Unit) {
     }
 }
 
+// The search index of the deck learned, made once for its cards and its reference, off the main
+// thread: a deck has tens of thousands of headwords.
+internal object SearchCache {
+    @Volatile
+    private var last: Triple<List<Word>, List<GrammarTopic>, SearchCore.Index>? = null
+
+    // The index made already, if any: a search opened again searches at once.
+    fun peek(deck: Deck, words: List<Word>, topics: List<GrammarTopic>) =
+        last?.let { (w, g, ix) -> if (w === words && g === topics && ix.deck == deck) ix else null }
+
+    fun of(deck: Deck, words: List<Word>, topics: List<GrammarTopic>): SearchCore.Index =
+        peek(deck, words, topics) ?: SearchCore.index(deck, words, topics).also { last = Triple(words, topics, it) }
+}
+
+// The rows a section shows before "More", and how many more each press shows.
+private const val SECTION_ROWS = 50
+private const val MORE_ROWS = 100
+
+private val TYPE_NAMES = mapOf("words" to "Слова и выражения", "compare" to "Похожие слова", "articles" to "Статьи")
+
 @Composable
-fun SearchScreen(open: (String) -> Unit, back: () -> Unit) {
+fun SearchScreen(open: (String) -> Unit, openTopic: (String) -> Unit, back: () -> Unit) {
     val p = LocalPalette.current
     var query by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue()) }
-    val byMeaning = Prefs.searchByMeaning
+    val d = Decks.current
+    val dir = SearchCore.effectiveDir(Prefs.searchDir, Prefs.searchByMeaning, d.target, d.native)
+    val off = SearchCore.offTypes(Prefs.searchOff)
+    val inText = Prefs.searchInText
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
-    val q = query.text.trim().lowercase()
-    val results = if (q.isEmpty()) emptyList() else Repo.words.filter { searchMatch(it, q, byMeaning) }.take(200)
+    val typed = query.text.trim()
+    val q = typed.lowercase()
+
+    val words = Repo.words
+    val topics = Grammar.topics
+    val ix by produceState(SearchCache.peek(d, words, topics), d, words, topics) {
+        value = withContext(Dispatchers.Default) { SearchCache.of(d, words, topics) }
+    }
+    // The headwords are searched at once; the text, after a pause and off the main thread, its
+    // hits replacing these when they come. A newer query or setting cancels an older search.
+    val settings = SearchCore.Settings(learn = d.target, dir = dir, off = off.toSet())
+    val heads = remember(ix, typed, settings) {
+        val i = ix
+        if (i == null || typed.isEmpty()) emptyList() else SearchCore.run(listOf(i), settings, typed)
+    }
+    var texts by remember { mutableStateOf<Pair<Any, List<SearchCore.Section>>?>(null) }
+    val textKey = listOf(ix, typed, settings)
+    LaunchedEffect(textKey, inText) {
+        val i = ix
+        if (i == null || !inText || typed.isEmpty()) return@LaunchedEffect
+        delay(150)
+        val found = withContext(Dispatchers.Default) { SearchCore.run(listOf(i), settings.copy(inText = true), typed) { ensureActive() } }
+        texts = textKey to found
+    }
+    val textReady = inText && texts?.first == textKey
+    val sections = if (textReady) texts!!.second else heads
+    // Nothing is told while the index or the text is still being searched.
+    val pending = typed.isNotEmpty() && (ix == null || inText && !textReady)
+    val more = remember(typed, settings, inText) { mutableStateMapOf<String, Int>() }
 
     Column(Modifier.fillMaxSize().background(p.bg).systemBarsPadding()) {
         Row(
@@ -366,7 +424,17 @@ fun SearchScreen(open: (String) -> Unit, back: () -> Unit) {
                 Spacer(Modifier.width(10.dp))
                 Box(Modifier.weight(1f)) {
                     if (query.text.isEmpty()) {
-                        Text(if (byMeaning) Decks.meaningHint else Decks.wordHint, color = p.faint, fontSize = 16.sp)
+                        Text(
+                            when (dir) {
+                                d.target -> Decks.wordHint
+                                d.native -> Decks.meaningHint
+                                else -> "${Decks.wordHint} / ${Decks.meaningHint}"
+                            },
+                            color = p.faint,
+                            fontSize = 16.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                     BasicTextField(
                         value = query,
@@ -385,7 +453,8 @@ fun SearchScreen(open: (String) -> Unit, back: () -> Unit) {
                 }
             }
         }
-        val letters = !byMeaning && Decks.searchLetters.isNotEmpty()
+        // The letters a keyboard lacks are of no use for a query in the native language.
+        val letters = dir != d.native && Decks.searchLetters.isNotEmpty()
         // The paddings make room for the 48dp target of the icon, so its circle keeps to the edge.
         // The row keeps that height without the icon too, so the chips stay put when it goes.
         Row(
@@ -396,10 +465,19 @@ fun SearchScreen(open: (String) -> Unit, back: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // With a large font the chips scroll: the icon keeps its size, or hidden letters
-            // could not come back.
-            Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SelectChip(Decks.wordChip, !byMeaning) { Prefs.searchByMeaning = false }
-                SelectChip(t("Перевод"), byMeaning) { Prefs.searchByMeaning = true }
+            // could not come back. A screen reader hears them as one choice of three.
+            Row(
+                Modifier
+                    .weight(1f)
+                    .horizontalScroll(rememberScrollState())
+                    .selectableGroup()
+                    .semantics { contentDescription = t("Направление поиска") },
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                val name = { code: String -> Decks.name(code) }
+                DirChip("${d.target} ⇄ ${d.native}", t("Оба направления"), dir == "") { Prefs.searchDir = "" }
+                DirChip("${d.target} → ${d.native}", "${name(d.target)} → ${name(d.native)}", dir == d.target) { Prefs.searchDir = d.target }
+                DirChip("${d.native} → ${d.target}", "${name(d.native)} → ${name(d.target)}", dir == d.native) { Prefs.searchDir = d.native }
             }
             if (letters) {
                 Spacer(Modifier.width(2.dp))
@@ -409,48 +487,186 @@ fun SearchScreen(open: (String) -> Unit, back: () -> Unit) {
                 }
             }
         }
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 14.dp, end = 14.dp, bottom = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            for (type in SearchCore.TYPES) {
+                ToggleChip(t(TYPE_NAMES.getValue(type)), null, type !in off) {
+                    val now = off.toMutableSet().apply { if (!remove(type)) add(type) }
+                    Prefs.searchOff = SearchCore.TYPES.filter { it in now }.joinToString(",")
+                }
+            }
+            ToggleChip(t("Перевод"), t("Перевод: искать и в переводах, примерах и тексте статей"), inText, check = true) {
+                Prefs.searchInText = !inText
+            }
+        }
         // The letters slide in from the right, and the results make room below them.
         SearchKeys(letters && Prefs.searchKeys) { letter ->
             val sel = query.selection
             query = TextFieldValue(query.text.replaceRange(sel.min, sel.max, letter), TextRange(sel.min + letter.length))
             focus.requestFocus()
         }
-        LazyColumn(Modifier.weight(1f), state = rememberLazyListState()) {
-            items(results, key = { it.key }) { w ->
-                Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .clickable { open(w.key) }
-                        .padding(horizontal = 26.dp, vertical = 11.dp)
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        val shown = Prefs.primary(w.cyr)
-                        Text(
-                            buildAnnotatedString {
-                                val n = if (!byMeaning && shown.lowercase().startsWith(q)) q.length else 0
-                                withStyle(SpanStyle(color = p.accent)) { append(shown.take(n)) }
-                                append(shown.drop(n))
-                            },
-                            fontFamily = Serif,
-                            fontSize = 19.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = p.word,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Text(Labels.levels[w.level]?.substringBefore(' ') ?: "", fontSize = 11.sp, color = p.faint)
-                    }
+        // How many were found, shown and told by TalkBack once typing has paused, not at each
+        // letter: each query or setting puts it off, the same count too.
+        val total = sections.sumOf { it.total }
+        val live = when {
+            typed.isEmpty() || pending -> ""
+            total == 0 -> t("Ничего не найдено")
+            else -> t("Найдено: %d", total)
+        }
+        var told by remember { mutableStateOf("") }
+        LaunchedEffect(typed, settings, inText, live) {
+            told = ""
+            if (live.isNotEmpty()) {
+                delay(800)
+                told = live
+            }
+        }
+        // The line stays, empty while there is nothing to tell, so the list below does not move.
+        Text(
+            told,
+            fontSize = 12.sp,
+            color = p.secondary,
+            modifier = Modifier
+                .padding(start = 26.dp, end = 26.dp, top = 2.dp)
+                .semantics { liveRegion = LiveRegionMode.Polite }
+                .testTag("searchLive"),
+        )
+        val many = sections.map { it.lang }.distinct().size > 1
+        // New hits start at the top. A list kept would hold on to the row it showed first: a
+        // type turned back on, or the text with a section the headwords lacked, would come in
+        // above it, out of sight. The same hits keep their place, after a turn of the screen too.
+        val ids = sections.map { "${it.lang}:${it.type}" }
+        val list = rememberSaveable(typed, settings, inText, ids, saver = LazyListState.Saver) { LazyListState() }
+        LazyColumn(Modifier.weight(1f), state = list) {
+            for (s in sections) {
+                val id = "${s.lang}:${s.type}"
+                val type = t(TYPE_NAMES.getValue(s.type))
+                item(key = "h:$id") {
                     Text(
-                        Prefs.native(w.meanings.joinToString(" · ")),
-                        fontSize = 14.sp,
-                        color = p.secondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                        "${if (many) "${Decks.name(s.lang)} · $type" else type} · ${s.total}".uppercase(),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.2.sp,
+                        color = p.accent,
+                        modifier = Modifier.padding(start = 26.dp, end = 26.dp, top = 18.dp, bottom = 6.dp).semantics { heading() },
                     )
                 }
-                HorizontalDivider(Modifier.padding(horizontal = 26.dp), color = p.divider)
+                val shown = SECTION_ROWS + (more[id] ?: 0)
+                // A card can be in two sections, one per language: the key names the section too.
+                items(s.hits.take(shown), key = { "$id|$it" }) { hit -> HitRow(hit.removePrefix("${d.id}:"), s.lang == d.target, q, open, openTopic) }
+                if (s.total > shown) {
+                    item(key = "m:$id") {
+                        Text(
+                            t("Ещё %d", s.total - shown),
+                            color = p.accent,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable(role = Role.Button) { more[id] = (more[id] ?: 0) + MORE_ROWS }
+                                .padding(horizontal = 26.dp, vertical = 14.dp),
+                        )
+                    }
+                }
             }
         }
     }
+}
+
+// A choice of direction: one of three, for TalkBack too.
+@Composable
+private fun DirChip(text: String, label: String, selected: Boolean, onClick: () -> Unit) {
+    val p = LocalPalette.current
+    Box(
+        Modifier
+            .clip(RoundedCornerShape(50))
+            .background(if (selected) p.accent else p.card)
+            .border(1.dp, if (selected) p.accent else p.divider, RoundedCornerShape(50))
+            .selectable(selected, role = Role.RadioButton, onClick = onClick)
+            .semantics { contentDescription = label }
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+    ) {
+        Text(text, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = if (selected) Color.White else p.text)
+    }
+}
+
+// A type of cards, or the text, looked in or not: a check box for TalkBack. The one of the text
+// carries a tick, so that it does not look like one more type.
+@Composable
+private fun ToggleChip(text: String, label: String?, on: Boolean, check: Boolean = false, onClick: () -> Unit) {
+    val p = LocalPalette.current
+    Row(
+        Modifier
+            .clip(RoundedCornerShape(50))
+            .background(if (on) p.accent else p.card)
+            .border(1.dp, if (on) p.accent else p.divider, RoundedCornerShape(50))
+            .toggleable(on, role = Role.Checkbox) { onClick() }
+            .semantics { if (label != null) contentDescription = label }
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (check && on) {
+            Icon(painterResource(R.drawable.ic_check), null, tint = Color.White, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(6.dp))
+        }
+        Text(text, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = if (on) Color.White else p.text)
+    }
+}
+
+// A hit of the search: a word with its translations, a comparison or a note by its title, a
+// section of the reference with its group. The start of a headword typed as it is shown comes in
+// the accent colour.
+@Composable
+private fun HitRow(key: String, target: Boolean, q: String, open: (String) -> Unit, openTopic: (String) -> Unit) {
+    val p = LocalPalette.current
+    val tp = if (key.startsWith("topic:")) Grammar.topic(key.removePrefix("topic:")) else null
+    val w = if (tp == null) Repo.word(key) else null
+    if (tp == null && w == null) return
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clickable { if (tp != null) openTopic(tp.id) else open(key) }
+            .padding(horizontal = 26.dp, vertical = 11.dp)
+    ) {
+        when {
+            tp != null -> {
+                Text(tp.title, fontSize = 17.sp, color = p.word, fontWeight = FontWeight.SemiBold)
+                Text(tp.group, fontSize = 14.sp, color = p.secondary)
+            }
+            w!!.pos == "compare" || w.pos == "note" -> {
+                val title = if (w.pos == "compare") Prefs.native(w.meanings.firstOrNull().orEmpty()).ifBlank { Prefs.primary(w.cyr) } else Prefs.native(w.cyr)
+                Text(title, fontFamily = Serif, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = p.word)
+            }
+            else -> {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    val shown = Prefs.primary(w.cyr)
+                    Text(
+                        buildAnnotatedString {
+                            val n = if (target && q.isNotEmpty() && shown.lowercase().startsWith(q)) q.length else 0
+                            withStyle(SpanStyle(color = p.accent)) { append(shown.take(n)) }
+                            append(shown.drop(n))
+                        },
+                        fontFamily = Serif,
+                        fontSize = 19.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = p.word,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(Labels.levels[w.level]?.substringBefore(' ') ?: "", fontSize = 11.sp, color = p.faint)
+                }
+                Text(
+                    Prefs.native(w.meanings.joinToString(" · ")),
+                    fontSize = 14.sp,
+                    color = p.secondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+    HorizontalDivider(Modifier.padding(horizontal = 26.dp), color = p.divider)
 }
 
 // The letters a phone keyboard lacks. They grow in height as they slide, so the results below

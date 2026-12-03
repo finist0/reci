@@ -13,7 +13,6 @@ import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
 import org.kostja.reci.data.State
 import org.kostja.reci.data.WordJson
-import org.kostja.reci.ui.searchMatch
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
@@ -77,8 +76,8 @@ class EnglishDeckTest {
 
         Prefs.latinFirst = true
         assertTrue("Serbian in an English tip", Prefs.native(en.tips.first()).contains("jesam/jesi/jeste"))
-        assertTrue(Repo.words.filter { searchMatch(it, "to be", byMeaning = true) }.any { it.key == "бити" })
-        assertTrue(Repo.words.filter { searchMatch(it, "biti", byMeaning = false) }.any { it.key == "бити" })
+        assertTrue(finds(en, Decks.current, "to be", "en"))
+        assertTrue(finds(en, Decks.current, "biti", "sr"))
     }
 
     @Test
@@ -89,7 +88,7 @@ class EnglishDeckTest {
         assertTrue(ya.examples.all { it.tr.isNotBlank() })
         Prefs.latinFirst = true
         assertEquals("nothing Serbian to transliterate", ya.note, Prefs.native(ya.note))
-        assertTrue(Repo.words.filter { searchMatch(it, "i", byMeaning = true) }.any { it.key == "я" })
+        assertTrue(finds(ya, Decks.current, "i", "en"))
         switchTo("ru-sr")
         assertEquals(listOf("ја"), Repo.word("я")!!.meanings)
     }
