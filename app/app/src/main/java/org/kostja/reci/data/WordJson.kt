@@ -34,6 +34,7 @@ object WordJson {
         var synAcc = emptyList<String>()
         var antAcc = emptyList<String>()
         var recall = emptyList<String>()
+        var anim = false
         val d = Decks.current
         r.beginObject()
         while (r.hasNext()) {
@@ -59,11 +60,12 @@ object WordJson {
                 "note" -> note = r.nextString()
                 "tips" -> tips = strings(r)
                 "recall" -> recall = strings(r)
+                "anim" -> anim = r.nextBoolean()
                 else -> r.skipValue()
             }
         }
         r.endObject()
-        return Word(key, cyr, acc, pos, gram, ruGram, ruNoun, forms, meanings, level, topic, rank, examples, syn, ant, related, note, tips, synAcc, antAcc, recall)
+        return Word(key, cyr, acc, pos, gram, ruGram, ruNoun, forms, meanings, level, topic, rank, examples, syn, ant, related, note, tips, synAcc, antAcc, recall, anim)
     }
 
     private fun strings(r: JsonReader): List<String> {
@@ -126,6 +128,7 @@ object WordJson {
             j.name("note").value(w.note)
             j.name("tips").beginArray().also { w.tips.forEach { t -> j.value(t) } }.endArray()
             j.name("recall").beginArray().also { w.recall.forEach { t -> j.value(t) } }.endArray()
+            j.name("anim").value(w.anim)
             j.endObject()
         }
         return sw.toString()

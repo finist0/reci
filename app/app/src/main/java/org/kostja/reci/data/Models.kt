@@ -35,6 +35,8 @@ data class Word(
     // The meanings shown while the word is hidden: those that quote it have "…" for the quote.
     // Empty when no meaning does.
     val recall: List<String> = emptyList(),
+    // A noun that names a living being: its forms depend on it (видим брата, видим град).
+    val anim: Boolean = false,
 )
 
 enum class State { NEW, DONT_KNOW, UNSURE, KNOWN }

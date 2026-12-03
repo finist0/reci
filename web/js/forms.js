@@ -1,0 +1,396 @@
+// The forms of a Serbian noun, made from its card when they are shown: the gender, the word and
+// the stems its "forms" gives (gen. посла, pl. послови). Words the rules get wrong come ready
+// from assets/forms.json. Ported to data/Forms.kt and ReciCore's Forms.swift; tests/forms.json
+// keeps the three in step.
+
+import { strip } from "./data.js";
+
+export const CASES = ["nom", "gen", "dat", "acc", "voc", "ins", "loc"];
+
+const VOWELS = "аеиоуАЕИОУ";
+const SOFT = "јљњћђчџшжц";
+const VELAR = { к: "ц", г: "з", х: "с" };
+const PALATAL = { к: "ч", г: "ж", х: "ш", ц: "ч" };
+const VOICELESS = { б: "п", з: "с" };
+// The instrumental of ствар, ноћ, смрт, мисао: стварју, ноћу, смрћу, мишљу.
+const JOTATED = [["ст", "шћ"], ["сл", "шљ"], ["сн", "шњ"], ["т", "ћ"], ["д", "ђ"], ["л", "љ"], ["н", "њ"]];
+const TAGS = {
+    ген: "gen", gen: "gen", мн: "pl", pl: "pl", ед: "sg", sg: "sg", дат: "dat", dat: "dat",
+    вин: "acc", acc: "acc", твор: "ins", instr: "ins", зв: "voc", вок: "voc",
+    зват: "voc", voc: "voc", нескл: "indecl", неизм: "indecl", "не склоняется": "indecl", "не мења се": "indecl",
+    indecl: "indecl", зб: "coll", собир: "coll", coll: "coll", collective: "coll",
+    м: "m", m: "m", ж: "f", f: "f", ср: "n", n: "n", р: "gender",
+};
+
+const last = s => s.at(-1);
+const isVowel = ch => VOWELS.includes(ch);
+// Vowels and the р that makes a syllable of its own (прст, врба).
+const vocalic = (s, i) => isVowel(s[i]) || (s[i] === "р" && !isVowel(s[i - 1] ?? "а") && !isVowel(s[i + 1] ?? "а"));
+const syllables = s => [...s].filter((_, i) => vocalic(s, i)).length;
+
+// к, г, х before -и: јунак -> јунаци; т and д go before the ц: тренутак -> тренуци.
+function sibilarized(stem) {
+    if (!VELAR[last(stem)]) return stem;
+    const s = stem.slice(0, -1);
+    return (/[тд]$/.test(s) && last(stem) === "к" ? s.slice(0, -1) : s) + VELAR[last(stem)];
+}
+
+// Two consonants close the stem and a vowel stands before them: девојк, but not дн or брд.
+function cluster(stem) {
+    const n = stem.length;
+    return n > 2 && !isVowel(stem[n - 1]) && !isVowel(stem[n - 2]) && !vocalic(stem, n - 2)
+        && [...stem.slice(0, -2)].some((_, i) => vocalic(stem, i));
+}
+
+const inserted = stem => stem.slice(0, -1) + "а" + last(stem) + "а";
+// Clusters that take no а between them in the gen. pl.: звезда, пошта, гошћа, грожђе.
+const SPIRANT = /(ст|зд|шт|жд|шћ|жђ|шц)$/;
+// The clusters other than one before к that take the а too: трешања, песама, молитава.
+const INSERTED = /(гњ|шњ|см|чм|[^р]в)$/;
+
+// The stems a card's "forms" gives, by the tags before each: "{ген}. посла; {мн}. послови" or, in
+// the English deck, "gen. посла; pl. послови". A gen. after a pl. in the same part is the gen. pl.
+// A bracket with a word is a part of its own, (gen. чварака); one with labels only, (f.) or
+// ({собир}.), tells about the word before it and is dropped.
+export function hints(forms) {
+    const out = {};
+    const parts = strip(forms ?? "").replace(/\(([^)]*)\)/g, (_, inner) => (/\p{Script=Cyrillic}/u.test(inner.replace(/\{[^}]*\}/g, "")) ? `;${inner};` : ""));
+    for (const part of parts.split(";")) {
+        let plural = false;
+        for (const piece of part.split(/,(?=\s*(?:\{|[a-z]+\.))/)) {
+            const tags = [];
+            let rest = piece.trim();
+            for (let m; (m = rest.match(/^(?:\{([^}]+)\}|([a-z]+|не мења се))\.?\s*(?:\/\s*)?/)) && TAGS[m[1] ?? m[2]];) {
+                tags.push(TAGS[m[1] ?? m[2]]);
+                rest = rest.slice(m[0].length);
+            }
+            if (!tags.length) continue;
+            if (tags.includes("indecl")) out.indecl = true;
+            if (tags.includes("pl")) plural = true;
+            const words = rest.split(/[,/]/).map(s => s.trim()).filter(s => /^\p{L}+$/u.test(s) && s !== "only");
+            const key = tags.includes("gen") && plural ? "genPl" : tags.includes("pl") ? "pl" : tags[0];
+            if (!words.length) {
+                // {мн}. alone: a plural word, {ж}. {р}. {мн}. with its gender; {зб}. or {ед}. {ч}.
+                // (sg. only): no plural.
+                if (key === "pl") out.bare = true;
+                if (key === "coll" || key === "sg") out.sgOnly = true;
+                const g = tags.find(t => ["m", "f", "n"].includes(t));
+                if (g) out.gender ??= g;
+                continue;
+            }
+            if (["coll", "m", "f", "n", "gender", "indecl"].includes(key)) continue;
+            for (const t of tags.includes("acc") && key !== "acc" ? [key, "acc"] : [key]) out[t] ??= words;
+        }
+    }
+    return out;
+}
+
+// A row of the ready tables: the seven cases in CASES order, variants joined by "/".
+const row = s => Object.fromEntries(s.split(" ").map((f, i) => [CASES[i], f.split("/")]));
+
+function gender(gram) {
+    const g = gram.replace(/мн|pl|[.\s]/g, "");
+    if (/^(м|m)/.test(g)) return "m";
+    if (/^(ж|f)/.test(g)) return "f";
+    if (/^(ср|n)/.test(g)) return "n";
+    return null;
+}
+
+// A masculine without a gen. on its card: посао -> посл, пепео -> пепел, радио -> радиј, and the
+// fleeting а of -ац and -изам (странац -> странц, врабац -> врапц, читалац -> читаоц).
+function masculineStem(nom, data) {
+    if (/ао$/.test(nom)) return nom.slice(0, -2) + "л";
+    if (/ео$/.test(nom)) return nom.slice(0, -1) + "л";
+    if (/ио$/.test(nom)) return nom.slice(0, -1) + "ј";
+    if (isVowel(last(nom))) return null;
+    const fleeting = data.fleeting.includes(nom)
+        || (/[^аеиоу]ац$/.test(nom) && syllables(nom) > 1) || /[аи]зам$/.test(nom);
+    if (!fleeting) return nom;
+    const before = nom.at(-3), end = last(nom);
+    const moved = before === "л" ? "о" : "кцчћтпсшфх".includes(end) && VOICELESS[before] ? VOICELESS[before] : before;
+    return nom.slice(0, -3) + moved + end;
+}
+
+// бог -> боже, писац -> пишче; посао -> после, but ауто stays; Енглезу; лекару and лекаре. Where
+// the change would lose a т or ч of the stem, the vocative is the nominative: патак, хрчак.
+function masculineVocative(stem, nom) {
+    const ch = last(stem);
+    if (isVowel(last(nom))) return [last(stem) === "л" && stem !== nom.slice(0, -1) ? stem + "е" : nom];
+    if (PALATAL[ch]) {
+        const s = stem.slice(0, -1);
+        if ("тч".includes(last(s))) return [nom];
+        return [(last(s) === "с" ? s.slice(0, -1) + "ш" : s) + PALATAL[ch] + "е"];
+    }
+    if (SOFT.includes(ch) || /^\p{Lu}.*(ез|уз)$/u.test(nom)) return [stem + "у"];
+    if (/ар$/.test(stem) && syllables(stem) > 1) return [stem + "у", stem + "е"];
+    if (/[еи]р$/.test(stem) && syllables(stem) > 1) return [stem + "у"];
+    return [stem + "е"];
+}
+
+// -ом after a hard consonant, -ем after a soft one but -ом again after е (месецом, јежом) and on
+// a ц that keeps no fleeting а (блицом, плацом, but мудрацем); радио -> радиом.
+function masculineInstrumental(stem, nom, data) {
+    if (/ио$/.test(nom)) return nom + "м";
+    if (!SOFT.includes(last(stem))) return stem + "ом";
+    const c = last(stem) === "ц" && (!/ац$/.test(stem) || data.hardC.includes(nom));
+    if (stem === nom && ((stem.at(-2) === "е" && !/тељ$/.test(stem)) || c)) return stem + "ом";
+    return stem + "ем";
+}
+
+function masculine(nom, h, animate, data) {
+    const gen = h.gen?.[0];
+    if (gen && !gen.endsWith("а")) return null;
+    const stem = gen ? gen.slice(0, -1) : masculineStem(nom, data);
+    if (!stem) return null;
+    const sg = {
+        nom: [nom], gen: [stem + "а"], dat: [stem + "у"], acc: [animate ? stem + "а" : nom],
+        voc: h.voc ?? masculineVocative(stem, nom), ins: h.ins ?? [masculineInstrumental(stem, nom, data)],
+        loc: [stem + "у"],
+    };
+    let base;
+    const pl = h.pl?.[0];
+    if (pl?.endsWith("а") && isVowel(last(nom))) {
+        // евро, евра: the plural of a loanword in -о, declined and agreeing as a neuter one.
+        const p = pl.slice(0, -1);
+        const plural = { nom: [pl], gen: h.genPl ?? [pl], dat: [p + "има"], acc: [pl], voc: [pl], ins: [p + "има"], loc: [p + "има"] };
+        return { sg, pl: plural, agree: { pl: "n.pl" } };
+    }
+    if (pl) {
+        if (!pl.endsWith("и")) {
+            const o = otherPlural(pl);
+            return o ? { sg, pl: o.pl, agree: { pl: o.agree }, collective: o.collective } : { sg, pl: null };
+        }
+        const p = pl.slice(0, -1);
+        base = p === sibilarized(stem) ? stem : p;
+    } else if (/[^аеи]о$/.test(nom)) {
+        // авокадо, танго: some loanwords in -о make the plural in -а, others in -и.
+        return { sg, pl: null };
+    } else if (/анин$/.test(nom)) {
+        base = stem.slice(0, -2);
+    } else if (syllables(nom) === 1 || /ао$/.test(nom) ? !data.noOv.includes(nom) : data.ov.includes(nom)) {
+        base = SOFT.includes(last(stem)) ? (data.hardC.includes(nom) ? stem : stem.replace(/ц$/, "ч")) + "ев" : stem + "ов";
+    } else {
+        base = stem;
+    }
+    // момак, момка: the gen. pl. brings the а back, момака; агент -> агената.
+    const fleeting = base === stem && stem !== nom && !isVowel(last(nom));
+    const genPl = fleeting ? nom + "а" : base === stem && /(нт|кт|пт|ерт)$/.test(base) ? inserted(base) : base + "а";
+    const many = sibilarized(base);
+    return {
+        sg,
+        pl: {
+            nom: [many + "и"], gen: h.genPl ?? [genPl], dat: [many + "има"], acc: [base + "е"], voc: [many + "и"],
+            ins: [many + "има"], loc: [many + "има"],
+        },
+    };
+}
+
+// Gen. pl. of a feminine in -а: кућа; after two consonants an а goes between them before к
+// (тачака, but наркоманки of a woman), in гњ, шњ, см, чм and before в (молитава, but
+// конзерви), elsewhere -и (вожњи, лампи); after -дб- both примедаба and примедби. The words
+// against it (сестара, оставки) are in "cells" of forms.json.
+function feminineGenPl(stem, person) {
+    if (/[дџ]б$/.test(stem)) return [inserted(stem), stem + "и"];
+    if (!cluster(stem) || SPIRANT.test(stem)) return [stem + "а"];
+    const a = (/к$/.test(stem) && !person) || INSERTED.test(stem);
+    return [a ? inserted(stem) : stem + "и"];
+}
+
+// Dat. and loc. sg.: девојци, књизи; but мачки, тезги, психи, тетки, and a living being in -ка
+// (новинарки, баки) unless it is in sibAnimate (мајци); приповеци and приповетки.
+function aDative(nom, stem, animate, data) {
+    const living = animate && /к$/.test(stem) && !data.sibAnimate.includes(nom);
+    if (/тк$/.test(stem) && syllables(nom) > 2 && !living) return [sibilarized(stem) + "и", stem + "и"];
+    const keep = /([чћцт]к|зг|сх)$/.test(stem) || living;
+    return [(keep ? stem : sibilarized(stem)) + "и"];
+}
+
+function aDeclension(nom, h, masc, animate, data) {
+    const stem = nom.slice(0, -1);
+    const dat = h.dat ?? aDative(nom, stem, animate, data);
+    // -ице for a woman (учитељице), -ицо for one said of men and women alike (кукавицо).
+    const ica = /ица$/.test(nom) && syllables(nom) > 2 && !data.vocIco.includes(nom);
+    const voc = stem + (!masc && ica ? data.rules.vocIca : "о");
+    return {
+        sg: {
+            nom: [nom], gen: [stem + "е"], dat, acc: h.acc ?? [stem + "у"],
+            voc: h.voc ?? [voc], ins: h.ins ?? [stem + "ом"], loc: dat,
+        },
+        pl: {
+            nom: [stem + "е"], gen: h.genPl ?? feminineGenPl(stem, animate), dat: [stem + "ама"],
+            acc: [stem + "е"], voc: [stem + "е"], ins: [stem + "ама"], loc: [stem + "ама"],
+        },
+    };
+}
+
+function jotated(stem) {
+    const [from, to] = JOTATED.find(([a]) => stem.endsWith(a)) ?? ["", ""];
+    if (from) return stem.slice(0, -from.length) + to + "у";
+    if ("пбвмф".includes(last(stem))) return stem + "љу";
+    if ("ћђљњ".includes(last(stem))) return stem + "у";
+    return stem + "ју";
+}
+
+// ствар, мисао (мисли), со (соли): the i-declension.
+function iDeclension(nom, h) {
+    const gen = h.gen?.[0];
+    const stem = gen ? gen.slice(0, -1) : /ао$/.test(nom) ? nom.slice(0, -2) + "л" : nom;
+    return {
+        sg: {
+            nom: [nom], gen: [stem + "и"], dat: [stem + "и"], acc: [nom], voc: [stem + "и"],
+            ins: h.ins ?? [jotated(stem)], loc: [stem + "и"],
+        },
+        pl: {
+            nom: [stem + "и"], gen: h.genPl ?? [stem + "и"], dat: [stem + "има"], acc: [stem + "и"],
+            voc: [stem + "и"], ins: [stem + "има"], loc: [stem + "има"],
+        },
+    };
+}
+
+// The plural a card gives that is another word, declined as itself: телад as a feminine on a
+// consonant, камење and дрвеће as a neuter in the singular, мачићи as a masculine plural. The first
+// two are collective nouns; collective says so.
+function otherPlural(pl) {
+    const s = pl.slice(0, -1);
+    if (/ад$/.test(pl)) return { pl: iDeclension(pl, {}).sg, agree: "f", collective: true };
+    if (/[^аеиоу]е$/.test(pl)) {
+        return { pl: { nom: [pl], gen: [s + "а"], dat: [s + "у"], acc: [pl], voc: [pl], ins: [s + "ем"], loc: [s + "у"] }, agree: "n", collective: true };
+    }
+    if (/ићи$/.test(pl)) return { pl: { nom: [pl], gen: [s + "а"], dat: [s + "има"], acc: [s + "е"], voc: [pl], ins: [s + "има"], loc: [s + "има"] }, agree: "m.pl" };
+    return null;
+}
+
+// писмо -> писама, друштво -> друштава, but место -> места, поље -> поља.
+function neuterGenPl(stem) {
+    return [cluster(stem) && !SPIRANT.test(stem) && !/[јљњ]$/.test(stem) ? inserted(stem) : stem + "а"];
+}
+
+const EXTENDED = ["време", "име", "раме", "семе", "племе", "виме", "бреме", "теме"];
+
+// село, поље, време (времена); теле (телета) and маче with the plural of another word, телад,
+// мачићи.
+function neuter(nom, h) {
+    const gen = h.gen?.[0];
+    if (gen && !gen.endsWith("а")) return null;
+    if (!/[ое]$/.test(nom)) return null;
+    const pl = h.pl?.[0];
+    const other = pl && !pl.endsWith("а") ? otherPlural(pl) : null;
+    const stem = gen ? gen.slice(0, -1)
+        : EXTENDED.some(e => nom.endsWith(e)) ? nom.slice(0, -1) + "ен" : other ? nom.slice(0, -1) + "ет" : nom.slice(0, -1);
+    const extended = stem.length > nom.length - 1;
+    const sg = {
+        nom: [nom], gen: [stem + "а"], dat: [stem + "у"], acc: [nom], voc: [nom],
+        ins: [stem + (!extended && nom.endsWith("е") ? "ем" : "ом")], loc: [stem + "у"],
+    };
+    if (other) return { sg, pl: other.pl, agree: { pl: other.agree }, collective: other.collective };
+    if (pl ? !pl.endsWith("а") : stem.endsWith("ет") && extended) return { sg, pl: null };
+    const many = pl ? pl.slice(0, -1) : stem;
+    return {
+        sg,
+        pl: {
+            nom: [many + "а"], gen: h.genPl ?? neuterGenPl(many), dat: [many + "има"], acc: [many + "а"], voc: [many + "а"],
+            ins: [many + "има"], loc: [many + "има"],
+        },
+    };
+}
+
+// Pluralia tantum: новине, врата, сватови, груди. The gender comes from the card or, failing
+// that, from the ending; a plural in -и with the same gen. is a feminine one (чини).
+function pluralOnly(nom, h, g) {
+    const genPl = h.genPl ?? h.gen;
+    const stem = nom.slice(0, -1);
+    const gender = g ?? h.gender ?? (nom.endsWith("и") && genPl?.[0] === nom ? "f" : { и: "m", е: "f", а: "n" }[last(nom)]);
+    const pl = (gen, obl, acc) => ({ gender, pl: { nom: [nom], gen, dat: [obl], acc: [acc], voc: [nom], ins: [obl], loc: [obl] } });
+    if (gender === "f" && nom.endsWith("е")) return pl(genPl ?? feminineGenPl(stem), stem + "ама", nom);
+    if (gender === "f" && nom.endsWith("и")) return pl(genPl ?? [nom], stem + "има", nom);
+    if (gender === "n" && nom.endsWith("а")) return pl(genPl ?? neuterGenPl(stem), stem + "има", nom);
+    if (gender !== "m" || !nom.endsWith("и") || (!genPl && "цзс".includes(last(stem)))) return null;
+    if (!genPl) return pl([stem + "а"], stem + "има", stem + "е");
+    // The gen. shows the stem the nominative sibilarized: чварци, чварака -> чварке; подаци,
+    // података -> податке.
+    const back = genPl[0].slice(0, -1).replace(/([^аеиоу])а([кгх])$/, "$1$2");
+    return pl(genPl, stem + "има", (VELAR[last(back)] === last(stem) ? back : stem) + "е");
+}
+
+// нов agreeing with the noun in each cell: новог брата but нови град.
+function agreement(p, animate, data) {
+    const adj = (key, anim) => {
+        const r = row(data.agree[key]);
+        if (anim) r.acc = r.gen;
+        return r;
+    };
+    return {
+        sgAdj: p.sg ? adj(p.agree?.sg ?? p.gender, p.gender === "m" && animate) : null,
+        plAdj: p.pl ? adj(p.agree?.pl ?? p.gender + ".pl", false) : null,
+    };
+}
+
+// 1 кућа, 2-4 куће, 5 кућа: after 2-4 the form of the gen. sg. (града, куће, the nom. pl. of a
+// feminine too); men named by a masculine in -а take двојица, тројица, четворица and the gen. pl.
+// (двојица судија). A collective plural is counted with двоје, петоро: no forms here.
+function counting(p) {
+    if (!p.sg || !p.pl || p.pluralCollective) return null;
+    const few = p.collective ? p.pl.gen : p.sg.gen;
+    return { one: p.sg.nom[0], few: few[0], many: p.pl.gen[0], collective: !!p.collective };
+}
+
+function generated(w, nom, animate, data) {
+    const h = hints(w.forms);
+    // божић, gen. Божића: the forms follow the case of the word.
+    const lower = nom[0] === nom[0].toLowerCase();
+    for (const k in h) if (Array.isArray(h[k])) h[k] = h[k].map(f => (lower ? f[0].toLowerCase() + f.slice(1) : f));
+    if (h.indecl) return null;
+    const g = gender(w.gram);
+    const plural = /(мн|pl)\.?$/.test(w.gram.trim()) || !g || (!h.sgOnly && (h.sg || (g === "f" && nom.endsWith("е"))
+        || (g === "m" && nom.endsWith("и") && (h.bare || (h.genPl && !h.pl)))));
+    if (plural) {
+        // близанци, sg. близанац: the plural of the singular, when it gives this word.
+        const one = h.sg && generated({ cyr: h.sg[0], gram: { и: "m", е: "f", а: "n" }[last(nom)] ?? "", forms: "" }, h.sg[0], animate, data);
+        if (one?.pl?.nom[0] === nom) return { ...one, sg: null };
+        const q = pluralOnly(nom, h, g);
+        return q && { gender: q.gender, sg: null, pl: q.pl };
+    }
+    if (g === "m" && (nom.endsWith("а") || h.gen?.[0]?.endsWith("е"))) {
+        // тата, судија: declined as a feminine, agreeing as a masculine in the singular; туриста
+        // has the plural of a masculine, туристи.
+        const r = aDeclension(nom, h, true, animate, data);
+        const p = h.pl?.[0]?.endsWith("и") && h.pl[0].slice(0, -1);
+        const pl = p ? { nom: [p + "и"], gen: [p + "а"], dat: [p + "има"], acc: [p + "е"], voc: [p + "и"], ins: [p + "има"], loc: [p + "има"] } : r.pl;
+        return { gender: "m", agree: { sg: "m", pl: p ? "m.pl" : data.rules.aPluralAgree }, collective: animate && !data.notPersons.includes(nom), sg: r.sg, pl };
+    }
+    const r = g === "m" ? masculine(nom, h, animate, data)
+        : g === "f" ? (nom.endsWith("а") ? aDeclension(nom, h, false, animate, data) : iDeclension(nom, h)) : neuter(nom, h);
+    if (!r) return null;
+    const pl = h.sgOnly || data.sgOnly.includes(nom) ? null : r.pl;
+    return { gender: g, agree: r.agree, pluralCollective: !!(pl && r.collective), sg: r.sg, pl };
+}
+
+// The paradigm of a noun card, or null where the rules cannot be trusted: an indeclinable, a
+// noun declined as an adjective (дежурни), a word of two, an ending the rules do not know. An
+// irregular word names its special cell (nom.pl of брат: браћа).
+// The card says whether the noun names a living being: only such a noun is called, so only it
+// gets a vocative, and the few others people are called by (душо, народе) in vocAlways.
+export function nounForms(w, data) {
+    if (w.pos !== "noun") return null;
+    const nom = strip(w.cyr);
+    if (!/^\p{L}+$/u.test(nom)) return null;
+    const animate = !!w.anim;
+    const ready = data.irregular[nom];
+    const p = ready
+        ? {
+            gender: ready.gender, irregular: ready.mark !== false, special: ready.special ?? null,
+            sg: ready.sg ? row(ready.sg) : null, pl: ready.pl ? row(ready.pl) : null, agree: ready.agree,
+        }
+        : generated(w, nom, animate, data);
+    if (!p) return null;
+    for (const [cell, f] of Object.entries(data.cells[nom] ?? {})) {
+        const [c, num] = cell.split(".");
+        if (p[num]) p[num][c] = f.split("/");
+    }
+    const out = {
+        gender: p.gender, animate, irregular: !!p.irregular, special: p.special ?? null, pluralCollective: !!p.pluralCollective,
+        sg: p.sg, pl: p.pl, ...agreement(p, animate, data), count: counting(p),
+    };
+    if (!animate && !data.vocAlways.includes(nom)) for (const r of [out.sg, out.pl, out.sgAdj, out.plAdj]) if (r) r.voc = [];
+    return out;
+}

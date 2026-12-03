@@ -1,0 +1,518 @@
+import Foundation
+
+// The forms of a Serbian noun, made from its card when they are shown: the gender, the word and
+// the stems its "forms" gives (gen. посла, pl. послови). Words the rules get wrong come ready
+// from assets/forms.json. The counterpart of web/js/forms.js and data/Forms.kt; tests/forms.json
+// keeps the three in step.
+public enum Forms {
+    public static let cases = ["nom", "gen", "dat", "acc", "voc", "ins", "loc"]
+
+    // The seven cases in `cases` order, each with its variants.
+    public typealias Row = [String: [String]]
+
+    // collective: men named by a masculine in -а, counted with двојица, тројица, четворица.
+    public struct Count: Equatable {
+        public let one: String
+        public let few: String
+        public let many: String
+        public let collective: Bool
+    }
+
+    public struct Paradigm: Equatable {
+        public let gender: String
+        public let animate: Bool
+        public let irregular: Bool
+        // The cell that shows what is irregular, as nom.pl (браћа of брат).
+        public let special: String?
+        // The plural is a collective noun (телад of теле).
+        public let pluralCollective: Bool
+        public let sg: Row?
+        public let pl: Row?
+        // нов agreeing with the noun in each cell.
+        public let sgAdj: Row?
+        public let plAdj: Row?
+        public let count: Count?
+    }
+
+    public struct Ready {
+        let gender: String
+        let mark: Bool
+        let special: String?
+        let sg: String?
+        let pl: String?
+        let agree: [String: String]
+    }
+
+    // The choices the norm leaves open, from "rules" of forms.json.
+    public struct Rules {
+        let aPluralAgree: String
+        let vocIca: String
+    }
+
+    public struct Data {
+        let agree: [String: String]
+        let rules: Rules
+        let irregular: [String: Ready]
+        let cells: [String: [String: String]]
+        let fleeting: Set<String>
+        let noOv: Set<String>
+        let ov: Set<String>
+        let sgOnly: Set<String>
+        let vocIco: Set<String>
+        let sibAnimate: Set<String>
+        let notPersons: Set<String>
+        let vocAlways: Set<String>
+        let hardC: Set<String>
+
+        // The "nouns" of assets/forms.json.
+        public static func parse(_ json: Foundation.Data) throws -> Data {
+            let root = try JSONSerialization.jsonObject(with: json) as! [String: Any]
+            let o = root["nouns"] as! [String: Any]
+            let set = { (name: String) in Set(o[name] as! [String]) }
+            let irregular = (o["irregular"] as! [String: [String: Any]]).mapValues { r in
+                Ready(gender: r["gender"] as! String, mark: r["mark"] as? Bool ?? true, special: r["special"] as? String, sg: r["sg"] as? String,
+                      pl: r["pl"] as? String, agree: r["agree"] as? [String: String] ?? [:])
+            }
+            let r = o["rules"] as! [String: String]
+            let rules = Rules(aPluralAgree: r["aPluralAgree"]!, vocIca: r["vocIca"]!)
+            return Data(agree: o["agree"] as! [String: String], rules: rules, irregular: irregular,
+                        cells: o["cells"] as! [String: [String: String]], fleeting: set("fleeting"), noOv: set("noOv"), ov: set("ov"),
+                        sgOnly: set("sgOnly"), vocIco: set("vocIco"), sibAnimate: set("sibAnimate"), notPersons: set("notPersons"),
+                        vocAlways: set("vocAlways"), hardC: set("hardC"))
+        }
+    }
+
+    // The stems of a card's "forms": words by tag (gen, pl, genPl, sg, dat, acc, ins, voc) and
+    // what the bare labels say.
+    public struct Hints {
+        public var words: [String: [String]] = [:]
+        public var indecl = false
+        public var bare = false
+        public var sgOnly = false
+        public var gender: String?
+        subscript(_ key: String) -> [String]? { words[key] }
+    }
+
+    private static let vowels = "аеиоуАЕИОУ"
+    private static let soft = "јљњћђчџшжц"
+    private static let velar: [Character: Character] = ["к": "ц", "г": "з", "х": "с"]
+    private static let palatal: [Character: Character] = ["к": "ч", "г": "ж", "х": "ш", "ц": "ч"]
+    private static let voiceless: [Character: Character] = ["б": "п", "з": "с"]
+    // The instrumental of ствар, ноћ, смрт, мисао: стварју, ноћу, смрћу, мишљу.
+    private static let jotations = [("ст", "шћ"), ("сл", "шљ"), ("сн", "шњ"), ("т", "ћ"), ("д", "ђ"), ("л", "љ"), ("н", "њ")]
+    private static let tags = [
+        "ген": "gen", "gen": "gen", "мн": "pl", "pl": "pl", "ед": "sg", "sg": "sg", "дат": "dat", "dat": "dat",
+        "вин": "acc", "acc": "acc", "твор": "ins", "instr": "ins", "зв": "voc", "вок": "voc",
+        "зват": "voc", "voc": "voc", "нескл": "indecl", "неизм": "indecl", "не склоняется": "indecl", "не мења се": "indecl",
+        "indecl": "indecl", "зб": "coll", "собир": "coll", "coll": "coll", "collective": "coll",
+        "м": "m", "m": "m", "ж": "f", "f": "f", "ср": "n", "n": "n", "р": "gender",
+    ]
+    private static let extended = ["време", "име", "раме", "семе", "племе", "виме", "бреме", "теме"]
+    private static let tagRe = try! Regex("^(?:\\{([^}]+)\\}|([a-z]+|не мења се))\\.?\\s*(?:/\\s*)?")
+    private static let pieceRe = try! Regex(",(?=\\s*(?:\\{|[a-z]+\\.))")
+    private static let bracketRe = try! Regex("\\(([^)]*)\\)")
+    private static let braceRe = try! Regex("\\{[^}]*\\}")
+    private static let wordRe = try! Regex("^\\p{L}+$")
+    private static let fleetingAcRe = try! Regex("[^аеиоу]ац$")
+    private static let fleetingIzamRe = try! Regex("[аи]зам$")
+    private static let erRe = try! Regex("[еи]р$")
+    private static let loanRe = try! Regex("[^аеи]о$")
+    private static let clusterRe = try! Regex("(нт|кт|пт|ерт)$")
+    private static let unsibilarizedRe = try! Regex("([чћцт]к|зг|сх)$")
+    private static let insertedRe = try! Regex("(гњ|шњ|см|чм|[^р]в)$")
+    private static let collectiveERe = try! Regex("[^аеиоу]е$")
+    private static let ethnonymRe = try! Regex("^\\p{Lu}.*(ез|уз)$")
+    private static let pluralGramRe = try! Regex("(мн|pl)\\.?$")
+    private static let genderGramRe = try! Regex("мн|pl|[.\\s]")
+    private static let fleetingVelarRe = try! Regex("([^аеиоу])а([кгх])$")
+
+    private static func has(_ s: String, _ re: Regex<AnyRegexOutput>) -> Bool { s.firstMatch(of: re) != nil }
+    private static func drop(_ s: String, _ n: Int) -> String { String(s.dropLast(n)) }
+    private static func isVowel(_ ch: Character?) -> Bool { ch.map { vowels.contains($0) } ?? false }
+
+    // Vowels and the р that makes a syllable of its own (прст, врба).
+    private static func vocalic(_ s: [Character], _ i: Int) -> Bool {
+        isVowel(s[i]) || (s[i] == "р" && !isVowel(i > 0 ? s[i - 1] : "а") && !isVowel(i + 1 < s.count ? s[i + 1] : "а"))
+    }
+
+    private static func syllables(_ s: String) -> Int {
+        let a = Array(s)
+        return a.indices.filter { vocalic(a, $0) }.count
+    }
+
+    // к, г, х before -и: јунак -> јунаци; т and д go before the ц: тренутак -> тренуци.
+    private static func sibilarized(_ stem: String) -> String {
+        guard let end = stem.last, let to = velar[end] else { return stem }
+        let s = drop(stem, 1)
+        return (end == "к" && (s.last == "т" || s.last == "д") ? drop(s, 1) : s) + String(to)
+    }
+
+    // Two consonants close the stem and a vowel stands before them: девојк, but not дн or брд.
+    private static func cluster(_ stem: String) -> Bool {
+        let a = Array(stem)
+        let n = a.count
+        return n > 2 && !isVowel(a[n - 1]) && !isVowel(a[n - 2]) && !vocalic(a, n - 2) && (0..<(n - 2)).contains { vocalic(a, $0) }
+    }
+
+    private static func inserted(_ stem: String) -> String { drop(stem, 1) + "а" + String(stem.last!) + "а" }
+
+    // Clusters that take no а between them in the gen. pl.: звезда, пошта, гошћа, грожђе.
+    private static func spirant(_ stem: String) -> Bool { ["ст", "зд", "шт", "жд", "шћ", "жђ", "шц"].contains { stem.hasSuffix($0) } }
+
+    // The stems a card's "forms" gives, by the tags before each: "{ген}. посла; {мн}. послови" or, in
+    // the English deck, "gen. посла; pl. послови". A gen. after a pl. in the same part is the gen. pl.
+    // A bracket with a word is a part of its own, (gen. чварака); one with labels only, (f.) or
+    // ({собир}.), tells about the word before it and is dropped.
+    public static func hints(_ forms: String) -> Hints {
+        var out = Hints()
+        let parts = Translit.strip(forms).replacing(bracketRe) { m -> String in
+            let inner = String(m.output[1].substring ?? "")
+            let cyrillic = inner.replacing(braceRe, with: "").unicodeScalars.contains { (0x400...0x52F).contains($0.value) }
+            return cyrillic ? ";\(inner);" : ""
+        }
+        for part in parts.split(separator: ";", omittingEmptySubsequences: false) {
+            var plural = false
+            for piece in String(part).split(separator: pieceRe, omittingEmptySubsequences: false) {
+                var found: [String] = []
+                var rest = piece.trimmingCharacters(in: .whitespaces)
+                while let m = rest.prefixMatch(of: tagRe),
+                      let tag = tags[String(m.output[1].substring ?? m.output[2].substring ?? "")] {
+                    found.append(tag)
+                    rest = String(rest[m.range.upperBound...])
+                }
+                if found.isEmpty { continue }
+                if found.contains("indecl") { out.indecl = true }
+                if found.contains("pl") { plural = true }
+                let words = rest.split(whereSeparator: { $0 == "," || $0 == "/" })
+                    .map { $0.trimmingCharacters(in: .whitespaces) }
+                    .filter { $0.wholeMatch(of: wordRe) != nil && $0 != "only" }
+                let key = found.contains("gen") && plural ? "genPl" : found.contains("pl") ? "pl" : found[0]
+                if words.isEmpty {
+                    // {мн}. alone: a plural word, {ж}. {р}. {мн}. with its gender; {зб}. or {ед}. {ч}.
+                    // (sg. only): no plural.
+                    if key == "pl" { out.bare = true }
+                    if key == "coll" || key == "sg" { out.sgOnly = true }
+                    if out.gender == nil, let g = found.first(where: { ["m", "f", "n"].contains($0) }) { out.gender = g }
+                    continue
+                }
+                if ["coll", "m", "f", "n", "gender", "indecl"].contains(key) { continue }
+                for t in found.contains("acc") && key != "acc" ? [key, "acc"] : [key] where out.words[t] == nil { out.words[t] = words }
+            }
+        }
+        return out
+    }
+
+    // A row of the ready tables: the seven cases in `cases` order, variants joined by "/".
+    private static func row(_ s: String) -> Row {
+        Dictionary(uniqueKeysWithValues: s.split(separator: " ").enumerated().map { (cases[$0.offset], $0.element.split(separator: "/").map(String.init)) })
+    }
+
+    private static func rowOf(_ forms: [String]...) -> Row { Dictionary(uniqueKeysWithValues: zip(cases, forms).map { ($0, $1) }) }
+
+    private static func gender(_ gram: String) -> String? {
+        let g = gram.replacing(genderGramRe, with: "")
+        if g.hasPrefix("м") || g.hasPrefix("m") { return "m" }
+        if g.hasPrefix("ж") || g.hasPrefix("f") { return "f" }
+        if g.hasPrefix("ср") || g.hasPrefix("n") { return "n" }
+        return nil
+    }
+
+    // A masculine without a gen. on its card: посао -> посл, пепео -> пепел, радио -> радиј, and the
+    // fleeting а of -ац and -изам (странац -> странц, врабац -> врапц, читалац -> читаоц).
+    private static func masculineStem(_ nom: String, _ data: Data) -> String? {
+        if nom.hasSuffix("ао") { return drop(nom, 2) + "л" }
+        if nom.hasSuffix("ео") { return drop(nom, 1) + "л" }
+        if nom.hasSuffix("ио") { return drop(nom, 1) + "ј" }
+        if isVowel(nom.last) { return nil }
+        let fleeting = data.fleeting.contains(nom) || (has(nom, fleetingAcRe) && syllables(nom) > 1) || has(nom, fleetingIzamRe)
+        if !fleeting { return nom }
+        let a = Array(nom)
+        let before = a[a.count - 3], end = a[a.count - 1]
+        let moved: Character = before == "л" ? "о" : "кцчћтпсшфх".contains(end) ? voiceless[before] ?? before : before
+        return drop(nom, 3) + String(moved) + String(end)
+    }
+
+    // бог -> боже, писац -> пишче; посао -> после, but ауто stays; Енглезу; лекару and лекаре. Where
+    // the change would lose a т or ч of the stem, the vocative is the nominative: патак, хрчак.
+    private static func masculineVocative(_ stem: String, _ nom: String) -> [String] {
+        let ch = stem.last!
+        if isVowel(nom.last) { return [ch == "л" && stem != drop(nom, 1) ? stem + "е" : nom] }
+        if let to = palatal[ch] {
+            let s = drop(stem, 1)
+            if let b = s.last, "тч".contains(b) { return [nom] }
+            return [(s.hasSuffix("с") ? drop(s, 1) + "ш" : s) + String(to) + "е"]
+        }
+        if soft.contains(ch) || nom.wholeMatch(of: ethnonymRe) != nil { return [stem + "у"] }
+        if stem.hasSuffix("ар") && syllables(stem) > 1 { return [stem + "у", stem + "е"] }
+        if has(stem, erRe) && syllables(stem) > 1 { return [stem + "у"] }
+        return [stem + "е"]
+    }
+
+    // -ом after a hard consonant, -ем after a soft one but -ом again after е (месецом, јежом) and on
+    // a ц that keeps no fleeting а (блицом, плацом, but мудрацем); радио -> радиом.
+    private static func masculineInstrumental(_ stem: String, _ nom: String, _ data: Data) -> String {
+        if nom.hasSuffix("ио") { return nom + "м" }
+        if !soft.contains(stem.last!) { return stem + "ом" }
+        let a = Array(stem)
+        let dissimilated = a.count > 1 && a[a.count - 2] == "е" && !stem.hasSuffix("тељ")
+        let c = a.last == "ц" && (!stem.hasSuffix("ац") || data.hardC.contains(nom))
+        if stem == nom && (dissimilated || c) { return stem + "ом" }
+        return stem + "ем"
+    }
+
+    private struct Numbers {
+        var sg: Row?
+        var pl: Row?
+        var agree: [String: String] = [:]
+        var collective = false
+    }
+
+    private static func masculine(_ nom: String, _ h: Hints, _ animate: Bool, _ data: Data) -> Numbers? {
+        let gen = h["gen"]?.first
+        if let gen, !gen.hasSuffix("а") { return nil }
+        guard let stem = gen.map({ drop($0, 1) }) ?? masculineStem(nom, data) else { return nil }
+        let sg = rowOf(
+            [nom], [stem + "а"], [stem + "у"], [animate ? stem + "а" : nom],
+            h["voc"] ?? masculineVocative(stem, nom), h["ins"] ?? [masculineInstrumental(stem, nom, data)], [stem + "у"]
+        )
+        let pl = h["pl"]?.first
+        if let pl, pl.hasSuffix("а"), isVowel(nom.last) {
+            // евро, евра: the plural of a loanword in -о, declined and agreeing as a neuter one.
+            let p = drop(pl, 1)
+            let plural = rowOf([pl], h["genPl"] ?? [pl], [p + "има"], [pl], [pl], [p + "има"], [p + "има"])
+            return Numbers(sg: sg, pl: plural, agree: ["pl": "n.pl"])
+        }
+        let base: String
+        if let pl {
+            if !pl.hasSuffix("и") {
+                guard let o = otherPlural(pl) else { return Numbers(sg: sg, pl: nil) }
+                return Numbers(sg: sg, pl: o.pl, agree: ["pl": o.agree], collective: o.collective)
+            }
+            let p = drop(pl, 1)
+            base = p == sibilarized(stem) ? stem : p
+        } else if has(nom, loanRe) {
+            // авокадо, танго: some loanwords in -о make the plural in -а, others in -и.
+            return Numbers(sg: sg, pl: nil)
+        } else if nom.hasSuffix("анин") {
+            base = drop(stem, 2)
+        } else if syllables(nom) == 1 || nom.hasSuffix("ао") ? !data.noOv.contains(nom) : data.ov.contains(nom) {
+            base = soft.contains(stem.last!) ? (stem.hasSuffix("ц") && !data.hardC.contains(nom) ? drop(stem, 1) + "ч" : stem) + "ев" : stem + "ов"
+        } else {
+            base = stem
+        }
+        // момак, момка: the gen. pl. brings the а back, момака; агент -> агената.
+        let fleeting = base == stem && stem != nom && !isVowel(nom.last)
+        let genPl = fleeting ? nom + "а" : base == stem && has(base, clusterRe) ? inserted(base) : base + "а"
+        let many = sibilarized(base)
+        return Numbers(sg: sg, pl: rowOf(
+            [many + "и"], h["genPl"] ?? [genPl], [many + "има"], [base + "е"], [many + "и"], [many + "има"], [many + "има"]
+        ))
+    }
+
+    // Gen. pl. of a feminine in -а: кућа; after two consonants an а goes between them before к
+    // (тачака, but наркоманки of a woman), in гњ, шњ, зм, см, чм, сн and before в (молитава, but
+    // конзерви), elsewhere -и (вожњи, лампи); after -дб- both примедаба and примедби. The words
+    // against it (сестара, оставки) are in "cells" of forms.json.
+    private static func feminineGenPl(_ stem: String, _ person: Bool = false) -> [String] {
+        if stem.hasSuffix("дб") || stem.hasSuffix("џб") { return [inserted(stem), stem + "и"] }
+        if !cluster(stem) || spirant(stem) { return [stem + "а"] }
+        let a = (stem.hasSuffix("к") && !person) || has(stem, insertedRe)
+        return [a ? inserted(stem) : stem + "и"]
+    }
+
+    // Dat. and loc. sg.: девојци, књизи; but мачки, тезги, психи, тетки, and a living being in -ка
+    // (новинарки, баки) unless it is in sibAnimate (мајци); приповеци and приповетки.
+    private static func aDative(_ nom: String, _ stem: String, _ animate: Bool, _ data: Data) -> [String] {
+        let living = animate && stem.hasSuffix("к") && !data.sibAnimate.contains(nom)
+        if stem.hasSuffix("тк") && syllables(nom) > 2 && !living { return [sibilarized(stem) + "и", stem + "и"] }
+        let keep = has(stem, unsibilarizedRe) || living
+        return [(keep ? stem : sibilarized(stem)) + "и"]
+    }
+
+    private static func aDeclension(_ nom: String, _ h: Hints, _ masc: Bool, _ animate: Bool, _ data: Data) -> Numbers {
+        let stem = drop(nom, 1)
+        let dat = h["dat"] ?? aDative(nom, stem, animate, data)
+        // -ице for a woman (учитељице), -ицо for one said of men and women alike (кукавицо).
+        let ica = nom.hasSuffix("ица") && syllables(nom) > 2 && !data.vocIco.contains(nom)
+        let voc = stem + (!masc && ica ? data.rules.vocIca : "о")
+        return Numbers(
+            sg: rowOf([nom], [stem + "е"], dat, h["acc"] ?? [stem + "у"], h["voc"] ?? [voc], h["ins"] ?? [stem + "ом"], dat),
+            pl: rowOf([stem + "е"], h["genPl"] ?? feminineGenPl(stem, animate), [stem + "ама"], [stem + "е"], [stem + "е"], [stem + "ама"], [stem + "ама"])
+        )
+    }
+
+    private static func jotated(_ stem: String) -> String {
+        if let j = jotations.first(where: { stem.hasSuffix($0.0) }) { return drop(stem, j.0.count) + j.1 + "у" }
+        if "пбвмф".contains(stem.last!) { return stem + "љу" }
+        if "ћђљњ".contains(stem.last!) { return stem + "у" }
+        return stem + "ју"
+    }
+
+    // ствар, мисао (мисли), со (соли): the i-declension.
+    private static func iDeclension(_ nom: String, _ h: Hints) -> Numbers {
+        let stem = h["gen"]?.first.map { drop($0, 1) } ?? (nom.hasSuffix("ао") ? drop(nom, 2) + "л" : nom)
+        return Numbers(
+            sg: rowOf([nom], [stem + "и"], [stem + "и"], [nom], [stem + "и"], h["ins"] ?? [jotated(stem)], [stem + "и"]),
+            pl: rowOf([stem + "и"], h["genPl"] ?? [stem + "и"], [stem + "има"], [stem + "и"], [stem + "и"], [stem + "има"], [stem + "има"])
+        )
+    }
+
+    // The plural a card gives that is another word, declined as itself: телад as a feminine on a
+    // consonant, камење and дрвеће as a neuter in the singular, мачићи as a masculine plural. The first
+    // two are collective nouns; collective says so.
+    private static func otherPlural(_ pl: String) -> (pl: Row, agree: String, collective: Bool)? {
+        let s = drop(pl, 1)
+        if pl.hasSuffix("ад") { return (iDeclension(pl, Hints()).sg!, "f", true) }
+        if has(pl, collectiveERe) { return (rowOf([pl], [s + "а"], [s + "у"], [pl], [pl], [s + "ем"], [s + "у"]), "n", true) }
+        if pl.hasSuffix("ићи") { return (rowOf([pl], [s + "а"], [s + "има"], [s + "е"], [pl], [s + "има"], [s + "има"]), "m.pl", false) }
+        return nil
+    }
+
+    // писмо -> писама, друштво -> друштава, but место -> места, поље -> поља.
+    private static func neuterGenPl(_ stem: String) -> [String] {
+        [cluster(stem) && !spirant(stem) && !"јљњ".contains(stem.last!) ? inserted(stem) : stem + "а"]
+    }
+
+    // село, поље, време (времена); теле (телета) and маче with the plural of another word, телад,
+    // мачићи.
+    private static func neuter(_ nom: String, _ h: Hints) -> Numbers? {
+        let gen = h["gen"]?.first
+        if let gen, !gen.hasSuffix("а") { return nil }
+        if !nom.hasSuffix("о") && !nom.hasSuffix("е") { return nil }
+        let pl = h["pl"]?.first
+        let other = pl.flatMap { $0.hasSuffix("а") ? nil : otherPlural($0) }
+        let stem = gen.map { drop($0, 1) }
+            ?? (extended.contains { nom.hasSuffix($0) } ? drop(nom, 1) + "ен" : other != nil ? drop(nom, 1) + "ет" : drop(nom, 1))
+        let isExtended = stem.count > nom.count - 1
+        let sg = rowOf([nom], [stem + "а"], [stem + "у"], [nom], [nom], [stem + (!isExtended && nom.hasSuffix("е") ? "ем" : "ом")], [stem + "у"])
+        if let other { return Numbers(sg: sg, pl: other.pl, agree: ["pl": other.agree], collective: other.collective) }
+        if pl.map({ !$0.hasSuffix("а") }) ?? (stem.hasSuffix("ет") && isExtended) { return Numbers(sg: sg, pl: nil) }
+        let many = pl.map { drop($0, 1) } ?? stem
+        return Numbers(sg: sg, pl: rowOf([many + "а"], h["genPl"] ?? neuterGenPl(many), [many + "има"], [many + "а"], [many + "а"], [many + "има"], [many + "има"]))
+    }
+
+    // Pluralia tantum: новине, врата, сватови, груди. The gender comes from the card or, failing
+    // that, from the ending; a plural in -и with the same gen. is a feminine one (чини).
+    private static func pluralOnly(_ nom: String, _ h: Hints, _ g: String?) -> (gender: String, pl: Row)? {
+        let genPl = h["genPl"] ?? h["gen"]
+        let stem = drop(nom, 1)
+        let byEnding: [Character: String] = ["и": "m", "е": "f", "а": "n"]
+        guard let gender = g ?? h.gender ?? (nom.hasSuffix("и") && genPl?.first == nom ? "f" : byEnding[nom.last!]) else { return nil }
+        let pl = { (gen: [String], obl: String, acc: String) -> (gender: String, pl: Row) in
+            (gender: gender, pl: rowOf([nom], gen, [obl], [acc], [nom], [obl], [obl]))
+        }
+        if gender == "f" && nom.hasSuffix("е") { return pl(genPl ?? feminineGenPl(stem), stem + "ама", nom) }
+        if gender == "f" && nom.hasSuffix("и") { return pl(genPl ?? [nom], stem + "има", nom) }
+        if gender == "n" && nom.hasSuffix("а") { return pl(genPl ?? neuterGenPl(stem), stem + "има", nom) }
+        if gender != "m" || !nom.hasSuffix("и") || (genPl == nil && "цзс".contains(stem.last!)) { return nil }
+        guard let genPl else { return pl([stem + "а"], stem + "има", stem + "е") }
+        // The gen. shows the stem the nominative sibilarized: чварци, чварака -> чварке; подаци,
+        // података -> податке.
+        let back = drop(genPl[0], 1).replacing(fleetingVelarRe) { m in
+            String(m.output[1].substring ?? "") + String(m.output[2].substring ?? "")
+        }
+        return pl(genPl, stem + "има", (back.last.flatMap { velar[$0] } == stem.last ? back : stem) + "е")
+    }
+
+    private struct Made {
+        var gender: String
+        var sg: Row?
+        var pl: Row?
+        var agree: [String: String] = [:]
+        var irregular = false
+        var collective = false
+        var special: String?
+        var pluralCollective = false
+    }
+
+    // нов agreeing with the noun in each cell: новог брата but нови град.
+    private static func adjective(_ data: Data, _ key: String, _ anim: Bool) -> Row {
+        var r = row(data.agree[key]!)
+        if anim { r["acc"] = r["gen"] }
+        return r
+    }
+
+    private static func generated(_ gram: String, _ forms: String, _ nom: String, _ animate: Bool, _ data: Data) -> Made? {
+        var h = hints(forms)
+        // божић, gen. Божића: the forms follow the case of the word.
+        if String(nom.first!) == nom.first!.lowercased() {
+            h.words = h.words.mapValues { $0.map { $0.prefix(1).lowercased() + $0.dropFirst() } }
+        }
+        if h.indecl { return nil }
+        let g = gender(gram)
+        let plural = has(gram.trimmingCharacters(in: .whitespaces), pluralGramRe) || g == nil || (!h.sgOnly && (h["sg"] != nil
+            || (g == "f" && nom.hasSuffix("е")) || (g == "m" && nom.hasSuffix("и") && (h.bare || (h["genPl"] != nil && h["pl"] == nil)))))
+        if plural {
+            // близанци, sg. близанац: the plural of the singular, when it gives this word.
+            let byEnding: [Character: String] = ["и": "m", "е": "f", "а": "n"]
+            if let sg = h["sg"]?.first, let one = generated(byEnding[nom.last!] ?? "", "", sg, animate, data), one.pl?["nom"]?.first == nom {
+                return Made(gender: one.gender, sg: nil, pl: one.pl, agree: one.agree, collective: one.collective)
+            }
+            guard let q = pluralOnly(nom, h, g) else { return nil }
+            return Made(gender: q.gender, sg: nil, pl: q.pl)
+        }
+        if g == "m" && (nom.hasSuffix("а") || h["gen"]?.first?.hasSuffix("е") == true) {
+            // тата, судија: declined as a feminine, agreeing as a masculine in the singular; туриста
+            // has the plural of a masculine, туристи.
+            let r = aDeclension(nom, h, true, animate, data)
+            let p = h["pl"]?.first.flatMap { $0.hasSuffix("и") ? drop($0, 1) : nil }
+            let pl = p.map { p in rowOf([p + "и"], [p + "а"], [p + "има"], [p + "е"], [p + "и"], [p + "има"], [p + "има"]) } ?? r.pl
+            return Made(gender: "m", sg: r.sg, pl: pl, agree: ["sg": "m", "pl": p == nil ? data.rules.aPluralAgree : "m.pl"],
+                        collective: animate && !data.notPersons.contains(nom))
+        }
+        let made: Numbers?
+        switch g {
+        case "m": made = masculine(nom, h, animate, data)
+        case "f": made = nom.hasSuffix("а") ? aDeclension(nom, h, false, animate, data) : iDeclension(nom, h)
+        default: made = neuter(nom, h)
+        }
+        guard let r = made else { return nil }
+        let pl = h.sgOnly || data.sgOnly.contains(nom) ? nil : r.pl
+        return Made(gender: g!, sg: r.sg, pl: pl, agree: r.agree, pluralCollective: pl != nil && r.collective)
+    }
+
+    // The paradigm of a noun card, or nil where the rules cannot be trusted: an indeclinable, a
+    // noun declined as an adjective (дежурни), a word of two, an ending the rules do not know. An
+    // irregular word names its special cell (nom.pl of брат: браћа).
+    // The card says whether the noun names a living being: only such a noun is called, so only it
+    // gets a vocative, and the few others people are called by (душо, народе) in vocAlways.
+    public static func noun(pos: String, cyr: String, gram: String, forms: String, anim: Bool, data: Data) -> Paradigm? {
+        if pos != "noun" { return nil }
+        let nom = Translit.strip(cyr)
+        if nom.wholeMatch(of: wordRe) == nil { return nil }
+        let p: Made
+        if let ready = data.irregular[nom] {
+            p = Made(gender: ready.gender, sg: ready.sg.map(row), pl: ready.pl.map(row), agree: ready.agree, irregular: ready.mark,
+                     special: ready.special)
+        } else {
+            guard let made = generated(gram, forms, nom, anim, data) else { return nil }
+            p = made
+        }
+        var sg = p.sg, pl = p.pl
+        for (cell, f) in data.cells[nom] ?? [:] {
+            let parts = cell.split(separator: ".").map(String.init)
+            let forms = f.split(separator: "/").map(String.init)
+            if parts[1] == "sg" { sg?[parts[0]] = forms } else { pl?[parts[0]] = forms }
+        }
+        // 1 кућа, 2-4 куће, 5 кућа: after 2-4 the form of the gen. sg. (града, куће, the nom. pl. of a
+        // feminine too); men named by a masculine in -а take двојица, тројица, четворица and the gen. pl.
+        // (двојица судија). A collective plural is counted with двоје, петоро: no forms here.
+        var count: Count?
+        if let sg, let pl, !p.pluralCollective {
+            let few = p.collective ? pl["gen"]! : sg["gen"]!
+            count = Count(one: sg["nom"]![0], few: few[0], many: pl["gen"]![0], collective: p.collective)
+        }
+        let called = { (r: Row?) -> Row? in
+            guard var r, !anim, !data.vocAlways.contains(nom) else { return r }
+            r["voc"] = []
+            return r
+        }
+        return Paradigm(
+            gender: p.gender, animate: anim, irregular: p.irregular, special: p.special, pluralCollective: p.pluralCollective,
+            sg: called(sg), pl: called(pl),
+            sgAdj: called(sg.map { _ in adjective(data, p.agree["sg"] ?? p.gender, p.gender == "m" && anim) }),
+            plAdj: called(pl.map { _ in adjective(data, p.agree["pl"] ?? p.gender + ".pl", false) }),
+            count: count
+        )
+    }
+}
