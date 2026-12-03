@@ -40,9 +40,9 @@ final class ReferenceUITests: XCTestCase {
 
     // Opens the card of a word through the search.
     private func card(_ word: String) {
-        app.buttons["search"].tap()
         let field = app.textFields["searchField"]
-        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        // A tap at once after the start is now and then lost: tap again if no search opens.
+        XCTAssertTrue(app.buttons["search"].tap(opening: field))
         field.tap()
         field.typeText(word)
         let row = app.buttons.matching(label(beginning: word)).firstMatch

@@ -13,9 +13,9 @@ final class FormsUITests: XCTestCase {
     }
 
     private func card(_ word: String) {
-        app.buttons["Поиск"].tap()
         let field = app.textFields["searchField"]
-        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        // A tap at once after the start is now and then lost: tap again if no search opens.
+        XCTAssertTrue(app.buttons["Поиск"].tap(opening: field))
         field.tap()
         field.typeText(word)
         let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", word)).firstMatch
