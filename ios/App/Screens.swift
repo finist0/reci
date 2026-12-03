@@ -208,8 +208,15 @@ struct SearchScreen: View {
                     Text(t("Перевод")).tag(true)
                 }
                 .pickerStyle(.segmented)
-                // Kept in place while searching by translation, so the picker keeps its width.
-                if !rows.isEmpty { keysToggle.opacity(byMeaning ? 0 : 1).disabled(byMeaning).accessibilityHidden(byMeaning) }
+                // While searching by translation an empty place of the icon's size keeps the
+                // picker's width; the icon itself goes, so nothing is left to find or to focus.
+                if !rows.isEmpty {
+                    if byMeaning {
+                        Color.clear.frame(width: 44, height: 44)
+                    } else {
+                        keysToggle
+                    }
+                }
             }
             .padding(.vertical, 14 - inset).padding(.leading, 14).padding(.trailing, 14 - inset)
             // The letters slide in from the right, and the results make room below them. They
