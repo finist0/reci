@@ -1,0 +1,842 @@
+{
+ "comment": [
+  "How the reference shows its text, the same on every platform (Grammar.kt, web/js/grammar.js, ReciCore Grammar.swift).",
+  "text: a text of a block split into segments: k is p for the deck's own language, t for the language learned ({...}), e for an ending ({stem|ending}); b marks bold (**...**). Empty segments are left out.",
+  "The language learned: the stress marks as the accent setting wants them (0 all, 1 the place only, 2 none), unless keep (the topic stress), then Latin letters if latin and it is Serbian. The deck's own language: Latin letters if latin and it is Serbian.",
+  "ex: the first line is the field of the language learned, the second that of the deck's own, each as above; [...] stays for the highlight. say is what is read out: the first field without [] and marks.",
+  "title: the segments of a title joined into one plain string."
+ ],
+ "text": [
+  {
+   "name": "sr-ru, Cyrillic: the braces are Serbian, the rest Russian",
+   "target": "sr",
+   "native": "ru",
+   "latin": false,
+   "accent": 0,
+   "keep": false,
+   "in": "Слово {кућа} значит «дом».",
+   "out": [
+    {
+     "k": "p",
+     "t": "Слово "
+    },
+    {
+     "k": "t",
+     "t": "кућа"
+    },
+    {
+     "k": "p",
+     "t": " значит «дом»."
+    }
+   ]
+  },
+  {
+   "name": "sr-ru, Latin: only the braces change script",
+   "target": "sr",
+   "native": "ru",
+   "latin": true,
+   "accent": 0,
+   "keep": false,
+   "in": "Слово {кућа} значит «дом».",
+   "out": [
+    {
+     "k": "p",
+     "t": "Слово "
+    },
+    {
+     "k": "t",
+     "t": "kuća"
+    },
+    {
+     "k": "p",
+     "t": " значит «дом»."
+    }
+   ]
+  },
+  {
+   "name": "sr-ru: an ending after the bar",
+   "target": "sr",
+   "native": "ru",
+   "latin": false,
+   "accent": 0,
+   "keep": false,
+   "in": "Творительный: {кућ|ом}, {брат|ом}.",
+   "out": [
+    {
+     "k": "p",
+     "t": "Творительный: "
+    },
+    {
+     "k": "t",
+     "t": "кућ"
+    },
+    {
+     "k": "e",
+     "t": "ом"
+    },
+    {
+     "k": "p",
+     "t": ", "
+    },
+    {
+     "k": "t",
+     "t": "брат"
+    },
+    {
+     "k": "e",
+     "t": "ом"
+    },
+    {
+     "k": "p",
+     "t": "."
+    }
+   ]
+  },
+  {
+   "name": "sr-ru, Latin: the ending in Latin too, lj as one letter",
+   "target": "sr",
+   "native": "ru",
+   "latin": true,
+   "accent": 0,
+   "keep": false,
+   "in": "{љубав|и}, {Љубљан|а}",
+   "out": [
+    {
+     "k": "t",
+     "t": "ljubav"
+    },
+    {
+     "k": "e",
+     "t": "i"
+    },
+    {
+     "k": "p",
+     "t": ", "
+    },
+    {
+     "k": "t",
+     "t": "Ljubljan"
+    },
+    {
+     "k": "e",
+     "t": "a"
+    }
+   ]
+  },
+  {
+   "name": "sr-ru: an empty ending is no segment",
+   "target": "sr",
+   "native": "ru",
+   "latin": false,
+   "accent": 0,
+   "keep": false,
+   "in": "{кућа|}",
+   "out": [
+    {
+     "k": "t",
+     "t": "кућа"
+    }
+   ]
+  },
+  {
+   "name": "sr-ru: bold around plain text and braces",
+   "target": "sr",
+   "native": "ru",
+   "latin": false,
+   "accent": 0,
+   "keep": false,
+   "in": "**Запомните:** {ја} и **{ти} тоже**.",
+   "out": [
+    {
+     "k": "p",
+     "t": "Запомните:",
+     "b": true
+    },
+    {
+     "k": "p",
+     "t": " "
+    },
+    {
+     "k": "t",
+     "t": "ја"
+    },
+    {
+     "k": "p",
+     "t": " и "
+    },
+    {
+     "k": "t",
+     "t": "ти",
+     "b": true
+    },
+    {
+     "k": "p",
+     "t": " тоже",
+     "b": true
+    },
+    {
+     "k": "p",
+     "t": "."
+    }
+   ]
+  },
+  {
+   "name": "sr-ru: a bold left open runs to the end",
+   "target": "sr",
+   "native": "ru",
+   "latin": false,
+   "accent": 0,
+   "keep": false,
+   "in": "Текст **жирный",
+   "out": [
+    {
+     "k": "p",
+     "t": "Текст "
+    },
+    {
+     "k": "p",
+     "t": "жирный",
+     "b": true
+    }
+   ]
+  },
+  {
+   "name": "sr-ru: a brace left open runs to the end",
+   "target": "sr",
+   "native": "ru",
+   "latin": false,
+   "accent": 0,
+   "keep": false,
+   "in": "Слово {кућа",
+   "out": [
+    {
+     "k": "p",
+     "t": "Слово "
+    },
+    {
+     "k": "t",
+     "t": "кућа"
+    }
+   ]
+  },
+  {
+   "name": "sr-ru: full stress marks as they are",
+   "target": "sr",
+   "native": "ru",
+   "latin": false,
+   "accent": 0,
+   "keep": false,
+   "in": "{ку̏ћа} и {ру́ка}",
+   "out": [
+    {
+     "k": "t",
+     "t": "ку̏ћа"
+    },
+    {
+     "k": "p",
+     "t": " и "
+    },
+    {
+     "k": "t",
+     "t": "ру́ка"
+    }
+   ]
+  },
+  {
+   "name": "sr-ru: the place of the stress only",
+   "target": "sr",
+   "native": "ru",
+   "latin": false,
+   "accent": 1,
+   "keep": false,
+   "in": "{ку̏ћа} и {ру̑ка̄}",
+   "out": [
+    {
+     "k": "t",
+     "t": "ку́ћа"
+    },
+    {
+     "k": "p",
+     "t": " и "
+    },
+    {
+     "k": "t",
+     "t": "ру́ка"
+    }
+   ]
+  },
+  {
+   "name": "sr-ru: no stress marks",
+   "target": "sr",
+   "native": "ru",
+   "latin": false,
+   "accent": 2,
+   "keep": false,
+   "in": "{ку̏ћа} и {ру̑ка̄}",
+   "out": [
+    {
+     "k": "t",
+     "t": "кућа"
+    },
+    {
+     "k": "p",
+     "t": " и "
+    },
+    {
+     "k": "t",
+     "t": "рука"
+    }
+   ]
+  },
+  {
+   "name": "sr-ru: the stress topic keeps its marks whatever the setting",
+   "target": "sr",
+   "native": "ru",
+   "latin": false,
+   "accent": 2,
+   "keep": true,
+   "in": "{ку̏ћа} и {ру̑ка̄}",
+   "out": [
+    {
+     "k": "t",
+     "t": "ку̏ћа"
+    },
+    {
+     "k": "p",
+     "t": " и "
+    },
+    {
+     "k": "t",
+     "t": "ру̑ка̄"
+    }
+   ]
+  },
+  {
+   "name": "sr-ru, Latin: marks first, then the script",
+   "target": "sr",
+   "native": "ru",
+   "latin": true,
+   "accent": 1,
+   "keep": false,
+   "in": "{ку̏ћа}",
+   "out": [
+    {
+     "k": "t",
+     "t": "kúća"
+    }
+   ]
+  },
+  {
+   "name": "sr-ru, Latin: the stress topic keeps its marks in Latin",
+   "target": "sr",
+   "native": "ru",
+   "latin": true,
+   "accent": 2,
+   "keep": true,
+   "in": "{ку̏ћа}",
+   "out": [
+    {
+     "k": "t",
+     "t": "kȕća"
+    }
+   ]
+  },
+  {
+   "name": "sr-ru, Latin: ć keeps its acute with no marks",
+   "target": "sr",
+   "native": "ru",
+   "latin": true,
+   "accent": 2,
+   "keep": false,
+   "in": "{ћерка} и {ћу}",
+   "out": [
+    {
+     "k": "t",
+     "t": "ćerka"
+    },
+    {
+     "k": "p",
+     "t": " и "
+    },
+    {
+     "k": "t",
+     "t": "ću"
+    }
+   ]
+  },
+  {
+   "name": "sr-en, Latin: Serbian in Latin, English untouched",
+   "target": "sr",
+   "native": "en",
+   "latin": true,
+   "accent": 0,
+   "keep": false,
+   "in": "The word {кућа} means house.",
+   "out": [
+    {
+     "k": "p",
+     "t": "The word "
+    },
+    {
+     "k": "t",
+     "t": "kuća"
+    },
+    {
+     "k": "p",
+     "t": " means house."
+    }
+   ]
+  },
+  {
+   "name": "sr-en, Latin: Cyrillic outside the braces stays (the letter table)",
+   "target": "sr",
+   "native": "en",
+   "latin": true,
+   "accent": 0,
+   "keep": false,
+   "in": "Ђ ђ",
+   "out": [
+    {
+     "k": "p",
+     "t": "Ђ ђ"
+    }
+   ]
+  },
+  {
+   "name": "sr-en, Cyrillic",
+   "target": "sr",
+   "native": "en",
+   "latin": false,
+   "accent": 0,
+   "keep": false,
+   "in": "The genitive: {кућ|е}.",
+   "out": [
+    {
+     "k": "p",
+     "t": "The genitive: "
+    },
+    {
+     "k": "t",
+     "t": "кућ"
+    },
+    {
+     "k": "e",
+     "t": "е"
+    },
+    {
+     "k": "p",
+     "t": "."
+    }
+   ]
+  },
+  {
+   "name": "ru-sr, Latin: the Serbian text in Latin, Russian stays Cyrillic",
+   "target": "ru",
+   "native": "sr",
+   "latin": true,
+   "accent": 0,
+   "keep": false,
+   "in": "Руско {сло́во} значи „реч“.",
+   "out": [
+    {
+     "k": "p",
+     "t": "Rusko "
+    },
+    {
+     "k": "t",
+     "t": "сло́во"
+    },
+    {
+     "k": "p",
+     "t": " znači „reč“."
+    }
+   ]
+  },
+  {
+   "name": "ru-sr, Cyrillic",
+   "target": "ru",
+   "native": "sr",
+   "latin": false,
+   "accent": 0,
+   "keep": false,
+   "in": "Руско {сло́во} значи „реч“.",
+   "out": [
+    {
+     "k": "p",
+     "t": "Руско "
+    },
+    {
+     "k": "t",
+     "t": "сло́во"
+    },
+    {
+     "k": "p",
+     "t": " значи „реч“."
+    }
+   ]
+  },
+  {
+   "name": "ru-sr: no stress marks on Russian",
+   "target": "ru",
+   "native": "sr",
+   "latin": false,
+   "accent": 2,
+   "keep": false,
+   "in": "{сло́во}, {молоко́}",
+   "out": [
+    {
+     "k": "t",
+     "t": "слово"
+    },
+    {
+     "k": "p",
+     "t": ", "
+    },
+    {
+     "k": "t",
+     "t": "молоко"
+    }
+   ]
+  },
+  {
+   "name": "ru-sr: ё is a letter, not a mark",
+   "target": "ru",
+   "native": "sr",
+   "latin": false,
+   "accent": 2,
+   "keep": false,
+   "in": "{ещё}, {сестёр}",
+   "out": [
+    {
+     "k": "t",
+     "t": "ещё"
+    },
+    {
+     "k": "p",
+     "t": ", "
+    },
+    {
+     "k": "t",
+     "t": "сестёр"
+    }
+   ]
+  },
+  {
+   "name": "ru-sr, Latin: bold and an ending",
+   "target": "ru",
+   "native": "sr",
+   "latin": true,
+   "accent": 2,
+   "keep": false,
+   "in": "**Пажња:** {кни́г|а}, {кни́г|у}",
+   "out": [
+    {
+     "k": "p",
+     "t": "Pažnja:",
+     "b": true
+    },
+    {
+     "k": "p",
+     "t": " "
+    },
+    {
+     "k": "t",
+     "t": "книг"
+    },
+    {
+     "k": "e",
+     "t": "а"
+    },
+    {
+     "k": "p",
+     "t": ", "
+    },
+    {
+     "k": "t",
+     "t": "книг"
+    },
+    {
+     "k": "e",
+     "t": "у"
+    }
+   ]
+  },
+  {
+   "name": "ru-en: English untouched, Russian with marks",
+   "target": "ru",
+   "native": "en",
+   "latin": true,
+   "accent": 0,
+   "keep": false,
+   "in": "The past: {чита́л|а}.",
+   "out": [
+    {
+     "k": "p",
+     "t": "The past: "
+    },
+    {
+     "k": "t",
+     "t": "чита́л"
+    },
+    {
+     "k": "e",
+     "t": "а"
+    },
+    {
+     "k": "p",
+     "t": "."
+    }
+   ]
+  },
+  {
+   "name": "ru-en: no marks",
+   "target": "ru",
+   "native": "en",
+   "latin": false,
+   "accent": 2,
+   "keep": false,
+   "in": "The past: {чита́л|а}.",
+   "out": [
+    {
+     "k": "p",
+     "t": "The past: "
+    },
+    {
+     "k": "t",
+     "t": "читал"
+    },
+    {
+     "k": "e",
+     "t": "а"
+    },
+    {
+     "k": "p",
+     "t": "."
+    }
+   ]
+  },
+  {
+   "name": "a text with no braces",
+   "target": "sr",
+   "native": "ru",
+   "latin": true,
+   "accent": 2,
+   "keep": false,
+   "in": "Просто текст.",
+   "out": [
+    {
+     "k": "p",
+     "t": "Просто текст."
+    }
+   ]
+  },
+  {
+   "name": "an empty text",
+   "target": "sr",
+   "native": "en",
+   "latin": true,
+   "accent": 0,
+   "keep": false,
+   "in": "",
+   "out": []
+  }
+ ],
+ "ex": [
+  {
+   "name": "sr-ru, Cyrillic",
+   "target": "sr",
+   "native": "ru",
+   "latin": false,
+   "accent": 0,
+   "keep": false,
+   "block": {
+    "type": "ex",
+    "sr": "Ово је [кућа].",
+    "ru": "Это дом."
+   },
+   "first": "Ово је [кућа].",
+   "second": "Это дом.",
+   "say": "Ово је кућа."
+  },
+  {
+   "name": "sr-ru, Latin: the translation stays",
+   "target": "sr",
+   "native": "ru",
+   "latin": true,
+   "accent": 0,
+   "keep": false,
+   "block": {
+    "type": "ex",
+    "sr": "Ово је [кућа].",
+    "ru": "Это дом."
+   },
+   "first": "Ovo je [kuća].",
+   "second": "Это дом.",
+   "say": "Ово је кућа."
+  },
+  {
+   "name": "sr-en, Latin",
+   "target": "sr",
+   "native": "en",
+   "latin": true,
+   "accent": 0,
+   "keep": false,
+   "block": {
+    "type": "ex",
+    "sr": "Видим [брата].",
+    "en": "I see my brother."
+   },
+   "first": "Vidim [brata].",
+   "second": "I see my brother.",
+   "say": "Видим брата."
+  },
+  {
+   "name": "sr-en: no marks",
+   "target": "sr",
+   "native": "en",
+   "latin": false,
+   "accent": 2,
+   "keep": false,
+   "block": {
+    "type": "ex",
+    "sr": "[Ку̏ћа] је ту.",
+    "en": "The house is here."
+   },
+   "first": "[Кућа] је ту.",
+   "second": "The house is here.",
+   "say": "Кућа је ту."
+  },
+  {
+   "name": "sr-ru: the stress topic keeps the marks",
+   "target": "sr",
+   "native": "ru",
+   "latin": false,
+   "accent": 2,
+   "keep": true,
+   "block": {
+    "type": "ex",
+    "sr": "[Ку̏ћа] је ту.",
+    "ru": "Дом здесь."
+   },
+   "first": "[Ку̏ћа] је ту.",
+   "second": "Дом здесь.",
+   "say": "Кућа је ту."
+  },
+  {
+   "name": "ru-sr, Latin: Russian first, Serbian second in Latin",
+   "target": "ru",
+   "native": "sr",
+   "latin": true,
+   "accent": 0,
+   "keep": false,
+   "block": {
+    "type": "ex",
+    "ru": "Я [чита́ю] кни́гу.",
+    "sr": "Ја читам књигу."
+   },
+   "first": "Я [чита́ю] кни́гу.",
+   "second": "Ja čitam knjigu.",
+   "say": "Я читаю книгу."
+  },
+  {
+   "name": "ru-sr: no marks",
+   "target": "ru",
+   "native": "sr",
+   "latin": false,
+   "accent": 2,
+   "keep": false,
+   "block": {
+    "type": "ex",
+    "ru": "Я [чита́ю] кни́гу.",
+    "sr": "Ја читам књигу."
+   },
+   "first": "Я [читаю] книгу.",
+   "second": "Ја читам књигу.",
+   "say": "Я читаю книгу."
+  },
+  {
+   "name": "ru-en",
+   "target": "ru",
+   "native": "en",
+   "latin": true,
+   "accent": 1,
+   "keep": false,
+   "block": {
+    "type": "ex",
+    "ru": "Я [чита́ю].",
+    "en": "I am reading."
+   },
+   "first": "Я [чита́ю].",
+   "second": "I am reading.",
+   "say": "Я читаю."
+  },
+  {
+   "name": "a field of another deck is not read",
+   "target": "sr",
+   "native": "en",
+   "latin": false,
+   "accent": 0,
+   "keep": false,
+   "block": {
+    "type": "ex",
+    "sr": "[Кућа].",
+    "ru": "Дом."
+   },
+   "first": "[Кућа].",
+   "second": "",
+   "say": "Кућа."
+  }
+ ],
+ "title": [
+  {
+   "name": "sr-ru",
+   "target": "sr",
+   "native": "ru",
+   "latin": true,
+   "accent": 0,
+   "keep": false,
+   "in": "Падежи",
+   "out": "Падежи"
+  },
+  {
+   "name": "sr-en, Latin",
+   "target": "sr",
+   "native": "en",
+   "latin": true,
+   "accent": 0,
+   "keep": false,
+   "in": "Nouns: the cases",
+   "out": "Nouns: the cases"
+  },
+  {
+   "name": "ru-sr, Latin: a Russian word in the title",
+   "target": "ru",
+   "native": "sr",
+   "latin": true,
+   "accent": 0,
+   "keep": false,
+   "in": "Глагол {бы́ть}",
+   "out": "Glagol бы́ть"
+  },
+  {
+   "name": "ru-sr, Cyrillic, no marks",
+   "target": "ru",
+   "native": "sr",
+   "latin": false,
+   "accent": 2,
+   "keep": false,
+   "in": "Глагол {бы́ть}",
+   "out": "Глагол быть"
+  },
+  {
+   "name": "bold marks are dropped",
+   "target": "sr",
+   "native": "ru",
+   "latin": false,
+   "accent": 0,
+   "keep": false,
+   "in": "**Важно**",
+   "out": "Важно"
+  }
+ ]
+}

@@ -1,0 +1,1197 @@
+{
+ "comment": [
+  "Which reference topics a word card links to, the same on every platform (Grammar.kt, repo.js, Repo.swift).",
+  "gender: the gram of a noun -> m, f, n, pl (plural only, whatever the gender) or empty.",
+  "topics: by language learned, every topic the apps may link to; build_grammar.py checks that a reference of that language has them.",
+  "cases: inline is the topic on the grammar line itself, links those under it, formsLinks those under the table of forms of a noun. table says whether the noun has a table of forms. The topics of the reference are topics[target], or present where given; with no topics at all every case gives null, [] and []."
+ ],
+ "topics": {
+  "sr": [
+   "stress",
+   "aspect",
+   "biti",
+   "perfect",
+   "noun-m",
+   "noun-n",
+   "noun-f-a",
+   "noun-f-cons",
+   "cases",
+   "prepositions",
+   "pronouns",
+   "clitics",
+   "adjectives",
+   "comparison",
+   "numbers",
+   "questions"
+  ],
+  "ru": [
+   "aspect",
+   "byt",
+   "past",
+   "motion",
+   "reflexive",
+   "noun-m-n",
+   "noun-f",
+   "cases",
+   "gen-plural",
+   "prepositions",
+   "pronouns",
+   "possessive",
+   "adjectives",
+   "comparison",
+   "numbers",
+   "negation",
+   "questions"
+  ]
+ },
+ "gender": [
+  [
+   "м. р.",
+   "m"
+  ],
+  [
+   "ж. р.",
+   "f"
+  ],
+  [
+   "ср. р.",
+   "n"
+  ],
+  [
+   "с. р.",
+   "n"
+  ],
+  [
+   "мн.",
+   "pl"
+  ],
+  [
+   "ж. р. мн.",
+   "pl"
+  ],
+  [
+   "ср. р. мн.",
+   "pl"
+  ],
+  [
+   "м. р. мн.",
+   "pl"
+  ],
+  [
+   "m.",
+   "m"
+  ],
+  [
+   "f.",
+   "f"
+  ],
+  [
+   "n.",
+   "n"
+  ],
+  [
+   "pl.",
+   "pl"
+  ],
+  [
+   "f. pl.",
+   "pl"
+  ],
+  [
+   "n. pl.",
+   "pl"
+  ],
+  [
+   "m. pl.",
+   "pl"
+  ],
+  [
+   "",
+   ""
+  ],
+  [
+   "нескл.",
+   ""
+  ],
+  [
+   "несв.",
+   ""
+  ],
+  [
+   "impf.",
+   ""
+  ],
+  [
+   "м.р.",
+   "m"
+  ],
+  [
+   "ж.р.",
+   "f"
+  ],
+  [
+   "м/ж",
+   "m"
+  ],
+  [
+   "ср.р. мн.",
+   "pl"
+  ],
+  [
+   "свр.",
+   ""
+  ],
+  [
+   "m",
+   "m"
+  ]
+ ],
+ "cases": [
+  {
+   "name": "sr-ru: a masculine noun",
+   "target": "sr",
+   "word": {
+    "key": "брат",
+    "cyr": "брат",
+    "pos": "noun",
+    "gram": "м. р."
+   },
+   "table": false,
+   "inline": null,
+   "links": [
+    "noun-m",
+    "prepositions"
+   ],
+   "formsLinks": [
+    "noun-m",
+    "cases",
+    "prepositions"
+   ]
+  },
+  {
+   "name": "sr-ru: a masculine noun with a table of forms links from the table only",
+   "target": "sr",
+   "word": {
+    "key": "град",
+    "cyr": "град",
+    "pos": "noun",
+    "gram": "м. р."
+   },
+   "table": true,
+   "inline": null,
+   "links": [],
+   "formsLinks": [
+    "noun-m",
+    "cases",
+    "prepositions"
+   ]
+  },
+  {
+   "name": "sr-ru: a feminine noun in -а",
+   "target": "sr",
+   "word": {
+    "key": "кућа",
+    "cyr": "кућа",
+    "pos": "noun",
+    "gram": "ж. р."
+   },
+   "table": false,
+   "inline": null,
+   "links": [
+    "noun-f-a",
+    "prepositions"
+   ],
+   "formsLinks": [
+    "noun-f-a",
+    "cases",
+    "prepositions"
+   ]
+  },
+  {
+   "name": "sr-ru: a feminine noun in a consonant",
+   "target": "sr",
+   "word": {
+    "key": "ствар",
+    "cyr": "ствар",
+    "pos": "noun",
+    "gram": "ж. р."
+   },
+   "table": false,
+   "inline": null,
+   "links": [
+    "noun-f-cons",
+    "prepositions"
+   ],
+   "formsLinks": [
+    "noun-f-cons",
+    "cases",
+    "prepositions"
+   ]
+  },
+  {
+   "name": "sr-ru: a neuter noun",
+   "target": "sr",
+   "word": {
+    "key": "село",
+    "cyr": "село",
+    "pos": "noun",
+    "gram": "ср. р."
+   },
+   "table": false,
+   "inline": null,
+   "links": [
+    "noun-n",
+    "prepositions"
+   ],
+   "formsLinks": [
+    "noun-n",
+    "cases",
+    "prepositions"
+   ]
+  },
+  {
+   "name": "sr-ru: a plural-only noun goes to the cases, not to the masculine",
+   "target": "sr",
+   "word": {
+    "key": "врата",
+    "cyr": "врата",
+    "pos": "noun",
+    "gram": "мн."
+   },
+   "table": false,
+   "inline": null,
+   "links": [
+    "cases",
+    "prepositions"
+   ],
+   "formsLinks": [
+    "cases",
+    "prepositions"
+   ]
+  },
+  {
+   "name": "sr-ru: a feminine plural-only noun goes to the cases",
+   "target": "sr",
+   "word": {
+    "key": "новине",
+    "cyr": "новине",
+    "pos": "noun",
+    "gram": "ж. р. мн."
+   },
+   "table": false,
+   "inline": null,
+   "links": [
+    "cases",
+    "prepositions"
+   ],
+   "formsLinks": [
+    "cases",
+    "prepositions"
+   ]
+  },
+  {
+   "name": "sr-en: a masculine noun",
+   "target": "sr",
+   "word": {
+    "key": "брат",
+    "cyr": "брат",
+    "pos": "noun",
+    "gram": "m."
+   },
+   "table": false,
+   "inline": null,
+   "links": [
+    "noun-m",
+    "prepositions"
+   ],
+   "formsLinks": [
+    "noun-m",
+    "cases",
+    "prepositions"
+   ]
+  },
+  {
+   "name": "sr-en: a masculine noun with a table of forms links from the table only",
+   "target": "sr",
+   "word": {
+    "key": "град",
+    "cyr": "град",
+    "pos": "noun",
+    "gram": "m."
+   },
+   "table": true,
+   "inline": null,
+   "links": [],
+   "formsLinks": [
+    "noun-m",
+    "cases",
+    "prepositions"
+   ]
+  },
+  {
+   "name": "sr-en: a feminine noun in -а",
+   "target": "sr",
+   "word": {
+    "key": "кућа",
+    "cyr": "кућа",
+    "pos": "noun",
+    "gram": "f."
+   },
+   "table": false,
+   "inline": null,
+   "links": [
+    "noun-f-a",
+    "prepositions"
+   ],
+   "formsLinks": [
+    "noun-f-a",
+    "cases",
+    "prepositions"
+   ]
+  },
+  {
+   "name": "sr-en: a feminine noun in a consonant",
+   "target": "sr",
+   "word": {
+    "key": "ствар",
+    "cyr": "ствар",
+    "pos": "noun",
+    "gram": "f."
+   },
+   "table": false,
+   "inline": null,
+   "links": [
+    "noun-f-cons",
+    "prepositions"
+   ],
+   "formsLinks": [
+    "noun-f-cons",
+    "cases",
+    "prepositions"
+   ]
+  },
+  {
+   "name": "sr-en: a neuter noun",
+   "target": "sr",
+   "word": {
+    "key": "село",
+    "cyr": "село",
+    "pos": "noun",
+    "gram": "n."
+   },
+   "table": false,
+   "inline": null,
+   "links": [
+    "noun-n",
+    "prepositions"
+   ],
+   "formsLinks": [
+    "noun-n",
+    "cases",
+    "prepositions"
+   ]
+  },
+  {
+   "name": "sr-en: a plural-only noun goes to the cases, not to the masculine",
+   "target": "sr",
+   "word": {
+    "key": "врата",
+    "cyr": "врата",
+    "pos": "noun",
+    "gram": "pl."
+   },
+   "table": false,
+   "inline": null,
+   "links": [
+    "cases",
+    "prepositions"
+   ],
+   "formsLinks": [
+    "cases",
+    "prepositions"
+   ]
+  },
+  {
+   "name": "sr-en: a feminine plural-only noun goes to the cases",
+   "target": "sr",
+   "word": {
+    "key": "новине",
+    "cyr": "новине",
+    "pos": "noun",
+    "gram": "f. pl."
+   },
+   "table": false,
+   "inline": null,
+   "links": [
+    "cases",
+    "prepositions"
+   ],
+   "formsLinks": [
+    "cases",
+    "prepositions"
+   ]
+  },
+  {
+   "name": "sr: a noun with no gender goes to the cases",
+   "target": "sr",
+   "word": {
+    "key": "нешто",
+    "cyr": "нешто",
+    "pos": "noun",
+    "gram": ""
+   },
+   "table": false,
+   "inline": null,
+   "links": [
+    "cases",
+    "prepositions"
+   ],
+   "formsLinks": [
+    "cases",
+    "prepositions"
+   ]
+  },
+  {
+   "name": "sr: a verb has its aspect on the grammar line",
+   "target": "sr",
+   "word": {
+    "key": "радити",
+    "cyr": "радити",
+    "pos": "verb",
+    "gram": "несв."
+   },
+   "table": false,
+   "inline": "aspect",
+   "links": [],
+   "formsLinks": [
+    "cases",
+    "prepositions"
+   ]
+  },
+  {
+   "name": "sr-en: a verb has its aspect on the grammar line",
+   "target": "sr",
+   "word": {
+    "key": "радити",
+    "cyr": "радити",
+    "pos": "verb",
+    "gram": "impf."
+   },
+   "table": false,
+   "inline": "aspect",
+   "links": [],
+   "formsLinks": [
+    "cases",
+    "prepositions"
+   ]
+  },
+  {
+   "name": "sr: biti links its own topic and the perfect, no aspect",
+   "target": "sr",
+   "word": {
+    "key": "бити",
+    "cyr": "бити",
+    "pos": "verb",
+    "gram": "несв."
+   },
+   "table": false,
+   "inline": null,
+   "links": [
+    "biti",
+    "perfect"
+   ],
+   "formsLinks": [
+    "cases",
+    "prepositions"
+   ]
+  },
+  {
+   "name": "sr: a preposition",
+   "target": "sr",
+   "word": {
+    "key": "у",
+    "cyr": "у",
+    "pos": "prep",
+    "gram": ""
+   },
+   "table": false,
+   "inline": null,
+   "links": [
+    "prepositions",
+    "cases"
+   ],
+   "formsLinks": [
+    "cases",
+    "prepositions"
+   ]
+  },
+  {
+   "name": "sr: a pronoun",
+   "target": "sr",
+   "word": {
+    "key": "ја",
+    "cyr": "ја",
+    "pos": "pron",
+    "gram": ""
+   },
+   "table": false,
+   "inline": null,
+   "links": [
+    "pronouns",
+    "clitics"
+   ],
+   "formsLinks": [
+    "cases",
+    "prepositions"
+   ]
+  },
+  {
+   "name": "sr: an adjective",
+   "target": "sr",
+   "word": {
+    "key": "нов",
+    "cyr": "нов",
+    "pos": "adj",
+    "gram": ""
+   },
+   "table": false,
+   "inline": null,
+   "links": [
+    "adjectives",
+    "comparison"
+   ],
+   "formsLinks": [
+    "cases",
+    "prepositions"
+   ]
+  },
+  {
+   "name": "sr: a numeral",
+   "target": "sr",
+   "word": {
+    "key": "два",
+    "cyr": "два",
+    "pos": "num",
+    "gram": ""
+   },
+   "table": false,
+   "inline": null,
+   "links": [
+    "numbers"
+   ],
+   "formsLinks": [
+    "cases",
+    "prepositions"
+   ]
+  },
+  {
+   "name": "sr: a particle",
+   "target": "sr",
+   "word": {
+    "key": "ли",
+    "cyr": "ли",
+    "pos": "part",
+    "gram": ""
+   },
+   "table": false,
+   "inline": null,
+   "links": [
+    "clitics",
+    "questions"
+   ],
+   "formsLinks": [
+    "cases",
+    "prepositions"
+   ]
+  },
+  {
+   "name": "sr: a conjunction",
+   "target": "sr",
+   "word": {
+    "key": "али",
+    "cyr": "али",
+    "pos": "conj",
+    "gram": ""
+   },
+   "table": false,
+   "inline": null,
+   "links": [
+    "clitics",
+    "questions"
+   ],
+   "formsLinks": [
+    "cases",
+    "prepositions"
+   ]
+  },
+  {
+   "name": "sr: an adverb links nothing",
+   "target": "sr",
+   "word": {
+    "key": "брзо",
+    "cyr": "брзо",
+    "pos": "adv",
+    "gram": ""
+   },
+   "table": false,
+   "inline": null,
+   "links": [],
+   "formsLinks": [
+    "cases",
+    "prepositions"
+   ]
+  },
+  {
+   "name": "sr: a phrase links nothing",
+   "target": "sr",
+   "word": {
+    "key": "хвала лепо",
+    "cyr": "хвала лепо",
+    "pos": "phrase",
+    "gram": ""
+   },
+   "table": false,
+   "inline": null,
+   "links": [],
+   "formsLinks": [
+    "cases",
+    "prepositions"
+   ]
+  },
+  {
+   "name": "sr: only the topics the reference has",
+   "target": "sr",
+   "word": {
+    "key": "брат",
+    "cyr": "брат",
+    "pos": "noun",
+    "gram": "м. р."
+   },
+   "table": false,
+   "inline": null,
+   "links": [
+    "prepositions"
+   ],
+   "formsLinks": [
+    "cases",
+    "prepositions"
+   ],
+   "present": [
+    "cases",
+    "prepositions",
+    "aspect"
+   ]
+  },
+  {
+   "name": "sr: no aspect topic, no inline link",
+   "target": "sr",
+   "word": {
+    "key": "радити",
+    "cyr": "радити",
+    "pos": "verb",
+    "gram": "несв."
+   },
+   "table": false,
+   "inline": null,
+   "links": [],
+   "formsLinks": [],
+   "present": [
+    "noun-m"
+   ]
+  },
+  {
+   "name": "ru-sr: a masculine noun",
+   "target": "ru",
+   "word": {
+    "key": "стол",
+    "cyr": "стол",
+    "pos": "noun",
+    "gram": "м. р."
+   },
+   "table": false,
+   "inline": null,
+   "links": [
+    "noun-m-n",
+    "gen-plural"
+   ],
+   "formsLinks": [
+    "noun-m-n",
+    "cases",
+    "prepositions"
+   ]
+  },
+  {
+   "name": "ru-sr: a neuter noun",
+   "target": "ru",
+   "word": {
+    "key": "окно",
+    "cyr": "окно",
+    "pos": "noun",
+    "gram": "с. р."
+   },
+   "table": false,
+   "inline": null,
+   "links": [
+    "noun-m-n",
+    "gen-plural"
+   ],
+   "formsLinks": [
+    "noun-m-n",
+    "cases",
+    "prepositions"
+   ]
+  },
+  {
+   "name": "ru-sr: a feminine noun",
+   "target": "ru",
+   "word": {
+    "key": "ночь",
+    "cyr": "ночь",
+    "pos": "noun",
+    "gram": "ж. р."
+   },
+   "table": false,
+   "inline": null,
+   "links": [
+    "noun-f",
+    "gen-plural"
+   ],
+   "formsLinks": [
+    "noun-f",
+    "cases",
+    "prepositions"
+   ]
+  },
+  {
+   "name": "ru-sr: a plural-only noun",
+   "target": "ru",
+   "word": {
+    "key": "деньги",
+    "cyr": "деньги",
+    "pos": "noun",
+    "gram": "мн."
+   },
+   "table": false,
+   "inline": null,
+   "links": [
+    "cases",
+    "gen-plural"
+   ],
+   "formsLinks": [
+    "cases",
+    "prepositions"
+   ]
+  },
+  {
+   "name": "ru-en: a masculine noun",
+   "target": "ru",
+   "word": {
+    "key": "стол",
+    "cyr": "стол",
+    "pos": "noun",
+    "gram": "m."
+   },
+   "table": false,
+   "inline": null,
+   "links": [
+    "noun-m-n",
+    "gen-plural"
+   ],
+   "formsLinks": [
+    "noun-m-n",
+    "cases",
+    "prepositions"
+   ]
+  },
+  {
+   "name": "ru-en: a neuter noun",
+   "target": "ru",
+   "word": {
+    "key": "окно",
+    "cyr": "окно",
+    "pos": "noun",
+    "gram": "n."
+   },
+   "table": false,
+   "inline": null,
+   "links": [
+    "noun-m-n",
+    "gen-plural"
+   ],
+   "formsLinks": [
+    "noun-m-n",
+    "cases",
+    "prepositions"
+   ]
+  },
+  {
+   "name": "ru-en: a feminine noun",
+   "target": "ru",
+   "word": {
+    "key": "ночь",
+    "cyr": "ночь",
+    "pos": "noun",
+    "gram": "f."
+   },
+   "table": false,
+   "inline": null,
+   "links": [
+    "noun-f",
+    "gen-plural"
+   ],
+   "formsLinks": [
+    "noun-f",
+    "cases",
+    "prepositions"
+   ]
+  },
+  {
+   "name": "ru-en: a plural-only noun",
+   "target": "ru",
+   "word": {
+    "key": "деньги",
+    "cyr": "деньги",
+    "pos": "noun",
+    "gram": "pl."
+   },
+   "table": false,
+   "inline": null,
+   "links": [
+    "cases",
+    "gen-plural"
+   ],
+   "formsLinks": [
+    "cases",
+    "prepositions"
+   ]
+  },
+  {
+   "name": "ru: a verb has its aspect on the grammar line",
+   "target": "ru",
+   "word": {
+    "key": "читать",
+    "cyr": "читать",
+    "pos": "verb",
+    "gram": "несвр."
+   },
+   "table": false,
+   "inline": "aspect",
+   "links": [],
+   "formsLinks": [
+    "cases",
+    "prepositions"
+   ]
+  },
+  {
+   "name": "ru: byt links its own topic and the past",
+   "target": "ru",
+   "word": {
+    "key": "быть",
+    "cyr": "быть",
+    "pos": "verb",
+    "gram": "несвр."
+   },
+   "table": false,
+   "inline": null,
+   "links": [
+    "byt",
+    "past"
+   ],
+   "formsLinks": [
+    "cases",
+    "prepositions"
+   ]
+  },
+  {
+   "name": "ru: a verb of motion",
+   "target": "ru",
+   "word": {
+    "key": "идти",
+    "cyr": "идти",
+    "pos": "verb",
+    "gram": "несвр."
+   },
+   "table": false,
+   "inline": "aspect",
+   "links": [
+    "motion"
+   ],
+   "formsLinks": [
+    "cases",
+    "prepositions"
+   ]
+  },
+  {
+   "name": "ru-en: a verb of motion",
+   "target": "ru",
+   "word": {
+    "key": "летать",
+    "cyr": "летать",
+    "pos": "verb",
+    "gram": "impf."
+   },
+   "table": false,
+   "inline": "aspect",
+   "links": [
+    "motion"
+   ],
+   "formsLinks": [
+    "cases",
+    "prepositions"
+   ]
+  },
+  {
+   "name": "ru: a reflexive verb in -ся",
+   "target": "ru",
+   "word": {
+    "key": "учиться",
+    "cyr": "учиться",
+    "pos": "verb",
+    "gram": "несвр."
+   },
+   "table": false,
+   "inline": "aspect",
+   "links": [
+    "reflexive"
+   ],
+   "formsLinks": [
+    "cases",
+    "prepositions"
+   ]
+  },
+  {
+   "name": "ru: a reflexive verb in -сь",
+   "target": "ru",
+   "word": {
+    "key": "улыбнуться",
+    "cyr": "улыбнуться",
+    "pos": "verb",
+    "gram": "свр."
+   },
+   "table": false,
+   "inline": "aspect",
+   "links": [
+    "reflexive"
+   ],
+   "formsLinks": [
+    "cases",
+    "prepositions"
+   ]
+  },
+  {
+   "name": "ru: a preposition",
+   "target": "ru",
+   "word": {
+    "key": "в",
+    "cyr": "в",
+    "pos": "prep",
+    "gram": ""
+   },
+   "table": false,
+   "inline": null,
+   "links": [
+    "prepositions",
+    "cases"
+   ],
+   "formsLinks": [
+    "cases",
+    "prepositions"
+   ]
+  },
+  {
+   "name": "ru: a pronoun",
+   "target": "ru",
+   "word": {
+    "key": "мой",
+    "cyr": "мой",
+    "pos": "pron",
+    "gram": ""
+   },
+   "table": false,
+   "inline": null,
+   "links": [
+    "pronouns",
+    "possessive"
+   ],
+   "formsLinks": [
+    "cases",
+    "prepositions"
+   ]
+  },
+  {
+   "name": "ru: an adjective",
+   "target": "ru",
+   "word": {
+    "key": "новый",
+    "cyr": "новый",
+    "pos": "adj",
+    "gram": ""
+   },
+   "table": false,
+   "inline": null,
+   "links": [
+    "adjectives",
+    "comparison"
+   ],
+   "formsLinks": [
+    "cases",
+    "prepositions"
+   ]
+  },
+  {
+   "name": "ru: a numeral",
+   "target": "ru",
+   "word": {
+    "key": "два",
+    "cyr": "два",
+    "pos": "num",
+    "gram": ""
+   },
+   "table": false,
+   "inline": null,
+   "links": [
+    "numbers"
+   ],
+   "formsLinks": [
+    "cases",
+    "prepositions"
+   ]
+  },
+  {
+   "name": "ru: the particle не",
+   "target": "ru",
+   "word": {
+    "key": "не",
+    "cyr": "не",
+    "pos": "part",
+    "gram": ""
+   },
+   "table": false,
+   "inline": null,
+   "links": [
+    "negation"
+   ],
+   "formsLinks": [
+    "cases",
+    "prepositions"
+   ]
+  },
+  {
+   "name": "ru: the particle ни",
+   "target": "ru",
+   "word": {
+    "key": "ни",
+    "cyr": "ни",
+    "pos": "part",
+    "gram": ""
+   },
+   "table": false,
+   "inline": null,
+   "links": [
+    "negation"
+   ],
+   "formsLinks": [
+    "cases",
+    "prepositions"
+   ]
+  },
+  {
+   "name": "ru: the particle ли",
+   "target": "ru",
+   "word": {
+    "key": "ли",
+    "cyr": "ли",
+    "pos": "part",
+    "gram": ""
+   },
+   "table": false,
+   "inline": null,
+   "links": [
+    "questions"
+   ],
+   "formsLinks": [
+    "cases",
+    "prepositions"
+   ]
+  },
+  {
+   "name": "ru: another particle links nothing",
+   "target": "ru",
+   "word": {
+    "key": "же",
+    "cyr": "же",
+    "pos": "part",
+    "gram": ""
+   },
+   "table": false,
+   "inline": null,
+   "links": [],
+   "formsLinks": [
+    "cases",
+    "prepositions"
+   ]
+  },
+  {
+   "name": "ru: a conjunction links nothing",
+   "target": "ru",
+   "word": {
+    "key": "и",
+    "cyr": "и",
+    "pos": "conj",
+    "gram": ""
+   },
+   "table": false,
+   "inline": null,
+   "links": [],
+   "formsLinks": [
+    "cases",
+    "prepositions"
+   ]
+  },
+  {
+   "name": "ru: an adverb links nothing",
+   "target": "ru",
+   "word": {
+    "key": "быстро",
+    "cyr": "быстро",
+    "pos": "adv",
+    "gram": ""
+   },
+   "table": false,
+   "inline": null,
+   "links": [],
+   "formsLinks": [
+    "cases",
+    "prepositions"
+   ]
+  },
+  {
+   "name": "en: a language with no rules links nothing",
+   "target": "en",
+   "word": {
+    "key": "house",
+    "cyr": "house",
+    "pos": "noun",
+    "gram": "n."
+   },
+   "table": false,
+   "inline": null,
+   "links": [],
+   "formsLinks": []
+  },
+  {
+   "name": "en: a verb of a language with no rules",
+   "target": "en",
+   "word": {
+    "key": "go",
+    "cyr": "go",
+    "pos": "verb",
+    "gram": ""
+   },
+   "table": false,
+   "inline": null,
+   "links": [],
+   "formsLinks": []
+  }
+ ]
+}
