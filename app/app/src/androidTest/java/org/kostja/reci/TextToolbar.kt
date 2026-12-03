@@ -60,6 +60,20 @@ class TextToolbar(private val activity: ActivityScenario<out Activity>) {
 
     fun items(): Set<String> = nodes().map { it.text.toString() }.toSet()
 
+    // Waits for the window of the app to take the input focus. Until then a real touch goes to
+    // the window under it, and the platform hides a text toolbar: a window just opened or
+    // relaunched may not have the focus yet, and a system dialog over it keeps it away.
+    fun awaitFocus() {
+        val end = SystemClock.uptimeMillis() + 10_000
+        while (true) {
+            var focused = false
+            activity.onActivity { focused = it.hasWindowFocus() }
+            if (focused) return
+            assertTrue("the window of the app has no focus", SystemClock.uptimeMillis() < end)
+            SystemClock.sleep(50)
+        }
+    }
+
     // Waits for [item] to show in the toolbar, or to leave it.
     fun await(shown: Boolean, why: String, item: String = selectAll) {
         val end = SystemClock.uptimeMillis() + 10_000

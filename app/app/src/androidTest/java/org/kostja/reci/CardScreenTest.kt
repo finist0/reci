@@ -507,6 +507,7 @@ class CardScreenTest {
     private fun meaning(w: Word = Repo.current()!!) = compose.onNodeWithText(Prefs.native(w.meanings.first()))
 
     private fun selectWithToolbar(node: SemanticsNodeInteraction) {
+        toolbar.awaitFocus()
         node.performTouchInput { longClick() }
         toolbar.await(true, "no toolbar after a long press")
         assertTrue("no «${toolbar.copy}» in the toolbar", toolbar.copy in toolbar.items())
@@ -630,6 +631,7 @@ class CardScreenTest {
                 // The text that starts with the word: the word alone, or its whole row before the
                 // fix. Any word of it starts a selection for Select all.
                 val word = find(w)!!
+                rowToolbar.awaitFocus()
                 val text = SemanticsMatcher("starts with $word") { n -> n.config.getOrNull(SemanticsProperties.Text)?.any { it.text.startsWith(word) } == true }
                 compose.onAllNodes(text, useUnmergedTree = true)[0].performScrollTo()
                     .performTouchInput { longClick(center) }

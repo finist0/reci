@@ -42,6 +42,7 @@ class CardToolbarTest {
     fun close() = activity.close()
 
     private fun selectMeaning() {
+        toolbar.awaitFocus()
         val meaning = toolbar.bounds(Prefs.native(Repo.current()!!.meanings.first()))
         val x = meaning.left + 20
         toolbar.input("swipe $x ${meaning.centerY()} $x ${meaning.centerY()} 1000")
