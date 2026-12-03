@@ -64,6 +64,18 @@ final class BackupTests: XCTestCase {
         XCTAssertEqual(again.store.progress, r.store.progress)
     }
 
+    func testABrokenScheduleFieldCountsAsZero() throws {
+        let file = try Data(contentsOf: Fixtures.root.appendingPathComponent("tests/progress-schedule-broken.json"))
+        let obj = try JSONSerialization.jsonObject(with: file) as! [String: Any]
+        let r = repo()
+        XCTAssertEqual(try Backup.import(file, into: r), (obj["progress"] as! [String: Any]).count)
+        for (key, w) in obj["expected"] as! [String: [String: Int]] {
+            let p = r.store.progress[key]
+            XCTAssertEqual([p?.ivl, p?.ease, p?.lapses], [w["ivl"], w["ease"], w["lapses"]], key)
+            XCTAssertEqual(p?.due, ((obj["progress"] as! [String: Any])[key] as! [String: Any])["due"] as? Int, key)
+        }
+    }
+
     func testRefusesAnotherKindOfFile() throws {
         let r = repo()
         try Backup.import(sample, into: r)

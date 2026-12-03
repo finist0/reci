@@ -92,6 +92,20 @@ class BackupTest {
     }
 
     @Test
+    fun aBrokenScheduleFieldCountsAsZero() {
+        val broken = JSONObject(File("../../tests/progress-schedule-broken.json").readText())
+        assertEquals(broken.getJSONObject("progress").length(), Backup.import(broken.toString()))
+        val all = Repo.allProgress()
+        val want = broken.getJSONObject("expected")
+        for (key in want.keys()) {
+            val p = all.getValue(key)
+            val w = want.getJSONObject(key)
+            assertEquals(key, listOf(w.getInt("ivl"), w.getInt("ease"), w.getInt("lapses")), listOf(p.ivl, p.ease, p.lapses))
+            assertEquals(key, broken.getJSONObject("progress").getJSONObject(key).getLong("due"), p.due)
+        }
+    }
+
+    @Test
     fun refusesAnotherKindOfFile() {
         Backup.import(sample)
         assertThrows(Exception::class.java) { Backup.import("{\"hello\": 1}") }

@@ -59,3 +59,13 @@ test("the schedule of each word survives a progress file, the storage and a relo
     const out = JSON.parse(JSON.stringify(S.exportData()));
     assert.deepEqual(out.progress, scheduled.progress);
 });
+
+test("a broken schedule field of a progress file counts as 0, the rest of the file loads", () => {
+    const broken = JSON.parse(readFileSync(resolve(WEB, "../tests/progress-schedule-broken.json"), "utf-8"));
+    assert.equal(S.importData(structuredClone(broken)), Object.keys(broken.progress).length);
+    for (const [key, want] of Object.entries(broken.expected)) {
+        const p = S.getProgress(key);
+        for (const [k, v] of Object.entries(want)) assert.equal(p[k] ?? 0, v, `${k} of ${key}`);
+        assert.equal(p.due, broken.progress[key].due, `due of ${key}`);
+    }
+});
