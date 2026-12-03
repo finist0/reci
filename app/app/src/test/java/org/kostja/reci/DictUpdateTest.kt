@@ -42,6 +42,8 @@ class DictUpdateTest {
     private val getThreads = CopyOnWriteArrayList<Thread>()
     private var clock = Calendar.getInstance().apply { set(2026, 10, 2, 9, 0, 0) }.timeInMillis
     private lateinit var base: String
+    private val realGet = DictUpdate.get
+    private val realNow = DictUpdate.now
 
     private fun waitIo() {
         val done = CountDownLatch(1)
@@ -49,8 +51,12 @@ class DictUpdateTest {
         assertTrue("dictionary did not load", done.await(60, TimeUnit.SECONDS))
     }
 
+    // A look of an earlier test, or of another test class, ends before this test starts.
+    private fun settle() = DictUpdate.settle { shadowOf(Looper.getMainLooper()).idle() }
+
     @Before
     fun fresh() {
+        settle()
         app.getSharedPreferences("dict", Context.MODE_PRIVATE).edit().clear().commit()
         File(app.filesDir, "dict/patch.json").delete()
         DictUpdate.get = { url ->
@@ -67,6 +73,9 @@ class DictUpdateTest {
 
     @After
     fun backToBuiltIn() {
+        settle()
+        DictUpdate.get = realGet
+        DictUpdate.now = realNow
         Repo.swap(Repo.builtIn())
         Grammar.swap(Grammar.parseAll(null))
     }
@@ -85,15 +94,17 @@ class DictUpdateTest {
         return data
     }
 
+    // Runs a look to its end, however slow the machine.
     private fun check(): Boolean {
         var result: Boolean? = null
         DictUpdate.check { result = it }
-        for (i in 0 until 500) {
+        val end = System.nanoTime() + 60_000_000_000L
+        while (result == null) {
+            assertTrue("no answer from the look in a minute: skipped, or hung", System.nanoTime() < end)
             shadowOf(Looper.getMainLooper()).idle()
-            if (result != null) return result!!
             Thread.sleep(10)
         }
-        return false
+        return result!!
     }
 
     // A check that decided not to look at all comes back without a callback.
@@ -325,9 +336,9 @@ class DictUpdateTest {
         Repo.step(1)
         assertNotNull("no card while the network hangs", Repo.current())
         release.countDown()
-        for (i in 0 until 500) {
+        val end = System.nanoTime() + 60_000_000_000L
+        while (first().meanings != listOf("медленно") && System.nanoTime() < end) {
             shadowOf(Looper.getMainLooper()).idle()
-            if (first().meanings == listOf("медленно")) break
             Thread.sleep(10)
         }
         assertEquals(listOf("медленно"), first().meanings)
