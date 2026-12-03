@@ -53,3 +53,21 @@ test("a refused write of the settings is reported too, and the page is told at o
     S.setPref("cardCount", 7);
     assert.equal(S.unsaved(), false);
 });
+
+test("a deck of the same language keeps the unsaved progress; another language drops it", () => {
+    S.setStores(id => (id === "sr-en" ? "sr-ru" : id));
+    S.useDeck("sr-ru");
+    full.add("reci.progress");
+    S.putProgress("кућа", { ...S.emptyProgress, seen: 3 });
+    S.exportData();
+    assert.equal(S.unsaved(), true);
+
+    S.useDeck("sr-en");
+    assert.equal(S.getProgress("кућа")?.seen, 3);
+    assert.equal(S.unsaved(), true);
+
+    S.useDeck("ru-sr");
+    assert.equal(S.getProgress("кућа"), undefined);
+    assert.equal(S.unsaved(), false, "the progress left is no longer this session's to save");
+    full.clear();
+});

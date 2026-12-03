@@ -40,3 +40,41 @@ test("a refused write shows a warning that saves the progress to a file; it goes
     assert.ok(await page.eval("Object.values(JSON.parse(localStorage.getItem('reci.progress'))).some(p => p.phase === 2)"));
     assert.deepEqual(page.errors, []);
 });
+
+const deck = page => page.eval("import('./js/decks.js').then(D => D.current().id)");
+const chooseTarget = (page, value) => page.eval(`(() => { const s = document.querySelector('[data-menu="target"]');
+    s.value = ${JSON.stringify(value)}; s.dispatchEvent(new Event("change", { bubbles: true })) })()`);
+
+test("leaving the language learned while the progress is unsaved offers to save it first", async t => {
+    const page = await launch();
+    t.after(() => page.close());
+    await page.open(server.url);
+    await page.eval(`(() => {
+        Storage.prototype.setItem = () => { throw new DOMException("quota", "QuotaExceededError"); };
+        window.saved = null;
+        URL.createObjectURL = f => { window.saved = f.name; return "blob:x"; };
+        HTMLAnchorElement.prototype.click = function () {};
+    })()`);
+    await page.tap(".mark", "Знаю");
+    await page.tap('[data-act="settings"]');
+    const first = await deck(page);
+
+    // The other deck of Serbian shares the progress: no question.
+    await page.eval(`(() => { const s = document.querySelector('[data-menu="native"]');
+        s.value = [...s.options].map(o => o.value).find(v => v !== s.value); s.dispatchEvent(new Event("change", { bubbles: true })) })()`);
+    await page.waitFor(`import('./js/decks.js').then(D => D.current().id !== "${first}")`);
+    assert.equal(await page.eval("!!document.querySelector('[data-act=\"switchsave\"]')"), false);
+
+    await chooseTarget(page, "ru");
+    await page.waitFor("document.querySelector('[data-act=\"switchsave\"]')");
+    await page.tap('[data-act="cancel"]');
+    assert.equal((await deck(page)).split("-")[0], "sr");
+    assert.equal(await page.eval("window.saved"), null);
+
+    await chooseTarget(page, "ru");
+    await page.waitFor("document.querySelector('[data-act=\"switchsave\"]')");
+    await page.tap('[data-act="switchsave"]');
+    await page.waitFor("import('./js/decks.js').then(D => D.current().target === 'ru')");
+    assert.match(await page.eval("window.saved ?? ''"), /^reci-progress-.*\.json$/);
+    assert.deepEqual(page.errors, []);
+});
