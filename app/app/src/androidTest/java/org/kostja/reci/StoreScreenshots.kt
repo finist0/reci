@@ -20,6 +20,7 @@ import androidx.test.runner.lifecycle.Stage
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.kostja.reci.data.Grammar
 import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
 import org.kostja.reci.data.t
@@ -104,10 +105,11 @@ class StoreScreenshots {
 
         compose.onNodeWithContentDescription(t("Грамматика")).performClick()
         compose.waitForIdle()
-        // Only Serbian with Russian translations has grammar topics; the other decks show
-        // the list of comparisons.
-        if (deck == "sr-ru") {
-            click("Падежи: обзор")
+        // A deck with a reference shows its overview of the cases, the others the comparisons.
+        val cases = Grammar.topic("cases")
+        if (cases != null) {
+            compose.onNodeWithText(Grammar.shownTitle(cases)).performSemanticsAction(SemanticsActions.OnClick)
+            compose.waitForIdle()
             shot("5-grammar")
             compose.onNodeWithContentDescription(t("Назад")).performClick()
         } else {
