@@ -263,7 +263,7 @@ struct TopicLink: View {
     let id: String
     var body: some View {
         if let topic = model.repo.topic(id) {
-            LinkChip(title: "§ " + topic.title) { router.go(.topic(id)) }
+            LinkChip(title: "§ " + model.prefs.refTitle(topic.title)) { router.go(.topic(id)) }
         }
     }
 }

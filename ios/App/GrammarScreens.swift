@@ -1,35 +1,24 @@
 import ReciCore
 import SwiftUI
 
-// {сербский текст} is shown in the chosen script and in the word color, the part after "|" inside
-// braces is an ending and gets the accent color; **x** is bold.
-func grammarText(_ s: String, prefs: Prefs, palette p: Palette) -> AttributedString {
+// A text of the reference as Grammar.segments splits it: the language learned ({...}) in the
+// word color, an ending after "|" in the accent color, the deck's own language plain; **x** is
+// bold. keep shows the stress marks whatever the setting (the topic on them).
+func grammarText(_ s: String, prefs: Prefs, palette p: Palette, keep: Bool = false) -> AttributedString {
     var out = AttributedString()
-    var bold = false
-    var i = s.startIndex
-    func piece(_ text: String, _ color: Color? = nil, serif: Bool = false) -> AttributedString {
-        var a = AttributedString(text)
-        if let color { a.foregroundColor = color }
-        if serif { a.font = .serif(16, bold ? .bold : .semibold) } else if bold { a.font = .ui(16, .bold) }
-        return a
-    }
-    while i < s.endIndex {
-        if s[i...].hasPrefix("**") {
-            bold.toggle()
-            i = s.index(i, offsetBy: 2)
-        } else if s[i] == "{" {
-            let start = s.index(after: i)
-            let end = s[start...].firstIndex(of: "}") ?? s.endIndex
-            let parts = s[start..<end].split(separator: "|", maxSplits: 1, omittingEmptySubsequences: false).map(String.init)
-            out += piece(prefs.primary(parts[0]), p.word, serif: true)
-            if parts.count > 1 && !parts[1].isEmpty { out += piece(prefs.primary(parts[1]), p.accent, serif: true) }
-            i = end < s.endIndex ? s.index(after: end) : end
-        } else {
-            var j = i
-            while j < s.endIndex && s[j] != "{" && !s[j...].hasPrefix("**") { j = s.index(after: j) }
-            out += piece(String(s[i..<j]))
-            i = j
+    for seg in prefs.refSegments(s, keep: keep) {
+        var a = AttributedString(seg.text)
+        switch seg.kind {
+        case .p:
+            if seg.bold { a.font = .ui(16, .bold) }
+        case .t:
+            a.foregroundColor = p.word
+            a.font = .serif(16, seg.bold ? .bold : .semibold)
+        case .e:
+            a.foregroundColor = p.accent
+            a.font = .serif(16, seg.bold ? .bold : .semibold)
         }
+        out += a
     }
     return out
 }
@@ -41,8 +30,8 @@ struct GrammarScreen: View {
     @State private var q = ""
     @FocusState private var focused: Bool
 
-    // A deck without a reference has the comparisons and the notes only.
-    private var withGrammar: Bool { !model.deck.grammar.isEmpty }
+    // A deck without a reference has the comparisons and the notes only; a patch may bring one.
+    private var withGrammar: Bool { model.repo.hasReference }
     private var tab: Int {
         // A tab chosen in another deck may have no place in this one (no phrases in the Russian decks).
         guard let chosen, chosen == 0 ? withGrammar : chosen < 3 || model.repo.words.contains(where: { $0.pos == "phrase" }) else {
@@ -79,8 +68,8 @@ struct GrammarScreen: View {
                 LazyVStack(alignment: .leading, spacing: 8) {
                     if tab == 0 {
                         ForEach(groups(), id: \.0) { group, topics in
-                            GroupTitle(text: group)
-                            ForEach(topics) { topic in tile(topic.title) { router.go(.topic(topic.id)) } }
+                            GroupTitle(text: model.prefs.refTitle(group))
+                            ForEach(topics) { topic in tile(model.prefs.refTitle(topic.title)) { router.go(.topic(topic.id)) } }
                         }
                     } else {
                         ForEach(articles()) { w in
@@ -161,16 +150,18 @@ struct TopicScreen: View {
     var body: some View {
         let p = model.palette
         let topics = model.repo.topics
-        VStack(spacing: 0) {
-            if let topic = model.repo.topic(id) {
-                Header(title: topic.title)
+        // A topic the reference of the deck lacks, as after a switch to another deck, opens the
+        // index rather than an empty screen.
+        if let topic = model.repo.topic(id) {
+            VStack(spacing: 0) {
+                Header(title: model.prefs.refTitle(topic.title))
                 ScrollView {
                     VStack(alignment: .leading, spacing: 12) {
                         ForEach(Array(topic.blocks.enumerated()), id: \.offset) { _, b in block(b) }
                         if let i = topics.firstIndex(where: { $0.id == id }), i + 1 < topics.count {
                             let next = topics[i + 1]
                             Button { router.go(.topic(next.id)) } label: {
-                                Text(t("Дальше: %s ›", next.title)).font(.ui(16, .semibold)).foregroundStyle(p.accent)
+                                Text(t("Дальше: %s ›", model.prefs.refTitle(next.title))).font(.ui(16, .semibold)).foregroundStyle(p.accent)
                                     .multilineTextAlignment(.leading)
                             }
                             .padding(.top, 12)
@@ -179,18 +170,21 @@ struct TopicScreen: View {
                     .padding(.horizontal, 20).padding(.bottom, 24)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
-            } else {
-                Header(title: "")
-                Spacer()
             }
+            .background(p.bg.ignoresSafeArea())
+        } else {
+            GrammarScreen()
         }
-        .background(p.bg.ignoresSafeArea())
     }
 
     @ViewBuilder
     private func block(_ b: GrammarBlock) -> some View {
         let p = model.palette
-        let text = { (s: String) in Text(grammarText(s, prefs: model.prefs, palette: p)).foregroundStyle(p.text) }
+        let keep = Grammar.keeps(id)
+        let text = { (s: String) in Text(grammarText(s, prefs: model.prefs, palette: p, keep: keep)).foregroundStyle(p.text) }
+        // The language learned first, highlighted and read out in its own voice; the deck's own
+        // language under it.
+        let ex = b.type == "ex" ? model.prefs.refEx(b, keep: keep) : (first: "", second: "")
         switch b.type {
         case "p":
             text(b.text ?? "").font(.ui(16))
@@ -204,10 +198,10 @@ struct TopicScreen: View {
                 }
             }
         case "ex":
-            Button { model.speech.speak(plain(b.sr ?? "")) } label: {
+            Button { model.speech.speak(model.prefs.refSay(b)) } label: {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(highlighted(model.prefs.primary(b.sr ?? ""), p.accent)).font(.serif(17)).foregroundStyle(p.text)
-                    Text(b.ru ?? "").font(.ui(14)).foregroundStyle(p.secondary)
+                    Text(highlighted(ex.first, p.accent)).font(.serif(17)).foregroundStyle(p.text)
+                    Text(ex.second).font(.ui(14)).foregroundStyle(p.secondary)
                 }
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
