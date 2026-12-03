@@ -27,7 +27,6 @@ import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ActivityScenario
@@ -76,7 +75,10 @@ class SearchClearTest {
     private val field get() = compose.onNode(hasSetTextAction())
     private val clear get() = compose.onNodeWithContentDescription("Очистить")
     private fun noClear() = compose.onAllNodesWithContentDescription("Очистить").assertCountEquals(0)
-    private val empty = SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString(""))
+    // The text alone: a keyboard may take the word at the cursor back for composing, and the
+    // field then underlines it, a style the node's text carries.
+    private fun text(s: String) = SemanticsMatcher("the text is '$s'") { it.config.getOrNull(SemanticsProperties.EditableText)?.text == s }
+    private val empty = text("")
 
     // The rows the list on screen has composed, each as the text TalkBack reads for it.
     private fun rows(): List<String> = compose.onNode(hasScrollToIndexAction()).onChildren().fetchSemanticsNodes()
@@ -120,7 +122,7 @@ class SearchClearTest {
         compose.onNodeWithContentDescription("Скрыть буквы").assertIsDisplayed()
         compose.onNodeWithTag("letter:ћ").performClick()
         compose.waitForIdle()
-        field.assertIsFocused().assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString("ћ")))
+        field.assertIsFocused().assert(text("ћ"))
         clear.assertIsDisplayed()
     }
 
