@@ -37,6 +37,12 @@ class ProgressDb(ctx: Context, name: String = "progress.db") : SQLiteOpenHelper(
         }
     }
 
+    // The database of a later version, after that app was replaced by this one (adb install -d):
+    // this version reads and writes its columns by name, and the columns added later have
+    // defaults, so it works on as it is. That holds while later versions only add columns, whose
+    // default means "unknown" (rows written here get it), and add each only when it is missing.
+    override fun onDowngrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {}
+
     fun loadAll(): Map<String, Progress> {
         val out = HashMap<String, Progress>()
         readableDatabase.rawQuery("SELECT key, state, fav, seen, last, due, step, phase, streak, show_at, ivl, ease, lapses FROM progress", null).use { c ->
