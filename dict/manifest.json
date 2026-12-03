@@ -5,43 +5,43 @@
    "release": "v2.6",
    "deck": "sr-ru",
    "file": "patch-744ee4e47db12a1ec5ce5e0c3a13269b.json",
-   "sha256": "481881968561bb73d87521cbd7ca74fb3f0133e0dfd7faf5f9fd5c210ea44838",
-   "size": 226674
+   "sha256": "4a58b8119391f99ec63313bad33aba6faeef27b6ca503ab7c57a5bbd0c2a505f",
+   "size": 231964
   },
   "20021aa10b21bd008f47ecd8137e5ee7": {
    "release": "v2.4",
    "deck": "sr-ru",
    "file": "patch-20021aa10b21bd008f47ecd8137e5ee7.json",
-   "sha256": "dbfd2640c74ff02249240c19651bd44f2060a5c290f47a4be22f362be2f427d7",
-   "size": 355818
+   "sha256": "7c4d2e094f5748f6b3681e0739a0e6e371c27e7feb99ef0cfda10397f498d708",
+   "size": 361070
   },
   "0ce8db31bcb7cefc8522fc3ae62d3a79": {
    "release": "v2.1",
    "deck": "sr-ru",
    "file": "patch-0ce8db31bcb7cefc8522fc3ae62d3a79.json",
-   "sha256": "a8d078ac443b68781948f458ce9715b51e9faeafba35532dd38c31dc1e9a34bf",
-   "size": 1677808
+   "sha256": "7a7c9bd0257b0c1ba61144048ac282913d0d56d8ce7e0c03f5fe83bc10f08dfc",
+   "size": 1680783
   },
   "fa1e77a8019d8198b47ad8b162884ee0": {
    "release": "v2.0",
    "deck": "sr-ru",
    "file": "patch-fa1e77a8019d8198b47ad8b162884ee0.json",
-   "sha256": "abdb2a15ad4f0c083fe8cd6c315f0d059129b44925059201f5c46dd64d39a9d0",
-   "size": 1684832
+   "sha256": "0fc1af910ccc730da6b7344857bd573af381f02652dc959b4444f3008c4977ab",
+   "size": 1687803
   },
   "8b1d981ed242235f80677348e7f75738": {
    "release": "v1.5",
    "deck": "sr-ru",
    "file": "patch-8b1d981ed242235f80677348e7f75738.json",
-   "sha256": "ee87ca41a7a2addeb25808e379770abc72cd1fb58d53a925bfe07e6d2644c9ae",
-   "size": 11730622
+   "sha256": "104fc191a5349fc5af73c7f70522e5977cf750cba65ebb493c3ab2a1ff575d52",
+   "size": 11730134
   },
   "819db8c5e4e189d7751babac6067f100": {
    "release": "v1.1",
    "deck": "sr-ru",
    "file": "patch-819db8c5e4e189d7751babac6067f100.json",
-   "sha256": "c7c91bfd950d46e4e716f51bf25324b14c426bb36a00c82343cc7814541b1ffc",
-   "size": 11190338
+   "sha256": "6e635a6670c6a7361fd9665cc7d46b6892256d89a158186293dfb2c9c7a00cd8",
+   "size": 11190395
   }
  }
 }
