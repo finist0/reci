@@ -10,6 +10,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.kostja.reci.data.Deck
 import org.kostja.reci.data.Decks
+import org.kostja.reci.data.Forms
 import org.kostja.reci.data.Grammar
 import org.kostja.reci.data.I18n
 import org.kostja.reci.data.Prefs
@@ -409,11 +410,15 @@ class DeckTest {
     @Test
     fun aDeckWithoutGrammarLinksToNoTopicAndHidesTheRussianGender() = withEnglish {
         val kuca = Repo.word("кућа")!!
-        assertTrue(Grammar.linksFor(kuca).isNotEmpty())
+        assertEquals(listOf("noun-f-a", "cases", "prepositions"), Grammar.formsLinksFor(kuca))
+        assertEquals("a noun with a table links the topics from it", emptyList<String>(), Grammar.linksFor(kuca))
+        assertEquals(listOf("noun-m", "prepositions"), Grammar.linksFor(Repo.word("сафари")!!))
         switchTo("sr-en")
         Grammar.preload()
         assertTrue(Grammar.topics.isEmpty())
-        assertTrue(Grammar.linksFor(Repo.word("кућа")!!).isEmpty())
+        assertTrue(Forms.of(Repo.word("кућа")!!) != null)
+        assertTrue(Grammar.formsLinksFor(Repo.word("кућа")!!).isEmpty())
+        assertTrue(Grammar.linksFor(Repo.word("сафари")!!).isEmpty())
     }
 
     @Test

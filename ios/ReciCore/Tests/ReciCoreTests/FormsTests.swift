@@ -19,6 +19,11 @@ final class FormsTests: XCTestCase {
                    forms: o["forms"] as? String ?? "", anim: o["anim"] as? Bool ?? false, data: Self.data)
     }
 
+    // The words of a number in a row of the table as one phrase: без нове куће.
+    private func phrase(_ x: Forms.Phrase?) -> String {
+        x.map { [$0.before, $0.adj, $0.noun].filter { !$0.isEmpty }.joined(separator: " ") } ?? "-"
+    }
+
     // A row as in the fixture; "-" stands for a case the noun has no form in.
     private func line(_ r: Forms.Row?) -> String? {
         r.map { r in Forms.cases.map { r[$0]!.isEmpty ? "-" : r[$0]!.joined(separator: "/") }.joined(separator: " ") }
@@ -72,6 +77,32 @@ final class FormsTests: XCTestCase {
         for c in Self.fixture["nouns"] as! [[String: Any]] {
             let card = c["card"] as! [String: Any]
             XCTAssertEqual(shown(forms(card)), flat(c["expect"] as? [String: Any]), "\(card["cyr"]!) \(card["forms"]!)")
+        }
+    }
+
+    func testANounWithATableLinksItsTopicsFromThereAndOneWithoutFromItsCard() throws {
+        let url = Fixtures.root.appendingPathComponent("app/app/src/main/assets/grammar.json")
+        let topics = try JSONDecoder().decode([GrammarTopic].self, from: Data(contentsOf: url))
+        let repo = Repo(store: Fixtures.tempStore(), words: Fixtures.words, topics: topics)
+        repo.forms = Self.data
+        let word = { (key: String) in try XCTUnwrap(Fixtures.words.first { $0.key == key }) }
+        XCTAssertNotNil(repo.formsOf(try word("кућа")))
+        XCTAssertEqual(repo.linksFor(try word("кућа")), [])
+        XCTAssertEqual(repo.formsLinksFor(try word("кућа")), ["noun-f-a", "cases", "prepositions"])
+        XCTAssertNil(repo.formsOf(try word("сафари")))
+        XCTAssertEqual(repo.linksFor(try word("сафари")), ["noun-m", "prepositions"])
+        let english = Repo(store: Fixtures.tempStore(), words: Fixtures.words)
+        english.forms = Self.data
+        XCTAssertEqual(english.formsLinksFor(try word("кућа")), [], "no reference, no links")
+    }
+
+    func testTheTableOfACardShowsEachCaseWithItsQuestionAndTheWordsBeforeIt() {
+        for c in Self.fixture["tables"] as! [[Any]] {
+            let card = c[0] as! [String: Any]
+            let got = Forms.table(forms(card)!, Self.data).map { r in
+                [r.caseName, r.question.isEmpty ? "-" : r.question, phrase(r.sg), phrase(r.pl)].joined(separator: " | ")
+            }
+            XCTAssertEqual(got, c[1] as! [String], card["cyr"] as! String)
         }
     }
 

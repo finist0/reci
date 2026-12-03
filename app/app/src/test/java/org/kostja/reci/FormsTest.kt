@@ -32,6 +32,9 @@ class FormsTest {
     private fun forms(o: JSONObject) =
         Forms.noun(o.optString("pos", "noun"), o.getString("cyr"), o.optString("gram"), o.optString("forms"), o.optBoolean("anim"), data)
 
+    // The words of a number in a row of the table as one phrase: без нове куће.
+    private fun phrase(x: Forms.Phrase?) = x?.let { listOf(it.before, it.adj, it.noun).filter(String::isNotEmpty).joinToString(" ") } ?: "-"
+
     // A row as in the fixture; "-" stands for a case the noun has no form in.
     private fun line(r: FormRow?) = r?.let { Forms.CASES.joinToString(" ") { c -> r.getValue(c).joinToString("/").ifEmpty { "-" } } }
 
@@ -82,6 +85,17 @@ class FormsTest {
             val c = cases.getJSONObject(i)
             val card = c.getJSONObject("card")
             assertEquals("${card.getString("cyr")} ${card.getString("forms")}", json(c.get("expect")), shown(forms(card)))
+        }
+    }
+
+    @Test
+    fun theTableOfACardShowsEachCaseWithItsQuestionAndTheWordsBeforeIt() {
+        val cases = fixture.getJSONArray("tables")
+        for (i in 0 until cases.length()) {
+            val card = cases.getJSONArray(i).getJSONObject(0)
+            val want = cases.getJSONArray(i).getJSONArray(1).let { a -> (0 until a.length()).map { a.getString(it) } }
+            val got = Forms.table(forms(card)!!, data).map { r -> listOf(r.case, r.question.ifEmpty { "-" }, phrase(r.sg), phrase(r.pl)).joinToString(" | ") }
+            assertEquals(card.getString("cyr"), want, got)
         }
     }
 

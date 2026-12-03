@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
 globalThis.document = { addEventListener() {}, visibilityState: "visible" };
 
-const { nounForms, hints, CASES } = await import("../js/forms.js");
+const { nounForms, nounTable, hints, CASES } = await import("../js/forms.js");
 const { deckLine } = await import("./forms-deck.mjs");
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -39,6 +39,17 @@ test("the forms field gives its stems in both decks' labels", () => {
 test("each card of the fixture gets its paradigm", () => {
     for (const { card, expect } of fixture.nouns) {
         assert.deepEqual(shown(nounForms({ pos: "noun", ...card }, data)), expect, `${card.cyr} ${card.forms}`);
+    }
+});
+
+// The words of a number in a row of the table as one phrase: без нове куће.
+const phrase = x => (x ? [x.before, x.adj, x.noun].filter(Boolean).join(" ") : "-");
+
+test("the table of a card shows each case with its question and the words before it", () => {
+    for (const [card, rows] of fixture.tables) {
+        const got = nounTable(nounForms({ pos: "noun", ...card }, data), data)
+            .map(r => [r.case, r.question || "-", phrase(r.sg), phrase(r.pl)].join(" | "));
+        assert.deepEqual(got, rows, card.cyr);
     }
 });
 

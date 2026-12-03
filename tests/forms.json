@@ -1,5 +1,5 @@
 {
- "comment": "The forms of Serbian nouns on all three apps (web/js/forms.js, data/Forms.kt, ReciCore Forms.swift) with the data of assets/forms.json. hints: a forms field of a card in the labels of the Russian and of the English deck and the stems it gives the rules. nouns: a card (word, gender, forms, whether it names a living being) and its paradigm: the seven cases nom gen dat acc voc ins loc in each number, variants joined by /, - for a form the noun lacks; нов in agreement; 1, 2-4 and 5 of it; null for a card without a table. Each irregular word and each cell of assets/forms.json has a card, and each rule a card that only it makes right.",
+ "comment": "The forms of Serbian nouns on all three apps (web/js/forms.js, data/Forms.kt, ReciCore Forms.swift) with the data of assets/forms.json. hints: a forms field of a card in the labels of the Russian and of the English deck and the stems it gives the rules. nouns: a card (word, gender, forms, whether it names a living being) and its paradigm: the seven cases nom gen dat acc voc ins loc in each number, variants joined by /, - for a form the noun lacks; нов in agreement; 1, 2-4 and 5 of it; null for a card without a table. Each irregular word and each cell of assets/forms.json has a card, and each rule a card that only it makes right. tables: the rows of the table a card shows, a case with its question and the phrase in each number.",
  "hints": [
   ["{ген}. посла; {мн}. послови", {"gen": ["посла"], "pl": ["послови"]}],
   ["gen. посла; pl. послови", {"gen": ["посла"], "pl": ["послови"]}],
@@ -3359,5 +3359,58 @@
    "plAdj": "нова нових новим нова - новим новим",
    "count": "сазвежђе сазвежђа сазвежђа"
   }}
+ ],
+ "tables": [
+  [{"cyr": "кућа", "gram": "ж. р.", "forms": "", "anim": false}, [
+   "nom | ко? шта? | нова кућа | нове куће",
+   "gen | кога? чега? | без нове куће | без нових кућа",
+   "dat | коме? чему? | према новој кући | према новим кућама",
+   "acc | кога? шта? | видим нову кућу | видим нове куће",
+   "ins | чиме? | новом кућом | новим кућама",
+   "loc | о коме? о чему? | у новој кући | у новим кућама"
+  ]],
+  [{"cyr": "брат", "gram": "м. р.", "forms": "{мн}. браћа", "anim": true}, [
+   "nom | ко? шта? | нови брат | нова браћа",
+   "gen | кога? чега? | без новог брата | без нове браће",
+   "dat | коме? чему? | према новом брату | према новој браћи",
+   "acc | кога? шта? | видим новог брата | видим нову браћу",
+   "voc | - | нови брате | нова браћо",
+   "ins | с ким? | са новим братом | са новом браћом",
+   "loc | о коме? о чему? | о новом брату | о новој браћи"
+  ]],
+  [{"cyr": "судија", "gram": "м. р.", "forms": "{вин}. судију; {мн}. судије", "anim": true}, [
+   "nom | ко? шта? | нови судија | нове судије",
+   "gen | кога? чега? | без новог судије | без нових судија",
+   "dat | коме? чему? | према новом судији | према новим судијама",
+   "acc | кога? шта? | видим новог судију | видим нове судије",
+   "voc | - | нови судијо | нове судије",
+   "ins | с ким? | са новим судијом | са новим судијама",
+   "loc | о коме? о чему? | о новом судији | о новим судијама"
+  ]],
+  [{"cyr": "душа", "gram": "ж. р.", "forms": "", "anim": false}, [
+   "nom | ко? шта? | нова душа | нове душе",
+   "gen | кога? чега? | без нове душе | без нових душа",
+   "dat | коме? чему? | према новој души | према новим душама",
+   "acc | кога? шта? | видим нову душу | видим нове душе",
+   "voc | - | нова душо | нове душе",
+   "ins | чиме? | новом душом | новим душама",
+   "loc | о коме? о чему? | у новој души | у новим душама"
+  ]],
+  [{"cyr": "новине", "gram": "мн.", "forms": "{ж}. {р}. {мн}.; {ген}. новина", "anim": false}, [
+   "nom | ко? шта? | - | нове новине",
+   "gen | кога? чега? | - | без нових новина",
+   "dat | коме? чему? | - | према новим новинама",
+   "acc | кога? шта? | - | видим нове новине",
+   "ins | чиме? | - | новим новинама",
+   "loc | о коме? о чему? | - | у новим новинама"
+  ]],
+  [{"cyr": "млеко", "gram": "ср. р.", "forms": "", "anim": false}, [
+   "nom | ко? шта? | ново млеко | -",
+   "gen | кога? чега? | без новог млека | -",
+   "dat | коме? чему? | према новом млеку | -",
+   "acc | кога? шта? | видим ново млеко | -",
+   "ins | чиме? | новим млеком | -",
+   "loc | о коме? о чему? | у новом млеку | -"
+  ]]
  ]
 }

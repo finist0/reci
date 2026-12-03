@@ -375,10 +375,14 @@ test("search offers the Serbian letters only for the Serbian decks", async () =>
 
 test("a deck without a reference links to no topic", async () => {
     await withEnglish(async () => {
-        assert.ok(R.linksFor(R.word("кућа")).length > 0);
+        assert.deepEqual(R.formsLinksFor(R.word("кућа")), ["noun-f-a", "cases", "prepositions"]);
+        assert.deepEqual(R.linksFor(R.word("кућа")), [], "a noun with a table links the topics from it");
+        assert.deepEqual(R.linksFor(R.word("сафари")), ["noun-m", "prepositions"]);
         await R.switchDeck("sr-en");
         assert.deepEqual(R.topics, []);
-        assert.deepEqual(R.linksFor(R.word("кућа")), []);
+        assert.ok(R.formsOf(R.word("кућа")));
+        assert.deepEqual(R.formsLinksFor(R.word("кућа")), []);
+        assert.deepEqual(R.linksFor(R.word("сафари")), []);
         assert.equal(R.inlineLinkFor(R.word("погинути")), null);
     });
 });
