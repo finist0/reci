@@ -1,0 +1,271 @@
+package org.kostja.reci
+
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextInputSelection
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.unit.height
+import androidx.compose.ui.unit.width
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.kostja.reci.data.Decks
+import org.kostja.reci.data.Prefs
+import org.kostja.reci.data.Repo
+import org.kostja.reci.ui.MainActivity
+import org.kostja.reci.ui.searchMatch
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+
+// The letters of the search a phone keyboard lacks: they slide in from the right and away again,
+// the results making room below them, and the search opens as it was left. The counterpart of
+// web/tests/ui/search-keys.test.mjs; ./gradlew connectedDebugAndroidTest
+// -Pandroid.testInstrumentationRunnerArguments.class=org.kostja.reci.SearchKeysTest
+@RunWith(AndroidJUnit4::class)
+class SearchKeysTest {
+    @get:Rule
+    val compose = createEmptyComposeRule()
+
+    private lateinit var activity: ActivityScenario<MainActivity>
+
+    private fun launch() {
+        activity = ActivityScenario.launch(MainActivity::class.java)
+        compose.waitUntil(10_000) { Repo.current() != null }
+    }
+
+    @Before
+    fun freshStart() {
+        FakeServer.install(closeNotice = true)
+        freshPrefs()
+        waitIo()
+        Repo.resetAll()
+        waitIo()
+        Repo.resetPosition()
+        launch()
+    }
+
+    @After
+    fun close() = activity.close()
+
+    private fun openSearch() {
+        compose.onNodeWithContentDescription("Поиск").performClick()
+        compose.waitForIdle()
+    }
+
+    private val field get() = compose.onNode(hasSetTextAction())
+    private val hide get() = compose.onNodeWithContentDescription("Скрыть буквы")
+    private val show get() = compose.onNodeWithContentDescription("Показать буквы")
+    private fun bounds(text: String) = compose.onNodeWithText(text).getUnclippedBoundsInRoot()
+    private fun toggle() = compose.onNode(hasContentDescription("Скрыть буквы") or hasContentDescription("Показать буквы"))
+        .getUnclippedBoundsInRoot()
+
+    // TalkBack hears whether the letters are out.
+    private fun state(value: String) = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, value)
+
+    @Test
+    fun aFreshInstallOpensOnWordsWithTheLettersOut() {
+        openSearch()
+        hide.assertIsDisplayed().assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+            .assert(state("Развёрнуто"))
+        // A 48dp target around the 36dp circle.
+        val target = toggle()
+        assertEquals(48f, target.width.value, 0.5f)
+        assertEquals(48f, target.height.value, 0.5f)
+        compose.onAllNodesWithContentDescription("Показать буквы").assertCountEquals(0)
+        for (letter in listOf("ђ", "ј", "љ", "њ", "ћ", "џ", "č", "ć", "đ", "š", "ž")) {
+            compose.onAllNodesWithTag("letter:$letter").assertCountEquals(1)
+        }
+        compose.onNodeWithText(Decks.wordHint).assertIsDisplayed()
+
+        // The chips stay put as the icon goes with the translations and comes back.
+        val chips = { listOf(bounds(Decks.wordChip), bounds("Перевод")) }
+        val start = chips()
+        compose.onNodeWithText("Перевод").performClick()
+        compose.waitForIdle()
+        compose.onAllNodesWithContentDescription("Скрыть буквы").assertCountEquals(0)
+        assertEquals(start, chips())
+        compose.onNodeWithText(Decks.wordChip).performClick()
+        compose.waitForIdle()
+        hide.assertIsDisplayed()
+        assertEquals(start, chips())
+    }
+
+    @Test
+    fun theLettersSlideAwayAndBackTheResultsMakingRoomBelowThem() {
+        openSearch()
+        field.performTextInput("ку")
+        compose.waitForIdle()
+        val first = Prefs.primary(Repo.words.first { searchMatch(it, "ку", false) }.cyr)
+        val fixed = { listOf(bounds(Decks.wordChip), bounds("Перевод"), toggle()) }
+        val start = fixed()
+        val keys = compose.onNodeWithTag("searchKeys").getUnclippedBoundsInRoot()
+        val out = bounds(first)
+        assertTrue("the first result is below the letters", out.top >= keys.bottom)
+
+        compose.mainClock.autoAdvance = false
+        hide.performClick()
+        compose.mainClock.advanceTimeBy(100)
+        val half = bounds(first)
+        assertTrue("the results glide: ${half.top}", half.top < out.top && half.top > out.top - keys.height)
+        assertEquals("halfway the chips and the icon stay", start, fixed())
+        compose.mainClock.advanceTimeBy(1000)
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+
+        // Hidden, nothing of them is left to focus or to tap.
+        compose.onAllNodesWithTag("searchKeys").assertCountEquals(0)
+        compose.onAllNodesWithTag("letter:ћ").assertCountEquals(0)
+        assertEquals(start, fixed())
+        assertEquals((out.top - keys.height).value, bounds(first).top.value, 0.5f)
+        show.assertIsDisplayed().assert(state("Свёрнуто"))
+        field.assertIsFocused().assert(hasText("ку"))
+        assertEquals(false, Prefs.searchKeys)
+
+        show.performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("letter:ћ").assertIsDisplayed()
+        assertEquals(start, fixed())
+        assertEquals(out, bounds(first))
+        hide.assertIsDisplayed()
+        field.assertIsFocused()
+        assertEquals(true, Prefs.searchKeys)
+    }
+
+    @Test
+    fun theFirstResultOpensWithTheLettersOutAndWithThemHidden() {
+        for (out in listOf(true, false)) {
+            openSearch()
+            if (!out) hide.performClick()
+            field.performTextInput("кућа")
+            compose.waitForIdle()
+            val row = compose.onAllNodesWithText("кућа")[1].assertIsDisplayed()
+            val area = compose.onNode(hasScrollToIndexAction()).getUnclippedBoundsInRoot()
+            val r = row.getUnclippedBoundsInRoot()
+            assertTrue("the first result is whole: $r in $area", r.top >= area.top && r.bottom <= area.bottom)
+            row.performClick()
+            compose.waitForIdle()
+            compose.onAllNodes(hasSetTextAction()).assertCountEquals(0)
+            // Back to the search, then to the cards.
+            repeat(2) {
+                compose.onAllNodesWithContentDescription("Назад")[0].performClick()
+                compose.waitForIdle()
+            }
+        }
+    }
+
+    @Test
+    fun aLetterStillGoesInAtTheCursorAfterTheLettersCameBack() {
+        openSearch()
+        field.performTextInput("куа")
+        hide.performClick()
+        show.performClick()
+        field.performTextInputSelection(TextRange(2))
+        compose.onNodeWithTag("letter:ћ").performClick()
+        field.assert(hasText("кућа")).assertIsFocused()
+    }
+
+    @Test
+    fun theSearchIsAsLeftAfterARestart() {
+        openSearch()
+        hide.performClick()
+        compose.onNodeWithText("Перевод").performClick()
+        compose.waitForIdle()
+        compose.onAllNodesWithTag("letter:ћ").assertCountEquals(0)
+        compose.onAllNodesWithContentDescription("Показать буквы").assertCountEquals(0)
+
+        activity.close()
+        launch()
+        openSearch()
+        // Translations are looked for: the hint says so and there are no letters.
+        compose.onNodeWithText(Decks.meaningHint).assertIsDisplayed()
+        compose.onAllNodesWithTag("letter:ћ").assertCountEquals(0)
+        field.performTextInput("кошка")
+        compose.onNodeWithText(Prefs.primary("мачка")).assertIsDisplayed()
+
+        // Translations in between leave the letters as they were.
+        compose.onNodeWithText(Decks.wordChip).performClick()
+        compose.waitForIdle()
+        show.assertIsDisplayed()
+        compose.onAllNodesWithTag("letter:ћ").assertCountEquals(0)
+        show.performClick()
+
+        activity.close()
+        launch()
+        openSearch()
+        compose.onNodeWithText(Decks.wordHint).assertIsDisplayed()
+        compose.onNodeWithTag("letter:ћ").assertIsDisplayed()
+        hide.assertIsDisplayed()
+    }
+
+    // The prefs written from elsewhere, as an imported progress file does: the open search
+    // redraws with them.
+    @Test
+    fun theOpenSearchRedrawsWithTheChangedPrefs() {
+        openSearch()
+        compose.onNodeWithTag("letter:ћ").assertIsDisplayed()
+        compose.runOnUiThread { Prefs.searchKeys = false }
+        compose.waitForIdle()
+        compose.onAllNodesWithTag("letter:ћ").assertCountEquals(0)
+        show.assertIsDisplayed()
+        compose.runOnUiThread { Prefs.searchByMeaning = true }
+        compose.waitForIdle()
+        compose.onNodeWithText(Decks.meaningHint).assertIsDisplayed()
+        compose.onAllNodesWithContentDescription("Показать буквы").assertCountEquals(0)
+        compose.runOnUiThread {
+            Prefs.searchByMeaning = false
+            Prefs.searchKeys = true
+        }
+        compose.waitForIdle()
+        compose.onNodeWithText(Decks.wordHint).assertIsDisplayed()
+        compose.onNodeWithTag("letter:ћ").assertIsDisplayed()
+        hide.assertIsDisplayed()
+    }
+
+    @Test
+    fun aDeckLearningRussianHasNoLettersToPullOutOneLearningSerbianHas() {
+        // The same checks find the icon and the letters on the Serbian deck first.
+        val icons = { compose.onAllNodes(hasContentDescription("Скрыть буквы") or hasContentDescription("Показать буквы")) }
+        openSearch()
+        compose.onNode(hasSetTextAction()).assertIsDisplayed()
+        compose.onNodeWithText("Перевод").assertIsDisplayed()
+        icons().assertCountEquals(1)
+        compose.onAllNodesWithTag("searchKeys").assertCountEquals(1)
+        compose.onAllNodesWithContentDescription("Назад")[0].performClick()
+        compose.waitForIdle()
+
+        val switched = CountDownLatch(1)
+        Repo.switchDeck("ru-sr") { switched.countDown() }
+        assertTrue("deck did not switch", switched.await(60, TimeUnit.SECONDS))
+        compose.waitForIdle()
+        openSearch()
+        compose.onNode(hasSetTextAction()).assertIsDisplayed()
+        compose.onNodeWithText("Перевод").assertIsDisplayed()
+        icons().assertCountEquals(0)
+        compose.onAllNodesWithTag("searchKeys").assertCountEquals(0)
+    }
+}

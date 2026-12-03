@@ -18,6 +18,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.getBoundsInRoot
@@ -26,6 +27,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.assert
@@ -108,10 +110,12 @@ class CardLayoutTest {
         compose.waitUntil(10_000) { Repo.current() != null }
     }
 
-    private fun showSearch(width: Int, height: Int) {
+    private fun showSearch(width: Int, height: Int, scale: Float = 1f) {
         compose.setContent {
-            ReciTheme {
-                Box(Modifier.size(width.dp, height.dp)) { SearchScreen(open = {}, back = {}) }
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, scale)) {
+                ReciTheme {
+                    Box(Modifier.size(width.dp, height.dp)) { SearchScreen(open = {}, back = {}) }
+                }
             }
         }
     }
@@ -131,6 +135,32 @@ class CardLayoutTest {
         assertTrue("the last letter ends within 320dp: the row fits or is squeezed", last.getUnclippedBoundsInRoot().right > 320.dp)
         last.performScrollTo().assertIsDisplayed().performClick()
         compose.onNode(hasSetTextAction()).assert(hasText("џ"))
+    }
+
+    @Test
+    fun theLetterIconKeepsToTheEdgeOfASmallScreen() {
+        showSearch(320, 568)
+        val icon = bounds("Скрыть буквы")
+        assertTrue("the icon ends at ${icon.right}", icon.right <= 320.dp && icon.right > 290.dp)
+        assertTrue("the icon covers a chip", icon.left >= compose.onNodeWithText("Перевод").getBoundsInRoot().right)
+        compose.onNodeWithContentDescription("Скрыть буквы").performClick()
+        compose.onNodeWithContentDescription("Показать буквы").performClick()
+        compose.onNodeWithTag("letter:џ").performScrollTo().assertIsDisplayed().performClick()
+        compose.onNode(hasSetTextAction()).assert(hasText("џ"))
+    }
+
+    @Test
+    fun withALargeFontTheChipsScrollAndTheLetterIconKeepsItsSize() {
+        showSearch(320, 568, scale = 1.3f)
+        val icon = bounds("Скрыть буквы")
+        assertEquals(48f, (icon.right - icon.left).value, 0.5f)
+        assertTrue("the icon ends at ${icon.right}", icon.right <= 320.dp)
+        compose.onNodeWithContentDescription("Скрыть буквы").performClick()
+        compose.onNodeWithContentDescription("Показать буквы").performClick()
+        compose.onNodeWithTag("letter:ћ").assertIsDisplayed()
+        compose.onNodeWithText("Перевод").performScrollTo().performClick()
+        compose.onNode(hasSetTextAction()).assertIsDisplayed()
+        compose.onAllNodesWithTag("letter:ћ").assertCountEquals(0)
     }
 
     @Test
