@@ -1,0 +1,258 @@
+// The letters of the search a phone keyboard lacks: they slide in from the right and away again,
+// the results making room below them, and the search opens as it was left. The counterpart of SearchKeysTest.kt.
+// Usage: node --test web/tests/ui/search-keys.test.mjs
+
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import { serve, launch } from "./chrome.mjs";
+
+let server;
+before(async () => (server = await serve()));
+after(() => server.close());
+
+async function app(t, options) {
+    const page = await launch(options);
+    t.after(() => page.close());
+    await page.open(server.url);
+    return page;
+}
+
+async function openSearch(page) {
+    await page.tap('[data-act="search"]');
+    await page.waitFor("document.activeElement?.dataset?.input === 'search'");
+}
+
+const toggle = page => page.eval(`(() => { const b = document.querySelector('[data-act="keys"]');
+    return b && { label: b.getAttribute("aria-label"), expanded: b.getAttribute("aria-expanded") }; })()`);
+
+// The letters at rest: out at full height, or gone to the right with no height left.
+const shown = `(k => getComputedStyle(k).visibility === 'visible' && k.getBoundingClientRect().left === 0
+    && k.parentElement.getBoundingClientRect().height === k.scrollHeight)(document.querySelector('[data-keys]'))`;
+const hidden = `(k => getComputedStyle(k).visibility === 'hidden'
+    && k.parentElement.getBoundingClientRect().height === 0)(document.querySelector('[data-keys]'))`;
+
+// The chips and the icon never move; the first result moves down by the height of the letters.
+const layout = `(() => {
+    const box = el => { const r = el.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; };
+    return { fixed: [...document.querySelectorAll('.tabs .chip, .keys-toggle')].map(box),
+        row: document.querySelector('.row').getBoundingClientRect().top,
+        keys: document.querySelector('[data-keys-wrap]').getBoundingClientRect().height };
+})()`;
+
+// The first result whole on the screen, and the one a tap on its middle finds.
+const firstResultFree = `(() => {
+    const row = document.querySelector('.row'), r = row.getBoundingClientRect();
+    const keys = document.querySelector('[data-keys-wrap]')?.getBoundingClientRect().bottom ?? 0;
+    const list = document.querySelector('[data-results]').getBoundingClientRect();
+    return r.top >= keys && r.top >= list.top && r.bottom <= list.bottom
+        && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('.row') === row;
+})()`;
+
+const field = page => page.eval(`(f => ({ value: f.value, at: f.selectionStart, focused: document.activeElement === f }))(document.querySelector('[data-input=search]'))`);
+
+test("the letters slide away to the right and back, the results making room below them", async t => {
+    const page = await app(t);
+    await openSearch(page);
+    await page.type("ку");
+    await page.waitFor(shown);
+    assert.deepEqual(await toggle(page), { label: "Скрыть буквы", expanded: "true" });
+    const out = await page.eval(layout);
+    assert.ok(out.keys > 80, `the letters take ${out.keys}px`);
+    assert.ok(await page.eval(firstResultFree), "the first result is clear of the letters");
+    await page.eval("document.querySelector('[data-input=search]').setSelectionRange(1, 1)");
+    // A press on the icon keeps the focus where it is, so a phone keeps its keyboard up.
+    assert.ok(await page.eval(`(() => {
+        const ev = new PointerEvent("pointerdown", { bubbles: true, cancelable: true });
+        document.querySelector('[data-act="keys"]').dispatchEvent(ev);
+        return ev.defaultPrevented;
+    })()`));
+
+    // Halfway the results are on their way up; the chips and the icon have not moved. The
+    // transitions are stopped at 100ms of their 200ms, then let finish.
+    const half = await page.eval(`(() => {
+        document.querySelector('[data-act="keys"]').click();
+        const moves = document.getAnimations();
+        if (!moves.length) return null;
+        for (const a of moves) { a.pause(); a.currentTime = 100; }
+        const at = ${layout};
+        for (const a of moves) a.finish();
+        return at;
+    })()`);
+    assert.ok(half, "the letters move");
+    assert.deepEqual(half.fixed, out.fixed);
+    assert.ok(half.row < out.row && half.row > out.row - out.keys, `the results glide: ${half.row}`);
+    await page.waitFor(hidden);
+    const away = await page.eval(layout);
+    assert.deepEqual(away.fixed, out.fixed);
+    assert.equal(away.row, out.row - out.keys, "the results move up by the height of the letters");
+    assert.ok(await page.eval(firstResultFree));
+    assert.deepEqual(await toggle(page), { label: "Показать буквы", expanded: "false" });
+    assert.deepEqual(await field(page), { value: "ку", at: 1, focused: true });
+    assert.ok(await page.eval("document.documentElement.scrollWidth <= innerWidth"), "the hidden letters do not widen the page");
+    // Hidden, no letter takes the focus or a tap.
+    assert.equal(await page.eval(`[...document.querySelectorAll('.letter')].filter(b => { b.focus(); return document.activeElement === b; }).length`), 0);
+    await page.eval("document.querySelector('[data-input=search]').focus()");
+
+    await page.tap('[data-act="keys"]');
+    await page.waitFor(shown);
+    assert.deepEqual(await page.eval(layout), out);
+    assert.deepEqual(await toggle(page), { label: "Скрыть буквы", expanded: "true" });
+    await page.eval("document.querySelector('[data-input=search]').setSelectionRange(1, 1)");
+    await page.tap('[data-act="letter"][data-arg="ћ"]');
+    assert.deepEqual(await field(page), { value: "кћу", at: 2, focused: true });
+    assert.deepEqual(page.errors, []);
+});
+
+test("the first result opens with the letters out and with them hidden", async t => {
+    const page = await app(t);
+    await openSearch(page);
+    await page.type("кућа");
+    await page.waitFor(shown);
+    assert.ok(await page.eval(firstResultFree));
+    await page.tap(".row");
+    await page.waitFor("document.querySelector('.detail')");
+    await page.tap('[data-act="back"]');
+    await page.waitFor("document.querySelector('[data-act=\"keys\"]')");
+    await page.tap('[data-act="keys"]');
+    await page.waitFor(hidden);
+    assert.ok(await page.eval(firstResultFree));
+    await page.tap(".row");
+    await page.waitFor("document.querySelector('.detail')");
+});
+
+test("a fresh install opens the search on words, the letters out", async t => {
+    const page = await app(t);
+    await openSearch(page);
+    await page.waitFor(shown);
+    assert.deepEqual(await page.eval("[...document.querySelectorAll('.tabs .chip.on')].map(c => c.textContent.trim())"), ["Сербское слово"]);
+    assert.equal(await page.eval("document.querySelectorAll('[data-keys] .letter').length"), 11);
+});
+
+test("the search opens as it was left, after a reload too", async t => {
+    const page = await app(t);
+    await openSearch(page);
+    await page.tap('[data-act="keys"]');
+    await page.waitFor(hidden);
+    await page.tap('[data-act="back"]');
+    await openSearch(page);
+    assert.ok(await page.eval(hidden), "hidden on the way back");
+    assert.equal((await toggle(page)).label, "Показать буквы");
+    await page.reload();
+    await openSearch(page);
+    assert.ok(await page.eval(hidden), "hidden after a reload");
+
+    await page.tap('[data-act="bymeaning"]', "Перевод");
+    assert.equal(await toggle(page), null, "no letters while translations are looked for");
+    assert.equal(await page.eval("document.querySelectorAll('.letter').length"), 0);
+    await page.reload();
+    await openSearch(page);
+    assert.deepEqual(await page.eval("[...document.querySelectorAll('.tabs .chip.on')].map(c => c.textContent.trim())"), ["Перевод"]);
+    assert.equal(await page.eval("document.querySelector('[data-input=search]').placeholder"), "слово по-русски");
+    await page.type("кошка");
+    assert.ok((await page.eval("[...document.querySelectorAll('.row-word')].map(e => e.textContent)")).includes("мачка"));
+
+    // Translations in between leave the letters as they were.
+    await page.tap('[data-act="bymeaning"]', "Сербское слово");
+    assert.ok(await page.eval(hidden));
+    await page.tap('[data-act="keys"]');
+    await page.waitFor(shown);
+    await page.reload();
+    await openSearch(page);
+    assert.ok(await page.eval(shown), "out again after a reload");
+    const saved = JSON.parse(await page.eval("localStorage.getItem('reci.prefs')"));
+    assert.equal(saved.searchKeys, true);
+    assert.equal(saved.searchByMeaning, false);
+});
+
+// The icon: a 44px target whose 36px circle ends 14px from the edge, beside the chips, and the
+// one a tap on its middle finds.
+const icon = page => page.eval(`(() => {
+    const b = document.querySelector('[data-act="keys"]'), r = b.getBoundingClientRect(), s = getComputedStyle(b);
+    const chips = document.querySelector('.search-tabs .tabs').getBoundingClientRect();
+    return { right: r.right, width: r.width, height: r.height, ring: [s.paddingLeft, s.backgroundClip],
+        clear: r.left >= chips.right,
+        hit: document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('[data-act="keys"]') === b };
+})()`);
+
+async function iconWhole(page, width) {
+    assert.deepEqual(await icon(page), { right: width - 10, width: 44, height: 44, ring: ["4px", "content-box"], clear: true, hit: true });
+}
+
+test("on a narrow phone the icon stays at the edge and the rows still scroll", async t => {
+    const page = await app(t);
+    await page.send("Emulation.setDeviceMetricsOverride", { width: 320, height: 640, deviceScaleFactor: 2, mobile: true });
+    await openSearch(page);
+    await page.waitFor(shown);
+    await iconWhole(page, 320);
+    await page.tap('[data-act="keys"]');
+    await page.waitFor(hidden);
+    assert.ok(await page.eval("document.documentElement.scrollWidth <= innerWidth"));
+    await page.tap('[data-act="keys"]');
+    await page.waitFor(shown);
+    const row = "document.querySelector('.letters')";
+    assert.ok(await page.eval(`${row}.scrollWidth > ${row}.clientWidth`), "the Cyrillic row is wider than the phone");
+    await page.tap('[data-act="letter"][data-arg="џ"]');
+    assert.ok(await page.eval(`${row}.scrollLeft > 0`), "the row scrolled to its last letter");
+    assert.equal(await page.eval("document.querySelector('[data-input=search]').value"), "џ");
+});
+
+// A larger text setting leaves fewer CSS pixels: 246 is a 320px phone with the text at 130%.
+for (const width of [280, 246]) {
+    test(`at ${width}px the chips scroll and the icon stays whole`, async t => {
+        const page = await app(t);
+        await page.send("Emulation.setDeviceMetricsOverride", { width, height: 600, deviceScaleFactor: 2, mobile: true });
+        await openSearch(page);
+        await page.waitFor(shown);
+        await iconWhole(page, width);
+        assert.ok(await page.eval("document.documentElement.scrollWidth <= innerWidth"), "the page does not scroll sideways");
+        // The chips do not fit: the last one is reached by scrolling them, and back.
+        const chips = "document.querySelector('.search-tabs .tabs')";
+        assert.ok(await page.eval(`${chips}.scrollWidth > ${chips}.clientWidth`), "the chips are wider than their row");
+        await page.point('[data-act="bymeaning"]', "Перевод");
+        assert.ok(await page.eval(`${chips}.scrollLeft > 0`), "the chips scrolled to the last one");
+        await page.tap('[data-act="bymeaning"]', "Перевод");
+        assert.deepEqual(await page.eval("[...document.querySelectorAll('.tabs .chip.on')].map(c => c.textContent.trim())"), ["Перевод"]);
+        await page.tap('[data-act="bymeaning"]', "Сербское слово");
+        await iconWhole(page, width);
+    });
+}
+
+test("from the keyboard the icon keeps the focus and tells whether the letters are out", async t => {
+    const page = await app(t);
+    await openSearch(page);
+    await page.waitFor(shown);
+    await page.eval(`(window.keysButton = document.querySelector('[data-act="keys"]')).focus()`);
+    await page.enter();
+    await page.waitFor(hidden);
+    assert.ok(await page.eval("document.activeElement === window.keysButton && window.keysButton.isConnected"), "the focus stays on the icon");
+    assert.deepEqual(await toggle(page), { label: "Показать буквы", expanded: "false" });
+    await page.enter();
+    await page.waitFor(shown);
+    assert.ok(await page.eval("document.activeElement === window.keysButton"), "the focus stays on the icon");
+    assert.deepEqual(await toggle(page), { label: "Скрыть буквы", expanded: "true" });
+    assert.deepEqual(page.errors, []);
+});
+
+test("with reduced motion the letters go and come back at once", async t => {
+    const page = await app(t);
+    await page.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+    await openSearch(page);
+    await page.waitFor(shown);
+    for (const state of [hidden, shown]) {
+        assert.ok(await page.eval(`(() => {
+            document.querySelector('[data-act="keys"]').click();
+            return document.getAnimations().length === 0 && ${state};
+        })()`));
+    }
+});
+
+test("a deck learning Russian has no letters to pull out, one learning Serbian has", async t => {
+    const search = async storage => {
+        const page = await app(t, { storage: { "reci.prefs": JSON.stringify({ uiLang: "ru", ...storage }) } });
+        await openSearch(page);
+        return page.eval(`({ chips: document.querySelectorAll('.tabs .chip').length,
+            toggle: !!document.querySelector('[data-act="keys"]'), keys: !!document.querySelector('[data-keys]') })`);
+    };
+    assert.deepEqual(await search({ deck: "sr-ru" }), { chips: 2, toggle: true, keys: true });
+    assert.deepEqual(await search({ deck: "ru-sr" }), { chips: 2, toggle: false, keys: false });
+});
