@@ -234,7 +234,7 @@ fun SettingsScreen(openCategories: () -> Unit, openSchools: () -> Unit, openThem
                 Line()
                 Toggle(
                     t("Проверять выученные слова"),
-                    t("Через неделю, потом через 3\u00A0недели, 2\u00A0месяца, полгода и год"),
+                    t("Через неделю, потом всё реже, до раза в год; забытые слова\u00A0— чаще"),
                     Prefs.reviewKnown,
                 ) { Prefs.reviewKnown = it }
                 if (Decks.current.target == "sr") {

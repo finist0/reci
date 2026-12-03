@@ -960,7 +960,7 @@ function settingsScreen(e) {
                 choice(t("Карточки"), [t("Обучение"), t("Перевод"), t("Слово")], prefs.cardMode, "cardmode") + `<div class="note">${esc(modeText)}</div>` + line +
                 choice(t("Слов в работе одновременно"), sizes.map(String), Math.max(0, sizes.indexOf(prefs.activeSize)), "activesize") + line +
                 toggle(t("Кнопки «Не знаю / Знаю»"), null, prefs.useMarks, "usemarks") + line +
-                toggle(t("Проверять выученные слова"), t("Через неделю, потом через 3\u00A0недели, 2\u00A0месяца, полгода и год"), prefs.reviewKnown, "reviewknown") +
+                toggle(t("Проверять выученные слова"), t("Через неделю, потом всё реже, до раза в год; забытые слова\u00A0— чаще"), prefs.reviewKnown, "reviewknown") +
                 (serbian ? line + navRow(t("Куда пойти учиться?"), t("Школы сербского языка"), "schools") : ""))}
             ${groupTitle(t("Оформление"))}
             ${panel([`<div class="choice"><div class="setting-title">${t("Тема")}</div><div class="themes">${themes}</div></div>`,

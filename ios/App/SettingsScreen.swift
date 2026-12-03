@@ -76,7 +76,7 @@ struct SettingsScreen: View {
                                 Line()
                                 toggle(t("Кнопки «Не знаю / Знаю»"), nil, prefs.useMarks) { v in model.set { $0.useMarks = v } }
                                 Line()
-                                toggle(t("Проверять выученные слова"), t("Через неделю, потом через 3\u{00A0}недели, 2\u{00A0}месяца, полгода и год"), prefs.reviewKnown) { v in
+                                toggle(t("Проверять выученные слова"), t("Через неделю, потом всё реже, до раза в год; забытые слова\u{00A0}— чаще"), prefs.reviewKnown) { v in
                                     model.set { $0.reviewKnown = v }
                                 }
                                 if deck.target == "sr" {

@@ -1203,9 +1203,9 @@
   "en": "What the app does not ask for",
   "sr": "Шта апликација не тражи"
  },
- "Через неделю, потом через 3 недели, 2 месяца, полгода и год": {
-  "en": "After a week, then after 3 weeks, 2 months, half a year and a year",
-  "sr": "После недељу дана, па после 3 недеље, 2 месеца, пола године и године"
+ "Через неделю, потом всё реже, до раза в год; забытые слова — чаще": {
+  "en": "After a week, then less and less often, up to once a year; forgotten words sooner",
+  "sr": "После недељу дана, па све ређе, до једном годишње; заборављене речи — чешће"
  },
  "Числа и количество": {
   "en": "Numbers and quantity",
