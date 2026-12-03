@@ -374,10 +374,13 @@ final class ReciUITests: XCTestCase {
     private func mark(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
 
     // Settings rows below the fold are not hittable until scrolled to.
+    // A lazy grid keeps no element for a row out of sight, so the target may lie above as well.
     private func reach(_ el: XCUIElement) -> XCUIElement {
-        for _ in 0..<12 {
-            if el.exists && el.isHittable { break }
-            app.swipeUp()
+        for up in [true, false] {
+            for _ in 0..<12 {
+                if el.exists && el.isHittable { return el }
+                if up { app.swipeUp() } else { app.swipeDown() }
+            }
         }
         return el
     }
