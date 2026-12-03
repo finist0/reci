@@ -28,6 +28,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,6 +40,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
@@ -55,6 +58,7 @@ import androidx.compose.ui.unit.sp
 import org.kostja.reci.R
 import org.kostja.reci.data.Accents
 import org.kostja.reci.data.Decks
+import org.kostja.reci.data.Forms
 import org.kostja.reci.data.Grammar
 import org.kostja.reci.data.Labels
 import org.kostja.reci.data.Prefs
@@ -204,6 +208,23 @@ private fun Grammar(w: Word, onGrammar: ((String) -> Unit)?) {
             Spacer(Modifier.width(8.dp))
             TopicChip(link, onGrammar)
         }
+        // The way to the table of forms of a noun: a button with a touch target of 48dp, as small as
+        // the chip looks.
+        if (onGrammar != null && Forms.of(w) != null) {
+            Spacer(Modifier.width(8.dp))
+            Text(
+                t("склонение") + " ›",
+                fontSize = 12.sp,
+                color = p.accent,
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .clip(RoundedCornerShape(50))
+                    .border(1.dp, p.accent.copy(alpha = 0.35f), RoundedCornerShape(50))
+                    .clickable(role = Role.Button) { onGrammar("forms:" + w.key) }
+                    .padding(horizontal = 10.dp, vertical = 4.dp)
+                    .testTag("forms-link"),
+            )
+        }
     }
 }
 
@@ -269,7 +290,7 @@ private fun AccentLegend(onDismiss: () -> Unit) {
 // but on a switch to another deck the card on screen may be drawn once more with the new deck's
 // reference, which may lack the topic.
 @Composable
-private fun TopicChip(id: String, onGrammar: (String) -> Unit) {
+fun TopicChip(id: String, onGrammar: (String) -> Unit) {
     val p = LocalPalette.current
     val topic = Grammar.topic(id) ?: return
     Text(

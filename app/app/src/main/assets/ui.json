@@ -1135,6 +1135,10 @@
   "en": "Links for Android, iPhone and computer",
   "sr": "Везе за Android, iPhone и рачунар"
  },
+ "Счёт": {
+  "en": "Counting",
+  "sr": "Бројање"
+ },
  "Так же добавьте вторую: App → Choose → НЕРодная речь, отметьте только Is Closed → Run Immediately → Next → Card Wallpaper.": {
   "en": "Add a second one the same way: App → Choose → НЕРодная речь, check only Is Closed → Run Immediately → Next → Card Wallpaper.",
   "sr": "Исто додајте другу: App → Choose → НЕРодная речь, означите само Is Closed → Run Immediately → Next → Card Wallpaper."
@@ -1323,6 +1327,10 @@
   "en": "web version",
   "sr": "веб верзија"
  },
+ "винительный": {
+  "en": "accusative",
+  "sr": "акузатив"
+ },
  "вспомните слово": {
   "en": "recall the word",
   "sr": "сетите се речи"
@@ -1339,6 +1347,14 @@
   "en": "v.",
   "sr": "гл."
  },
+ "дательный": {
+  "en": "dative",
+  "sr": "датив"
+ },
+ "ед. ч.": {
+  "en": "sg.",
+  "sr": "једн."
+ },
  "есть": {
   "en": "granted",
   "sr": "има"
@@ -1350,6 +1366,10 @@
  "заметки": {
   "en": "notes",
   "sr": "белешке"
+ },
+ "звательный": {
+  "en": "vocative",
+  "sr": "вокатив"
  },
  "звонка забывают вернуть режим «звонит», и карточки перестают появляться. С разрешением о ": {
   "en": "call, to restore the “ringing” mode, and the cards stop appearing. With the permission, ",
@@ -1379,6 +1399,10 @@
   "en": "of %d words I know",
   "sr": "од %d речи знам"
  },
+ "именительный": {
+  "en": "nominative",
+  "sr": "номинатив"
+ },
  "карточек": {
   "en": "cards",
   "sr": "картица"
@@ -1403,6 +1427,14 @@
   "en": "pron.",
   "sr": "зам."
  },
+ "местный": {
+  "en": "locative",
+  "sr": "локатив"
+ },
+ "мн. ч.": {
+  "en": "pl.",
+  "sr": "мн."
+ },
  "надо вспомнить его по переводу, после трёх «Знаю» подряд оно выучено. ": {
   "en": "you recall it from the translation, after three “Know” in a row it is learned. ",
   "sr": "треба је се сетити по преводу, после три „Знам” заредом је научена. "
@@ -1426,6 +1458,10 @@
  "не знаю": {
   "en": "don't know",
   "sr": "не знам"
+ },
+ "особое склонение": {
+  "en": "irregular declension",
+  "sr": "посебна деклинација"
  },
  "откройте эту страницу в Safari, нажмите «Поделиться» и «На экран „Домой“».": {
   "en": "open this page in Safari, tap “Share” and “Add to Home Screen”.",
@@ -1467,6 +1503,10 @@
   "en": "sections and settings are chosen. To turn it off: Settings → “Anonymous statistics”.",
   "sr": "одељци и подешавања су изабрани. Искључивање: Подешавања → „Анонимна статистика”."
  },
+ "родительный": {
+  "en": "genitive",
+  "sr": "генитив"
+ },
  "русский": {
   "en": "Russian",
   "sr": "руски"
@@ -1482,6 +1522,10 @@
  "синонимы": {
   "en": "synonyms",
   "sr": "синоними"
+ },
+ "склонение": {
+  "en": "declension",
+  "sr": "деклинација"
  },
  "словам": {
   "en": "words",
@@ -1507,6 +1551,10 @@
   "en": "word",
   "sr": "реч"
  },
+ "собир.": {
+  "en": "coll.",
+  "sr": "збирно"
+ },
  "союз": {
   "en": "conj.",
   "sr": "везник"
@@ -1518,6 +1566,10 @@
  "сущ.": {
   "en": "n.",
   "sr": "имен."
+ },
+ "творительный": {
+  "en": "instrumental",
+  "sr": "инструментал"
  },
  "телефонных звонках сообщает Android, а забытый режим «звонит» не мешает. Звонить ": {
   "en": "Android reports phone calls, and a forgotten “ringing” mode does no harm. The app will not ",

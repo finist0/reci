@@ -37,6 +37,8 @@ sealed interface Screen {
     data class Words(val category: String) : Screen
     data object GrammarIndex : Screen
     data class GrammarTopic(val id: String) : Screen
+    // The table of forms of a word, by its key.
+    data class Forms(val key: String) : Screen
     data object ThemeEditor : Screen
 
     // The screen's name in the statistics of opened screens.
@@ -51,6 +53,7 @@ sealed interface Screen {
             is Words -> "list"
             GrammarIndex -> "grammar"
             is GrammarTopic -> "topic"
+            is Forms -> "forms"
             ThemeEditor -> "theme"
         }
 
@@ -66,6 +69,7 @@ sealed interface Screen {
             is Words -> "list:$category"
             GrammarIndex -> "grammar"
             is GrammarTopic -> "grammar:$id"
+            is Forms -> "grammar:forms:$key"
             ThemeEditor -> "theme"
         }
 
@@ -85,10 +89,12 @@ sealed interface Screen {
             }
         }
 
-        // A link from a card or a grammar topic: a comparison, a word or another topic.
+        // A link from a card or a grammar topic: a comparison, a word, the forms of a word or another
+        // topic.
         fun fromGrammar(id: String): Screen = when {
             id.startsWith("cmp:") -> Detail(id)
             id.startsWith("w:") -> Detail(id.drop(2))
+            id.startsWith("forms:") -> Forms(id.removePrefix("forms:"))
             else -> GrammarTopic(id)
         }
 
@@ -200,6 +206,7 @@ class MainActivity : ComponentActivity() {
                         back = back,
                     )
                     is Screen.GrammarTopic -> GrammarTopicScreen(s.id, open = { go(Screen.GrammarTopic(it)) }, back = back)
+                    is Screen.Forms -> FormsScreen(s.key, open = { go(Screen.GrammarTopic(it)) }, back = back)
                 }
                 }
                 if (Intro.showing.value == Intro.Show.OFFER) {
