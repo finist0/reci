@@ -113,3 +113,16 @@ test("a short card keeps the flag and the school button in its bottom corner", a
     assert.ok(await inCard(page, '[data-act="schools"]'));
     assert.equal(await page.eval("document.querySelector('.card-wrap').classList.contains('more')"), false);
 });
+
+for (const [width, height] of [[320, 568], [280, 600]]) {
+    test(`at ${width}px the search field ends inside the screen, with its margin`, async t => {
+        const page = await app(t, width, height);
+        await page.tap('[data-act="search"]');
+        await page.waitFor("document.activeElement?.dataset?.input === 'search'");
+        const field = await rect(page, ".searchbar .field");
+        const back = await rect(page, ".searchbar .round");
+        assert.equal(field.right, width - 14, `the field ends at ${field.right}`);
+        assert.ok(field.left > back.right, "the field keeps clear of the back button");
+        assert.ok(await page.eval("document.documentElement.scrollWidth <= innerWidth"), "the page does not scroll sideways");
+    });
+}
