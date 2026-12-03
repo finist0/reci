@@ -45,5 +45,23 @@ class AnimacyCheckTest(unittest.TestCase):
         self.assertEqual(build_json.check(verb), ['"anim" on a card that is not a noun'])
 
 
+class WasCheckTest(unittest.TestCase):
+    """A card names in "was" the keys of cards merged into it; the apps move their progress."""
+
+    def test_a_merged_key_is_gone_from_the_deck(self):
+        words = {"инјекција": {"key": "инјекција", "was": ["ињекција"]}}
+        self.assertEqual(build_json.check_was(words), 0)
+        words["ињекција"] = {"key": "ињекција"}
+        self.assertEqual(build_json.check_was(words), 1)
+
+    def test_a_merged_key_goes_to_one_card(self):
+        words = {"а": {"key": "а", "was": ["в"]}, "б": {"key": "б", "was": ["в"]}}
+        self.assertEqual(build_json.check_was(words), 1)
+
+    def test_was_is_a_list_of_keys(self):
+        self.assertEqual(build_json.check_was({"а": {"key": "а", "was": "в"}}), 1)
+        self.assertEqual(build_json.check_was({"а": {"key": "а", "was": [""]}}), 1)
+
+
 if __name__ == "__main__":
     unittest.main()

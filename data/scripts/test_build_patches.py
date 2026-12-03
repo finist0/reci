@@ -89,7 +89,7 @@ class Releases(unittest.TestCase):
         subprocess.run(["git", "-C", str(self.root), *args], check=True, capture_output=True, env=env)
 
     def commit(self, words, date, updater=True, grammar=None, strip=None, braces=None, recall=False, anim=False,
-               decks=None, every=False):
+               decks=None, every=False, was=False):
         """decks: {id: (cards, reference or None)} of decks after sr-ru, listed in decks.json; every:
         the updater looks for the patch of every deck, and the app hides marks and reads braces
         unless told otherwise."""
@@ -125,7 +125,8 @@ class Releases(unittest.TestCase):
         tr.write_text("fun mixed(text: String)" if braces else "fun toLatin(text: String)")
         wj = self.root / bp.WORDJSON
         wj.write_text(('"recall" -> recall = strings(r)\n' if recall else '"tips" -> tips = strings(r)\n')
-                      + ('"anim" -> anim = r.nextBoolean()\n' if anim else ""))
+                      + ('"anim" -> anim = r.nextBoolean()\n' if anim else "")
+                      + ('"was" -> was = strings(r)\n' if was else ""))
         self.git("add", "-A")
         self.git("commit", "-q", "-m", "c", date=date)
 
@@ -337,6 +338,21 @@ class Releases(unittest.TestCase):
                     every=True)
         with self.assertRaises(SystemExit):
             bp.build()
+
+    def test_only_releases_that_move_merged_progress_get_was(self):
+        self.commit([card("а", 1, ["a"]), card("аа", 2, ["a"])], "2026-10-01T20:00:00+01:00")
+        self.tag("v1.0", "2026-10-01T20:00:00+01:00")
+        self.commit([card("а", 1, ["b"]), card("аа", 2, ["a"])], "2026-10-02T20:00:00+01:00", was=True)
+        self.tag("v1.1", "2026-10-02T20:00:00+01:00")
+        self.commit([{**card("а", 1, ["c"]), "was": ["аа"]}], "2026-10-03T20:00:00+01:00", was=True)
+        files = bp.build()
+        got = {e["release"]: json.loads(files[e["file"]])
+               for e in json.loads(files["manifest.json"])["patches"].values()}
+        self.assertNotIn("was", got["v1.0"]["words"][0])
+        self.assertEqual(got["v1.1"]["words"][0]["was"], ["аа"])
+        # The merged card leaves both.
+        self.assertEqual(got["v1.0"]["removed"], ["аа"])
+        self.assertEqual(got["v1.1"]["removed"], ["аа"])
 
     def test_latin_letters_keep_their_marks(self):
         self.assertEqual(bp.bare("ćevapi, с́, ку̏ћа, ср̏це"), "ćevapi, с́, кућа, срце")

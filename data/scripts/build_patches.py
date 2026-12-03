@@ -46,9 +46,10 @@ TRANSLIT = "app/app/src/main/java/org/kostja/reci/data/Translit.kt"
 # Fields of a card that a release reads only if its WordJson.kt does; the patches of the others
 # get the cards without them, which would only make them longer:
 # - "recall": the meanings to show while a card hides its word;
-# - "anim": whether a noun names a living being, for its forms.
+# - "anim": whether a noun names a living being, for its forms;
+# - "was": the keys of cards merged into this one, whose progress the release moves.
 WORDJSON = "app/app/src/main/java/org/kostja/reci/data/WordJson.kt"
-OPTIONAL = ("recall", "anim")
+OPTIONAL = ("recall", "anim", "was")
 # Releases whose updater has this line look for the patch of whatever deck is in use.
 EVERY_DECK = "Patches for every deck"
 FIRST = "sr-ru"

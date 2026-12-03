@@ -43,6 +43,7 @@ produce one card, with the smallest rank.
 | `related` | 0-3 objects `{"sr", "ru"}`: common words of the same root (`радити` -> `рад`, `радник`) |
 | `note` | optional short Russian note, usually empty (see below) |
 | `recall` | optional: `meanings` with the forms of the word turned into `…`, shown while the card hides the word; the build makes it, give it only where the build misses a form (see below) |
+| `was` | optional: keys of cards merged into this one, such as a misspelt twin (`"was":["ињекција"]` on `инјекција`); the apps move the progress of those keys to this card, so the old card is deleted and its key never comes back as a card |
 
 Forms:
 - noun: genitive singular when it is not obvious, plural when irregular: `ген. човека; мн. људи`

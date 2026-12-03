@@ -49,7 +49,7 @@ CYR_RU_ONLY = re.compile(r"[ыэъёщЫЭЪЁЩ]")
 # Also not Serbian, but the forms of a Serbian word note things in Russian ("не склоняется").
 CYR_RU_ONLY_WORD = re.compile(r"[ыэъёщяюйьЫЭЪЁЩЯЮЙЬ]")
 FIELDS = ("tips", "cyr", "acc", "pos", "gram", "ruGram", "ruNoun", "forms", "anim", "meanings", "level", "topic", "rank",
-          "examples", "syn", "synAcc", "ant", "antAcc", "related", "note", "recall")
+          "examples", "syn", "synAcc", "ant", "antAcc", "related", "note", "recall", "was")
 SR_GENDER = {"м. р.": "masc", "ж. р.": "femn", "ср. р.": "neut"}
 RU_GENDER = {"masc": "м. р.", "femn": "ж. р.", "neut": "ср. р."}
 WORD = re.compile(r"[а-яё-]+", re.I)
@@ -569,6 +569,27 @@ def to_en(e, o):
     return e, None
 
 
+def check_was(words):
+    """A card merged into another one is named in the "was" of that card, and the apps move its
+    progress there; the key must be gone from the deck and taken over by one card only."""
+    errs, owner = 0, {}
+    for e in words.values():
+        was = e.get("was", [])
+        if not isinstance(was, list) or not all(isinstance(k, str) and k for k in was):
+            print(f"{e['key']}: was must be a list of keys", file=sys.stderr)
+            errs += 1
+            continue
+        for k in was:
+            if k in words:
+                print(f"{e['key']}: was {k!r} is still a card", file=sys.stderr)
+                errs += 1
+            elif k in owner:
+                print(f"{e['key']}: was {k!r} is taken over by {owner[k]!r} too", file=sys.stderr)
+                errs += 1
+            owner[k] = e["key"]
+    return errs
+
+
 def main():
     words = {}
     bad = 0
@@ -602,6 +623,7 @@ def main():
                     continue
             split_stress(e)
             words[e["key"]] = e
+    bad += check_was(words)
     accents = ROOT / "data" / "accents.tsv"
     if accents.exists() and DECK["target"] == "sr":
         for n, line in enumerate(accents.read_text(encoding="utf-8").splitlines(), 1):
