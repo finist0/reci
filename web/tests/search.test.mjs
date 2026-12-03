@@ -40,6 +40,25 @@ test("a field matches whole, by its start or by the start of a word", () => {
     }
 });
 
+test("the direction a user left, an older choice of translations too", () => {
+    for (const [stored, legacy, target, native, dir] of text.dir) assert.equal(S.effectiveDir(stored, legacy, target, native), dir, JSON.stringify([stored, legacy, target, native]));
+});
+
+test("the types left out, unknown names passed over and all of them none", () => {
+    for (const [stored, off] of text.off) assert.deepEqual(S.offTypes(stored), off, stored);
+});
+
+test("the text folds in slices as well as at once", () => {
+    const d = fx.decks[0];
+    const words = fx.words[d.id].map(x => parse(x, d));
+    const sliced = S.index(d, words, fx.grammar[d.id]);
+    let slices = 0;
+    while (!S.prepareText(sliced, 0)) slices++;
+    assert.ok(slices > 0, "a slice of no time stops early");
+    const whole = S.index(d, words, fx.grammar[d.id]);
+    for (const q of ["дом", "ćirilica", "кућ"]) assert.deepEqual(S.run([sliced], { learn: "sr", inText: true }, q), S.run([whole], { learn: "sr", inText: true }, q), q);
+});
+
 test("plain Latin finds both words of a pair by frequency, a word typed as written finds only itself", () => {
     const d = fx.decks[0];
     assert.ok(text.pairs.length > 30);
@@ -125,4 +144,31 @@ test("the decks the app carries", () => {
     console.log(`next search in the text: ${Math.round(performance.now() - t)} ms`);
     const total = s => s.reduce((n, x) => n + x.total, 0);
     assert.ok(total(all) > total(dom), "the text finds more");
+});
+
+test("a search in slices finds what one at once does, the card that ends a slice too", () => {
+    const ix = real("sr-ru");
+    S.prepareText(ix, Infinity);
+    // A clock that moves on at each look: a slice of a step and a half looks at it twice, after
+    // 256 cards and after 512, and ends with the 512th card.
+    const now = performance.now;
+    let tick = 0;
+    performance.now = () => ++tick;
+    try {
+        const edge = ix.docs[511].titles[0].strict;
+        for (const q of [edge, "дом"]) {
+            for (const inText of [false, true]) {
+                const settings = { learn: "sr", inText };
+                const search = S.start([ix], settings, q);
+                let slices = 1;
+                while (!search.step(1.5)) slices++;
+                assert.ok(slices > 10, `${slices} slices`);
+                const whole = S.run([ix], settings, q);
+                assert.ok(whole.length > 0, q);
+                assert.deepEqual(search.sections(), whole, `${q} ${inText}`);
+            }
+        }
+    } finally {
+        performance.now = now;
+    }
 });

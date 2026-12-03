@@ -1,5 +1,4 @@
-// The search opens as it was left: the letters pulled out or hidden, words or translations looked
-// for. The counterpart of SearchPrefsTest.kt and SearchPrefsTests.swift.
+// The search opens as it was left: the letters, the direction, the types of cards and the text.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -52,10 +51,31 @@ test("both travel in a progress file and come back from it", () => {
     assert.equal(S.prefs.searchByMeaning, true);
 });
 
+test("the direction, the types and the switch of the text are stored, redraw and travel in a progress file", () => {
+    assert.equal(S.prefs.searchDir, null, "not chosen yet");
+    assert.equal(S.prefs.searchOff, "");
+    assert.equal(S.prefs.searchInText, false);
+    const before = redraws;
+    S.setPref("searchDir", "ru");
+    S.setPref("searchOff", "compare,articles");
+    S.setPref("searchInText", true);
+    assert.equal(redraws, before + 3);
+    assert.deepEqual([saved().searchDir, saved().searchOff, saved().searchInText], ["ru", "compare,articles", true]);
+    const out = JSON.parse(JSON.stringify(S.exportData()));
+    assert.deepEqual([out.prefs.searchDir, out.prefs.searchOff, out.prefs.searchInText], ["ru", "compare,articles", true]);
+    S.setPrefs({ searchDir: "", searchOff: "", searchInText: false });
+    S.importData(out);
+    assert.deepEqual([S.prefs.searchDir, S.prefs.searchOff, S.prefs.searchInText], ["ru", "compare,articles", true]);
+    S.setPrefs({ searchDir: null, searchOff: "", searchInText: false });
+});
+
 test("a file of a version before them opens the search as a fresh install", () => {
     S.setPrefs({ searchKeys: false, searchByMeaning: true });
     S.importData({ app: "reci", format: 1, prefs: { latinFirst: true }, progress: {} });
     assert.equal(S.prefs.latinFirst, true);
     assert.equal(S.prefs.searchKeys, true);
     assert.equal(S.prefs.searchByMeaning, false);
+    assert.equal(S.prefs.searchDir, null);
+    assert.equal(S.prefs.searchOff, "");
+    assert.equal(S.prefs.searchInText, false);
 });
