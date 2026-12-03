@@ -5,6 +5,11 @@ The apps download the patch for the dictionary they carry and apply it on top of
 fixes reach them without a new release. A patch holds the changed and added cards whole, the
 removed keys, and the whole grammar reference when it changed.
 
+Each deck of decks.json has a dictionary of its own: its cards and its grammar reference (none
+when its "grammar" is empty). Releases before the updater of every deck (EVERY_DECK) look for a
+patch of the first deck, sr-ru, only, so only those get one; the others get the patches of every
+deck they carry. A patch may bring a reference to a deck released without one.
+
 Releases are the v* tags whose tree has the apps' updater; of them, those tagged in the last six
 months and always the newest one. Six months count back from the date of HEAD, so the output does
 not change from one day to the next. A release that carries the current dictionary needs no patch,
@@ -44,6 +49,11 @@ TRANSLIT = "app/app/src/main/java/org/kostja/reci/data/Translit.kt"
 # - "anim": whether a noun names a living being, for its forms.
 WORDJSON = "app/app/src/main/java/org/kostja/reci/data/WordJson.kt"
 OPTIONAL = ("recall", "anim")
+# Releases whose updater has this line look for the patch of whatever deck is in use.
+EVERY_DECK = "Patches for every deck"
+FIRST = "sr-ru"
+# The decks of a checkout without decks.json.
+DECKS = [{"id": FIRST, "words": "words.json", "grammar": "grammar.json"}]
 KEEP = datetime.timedelta(days=183)
 
 
@@ -70,6 +80,37 @@ def releases():
         return []
     head = datetime.datetime.fromisoformat(git("log", "-1", "--format=%cI", "HEAD").strip())
     return [tags[0]] + [t for t in tags[1:] if head - t[1] <= KEEP]
+
+
+def every_deck(tag):
+    """Whether the release looks for the patch of every deck, not of the first one only."""
+    try:
+        return EVERY_DECK in git("show", f"{tag}:{UPDATER}")
+    except subprocess.CalledProcessError:
+        return False
+
+
+def files_at(tag, deck):
+    """(words, grammar) bytes of a deck in a release, the grammar empty when the deck had no
+    reference; None when the release has no such deck. The first deck is words.json and
+    grammar.json in every release, also in those before decks.json."""
+    if deck == FIRST:
+        return (git("show", f"{tag}:{ASSETS}/words.json", binary=True),
+                git("show", f"{tag}:{ASSETS}/grammar.json", binary=True))
+    try:
+        listed = json.loads(git("show", f"{tag}:{ASSETS}/decks.json", binary=True))
+        d = next(d for d in listed if d["id"] == deck)
+        words = git("show", f"{tag}:{ASSETS}/{d['words']}", binary=True)
+        grammar = git("show", f"{tag}:{ASSETS}/{d['grammar']}", binary=True) if d.get("grammar") else b""
+    except (subprocess.CalledProcessError, StopIteration, ValueError, KeyError):
+        return None
+    return words, grammar
+
+
+def decks():
+    """The decks of the checkout."""
+    f = ROOT / ASSETS / "decks.json"
+    return json.loads(f.read_bytes()) if f.exists() else DECKS
 
 
 def marks_shown(tag):
@@ -115,7 +156,8 @@ def bare(text):
 
 
 def unmarked(words):
-    """The dictionary with no stress marks in examples and notes, for older releases."""
+    """The dictionary with no stress marks in examples and notes, for older releases. Those had
+    sr-ru patches only, whose examples are under "sr"."""
     out = []
     for w in words:
         w = dict(w)
@@ -167,40 +209,61 @@ def dump(obj) -> bytes:
     return json.dumps(obj, ensure_ascii=False, separators=(",", ":")).encode()
 
 
+def parsed(grammar: bytes):
+    """A reference; none (b"") is an empty one."""
+    return json.loads(grammar) if grammar else []
+
+
 def build():
     """{file name: bytes} of everything dict/ should hold."""
-    words_bytes = (ROOT / ASSETS / "words.json").read_bytes()
-    grammar_bytes = (ROOT / ASSETS / "grammar.json").read_bytes()
-    words, grammar = json.loads(words_bytes), json.loads(grammar_bytes)
-    files, entries = {}, {}
+    files, entries, owners = {}, {}, {}
     tags = releases()
-    bases = {tag: base_id(git("show", f"{tag}:{ASSETS}/words.json", binary=True),
-                          git("show", f"{tag}:{ASSETS}/grammar.json", binary=True)) for tag, _ in tags}
-    # Releases with the same dictionary share a patch, so one that shows the marks unhidden
-    # decides for all of them.
-    shown = {bid: all(marks_shown(t) for t in bases if bases[t] == bid) for bid in bases.values()}
-    braces = {bid: all(reads_braces(t) for t in bases if bases[t] == bid) for bid in bases.values()}
-    read = {f: {bid: all(reads(t, f) for t in bases if bases[t] == bid) for bid in bases.values()} for f in OPTIONAL}
-    for tag, date in tags:
-        bw = git("show", f"{tag}:{ASSETS}/words.json", binary=True)
-        bg = git("show", f"{tag}:{ASSETS}/grammar.json", binary=True)
-        bid = base_id(bw, bg)
-        if bid == base_id(words_bytes, grammar_bytes):
-            continue
-        base_words, base_grammar = json.loads(bw), json.loads(bg)
-        target = words if shown[bid] else unmarked(words)
-        if not braces[bid]:
-            target = unbraced(target)
-        for f in OPTIONAL:
-            if not read[f][bid]:
-                target = without(target, f)
-        p = {**patch(base_words, base_grammar, target, grammar), "base": bid}
-        if apply(base_words, base_grammar, p) != (target, grammar):
-            sys.exit(f"the patch for {tag} does not give the current dictionary")
-        data = dump(p)
-        name = f"patch-{bid}.json"
-        files[name] = data
-        entries[bid] = {"release": tag, "file": name, "sha256": hashlib.sha256(data).hexdigest(), "size": len(data)}
+    for deck in decks():
+        words_bytes = (ROOT / ASSETS / deck["words"]).read_bytes()
+        grammar_bytes = (ROOT / ASSETS / deck["grammar"]).read_bytes() if deck.get("grammar") else b""
+        # The apps find their patch by this id alone: two decks with one id would get each other's.
+        other = owners.setdefault(base_id(words_bytes, grammar_bytes), deck["id"])
+        if other != deck["id"]:
+            sys.exit(f"{deck['id']} and {other} have the same dictionary, so the same patch id")
+        words, grammar = json.loads(words_bytes), parsed(grammar_bytes)
+        first = deck["id"] == FIRST
+        at = {}
+        for tag, _ in tags:
+            got = files_at(tag, deck["id"]) if first or every_deck(tag) else None
+            if got is not None:
+                at[tag] = got
+        bases = {tag: base_id(*got) for tag, got in at.items()}
+        # Releases with the same dictionary share a patch, so one that shows the marks unhidden
+        # decides for all of them.
+        shown = {bid: all(marks_shown(t) for t in bases if bases[t] == bid) for bid in bases.values()}
+        braces = {bid: all(reads_braces(t) for t in bases if bases[t] == bid) for bid in bases.values()}
+        read = {f: {bid: all(reads(t, f) for t in bases if bases[t] == bid) for bid in bases.values()} for f in OPTIONAL}
+        for tag, _ in tags:
+            if tag not in at:
+                continue
+            bw, bg = at[tag]
+            bid = bases[tag]
+            if bid == base_id(words_bytes, grammar_bytes):
+                continue
+            if not first and not (shown[bid] and braces[bid]):
+                sys.exit(f"{tag} reads the patches of {deck['id']} but not the marks or braces of its texts")
+            base_words, base_grammar = json.loads(bw), parsed(bg)
+            target = words if shown[bid] else unmarked(words)
+            if not braces[bid]:
+                target = unbraced(target)
+            for f in OPTIONAL:
+                if not read[f][bid]:
+                    target = without(target, f)
+            p = {**patch(base_words, base_grammar, target, grammar), "base": bid}
+            if apply(base_words, base_grammar, p) != (target, grammar):
+                sys.exit(f"the {deck['id']} patch for {tag} does not give the current dictionary")
+            if entries.get(bid, {}).get("deck", deck["id"]) != deck["id"]:
+                sys.exit(f"{tag}: {deck['id']} and {entries[bid]['deck']} had the same dictionary, so the same patch id")
+            data = dump(p)
+            name = f"patch-{bid}.json"
+            files[name] = data
+            entries[bid] = {"release": tag, "deck": deck["id"], "file": name,
+                            "sha256": hashlib.sha256(data).hexdigest(), "size": len(data)}
     files["manifest.json"] = json.dumps({"format": 1, "patches": entries}, ensure_ascii=False, indent=1).encode() + b"\n"
     return files
 
