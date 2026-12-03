@@ -8,6 +8,7 @@ struct ReciApp: App {
     @StateObject private var router = Router()
     @Environment(\.scenePhase) private var phase
     @State private var openLockSetup = false
+    @State private var openedAtStart = false
 
     var body: some Scene {
         WindowGroup {
@@ -75,7 +76,16 @@ struct ReciApp: App {
         .modifier(LargerOnPad())
         .environmentObject(model)
         .environmentObject(router)
-        .onAppear { router.onGo = { [weak model] r in model?.telemetry.count("opened", r.statName) } }
+        .onAppear {
+            router.onGo = { [weak model] r in model?.telemetry.count("opened", r.statName) }
+            // UI tests: "-uitest-open <link>" opens a link of the reference at the start, as a
+            // screen kept from before a switch of decks would be.
+            let args = CommandLine.arguments
+            if !openedAtStart, let i = args.firstIndex(of: "-uitest-open"), i + 1 < args.count {
+                openedAtStart = true
+                router.openRef(args[i + 1])
+            }
+        }
         // The settings open once the offer is gone: a push under a cover that is going away,
         // with the look of a way over it, may be lost.
         .fullScreenCover(isPresented: Binding(get: { model.intro == .offer }, set: { _ in }), onDismiss: {

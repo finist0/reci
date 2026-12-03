@@ -31,15 +31,21 @@ enum Dict {
     // The word lists of the noun forms, the same for every deck that teaches Serbian.
     static let forms: Forms.Data? = bundled("forms").flatMap { try? Forms.Data.parse($0) }
 
+    // UI tests: "-uitest-noref" stands for a deck without a reference, whichever the app carries.
+    private static let noReference = ProcessInfo.processInfo.arguments.contains("-uitest-noref")
+
     // The cards and the reference of a deck with the patch kept for it on top.
     static func load(deck: Deck, patch: DictPatch?) -> (words: [Word], topics: [GrammarTopic]) {
-        DeckFiles.load(deck, patch: patch, resource: resource)
+        let loaded = DeckFiles.load(deck, patch: patch, resource: resource)
+        return noReference ? (loaded.words, []) : loaded
     }
 
-    // UI tests never reach the site.
+    // UI tests never reach the site; "-uitest-patch" gives them a stand-in (TestSite).
     @MainActor
     static func updater() -> DictUpdate {
-        let offline = ProcessInfo.processInfo.arguments.contains { $0.hasPrefix("-uitest") }
+        let args = ProcessInfo.processInfo.arguments
+        if args.contains("-uitest-patch") { return DictUpdate(dir: dir, install: install) { await TestSite.get($0) } }
+        let offline = args.contains { $0.hasPrefix("-uitest") }
         return DictUpdate(dir: dir, install: install) { url in
             guard !offline, let u = URL(string: url) else { return nil }
             return await Task.detached { await Dict.download(u) }.value
@@ -63,5 +69,36 @@ enum Dict {
             return nil
         }
         return data
+    }
+}
+
+// UI tests: "-uitest-patch" stands for the site with a patch of ru-sr that brings that deck a
+// reference of two topics, as build_patches.py publishes one for a deck released without. The
+// texts quote Russian in Serbian, so the tests see each language in its own script.
+private enum TestSite {
+    private static var reference: [[String: Any]] {
+        [
+            ["id": "aspect", "group": "Глаголи", "title": "Глаголски вид: {чита́ть} — {прочита́ть}", "blocks": [
+                ["type": "p", "text": "Пар {чита́ть} — {прочита́ть}: **несвршени** и свршени вид."],
+                ["type": "ex", "ru": "Я [чита́ю] кни́гу.", "sr": "Ја читам књигу."],
+            ] as [[String: String]]],
+            ["id": "cases", "group": "Именице", "title": "Падежи", "blocks": [
+                ["type": "p", "text": "Шест падежа: {до́м|а}."],
+            ] as [[String: String]]],
+        ]
+    }
+
+    static func get(_ url: String) async -> Data? {
+        let deck = Decks.deck("ru-sr")
+        let base = await Task.detached { Dict.baseId(deck) }.value
+        let patch: [String: Any] = ["format": 1, "base": base, "words": [Any](), "removed": [Any](), "grammar": reference]
+        // Sorted keys: the patch comes out the same for the manifest and for its own request.
+        guard let data = try? JSONSerialization.data(withJSONObject: patch, options: .sortedKeys) else { return nil }
+        if url.hasSuffix("/manifest.json") {
+            let entry: [String: Any] = ["deck": deck.id, "file": "patch-uitest.json", "sha256": SHA256.hex(data)]
+            let manifest: [String: Any] = ["format": 1, "patches": [base: entry]]
+            return try? JSONSerialization.data(withJSONObject: manifest)
+        }
+        return url.hasSuffix("/patch-uitest.json") ? data : nil
     }
 }
