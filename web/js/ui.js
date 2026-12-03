@@ -33,6 +33,7 @@ const ICONS = {
     check: "M9,16.17L4.83,12l-1.42,1.41L9,19 21,7l-1.41,-1.41z",
     chevron_left: "M15.41,7.41L14,6l-6,6 6,6 1.41,-1.41L10.83,12z",
     chevron_right: "M10,6L8.59,7.41 13.17,12l-4.58,4.59L10,18l6,-6z",
+    clear: "M12,2C6.47,2 2,6.47 2,12s4.47,10 10,10 10,-4.47 10,-10S17.53,2 12,2zM17,15.59L15.59,17 12,13.41 8.41,17 7,15.59 10.59,12 7,8.41 8.41,7 12,10.59 15.59,7 17,8.41 13.41,12 17,15.59z",
     expand_more: "M16.59,8.59L12,13.17 7.41,8.59 6,10l6,6 6,-6z",
     keyboard: "M20,5H4c-1.1,0 -1.99,0.9 -1.99,2L2,17c0,1.1 0.9,2 2,2h16c1.1,0 2,-0.9 2,-2V7c0,-1.1 -0.9,-2 -2,-2zM11,8h2v2h-2zM11,11h2v2h-2zM8,8h2v2H8zM8,11h2v2H8zM7,13H5v-2h2v2zM7,10H5V8h2v2zM16,17H8v-2h8v2zM16,13h-2v-2h2v2zM16,10h-2V8h2v2zM19,13h-2v-2h2v2zM19,10h-2V8h2v2z",
     flag: "M14,6l-1,-2H5v17h2v-7h5l1,2h7V6h-6zM18,14h-4l-1,-2H7V6h5l1,2h5v6z",
@@ -745,6 +746,13 @@ function searchResults(e) {
     }).join("");
 }
 
+// A search field with a button that empties it, there only while the field has text. A label
+// may hold no other control than its field, so the button stands beside it; the input is named by
+// its hint, as a label of an icon alone gives it no name.
+const searchField = (name, hint, q = "", cls = "", attrs = "") => `<div class="field ${cls}"><label>${icon("search")}<input data-input="${name}"
+    type="search" autocomplete="off" ${attrs} placeholder="${esc(hint)}" aria-label="${esc(hint)}" value="${esc(q ?? "")}"></label>
+    <button class="field-clear" ${act("clear", name)} aria-label="${t("Очистить")}" ${q ? "" : "hidden"}>${icon("clear")}</button></div>`;
+
 const keysToggle = open => `<button class="round keys-toggle ${open ? "on" : ""}" ${act("keys")} aria-expanded="${open}"
     aria-label="${open ? t("Скрыть буквы") : t("Показать буквы")}">${icon("keyboard")}</button>`;
 
@@ -754,8 +762,7 @@ function searchScreen(e) {
     return `<div class="screen-col">
         <div class="searchbar">
             <button class="round" ${act("back")} aria-label="${t("Назад")}">${icon("back")}</button>
-            <label class="field">${icon("search")}<input data-input="search" type="search" autocomplete="off" autocapitalize="off"
-                spellcheck="false" placeholder="${esc(byMeaning ? Decks.meaningHint() : Decks.wordHint())}" value="${esc(e.q ?? "")}" autofocus></label>
+            ${searchField("search", byMeaning ? Decks.meaningHint() : Decks.wordHint(), e.q, "", 'autocapitalize="off" spellcheck="false" autofocus')}
         </div>
         <div class="search-tabs"><div class="flow tabs">${chip(Decks.wordChip(), !byMeaning, "bymeaning", "0")}${chip(t("Перевод"), byMeaning, "bymeaning", "1")}</div>${
             rows.length ? keysToggle(prefs.searchKeys) : ""}</div>
@@ -803,7 +810,7 @@ function listResults(e) {
 function listScreen(e) {
     const n = R.words.filter(w => R.inCategory(w, e.arg)).length;
     return `<div class="screen-col">${header(`${D.category(e.arg)} · ${n}`)}
-        <label class="field inset">${icon("search")}<input data-input="list" type="search" autocomplete="off" placeholder="${t("найти в списке")}" value="${esc(e.q ?? "")}"></label>
+        ${searchField("list", t("найти в списке"), e.q, "inset")}
         <div class="scroll list" data-scroll="list" data-results>${listResults(e)}</div>
         ${e.arg === "M:fav" && n ? `<button class="primary wide learn-fav" ${act("learnfav")}>${t("Учить только их")}</button>` : ""}
     </div>`;
@@ -849,7 +856,7 @@ function grammarScreen(e) {
         ...names.map((name, i) => (i < 2 || n[i] ? chip(`${name} · ${n[i]}`, e.tab === i + 1, "tab", i + 1) : ""))];
     return `<div class="screen-col">${header(t("Справочник"))}
         <div class="flow tabs">${tabs.join("")}</div>
-        ${e.tab ? `<label class="field inset">${icon("search")}<input data-input="grammar" type="search" autocomplete="off" placeholder="${t("найти по слову или названию")}" value="${esc(e.q ?? "")}"></label>` : ""}
+        ${e.tab ? searchField("grammar", t("найти по слову или названию"), e.q, "inset") : ""}
         <div class="scroll tiles" data-scroll="grammar-${e.tab}" data-results>${grammarResults(e)}</div>
     </div>`;
 }
@@ -1364,6 +1371,13 @@ const actions = {
         input.dispatchEvent(new Event("input", { bubbles: true }));
         input.focus();
     },
+    // The field is emptied as if by the keyboard, so the results follow; it keeps the focus.
+    clear: arg => {
+        const input = root.querySelector(`[data-input="${arg}"]`);
+        input.value = "";
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        input.focus();
+    },
     // The letters slide in from the right and the results make room below them; the cursor stays.
     keys: () => {
         const open = !prefs.searchKeys;
@@ -1611,7 +1625,7 @@ root.addEventListener("pointerdown", ev => {
     longFired = false;
     selectedAtPress = getSelection().toString();
     // A letter button must not take the focus from the search field and close the keyboard.
-    if (ev.target.closest(".letter, .keys-toggle")) ev.preventDefault();
+    if (ev.target.closest(".letter, .keys-toggle, .field-clear")) ev.preventDefault();
     const el = ev.target.closest("[data-long]");
     if (!el) return;
     const [x, y] = [ev.clientX, ev.clientY];
@@ -1682,6 +1696,7 @@ root.addEventListener("input", ev => {
     }
     if (!inputs[name]) return;
     inputs[name](ev.target.value);
+    ev.target.closest(".field")?.querySelector(".field-clear")?.toggleAttribute("hidden", !ev.target.value);
     const counter = root.querySelector(`[data-counter="${name}"]`);
     if (counter) counter.textContent = counterText(ev.target.value.length, ev.target.maxLength);
     // Re-render only the results, so the field keeps focus and the keyboard stays up.

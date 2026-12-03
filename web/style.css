@@ -538,10 +538,27 @@ input { font: inherit; color: var(--text); }
 }
 
 .field.inset { margin: 10px 14px 0; height: 44px; flex: none; }
+/* The label takes the whole height and width left: a tap anywhere on it puts the cursor in the field. */
+.field label { flex: 1; min-width: 0; align-self: stretch; display: flex; align-items: center; gap: 10px; }
 .field .ic { width: 20px; height: 20px; }
 .field input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; font-size: 16px; -webkit-appearance: none; }
 .field input::placeholder { color: var(--faint); }
 .field input::-webkit-search-cancel-button { display: none; }
+
+/* A 44px target; the negative margin puts its icon in the round end of the field. */
+.field-clear {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    margin-right: -14px;
+    border-radius: 50%;
+    color: var(--secondary);
+}
+
+.field-clear[hidden] { display: none; }
+.field-clear .ic { width: 20px; height: 20px; }
 
 .list { padding-top: 8px; }
 
