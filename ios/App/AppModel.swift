@@ -28,6 +28,8 @@ final class AppModel: ObservableObject {
     @Published private(set) var version = 0
     @Published private(set) var showing: Showing?
     @Published var learnedToast = false
+    // The long press passed a due check rather than learned a word.
+    @Published var checkToast = false
     // The hint on where the starred cards are; the list opens from it too.
     @Published var favHint = false
     @Published var sentToast: String?
@@ -458,6 +460,7 @@ final class AppModel: ObservableObject {
 
     func answer(_ a: Int, learned: Bool) {
         guard var s = showing, let w = repo.word(s.key) else { return }
+        let check = repo.isDue(repo.shownProgress(w))
         if repo.answer(w, a, learned: learned) { countAnswer(w, a, learned: learned) }
         s.answered = a
         s.revealed = true
@@ -465,6 +468,7 @@ final class AppModel: ObservableObject {
             s.hint = false
             showing = s
             set { $0.hintDone = true }
+            checkToast = check
             learnedToast = true
             Task { @MainActor in
                 try? await Task.sleep(nanoseconds: 2_500_000_000)

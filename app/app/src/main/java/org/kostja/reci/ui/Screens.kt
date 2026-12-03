@@ -547,7 +547,7 @@ fun DetailScreen(
         }
         var answered by remember(w.key) { mutableStateOf(Repo.answerOf(w)) }
         var learned by remember(w.key) { mutableStateOf(false) }
-        if (learned) LearnedToast(Modifier.align(Alignment.CenterHorizontally).padding(top = 10.dp))
+        if (learned) LearnedToast(Repo.isDue(Repo.shownProgress(w)), Modifier.align(Alignment.CenterHorizontally).padding(top = 10.dp))
         MarksRow(answered, Repo.isArticle(w), Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) { a, learnedNow ->
             if (Repo.answer(w, a, learnedNow)) countAnswer(w, a, learnedNow)
             answered = a

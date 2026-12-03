@@ -19,7 +19,7 @@ struct DetailScreen: View {
                     .clipShape(RoundedRectangle(cornerRadius: 28))
                     .padding(.horizontal, 14)
                 if learned {
-                    LearnedToast().padding(.top, 10)
+                    LearnedToast(check: model.repo.isDue(model.repo.shownProgress(w))).padding(.top, 10)
                 } else if let t = model.sentToast {
                     SentToast(text: t).padding(.top, 10)
                 }

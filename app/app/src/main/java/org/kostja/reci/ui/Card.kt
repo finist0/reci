@@ -118,8 +118,10 @@ fun CardScreen(
     }
     var hintCounted by remember(w?.key, showId) { mutableStateOf(false) }
     var hint by remember(w?.key, showId) { mutableStateOf(false) }
-    // A long press on «Знаю» moves on at once, so a toast shows that it worked.
+    // A long press on «Знаю» moves on at once, so a toast shows that it worked: the word learned,
+    // or the check passed.
     var learnedToast by remember { mutableIntStateOf(0) }
+    var checkToast by remember { mutableStateOf(false) }
     LaunchedEffect(learnedToast) {
         if (learnedToast > 0) {
             delay(2500)
@@ -136,6 +138,7 @@ fun CardScreen(
     }
     var reporting by remember { mutableStateOf<Word?>(null) }
     val onAnswer = { a: State, learnedNow: Boolean ->
+        val check = w != null && Repo.isDue(Repo.shownProgress(w))
         if (w != null) {
             if (Repo.answer(w, a, learnedNow)) countAnswer(w, a, learnedNow, onLockScreen = onDone != null)
             answered = a
@@ -146,6 +149,7 @@ fun CardScreen(
         if (learnedNow) {
             Prefs.hintDone = true
             hint = false
+            checkToast = check
             learnedToast++
             onNext()
         } else if (a == State.KNOWN && fresh && !hintCounted) {
@@ -215,7 +219,7 @@ fun CardScreen(
                     )
                 }
             }
-            if (learnedToast > 0) LearnedToast(Modifier.align(Alignment.BottomCenter))
+            if (learnedToast > 0) LearnedToast(checkToast, Modifier.align(Alignment.BottomCenter))
             else if (favHint > 0) FavHint(Modifier.align(Alignment.BottomCenter)) { favHint = 0; onFavorites() }
         }
         if (onDone == null && w != null && !Telemetry.noticeClosed) StatsNotice()
@@ -536,7 +540,7 @@ private fun FavHint(modifier: Modifier, onClick: () -> Unit) {
 }
 
 @Composable
-fun LearnedToast(modifier: Modifier = Modifier) {
+fun LearnedToast(check: Boolean, modifier: Modifier = Modifier) {
     Row(
         modifier
             .padding(start = 12.dp, end = 12.dp, bottom = 14.dp)
@@ -547,7 +551,7 @@ fun LearnedToast(modifier: Modifier = Modifier) {
     ) {
         Icon(painterResource(R.drawable.ic_check), null, tint = Color.White, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
-        Text(t("Слово отмечено выученным"), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        Text(if (check) t("Проверка пройдена") else t("Слово отмечено выученным"), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 

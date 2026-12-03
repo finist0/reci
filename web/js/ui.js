@@ -427,7 +427,7 @@ function cardScreen() {
                 ${s.stage ? `<div class="stage">${esc(s.stage)}</div>` : ""}
                 ${wordBody(w, { slide: prefs.cardMode === 2 && !R.isArticle(w), covered: s.covered, hideWord: s.recall && !s.revealed })}`,
                 `<button class="star ${fav ? "on" : ""}" ${act("fav", w.key)} data-long="favorites" aria-label="${t("Избранное")}">${icon(fav ? "star" : "star_border")}</button>`)}
-            ${learnedToast ? toast(t("Слово отмечено выученным")) : favHint ? favHintToast() : sentToast ? toast(sentToast) : ""}
+            ${learnedToast ? toast(learnedToast) : favHint ? favHintToast() : sentToast ? toast(sentToast) : ""}
         </div>
         ${unsaved() ? unsavedNotice() : statsNotice()}
         ${prefs.useMarks && s.hint ? longPressHint() : ""}
@@ -643,15 +643,18 @@ function showFavHint() {
 
 const favHintToast = () => `<button class="toast fav-hint" ${act("favorites")}>${icon("star")}<span>${esc(t("Добавлено в избранное. Весь список — долгое нажатие на звёздочку"))}</span></button>`;
 
-// A long press on «Знаю» moves on at once, so a toast shows that it worked.
-let learnedToast = false;
+// A long press on «Знаю» moves on at once, so a toast shows that it worked: the word learned, or
+// the check passed.
+let learnedToast = "";
 let toastTimer = 0;
 
-function showLearnedToast() {
-    learnedToast = true;
+const learnedText = check => (check ? t("Проверка пройдена") : t("Слово отмечено выученным"));
+
+function showLearnedToast(check) {
+    learnedToast = learnedText(check);
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => {
-        learnedToast = false;
+        learnedToast = "";
         schedule();
     }, 2500);
 }
@@ -765,7 +768,7 @@ function detailScreen(e) {
     e.answered ??= R.answerOf(w);
     return `<div class="screen-col">${header("")}
         <div class="card-wrap detail">${cardScroll("detail", w, wordBody(w))}
-            ${e.learned ? toast(t("Слово отмечено выученным")) : sentToast ? toast(sentToast) : ""}</div>
+            ${e.learned ? toast(learnedText(R.isDue(R.shownProgress(w)))) : sentToast ? toast(sentToast) : ""}</div>
         ${marksRow(e.answered, R.isArticle(w))}
         ${reportDialog(e)}
         ${legendDialog(e)}
@@ -1527,13 +1530,14 @@ function answer(a, learnedNow) {
         e.learned = learnedNow;
     } else if (show) {
         const w = R.word(show.key);
+        const check = R.isDue(R.shownProgress(w));
         if (R.answer(w, a, learnedNow)) countAnswer(w, a, learnedNow);
         show.answered = a;
         show.revealed = true;
         if (learnedNow) {
             show.hint = false;
             setPref("hintDone", true);
-            showLearnedToast();
+            showLearnedToast(check);
             R.step(1);
         } else if (a === KNOWN && show.fresh && !show.hintCounted) {
             show.hintCounted = true;

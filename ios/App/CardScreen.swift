@@ -28,7 +28,7 @@ struct CardScreen: View {
                         }
                         .id(s.id)
                         if model.learnedToast {
-                            LearnedToast().frame(maxHeight: .infinity, alignment: .bottom).frame(maxWidth: .infinity).padding(.bottom, 14)
+                            LearnedToast(check: model.checkToast).frame(maxHeight: .infinity, alignment: .bottom).frame(maxWidth: .infinity).padding(.bottom, 14)
                         } else if model.favHint {
                             FavHint().frame(maxHeight: .infinity, alignment: .bottom).frame(maxWidth: .infinity).padding(.bottom, 14)
                         } else if let t = model.sentToast {
@@ -236,8 +236,10 @@ struct FavHint: View {
 
 struct LearnedToast: View {
     @EnvironmentObject var model: AppModel
+    // A due check passed rather than a word learned.
+    let check: Bool
     var body: some View {
-        Label(t("Слово отмечено выученным"), systemImage: "checkmark")
+        Label(check ? t("Проверка пройдена") : t("Слово отмечено выученным"), systemImage: "checkmark")
             .font(.ui(14, .semibold)).foregroundStyle(.white)
             .padding(.horizontal, 16).padding(.vertical, 9)
             .background(Capsule().fill(model.palette.known))
