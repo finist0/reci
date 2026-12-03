@@ -82,7 +82,11 @@ final class ReferenceUITests: XCTestCase {
         XCTAssertFalse(title.contains("{") || title.contains("**"), title)
         first.tap()
         XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 5), "the header of \(title)")
-        let button = app.shown(app.buttons.matching(label(beginning: "Дальше: ")).firstMatch)
+        // The button ends a topic several screens long. There the slow drags of shown(_:), along
+        // the right edge where the scroll indicator is, run the text up and down by turns:
+        // swipes through the middle bring the end in.
+        let button = app.reach(app.buttons.matching(label(beginning: "Дальше: ")).firstMatch)
+        XCTAssertTrue(button.isHittable, "\(button) is not on the screen")
         let next = String(button.label.dropFirst("Дальше: ".count).dropLast(" ›".count))
         XCTAssertFalse(next.isEmpty || next.contains("{"), button.label)
         button.tap()
