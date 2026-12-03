@@ -875,6 +875,13 @@ final class FeedbackUITests: XCTestCase {
         field.typeText(text)
     }
 
+    // typeText may return while the keyboard is still sliding up and the letters are still
+    // going in: wait for the predicate before reading what it checks.
+    private func waitUntil(_ el: XCUIElement, _ format: String, _ text: String) {
+        let done = XCTNSPredicateExpectation(predicate: NSPredicate(format: format, text), object: el)
+        _ = XCTWaiter().wait(for: [done], timeout: 5)
+    }
+
     private func report(problem: String) {
         XCTAssertTrue(reach(app.buttons["Сообщить об ошибке"].firstMatch).tap(opening: app.navigationBars["Что не так?"]))
         XCTAssertFalse(app.buttons["send"].isEnabled)
@@ -954,10 +961,12 @@ final class FeedbackUITests: XCTestCase {
         XCTAssertEqual(app.staticTexts["count"].label, "0 / 2000")
         type("message", "перевод\nи пример")
         let field = app.textFields["message"].exists ? app.textFields["message"] : app.textViews["message"]
+        waitUntil(field, "value == %@", "перевод\nи пример")
         XCTAssertEqual(field.value as? String, "перевод\nи пример")
         XCTAssertEqual(app.staticTexts["count"].label, "16 / 2000")
         // An emoji is two units for the server, as for Android and the web.
         field.typeText("😀")
+        waitUntil(app.staticTexts["count"], "label == %@", "18 / 2000")
         XCTAssertEqual(app.staticTexts["count"].label, "18 / 2000")
         app.buttons["cancel"].tap()
         openSettings()
