@@ -61,7 +61,7 @@ JAVA_HOME=/path/to/jdk ./gradlew assembleRelease
     списка, выражения, разборы похожих слов и заметки.
 - `data/accents.tsv`: ударения.
 - `data/tips.jsonl`: подсказки «Полезно знать».
-- `data/grammar/grammar.json`: справочник.
+- `data/grammar/sr-ru.json`: справочник колоды sr-ru (в приложении `assets/grammar.json`).
 
 ```sh
 python3 -m venv /path/to/venv

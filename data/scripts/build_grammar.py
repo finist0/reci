@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate data/grammar/grammar.json and copy it into the app's assets.
+"""Validate data/grammar/sr-ru.json and copy it into the app's assets.
 
 Usage: build_grammar.py [--check]
 """
@@ -11,7 +11,7 @@ from pathlib import Path
 import build_patches
 
 ROOT = Path(__file__).resolve().parents[2]
-SRC = ROOT / "data" / "grammar" / "grammar.json"
+SRC = ROOT / "data" / "grammar" / "sr-ru.json"
 OUT = ROOT / "app" / "app" / "src" / "main" / "assets" / "grammar.json"
 
 IDS = [
