@@ -86,6 +86,93 @@ public enum Grammar {
     public static func title(_ s: String, target: String, native: String, latin: Bool, accentMode: Int, keep: Bool = false) -> String {
         segments(s, target: target, native: native, latin: latin, accentMode: accentMode, keep: keep).map(\.text).joined()
     }
+
+    // MARK: Links from the cards
+
+    // The gender of a noun by its grammar label in any deck («ж. р.», «f.»): m, f, n, pl for a
+    // noun used in the plural only, whatever its gender, or empty.
+    public static func gender(_ gram: String) -> String {
+        let g = gram.trimmingCharacters(in: .whitespaces)
+        if g.hasSuffix("мн.") || g.hasSuffix("pl.") { return "pl" }
+        switch String(g.prefix { $0.isLetter }) {
+        case "м", "m": return "m"
+        case "ж", "f": return "f"
+        case "ср", "с", "n": return "n"
+        default: return ""
+        }
+    }
+
+    // The topics a card links to: inline on its grammar line, links under it, formsLinks under
+    // the table of forms of a noun.
+    public struct Links: Equatable, Sendable {
+        public var inline: String?
+        public var links: [String]
+        public var formsLinks: [String]
+
+        public init(inline: String? = nil, links: [String] = [], formsLinks: [String] = []) {
+            (self.inline, self.links, self.formsLinks) = (inline, links, formsLinks)
+        }
+    }
+
+    // Russian verbs of motion, which have a topic of their own.
+    static let motion: Set<String> = [
+        "идти", "ходить", "ехать", "ездить", "нести", "носить", "вести", "водить", "везти", "возить",
+        "бежать", "бегать", "лететь", "летать", "плыть", "плавать",
+    ]
+
+    // The rules go by the language learned, not by the deck: sr-ru and sr-en link the same
+    // topics, each in its own reference. table says whether the noun has a table of forms,
+    // which then links its topics instead of the card; has says whether the reference has a
+    // topic, and only those are linked.
+    public static func links(target: String, key: String, cyr: String, pos: String, gram: String, table: Bool,
+                             has: (String) -> Bool) -> Links {
+        let g = gender(gram)
+        var inline: String?
+        var ids: [String] = []
+        let nounTopic: String
+        switch target {
+        case "sr":
+            nounTopic = g == "m" ? "noun-m" : g == "n" ? "noun-n" : g == "f" ? (cyr.hasSuffix("а") ? "noun-f-a" : "noun-f-cons") : "cases"
+            switch pos {
+            case "verb":
+                if key == "бити" { ids = ["biti", "perfect"] } else { inline = "aspect" }
+            case "noun": ids = table ? [] : [nounTopic, "prepositions"]
+            case "prep": ids = ["prepositions", "cases"]
+            case "pron": ids = ["pronouns", "clitics"]
+            case "adj": ids = ["adjectives", "comparison"]
+            case "num": ids = ["numbers"]
+            case "part", "conj": ids = ["clitics", "questions"]
+            default: break
+            }
+        case "ru":
+            nounTopic = g == "m" || g == "n" ? "noun-m-n" : g == "f" ? "noun-f" : "cases"
+            switch pos {
+            case "verb":
+                if key == "быть" {
+                    ids = ["byt", "past"]
+                } else {
+                    inline = "aspect"
+                    if motion.contains(key) {
+                        ids = ["motion"]
+                    } else if cyr.hasSuffix("ся") || cyr.hasSuffix("сь") {
+                        ids = ["reflexive"]
+                    }
+                }
+            case "noun": ids = table ? [] : [nounTopic, "gen-plural"]
+            case "prep": ids = ["prepositions", "cases"]
+            case "pron": ids = ["pronouns", "possessive"]
+            case "adj": ids = ["adjectives", "comparison"]
+            case "num": ids = ["numbers"]
+            case "part", "conj": ids = key == "не" || key == "ни" ? ["negation"] : key == "ли" ? ["questions"] : []
+            default: break
+            }
+        default:
+            return Links()
+        }
+        var forms: [String] = []
+        for id in [nounTopic, "cases", "prepositions"] where !forms.contains(id) && has(id) { forms.append(id) }
+        return Links(inline: inline.flatMap { has($0) ? $0 : nil }, links: ids.filter { has($0) }, formsLinks: forms)
+    }
 }
 
 // The reference as the settings show it in the deck in use.

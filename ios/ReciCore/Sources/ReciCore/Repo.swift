@@ -58,10 +58,9 @@ public final class Repo {
         return Array((compareIndex[w.cyr] ?? []).prefix(2))
     }
 
-    // The topic shown on the grammar line itself, next to the part of speech (see Grammar.kt).
-    public func inlineLinkFor(_ w: Word) -> String? {
-        w.pos == "verb" && w.key != "бити" && topic("aspect") != nil ? "aspect" : nil
-    }
+    // Whether the deck has a reference: its own or one a dictionary patch brought. The cards and
+    // the reference come in together, so there is no state in between to wait for.
+    public var hasReference: Bool { !topics.isEmpty }
 
     // The word lists of the noun forms, set for a deck that teaches Serbian and nil for the others.
     public var forms: Forms.Data?
@@ -74,36 +73,21 @@ public final class Repo {
     // The rows of the table of forms of a noun with one.
     public func formsTable(_ p: Forms.Paradigm) -> [Forms.TableRow] { forms.map { Forms.table(p, $0) } ?? [] }
 
-    private func nounTopic(_ w: Word) -> String {
-        let g = w.gram
-        return g.hasPrefix("м") ? "noun-m" : g.hasPrefix("ср") ? "noun-n"
-            : g.hasPrefix("ж") && w.cyr.hasSuffix("а") ? "noun-f-a" : g.hasPrefix("ж") ? "noun-f-cons" : "cases"
+    // The topics of the reference a card links to, by the rules of the language learned.
+    private func links(_ w: Word) -> Grammar.Links {
+        Grammar.links(target: prefs.deck.target, key: w.key, cyr: w.cyr, pos: w.pos, gram: w.gram,
+                      table: w.pos == "noun" && formsOf(w) != nil, has: { self.topic($0) != nil })
     }
 
+    // The topic shown on the grammar line itself, next to the part of speech.
+    public func inlineLinkFor(_ w: Word) -> String? { links(w).inline }
+
     // The topics under the table of forms of a noun: its declension, the cases and the prepositions.
-    public func formsLinksFor(_ w: Word) -> [String] {
-        var ids: [String] = []
-        for id in [nounTopic(w), "cases", "prepositions"] where !ids.contains(id) && topic(id) != nil { ids.append(id) }
-        return ids
-    }
+    public func formsLinksFor(_ w: Word) -> [String] { links(w).formsLinks }
 
     // Topics worth opening from a word card, most specific first. A noun with a table of forms links
     // them from there.
-    public func linksFor(_ w: Word) -> [String] {
-        var ids: [String] = []
-        switch w.pos {
-        case "noun":
-            ids = formsOf(w) == nil ? [nounTopic(w), "prepositions"] : []
-        case "verb": ids = w.key == "бити" ? ["biti", "perfect"] : []
-        case "prep": ids = ["prepositions", "cases"]
-        case "pron": ids = ["pronouns", "clitics"]
-        case "adj": ids = ["adjectives", "comparison"]
-        case "num": ids = ["numbers"]
-        case "part", "conj": ids = ["clitics", "questions"]
-        default: break
-        }
-        return ids.filter { topic($0) != nil }
-    }
+    public func linksFor(_ w: Word) -> [String] { links(w).links }
 
     // MARK: Progress and answers
 
