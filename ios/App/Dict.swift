@@ -30,6 +30,9 @@ enum Dict {
         file.isEmpty ? nil : Bundle.main.url(forResource: file, withExtension: nil).flatMap { try? Data(contentsOf: $0) }
     }
 
+    // The word lists of the noun forms, the same for every deck that teaches Serbian.
+    static let forms: Forms.Data? = bundled("forms").flatMap { try? Forms.Data.parse($0) }
+
     // Patches from the server are made for the first deck only.
     static func load(deck: Deck, patch: DictPatch?) -> (words: [Word], topics: [GrammarTopic]) {
         let words = resource(deck.words).flatMap { try? Word.decode($0, deck: deck) } ?? []

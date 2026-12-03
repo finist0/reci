@@ -5,6 +5,8 @@ import UIKit
 enum Route: Hashable {
     case detail(String)
     case topic(String)
+    // The table of forms of a word, by its key.
+    case forms(String)
     case grammar
     case categories
     case search
@@ -22,6 +24,7 @@ extension Route {
         switch self {
         case .detail: "detail"
         case .topic: "topic"
+        case .forms: "forms"
         case .grammar: "grammar"
         case .categories: "categories"
         case .search: "search"
@@ -43,10 +46,19 @@ final class Router: ObservableObject {
         path.append(r)
     }
 
-    // Grammar topics, comparison cards ("cmp:") and word cards ("w:") share one link format.
+    // Grammar topics, comparison cards ("cmp:"), word cards ("w:") and the forms of a word ("forms:")
+    // share one link format.
     func openRef(_ id: String?) {
         guard let id else { return go(.grammar) }
-        if id.hasPrefix("w:") { go(.detail(String(id.dropFirst(2)))) } else if id.hasPrefix("cmp:") { go(.detail(id)) } else { go(.topic(id)) }
+        if id.hasPrefix("w:") {
+            go(.detail(String(id.dropFirst(2))))
+        } else if id.hasPrefix("forms:") {
+            go(.forms(String(id.dropFirst(6))))
+        } else if id.hasPrefix("cmp:") {
+            go(.detail(id))
+        } else {
+            go(.topic(id))
+        }
     }
 }
 
@@ -162,14 +174,21 @@ struct GramLine: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var router: Router
     let w: Word
-    // With links, the line also carries the topic that belongs on it (Repo.inlineLinkFor).
+    // With links, the line also carries the topic that belongs on it (Repo.inlineLinkFor) and the
+    // way to the forms of a noun.
     var links = false
     var body: some View {
         let text = Text(line()).font(.ui(14)).foregroundStyle(model.palette.secondary)
-        if links, let id = model.repo.inlineLinkFor(w) {
+        let inline = links ? model.repo.inlineLinkFor(w) : nil
+        let forms = links && model.repo.formsOf(w) != nil
+        if inline != nil || forms {
             HStack(spacing: 8) {
                 text
-                TopicLink(id: id)
+                if let inline { TopicLink(id: inline) }
+                if forms {
+                    LinkChip(title: t("склонение") + " ›") { router.go(.forms(w.key)) }
+                        .accessibilityIdentifier("forms-link")
+                }
             }
         } else {
             text

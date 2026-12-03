@@ -53,6 +53,7 @@ struct ReciApp: App {
                         switch route {
                         case .detail(let key): DetailScreen(key: key)
                         case .topic(let id): TopicScreen(id: id)
+                        case .forms(let key): FormsScreen(key: key)
                         case .grammar: GrammarScreen()
                         case .categories: CategoriesScreen()
                         case .search: SearchScreen()
