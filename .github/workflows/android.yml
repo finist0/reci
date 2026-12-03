@@ -58,14 +58,19 @@ jobs:
           - android: 15
             api: 35
             device: pixel_6
-          # The Android the app is built for. On emulator 37.3.10 its system server keeps
-          # restarting while the APK installs; the image and the emulator build that run the
-          # tests on the developer's machine do not.
+          # The Android the app is built for, on the emulator build that runs the tests on the
+          # developer's machine. This image reads a buffer of the GPU for the CPU only by DMA,
+          # which the emulator offers only with GLDirectMem. On the runner the emulator starts
+          # it without Vulkan, unlike Android 15, and apparently without GLDirectMem too: each
+          # such read, as for a task snapshot, then aborts SurfaceFlinger or the system server
+          # ("Assertion failed: !rcEnc->featureInfo()->hasReadColorBufferDma"), and the system
+          # server restarts, an APK install under way too.
           - android: 17
             api: "37.0"
             device: pixel_6
             target: google_apis_playstore
             emulator-build: "16428233"
+            emulator-features: -feature GLDirectMem
           # The tablet layout.
           - android: 15 tablet
             api: 35
@@ -90,12 +95,11 @@ jobs:
           api-level: ${{ matrix.api }}
           target: ${{ matrix.target || 'google_apis' }}
           emulator-build: ${{ matrix.emulator-build }}
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim ${{ matrix.emulator-features }}
           arch: x86_64
           profile: ${{ matrix.device }}
-          # The default data partition is too small for the app on the newest images. With the
-          # default two cores and the runner's memory the Android 17 image, still busy starting
-          # its Google services after the boot, restarts its system server when the APK is
-          # installed; the runners of a public repository have four cores to give.
+          # The default data partition is too small for the app on the newest images. The
+          # runners of a public repository have four cores to give.
           disk-size: 6000M
           cores: 4
           ram-size: 4096M
