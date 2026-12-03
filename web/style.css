@@ -515,6 +515,8 @@ input { font: inherit; color: var(--text); }
 
 .field {
     flex: 1;
+    /* The input inside asks for about 20 characters: without this a narrow phone cuts the field. */
+    min-width: 0;
     display: flex;
     align-items: center;
     gap: 10px;
