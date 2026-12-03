@@ -5,14 +5,15 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 
-class ProgressDb(ctx: Context, name: String = "progress.db") : SQLiteOpenHelper(ctx, name, null, 4) {
+class ProgressDb(ctx: Context, name: String = "progress.db") : SQLiteOpenHelper(ctx, name, null, 5) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
             "CREATE TABLE progress (key TEXT PRIMARY KEY, state INTEGER NOT NULL, " +
                 "fav INTEGER NOT NULL, seen INTEGER NOT NULL, last INTEGER NOT NULL, " +
                 "due INTEGER NOT NULL DEFAULT 0, step INTEGER NOT NULL DEFAULT 0, " +
                 "phase INTEGER NOT NULL DEFAULT 0, streak INTEGER NOT NULL DEFAULT 0, " +
-                "show_at INTEGER NOT NULL DEFAULT 0)"
+                "show_at INTEGER NOT NULL DEFAULT 0, ivl INTEGER NOT NULL DEFAULT 0, " +
+                "ease INTEGER NOT NULL DEFAULT 0, lapses INTEGER NOT NULL DEFAULT 0)"
         )
     }
 
@@ -28,11 +29,17 @@ class ProgressDb(ctx: Context, name: String = "progress.db") : SQLiteOpenHelper(
             db.execSQL("UPDATE progress SET phase = 3 WHERE state = 3")
         }
         if (oldVersion < 4) db.execSQL("ALTER TABLE progress ADD COLUMN show_at INTEGER NOT NULL DEFAULT 0")
+        // The schedule starts from step and due, which stay as they are (Schedule).
+        if (oldVersion < 5) {
+            db.execSQL("ALTER TABLE progress ADD COLUMN ivl INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE progress ADD COLUMN ease INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE progress ADD COLUMN lapses INTEGER NOT NULL DEFAULT 0")
+        }
     }
 
     fun loadAll(): Map<String, Progress> {
         val out = HashMap<String, Progress>()
-        readableDatabase.rawQuery("SELECT key, state, fav, seen, last, due, step, phase, streak, show_at FROM progress", null).use { c ->
+        readableDatabase.rawQuery("SELECT key, state, fav, seen, last, due, step, phase, streak, show_at, ivl, ease, lapses FROM progress", null).use { c ->
             while (c.moveToNext()) {
                 out[c.getString(0)] = Progress(
                     state = State.entries.getOrElse(c.getInt(1)) { State.NEW },
@@ -44,6 +51,9 @@ class ProgressDb(ctx: Context, name: String = "progress.db") : SQLiteOpenHelper(
                     phase = c.getInt(7),
                     streak = c.getInt(8),
                     showAt = c.getInt(9),
+                    ivl = c.getInt(10),
+                    ease = c.getInt(11),
+                    lapses = c.getInt(12),
                 )
             }
         }
@@ -78,6 +88,9 @@ class ProgressDb(ctx: Context, name: String = "progress.db") : SQLiteOpenHelper(
             put("phase", p.phase)
             put("streak", p.streak)
             put("show_at", p.showAt)
+            put("ivl", p.ivl)
+            put("ease", p.ease)
+            put("lapses", p.lapses)
         }
 
     fun clear() {

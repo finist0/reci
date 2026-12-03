@@ -183,7 +183,8 @@ object Repo {
     // A word answered «Не знаю» comes back this many cards later, while it is still fresh.
     private const val RETRY_AFTER = 5
 
-    private fun learned(p: Progress) = Schedule.learned(p.copy(phase = LEARNED, streak = 0, state = State.KNOWN), now())
+    private fun learned(p: Progress, long: Boolean) =
+        Schedule.learned(p.copy(phase = LEARNED, streak = 0, state = State.KNOWN), now(), long)
 
     fun isArticle(w: Word) = w.pos == "compare" || w.pos == "note"
 
@@ -210,8 +211,9 @@ object Repo {
     // The progress the card was shown with, before it was answered.
     fun shownProgress(w: Word): Progress = answers[w.key]?.before ?: progress(w)
 
-    // KNOWN or DONT_KNOW; learned skips the stages for a word the user already knows. A new
-    // answer to the same card replaces the previous one. False when it repeats the last answer.
+    // KNOWN or DONT_KNOW; learned skips the stages for a word the user already knows, and on a
+    // learned word passes its check. A new answer to the same card replaces the previous one.
+    // False when it repeats the last answer.
     fun answer(w: Word, a: State, learned: Boolean = false): Boolean {
         val old = answers[w.key]
         if (old != null && old.state == a && old.learned == learned) return false
@@ -220,12 +222,12 @@ object Repo {
             answers[w.key] = Answer(before, a, learned)
             val p = cur.copy(
                 state = before.state, phase = before.phase, streak = before.streak, step = before.step,
-                due = before.due, showAt = before.showAt,
+                due = before.due, showAt = before.showAt, ivl = before.ivl, ease = before.ease, lapses = before.lapses,
             )
             when {
                 !learned -> advance(w, p, a)
-                p.phase == LEARNED -> p
-                else -> learned(p)
+                p.phase == LEARNED -> Schedule.passed(p, now())
+                else -> learned(p, true)
             }
         }
         savePending(w.key)
@@ -239,6 +241,7 @@ object Repo {
         val b = a.before
         val before = JSONObject().put("state", b.state.ordinal).put("fav", b.fav).put("seen", b.seen).put("last", b.last)
             .put("due", b.due).put("step", b.step).put("phase", b.phase).put("streak", b.streak).put("showAt", b.showAt)
+            .put("ivl", b.ivl).put("ease", b.ease).put("lapses", b.lapses)
         Prefs.pendingAnswer = JSONObject().put("key", key).put("state", a.state.ordinal).put("learned", a.learned)
             .put("before", before).toString()
     }
@@ -251,6 +254,7 @@ object Repo {
         val before = Progress(
             State.entries.getOrElse(b.optInt("state")) { State.NEW }, b.optBoolean("fav"), b.optInt("seen"), b.optLong("last"),
             b.optLong("due"), b.optInt("step"), b.optInt("phase"), b.optInt("streak"), b.optInt("showAt"),
+            b.optInt("ivl"), b.optInt("ease"), b.optInt("lapses"),
         )
         answers[key] = Answer(before, State.entries.getOrElse(o.optInt("state")) { State.NEW }, o.optBoolean("learned"))
     }
@@ -277,10 +281,10 @@ object Repo {
                 if (a == State.KNOWN) Schedule.passed(p, now())
                 else Schedule.failed(p.copy(phase = RECALL, streak = 0, state = a, showAt = n + Prefs.activeSize))
             p.phase == RECALL -> when (a) {
-                State.KNOWN -> if (p.streak + 1 >= RECALL_STREAK) learned(p) else p.copy(streak = p.streak + 1, state = State.NEW)
+                State.KNOWN -> if (p.streak + 1 >= RECALL_STREAK) learned(p, false) else p.copy(streak = p.streak + 1, state = State.NEW)
                 // A word once known is asked again, not shown: the count of «Знаю» starts over.
                 State.UNSURE -> p.copy(streak = 0, state = a)
-                else -> p.copy(streak = 0, state = State.DONT_KNOW, showAt = n + RETRY_AFTER)
+                else -> Schedule.missed(p).copy(streak = 0, state = State.DONT_KNOW, showAt = n + RETRY_AFTER)
             }
             a == State.KNOWN ->
                 if (p.streak + 1 >= INTRO_STREAK) p.copy(phase = RECALL, streak = 0, state = State.NEW)

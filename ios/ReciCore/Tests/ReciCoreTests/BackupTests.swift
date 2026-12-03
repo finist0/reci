@@ -49,6 +49,21 @@ final class BackupTests: XCTestCase {
         }
     }
 
+    // Schedules no step could give, so a field lost on the way does not come back derived from step.
+    func testKeepsTheScheduleOfEachWord() throws {
+        let file = try Data(contentsOf: Fixtures.root.appendingPathComponent("tests/progress-schedule.json"))
+        let want = (try JSONSerialization.jsonObject(with: file) as! [String: Any])["progress"] as! [String: Any]
+        let r = repo()
+        try Backup.import(file, into: r)
+        let p = r.store.progress["бити"]
+        XCTAssertEqual([p?.ivl, p?.ease, p?.lapses, p?.step, p?.due], [13, 190, 2, 3, 1768348800000])
+        // The records of the versions before come back as they were: no field added, no due moved.
+        let saved = try JSONSerialization.jsonObject(with: Backup.export(r)) as! [String: Any]
+        XCTAssertEqual(NSDictionary(dictionary: saved["progress"] as! [String: Any]), NSDictionary(dictionary: want))
+        let again = Repo(store: Store(dir: r.store.dir), words: Fixtures.words)
+        XCTAssertEqual(again.store.progress, r.store.progress)
+    }
+
     func testRefusesAnotherKindOfFile() throws {
         let r = repo()
         try Backup.import(sample, into: r)

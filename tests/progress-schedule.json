@@ -1,0 +1,12 @@
+{
+  "app": "reci",
+  "format": 1,
+  "exported": "2026-12-03T10:00:00.000Z",
+  "progress": {
+    "бити": {"state": 3, "fav": true, "seen": 31, "last": 1767225600000, "due": 1768348800000, "step": 3, "phase": 3, "streak": 0, "showAt": 0, "ivl": 13, "ease": 190, "lapses": 2},
+    "да": {"state": 1, "fav": false, "seen": 12, "last": 1767225500000, "due": 0, "step": 0, "phase": 2, "streak": 1, "showAt": 140, "ivl": 9, "ease": 230, "lapses": 1},
+    "се": {"state": 1, "fav": false, "seen": 5, "last": 1767225400000, "due": 0, "step": 0, "phase": 2, "streak": 0, "showAt": 77, "ease": 260},
+    "кућа": {"state": 3, "fav": false, "seen": 8, "last": 1767225300000, "due": 1770000000000, "step": 2, "phase": 3, "streak": 0, "showAt": 0},
+    "вода": {"state": 3, "fav": false, "seen": 3, "last": 1767225200000, "due": 0, "step": 0, "phase": 3, "streak": 0, "showAt": 0}
+  }
+}

@@ -11,6 +11,9 @@ final class ScheduleTests: XCTestCase {
             switch k {
             case "step": p.step = v
             case "due": p.due = v
+            case "ivl": p.ivl = v
+            case "ease": p.ease = v
+            case "lapses": p.lapses = v
             default: XCTFail("unknown field \(k)")
             }
         }
@@ -21,6 +24,9 @@ final class ScheduleTests: XCTestCase {
         switch k {
         case "step": return p.step
         case "due": return p.due
+        case "ivl": return p.ivl
+        case "ease": return p.ease
+        case "lapses": return p.lapses
         default: return nil
         }
     }
@@ -34,7 +40,9 @@ final class ScheduleTests: XCTestCase {
             let now = r["now"] as! Int
             let after: ReciCore.Progress
             switch r["event"] as! String {
-            case "learn": after = Schedule.learned(before, now: now)
+            case "miss": after = Schedule.missed(before)
+            case "learn": after = Schedule.learned(before, now: now, long: false)
+            case "long": after = Schedule.learned(before, now: now, long: true)
             case "pass": after = Schedule.passed(before, now: now)
             case "fail": after = Schedule.failed(before)
             case let e: XCTFail("unknown event \(e)"); continue
@@ -45,6 +53,6 @@ final class ScheduleTests: XCTestCase {
                 XCTAssertEqual(field(after, k), v, "\(name): \(k)")
             }
         }
-        XCTAssertEqual(events, ["learn", "pass", "fail"])
+        XCTAssertEqual(events, ["miss", "learn", "long", "pass", "fail"])
     }
 }

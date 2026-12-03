@@ -105,6 +105,15 @@ final class LearningScenariosTests: XCTestCase {
             case "restart":
                 repo = Repo(store: Store(dir: repo.store.dir), words: Fixtures.words)
                 repo.now = { [unowned self] in self.clock }
+            // An answer from the word screen, opened from search or a list, not from the cards.
+            case "answerWord": repo.answer(try word(st["word"] as! String), st["a"] as? String == "know" ? Mark.known : Mark.dontKnow)
+            // The answer saved as a version before the schedule of each word saved it (0 is not written).
+            case "pendingFromOldVersion":
+                var p = repo.prefs
+                p.pendingAnswer?.before.ivl = 0
+                p.pendingAnswer?.before.ease = 0
+                p.pendingAnswer?.before.lapses = 0
+                repo.prefs = p
             case "pick":
                 let pool = repo.words.filter { $0.level == st["level"] as! Int }
                 let w = st["by"] as? String == "alpha" ? pool.sorted { Repo.collate($0.cyr, $1.cyr) }[0] : pool[0]
@@ -141,7 +150,14 @@ final class LearningScenariosTests: XCTestCase {
             }
         }
 
+        static let known: Set<String> = [
+            "word", "phase", "streak", "state", "fav", "seen", "dueInDays", "step", "ivl", "ease", "lapses", "current",
+            "currentNot", "distance", "cardNumber", "activeCount", "distinctWords", "hidden", "articleSlots", "articlesAlternate",
+            "kindsAt", "keyAt", "notSeen",
+        ]
+
         func expect(_ e: [String: Any]) throws {
+            for k in e.keys { try check(Runner.known.contains(k), "unknown expectation \(k)") }
             let phases = ["new": 0, "intro": Repo.intro, "recall": Repo.recall, "learned": Repo.learned]
             let states = ["new": Mark.new, "dontknow": Mark.dontKnow, "known": Mark.known]
             if let name = e["word"] as? String {
@@ -152,6 +168,10 @@ final class LearningScenariosTests: XCTestCase {
                 if let v = e["state"] as? String { try check(p.state == states[v], "state of \(w.key): \(p.state)") }
                 if let v = e["fav"] as? Bool { try check(p.fav == v, "fav of \(w.key)") }
                 if let v = e["seen"] as? Int { try check(p.seen == v, "times \(w.key) was shown: \(p.seen)") }
+                if let v = e["step"] as? Int { try check(p.step == v, "checks passed by \(w.key): \(p.step)") }
+                if let v = e["ivl"] as? Int { try check(p.ivl == v, "ivl of \(w.key): \(p.ivl)") }
+                if let v = e["ease"] as? Int { try check(p.ease == v, "ease of \(w.key): \(p.ease)") }
+                if let v = e["lapses"] as? Int { try check(p.lapses == v, "lapses of \(w.key): \(p.lapses)") }
                 if e.keys.contains("dueInDays") {
                     if let days = e["dueInDays"] as? Int {
                         let got = Int((Double(p.due - clock) / Double(LearningScenariosTests.day)).rounded())

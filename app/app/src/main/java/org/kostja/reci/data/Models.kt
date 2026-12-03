@@ -52,6 +52,11 @@ data class Progress(
     val streak: Int = 0,
     // The card number from which a word answered «Не знаю» is shown again; 0 when none.
     val showAt: Int = 0,
+    // The schedule of a learned word (Schedule): its interval in days, its ease in percent and
+    // its failed checks. 0 in a record saved before there were schedules.
+    val ivl: Int = 0,
+    val ease: Int = 0,
+    val lapses: Int = 0,
 )
 
 enum class Order(private val ru: String) {

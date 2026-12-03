@@ -103,6 +103,14 @@ class LearningScenariosTest(private val name: String, private val index: Int) {
             "set" -> Prefs.activeSize = step.getInt("activeSize")
             "showAgain" -> Repo.markShown(current())
             "restart" -> Repo.restart()
+            // An answer from the word screen, opened from search or a list, not from the cards.
+            "answerWord" -> Repo.answer(word(step.getString("word")), if (step.getString("a") == "know") State.KNOWN else State.DONT_KNOW)
+            // The answer saved as a version before the schedule of each word saved it.
+            "pendingFromOldVersion" -> {
+                val o = JSONObject(Prefs.pendingAnswer)
+                for (k in listOf("ivl", "ease", "lapses")) o.getJSONObject("before").remove(k)
+                Prefs.pendingAnswer = o.toString()
+            }
             "showArticlesAgain" -> Repo.showArticlesAgain(step.getString("pos"))
             "pick" -> {
                 val level = step.getInt("level")
@@ -146,7 +154,14 @@ class LearningScenariosTest(private val name: String, private val index: Int) {
         }
     }
 
+    private val known = setOf(
+        "word", "phase", "streak", "state", "fav", "seen", "dueInDays", "step", "ivl", "ease", "lapses", "current",
+        "currentNot", "distance", "cardNumber", "activeCount", "distinctWords", "hidden", "articleSlots", "articlesAlternate",
+        "kindsAt", "keyAt", "notSeen",
+    )
+
     private fun expect(e: JSONObject) {
+        for (k in e.keys()) assertTrue("unknown expectation $k", k in known)
         if (e.has("word")) {
             val w = word(e.getString("word"))
             val p = Repo.progress(w)
@@ -155,6 +170,10 @@ class LearningScenariosTest(private val name: String, private val index: Int) {
             if (e.has("state")) assertEquals("state of ${w.key}", states[e.getString("state")], p.state)
             if (e.has("fav")) assertEquals("fav of ${w.key}", e.getBoolean("fav"), p.fav)
             if (e.has("seen")) assertEquals("times ${w.key} was shown", e.getInt("seen"), p.seen)
+            if (e.has("step")) assertEquals("checks passed by ${w.key}", e.getInt("step"), p.step)
+            if (e.has("ivl")) assertEquals("ivl of ${w.key}", e.getInt("ivl"), p.ivl)
+            if (e.has("ease")) assertEquals("ease of ${w.key}", e.getInt("ease"), p.ease)
+            if (e.has("lapses")) assertEquals("lapses of ${w.key}", e.getInt("lapses"), p.lapses)
             if (e.has("dueInDays")) {
                 if (e.isNull("dueInDays")) assertEquals("no check for ${w.key}", 0L, p.due)
                 else assertEquals("days to check of ${w.key}", e.getLong("dueInDays"), ((p.due - clock) / DAY.toDouble()).roundToLong())

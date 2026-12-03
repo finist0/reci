@@ -19,7 +19,11 @@ object Backup {
                     .put("step", p.step)
                     .put("phase", p.phase)
                     .put("streak", p.streak)
-                    .put("showAt", p.showAt),
+                    .put("showAt", p.showAt)
+                    // Left out at 0, as the web version stores them.
+                    .apply { if (p.ivl != 0) put("ivl", p.ivl) }
+                    .apply { if (p.ease != 0) put("ease", p.ease) }
+                    .apply { if (p.lapses != 0) put("lapses", p.lapses) },
             )
         }
         return JSONObject()
@@ -49,6 +53,9 @@ object Backup {
                 phase = p.optInt("phase"),
                 streak = p.optInt("streak"),
                 showAt = p.optInt("showAt"),
+                ivl = p.optInt("ivl"),
+                ease = p.optInt("ease"),
+                lapses = p.optInt("lapses"),
             )
         }
         o.optJSONObject("prefs")?.let { Prefs.importJson(it) }

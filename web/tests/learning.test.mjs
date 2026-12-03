@@ -87,6 +87,13 @@ function run(sc) {
         set: st => S.setPrefs({ activeSize: st.activeSize }),
         showAgain: () => R.markShown(current()),
         restart: () => R.restart(),
+        // An answer from the word screen, opened from search or a list, not from the cards.
+        answerWord: st => R.answer(word(st.word), st.a === "know" ? S.KNOWN : S.DONT_KNOW),
+        // The answer saved as a version before the schedule of each word saved it.
+        pendingFromOldVersion: () => {
+            const { ivl, ease, lapses, ...before } = S.prefs.pendingAnswer.before;
+            S.setPref("pendingAnswer", { ...S.prefs.pendingAnswer, before });
+        },
         showArticlesAgain: st => R.showArticlesAgain(st.pos),
         pick: st => {
             const pool = R.words.filter(w => w.level === st.level);
@@ -126,7 +133,11 @@ function run(sc) {
         },
     };
 
+    const known = new Set(["word", "phase", "streak", "state", "fav", "seen", "dueInDays", "step", "ivl", "ease", "lapses",
+        "current", "currentNot", "distance", "cardNumber", "activeCount", "distinctWords", "hidden", "articleSlots",
+        "articlesAlternate", "kindsAt", "keyAt", "notSeen"]);
     const expect = e => {
+        for (const k of Object.keys(e)) assert.ok(known.has(k), `unknown expectation ${k}`);
         if ("word" in e) {
             const w = word(e.word);
             const p = R.progress(w);
@@ -135,6 +146,9 @@ function run(sc) {
             if ("state" in e) assert.equal(p.state, states[e.state], `state of ${w.key}`);
             if ("fav" in e) assert.equal(p.fav, e.fav, `fav of ${w.key}`);
             if ("seen" in e) assert.equal(p.seen, e.seen, `times ${w.key} was shown`);
+            if ("step" in e) assert.equal(p.step, e.step, `checks passed by ${w.key}`);
+            // The schedule fields are stored only when not 0.
+            for (const k of ["ivl", "ease", "lapses"]) if (k in e) assert.equal(p[k] ?? 0, e[k], `${k} of ${w.key}`);
             if ("dueInDays" in e) {
                 if (e.dueInDays === null) assert.equal(p.due, 0, `no check for ${w.key}`);
                 else assert.equal(Math.round((p.due - clock) / DAY), e.dueInDays, `days to check of ${w.key}`);

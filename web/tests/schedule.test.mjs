@@ -12,7 +12,9 @@ const WEB = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const rows = JSON.parse(readFileSync(resolve(WEB, "../tests/schedule.json"), "utf-8"));
 
 const events = {
-    learn: (p, now) => S.learned(p, now),
+    miss: p => S.missed(p),
+    learn: (p, now) => S.learned(p, now, false),
+    long: (p, now) => S.learned(p, now, true),
     pass: (p, now) => S.passed(p, now),
     fail: p => S.failed(p),
 };

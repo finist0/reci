@@ -42,30 +42,75 @@
       {"do": "until", "word": "a", "max": 60, "answer": "know"}, {"do": "answer", "a": "know"},
       {"expect": {"word": "a", "phase": "recall", "streak": 2}},
       {"do": "until", "word": "a", "max": 60, "answer": "know"}, {"do": "answer", "a": "know"},
-      {"expect": {"word": "a", "phase": "learned", "state": "known", "dueInDays": 7}}
+      {"expect": {"word": "a", "phase": "learned", "state": "known", "dueInDays": 7, "ivl": 7, "ease": 0, "step": 0}}
     ]
   },
   {
-    "name": "passed checks come after 7, 21, 60, 180 and 365 days",
+    "name": "Don't know in recall makes the first check of a new word sooner",
+    "steps": [
+      {"do": "next"}, {"do": "remember", "as": "a"},
+      {"do": "answer", "a": "know"},
+      {"do": "until", "word": "a", "max": 60, "answer": "know"}, {"do": "answer", "a": "dontknow"},
+      {"expect": {"word": "a", "phase": "recall", "ease": 280, "ivl": 0}},
+      {"do": "until", "word": "a", "max": 30, "answer": "know"}, {"do": "answer", "a": "dontknow"},
+      {"expect": {"word": "a", "ease": 260}},
+      {"do": "until", "word": "a", "max": 60, "answer": "know"}, {"do": "answer", "a": "know"},
+      {"do": "until", "word": "a", "max": 60, "answer": "know"}, {"do": "answer", "a": "know"},
+      {"do": "until", "word": "a", "max": 60, "answer": "know"}, {"do": "answer", "a": "know"},
+      {"expect": {"word": "a", "phase": "learned", "dueInDays": 6, "ivl": 6, "ease": 260, "lapses": 0}}
+    ]
+  },
+  {
+    "name": "passed checks after a long press come after 21, 63, 195 and 365 days",
     "steps": [
       {"do": "next"}, {"do": "remember", "as": "a"},
       {"do": "answer", "a": "long"},
-      {"expect": {"word": "a", "phase": "learned", "dueInDays": 7}},
-      {"do": "advanceDays", "days": 8},
-      {"do": "until", "word": "a", "max": 8, "answer": "know"}, {"do": "answer", "a": "know"},
       {"expect": {"word": "a", "phase": "learned", "dueInDays": 21}},
       {"do": "advanceDays", "days": 22},
       {"do": "until", "word": "a", "max": 8, "answer": "know"}, {"do": "answer", "a": "know"},
-      {"expect": {"word": "a", "dueInDays": 60}},
-      {"do": "advanceDays", "days": 61},
+      {"expect": {"word": "a", "phase": "learned", "dueInDays": 63, "ivl": 63, "ease": 310, "step": 1}},
+      {"do": "advanceDays", "days": 64},
       {"do": "until", "word": "a", "max": 8, "answer": "know"}, {"do": "answer", "a": "know"},
-      {"expect": {"word": "a", "dueInDays": 180}},
-      {"do": "advanceDays", "days": 181},
+      {"expect": {"word": "a", "dueInDays": 195, "ease": 320, "step": 2}},
+      {"do": "advanceDays", "days": 196},
       {"do": "until", "word": "a", "max": 8, "answer": "know"}, {"do": "answer", "a": "know"},
-      {"expect": {"word": "a", "dueInDays": 365}},
+      {"expect": {"word": "a", "dueInDays": 365, "ease": 330}},
       {"do": "advanceDays", "days": 366},
       {"do": "until", "word": "a", "max": 8, "answer": "know"}, {"do": "answer", "a": "know"},
-      {"expect": {"word": "a", "dueInDays": 365}}
+      {"expect": {"word": "a", "dueInDays": 365, "ease": 340, "step": 4}}
+    ]
+  },
+  {
+    "name": "a check answered late jumps ahead, at most twice as far",
+    "steps": [
+      {"do": "next"}, {"do": "remember", "as": "a"},
+      {"do": "answer", "a": "long"},
+      {"do": "advanceDays", "days": 171},
+      {"do": "until", "word": "a", "max": 8, "answer": "know"}, {"do": "answer", "a": "know"},
+      {"expect": {"word": "a", "dueInDays": 126, "ivl": 126, "ease": 310}}
+    ]
+  },
+  {
+    "name": "a Know before the check is due changes nothing, a Don't know is a lapse",
+    "steps": [
+      {"do": "next"}, {"do": "remember", "as": "a"},
+      {"do": "answer", "a": "long"},
+      {"do": "next"}, {"do": "restart"},
+      {"do": "advanceDays", "days": 5},
+      {"do": "answerWord", "word": "a", "a": "know"},
+      {"expect": {"word": "a", "phase": "learned", "dueInDays": 16, "ivl": 21, "ease": 0, "step": 0}},
+      {"do": "answerWord", "word": "a", "a": "dontknow"},
+      {"expect": {"word": "a", "phase": "recall", "ivl": 7, "ease": 280, "lapses": 1, "dueInDays": null}}
+    ]
+  },
+  {
+    "name": "a long press on a due check passes it",
+    "steps": [
+      {"do": "next"}, {"do": "remember", "as": "a"},
+      {"do": "answer", "a": "long"},
+      {"do": "advanceDays", "days": 22},
+      {"do": "until", "word": "a", "max": 8, "answer": "know"}, {"do": "answer", "a": "long"},
+      {"expect": {"word": "a", "phase": "learned", "dueInDays": 63, "ivl": 63, "ease": 310, "step": 1}}
     ]
   },
   {
@@ -74,21 +119,37 @@
     "steps": [
       {"do": "next"}, {"do": "remember", "as": "a"},
       {"do": "answer", "a": "long"},
-      {"do": "advanceDays", "days": 8},
+      {"do": "advanceDays", "days": 22},
       {"do": "until", "word": "a", "max": 8, "answer": "know"},
       {"do": "answer", "a": "dontknow"},
-      {"expect": {"word": "a", "phase": "recall", "streak": 0, "state": "dontknow"}},
+      {"expect": {"word": "a", "phase": "recall", "streak": 0, "state": "dontknow", "dueInDays": null}},
       {"do": "remember", "as": "a"},
       {"do": "until", "word": "a", "max": 40, "answer": "know"},
       {"expect": {"distance": 20, "word": "a", "phase": "recall"}}
     ]
   },
   {
-    "name": "a long press on Know learns the word at once",
+    "name": "a failed check goes a step back, relearned it comes back in a week at the soonest",
     "steps": [
       {"do": "next"}, {"do": "remember", "as": "a"},
       {"do": "answer", "a": "long"},
-      {"expect": {"word": "a", "phase": "learned", "state": "known", "dueInDays": 7}}
+      {"do": "advanceDays", "days": 22},
+      {"do": "until", "word": "a", "max": 8, "answer": "know"}, {"do": "answer", "a": "dontknow"},
+      {"expect": {"word": "a", "ivl": 7, "ease": 280, "lapses": 1, "step": 0}},
+      {"do": "until", "word": "a", "max": 40, "answer": "know"}, {"do": "answer", "a": "dontknow"},
+      {"expect": {"word": "a", "phase": "recall", "ease": 280}},
+      {"do": "until", "word": "a", "max": 60, "answer": "know"}, {"do": "answer", "a": "know"},
+      {"do": "until", "word": "a", "max": 60, "answer": "know"}, {"do": "answer", "a": "know"},
+      {"do": "until", "word": "a", "max": 60, "answer": "know"}, {"do": "answer", "a": "know"},
+      {"expect": {"word": "a", "phase": "learned", "dueInDays": 7, "ivl": 7, "ease": 280, "lapses": 1}}
+    ]
+  },
+  {
+    "name": "a long press on Know learns the word at once, first check in three weeks",
+    "steps": [
+      {"do": "next"}, {"do": "remember", "as": "a"},
+      {"do": "answer", "a": "long"},
+      {"expect": {"word": "a", "phase": "learned", "state": "known", "dueInDays": 21, "ivl": 21}}
     ]
   },
   {
@@ -100,9 +161,23 @@
       {"do": "answer", "a": "dontknow"},
       {"expect": {"word": "a", "phase": "intro", "state": "dontknow"}},
       {"do": "answer", "a": "long"},
-      {"expect": {"word": "a", "phase": "learned"}},
+      {"expect": {"word": "a", "phase": "learned", "ivl": 21}},
       {"do": "answer", "a": "dontknow"},
-      {"expect": {"word": "a", "phase": "intro", "state": "dontknow"}}
+      {"expect": {"word": "a", "phase": "intro", "state": "dontknow", "ivl": 0, "dueInDays": null}}
+    ]
+  },
+  {
+    "name": "a changed answer on a check counts once",
+    "steps": [
+      {"do": "next"}, {"do": "remember", "as": "a"},
+      {"do": "answer", "a": "long"},
+      {"do": "advanceDays", "days": 22},
+      {"do": "until", "word": "a", "max": 8, "answer": "know"}, {"do": "answer", "a": "dontknow"},
+      {"expect": {"word": "a", "phase": "recall", "ivl": 7, "ease": 280, "lapses": 1}},
+      {"do": "answer", "a": "know"},
+      {"expect": {"word": "a", "phase": "learned", "dueInDays": 63, "ivl": 63, "ease": 310, "lapses": 0, "step": 1}},
+      {"do": "answer", "a": "dontknow"},
+      {"expect": {"word": "a", "phase": "recall", "ivl": 7, "ease": 280, "lapses": 1, "step": 0}}
     ]
   },
   {
@@ -121,7 +196,7 @@
     "steps": [
       {"do": "next"}, {"do": "remember", "as": "a"},
       {"do": "answer", "a": "long"},
-      {"do": "advanceDays", "days": 8},
+      {"do": "advanceDays", "days": 22},
       {"do": "skim", "count": 19, "collect": true},
       {"expect": {"articleSlots": true, "keyAt": {"3": "a", "7": "a", "11": "a", "15": "a"}}}
     ]
@@ -132,7 +207,7 @@
     "steps": [
       {"do": "next"}, {"do": "remember", "as": "b"},
       {"do": "answer", "a": "long"},
-      {"do": "advanceDays", "days": 8},
+      {"do": "advanceDays", "days": 22},
       {"do": "next"}, {"do": "remember", "as": "a"},
       {"do": "answer", "a": "dontknow"},
       {"do": "until", "word": "a", "max": 10},
@@ -210,6 +285,41 @@
       {"do": "restart"},
       {"do": "answer", "a": "know"},
       {"expect": {"word": "a", "phase": "recall", "streak": 1}}
+    ]
+  },
+  {
+    "name": "an answer on a check changed after a restart counts once",
+    "steps": [
+      {"do": "next"}, {"do": "remember", "as": "a"},
+      {"do": "answer", "a": "long"},
+      {"do": "advanceDays", "days": 22},
+      {"do": "until", "word": "a", "max": 8, "answer": "know"}, {"do": "answer", "a": "dontknow"},
+      {"do": "until", "word": "a", "max": 40, "answer": "know"}, {"do": "answer", "a": "know"},
+      {"do": "until", "word": "a", "max": 60, "answer": "know"}, {"do": "answer", "a": "know"},
+      {"do": "until", "word": "a", "max": 60, "answer": "know"}, {"do": "answer", "a": "know"},
+      {"expect": {"word": "a", "phase": "learned", "dueInDays": 7, "ivl": 7, "ease": 280, "lapses": 1}},
+      {"do": "advanceDays", "days": 8},
+      {"do": "until", "word": "a", "max": 100, "answer": "know"}, {"do": "answer", "a": "know"},
+      {"expect": {"word": "a", "dueInDays": 19, "ivl": 19, "ease": 290, "lapses": 1, "step": 1}},
+      {"do": "advanceDays", "days": 20},
+      {"do": "until", "word": "a", "max": 100, "answer": "know"}, {"do": "answer", "a": "dontknow"},
+      {"expect": {"word": "a", "phase": "recall", "ivl": 7, "ease": 270, "lapses": 2, "step": 0}},
+      {"do": "restart"},
+      {"do": "answer", "a": "know"},
+      {"expect": {"word": "a", "phase": "learned", "dueInDays": 55, "ivl": 55, "ease": 300, "lapses": 1, "step": 2}}
+    ]
+  },
+  {
+    "name": "an answer saved by a version without the word's schedule is changed by its step",
+    "steps": [
+      {"do": "next"}, {"do": "remember", "as": "a"},
+      {"do": "answer", "a": "long"},
+      {"do": "advanceDays", "days": 22},
+      {"do": "until", "word": "a", "max": 8, "answer": "know"}, {"do": "answer", "a": "dontknow"},
+      {"do": "pendingFromOldVersion"},
+      {"do": "restart"},
+      {"do": "answer", "a": "know"},
+      {"expect": {"word": "a", "phase": "learned", "dueInDays": 21, "ivl": 21, "ease": 310, "lapses": 0, "step": 1}}
     ]
   },
   {

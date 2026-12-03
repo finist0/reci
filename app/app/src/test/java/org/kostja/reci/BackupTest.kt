@@ -25,13 +25,17 @@ class BackupTest {
     private val sample = File("../../tests/progress-sample.json").readText()
     private val json = JSONObject(sample)
 
-    private fun expected(): Map<String, Progress> {
-        val src = json.getJSONObject("progress")
+    // Schedules no step could give, so a field lost on the way does not come back derived from step.
+    private val scheduled = File("../../tests/progress-schedule.json").readText()
+
+    private fun expected(file: JSONObject = json): Map<String, Progress> {
+        val src = file.getJSONObject("progress")
         return src.keys().asSequence().associateWith { key ->
             val p = src.getJSONObject(key)
             Progress(
                 State.entries[p.getInt("state")], p.getBoolean("fav"), p.getInt("seen"), p.getLong("last"),
                 p.getLong("due"), p.getInt("step"), p.getInt("phase"), p.getInt("streak"), p.getInt("showAt"),
+                p.optInt("ivl"), p.optInt("ease"), p.optInt("lapses"),
             )
         }
     }
@@ -74,6 +78,17 @@ class BackupTest {
                 else -> assertEquals(k, prefs.get(k), saved.get(k))
             }
         }
+    }
+
+    @Test
+    fun keepsTheScheduleOfEachWord() {
+        val want = expected(JSONObject(scheduled))
+        assertEquals(want.size, Backup.import(scheduled))
+        assertEquals(want, Repo.allProgress())
+        assertEquals(want, ProgressDb(RuntimeEnvironment.getApplication()).loadAll())
+        // The records of the versions before come back as they were: no field added, no due moved.
+        val out = JSONObject(Backup.export())
+        assertEquals(JSONObject(scheduled).getJSONObject("progress").toMap(), out.getJSONObject("progress").toMap())
     }
 
     @Test

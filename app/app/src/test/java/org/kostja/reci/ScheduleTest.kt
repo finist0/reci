@@ -24,6 +24,9 @@ class ScheduleTest {
             p = when (k) {
                 "step" -> p.copy(step = o.getInt(k))
                 "due" -> p.copy(due = o.getLong(k))
+                "ivl" -> p.copy(ivl = o.getInt(k))
+                "ease" -> p.copy(ease = o.getInt(k))
+                "lapses" -> p.copy(lapses = o.getInt(k))
                 else -> error("unknown field $k")
             }
         }
@@ -33,6 +36,9 @@ class ScheduleTest {
     private fun field(p: Progress, k: String): Long = when (k) {
         "step" -> p.step.toLong()
         "due" -> p.due
+        "ivl" -> p.ivl.toLong()
+        "ease" -> p.ease.toLong()
+        "lapses" -> p.lapses.toLong()
         else -> error("unknown field $k")
     }
 
@@ -45,7 +51,9 @@ class ScheduleTest {
             val before = progress(r.getJSONObject("before"))
             val now = r.getLong("now")
             val after = when (val e = r.getString("event")) {
-                "learn" -> Schedule.learned(before, now)
+                "miss" -> Schedule.missed(before)
+                "learn" -> Schedule.learned(before, now, long = false)
+                "long" -> Schedule.learned(before, now, long = true)
                 "pass" -> Schedule.passed(before, now)
                 "fail" -> Schedule.failed(before)
                 else -> error("unknown event $e")
@@ -56,7 +64,7 @@ class ScheduleTest {
                 if (field(after, k) != want.getLong(k)) wrong += "${r.getString("event")}: ${r.getString("name")}: $k ${field(after, k)}, not ${want.getLong(k)}"
             }
         }
-        assertEquals(setOf("learn", "pass", "fail"), events)
+        assertEquals(setOf("miss", "learn", "long", "pass", "fail"), events)
         assertEquals("", wrong.joinToString("\n"))
     }
 }

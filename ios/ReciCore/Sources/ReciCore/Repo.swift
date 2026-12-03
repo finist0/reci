@@ -92,10 +92,10 @@ public final class Repo {
         store.put(w.key, f(progress(w)))
     }
 
-    private func learnedNow(_ p: Progress) -> Progress {
+    private func learnedNow(_ p: Progress, long: Bool) -> Progress {
         var p = p
         p.phase = Repo.learned; p.streak = 0; p.state = Mark.known
-        return Schedule.learned(p, now: now())
+        return Schedule.learned(p, now: now(), long: long)
     }
 
     public func isDue(_ p: Progress?) -> Bool {
@@ -127,8 +127,9 @@ public final class Repo {
     // The progress the card was shown with, before it was answered.
     public func shownProgress(_ w: Word) -> Progress { answers[w.key]?.before ?? progress(w) }
 
-    // Mark.known or Mark.dontKnow; learned skips the stages for a word the user already knows.
-    // A new answer to the same card replaces the previous one. False when it repeats the last one.
+    // Mark.known or Mark.dontKnow; learned skips the stages for a word the user already knows, and
+    // on a learned word passes its check. A new answer to the same card replaces the previous
+    // one. False when it repeats the last one.
     @discardableResult
     public func answer(_ w: Word, _ a: Int, learned: Bool = false) -> Bool {
         let old = answers[w.key]
@@ -138,11 +139,11 @@ public final class Repo {
         answers[w.key] = Answer(before: before, state: a, learned: learned)
         var p = cur
         p.state = before.state; p.phase = before.phase; p.streak = before.streak; p.step = before.step
-        p.due = before.due; p.showAt = before.showAt
+        p.due = before.due; p.showAt = before.showAt; p.ivl = before.ivl; p.ease = before.ease; p.lapses = before.lapses
         if !learned {
             store.put(w.key, advance(w, p, a))
         } else {
-            store.put(w.key, p.phase == Repo.learned ? p : learnedNow(p))
+            store.put(w.key, p.phase == Repo.learned ? Schedule.passed(p, now: now()) : learnedNow(p, long: true))
         }
         prefs.pendingAnswer = PendingAnswer(key: w.key, state: a, learned: learned, before: before)
         return true
@@ -194,12 +195,13 @@ public final class Repo {
         }
         if p.phase == Repo.recall {
             if a == Mark.known {
-                if p.streak + 1 >= Repo.recallStreak { return learnedNow(p) }
+                if p.streak + 1 >= Repo.recallStreak { return learnedNow(p, long: false) }
                 p.streak += 1; p.state = Mark.new
                 return p
             }
             // A word once known is asked again, not shown: the count of «Знаю» starts over.
             if a == Mark.unsure { p.streak = 0; p.state = a; return p }
+            p = Schedule.missed(p)
             p.streak = 0; p.state = Mark.dontKnow; p.showAt = n + Repo.retryAfter
             return p
         }

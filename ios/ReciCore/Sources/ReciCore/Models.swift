@@ -172,10 +172,15 @@ public struct Progress: Codable, Equatable {
     public var streak = 0
     // The card number from which a word answered «Не знаю» is shown again; 0 when none.
     public var showAt = 0
+    // The schedule of a learned word (Schedule): its interval in days, its ease in percent and
+    // its failed checks. 0 in a record saved before there were schedules.
+    public var ivl = 0
+    public var ease = 0
+    public var lapses = 0
 
     public init() {}
 
-    enum CodingKeys: String, CodingKey { case state, fav, seen, last, due, step, phase, streak, showAt }
+    enum CodingKeys: String, CodingKey { case state, fav, seen, last, due, step, phase, streak, showAt, ivl, ease, lapses }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -188,6 +193,26 @@ public struct Progress: Codable, Equatable {
         phase = try c.decodeIfPresent(Int.self, forKey: .phase) ?? 0
         streak = try c.decodeIfPresent(Int.self, forKey: .streak) ?? 0
         showAt = try c.decodeIfPresent(Int.self, forKey: .showAt) ?? 0
+        ivl = try c.decodeIfPresent(Int.self, forKey: .ivl) ?? 0
+        ease = try c.decodeIfPresent(Int.self, forKey: .ease) ?? 0
+        lapses = try c.decodeIfPresent(Int.self, forKey: .lapses) ?? 0
+    }
+
+    // The schedule fields are left out at 0, as the web version and the Android app save them.
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(state, forKey: .state)
+        try c.encode(fav, forKey: .fav)
+        try c.encode(seen, forKey: .seen)
+        try c.encode(last, forKey: .last)
+        try c.encode(due, forKey: .due)
+        try c.encode(step, forKey: .step)
+        try c.encode(phase, forKey: .phase)
+        try c.encode(streak, forKey: .streak)
+        try c.encode(showAt, forKey: .showAt)
+        if ivl != 0 { try c.encode(ivl, forKey: .ivl) }
+        if ease != 0 { try c.encode(ease, forKey: .ease) }
+        if lapses != 0 { try c.encode(lapses, forKey: .lapses) }
     }
 }
 

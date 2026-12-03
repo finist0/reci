@@ -128,7 +128,8 @@ export function setPrefs(values) {
     changed();
 }
 
-// key -> {state, fav, seen, last, due, step, phase, streak}; only words that were touched. Each
+// key -> {state, fav, seen, last, due, step, phase, streak, showAt} and the schedule of a word
+// (schedule.js) when it has one; only words that were touched. Each
 // language learned keeps its own: Russian вода and Serbian вода are different cards, Serbian
 // вода with Russian or English translations is one.
 const progress = new Map(Object.entries(read(scoped(PROGRESS))));
@@ -147,6 +148,15 @@ export function setStores(f) {
 export const emptyProgress = { state: NEW, fav: false, seen: 0, last: 0, due: 0, step: 0, phase: 0, streak: 0, showAt: 0 };
 
 export const getProgress = key => progress.get(key);
+
+// The schedule fields at 0 are left out: most words never get them, and the storage is small.
+const SPARSE = ["ivl", "ease", "lapses"];
+
+function sparse(p) {
+    const out = { ...p };
+    for (const k of SPARSE) if (!out[k]) delete out[k];
+    return out;
+}
 
 // Nothing touched yet: a fresh start rather than an update.
 export const hasProgress = () => progress.size > 0;
@@ -169,7 +179,7 @@ export function useDeck(id) {
 }
 
 export function putProgress(key, p) {
-    progress.set(key, p);
+    progress.set(key, sparse(p));
     // A burst of updates (a new active set) is written once.
     if (!saveTimer) saveTimer = setTimeout(saveProgress, 300);
     changed();
@@ -194,7 +204,7 @@ export function exportData() {
 export function importData(data) {
     if (data?.app !== "reci" || typeof data.progress !== "object") throw new Error("not a progress file");
     progress.clear();
-    for (const [k, v] of Object.entries(data.progress)) progress.set(k, { ...emptyProgress, ...v });
+    for (const [k, v] of Object.entries(data.progress)) progress.set(k, sparse({ ...emptyProgress, ...v }));
     saveProgress();
     if (data.prefs) setPrefs({ ...defaults, ...data.prefs, currentKey: null, lastShown: "", pendingAnswer: null });
     else changed();

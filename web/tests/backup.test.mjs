@@ -44,3 +44,18 @@ test("a file of another kind is refused and changes nothing", () => {
     assert.throws(() => S.importData({ hello: 1 }));
     assert.deepEqual(S.getProgress("да"), sample.progress["да"]);
 });
+
+// Schedules no step could give, so a field lost on the way does not come back derived from step.
+const scheduled = JSON.parse(readFileSync(resolve(WEB, "../tests/progress-schedule.json"), "utf-8"));
+
+test("the schedule of each word survives a progress file, the storage and a reload", () => {
+    assert.equal(S.importData(structuredClone(scheduled)), Object.keys(scheduled.progress).length);
+    for (const [key, p] of Object.entries(scheduled.progress)) assert.deepEqual(S.getProgress(key), p, key);
+    // The records of the versions before stay as they were: no field added, no due moved.
+    const stored = JSON.parse(storage.get("reci.progress"));
+    assert.deepEqual(stored, scheduled.progress);
+    S.setStores(id => id);
+    for (const [key, p] of Object.entries(scheduled.progress)) assert.deepEqual(S.getProgress(key), p, key);
+    const out = JSON.parse(JSON.stringify(S.exportData()));
+    assert.deepEqual(out.progress, scheduled.progress);
+});

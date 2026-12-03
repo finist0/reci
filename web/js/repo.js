@@ -135,7 +135,7 @@ const INTRO_STREAK = 1, RECALL_STREAK = 3;
 // A word answered «Не знаю» comes back this many cards later, while it is still fresh.
 const RETRY_AFTER = 5;
 
-const learned = p => Schedule.learned({ ...p, phase: LEARNED, streak: 0, state: KNOWN }, clock.now());
+const learned = (p, long) => Schedule.learned({ ...p, phase: LEARNED, streak: 0, state: KNOWN }, clock.now(), long);
 
 export const isArticle = w => w.pos === "compare" || w.pos === "note";
 
@@ -159,8 +159,8 @@ export const answerOf = w => answers.get(w.key)?.state ?? null;
 // The progress the card was shown with, before it was answered.
 export const shownProgress = w => answers.get(w.key)?.before ?? progress(w);
 
-// KNOWN or DONT_KNOW; learnedNow skips the stages for a word the user already knows. A new
-// answer to the same card replaces the previous one.
+// KNOWN or DONT_KNOW; learnedNow skips the stages for a word the user already knows, and on a
+// learned word passes its check. A new answer to the same card replaces the previous one.
 // False when it repeats the last answer.
 export function answer(w, a, learnedNow = false) {
     const old = answers.get(w.key);
@@ -170,10 +170,10 @@ export function answer(w, a, learnedNow = false) {
         answers.set(w.key, { before, state: a, learned: learnedNow });
         const p = {
             ...cur, state: before.state, phase: before.phase, streak: before.streak, step: before.step,
-            due: before.due, showAt: before.showAt ?? 0,
+            due: before.due, showAt: before.showAt ?? 0, ivl: before.ivl ?? 0, ease: before.ease ?? 0, lapses: before.lapses ?? 0,
         };
         if (!learnedNow) return advance(w, p, a);
-        return p.phase === LEARNED ? p : learned(p);
+        return p.phase === LEARNED ? Schedule.passed(p, clock.now()) : learned(p, true);
     });
     setPref("pendingAnswer", { key: w.key, ...answers.get(w.key) });
     return true;
@@ -209,10 +209,10 @@ function advance(w, p, a) {
             : Schedule.failed({ ...p, phase: RECALL, streak: 0, state: a, showAt: n + prefs.activeSize });
     }
     if (p.phase === RECALL) {
-        if (a === KNOWN) return p.streak + 1 >= RECALL_STREAK ? learned(p) : { ...p, streak: p.streak + 1, state: NEW };
+        if (a === KNOWN) return p.streak + 1 >= RECALL_STREAK ? learned(p, false) : { ...p, streak: p.streak + 1, state: NEW };
         // A word once known is asked again, not shown: the count of «Знаю» starts over.
         if (a === UNSURE) return { ...p, streak: 0, state: a };
-        return { ...p, streak: 0, state: DONT_KNOW, showAt: n + RETRY_AFTER };
+        return { ...Schedule.missed(p), streak: 0, state: DONT_KNOW, showAt: n + RETRY_AFTER };
     }
     if (a === KNOWN) {
         return p.streak + 1 >= INTRO_STREAK ? { ...p, phase: RECALL, streak: 0, state: NEW }
