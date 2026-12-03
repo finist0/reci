@@ -282,7 +282,7 @@ struct LinkChip: View {
     }
 }
 
-// A word in the language learned mentioned on a card (see appendWord in WordBody.kt): one with a
+// A word in the language learned mentioned on a card (see MentionedWord in WordBody.kt): one with a
 // card of its own reads as a link, in the link colour with a "›", and opens that card; any other
 // only says itself aloud, and a speaker says so. cardOf tells which, for the label and the tap
 // alike; a word's own card is no link from itself. acc is the word with stress marks, when the

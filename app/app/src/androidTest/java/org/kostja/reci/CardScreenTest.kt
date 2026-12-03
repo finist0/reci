@@ -4,7 +4,10 @@ import android.content.Intent
 import android.content.Context
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasContentDescription
@@ -55,6 +58,7 @@ import org.kostja.reci.data.Repo
 import org.kostja.reci.data.State
 import org.kostja.reci.data.Word
 import org.kostja.reci.data.WordJson
+import org.kostja.reci.data.t
 import org.kostja.reci.lock.LockActivity
 import org.kostja.reci.ui.MainActivity
 import java.util.concurrent.CountDownLatch
@@ -85,6 +89,9 @@ class CardScreenTest {
     fun close() = activity.close()
 
     private fun current() = Repo.current()!!.key
+
+    // A word whose tap says it aloud, as a screen reader announces the tap.
+    private val saysAloud = SemanticsMatcher("a tap says the word") { it.config.getOrNull(SemanticsActions.OnClick)?.label == t("Произнести") }
 
     private fun known() = Repo.words.count { Repo.progress(it).state == State.KNOWN }
 
@@ -361,7 +368,7 @@ class CardScreenTest {
         compose.onAllNodesWithText(" ›", substring = true).assertCountEquals(5)
         compose.onAllNodesWithText("ма́чићи ›", substring = true).assertCountEquals(0)
         // A screen reader hears the speaker's action at the two words without a card.
-        compose.onAllNodesWithText("Произнести", substring = true).assertCountEquals(2)
+        compose.onAllNodes(saysAloud).assertCountEquals(2)
         compose.onNodeWithText("ма́чка ›", substring = true).performScrollTo().performClick()
         compose.waitForIdle()
         compose.onNodeWithText("ма́чка").assertIsDisplayed()
@@ -375,7 +382,7 @@ class CardScreenTest {
         compose.waitForIdle()
         val self = Prefs.linked("нарочито")
         compose.onAllNodesWithText("$self ›", substring = true).assertCountEquals(0)
-        compose.onNodeWithText("$self Произнести", substring = true).performScrollTo().assertIsDisplayed()
+        compose.onNode(hasText(self) and saysAloud).performScrollTo().assertIsDisplayed()
     }
 
     @Test

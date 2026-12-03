@@ -236,7 +236,7 @@ function grammarLinks(w) {
 
 const sectionLabel = t => `<div class="label">${esc(t)}</div>`;
 const divider = '<div class="divider"></div>';
-// A Serbian word a card mentions (see appendWord in WordBody.kt): one with a card of its own reads
+// A Serbian word a card mentions (see MentionedWord in WordBody.kt): one with a card of its own reads
 // as a link, in the link colour with a "›", and opens that card; any other only says itself aloud,
 // and a speaker says so. One element either way, as some lists stack their children.
 const wordLink = (word, acc, self = "") => (cardOf(word, self)

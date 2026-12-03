@@ -11,10 +11,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -39,18 +39,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.LastBaseline
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.res.painterResource
-import androidx.compose.foundation.text.InlineTextContent
-import androidx.compose.foundation.text.appendInlineContent
-import androidx.compose.ui.text.Placeholder
-import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
@@ -345,32 +343,67 @@ fun SectionLabel(text: String) {
     )
 }
 
-private const val SPEAKER = "speaker"
-
 // The card a Serbian word a card mentions opens; a word's own card is no link from itself. Both
 // the look of the word and its tap go by it.
 private fun cardOf(word: String, self: String = "") = Repo.wordByCyr(word)?.takeIf { it.key != self }
 
-// A word with a card of its own reads as a link, in the link colour with a "›", and a tap opens
-// that card; any other only says itself aloud, and a speaker says so.
-private fun AnnotatedString.Builder.appendWord(word: String, acc: String, p: Palette, self: String = "") {
-    if (cardOf(word, self) != null) {
-        withStyle(SpanStyle(color = p.link)) { append(Prefs.linked(word, acc) + " ›") }
-    } else {
-        withStyle(SpanStyle(color = p.word)) { append(Prefs.linked(word, acc) + " ") }
-        // What a screen reader says for the icon: the tap's action, not the name of an emoji.
-        appendInlineContent(SPEAKER, t("Произнести"))
+// What a tap on a word a card mentions does, for a screen reader: a word without a card of its own
+// says itself aloud.
+private fun tapLabel(word: String, self: String = "") = if (cardOf(word, self) == null) t("Произнести") else null
+
+// A Serbian word a card mentions, with what follows it on its row. A word with a card of its own
+// reads as a link, in the link colour with a "›", and a tap opens that card; any other only says
+// itself aloud, and a speaker says so. The speaker is an icon beside the text, not a character in
+// it: a selection of the text never takes it in, nor copies a label of it. The word and its speaker
+// keep together, and the rest of the row follows them, on the next line if it does not fit.
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun MentionedWord(
+    word: String,
+    acc: String,
+    self: String,
+    fontSize: TextUnit,
+    onClick: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+    contentPadding: PaddingValues = PaddingValues(),
+    fontFamily: FontFamily? = null,
+    after: AnnotatedString? = null,
+) {
+    val p = LocalPalette.current
+    val linked = cardOf(word, self) != null
+    val tap = if (onClick != null) Modifier.clickable(onClickLabel = tapLabel(word, self), onClick = onClick) else Modifier
+    FlowRow(modifier.then(tap).padding(contentPadding)) {
+        Row {
+            Text(
+                Prefs.linked(word, acc) + if (linked) " ›" else "",
+                fontFamily = fontFamily,
+                fontSize = fontSize,
+                fontWeight = FontWeight.SemiBold,
+                color = if (linked) p.link else p.word,
+                modifier = Modifier.weight(1f, fill = false).alignBy(LastBaseline),
+            )
+            if (!linked) {
+                Icon(
+                    painterResource(R.drawable.ic_volume),
+                    null,
+                    tint = p.secondary,
+                    modifier = Modifier
+                        .padding(start = 4.dp)
+                        .size(with(LocalDensity.current) { fontSize.toDp() })
+                        .alignBy { it.measuredHeight * 9 / 10 }
+                        .testTag("speaker"),
+                )
+            }
+        }
+        if (after != null) Text(after, fontSize = fontSize, color = p.text)
     }
 }
 
+// The translation after a word on its row, set off by a dash.
 @Composable
-private fun speakerContent(size: TextUnit): Map<String, InlineTextContent> {
-    val p = LocalPalette.current
-    return mapOf(
-        SPEAKER to InlineTextContent(Placeholder(size, size, PlaceholderVerticalAlign.TextCenter)) {
-            Icon(painterResource(R.drawable.ic_volume), null, tint = p.secondary, modifier = Modifier.fillMaxSize())
-        },
-    )
+private fun dashed(tr: String) = buildAnnotatedString {
+    withStyle(SpanStyle(color = LocalPalette.current.faint)) { append("  —  ") }
+    append(Prefs.native(tr))
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -422,17 +455,7 @@ private fun Details(w: Word, onGrammar: ((String) -> Unit)?) {
         SectionLabel(t("Ещё по теме"))
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             for (r in w.related) {
-                Text(
-                    buildAnnotatedString {
-                        withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { appendWord(r.word, r.acc, p, w.key) }
-                        withStyle(SpanStyle(color = p.faint)) { append("  —  ") }
-                        append(Prefs.native(r.tr))
-                    },
-                    fontSize = 15.sp,
-                    color = p.text,
-                    inlineContent = speakerContent(15.sp),
-                    modifier = Modifier.clickable { open(r.word) },
-                )
+                MentionedWord(r.word, r.acc, w.key, 15.sp, { open(r.word) }, after = dashed(r.tr))
             }
         }
     }
@@ -461,19 +484,16 @@ private fun Details(w: Word, onGrammar: ((String) -> Unit)?) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Chips(items: List<String>, accs: List<String>, bg: Color, self: String, open: (String) -> Unit) {
-    val p = LocalPalette.current
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         for ((i, s) in items.withIndex()) {
-            Text(
-                buildAnnotatedString { appendWord(s, accs.getOrElse(i) { "" }, p, self) },
-                fontSize = 15.sp,
-                fontWeight = FontWeight.SemiBold,
-                inlineContent = speakerContent(15.sp),
-                modifier = Modifier
-                    .clip(RoundedCornerShape(50))
-                    .background(bg)
-                    .clickable { open(s) }
-                    .padding(horizontal = 14.dp, vertical = 6.dp),
+            MentionedWord(
+                s,
+                accs.getOrElse(i) { "" },
+                self,
+                15.sp,
+                { open(s) },
+                Modifier.clip(RoundedCornerShape(50)).background(bg),
+                PaddingValues(horizontal = 14.dp, vertical = 6.dp),
             )
         }
     }
@@ -508,17 +528,11 @@ private fun ArticleBody(w: Word, onGrammar: ((String) -> Unit)?) {
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(14.dp))
                             .background(p.panel)
-                            .clickable { open(r.word) }
+                            .clickable(onClickLabel = tapLabel(r.word)) { open(r.word) }
                             .padding(horizontal = 14.dp, vertical = 10.dp)
                     ) {
                         Column {
-                            Text(
-                                buildAnnotatedString { appendWord(r.word, r.acc, p) },
-                                fontFamily = Serif,
-                                fontSize = 19.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                inlineContent = speakerContent(19.sp),
-                            )
+                            MentionedWord(r.word, r.acc, "", 19.sp, null, fontFamily = Serif)
                             Text(Prefs.native(r.tr), fontSize = 14.sp, color = p.text, lineHeight = 19.sp)
                         }
                     }
@@ -535,17 +549,7 @@ private fun ArticleBody(w: Word, onGrammar: ((String) -> Unit)?) {
                 SectionLabel(t("Слова"))
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     for (r in w.related) {
-                        Text(
-                            buildAnnotatedString {
-                                withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { appendWord(r.word, r.acc, p) }
-                                withStyle(SpanStyle(color = p.faint)) { append("  —  ") }
-                                append(Prefs.native(r.tr))
-                            },
-                            fontSize = 15.sp,
-                            color = p.text,
-                            inlineContent = speakerContent(15.sp),
-                            modifier = Modifier.clickable { open(r.word) },
-                        )
+                        MentionedWord(r.word, r.acc, "", 15.sp, { open(r.word) }, after = dashed(r.tr))
                     }
                 }
             }
