@@ -130,10 +130,12 @@ window.addEventListener("popstate", e => {
     render();
 });
 
-// Grammar topics, comparison cards ("cmp:") and word cards ("w:") share one link format.
+// Grammar topics, comparison cards ("cmp:"), word cards ("w:") and the forms of a word ("forms:")
+// share one link format.
 function openRef(id) {
     if (!id) go("grammar");
     else if (id.startsWith("w:")) go("detail", id.slice(2));
+    else if (id.startsWith("forms:")) go("forms", id.slice(6));
     else if (id.startsWith("cmp:")) go("detail", id);
     else go("topic", id);
 }
@@ -202,10 +204,12 @@ function legendDialog(e) {
     </div></div>`;
 }
 
-// The part of speech and its marks; with links, also the topic that belongs on this line.
+// The part of speech and its marks; with links, also the topic that belongs on this line and the
+// way to the forms of a noun.
 function gramLine(w, links = false) {
     const link = links ? R.inlineLinkFor(w) : null;
-    return `<span>${esc(D.pos(w.pos))}</span>${gramMark(w)}${link ? topicLink(link) : ""}`;
+    const forms = links && R.formsOf(w) ? `<button class="link forms-link" ${act("ref", "forms:" + w.key)}>${esc(t("склонение"))} ›</button>` : "";
+    return `<span>${esc(D.pos(w.pos))}</span>${gramMark(w)}${link ? topicLink(link) : ""}${forms}`;
 }
 
 function gramMark(w) {
@@ -862,6 +866,49 @@ function block(b) {
     }
 }
 
+// --- Forms of a noun (ui/FormsScreen.kt) ---
+
+const CASE_NAMES = { nom: "именительный", gen: "родительный", dat: "дательный", acc: "винительный",
+    voc: "звательный", ins: "творительный", loc: "местный" };
+
+// What makes an irregular word irregular: its special cell, as "мн. ч. браћа" or "винительный
+// кћер".
+function specialOf(p) {
+    if (!p.special) return "";
+    const [c, num] = p.special.split(".");
+    const label = c === "nom" && num === "pl" ? t("мн. ч.") : t(CASE_NAMES[c]) + (num === "pl" ? " " + t("мн. ч.") : "");
+    return `: ${esc(label)} <span class="sr-text">${esc(primary(p[num][c].join(" / ")))}</span>`;
+}
+
+function formsScreen(e) {
+    const w = R.word(e.arg);
+    const p = w && R.formsOf(w);
+    if (!p) return `<div class="screen-col">${header("")}</div>`;
+    const rows = R.formsTable(p);
+    const plural = p.pluralCollective ? `${t("мн. ч.")} (${t("собир.")})` : t("мн. ч.");
+    const cols = [p.sg ? t("ед. ч.") : null, p.pl ? plural : null].filter(Boolean);
+    // The noun stands out; the word before it and нов are there to show the case and the agreement.
+    const cell = x => `<td class="sr-text">${x ? [x.before, x.adj].filter(Boolean).map(s => `<span class="form-ctx">${esc(primary(s))}</span> `).join("")
+        + `<b class="form-noun">${esc(primary(x.noun))}</b>` : ""}</td>`;
+    const c = p.count;
+    const special = p.irregular ? `<span class="special">${esc(t("особое склонение"))}${specialOf(p)}</span>` : "";
+    const links = R.formsLinksFor(w);
+    return `<div class="screen-col forms-screen">${header(primary(w.cyr))}
+        <div class="scroll" data-scroll="forms">
+            <div class="gram">${gramLine(w)}${special}</div>
+            <div class="g-table forms-table"><table>
+                <thead><tr><th></th>${cols.map(h => `<th>${esc(h)}</th>`).join("")}</tr></thead>
+                <tbody>${rows.map(r => `<tr data-case="${r.case}"><th>${esc(t(CASE_NAMES[r.case]))}${r.question ? `<span class="case-q">${esc(primary(r.question))}</span>` : ""}</th>${p.sg ? cell(r.sg) : ""}${p.pl ? cell(r.pl) : ""}</tr>`).join("")}</tbody>
+            </table></div>
+            ${c ? `${sectionLabel(t("Счёт"))}<div class="count">
+                <div><b>1</b> ${esc(primary(c.one))}</div>
+                <div><b>${c.collective ? "2 / 3 / 4" : "2–4"}</b> ${esc(primary(c.collective ? `двојица / тројица / четворица ${c.few}` : c.few))}</div>
+                <div><b>5+</b> ${esc(primary(c.many))}</div></div>` : ""}
+            ${links.length ? `<div class="links">${links.map(topicLink).join("")}</div>` : ""}
+        </div>
+    </div>`;
+}
+
 function topicScreen(e) {
     const tp = R.topic(e.arg);
     if (!tp) return `<div class="screen-col">${header("")}</div>`;
@@ -1099,7 +1146,7 @@ const screens = {
     pair: pairScreen,
     schools: schoolsScreen,
     card: cardScreen, categories: categoriesScreen, search: searchScreen, detail: detailScreen, list: listScreen,
-    grammar: grammarScreen, topic: topicScreen, settings: settingsScreen, theme: themeScreen,
+    grammar: grammarScreen, topic: topicScreen, forms: formsScreen, settings: settingsScreen, theme: themeScreen,
 };
 
 // --- Rendering ---

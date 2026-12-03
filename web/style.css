@@ -352,6 +352,15 @@ input { font: inherit; color: var(--text); }
 }
 
 .link.cmp { background: var(--hl); border-color: transparent; }
+.forms-link { margin-left: 8px; }
+.forms-screen .gram { margin: 4px 0 12px; }
+.forms-screen .special { margin-left: 8px; color: var(--secondary); }
+.forms-table td { font-family: var(--serif); }
+.forms-table .form-ctx { color: var(--secondary); }
+.forms-table .form-noun { color: var(--text); font-weight: 600; }
+.case-q { display: block; font-weight: 400; font-size: 12px; }
+.forms-screen .count { display: grid; gap: 4px; margin-bottom: 12px; }
+.forms-screen .count b { display: inline-block; min-width: 3em; color: var(--secondary); }
 
 .meanings-box { position: relative; margin-top: 18px; }
 .meanings { display: flex; flex-direction: column; gap: 8px; }
