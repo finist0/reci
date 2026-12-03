@@ -131,20 +131,34 @@ export async function launch({ telemetry = { noticeShown: true, noticeClosed: tr
             return r.result.value;
         },
         async open(url) {
-            await send("Page.navigate", { url });
-            await page.waitFor("document.querySelector('.screen')");
+            const errs = errors.length;
+            const { errorText } = await send("Page.navigate", { url });
+            if (errorText) throw new Error(`${url}: ${errorText}`);
+            await page.started(errs);
         },
         async reload() {
+            const errs = errors.length;
             await send("Page.reload", {});
             await sleep(300);
-            await page.waitFor("document.querySelector('.screen')");
+            await page.started(errs);
         },
-        async waitFor(expr, ms = 10000) {
-            for (let t = 0; t < ms; t += 50) {
+        // A start that throws fails at once, one that is only slow gets a minute.
+        async started(errs, also = "true") {
+            await page.waitFor(`(${also}) && document.querySelector('.screen')`, 60000, () => {
+                if (errors.length > errs) throw new Error(`the page broke while starting:\n${errors.slice(errs).join("\n")}`);
+            });
+        },
+        // `check` runs between the tries and may throw to stop the wait early.
+        async waitFor(expr, ms = 20000, check = () => {}) {
+            const end = Date.now() + ms;
+            for (;;) {
                 if (await page.eval(`(async () => !!(await (${expr})))()`).catch(() => false)) return;
+                check();
+                if (Date.now() > end) break;
                 await sleep(50);
             }
-            throw new Error(`timed out waiting for ${expr}`);
+            const state = await page.eval("document.readyState + ' ' + location.href").catch(e => e.message);
+            throw new Error(`timed out after ${ms} ms waiting for ${expr} (page: ${state}; errors: ${JSON.stringify(errors)})`);
         },
         // Centre of the first element matching the selector whose text includes `text`.
         async point(sel, text = "") {

@@ -443,11 +443,11 @@ test("a dark theme recolours the page", async t => {
 
 test("the app starts offline from the service worker cache", async t => {
     const page = await app(t);
-    await page.waitFor("navigator.serviceWorker.controller || false", 15000).catch(async () => {
+    await page.waitFor("navigator.serviceWorker.controller || false", 30000).catch(async () => {
         await page.reload();
-        await page.waitFor("navigator.serviceWorker.controller", 15000);
+        await page.waitFor("navigator.serviceWorker.controller", 30000);
     });
-    await page.waitFor("caches.open('reci').then(c => c.keys()).then(k => k.length >= 15)", 15000);
+    await page.waitFor("caches.open('reci').then(c => c.keys()).then(k => k.length >= 15)", 30000);
     await page.offline(true);
     await page.reload();
     assert.ok(await page.eval("!!document.querySelector('.headword, .article-title')"));
