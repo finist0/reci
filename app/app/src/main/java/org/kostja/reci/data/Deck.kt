@@ -8,7 +8,7 @@ import org.json.JSONObject
 // A pair of languages: the one learned (target) and the user's own (native), the language of
 // the translations. Decks are listed in assets/decks.json, so a new pair needs data only.
 data class Deck(val id: String, val target: String, val native: String, val words: String, val grammar: String) {
-    // The deck of words.json: the dictionary patches (DictUpdate) are made for it only.
+    // The deck of words.json, which keeps the storage names it had before there were others.
     val isFirst: Boolean get() = id == Decks.FIRST
 
     // Progress belongs to the language learned, not to the deck: a Serbian word learned with
@@ -91,6 +91,9 @@ object Decks {
     // Storage names of what belongs to the language learned (Deck.store): the first deck keeps
     // the names it had before there were others.
     fun scoped(name: String, deck: Deck = current) = if (deck.store == FIRST) name else "${deck.store}.$name"
+
+    // Storage names of what belongs to the deck alone, such as its dictionary patch.
+    fun ownScoped(name: String, deck: Deck = current) = if (deck.isFirst) name else "${deck.id}.$name"
 
     fun howToSay() = t(
         when (current.target) {

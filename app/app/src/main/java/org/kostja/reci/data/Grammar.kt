@@ -4,7 +4,6 @@ import android.content.Context
 import androidx.compose.runtime.mutableIntStateOf
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.FileNotFoundException
 
 data class GrammarBlock(
     val type: String,
@@ -66,6 +65,21 @@ object Grammar {
 
     fun topic(id: String) = topics.firstOrNull { it.id == id }
 
+    // Whether the deck has a reference: one built in, or one a patch of that deck brought. Known
+    // before the reference is parsed, so that the index does not open on another tab and jump.
+    fun available(d: Deck = Decks.current): Boolean {
+        version.intValue
+        return d.grammar.isNotEmpty() || DictUpdate.bringsGrammar(d)
+    }
+
+    // A topic the reference of this deck does not have: a route saved in another deck, or one
+    // the lock card sent before a patch took the topic away. Not while the reference is parsed.
+    fun lacks(id: String): Boolean {
+        version.intValue
+        val list = loaded ?: return !available()
+        return list.none { it.id == id }
+    }
+
     fun preload() {
         load()
     }
@@ -78,11 +92,10 @@ object Grammar {
 
     private fun load(): List<GrammarTopic> {
         loaded?.let { return it }
-        val list = when {
-            Decks.current.grammar.isEmpty() -> emptyList()
-            Decks.current.isFirst -> DictUpdate.stored()?.grammar ?: parseAll(null)
-            else -> parseAll(null)
-        }
+        // The reference of a patch replaces the built-in one, and switches one on in a deck
+        // released without it.
+        val d = Decks.current
+        val list = DictUpdate.stored(d)?.grammar ?: parseAll(null, d)
         // A patched reference swapped in during the parse is newer than this one.
         synchronized(this) {
             loaded?.let { return it }
@@ -92,15 +105,13 @@ object Grammar {
         return list
     }
 
-    private fun builtInText() = try {
-        ctx.assets.open(Decks.current.grammar.ifEmpty { "grammar.json" }).bufferedReader().use { it.readText() }
-    } catch (_: FileNotFoundException) {
-        "[]"
-    }
+    // No fallback to another deck's file: a Russian reference must never show the Serbian one.
+    private fun builtInText(d: Deck) =
+        if (d.grammar.isEmpty()) "[]" else ctx.assets.open(d.grammar).bufferedReader().use { it.readText() }
 
-    // The reference of a patch, or the built-in one when the patch keeps it.
-    fun parseAll(text: String?): List<GrammarTopic> {
-        val arr = JSONArray(text ?: builtInText())
+    // The reference of a patch, or the built-in one of the deck when the patch keeps it.
+    fun parseAll(text: String?, d: Deck = Decks.current): List<GrammarTopic> {
+        val arr = JSONArray(text ?: builtInText(d))
         return List(arr.length()) { parse(arr.getJSONObject(it)) }
     }
 

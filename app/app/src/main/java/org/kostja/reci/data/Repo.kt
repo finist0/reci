@@ -64,6 +64,8 @@ object Repo {
             main.post {
                 Speaker.reset()
                 version.intValue++
+                // The deck has a patch of its own, looked for once a day per deck.
+                DictUpdate.check()
                 then?.invoke()
             }
         }
@@ -106,12 +108,12 @@ object Repo {
     // Runs f on the io thread once the dictionary is loaded.
     fun afterLoad(f: () -> Unit) = io.execute { load(); f() }
 
-    // The dictionary built into the app, as it was shipped.
-    fun builtIn(): List<Word> {
+    // The dictionary of a deck built into the app, as it was shipped.
+    fun builtIn(d: Deck = Decks.current): List<Word> {
         val list = ArrayList<Word>(4096)
-        JsonReader(ctx.assets.open(Decks.current.words).bufferedReader()).use { r ->
+        JsonReader(ctx.assets.open(d.words).bufferedReader()).use { r ->
             r.beginArray()
-            while (r.hasNext()) list += WordJson.read(r)
+            while (r.hasNext()) list += WordJson.read(r, d)
             r.endArray()
         }
         return list
@@ -120,8 +122,9 @@ object Repo {
     @Synchronized
     private fun load(): List<Word> {
         loaded?.let { return it }
-        // Patches from the server are made for the first deck only.
-        val list = builtIn().let { b -> DictUpdate.stored()?.takeIf { Decks.current.isFirst }?.let { DictUpdate.apply(b, it) } ?: b }
+        // Each deck has its own patch, which the lock card shows as well.
+        val d = Decks.current
+        val list = builtIn(d).let { b -> DictUpdate.stored(d)?.let { DictUpdate.apply(b, it) } ?: b }
         progress.putAll(db.loadAll())
         restorePending()
         byKey = list.associateBy { it.key }
@@ -132,12 +135,14 @@ object Repo {
 
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
 
-    // Puts a patched dictionary in place of the one in use; called on the main thread. The cards
-    // derived from the old one are dropped; a card on screen that the patch removed gives way to
-    // the next one, as the card screen steps on when its card is gone.
-    fun swap(list: List<Word>) {
+    // Puts a patched dictionary of the deck in place of the one in use; called on the main thread.
+    // The cards derived from the old one are dropped; a card on screen that the patch removed gives
+    // way to the next one, as the card screen steps on when its card is gone.
+    fun swap(list: List<Word>, deck: String = Prefs.deck) {
+        // A switch to another deck while the dictionary loads leaves the cards of the new deck.
+        if (deck != Prefs.deck) return
         if (loaded == null) {
-            afterLoad { main.post { swap(list) } }
+            afterLoad { main.post { swap(list, deck) } }
             return
         }
         val keys = list.associateBy { it.key }

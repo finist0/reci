@@ -6,13 +6,14 @@ import java.io.StringReader
 import java.io.StringWriter
 
 object WordJson {
-    fun parse(s: String): Word? = try {
-        JsonReader(StringReader(s)).use { read(it) }
+    // A card of the deck given: the fields of its examples and related words are keyed by language.
+    fun parse(s: String, d: Deck = Decks.current): Word? = try {
+        JsonReader(StringReader(s)).use { read(it, d) }
     } catch (_: Exception) {
         null
     }
 
-    fun read(r: JsonReader): Word {
+    fun read(r: JsonReader, d: Deck = Decks.current): Word {
         var key = ""
         var cyr = ""
         var acc = ""
@@ -35,7 +36,6 @@ object WordJson {
         var antAcc = emptyList<String>()
         var recall = emptyList<String>()
         var anim = false
-        val d = Decks.current
         r.beginObject()
         while (r.hasNext()) {
             when (r.nextName()) {
