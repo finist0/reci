@@ -126,6 +126,7 @@ object Repo {
         val d = Decks.current
         val list = builtIn(d).let { b -> DictUpdate.stored(d)?.let { DictUpdate.apply(b, it) } ?: b }
         progress.putAll(db.loadAll())
+        adoptRenamed(list)
         restorePending()
         byKey = list.associateBy { it.key }
         loaded = list
@@ -145,6 +146,7 @@ object Repo {
             afterLoad { main.post { swap(list, deck) } }
             return
         }
+        adoptRenamed(list)
         val keys = list.associateBy { it.key }
         byKey = keys
         byCyr = null
@@ -155,6 +157,19 @@ object Repo {
         forward.removeAll { it !in keys }
         loaded = list
         version.intValue++
+    }
+
+    // The progress of cards merged into others goes over to the cards that took their keys.
+    private fun adoptRenamed(list: List<Word>) {
+        val m = Renamed.movesIn(list, progress)
+        if (m.isEmpty()) return
+        progress.putAll(m.put)
+        m.drop.forEach { progress.remove(it) }
+        // A changed answer would bring back the record the card had before the move.
+        val moved = m.put.keys + m.drop
+        moved.forEach { answers.remove(it) }
+        if (runCatching { JSONObject(Prefs.pendingAnswer).optString("key") }.getOrNull() in moved) Prefs.pendingAnswer = ""
+        io.execute { db.move(m.put, m.drop) }
     }
 
     fun progress(w: Word): Progress {
@@ -316,8 +331,9 @@ object Repo {
         return HashMap(progress)
     }
 
-    fun replaceProgress(all: Map<String, Progress>) {
-        load()
+    // A file saved before a card was merged into another one still has the old key.
+    fun replaceProgress(file: Map<String, Progress>) {
+        val all = Renamed.movesIn(load(), file).applyTo(file)
         io.submit { db.replaceAll(all) }.get()
         progress.clear()
         progress.putAll(all)

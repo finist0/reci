@@ -89,6 +89,8 @@ public struct Word: Codable, Hashable, Identifiable {
     public var recall: [String]
     // A noun that names a living being: its forms depend on it (видим брата, видим град).
     public var anim: Bool
+    // Keys of cards merged into this one, whose progress it takes over (Renamed).
+    public var was: [String]
 
     public var id: String { key }
 
@@ -97,7 +99,7 @@ public struct Word: Codable, Hashable, Identifiable {
 
     enum CodingKeys: String, CodingKey {
         case key, cyr, acc, pos, gram, ruGram, ruNoun, forms, meanings, level, topic, rank, examples, syn, ant, related, note, tips
-        case synAcc, antAcc, recall, anim
+        case synAcc, antAcc, recall, anim, was
     }
 
     public init(from decoder: Decoder) throws {
@@ -124,6 +126,7 @@ public struct Word: Codable, Hashable, Identifiable {
         antAcc = try c.decodeIfPresent([String].self, forKey: .antAcc) ?? []
         recall = try c.decodeIfPresent([String].self, forKey: .recall) ?? []
         anim = try c.decodeIfPresent(Bool.self, forKey: .anim) ?? false
+        was = try c.decodeIfPresent([String].self, forKey: .was) ?? []
     }
 
     // The widgets have little memory, so they read a short copy of the dictionary: only the

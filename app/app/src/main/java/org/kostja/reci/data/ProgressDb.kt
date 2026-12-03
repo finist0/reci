@@ -70,6 +70,19 @@ class ProgressDb(ctx: Context, name: String = "progress.db") : SQLiteOpenHelper(
         writableDatabase.insertWithOnConflict("progress", null, values(key, p), SQLiteDatabase.CONFLICT_REPLACE)
     }
 
+    // Puts and deletes at once, so that a move of merged progress is never done by half.
+    fun move(put: Map<String, Progress>, drop: Set<String>) {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            for ((key, p) in put) db.insertWithOnConflict("progress", null, values(key, p), SQLiteDatabase.CONFLICT_REPLACE)
+            for (key in drop) db.delete("progress", "key = ?", arrayOf(key))
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
     fun replaceAll(all: Map<String, Progress>) {
         val db = writableDatabase
         db.beginTransaction()

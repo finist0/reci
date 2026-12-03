@@ -37,6 +37,8 @@ data class Word(
     val recall: List<String> = emptyList(),
     // A noun that names a living being: its forms depend on it (видим брата, видим град).
     val anim: Boolean = false,
+    // Keys of cards merged into this one, whose progress it takes over (Renamed).
+    val was: List<String> = emptyList(),
 )
 
 enum class State { NEW, DONT_KNOW, UNSURE, KNOWN }

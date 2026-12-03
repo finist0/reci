@@ -193,6 +193,12 @@ export function putProgress(key, p) {
     changed();
 }
 
+export function dropProgress(key) {
+    if (!progress.delete(key)) return;
+    if (!saveTimer) saveTimer = setTimeout(saveProgress, 300);
+    changed();
+}
+
 export function clearProgress() {
     progress.clear();
     saveProgress();

@@ -36,6 +36,7 @@ object WordJson {
         var antAcc = emptyList<String>()
         var recall = emptyList<String>()
         var anim = false
+        var was = emptyList<String>()
         r.beginObject()
         while (r.hasNext()) {
             when (r.nextName()) {
@@ -61,11 +62,12 @@ object WordJson {
                 "tips" -> tips = strings(r)
                 "recall" -> recall = strings(r)
                 "anim" -> anim = r.nextBoolean()
+                "was" -> was = strings(r)
                 else -> r.skipValue()
             }
         }
         r.endObject()
-        return Word(key, cyr, acc, pos, gram, ruGram, ruNoun, forms, meanings, level, topic, rank, examples, syn, ant, related, note, tips, synAcc, antAcc, recall, anim)
+        return Word(key, cyr, acc, pos, gram, ruGram, ruNoun, forms, meanings, level, topic, rank, examples, syn, ant, related, note, tips, synAcc, antAcc, recall, anim, was)
     }
 
     private fun strings(r: JsonReader): List<String> {
@@ -129,6 +131,7 @@ object WordJson {
             j.name("tips").beginArray().also { w.tips.forEach { t -> j.value(t) } }.endArray()
             j.name("recall").beginArray().also { w.recall.forEach { t -> j.value(t) } }.endArray()
             j.name("anim").value(w.anim)
+            if (w.was.isNotEmpty()) j.name("was").beginArray().also { w.was.forEach { t -> j.value(t) } }.endArray()
             j.endObject()
         }
         return sw.toString()

@@ -24,8 +24,24 @@ public final class Repo {
         self.words = words
         self.topics = topics
         byKey = Dictionary(words.map { ($0.key, $0) }, uniquingKeysWith: { a, _ in a })
+        adoptRenamed()
         restorePending()
     }
+
+    // The progress of cards merged into others goes over to the cards that took their keys.
+    func adoptRenamed() {
+        guard words.contains(where: { !$0.was.isEmpty }) else { return }
+        let m = Renamed.moves(words.map { ($0.key, $0.was) }, store.progress)
+        guard !m.drop.isEmpty else { return }
+        store.replaceProgress(m.applied(to: store.progress))
+        // A changed answer would bring back the record the card had before the move.
+        moved.formUnion(m.drop.union(m.put.keys))
+        answers = answers.filter { !moved.contains($0.key) }
+        if let a = prefs.pendingAnswer, moved.contains(a.key) { prefs.pendingAnswer = nil }
+    }
+
+    // Keys whose progress adoptRenamed moved or replaced; takePlace leaves their answers behind.
+    private var moved: Set<String> = []
 
     public var prefs: Prefs {
         get { store.prefs }
@@ -257,6 +273,8 @@ public final class Repo {
 
     // After a progress file was loaded: the old answers and position mean nothing any more.
     public func progressReplaced() {
+        // A file saved before a card was merged into another one still has the old key.
+        adoptRenamed()
         answers.removeAll()
         resetPosition()
     }
@@ -479,7 +497,7 @@ public final class Repo {
     public func takePlace(of old: Repo) {
         history = old.history.filter { byKey[$0] != nil }
         forward = old.forward.filter { byKey[$0] != nil }
-        answers = old.answers.filter { byKey[$0.key] != nil }
+        answers = old.answers.filter { byKey[$0.key] != nil && !moved.contains($0.key) }
         revisit = old.revisit
     }
 

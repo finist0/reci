@@ -30,8 +30,8 @@ object Schedule {
 
     private fun ease(p: Progress) = if (p.ease == 0) EASE_START else p.ease
 
-    // The interval a learned word was given.
-    private fun ivl(p: Progress) = if (p.ivl == 0) oldLadder[minOf(p.step, oldLadder.size - 1)] else p.ivl
+    // The interval a learned word was given; Renamed weighs records by it too.
+    fun ivl(p: Progress) = if (p.ivl == 0) oldLadder[minOf(p.step, oldLadder.size - 1)] else p.ivl
 
     // «Не знаю» while recalling. A word relearned after a check has paid for it with the lapse.
     fun missed(p: Progress) = if (p.ivl == 0 && ease(p) > EASE_LEARN_MIN) p.copy(ease = ease(p) - EASE_MISS) else p

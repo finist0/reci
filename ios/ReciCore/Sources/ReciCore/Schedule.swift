@@ -29,8 +29,8 @@ public enum Schedule {
 
     private static func ease(_ p: Progress) -> Int { p.ease == 0 ? easeStart : p.ease }
 
-    // The interval a learned word was given.
-    private static func ivl(_ p: Progress) -> Int { p.ivl == 0 ? oldLadder[min(p.step, oldLadder.count - 1)] : p.ivl }
+    // The interval a learned word was given; Renamed weighs records by it too.
+    static func ivl(_ p: Progress) -> Int { p.ivl == 0 ? oldLadder[min(p.step, oldLadder.count - 1)] : p.ivl }
 
     // «Не знаю» while recalling. A word relearned after a check has paid for it with the lapse.
     public static func missed(_ p: Progress) -> Progress {

@@ -5,7 +5,7 @@ import { nounForms, nounTable } from "./forms.js";
 import * as G from "./grammar.js";
 import * as Decks from "./decks.js";
 import * as Schedule from "./schedule.js";
-import { prefs, setPref, setPrefs, getProgress, putProgress, clearProgress, emptyProgress, useDeck, NEW, DONT_KNOW, UNSURE, KNOWN } from "./store.js";
+import { prefs, setPref, setPrefs, getProgress, putProgress, dropProgress, clearProgress, emptyProgress, importData, useDeck, NEW, DONT_KNOW, UNSURE, KNOWN } from "./store.js";
 
 export const ASSETS = "../app/app/src/main/assets/";
 
@@ -54,6 +54,7 @@ function install(w, g) {
     compareIndex = null;
     shuffledList = [];
     queueKey = "";
+    adoptRenamed();
     restart();
 }
 
@@ -119,6 +120,62 @@ export const formsLinksFor = w => linksOf(w).formsLinks;
 export const linksFor = w => linksOf(w).links;
 
 export const progress = w => getProgress(w.key) ?? emptyProgress;
+
+// A card merged into another one, such as a misspelt twin of a word, leaves the deck, and the
+// card that takes it over names the old key in "was". The progress kept under the old key moves
+// to that card, so a word learned under the old spelling stays learned. Renamed.kt and ReciCore
+// do the same; tests/renamed.json checks all three.
+// cards: [key, keys it took over]; get: key -> progress or undefined. Returns the new progress
+// of the cards that took keys over and the old keys to drop.
+export function renamedMoves(cards, get) {
+    const live = new Set(cards.map(([key]) => key));
+    const put = new Map();
+    const drop = new Set();
+    for (const [key, was] of cards) {
+        for (const old of was ?? []) {
+            // A key that is still a card keeps its own progress; one is taken over only once.
+            if (live.has(old) || drop.has(old)) continue;
+            const p = get(old);
+            if (!p) continue;
+            const kept = put.get(key) ?? get(key);
+            put.set(key, kept ? mergeProgress(kept, p) : p);
+            drop.add(old);
+        }
+    }
+    return { put, drop };
+}
+
+// Both keys were studied: the record further along wins whole (order: tests/renamed.json).
+function mergeProgress(kept, old) {
+    kept = { ...emptyProgress, ...kept };
+    old = { ...emptyProgress, ...old };
+    // A word learned again after a failed check keeps the interval it had.
+    const weight = p => [p.phase, p.phase === LEARNED ? Schedule.ivl(p) : p.ivl ?? 0,
+        p.phase === LEARNED ? p.due : 0, -(p.lapses ?? 0), p.streak, p.last];
+    const a = weight(old), b = weight(kept);
+    const d = a.map((x, i) => x - b[i]).find(x => x !== 0) ?? 0;
+    const w = d > 0 ? old : kept;
+    return { ...w, fav: kept.fav || old.fav, seen: kept.seen + old.seen, last: Math.max(kept.last, old.last) };
+}
+
+function adoptRenamed() {
+    if (!words.some(w => w.was?.length)) return;
+    const { put, drop } = renamedMoves(words.map(w => [w.key, w.was]), getProgress);
+    for (const k of drop) dropProgress(k);
+    for (const [k, p] of put) putProgress(k, p);
+    // A changed answer would bring back the record the card had before the move.
+    const moved = k => put.has(k) || drop.has(k);
+    for (const k of [...answers.keys()]) if (moved(k)) answers.delete(k);
+    if (prefs.pendingAnswer && moved(prefs.pendingAnswer.key)) setPref("pendingAnswer", null);
+}
+
+// Loads a progress file in place of the progress; a file saved before a card was merged into
+// another one still has the old key. Returns the number of words in the file.
+export function importProgress(data) {
+    const n = importData(data);
+    adoptRenamed();
+    return n;
+}
 
 function update(w, f) {
     putProgress(w.key, f({ ...progress(w) }));

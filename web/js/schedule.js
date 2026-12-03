@@ -23,8 +23,8 @@ const oldLadder = [7, 21, 60, 180, 365];
 
 const ease = p => p.ease || EASE_START;
 
-// The interval a learned word was given.
-const ivl = p => p.ivl || oldLadder[Math.min(p.step, oldLadder.length - 1)];
+// The interval a learned word was given; repo.js weighs merged records by it too.
+export const ivl = p => p.ivl || oldLadder[Math.min(p.step, oldLadder.length - 1)];
 
 // «Не знаю» while recalling. A word relearned after a check has paid for it with the lapse.
 export const missed = p => (!p.ivl && ease(p) > EASE_LEARN_MIN ? { ...p, ease: ease(p) - EASE_MISS } : p);
