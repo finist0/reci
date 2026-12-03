@@ -4,6 +4,7 @@ import android.content.res.Configuration
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -83,19 +84,26 @@ class CardLayoutTest {
         Repo.resetPosition()
     }
 
+    // A phone screen of that size and font scale. A tablet's own configuration would make the
+    // theme lay the screen out a size larger, in a column in the middle of the screen.
+    @Composable
+    private fun Phone(width: Int, height: Int, scale: Float, content: @Composable () -> Unit) {
+        val conf = Configuration(LocalConfiguration.current).apply {
+            screenWidthDp = width
+            screenHeightDp = height
+            smallestScreenWidthDp = minOf(width, height)
+        }
+        CompositionLocalProvider(
+            LocalConfiguration provides conf,
+            LocalDensity provides Density(LocalDensity.current.density, scale),
+            content = content,
+        )
+    }
+
     private fun show(width: Int, height: Int, scale: Float = 1f, lock: Boolean = false) {
         fontScale = scale
         compose.setContent {
-            val conf = Configuration(LocalConfiguration.current).apply {
-                screenWidthDp = width
-                screenHeightDp = height
-                // A tablet's own value would scale the layout up for a tablet.
-                smallestScreenWidthDp = minOf(width, height)
-            }
-            CompositionLocalProvider(
-                LocalConfiguration provides conf,
-                LocalDensity provides Density(LocalDensity.current.density, fontScale),
-            ) {
+            Phone(width, height, fontScale) {
                 ReciTheme {
                     Box(Modifier.size(width.dp, height.dp)) {
                         CardScreen(
@@ -117,7 +125,7 @@ class CardLayoutTest {
 
     private fun showSearch(width: Int, height: Int, scale: Float = 1f) {
         compose.setContent {
-            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, scale)) {
+            Phone(width, height, scale) {
                 ReciTheme {
                     Box(Modifier.size(width.dp, height.dp)) { SearchScreen(open = {}, back = {}) }
                 }
@@ -279,7 +287,7 @@ class CardLayoutTest {
         val r = note.related.filter { Repo.wordByCyr(it.word) == null }.maxBy { it.word.length }
         val phrase = Prefs.linked(r.word, r.acc)
         compose.setContent {
-            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
+            Phone(360, 720, fontScale) {
                 ReciTheme {
                     Box(Modifier.size(360.dp, 720.dp)) {
                         CardText(top = 16.dp, onReport = {}, onSchools = null) { WordBody(note, slide = false, onGrammar = {}) }
@@ -291,8 +299,9 @@ class CardLayoutTest {
             fontScale = scale
             compose.waitForIdle()
             val row = compose.onNode(hasText(phrase, substring = true) and hasClickAction()).performScrollTo().getUnclippedBoundsInRoot()
-            val speaker = compose.onAllNodesWithTag("speaker", useUnmergedTree = true).fetchSemanticsNodes()
-                .map { with(compose.density) { it.boundsInRoot.let { b -> DpRect(b.left.toDp(), b.top.toDp(), b.right.toDp(), b.bottom.toDp()) } } }
+            // In the dp of the nodes themselves, as the row is: the theme may change the density.
+            val speakers = compose.onAllNodesWithTag("speaker", useUnmergedTree = true)
+            val speaker = speakers.fetchSemanticsNodes().indices.map { speakers[it].getBoundsInRoot() }
                 .single { it.top >= row.top && it.bottom <= row.bottom }
             val tr = compose.onNode(hasText(Prefs.native(r.tr), substring = true), useUnmergedTree = true).getUnclippedBoundsInRoot()
             assertTrue("no speaker at $scale: $speaker", speaker.width > 8.dp && speaker.right <= row.right)
@@ -303,15 +312,17 @@ class CardLayoutTest {
 
     private fun showText(lines: Int) {
         compose.setContent {
-            ReciTheme {
-                Box(Modifier.size(300.dp, 500.dp)) {
-                    CardText(
-                        top = 16.dp,
-                        onReport = { reported = true },
-                        onSchools = {},
-                        star = { Box(Modifier.align(Alignment.TopEnd).size(44.dp).semantics { contentDescription = "Звезда" }) },
-                    ) {
-                        repeat(lines) { Text("Строка $it") }
+            Phone(300, 500, 1f) {
+                ReciTheme {
+                    Box(Modifier.size(300.dp, 500.dp)) {
+                        CardText(
+                            top = 16.dp,
+                            onReport = { reported = true },
+                            onSchools = {},
+                            star = { Box(Modifier.align(Alignment.TopEnd).size(44.dp).semantics { contentDescription = "Звезда" }) },
+                        ) {
+                            repeat(lines) { Text("Строка $it") }
+                        }
                     }
                 }
             }
