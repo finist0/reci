@@ -23,9 +23,16 @@ const bg = page => page.eval("getComputedStyle(document.documentElement).getProp
 const stored = page => page.eval("JSON.parse(localStorage.getItem('reci.prefs'))");
 const on = page => page.eval("[...document.querySelectorAll('.theme.on')].map(e => e.dataset.theme)");
 
+// Waits until the page has heard of the switch; a switch to the current theme fires nothing.
 async function night(page, dark) {
+    await page.eval(`(() => {
+        const q = (window.reciNightQuery ??= matchMedia("(prefers-color-scheme: dark)"));
+        window.reciNight = q.matches === ${dark};
+        // The app hears it first, as it asked first; past this task its new colours are set.
+        if (!window.reciNight) q.addEventListener("change", () => setTimeout(() => (window.reciNight = true)), { once: true });
+    })()`);
     await page.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: dark ? "dark" : "light" }] });
-    await page.sleep(100);
+    await page.waitFor("window.reciNight");
 }
 
 async function settings(page) {
