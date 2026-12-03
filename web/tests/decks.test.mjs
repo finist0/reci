@@ -387,6 +387,64 @@ test("a deck without a reference links to no topic", async () => {
     });
 });
 
+// Whichever decks of decks.json have a reference: the test holds before and after a deck gets one.
+test("every deck of decks.json has topics and links exactly when it has a reference", async () => {
+    const decks = JSON.parse(readFileSync(resolve(WEB, R.ASSETS, "decks.json"), "utf-8"));
+    assert.deepEqual(Decks.all.map(d => d.id), decks.map(d => d.id));
+    try {
+        for (const d of decks) {
+            await R.switchDeck(d.id);
+            assert.equal(R.topics.length > 0, !!d.grammar, d.id);
+            const prep = R.words.find(w => w.pos === "prep");
+            assert.equal(R.linksFor(prep).length > 0, !!d.grammar, `${d.id}: ${prep.key}`);
+            if (d.target !== "sr") assert.equal(R.topic("biti"), undefined, `${d.id} never gets the Serbian reference`);
+        }
+    } finally {
+        await R.switchDeck("sr-ru");
+    }
+});
+
+test("a plural-only noun of the Serbian deck links the cases, not the masculine", () => {
+    const w = R.word("наводници");
+    assert.equal(w.gram, "мн.");
+    assert.equal(R.formsOf(w), null);
+    assert.deepEqual(R.linksFor(w), ["cases", "prepositions"]);
+    assert.deepEqual(R.formsLinksFor(w), ["cases", "prepositions"]);
+});
+
+// A reference for a deck that teaches Russian, with every topic the rules may link to.
+test("a deck that teaches Russian links the topics of its own reference", async () => {
+    const { topics } = JSON.parse(readFileSync(resolve(WEB, "../tests/grammar-links.json"), "utf-8"));
+    const reference = topics.ru.map(id => ({ id, group: "Группа", title: id, blocks: [] }));
+    const decks = Decks.all, real = globalThis.fetch;
+    const ui = JSON.parse(readFileSync(resolve(WEB, R.ASSETS, "ui.json"), "utf-8"));
+    globalThis.fetch = async url => (url.endsWith("/grammar-ru-test.json") ? { ok: true, json: async () => reference } : real(url));
+    Decks.init([srRu, { ...ruSr, grammar: "grammar-ru-test.json" }], ui);
+    try {
+        await R.switchDeck("ru-sr");
+        assert.equal(R.topics.length, topics.ru.length);
+        const card = key => {
+            const w = R.word(key);
+            return [R.inlineLinkFor(w), R.linksFor(w), R.formsLinksFor(w)];
+        };
+        assert.deepEqual(card("идти"), ["aspect", ["motion"], ["cases", "prepositions"]]);
+        assert.deepEqual(card("учиться"), ["aspect", ["reflexive"], ["cases", "prepositions"]]);
+        assert.deepEqual(card("быть"), [null, ["byt", "past"], ["cases", "prepositions"]]);
+        assert.deepEqual(card("стол"), [null, ["noun-m-n", "gen-plural"], ["noun-m-n", "cases", "prepositions"]]);
+        assert.deepEqual(card("ночь"), [null, ["noun-f", "gen-plural"], ["noun-f", "cases", "prepositions"]]);
+        assert.deepEqual(card("деньги"), [null, ["cases", "gen-plural"], ["cases", "prepositions"]]);
+        assert.deepEqual(card("не"), [null, ["negation"], ["cases", "prepositions"]]);
+        assert.deepEqual(card("ли"), [null, ["questions"], ["cases", "prepositions"]]);
+        assert.deepEqual(card("мой"), [null, ["pronouns", "possessive"], ["cases", "prepositions"]]);
+        assert.deepEqual(card("в"), [null, ["prepositions", "cases"], ["cases", "prepositions"]]);
+        assert.equal(R.formsOf(R.word("стол")), null, "no table of forms for Russian");
+    } finally {
+        await R.switchDeck("sr-ru");
+        Decks.init(decks, ui);
+        globalThis.fetch = real;
+    }
+});
+
 test("the texts of the English decks", async () => {
     await withEnglish(async () => {
         await R.switchDeck("sr-en");
