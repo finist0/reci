@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
+import androidx.annotation.VisibleForTesting
 import androidx.core.content.edit
 import org.json.JSONObject
 import java.io.File
@@ -15,6 +16,7 @@ import java.security.MessageDigest
 import java.util.Calendar
 import java.util.Locale
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 // Card fixes without a new release: once a day the app fetches the patch made for the dictionary
 // it carries (data/scripts/build_patches.py), keeps it and applies it on top of that dictionary.
@@ -138,6 +140,16 @@ object DictUpdate {
                 done(fresh != null)
             }
         }
+    }
+
+    // Unit tests: lets a look still running finish and hand its result over (`runMain` runs the
+    // main looper), then forgets a hand-over that never came. Robolectric empties the main looper
+    // between tests, and a hand-over dropped there would leave every later look skipped.
+    @VisibleForTesting
+    fun settle(runMain: () -> Unit) {
+        io.submit {}.get(60, TimeUnit.SECONDS)
+        runMain()
+        checking = false
     }
 
     // A new patch, Unit when there is nothing new, null when the look failed.
