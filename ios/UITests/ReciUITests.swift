@@ -860,11 +860,25 @@ final class ReciUITests: XCTestCase {
         XCTAssertTrue(theme("auto").isSelected)
     }
 
+    // The editor slides in over the settings: a tap on the base while it still moves may land
+    // beside the segment and leave the light base on.
+    private func darkBase() {
+        let dark = app.segmentedControls.buttons["Тёмная"]
+        XCTAssertTrue(dark.waitForExistence(timeout: 5))
+        let on = NSPredicate(format: "isSelected == true")
+        for _ in 0..<3 where !dark.isSelected {
+            dark.tap()
+            // An expectation is waited on once only: a new one for each tap.
+            _ = XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: on, object: dark)], timeout: 2)
+        }
+        XCTAssertTrue(dark.isSelected, "the dark base is not on")
+    }
+
     func testTheCustomThemeEditorAppliesOnlyByItsButton() {
         openSettings()
         theme("custom").tap()
         XCTAssertTrue(app.staticTexts["Своя тема"].waitForExistence(timeout: 5))
-        app.segmentedControls.buttons["Тёмная"].tap()
+        darkBase()
         for s in ["bg-#000000", "card-#14305A", "accent-#C89B22", "word-#8E96A3"] { reach(app.buttons["swatch-\(s)"]).tap() }
         XCTAssertTrue(mark("warning-word").exists)
         XCTAssertFalse(mark("warning-accent").exists)
@@ -873,7 +887,7 @@ final class ReciUITests: XCTestCase {
         back()
         XCTAssertTrue(theme("auto").isSelected)
         theme("custom").tap()
-        app.segmentedControls.buttons["Тёмная"].tap()
+        darkBase()
         reach(app.buttons["swatch-bg-#000000"]).tap()
         app.buttons["apply"].tap()
         XCTAssertTrue(app.staticTexts["Настройки"].waitForExistence(timeout: 5))
