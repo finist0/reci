@@ -1007,6 +1007,11 @@ function settingsScreen(e) {
             <div class="dialog-text">${t("Скрытые кнопкой «Не показывать» станут новыми и снова будут приходить на карточках.")}</div>
             <div class="dialog-buttons"><button ${act("cancel")}>${t("Отмена")}</button><button ${act("showagain")}>${t("Показывать")}</button></div>
         </div></div>` : ""}
+        ${e.switchTo ? `<div class="modal"><div class="dialog">
+            <div class="dialog-title">${t("Прогресс не сохранён")}</div>
+            <div class="dialog-text">${t("Браузер не сохраняет прогресс, и при смене изучаемого языка ответы этого раза пропадут. Сохранить его в файл?")}</div>
+            <div class="dialog-buttons"><button ${act("cancel")}>${t("Отмена")}</button><button ${act("switchdrop")}>${t("Не сохранять")}</button><button ${act("switchsave")}>${t("Сохранить")}</button></div>
+        </div></div>` : ""}
         ${e.confirm ? `<div class="modal"><div class="dialog">
             <div class="dialog-title">${t("Сбросить прогресс?")}</div>
             <div class="dialog-text">${t("Все слова снова станут новыми, избранное очистится.")}</div>
@@ -1367,8 +1372,18 @@ const actions = {
         schedule();
     },
     cancel: () => {
-        Object.assign(top(), { confirm: false, articles: null });
+        Object.assign(top(), { confirm: false, articles: null, switchTo: null });
         schedule();
+    },
+    // The file is made before the switch, from the progress in memory.
+    switchsave: () => {
+        exportProgress();
+        actions.switchdrop();
+    },
+    switchdrop: () => {
+        const d = top().switchTo;
+        top().switchTo = null;
+        switchDeck(d).then(schedule);
     },
     articles: arg => {
         if (!R.hiddenArticles(arg)) return;
@@ -1624,9 +1639,20 @@ root.addEventListener("input", ev => {
     if (results) results.innerHTML = { search: searchResults, list: listResults, grammar: grammarResults }[name](e);
 });
 
+// Another language learned has its own progress, and what the browser did not store of this
+// one is lost: the user may save it to a file first.
+function askSwitch(d) {
+    if (unsaved() && Decks.store(d.id) !== Decks.store(Decks.current().id)) {
+        top().switchTo = d;
+        schedule();
+    } else {
+        switchDeck(d);
+    }
+}
+
 const menus = {
-    target: v => switchDeck(Decks.pick(v, Decks.current().native)),
-    native: v => switchDeck(Decks.pick(Decks.current().target, v)),
+    target: v => askSwitch(Decks.pick(v, Decks.current().native)),
+    native: v => askSwitch(Decks.pick(Decks.current().target, v)),
     uilang: v => setPref("uiLang", v),
 };
 

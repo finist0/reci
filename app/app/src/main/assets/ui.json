@@ -131,6 +131,10 @@
   "en": "Without this permission a call is detected by the sound mode. Some messengers forget, after their ",
   "sr": "Без ове дозволе позив се препознаје по режиму звука. Неки месинџери после свог "
  },
+ "Браузер не сохраняет прогресс, и при смене изучаемого языка ответы этого раза пропадут. Сохранить его в файл?": {
+  "en": "The browser is not saving your progress, so the answers of this session will be lost when you switch the language you learn. Save it to a file?",
+  "sr": "Прегледач не чува напредак, па ће се одговори из ове сесије изгубити када промените језик који учите. Да га сачувате у датотеку?"
+ },
  "Браузер не сохраняет прогресс: нет места или запись запрещена. Нажмите, чтобы сохранить его в файл.": {
   "en": "The browser is not saving your progress: it is out of space or not allowed to store data. Tap to save it to a file.",
   "sr": "Прегледач не чува напредак: нема места или је чување забрањено. Додирните да га сачувате у датотеку."
@@ -591,6 +595,10 @@
   "en": "Could not copy",
   "sr": "Копирање није успело"
  },
+ "Не сохранять": {
+  "en": "Don't save",
+  "sr": "Не чувај"
+ },
  "Не удалось загрузить словарь. Проверьте интернет и откройте снова.": {
   "en": "Could not load the dictionary. Check the internet connection and open the page again.",
   "sr": "Речник није учитан. Проверите интернет и отворите поново."
@@ -907,6 +915,10 @@
   "en": "Progress and settings stay.",
   "sr": "Напредак и подешавања остају."
  },
+ "Прогресс не сохранён": {
+  "en": "Progress not saved",
+  "sr": "Напредак није сачуван"
+ },
  "Прогресс сброшен.": {
   "en": "Progress reset.",
   "sr": "Напредак је поништен."
@@ -1094,6 +1106,10 @@
  "Сообщить об ошибке": {
   "en": "Report a mistake",
   "sr": "Пријави грешку"
+ },
+ "Сохранить": {
+  "en": "Save",
+  "sr": "Сачувај"
  },
  "Сохранить прогресс в файл": {
   "en": "Save progress to a file",
