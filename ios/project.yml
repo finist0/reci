@@ -36,6 +36,8 @@ targets:
         buildPhase: resources
       - path: ../app/app/src/main/assets/grammar.json
         buildPhase: resources
+      - path: ../app/app/src/main/assets/grammar-sr-en.json
+        buildPhase: resources
       - path: ../app/app/src/main/assets/whatsnew.json
         buildPhase: resources
       - path: ../app/app/src/main/assets/forms.json

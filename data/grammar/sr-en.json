@@ -1,0 +1,7083 @@
+[
+ {
+  "id": "alphabet",
+  "group": "Basics",
+  "title": "Alphabet and pronunciation",
+  "blocks": [
+   {
+    "type": "p",
+    "text": "Serbian has two equal alphabets: Cyrillic ({ћирилица}) and Latin ({латиница}). They match letter for letter, so any text can be turned from one into the other mechanically. The alphabet has **30 letters**, and each letter always stands for the same sound."
+   },
+   {
+    "type": "tip",
+    "text": "The rule of the reformer Vuk Karadžić: {Пиши као што говориш, читај као што је написано} - «write as you speak, read as it is written». There are no silent letters, no spellings like English «th» or «ough», and no exceptions in reading."
+   },
+   {
+    "type": "table",
+    "head": [
+     "Cyr.",
+     "Lat.",
+     "How to say it"
+    ],
+    "rows": [
+     [
+      "А а",
+      "A a",
+      "always a clear open «a», as in «father» but shorter, never «uh»: {вода}, {молим}"
+     ],
+     [
+      "Б б",
+      "B b",
+      "as English «b»"
+     ],
+     [
+      "В в",
+      "V v",
+      "as English «v», never «w»"
+     ],
+     [
+      "Г г",
+      "G g",
+      "always hard, as in «go», never as in «gem»: {гост}"
+     ],
+     [
+      "Д д",
+      "D d",
+      "«d» with the tongue against the upper teeth"
+     ],
+     [
+      "Ђ ђ",
+      "Đ đ",
+      "soft voiced sound, like «j» in «jeans» said with the tongue flat on the palate; close to «d y» in «did you» said fast; the pair of {ћ}: {ђак}, {међу}, {рођен}"
+     ],
+     [
+      "Е е",
+      "E e",
+      "as «e» in «bed», never «ey» as in «day»: {тема}, {лето}"
+     ],
+     [
+      "Ж ж",
+      "Ž ž",
+      "as «s» in «pleasure»"
+     ],
+     [
+      "З з",
+      "Z z",
+      "as English «z»"
+     ],
+     [
+      "И и",
+      "I i",
+      "as «ee» in «see», but short and pure: {ви}, {риба}"
+     ],
+     [
+      "Ј ј",
+      "J j",
+      "as «y» in «yes»: {ја}, {мој}, {југ}"
+     ],
+     [
+      "К к",
+      "K k",
+      "as English «k», but without the puff of air"
+     ],
+     [
+      "Л л",
+      "L l",
+      "as English «l», always fully pronounced: {лето}, {лист}"
+     ],
+     [
+      "Љ љ",
+      "Lj lj",
+      "one soft sound, like «lli» in «million»: {љубав}, {пријатељ}"
+     ],
+     [
+      "М м",
+      "M m",
+      "as English «m»"
+     ],
+     [
+      "Н н",
+      "N n",
+      "as English «n»"
+     ],
+     [
+      "Њ њ",
+      "Nj nj",
+      "one soft sound, like «ny» in «canyon»: {њега}, {коњ}"
+     ],
+     [
+      "О о",
+      "O o",
+      "a pure «o» as in British «lot», never «oh» as in «go»: {око}, {добро}"
+     ],
+     [
+      "П п",
+      "P p",
+      "as English «p», but without the puff of air"
+     ],
+     [
+      "Р р",
+      "R r",
+      "rolled or tapped, as in Scottish or Spanish; can be the vowel of a syllable: {прст}, {срце}, {Србија}"
+     ],
+     [
+      "С с",
+      "S s",
+      "always «s» as in «sun», also between vowels: {роса}"
+     ],
+     [
+      "Т т",
+      "T t",
+      "«t» with the tongue against the upper teeth, without the puff of air"
+     ],
+     [
+      "Ћ ћ",
+      "Ć ć",
+      "very soft «ch», the tongue flat on the palate; close to «t y» in «got you» said fast: {кућа}, {ноћ}, {ћерка}"
+     ],
+     [
+      "У у",
+      "U u",
+      "as «oo» in «food», but short"
+     ],
+     [
+      "Ф ф",
+      "F f",
+      "as English «f»"
+     ],
+     [
+      "Х х",
+      "H h",
+      "as «ch» in Scottish «loch», often lighter: {хлеб}, {хвала}"
+     ],
+     [
+      "Ц ц",
+      "C c",
+      "as «ts» in «cats», also at the start of a word: {цена}, {улица}"
+     ],
+     [
+      "Ч ч",
+      "Č č",
+      "hard «ch» as in «church», the tongue tip raised: {чај}, {човек}"
+     ],
+     [
+      "Џ џ",
+      "Dž dž",
+      "hard «j» as in «jam», one sound: {џеп}, {џем}"
+     ],
+     [
+      "Ш ш",
+      "Š š",
+      "as «sh» in «ship»"
+     ]
+    ]
+   },
+   {
+    "type": "tip",
+    "text": "The pairs {ћ}/{ч} (voiceless) and {ђ}/{џ} (voiced) are the hardest part: English has only one «ch» and one «j». {ћ} and {ђ} are soft (the middle of the tongue presses the palate), {ч} and {џ} are hard (the tongue tip goes up and back). Some native speakers blur them in speech, but spelling always keeps them apart, and they tell words apart: {плаћа} «pays», {плача} «of crying»."
+   },
+   {
+    "type": "list",
+    "items": [
+     "Each sound has its own letter. In the Latin alphabet lj, nj and dž are written with two characters, but they count as one letter and one sound: {љ}, {њ}, {џ}.",
+     "Vowels are never reduced: an unstressed vowel keeps its full sound, there is no «uh» as in English «banana». {Београд} has three clear vowels: {е}, {о}, {а}.",
+     "There are no diphthongs: {е} is not «ey», {о} is not «oh». Where a glide is heard, it is written: {мој}, {рај}.",
+     "Consonant clusters that English lacks are common, also at the start of a word: {здраво}, {где}, {пчела}, {тврд}. Say every consonant; do not insert a vowel between them.",
+     "Foreign names are spelt as they sound: {Шекспир}, {Њујорк}, {Џон}, {Вашингтон}.",
+     "In native words the stress never falls on the last syllable of a word of two or more syllables."
+    ]
+   },
+   {
+    "type": "tip",
+    "text": "Syllabic {р}: between two consonants {р} itself is the vowel of the syllable. Say a short rolled «rr» and do not add a vowel before it: {прст} «finger», {срце} «heart», {крв} «blood», {трг} «square», {Србија}."
+   },
+   {
+    "type": "p",
+    "text": "**Stress.** Serbian stress has a place, a length and a pitch movement. It is not written in normal texts. How to read the stress marks in dictionaries and on the cards of this app is explained in «Stress and length»."
+   },
+   {
+    "type": "p",
+    "text": "**Ekavian and ijekavian.** An old vowel (called yat) is pronounced {е} in Serbia: this is the ekavian standard, and the one used in this app. In Montenegro, Bosnia and Herzegovina and among the Serbs of Croatia it is {ије} or {је} (ijekavian). The words are the same, only this sound changes."
+   },
+   {
+    "type": "table",
+    "head": [
+     "Ekavian",
+     "Ijekavian",
+     "Meaning"
+    ],
+    "rows": [
+     [
+      "{млеко}",
+      "{млијеко}",
+      "milk"
+     ],
+     [
+      "{дете}",
+      "{дијете}",
+      "child"
+     ],
+     [
+      "{лепо}",
+      "{лијепо}",
+      "nicely, beautiful"
+     ],
+     [
+      "{река}",
+      "{ријека}",
+      "river"
+     ],
+     [
+      "{време}",
+      "{вријеме}",
+      "time, weather"
+     ],
+     [
+      "{место}",
+      "{мјесто}",
+      "place"
+     ],
+     [
+      "{девојка}",
+      "{дјевојка}",
+      "girl"
+     ],
+     [
+      "{хлеб}",
+      "{хљеб}",
+      "bread"
+     ]
+    ]
+   },
+   {
+    "type": "tip",
+    "text": "Both standards are correct and every Serb understands both. If you hear {ије} or {је} where your card has {е}, it is the same word in the ijekavian form."
+   },
+   {
+    "type": "ex",
+    "sr": "Пиши као што говориш, читај као што је написано.",
+    "en": "Write as you speak, read as it is written."
+   },
+   {
+    "type": "p",
+    "text": "**Good to know**"
+   },
+   {
+    "type": "tip",
+    "text": "Neighbouring consonants match in voicing, and the spelling shows what is heard: {врабац} → {врапци}, {гладак} → {глатка}, {тежак} → {тешка}, {сват} → {свадба}, {збогом} (from {с богом}). The exception is {д} before {с} and {ш}: {председник}, {представа}, {подсетити}, {одштета}."
+   },
+   {
+    "type": "tip",
+    "text": "{ч} or {ћ}? Think of a related word. If it has {т}, write {ћ}: {брат} → {браћа}, {смрт} → {смрћу}, {плата} → {плаћам}. If it has {к} or {ц}, write {ч}: {јак} → {јачи}, {плакати} → {плачем}, {рука} → {ручни}, {зец} → {зечеви}."
+   },
+   {
+    "type": "list",
+    "items": [
+     "**{ч} is written** in the suffixes {-ач}, {-чић}, {-чица}, {-че}, {-чар}, {-чки}: {певач}, {ћевапчић}, {момче}, {политичар}, {амерички}.",
+     "**{ћ} is written** in {-ић} ({Јовановић}, {градић}), in infinitives in {-ћи} ({доћи}, {рећи}, {моћи}), in the future ({ћу}, {ћеш}), in {-оћа} ({хладноћа}) and {-ће} ({цвеће}, {смеће})."
+    ]
+   },
+   {
+    "type": "tip",
+    "text": "Between vowels {ј} is sometimes written and sometimes not. Not written: {каиш}, {протеин}, {радио}. Written between {и} and the next vowel: {дијалог}, {дијета}, {тријумф}. Possessives from names in {-ија} keep {ј}: {Марија} → {Маријин}."
+   }
+  ]
+ },
+ {
+  "id": "stress",
+  "group": "Basics",
+  "title": "Stress and length",
+  "blocks": [
+   {
+    "type": "p",
+    "text": "In dictionaries and on the cards of this app, Serbian vowels carry stress marks. Serbs do not write them: books, signs and messages have no marks. Each of the four stress marks tells three things at once: which syllable is stressed, whether the stressed vowel is long or short, and how the pitch moves on it. A fifth mark, {а̄}, shows length only."
+   },
+   {
+    "type": "table",
+    "head": [
+     "Mark",
+     "Name",
+     "Example"
+    ],
+    "rows": [
+     [
+      "{а̏}",
+      "short falling",
+      "{ку̏ћа}, {бра̏т}"
+     ],
+     [
+      "{а̑}",
+      "long falling",
+      "{ма̑јка}, {гра̑д}"
+     ],
+     [
+      "{а̀}",
+      "short rising",
+      "{во̀да}, {жѐна}"
+     ],
+     [
+      "{а́}",
+      "long rising",
+      "{ру́ка}, {мле́ко}"
+     ],
+     [
+      "{а̄}",
+      "long unstressed",
+      "{дру̀га̄р}, {ју̀на̄к}"
+     ]
+    ]
+   },
+   {
+    "type": "p",
+    "text": "**How it sounds.**"
+   },
+   {
+    "type": "list",
+    "items": [
+     "{а̏}: a short vowel, the pitch falls. The closest to an ordinary English stress.",
+     "{а̑}: the vowel is drawn out, the pitch starts high and falls.",
+     "{а̀}: a short vowel on a low pitch; the pitch rises towards the next syllable.",
+     "{а́}: a long vowel; the pitch rises towards its end and the next syllable.",
+     "{а̄}: an unstressed vowel that is held as long as a long stressed one."
+    ]
+   },
+   {
+    "type": "p",
+    "text": "**How to read it.**"
+   },
+   {
+    "type": "list",
+    "items": [
+     "A word has one stressed syllable, as in English: the one with one of the four stress marks. The mark {а̄} does not show stress, only length.",
+     "Syllabic {р}, the vowel-like r between consonants, can be stressed too: {ср̏це}, {пр̏ст}.",
+     "In native words the falling stresses ({а̏}, {а̑}) occur only on the first syllable, and the rising ones ({а̀}, {а́}) on any syllable except the last. So a word of one syllable almost always has a falling stress: {бра̏т}, {гра̑д}.",
+     "The last syllable of a native word of two or more syllables is never stressed.",
+     "Loanwords can break these rules: {табу̑} has a falling stress on the last syllable (the variant {та̑бу} also exists)."
+    ]
+   },
+   {
+    "type": "tip",
+    "text": "To an English ear a rising stress often seems to sit on the next syllable: in {во̀да} the pitch climbs into the second syllable, and you almost hear «vo-DA». The stressed syllable is still the first one: keep it a little stronger and do not lengthen the second."
+   },
+   {
+    "type": "p",
+    "text": "**Length.** English vowel length mostly comes with the stress; in Serbian it is separate. A long vowel lasts clearly longer than a short one, about twice as long, and it can also be unstressed, after the stress: that is what {а̄} marks. Length often sits on an ending: the {-а} of the genitive plural is always long ({-а̄})."
+   },
+   {
+    "type": "p",
+    "text": "**Stress moving to a preposition.** By the literary norm a falling stress moves from a noun to the preposition before it: {гра̑д} → {у̏ гра̄д}, {во̏ду} (accusative of {во̀да}) → {на̏ воду}. The length stays on the noun. In everyday speech, especially in cities, people often do not do this, and it is not considered a mistake."
+   },
+   {
+    "type": "p",
+    "text": "**When it matters.** For a beginner the place of the stress and the length matter most: the pitch almost never changes the meaning of a word. Length tells apart a few pairs of words, both with a falling pitch:"
+   },
+   {
+    "type": "table",
+    "head": [
+     "Word",
+     "Meaning"
+    ],
+    "rows": [
+     [
+      "{гра̑д}",
+      "town, city"
+     ],
+     [
+      "{гра̏д}",
+      "hail"
+     ],
+     [
+      "{па̏с}",
+      "dog"
+     ],
+     [
+      "{па̑с}",
+      "belt"
+     ]
+    ]
+   },
+   {
+    "type": "tip",
+    "text": "Pitch is hard to learn from a description: listen to how Serbs speak. The phone's voice (the speaker button next to the word) says the word, but it does not always get the pitch right."
+   },
+   {
+    "type": "p",
+    "text": "**In the app.** In the settings, the line «Stress marks» chooses how stress is shown:"
+   },
+   {
+    "type": "list",
+    "items": [
+     "{ку̏ћа} - all marks;",
+     "{ку́ћа} - only the place of the stress (here the mark {а́} says nothing about length or pitch);",
+     "{кућа} - no marks, as Serbs write."
+    ]
+   },
+   {
+    "type": "p",
+    "text": "With all marks shown, tapping the word on a card opens this article; the setting «Explain the stress marks when the word is tapped» turns it off."
+   }
+  ]
+ },
+ {
+  "id": "gender",
+  "group": "Nouns",
+  "title": "Gender of nouns",
+  "blocks": [
+   {
+    "type": "p",
+    "text": "In English only people and animals have a gender («he», «she»), and things are «it». In Serbian **every noun** is masculine, feminine or neuter, a table as much as a man. Gender is not about meaning: it decides the endings of the words that go with the noun."
+   },
+   {
+    "type": "list",
+    "items": [
+     "adjectives and possessives: {мој брат}, {моја сестра}, {моје село};",
+     "the past tense: {брат је дошао}, {сестра је дошла}, {село је мало};",
+     "pronouns: a table is {он} «he», a book is {она} «she»;",
+     "the numbers «one» and «two»: {један}, {једна}, {једно}; {два}, {две}."
+    ]
+   },
+   {
+    "type": "ex",
+    "sr": "[Мој] брат је [дошао], а [моја] сестра је [отишла].",
+    "en": "My brother has come, and my sister has left."
+   },
+   {
+    "type": "p",
+    "text": "The good news: gender can almost always be read off the ending of the nominative singular."
+   },
+   {
+    "type": "table",
+    "head": [
+     "Ending",
+     "Gender",
+     "Examples"
+    ],
+    "rows": [
+     [
+      "consonant",
+      "m. (almost always)",
+      "{студент}, {град}, {прозор}, {дан}"
+     ],
+     [
+      "{-о} in place of an old {-л}",
+      "m.",
+      "{сто} (table), {посао} (job), {угао} (corner)"
+     ],
+     [
+      "{-о}, {-е} in men's names",
+      "m.",
+      "{Марко}, {Бранко}, {Ђорђе}"
+     ],
+     [
+      "{-а}",
+      "f. (almost always)",
+      "{жена}, {кућа}, {књига}"
+     ],
+     [
+      "{-а} in words for men",
+      "m.",
+      "{тата}, {судија}, {колега}"
+     ],
+     [
+      "consonant (a separate group)",
+      "f.",
+      "{ствар}, {ноћ}, {љубав}, {со}"
+     ],
+     [
+      "{-о}, {-е}",
+      "n.",
+      "{село}, {море}, {поље}, {име}"
+     ]
+    ]
+   },
+   {
+    "type": "p",
+    "text": "**Men in {-а}.** Words for men in {-а} take the endings of {жена}, but an adjective or a verb with them in the singular is masculine. In the plural the feminine agreement also occurs."
+   },
+   {
+    "type": "list",
+    "items": [
+     "{тата} (dad), {деда} (grandad), {ујка} (uncle)",
+     "{судија} (judge), {колега} (colleague), {слуга} (servant)",
+     "{вођа} (leader), {газда} (boss, landlord)",
+     "names: {Никола}, {Лука}, {Илија}"
+    ]
+   },
+   {
+    "type": "ex",
+    "sr": "[Наш] тата је [био] добар кувар.",
+    "en": "Our dad was a good cook."
+   },
+   {
+    "type": "ex",
+    "sr": "Тај [нови] колега је из Новог Сада.",
+    "en": "That new colleague is from Novi Sad."
+   },
+   {
+    "type": "p",
+    "text": "**Feminine nouns ending in a consonant.** A small but frequent group. Their gender shows only in the words around them: {моја ствар}, {дуга ноћ}."
+   },
+   {
+    "type": "list",
+    "items": [
+     "{ствар} (thing), {ноћ} (night), {љубав} (love), {со} (salt)",
+     "{реч} (word), {вест} (news item), {кост} (bone), {крв} (blood)",
+     "{смрт} (death), {помоћ} (help), {мисао} (thought), {пећ} (stove)",
+     "all words in {-ост}: {радост}, {младост}, {могућност}"
+    ]
+   },
+   {
+    "type": "tip",
+    "text": "{сто} is two words: «a hundred» and «table». The table is masculine ({велики сто}, genitive {стола}): the final {-о} was once {-л}. The same goes for {посао} (job, genitive {посла}) and {угао} (corner, {угла})."
+   },
+   {
+    "type": "p",
+    "text": "**International words.** English gives no hint, and the gender comes from the Serbian ending. A word in {-а} is feminine, a word in a consonant is masculine:"
+   },
+   {
+    "type": "table",
+    "head": [
+     "Serbian",
+     "Gender",
+     "English"
+    ],
+    "rows": [
+     [
+      "{кафа}",
+      "f.",
+      "coffee"
+     ],
+     [
+      "{банка}",
+      "f.",
+      "bank"
+     ],
+     [
+      "{адреса}",
+      "f.",
+      "address"
+     ],
+     [
+      "{супа}",
+      "f.",
+      "soup"
+     ],
+     [
+      "{салата}",
+      "f.",
+      "salad"
+     ],
+     [
+      "{чоколада}",
+      "f.",
+      "chocolate"
+     ],
+     [
+      "{банана}",
+      "f.",
+      "banana"
+     ],
+     [
+      "{плажа}",
+      "f.",
+      "beach"
+     ],
+     [
+      "{проблем}",
+      "m.",
+      "problem"
+     ],
+     [
+      "{систем}",
+      "m.",
+      "system"
+     ],
+     [
+      "{програм}",
+      "m.",
+      "programme"
+     ],
+     [
+      "{минут}",
+      "m.",
+      "minute"
+     ]
+    ]
+   },
+   {
+    "type": "tip",
+    "text": "{пут} (m.) means «road, way» and also «time» when counting: {први пут} «the first time», {три пута} «three times»."
+   },
+   {
+    "type": "p",
+    "text": "**Plural only.** Some nouns exist only in the plural, also where English uses a singular. The verb and the adjectives are then plural too."
+   },
+   {
+    "type": "table",
+    "head": [
+     "Word",
+     "Gender in pl.",
+     "English"
+    ],
+    "rows": [
+     [
+      "{врата}",
+      "n.",
+      "door"
+     ],
+     [
+      "{новине}",
+      "f.",
+      "newspaper"
+     ],
+     [
+      "{наочаре}",
+      "f.",
+      "glasses"
+     ],
+     [
+      "{маказе}",
+      "f.",
+      "scissors"
+     ],
+     [
+      "{панталоне}",
+      "f.",
+      "trousers"
+     ],
+     [
+      "{леђа}",
+      "n.",
+      "back (of the body)"
+     ],
+     [
+      "{кола}",
+      "n.",
+      "car (colloquial)"
+     ],
+     [
+      "{гаће}",
+      "f.",
+      "underpants"
+     ]
+    ]
+   },
+   {
+    "type": "ex",
+    "sr": "[Врата] [су] отворена.",
+    "en": "The door is open."
+   },
+   {
+    "type": "ex",
+    "sr": "Јеси ли прочитао [данашње новине]?",
+    "en": "Have you read today's paper?"
+   },
+   {
+    "type": "ex",
+    "sr": "Где [су] ми [наочаре]?",
+    "en": "Where are my glasses?"
+   },
+   {
+    "type": "ex",
+    "sr": "Боле ме [леђа].",
+    "en": "My back hurts."
+   },
+   {
+    "type": "p",
+    "text": "**Good to know**"
+   },
+   {
+    "type": "tip",
+    "text": "To check a gender, put a possessive in front: {твоја кафа}, {твоја торта}, but {твој проблем}, {твој циљ}, {твоје село}. Adjectives and the past tense follow the Serbian gender: {Супа је врућа.} «The soup is hot.»"
+   },
+   {
+    "type": "tip",
+    "text": "Loanwords in {-о}, {-и}, {-е}, and also {интервју}, {шоу}, {атеље}, {буфе}, are masculine and take masculine adjectives: {мој нови радио}, {брзи метро}, {жути такси}, {занимљив шоу}. They take case endings: {у таксију}, {у буфеу}."
+   },
+   {
+    "type": "tip",
+    "text": "Words in {-иста} and {-џија} name men and are masculine: {туриста}, {спортиста}, {економиста}, {ћевабџија}. Some animal names in {-а} are masculine too: {велики горила}, {љубазан панда}. An {-а} does not always mean feminine."
+   },
+   {
+    "type": "tip",
+    "text": "Sex does not decide gender: {дете} (child), {девојче} (little girl), {новорођенче} (newborn), {младунче} (young animal) are neuter. {Девојче је дошло.}, {Дете је спавало.} The plurals are collective nouns: {девојчад}, {деца}."
+   },
+   {
+    "type": "tip",
+    "text": "More plural-only nouns: {колица}, {уста}, {плућа} (n.), {груди}, {санке}, {фармерке}, {мердевине}, {грабуље} (f.). One item is said like this: {један пар панталона}, {једне маказе}, {Уста су ми сува.} «My mouth is dry.»"
+   },
+   {
+    "type": "p",
+    "text": "**Feminine forms of words for people** are made with three suffixes:"
+   },
+   {
+    "type": "list",
+    "items": [
+     "{-ка}: {новинар} → {новинарка}, {фризер} → {фризерка}, {менаџер} → {менаџерка}",
+     "{-ица}: {учитељ} → {учитељица}, {професор} → {професорица}, {домаћин} → {домаћица}",
+     "{-киња}: {студент} → {студенткиња}, {земљак} → {земљакиња}, {Србин} → {Српкиња}, {Рус} → {Рускиња}"
+    ]
+   },
+   {
+    "type": "tip",
+    "text": "There is no strict rule for the feminine forms of jobs: learn the suffix with each word. The most common is {-ка}; check rare forms in a dictionary."
+   }
+  ]
+ },
+ {
+  "id": "cases",
+  "group": "Nouns",
+  "title": "Cases: an overview",
+  "blocks": [
+   {
+    "type": "p",
+    "text": "English shows who does what mostly by word order and prepositions: «the dog bites the man» is not «the man bites the dog». Serbian shows it by **endings**. A noun changes its ending for its role in the sentence; these forms are called cases."
+   },
+   {
+    "type": "ex",
+    "sr": "[Марко] види [Ану].",
+    "en": "Marko sees Ana."
+   },
+   {
+    "type": "ex",
+    "sr": "[Ану] види [Марко].",
+    "en": "It's Marko who sees Ana."
+   },
+   {
+    "type": "p",
+    "text": "Both sentences mean that Marko is the one who sees: {Марко} is in the nominative (the subject), {Ану} in the accusative (the object). Word order only shifts the emphasis. English keeps a trace of this in «he / him», «who / whom»."
+   },
+   {
+    "type": "tip",
+    "text": "Serbian has **no articles**: no «a», no «the». {Видим кућу.} is «I see a house» or «I see the house»; the context decides. When it matters, Serbian uses {један} (a certain) or {тај} (that)."
+   },
+   {
+    "type": "p",
+    "text": "There are **7 cases**, with Latin names: nominative, genitive, dative, accusative, vocative, instrumental, locative. Each answers its own question, and asking the question is the easiest way to find the case."
+   },
+   {
+    "type": "table",
+    "head": [
+     "Case",
+     "Questions",
+     "Main uses",
+     "Example"
+    ],
+    "rows": [
+     [
+      "Nom.",
+      "{ко? шта?} (who? what?)",
+      "the subject; after {је}",
+      "{Жена чита.}"
+     ],
+     [
+      "Gen.",
+      "{кога? чега?} (of whom? of what?)",
+      "«of», a part, an amount, many prepositions",
+      "{кућа моје сестре}"
+     ],
+     [
+      "Dat.",
+      "{коме? чему?} (to whom? to what?)",
+      "the person something is given or said to",
+      "{Дајем књигу сестри.}"
+     ],
+     [
+      "Acc.",
+      "{кога? шта?} (whom? what?)",
+      "the direct object; where to",
+      "{Видим сестру.}"
+     ],
+     [
+      "Voc.",
+      "-",
+      "calling or addressing someone",
+      "{Сестро, дођи!}"
+     ],
+     [
+      "Instr.",
+      "{ким? чим?} (with whom? with what?)",
+      "a tool; together with ({са})",
+      "{Пишем оловком.}"
+     ],
+     [
+      "Loc.",
+      "{о коме? о чему? где?} (about whom? about what? where?)",
+      "only after prepositions: where, about whom",
+      "{Живим у Београду.}"
+     ]
+    ]
+   },
+   {
+    "type": "p",
+    "text": "Cases also change the adjectives and pronouns that go with a noun, so a whole phrase changes: {моја сестра} → {кућа моје сестре}."
+   },
+   {
+    "type": "p",
+    "text": "**The vocative** is the form for calling or addressing someone, and Serbs really use it: to a person, a friend, a waiter. The forms are given in the articles on declension."
+   },
+   {
+    "type": "table",
+    "head": [
+     "Nominative",
+     "Vocative",
+     "Rule"
+    ],
+    "rows": [
+     [
+      "{студент}",
+      "{студент|е}",
+      "m., hard stem: {-е}"
+     ],
+     [
+      "{пријатељ}",
+      "{пријатељ|у}",
+      "m., soft stem: {-у}"
+     ],
+     [
+      "{јунак}",
+      "{јунач|е}",
+      "{к, г, х} → {ч, ж, ш} + {-е}"
+     ],
+     [
+      "{господин}",
+      "{господин|е}",
+      "hence the polite {господине} «sir»"
+     ],
+     [
+      "{жена}",
+      "{жен|о}",
+      "f. in {-а}: {-о}"
+     ],
+     [
+      "{Милица}",
+      "{Милиц|е}",
+      "words in {-ица}: {-е}"
+     ],
+     [
+      "{ствар}",
+      "{ствар|и}",
+      "f. ending in a consonant: {-и}"
+     ],
+     [
+      "{Марија}, {Марко}",
+      "{Марија}, {Марко}",
+      "many names do not change"
+     ]
+    ]
+   },
+   {
+    "type": "ex",
+    "sr": "[Господине], извините, где је станица?",
+    "en": "Excuse me, sir, where is the station?"
+   },
+   {
+    "type": "ex",
+    "sr": "[Мамо], дођи овамо!",
+    "en": "Mum, come here!"
+   },
+   {
+    "type": "p",
+    "text": "**Worth remembering:**"
+   },
+   {
+    "type": "list",
+    "items": [
+     "In the plural the dative, instrumental and locative **are the same**: {студентима}, {женама}, {селима}.",
+     "In the singular the dative and locative are spelt the same: {сестри}, {граду}.",
+     "The instrumental of a tool has no preposition ({пишем оловком} «I write with a pencil»); «together with» takes {са}: {идем са братом}. English «with» covers both.",
+     "{нема} «there is no», {немам} «I have no» and amounts ({много}, {мало}, {пет}) take the genitive: {Немам времена.} «I have no time.»",
+     "«Where to?» is the accusative, «where?» the locative, «where from?» the genitive: {у град}, {у граду}, {из града}.",
+     "For masculine nouns naming people and animals, the accusative singular equals the genitive: {видим брата}; in the plural it does not: {видим студенте}."
+    ]
+   },
+   {
+    "type": "ex",
+    "sr": "Дала сам [мами] [цвеће].",
+    "en": "I gave Mum flowers."
+   },
+   {
+    "type": "ex",
+    "sr": "Причамо о [Београду].",
+    "en": "We're talking about Belgrade."
+   },
+   {
+    "type": "ex",
+    "sr": "Идем на море са [пријатељима].",
+    "en": "I'm going to the seaside with friends."
+   },
+   {
+    "type": "p",
+    "text": "**Good to know**"
+   },
+   {
+    "type": "list",
+    "items": [
+     "**Genitive without a preposition:** {бојати се}, {плашити се} (be afraid of), {сећати се}, {сетити се} (remember), {отарасити се} (get rid of), {латити се} (take up): {Плашим се мачке.} «I'm afraid of the cat.», {Сетио сам се савета.} «I remembered the advice.»",
+     "**Dative:** {прићи} (approach), {смејати се} (laugh at), {дивити се} (admire), {јавити се} (get in touch with): {Јавио сам се родитељима.} «I got in touch with my parents.»",
+     "**Accusative:** {звати} (call, phone), {посматрати} (watch), {честитати} (congratulate on): {Зваћу те сутра.} «I'll call you tomorrow.», {Честитам ти рођендан.} «Happy birthday.»",
+     "**Instrumental:** {бавити се} (do, be engaged in), {оженити се} (marry, of a man): {бавим се спортом} «I do sport», {оженио се Јеленом} «he married Jelena». But {удати се за} (marry, of a woman) + accusative: {удала се за Милоша}.",
+     "**Locative:** {уживати у} (enjoy), {радити на} (work on), {познат по} (known for), {водити рачуна о} (take care of, mind): {Уживам у сунцу.} «I'm enjoying the sun.»",
+     "**Two objects:** {честитати коме шта}, {захвалити коме на чему}, {подсетити кога на шта}, {упозорити кога на шта}: {Захваљујем вам на помоћи.} «Thank you for your help.», {Подсетио ме је на састанак.} «He reminded me of the meeting.»",
+     "**Nominative** after {бити}, {постати}, {остати} and {радити као}: {Постао је месар.} «He became a butcher.», {Радим као лекар.} «I work as a doctor.»"
+    ]
+   },
+   {
+    "type": "tip",
+    "text": "An adjective with a preposition takes the accusative: {заинтересован за} (interested in), {крив за} (guilty of), {поносан на} (proud of), {сигуран у} (sure of), {спреман за} (ready for), {навикнут на} (used to), {разочаран у} (disappointed in). {Поносан сам на тебе.} «I'm proud of you.»"
+   },
+   {
+    "type": "list",
+    "items": [
+     "**«On ...s» (regularly):** instrumental without a preposition: {викендом}, {суботом}, {недељом}, {петком} «at weekends, on Saturdays, Sundays, Fridays».",
+     "**«Every ...»:** genitive without a preposition: {сваког петка}, {сваког дана} (m. {-ог}), {сваке среде}, {сваке недеље} (f. {-е}).",
+     "**An unspecified time:** genitive: {једног дана} «one day», {следећег лета} «next summer», {прошле зиме} «last winter», {наредног петка} «next Friday».",
+     "**A particular day:** {у} + accusative: {у понедељак}, {у среду}, {у суботу}, {у недељу}. «From ... to ...» is {од понедељка до петка}, «for the weekend» {за викенд}.",
+     "**At someone's place:** {код} + genitive: {код фризера} «at the hairdresser's», {код зубара} «at the dentist's», {код Милице} «at Milica's»."
+    ]
+   },
+   {
+    "type": "tip",
+    "text": "Transport is the instrumental without a preposition: {идем аутобусом}, {путујем возом}, {летим авионом}, {возим се бициклом}; on foot is {пешке}. {са} means «together with»: {са другом}. Inside a vehicle it is a preposition and the locative: {Телефон је у колима.} «The phone is in the car.»"
+   },
+   {
+    "type": "tip",
+    "text": "{имати} with the accusative is «to have»: {Има сина.} «He has a son.», {Има кућу.} «He has a house.» Impersonal {има} with the genitive is «there is, there are»: {У продавници има хлеба.} «There is bread in the shop.», {Има људи на улици.} «There are people in the street.» Age and size: {Има десет година.} «He is ten.», {Има осамдесет километара.} «It's eighty kilometres.»"
+   },
+   {
+    "type": "tip",
+    "text": "When ordering with «Can I have ...?», the word stays in the nominative: {Може кафа?}, {Може вода?}. After {молим} and {желим} it is the accusative: {Молим вас, кафу.}, {Желим ракију.} A memory aid: «{Може}?» - {-а}, «{Молим}» - {-у}."
+   },
+   {
+    "type": "p",
+    "text": "**Countries and cities.** Cities are declined by their gender: {Београд} - {из Београда}, {у Београду}; {Москва} - {из Москве}, {у Москви}; {Сарајево} - {из Сарајева}, {у Сарајеву}. Countries in {-а} are declined like {жена}; those in {-ска}, {-чка} like adjectives:"
+   },
+   {
+    "type": "table",
+    "head": [
+     "Country",
+     "Where from?",
+     "Where to?",
+     "Where?"
+    ],
+    "rows": [
+     [
+      "{Србија}",
+      "{из Србије}",
+      "{у Србију}",
+      "{у Србији}"
+     ],
+     [
+      "{Русија}",
+      "{из Русије}",
+      "{у Русију}",
+      "{у Русији}"
+     ],
+     [
+      "{Украјина}",
+      "{из Украјине}",
+      "{у Украјину}",
+      "{у Украјини}"
+     ],
+     [
+      "{Немачка}",
+      "{из Немачке}",
+      "{у Немачку}",
+      "{у Немачкој}"
+     ],
+     [
+      "{Француска}",
+      "{из Француске}",
+      "{у Француску}",
+      "{у Француској}"
+     ],
+     [
+      "{Црна Гора}",
+      "{из Црне Горе}",
+      "{у Црну Гору}",
+      "{у Црној Гори}"
+     ],
+     [
+      "{Енглеска}",
+      "{из Енглеске}",
+      "{у Енглеску}",
+      "{у Енглеској}"
+     ]
+    ]
+   },
+   {
+    "type": "p",
+    "text": "**Vocative of names.** The rules depend on how the name ends:"
+   },
+   {
+    "type": "list",
+    "items": [
+     "**Men's names in a consonant:** {-е}: {Горане}, {Милане}; with a change {Предраг} → {Предраже}; in {-ј}: {Андреју}. Names in {-а}, {-о} do not change: {Никола}, {Марко}.",
+     "**Women's names of two syllables in {-а}:** with a long stressed vowel {-о}: {Јано}, {Мајо}; with a short one they do not change: {Ана}, {Мила}, {Соња}.",
+     "**Women's names in {-ица}:** {-е}: {Милице}, {Славице}. Long names ({Јелена}, {Марија}) and foreign names in a consonant ({Инес}) usually do not change.",
+     "**Affectionate forms of address:** {сине!} (son; said to a daughter too), {бато!} (bro), {магарче!} (you donkey!), {момче!} (young man!)."
+    ]
+   }
+  ]
+ },
+ {
+  "id": "noun-m",
+  "group": "Nouns",
+  "title": "Masculine nouns: declension",
+  "blocks": [
+   {
+    "type": "p",
+    "text": "These endings are for masculine nouns ending in a consonant (and in {-о} from an old {-л}: {сто}, {посао}). Words for men in {-а} ({тата}, {колега}) take the endings of {жена}."
+   },
+   {
+    "type": "p",
+    "text": "**Hard stem:** {студент}."
+   },
+   {
+    "type": "table",
+    "head": [
+     "Case",
+     "Sg.",
+     "Pl."
+    ],
+    "rows": [
+     [
+      "Nom.",
+      "{студент}",
+      "{студент|и}"
+     ],
+     [
+      "Gen.",
+      "{студент|а}",
+      "{студенат|а}"
+     ],
+     [
+      "Dat.",
+      "{студент|у}",
+      "{студент|има}"
+     ],
+     [
+      "Acc.",
+      "{студент|а}",
+      "{студент|е}"
+     ],
+     [
+      "Voc.",
+      "{студент|е}",
+      "{студент|и}"
+     ],
+     [
+      "Instr.",
+      "{студент|ом}",
+      "{студент|има}"
+     ],
+     [
+      "Loc.",
+      "{студент|у}",
+      "{студент|има}"
+     ]
+    ]
+   },
+   {
+    "type": "tip",
+    "text": "The genitive plural ends in a long {-а}. If the stem ends in {-нт} or some other consonant clusters, an {а} is put between them: {студент} → {студената}, {пацијент} → {пацијената}; without a cluster it is just {-а}: {новинар} → {новинара}."
+   },
+   {
+    "type": "p",
+    "text": "**Soft stem** (after {ј, љ, њ, ћ, ђ, ч, џ, ш, ж, ц}): the instrumental has {-ем} instead of {-ом}, the vocative {-у} instead of {-е} (but stems in {-ц} change {ц} → {ч} + {-е}: {отац} → {оче}, {стриц} → {стриче})."
+   },
+   {
+    "type": "table",
+    "head": [
+     "Case",
+     "Sg.",
+     "Pl."
+    ],
+    "rows": [
+     [
+      "Nom.",
+      "{пријатељ}",
+      "{пријатељ|и}"
+     ],
+     [
+      "Gen.",
+      "{пријатељ|а}",
+      "{пријатељ|а}"
+     ],
+     [
+      "Dat.",
+      "{пријатељ|у}",
+      "{пријатељ|има}"
+     ],
+     [
+      "Acc.",
+      "{пријатељ|а}",
+      "{пријатељ|е}"
+     ],
+     [
+      "Voc.",
+      "{пријатељ|у}",
+      "{пријатељ|и}"
+     ],
+     [
+      "Instr.",
+      "{пријатељ|ем}",
+      "{пријатељ|има}"
+     ],
+     [
+      "Loc.",
+      "{пријатељ|у}",
+      "{пријатељ|има}"
+     ]
+    ]
+   },
+   {
+    "type": "list",
+    "items": [
+     "{-ем} after soft consonants: {мужем}, {коњем}, {крајем}, {кључем}, {оцем}.",
+     "Vocative in {-у}: {муж} → {мужу}, {Милош} → {Милошу}.",
+     "Vocative of stems in {к, г, х}: {јунак} → {јуначе}, {друг} → {друже}, {Бог} → {Боже}."
+    ]
+   },
+   {
+    "type": "p",
+    "text": "**Plural with {-ов-} / {-ев-}.** Most nouns of one syllable add {-ов-} (after hard consonants) or {-ев-} (after soft ones) in the plural."
+   },
+   {
+    "type": "table",
+    "head": [
+     "Case",
+     "Sg.",
+     "Pl."
+    ],
+    "rows": [
+     [
+      "Nom.",
+      "{град}",
+      "{град|ови}"
+     ],
+     [
+      "Gen.",
+      "{град|а}",
+      "{град|ова}"
+     ],
+     [
+      "Dat.",
+      "{град|у}",
+      "{град|овима}"
+     ],
+     [
+      "Acc.",
+      "{град}",
+      "{град|ове}"
+     ],
+     [
+      "Voc.",
+      "{град|е}",
+      "{град|ови}"
+     ],
+     [
+      "Instr.",
+      "{град|ом}",
+      "{град|овима}"
+     ],
+     [
+      "Loc.",
+      "{град|у}",
+      "{град|овима}"
+     ]
+    ]
+   },
+   {
+    "type": "list",
+    "items": [
+     "{-ови}: {брод} → {бродови}, {син} → {синови}, {мост} → {мостови}, {сто} → {столови}",
+     "{-еви}: {краљ} → {краљеви}, {муж} → {мужеви}, {кључ} → {кључеви}, {бој} → {бојеви}",
+     "no insert: {дан} → {дани}, {зуб} → {зуби}, {гост} → {гости}, {коњ} → {коњи}",
+     "irregular: {човек} → {људи}, {брат} → {браћа}, {господин} → {господа}, {дете} (n.) → {деца}"
+    ]
+   },
+   {
+    "type": "tip",
+    "text": "{браћа} «brothers», {господа} «gentlemen», {деца} «children» take the singular endings of {жена} ({браће}, {браћи}, {браћу}, {браћом}), but the verb with them is plural: {Моја браћа живе у Нишу.} «My brothers live in Niš.»"
+   },
+   {
+    "type": "p",
+    "text": "**Mobile {а}.** In some words (especially in {-ац}, {-ак}, {-ао}, and also {пас}, {сан}) the {а} of the last syllable drops out when an ending is added ({петак} → {петка}: {у петак} «on Friday», but {од петка} «from Friday»), and comes back in the genitive plural."
+   },
+   {
+    "type": "table",
+    "head": [
+     "Nom. sg.",
+     "Gen. sg.",
+     "Nom. pl.",
+     "Gen. pl."
+    ],
+    "rows": [
+     [
+      "{старац}",
+      "{старца}",
+      "{старци}",
+      "{стараца}"
+     ],
+     [
+      "{момак}",
+      "{момка}",
+      "{момци}",
+      "{момака}"
+     ],
+     [
+      "{ловац}",
+      "{ловца}",
+      "{ловци}",
+      "{ловаца}"
+     ],
+     [
+      "{отац}",
+      "{оца}",
+      "{очеви}",
+      "{очева}"
+     ],
+     [
+      "{пас}",
+      "{пса}",
+      "{пси}",
+      "{паса}"
+     ],
+     [
+      "{сан}",
+      "{сна}",
+      "{снови}",
+      "{снова}"
+     ],
+     [
+      "{Американац}",
+      "{Американца}",
+      "{Американци}",
+      "{Американаца}"
+     ],
+     [
+      "{посао}",
+      "{посла}",
+      "{послови}",
+      "{послова}"
+     ]
+    ]
+   },
+   {
+    "type": "p",
+    "text": "**{к, г, х} before {-и}.** Before the plural ending {-и} (nominative, vocative and {-има}) the consonants {к, г, х} turn into {ц, з, с}. Not in the accusative and genitive plural."
+   },
+   {
+    "type": "table",
+    "head": [
+     "Case",
+     "Sg.",
+     "Pl."
+    ],
+    "rows": [
+     [
+      "Nom.",
+      "{јунак}",
+      "{јунац|и}"
+     ],
+     [
+      "Gen.",
+      "{јунак|а}",
+      "{јунак|а}"
+     ],
+     [
+      "Dat.",
+      "{јунак|у}",
+      "{јунац|има}"
+     ],
+     [
+      "Acc.",
+      "{јунак|а}",
+      "{јунак|е}"
+     ],
+     [
+      "Voc.",
+      "{јунач|е}",
+      "{јунац|и}"
+     ],
+     [
+      "Instr.",
+      "{јунак|ом}",
+      "{јунац|има}"
+     ],
+     [
+      "Loc.",
+      "{јунак|у}",
+      "{јунац|има}"
+     ]
+    ]
+   },
+   {
+    "type": "list",
+    "items": [
+     "{к} → {ц}: {уџбеник} → {уџбеници}, {облак} → {облаци}, {језик} → {језици}",
+     "{г} → {з}: {психолог} → {психолози}, {бубрег} → {бубрези}",
+     "{х} → {с}: {Чех} → {Чеси}, {сиромах} → {сиромаси}"
+    ]
+   },
+   {
+    "type": "p",
+    "text": "**People and animals.** In the singular the accusative of a noun naming a person or an animal equals the genitive ({-а}); for things it equals the nominative. In the plural the accusative always ends in {-е}."
+   },
+   {
+    "type": "ex",
+    "sr": "Видим [пријатеља] и [аутобус].",
+    "en": "I can see my friend and the bus."
+   },
+   {
+    "type": "ex",
+    "sr": "Видим [пријатеље] и [аутобусе].",
+    "en": "I can see my friends and the buses."
+   },
+   {
+    "type": "tip",
+    "text": "The genitive plural is only for amounts: after numbers and words like {много}, {мало}: {пет студената}, {много студената}. A plain plural object is the accusative: {видим студенте} «I see the students», not *{видим студената}."
+   },
+   {
+    "type": "list",
+    "items": [
+     "The suffix {-ин} disappears in the plural: {Србин} → {Срби}, {грађанин} → {грађани}.",
+     "Genitive plural in {-и}: {месец} → {месеци}, {сат} → {сати} ({пет сати} «five hours»), {човек} → {људи}.",
+     "Genitive plural in {-ију}: {гост} → {гостију}, {прст} → {прстију}."
+    ]
+   },
+   {
+    "type": "ex",
+    "sr": "Имам много [пријатеља] у [Београду].",
+    "en": "I have a lot of friends in Belgrade."
+   },
+   {
+    "type": "p",
+    "text": "**Good to know**"
+   },
+   {
+    "type": "tip",
+    "text": "Nouns in {-лац} lose the {л} in the other cases: {читалац} → {читаоца}, {читаоцу}; voc. {читаоче}; pl. {читаоци}, but gen. pl. {читалаца}. The same with {слушалац} (listener), {гледалац} (viewer), {пратилац} (companion). Forms like {читалци} are wrong."
+   },
+   {
+    "type": "tip",
+    "text": "Words in {-о} from an old {-л} get the {л} back in the other cases: {пепео} → {пепела}, {део} → {дела}, {орао} → {орла}. Adjectives and l-participles do the same: {бео} → {бела}, {весео} → {весела}, {радио} → {радила}."
+   },
+   {
+    "type": "tip",
+    "text": "The mobile {а} also appears in place names: {Тиват} → {у Тивту}, {из Тивта}; {Петровац} → {у Петровцу}, {из Петровца}. Learn the name with its genitive."
+   },
+   {
+    "type": "tip",
+    "text": "Not every {а} is mobile. A long {а} stays: {апарат} → {апарати}, {пешак} → {пешаци}, {месар} → {месари}. In the suffixes {-аш}, {-ач} it never drops: {возач} → {возачи}."
+   },
+   {
+    "type": "tip",
+    "text": "Mobile {а} in the suffix {-так} and in some other words: {задатак} → {задаци}, {податак} → {подаци}, {губитак} → {губици}, {изузетак} → {изузеци}, {врабац} → {врапци}, {нокат} → {нокти}, {бубањ} → {бубњеви}."
+   },
+   {
+    "type": "p",
+    "text": "**Diminutives** of masculine nouns are made with {-ић} or {-чић}:"
+   },
+   {
+    "type": "list",
+    "items": [
+     "{зуб} → {зубић}, {ћевап} → {ћевапчић}",
+     "with a change: {стомак} → {стомачић}, {круг} → {кружић}, {орах} → {орашчић}",
+     "the mobile {а} drops: {краставац} → {краставчић}"
+    ]
+   },
+   {
+    "type": "tip",
+    "text": "{хоби} is masculine and is declined: {хобија}, {хобију}, {хобијем}, {о хобију}; pl. {хобији}, {хобија}. {Мој хоби је фотографија.} «My hobby is photography.» The ending {-и} does not make the word plural."
+   },
+   {
+    "type": "tip",
+    "text": "The change {к, г, х} → {ч, ж, ш} is not only for the vocative. Diminutives: {рука} → {ручица}, {нога} → {ножица}, {муха} → {мушица}. Adjectives: {страх} → {страшан}, {грех} → {грешан}. It is not a rule for every word, though."
+   }
+  ]
+ },
+ {
+  "id": "noun-n",
+  "group": "Nouns",
+  "title": "Neuter nouns",
+  "blocks": [
+   {
+    "type": "p",
+    "text": "Neuter nouns end in {-о} (after hard consonants) or {-е} (after soft ones). They are declined almost like masculine nouns, but the nominative, accusative and vocative are always the same, and the plural ends in {-а}."
+   },
+   {
+    "type": "table",
+    "head": [
+     "Case",
+     "Sg.",
+     "Pl."
+    ],
+    "rows": [
+     [
+      "Nom.",
+      "{сел|о}",
+      "{сел|а}"
+     ],
+     [
+      "Gen.",
+      "{сел|а}",
+      "{сел|а}"
+     ],
+     [
+      "Dat.",
+      "{сел|у}",
+      "{сел|има}"
+     ],
+     [
+      "Acc.",
+      "{сел|о}",
+      "{сел|а}"
+     ],
+     [
+      "Voc.",
+      "{сел|о}",
+      "{сел|а}"
+     ],
+     [
+      "Instr.",
+      "{сел|ом}",
+      "{сел|има}"
+     ],
+     [
+      "Loc.",
+      "{сел|у}",
+      "{сел|има}"
+     ]
+    ]
+   },
+   {
+    "type": "table",
+    "head": [
+     "Case",
+     "Sg.",
+     "Pl."
+    ],
+    "rows": [
+     [
+      "Nom.",
+      "{пољ|е}",
+      "{пољ|а}"
+     ],
+     [
+      "Gen.",
+      "{пољ|а}",
+      "{пољ|а}"
+     ],
+     [
+      "Dat.",
+      "{пољ|у}",
+      "{пољ|има}"
+     ],
+     [
+      "Acc.",
+      "{пољ|е}",
+      "{пољ|а}"
+     ],
+     [
+      "Voc.",
+      "{пољ|е}",
+      "{пољ|а}"
+     ],
+     [
+      "Instr.",
+      "{пољ|ем}",
+      "{пољ|има}"
+     ],
+     [
+      "Loc.",
+      "{пољ|у}",
+      "{пољ|има}"
+     ]
+    ]
+   },
+   {
+    "type": "list",
+    "items": [
+     "After soft consonants {-е} and the instrumental {-ем}: {море} → {морем}, {сунце} → {сунцем}, {срце} → {срцем}.",
+     "In the genitive plural a mobile {а} breaks up a consonant cluster: {писмо} → {писама}, {средство} → {средстава}.",
+     "The genitive singular and the genitive plural are spelt the same ({села}); in speech the plural has a long vowel."
+    ]
+   },
+   {
+    "type": "tip",
+    "text": "A plural in {-а} is not feminine: {села} are «villages», {мора} «seas». Do not confuse it with the feminine singular ({жена})."
+   },
+   {
+    "type": "p",
+    "text": "**Stem in {-мен-}.** The stem gets longer in every form except the nominative, accusative and vocative singular."
+   },
+   {
+    "type": "table",
+    "head": [
+     "Case",
+     "Sg.",
+     "Pl."
+    ],
+    "rows": [
+     [
+      "Nom.",
+      "{име}",
+      "{имен|а}"
+     ],
+     [
+      "Gen.",
+      "{имен|а}",
+      "{имен|а}"
+     ],
+     [
+      "Dat.",
+      "{имен|у}",
+      "{имен|има}"
+     ],
+     [
+      "Acc.",
+      "{име}",
+      "{имен|а}"
+     ],
+     [
+      "Voc.",
+      "{име}",
+      "{имен|а}"
+     ],
+     [
+      "Instr.",
+      "{имен|ом}",
+      "{имен|има}"
+     ],
+     [
+      "Loc.",
+      "{имен|у}",
+      "{имен|има}"
+     ]
+    ]
+   },
+   {
+    "type": "p",
+    "text": "The same: {време} → {времена} (time, weather), {раме} → {рамена} (shoulder), {семе} → {семена} (seed), {племе} → {племена} (tribe)."
+   },
+   {
+    "type": "p",
+    "text": "**Stem in {-ет-}.** Young animals and some other words: {пиле} → {пилета} (chick), {маче} → {мачета} (kitten), {штене} → {штенета} (puppy), {теле} → {телета} (calf), {дугме} → {дугмета} (button)."
+   },
+   {
+    "type": "table",
+    "head": [
+     "Case",
+     "{дете} sg.",
+     "{деца} pl."
+    ],
+    "rows": [
+     [
+      "Nom.",
+      "{дете}",
+      "{дец|а}"
+     ],
+     [
+      "Gen.",
+      "{дет|ета}",
+      "{дец|е}"
+     ],
+     [
+      "Dat.",
+      "{дет|ету}",
+      "{дец|и}"
+     ],
+     [
+      "Acc.",
+      "{дете}",
+      "{дец|у}"
+     ],
+     [
+      "Voc.",
+      "{дете}",
+      "{дец|о}"
+     ],
+     [
+      "Instr.",
+      "{дет|етом}",
+      "{дец|ом}"
+     ],
+     [
+      "Loc.",
+      "{дет|ету}",
+      "{дец|и}"
+     ]
+    ]
+   },
+   {
+    "type": "tip",
+    "text": "{деца} «children» is a collective noun: it takes the singular endings of {жена}, an adjective with it is feminine singular, and the verb is plural: {Мала деца спавају.} «The little children are asleep.» The plural of {пиле}, {маче} is usually a collective or a diminutive: {пилићи}, {мачићи}."
+   },
+   {
+    "type": "list",
+    "items": [
+     "Stem in {-ес-} in the plural: {небо} → {небеса}, {чудо} → {чудеса}.",
+     "{око} (eye) → {очи}, {ухо} (colloquially {уво}, ear) → {уши}: a feminine plural, gen. pl. {очију}, {ушију}."
+    ]
+   },
+   {
+    "type": "ex",
+    "sr": "Моје [име] је Ана. Како се зовеш?",
+    "en": "My name is Ana. What's your name?"
+   },
+   {
+    "type": "ex",
+    "sr": "Немам [времена].",
+    "en": "I haven't got time."
+   },
+   {
+    "type": "ex",
+    "sr": "Колико [деце] имате?",
+    "en": "How many children do you have?"
+   },
+   {
+    "type": "ex",
+    "sr": "Имаш лепе [очи].",
+    "en": "You have beautiful eyes."
+   },
+   {
+    "type": "ex",
+    "sr": "Живимо у малом [селу] близу [мора].",
+    "en": "We live in a small village near the sea."
+   },
+   {
+    "type": "p",
+    "text": "**Good to know**"
+   },
+   {
+    "type": "tip",
+    "text": "Collective nouns in {-је}, {-ње}: {лишће} (leaves, from {лист}), {камење} (stones), {дрвеће} (trees), {грање} (branches), {жбуње} (bushes), {перје} (feathers), {цвеће} (flowers), {воће} (fruit), {поврће} (vegetables). They are neuter singular: there are many things, but the verb is singular and the word does not go with numbers: {Лишће је опало.} «The leaves have fallen.», {Дрвеће је већ жуто.} «The trees are already yellow.» One piece of fruit is {воћка}."
+   },
+   {
+    "type": "tip",
+    "text": "Young animals have a collective form in {-ад}: {пиле} → {пилад}, {теле} → {телад}, {јагње} → {јагњад}; also {унучад} (grandchildren), {дугмад} (buttons). It is declined like {ствар}: {о телади}. Single animals are {мачићи}, {пилићи}; counting: {два телета}, {пет телади}."
+   },
+   {
+    "type": "tip",
+    "text": "The {-ет-} insert also occurs in other words: {јаје} → {јајета} (egg), {јагње} → {јагњета} (lamb), {прасе} → {прасета} (piglet), {дрво} → {дрвета} (tree). The nominative and accusative have no insert: {Видим јаје.}"
+   }
+  ]
+ },
+ {
+  "id": "noun-f-a",
+  "group": "Nouns",
+  "title": "Feminine nouns in -a",
+  "blocks": [
+   {
+    "type": "p",
+    "text": "The simplest and most common type. Words for men in {-а} ({тата}, {колега}) and the collective nouns {деца}, {браћа} take the same endings."
+   },
+   {
+    "type": "table",
+    "head": [
+     "Case",
+     "Sg.",
+     "Pl."
+    ],
+    "rows": [
+     [
+      "Nom.",
+      "{жен|а}",
+      "{жен|е}"
+     ],
+     [
+      "Gen.",
+      "{жен|е}",
+      "{жен|а}"
+     ],
+     [
+      "Dat.",
+      "{жен|и}",
+      "{жен|ама}"
+     ],
+     [
+      "Acc.",
+      "{жен|у}",
+      "{жен|е}"
+     ],
+     [
+      "Voc.",
+      "{жен|о}",
+      "{жен|е}"
+     ],
+     [
+      "Instr.",
+      "{жен|ом}",
+      "{жен|ама}"
+     ],
+     [
+      "Loc.",
+      "{жен|и}",
+      "{жен|ама}"
+     ]
+    ]
+   },
+   {
+    "type": "tip",
+    "text": "The singular {-е} is the genitive, and the plural {-е} the nominative and accusative: {кућа моје сестре} «my sister's house», but {имам две сестре} «I have two sisters», {видим сестре} «I see my sisters». The dative and locative singular end in {-и}: {дајем сестри}, {у кући}, {на улици}."
+   },
+   {
+    "type": "p",
+    "text": "**Vocative.** Usually {-о}: {жено}, {мамо}, {сестро}, {госпођо}. Words in {-ица} take {-е}: {Милица} → {Милице}, {другарица} → {другарице}. Many names, especially long and foreign ones, do not change: {Марија!}, {Ивана!}."
+   },
+   {
+    "type": "p",
+    "text": "**{к, г, х} in the dative and locative.** Before {-и} the consonants {к, г, х} turn into {ц, з, с}."
+   },
+   {
+    "type": "table",
+    "head": [
+     "Case",
+     "Sg.",
+     "Pl."
+    ],
+    "rows": [
+     [
+      "Nom.",
+      "{рук|а}",
+      "{рук|е}"
+     ],
+     [
+      "Gen.",
+      "{рук|е}",
+      "{рук|у}"
+     ],
+     [
+      "Dat.",
+      "{руц|и}",
+      "{рук|ама}"
+     ],
+     [
+      "Acc.",
+      "{рук|у}",
+      "{рук|е}"
+     ],
+     [
+      "Voc.",
+      "{рук|о}",
+      "{рук|е}"
+     ],
+     [
+      "Instr.",
+      "{рук|ом}",
+      "{рук|ама}"
+     ],
+     [
+      "Loc.",
+      "{руц|и}",
+      "{рук|ама}"
+     ]
+    ]
+   },
+   {
+    "type": "list",
+    "items": [
+     "{к} → {ц}: {рука} → {руци}, {река} → {реци}, {Америка} → {Америци}",
+     "{г} → {з}: {нога} → {нози}, {књига} → {књизи}, {снага} → {снази}",
+     "{х} → {с}: {снаха} → {снаси}",
+     "no change: pet names and many first names ({бака} → {баки}, {Милка} → {Милки}), words in {-чка}, {-ћка}, {-цка} ({мачка} → {мачки}, {тачка} → {тачки})"
+    ]
+   },
+   {
+    "type": "p",
+    "text": "**Genitive plural.** Usually a long {-а}, spelt like the nominative singular: {пет жена}, {много кућа}. A consonant cluster gets a mobile {а}. Some words have {-и}, and {рука} and {нога} have {-у}."
+   },
+   {
+    "type": "table",
+    "head": [
+     "Nom. sg.",
+     "Gen. pl.",
+     "Rule"
+    ],
+    "rows": [
+     [
+      "{жена}, {кућа}",
+      "{жена}, {кућа}",
+      "the usual {-а}"
+     ],
+     [
+      "{девојка}",
+      "{девојака}",
+      "mobile {а}"
+     ],
+     [
+      "{сестра}",
+      "{сестара}",
+      "mobile {а}"
+     ],
+     [
+      "{марка}",
+      "{марака}",
+      "mobile {а}"
+     ],
+     [
+      "{мајка}",
+      "{мајки}",
+      "{-и}"
+     ],
+     [
+      "{борба}",
+      "{борби}",
+      "{-и}"
+     ],
+     [
+      "{рука}, {нога}",
+      "{руку}, {ногу}",
+      "{-у}"
+     ]
+    ]
+   },
+   {
+    "type": "ex",
+    "sr": "Има кључ у [руци].",
+    "en": "He has a key in his hand."
+   },
+   {
+    "type": "ex",
+    "sr": "Брат живи у [Америци].",
+    "en": "My brother lives in America."
+   },
+   {
+    "type": "ex",
+    "sr": "Купио сам поклон [мајци].",
+    "en": "I bought a present for my mother."
+   },
+   {
+    "type": "ex",
+    "sr": "У групи има десет [девојака].",
+    "en": "There are ten girls in the group."
+   },
+   {
+    "type": "ex",
+    "sr": "[Сестро], где си?",
+    "en": "Sis, where are you?"
+   },
+   {
+    "type": "p",
+    "text": "**Good to know**"
+   },
+   {
+    "type": "tip",
+    "text": "Words in {-ка}, {-ба} and similar have two genitive plurals: a long one with the mobile {а} and a short one in {-и}. {примедба} → {примедаба} or {примедби}, {оловка} → {оловака} or {оловки}, {биљка} → {биљака} or {биљки}. The long form is more bookish, the short one more colloquial."
+   },
+   {
+    "type": "tip",
+    "text": "{к} does not change to {ц} in words in {-тка}, {-нка}, {-зга}: {патка} → {патки}, nor in names: {Бранка} → {Бранки}, {Лука} → {Луки}. Two forms are correct for {битка} ({битки} or {бици}) and {војска} ({војски} or {војсци}). {х} → {с}: {сврха} → {сврси}."
+   },
+   {
+    "type": "tip",
+    "text": "Diminutives are made with {-ица} or {-чица}: {стаза} → {стазица}. With a consonant change: {слика} → {сличица}, {рука} → {ручица}, {нога} → {ножица}, {птица} → {птичица}."
+   }
+  ]
+ },
+ {
+  "id": "noun-f-cons",
+  "group": "Nouns",
+  "title": "Feminine nouns ending in a consonant",
+  "blocks": [
+   {
+    "type": "p",
+    "text": "Almost every case ends in {-и}. The special form is the instrumental in {-ју} (which softens the consonant before it) or {-и}."
+   },
+   {
+    "type": "table",
+    "head": [
+     "Case",
+     "Sg.",
+     "Pl."
+    ],
+    "rows": [
+     [
+      "Nom.",
+      "{ствар}",
+      "{ствар|и}"
+     ],
+     [
+      "Gen.",
+      "{ствар|и}",
+      "{ствар|и}"
+     ],
+     [
+      "Dat.",
+      "{ствар|и}",
+      "{ствар|има}"
+     ],
+     [
+      "Acc.",
+      "{ствар}",
+      "{ствар|и}"
+     ],
+     [
+      "Voc.",
+      "{ствар|и}",
+      "{ствар|и}"
+     ],
+     [
+      "Instr.",
+      "{ствар|и}, less often {ствар|ју}",
+      "{ствар|има}"
+     ],
+     [
+      "Loc.",
+      "{ствар|и}",
+      "{ствар|има}"
+     ]
+    ]
+   },
+   {
+    "type": "table",
+    "head": [
+     "Case",
+     "Sg.",
+     "Pl."
+    ],
+    "rows": [
+     [
+      "Nom.",
+      "{ноћ}",
+      "{ноћ|и}"
+     ],
+     [
+      "Gen.",
+      "{ноћ|и}",
+      "{ноћ|и}"
+     ],
+     [
+      "Dat.",
+      "{ноћ|и}",
+      "{ноћ|има}"
+     ],
+     [
+      "Acc.",
+      "{ноћ}",
+      "{ноћ|и}"
+     ],
+     [
+      "Voc.",
+      "{ноћ|и}",
+      "{ноћ|и}"
+     ],
+     [
+      "Instr.",
+      "{ноћ|у}, {ноћ|и}",
+      "{ноћ|има}"
+     ],
+     [
+      "Loc.",
+      "{ноћ|и}",
+      "{ноћ|има}"
+     ]
+    ]
+   },
+   {
+    "type": "tip",
+    "text": "Since the nominative looks masculine, the gender shows only in the words around the noun: {велика ствар}, {ова ноћ}, {ноћ је била дуга}. Learn these nouns with an adjective."
+   },
+   {
+    "type": "p",
+    "text": "**Instrumental in {-ју}.** The {ј} merges with the consonant before it. Both forms are correct; {-ју} is more common when the noun stands alone, {-и} when it has an adjective: {са великом радости}."
+   },
+   {
+    "type": "table",
+    "head": [
+     "Nom.",
+     "Instr. in {-ју}",
+     "Change"
+    ],
+    "rows": [
+     [
+      "{љубав}",
+      "{љубављу}",
+      "{в} → {вљ}"
+     ],
+     [
+      "{крв}",
+      "{крвљу}",
+      "{в} → {вљ}"
+     ],
+     [
+      "{со}",
+      "{сољу}",
+      "{л} → {љ}"
+     ],
+     [
+      "{мисао}",
+      "{мишљу}",
+      "{сл} → {шљ}"
+     ],
+     [
+      "{смрт}",
+      "{смрћу}",
+      "{т} → {ћ}"
+     ],
+     [
+      "{радост}",
+      "{радошћу}",
+      "{ст} → {шћ}"
+     ],
+     [
+      "{памет}",
+      "{памећу}",
+      "{т} → {ћ}"
+     ],
+     [
+      "{помоћ}",
+      "{помоћу}",
+      "{ћ} stays"
+     ]
+    ]
+   },
+   {
+    "type": "tip",
+    "text": "Two of these forms have become words of their own: {ноћу} «at night» ({Радим ноћу.}) and {помоћу} «by means of» + genitive ({помоћу кључа} «with a key»)."
+   },
+   {
+    "type": "list",
+    "items": [
+     "{мисао} (thought) and {со} (salt) get an {л} in the other cases: {мисли}, {соли}.",
+     "A few words have the genitive plural in {-ију}: {кост} → {костију}; also {очи} → {очију}, {уши} → {ушију}."
+    ]
+   },
+   {
+    "type": "p",
+    "text": "**{кћи} (daughter).** A special word with the stem {кћер-}. In everyday speech {ћерка} is far more common, and it is declined like {жена}."
+   },
+   {
+    "type": "table",
+    "head": [
+     "Case",
+     "Sg.",
+     "Pl."
+    ],
+    "rows": [
+     [
+      "Nom.",
+      "{кћи}, {кћер}",
+      "{кћер|и}"
+     ],
+     [
+      "Gen.",
+      "{кћер|и}",
+      "{кћер|и}"
+     ],
+     [
+      "Dat.",
+      "{кћер|и}",
+      "{кћер|има}"
+     ],
+     [
+      "Acc.",
+      "{кћер}",
+      "{кћер|и}"
+     ],
+     [
+      "Voc.",
+      "{кћер|и}",
+      "{кћер|и}"
+     ],
+     [
+      "Instr.",
+      "{кћер|и}, {кћер|ју}",
+      "{кћер|има}"
+     ],
+     [
+      "Loc.",
+      "{кћер|и}",
+      "{кћер|има}"
+     ]
+    ]
+   },
+   {
+    "type": "ex",
+    "sr": "Радим [ноћу], а спавам дању.",
+    "en": "I work at night and sleep during the day."
+   },
+   {
+    "type": "ex",
+    "sr": "Отворио је врата [помоћу] ножа.",
+    "en": "He opened the door with a knife."
+   },
+   {
+    "type": "ex",
+    "sr": "Причали смо о тој [ствари].",
+    "en": "We talked about that thing."
+   },
+   {
+    "type": "ex",
+    "sr": "Говорио је о граду с [љубављу].",
+    "en": "He spoke about the city with love."
+   },
+   {
+    "type": "ex",
+    "sr": "Моја [кћи] студира медицину.",
+    "en": "My daughter is studying medicine."
+   },
+   {
+    "type": "p",
+    "text": "**Good to know**"
+   },
+   {
+    "type": "tip",
+    "text": "All words in {-ост} are feminine: {радост} (joy), {младост} (youth), {слабост} (weakness), {мудрост} (wisdom), {новост} (news). Instrumental singular: {слабошћу}, {мудрошћу} (with the change), pl. {новости}, {радости}. Adjectives as with {жена}: {велика радост}."
+   }
+  ]
+ },
+ {
+  "id": "prepositions",
+  "group": "Nouns",
+  "title": "Prepositions and cases",
+  "blocks": [
+   {
+    "type": "p",
+    "text": "In Serbian every preposition is followed by a particular case, and the noun changes its ending. Most prepositions take the genitive. With {у} and {на} the case tells «where to» (accusative) from «where» (locative), a difference English shows with «into» and «in», or not at all."
+   },
+   {
+    "type": "table",
+    "head": [
+     "Preposition",
+     "Case",
+     "Meaning",
+     "Example"
+    ],
+    "rows": [
+     [
+      "{у}",
+      "acc.",
+      "into, to (where to?); on (a weekday)",
+      "{идем у школу}, {у среду}"
+     ],
+     [
+      "{у}",
+      "loc.",
+      "in (where?); in (a month)",
+      "{живим у граду}, {у мају}"
+     ],
+     [
+      "{на}",
+      "acc.",
+      "onto, to (where to?)",
+      "{идем на посао}"
+     ],
+     [
+      "{на}",
+      "loc.",
+      "on, at (where?)",
+      "{књига је на столу}"
+     ],
+     [
+      "{из}",
+      "gen.",
+      "out of, from",
+      "{ја сам из Русије}"
+     ],
+     [
+      "{од}",
+      "gen.",
+      "from (a person); since; made of; than",
+      "{писмо од мајке}, {од јутра}, {старији од мене}"
+     ],
+     [
+      "{до}",
+      "gen.",
+      "as far as, until; next to",
+      "{до куће}, {седи до мене}"
+     ],
+     [
+      "{са}, {с}",
+      "gen.",
+      "off, down from (a surface)",
+      "{узми књигу са стола}"
+     ],
+     [
+      "{са}, {с}",
+      "instr.",
+      "with (together with)",
+      "{са братом}, {са мном}"
+     ],
+     [
+      "{код}",
+      "gen.",
+      "at someone's place, near",
+      "{код лекара}, {код куће}"
+     ],
+     [
+      "{без}",
+      "gen.",
+      "without",
+      "{кафа без шећера}"
+     ],
+     [
+      "{за}",
+      "acc.",
+      "for; in (time from now)",
+      "{за маму}, {за два дана}"
+     ],
+     [
+      "{за}",
+      "instr.",
+      "at (a table); after, behind (following)",
+      "{седимо за столом}, {иди за мном}"
+     ],
+     [
+      "{по}",
+      "loc.",
+      "around, about (a place); in (weather); according to",
+      "{шетамо по граду}, {по киши}, {по мом мишљењу}"
+     ],
+     [
+      "{по}",
+      "acc.",
+      "to fetch, for",
+      "{идем по хлеб}"
+     ],
+     [
+      "{о}",
+      "loc.",
+      "about",
+      "{причамо о филму}"
+     ],
+     [
+      "{према}",
+      "dat.",
+      "towards; to (in attitude)",
+      "{према кући}, {љубазан према гостима}"
+     ],
+     [
+      "{ка}, {к}",
+      "dat.",
+      "towards",
+      "{ка центру}, {ка кући}"
+     ],
+     [
+      "{кроз}",
+      "acc.",
+      "through; in, after (time)",
+      "{кроз прозор}, {кроз шуму}"
+     ],
+     [
+      "{преко}",
+      "gen.",
+      "over, across; on the other side; through (a person)",
+      "{преко моста}, {преко пута}, {преко пријатеља}"
+     ],
+     [
+      "{између}",
+      "gen.",
+      "between",
+      "{између куће и школе}"
+     ],
+     [
+      "{испред}",
+      "gen.",
+      "in front of",
+      "{испред зграде}"
+     ],
+     [
+      "{иза}",
+      "gen.",
+      "behind",
+      "{иза куће}"
+     ],
+     [
+      "{изнад}",
+      "gen.",
+      "above",
+      "{изнад стола}"
+     ],
+     [
+      "{испод}",
+      "gen.",
+      "under (where?)",
+      "{испод стола}"
+     ],
+     [
+      "{под}",
+      "acc. / instr.",
+      "under (where to? / where?)",
+      "{под сто} / {под столом}"
+     ],
+     [
+      "{поред}",
+      "gen.",
+      "next to, past; besides",
+      "{поред реке}"
+     ],
+     [
+      "{близу}",
+      "gen.",
+      "near",
+      "{близу центра}"
+     ],
+     [
+      "{после}",
+      "gen.",
+      "after",
+      "{после ручка}"
+     ],
+     [
+      "{пре}",
+      "gen.",
+      "before; ago",
+      "{пре вечере}, {пре две године}"
+     ],
+     [
+      "{због}",
+      "gen.",
+      "because of",
+      "{због кише}"
+     ],
+     [
+      "{око}",
+      "gen.",
+      "around; about, roughly",
+      "{око куће}, {око пет сати}"
+     ],
+     [
+      "{против}",
+      "gen.",
+      "against",
+      "{против рата}"
+     ],
+     [
+      "{осим}",
+      "gen.",
+      "except",
+      "{сви осим мене}"
+     ],
+     [
+      "{уз}",
+      "acc.",
+      "up, along; with, to go with",
+      "{уз реку}, {уз кафу}"
+     ]
+    ]
+   },
+   {
+    "type": "tip",
+    "text": "**Where to? - accusative, where? - locative, where from? - genitive.** The pairs go together: {у} «into» with {из} «out of», {на} «onto» with {са} «off»."
+   },
+   {
+    "type": "table",
+    "head": [
+     "Where? (loc.)",
+     "Where to? (acc.)",
+     "Where from? (gen.)"
+    ],
+    "rows": [
+     [
+      "{у школи}",
+      "{у школу}",
+      "{из школе}"
+     ],
+     [
+      "{у Београду}",
+      "{у Београд}",
+      "{из Београда}"
+     ],
+     [
+      "{на послу}",
+      "{на посао}",
+      "{са посла}"
+     ],
+     [
+      "{на мору}",
+      "{на море}",
+      "{са мора}"
+     ],
+     [
+      "{код лекара}",
+      "{код лекара} (colloq.), {лекару}",
+      "{од лекара}"
+     ],
+     [
+      "{код куће}",
+      "{кући}",
+      "{од куће}"
+     ]
+    ]
+   },
+   {
+    "type": "tip",
+    "text": "**{код} + genitive = «at someone's place»**, like French «chez»: {Био сам код Марка.} «I was at Marko's.» {Код нас је топло.} «It's warm where we live.» «Home» (where to) is just the dative {кући}; «at home» is {код куће} or {кући}."
+   },
+   {
+    "type": "tip",
+    "text": "**{са} with two cases.** The genitive is movement off a surface: {сишао је са планине} «he came down from the mountain». The instrumental is «together with»: {шетам са псом} «I'm walking the dog». The short form {с} is possible before most words, but before {с, з, ш, ж} and in {са мном} only {са} is used; in speech {са} is more common."
+   },
+   {
+    "type": "tip",
+    "text": "**Time.** {за} + acc. is «in» about the future: {Долазим за пет минута.} «I'll be there in five minutes.» {пре} + gen. is «ago»: {Стигао је пре пет минута.} «He arrived five minutes ago.» {кроз} + acc. is «in, after» (bookish): {кроз годину дана} «in a year's time»."
+   },
+   {
+    "type": "ex",
+    "sr": "Идемо [на море] у августу.",
+    "en": "We're going to the seaside in August."
+   },
+   {
+    "type": "ex",
+    "sr": "Лето смо провели [на мору].",
+    "en": "We spent the summer at the seaside."
+   },
+   {
+    "type": "ex",
+    "sr": "Синоћ сам био [код пријатеља].",
+    "en": "Last night I was at a friend's."
+   },
+   {
+    "type": "ex",
+    "sr": "Пошта је [преко пута] банке.",
+    "en": "The post office is across the road from the bank."
+   },
+   {
+    "type": "ex",
+    "sr": "Нисмо изашли [због кише].",
+    "en": "We didn't go out because of the rain."
+   },
+   {
+    "type": "ex",
+    "sr": "Чекам те [испред биоскопа] [у осам].",
+    "en": "I'll wait for you in front of the cinema at eight."
+   },
+   {
+    "type": "p",
+    "text": "**Good to know**"
+   },
+   {
+    "type": "tip",
+    "text": "**{уз}** + acc. is not only «along»: leaning ({уз дрво} «against a tree»), support ({уз пријатеља} «with a friend's help»), going with ({чај уз колач} «tea with cake», {уз музику} «to music»), means ({уз труд} «with effort»), going up ({уз степенице} «up the stairs», {уз брдо} «uphill»). Its pair for «down» is {низ}: {низ степенице} «down the stairs»."
+   },
+   {
+    "type": "list",
+    "items": [
+     "**{на} + loc. (where?):** {на послу} «at work», {на факултету} «at university», {на станици}, {на аеродрому}, {на концерту}, {на селу} «in the country», {на планини}, {на путу} «on a trip», {на одмору} «on holiday», {на интернету}, {на Тајланду}.",
+     "**{у} + loc. (where?):** {у болници} «in hospital», {у школи}, {у Србији}, {у пошти}, {у природи} «outdoors», {у приземљу} «on the ground floor», {у пензији} «retired», {у шетњи} «on a walk», {у куповини} «shopping», {у иностранству} «abroad».",
+     "**Where to?** {на факултет}, {на путовање}, {на интернет}, but {у кухињу}, {у пошту}, {у куповину}, {у шетњу}, {у природу}, {у пензију}, {у иностранство}. The choice of {у} or {на} often has nothing to do with English «in» or «at»: learn each noun with its preposition."
+    ]
+   },
+   {
+    "type": "tip",
+    "text": "**Streets and transport.** An address or a particular street is {у улици}: {у улици Иве Андрића} «in Ivo Andrić Street». {на улици} is «outside, out in the street»; people often say {напољу} instead. Vehicles are «inside»: {у аутобусу} «on the bus», {у возу}, {у трамвају}, but {на станици} «at the stop», {на перону} «on the platform»."
+   },
+   {
+    "type": "tip",
+    "text": "**Districts of Belgrade** mostly take {на}: {на Врачару}, {на Звездари}, {на Дорћолу}, {на Новом Београду}, {на Старом граду}. Former separate villages take {у}: {у Земуну}, {у Борчи}, {у Раковици}. Cities and countries always take {у}: {у Београду}, {у Србији}. There is no single rule: learn the whole phrase."
+   },
+   {
+    "type": "p",
+    "text": "**Verbs with their own preposition.** Learn the verb together with its preposition and case:"
+   },
+   {
+    "type": "list",
+    "items": [
+     "{сумњати у} + acc.: {сумњам у њега} «I doubt him»; also {разочарати се у} + acc. «be disappointed in»;",
+     "{мислити на} + acc.: {мислим на тебе} «I'm thinking of you»; {мирисати на} + acc.: {мирише на кафу} «it smells of coffee»;",
+     "{везати се за} + acc. «get attached to»; {фокусирати се на} + acc. «focus on»;",
+     "{уживати у} + loc.: {уживам у сунцу} «I'm enjoying the sun»;",
+     "{сетити се} + gen.: {сетио сам се тебе} «I remembered you»; {подсетити некога на} + acc. «remind someone of»."
+    ]
+   },
+   {
+    "type": "tip",
+    "text": "Where English needs a preposition, Serbian often uses a bare case: {путовати возом} «travel by train», {разговарати телефоном} «talk on the phone», {каснити пет минута} «be five minutes late». {по} has several meanings: {ходити по соби} «walk around the room», {по распореду} «according to the timetable»; and «on Mondays» needs no preposition at all: {понедељком}."
+   },
+   {
+    "type": "tip",
+    "text": "**Thanks:** {хвала на} + loc.: {хвала на пажњи} «thank you for your attention», {хвала на помоћи}, {хвала на подршци}, {хвала на разумевању}. The reply: {молим}, {нема на чему}, {нема проблема}."
+   },
+   {
+    "type": "tip",
+    "text": "**{против}, {за}, {од}.** A medicine for something is {против} + gen.: {лек против главобоље} «a headache pill», {сируп против кашља} «cough syrup»; a purpose is {за} + acc.: {нешто за спавање} «something to help me sleep». {од} + gen. picks a part of a whole: {Шта имате од пића?} «What do you have to drink?»; {један од најлепших сувенира} «one of the most beautiful souvenirs»."
+   },
+   {
+    "type": "tip",
+    "text": "**Synonym pairs.** The long form takes the genitive, the short one the instrumental: {испред школе} = {пред школом}, {испод моста} = {под мостом}, {изнад стола} = {над столом}, {између дрвећа} = {међу дрвећем}. The meaning is the same, the style differs."
+   }
+  ]
+ },
+ {
+  "id": "pronouns",
+  "group": "Pronouns",
+  "title": "Personal pronouns",
+  "blocks": [
+   {
+    "type": "p",
+    "text": "English has two forms of most personal pronouns («I / me», «he / him»). Serbian has a form for each case, and in the genitive, dative and accusative two forms: a **full** (stressed) one and a **short** one (a clitic). The tables give them as full / short. The instrumental and locative have only full forms."
+   },
+   {
+    "type": "table",
+    "head": [
+     "Case",
+     "{ја}",
+     "{ти}",
+     "{себе}"
+    ],
+    "rows": [
+     [
+      "Nom.",
+      "{ја}",
+      "{ти}",
+      "-"
+     ],
+     [
+      "Gen.",
+      "{мене} / {ме}",
+      "{тебе} / {те}",
+      "{себе}"
+     ],
+     [
+      "Dat.",
+      "{мени} / {ми}",
+      "{теби} / {ти}",
+      "{себи}"
+     ],
+     [
+      "Acc.",
+      "{мене} / {ме}",
+      "{тебе} / {те}",
+      "{себе} / {се}"
+     ],
+     [
+      "Instr.",
+      "{мном}, {мноме}",
+      "{тобом}",
+      "{собом}"
+     ],
+     [
+      "Loc.",
+      "{мени}",
+      "{теби}",
+      "{себи}"
+     ]
+    ]
+   },
+   {
+    "type": "table",
+    "head": [
+     "Case",
+     "{он}, {оно}",
+     "{она}"
+    ],
+    "rows": [
+     [
+      "Nom.",
+      "{он}, {оно}",
+      "{она}"
+     ],
+     [
+      "Gen.",
+      "{њега} / {га}",
+      "{ње} / {је}"
+     ],
+     [
+      "Dat.",
+      "{њему} / {му}",
+      "{њој} / {јој}"
+     ],
+     [
+      "Acc.",
+      "{њега} / {га}",
+      "{њу} / {је}, {ју}"
+     ],
+     [
+      "Instr.",
+      "{њим}, {њиме}",
+      "{њом}, {њоме}"
+     ],
+     [
+      "Loc.",
+      "{њему}",
+      "{њој}"
+     ]
+    ]
+   },
+   {
+    "type": "table",
+    "head": [
+     "Case",
+     "{ми}",
+     "{ви}",
+     "{они}, {оне}, {она}"
+    ],
+    "rows": [
+     [
+      "Nom.",
+      "{ми}",
+      "{ви}",
+      "{они}, {оне}, {она}"
+     ],
+     [
+      "Gen.",
+      "{нас} / {нас}",
+      "{вас} / {вас}",
+      "{њих} / {их}"
+     ],
+     [
+      "Dat.",
+      "{нама} / {нам}",
+      "{вама} / {вам}",
+      "{њима} / {им}"
+     ],
+     [
+      "Acc.",
+      "{нас} / {нас}",
+      "{вас} / {вас}",
+      "{њих} / {их}"
+     ],
+     [
+      "Instr.",
+      "{нама}",
+      "{вама}",
+      "{њима}"
+     ],
+     [
+      "Loc.",
+      "{нама}",
+      "{вама}",
+      "{њима}"
+     ]
+    ]
+   },
+   {
+    "type": "p",
+    "text": "**The short form** is the normal, neutral choice. It is unstressed and must stand second in the sentence (see «Clitics and word order»)."
+   },
+   {
+    "type": "p",
+    "text": "**The full form** is needed:"
+   },
+   {
+    "type": "list",
+    "items": [
+     "after a preposition: {за мене}, {код њега}, {са њом}, {о њима}, {без тебе};",
+     "when the pronoun is stressed or contrasted: {Мене то не занима, њега занима.} «It doesn't interest **me**, it interests **him**.»;",
+     "when the pronoun stands alone, as an answer: {Кога тражиш? - Тебе.} «Who are you looking for? - You.»;",
+     "when two pronouns are joined by «and»: {Видим тебе и њега.}"
+    ]
+   },
+   {
+    "type": "tip",
+    "text": "A subject pronoun is usually left out, because the verb ending shows the person: {Радим у банци.} «I work in a bank.» Saying {Ја радим у банци} stresses it: «**I** work in a bank (not him)». An English speaker's habit of always saying «I» sounds heavy in Serbian."
+   },
+   {
+    "type": "tip",
+    "text": "There is no «it». A thing is {он}, {она} or {оно} by its gender: {Где је кључ? - Ево га.} «Where's the key? - Here it is.» ({кључ} is masculine, so {га})."
+   },
+   {
+    "type": "list",
+    "items": [
+     "The instrumental {мном} always comes after a preposition: {са мном}, {преда мном}, {за мном}.",
+     "{ју} replaces {је} «her» before the verb form {је}, to avoid «{је је}»: {Видео ју је.} «He saw her.»",
+     "The polite {Ви} takes a plural verb and is written with a capital in letters: {Како сте Ви?} «How are you?»",
+     "The reflexive {себе}/{се} refers back to the subject in any person: {Купио сам себи нове ципеле.} «I bought myself new shoes.»"
+    ]
+   },
+   {
+    "type": "ex",
+    "sr": "Дај [ми] ту књигу, молим [те].",
+    "en": "Give me that book, please."
+   },
+   {
+    "type": "ex",
+    "sr": "Видим [га] сваки дан.",
+    "en": "I see him every day."
+   },
+   {
+    "type": "ex",
+    "sr": "Овај поклон је за [тебе].",
+    "en": "This present is for you."
+   },
+   {
+    "type": "ex",
+    "sr": "[Мене] то уопште не занима.",
+    "en": "That doesn't interest me at all."
+   },
+   {
+    "type": "ex",
+    "sr": "Сутра идем у биоскоп [са њом].",
+    "en": "Tomorrow I'm going to the cinema with her."
+   },
+   {
+    "type": "ex",
+    "sr": "Јеси ли [им] рекао?",
+    "en": "Did you tell them?"
+   },
+   {
+    "type": "ex",
+    "sr": "Погледао се у огледало и није [себе] препознао.",
+    "en": "He looked in the mirror and didn't recognise himself."
+   },
+   {
+    "type": "p",
+    "text": "**Good to know**"
+   },
+   {
+    "type": "tip",
+    "text": "**Indefinite pronouns** with {не-}: {неко} (someone), {нешто} (something), {неки} (some), {негде} (somewhere), {некад} (sometime). They are declined like {ко} and {шта}: {некога}, {некоме}, {неким}; {нечега}, {нечему}, {нечим}."
+   },
+   {
+    "type": "list",
+    "items": [
+     "{ико}, {ишта}, {икад}, {икакав} - «anyone, anything, ever, any at all» in questions, conditions and comparisons: {Има ли ико питања?} «Has anyone got any questions?», {Боље ишта него ништа.} «Better something than nothing.»",
+     "{било ко}, {било шта}, {било где}, {било који} - «anyone, anything, anywhere, any (you like)»; {било} comes first.",
+     "{ко год}, {шта год}, {где год}, {кад год} - «whoever, whatever, wherever, whenever»; {год} comes after the word, usually with {да} and the present: {шта год да се деси} «whatever happens».",
+     "{свако} - everyone: {То зна свако.} «Everyone knows that.»; {сваки} - every, with a noun; {свашта} - all sorts of things."
+    ]
+   },
+   {
+    "type": "tip",
+    "text": "**Three words for «they».** {они} - men or a mixed group, {оне} - women only, {она} - neuter only: {Они су дошли.} {Оне су дошле.} {Она су дошла.} (about children). A hint: the last vowel of the pronoun matches the ending of the past participle."
+   },
+   {
+    "type": "tip",
+    "text": "**«Each other»** changes with gender: {један другог} (both men), {једна другу} (both women), {једно друго} (a mixed pair); dative {један другом}, «about each other» {један о другом}. Often {се} is enough: {Они се воле.} «They love each other.»"
+   },
+   {
+    "type": "tip",
+    "text": "**{неки}** - «some, a certain»: {неки човек} «some man». Before a number it means «about»: {неких двадесет година} «some twenty years»; with small change «a little»: {понети неки динар} «take a bit of money». On its own it means «odd»: {Баш си неки!} «You're a strange one!»"
+   },
+   {
+    "type": "tip",
+    "text": "**The instrumental** often takes an extra {-е}: {са ким(е)}, {с њим(е)}, {с тим(е)}. In the plural, without a noun, an {-а} is added: {с добрима}, {са свима}."
+   }
+  ]
+ },
+ {
+  "id": "possessive",
+  "group": "Pronouns",
+  "title": "Possessives and demonstratives",
+  "blocks": [
+   {
+    "type": "p",
+    "text": "Serbian possessives work like adjectives: they agree with the **thing owned** in gender, number and case, not with the owner."
+   },
+   {
+    "type": "table",
+    "head": [
+     "Whose?",
+     "m.",
+     "f.",
+     "n."
+    ],
+    "rows": [
+     [
+      "my",
+      "{мој}",
+      "{моја}",
+      "{моје}"
+     ],
+     [
+      "your (one person)",
+      "{твој}",
+      "{твоја}",
+      "{твоје}"
+     ],
+     [
+      "his",
+      "{његов}",
+      "{његова}",
+      "{његово}"
+     ],
+     [
+      "her",
+      "{њен}",
+      "{њена}",
+      "{њено}"
+     ],
+     [
+      "our",
+      "{наш}",
+      "{наша}",
+      "{наше}"
+     ],
+     [
+      "your (several people, polite)",
+      "{ваш}",
+      "{ваша}",
+      "{ваше}"
+     ],
+     [
+      "their",
+      "{њихов}",
+      "{њихова}",
+      "{њихово}"
+     ],
+     [
+      "one's own",
+      "{свој}",
+      "{своја}",
+      "{своје}"
+     ],
+     [
+      "whose?",
+      "{чији}",
+      "{чија}",
+      "{чије}"
+     ]
+    ]
+   },
+   {
+    "type": "tip",
+    "text": "«His» and «her» are chosen by the owner, as in English, but the ending comes from the thing: {његова кућа} «his house» (f.), {њен брат} «her brother» (m.), {у његовој кући} «in his house», {њихови пријатељи} «their friends». {њезин} is also used instead of {њен}."
+   },
+   {
+    "type": "p",
+    "text": "Declension of {мој} (also {твој}, {свој}). The others are declined like adjectives: {наш} → {нашег}, {нашем}; {његов} → {његовог}, {његовом}."
+   },
+   {
+    "type": "table",
+    "head": [
+     "Case",
+     "m. / n.",
+     "f.",
+     "pl."
+    ],
+    "rows": [
+     [
+      "Nom.",
+      "{мој} / {моје}",
+      "{моја}",
+      "{моји}, {моје}, {моја}"
+     ],
+     [
+      "Gen.",
+      "{мог}, {мојег}",
+      "{моје}",
+      "{мојих}"
+     ],
+     [
+      "Dat.",
+      "{мом}, {мојем}",
+      "{мојој}",
+      "{мојим}"
+     ],
+     [
+      "Acc.",
+      "{мој} / {мог}; {моје}",
+      "{моју}",
+      "{моје}, {моје}, {моја}"
+     ],
+     [
+      "Instr.",
+      "{мојим}",
+      "{мојом}",
+      "{мојим}"
+     ],
+     [
+      "Loc.",
+      "{мом}, {мојем}",
+      "{мојој}",
+      "{мојим}"
+     ]
+    ]
+   },
+   {
+    "type": "p",
+    "text": "In the masculine accusative: {мој} with things, {мог} with people and animals: {видим мој ауто} «I see my car», {видим мог брата} «I see my brother». The short forms {мог}, {мом} are far more common in speech than the long ones."
+   },
+   {
+    "type": "p",
+    "text": "**{свој}** points to the subject of its own clause, in any person. In the 1st and 2nd person {мој}, {твој} are also possible, but in the 3rd person the choice changes the meaning: English «his» is ambiguous, Serbian is not."
+   },
+   {
+    "type": "table",
+    "head": [
+     "Sentence",
+     "Meaning"
+    ],
+    "rows": [
+     [
+      "{Марко воли своју жену.}",
+      "Marko loves his (own) wife."
+     ],
+     [
+      "{Марко воли његову жену.}",
+      "Marko loves **his** wife (another man's)."
+     ],
+     [
+      "{Ана је дошла са својим братом.}",
+      "Ana came with her (own) brother."
+     ],
+     [
+      "{Ана је дошла са њеним братом.}",
+      "Ana came with another woman's brother."
+     ]
+    ]
+   },
+   {
+    "type": "tip",
+    "text": "{свој} is not used in the subject itself: only {Њен брат је дошао.} «Her brother has come.» In a subordinate clause {свој} again points to that clause's subject: {Каже да је Марко продао своја кола.} «He says Marko sold his (Marko's) car.»"
+   },
+   {
+    "type": "p",
+    "text": "**Demonstratives** have three degrees of distance instead of the English two."
+   },
+   {
+    "type": "table",
+    "head": [
+     "",
+     "m.",
+     "f.",
+     "n."
+    ],
+    "rows": [
+     [
+      "this (near me)",
+      "{овај}",
+      "{ова}",
+      "{ово}"
+     ],
+     [
+      "this, that (near you; already mentioned)",
+      "{тај}",
+      "{та}",
+      "{то}"
+     ],
+     [
+      "that (over there)",
+      "{онај}",
+      "{она}",
+      "{оно}"
+     ],
+     [
+      "pl. of {овај}",
+      "{ови}",
+      "{ове}",
+      "{ова}"
+     ],
+     [
+      "pl. of {тај}",
+      "{ти}",
+      "{те}",
+      "{та}"
+     ],
+     [
+      "pl. of {онај}",
+      "{они}",
+      "{оне}",
+      "{она}"
+     ]
+    ]
+   },
+   {
+    "type": "table",
+    "head": [
+     "Case",
+     "m. / n.",
+     "f.",
+     "pl."
+    ],
+    "rows": [
+     [
+      "Nom.",
+      "{тај} / {то}",
+      "{та}",
+      "{ти}, {те}, {та}"
+     ],
+     [
+      "Gen.",
+      "{тог}, {тога}",
+      "{те}",
+      "{тих}"
+     ],
+     [
+      "Dat.",
+      "{том}, {томе}",
+      "{тој}",
+      "{тим}, {тима}"
+     ],
+     [
+      "Acc.",
+      "{тај} / {тог}; {то}",
+      "{ту}",
+      "{те}, {те}, {та}"
+     ],
+     [
+      "Instr.",
+      "{тим}",
+      "{том}",
+      "{тим}, {тима}"
+     ],
+     [
+      "Loc.",
+      "{том}, {томе}",
+      "{тој}",
+      "{тим}, {тима}"
+     ]
+    ]
+   },
+   {
+    "type": "p",
+    "text": "{овај} ({овог}, {овом}, {ову}, {овим}) and {онај} ({оног}, {оном}, {ону}, {оним}) are declined the same way."
+   },
+   {
+    "type": "tip",
+    "text": "«This is ...», «that is ...» pointing at something is the neuter {то} or {ово}, whatever the gender and number: {То је мој брат.} «That's my brother.» {Ово су моје сестре.} «These are my sisters.» Not *{Тај је мој брат}."
+   },
+   {
+    "type": "ex",
+    "sr": "[Ово] је [мој] брат, а [ово] је [његова] жена.",
+    "en": "This is my brother, and this is his wife."
+   },
+   {
+    "type": "ex",
+    "sr": "[Чија] је ова торба? - [Моја].",
+    "en": "Whose bag is this? - Mine."
+   },
+   {
+    "type": "ex",
+    "sr": "Петар је дошао са [својом] девојком.",
+    "en": "Petar came with his girlfriend."
+   },
+   {
+    "type": "ex",
+    "sr": "Дај ми [тај] телефон.",
+    "en": "Give me that phone."
+   },
+   {
+    "type": "ex",
+    "sr": "Видиш ли [ону] кућу на брду?",
+    "en": "Can you see that house on the hill?"
+   },
+   {
+    "type": "p",
+    "text": "**Good to know**"
+   },
+   {
+    "type": "p",
+    "text": "Serbian has no «'s». Possession by a person is an adjective made from the name:"
+   },
+   {
+    "type": "table",
+    "head": [
+     "Stem",
+     "Suffix",
+     "Example"
+    ],
+    "rows": [
+     [
+      "m. ending in a consonant",
+      "{-ов}",
+      "{Јованов аутомобил}, {Јованова кућа}"
+     ],
+     [
+      "in {ј}, {љ}, {њ}, {џ}, {ђ}, {ч}, {ћ}, {ж}, {ш}, {р}",
+      "{-ев}",
+      "{Милошев пас}, {краљев}"
+     ],
+     [
+      "in {-ц}: {ц} → {ч}",
+      "{-ев}",
+      "{стричев}"
+     ],
+     [
+      "names and words in {-а}",
+      "{-ин}",
+      "{Маринина торба}, {Николина књига}, {мамин}, {татин}"
+     ]
+    ]
+   },
+   {
+    "type": "tip",
+    "text": "These adjectives answer «whose?» and are declined like any adjective: {Јованова кућа} «Jovan's house», {у Јовановој кући}, {Јованови пријатељи}, {Маринине књиге}. For people they are usually preferred to the genitive: {Наташина свеска} «Natasha's notebook», {очеве чизме} «father's boots». If the owner is more than one word, use the genitive: {књига мог пријатеља} «my friend's book»."
+   },
+   {
+    "type": "tip",
+    "text": "**Dative instead of a possessive.** A short dative with {бити} often replaces «my, your»: {Бака ми је болесна.} «My gran is ill.» {Како су ти родитељи?} «How are your parents?» {Где ти је пријатељица?} «Where's your friend?» Formal language does not do this: {Не прихватамо вашу понуду.} «We do not accept your offer.» The same dative adds warmth: {Лепо ми изгледаш!} «You look lovely!», {Какав си ми леп!} «How handsome you are!»"
+   }
+  ]
+ },
+ {
+  "id": "clitics",
+  "group": "Sentence",
+  "title": "Clitics and word order",
+  "blocks": [
+   {
+    "type": "p",
+    "text": "Serbian word order is much freer than English, because the case endings show who does what. One rule, however, is strict and has no parallel in English: the position of the **clitics**."
+   },
+   {
+    "type": "p",
+    "text": "Clitics (more exactly enclitics) are short unstressed words that lean on the word before them, so they cannot begin a sentence. They gather into one chain and take **the second place**: after the first stressed word or after the first phrase."
+   },
+   {
+    "type": "list",
+    "items": [
+     "the question particle {ли};",
+     "the short forms of {бити}: {сам, си, је, смо, сте, су}, the conditional {бих, би, бисмо, бисте};",
+     "the short forms of {хтети}: {ћу, ћеш, ће, ћемо, ћете};",
+     "short dative pronouns: {ми, ти, му, јој, нам, вам, им};",
+     "short accusative and genitive pronouns: {ме, те, га, је, ју, нас, вас, их};",
+     "the reflexive {се}."
+    ]
+   },
+   {
+    "type": "p",
+    "text": "The order inside the chain is fixed:"
+   },
+   {
+    "type": "table",
+    "head": [
+     "Place",
+     "What",
+     "Forms"
+    ],
+    "rows": [
+     [
+      "1",
+      "question",
+      "{ли}"
+     ],
+     [
+      "2",
+      "verb clitics (except {је})",
+      "{сам, си, смо, сте, су, ћу, ћеш, ће, бих, би}"
+     ],
+     [
+      "3",
+      "dative",
+      "{ми, ти, му, јој, нам, вам, им}"
+     ],
+     [
+      "4",
+      "accusative / genitive",
+      "{ме, те, га, је, ју, нас, вас, их}"
+     ],
+     [
+      "5",
+      "reflexive",
+      "{се}"
+     ],
+     [
+      "6",
+      "3rd person singular of {бити}",
+      "{је}"
+     ]
+    ]
+   },
+   {
+    "type": "tip",
+    "text": "{је} «is» always comes **last**: {Дао му га је.} The other verb clitics come **first**, right after {ли}: {Дао сам му га.} When {се} and {је} meet, {је} is usually dropped: {Он се вратио.} (not {се је})."
+   },
+   {
+    "type": "ex",
+    "sr": "Ја [сам ти] рекао.",
+    "en": "I told you."
+   },
+   {
+    "type": "ex",
+    "sr": "Рекао [сам ти] то јуче.",
+    "en": "I told you that yesterday."
+   },
+   {
+    "type": "ex",
+    "sr": "Дао [сам му га].",
+    "en": "I gave it to him."
+   },
+   {
+    "type": "ex",
+    "sr": "Он [ми га је] дао.",
+    "en": "He gave it to me."
+   },
+   {
+    "type": "ex",
+    "sr": "Јеси [ли ми га] донео?",
+    "en": "Have you brought it for me?"
+   },
+   {
+    "type": "ex",
+    "sr": "Да [ли си ми га] донео?",
+    "en": "Have you brought it for me?"
+   },
+   {
+    "type": "ex",
+    "sr": "Сутра [ћу ти га] дати.",
+    "en": "I'll give it to you tomorrow."
+   },
+   {
+    "type": "ex",
+    "sr": "Свиђа [ми се] овај град.",
+    "en": "I like this city."
+   },
+   {
+    "type": "ex",
+    "sr": "Бојим [га се].",
+    "en": "I'm afraid of him."
+   },
+   {
+    "type": "ex",
+    "sr": "Сећаш [ли се] тог дана?",
+    "en": "Do you remember that day?"
+   },
+   {
+    "type": "ex",
+    "sr": "Шта [бисте ми] препоручили?",
+    "en": "What would you recommend to me?"
+   },
+   {
+    "type": "ex",
+    "sr": "Мој стари пријатељ [ми је] то рекао.",
+    "en": "My old friend told me that."
+   },
+   {
+    "type": "ex",
+    "sr": "Мислим да [си га] већ видео.",
+    "en": "I think you've already seen him."
+   },
+   {
+    "type": "ex",
+    "sr": "Не знам где [сам их] оставио.",
+    "en": "I don't know where I left them."
+   },
+   {
+    "type": "ex",
+    "sr": "Књига коју [си ми] дао је одлична.",
+    "en": "The book you gave me is excellent."
+   },
+   {
+    "type": "p",
+    "text": "**What counts as the first place:** one stressed word ({Јуче сам...}), a whole phrase ({Мој стари пријатељ ми је...}), a question word ({Где си био?}), a conjunction or relative word starting a clause ({да}, {што}, {који}, {кад}, {ако}). The conjunctions {и}, {а}, {али} do **not** count: another word must follow them."
+   },
+   {
+    "type": "p",
+    "text": "**{не} and negative forms.** {не} merges with the verb into one stressed word, and the clitics come after the verb: {Не видим га.} The forms {нисам}, {нећу}, {немам} are stressed and can come first: {Нисам га видео.} {Нећу ти рећи.}"
+   },
+   {
+    "type": "p",
+    "text": "**Typical mistakes:**"
+   },
+   {
+    "type": "table",
+    "head": [
+     "Wrong",
+     "Right",
+     "Why"
+    ],
+    "rows": [
+     [
+      "{Сам радио.}",
+      "{Радио сам.} / {Ја сам радио.}",
+      "a clitic cannot come first"
+     ],
+     [
+      "{Ја сам видео га.}",
+      "{Ја сам га видео.}",
+      "all clitics in one chain; not after the verb as in English"
+     ],
+     [
+      "{Ја му сам дао.}",
+      "{Ја сам му дао.}",
+      "{сам} before the dative"
+     ],
+     [
+      "{Он је ми рекао.}",
+      "{Он ми је рекао.}",
+      "{је} always last"
+     ],
+     [
+      "{Дао је му га.}",
+      "{Дао му га је.}",
+      "{је} always last"
+     ],
+     [
+      "{Не га видим.}",
+      "{Не видим га.}",
+      "{не} + verb is one unit"
+     ],
+     [
+      "{Ли видиш?}",
+      "{Видиш ли?} / {Да ли видиш?}",
+      "{ли} is a clitic too"
+     ],
+     [
+      "{А сам ти рекао.}",
+      "{А ја сам ти рекао.}",
+      "{а}, {и}, {али} do not count"
+     ],
+     [
+      "{за те}",
+      "{за тебе}",
+      "after a preposition, the full form"
+     ]
+    ]
+   },
+   {
+    "type": "tip",
+    "text": "The chain of clitics does not break and does not move past a pause: a name or an aside at the start does not count as the first place. {Марко, видео сам те.} «Marko, I saw you.» - not *{Марко, сам те видео.}"
+   },
+   {
+    "type": "p",
+    "text": "**Good to know**"
+   },
+   {
+    "type": "list",
+    "items": [
+     "**Reflexive:** {купам се} «I have a bath», {облачим се} «I get dressed».",
+     "**Each other:** {виђамо се} «we see each other», {љубимо се} «we kiss», {свађају се} «they quarrel».",
+     "**Part of the verb** (it does not exist without {се}): {смејати се} «laugh», {бојати се} «be afraid», {надати се} «hope», {плашити се} «be afraid».",
+     "**Impersonal:** {Овде се пуши.} «Smoking is allowed here.», {Врата се отварају.} «The door opens.»",
+     "Sometimes {се} changes the meaning: {бојиш зид} «you paint the wall», {бојиш се} «you are afraid»; {вратити} «give back», {вратити се} «come back»."
+    ]
+   },
+   {
+    "type": "list",
+    "items": [
+     "**With {се}, where English has no «oneself»:** {сећати се} (remember), {шалити се} (joke), {захвалити се} (thank), {разболети се} (fall ill), {уморити се} (get tired), {удати се} (get married, of a woman), {сунчати се} (sunbathe).",
+     "**Either way:** {шетати (се)} (walk), {журити (се)} (hurry), {одмарати (се)} (rest), {бринути (се)} (worry)."
+    ]
+   },
+   {
+    "type": "tip",
+    "text": "**Impersonal {се}:** the verb is 3rd person singular, with no subject, like English «one» or «people»: {У Србији се много пуши.} «People smoke a lot in Serbia.» Common phrases: {зна се да} (it is known that), {верује се да} (it is believed that), {сматра се да} (it is considered that), {каже се да} (they say that). Past: {мислило се да} (it was thought that)."
+   },
+   {
+    "type": "tip",
+    "text": "**Feeling like it.** The verb in the 3rd person singular + a short dative + {се}: {Спава ми се.} «I feel sleepy.», {Једе ми се.} «I feel like eating.», {Не ради ми се.} «I don't feel like working.» If what you want is plural, the verb is plural: {Гледају ми се серије.} «I feel like watching series.» The past is neuter: {Спавало ми се}, {Није ми се спавало.} The order is always {ми се}, never *{се ми}."
+   },
+   {
+    "type": "tip",
+    "text": "**«To like».** The thing liked is the subject and the verb agrees with it; the person who likes it is a short dative, as in «it pleases me»: {Свиђа ми се град.} «I like the city.», {Свиђају ми се трешње.} «I like cherries.», {Свиђаш ми се.} «I like you.» A synonym is {допада ми се}. Negative: {Није ми се свидело.} «I didn't like it.»"
+   },
+   {
+    "type": "tip",
+    "text": "**Pain and how you feel.** The part that hurts is the subject, and the person is in the accusative ({ме}, {га}): {Боли ме глава.} «I have a headache.», {боле ме леђа} «my back hurts» (pl.). How a person feels is the dative: {Мука ми је.} «I feel sick.», {Хладно јој је.} «She is cold.», {Лоше ми је.} «I feel unwell.» To a doctor: {Имам главобољу.} «I have a headache.», {Имам температуру.} «I have a temperature.»"
+   },
+   {
+    "type": "tip",
+    "text": "**{се} in different tenses.** Past: {Ја сам се смејао.}, {Нисам се смејао.}, {Ја се нисам смејао.} Future: {Ја ћу се умивати.}, {Умиваћу се.}, {Нећу се умивати.} Question: {Умиваш ли се?}, {Да ли се умиваш?} With {да}: {Волим да се купам.} «I like bathing.» - {се} goes with the second verb."
+   }
+  ]
+ },
+ {
+  "id": "biti",
+  "group": "Verbs",
+  "title": "The verb biti (to be)",
+  "blocks": [
+   {
+    "type": "p",
+    "text": "{бити} «to be» has three sets of present forms: full (stressed), short (clitics) and negative."
+   },
+   {
+    "type": "table",
+    "head": [
+     "Person",
+     "Full",
+     "Short",
+     "Negative"
+    ],
+    "rows": [
+     [
+      "{ја}",
+      "{јесам}",
+      "{сам}",
+      "{нисам}"
+     ],
+     [
+      "{ти}",
+      "{јеси}",
+      "{си}",
+      "{ниси}"
+     ],
+     [
+      "{он, она, оно}",
+      "{јесте}",
+      "{је}",
+      "{није}"
+     ],
+     [
+      "{ми}",
+      "{јесмо}",
+      "{смо}",
+      "{нисмо}"
+     ],
+     [
+      "{ви}",
+      "{јесте}",
+      "{сте}",
+      "{нисте}"
+     ],
+     [
+      "{они, оне, она}",
+      "{јесу}",
+      "{су}",
+      "{нису}"
+     ]
+    ]
+   },
+   {
+    "type": "tip",
+    "text": "**Leave out the subject, not the verb.** {Студент сам.} is «I'm a student»: no «I», no «a». {Ја сам студент.} is also correct, with a slight stress on «I». {Она је лепа.} «She is pretty.» {Где сте?} «Where are you?»"
+   },
+   {
+    "type": "p",
+    "text": "**The short forms** are the normal choice. They are clitics, so they cannot come first: {Студент сам.} or {Ја сам студент.}, but not *{Сам студент}. **The full forms** are used in a short answer, in a question with {ли} and for emphasis."
+   },
+   {
+    "type": "ex",
+    "sr": "Јеси ли уморан? - [Јесам].",
+    "en": "Are you tired? - Yes, I am."
+   },
+   {
+    "type": "ex",
+    "sr": "Он [јесте] паметан, али је лењ.",
+    "en": "He IS clever, but he's lazy."
+   },
+   {
+    "type": "p",
+    "text": "**Questions.** Either {да ли} + the short form, or the full form + {ли}. *{си ли} is impossible: a clitic cannot come first. For the 3rd person singular there is {је ли}, in speech {јел}."
+   },
+   {
+    "type": "table",
+    "head": [
+     "Person",
+     "{да ли} + short",
+     "full + {ли}"
+    ],
+    "rows": [
+     [
+      "{ја}",
+      "{да ли сам}",
+      "{јесам ли}"
+     ],
+     [
+      "{ти}",
+      "{да ли си}",
+      "{јеси ли}"
+     ],
+     [
+      "{он, она, оно}",
+      "{да ли је}",
+      "{је ли}"
+     ],
+     [
+      "{ми}",
+      "{да ли смо}",
+      "{јесмо ли}"
+     ],
+     [
+      "{ви}",
+      "{да ли сте}",
+      "{јесте ли}"
+     ],
+     [
+      "{они}",
+      "{да ли су}",
+      "{јесу ли}"
+     ]
+    ]
+   },
+   {
+    "type": "p",
+    "text": "**The past** is the l-participle {био}, {била}, {било}, {били}, {биле}, {била} + the short present: {био сам}, {била си}, {били смо}. The participle agrees with the subject in gender, so a man says {био сам} and a woman {била сам}. **The future** is {бићу}, {бићеш}, {биће}, {бићемо}, {бићете}, {биће} or {ја ћу бити}. Negative: {нисам био}, {нећу бити}."
+   },
+   {
+    "type": "table",
+    "head": [
+     "Person",
+     "Past (m. / f.)",
+     "Future"
+    ],
+    "rows": [
+     [
+      "{ја}",
+      "{био сам} / {била сам}",
+      "{бићу}"
+     ],
+     [
+      "{ти}",
+      "{био си} / {била си}",
+      "{бићеш}"
+     ],
+     [
+      "{он} / {она}",
+      "{био је} / {била је}",
+      "{биће}"
+     ],
+     [
+      "{ми}",
+      "{били смо} / {биле смо}",
+      "{бићемо}"
+     ],
+     [
+      "{ви}",
+      "{били сте} / {биле сте}",
+      "{бићете}"
+     ],
+     [
+      "{они} / {оне}",
+      "{били су} / {биле су}",
+      "{биће}"
+     ]
+    ]
+   },
+   {
+    "type": "p",
+    "text": "**The forms {будем}.** {бити} also has a perfective present: {будем}, {будеш}, {буде}, {будемо}, {будете}, {буду}. It is used after {да}, {ако}, {кад} and in the future II: {Желим да будем лекар.} «I want to be a doctor.» {Ако буде времена, доћи ћу.} «If there's time, I'll come.»"
+   },
+   {
+    "type": "tip",
+    "text": "«There is, there are» is not {је} but {има}; «there isn't» is {нема} + genitive: {Има ли хлеба?} «Is there any bread?» - {Нема хлеба.} «There's no bread.» Past: {било је}, {није било}; future: {биће}, {неће бити}."
+   },
+   {
+    "type": "ex",
+    "sr": "Ово [није] мој телефон.",
+    "en": "This isn't my phone."
+   },
+   {
+    "type": "ex",
+    "sr": "[Јесте ли] били у Србији?",
+    "en": "Have you been to Serbia?"
+   },
+   {
+    "type": "ex",
+    "sr": "Прошле године [сам био] у Београду.",
+    "en": "Last year I was in Belgrade."
+   },
+   {
+    "type": "ex",
+    "sr": "[Бићу] код куће после шест.",
+    "en": "I'll be at home after six."
+   },
+   {
+    "type": "ex",
+    "sr": "Јуче [није било] струје.",
+    "en": "There was no electricity yesterday."
+   },
+   {
+    "type": "p",
+    "text": "**Good to know**"
+   },
+   {
+    "type": "tip",
+    "text": "**A short answer in the 3rd person singular** is {Јесте} or {Није}, not *{Је}: {Је ли он у Москви? - Јесте.} «Is he in Moscow? - Yes.» {Да ли је ресторан отворен? - Није.} «Is the restaurant open? - No.» With another verb, {јесам} does not work: {Читају ли новине? - Да.} or {Читају.} «Do they read the papers? - Yes, they do.»"
+   }
+  ]
+ },
+ {
+  "id": "present",
+  "group": "Verbs",
+  "title": "Present tense",
+  "blocks": [
+   {
+    "type": "p",
+    "text": "Every person has its own ending, so the subject pronoun is usually left out: {читам} is «I read», {читамо} «we read». There are three conjugation types, named after the vowel of the endings: **{-а-}**, **{-и-}**, **{-е-}**. The 1st person singular almost always ends in {-м}; the exceptions are {могу} and {хоћу}."
+   },
+   {
+    "type": "table",
+    "head": [
+     "Person",
+     "{читати}",
+     "{говорити}",
+     "{писати}"
+    ],
+    "rows": [
+     [
+      "{ја}",
+      "{чит|ам}",
+      "{говор|им}",
+      "{пиш|ем}"
+     ],
+     [
+      "{ти}",
+      "{чит|аш}",
+      "{говор|иш}",
+      "{пиш|еш}"
+     ],
+     [
+      "{он, она}",
+      "{чит|а}",
+      "{говор|и}",
+      "{пиш|е}"
+     ],
+     [
+      "{ми}",
+      "{чит|амо}",
+      "{говор|имо}",
+      "{пиш|емо}"
+     ],
+     [
+      "{ви}",
+      "{чит|ате}",
+      "{говор|ите}",
+      "{пиш|ете}"
+     ],
+     [
+      "{они}",
+      "{чит|ају}",
+      "{говор|е}",
+      "{пиш|у}"
+     ]
+    ]
+   },
+   {
+    "type": "tip",
+    "text": "The 3rd person plural of the {-и-} type ends in {-е}: {они говоре}, {раде}, {виде}, {воле}. Do not confuse it with the «you» form: {ви говорите}."
+   },
+   {
+    "type": "tip",
+    "text": "One present covers «I work», «I'm working» and, with a length of time, «I have been working»: {Радим овде две године.} «I've been working here for two years.» It is also used for plans, as in English: {Сутра путујем.} «I'm travelling tomorrow.»"
+   },
+   {
+    "type": "p",
+    "text": "**Finding the present from the infinitive.** The safest way is to learn the pair «infinitive - 1st person singular», but the main patterns are these:"
+   },
+   {
+    "type": "table",
+    "head": [
+     "Infinitive",
+     "Present",
+     "Examples"
+    ],
+    "rows": [
+     [
+      "{-ати}",
+      "{-ам}",
+      "{читати} - {читам}, {знати} - {знам}, {имати} - {имам}, {гледати} - {гледам}"
+     ],
+     [
+      "{-ати} with a change",
+      "{-ем}",
+      "{писати} - {пишем}, {казати} - {кажем}, {плакати} - {плачем}, {лагати} - {лажем}"
+     ],
+     [
+      "{-ити}",
+      "{-им}",
+      "{говорити} - {говорим}, {радити} - {радим}, {учити} - {учим}"
+     ],
+     [
+      "{-ети}",
+      "{-им}",
+      "{видети} - {видим}, {волети} - {волим}, {живети} - {живим}"
+     ],
+     [
+      "{-ети} ({умети} group)",
+      "{-ем}",
+      "{разумети} - {разумем}, {умети} - {умем}, {смети} - {смем}"
+     ],
+     [
+      "{-овати}, {-евати}",
+      "{-ујем}",
+      "{куповати} - {купујем}, {путовати} - {путујем}"
+     ],
+     [
+      "{-авати}",
+      "{-ајем}",
+      "{давати} - {дајем}, {продавати} - {продајем}"
+     ],
+     [
+      "{-нути}",
+      "{-нем}",
+      "{окренути} - {окренем}, {стигнути} - {стигнем}"
+     ],
+     [
+      "vowel + {-ти}",
+      "{-јем}",
+      "{пити} - {пијем}, {чути} - {чујем}, {крити} - {кријем}"
+     ],
+     [
+      "{-ћи}",
+      "{-дем}, {-ђем}, {-чем}",
+      "{ићи} - {идем}, {доћи} - {дођем}, {пећи} - {печем}"
+     ]
+    ]
+   },
+   {
+    "type": "p",
+    "text": "**Common irregular verbs:**"
+   },
+   {
+    "type": "table",
+    "head": [
+     "Person",
+     "{моћи}",
+     "{хтети}",
+     "{ићи}"
+    ],
+    "rows": [
+     [
+      "{ја}",
+      "{могу}",
+      "{хоћу}",
+      "{идем}"
+     ],
+     [
+      "{ти}",
+      "{можеш}",
+      "{хоћеш}",
+      "{идеш}"
+     ],
+     [
+      "{он, она}",
+      "{може}",
+      "{хоће}",
+      "{иде}"
+     ],
+     [
+      "{ми}",
+      "{можемо}",
+      "{хоћемо}",
+      "{идемо}"
+     ],
+     [
+      "{ви}",
+      "{можете}",
+      "{хоћете}",
+      "{идете}"
+     ],
+     [
+      "{они}",
+      "{могу}",
+      "{хоће}",
+      "{иду}"
+     ]
+    ]
+   },
+   {
+    "type": "table",
+    "head": [
+     "Person",
+     "{јести}",
+     "{видети}",
+     "{дати}"
+    ],
+    "rows": [
+     [
+      "{ја}",
+      "{једем}",
+      "{видим}",
+      "{дам}"
+     ],
+     [
+      "{ти}",
+      "{једеш}",
+      "{видиш}",
+      "{даш}"
+     ],
+     [
+      "{он, она}",
+      "{једе}",
+      "{види}",
+      "{да}"
+     ],
+     [
+      "{ми}",
+      "{једемо}",
+      "{видимо}",
+      "{дамо}"
+     ],
+     [
+      "{ви}",
+      "{једете}",
+      "{видите}",
+      "{дате}"
+     ],
+     [
+      "{они}",
+      "{једу}",
+      "{виде}",
+      "{дају}"
+     ]
+    ]
+   },
+   {
+    "type": "list",
+    "items": [
+     "{хтети} «want»: negative {нећу}, {нећеш}, {неће}; the short forms {ћу}, {ћеш}, {ће} make the future tense.",
+     "{дати} «give» is perfective: {дам} on its own does not mean «I give», only after {да}, {ако} and the like. «I give, I'm giving» is {дајем}.",
+     "{рећи} «say» is hardly used in the present; {кажем}, {кажеш}, {каже} from {казати} are used instead.",
+     "{спавати} - {спавам}, {стајати} - {стојим}, {бојати се} - {бојим се}, {сести} - {седнем}."
+    ]
+   },
+   {
+    "type": "tip",
+    "text": "The present of a perfective verb is **not used on its own** for what is happening now. It comes after {да}, {ако}, {кад} and similar words: {Хоћу да купим хлеб.} «I want to buy bread.» «I'll buy» is the future {купићу}. See «Verb aspect»."
+   },
+   {
+    "type": "ex",
+    "sr": "[Говорите] ли енглески?",
+    "en": "Do you speak English?"
+   },
+   {
+    "type": "ex",
+    "sr": "Шта [радиш] вечерас?",
+    "en": "What are you doing tonight?"
+   },
+   {
+    "type": "ex",
+    "sr": "Деца [пишу] домаћи задатак.",
+    "en": "The children are doing their homework."
+   },
+   {
+    "type": "ex",
+    "sr": "Не [разумем], [можете] ли да поновите?",
+    "en": "I don't understand, could you repeat that?"
+   },
+   {
+    "type": "ex",
+    "sr": "Куда [идеш]? - [Идем] у продавницу.",
+    "en": "Where are you going? - I'm going to the shop."
+   },
+   {
+    "type": "p",
+    "text": "**Good to know**"
+   },
+   {
+    "type": "tip",
+    "text": "The conjugation type is shown by the «he» form, not by the infinitive: {чита} - {читају}, {држи} - {држе}, {пише} - {пишу}. An infinitive in {-ати} can belong to any of the three types: {читати}, {ћутати} ({ћутим}, {ћуте}), {писати}. A handy pair to learn is 1st singular - 3rd plural: {-ам} - {-ају}, {-им} - {-е}, {-ем} - {-у}."
+   },
+   {
+    "type": "tip",
+    "text": "Verbs that sound alike can conjugate differently: {чути} - {чујем}, {чују}; {ћутати} - {ћутим}, {ћуте}; {чувати} - {чувам}, {чувају}. Likewise {ручати} - {ручам}, {ручају}, but {доручковати} - {доручкујем}, {доручкују}."
+   },
+   {
+    "type": "tip",
+    "text": "Verbs in {-ивати} mostly give {-ујем}: {очекивати} - {очекујем}, {исплаћивати} - {исплаћујем}, {изнајмљивати} - {изнајмљујем}. But some have {-ам}: {позивати} - {позивам}, {уживати} - {уживам}. Learn the present of these verbs with the infinitive."
+   },
+   {
+    "type": "list",
+    "items": [
+     "{к} → {ч}: {скакати} - {скачем}, {викати} - {вичем}, {плакати} - {плачем};",
+     "{г} → {ж}: {лагати} - {лажем}, {помагати} - {помажем};",
+     "a root vowel changes: {брати} - {берем}, {прати} - {перем}, {звати} - {зовем}, {плести} - {плетем}."
+    ]
+   },
+   {
+    "type": "tip",
+    "text": "Some verbs in {-ети} conjugate like {-ити}: {седети} - {седим}, {седе}; {летети} - {летим}; {штедети} - {штедим}, {штеде}. The infinitive does not tell you: learn the {они} form."
+   },
+   {
+    "type": "tip",
+    "text": "The present gerund («-ing» as in «while doing») is made from the {они} form of imperfective verbs + {-ћи}: {раде} → {радећи}, {читају} → {читајући}, {говоре} → {говорећи}. So {продавати} - {продају} - {продајући}. Perfective verbs do not have it. {Не} is written separately: {не мислећи} «without thinking»."
+   }
+  ]
+ },
+ {
+  "id": "perfect",
+  "group": "Verbs",
+  "title": "Past tense (perfect)",
+  "blocks": [
+   {
+    "type": "p",
+    "text": "The main past tense is the **perfect**: the short form of {бити} + the **l-participle**, named after its old ending {-л}. It is used for everything English says with «I did», «I was doing», «I have done» and «I had done». The participle agrees with the subject in gender and number, the auxiliary in person."
+   },
+   {
+    "type": "p",
+    "text": "The l-participle is the infinitive stem without {-ти} + {-о} (m.), {-ла}, {-ло}, {-ли}, {-ле}, {-ла}. The masculine {-о} was once {-л}: {радил} → {радио}."
+   },
+   {
+    "type": "table",
+    "head": [
+     "Infinitive",
+     "Sg. (m. / f. / n.)",
+     "Pl. (m. / f. / n.)"
+    ],
+    "rows": [
+     [
+      "{радити}",
+      "{рад|ио}, {рад|ила}, {рад|ило}",
+      "{рад|или}, {рад|иле}, {рад|ила}"
+     ],
+     [
+      "{читати}",
+      "{чит|ао}, {чит|ала}, {чит|ало}",
+      "{чит|али}, {чит|але}, {чит|ала}"
+     ],
+     [
+      "{видети}",
+      "{вид|ео}, {вид|ела}, {вид|ело}",
+      "{вид|ели}, {вид|еле}, {вид|ела}"
+     ],
+     [
+      "{бити}",
+      "{био}, {била}, {било}",
+      "{били}, {биле}, {била}"
+     ],
+     [
+      "{ићи}",
+      "{ишао}, {ишла}, {ишло}",
+      "{ишли}, {ишле}, {ишла}"
+     ],
+     [
+      "{доћи}",
+      "{дошао}, {дошла}, {дошло}",
+      "{дошли}, {дошле}, {дошла}"
+     ],
+     [
+      "{моћи}",
+      "{могао}, {могла}, {могло}",
+      "{могли}, {могле}, {могла}"
+     ],
+     [
+      "{рећи}",
+      "{рекао}, {рекла}, {рекло}",
+      "{рекли}, {рекле}, {рекла}"
+     ],
+     [
+      "{јести}",
+      "{јео}, {јела}, {јело}",
+      "{јели}, {јеле}, {јела}"
+     ],
+     [
+      "{хтети}",
+      "{хтео}, {хтела}, {хтело}",
+      "{хтели}, {хтеле}, {хтела}"
+     ],
+     [
+      "{узети}",
+      "{узео}, {узела}, {узело}",
+      "{узели}, {узеле}, {узела}"
+     ],
+     [
+      "{почети}",
+      "{почео}, {почела}, {почело}",
+      "{почели}, {почеле}, {почела}"
+     ]
+    ]
+   },
+   {
+    "type": "table",
+    "head": [
+     "Person",
+     "m.",
+     "f."
+    ],
+    "rows": [
+     [
+      "{ја}",
+      "{радио сам}",
+      "{радила сам}"
+     ],
+     [
+      "{ти}",
+      "{радио си}",
+      "{радила си}"
+     ],
+     [
+      "{он} / {она}",
+      "{радио је}",
+      "{радила је}"
+     ],
+     [
+      "{ми}",
+      "{радили смо}",
+      "{радиле смо}"
+     ],
+     [
+      "{ви}",
+      "{радили сте}",
+      "{радиле сте}"
+     ],
+     [
+      "{они} / {оне}",
+      "{радили су}",
+      "{радиле су}"
+     ]
+    ]
+   },
+   {
+    "type": "tip",
+    "text": "**The speaker's gender shows.** A man says {радио сам}, a woman {радила сам} «I worked». Talking about yourself, choose the ending by your own gender; talking to someone with {ти}, by theirs: {Јеси ли била у Београду?} «Have you been to Belgrade?» (to a woman)."
+   },
+   {
+    "type": "p",
+    "text": "Neuter: {оно је радило}, {она су радила}. A mixed group of men and women is masculine: {Марко и Ана су дошли.} With the polite {Ви} the participle is plural: {Јесте ли били у Србији?}"
+   },
+   {
+    "type": "p",
+    "text": "**Word order.** The auxiliary is a clitic and stands second:"
+   },
+   {
+    "type": "list",
+    "items": [
+     "with a subject: {Ја сам радио.}, {Марко је дошао.}",
+     "without a subject the participle comes first: {Радио сам.}, {Дошао је.}",
+     "with another first word: {Јуче сам радио.}, {Где си био?}",
+     "never: *{Сам радио.}"
+    ]
+   },
+   {
+    "type": "p",
+    "text": "**Negative** - {нисам}, {ниси}, {није}, {нисмо}, {нисте}, {нису} + the participle. These forms are stressed and can begin a sentence: {Нисам знао.} «I didn't know.» **Question:** {Да ли си радио?} / {Јеси ли радио?} / {Је ли дошао?}"
+   },
+   {
+    "type": "tip",
+    "text": "The tense does not tell «did» from «was doing» or «has done»; the verb's aspect does. {читао сам књигу} «I was reading the book, I read some of it» (a process), {прочитао сам књигу} «I read the book, I've read it» (finished). See «Verb aspect»."
+   },
+   {
+    "type": "tip",
+    "text": "**The aorist and imperfect** are two more past tenses. The aorist ({дођох}, {рекох}, {рече}) and the imperfect ({бејах}, {иђаше}) live mostly in literature and folk songs. It helps to recognise them; you need not use them. In speech the aorist survives in a few phrases: {Рекох ти!} «I told you so!» {Оде воз.} «There goes the train.»"
+   },
+   {
+    "type": "ex",
+    "sr": "Јуче [сам гледао] један добар филм.",
+    "en": "Yesterday I watched a good film."
+   },
+   {
+    "type": "ex",
+    "sr": "Она [је дошла] касно.",
+    "en": "She came late."
+   },
+   {
+    "type": "ex",
+    "sr": "[Нисмо знали] да си болестан.",
+    "en": "We didn't know you were ill."
+   },
+   {
+    "type": "ex",
+    "sr": "Где [си био] целу ноћ?",
+    "en": "Where were you all night?"
+   },
+   {
+    "type": "ex",
+    "sr": "[Купили смо] стан у центру.",
+    "en": "We bought a flat in the centre."
+   },
+   {
+    "type": "p",
+    "text": "**Good to know**"
+   },
+   {
+    "type": "p",
+    "text": "**Irregular l-participles.** The masculine ends in {-о}, and the consonant before it changes:"
+   },
+   {
+    "type": "list",
+    "items": [
+     "{-ћи}: {стићи} - {стигао}, {вући} - {вукао}, {помоћи} - {помогао}, {дићи} - {дигао}, {наћи} - {нашао}, {поћи} - {пошао}, {ући} - {ушао};",
+     "{-сти} loses {-сти}: {довести} - {довео}, {срести} - {срео}."
+    ]
+   },
+   {
+    "type": "tip",
+    "text": "In verbs in {-ћи} the {ћ} alternates with {к}, {г} or {ш}, and you cannot guess which: look the form up in the dictionary or on the card."
+   },
+   {
+    "type": "tip",
+    "text": "The participle comes from the infinitive stem, not the present: {писати} - {писао} (although {пишем}), not *{пишао}. The auxiliary cannot be left out: {Ја сам радио.}, not *{Ја радио.}"
+   },
+   {
+    "type": "tip",
+    "text": "With reflexive verbs {се} comes after the auxiliary, and in the 3rd person singular {је} drops: {Ја сам се смејао.}, but {Он се смејао.}, {Деца су се смејала.} Negative: {Нисам се смејао.}, {Није се смејао.} With a dative the order is «dative + {се}»: {Свиђала ми се твоја хаљина.} «I liked your dress.»"
+   },
+   {
+    "type": "p",
+    "text": "**The aorist** (for reading). The infinitive stem takes {-х}, no ending (you, he), {-смо}, {-сте}, {-ше}; verbs in {-ћи} and {-сти} add {-ох}, {-е}, {-осмо}, {-осте}, {-оше} to the stem of the {они} form."
+   },
+   {
+    "type": "table",
+    "head": [
+     "Person",
+     "{написати}",
+     "{доћи}"
+    ],
+    "rows": [
+     [
+      "{ја}",
+      "{написах}",
+      "{дођох}"
+     ],
+     [
+      "{ти}",
+      "{написа}",
+      "{дође}"
+     ],
+     [
+      "{он}",
+      "{написа}",
+      "{дође}"
+     ],
+     [
+      "{ми}",
+      "{написасмо}",
+      "{дођосмо}"
+     ],
+     [
+      "{ви}",
+      "{написасте}",
+      "{дођосте}"
+     ],
+     [
+      "{они}",
+      "{написаше}",
+      "{дођоше}"
+     ]
+    ]
+   },
+   {
+    "type": "tip",
+    "text": "The pluperfect, «had done»: {био сам прочитао}. It is rare, and speech uses the ordinary perfect instead; when you meet it, read it as «I had already read it by then»."
+   },
+   {
+    "type": "tip",
+    "text": "Headlines and lists often leave out the auxiliary: {Убио прво жену, па себе.} «Killed his wife first, then himself.», {Бацили бомбе на амбасаду.} «Bombs thrown at the embassy.» The meaning is clear without {је}, {су}, but in normal speech and writing keep them."
+   },
+   {
+    "type": "tip",
+    "text": "**No backshift.** English moves reported speech into the past («they said they lived»); Serbian keeps the tense of the real situation. {Рекли су да живе у Београду.} «They said they lived in Belgrade» (and still do); {Рекли су да су живели у Београду.} «They said they had lived in Belgrade» (before). With the polite {Ви}, a noun or adjective after {бити} agrees with the real person: {Ви сте лепа жена}, {Ви сте леп мушкарац}, but the participle is plural: {Били сте у Србији}."
+   }
+  ]
+ },
+ {
+  "id": "future",
+  "group": "Verbs",
+  "title": "Future tense",
+  "blocks": [
+   {
+    "type": "p",
+    "text": "**Future I** = the short form of {хтети} «want» ({ћу, ћеш, ће, ћемо, ћете, ће}) + the infinitive, much as English «will» once meant «want». Verbs of both aspects form it: {читаћу} «I'll be reading, I'll read (for a while)», {прочитаћу} «I'll read (it through)»."
+   },
+   {
+    "type": "table",
+    "head": [
+     "Person",
+     "With a pronoun",
+     "Without a pronoun",
+     "Negative"
+    ],
+    "rows": [
+     [
+      "{ја}",
+      "{ја ћу радити}",
+      "{радић|у}",
+      "{нећу радити}"
+     ],
+     [
+      "{ти}",
+      "{ти ћеш радити}",
+      "{радић|еш}",
+      "{нећеш радити}"
+     ],
+     [
+      "{он, она}",
+      "{он ће радити}",
+      "{радић|е}",
+      "{неће радити}"
+     ],
+     [
+      "{ми}",
+      "{ми ћемо радити}",
+      "{радић|емо}",
+      "{нећемо радити}"
+     ],
+     [
+      "{ви}",
+      "{ви ћете радити}",
+      "{радић|ете}",
+      "{нећете радити}"
+     ],
+     [
+      "{они}",
+      "{они ће радити}",
+      "{радић|е}",
+      "{неће радити}"
+     ]
+    ]
+   },
+   {
+    "type": "p",
+    "text": "**Spelling.** {ћу} is a clitic. If no other word stands before it, the infinitive moves to the front. An infinitive in {-ти} loses the {-ти} and is written together with {ћу}. An infinitive in {-ћи} stays whole and is written separately."
+   },
+   {
+    "type": "table",
+    "head": [
+     "Infinitive",
+     "Future",
+     "English"
+    ],
+    "rows": [
+     [
+      "{радити}",
+      "{радићу}",
+      "I'll work"
+     ],
+     [
+      "{читати}",
+      "{читаћу}",
+      "I'll read"
+     ],
+     [
+      "{видети}",
+      "{видећу}",
+      "I'll see"
+     ],
+     [
+      "{писати}",
+      "{писаћу}",
+      "I'll write"
+     ],
+     [
+      "{купити}",
+      "{купићу}",
+      "I'll buy"
+     ],
+     [
+      "{ићи}",
+      "{ићи ћу}",
+      "I'll go"
+     ],
+     [
+      "{доћи}",
+      "{доћи ћу}",
+      "I'll come"
+     ],
+     [
+      "{рећи}",
+      "{рећи ћу}",
+      "I'll say"
+     ],
+     [
+      "{моћи}",
+      "{моћи ћу}",
+      "I'll be able to"
+     ]
+    ]
+   },
+   {
+    "type": "p",
+    "text": "**{ја ћу да радим}.** In Serbia the form {ћу} + {да} + present is very common: {Ја ћу да радим.}, {Он ће да дође.} It is correct but colloquial; writing prefers the infinitive. It still cannot begin with the clitic: not *{Ћу да радим}, but {Радићу.} or {Ја ћу да радим.}"
+   },
+   {
+    "type": "p",
+    "text": "**Negative** - the one-word forms {нећу}, {нећеш}, {неће}, {нећемо}, {нећете}, {неће}. **Question** - {Хоћеш ли доћи?} or {Да ли ћеш доћи?}, but never *{Ћеш ли}."
+   },
+   {
+    "type": "tip",
+    "text": "{хоћу} is «I want», {ћу} marks the future. But in a short answer the full form also means the future: {Хоћеш ли доћи? - Хоћу.} «Will you come? - I will.» And the other way round, {нећу да} often means «I don't want to»: {Нећу да идем!} «I won't go! I don't want to go!»"
+   },
+   {
+    "type": "p",
+    "text": "**Future II** = {будем, будеш, буде, будемо, будете, буду} + the l-participle. It is used **only in clauses** after {ако}, {кад(а)}, {чим}, {док} about the future."
+   },
+   {
+    "type": "table",
+    "head": [
+     "Person",
+     "m.",
+     "f."
+    ],
+    "rows": [
+     [
+      "{ја}",
+      "{будем радио}",
+      "{будем радила}"
+     ],
+     [
+      "{ти}",
+      "{будеш радио}",
+      "{будеш радила}"
+     ],
+     [
+      "{он} / {она}",
+      "{буде радио}",
+      "{буде радила}"
+     ],
+     [
+      "{ми}",
+      "{будемо радили}",
+      "{будемо радиле}"
+     ],
+     [
+      "{ви}",
+      "{будете радили}",
+      "{будете радиле}"
+     ],
+     [
+      "{они} / {оне}",
+      "{буду радили}",
+      "{буду радиле}"
+     ]
+    ]
+   },
+   {
+    "type": "tip",
+    "text": "As in English «if I have time» (not «if I will have»), the future I is not used after {ако} and {кад}: *{Ако ћу имати времена} → {Ако будем имао времена}. In speech the perfective present is more common than the future II: {Кад стигнеш, јави ми се.}"
+   },
+   {
+    "type": "ex",
+    "sr": "Сутра [ћемо ићи] на море.",
+    "en": "Tomorrow we're going to the seaside."
+   },
+   {
+    "type": "ex",
+    "sr": "[Видећемо].",
+    "en": "We'll see."
+   },
+   {
+    "type": "ex",
+    "sr": "[Позваћу] те увече.",
+    "en": "I'll call you this evening."
+   },
+   {
+    "type": "ex",
+    "sr": "То никад [нећу заборавити].",
+    "en": "I'll never forget that."
+   },
+   {
+    "type": "ex",
+    "sr": "Ако [будем имао] времена, [доћи ћу].",
+    "en": "If I have time, I'll come."
+   },
+   {
+    "type": "ex",
+    "sr": "Кад [будеш стигао], јави ми се.",
+    "en": "When you get there, let me know."
+   },
+   {
+    "type": "p",
+    "text": "**Good to know**"
+   },
+   {
+    "type": "tip",
+    "text": "The future of {бити}: {бићу, бићеш, биће, бићемо, бићете, биће} - the same as {ћу бити} and {ћу да будем}. All three are equally correct: {Бићу добар.}, {Ја ћу бити добар.}, {Ја ћу да будем добар.} «I'll be good.» But {Ће бити} cannot begin a sentence."
+   },
+   {
+    "type": "tip",
+    "text": "In verbs in {-сти} the consonants change when they merge with {ћу}: {јести} - {јешћу}, {пасти} - {пашћу}. Equally correct: {ја ћу јести}, {ја ћу да једем}."
+   },
+   {
+    "type": "tip",
+    "text": "Questions with {хтети}: {Хоћеш ли радити?} «Will you work?» (the future, {хоћеш} + infinitive), but {Хоћеш ли да радиш?} «Do you want to work?» ({хоћеш} + {да} + present). The answers are the same: {Хоћу.} / {Нећу.}"
+   },
+   {
+    "type": "tip",
+    "text": "The future II depends on aspect: perfective is an action finished by then: {Кад будем прочитао књигу, вратићу ти је.} «When I've read the book, I'll give it back to you.»; imperfective is a process or state: {Док будем чекао...} «While I'm waiting...», {Ако буде падала киша...} «If it's raining...»"
+   },
+   {
+    "type": "tip",
+    "text": "For an arranged plan, the near future is often the imperfective present, as in English «I'm coming on Saturday»: {Долазим у суботу.}, {Сутра радим.} The perfective present does not work this way: not *{Ја дођем у суботу}, but {Доћи ћу у суботу.}"
+   },
+   {
+    "type": "tip",
+    "text": "{ћу} is not used in clauses of time and condition: {Назваћу те чим сазнам.} «I'll call you as soon as I find out.» In an indirect question it is fine: {Не знам кад ћу стићи.} «I don't know when I'll get there.» For goodbyes the present is enough: {Видимо се!} «See you!», {Чујемо се!} «Talk soon!»; more formal {Видећемо се.}"
+   }
+  ]
+ },
+ {
+  "id": "aspect",
+  "group": "Verbs",
+  "title": "Verb aspect",
+  "blocks": [
+   {
+    "type": "p",
+    "text": "Almost every Serbian verb comes as a **pair**: one imperfective ({несвршени}), one perfective ({свршени}). English has no such pairs, and this is often the hardest part of Serbian for an English speaker. Every time you use a verb, you choose one of the two."
+   },
+   {
+    "type": "list",
+    "items": [
+     "**Imperfective** looks at the action from inside: a process, a repeated action, a habit, a state. «I was reading», «I read every day», «I'm reading».",
+     "**Perfective** looks at the action as one whole with an end or a result: «I read it (to the end)», «I've written it», «I'll buy it»."
+    ]
+   },
+   {
+    "type": "tip",
+    "text": "English tenses are only a rough guide. «Was doing», «used to do» and «am doing» are imperfective. But «did» and «have done» can be either: «Did you read the book?» is {Јеси ли читао књигу?} (did you do any reading of it) or {Јеси ли прочитао књигу?} (did you finish it). Ask yourself: is the end or result the point?"
+   },
+   {
+    "type": "ex",
+    "sr": "[Пио сам] кафу кад си ме позвао.",
+    "en": "I was having coffee when you called me."
+   },
+   {
+    "type": "ex",
+    "sr": "[Попио сам] кафу и отишао.",
+    "en": "I drank my coffee and left."
+   },
+   {
+    "type": "p",
+    "text": "**How pairs are made:**"
+   },
+   {
+    "type": "list",
+    "items": [
+     "a prefix on the imperfective: {писати} → {написати}, {читати} → {прочитати}, {радити} → {урадити}, {пити} → {попити}, {кувати} → {скувати};",
+     "the imperfective gets a suffix {-ива-}, {-ава-}, {-ова-}, {-а-}: {показати} → {показивати}, {продати} → {продавати}, {купити} → {куповати}, {отворити} → {отварати};",
+     "a change in the stem: {платити} → {плаћати}, {заборавити} → {заборављати}, {објаснити} → {објашњавати};",
+     "different roots: {говорити} / {рећи}, {узимати} / {узети}, {долазити} / {доћи}."
+    ]
+   },
+   {
+    "type": "table",
+    "head": [
+     "Impf.",
+     "Pf.",
+     "English"
+    ],
+    "rows": [
+     [
+      "{писати}",
+      "{написати}",
+      "write"
+     ],
+     [
+      "{читати}",
+      "{прочитати}",
+      "read"
+     ],
+     [
+      "{радити}",
+      "{урадити}",
+      "do"
+     ],
+     [
+      "{учити}",
+      "{научити}",
+      "study / learn"
+     ],
+     [
+      "{јести}",
+      "{појести}",
+      "eat / eat up"
+     ],
+     [
+      "{пити}",
+      "{попити}",
+      "drink / drink up"
+     ],
+     [
+      "{звати}",
+      "{позвати}",
+      "call, ring"
+     ],
+     [
+      "{куповати}",
+      "{купити}",
+      "buy"
+     ],
+     [
+      "{давати}",
+      "{дати}",
+      "give"
+     ],
+     [
+      "{отварати}",
+      "{отворити}",
+      "open"
+     ],
+     [
+      "{затварати}",
+      "{затворити}",
+      "close"
+     ],
+     [
+      "{плаћати}",
+      "{платити}",
+      "pay"
+     ],
+     [
+      "{одговарати}",
+      "{одговорити}",
+      "answer"
+     ],
+     [
+      "{заборављати}",
+      "{заборавити}",
+      "forget"
+     ],
+     [
+      "{решавати}",
+      "{решити}",
+      "solve, decide"
+     ],
+     [
+      "{почињати}",
+      "{почети}",
+      "begin"
+     ],
+     [
+      "{говорити}",
+      "{рећи}",
+      "speak / say"
+     ],
+     [
+      "{узимати}",
+      "{узети}",
+      "take"
+     ],
+     [
+      "{долазити}",
+      "{доћи}",
+      "come"
+     ],
+     [
+      "{одлазити}",
+      "{отићи}",
+      "leave, go away"
+     ]
+    ]
+   },
+   {
+    "type": "tip",
+    "text": "{платити}, {купити}, {решити}, {одговорити} are perfective already, without a prefix. So «I'll pay (the bill)» is {платићу}, and «I'll be paying (every month)» is {плаћаћу}."
+   },
+   {
+    "type": "p",
+    "text": "**Which aspect when:**"
+   },
+   {
+    "type": "list",
+    "items": [
+     "a repeated action, a habit - imperfective: {Сваки дан пијем кафу.} «I drink coffee every day.»;",
+     "a process in the past - imperfective: {Читао сам целу ноћ.} «I was reading all night.»; a result - perfective: {Прочитао сам књигу.} «I've read the book.»;",
+     "after {да}, {ако}, {кад}, {чим}, {пре него што} - usually the perfective present: {Хоћу да купим хлеб.}, {Кад дођеш, зовни ме.};",
+     "asking someone to do something once - the perfective imperative: {Затвори врата!} «Close the door!»; telling them not to - usually the imperfective: {Не отварај прозор!} «Don't open the window!»"
+    ]
+   },
+   {
+    "type": "tip",
+    "text": "The present of a perfective verb is **not a tense of its own**: it does not mean «now» and does not mean «will». «I'll call» is {Позваћу.} or {Зваћу.}; {позовем} is used only after {да}, {ако}, {кад} and similar words."
+   },
+   {
+    "type": "p",
+    "text": "**Two-aspect verbs** have one form for both aspects: many loanwords in {-овати}, {-ирати} ({организовати}, {реаговати}, {телефонирати}), and also {ручати}, {вечерати}, {казати}."
+   },
+   {
+    "type": "ex",
+    "sr": "Сваке недеље [пишем] мами писмо.",
+    "en": "Every week I write Mum a letter."
+   },
+   {
+    "type": "ex",
+    "sr": "Јуче сам [написао] три писма.",
+    "en": "Yesterday I wrote three letters."
+   },
+   {
+    "type": "ex",
+    "sr": "Морам да [урадим] домаћи.",
+    "en": "I have to do my homework."
+   },
+   {
+    "type": "ex",
+    "sr": "Шта [радиш]? - [Учим] српски.",
+    "en": "What are you doing? - I'm studying Serbian."
+   },
+   {
+    "type": "ex",
+    "sr": "Чим [стигнем], [јавићу] ти се.",
+    "en": "As soon as I get there, I'll let you know."
+   },
+   {
+    "type": "p",
+    "text": "**Good to know**"
+   },
+   {
+    "type": "tip",
+    "text": "Two-aspect verbs use one verb for both aspects, and the context shows which: {видети}, {чути}, {разумети}, {честитати}, {пробати}, {доручковати}, {телефонирати}, {организовати}, {резервисати}, {анализирати}. A single action is perfective ({Чим доручкујем, идем.} «As soon as I've had breakfast, I'm off.»), an ongoing one imperfective ({Управо доручкујем.} «I'm having breakfast right now.»)."
+   },
+   {
+    "type": "tip",
+    "text": "Some verbs are imperfective only: {имати}, {знати}, {волети}, {спавати}, {трчати}, {бојати се}, {постојати}, {ићи}. The start and end are said with {почети} and {престати} + {да}. The pairs {знати} - {сазнати}, {волети} - {заволети} change the meaning («find out», «come to love»), not only the aspect."
+   },
+   {
+    "type": "tip",
+    "text": "Aspect pairs often differ in meaning too: {знати} - {сазнати} (know - find out), {сећати се} - {сетити се} (remember - recall), {чувати} - {сачувати} (keep - save). The imperfective is a process or state, the perfective a result or a moment."
+   },
+   {
+    "type": "p",
+    "text": "**Prefixed verbs of motion** make pairs from different roots; this is a closed group, no new verbs are made this way:"
+   },
+   {
+    "type": "table",
+    "head": [
+     "Pf.",
+     "Impf.",
+     "English"
+    ],
+    "rows": [
+     [
+      "{ући}",
+      "{улазити}",
+      "go in, enter"
+     ],
+     [
+      "{изаћи}",
+      "{излазити}",
+      "go out"
+     ],
+     [
+      "{поћи}",
+      "{полазити}",
+      "set off"
+     ],
+     [
+      "{прићи}",
+      "{прилазити}",
+      "come up to, approach"
+     ],
+     [
+      "{сићи}",
+      "{силазити}",
+      "go down"
+     ],
+     [
+      "{прећи}",
+      "{прелазити}",
+      "cross"
+     ],
+     [
+      "{проћи}",
+      "{пролазити}",
+      "pass, go past"
+     ],
+     [
+      "{обићи}",
+      "{обилазити}",
+      "go round, visit"
+     ]
+    ]
+   },
+   {
+    "type": "tip",
+    "text": "Some prefixed pairs tell leading someone on foot from carrying by vehicle: {довести} - {довезти} (bring, leading on foot - bring by vehicle), {одвести} - {одвезти}, {увести} - {увезти}; imperfective {доводити} - {довозити}, {одводити} - {одвозити}, {уводити} - {увозити}."
+   },
+   {
+    "type": "table",
+    "head": [
+     "Pf.",
+     "Impf.",
+     "English"
+    ],
+    "rows": [
+     [
+      "{јавити}",
+      "{јављати}",
+      "let know"
+     ],
+     [
+      "{поздравити}",
+      "{поздрављати}",
+      "greet"
+     ],
+     [
+      "{најавити}",
+      "{најављивати}",
+      "announce"
+     ],
+     [
+      "{ставити}",
+      "{стављати}",
+      "put"
+     ],
+     [
+      "{скинути}",
+      "{скидати}",
+      "take off"
+     ],
+     [
+      "{обући}",
+      "{облачити}",
+      "put on, dress"
+     ],
+     [
+      "{обути}",
+      "{обувати}",
+      "put on (shoes)"
+     ],
+     [
+      "{помоћи}",
+      "{помагати}",
+      "help"
+     ],
+     [
+      "{спремити}",
+      "{спремати}",
+      "prepare"
+     ],
+     [
+      "{обећати}",
+      "{обећавати}",
+      "promise"
+     ],
+     [
+      "{наредити}",
+      "{наређивати}",
+      "order"
+     ],
+     [
+      "{убити}",
+      "{убијати}",
+      "kill"
+     ]
+    ]
+   },
+   {
+    "type": "ex",
+    "sr": "[Продавао је] кућу, али је [није продао].",
+    "en": "He was trying to sell the house, but he never sold it."
+   }
+  ]
+ },
+ {
+  "id": "da-present",
+  "group": "Verbs",
+  "title": "Da + present",
+  "blocks": [
+   {
+    "type": "p",
+    "text": "Where English has an infinitive («I want to go»), Serbian, especially in Serbia, usually has **{да} + present** in the same person as the subject: literally «I want that I go». The infinitive is also correct but sounds more bookish (in Croatia it is the other way round, the infinitive is the norm)."
+   },
+   {
+    "type": "table",
+    "head": [
+     "Infinitive",
+     "{да} + present",
+     "English"
+    ],
+    "rows": [
+     [
+      "{Хоћу ићи.}",
+      "{Хоћу да идем.}",
+      "I want to go."
+     ],
+     [
+      "{Могу доћи.}",
+      "{Могу да дођем.}",
+      "I can come."
+     ],
+     [
+      "{Морам радити.}",
+      "{Морам да радим.}",
+      "I have to work."
+     ],
+     [
+      "{Волим читати.}",
+      "{Волим да читам.}",
+      "I like reading."
+     ],
+     [
+      "{Знам пливати.}",
+      "{Знам да пливам.}",
+      "I can swim."
+     ],
+     [
+      "{Почео је учити.}",
+      "{Почео је да учи.}",
+      "He started studying."
+     ]
+    ]
+   },
+   {
+    "type": "p",
+    "text": "The verb after {да} takes the person of the subject: {Хоћемо да идемо.} «We want to go.», {Мора да ради.} «He has to work.», {Почели су да уче.} «They started studying.» If the result matters, use the perfective: {Желим да купим стан.} «I want to buy a flat.»"
+   },
+   {
+    "type": "p",
+    "text": "**Different subjects.** When someone else is to do the action, only {да} is possible. English uses «want someone to do»; Serbian says «want that you do»."
+   },
+   {
+    "type": "ex",
+    "sr": "Хоћу [да дођеш].",
+    "en": "I want you to come."
+   },
+   {
+    "type": "ex",
+    "sr": "Молим те [да ме сачекаш].",
+    "en": "Please wait for me."
+   },
+   {
+    "type": "p",
+    "text": "**Verbs** followed by {да} + present:"
+   },
+   {
+    "type": "list",
+    "items": [
+     "wishes and feelings: {хтети}, {желети}, {волети}, {планирати}, {намеравати}, {бојати се};",
+     "ability and need: {моћи}, {морати}, {смети}, {треба}, {знати} and {умети} (know how to);",
+     "beginning and end: {почети}, {престати}, {наставити};",
+     "trying and managing: {покушати}, {успети}, {одлучити}, {заборавити};",
+     "asking and helping: {молити}, {замолити}, {помоћи}."
+    ]
+   },
+   {
+    "type": "tip",
+    "text": "Clitics come right after {да}: {Хоћу да га видим.} «I want to see him.», {Морам да ти кажем нешто.} «I have to tell you something.» The negative goes with the main verb: {Не могу да дођем.} «I can't come.» {Могу да не дођем.} means something else: «I may not come, I don't have to come»."
+   },
+   {
+    "type": "tip",
+    "text": "{да} is also the conjunction «that»: {Мислим да је у праву.} «I think he's right.» And it is simply «yes»: {Да, наравно.}"
+   },
+   {
+    "type": "p",
+    "text": "**Where the infinitive stays:** in the future tense ({радићу}, {ја ћу радити}), after {немој} alongside {немој да}, in instructions and notices ({Не нагињати се кроз прозор.} «Do not lean out of the window.»)."
+   },
+   {
+    "type": "ex",
+    "sr": "Не [могу да] нађем кључеве.",
+    "en": "I can't find my keys."
+   },
+   {
+    "type": "ex",
+    "sr": "Покушао сам [да те] позовем.",
+    "en": "I tried to call you."
+   },
+   {
+    "type": "ex",
+    "sr": "Престала је [да пуши].",
+    "en": "She gave up smoking."
+   },
+   {
+    "type": "ex",
+    "sr": "Да ли [знаш да] возиш?",
+    "en": "Can you drive?"
+   },
+   {
+    "type": "p",
+    "text": "**Good to know**"
+   },
+   {
+    "type": "tip",
+    "text": "After verbs of motion, {да} + present gives the purpose, like English «to»: {Идем да радим.} «I'm going to work.», {Дошли смо да вам помогнемо.} «We've come to help you.» The tense of the main verb does not change the form after {да}: {воли да чита}, {волела је да чита}, {волеће да чита}."
+   },
+   {
+    "type": "list",
+    "items": [
+     "an offer, a suggestion: {Да вам скувам кафу?} «Shall I make you a coffee?», {Да кренемо?} «Shall we go?»;",
+     "a wish: {Да си нам жив и здрав!} «Long life and good health to you!»;",
+     "the conjunction «that»: {Мислим да ово није добра идеја.} «I don't think this is a good idea.»"
+    ]
+   },
+   {
+    "type": "tip",
+    "text": "Commas follow the meaning. There is usually none before {да}: {Видим да пада киша.} «I see it's raining.», {Игор жели да му купиш лопту.} «Igor wants you to buy him a ball.» A comma is needed between items in a series and before {а}, {али}: {Ана чита и пише, али не говори српски.}"
+   },
+   {
+    "type": "tip",
+    "text": "{као да} is «as if»: {Изгледа као да спава.} «He looks as if he's asleep.» {тако да} is «so»: {Било је касно, тако да смо кренули кући.} «It was late, so we headed home.» After {као да} both the present and the perfect are possible: {Изгледа као да је заспао.}"
+   }
+  ]
+ },
+ {
+  "id": "modal",
+  "group": "Verbs",
+  "title": "Modal verbs",
+  "blocks": [
+   {
+    "type": "p",
+    "text": "Unlike English «can», «must», «may», Serbian modal verbs are ordinary verbs: they have all persons and tenses. In Serbia they are usually followed by {да} + present, less often by an infinitive."
+   },
+   {
+    "type": "table",
+    "head": [
+     "Verb",
+     "Present",
+     "Meaning"
+    ],
+    "rows": [
+     [
+      "{моћи}",
+      "{могу, можеш, може, можемо, можете, могу}",
+      "can, be able to"
+     ],
+     [
+      "{морати}",
+      "{морам, мораш, мора, морамо, морате, морају}",
+      "must, have to"
+     ],
+     [
+      "{хтети}",
+      "{хоћу, хоћеш, хоће, хоћемо, хоћете, хоће}",
+      "want"
+     ],
+     [
+      "{желети}",
+      "{желим, желиш, жели, желимо, желите, желе}",
+      "wish, would like (more polite)"
+     ],
+     [
+      "{смети}",
+      "{смем, смеш, сме, смемо, смете, смеју}",
+      "may, be allowed to"
+     ],
+     [
+      "{требати}",
+      "{треба} (impersonal)",
+      "should, need to"
+     ],
+     [
+      "{знати}, {умети}",
+      "{знам}, {умем}",
+      "know how to"
+     ]
+    ]
+   },
+   {
+    "type": "p",
+    "text": "**{моћи}** - ability and polite requests. Impersonal {може} as an answer means «yes, fine, OK»."
+   },
+   {
+    "type": "ex",
+    "sr": "[Можеш ли] да ми помогнеш?",
+    "en": "Can you help me?"
+   },
+   {
+    "type": "ex",
+    "sr": "Кафа? - [Може].",
+    "en": "Coffee? - Yes, please."
+   },
+   {
+    "type": "p",
+    "text": "**{морати}** - «must, have to». The negative {не морам} means «I don't have to», **not** «I mustn't», just like English «don't have to»."
+   },
+   {
+    "type": "ex",
+    "sr": "[Морам] да идем, касним.",
+    "en": "I have to go, I'm late."
+   },
+   {
+    "type": "ex",
+    "sr": "[Не мораш] да долазиш ако си уморан.",
+    "en": "You don't have to come if you're tired."
+   },
+   {
+    "type": "p",
+    "text": "**{хтети}** - «want»; more polite are {желети} and the conditional {хтео бих}, {желео бих} «I would like». The negative is {нећу}."
+   },
+   {
+    "type": "ex",
+    "sr": "[Хтела бих] једну кафу, молим.",
+    "en": "I'd like a coffee, please."
+   },
+   {
+    "type": "p",
+    "text": "**{треба да}** - «should, need to». In the standard language {треба} does not change: the verb after {да} shows the person. Past - {требало је да}, future - {требаће}."
+   },
+   {
+    "type": "ex",
+    "sr": "[Треба да] учим за испит.",
+    "en": "I need to study for the exam."
+   },
+   {
+    "type": "ex",
+    "sr": "[Требало је да] дођеш раније.",
+    "en": "You should have come earlier."
+   },
+   {
+    "type": "p",
+    "text": "«Someone needs something» is {треба} + dative + nominative, literally «it is needed to me»: {Треба ми помоћ.} «I need help.» With a plural noun it is {требају}: {Требају ми нове ципеле.} «I need new shoes.»"
+   },
+   {
+    "type": "tip",
+    "text": "Do not translate «I need to go» word for word as *{Ја требам да идем}. The standard is {Треба да идем.} or {Морам да идем.}"
+   },
+   {
+    "type": "p",
+    "text": "**{смети}** - permission and prohibition. {не сме се} is «it is not allowed»."
+   },
+   {
+    "type": "ex",
+    "sr": "[Смем ли] да уђем?",
+    "en": "May I come in?"
+   },
+   {
+    "type": "ex",
+    "sr": "Овде се [не сме] пушити.",
+    "en": "Smoking is not allowed here."
+   },
+   {
+    "type": "ex",
+    "sr": "[Не смеш] то никоме да кажеш.",
+    "en": "You mustn't tell anyone that."
+   },
+   {
+    "type": "table",
+    "head": [
+     "English",
+     "Serbian"
+    ],
+    "rows": [
+     [
+      "may I? can I? (permission)",
+      "{Може ли да уђем?}, {Смем ли да уђем?}"
+     ],
+     [
+      "mustn't, not allowed",
+      "{не сме се}, {не смеш}"
+     ],
+     [
+      "can't (impossible)",
+      "{не може}, {не може се}"
+     ],
+     [
+      "needn't, don't have to",
+      "{не треба}, {не мораш}"
+     ],
+     [
+      "must, need to",
+      "{треба да}, {морам да}"
+     ],
+     [
+      "should have",
+      "{требало је да}"
+     ],
+     [
+      "had to",
+      "{морао сам да}"
+     ],
+     [
+      "can, know how to",
+      "{знам да}, {умем да}"
+     ]
+    ]
+   },
+   {
+    "type": "p",
+    "text": "**Good to know**"
+   },
+   {
+    "type": "tip",
+    "text": "A common mistake with {моћи}: *{ја можем}, by analogy with {можеш}, {може}. Correct is {ја могу}, and also {они могу} (the 1st singular and 3rd plural are the same). Past: {ја сам могао}, {она је могла}."
+   },
+   {
+    "type": "tip",
+    "text": "{Може?} is an offer: {Може кафа?} «Fancy a coffee?» The answer {Може!} means «Sure, fine»; {Може и овако!} «This will do too!»"
+   },
+   {
+    "type": "tip",
+    "text": "The negative of {хтети} is {нећу}, not *{не хоћу}. {Неће да знају} «they don't want to know» (the full verb), {неће знати} «they won't know» (the future). The difference comes from {да} + present or the infinitive."
+   },
+   {
+    "type": "tip",
+    "text": "{Имати да} + present is a strict «must»: {Има да идеш на спавање раније.} «You're going to bed earlier, and that's that.», {Има да ћути.} «He's to keep quiet.» But {Имам нешто да вас питам.} is simply «I have something to ask you»: the situation makes it clear."
+   },
+   {
+    "type": "tip",
+    "text": "{Требало би да размислиш.} «You ought to think about it» (the conditional softens the advice). The personal *{требам да} is heard in speech, but it is not standard: say {треба да}."
+   }
+  ]
+ },
+ {
+  "id": "imperative",
+  "group": "Verbs",
+  "title": "Imperative",
+  "blocks": [
+   {
+    "type": "p",
+    "text": "English has one imperative form; Serbian has three: for {ти} (one person you know), {ми} («let's») and {ви} (several people, or polite). It is made from the stem of the 3rd person plural present. If the {они} form ends in {-ају}, {-ују}, {-ију} (a vowel + {ј}), add {-ј}; in all other cases {-и}. For {ми} add {-мо}, for {ви} {-те}."
+   },
+   {
+    "type": "table",
+    "head": [
+     "Infinitive ({они})",
+     "{ти}",
+     "{ми}",
+     "{ви}"
+    ],
+    "rows": [
+     [
+      "{читати} ({читају})",
+      "{чита|ј}",
+      "{чита|јмо}",
+      "{чита|јте}"
+     ],
+     [
+      "{пити} ({пију})",
+      "{пиј}",
+      "{пиј|мо}",
+      "{пиј|те}"
+     ],
+     [
+      "{куповати} ({купују})",
+      "{купу|ј}",
+      "{купу|јмо}",
+      "{купу|јте}"
+     ],
+     [
+      "{дати} ({дају})",
+      "{да|ј}",
+      "{да|јмо}",
+      "{да|јте}"
+     ],
+     [
+      "{радити} ({раде})",
+      "{рад|и}",
+      "{рад|имо}",
+      "{рад|ите}"
+     ],
+     [
+      "{писати} ({пишу})",
+      "{пиш|и}",
+      "{пиш|имо}",
+      "{пиш|ите}"
+     ],
+     [
+      "{ићи} ({иду})",
+      "{ид|и}",
+      "{ид|имо}",
+      "{ид|ите}"
+     ],
+     [
+      "{доћи} ({дођу})",
+      "{дођ|и}",
+      "{дођ|имо}",
+      "{дођ|ите}"
+     ],
+     [
+      "{јести} ({једу})",
+      "{јед|и}",
+      "{јед|имо}",
+      "{јед|ите}"
+     ],
+     [
+      "{узети} ({узму})",
+      "{узм|и}",
+      "{узм|имо}",
+      "{узм|ите}"
+     ],
+     [
+      "{бити} ({буду})",
+      "{буд|и}",
+      "{буд|имо}",
+      "{буд|ите}"
+     ],
+     [
+      "{рећи} ({реку})",
+      "{рец|и}",
+      "{рец|имо}",
+      "{рец|ите}"
+     ],
+     [
+      "{помоћи} ({помогну})",
+      "{помоз|и}",
+      "{помоз|имо}",
+      "{помоз|ите}"
+     ]
+    ]
+   },
+   {
+    "type": "tip",
+    "text": "Before {-и} the consonants {к, г} change to {ц, з}: {рећи} → {реци}, {помоћи} → {помози}, {пећи} → {пеци}, {лећи} → {лези}, {вући} → {вуци}."
+   },
+   {
+    "type": "p",
+    "text": "**«Don't».** Two ways:"
+   },
+   {
+    "type": "list",
+    "items": [
+     "{немој} ({немојмо}, {немојте}) + infinitive or {да} + present: {Немој плакати!} / {Немој да плачеш!} «Don't cry!»;",
+     "{не} + imperative, usually imperfective: {Не брини!} «Don't worry!», {Не пуши овде!} «Don't smoke here!»"
+    ]
+   },
+   {
+    "type": "p",
+    "text": "**«Let him...»** - {нека} + present: {Нека уђе.} «Let him come in.» {Нека буде тако.} «So be it.» **«Let's...»** - {хајде} / {хајдемо} / {хајдете} + {да} + present: {Хајде да идемо!} «Let's go!»"
+   },
+   {
+    "type": "tip",
+    "text": "Politeness: {молим те} / {молим вас} «please», or the conditional: {Да ли бисте ми помогли?} «Would you help me?» {изволите} means «here you are, please come in, go ahead», and from a shop assistant «can I help you?»"
+   },
+   {
+    "type": "p",
+    "text": "Clitics come right after the imperative: {Реци ми.} «Tell me.», {Дај ми га.} «Give it to me.», {Немој ми то радити.} «Don't do that to me.»"
+   },
+   {
+    "type": "ex",
+    "sr": "[Отвори] прозор, молим те.",
+    "en": "Open the window, please."
+   },
+   {
+    "type": "ex",
+    "sr": "[Седите], молим вас.",
+    "en": "Please sit down."
+   },
+   {
+    "type": "ex",
+    "sr": "[Реци] ми истину.",
+    "en": "Tell me the truth."
+   },
+   {
+    "type": "ex",
+    "sr": "[Дај] ми чашу воде.",
+    "en": "Give me a glass of water."
+   },
+   {
+    "type": "ex",
+    "sr": "[Немојте] да бринете, све ће бити у реду.",
+    "en": "Don't worry, everything will be fine."
+   },
+   {
+    "type": "ex",
+    "sr": "[Хајде да] идемо у биоскоп!",
+    "en": "Let's go to the cinema!"
+   },
+   {
+    "type": "ex",
+    "sr": "[Помозите]!",
+    "en": "Help!"
+   },
+   {
+    "type": "p",
+    "text": "**Good to know**"
+   },
+   {
+    "type": "p",
+    "text": "**{Хајде}** is said to one person, **{хајдемо}** is «let's (you and I)», **{хајдете}** is to several people. In speech it is shorter: {ајде}, {ајдемо}, {ајмо}. «Let's not» is **{немојмо}**: {Немојмо да губимо време.} «Let's not waste time.»"
+   },
+   {
+    "type": "tip",
+    "text": "{нека} + present also expresses a wish: {Нека ти је срећно!} «Good luck!» «If only» is {само да} + present: {Само да не пада киша.} «If only it doesn't rain.»"
+   },
+   {
+    "type": "tip",
+    "text": "A positive imperative is usually perfective, a negative one imperfective: {врати} - {не враћај} (give back), {помози} - {не помажи} (help), {донеси} - {не доноси} (bring). A positive imperfective sounds like an invitation: {улази} «come on in, don't be shy», while {уђи} is a one-off «come in»."
+   },
+   {
+    "type": "tip",
+    "text": "{Не} + imperative is a direct, stricter ban: {Не улази!} «Don't come in!», {Не дирајте!} «Don't touch!» {Немој} + infinitive or {да} + present sounds softer, like advice: {Немој каснити.}, {Немој да касниш.} «Don't be late.»"
+   },
+   {
+    "type": "tip",
+    "text": "Menus and apps use the imperative, not the infinitive: {сачувај} (save), {одбиј} (decline), {избриши} (delete), {поништи} (cancel), {укључи} (turn on), {искључи} (turn off), {скини} (download), {потврди} (confirm), {затвори} (close), {пошаљи} (send), {додај} (add). The polite form ends in {-те}: {сачувајте}."
+   },
+   {
+    "type": "list",
+    "items": [
+     "friendly instructions - 2nd person singular: {Растопи путер, не сипај воду.} «Melt the butter, don't add water.»;",
+     "appliances, politely - 2nd person plural: {Очистите бубањ.} «Clean the drum.», {Нанесите сапун.} «Apply the soap.»;",
+     "recipes - the infinitive: {Сипати павлаку, кувати пет минута.} «Add the cream, cook for five minutes.»"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "conditional",
+  "group": "Verbs",
+  "title": "Conditional",
+  "blocks": [
+   {
+    "type": "p",
+    "text": "The conditional ({потенцијал}) = {бих, би, би, бисмо, бисте, би} + the l-participle. It covers English «would», but unlike «would», **{бих} changes with the person**, and the participle with the gender."
+   },
+   {
+    "type": "table",
+    "head": [
+     "Person",
+     "m.",
+     "f.",
+     "Negative"
+    ],
+    "rows": [
+     [
+      "{ја}",
+      "{радио бих}",
+      "{радила бих}",
+      "{не бих радио}"
+     ],
+     [
+      "{ти}",
+      "{радио би}",
+      "{радила би}",
+      "{не би радио}"
+     ],
+     [
+      "{он} / {она}",
+      "{радио би}",
+      "{радила би}",
+      "{не би радио}"
+     ],
+     [
+      "{ми}",
+      "{радили бисмо}",
+      "{радиле бисмо}",
+      "{не бисмо радили}"
+     ],
+     [
+      "{ви}",
+      "{радили бисте}",
+      "{радиле бисте}",
+      "{не бисте радили}"
+     ],
+     [
+      "{они} / {оне}",
+      "{радили би}",
+      "{радиле би}",
+      "{не би радили}"
+     ]
+    ]
+   },
+   {
+    "type": "tip",
+    "text": "{бих} is a clitic: {Ја бих волео...} or {Волео бих...} «I'd like...», but not *{Бих волео}. The negative is written as two words: {не бих}. A common mistake (even among native speakers): *{ја би} instead of {ја бих}, *{ми би} instead of {ми бисмо}."
+   },
+   {
+    "type": "p",
+    "text": "**Polite requests and wishes:**"
+   },
+   {
+    "type": "ex",
+    "sr": "[Да ли бисте] могли да ми помогнете?",
+    "en": "Could you help me?"
+   },
+   {
+    "type": "ex",
+    "sr": "[Да ли би] ми додао со?",
+    "en": "Would you pass me the salt?"
+   },
+   {
+    "type": "ex",
+    "sr": "[Желео бих] да резервишем сто за двоје.",
+    "en": "I'd like to book a table for two."
+   },
+   {
+    "type": "ex",
+    "sr": "На твом месту [не бих] то радио.",
+    "en": "If I were you, I wouldn't do that."
+   },
+   {
+    "type": "p",
+    "text": "**Conditional sentences:**"
+   },
+   {
+    "type": "table",
+    "head": [
+     "Type",
+     "Condition",
+     "Example"
+    ],
+    "rows": [
+     [
+      "real (future)",
+      "{ако} + present / future II",
+      "{Ако падне киша, остаћемо код куће.} «If it rains, we'll stay at home.»"
+     ],
+     [
+      "unreal (now)",
+      "{кад} / {ако} + conditional",
+      "{Кад бих имао времена, читао бих више.} «If I had time, I'd read more.»"
+     ],
+     [
+      "unreal (now)",
+      "{да} + present",
+      "{Да имам времена, читао бих више.} «If I had time, I'd read more.»"
+     ],
+     [
+      "unreal (past)",
+      "{да} + perfect",
+      "{Да сам знао, рекао бих ти.} «If I had known, I'd have told you.»"
+     ]
+    ]
+   },
+   {
+    "type": "p",
+    "text": "{кад бих}, {кад би}, {кад бисмо} and so on: {бих} changes with the person after the conjunction too: {Кад би ми рекао...} «If you told me...», {Кад бисмо знали...} «If we knew...»"
+   },
+   {
+    "type": "p",
+    "text": "**Purpose:** {да бих} / {како бих} + l-participle = «in order to», when the subject is the same: {Учим српски да бих разумео песме.} «I'm learning Serbian so that I can understand the songs.» With different subjects, {да} + present: {Говорим полако да ме разумеш.} «I'm speaking slowly so that you understand me.»"
+   },
+   {
+    "type": "tip",
+    "text": "There is also a past conditional ({био бих радио} «I would have worked»), but it is rare in speech: {да} + perfect with the ordinary conditional is used instead, as in {Да сам знао, рекао бих ти.}"
+   },
+   {
+    "type": "p",
+    "text": "**Good to know**"
+   },
+   {
+    "type": "p",
+    "text": "**{бих} / {би} is not only for conditions:**"
+   },
+   {
+    "type": "list",
+    "items": [
+     "a wish without {хтети}: {Узела бих лек.} «I'd take some medicine.»;",
+     "a polite suggestion: {Да ли би ишла са нама?} «Would you like to come with us?»;",
+     "a repeated action in the past, like English «would»: {Кад год би позвала, трчао сам.} «Whenever she called, I would come running.»"
+    ]
+   },
+   {
+    "type": "tip",
+    "text": "A polite request: {Молили бисмо две чаше воде.} «Two glasses of water, please.» The verb is sometimes left out: {Ја бих мало по граду.} «I'd like (to go) round the town a bit.» {Волео бих да} + present is softer than {хоћу} and {желим}; for a need, {морао бих} «I ought to»."
+   },
+   {
+    "type": "tip",
+    "text": "{да би} and {како би} mean the same in a purpose clause: {Учим да бих положила испит.} «I'm studying to pass the exam.», {Урадили смо то како бисмо помогли.} «We did it in order to help.» But in an indirect question only {како би} is possible: {Питала је како би они реаговали.} «She asked how they would react.»"
+   }
+  ]
+ },
+ {
+  "id": "questions",
+  "group": "Sentence",
+  "title": "Questions",
+  "blocks": [
+   {
+    "type": "p",
+    "text": "English makes a yes/no question with «do» or by swapping the subject and verb («Do you speak?», «Are you?»). Serbian keeps the word order and adds a question word or particle."
+   },
+   {
+    "type": "table",
+    "head": [
+     "How",
+     "Example",
+     "Comment"
+    ],
+    "rows": [
+     [
+      "{да ли} + verb",
+      "{Да ли говорите српски?}",
+      "neutral, always works"
+     ],
+     [
+      "verb + {ли}",
+      "{Говорите ли српски?}",
+      "a little more formal; {ли} right after the verb"
+     ],
+     [
+      "{је ли}, colloq. {јел}",
+      "{Је ли то истина?}, {Јел идеш?}",
+      "colloquial, often «is it true that»"
+     ],
+     [
+      "{зар}",
+      "{Зар не знаш?}",
+      "surprise: «don't you really...?»"
+     ],
+     [
+      "a tag",
+      "{Лепо је, зар не?}, {Долазиш, јел тако?}",
+      "«isn't it?», «aren't you?»"
+     ]
+    ]
+   },
+   {
+    "type": "tip",
+    "text": "With {бити} and {хтети} the {ли} question is built on the **full** form: {Јеси ли гладан?} «Are you hungry?», {Хоћеш ли кафу?} «Would you like a coffee?», {Јесте ли сигурни?} «Are you sure?» *{Си ли}, *{Ћеш ли} are impossible: a clitic cannot come first."
+   },
+   {
+    "type": "p",
+    "text": "The answer is {да} / {не} or, more naturally, the verb repeated, much like English «Yes, I am»: {Јеси ли гладан? - Јесам.} {Имаш ли време? - Немам.} {Хоћеш ли? - Хоћу.}"
+   },
+   {
+    "type": "table",
+    "head": [
+     "Word",
+     "English",
+     "Example"
+    ],
+    "rows": [
+     [
+      "{ко}",
+      "who",
+      "{Ко је то?}"
+     ],
+     [
+      "{шта}",
+      "what",
+      "{Шта радиш?}"
+     ],
+     [
+      "{где}",
+      "where",
+      "{Где живиш?}"
+     ],
+     [
+      "{куда}",
+      "where to",
+      "{Куда идеш?}"
+     ],
+     [
+      "{одакле}",
+      "where from",
+      "{Одакле сте?}"
+     ],
+     [
+      "{када}, {кад}",
+      "when",
+      "{Кад почиње филм?}"
+     ],
+     [
+      "{откад}",
+      "since when, how long",
+      "{Откад учиш српски?}"
+     ],
+     [
+      "{зашто}",
+      "why",
+      "{Зашто касниш?}"
+     ],
+     [
+      "{како}",
+      "how",
+      "{Како си?}"
+     ],
+     [
+      "{колико}",
+      "how much, how many",
+      "{Колико кошта?}"
+     ],
+     [
+      "{чији}, {чија}, {чије}",
+      "whose",
+      "{Чија је ова торба?}"
+     ],
+     [
+      "{који}, {која}, {које}",
+      "which",
+      "{Који је данас дан?}"
+     ],
+     [
+      "{какав}, {каква}, {какво}",
+      "what kind of, what ... like",
+      "{Какав је био филм?}"
+     ]
+    ]
+   },
+   {
+    "type": "p",
+    "text": "{ко} and {шта} change with the case, like «who / whom»: a preposition goes before them and does not move to the end as in «Who were you with?»"
+   },
+   {
+    "type": "table",
+    "head": [
+     "Case",
+     "{ко}",
+     "{шта}"
+    ],
+    "rows": [
+     [
+      "Nom.",
+      "{ко}",
+      "{шта}"
+     ],
+     [
+      "Gen.",
+      "{кога}",
+      "{чега}"
+     ],
+     [
+      "Dat.",
+      "{коме}",
+      "{чему}"
+     ],
+     [
+      "Acc.",
+      "{кога}",
+      "{шта}"
+     ],
+     [
+      "Instr.",
+      "{ким}, {киме}",
+      "{чим}, {чиме}"
+     ],
+     [
+      "Loc.",
+      "{коме}",
+      "{чему}"
+     ]
+    ]
+   },
+   {
+    "type": "tip",
+    "text": "{шта} is «what?» in a question; {што} is the relative «that, which» and a colloquial «why»: {Што плачеш?} «Why are you crying?» In speech people often say {Где идеш?} instead of {Куда идеш?}, but in writing {куда} is better."
+   },
+   {
+    "type": "p",
+    "text": "**An indirect question** is introduced by the same {да ли} or question word, and the word order does not change: {Питао ме је да ли долазим.} «He asked me whether I was coming.» {Не знам где је.} «I don't know where he is.»"
+   },
+   {
+    "type": "ex",
+    "sr": "[Да ли] је ово пут за Нови Сад?",
+    "en": "Is this the road to Novi Sad?"
+   },
+   {
+    "type": "ex",
+    "sr": "[Имате ли] собу за две особе?",
+    "en": "Do you have a room for two?"
+   },
+   {
+    "type": "ex",
+    "sr": "[Са ким] си био на мору?",
+    "en": "Who were you at the seaside with?"
+   },
+   {
+    "type": "ex",
+    "sr": "[О чему] причате?",
+    "en": "What are you talking about?"
+   },
+   {
+    "type": "ex",
+    "sr": "[Колико] дуго учиш српски?",
+    "en": "How long have you been learning Serbian?"
+   },
+   {
+    "type": "p",
+    "text": "**Good to know**"
+   },
+   {
+    "type": "tip",
+    "text": "In everyday speech {да ли} becomes {јел}, {је л'}, {ел'} or {е}: {Јел идеш?}, {Ел' долазиш?}. Do not confuse it with the conjunction {јер} «because»: *{Јер си добро?} is wrong; it is {Јел си добро?} or {Да ли си добро?}"
+   },
+   {
+    "type": "tip",
+    "text": "**{шта}, {да}, {што} after a verb.** {шта} asks «what»: {Знам шта радиш.} «I know what you're doing.» {да} is «that» after thinking and feeling: {Мислим да су у праву.} «I think they're right.», {Бојим се да касни.} «I'm afraid he's late.» {што} is a reason and «the fact that»: {Хвала што сте дошли.} «Thank you for coming.», {зато што} «because», {пре него што} «before», {све што знам} «all I know»; {што пре, то боље} «the sooner, the better»."
+   },
+   {
+    "type": "list",
+    "items": [
+     "{пошто} - how much each: {Пошто је кило јабука?} «How much is a kilo of apples?»",
+     "{због чега} - for what reason, a formal «why»;",
+     "{колики}, {колика}, {колико} - how big: {Колика ти је висина?} «How tall are you?»"
+    ]
+   },
+   {
+    "type": "tip",
+    "text": "**Asking without a verb.** In cafés and shops {може} is enough: {Може рачун?} «Can I have the bill?», {Може кафа?} The full polite version is {Могу ли да добијем рачун?} «Could I have the bill?»"
+   }
+  ]
+ },
+ {
+  "id": "negation",
+  "group": "Sentence",
+  "title": "Negation",
+  "blocks": [
+   {
+    "type": "p",
+    "text": "The negative is the particle {не} before the verb, written separately. English needs «do» («I don't know»); Serbian just adds {не}: {не знам}. Three verbs ({бити}, {хтети}, {имати}) merge with it into one word."
+   },
+   {
+    "type": "table",
+    "head": [
+     "Positive",
+     "Negative",
+     "English"
+    ],
+    "rows": [
+     [
+      "{сам}, {јесам}",
+      "{нисам}",
+      "I am not"
+     ],
+     [
+      "{ћу}, {хоћу}",
+      "{нећу}",
+      "I won't; I don't want"
+     ],
+     [
+      "{имам}",
+      "{немам}",
+      "I haven't got"
+     ],
+     [
+      "{има}",
+      "{нема}",
+      "there isn't"
+     ],
+     [
+      "{знам}",
+      "{не знам}",
+      "I don't know"
+     ],
+     [
+      "{могу}",
+      "{не могу}",
+      "I can't"
+     ],
+     [
+      "{бих}",
+      "{не бих}",
+      "I wouldn't"
+     ]
+    ]
+   },
+   {
+    "type": "p",
+    "text": "{немам}: {немам}, {немаш}, {нема}, {немамо}, {немате}, {немају}. After {немам} and impersonal {нема} comes the genitive: {Немам времена.} «I have no time.» {Нема хлеба.} «There's no bread.» {Нема га.} «He isn't here.» Past - {није било}, future - {неће бити}: {Сутра неће бити наставе.} «There will be no classes tomorrow.»"
+   },
+   {
+    "type": "p",
+    "text": "**Double negation** is compulsory. English says «I didn't see anybody» or «I saw nobody»; Serbian needs both: a negative word **and** {не} with the verb, literally «I didn't see nobody». This is correct standard Serbian, not slang."
+   },
+   {
+    "type": "table",
+    "head": [
+     "Word",
+     "English",
+     "Example"
+    ],
+    "rows": [
+     [
+      "{нико}",
+      "nobody",
+      "{Нико није дошао.} «Nobody came.»"
+     ],
+     [
+      "{ништа}",
+      "nothing",
+      "{Ништа не видим.} «I can't see anything.»"
+     ],
+     [
+      "{никад}, {никада}",
+      "never",
+      "{Никад нисам био у Нишу.} «I've never been to Niš.»"
+     ],
+     [
+      "{нигде}",
+      "nowhere",
+      "{Нигде га нема.} «He's nowhere to be found.»"
+     ],
+     [
+      "{никуда}",
+      "nowhere (to)",
+      "{Не идем никуда.} «I'm not going anywhere.»"
+     ],
+     [
+      "{никакав}",
+      "no, no kind of",
+      "{Немам никакав проблем.} «I have no problem at all.»"
+     ],
+     [
+      "{ничији}",
+      "nobody's",
+      "{То није ничији кишобран.} «That umbrella is nobody's.»"
+     ]
+    ]
+   },
+   {
+    "type": "tip",
+    "text": "With a preposition, the negative word splits and the preposition goes in the middle: {ни са ким} «with nobody», {ни о чему} «about nothing», {ни за шта}, {ни код кога}. {Ни са ким нисам разговарао.} «I didn't talk to anyone.»"
+   },
+   {
+    "type": "p",
+    "text": "**{ни... ни}** - «neither... nor»: {Немам ни времена ни новца.} «I have neither time nor money.» A single {ни} is «not even, not ... either»: {Ни ја не знам.} «I don't know either.» {Није ни погледао.} «He didn't even look.»"
+   },
+   {
+    "type": "tip",
+    "text": "«Me neither» is {ни ја}, more natural than {ја такође не}. «Me too» in a positive sentence is {и ја} or {такође}: {И ја идем.} «I'm going too.»"
+   },
+   {
+    "type": "p",
+    "text": "**«Not X but Y»** - {не... него} or {не... већ}: {То није мој брат, него мој друг.} «That's not my brother, it's my friend.»"
+   },
+   {
+    "type": "tip",
+    "text": "A negative does not change the case of the object, it stays in the **accusative**: {Не видим кућу.} «I can't see the house.», {Нисам добио писмо.} «I didn't get the letter.» The genitive is needed only after {нема} and {немам}: {Немам новца.}"
+   },
+   {
+    "type": "ex",
+    "sr": "[Не видим] га.",
+    "en": "I can't see him."
+   },
+   {
+    "type": "ex",
+    "sr": "[Нисам] га [видео] данима.",
+    "en": "I haven't seen him for days."
+   },
+   {
+    "type": "ex",
+    "sr": "[Нико ми није] рекао.",
+    "en": "Nobody told me."
+   },
+   {
+    "type": "ex",
+    "sr": "[Нема] проблема.",
+    "en": "No problem."
+   },
+   {
+    "type": "ex",
+    "sr": "[Немој] никоме да кажеш.",
+    "en": "Don't tell anyone."
+   },
+   {
+    "type": "p",
+    "text": "**Good to know**"
+   },
+   {
+    "type": "list",
+    "items": [
+     "{не} with a verb is written separately: {не знам}, {не могу}, {не желим}, {не умем}.",
+     "Only the forms of {бити}, {хтети}, {имати} and the ban {немој} are one word: {нисам}, {нећу}, {немам}, {немој}. *{не имам} is a common mistake.",
+     "{не-} is also written together where it is part of the word: {несрећа} (misfortune), {неважан} (unimportant), {незапослен} (unemployed), {нерадо} (reluctantly).",
+     "An adjective is usually negated with the verb, not with a prefix: {Он није леп.} «He isn't handsome.», {Ја нисам богат.} «I'm not rich.»"
+    ]
+   },
+   {
+    "type": "tip",
+    "text": "The negative goes on the auxiliary, not on the main verb: {Ја нисам знао.}, {Ја нећу радити.}, {Не бих ишао.} Not *{Ја сам не знао}, not *{Ја ћу не радити}."
+   },
+   {
+    "type": "list",
+    "items": [
+     "{Немој да пушиш овде.} - don't smoke here (a ban: {немој да} + present).",
+     "{Не смем да пијем.} - I'm not allowed to drink.",
+     "{Не брини.}, {Не секирај се.}, {Немој да се оптерећујеш.} - don't worry.",
+     "{Нисам у праву.} - I'm wrong; {Није ми до спавања.} - I'm not in the mood for sleep."
+    ]
+   },
+   {
+    "type": "tip",
+    "text": "«There is nobody to..., nothing to...» is {нема} + preposition + question word + {да} + present: {нема о коме да мислиш} «there's nobody to think about», {нема са ким да причаш} «there's nobody to talk to», {нема на чему да захваљујеш} «there's nothing to thank me for»."
+   },
+   {
+    "type": "table",
+    "head": [
+     "Case",
+     "{нико}",
+     "{ништа}"
+    ],
+    "rows": [
+     [
+      "Gen.",
+      "{никога}",
+      "{ничега}"
+     ],
+     [
+      "Dat.",
+      "{никоме}",
+      "{ничему}"
+     ],
+     [
+      "Acc.",
+      "{никога}",
+      "{ништа}"
+     ],
+     [
+      "Instr.",
+      "{никим}",
+      "{ничим}"
+     ],
+     [
+      "Loc.",
+      "{ни о коме}",
+      "{ни о чему}"
+     ]
+    ]
+   },
+   {
+    "type": "tip",
+    "text": "**{већ} and {него}** after a negative mean «but (rather)»: {Није овде, већ у школи.} «He isn't here, he's at school.» {Није зелен, него црн.} «It isn't green, it's black.» Elsewhere {већ} means «already»: {Већ је отишао.} «He's already left.», and {него} means «than»: {боље него јуче} «better than yesterday»."
+   }
+  ]
+ },
+ {
+  "id": "adjectives",
+  "group": "Adjectives and numbers",
+  "title": "Adjectives: declension",
+  "blocks": [
+   {
+    "type": "p",
+    "text": "An English adjective never changes: «a new car», «new cars», «in the new car». A Serbian adjective agrees with its noun in **gender, number and case**: {нови ауто}, {нова кућа}, {у новој кући}, {нове куће}. The endings are much like those of {тај} and {мој}."
+   },
+   {
+    "type": "table",
+    "head": [
+     "Case",
+     "m.",
+     "n.",
+     "f."
+    ],
+    "rows": [
+     [
+      "Nom.",
+      "{нов|и}",
+      "{нов|о}",
+      "{нов|а}"
+     ],
+     [
+      "Gen.",
+      "{нов|ог(а)}",
+      "{нов|ог(а)}",
+      "{нов|е}"
+     ],
+     [
+      "Dat.",
+      "{нов|ом(е)}",
+      "{нов|ом(е)}",
+      "{нов|ој}"
+     ],
+     [
+      "Acc.",
+      "{нов|и} / {нов|ог(а)}",
+      "{нов|о}",
+      "{нов|у}"
+     ],
+     [
+      "Voc.",
+      "{нов|и}",
+      "{нов|о}",
+      "{нов|а}"
+     ],
+     [
+      "Instr.",
+      "{нов|им}",
+      "{нов|им}",
+      "{нов|ом}"
+     ],
+     [
+      "Loc.",
+      "{нов|ом(е)}",
+      "{нов|ом(е)}",
+      "{нов|ој}"
+     ]
+    ]
+   },
+   {
+    "type": "table",
+    "head": [
+     "Case",
+     "m. pl.",
+     "n. pl.",
+     "f. pl."
+    ],
+    "rows": [
+     [
+      "Nom.",
+      "{нов|и}",
+      "{нов|а}",
+      "{нов|е}"
+     ],
+     [
+      "Gen.",
+      "{нов|их}",
+      "{нов|их}",
+      "{нов|их}"
+     ],
+     [
+      "Dat.",
+      "{нов|им(а)}",
+      "{нов|им(а)}",
+      "{нов|им(а)}"
+     ],
+     [
+      "Acc.",
+      "{нов|е}",
+      "{нов|а}",
+      "{нов|е}"
+     ],
+     [
+      "Voc.",
+      "{нов|и}",
+      "{нов|а}",
+      "{нов|е}"
+     ],
+     [
+      "Instr.",
+      "{нов|им(а)}",
+      "{нов|им(а)}",
+      "{нов|им(а)}"
+     ],
+     [
+      "Loc.",
+      "{нов|им(а)}",
+      "{нов|им(а)}",
+      "{нов|им(а)}"
+     ]
+    ]
+   },
+   {
+    "type": "list",
+    "items": [
+     "Masculine accusative: {нови} with things, {новог} with people and animals: {купио сам нови ауто} «I bought a new car», {видео сам новог колегу} «I saw the new colleague».",
+     "The final {-а}, {-е} in brackets are optional: {новог} and {новога}, {новом} and {новоме}. The short form is the usual one.",
+     "After soft consonants {-ег}, {-ем} replace {-ог}, {-ом}: {наш} → {нашег}, {свеж} → {свежег}, {врућ} → {врућем}."
+    ]
+   },
+   {
+    "type": "tip",
+    "text": "The adjective also agrees when it comes after the verb: {Кућа је нова.} «The house is new.», {Деца су уморна.} «The children are tired.» A woman says {Ја сам уморна.}, a man {Ја сам уморан.}"
+   },
+   {
+    "type": "p",
+    "text": "**Indefinite and definite forms.** Masculine adjectives have two nominative forms: the indefinite {нов} («a new», what kind?) and the definite {нови} («the new», which one?). It works a little like English «a» and «the». In the other cases the difference is almost only in vowel length, and writing uses the endings in the table."
+   },
+   {
+    "type": "list",
+    "items": [
+     "after {бити}, usually the indefinite: {Ауто је нов.}, {Он је млад.};",
+     "before a noun, when the thing is known or singled out, the definite: {Нови ауто је у гаражи.} «The new car is in the garage.», {млади човек};",
+     "only the definite form exists for adjectives in {-ски}, {-шки}, {-чки} ({српски}, {руски}), for comparatives ({бољи}) and for {мали}."
+    ]
+   },
+   {
+    "type": "p",
+    "text": "**Mobile {а} and {-о} instead of {-л}** in the masculine indefinite form:"
+   },
+   {
+    "type": "table",
+    "head": [
+     "m.",
+     "f.",
+     "n.",
+     "English"
+    ],
+    "rows": [
+     [
+      "{добар}",
+      "{добра}",
+      "{добро}",
+      "good"
+     ],
+     [
+      "{кратак}",
+      "{кратка}",
+      "{кратко}",
+      "short"
+     ],
+     [
+      "{сладак}",
+      "{слатка}",
+      "{слатко}",
+      "sweet"
+     ],
+     [
+      "{тежак}",
+      "{тешка}",
+      "{тешко}",
+      "heavy, difficult"
+     ],
+     [
+      "{паметан}",
+      "{паметна}",
+      "{паметно}",
+      "clever"
+     ],
+     [
+      "{бео}",
+      "{бела}",
+      "{бело}",
+      "white"
+     ],
+     [
+      "{топао}",
+      "{топла}",
+      "{топло}",
+      "warm"
+     ],
+     [
+      "{весео}",
+      "{весела}",
+      "{весело}",
+      "cheerful"
+     ]
+    ]
+   },
+   {
+    "type": "p",
+    "text": "**Possessive adjectives** from names and words for people: {-ов}/{-ев} from masculine ones, {-ин} from feminine ones in {-а}. They are declined like ordinary adjectives and replace English «'s»: {Марков телефон} «Marko's phone», {мамина кућа} «Mum's house», {сестрина соба} «my sister's room», {у татином ауту} «in Dad's car»."
+   },
+   {
+    "type": "tip",
+    "text": "The adverb is the neuter singular: {добро}, {брзо}, {лепо}, {тешко}. There is no «-ly»: {Она лепо пева.} «She sings beautifully.» {Тешко ми је.} «It's hard for me.»"
+   },
+   {
+    "type": "ex",
+    "sr": "Живимо у [великој] [старој] кући.",
+    "en": "We live in a big old house."
+   },
+   {
+    "type": "ex",
+    "sr": "Упознао сам [једног] [занимљивог] човека.",
+    "en": "I met an interesting man."
+   },
+   {
+    "type": "ex",
+    "sr": "Причали смо о [новом] филму.",
+    "en": "We talked about the new film."
+   },
+   {
+    "type": "ex",
+    "sr": "Ово је [мамин] рецепт.",
+    "en": "This is Mum's recipe."
+   },
+   {
+    "type": "p",
+    "text": "**Good to know**"
+   },
+   {
+    "type": "tip",
+    "text": "These do not change: {розе}, {беж}, {браон}, {тегет}, {лила}, {пинк}, and also {фер}, {фенси}, {кул}, {екстра}: {розе мајица} «a pink T-shirt», {браон ципеле} «brown shoes», {беж јакна} «a beige jacket». A colour can also be a genitive of quality: {хаљина је жуте боје} «the dress is yellow». The question: {Које је боје твој ауто?} «What colour is your car?»"
+   },
+   {
+    "type": "tip",
+    "text": "Other colours are ordinary adjectives: {бео}, {бела}, {бело}; pl. {бели}, {беле}, {бела}. Likewise {црн} (black), {плав} (blue; blond), {зелен} (green), {црвен} (red), {жут} (yellow), {сив} (grey); {смеђ} (brown, f. {смеђа}), {наранџаст} (orange), {љубичаст} (purple)."
+   },
+   {
+    "type": "tip",
+    "text": "An adjective can stand for a noun: {запослени} (employee), {надређени} (superior, boss), {осумњичени} (suspect), {хитна} (ambulance) and {домаћи} (homework), with the noun left out. They are declined as adjectives: {видим новог запосленог}, {причам о запосленом}."
+   },
+   {
+    "type": "tip",
+    "text": "In names, both parts are declined: {Нови Сад} → {у Новом Саду}, {из Новог Сада}; {Нови Пазар} → {у Новом Пазару}. In names and set phrases the adjective is definite: {бели лук} «garlic», {стари град} «the old town»."
+   },
+   {
+    "type": "tip",
+    "text": "There are no active participles like «reading» or «having said» used before a noun: Serbian says «the man who reads»: {човек који чита}, {жена која је рекла}. Passive participles exist, from transitive verbs: {прочитан} (read), {позван} (invited), {продат} (sold), {нађен} (found), {изграђен} (built): {Дворана је изграђена.} «The hall has been built.»"
+   }
+  ]
+ },
+ {
+  "id": "comparison",
+  "group": "Adjectives and numbers",
+  "title": "Comparison",
+  "blocks": [
+   {
+    "type": "p",
+    "text": "English uses «-er» for short adjectives and «more» for long ones. Serbian has no «more» here: every adjective takes a suffix, and the comparative is declined like an ordinary adjective ({бољи}, {боља}, {боље}). The superlative adds the prefix {нај-} to the comparative, written as one word."
+   },
+   {
+    "type": "list",
+    "items": [
+     "{-ији} - most adjectives: {нов} → {новији}, {паметан} → {паметнији};",
+     "{-ји}, which merges with the last consonant of the stem: {млад} → {млађи}, {јак} → {јачи}, {скуп} → {скупљи}, {дебео} → {дебљи};",
+     "{-ши} - only three words: {леп} → {лепши}, {лак} → {лакши}, {мек} → {мекши}."
+    ]
+   },
+   {
+    "type": "table",
+    "head": [
+     "Positive",
+     "Comparative",
+     "Superlative",
+     "English"
+    ],
+    "rows": [
+     [
+      "{нов}",
+      "{нов|ији}",
+      "{најнов|ији}",
+      "new"
+     ],
+     [
+      "{стар}",
+      "{стар|ији}",
+      "{најстар|ији}",
+      "old"
+     ],
+     [
+      "{паметан}",
+      "{паметн|ији}",
+      "{најпаметн|ији}",
+      "clever"
+     ],
+     [
+      "{топао}",
+      "{топл|ији}",
+      "{најтопл|ији}",
+      "warm"
+     ],
+     [
+      "{јефтин}",
+      "{јефтин|ији}",
+      "{најјефтин|ији}",
+      "cheap"
+     ],
+     [
+      "{леп}",
+      "{леп|ши}",
+      "{најлеп|ши}",
+      "beautiful"
+     ],
+     [
+      "{лак}",
+      "{лак|ши}",
+      "{најлак|ши}",
+      "easy, light"
+     ],
+     [
+      "{млад}",
+      "{млађ|и}",
+      "{најмлађ|и}",
+      "young"
+     ],
+     [
+      "{јак}",
+      "{јач|и}",
+      "{најјач|и}",
+      "strong"
+     ],
+     [
+      "{тих}",
+      "{тиш|и}",
+      "{најтиш|и}",
+      "quiet"
+     ],
+     [
+      "{драг}",
+      "{драж|и}",
+      "{најдраж|и}",
+      "dear"
+     ],
+     [
+      "{брз}",
+      "{брж|и}",
+      "{најбрж|и}",
+      "fast"
+     ],
+     [
+      "{скуп}",
+      "{скупљ|и}",
+      "{најскупљ|и}",
+      "expensive"
+     ],
+     [
+      "{дебео}",
+      "{дебљ|и}",
+      "{најдебљ|и}",
+      "fat, thick"
+     ],
+     [
+      "{висок}",
+      "{виш|и}",
+      "{највиш|и}",
+      "tall, high"
+     ],
+     [
+      "{низак}",
+      "{ниж|и}",
+      "{најниж|и}",
+      "short, low"
+     ],
+     [
+      "{кратак}",
+      "{краћ|и}",
+      "{најкраћ|и}",
+      "short"
+     ],
+     [
+      "{близак}",
+      "{ближ|и}",
+      "{најближ|и}",
+      "close"
+     ],
+     [
+      "{тежак}",
+      "{теж|и}",
+      "{најтеж|и}",
+      "heavy, difficult"
+     ],
+     [
+      "{широк}",
+      "{шир|и}",
+      "{најшир|и}",
+      "wide"
+     ],
+     [
+      "{дубок}",
+      "{дубљ|и}",
+      "{најдубљ|и}",
+      "deep"
+     ],
+     [
+      "{чест}",
+      "{чешћ|и}",
+      "{најчешћ|и}",
+      "frequent"
+     ]
+    ]
+   },
+   {
+    "type": "p",
+    "text": "The suffixes {-ак}, {-ок}, {-ек} drop before {-ји}: {кратак} → {краћи}, {висок} → {виши}, {далек} → {даљи}."
+   },
+   {
+    "type": "p",
+    "text": "**Irregular forms**, as in English «good - better - best»:"
+   },
+   {
+    "type": "table",
+    "head": [
+     "Positive",
+     "Comparative",
+     "Superlative",
+     "Adverb"
+    ],
+    "rows": [
+     [
+      "{добар}",
+      "{бољи}",
+      "{најбољи}",
+      "{боље}, {најбоље}"
+     ],
+     [
+      "{лош}, {зао}",
+      "{гори}",
+      "{најгори}",
+      "{горе}, {најгоре}"
+     ],
+     [
+      "{велики}",
+      "{већи}",
+      "{највећи}",
+      "{више} (more)"
+     ],
+     [
+      "{мали}",
+      "{мањи}",
+      "{најмањи}",
+      "{мање}"
+     ],
+     [
+      "{дуг}",
+      "{дужи}",
+      "{најдужи}",
+      "{дуже}"
+     ],
+     [
+      "{много}",
+      "-",
+      "-",
+      "{више}, {највише}"
+     ]
+    ]
+   },
+   {
+    "type": "tip",
+    "text": "The comparative adverb is the neuter form: {брже}, {лакше}, {боље}, {више}. «More» as an amount is {више}, «bigger» is {већи}: {Ова соба је већа.} «This room is bigger.», {Треба ми више времена.} «I need more time.» In speech {лошији} is also used beside {гори}."
+   },
+   {
+    "type": "p",
+    "text": "**Comparing.** «Than» has two forms:"
+   },
+   {
+    "type": "list",
+    "items": [
+     "{од} + genitive (more common with nouns and pronouns): {Он је старији од мене.} «He's older than me.»;",
+     "{него} + the same case as the word compared, usually the nominative (always possible, and required before an adverb, a verb or a phrase with a preposition): {Он је старији него ја.}, {Боље икад него никад.} «Better late than never.», {Лепше је у Београду него у Нишу.} «It's nicer in Belgrade than in Niš.»"
+    ]
+   },
+   {
+    "type": "list",
+    "items": [
+     "{што} + comparative = «as ... as possible»: {што пре} «as soon as possible», {што више} «as much as possible».",
+     "{све} + comparative = «more and more»: {све боље} «better and better».",
+     "{мање} + adjective = «less»: {мање занимљив} «less interesting»."
+    ]
+   },
+   {
+    "type": "ex",
+    "sr": "Београд је [већи] [од] Новог Сада.",
+    "en": "Belgrade is bigger than Novi Sad."
+   },
+   {
+    "type": "ex",
+    "sr": "Ово је [најбољи] ресторан у граду.",
+    "en": "This is the best restaurant in town."
+   },
+   {
+    "type": "ex",
+    "sr": "Мој брат је три године [млађи] [од] мене.",
+    "en": "My brother is three years younger than me."
+   },
+   {
+    "type": "ex",
+    "sr": "Јави ми се [што пре].",
+    "en": "Get in touch as soon as possible."
+   },
+   {
+    "type": "ex",
+    "sr": "Данас ми је [боље] [него] јуче.",
+    "en": "I feel better today than yesterday."
+   },
+   {
+    "type": "p",
+    "text": "**Good to know**"
+   },
+   {
+    "type": "tip",
+    "text": "«The ..., the ...» is {што} + comparative, {то} + comparative: {Што брже, то боље.} «The faster, the better.», {Што више имаш, то више хоћеш.} «The more you have, the more you want.»"
+   },
+   {
+    "type": "tip",
+    "text": "If a whole clause follows «than», use {него што}: {Скупљи је него што сам очекивао.} «It's more expensive than I expected.», {Јачи сте него што мислите.} «You're stronger than you think.» Likewise {пре него што} «before»: {Позови ме пре него што изађеш.} «Call me before you go out.»"
+   },
+   {
+    "type": "table",
+    "head": [
+     "Positive",
+     "Comparative",
+     "Superlative"
+    ],
+    "rows": [
+     [
+      "{далеко}",
+      "{даље}",
+      "{најдаље}"
+     ],
+     [
+      "{рано}",
+      "{раније}",
+      "{најраније}"
+     ],
+     [
+      "{радо}",
+      "{радије}",
+      "{најрадије}"
+     ],
+     [
+      "{близу}",
+      "{ближе}",
+      "{најближе}"
+     ],
+     [
+      "{лако}",
+      "{лакше}",
+      "{најлакше}"
+     ],
+     [
+      "{јако}",
+      "{јаче}",
+      "{најјаче}"
+     ],
+     [
+      "{скупо}",
+      "{скупље}",
+      "{најскупље}"
+     ],
+     [
+      "{сигурно}",
+      "{сигурније}",
+      "{најсигурније}"
+     ],
+     [
+      "{мало}",
+      "{мање}",
+      "{најмање}"
+     ]
+    ]
+   },
+   {
+    "type": "tip",
+    "text": "After a superlative, «of», «in», «among» are {од}, {у}, {међу}: {најлакши од свих} «the easiest of all», {најскупљи у продавници} «the most expensive in the shop», {најпопуларнији међу младима} «the most popular among young people». «One of the most ...» is {један од} + genitive plural: {један од најпопуларнијих}."
+   },
+   {
+    "type": "tip",
+    "text": "If an adjective begins with {ј}, {нај-} gives a double {јј}: {јефтин} → {најјефтинији}, {јак} → {најјачи}. It is not a typo."
+   },
+   {
+    "type": "tip",
+    "text": "A comparative with nothing compared often means «fairly» or «several»: {мањи} «smallish», {више пута} «several times», {из више разлога} «for several reasons», {у скорије време} «in the near future»."
+   }
+  ]
+ },
+ {
+  "id": "numbers",
+  "group": "Adjectives and numbers",
+  "title": "Numbers, time and dates",
+  "blocks": [
+   {
+    "type": "table",
+    "head": [
+     "Number",
+     "Serbian",
+     "Number",
+     "Serbian"
+    ],
+    "rows": [
+     [
+      "0",
+      "{нула}",
+      "10",
+      "{десет}"
+     ],
+     [
+      "1",
+      "{један}, {једна}, {једно}",
+      "11",
+      "{једанаест}"
+     ],
+     [
+      "2",
+      "{два}, {две} (f.)",
+      "12",
+      "{дванаест}"
+     ],
+     [
+      "3",
+      "{три}",
+      "13",
+      "{тринаест}"
+     ],
+     [
+      "4",
+      "{четири}",
+      "14",
+      "{четрнаест}"
+     ],
+     [
+      "5",
+      "{пет}",
+      "15",
+      "{петнаест}"
+     ],
+     [
+      "6",
+      "{шест}",
+      "16",
+      "{шеснаест}"
+     ],
+     [
+      "7",
+      "{седам}",
+      "17",
+      "{седамнаест}"
+     ],
+     [
+      "8",
+      "{осам}",
+      "18",
+      "{осамнаест}"
+     ],
+     [
+      "9",
+      "{девет}",
+      "19",
+      "{деветнаест}"
+     ],
+     [
+      "20",
+      "{двадесет}",
+      "100",
+      "{сто}"
+     ],
+     [
+      "21",
+      "{двадесет један}",
+      "200",
+      "{двеста}"
+     ],
+     [
+      "30",
+      "{тридесет}",
+      "300",
+      "{триста}"
+     ],
+     [
+      "40",
+      "{четрдесет}",
+      "400",
+      "{четиристо}"
+     ],
+     [
+      "50",
+      "{педесет}",
+      "500",
+      "{петсто}"
+     ],
+     [
+      "60",
+      "{шездесет}",
+      "600",
+      "{шесто}"
+     ],
+     [
+      "70",
+      "{седамдесет}",
+      "700",
+      "{седамсто}"
+     ],
+     [
+      "80",
+      "{осамдесет}",
+      "800",
+      "{осамсто}"
+     ],
+     [
+      "90",
+      "{деведесет}",
+      "900",
+      "{деветсто}"
+     ],
+     [
+      "1000",
+      "{хиљада}",
+      "2000",
+      "{две хиљаде}"
+     ]
+    ]
+   },
+   {
+    "type": "tip",
+    "text": "The tens are regular: {четрдесет} «four-ten», {деведесет} «nine-ten». Compound numbers usually have no «and»: {сто двадесет пет} «a hundred and twenty-five». {хиљада} «thousand» is a feminine noun: {две хиљаде}, {пет хиљада}; 2026 is {две хиљаде двадесет шест}. A million is {милион} (m.)."
+   },
+   {
+    "type": "p",
+    "text": "**Counting things.** The form of the noun depends on the **last word** of the number. English only has «one book» and «two books»; Serbian has three patterns."
+   },
+   {
+    "type": "table",
+    "head": [
+     "Number",
+     "Form",
+     "m.",
+     "f."
+    ],
+    "rows": [
+     [
+      "1, 21, 31, 101",
+      "nom. sg., {један} agrees",
+      "{један студент}",
+      "{једна жена}"
+     ],
+     [
+      "2-4, 22-24, 32-34",
+      "m. and n.: like gen. sg.; f.: nom. pl.",
+      "{два студента}",
+      "{две жене}"
+     ],
+     [
+      "5-20, 25-30, 35-40",
+      "gen. pl.",
+      "{пет студената}",
+      "{пет жена}"
+     ],
+     [
+      "{много}, {мало}, {неколико}, {колико}",
+      "gen. pl.",
+      "{много студената}",
+      "{неколико жена}"
+     ]
+    ]
+   },
+   {
+    "type": "list",
+    "items": [
+     "11-14 go like 5: {једанаест студената}, {четрнаест дана}.",
+     "With 2-4 an adjective also takes a special form: {два нова студента}, {три велика града}, {четири нове књиге}.",
+     "{два} is for m. and n., {две} for f.; likewise {оба} / {обе} «both».",
+     "The verb: with 2-4, plural in {-а}: {Два студента су дошла.}; with 5 and above, neuter singular: {Пет студената је дошло.}",
+     "The collective numbers {двоје}, {троје}, {четворо}, {петоро} are for mixed groups and children: {двоје деце} «two children», {Нас је петоро.} «There are five of us.»"
+    ]
+   },
+   {
+    "type": "p",
+    "text": "**Ordinals** are declined like adjectives. In writing they are a figure with a full stop: {1. мај} «1st May»."
+   },
+   {
+    "type": "table",
+    "head": [
+     "",
+     "Ordinal",
+     "",
+     "Ordinal"
+    ],
+    "rows": [
+     [
+      "1.",
+      "{први}",
+      "9.",
+      "{девети}"
+     ],
+     [
+      "2.",
+      "{други}",
+      "10.",
+      "{десети}"
+     ],
+     [
+      "3.",
+      "{трећи}",
+      "11.",
+      "{једанаести}"
+     ],
+     [
+      "4.",
+      "{четврти}",
+      "20.",
+      "{двадесети}"
+     ],
+     [
+      "5.",
+      "{пети}",
+      "21.",
+      "{двадесет први}"
+     ],
+     [
+      "6.",
+      "{шести}",
+      "30.",
+      "{тридесети}"
+     ],
+     [
+      "7.",
+      "{седми}",
+      "100.",
+      "{стоти}"
+     ],
+     [
+      "8.",
+      "{осми}",
+      "1000.",
+      "{хиљадити}"
+     ]
+    ]
+   },
+   {
+    "type": "p",
+    "text": "**Time.** «What time is it?» is {Колико је сати?}, literally «how many hours is it?». An hour is {сат} ({један сат}, {два сата}, {пет сати}); the same word means «clock, watch»."
+   },
+   {
+    "type": "table",
+    "head": [
+     "Time",
+     "Serbian"
+    ],
+    "rows": [
+     [
+      "1:00",
+      "{један сат}, {Сад је један.}"
+     ],
+     [
+      "2:00",
+      "{два сата}, {Два су сата.}"
+     ],
+     [
+      "5:00",
+      "{пет сати}, {Пет је сати.}"
+     ],
+     [
+      "3:15",
+      "{три и петнаест}, {три и четврт}"
+     ],
+     [
+      "3:30",
+      "{три и тридесет}, {пола четири}"
+     ],
+     [
+      "3:45",
+      "{четири мање петнаест}, {петнаест до четири}"
+     ],
+     [
+      "12:00 noon",
+      "{подне}"
+     ],
+     [
+      "0:00 midnight",
+      "{поноћ}"
+     ],
+     [
+      "at 7 o'clock",
+      "{у седам (сати)}"
+     ],
+     [
+      "at half past seven",
+      "{у пола осам}"
+     ]
+    ]
+   },
+   {
+    "type": "tip",
+    "text": "{пола четири} is 3:30: «half **to** four». British «half four» is 4:30, an hour later: a classic way to miss a train. Parts of the day: {ујутру} (in the morning), {пре подне} (before noon), {по подне} (in the afternoon), {увече} (in the evening), {ноћу} (at night)."
+   },
+   {
+    "type": "p",
+    "text": "**Dates.** Months and days of the week have small letters; months are masculine. «On what date» is the genitive of the ordinal: {петог маја} «on the fifth of May». The year is an ordinal too: {две хиљаде двадесет шесте (године)} «in (the year) 2026»."
+   },
+   {
+    "type": "table",
+    "head": [
+     "Month",
+     "",
+     "Month",
+     ""
+    ],
+    "rows": [
+     [
+      "January",
+      "{јануар}",
+      "July",
+      "{јул}"
+     ],
+     [
+      "February",
+      "{фебруар}",
+      "August",
+      "{август}"
+     ],
+     [
+      "March",
+      "{март}",
+      "September",
+      "{септембар}"
+     ],
+     [
+      "April",
+      "{април}",
+      "October",
+      "{октобар}"
+     ],
+     [
+      "May",
+      "{мај}",
+      "November",
+      "{новембар}"
+     ],
+     [
+      "June",
+      "{јун}",
+      "December",
+      "{децембар}"
+     ]
+    ]
+   },
+   {
+    "type": "table",
+    "head": [
+     "Day",
+     "",
+     "Day",
+     ""
+    ],
+    "rows": [
+     [
+      "Monday",
+      "{понедељак}",
+      "Friday",
+      "{петак}"
+     ],
+     [
+      "Tuesday",
+      "{уторак}",
+      "Saturday",
+      "{субота}"
+     ],
+     [
+      "Wednesday",
+      "{среда}",
+      "Sunday",
+      "{недеља}"
+     ],
+     [
+      "Thursday",
+      "{четвртак}",
+      "",
+      ""
+     ]
+    ]
+   },
+   {
+    "type": "list",
+    "items": [
+     "«on Monday» is {у понедељак} (acc.), «on Mondays» {понедељком};",
+     "«in May» is {у мају}, «in 2026» {у две хиљаде двадесет шестој (години)} or {2026. године}."
+    ]
+   },
+   {
+    "type": "ex",
+    "sr": "Данас је петак, [двадесет трећи] октобар.",
+    "en": "Today is Friday, the twenty-third of October."
+   },
+   {
+    "type": "ex",
+    "sr": "Рођен сам [петог] маја [хиљаду деветсто деведесете].",
+    "en": "I was born on the fifth of May 1990."
+   },
+   {
+    "type": "ex",
+    "sr": "Воз полази [у пола девет].",
+    "en": "The train leaves at half past eight."
+   },
+   {
+    "type": "ex",
+    "sr": "Имам [двоје] деце: сина и ћерку.",
+    "en": "I have two children: a son and a daughter."
+   },
+   {
+    "type": "ex",
+    "sr": "Ово кошта [триста] динара.",
+    "en": "This costs three hundred dinars."
+   },
+   {
+    "type": "p",
+    "text": "**Good to know**"
+   },
+   {
+    "type": "tip",
+    "text": "**Age** is {имати} + acc., «to have years»: {Имам 21 годину.}, {Имам 23 године.}, {Имам 35 година.} «I'm 35.» The question is {Колико имаш година?} «How old are you?» The form of {година} depends on the last figure. Not *{Ја сам 35 година}."
+   },
+   {
+    "type": "tip",
+    "text": "**{недељу дана}, {месец дана}, {годину дана}, {сат времена}** - «a week, a month, a year, an hour» as a length of time, without a number: {Био сам тамо месец дана.} «I was there for a month.», {пре недељу дана} «a week ago». With a number nothing is added: {пре две недеље} «two weeks ago», {пре много година} «many years ago»."
+   },
+   {
+    "type": "tip",
+    "text": "**{хиљада}** is declined as a noun when a number or another word comes before it: {та хиљада ружа} «those thousand roses», {две хиљаде динара}, {пет хиљада књига}. The fixed form {хиљаду} is used with nothing before it and in compound numbers: {хиљаду евра} «a thousand euros», {хиљаду сто двадесет два}. {стотина} (a hundred) and {милијарда} (a billion) work the same way."
+   },
+   {
+    "type": "tip",
+    "text": "**Groups of people.** Men: {двојица}, {тројица}, {четворица}; mixed groups and children: {двоје}, {троје}, {четворо}, {петоро}: {Било нас је четворо.} «There were four of us.» For plural-only nouns: {двоје врата} «two doors», {троје маказа}, {четворо кола}, {двоје деце}. Women: ordinary numbers: {две девојке}."
+   },
+   {
+    "type": "tip",
+    "text": "After {много}, {мало}, {неколико} the noun is genitive plural and the verb 3rd person singular neuter: {Много људи ради код куће.} «Many people work from home.», {Мало карата је остало.} «Few tickets are left.», {Много посетилаца је дошло.} «A lot of visitors came.»"
+   },
+   {
+    "type": "list",
+    "items": [
+     "Minutes past the hour take {и}: {три и пет} (3:05). Minutes to the hour take {до} or {без}: {пет до три}, {без пет три} (2:55).",
+     "{десет и по} is 10:30, the same as {пола једанаест}; {сат и по} «an hour and a half», {два и по} «two and a half», {пола сата} «half an hour».",
+     "Exactly - {тачно}: {Тачно је пет сати.} «It's five o'clock exactly.»",
+     "After midnight it is already morning: {један сат ујутру} «one in the morning», {у један после поноћи}; {од девет ујутру до шест увече} «from nine in the morning to six in the evening»."
+    ]
+   },
+   {
+    "type": "tip",
+    "text": "**The date.** The answer to {Који је датум?} «What's the date?» is in the nominative: {Данас је петнаести јун.} «Today is the fifteenth of June.» The answer to {Када?} «When?» is the genitive: {првог јануара} «on the first of January», {двадесет трећег марта}. {трећи} has the forms {треће}, {трећег}, {трећем}. Hundreds: {двестоти}, {тристоти}, {хиљадити}; in a compound number only the last word changes."
+   },
+   {
+    "type": "tip",
+    "text": "**Weight and money.** {1 килограм}, {2-4 килограма}, {5 килограма}; the product is in the genitive: {два килограма парадајза} «two kilos of tomatoes», {пет килограма паприке} «five kilos of peppers». Colloquially: {кило и по} «a kilo and a half», {пола кила} «half a kilo». Money: {један динар}, {два динара}, {пет динара}."
+   },
+   {
+    "type": "tip",
+    "text": "**«Time(s)»** is {пут}: {први пут} «the first time», {два пута} «twice», {пет пута} «five times», {више пута} «several times», {овог пута} «this time», {прошли пут} «last time», {пет пута дневно} «five times a day»."
+   }
+  ]
+ },
+ {
+  "id": "false-friends",
+  "group": "Vocabulary",
+  "title": "False friends",
+  "blocks": [
+   {
+    "type": "p",
+    "text": "Many international words mean the same in Serbian and English: {телефон}, {проблем}, {музика}, {банка}. Some look familiar but mean something else. The third column gives the English word they resemble and how to say that in Serbian."
+   },
+   {
+    "type": "table",
+    "head": [
+     "Serbian",
+     "Means",
+     "Looks like → in Serbian"
+    ],
+    "rows": [
+     [
+      "{фабрика}",
+      "factory",
+      "fabric → {тканина}"
+     ],
+     [
+      "{актуелан}",
+      "current, topical",
+      "actual → {стваран}, {прави}; actually → {заправо}"
+     ],
+     [
+      "{евентуално}",
+      "possibly, if need be",
+      "eventually → {на крају}, {коначно}"
+     ],
+     [
+      "{гимназија}",
+      "academic secondary school (roughly a grammar school)",
+      "gym → {теретана}"
+     ],
+     [
+      "{симпатичан}",
+      "nice, likeable",
+      "sympathetic → {саосећајан}"
+     ],
+     [
+      "{лектира}",
+      "set reading (at school)",
+      "lecture → {предавање}"
+     ],
+     [
+      "{амбуланта}",
+      "outpatient clinic, local health centre",
+      "ambulance → {хитна помоћ}"
+     ],
+     [
+      "{провизија}",
+      "commission, fee (at a bank or a bureau de change)",
+      "provision (a supply) → {залиха}"
+     ],
+     [
+      "{роман}",
+      "novel (any novel, not only a love story)",
+      "romance → {романса}"
+     ],
+     [
+      "{формулар}",
+      "form (to fill in), also {образац}",
+      "formula → {формула}"
+     ],
+     [
+      "{шеф}",
+      "boss",
+      "chef → {кувар}"
+     ],
+     [
+      "{трафика}",
+      "kiosk, newsagent's (papers, cigarettes)",
+      "traffic → {саобраћај}"
+     ]
+    ]
+   },
+   {
+    "type": "tip",
+    "text": "A word that looks English is a guess, not a translation. If the meaning does not fit the sentence, check the card: {евентуално} and {актуелан} catch out even advanced learners."
+   },
+   {
+    "type": "ex",
+    "sr": "Радим у [фабрици] намештаја.",
+    "en": "I work in a furniture factory."
+   },
+   {
+    "type": "ex",
+    "sr": "Та тема је сада веома [актуелна].",
+    "en": "That topic is very much in the news now."
+   },
+   {
+    "type": "ex",
+    "sr": "Ако [евентуално] закасним, почните без мене.",
+    "en": "If I happen to be late, start without me."
+   },
+   {
+    "type": "ex",
+    "sr": "Ћерка иде у [гимназију].",
+    "en": "My daughter is at secondary school."
+   },
+   {
+    "type": "ex",
+    "sr": "[Шеф] ми је дао слободан дан.",
+    "en": "My boss gave me a day off."
+   },
+   {
+    "type": "ex",
+    "sr": "Морате да попуните овај [формулар].",
+    "en": "You have to fill in this form."
+   },
+   {
+    "type": "ex",
+    "sr": "Купио сам новине на [трафици].",
+    "en": "I bought a newspaper at the kiosk."
+   },
+   {
+    "type": "p",
+    "text": "**Good to know**"
+   },
+   {
+    "type": "p",
+    "text": "These words share one meaning with English but have another one too, or lack an English one:"
+   },
+   {
+    "type": "table",
+    "head": [
+     "Serbian",
+     "Means",
+     "Not"
+    ],
+    "rows": [
+     [
+      "{рецепт}",
+      "recipe; prescription",
+      "receipt → {рачун}, {признаница}"
+     ],
+     [
+      "{кабинет}",
+      "office (of a director, a professor); specialist classroom; cabinet (government, though «the government» is usually {влада})",
+      "cabinet (furniture) → {орман}, {ормарић}, {витрина}"
+     ],
+     [
+      "{апартман}",
+      "holiday apartment; hotel suite",
+      "flat → {стан}"
+     ]
+    ]
+   }
+  ]
+ }
+]

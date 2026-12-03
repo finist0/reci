@@ -6,7 +6,7 @@ const ASSETS = "../app/app/src/main/";
 const CORE = [
     "./", "index.html", "privacy.html", "licenses.html", "style.css", "manifest.webmanifest", "icon-180.png", "icon-192.png",
     "js/app.js", "js/data.js", "js/decks.js", "js/repo.js", "js/schedule.js", "js/speech.js", "js/store.js", "js/telemetry.js", "js/ui.js", "js/whatsnew.js", "js/picture.js", "js/theme.js", "js/forms.js", "js/grammar.js",
-    ASSETS + "assets/decks.json", ASSETS + "assets/ui.json", ASSETS + "assets/words.json", ASSETS + "assets/grammar.json",
+    ASSETS + "assets/decks.json", ASSETS + "assets/ui.json", ASSETS + "assets/words.json", ASSETS + "assets/grammar.json", ASSETS + "assets/grammar-sr-en.json",
     ASSETS + "assets/whatsnew.json", ASSETS + "assets/forms.json",
     ASSETS + "res/font/literata.ttf", ASSETS + "res/font/ruslan_display.ttf",
     "../app/app/build.gradle.kts",
