@@ -354,6 +354,38 @@ class Releases(unittest.TestCase):
         self.assertEqual(got["v1.0"]["removed"], ["аа"])
         self.assertEqual(got["v1.1"]["removed"], ["аа"])
 
+    def test_a_card_of_a_release_cannot_go_without_a_trace(self):
+        self.commit([card("а", 1, ["a"]), card("б", 2, ["b"])], "2026-10-01T20:00:00+01:00")
+        self.tag("v1.0", "2026-10-01T20:00:00+01:00")
+        self.commit([card("а", 1, ["a"])], "2026-10-02T20:00:00+01:00")
+        with self.assertRaises(SystemExit) as e:
+            bp.build()
+        self.assertIn("б", str(e.exception.code))
+        (self.root / bp.REMOVED).parent.mkdir(parents=True, exist_ok=True)
+        (self.root / bp.REMOVED).write_text("б\tnot a word\n")
+        self.assertIn("manifest.json", bp.build())
+
+    def test_a_card_merged_twice_names_every_key_a_release_had(self):
+        self.commit([card("а", 1, ["a"]), card("в", 3, ["c"])], "2026-10-01T20:00:00+01:00")
+        self.tag("v1.0", "2026-10-01T20:00:00+01:00")
+        self.commit([{**card("б", 2, ["b"]), "was": ["а"]}, card("в", 3, ["c"])], "2026-10-02T20:00:00+01:00", was=True)
+        self.tag("v1.1", "2026-10-02T20:00:00+01:00")
+        self.commit([{**card("в", 3, ["c"]), "was": ["б"]}], "2026-10-03T20:00:00+01:00", was=True)
+        with self.assertRaises(SystemExit) as e:
+            bp.build()
+        self.assertIn("а", str(e.exception.code))
+        self.commit([{**card("в", 3, ["c"]), "was": ["а", "б"]}], "2026-10-04T20:00:00+01:00", was=True)
+        self.assertIn("manifest.json", bp.build())
+
+    def test_a_card_of_any_deck_counts_and_one_deck_of_a_language_may_leave_it(self):
+        ru, sr = [card("б", 1, ["b"]), card("в", 2, ["c"])], [card("а", 1, ["a"]), card("г", 2, ["d"])]
+        self.commit(sr, "2026-10-01T20:00:00+01:00", decks={"ru-sr": (ru, None), "sr-en": (sr, None)}, every=True)
+        self.tag("v1.0", "2026-10-01T20:00:00+01:00")
+        self.commit(sr, "2026-10-02T20:00:00+01:00", decks={"ru-sr": (ru[:1], None), "sr-en": (sr[:1], None)}, every=True)
+        with self.assertRaises(SystemExit) as e:
+            bp.build()
+        self.assertEqual(str(e.exception.code).split(": ", 1)[1], "в")
+
     def test_latin_letters_keep_their_marks(self):
         self.assertEqual(bp.bare("ćevapi, с́, ку̏ћа, ср̏це"), "ćevapi, с́, кућа, срце")
 

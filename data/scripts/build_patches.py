@@ -56,6 +56,10 @@ FIRST = "sr-ru"
 # The decks of a checkout without decks.json.
 DECKS = [{"id": FIRST, "words": "words.json", "grammar": "grammar.json"}]
 KEEP = datetime.timedelta(days=183)
+# Keys a release had that no card takes over, a line each: the key, a tab, why it went. The
+# progress kept under them is given up on purpose; any other key a release had must stay a card
+# or be named in the "was" of one, or the apps would leave its progress behind.
+REMOVED = "data/removed-keys.tsv"
 
 
 def git(*args, binary=False):
@@ -215,8 +219,36 @@ def parsed(grammar: bytes):
     return json.loads(grammar) if grammar else []
 
 
+def dropped():
+    """Keys of any release that the decks of its language learned lost without a trace. The decks
+    of one language share the progress, so a key only one of them dropped is not lost."""
+    removed = ROOT / REMOVED
+    gone = {line.split("\t")[0] for line in removed.read_text(encoding="utf-8").splitlines() if line.strip()} \
+        if removed.exists() else set()
+    tags = git("tag", "-l", "v*").split()
+    stores = {}
+    for d in decks():
+        stores.setdefault(d.get("target", "sr"), []).append(d)
+    lost = set()
+    for group in stores.values():
+        now, was = set(), set()
+        for d in group:
+            for w in json.loads((ROOT / ASSETS / d["words"]).read_bytes()):
+                now.add(w["key"])
+                was.update(w.get("was", []))
+        for tag in tags:
+            for d in group:
+                got = files_at(tag, d["id"])
+                if got is not None:
+                    lost |= {w["key"] for w in json.loads(got[0])} - now - was - gone
+    return sorted(lost)
+
+
 def build():
     """{file name: bytes} of everything dict/ should hold."""
+    if lost := dropped():
+        sys.exit(f"cards of a release gone with no card naming them in \"was\" nor a line in {REMOVED}: "
+                 + ", ".join(lost))
     files, entries, owners = {}, {}, {}
     tags = releases()
     for deck in decks():
