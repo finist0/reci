@@ -205,9 +205,12 @@ class SearchClearTest {
         field.performTextInput(text)
         compose.waitForIdle()
         // A key of a real keyboard takes the window out of touch mode, and only then does the
-        // button take the focus; keys sent to the compose root do not, so the test does it.
+        // button take the focus; keys sent to the compose root do not, so the test does it, the
+        // way the window does on such a key. Instrumentation.setInTouchMode() would not do: on
+        // Android 9 it only sets the value new windows start with, and the shown one stays in
+        // touch mode. The focused view is the compose root, which keeps its focus.
         val instrumentation = InstrumentationRegistry.getInstrumentation()
-        instrumentation.setInTouchMode(false)
+        activity.onActivity { checkNotNull(it.window.decorView.findFocus()).requestFocusFromTouch() }
         try {
             compose.waitForIdle()
             field.performKeyInput { pressKey(Key.Tab) }
@@ -218,6 +221,8 @@ class SearchClearTest {
             noClear()
             field.assertIsFocused().assert(empty)
         } finally {
+            // Leaving touch mode set the value new windows start with: the next test must
+            // start in touch mode.
             instrumentation.setInTouchMode(true)
         }
     }
