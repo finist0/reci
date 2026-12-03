@@ -4,6 +4,7 @@ import android.os.Looper
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -24,7 +25,7 @@ import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
-// tests/renamed.json against Renamed (repo.js and RenamedTests.swift run it too), then the real deck.
+// tests/renamed.json against Renamed (repo.js and RenamedTests.swift run it too), then the real decks.
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class RenamedTest {
@@ -69,6 +70,16 @@ class RenamedTest {
                     val card = a.getJSONArray(j)
                     val was = card.getJSONArray(1)
                     card.getString(0) to List(was.length()) { was.getString(it) }
+                }
+            }
+            // A case taken from a deck fails when the merge is rolled back in the data.
+            if (c.has("deck")) {
+                waitIo()
+                assertEquals(name, c.getString("deck"), Decks.current.id)
+                for ((key, was) in cards) {
+                    assertNotNull(key, Repo.word(key))
+                    assertEquals(key, was, Repo.word(key)!!.was)
+                    for (old in was) assertNull(old, Repo.word(old))
                 }
             }
             val before = progressMap(c.getJSONObject("progress"))
@@ -153,6 +164,39 @@ class RenamedTest {
             assertNull(Repo.answerOf(kuca))
         } finally {
             Repo.swap(shipped)
+        }
+    }
+
+    // The Russian decks keep their progress apart from the Serbian ones, in a database of their own.
+    @Test
+    fun theRussianDecksMoveTheProgressOfAMergedKeyInTheirOwnDatabase() {
+        waitIo()
+        val yen = learned.copy(ivl = 21, ease = 310)
+        val ru = ProgressDb(RuntimeEnvironment.getApplication(), "progress-ru-sr.db")
+        ru.put("йена", yen)
+        ru.put("иена", intro)
+        val serbian = db().loadAll()
+        try {
+            Repo.switchDeck("ru-sr")
+            waitIo()
+            assertEquals("ru-sr", Decks.current.id)
+            assertNull(Repo.word("йена"))
+            assertEquals(listOf("йена"), Repo.word("иена")!!.was)
+            val got = yen.copy(seen = 13, last = 1767312000000)
+            assertEquals(got, Repo.allProgress()["иена"])
+            assertFalse("йена" in Repo.allProgress())
+            waitIo()
+            val saved = ru.loadAll()
+            assertEquals(got, saved["иена"])
+            assertFalse("йена" in saved)
+            assertEquals(serbian, db().loadAll())
+            Repo.switchDeck("ru-en")
+            waitIo()
+            assertEquals(listOf("йена"), Repo.word("иена")!!.was)
+            assertEquals(got, Repo.allProgress()["иена"])
+        } finally {
+            Repo.switchDeck("sr-ru")
+            waitIo()
         }
     }
 }

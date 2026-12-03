@@ -2,10 +2,11 @@ import Foundation
 import XCTest
 @testable import ReciCore
 
-// tests/renamed.json against Renamed (repo.js and RenamedTest.kt run it too), then the real deck.
+// tests/renamed.json against Renamed (repo.js and RenamedTest.kt run it too), then the real decks.
 final class RenamedTests: XCTestCase {
     private struct Case: Decodable {
         let name: String
+        let deck: String?
         let cards: [[Card]]
         let progress: [String: ReciCore.Progress]
         let expect: [String: ReciCore.Progress]
@@ -62,6 +63,16 @@ final class RenamedTests: XCTestCase {
                     }
                 }
                 return (key, was)
+            }
+            // A case taken from a deck fails when the merge is rolled back in the data.
+            if let deck = c.deck {
+                let words = deck == "sr-ru" ? Fixtures.words : deck == "ru-sr" ? Fixtures.ruWords : []
+                XCTAssertFalse(words.isEmpty, deck)
+                let byKey = Dictionary(words.map { ($0.key, $0) }, uniquingKeysWith: { a, _ in a })
+                for (key, was) in cards {
+                    XCTAssertEqual(byKey[key]?.was, was, key)
+                    for old in was { XCTAssertNil(byKey[old], old) }
+                }
             }
             let m = Renamed.moves(cards, c.progress)
             XCTAssertEqual(m.applied(to: c.progress), c.expect, c.name)
@@ -135,5 +146,34 @@ final class RenamedTests: XCTestCase {
         XCTAssertEqual(r.store.progress["кућа"], intro)
         XCTAssertNil(r.store.progress["ињекција"])
         XCTAssertNil(Store(dir: r.store.dir).progress["ињекција"])
+    }
+
+    // The Russian decks keep their progress apart from the Serbian ones, in a store of their own.
+    func testTheRussianDecksMoveTheProgressOfAMergedKeyInTheirOwnStore() throws {
+        Fixtures.loadTables()
+        var yen = learned
+        yen.ivl = 21; yen.ease = 310
+        // A phone in Serbian starts with the Russian deck for Serbs.
+        let store = Fixtures.tempStore(language: "sr")
+        XCTAssertEqual(store.deck.id, "ru-sr")
+        store.put("йена", yen)
+        store.put("иена", intro)
+        let r = Repo(store: store, words: Fixtures.ruWords)
+        XCTAssertNil(r.word("йена"))
+        XCTAssertEqual(r.word("иена")?.was, ["йена"])
+        var got = yen
+        got.seen = 13; got.last = 1767312000000
+        XCTAssertEqual(r.store.progress["иена"], got)
+        XCTAssertNil(r.store.progress["йена"])
+        let again = Store(dir: store.dir)
+        XCTAssertEqual(again.progress["иена"], got)
+        XCTAssertNil(again.progress["йена"])
+        XCTAssertFalse(FileManager.default.fileExists(atPath: store.dir.appendingPathComponent("progress.json").path), "the Serbian progress")
+        let en = try Word.decode(Data(contentsOf: Fixtures.assets.appendingPathComponent("words-ru-en.json")), deck: Decks.deck("ru-en"))
+        XCTAssertNil(en.first { $0.key == "йена" })
+        XCTAssertEqual(en.first { $0.key == "иена" }?.was, ["йена"])
+        again.switchDeck("ru-en")
+        let english = Repo(store: again, words: en)
+        XCTAssertEqual(english.store.progress["иена"], got)
     }
 }

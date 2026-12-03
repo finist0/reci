@@ -1,4 +1,4 @@
-// tests/renamed.json against repo.js (RenamedTest.kt and RenamedTests.swift run it too), then the real deck.
+// tests/renamed.json against repo.js (RenamedTest.kt and RenamedTests.swift run it too), then the real decks.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -35,6 +35,7 @@ globalThis.fetch = async url => {
 
 const R = await import("../js/repo.js");
 const S = await import("../js/store.js");
+const D = await import("../js/decks.js");
 await R.load();
 
 function applied(cards, progress) {
@@ -47,6 +48,15 @@ function applied(cards, progress) {
 
 for (const c of fixture.cases) {
     test(c.name, () => {
+        // A case taken from a deck fails when the merge is rolled back in the data.
+        if (c.deck) {
+            assert.equal(D.current().id, c.deck);
+            for (const [key, was] of c.cards) {
+                assert.ok(R.word(key), key);
+                assert.deepEqual(R.word(key).was ?? [], was, key);
+                for (const old of was) assert.equal(R.word(old), undefined, old);
+            }
+        }
         const [got, forget] = applied(c.cards, c.progress);
         assert.deepEqual(got, c.expect);
         assert.deepEqual(forget, c.forget);
@@ -92,4 +102,30 @@ test("the English deck of the same language takes the merged progress too", asyn
     assert.deepEqual(S.getProgress("инјекција"), learned);
     assert.equal(S.getProgress("ињекција"), undefined);
     await R.switchDeck("sr-ru");
+});
+
+// The Russian decks keep their progress apart from the Serbian ones, under a store of their own.
+test("the Russian decks move the progress of a merged key in their own store", async () => {
+    const yen = { ...learned, ivl: 21, ease: 310 };
+    storage.set("ru-sr.reci.progress", JSON.stringify({ "йена": yen, "иена": intro }));
+    const serbian = storage.get("reci.progress");
+    await R.switchDeck("ru-sr");
+    try {
+        assert.equal(D.current().id, "ru-sr");
+        assert.equal(R.word("йена"), undefined);
+        assert.deepEqual(R.word("иена").was, ["йена"]);
+        const got = { ...yen, seen: 13, last: 1767312000000 };
+        assert.deepEqual(S.getProgress("иена"), got);
+        assert.equal(S.getProgress("йена"), undefined);
+        await new Promise(r => setTimeout(r, 400)); // the save waits 300 ms for more
+        const saved = JSON.parse(storage.get("ru-sr.reci.progress"));
+        assert.deepEqual(saved["иена"], got);
+        assert.equal("йена" in saved, false);
+        assert.equal(storage.get("reci.progress"), serbian);
+        await R.switchDeck("ru-en");
+        assert.deepEqual(R.word("иена").was, ["йена"]);
+        assert.deepEqual(S.getProgress("иена"), got);
+    } finally {
+        await R.switchDeck("sr-ru");
+    }
 });

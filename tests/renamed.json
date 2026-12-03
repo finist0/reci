@@ -1,5 +1,5 @@
 {
- "comment": "Cards merged into others: the progress kept under an old key moves to the card that names it in \"was\". cards: [key, keys it took over] in deck order; progress before, expect after. Further along means: a later phase; then the interval of the schedule (ivl, or for a learned record without it the old ladder [7, 21, 60, 180, 365] at its step; a word being learned again keeps its ivl); then the later due of a learned word; then fewer lapses; then a longer streak; then the later last view; on a tie the card's own. The winner goes over as it is, ivl, ease and lapses left out when it has none. fav is or-ed, seen added up, last the later one. Checked by web/tests/renamed.test.mjs, RenamedTest.kt and RenamedTests.swift. forget: the keys whose pending answer the app drops after the move (those it moved or replaced), since a changed answer rebuilds the record from the one shown before the move. Every runner also feeds expect back in: a second run changes nothing.",
+ "comment": "Cards merged into others: the progress kept under an old key moves to the card that names it in \"was\". cards: [key, keys it took over] in deck order; progress before, expect after. Further along means: a later phase; then the interval of the schedule (ivl, or for a learned record without it the old ladder [7, 21, 60, 180, 365] at its step; a word being learned again keeps its ivl); then the later due of a learned word; then fewer lapses; then a longer streak; then the later last view; on a tie the card's own. The winner goes over as it is, ivl, ease and lapses left out when it has none. fav is or-ed, seen added up, last the later one. Checked by web/tests/renamed.test.mjs, RenamedTest.kt and RenamedTests.swift. forget: the keys whose pending answer the app drops after the move (those it moved or replaced), since a changed answer rebuilds the record from the one shown before the move. Every runner also feeds expect back in: a second run changes nothing. deck: the cards of the case are those of that deck, and every runner also checks the deck: each card is there with that was and no card is left under a key in was, so the case fails when a merge is rolled back in the data.",
  "cases": [
   {
    "name": "a word studied under the old key moves to the card that took it over, its schedule with it",
@@ -890,6 +890,185 @@
    "forget": [
     "инјекција",
     "ињекција"
+   ]
+  },
+  {
+   "name": "cards merged in the deck, the phrase cards of terms into the word cards of the same text among them: a phr: key moves like any other, and a word whose phrase card the deck keeps keeps its own progress",
+   "deck": "sr-ru",
+   "cards": [
+    [
+     "полако",
+     []
+    ],
+    [
+     "пресрећан",
+     [
+      "пресретан"
+     ]
+    ],
+    [
+     "ванредно стање",
+     [
+      "phr:ванредно стање"
+     ]
+    ],
+    [
+     "возачка дозвола",
+     [
+      "phr:возачка дозвола"
+     ]
+    ],
+    [
+     "здравствена књижица",
+     [
+      "phr:здравствена књижица"
+     ]
+    ],
+    [
+     "кувано вино",
+     [
+      "phr:кувано вино"
+     ]
+    ],
+    [
+     "најежити се",
+     [
+      "phr:најежити се"
+     ]
+    ],
+    [
+     "новчана казна",
+     [
+      "phr:новчана казна"
+     ]
+    ],
+    [
+     "овчије богиње",
+     [
+      "phr:овчије богиње"
+     ]
+    ],
+    [
+     "проницљив",
+     [
+      "пронициљив"
+     ]
+    ],
+    [
+     "саобраћајна дозвола",
+     [
+      "phr:саобраћајна дозвола"
+     ]
+    ],
+    [
+     "скоцкати се",
+     [
+      "phr:скоцкати се"
+     ]
+    ],
+    [
+     "цртани филм",
+     [
+      "phr:цртани филм"
+     ]
+    ],
+    [
+     "phr:полако",
+     []
+    ]
+   ],
+   "progress": {
+    "цртани филм": {
+     "state": 1,
+     "fav": true,
+     "seen": 2,
+     "last": 1767312000000,
+     "due": 0,
+     "step": 0,
+     "phase": 1,
+     "streak": 0,
+     "showAt": 40
+    },
+    "phr:цртани филм": {
+     "state": 3,
+     "fav": false,
+     "seen": 12,
+     "last": 1767225600000,
+     "due": 1768435200000,
+     "step": 1,
+     "phase": 3,
+     "streak": 0,
+     "showAt": 0,
+     "ivl": 21,
+     "ease": 310
+    },
+    "полако": {
+     "state": 3,
+     "fav": false,
+     "seen": 5,
+     "last": 1767000000000,
+     "due": 1768000000000,
+     "step": 0,
+     "phase": 3,
+     "streak": 0,
+     "showAt": 0,
+     "ivl": 7,
+     "ease": 250
+    },
+    "phr:полако": {
+     "state": 1,
+     "fav": false,
+     "seen": 1,
+     "last": 1767100000000,
+     "due": 0,
+     "step": 0,
+     "phase": 1,
+     "streak": 0,
+     "showAt": 0
+    }
+   },
+   "expect": {
+    "цртани филм": {
+     "state": 3,
+     "fav": true,
+     "seen": 14,
+     "last": 1767312000000,
+     "due": 1768435200000,
+     "step": 1,
+     "phase": 3,
+     "streak": 0,
+     "showAt": 0,
+     "ivl": 21,
+     "ease": 310
+    },
+    "полако": {
+     "state": 3,
+     "fav": false,
+     "seen": 5,
+     "last": 1767000000000,
+     "due": 1768000000000,
+     "step": 0,
+     "phase": 3,
+     "streak": 0,
+     "showAt": 0,
+     "ivl": 7,
+     "ease": 250
+    },
+    "phr:полако": {
+     "state": 1,
+     "fav": false,
+     "seen": 1,
+     "last": 1767100000000,
+     "due": 0,
+     "step": 0,
+     "phase": 1,
+     "streak": 0,
+     "showAt": 0
+    }
+   },
+   "forget": [
+    "phr:цртани филм",
+    "цртани филм"
    ]
   }
  ]
