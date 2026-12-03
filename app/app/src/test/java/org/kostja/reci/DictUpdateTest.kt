@@ -9,14 +9,20 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.kostja.reci.data.Decks
 import org.kostja.reci.data.DictUpdate
 import org.kostja.reci.data.Grammar
+import org.kostja.reci.data.Example
+import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
+import org.kostja.reci.data.Word
 import org.kostja.reci.data.WordJson
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
@@ -54,11 +60,24 @@ class DictUpdateTest {
     // A look of an earlier test, or of another test class, ends before this test starts.
     private fun settle() = DictUpdate.settle { shadowOf(Looper.getMainLooper()).idle() }
 
+    private val prefs get() = app.getSharedPreferences("dict", Context.MODE_PRIVATE)
+
+    private fun deck(id: String) = Decks.all.first { it.id == id }
+
+    // Switches the deck as the settings do and lets the look for its patch end.
+    private fun switchTo(id: String) {
+        Repo.switchDeck(id)
+        waitIo()
+        shadowOf(Looper.getMainLooper()).idle()
+        settle()
+        assertEquals(id, Decks.current.id)
+    }
+
     @Before
     fun fresh() {
         settle()
-        app.getSharedPreferences("dict", Context.MODE_PRIVATE).edit().clear().commit()
-        File(app.filesDir, "dict/patch.json").delete()
+        prefs.edit().clear().commit()
+        File(app.filesDir, "dict").deleteRecursively()
         DictUpdate.get = { url ->
             gets += url.substringAfterLast('/')
             getThreads += Thread.currentThread()
@@ -74,6 +93,12 @@ class DictUpdateTest {
     @After
     fun backToBuiltIn() {
         settle()
+        // Repo and Grammar outlive a test: the next one starts in the first deck.
+        if (Decks.current.id != Decks.FIRST) {
+            DictUpdate.get = { null }
+            switchTo(Decks.FIRST)
+        }
+        Decks.allOverride = null
         DictUpdate.get = realGet
         DictUpdate.now = realNow
         Repo.swap(Repo.builtIn())
@@ -82,16 +107,28 @@ class DictUpdateTest {
 
     private fun sha(b: ByteArray) = MessageDigest.getInstance("SHA-256").digest(b).joinToString("") { "%02x".format(it) }
 
-    // Puts a patch for this build on the fake site, as build_patches.py would.
-    private fun publish(words: List<String>, removed: List<String> = emptyList(), grammar: String? = null, forBase: String = base): ByteArray {
+    // The patches on the fake site by the id of the dictionary they are for, as in the manifest.
+    private val entries = JSONObject()
+
+    // Puts a patch of a deck on the fake site next to those of the other decks.
+    private fun publish(
+        words: List<String>, removed: List<String> = emptyList(), grammar: String? = null,
+        forBase: String = base, under: String = base,
+    ): ByteArray {
         val p = JSONObject().put("format", 1).put("base", forBase)
             .put("words", JSONArray(words.map { JSONObject(it) })).put("removed", JSONArray(removed))
             .put("grammar", grammar?.let { JSONArray(it) } ?: JSONObject.NULL)
         val data = p.toString().toByteArray()
         site["patch-$forBase.json"] = data
-        site["manifest.json"] = JSONObject().put("format", 1).put("patches", JSONObject()
-            .put(base, JSONObject().put("file", "patch-$forBase.json").put("sha256", sha(data)).put("size", data.size))).toString().toByteArray()
+        entries.put(under, JSONObject().put("file", "patch-$forBase.json").put("sha256", sha(data)).put("size", data.size))
+        site["manifest.json"] = JSONObject().put("format", 1).put("patches", entries).toString().toByteArray()
         return data
+    }
+
+    // The same for the dictionary of another deck.
+    private fun publishFor(deck: String, words: List<String>, removed: List<String> = emptyList(), grammar: String? = null): ByteArray {
+        val id = DictUpdate.baseId(deck(deck))
+        return publish(words, removed, grammar, forBase = id, under = id)
     }
 
     // Runs a look to its end, however slow the machine.
@@ -121,6 +158,18 @@ class DictUpdateTest {
     private fun first() = Repo.words.first { it.level > 0 }
 
     private fun fixed(meaning: String) = WordJson.write(first().copy(meanings = listOf(meaning)))
+
+    // A card as the build writes it for another deck: its examples keyed by that deck's languages.
+    @Suppress("TestFunctionName")
+    private fun WordJsonIn(deck: String, w: Word): String {
+        val was = Prefs.deck
+        Prefs.deck = deck
+        try {
+            return WordJson.write(w)
+        } finally {
+            Prefs.deck = was
+        }
+    }
 
     @Test
     fun theSharedCases() {
@@ -347,6 +396,200 @@ class DictUpdateTest {
         }
         assertEquals(listOf("медленно"), first().meanings)
         assertTrue("the network was used on the main thread", getThreads.none { it == Looper.getMainLooper().thread })
+    }
+
+    @Test
+    fun theBaseIdOfADeckWithoutAReferenceHashesItsCardsAndANewline() {
+        val b = fixture.getJSONObject("baseIdNoGrammar")
+        assertEquals("", b.getString("grammar"))
+        assertEquals(b.getString("id"), DictUpdate.baseIdOf(b.getString("words").byteInputStream(), b.getString("grammar").byteInputStream()))
+        val ruSr = deck("ru-sr").copy(grammar = "")
+        assertEquals(DictUpdate.baseIdOf(app.assets.open(ruSr.words), ByteArray(0).inputStream()), DictUpdate.baseId(ruSr))
+        assertNotEquals("each deck has its own dictionary", DictUpdate.baseId(deck("sr-ru")), DictUpdate.baseId(ruSr))
+    }
+
+    // Read as cards of sr-ru, the Serbian of a ru-sr example would come out as its text.
+    @Test
+    fun aPatchOfAnotherDeckIsReadAsCardsOfThatDeck() {
+        assertEquals("sr-ru", Decks.current.id)
+        val o = fixture.getJSONObject("otherDeck")
+        val d = deck(o.getString("deck"))
+        val baseWords = o.getJSONArray("base").let { a -> List(a.length()) { WordJson.parse(a.getJSONObject(it).toString(), d)!! } }
+        val data = JSONObject(o.getJSONObject("patch").toString()).put("base", "b").toString().toByteArray()
+        val p = DictUpdate.parse(data, "b", d)!!
+        val words = DictUpdate.apply(baseWords, p)
+        val keys = o.getJSONArray("keys")
+        assertEquals(List(keys.length()) { keys.getString(it) }, words.map { it.key })
+        val examples = o.getJSONObject("examples")
+        for (k in examples.keys()) {
+            val e = examples.getJSONArray(k)
+            assertEquals(k, Example(e.getString(0), e.getString(1)), words.first { it.key == k }.examples.first())
+        }
+        val topics = o.getJSONArray("topics")
+        assertEquals(List(topics.length()) { topics.getString(it) }, p.grammar!!.map { it.id })
+        val ex = p.grammar!!.flatMap { it.blocks }.first { it.type == "ex" }
+        val want = o.getJSONArray("ex")
+        assertEquals(want.getString(0) to want.getString(1), Grammar.exLines(ex, d.target, d.native, false, 0, false))
+        // The same patch read as cards of the deck in use swaps the lines: what the deck must avoid.
+        val wrong = DictUpdate.parse(data, "b")!!
+        assertNotEquals(words.first { it.key == "кот" }.examples, wrong.words.first { it.key == "кот" }.examples)
+    }
+
+    @Test
+    fun theFirstDeckKeepsTheNamesOfItsPatch() {
+        publish(listOf(fixed("старые имена")))
+        assertTrue(check())
+        assertTrue(File(app.filesDir, "dict/patch.json").exists())
+        for (k in listOf("patch_sha", "patch_base", "patch_of", "base", "base_of", "checked_day", "tried_at")) assertTrue(k, prefs.contains(k))
+        assertTrue(prefs.all.keys.none { '.' in it })
+        assertEquals(listOf("patch.json"), File(app.filesDir, "dict").list()!!.toList())
+    }
+
+    @Test
+    fun aPatchOfAnotherDeckIsKeptApartAndAppliedToThatDeckOnly() {
+        DictUpdate.get = { null }
+        switchTo("ru-sr")
+        DictUpdate.get = { url -> gets += url.substringAfterLast('/'); site[url.substringAfterLast('/')] }
+        clock += 2 * HOUR
+        val key = first().key
+        val builtIn = first().meanings
+        publishFor("ru-sr", listOf(fixed("исправлено в ru-sr")))
+        assertTrue(check())
+        assertEquals(listOf("исправлено в ru-sr"), Repo.word(key)!!.meanings)
+        assertTrue(File(app.filesDir, "dict/ru-sr.patch.json").exists())
+        assertFalse(File(app.filesDir, "dict/patch.json").exists())
+        assertTrue(prefs.contains("ru-sr.patch_sha"))
+        assertTrue(prefs.contains("ru-sr.checked_day"))
+        assertFalse(prefs.contains("patch_sha"))
+        assertFalse(prefs.contains("checked_day"))
+        assertTrue(DictUpdate.describe().startsWith("patch "))
+        assertNull(DictUpdate.stored(deck("sr-ru")))
+        assertNotNull(DictUpdate.stored(deck("ru-sr")))
+
+        switchTo("sr-ru")
+        assertEquals("built-in", DictUpdate.describe())
+        assertEquals(Repo.builtIn().first { it.level > 0 }.meanings, first().meanings)
+        assertNull(Repo.word(key))
+
+        switchTo("ru-sr")
+        assertEquals("the kept patch comes back with the deck", listOf("исправлено в ru-sr"), Repo.word(key)!!.meanings)
+        assertNotEquals(builtIn, Repo.word(key)!!.meanings)
+    }
+
+    @Test
+    fun aSwitchToAnotherDeckLooksForItsPatchTheSameDay() {
+        publish(listOf(fixed("сербский")))
+        val srKey = first().key
+        assertTrue(check())
+        assertEquals(listOf("manifest.json", "patch-$base.json"), gets.toList())
+        checkSkipped()
+
+        val ruBase = DictUpdate.baseId(deck("ru-sr"))
+        val ruFirst = Repo.builtIn(deck("ru-sr")).first { it.level > 0 }
+        val ruFix = JSONObject(WordJsonIn("ru-sr", ruFirst.copy(meanings = listOf("русский")))).toString()
+        publishFor("ru-sr", listOf(ruFix))
+        gets.clear()
+        switchTo("ru-sr")
+        assertEquals("the switch looked for the patch of the new deck", listOf("manifest.json", "patch-$ruBase.json"), gets.toList())
+        assertEquals(listOf("русский"), Repo.word(ruFirst.key)!!.meanings)
+        assertNull("no card of the other deck", Repo.word(srKey))
+
+        gets.clear()
+        switchTo("sr-ru")
+        assertEquals("the first deck was looked at today", emptyList<String>(), gets.toList())
+        assertEquals(listOf("сербский"), Repo.word(srKey)!!.meanings)
+        assertNull(Repo.word(ruFirst.key))
+    }
+
+    @Test
+    fun aLookOfADeckLeftMeanwhileIsKeptForItButNotApplied() {
+        publish(listOf(fixed("пока ехали")))
+        val srKey = first().key
+        val ruFirst = Repo.builtIn(deck("ru-sr")).first { it.level > 0 }
+        publishFor("ru-sr", listOf(JSONObject(WordJsonIn("ru-sr", ruFirst.copy(meanings = listOf("тоже")))).toString()))
+        val release = CountDownLatch(1)
+        DictUpdate.get = { url ->
+            val name = url.substringAfterLast('/')
+            if (name == "patch-$base.json") release.await(30, TimeUnit.SECONDS)
+            gets += name
+            site[name]
+        }
+        DictUpdate.check()
+        Repo.switchDeck("ru-sr")
+        waitIo()
+        // The switch starts the look of the new deck while the old one is still running.
+        shadowOf(Looper.getMainLooper()).idle()
+        release.countDown()
+        settle()
+        assertEquals("ru-sr", Decks.current.id)
+        assertEquals("both decks were looked at", 2, gets.count { it == "manifest.json" })
+        assertNull("the cards of the deck left are not put in", Repo.word(srKey))
+        assertEquals(listOf("тоже"), Repo.word(ruFirst.key)!!.meanings)
+        assertNotNull("the patch of the deck left is kept", DictUpdate.stored(deck("sr-ru")))
+
+        DictUpdate.get = { null }
+        switchTo("sr-ru")
+        assertEquals(listOf("пока ехали"), Repo.word(srKey)!!.meanings)
+    }
+
+    @Test
+    fun aReferenceArrivingByPatchSwitchesItOnInADeckWithoutOne() {
+        // Made up without a reference: the real ru-sr is to get its own.
+        Decks.allOverride = Decks.all.map { if (it.id == "ru-sr") it.copy(grammar = "") else it }
+        DictUpdate.get = { null }
+        switchTo("ru-sr")
+        DictUpdate.get = { url -> gets += url.substringAfterLast('/'); site[url.substringAfterLast('/')] }
+        clock += 2 * HOUR
+        Grammar.preload()
+        assertFalse(Grammar.available())
+        assertTrue(Grammar.topics.isEmpty())
+        val verb = Repo.words.first { it.pos == "verb" && it.key != "быть" }
+        assertNull(Grammar.inlineLinkFor(verb))
+
+        val g = fixture.getJSONObject("otherDeck").getJSONObject("patch").getJSONArray("grammar").toString()
+        publishFor("ru-sr", emptyList(), grammar = g)
+        assertTrue(check())
+        assertTrue(Grammar.available())
+        assertTrue(DictUpdate.bringsGrammar(deck("ru-sr")))
+        assertEquals(listOf("aspect"), Grammar.topics.map { it.id })
+        assertEquals("aspect", Grammar.inlineLinkFor(verb))
+
+        // On the next start the reference comes from the kept patch.
+        Grammar.reset()
+        assertTrue("known before the reference is parsed", Grammar.available())
+        Grammar.preload()
+        assertEquals(listOf("aspect"), Grammar.topics.map { it.id })
+
+        // Taken back, the deck has no reference again.
+        site["manifest.json"] = """{"format":1,"patches":{}}""".toByteArray()
+        clock += 24 * HOUR
+        assertTrue(check())
+        assertFalse(Grammar.available())
+        assertTrue(Grammar.topics.isEmpty())
+    }
+
+    @Test
+    fun aPatchWithoutAReferenceKeepsTheBuiltInOne() {
+        publish(listOf(fixed("без справочника")))
+        assertTrue(check())
+        assertFalse(DictUpdate.bringsGrammar(deck("sr-ru")))
+        assertTrue(Grammar.available())
+        assertEquals(Grammar.parseAll(null).map { it.id }, Grammar.topics.map { it.id })
+    }
+
+    @Test
+    fun theKeptPatchIsReadOnceForTheCardsAndTheReference() {
+        publish(listOf(fixed("один раз")))
+        check()
+        val p = DictUpdate.stored()
+        assertNotNull(p)
+        assertSame(p, DictUpdate.stored())
+        // A new patch is read anew.
+        publish(listOf(fixed("другой")))
+        clock += 24 * HOUR
+        assertTrue(check())
+        assertNotSame(p, DictUpdate.stored())
+        assertEquals(listOf("другой"), DictUpdate.stored()!!.words.first().meanings)
     }
 
     companion object {
