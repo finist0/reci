@@ -61,7 +61,12 @@ JAVA_HOME=/path/to/jdk ./gradlew assembleRelease
     списка, выражения, разборы похожих слов и заметки.
 - `data/accents.tsv`: ударения.
 - `data/tips.jsonl`: подсказки «Полезно знать».
-- `data/grammar/sr-ru.json`: справочник колоды sr-ru (в приложении `assets/grammar.json`).
+- `data/grammar/<колода>.json`: справочник колоды (`sr-ru.json`, `sr-en.json`…).
+  - `build_grammar.py` проверяет каждый и кладёт в `assets` под именем из поля `grammar` в
+    `decks.json` (у sr-ru — `grammar.json`); колода с пустым `grammar` справочника не показывает.
+  - Текст — на языке колоды, `{…}` — изучаемый язык, у примера `ex` поля по кодам языков
+    (`{"sr": …, "en": …}`), как у примеров карточек.
+  - Темы, на которые ссылаются приложения, перечислены в `tests/grammar-links.json`.
 
 ```sh
 python3 -m venv /path/to/venv
