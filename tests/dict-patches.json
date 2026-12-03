@@ -386,5 +386,137 @@
   "words": "[{\"key\":\"кућа\",\"rank\":1}]",
   "grammar": "[{\"id\":\"g\"}]",
   "id": "12d2dbc1829082e2f4ee96d7a72ea00d"
+ },
+ "baseIdNoGrammar": {
+  "comment": "A deck released without a reference: its id hashes the cards, a newline and nothing.",
+  "words": "[{\"key\":\"дом\",\"rank\":1}]",
+  "grammar": "",
+  "id": "ed25979b8b8074eb00f599154f24cf10"
+ },
+ "otherDeck": {
+  "comment": "A patch of another deck, ru-sr, released without a reference: its cards are read as cards of that deck (the Russian of an example is its text, the Serbian its translation), and the patch switches a reference on.",
+  "deck": "ru-sr",
+  "base": [
+   {
+    "key": "дом",
+    "cyr": "дом",
+    "pos": "noun",
+    "gram": "м. р.",
+    "meanings": [
+     "кућа"
+    ],
+    "level": 1,
+    "topic": "basic",
+    "rank": 10,
+    "examples": [
+     {
+      "ru": "Мой [дом].",
+      "sr": "Моја кућа."
+     }
+    ]
+   },
+   {
+    "key": "стол",
+    "cyr": "стол",
+    "pos": "noun",
+    "gram": "м. р.",
+    "meanings": [
+     "сто"
+    ],
+    "level": 1,
+    "topic": "basic",
+    "rank": 20,
+    "examples": [
+     {
+      "ru": "Вот [стол].",
+      "sr": "Ево стола."
+     }
+    ]
+   }
+  ],
+  "grammar": [],
+  "patch": {
+   "format": 1,
+   "words": [
+    {
+     "key": "стол",
+     "cyr": "стол",
+     "pos": "noun",
+     "gram": "м. р.",
+     "meanings": [
+      "сто, сточић"
+     ],
+     "level": 1,
+     "topic": "basic",
+     "rank": 20,
+     "examples": [
+      {
+       "ru": "Вот [стол].",
+       "sr": "Ево стола."
+      }
+     ]
+    },
+    {
+     "key": "кот",
+     "cyr": "кот",
+     "pos": "noun",
+     "gram": "м. р.",
+     "meanings": [
+      "мачак"
+     ],
+     "level": 1,
+     "topic": "basic",
+     "rank": 15,
+     "examples": [
+      {
+       "ru": "Это [кот].",
+       "sr": "То је мачак."
+      }
+     ]
+    }
+   ],
+   "removed": [
+    "дом"
+   ],
+   "grammar": [
+    {
+     "id": "aspect",
+     "group": "Глаголи",
+     "title": "Вид глагола",
+     "blocks": [
+      {
+       "type": "p",
+       "text": "Пар {чита́ть} — {прочита́ть}."
+      },
+      {
+       "type": "ex",
+       "ru": "Я [чита́ю].",
+       "sr": "Ја читам."
+      }
+     ]
+    }
+   ]
+  },
+  "keys": [
+   "кот",
+   "стол"
+  ],
+  "examples": {
+   "кот": [
+    "Это [кот].",
+    "То је мачак."
+   ],
+   "стол": [
+    "Вот [стол].",
+    "Ево стола."
+   ]
+  },
+  "topics": [
+   "aspect"
+  ],
+  "ex": [
+   "Я [чита́ю].",
+   "Ја читам."
+  ]
  }
 }

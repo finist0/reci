@@ -46,6 +46,17 @@ class Patch(unittest.TestCase):
         b = FIXTURE["baseId"]
         self.assertEqual(bp.base_id(b["words"].encode(), b["grammar"].encode()), b["id"])
 
+    def test_the_shared_base_id_of_a_deck_without_a_reference(self):
+        b = FIXTURE["baseIdNoGrammar"]
+        self.assertEqual(bp.base_id(b["words"].encode(), b["grammar"].encode()), b["id"])
+
+    def test_the_shared_patch_of_another_deck(self):
+        o = FIXTURE["otherDeck"]
+        words, grammar = bp.apply(o["base"], o["grammar"], o["patch"])
+        self.assertEqual([w["key"] for w in words], o["keys"])
+        self.assertEqual({w["key"]: [w["examples"][0]["ru"], w["examples"][0]["sr"]] for w in words}, o["examples"])
+        self.assertEqual([t["id"] for t in grammar], o["topics"])
+
     def test_the_base_id_covers_both_files(self):
         self.assertNotEqual(bp.base_id(b"[1]", b"[]"), bp.base_id(b"[1]", b"[2]"))
         self.assertEqual(len(bp.base_id(b"", b"")), 32)
@@ -73,15 +84,34 @@ class Releases(unittest.TestCase):
             env.update(GIT_AUTHOR_DATE=date, GIT_COMMITTER_DATE=date)
         subprocess.run(["git", "-C", str(self.root), *args], check=True, capture_output=True, env=env)
 
-    def commit(self, words, date, updater=True, grammar=None, strip=False, braces=False, recall=False, anim=False):
+    def commit(self, words, date, updater=True, grammar=None, strip=None, braces=None, recall=False, anim=False,
+               decks=None, every=False):
+        """decks: {id: (cards, reference or None)} of decks after sr-ru, listed in decks.json; every:
+        the updater looks for the patch of every deck, and the app hides marks and reads braces
+        unless told otherwise."""
+        strip = every if strip is None else strip
+        braces = every if braces is None else braces
         assets = self.root / bp.ASSETS
         assets.mkdir(parents=True, exist_ok=True)
         (assets / "words.json").write_text(json.dumps(words, ensure_ascii=False))
         (assets / "grammar.json").write_text(json.dumps(grammar or []))
+        for f in assets.glob("*-*.json"):
+            f.unlink()
+        if decks is not None:
+            listed = [{"id": "sr-ru", "target": "sr", "native": "ru", "words": "words.json", "grammar": "grammar.json"}]
+            for did, (cards, ref) in decks.items():
+                (assets / f"words-{did}.json").write_text(json.dumps(cards, ensure_ascii=False))
+                if ref is not None:
+                    (assets / f"grammar-{did}.json").write_text(json.dumps(ref, ensure_ascii=False))
+                listed.append({"id": did, "target": did[:2], "native": did[3:], "words": f"words-{did}.json",
+                               "grammar": f"grammar-{did}.json" if ref is not None else ""})
+            (assets / "decks.json").write_text(json.dumps(listed))
+        elif (assets / "decks.json").exists():
+            (assets / "decks.json").unlink()
         upd = self.root / bp.UPDATER
         if updater:
             upd.parent.mkdir(parents=True, exist_ok=True)
-            upd.write_text("// updater")
+            upd.write_text("// updater" + (f"\n// {bp.EVERY_DECK}: build_patches.py\n" if every else ""))
         elif upd.exists():
             upd.unlink()
         acc = self.root / bp.ACCENTS
@@ -222,6 +252,87 @@ class Releases(unittest.TestCase):
                for e in json.loads(files["manifest.json"])["patches"].values()}
         self.assertNotIn("anim", got["v1.0"])
         self.assertIs(got["v1.1"]["anim"], True)
+
+    def entries(self, files):
+        return {(e["release"], e["deck"]): json.loads(files[e["file"]])
+                for e in json.loads(files["manifest.json"])["patches"].values()}
+
+    def test_a_release_before_the_updater_of_every_deck_gets_the_first_deck_only(self):
+        self.commit([card("а", 1, ["a"])], "2026-10-01T20:00:00+01:00", decks={"ru-sr": ([card("б", 1, ["b"])], None)})
+        self.tag("v1.0", "2026-10-01T20:00:00+01:00")
+        self.commit([card("а", 1, ["a2"])], "2026-10-02T20:00:00+01:00", decks={"ru-sr": ([card("б", 1, ["b2"])], None)})
+        self.assertEqual(list(self.entries(bp.build())), [("v1.0", "sr-ru")])
+
+    def test_a_release_with_the_updater_of_every_deck_gets_a_patch_per_deck(self):
+        ru = [card("б", 1, ["b"])]
+        self.commit([card("а", 1, ["a"])], "2026-10-01T20:00:00+01:00", decks={"ru-sr": (ru, None), "ru-en": (ru, None)},
+                    every=True)
+        self.tag("v1.0", "2026-10-01T20:00:00+01:00")
+        released = (self.root / bp.ASSETS / "words-ru-sr.json").read_bytes()
+        self.commit([card("а", 1, ["a2"])], "2026-10-02T20:00:00+01:00",
+                    decks={"ru-sr": ([card("б", 1, ["b2"])], None), "ru-en": (ru, None)}, every=True)
+        files = bp.build()
+        got = self.entries(files)
+        # ru-en has not changed since the release: no patch for it.
+        self.assertEqual(sorted(got), [("v1.0", "ru-sr"), ("v1.0", "sr-ru")])
+        p = got[("v1.0", "ru-sr")]
+        self.assertEqual(p["base"], bp.base_id(released, b""))
+        self.assertEqual((p["words"][0]["meanings"], p["removed"], p["grammar"]), (["b2"], [], None))
+        self.assertEqual(json.loads(files["manifest.json"])["patches"][p["base"]]["deck"], "ru-sr")
+
+    def test_a_patch_switches_on_a_reference_for_a_deck_released_without_one(self):
+        ru = [card("б", 1, ["b"])]
+        self.commit([card("а", 1, ["a"])], "2026-10-01T20:00:00+01:00", decks={"ru-sr": (ru, None)}, every=True)
+        self.tag("v1.0", "2026-10-01T20:00:00+01:00")
+        ref = [{"id": "aspect", "group": "Г", "title": "Т", "blocks": []}]
+        self.commit([card("а", 1, ["a"])], "2026-10-02T20:00:00+01:00", decks={"ru-sr": (ru, ref)}, every=True)
+        got = self.entries(bp.build())
+        self.assertEqual(list(got), [("v1.0", "ru-sr")])
+        self.assertEqual((got[("v1.0", "ru-sr")]["words"], got[("v1.0", "ru-sr")]["grammar"]), ([], ref))
+
+    def test_a_deck_the_release_lacks_gets_no_patch(self):
+        self.commit([card("а", 1, ["a"])], "2026-10-01T20:00:00+01:00", decks={"ru-sr": ([card("б", 1, ["b"])], None)},
+                    every=True)
+        self.tag("v1.0", "2026-10-01T20:00:00+01:00")
+        self.commit([card("а", 1, ["a"])], "2026-10-02T20:00:00+01:00",
+                    decks={"ru-sr": ([card("б", 1, ["b"])], None), "ru-en": ([card("в", 1, ["c"])], None)}, every=True)
+        self.assertEqual(json.loads(bp.build()["manifest.json"])["patches"], {})
+
+    def test_the_first_deck_gets_the_same_patch_with_other_decks_around(self):
+        self.commit([card("а", 1, ["a"])], "2026-10-01T20:00:00+01:00")
+        self.tag("v1.0", "2026-10-01T20:00:00+01:00")
+        self.commit([card("а", 1, ["a2"])], "2026-10-02T20:00:00+01:00")
+        alone = bp.build()
+        self.commit([card("а", 1, ["a2"])], "2026-10-03T20:00:00+01:00", decks={"ru-sr": ([card("б", 1, ["b"])], None)},
+                    every=True)
+        with_others = bp.build()
+        self.assertEqual({k: v for k, v in with_others.items() if k != "manifest.json"},
+                         {k: v for k, v in alone.items() if k != "manifest.json"})
+
+    def test_another_deck_gets_its_texts_as_they_are(self):
+        marked = {**card("б", 1, ["b"]), "note": "{ку̏ћа}", "examples": [{"ru": "[дом]", "sr": "ку̏ћа"}]}
+        self.commit([card("а", 1, ["a"])], "2026-10-01T20:00:00+01:00", decks={"ru-sr": ([card("б", 1, ["b"])], None)},
+                    every=True, strip=True, braces=True, recall=True, anim=True)
+        self.tag("v1.0", "2026-10-01T20:00:00+01:00")
+        self.commit([card("а", 1, ["a"])], "2026-10-02T20:00:00+01:00", decks={"ru-sr": ([marked], None)},
+                    every=True, strip=True, braces=True, recall=True, anim=True)
+        self.assertEqual(self.entries(bp.build())[("v1.0", "ru-sr")]["words"], [marked])
+
+    def test_another_deck_of_a_release_that_strips_its_texts_stops_the_build(self):
+        self.commit([card("а", 1, ["a"])], "2026-10-01T20:00:00+01:00", decks={"ru-sr": ([card("б", 1, ["b"])], None)},
+                    every=True, strip=False)
+        self.tag("v1.0", "2026-10-01T20:00:00+01:00")
+        self.commit([card("а", 1, ["a"])], "2026-10-02T20:00:00+01:00", decks={"ru-sr": ([card("б", 1, ["b2"])], None)},
+                    every=True)
+        with self.assertRaises(SystemExit):
+            bp.build()
+
+    def test_two_decks_with_one_dictionary_stop_the_build(self):
+        same = [card("б", 1, ["b"])]
+        self.commit([card("а", 1, ["a"])], "2026-10-01T20:00:00+01:00", decks={"ru-sr": (same, None), "ru-en": (same, None)},
+                    every=True)
+        with self.assertRaises(SystemExit):
+            bp.build()
 
     def test_latin_letters_keep_their_marks(self):
         self.assertEqual(bp.bare("ćevapi, с́, ку̏ћа, ср̏це"), "ćevapi, с́, кућа, срце")
