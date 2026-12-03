@@ -45,6 +45,7 @@ import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -379,6 +380,7 @@ fun SearchScreen(open: (String) -> Unit, openTopic: (String) -> Unit, back: () -
     val inText = Prefs.searchInText
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
+    val refocus = rememberFocusLater(focus)
     val typed = query.text.trim()
     val q = typed.lowercase()
 
@@ -448,7 +450,7 @@ fun SearchScreen(open: (String) -> Unit, openTopic: (String) -> Unit, back: () -
                 if (query.text.isNotEmpty()) {
                     ClearButton {
                         query = TextFieldValue()
-                        focus.requestFocus()
+                        refocus()
                     }
                 }
             }
@@ -718,6 +720,17 @@ internal fun Modifier.searchPill(color: Color, height: Dp, empty: Boolean) = thi
     }
     .padding(start = 16.dp, end = if (empty) 16.dp else 0.dp)
 
+// Gives the focus to a field only once it has composed the text just set. Focused in the same
+// step, as by the clear button pressed from a hardware keyboard, the field would start the
+// keyboard on the text it still shows, and a keyboard that takes the word at the cursor back for
+// composing would bring that text back.
+@Composable
+internal fun rememberFocusLater(focus: FocusRequester): () -> Unit {
+    var asked by remember { mutableIntStateOf(0) }
+    LaunchedEffect(asked) { if (asked > 0) focus.requestFocus() }
+    return { asked++ }
+}
+
 // Empties a search field at once; shown only while the field has text. It takes no focus, so the
 // field keeps it and the keyboard stays up. A 48dp target around the 20dp icon.
 @Composable
@@ -817,6 +830,7 @@ fun WordListScreen(category: String, open: (String) -> Unit, back: () -> Unit, l
     val p = LocalPalette.current
     var query by rememberSaveable { mutableStateOf("") }
     val focus = remember { FocusRequester() }
+    val refocus = rememberFocusLater(focus)
     val favs = category == "M:fav"
     // The words starred when the list opened keep their rows until it is opened again, whatever
     // unstars them meanwhile, so a slip of the finger is undone in place. Taken once the
@@ -859,7 +873,7 @@ fun WordListScreen(category: String, open: (String) -> Unit, back: () -> Unit, l
             if (query.isNotEmpty()) {
                 ClearButton {
                     query = ""
-                    focus.requestFocus()
+                    refocus()
                 }
             }
         }

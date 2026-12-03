@@ -90,6 +90,7 @@ fun GrammarIndexScreen(open: (String) -> Unit, openCard: (String) -> Unit, back:
     var chosen by rememberSaveable { mutableIntStateOf(-1) }
     var query by rememberSaveable { mutableStateOf("") }
     val focus = remember { FocusRequester() }
+    val refocus = rememberFocusLater(focus)
     val q = query.trim().lowercase()
     // Comparisons, notes and phrases are cards in the dictionary; the reference lists them for
     // browsing, a tab each after the grammar.
@@ -140,7 +141,7 @@ fun GrammarIndexScreen(open: (String) -> Unit, openCard: (String) -> Unit, back:
                 if (query.isNotEmpty()) {
                     ClearButton {
                         query = ""
-                        focus.requestFocus()
+                        refocus()
                     }
                 }
             }
