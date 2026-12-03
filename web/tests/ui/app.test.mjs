@@ -49,6 +49,19 @@ test("a long press on Know shows a toast and moves on; back and Don't know undo 
     await page.waitFor("!document.querySelector('.toast')", 5000);
 });
 
+test("a long press on a due check says the check passed", async t => {
+    const page = await app(t);
+    const first = await currentKey(page);
+    await page.longPress(".mark", "Знаю");
+    await page.eval("import('./js/repo.js').then(R => { const later = Date.now() + 22 * 864e5; R.clock.now = () => later })");
+    for (let i = 0; i < 8 && (await currentKey(page)) !== first; i++) await page.tap('[data-act="next"]');
+    assert.equal(await currentKey(page), first);
+    await page.longPress(".mark", "Знаю");
+    assert.match(await page.eval("document.querySelector('.toast')?.textContent ?? ''"), /Проверка пройдена/);
+    assert.equal(await page.eval(`import('./js/repo.js').then(R => R.progress(R.word(${JSON.stringify(first)})).step)`), 1);
+    assert.deepEqual(page.errors, []);
+});
+
 test("the tap after a long press is not lost when the browser sends no click", async t => {
     const page = await app(t);
     const first = await currentKey(page);
