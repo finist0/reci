@@ -109,7 +109,9 @@ final class ReciUITests: XCTestCase {
         let picker = app.segmentedControls.firstMatch
         let fixed = [picker.frame, toggle.frame]
         let out = row.frame
-        let height = panel.frame.height
+        // The frame of the letters is that of their rows: the gap under the last row is left
+        // out of it, though the results move up by it too.
+        let height = panel.frame.height, top = panel.frame.minY
         XCTAssertGreaterThanOrEqual(out.minY, panel.frame.maxY, "the first result is below the letters")
 
         toggle.tap()
@@ -118,7 +120,8 @@ final class ReciUITests: XCTestCase {
         XCTAssertEqual(toggle.label, "Показать буквы")
         XCTAssertEqual(toggle.value as? String, "Свёрнуто")
         XCTAssertEqual([picker.frame, toggle.frame], fixed)
-        XCTAssertEqual(row.frame.minY, out.minY - height, accuracy: 1, "the results move up by the height of the letters")
+        XCTAssertLessThanOrEqual(row.frame.minY, out.minY - height + 1, "the results move up by the height of the letters")
+        XCTAssertGreaterThanOrEqual(row.frame.minY, top - 1, "and no higher than where the letters began")
         XCTAssertEqual(field.value(forKey: "hasKeyboardFocus") as? Bool, true, "the field keeps the keyboard")
         let screen = app.windows.firstMatch.frame
         XCTAssertTrue(toggle.frame.maxX <= screen.maxX && toggle.frame.minX >= picker.frame.maxX, "the icon keeps to the edge")
