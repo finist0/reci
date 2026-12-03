@@ -37,6 +37,10 @@ data class GrammarTopic(
 // ({...}), e an ending of it ({stem|ending}); bold inside **...**.
 data class GrammarSegment(val kind: Char, val text: String, val bold: Boolean = false)
 
+// The topics a word card links to: inline on its grammar line, links under it, formsLinks under
+// its table of forms.
+data class GrammarLinks(val inline: String?, val links: List<String>, val formsLinks: List<String>)
+
 object Grammar {
     // The topic on the stress marks shows its marks whatever the accent setting.
     const val STRESS = "stress"
@@ -206,32 +210,84 @@ object Grammar {
         return exLines(b, d.target, d.native, Prefs.latinFirst, Prefs.accentMode, keep)
     }
 
-    // The topic shown on the grammar line itself, next to the part of speech: the aspect of a verb
-    // is a word away from "сов." and "несов.", and the card is a line shorter without a row of
-    // links for it.
-    fun inlineLinkFor(w: Word): String? = if (w.pos == "verb" && w.key != "бити") "aspect".takeIf { topic(it) != null } else null
+    // The links: the same rules on every platform (tests/grammar-links.json).
 
-    private fun nounTopic(w: Word) = when {
-        w.gram.startsWith("м") -> "noun-m"
-        w.gram.startsWith("ср") -> "noun-n"
-        w.gram.startsWith("ж") && w.cyr.endsWith("а") -> "noun-f-a"
-        w.gram.startsWith("ж") -> "noun-f-cons"
-        else -> "cases"
+    // The gender of a noun by its grammar label in any deck: «м. р.» as well as «m.». A noun
+    // used in the plural only goes with none of them, whatever its gender.
+    fun gender(gram: String): String {
+        val g = gram.trim()
+        if (g.endsWith("мн.") || g.endsWith("pl.")) return "pl"
+        // The letters up to the first other sign: "свр." is an aspect, not "с." for neuter.
+        return when (g.takeWhile { it.isLetter() }) {
+            "м", "m" -> "m"
+            "ж", "f" -> "f"
+            "ср", "с", "n" -> "n"
+            else -> ""
+        }
     }
 
-    // The topics under the table of forms of a noun: its declension, the cases and the prepositions.
-    fun formsLinksFor(w: Word): List<String> = listOf(nounTopic(w), "cases", "prepositions").distinct().filter { topic(it) != null }
+    private val MOTION = setOf(
+        "идти", "ходить", "ехать", "ездить", "нести", "носить", "вести", "водить",
+        "везти", "возить", "бежать", "бегать", "лететь", "летать", "плыть", "плавать",
+    )
 
-    // Topics worth opening from a word card, most specific first. A noun with a table of forms links
-    // them from there.
-    fun linksFor(w: Word): List<String> = when (w.pos) {
-        "noun" -> if (Forms.of(w) == null) listOf(nounTopic(w), "prepositions") else emptyList()
-        "verb" -> if (w.key == "бити") listOf("biti", "perfect") else emptyList()
-        "prep" -> listOf("prepositions", "cases")
-        "pron" -> listOf("pronouns", "clitics")
-        "adj" -> listOf("adjectives", "comparison")
-        "num" -> listOf("numbers")
-        "part", "conj" -> listOf("clitics", "questions")
-        else -> emptyList()
-    }.filter { topic(it) != null }
+    private fun nounTopic(target: String, w: Word): String = when (target) {
+        "sr" -> when (gender(w.gram)) {
+            "m" -> "noun-m"
+            "n" -> "noun-n"
+            "f" -> if (w.cyr.endsWith("а")) "noun-f-a" else "noun-f-cons"
+            else -> "cases"
+        }
+        else -> when (gender(w.gram)) {
+            "m", "n" -> "noun-m-n"
+            "f" -> "noun-f"
+            else -> "cases"
+        }
+    }
+
+    // By the language learned: the topics of a Serbian reference are not those of a Russian
+    // one, and a language without rules links nothing. Only the topics `has` knows are kept.
+    fun linksOf(target: String, w: Word, hasTable: Boolean, has: (String) -> Boolean): GrammarLinks {
+        if (target != "sr" && target != "ru") return GrammarLinks(null, emptyList(), emptyList())
+        val sr = target == "sr"
+        // The aspect of a verb is a word away from "сов." and "несов.", and the card is a line
+        // shorter without a row of links for it.
+        val be = if (sr) "бити" else "быть"
+        val inline = "aspect".takeIf { w.pos == "verb" && w.key != be }
+        val links = when (w.pos) {
+            // A noun with a table of forms links them from there.
+            "noun" -> if (hasTable) emptyList() else listOf(nounTopic(target, w), if (sr) "prepositions" else "gen-plural")
+            "verb" -> when {
+                w.key == be -> if (sr) listOf("biti", "perfect") else listOf("byt", "past")
+                sr -> emptyList()
+                w.key in MOTION -> listOf("motion")
+                w.cyr.endsWith("ся") || w.cyr.endsWith("сь") -> listOf("reflexive")
+                else -> emptyList()
+            }
+            "prep" -> listOf("prepositions", "cases")
+            "pron" -> listOf("pronouns", if (sr) "clitics" else "possessive")
+            "adj" -> listOf("adjectives", "comparison")
+            "num" -> listOf("numbers")
+            "part", "conj" -> when {
+                sr -> listOf("clitics", "questions")
+                w.key == "не" || w.key == "ни" -> listOf("negation")
+                w.key == "ли" -> listOf("questions")
+                else -> emptyList()
+            }
+            else -> emptyList()
+        }
+        val forms = listOf(nounTopic(target, w), "cases", "prepositions").distinct()
+        return GrammarLinks(inline?.takeIf(has), links.filter(has), forms.filter(has))
+    }
+
+    private fun has(id: String) = topic(id) != null
+
+    // The topic shown on the grammar line itself, next to the part of speech.
+    fun inlineLinkFor(w: Word): String? = linksOf(Decks.current.target, w, false, ::has).inline
+
+    // The topics under the table of forms of a noun: its declension, the cases and the prepositions.
+    fun formsLinksFor(w: Word): List<String> = linksOf(Decks.current.target, w, true, ::has).formsLinks
+
+    // Topics worth opening from a word card, most specific first.
+    fun linksFor(w: Word): List<String> = linksOf(Decks.current.target, w, Forms.of(w) != null, ::has).links
 }
