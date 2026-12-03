@@ -18,6 +18,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import org.kostja.reci.R
 import org.kostja.reci.data.DictUpdate
+import org.kostja.reci.data.Grammar
 import org.kostja.reci.data.Intro
 import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
@@ -205,7 +206,18 @@ class MainActivity : ComponentActivity() {
                         openCard = { go(Screen.Detail(it)) },
                         back = back,
                     )
-                    is Screen.GrammarTopic -> GrammarTopicScreen(s.id, open = { go(Screen.GrammarTopic(it)) }, back = back)
+                    // A topic the reference of this deck lacks (a route saved in another deck, a
+                    // lock card of another reference) opens the index instead of an empty page.
+                    is Screen.GrammarTopic -> if (Grammar.lacks(s.id)) {
+                        LaunchedEffect(s) {
+                            if (stack.last() == s) {
+                                holder.removeState(stateKey(stack.lastIndex))
+                                stack[stack.lastIndex] = Screen.GrammarIndex
+                            }
+                        }
+                    } else {
+                        GrammarTopicScreen(s.id, open = { go(Screen.GrammarTopic(it)) }, back = back)
+                    }
                     is Screen.Forms -> FormsScreen(s.key, open = { go(Screen.GrammarTopic(it)) }, back = back)
                 }
                 }

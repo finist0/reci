@@ -292,7 +292,7 @@ fun TopicChip(id: String, onGrammar: (String) -> Unit) {
     val p = LocalPalette.current
     val topic = Grammar.topic(id) ?: return
     Text(
-        "§ " + topic.title,
+        "§ " + Grammar.shownTitle(topic),
         fontSize = 12.sp,
         color = p.accent,
         modifier = Modifier

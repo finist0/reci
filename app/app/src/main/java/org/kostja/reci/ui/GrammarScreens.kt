@@ -21,7 +21,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
-import org.kostja.reci.data.GrammarTopic
 import org.kostja.reci.data.Translit
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -58,45 +57,22 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import org.kostja.reci.data.Decks
 import org.kostja.reci.data.Grammar
 import org.kostja.reci.data.GrammarBlock
 import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.t
 
-// {сербский текст} is shown in the chosen script and in the word color, the part after
-// "|" inside braces is an ending and gets the accent color; **x** is bold.
-fun grammarText(s: String, p: Palette): AnnotatedString = buildAnnotatedString {
-    var bold = false
-    var i = 0
-    while (i < s.length) {
-        when {
-            s.startsWith("**", i) -> {
-                bold = !bold
-                i += 2
-            }
-            s[i] == '{' -> {
-                val end = s.indexOf('}', i).takeIf { it > 0 } ?: s.length
-                val inner = s.substring(i + 1, end)
-                val stem = inner.substringBefore('|')
-                val ending = if ('|' in inner) inner.substringAfter('|') else ""
-                withStyle(SpanStyle(color = p.word, fontWeight = FontWeight.SemiBold)) {
-                    append(Prefs.primary(stem))
-                }
-                if (ending.isNotEmpty()) {
-                    withStyle(SpanStyle(color = p.accent, fontWeight = FontWeight.Bold)) {
-                        append(Prefs.primary(ending))
-                    }
-                }
-                i = end + 1
-            }
-            else -> {
-                val next = listOf(s.indexOf("**", i), s.indexOf('{', i)).filter { it >= 0 }.minOrNull() ?: s.length
-                if (bold) withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(s.substring(i, next)) }
-                else append(s.substring(i, next))
-                i = next
-            }
+// A text of the reference as the deck and the settings show it (Grammar.segments): the language
+// learned in the word color, an ending in the accent color, **x** bold. keep: the topic on the
+// stress marks shows its marks whatever the setting.
+fun grammarText(s: String, p: Palette, keep: Boolean = false): AnnotatedString = buildAnnotatedString {
+    for (seg in Grammar.shown(s, keep)) {
+        val style = when (seg.kind) {
+            't' -> SpanStyle(color = p.word, fontWeight = FontWeight.SemiBold)
+            'e' -> SpanStyle(color = p.accent, fontWeight = FontWeight.Bold)
+            else -> SpanStyle(fontWeight = if (seg.bold) FontWeight.Bold else null)
         }
+        withStyle(style) { append(seg.text) }
     }
 }
 
@@ -108,8 +84,9 @@ fun GrammarIndexScreen(open: (String) -> Unit, openCard: (String) -> Unit, back:
     Repo.version.intValue
     val p = LocalPalette.current
     val all = Grammar.topics
-    // A deck without a reference has the comparisons and the notes only.
-    val withGrammar = Decks.current.grammar.isNotEmpty()
+    // A deck without a reference has the comparisons and the notes only. Known before the
+    // reference is parsed, so the index does not open on another tab and jump.
+    val withGrammar = Grammar.available()
     var chosen by rememberSaveable { mutableIntStateOf(-1) }
     var query by rememberSaveable { mutableStateOf("") }
     val focus = remember { FocusRequester() }
@@ -206,10 +183,10 @@ fun GrammarIndexScreen(open: (String) -> Unit, openCard: (String) -> Unit, back:
             // A group's topics are not contiguous in the file, so group them before listing.
             for ((group, topics) in (if (tab == 0) all else emptyList()).groupBy { it.group })
             for (t in topics) {
-                if (t === topics.first()) item(key = "g:$group") { GroupTitle(group) }
+                if (t === topics.first()) item(key = "g:$group") { GroupTitle(Grammar.shownTitle(group)) }
                 item(key = t.id) {
                     Text(
-                        t.title,
+                        Grammar.shownTitle(t),
                         fontSize = 16.sp,
                         color = p.text,
                         modifier = Modifier
@@ -230,8 +207,9 @@ fun GrammarTopicScreen(id: String, open: (String) -> Unit, back: () -> Unit) {
     Prefs.version.intValue
     val p = LocalPalette.current
     val t = Grammar.topic(id)
+    val keep = id == Grammar.STRESS
     Column(Modifier.fillMaxSize().background(p.card).systemBarsPadding()) {
-        Header(t?.title ?: "", back)
+        Header(t?.let { Grammar.shownTitle(it) } ?: "", back)
         if (t == null) return@Column
         Column(
             Modifier
@@ -240,13 +218,13 @@ fun GrammarTopicScreen(id: String, open: (String) -> Unit, back: () -> Unit) {
                 .padding(horizontal = 18.dp, vertical = 8.dp)
         ) {
             for (b in t.blocks) {
-                Block(b)
+                Block(b, keep)
                 Spacer(Modifier.height(12.dp))
             }
             val i = Grammar.topics.indexOfFirst { it.id == id }
             Grammar.topics.getOrNull(i + 1)?.let { next ->
                 Text(
-                    t("Дальше: %s ›", next.title),
+                    t("Дальше: %s ›", Grammar.shownTitle(next)),
                     fontSize = 15.sp,
                     color = p.accent,
                     fontWeight = FontWeight.SemiBold,
@@ -261,12 +239,12 @@ fun GrammarTopicScreen(id: String, open: (String) -> Unit, back: () -> Unit) {
 }
 
 @Composable
-private fun Block(b: GrammarBlock) {
+private fun Block(b: GrammarBlock, keep: Boolean) {
     val p = LocalPalette.current
     when (b.type) {
-        "p" -> Text(grammarText(b.text, p), fontSize = 16.sp, color = p.text, lineHeight = 23.sp)
+        "p" -> Text(grammarText(b.text, p, keep), fontSize = 16.sp, color = p.text, lineHeight = 23.sp)
         "tip" -> Text(
-            grammarText(b.text, p),
+            grammarText(b.text, p, keep),
             fontSize = 15.sp,
             color = p.text,
             lineHeight = 22.sp,
@@ -279,7 +257,7 @@ private fun Block(b: GrammarBlock) {
             for (item in b.items) {
                 Row(Modifier.padding(vertical = 3.dp)) {
                     Text("•", fontSize = 16.sp, color = p.accent, modifier = Modifier.width(16.dp))
-                    Text(grammarText(item, p), fontSize = 16.sp, color = p.text, lineHeight = 22.sp)
+                    Text(grammarText(item, p, keep), fontSize = 16.sp, color = p.text, lineHeight = 22.sp)
                 }
             }
         }
@@ -289,26 +267,28 @@ private fun Block(b: GrammarBlock) {
                 .background(p.panel, RoundedCornerShape(8.dp))
                 .padding(horizontal = 12.dp, vertical = 8.dp)
         ) {
-            Text(highlighted(Prefs.primary(b.sr), p.accent), fontSize = 16.sp, color = p.text)
-            Text(b.ru, fontSize = 14.sp, color = p.secondary)
+            // The language learned first, the deck's own language under it.
+            val (first, second) = Grammar.shownEx(b, keep)
+            Text(highlighted(first, p.accent), fontSize = 16.sp, color = p.text)
+            if (second.isNotEmpty()) Text(second, fontSize = 14.sp, color = p.secondary)
         }
-        "table" -> Table(b.head, b.rows)
+        "table" -> Table(b.head, b.rows, keep)
     }
 }
 
 @Composable
-private fun Table(head: List<String>, rows: List<List<String>>) {
+private fun Table(head: List<String>, rows: List<List<String>>, keep: Boolean) {
     val p = LocalPalette.current
     val all = listOf(head) + rows
     val base = LocalTextStyle.current.merge(TextStyle(fontSize = 14.sp))
     val measurer = rememberTextMeasurer()
     // Per column: the widest word and the whole widest cell, in px.
-    val bounds = remember(all, base) {
+    val bounds = remember(all, base, keep, Prefs.latinFirst, Prefs.accentMode) {
         List(head.size) { c ->
             var lo = 0
             var hi = 0
             for ((r, row) in all.withIndex()) {
-                val text = grammarText(row.getOrElse(c) { "" }, p)
+                val text = grammarText(row.getOrElse(c) { "" }, p, keep)
                 val style = base.copy(fontWeight = if (r == 0) FontWeight.Bold else FontWeight.Normal)
                 fun width(t: AnnotatedString) = measurer.measure(t, style, softWrap = false).size.width
                 hi = maxOf(hi, width(text))
@@ -347,7 +327,7 @@ private fun Table(head: List<String>, rows: List<List<String>>) {
                 ) {
                     row.forEachIndexed { c, cell ->
                         Text(
-                            grammarText(cell, p),
+                            grammarText(cell, p, keep),
                             fontSize = 14.sp,
                             fontWeight = if (r == 0) FontWeight.Bold else FontWeight.Normal,
                             color = if (r == 0) p.chipText else p.text,
