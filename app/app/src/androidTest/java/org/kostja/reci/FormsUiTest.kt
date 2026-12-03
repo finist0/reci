@@ -22,6 +22,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.kostja.reci.data.Decks
 import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
 import org.kostja.reci.ui.MainActivity
@@ -137,17 +138,23 @@ class FormsUiTest {
         assertTrue(compose.onAllNodesWithText("§ ", substring = true).fetchSemanticsNodes().isNotEmpty())
     }
 
+    // A Serbian deck made up without a reference: the real ones get theirs over time.
     @Test
-    fun theEnglishDeckHasTheTableButNoReferenceToLinkTo() {
-        val switched = CountDownLatch(1)
-        Repo.switchDeck("sr-en") { switched.countDown() }
-        assertTrue(switched.await(60, TimeUnit.SECONDS))
-        compose.waitForIdle()
-        forms("кућа")
-        row("gen").assert(hasText("без нових кућа", substring = true))
-        compose.onAllNodesWithText("§ ", substring = true).assertCountEquals(0)
-        val back = CountDownLatch(1)
-        Repo.switchDeck("sr-ru") { back.countDown() }
-        assertTrue(back.await(60, TimeUnit.SECONDS))
+    fun aDeckWithoutAReferenceHasTheTableButNoTopicToLinkTo() {
+        Decks.allOverride = Decks.all.map { if (it.id == "sr-en") it.copy(grammar = "") else it }
+        try {
+            val switched = CountDownLatch(1)
+            Repo.switchDeck("sr-en") { switched.countDown() }
+            assertTrue(switched.await(60, TimeUnit.SECONDS))
+            compose.waitForIdle()
+            forms("кућа")
+            row("gen").assert(hasText("без нових кућа", substring = true))
+            compose.onAllNodesWithText("§ ", substring = true).assertCountEquals(0)
+        } finally {
+            val back = CountDownLatch(1)
+            Repo.switchDeck("sr-ru") { back.countDown() }
+            assertTrue(back.await(60, TimeUnit.SECONDS))
+            Decks.allOverride = null
+        }
     }
 }

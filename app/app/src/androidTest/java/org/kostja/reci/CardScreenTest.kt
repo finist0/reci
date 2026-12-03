@@ -54,6 +54,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.kostja.reci.data.Accents
+import org.kostja.reci.data.Decks
 import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
 import org.kostja.reci.data.State
@@ -93,6 +94,18 @@ class CardScreenTest {
 
     // A word whose tap says it aloud, as a screen reader announces the tap.
     private val saysAloud = SemanticsMatcher("a tap says the word") { it.config.getOrNull(SemanticsActions.OnClick)?.label == t("Произнести") }
+
+    private fun withoutReference(f: () -> Unit) {
+        Decks.allOverride = Decks.all.map { if (it.id == "sr-en") it.copy(grammar = "") else it }
+        try {
+            f()
+        } finally {
+            val back = CountDownLatch(1)
+            Repo.switchDeck("sr-ru") { back.countDown() }
+            assertTrue("deck did not switch back", back.await(60, TimeUnit.SECONDS))
+            Decks.allOverride = null
+        }
+    }
 
     private fun known() = Repo.words.count { Repo.progress(it).state == State.KNOWN }
 
@@ -308,8 +321,9 @@ class CardScreenTest {
         compose.onNodeWithText("кажется сдвинутым на следующий слог", substring = true).performScrollTo().assertIsDisplayed()
     }
 
+    // A Serbian deck made up without a reference: the real ones get theirs over time.
     @Test
-    fun withoutTheReferenceATapOnTheWordShowsAShortKey() {
+    fun withoutTheReferenceATapOnTheWordShowsAShortKey() = withoutReference {
         val switched = CountDownLatch(1)
         Repo.switchDeck("sr-en") { switched.countDown() }
         assertTrue("deck did not switch", switched.await(60, TimeUnit.SECONDS))
