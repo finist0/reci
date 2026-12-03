@@ -91,9 +91,10 @@ final class FormsTests: XCTestCase {
         XCTAssertEqual(repo.formsLinksFor(try word("кућа")), ["noun-f-a", "cases", "prepositions"])
         XCTAssertNil(repo.formsOf(try word("сафари")))
         XCTAssertEqual(repo.linksFor(try word("сафари")), ["noun-m", "prepositions"])
-        let english = Repo(store: Fixtures.tempStore(), words: Fixtures.words)
-        english.forms = Self.data
-        XCTAssertEqual(english.formsLinksFor(try word("кућа")), [], "no reference, no links")
+        // A deck without a reference, whichever decks have one.
+        let bare = Repo(store: Fixtures.tempStore(), words: Fixtures.words)
+        bare.forms = Self.data
+        XCTAssertEqual(bare.formsLinksFor(try word("кућа")), [], "no reference, no links")
     }
 
     func testTheTableOfACardShowsEachCaseWithItsQuestionAndTheWordsBeforeIt() {

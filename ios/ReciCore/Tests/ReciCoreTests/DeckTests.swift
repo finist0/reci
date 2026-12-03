@@ -496,7 +496,6 @@ final class DeckTests: XCTestCase {
         XCTAssertEqual(ruEn.wordChip, "Russian word")
         XCTAssertEqual(srEn.accentSamples.count, 3)
         XCTAssertEqual(ruEn.accentSamples.count, 2)
-        XCTAssertTrue(Repo(store: Fixtures.tempStore(), words: Fixtures.words).linksFor(Fixtures.words[0]).isEmpty, "no reference, no links")
     }
 
     func testAVerbLinksItsAspectFromTheGrammarLineAndNoLongerThePresentTense() throws {

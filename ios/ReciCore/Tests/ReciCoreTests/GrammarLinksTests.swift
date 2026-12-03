@@ -111,4 +111,27 @@ final class GrammarLinksTests: XCTestCase {
             for id in Self.fixture.topics[d.target] ?? [] { XCTAssertTrue(ids.contains(id), "\(d.id): \(id)") }
         }
     }
+
+    // A deck with a reference links its own topics, one without links none.
+    func testEveryDeckLinksItsCardsToItsOwnReferenceOrToNone() throws {
+        let read = { (name: String) in try? Data(contentsOf: Fixtures.assets.appendingPathComponent(name)) }
+        XCTAssertFalse(Decks.all.isEmpty)
+        for d in Decks.all {
+            let store = Fixtures.tempStore()
+            store.switchDeck(d.id)
+            XCTAssertEqual(store.prefs.deckId, d.id)
+            let (words, topics) = DeckFiles.load(d, patch: nil, resource: read)
+            XCTAssertFalse(words.isEmpty, d.id)
+            let repo = Repo(store: store, words: words, topics: topics)
+            XCTAssertEqual(repo.hasReference, !d.grammar.isEmpty, d.id)
+            let ids = Set(topics.map(\.id))
+            var linked = 0
+            for w in words {
+                let all = repo.linksFor(w) + repo.formsLinksFor(w) + [repo.inlineLinkFor(w)].compactMap { $0 }
+                if !all.isEmpty { linked += 1 }
+                for id in all where !ids.contains(id) { XCTFail("\(d.id) \(w.key): \(id) is not in the reference") }
+            }
+            if d.grammar.isEmpty { XCTAssertEqual(linked, 0, d.id) } else { XCTAssertGreaterThan(linked, 0, d.id) }
+        }
+    }
 }
