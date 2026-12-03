@@ -12,20 +12,35 @@ data class GrammarBlock(
     val items: List<String>,
     val head: List<String>,
     val rows: List<List<String>>,
+    // An example, keyed by language code as the examples of the cards are: the deck picks the
+    // fields of its two languages.
     val sr: String,
     val ru: String,
-)
+    val en: String = "",
+) {
+    fun field(lang: String) = when (lang) {
+        "sr" -> sr
+        "ru" -> ru
+        "en" -> en
+        else -> ""
+    }
+}
 
 data class GrammarTopic(
     val id: String,
     val group: String,
     val title: String,
     val blocks: List<GrammarBlock>,
-    // Serbian words the topic is about; comparison topics are linked from their cards.
-    val words: List<String> = emptyList(),
 )
 
+// A piece of a text of the reference: p in the deck's own language, t in the language learned
+// ({...}), e an ending of it ({stem|ending}); bold inside **...**.
+data class GrammarSegment(val kind: Char, val text: String, val bold: Boolean = false)
+
 object Grammar {
+    // The topic on the stress marks shows its marks whatever the accent setting.
+    const val STRESS = "stress"
+
     private lateinit var ctx: Context
 
     @Volatile
@@ -99,21 +114,96 @@ object Grammar {
             id = o.getString("id"),
             group = o.optString("group"),
             title = o.getString("title"),
-            words = strings(o.optJSONArray("words")),
-            blocks = List(blocks.length()) {
-                val b = blocks.getJSONObject(it)
-                val rows = b.optJSONArray("rows")
-                GrammarBlock(
-                    type = b.getString("type"),
-                    text = b.optString("text"),
-                    items = strings(b.optJSONArray("items")),
-                    head = strings(b.optJSONArray("head")),
-                    rows = if (rows == null) emptyList() else List(rows.length()) { r -> strings(rows.getJSONArray(r)) },
-                    sr = b.optString("sr"),
-                    ru = b.optString("ru"),
-                )
-            },
+            blocks = List(blocks.length()) { parseBlock(blocks.getJSONObject(it)) },
         )
+    }
+
+    fun parseBlock(b: JSONObject): GrammarBlock {
+        val rows = b.optJSONArray("rows")
+        return GrammarBlock(
+            type = b.getString("type"),
+            text = b.optString("text"),
+            items = strings(b.optJSONArray("items")),
+            head = strings(b.optJSONArray("head")),
+            rows = if (rows == null) emptyList() else List(rows.length()) { r -> strings(rows.getJSONArray(r)) },
+            sr = b.optString("sr"),
+            ru = b.optString("ru"),
+            en = b.optString("en"),
+        )
+    }
+
+    // The text: the same rules on every platform (tests/grammar-text.json).
+
+    // The language learned: the stress marks as the setting wants them, then the script.
+    private fun learned(x: String, target: String, latin: Boolean, accentMode: Int, keep: Boolean): String {
+        val marked = if (keep) x else Accents.show(x, accentMode)
+        return if (latin && target == "sr") Translit.toLatin(marked) else marked
+    }
+
+    // The deck's own language: Latin only where it is Serbian. Serbian quoted in an English text
+    // stays as written: the Cyrillic column of the alphabet table must stay Cyrillic.
+    private fun own(x: String, native: String, latin: Boolean) =
+        if (latin && native == "sr") Translit.toLatin(x) else x
+
+    fun segments(text: String, target: String, native: String, latin: Boolean, accentMode: Int, keep: Boolean): List<GrammarSegment> {
+        val out = ArrayList<GrammarSegment>()
+        var bold = false
+        var i = 0
+        while (i < text.length) {
+            when {
+                text.startsWith("**", i) -> {
+                    bold = !bold
+                    i += 2
+                }
+                text[i] == '{' -> {
+                    val end = text.indexOf('}', i + 1).takeIf { it >= 0 } ?: text.length
+                    val inner = text.substring(i + 1, end)
+                    val stem = inner.substringBefore('|')
+                    val ending = if ('|' in inner) inner.substringAfter('|') else ""
+                    if (stem.isNotEmpty()) out += GrammarSegment('t', learned(stem, target, latin, accentMode, keep), bold)
+                    if (ending.isNotEmpty()) out += GrammarSegment('e', learned(ending, target, latin, accentMode, keep), bold)
+                    i = end + 1
+                }
+                else -> {
+                    val next = listOf(text.indexOf("**", i), text.indexOf('{', i)).filter { it >= 0 }.minOrNull() ?: text.length
+                    out += GrammarSegment('p', own(text.substring(i, next), native, latin), bold)
+                    i = next
+                }
+            }
+        }
+        return out
+    }
+
+    // A title or a group as plain text: the index, the header, the chips of the cards.
+    fun title(text: String, target: String, native: String, latin: Boolean, accentMode: Int, keep: Boolean) =
+        segments(text, target, native, latin, accentMode, keep).joinToString("") { it.text }
+
+    // The two lines of an example: the language learned, its [word] kept for the highlight, and
+    // the deck's own language. A field of another deck is never shown.
+    fun exLines(b: GrammarBlock, target: String, native: String, latin: Boolean, accentMode: Int, keep: Boolean): Pair<String, String> =
+        learned(b.field(target), target, latin, accentMode, keep) to own(b.field(native), native, latin)
+
+    // What is read out: the example in the language learned as written, in the voice of that
+    // language, so never in Latin letters and without the marks.
+    fun say(b: GrammarBlock, target: String) = Accents.strip(b.field(target).replace("[", "").replace("]", ""))
+
+    // The text of the reference as the current deck and settings show it.
+    fun shown(text: String, keep: Boolean = false): List<GrammarSegment> {
+        val d = Decks.current
+        return segments(text, d.target, d.native, Prefs.latinFirst, Prefs.accentMode, keep)
+    }
+
+    // A title follows the stress setting even in the topic on stress, as on the other platforms.
+    fun shownTitle(text: String): String {
+        val d = Decks.current
+        return title(text, d.target, d.native, Prefs.latinFirst, Prefs.accentMode, false)
+    }
+
+    fun shownTitle(t: GrammarTopic) = shownTitle(t.title)
+
+    fun shownEx(b: GrammarBlock, keep: Boolean): Pair<String, String> {
+        val d = Decks.current
+        return exLines(b, d.target, d.native, Prefs.latinFirst, Prefs.accentMode, keep)
     }
 
     // The topic shown on the grammar line itself, next to the part of speech: the aspect of a verb
