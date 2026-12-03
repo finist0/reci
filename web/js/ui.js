@@ -5,7 +5,7 @@ import * as D from "./data.js";
 import * as R from "./repo.js";
 import * as Decks from "./decks.js";
 import { t, plural, primary, native } from "./decks.js";
-import { prefs, setPref, setPrefs, keepPref, onChange, exportData, importData, hasProgress, NEW, DONT_KNOW, UNSURE, KNOWN } from "./store.js";
+import { prefs, setPref, setPrefs, keepPref, onChange, exportData, importData, hasProgress, unsaved, NEW, DONT_KNOW, UNSURE, KNOWN } from "./store.js";
 import { speak, voiceName, onVoices, canSpeak } from "./speech.js";
 import * as T from "./telemetry.js";
 import * as W from "./whatsnew.js";
@@ -429,7 +429,7 @@ function cardScreen() {
                 `<button class="star ${fav ? "on" : ""}" ${act("fav", w.key)} data-long="favorites" aria-label="${t("Избранное")}">${icon(fav ? "star" : "star_border")}</button>`)}
             ${learnedToast ? toast(t("Слово отмечено выученным")) : favHint ? favHintToast() : sentToast ? toast(sentToast) : ""}
         </div>
-        ${statsNotice()}
+        ${unsaved() ? unsavedNotice() : statsNotice()}
         ${prefs.useMarks && s.hint ? longPressHint() : ""}
         <div class="controls">
             ${prefs.useMarks ? marksRow(s.answered, R.isArticle(w)) : ""}
@@ -438,6 +438,10 @@ function cardScreen() {
         ${reportDialog(top())}
         ${legendDialog(top())}`;
 }
+
+// Stays while the browser refuses to store the progress; a tap saves it to a file.
+const unsavedNotice = () => `
+    <button class="tip warn" ${act("export")}><span>${t("Браузер не сохраняет прогресс: нет места или запись запрещена. Нажмите, чтобы сохранить его в файл.")}</span></button>`;
 
 // --- Statistics notice and messages to the developer ---
 

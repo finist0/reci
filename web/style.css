@@ -246,6 +246,7 @@ input { font: inherit; color: var(--text); }
 }
 
 .tip span { flex: 1; }
+.tip.warn { padding-right: 14px; color: var(--red); }
 .tip button { width: 40px; height: 40px; border-radius: 50%; color: var(--secondary); text-align: center; font-size: 15px; flex: none; }
 
 .toast {

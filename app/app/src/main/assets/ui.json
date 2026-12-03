@@ -131,6 +131,10 @@
   "en": "Without this permission a call is detected by the sound mode. Some messengers forget, after their ",
   "sr": "Без ове дозволе позив се препознаје по режиму звука. Неки месинџери после свог "
  },
+ "Браузер не сохраняет прогресс: нет места или запись запрещена. Нажмите, чтобы сохранить его в файл.": {
+  "en": "The browser is not saving your progress: it is out of space or not allowed to store data. Tap to save it to a file.",
+  "sr": "Прегледач не чува напредак: нема места или је чување забрањено. Додирните да га сачувате у датотеку."
+ },
  "Браузер не умеет озвучивать": {
   "en": "The browser cannot speak",
   "sr": "Прегледач не уме да чита наглас"
