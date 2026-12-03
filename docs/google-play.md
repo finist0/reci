@@ -71,7 +71,7 @@ Manage translations → Add your own translations.
 • Учить можно между делом: карточка уже на экране блокировки.
 • Сербский для начинающих: сначала идут самые частые слова живой речи.
 • Флеш-карты: новое слово нужно вспомнить по переводу, а не просто прочитать.
-• Интервальное повторение: выученное возвращается на проверку через неделю, три недели, два месяца, полгода и год.
+• Интервальное повторение: выученное возвращается на проверку сначала через неделю, потом всё реже, до раза в год; слово, которое забывается, приходит чаще.
 • Слово с ответом «Не знаю» вернётся через пять карточек, пока оно ещё свежее.
 
 ЛОВУШКИ ДЛЯ ТЕХ, КТО ГОВОРИТ ПО-РУССКИ
@@ -151,7 +151,7 @@ Manage translations → Add your own translations.
 • Учите успут: картица је већ на закључаном екрану.
 • Руски за почетнике: прво иду најчешће речи живог говора.
 • Картице: нове речи треба да се сетите по преводу, а не само да их прочитате.
-• Понављање: научене речи се враћају на проверу после недељу дана, три недеље, два месеца, пола године и годину дана.
+• Понављање: научене речи се враћају на проверу прво после недељу дана, затим све ређе, до једном годишње; реч коју заборављате враћа се чешће.
 • Реч на коју одговорите „Не знам“ враћа се после пет картица, док је још свежа.
 
 ЗАМКЕ ЗА ОНЕ КОЈИ ГОВОРЕ СРПСКИ
@@ -231,7 +231,7 @@ HOW IT WORKS
 • Learn on the go: the card is already on your lock screen.
 • Serbian or Russian for beginners: the most common words of everyday speech come first.
 • Flashcards to recall, not reread: you recall each new word from its translation.
-• Spaced repetition: learned words come back for a check after a week, three weeks, two months, half a year and a year.
+• Spaced repetition: learned words come back for a check first after a week, then less and less often, up to once a year; a word you keep forgetting comes back sooner.
 • A word you answer "Don't know" returns five cards later, while it is still fresh.
 
 SERBIAN WITH ENGLISH TRANSLATIONS

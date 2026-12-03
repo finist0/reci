@@ -30,8 +30,8 @@ interface is in English, Serbian or Russian.
 - **The most useful words first.** Words come in the order in which they are most common in
   everyday speech.
 - **Recall, not reread.** After the first look, you have to recall the word from its
-  translation. Learned words come back for a check after a week, three weeks, two months,
-  half a year and a year.
+  translation. Learned words come back for a check: first after a week, then less and less
+  often, up to once a year. A word you keep forgetting comes back sooner.
 - **Written for English speakers.** The English decks have their own comparisons and
   notes:
   - comparisons of similar words in the language you learn: Serbian *уговор* or

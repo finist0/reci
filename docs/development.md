@@ -40,6 +40,10 @@ JAVA_HOME=/path/to/jdk ./gradlew assembleRelease
    ./gradlew -Preci.signing=/path/keystore.properties assembleRelease
    ```
 
+Версия базы прогресса (`ProgressDb`) только растёт. Старое приложение, поставленное поверх
+нового (`adb install -d`), не откроет базу новой версии и упадёт при запуске. Вернуть
+старую версию: удалить приложение, поставить старое и загрузить в него файл прогресса.
+
 ## Словарь
 
 Словарь собирается из исходников в `data/` в файл `app/app/src/main/assets/words.json`.
@@ -68,8 +72,9 @@ python3 -m venv /path/to/venv
   - словарь и справочник: `app/app/src/main/assets/`;
   - шрифты: `app/app/src/main/res/font/`;
   - номер версии: `app/app/build.gradle.kts`.
-- Правила обучения в `web/js/repo.js` повторяют `Repo.kt`. Меняйте их вместе:
-  тесты из `tests/learning-scenarios.json` покажут, если реализации разойдутся.
+- Правила обучения в `web/js/repo.js` и `web/js/schedule.js` повторяют `Repo.kt` и
+  `Schedule.kt`. Меняйте их вместе: тесты из `tests/learning-scenarios.json` и
+  `tests/schedule.json` покажут, если реализации разойдутся.
 - Публикация: на GitHub Settings → Pages → Deploy from a branch → `main`, `/ (root)`.
   Сайт появится по адресу `https://<логин>.github.io/reci/web/`.
 - Проверка у себя:
@@ -87,6 +92,13 @@ python3 -m venv /path/to/venv
   правила, рассказано в [learning.md](learning.md).
 - `progress-sample.json`: образец файла прогресса. Все версии должны его загрузить и
   сохранить такой же, иначе файл с одного устройства не откроется на другом.
+- `progress-schedule.json`: файл прогресса с расписанием слов, которое не вывести из
+  номера ступени (интервал 13 дней на ступени 3, лёгкость 190), рядом с записями прежних
+  версий без расписания. Все версии должны сохранить его как есть: поле, потерянное по
+  дороге, иначе молча заменилось бы выведенным из ступени.
+- `schedule.json`: расписание проверок как таблица переходов: поля слова до ответа, ответ,
+  время и поля после. Её строит `schedule.py`, он же и описание правил:
+  `python3 -I tests/schedule.py > tests/schedule.json`.
 - `dict-patches.json`: поправки к маленькому словарю и что из них должно получиться.
   Сборка, Android и iPhone применяют их одинаково.
 - `telemetry.json`: поля, которые принимает сервер статистики. Сервер отбрасывает пакет

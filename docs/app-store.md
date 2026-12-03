@@ -123,7 +123,7 @@
 
 • Не нужно выкраивать время. Карточка уже на экране блокировки, учёба встраивается в ваш обычный день.
 • Сначала самое нужное. Слова идут в том порядке, в каком они чаще всего звучат в живой речи.
-• Вспоминать, а не перечитывать. После знакомства слово нужно вспомнить по переводу. Выученное возвращается на проверку через неделю, три недели, два месяца, полгода и год.
+• Вспоминать, а не перечитывать. После знакомства слово нужно вспомнить по переводу. Выученное возвращается на проверку сначала через неделю, потом всё реже, до раза в год; слово, которое забывается, приходит чаще.
 • Забыли — повторим сразу. Слово с ответом «Не знаю» вернётся через пять карточек, пока оно ещё свежее.
 
 ЛОВУШКИ ДЛЯ ТЕХ, КТО ГОВОРИТ ПО-РУССКИ
@@ -229,7 +229,7 @@ ZAŠTO TO FUNKCIONIŠE
 
 • Ne morate da odvajate vreme. Kartica je već na zaključanom ekranu, učenje se uklapa u vaš običan dan.
 • Prvo ono najpotrebnije. Reči idu redom kojim se najčešće čuju u živom govoru.
-• Prisećanje, a ne ponovno čitanje. Novu reč treba da se setite po prevodu. Naučene reči se vraćaju na proveru posle nedelju dana, tri nedelje, dva meseca, pola godine i godinu dana.
+• Prisećanje, a ne ponovno čitanje. Novu reč treba da se setite po prevodu. Naučene reči se vraćaju na proveru prvo posle nedelju dana, zatim sve ređe, do jednom godišnje; reč koju zaboravljate vraća se češće.
 • Zaboravili ste? Reč na koju odgovorite „Ne znam“ vraća se posle pet kartica, dok je još sveža.
 
 ZAMKE ZA ONE KOJI GOVORE SRPSKI
@@ -332,7 +332,7 @@ WHY IT WORKS
 
 • No time to set aside. The card is already on your lock screen, so learning fits into your day.
 • The most useful words first. Words come in the order in which they are most common in everyday speech.
-• Recall, not reread. You recall each new word from its translation. Learned words come back for a check after a week, three weeks, two months, half a year and a year.
+• Recall, not reread. You recall each new word from its translation. Learned words come back for a check first after a week, then less and less often, up to once a year; a word you keep forgetting comes back sooner.
 • Forgot it? A word you answer "Don't know" returns five cards later, while it is still fresh.
 
 SERBIAN WITH ENGLISH TRANSLATIONS
