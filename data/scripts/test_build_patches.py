@@ -57,6 +57,10 @@ class Patch(unittest.TestCase):
         self.assertEqual({w["key"]: [w["examples"][0]["ru"], w["examples"][0]["sr"]] for w in words}, o["examples"])
         self.assertEqual([t["id"] for t in grammar], o["topics"])
 
+    def test_the_updater_says_it_looks_for_every_deck(self):
+        updater = Path(__file__).resolve().parents[2] / bp.UPDATER
+        self.assertIn(bp.EVERY_DECK, updater.read_text(encoding="utf-8"))
+
     def test_the_base_id_covers_both_files(self):
         self.assertNotEqual(bp.base_id(b"[1]", b"[]"), bp.base_id(b"[1]", b"[2]"))
         self.assertEqual(len(bp.base_id(b"", b"")), 32)
