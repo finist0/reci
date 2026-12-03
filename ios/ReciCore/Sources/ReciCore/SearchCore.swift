@@ -47,11 +47,12 @@ public enum SearchCore {
         }
     }
 
-    public struct Section: Equatable {
+    public struct Section: Equatable, Identifiable {
         public let lang: String
         public let type: String
         public let hits: [String]
         public var total: Int { hits.count }
+        public var id: String { "\(lang):\(type)" }
     }
 
     // What a search asks: learn, the language learned, whose sections come first; dir, the
@@ -343,6 +344,23 @@ public enum SearchCore {
         return Index(deck: deck, docs: docs)
     }
 
+    // The direction of the search a user left: the language of the query, "" for either. A
+    // setting stored by an older version, searchByMeaning, means the deck's native language when
+    // true. A language the deck does not have, after a change of deck, is either.
+    public static func effectiveDir(_ stored: String?, _ legacy: Bool?, _ target: String, _ native: String) -> String {
+        if let stored { return stored == target || stored == native ? stored : "" }
+        return legacy == true ? native : ""
+    }
+
+    // The types left out of the search, as stored: names parted by commas. Unknown names are
+    // passed over, and with every type left out none is: a search with nothing to look in is no
+    // search.
+    public static func offTypes(_ stored: String?) -> [String] {
+        let names = Set((stored ?? "").components(separatedBy: ",").map { $0.trimmingCharacters(in: .whitespaces) })
+        let off = types.filter { names.contains($0) }
+        return off.count == types.count ? [] : off
+    }
+
     private struct Hit {
         let lang: String, type: String
         let tier: Int, di: Int, order: Int, rank: Int
@@ -359,7 +377,9 @@ public enum SearchCore {
 
     // The hits of a query in the indexes, the first one the deck learned, in sections by the
     // language of the field matched and by type, each hit as "deck:key", all of them.
-    public static func run(_ indexes: [Index], _ settings: Settings, _ query: String) -> [Section] {
+    // cancelled is asked now and then on the way: a search off the main thread stops there, with
+    // no hits, once it says so.
+    public static func run(_ indexes: [Index], _ settings: Settings, _ query: String, cancelled: () -> Bool = { false }) -> [Section] {
         var present: [String] = []
         for ix in indexes { for l in [ix.deck.target, ix.deck.native] where !present.contains(l) { present.append(l) } }
         var langs: [String] = []
@@ -380,6 +400,7 @@ public enum SearchCore {
         for (di, ix) in indexes.enumerated() {
             let all = settings.inText ? ix.texts : nil
             for (i, doc) in ix.docs.enumerated() where !settings.off.contains(doc.type) {
+                if i % 256 == 255 && cancelled() { return [] }
                 var best: [String: Int] = [:]
                 func take(_ lang: String, _ tier: Int) {
                     if tier >= 0 && tier < (best[lang] ?? Int.max) { best[lang] = tier }

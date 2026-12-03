@@ -39,8 +39,8 @@ final class EnglishDeckTests: XCTestCase {
         XCTAssertTrue(biti.meanings.contains("to be"))
         XCTAssertEqual(biti.gram, "impf.")
         XCTAssertTrue(biti.examples.allSatisfy { $0.text.contains("[") && !$0.tr.isEmpty })
-        XCTAssertTrue(en.words.contains { $0.key == "бити" && Search.matches($0, "to be", byMeaning: true) })
-        XCTAssertTrue(Search.matches(biti, "biti", byMeaning: false))
+        XCTAssertTrue(finds(biti, Decks.deck("sr-en"), "to be", dir: "en"))
+        XCTAssertTrue(finds(biti, Decks.deck("sr-en"), "biti", dir: "sr"))
         var p = store.prefs
         p.latinFirst = true
         XCTAssertTrue(p.native(try XCTUnwrap(biti.tips.first)).contains("jesam/jesi/jeste"))
@@ -50,6 +50,6 @@ final class EnglishDeckTests: XCTestCase {
         let ya = try XCTUnwrap(try cards("ru-en").first { $0.key == "я" })
         XCTAssertEqual(ya.meanings, ["I"])
         XCTAssertTrue(ya.examples.allSatisfy { !$0.tr.isEmpty })
-        XCTAssertTrue(Search.matches(ya, "i", byMeaning: true))
+        XCTAssertTrue(finds(ya, Decks.deck("ru-en"), "i", dir: "en"))
     }
 }

@@ -193,14 +193,6 @@ public extension Deck {
         }
     }
 
-    var wordChip: String {
-        switch target {
-        case "ru": return t("Русское слово")
-        case "en": return t("Английское слово")
-        default: return t("Сербское слово")
-        }
-    }
-
     var noVoice: String {
         switch target {
         case "ru": return t("Нет русского голоса")

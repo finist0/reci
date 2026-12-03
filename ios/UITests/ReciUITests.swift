@@ -85,7 +85,7 @@ final class ReciUITests: XCTestCase {
         field.typeText("а")
         XCTAssertEqual(field.value as? String, "кућа")
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'кућа'")).firstMatch.waitForExistence(timeout: 3))
-        app.segmentedControls.buttons["Перевод"].tap()
+        app.buttons["dir:ru"].tap()
         XCTAssertFalse(app.buttons["letter:ћ"].exists)
     }
 
@@ -94,8 +94,7 @@ final class ReciUITests: XCTestCase {
         app.buttons["Поиск"].tap()
         let field = app.textFields["searchField"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
-        let words = app.segmentedControls.buttons["Сербское слово"]
-        XCTAssertTrue(words.isSelected, "a fresh install looks for words")
+        XCTAssertTrue(app.buttons["dir:"].isSelected, "a fresh install looks both ways")
         let toggle = app.buttons["keysToggle"]
         let panel = app.otherElements["searchKeys"]
         XCTAssertEqual(toggle.label, "Скрыть буквы")
@@ -106,7 +105,7 @@ final class ReciUITests: XCTestCase {
         field.typeText("ку")
         let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'ку'")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 3))
-        let picker = app.segmentedControls.firstMatch
+        let picker = app.buttons["dir:"]
         let fixed = [picker.frame, toggle.frame]
         let out = row.frame
         // The frame of the letters is that of their rows: the gap under the last row is left
@@ -165,14 +164,14 @@ final class ReciUITests: XCTestCase {
         XCTAssertTrue(toggle.waitForExistence(timeout: 5))
         toggle.tap()
         XCTAssertTrue(app.otherElements["searchKeys"].waitForNonExistence(timeout: 3))
-        app.segmentedControls.buttons["Перевод"].tap()
-        XCTAssertFalse(toggle.exists, "no letters while translations are looked for")
+        app.buttons["dir:ru"].tap()
+        XCTAssertFalse(toggle.exists, "no letters while Russian is looked for")
 
         restart()
         app.buttons["Поиск"].tap()
-        let byMeaning = app.segmentedControls.buttons["Перевод"]
-        XCTAssertTrue(byMeaning.waitForExistence(timeout: 5))
-        XCTAssertTrue(byMeaning.isSelected)
+        let russian = app.buttons["dir:ru"]
+        XCTAssertTrue(russian.waitForExistence(timeout: 5))
+        XCTAssertTrue(russian.isSelected)
         XCTAssertFalse(toggle.exists)
         XCTAssertFalse(app.buttons["letter:ћ"].exists)
         let field = app.textFields["searchField"]
@@ -180,8 +179,8 @@ final class ReciUITests: XCTestCase {
         field.typeText("кошка")
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'мачка'")).firstMatch.waitForExistence(timeout: 3))
 
-        // Translations in between leave the letters as they were.
-        app.segmentedControls.buttons["Сербское слово"].tap()
+        // Russian in between leaves the letters as they were.
+        app.buttons["dir:"].tap()
         XCTAssertTrue(toggle.waitForExistence(timeout: 3))
         XCTAssertEqual(toggle.label, "Показать буквы")
         XCTAssertFalse(app.buttons["letter:ћ"].exists)
@@ -191,7 +190,7 @@ final class ReciUITests: XCTestCase {
         restart()
         app.buttons["Поиск"].tap()
         XCTAssertTrue(app.buttons["letter:ћ"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.segmentedControls.buttons["Сербское слово"].isSelected)
+        XCTAssertTrue(app.buttons["dir:"].isSelected)
         XCTAssertEqual(toggle.label, "Скрыть буквы")
     }
 

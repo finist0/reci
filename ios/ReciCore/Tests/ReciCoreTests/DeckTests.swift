@@ -208,7 +208,7 @@ final class DeckTests: XCTestCase {
         XCTAssertEqual(p.native("{на мой взгляд} = по мом мишљењу"), "на мой взгляд = по мом мишљењу")
         XCTAssertEqual(p.primary("{ген}. взгля́да"), "ген. взгля́да")
         let cmp = try XCTUnwrap(Fixtures.ruWords.first { $0.key == "cmp:живот-жизнь" })
-        XCTAssertTrue(Search.matches(cmp, "живот или", byMeaning: true))
+        XCTAssertTrue(finds(cmp, Decks.deck("ru-sr"), "живот", dir: "ru"))
     }
 
     // A Latin letter next to a Cyrillic one, or fewer letters Serbian lacks than the text had (й
@@ -368,15 +368,16 @@ final class DeckTests: XCTestCase {
     }
 
     func testSearchTakesBothScriptsAndRussianWithoutYo() throws {
+        let ruSr = Decks.deck("ru-sr"), srRu = Decks.deck("sr-ru")
         let vse = try XCTUnwrap(Fixtures.ruWords.first { $0.cyr == "всё" })
-        XCTAssertTrue(Search.matches(vse, "все", byMeaning: false))
-        XCTAssertTrue(Search.matches(vse, "Всё", byMeaning: false))
-        XCTAssertTrue(Search.matches(vse, "sve", byMeaning: true), "a Serbian meaning typed in Latin")
-        XCTAssertTrue(Search.matches(vse, "све", byMeaning: true))
+        XCTAssertTrue(finds(vse, ruSr, "все", dir: "ru"))
+        XCTAssertTrue(finds(vse, ruSr, "Всё", dir: "ru"))
+        XCTAssertTrue(finds(vse, ruSr, "sve", dir: "sr"), "a Serbian meaning typed in Latin")
+        XCTAssertTrue(finds(vse, ruSr, "све", dir: "sr"))
         let kuca = try XCTUnwrap(Fixtures.words.first { $0.key == "кућа" })
-        XCTAssertTrue(Search.matches(kuca, "kuć", byMeaning: false))
-        XCTAssertTrue(Search.matches(kuca, "ку", byMeaning: false))
-        XCTAssertFalse(Search.matches(kuca, "  ", byMeaning: false))
+        XCTAssertTrue(finds(kuca, srRu, "kuć", dir: "sr"))
+        XCTAssertTrue(finds(kuca, srRu, "ку", dir: "sr"))
+        XCTAssertFalse(finds(kuca, srRu, "  ", dir: ""))
     }
 
     func testTheDeckTextsFollowTheDeck() {
@@ -492,8 +493,6 @@ final class DeckTests: XCTestCase {
         XCTAssertEqual(ruEn.shareText, "NERodnaya rech: Russian words for English speakers, cards with stress marks and examples. Free.")
         XCTAssertEqual(Decks.deck("sr-ru").shareText, "NERodnaya rech: Serbian words for Russian speakers, cards with stress marks, examples and grammar. Free.")
         XCTAssertEqual(srEn.meaningHint, "word in English")
-        XCTAssertEqual(srEn.wordChip, "Serbian word")
-        XCTAssertEqual(ruEn.wordChip, "Russian word")
         XCTAssertEqual(srEn.accentSamples.count, 3)
         XCTAssertEqual(ruEn.accentSamples.count, 2)
     }
@@ -538,11 +537,11 @@ final class DeckTests: XCTestCase {
 
     func testEnglishTranslationsAreFoundInLatinLettersAsSerbianLatinIs() throws {
         let w = try XCTUnwrap(Word.decode(Data(#"[{"key": "реч", "cyr": "реч", "meanings": ["word", "speech"]}]"#.utf8), deck: srEn).first)
-        XCTAssertTrue(Search.matches(w, "speech", byMeaning: true))
-        XCTAssertTrue(Search.matches(w, "Wor", byMeaning: true))
-        XCTAssertTrue(Search.matches(w, "reč", byMeaning: false), "Serbian Latin")
-        XCTAssertTrue(Search.matches(w, "ре", byMeaning: false))
-        XCTAssertFalse(Search.matches(w, "word", byMeaning: false), "an English word is not a Serbian one")
-        XCTAssertFalse(Search.matches(w, "reč", byMeaning: true))
+        XCTAssertTrue(finds(w, srEn, "speech", dir: "en"))
+        XCTAssertTrue(finds(w, srEn, "Wor", dir: "en"))
+        XCTAssertTrue(finds(w, srEn, "reč", dir: "sr"), "Serbian Latin")
+        XCTAssertTrue(finds(w, srEn, "ре", dir: "sr"))
+        XCTAssertFalse(finds(w, srEn, "word", dir: "sr"), "an English word is not a Serbian one")
+        XCTAssertFalse(finds(w, srEn, "reč", dir: "en"))
     }
 }

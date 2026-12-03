@@ -1,6 +1,11 @@
 import Foundation
 @testable import ReciCore
 
+// Whether a search in the language dir finds the card w of the deck d.
+func finds(_ w: Word, _ d: Deck, _ query: String, dir: String) -> Bool {
+    SearchCore.run([SearchCore.index(d, [w])], SearchCore.Settings(learn: d.target, dir: dir), query).contains { $0.hits.contains("\(d.id):\(w.key)") }
+}
+
 enum Fixtures {
     // ios/ReciCore/Tests/ReciCoreTests/Fixtures.swift -> the repository root.
     static let root = URL(fileURLWithPath: #filePath)

@@ -180,52 +180,252 @@ struct CategoriesScreen: View {
     }
 }
 
+// The search index of the deck learned, made once for its cards and its reference, off the main
+// thread: a deck has tens of thousands of headwords.
+@MainActor
+private enum SearchCache {
+    // The repo itself, not its address: a freed one's address may be taken by the next.
+    static var last: (repo: Repo, index: SearchCore.Index)?
+}
+
+// The rows a section shows before "More", and how many more each press shows.
+private let sectionRows = 50
+private let moreRows = 100
+
+private let typeNames = ["words": "Слова и выражения", "compare": "Похожие слова", "articles": "Статьи"]
+
 struct SearchScreen: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var router: Router
     @State private var q = ""
     @FocusState private var focused: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var index: SearchCore.Index?
+    // The hits with the text, for the query and settings they were found for.
+    @State private var texts: (key: String, sections: [SearchCore.Section])?
+    @State private var more: [String: Int] = [:]
+    // The headword hits of the last query and settings: SwiftUI recomputes the body often, and a
+    // search goes through every card.
+    @State private var heads = HeadsMemo()
+
+    final class HeadsMemo {
+        var key = ""
+        var sections: [SearchCore.Section] = []
+    }
+
+    private var dir: String {
+        SearchCore.effectiveDir(model.prefs.searchDir, model.prefs.searchByMeaning, model.deck.target, model.deck.native)
+    }
+
+    private var settings: SearchCore.Settings {
+        SearchCore.Settings(learn: model.deck.target, dir: dir, off: Set(SearchCore.offTypes(model.prefs.searchOff)))
+    }
+
+    private var typed: String { q.trimmingCharacters(in: .whitespaces) }
+
+    private var textKey: String {
+        "\(typed)|\(dir)|\(model.prefs.searchOff)|\(model.prefs.searchInText)|\(index.map { ObjectIdentifier($0).hashValue } ?? 0)"
+    }
+
+    // The headwords are searched at once; the text, after a pause and off the main thread, its
+    // hits replacing these when they come.
+    private var sections: [SearchCore.Section] {
+        if model.prefs.searchInText, let texts, texts.key == textKey { return texts.sections }
+        guard let index, !typed.isEmpty else { return [] }
+        let key = "\(typed)|\(dir)|\(model.prefs.searchOff)|\(ObjectIdentifier(index).hashValue)"
+        if heads.key != key {
+            heads.sections = SearchCore.run([index], settings, typed)
+            heads.key = key
+        }
+        return heads.sections
+    }
+
+    // Nothing is told while the index or the text is still being searched.
+    private var pending: Bool { !typed.isEmpty && (index == nil || model.prefs.searchInText && texts?.key != textKey) }
 
     var body: some View {
         let p = model.palette
-        let byMeaning = model.prefs.searchByMeaning
-        let rows = model.deck.searchLetters(latinFirst: model.prefs.latinFirst)
+        let d = model.deck
+        let dir = self.dir
+        let off = SearchCore.offTypes(model.prefs.searchOff)
+        let inText = model.prefs.searchInText
+        // The letters a keyboard lacks are of no use for a query in the native language.
+        let rows = dir == d.native ? [] : d.searchLetters(latinFirst: model.prefs.latinFirst)
+        let sections = self.sections
+        let many = Set(sections.map(\.lang)).count > 1
         VStack(spacing: 0) {
             Header(title: t("Поиск"))
-            TextField(byMeaning ? model.deck.meaningHint : model.deck.wordHint, text: $q)
+            TextField(dir == d.target ? d.wordHint : dir == d.native ? d.meaningHint : "\(d.wordHint) / \(d.meaningHint)", text: $q)
                 .textInputAutocapitalization(.never).autocorrectionDisabled()
                 .focused($focused)
                 .accessibilityIdentifier("searchField")
                 .searchField($q) { focused = true }
                 .padding(.horizontal, 14)
             // The 44pt target of the icon takes 4pt of the paddings on each side, so its circle
-            // keeps 14pt from the edge and the picker keeps its place.
+            // keeps 14pt from the edge and the chips keep their place. The row keeps its height
+            // without the icon too, so what is below does not move on ru → sr.
             let inset: CGFloat = rows.isEmpty ? 0 : 4
             HStack(spacing: 10 - inset) {
-                Picker("", selection: Binding(get: { byMeaning }, set: { v in model.set { $0.searchByMeaning = v } })) {
-                    Text(model.deck.wordChip).tag(false)
-                    Text(t("Перевод")).tag(true)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        dirChip("", "\(d.target) ⇄ \(d.native)", t("Оба направления"))
+                        dirChip(d.target, "\(d.target) → \(d.native)", "\(Decks.name(d.target)) → \(Decks.name(d.native))")
+                        dirChip(d.native, "\(d.native) → \(d.target)", "\(Decks.name(d.native)) → \(Decks.name(d.target))")
+                    }
                 }
-                .pickerStyle(.segmented)
-                // While searching by translation an empty place of the icon's size keeps the
-                // picker's width; the icon itself goes, so nothing is left to find or to focus.
-                if !rows.isEmpty {
-                    if byMeaning {
-                        Color.clear.frame(width: 44, height: 44)
-                    } else {
-                        keysToggle
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel(t("Направление поиска"))
+                if !rows.isEmpty { keysToggle }
+            }
+            .frame(minHeight: 44)
+            .padding(.vertical, 6).padding(.leading, 14).padding(.trailing, 14 - inset)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(SearchCore.types, id: \.self) { type in
+                        toggleChip(t(typeNames[type] ?? type), nil, on: !off.contains(type), id: "kind:\(type)") {
+                            var now = Set(off)
+                            if now.contains(type) { now.remove(type) } else { now.insert(type) }
+                            model.set { $0.searchOff = SearchCore.types.filter { now.contains($0) }.joined(separator: ",") }
+                        }
+                    }
+                    toggleChip(t("Перевод"), t("Перевод: искать и в переводах, примерах и тексте статей"), on: inText, check: true, id: "inText") {
+                        model.set { $0.searchInText.toggle() }
+                    }
+                }
+                .padding(.horizontal, 14)
+            }
+            .padding(.bottom, 8)
+            // The letters slide in from the right, and the results make room below them. They
+            // fade as they go, so the list rising over them does not cover them half gone.
+            if !rows.isEmpty && model.prefs.searchKeys {
+                keys(rows).transition(.move(edge: .trailing).combined(with: .opacity))
+            }
+            List {
+                ForEach(sections, id: \.id) { s in
+                    let type = t(typeNames[s.type] ?? s.type)
+                    let shown = sectionRows + (more[s.id] ?? 0)
+                    Section {
+                        ForEach(Array(s.hits.prefix(shown)), id: \.self) { hit in
+                            hitRow(String(hit.dropFirst(d.id.count + 1)), target: s.lang == d.target)
+                        }
+                        if s.total > shown {
+                            Button(t("Ещё %d", s.total - shown)) { more[s.id, default: 0] += moreRows }
+                                .foregroundStyle(p.accent)
+                                .listRowBackground(p.card)
+                                .accessibilityIdentifier("more:\(s.id)")
+                        }
+                    } header: {
+                        Text(verbatim: "\(many ? "\(Decks.name(s.lang)) · \(type)" : type) · \(s.total)")
+                            .accessibilityAddTraits(.isHeader)
+                            .accessibilityIdentifier("section:\(s.id)")
                     }
                 }
             }
-            .padding(.vertical, 14 - inset).padding(.leading, 14).padding(.trailing, 14 - inset)
-            // The letters slide in from the right, and the results make room below them. They
-            // fade as they go, so the list rising over them does not cover them half gone.
-            if !rows.isEmpty && !byMeaning && model.prefs.searchKeys {
-                keys(rows).transition(.move(edge: .trailing).combined(with: .opacity))
+            .scrollContentBackground(.hidden)
+            .contentMargins(.top, 0, for: .scrollContent)
+        }
+        .background(p.bg.ignoresSafeArea())
+        .onAppear { focused = true }
+        // The index of the deck learned, made once and off the main thread.
+        .task(id: ObjectIdentifier(model.repo)) {
+            let repo = model.repo
+            if let last = SearchCache.last, last.repo === repo {
+                index = last.index
+                return
             }
-            List(results(), id: \.key) { w in
-                Button { router.go(.detail(w.key)) } label: {
+            let (deck, words, topics) = (model.deck, repo.words, repo.topics)
+            let built = await Task.detached(priority: .userInitiated) { SearchCore.index(deck, words, topics) }.value
+            // A newer dictionary came meanwhile: its own index is on the way.
+            if Task.isCancelled { return }
+            SearchCache.last = (repo, built)
+            index = built
+        }
+        // The text: after a pause, off the main thread; a newer query or setting cancels it.
+        .task(id: textKey) {
+            more = [:]
+            guard model.prefs.searchInText, !typed.isEmpty, let index else { return }
+            try? await Task.sleep(nanoseconds: 150_000_000)
+            if Task.isCancelled { return }
+            let (key, query, settings) = (textKey, typed, self.settings)
+            var full = settings
+            full.inText = true
+            // A detached task does not inherit the cancellation of this one: it is passed on.
+            let search = Task.detached(priority: .userInitiated) { SearchCore.run([index], full, query) { Task.isCancelled } }
+            let found = await withTaskCancellationHandler { await search.value } onCancel: { search.cancel() }
+            if !Task.isCancelled { texts = (key, found) }
+        }
+        // How many were found, told to VoiceOver once typing has paused, not at each letter: each
+        // query or setting puts it off, the same count too.
+        .task(id: "\(textKey)|\(liveText(sections))") {
+            let text = liveText(sections)
+            guard !text.isEmpty else { return }
+            try? await Task.sleep(nanoseconds: 800_000_000)
+            if !Task.isCancelled { AccessibilityNotification.Announcement(text).post() }
+        }
+    }
+
+    private func liveText(_ sections: [SearchCore.Section]) -> String {
+        if typed.isEmpty || pending { return "" }
+        let n = sections.reduce(0) { $0 + $1.total }
+        return n == 0 ? t("Ничего не найдено") : t("Найдено: %d", n)
+    }
+
+    // A choice of direction: one of three, for VoiceOver too.
+    private func dirChip(_ value: String, _ text: String, _ label: String) -> some View {
+        let p = model.palette
+        let on = dir == value
+        return Button { model.set { $0.searchDir = value } } label: {
+            Text(text).font(.ui(14, .medium)).foregroundStyle(on ? .white : p.text)
+                .padding(.horizontal, 14).padding(.vertical, 8)
+                .background(Capsule().fill(on ? p.accent : p.card))
+                .overlay(Capsule().stroke(on ? p.accent : p.divider))
+        }
+        .accessibilityLabel(label)
+        .accessibilityAddTraits(on ? .isSelected : [])
+        .accessibilityIdentifier("dir:\(value)")
+    }
+
+    // A type of cards, or the text, looked in or not: a switch for VoiceOver. The one of the text
+    // carries a tick, so that it does not look like one more type.
+    private func toggleChip(_ text: String, _ label: String?, on: Bool, check: Bool = false, id: String, _ action: @escaping () -> Void) -> some View {
+        let p = model.palette
+        return Button(action: action) {
+            HStack(spacing: 6) {
+                if check && on { Image(systemName: "checkmark").font(.system(size: 12, weight: .bold)) }
+                Text(text).font(.ui(14, .medium))
+            }
+            .foregroundStyle(on ? .white : p.text)
+            .padding(.horizontal, 14).padding(.vertical, 8)
+            .background(Capsule().fill(on ? p.accent : p.card))
+            .overlay(Capsule().stroke(on ? p.accent : p.divider))
+        }
+        .accessibilityLabel(label ?? text)
+        .accessibilityValue(on ? t("Включено") : t("Выключено"))
+        .accessibilityAddTraits(.isToggle)
+        .accessibilityIdentifier(id)
+    }
+
+    // A hit: a word with its translations, a comparison or a note by its title, a section of the
+    // reference with its group.
+    @ViewBuilder
+    private func hitRow(_ key: String, target: Bool) -> some View {
+        let p = model.palette
+        if key.hasPrefix("topic:"), let tp = model.repo.topic(String(key.dropFirst(6))) {
+            Button { router.go(.topic(tp.id)) } label: {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(tp.title).font(.ui(17, .semibold)).foregroundStyle(p.word)
+                    Text(tp.group).font(.ui(14)).foregroundStyle(p.secondary)
+                }
+                .multilineTextAlignment(.leading)
+            }
+            .listRowBackground(p.card)
+        } else if let w = model.repo.word(key) {
+            Button { router.go(.detail(w.key)) } label: {
+                if w.pos == "compare" || w.pos == "note" {
+                    let title = w.pos == "compare" ? model.prefs.native(w.meanings.first ?? "") : model.prefs.native(w.cyr)
+                    Text(title.isEmpty ? model.prefs.primary(w.cyr) : title).font(.serif(18, .semibold)).foregroundStyle(p.word)
+                        .multilineTextAlignment(.leading)
+                } else {
                     VStack(alignment: .leading, spacing: 2) {
                         HStack {
                             Text(model.prefs.primary(w.cyr)).font(.serif(18, .semibold)).foregroundStyle(p.word)
@@ -236,13 +436,9 @@ struct SearchScreen: View {
                     }
                     .multilineTextAlignment(.leading)
                 }
-                .listRowBackground(p.card)
             }
-            .scrollContentBackground(.hidden)
-            .contentMargins(.top, 0, for: .scrollContent)
+            .listRowBackground(p.card)
         }
-        .background(p.bg.ignoresSafeArea())
-        .onAppear { focused = true }
     }
 
     private var keysToggle: some View {
@@ -292,9 +488,6 @@ struct SearchScreen: View {
         .accessibilityIdentifier("searchKeys")
     }
 
-    private func results() -> [Word] {
-        Array(model.repo.words.filter { Search.matches($0, q, byMeaning: model.prefs.searchByMeaning) }.prefix(200))
-    }
 }
 
 struct ListScreen: View {

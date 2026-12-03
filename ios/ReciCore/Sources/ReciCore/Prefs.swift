@@ -56,8 +56,13 @@ public struct Prefs: Codable, Equatable {
     public var lastShown = ""
     public var pendingAnswer: PendingAnswer? = nil
     // The search as left last time: the letters a phone keyboard lacks pulled out or hidden, the
-    // words or their translations looked for.
+    // language of the query ("" for either; nil until chosen), the types of cards left out (names
+    // parted by commas), whether the text of the cards is searched too. searchByMeaning is the
+    // choice of an older version, read while searchDir is nil (SearchCore.effectiveDir).
     public var searchKeys = true
+    public var searchDir: String? = nil
+    public var searchOff = ""
+    public var searchInText = false
     public var searchByMeaning = false
 
     public init() {}
@@ -72,7 +77,7 @@ public struct Prefs: Codable, Equatable {
         case theme, wordSize, order, shuffleSeed, currentKey, categories, todayDate, todayCount, hintDone, newKnownCount
         case favHints, favHintAt, lockMode, lastShown, pendingAnswer
         case themeMode, customDark, customBg, customCard, customAccent, customWord
-        case searchKeys, searchByMeaning
+        case searchKeys, searchByMeaning, searchDir, searchOff, searchInText
     }
 
     public init(from decoder: Decoder) throws {
@@ -113,6 +118,9 @@ public struct Prefs: Codable, Equatable {
         customWord = try c.decodeIfPresent(String.self, forKey: .customWord)
         searchKeys = try c.decodeIfPresent(Bool.self, forKey: .searchKeys) ?? d.searchKeys
         searchByMeaning = try c.decodeIfPresent(Bool.self, forKey: .searchByMeaning) ?? d.searchByMeaning
+        searchDir = try c.decodeIfPresent(String.self, forKey: .searchDir)
+        searchOff = try c.decodeIfPresent(String.self, forKey: .searchOff) ?? d.searchOff
+        searchInText = try c.decodeIfPresent(Bool.self, forKey: .searchInText) ?? d.searchInText
     }
 
     // The long-press hint is shown on the 1st, 10th and 30th «Знаю» given to a new word, until

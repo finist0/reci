@@ -131,21 +131,6 @@ public extension Prefs {
     }
 }
 
-// Search by a word or by its translation: Serbian may be typed in either script, Russian
-// without ё. Translations into English are typed in Latin letters, as Serbian Latin is: the
-// search picker tells which one is looked for.
-public enum Search {
-    static func norm(_ s: String) -> String { Translit.plain(s).lowercased().replacingOccurrences(of: "ё", with: "е") }
-
-    public static func matches(_ w: Word, _ query: String, byMeaning: Bool) -> Bool {
-        let q = norm(query.trimmingCharacters(in: .whitespaces))
-        if q.isEmpty { return false }
-        if byMeaning { return w.meanings.contains { norm($0).contains(q) || Translit.toLatin(norm($0)).contains(q) } }
-        let c = norm(w.cyr)
-        return c.hasPrefix(q) || Translit.toLatin(c).hasPrefix(q)
-    }
-}
-
 // An edit of a message that would pass the server's limit keeps as much of the inserted text as
 // fits, as a browser does with maxlength. The limit counts UTF-16 units, as the server does; the
 // text is cut at whole characters, so no emoji is cut in half.
