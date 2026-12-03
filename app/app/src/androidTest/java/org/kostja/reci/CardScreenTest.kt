@@ -117,6 +117,32 @@ class CardScreenTest {
     }
 
     @Test
+    fun longPressOnADueCheckSaysTheCheckPassed() {
+        val first = current()
+        compose.onNodeWithText("Знаю").performTouchInput { longClick() }
+        compose.waitForIdle()
+        val later = System.currentTimeMillis() + 22 * 24 * 60 * 60 * 1000L
+        Repo.now = { later }
+        try {
+            repeat(8) {
+                if (current() != first) {
+                    compose.onNodeWithText("Дальше").performClick()
+                    compose.waitForIdle()
+                }
+            }
+            assertEquals(first, current())
+            compose.mainClock.autoAdvance = false
+            compose.onNodeWithText("Знаю").performTouchInput { longClick() }
+            compose.mainClock.advanceTimeBy(500)
+            compose.onNodeWithText("Проверка пройдена").assertIsDisplayed()
+            compose.mainClock.autoAdvance = true
+            assertEquals(1, Repo.progress(Repo.word(first)!!).step)
+        } finally {
+            Repo.now = System::currentTimeMillis
+        }
+    }
+
+    @Test
     fun anAnswerCanBeChangedWithTaps() {
         val w = Repo.current()!!
         compose.onNodeWithText("Знаю").performClick()
