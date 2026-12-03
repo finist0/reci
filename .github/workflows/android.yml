@@ -80,16 +80,22 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: UI tests
+        timeout-minutes: 35
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: ${{ matrix.api }}
           target: google_apis
           arch: x86_64
           profile: ${{ matrix.device }}
+          # The default data partition is too small for the app on the newest images.
+          disk-size: 6000M
           working-directory: app
-          script: ./gradlew connectedDebugAndroidTest
+          # A device that cannot install the APK runs no test, and Gradle still succeeds.
+          script: |
+            ./gradlew connectedDebugAndroidTest
+            grep -rqs '<testcase' app/build/outputs/androidTest-results/connected || { echo 'No test ran on the device'; exit 1; }
       - name: Keep the test report
-        if: failure()
+        if: failure() || cancelled()
         uses: actions/upload-artifact@v6
         with:
           name: android-ui-test-report-${{ matrix.android }}
