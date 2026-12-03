@@ -38,9 +38,12 @@ STRESS_SET = set("\u030f\u0311\u0300\u0301\u0304")
 # Releases whose Translit.kt has no mixed() show the braces around the words of the other
 # language in a text; their patches get the texts without the braces.
 TRANSLIT = "app/app/src/main/java/org/kostja/reci/data/Translit.kt"
-# Releases whose WordJson.kt does not read "recall" show the meanings as they are while a card
-# hides its word; their patches get the cards without it, which would only make them longer.
+# Fields of a card that a release reads only if its WordJson.kt does; the patches of the others
+# get the cards without them, which would only make them longer:
+# - "recall": the meanings to show while a card hides its word;
+# - "anim": whether a noun names a living being, for its forms.
 WORDJSON = "app/app/src/main/java/org/kostja/reci/data/WordJson.kt"
+OPTIONAL = ("recall", "anim")
 KEEP = datetime.timedelta(days=183)
 
 
@@ -85,17 +88,17 @@ def reads_braces(tag):
         return False
 
 
-def reads_recall(tag):
-    """Whether the release shows a card's "recall" while it hides the word."""
+def reads(tag, field):
+    """Whether the release reads the field of a card."""
     try:
-        return '"recall" ->' in git("show", f"{tag}:{WORDJSON}")
+        return f'"{field}" ->' in git("show", f"{tag}:{WORDJSON}")
     except subprocess.CalledProcessError:
         return False
 
 
-def unrecalled(words):
-    """The dictionary without "recall", for releases that do not read it."""
-    return [{k: v for k, v in w.items() if k != "recall"} for w in words]
+def without(words, field):
+    """The dictionary without the field, for releases that do not read it."""
+    return [{k: v for k, v in w.items() if k != field} for w in words]
 
 
 def bare(text):
@@ -177,7 +180,7 @@ def build():
     # decides for all of them.
     shown = {bid: all(marks_shown(t) for t in bases if bases[t] == bid) for bid in bases.values()}
     braces = {bid: all(reads_braces(t) for t in bases if bases[t] == bid) for bid in bases.values()}
-    recall = {bid: all(reads_recall(t) for t in bases if bases[t] == bid) for bid in bases.values()}
+    read = {f: {bid: all(reads(t, f) for t in bases if bases[t] == bid) for bid in bases.values()} for f in OPTIONAL}
     for tag, date in tags:
         bw = git("show", f"{tag}:{ASSETS}/words.json", binary=True)
         bg = git("show", f"{tag}:{ASSETS}/grammar.json", binary=True)
@@ -188,8 +191,9 @@ def build():
         target = words if shown[bid] else unmarked(words)
         if not braces[bid]:
             target = unbraced(target)
-        if not recall[bid]:
-            target = unrecalled(target)
+        for f in OPTIONAL:
+            if not read[f][bid]:
+                target = without(target, f)
         p = {**patch(base_words, base_grammar, target, grammar), "base": bid}
         if apply(base_words, base_grammar, p) != (target, grammar):
             sys.exit(f"the patch for {tag} does not give the current dictionary")

@@ -33,6 +33,7 @@ produce one card, with the smallest rank.
 | `pos` | `noun verb adj adv pron prep conj num part interj phrase` |
 | `gram` | noun: `м. р.` / `ж. р.` / `ср. р.` (`мн.` for plural-only); verb: `несов.` / `сов.` / `двувид.`; empty otherwise |
 | `forms` | short Serbian forms that a learner needs, see below; may be empty |
+| `anim` | noun only, required: `true` if it names a living being (a person, an animal, a being of tales: `брат`, `мачка`, `дете`), `false` otherwise; the forms of the noun depend on it (`видим брата`, `видим град`) |
 | `meanings` | 1-4 Russian equivalents, most common first, each a few words |
 | `topic` | one of: basic people family body health home food clothes city transport travel nature weather animals time numbers colors work education money communication emotions character leisure culture tech society actions qualities abstract |
 | `rank` | the candidate's rank (integer) |
@@ -104,11 +105,11 @@ The text of both is written to be read on a phone:
 ## Gold examples
 
 ```
-{"key":"кућа","cyr":"кућа","pos":"noun","gram":"ж. р.","forms":"мн. куће","meanings":["дом","здание"],"topic":"home","rank":120,"examples":[{"sr":"Наша [кућа] је близу мора.","ru":"Наш дом недалеко от моря."},{"sr":"Идем [кући], уморан сам.","ru":"Я иду домой, я устал."}],"syn":["дом"],"ant":[],"related":[{"sr":"кућни","ru":"домашний"},{"sr":"домаћица","ru":"домохозяйка"}],"note":"«идем кући» - иду домой"}
+{"key":"кућа","cyr":"кућа","pos":"noun","gram":"ж. р.","forms":"мн. куће","anim":false,"meanings":["дом","здание"],"topic":"home","rank":120,"examples":[{"sr":"Наша [кућа] је близу мора.","ru":"Наш дом недалеко от моря."},{"sr":"Идем [кући], уморан сам.","ru":"Я иду домой, я устал."}],"syn":["дом"],"ant":[],"related":[{"sr":"кућни","ru":"домашний"},{"sr":"домаћица","ru":"домохозяйка"}],"note":"«идем кући» - иду домой"}
 {"key":"радити","cyr":"радити","pos":"verb","gram":"несов.","forms":"радим, раде; сов. урадити","meanings":["работать","делать"],"topic":"work","rank":45,"examples":[{"sr":"Где [радиш] сада?","ru":"Где ты сейчас работаешь?"},{"sr":"Шта [радите] вечерас?","ru":"Что вы делаете сегодня вечером?"}],"syn":[],"ant":["одмарати се"],"related":[{"sr":"рад","ru":"работа, труд"},{"sr":"радник","ru":"рабочий"}],"note":""}
 {"key":"добар","cyr":"добар","pos":"adj","gram":"","forms":"добра, добро; сравн. бољи","meanings":["хороший","добрый"],"topic":"qualities","rank":88,"examples":[{"sr":"Он је [добар] човек.","ru":"Он хороший человек."},{"sr":"[Добар] дан, како сте?","ru":"Добрый день, как поживаете?"}],"syn":["ваљан"],"ant":["лош","зао"],"related":[{"sr":"доброта","ru":"доброта"}],"note":""}
 {"key":"врло","cyr":"врло","pos":"adv","gram":"","forms":"","meanings":["очень"],"topic":"basic","rank":300,"examples":[{"sr":"Ово је [врло] важно.","ru":"Это очень важно."},{"sr":"Била је [врло] љубазна.","ru":"Она была очень любезна."}],"syn":["веома","јако"],"ant":[],"related":[],"note":""}
-{"key":"позориште","cyr":"позориште","pos":"noun","gram":"ср. р.","forms":"мн. позоришта","meanings":["театр"],"topic":"culture","rank":1900,"examples":[{"sr":"Вечерас идемо у [позориште].","ru":"Сегодня вечером мы идём в театр."},{"sr":"Народно [позориште] је у центру града.","ru":"Народный театр находится в центре города."}],"syn":["театар"],"ant":[],"related":[{"sr":"позоришни","ru":"театральный"}],"note":"ложный друг: не «позорище», а «театр»"}
+{"key":"позориште","cyr":"позориште","pos":"noun","gram":"ср. р.","forms":"мн. позоришта","anim":false,"meanings":["театр"],"topic":"culture","rank":1900,"examples":[{"sr":"Вечерас идемо у [позориште].","ru":"Сегодня вечером мы идём в театр."},{"sr":"Народно [позориште] је у центру града.","ru":"Народный театр находится в центре города."}],"syn":["театар"],"ant":[],"related":[{"sr":"позоришни","ru":"театральный"}],"note":"ложный друг: не «позорище», а «театр»"}
 ```
 
 ## Validation

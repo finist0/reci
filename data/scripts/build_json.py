@@ -48,7 +48,7 @@ LATIN = re.compile(r"[A-Za-zčćžšđČĆŽŠĐ]")
 CYR_RU_ONLY = re.compile(r"[ыэъёщЫЭЪЁЩ]")
 # Also not Serbian, but the forms of a Serbian word note things in Russian ("не склоняется").
 CYR_RU_ONLY_WORD = re.compile(r"[ыэъёщяюйьЫЭЪЁЩЯЮЙЬ]")
-FIELDS = ("tips", "cyr", "acc", "pos", "gram", "ruGram", "ruNoun", "forms", "meanings", "level", "topic", "rank",
+FIELDS = ("tips", "cyr", "acc", "pos", "gram", "ruGram", "ruNoun", "forms", "anim", "meanings", "level", "topic", "rank",
           "examples", "syn", "synAcc", "ant", "antAcc", "related", "note", "recall")
 SR_GENDER = {"м. р.": "masc", "ж. р.": "femn", "ср. р.": "neut"}
 RU_GENDER = {"masc": "м. р.", "femn": "ж. р.", "neut": "ср. р."}
