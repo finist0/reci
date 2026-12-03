@@ -246,8 +246,36 @@ export function index(deck, words, topics = []) {
 }
 
 function texts(ix) {
-    ix.texts ??= ix.docs.map(doc => folded(doc.raw()));
+    if (!ix.texts || ix.texts.length < ix.docs.length) prepareText(ix, Infinity);
     return ix.texts;
+}
+
+// Folds the text of an index for about ms milliseconds, so that a page can do it in slices
+// between frames; true once all of it is folded.
+export function prepareText(ix, ms) {
+    ix.texts ??= [];
+    const end = performance.now() + ms;
+    while (ix.texts.length < ix.docs.length) {
+        ix.texts.push(folded(ix.docs[ix.texts.length].raw()));
+        if (performance.now() > end) break;
+    }
+    return ix.texts.length === ix.docs.length;
+}
+
+// The direction of the search a user left: the language of the query, "" for either. A setting
+// stored by an older version, searchByMeaning, means the deck's native language when true. A
+// language the deck does not have, after a change of deck, is either.
+export function effectiveDir(stored, legacy, target, native) {
+    if (stored != null) return stored === target || stored === native ? stored : "";
+    return legacy === true ? native : "";
+}
+
+// The types left out of the search, as stored: names parted by commas. Unknown names are passed
+// over, and with every type left out none is: a search with nothing to look in is no search.
+export function offTypes(stored) {
+    const names = new Set((stored ?? "").split(",").map(x => x.trim()));
+    const off = TYPES.filter(x => names.has(x));
+    return off.length === TYPES.length ? [] : off;
 }
 
 const byUtf16 = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
@@ -258,6 +286,15 @@ const byUtf16 = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 // inText, whether the text of the cards is searched too. A section: {lang, type, total, hits},
 // the hits as "deck:key", all of them.
 export function run(indexes, settings, query) {
+    const search = start(indexes, settings, query);
+    search.step(Infinity);
+    return search.sections();
+}
+
+// The same search in slices, so that a page can run it between frames: step(ms) goes on through
+// the cards for about ms milliseconds and tells whether it is through; sections() gives the hits
+// once it is. The text must be folded already (prepareText) if it is searched.
+export function start(indexes, settings, query) {
     const { learn = "", dir = "", off = [], inText = false } = settings;
     const present = [...new Set(indexes.flatMap(ix => [ix.deck.target, ix.deck.native]))];
     let langs = [...new Set([learn, ...present])].filter(l => present.includes(l));
@@ -271,34 +308,45 @@ export function run(indexes, settings, query) {
         if (q) qs.set(l, [q, " " + q]);
     }
     const hits = [];
-    indexes.forEach((ix, di) => {
-        const all = inText ? texts(ix) : null;
-        ix.docs.forEach((doc, i) => {
-            if (off.includes(doc.type)) return;
-            const best = new Map();
-            const take = (f, tier) => {
-                if (tier >= 0 && (!best.has(f.lang) || tier < best.get(f.lang))) best.set(f.lang, tier);
-            };
-            for (const f of doc.titles) {
-                const q = qs.get(f.lang);
-                if (q) take(f, titleTier(plain ? f.loose : f.strict, q[0], q[1]));
-            }
-            if (all) {
-                for (const f of all[i]) {
+    let di = 0, i = 0;
+    const step = ms => {
+        const end = performance.now() + ms;
+        for (; di < indexes.length; di++, i = 0) {
+            const ix = indexes[di];
+            const all = inText ? texts(ix) : null;
+            for (; i < ix.docs.length; i++) {
+                if (i % 256 === 255 && performance.now() > end) return false;
+                const doc = ix.docs[i];
+                if (off.includes(doc.type)) continue;
+                const best = new Map();
+                const take = (f, tier) => {
+                    if (tier >= 0 && (!best.has(f.lang) || tier < best.get(f.lang))) best.set(f.lang, tier);
+                };
+                for (const f of doc.titles) {
                     const q = qs.get(f.lang);
-                    if (q && typed >= TEXT_MIN) take(f, textTier(plain ? f.loose : f.strict, q[0], q[1]));
+                    if (q) take(f, titleTier(plain ? f.loose : f.strict, q[0], q[1]));
                 }
+                if (all) {
+                    for (const f of all[i]) {
+                        const q = qs.get(f.lang);
+                        if (q && typed >= TEXT_MIN) take(f, textTier(plain ? f.loose : f.strict, q[0], q[1]));
+                    }
+                }
+                for (const [lang, tier] of best) hits.push({ lang, type: doc.type, tier, di, order: doc.order, rank: doc.rank, key: doc.key, id: ix.deck.id + ":" + doc.key });
             }
-            for (const [lang, tier] of best) hits.push({ lang, type: doc.type, tier, di, order: doc.order, rank: doc.rank, key: doc.key, id: ix.deck.id + ":" + doc.key });
-        });
-    });
-    hits.sort((a, b) => a.tier - b.tier || a.di - b.di || a.order - b.order || a.rank - b.rank || byUtf16(a.key, b.key));
-    const sections = [];
-    for (const lang of langs) {
-        for (const type of TYPES) {
-            const list = hits.filter(h => h.lang === lang && h.type === type).map(h => h.id);
-            if (list.length) sections.push({ lang, type, total: list.length, hits: list });
         }
-    }
-    return sections;
+        return true;
+    };
+    const sections = () => {
+        hits.sort((a, b) => a.tier - b.tier || a.di - b.di || a.order - b.order || a.rank - b.rank || byUtf16(a.key, b.key));
+        const out = [];
+        for (const lang of langs) {
+            for (const type of TYPES) {
+                const list = hits.filter(h => h.lang === lang && h.type === type).map(h => h.id);
+                if (list.length) out.push({ lang, type, total: list.length, hits: list });
+            }
+        }
+        return out;
+    };
+    return { step, sections };
 }

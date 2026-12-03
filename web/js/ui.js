@@ -11,6 +11,7 @@ import * as T from "./telemetry.js";
 import * as W from "./whatsnew.js";
 import * as Th from "./theme.js";
 import * as G from "./grammar.js";
+import * as SC from "./search.js";
 
 const esc = D.esc;
 
@@ -723,18 +724,139 @@ function categoriesScreen(e) {
 
 const { norm } = D;
 
+// --- Search (SearchScreen in ui/Screens.kt) ---
+
+// The search index of the deck learned, made once for its cards; null until made.
+let searchIndex = null;
+const searchIx = () => (searchIndex?.words === R.words && searchIndex?.topics === R.topics ? searchIndex.ix : null);
+
+// Makes the index once the search screen is drawn, not on the first letter typed, and then
+// searches what was typed meanwhile.
+function makeIndex(e) {
+    if (searchIx()) return;
+    setTimeout(() => {
+        if (!searchIx()) searchIndex = { words: R.words, topics: R.topics, ix: SC.index(Decks.current(), R.words, R.topics) };
+        if (top() === e && (e.q ?? "").trim()) {
+            runSearch(e);
+            showResults(e);
+        }
+    }, 0);
+}
+
+// The search as the user left it: the language of the query ("" for either), the types left out,
+// whether the text is searched too.
+function searchSettings() {
+    const d = Decks.current();
+    return {
+        learn: d.target,
+        dir: SC.effectiveDir(prefs.searchDir, prefs.searchByMeaning, d.target, d.native),
+        off: SC.offTypes(prefs.searchOff),
+        inText: prefs.searchInText,
+    };
+}
+
+// The rows a section shows before "More", and how many more each press shows.
+const SECTION_ROWS = 50;
+const MORE_ROWS = 100;
+
+const TYPE_NAMES = { words: "Слова и выражения", compare: "Похожие слова", articles: "Статьи" };
+
+// Runs the search of the screen: the headwords at once, the text after a pause and in slices,
+// both its folding and the search in it, so that typing never waits for it. A newer query or
+// setting makes an older run give up.
+function runSearch(e) {
+    const gen = (e.gen = (e.gen ?? 0) + 1);
+    const settings = searchSettings();
+    const q = (e.q ?? "").trim();
+    const ix = searchIx();
+    e.sections = q && ix ? SC.run([ix], { ...settings, inText: false }, q) : [];
+    // Nothing is told while the index or the text is still being searched.
+    e.pending = !!q && (!ix || settings.inText);
+    if (!q || !ix || !settings.inText) return;
+    let search = null;
+    const step = () => {
+        if (e.gen !== gen) return;
+        if (!search) {
+            if (!SC.prepareText(ix, 12)) return void setTimeout(step, 0);
+            search = SC.start([ix], settings, q);
+        }
+        if (!search.step(12)) return void setTimeout(step, 0);
+        e.sections = search.sections();
+        e.pending = false;
+        showResults(e);
+    };
+    setTimeout(step, 120);
+}
+
+function sectionTitle(s, many) {
+    const type = t(TYPE_NAMES[s.type]);
+    return many ? `${Decks.name(s.lang)} · ${type}` : type;
+}
+
+function hitRow(e, id, lang) {
+    const d = Decks.current();
+    const key = id.slice(d.id.length + 1);
+    if (key.startsWith("topic:")) {
+        const tp = R.topic(key.slice(6));
+        return tp ? `<button class="row" ${act("ref", tp.id)}><span class="row-top"><span class="row-word">${esc(tp.title)}</span></span>
+            <span class="row-sub">${esc(tp.group)}</span></button>` : "";
+    }
+    const w = R.word(key);
+    if (!w) return "";
+    if (w.pos === "compare" || w.pos === "note") {
+        const title = w.pos === "compare" ? native(w.meanings[0] ?? "") || primary(w.cyr) : native(w.cyr);
+        return `<button class="row" ${act("detail", w.key)}><span class="row-top"><span class="row-word">${esc(title)}</span></span></button>`;
+    }
+    // The start of a headword typed as it is shown comes in the accent colour.
+    const shown = primary(w.cyr);
+    const q = D.norm((e.q ?? "").trim());
+    const n = lang === d.target && D.norm(shown).startsWith(q) ? q.length : 0;
+    return `<button class="row" ${act("detail", w.key)}>
+        <span class="row-top"><span class="row-word"><span class="match">${esc(shown.slice(0, n))}</span>${esc(shown.slice(n))}</span>
+        <span class="row-level">${esc(D.levelShort(w.level))}</span></span>
+        <span class="row-sub">${esc(native(w.meanings.join(" · ")))}</span></button>`;
+}
+
 function searchResults(e) {
-    const q = norm((e.q ?? "").trim());
-    if (!q) return "";
-    const byMeaning = prefs.searchByMeaning;
-    return R.words.filter(w => D.searchMatch(w, q, byMeaning)).slice(0, 200).map(w => {
-        const shown = primary(w.cyr);
-        const n = !byMeaning && norm(shown).startsWith(q) ? q.length : 0;
-        return `<button class="row" ${act("detail", w.key)}>
-            <span class="row-top"><span class="row-word"><span class="match">${esc(shown.slice(0, n))}</span>${esc(shown.slice(n))}</span>
-            <span class="row-level">${esc(D.levelShort(w.level))}</span></span>
-            <span class="row-sub">${esc(native(w.meanings.join(" · ")))}</span></button>`;
+    const sections = e.sections ?? [];
+    const many = new Set(sections.map(s => s.lang)).size > 1;
+    e.more ??= {};
+    return sections.map((s, i) => {
+        const id = `${s.lang}:${s.type}`;
+        const shown = SECTION_ROWS + (e.more[id] ?? 0);
+        const rest = s.total - shown;
+        return `<section class="hits" aria-labelledby="sec-${i}"><h2 class="group" id="sec-${i}">${esc(sectionTitle(s, many))} · ${s.total}</h2>
+            ${s.hits.slice(0, shown).map(h => hitRow(e, h, s.lang)).join("")}
+            ${rest > 0 ? `<button class="more" ${act("more", id)}>${t("Ещё %d", rest)}</button>` : ""}</section>`;
     }).join("");
+}
+
+// How many were found, for a screen reader.
+function liveText(e) {
+    if (!(e.q ?? "").trim() || e.pending) return "";
+    const n = (e.sections ?? []).reduce((a, s) => a + s.total, 0);
+    return n ? t("Найдено: %d", n) : t("Ничего не найдено");
+}
+
+// A screen reader is told how many were found once typing has paused, not at each letter.
+const LIVE_PAUSE = 800;
+let liveTimer = 0;
+function tellResults(e) {
+    clearTimeout(liveTimer);
+    const live = root.querySelector("[data-live]");
+    if (live) live.textContent = "";
+    liveTimer = setTimeout(() => {
+        const now = root.querySelector("[data-live]");
+        if (top() === e && now) now.textContent = liveText(e);
+    }, LIVE_PAUSE);
+}
+
+// Draws the results again, and nothing else, so the field keeps the focus and the keyboard.
+function showResults(e) {
+    if (top() !== e) return;
+    const results = root.querySelector("[data-results]");
+    if (results) results.innerHTML = searchResults(e);
+    tellResults(e);
 }
 
 // A search field with a button that empties it, there only while the field has text. A label
@@ -748,18 +870,36 @@ const keysToggle = open => `<button class="round keys-toggle ${open ? "on" : ""}
     aria-label="${open ? t("Скрыть буквы") : t("Показать буквы")}">${icon("keyboard")}</button>`;
 
 function searchScreen(e) {
-    const byMeaning = prefs.searchByMeaning;
-    const rows = byMeaning ? [] : Decks.searchLetters();
+    const d = Decks.current();
+    const { dir, off, inText } = searchSettings();
+    // The letters a keyboard lacks are of no use for a query in the native language.
+    const rows = dir === d.native ? [] : Decks.searchLetters();
+    makeIndex(e);
+    if (e.sections === undefined) runSearch(e);
+    // The count is told after a redraw by a chip too, once the screen is up.
+    setTimeout(() => top() === e && tellResults(e), 0);
+    const hint = dir === d.target ? Decks.wordHint() : dir === d.native ? Decks.meaningHint() : `${Decks.wordHint()} / ${Decks.meaningHint()}`;
+    // One choice of three: a single stop for Tab, arrows move within (the keydown handler). The
+    // label starts with the text shown, so a voice command names the chip as it reads.
+    const dirChip = (value, text, label) => `<button class="chip ${dir === value ? "on" : ""}" role="radio" aria-checked="${dir === value}"
+        tabindex="${dir === value ? 0 : -1}" aria-label="${esc(`${text}, ${label}`)}" ${act("dir", value)}>${esc(text)}</button>`;
+    const kindChip = type => `<button class="chip ${off.includes(type) ? "" : "on"}" aria-pressed="${!off.includes(type)}" ${act("kind", type)}>${esc(t(TYPE_NAMES[type]))}</button>`;
     return `<div class="screen-col">
         <div class="searchbar">
             <button class="round" ${act("back")} aria-label="${t("Назад")}">${icon("back")}</button>
-            ${searchField("search", byMeaning ? Decks.meaningHint() : Decks.wordHint(), e.q, "", 'autocapitalize="off" spellcheck="false" autofocus')}
+            ${searchField("search", hint, e.q, "", 'autocapitalize="off" spellcheck="false" autofocus')}
         </div>
-        <div class="search-tabs"><div class="flow tabs">${chip(Decks.wordChip(), !byMeaning, "bymeaning", "0")}${chip(t("Перевод"), byMeaning, "bymeaning", "1")}</div>${
+        <div class="search-tabs"><div class="flow tabs" role="radiogroup" aria-label="${t("Направление поиска")}">${
+            dirChip("", `${d.target} ⇄ ${d.native}`, t("Оба направления"))}${
+            dirChip(d.target, `${d.target} → ${d.native}`, `${Decks.name(d.target)} → ${Decks.name(d.native)}`)}${
+            dirChip(d.native, `${d.native} → ${d.target}`, `${Decks.name(d.native)} → ${Decks.name(d.target)}`)}</div>${
             rows.length ? keysToggle(prefs.searchKeys) : ""}</div>
+        <div class="flow tabs search-kinds">${SC.TYPES.map(kindChip).join("")}<button class="chip text-toggle ${inText ? "on" : ""}" aria-pressed="${inText}"
+            aria-label="${t("Перевод: искать и в переводах, примерах и тексте статей")}" ${act("intext")}>${icon("check")}${t("Перевод")}</button></div>
         ${rows.length ? `<div class="keys-wrap ${prefs.searchKeys ? "open" : ""}" data-keys-wrap><div class="keys" data-keys>${rows.map(([alphabet, letters]) =>
             `<div class="letters"><span class="alphabet">${alphabet}</span>${
             letters.map(l => `<button class="letter" ${act("letter", l)}>${l}</button>`).join("")}</div>`).join("")}</div></div>` : ""}
+        <div class="sr-only" aria-live="polite" data-live></div>
         <div class="scroll list" data-scroll="search" data-results>${searchResults(e)}</div>
     </div>`;
 }
@@ -1174,7 +1314,7 @@ function render() {
     if (rendered === e) saveScroll(e);
     const focused = document.activeElement?.dataset?.input;
     // A toggle stays where it was, and so does the focus of a keyboard or a screen reader on it.
-    const toggle = document.activeElement?.matches?.("[aria-pressed][data-act]") ? document.activeElement.dataset : null;
+    const toggle = document.activeElement?.matches?.("[aria-pressed][data-act], [aria-checked][data-act]") ? document.activeElement.dataset : null;
     applyTheme();
     document.documentElement.lang = Decks.lang();
     root.innerHTML = `<div class="screen ${e.name}">${screens[e.name](e)}</div>${crashDialog()}${newsDialog()}`;
@@ -1396,7 +1536,27 @@ const actions = {
         button.setAttribute("aria-expanded", open);
         button.setAttribute("aria-label", open ? t("Скрыть буквы") : t("Показать буквы"));
     },
-    bymeaning: arg => setPref("searchByMeaning", arg === "1"),
+    // The settings of the search redraw the screen, which searches again from its first rows.
+    dir: arg => {
+        Object.assign(top(), { sections: undefined, more: {} });
+        setPref("searchDir", arg);
+    },
+    kind: arg => {
+        const off = new Set(SC.offTypes(prefs.searchOff));
+        if (off.has(arg)) off.delete(arg);
+        else off.add(arg);
+        Object.assign(top(), { sections: undefined, more: {} });
+        setPref("searchOff", SC.TYPES.filter(x => off.has(x)).join(","));
+    },
+    intext: () => {
+        Object.assign(top(), { sections: undefined, more: {} });
+        setPref("searchInText", !prefs.searchInText);
+    },
+    more: arg => {
+        const e = top();
+        e.more[arg] = (e.more[arg] ?? 0) + MORE_ROWS;
+        showResults(e);
+    },
     tab: arg => {
         Object.assign(top(), { tab: Number(arg), q: "" });
         schedule();
@@ -1621,6 +1781,18 @@ const longActions = {
     favorites: () => go("list", "M:fav"),
 };
 
+// Arrows move within a group of radio chips and choose, as in a native radio group.
+root.addEventListener("keydown", ev => {
+    const radio = ev.target.closest?.('[role="radio"]');
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[ev.key];
+    if (!radio || !step) return;
+    const all = [...radio.closest('[role="radiogroup"]').querySelectorAll('[role="radio"]')];
+    const next = all[(all.indexOf(radio) + step + all.length) % all.length];
+    ev.preventDefault();
+    next.focus();
+    next.click();
+});
+
 // Long press: a timer started on touch, cancelled when the finger moves or lifts.
 let pressTimer = 0;
 let longFired = false;
@@ -1707,9 +1879,15 @@ root.addEventListener("input", ev => {
     const counter = root.querySelector(`[data-counter="${name}"]`);
     if (counter) counter.textContent = counterText(ev.target.value.length, ev.target.maxLength);
     // Re-render only the results, so the field keeps focus and the keyboard stays up.
-    const results = root.querySelector("[data-results]");
     const e = top();
-    if (results) results.innerHTML = { search: searchResults, list: listResults, grammar: grammarResults }[name](e);
+    if (name === "search") {
+        e.more = {};
+        runSearch(e);
+        showResults(e);
+        return;
+    }
+    const results = root.querySelector("[data-results]");
+    if (results) results.innerHTML = { list: listResults, grammar: grammarResults }[name](e);
 });
 
 // Another language learned has its own progress, and what the browser did not store of this

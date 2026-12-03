@@ -120,11 +120,11 @@ test("the first result opens with the letters out and with them hidden", async t
     await page.waitFor("document.querySelector('.detail')");
 });
 
-test("a fresh install opens the search on words, the letters out", async t => {
+test("a fresh install opens the search both ways, the letters out", async t => {
     const page = await app(t);
     await openSearch(page);
     await page.waitFor(shown);
-    assert.deepEqual(await page.eval("[...document.querySelectorAll('.tabs .chip.on')].map(c => c.textContent.trim())"), ["Сербское слово"]);
+    assert.deepEqual(await page.eval("[...document.querySelectorAll('[role=radio][aria-checked=true]')].map(c => c.textContent.trim())"), ["sr ⇄ ru"]);
     assert.equal(await page.eval("document.querySelectorAll('[data-keys] .letter').length"), 11);
 });
 
@@ -141,18 +141,18 @@ test("the search opens as it was left, after a reload too", async t => {
     await openSearch(page);
     assert.ok(await page.eval(hidden), "hidden after a reload");
 
-    await page.tap('[data-act="bymeaning"]', "Перевод");
-    assert.equal(await toggle(page), null, "no letters while translations are looked for");
+    await page.tap('[data-act="dir"][data-arg="ru"]');
+    assert.equal(await toggle(page), null, "no letters while Russian is looked for");
     assert.equal(await page.eval("document.querySelectorAll('.letter').length"), 0);
     await page.reload();
     await openSearch(page);
-    assert.deepEqual(await page.eval("[...document.querySelectorAll('.tabs .chip.on')].map(c => c.textContent.trim())"), ["Перевод"]);
+    assert.deepEqual(await page.eval("[...document.querySelectorAll('[role=radio][aria-checked=true]')].map(c => c.textContent.trim())"), ["ru → sr"]);
     assert.equal(await page.eval("document.querySelector('[data-input=search]').placeholder"), "слово по-русски");
     await page.type("кошка");
     assert.ok((await page.eval("[...document.querySelectorAll('.row-word')].map(e => e.textContent)")).includes("мачка"));
 
-    // Translations in between leave the letters as they were.
-    await page.tap('[data-act="bymeaning"]', "Сербское слово");
+    // Russian in between leaves the letters as they were.
+    await page.tap('[data-act="dir"][data-arg=""]');
     assert.ok(await page.eval(hidden));
     await page.tap('[data-act="keys"]');
     await page.waitFor(shown);
@@ -161,7 +161,7 @@ test("the search opens as it was left, after a reload too", async t => {
     assert.ok(await page.eval(shown), "out again after a reload");
     const saved = JSON.parse(await page.eval("localStorage.getItem('reci.prefs')"));
     assert.equal(saved.searchKeys, true);
-    assert.equal(saved.searchByMeaning, false);
+    assert.equal(saved.searchDir, "");
 });
 
 // The icon: a 44px target whose 36px circle ends 14px from the edge, beside the chips, and the
@@ -208,11 +208,11 @@ for (const width of [280, 246]) {
         // The chips do not fit: the last one is reached by scrolling them, and back.
         const chips = "document.querySelector('.search-tabs .tabs')";
         assert.ok(await page.eval(`${chips}.scrollWidth > ${chips}.clientWidth`), "the chips are wider than their row");
-        await page.point('[data-act="bymeaning"]', "Перевод");
+        await page.point('[data-act="dir"][data-arg="ru"]');
         assert.ok(await page.eval(`${chips}.scrollLeft > 0`), "the chips scrolled to the last one");
-        await page.tap('[data-act="bymeaning"]', "Перевод");
-        assert.deepEqual(await page.eval("[...document.querySelectorAll('.tabs .chip.on')].map(c => c.textContent.trim())"), ["Перевод"]);
-        await page.tap('[data-act="bymeaning"]', "Сербское слово");
+        await page.tap('[data-act="dir"][data-arg="ru"]');
+        assert.deepEqual(await page.eval("[...document.querySelectorAll('[role=radio][aria-checked=true]')].map(c => c.textContent.trim())"), ["ru → sr"]);
+        await page.tap('[data-act="dir"][data-arg=""]');
         await iconWhole(page, width);
     });
 }
@@ -250,9 +250,9 @@ test("a deck learning Russian has no letters to pull out, one learning Serbian h
     const search = async storage => {
         const page = await app(t, { storage: { "reci.prefs": JSON.stringify({ uiLang: "ru", ...storage }) } });
         await openSearch(page);
-        return page.eval(`({ chips: document.querySelectorAll('.tabs .chip').length,
+        return page.eval(`({ chips: document.querySelectorAll('[role=radio]').length,
             toggle: !!document.querySelector('[data-act="keys"]'), keys: !!document.querySelector('[data-keys]') })`);
     };
-    assert.deepEqual(await search({ deck: "sr-ru" }), { chips: 2, toggle: true, keys: true });
-    assert.deepEqual(await search({ deck: "ru-sr" }), { chips: 2, toggle: false, keys: false });
+    assert.deepEqual(await search({ deck: "sr-ru" }), { chips: 3, toggle: true, keys: true });
+    assert.deepEqual(await search({ deck: "ru-sr" }), { chips: 3, toggle: false, keys: false });
 });

@@ -149,13 +149,6 @@ export const showAccents = (text, mode) => (mode === 0 ? text : mode === 1 ? pla
 // the other language are not typed.
 export const norm = s => s.toLowerCase().replaceAll("ё", "е").replace(/[{}]/g, "");
 
-// A word by its start, or a translation containing the query, q normalized. Translations into
-// English are typed in Latin letters, as Serbian Latin is: the search chips tell which is meant.
-export function searchMatch(w, q, byMeaning) {
-    if (byMeaning) return w.meanings.some(m => norm(m).includes(q) || toLatin(norm(m)).includes(q));
-    return norm(w.cyr).startsWith(q) || toLatin(norm(w.cyr)).startsWith(q);
-}
-
 export function esc(s) {
     return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 }

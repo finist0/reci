@@ -265,7 +265,11 @@ test("braces keep the words of the other language in their own script", async ()
         S.setPref("latinFirst", false);
         assert.equal(Decks.native("{на мой взгляд} = по мом мишљењу"), "на мой взгляд = по мом мишљењу");
         assert.equal(Decks.primary("{ген}. взгля́да"), "ген. взгля́да");
-        assert.ok(D.searchMatch({ cyr: "x", meanings: ["{живот} или {жизнь}?"] }, D.norm("живот или"), true));
+        // The words of a comparison in braces of its translation are found as its own headwords.
+        const SC = await import("../js/search.js");
+        const cmp = R.word("cmp:живот-жизнь");
+        const hits = SC.run([SC.index(Decks.current(), [cmp])], { learn: "ru", dir: "ru" }, "жизнь").flatMap(x => x.hits);
+        assert.deepEqual(hits, ["ru-sr:cmp:живот-жизнь"]);
     } finally {
         await R.switchDeck("sr-ru");
         S.setPref("latinFirst", false);
@@ -451,26 +455,26 @@ test("the texts of the English decks", async () => {
         inLanguage("en", () => {
             assert.equal(Decks.shareText(), "NERodnaya rech: Serbian words for English speakers, cards with stress marks and examples. Free.");
             assert.equal(Decks.meaningHint(), "word in English");
-            assert.equal(Decks.wordChip(), "Serbian word");
         });
         assert.equal(Decks.accentSamples().length, 3);
         await R.switchDeck("ru-en");
         inLanguage("en", () => {
             assert.equal(Decks.shareText(), "NERodnaya rech: Russian words for English speakers, cards with stress marks and examples. Free.");
-            assert.equal(Decks.wordChip(), "Russian word");
         });
         assert.equal(Decks.accentSamples().length, 2);
     });
 });
 
-test("English translations are found in Latin letters, as Serbian Latin is", () => {
-    const w = R.parse({ key: "реч", cyr: "реч", meanings: ["word", "speech"] }, srEn);
-    assert.ok(D.searchMatch(w, "speech", true));
-    assert.ok(D.searchMatch(w, "wor", true));
-    assert.ok(D.searchMatch(w, "reč", false), "Serbian Latin");
-    assert.ok(D.searchMatch(w, "ре", false));
-    assert.ok(!D.searchMatch(w, "word", false), "an English word is not a Serbian one");
-    assert.ok(!D.searchMatch(w, "reč", true));
+test("English translations are found in Latin letters, as Serbian Latin is", async () => {
+    const SC = await import("../js/search.js");
+    const ix = SC.index(srEn, [R.parse({ key: "реч", cyr: "реч", meanings: ["word", "speech"] }, srEn)]);
+    const found = (q, dir) => SC.run([ix], { learn: "sr", dir }, q).map(s => s.lang + ":" + s.hits.join());
+    assert.deepEqual(found("speech", "en"), ["en:sr-en:реч"]);
+    assert.deepEqual(found("wor", "en"), ["en:sr-en:реч"]);
+    assert.deepEqual(found("reč", "sr"), ["sr:sr-en:реч"], "Serbian Latin");
+    assert.deepEqual(found("ре", "sr"), ["sr:sr-en:реч"]);
+    assert.deepEqual(found("word", "sr"), [], "an English word is not a Serbian one");
+    assert.deepEqual(found("reč", "en"), []);
 });
 
 test("a hidden word has its own meanings that do not give it away", () => {

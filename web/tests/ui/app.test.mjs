@@ -107,7 +107,7 @@ test("search keeps the keyboard focus and finds by Latin spelling and by transla
     await page.type("kuć");
     assert.equal(await page.eval("document.activeElement?.dataset?.input"), "search");
     assert.ok((await page.eval("[...document.querySelectorAll('.row-word')].map(e => e.textContent)")).includes("кућа"));
-    await page.tap('[data-act="bymeaning"]', "Перевод");
+    await page.tap('[data-act="dir"][data-arg="ru"]');
     await page.eval("(() => { const i = document.querySelector('[data-input=search]'); i.focus(); i.select(); })()");
     await page.type("дом");
     const words = await page.eval("[...document.querySelectorAll('.row-word')].map(e => e.textContent)");
@@ -157,7 +157,7 @@ test("search offers the Serbian letters a keyboard lacks, typed where the cursor
     assert.equal(await page.eval("document.querySelector('[data-input=search]').value"), "кућа");
     assert.equal(await page.eval("document.activeElement?.dataset?.input"), "search");
     assert.ok((await page.eval("[...document.querySelectorAll('.row-word')].map(e => e.textContent)")).includes("кућа"));
-    await page.tap('[data-act="bymeaning"]', "Перевод");
+    await page.tap('[data-act="dir"][data-arg="ru"]');
     assert.equal(await page.eval("document.querySelectorAll('.letter').length"), 0);
 });
 

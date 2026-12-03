@@ -187,8 +187,6 @@ const LATIN_LETTERS = ["latinica", ["č", "ć", "đ", "š", "ž"]];
 export const searchLetters = () => (target() !== "sr" ? []
     : prefs.latinFirst ? [LATIN_LETTERS, CYRILLIC_LETTERS] : [CYRILLIC_LETTERS, LATIN_LETTERS]);
 export const wordHint = () => (target() === "sr" ? "реч, reč" : target() === "ru" ? "слово" : "word");
-export const wordChip = () =>
-    (target() === "ru" ? t("Русское слово") : target() === "en" ? t("Английское слово") : t("Сербское слово"));
 
 export const noVoice = () => (target() === "ru" ? t("Нет русского голоса") : target() === "en" ? t("Нет английского голоса")
     : t("Нет сербского, хорватского или боснийского голоса"));

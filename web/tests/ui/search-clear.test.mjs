@@ -101,8 +101,8 @@ test("the search remembers no query after a clear: a redraw keeps the field empt
     await page.waitFor("document.activeElement?.dataset?.input === 'search'");
     await page.type("kuć");
     await clear(page);
-    // A switch to translations draws the screen again from what it remembers.
-    await page.tap('[data-act="bymeaning"]', "Перевод");
+    // A switch to Russian draws the screen again from what it remembers.
+    await page.tap('[data-act="dir"][data-arg="ru"]');
     const s = await state(page, "search");
     assert.equal(s.value, "");
     assert.equal(s.shown, false);
@@ -186,7 +186,7 @@ test("a screen reader names the field by its hint and the button by its own name
     await page.send("Accessibility.enable");
     const { nodes } = await page.send("Accessibility.getFullAXTree");
     const names = nodes.filter(n => !n.ignored).map(n => [n.role?.value, n.name?.value]);
-    assert.ok(names.some(([role, name]) => role === "searchbox" && name === "реч, reč"),
+    assert.ok(names.some(([role, name]) => role === "searchbox" && name === "реч, reč / слово по-русски"),
         JSON.stringify(names.filter(([role]) => role === "searchbox")));
     assert.ok(names.some(([role, name]) => role === "button" && name === "Очистить"));
     // A label holds its field alone.

@@ -46,8 +46,13 @@ const defaults = {
     lastShown: "",
     pendingAnswer: null,
     // The search as left last time: the letters a phone keyboard lacks pulled out or hidden, the
-    // words or their translations looked for.
+    // language of the query ("" for either; null until chosen), the types left out (names parted
+    // by commas), whether the text of the cards is searched too. searchByMeaning is the choice of
+    // an older version, read while searchDir is null: true was the native language.
     searchKeys: true,
+    searchDir: null,
+    searchOff: "",
+    searchInText: false,
     searchByMeaning: false,
 };
 

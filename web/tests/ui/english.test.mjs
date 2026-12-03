@@ -22,8 +22,8 @@ const menu = name => `document.querySelector('[data-menu="${name}"]')`;
 const options = (page, name) => page.eval(`[...${menu(name)}.options].map(o => o.textContent)`);
 const results = page => page.eval("[...document.querySelectorAll('[data-results] [data-act=detail]')].map(e => e.dataset.arg)");
 
-async function search(page, chip, text) {
-    await page.tap('[data-act="bymeaning"]', chip);
+async function search(page, dir, text) {
+    await page.tap(`[data-act="dir"][data-arg="${dir}"]`);
     await page.eval("(() => { const i = document.querySelector('[data-input=search]'); i.focus(); i.select(); })()");
     await page.type(text);
 }
@@ -38,9 +38,9 @@ test("a browser in another language starts on Serbian with English and finds wor
 
     await page.tap('[data-act="search"]');
     await page.waitFor("document.activeElement?.dataset?.input === 'search'");
-    await search(page, "Translation", "to be");
+    await search(page, "en", "to be");
     assert.ok((await results(page)).includes("бити"));
-    await search(page, "Serbian word", "biti");
+    await search(page, "sr", "biti");
     assert.ok((await results(page)).includes("бити"));
     assert.deepEqual(page.errors, []);
 });

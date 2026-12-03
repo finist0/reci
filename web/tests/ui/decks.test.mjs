@@ -220,10 +220,10 @@ test("the Russian deck speaks Russian and searches Russian without ё", async t 
 
     await page.tap('[data-act="search"]');
     await page.waitFor("document.activeElement?.dataset?.input === 'search'");
-    assert.equal(await page.eval("document.querySelector('[data-input=search]').placeholder"), "слово");
+    assert.match(await page.eval("document.querySelector('[data-input=search]').placeholder"), /^слово \//, "either language");
     await page.type("еще");
     assert.ok((await page.eval("[...document.querySelectorAll('.row-word')].map(e => e.textContent)")).includes("ещё"));
-    await page.tap('[data-act="bymeaning"]', "Превод");
+    await page.tap('[data-act="dir"][data-arg="sr"]');
     await page.eval("(() => { const i = document.querySelector('[data-input=search]'); i.focus(); i.select(); })()");
     await page.type("kuć");
     const rows = await page.eval("[...document.querySelectorAll('.row-sub')].map(e => e.textContent)");

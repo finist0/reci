@@ -601,6 +601,15 @@ input { font: inherit; color: var(--text); }
 /* The chips scroll in their own row, so the icon stays on the screen with large text too. */
 .search-tabs { display: flex; align-items: center; gap: 8px; padding: 12px 14px 8px; flex: none; }
 .search-tabs .flow.tabs { flex: 1; min-width: 0; padding: 0; }
+/* The types of the search and the switch of the text, in a row of their own below the direction. */
+.search-kinds { padding: 0 14px 8px; flex: none; }
+.text-toggle .ic { width: 16px; height: 16px; display: none; }
+.text-toggle.on .ic { display: block; }
+/* The sections of the hits: a heading for a screen reader too, and a button for more rows. */
+.hits h2.group { margin: 0; }
+.more { display: block; margin: 4px 26px 8px; padding: 12px 0; color: var(--accent); font-weight: 600; }
+/* Said by a screen reader, not shown. */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* A 44px target around the 36px circle; the margin keeps the row height and the circle at the edge. */
 .keys-toggle { width: 44px; height: 44px; margin: -4px; padding: 4px; background-clip: content-box; color: var(--secondary); }
 .keys-toggle.on { background-color: var(--accent); color: #fff; }
