@@ -1,0 +1,116 @@
+package org.kostja.reci
+
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.kostja.reci.data.FormRow
+import org.kostja.reci.data.Forms
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.io.File
+
+// Noun forms by tests/forms.json and tests/forms-deck.json, which web/tests/forms.test.mjs and
+// ReciCore's FormsTests run too, and over every noun of both Serbian decks.
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class FormsTest {
+    companion object {
+        private val fixture = JSONObject(File("../../tests/forms.json").readText())
+        private val data = Forms.Data.parse(File("src/main/assets/forms.json").readText())
+        private val ru by lazy { nouns("words.json") }
+        private val en by lazy { nouns("words-sr-en.json") }
+
+        private fun nouns(file: String): List<JSONObject> {
+            val a = JSONArray(File("src/main/assets/$file").readText())
+            return (0 until a.length()).map { a.getJSONObject(it) }.filter { it.getString("pos") == "noun" }
+        }
+    }
+
+    private fun forms(o: JSONObject) =
+        Forms.noun(o.optString("pos", "noun"), o.getString("cyr"), o.optString("gram"), o.optString("forms"), o.optBoolean("anim"), data)
+
+    // A row as in the fixture; "-" stands for a case the noun has no form in.
+    private fun line(r: FormRow?) = r?.let { Forms.CASES.joinToString(" ") { c -> r.getValue(c).joinToString("/").ifEmpty { "-" } } }
+
+    // The line of tests/forms-deck.json, as web/tests/forms-deck.mjs makes it.
+    private fun deckLine(p: Forms.Paradigm?): String? = p?.let {
+        val count = it.count?.let { c -> "${c.one} ${c.few} ${c.many}" + if (c.collective) " (двојица)" else "" }
+        listOf(
+            it.gender, if (it.animate) "a" else "-", if (it.irregular) "I" + (it.special?.let { s -> " $s" } ?: "") else "-",
+            if (it.pluralCollective) "C" else "-", line(it.sg) ?: "-", line(it.pl) ?: "-",
+            it.sgAdj?.getValue("nom")?.first() ?: "-", it.plAdj?.getValue("nom")?.first() ?: "-", count ?: "-",
+        ).joinToString(" | ")
+    }
+
+    private fun shown(p: Forms.Paradigm?): Map<String, Any?>? = p?.let {
+        mapOf(
+            "gender" to it.gender, "animate" to it.animate, "irregular" to it.irregular, "special" to it.special,
+            "pluralCollective" to it.pluralCollective, "sg" to line(it.sg), "pl" to line(it.pl),
+            "sgAdj" to line(it.sgAdj), "plAdj" to line(it.plAdj), "count" to it.count?.let { c -> "${c.one} ${c.few} ${c.many}" + if (c.collective) " (двојица)" else "" },
+        )
+    }
+
+    private fun json(v: Any?): Any? = when (v) {
+        JSONObject.NULL -> null
+        is JSONObject -> v.keys().asSequence().associateWith { json(v.get(it)) }
+        is JSONArray -> (0 until v.length()).map { json(v.get(it)) }
+        else -> v
+    }
+
+    @Test
+    fun theFormsFieldGivesItsStemsInBothDecksLabels() {
+        val cases = fixture.getJSONArray("hints")
+        for (i in 0 until cases.length()) {
+            val forms = cases.getJSONArray(i).getString(0)
+            val h = Forms.hints(forms)
+            val got = h.words.toMutableMap<String, Any>()
+            if (h.indecl) got["indecl"] = true
+            if (h.bare) got["bare"] = true
+            if (h.sgOnly) got["sgOnly"] = true
+            h.gender?.let { got["gender"] = it }
+            assertEquals(forms, json(cases.getJSONArray(i).getJSONObject(1)), got)
+        }
+    }
+
+    @Test
+    fun eachCardOfTheFixtureGetsItsParadigm() {
+        val cases = fixture.getJSONArray("nouns")
+        for (i in 0 until cases.length()) {
+            val c = cases.getJSONObject(i)
+            val card = c.getJSONObject("card")
+            assertEquals("${card.getString("cyr")} ${card.getString("forms")}", json(c.get("expect")), shown(forms(card)))
+        }
+    }
+
+    @Test
+    fun everyNounOfTheDeckGetsTheFormsTestsFormsDeckKeepsForIt() {
+        val want = JSONObject(File("../../tests/forms-deck.json").readText()).getJSONObject("nouns")
+        assertEquals(ru.map { it.getString("key") }.sorted(), want.keys().asSequence().toList().sorted())
+        val wrong = ru.map { it.getString("key") to deckLine(forms(it)) }.filter { (k, l) -> l != json(want.get(k)) }.map { it.first }
+        assertEquals(emptyList<String>(), wrong)
+    }
+
+    @Test
+    fun everyNounOfTheDecksGetsItsFormsInEachNumberItHasOrNone() {
+        for (w in ru + en) {
+            val p = forms(w) ?: continue
+            assertTrue(w.getString("cyr"), p.sg != null || p.pl != null)
+            for (r in listOfNotNull(p.sg, p.pl, p.sgAdj, p.plAdj)) {
+                for (c in Forms.CASES) {
+                    val f = r.getValue(c)
+                    val none = c == "voc" && !w.getBoolean("anim") && w.getString("cyr") !in data.vocAlways
+                    assertTrue("${w.getString("cyr")} $c", if (none) f.isEmpty() else f.isNotEmpty() && f.all { it.isNotEmpty() })
+                }
+            }
+        }
+    }
+
+    @Test
+    fun theEnglishDeckGetsTheSameFormsAsTheRussianOne() {
+        val byKey = ru.associateBy { it.getString("key") }
+        for (w in en) assertEquals(w.getString("key"), forms(byKey.getValue(w.getString("key"))), forms(w))
+    }
+}
