@@ -164,6 +164,16 @@ object Prefs {
         get() = bool("review_known", true)
         set(v) = setBool("review_known", v)
 
+    // The search as left last time: the letters a phone keyboard lacks pulled out or hidden, the
+    // words or their translations looked for.
+    var searchKeys: Boolean
+        get() = bool("search_keys", true)
+        set(v) = setBool("search_keys", v)
+
+    var searchByMeaning: Boolean
+        get() = bool("search_by_meaning", false)
+        set(v) = setBool("search_by_meaning", v)
+
     // The current card, drawn at once on a cold start while the dictionary loads.
     val snapshot: String?
         get() = sp.getString(Decks.scoped("snapshot"), null)
@@ -322,6 +332,7 @@ object Prefs {
         "newKnownCount" to "new_known_count", "shuffleSeed" to Decks.scoped("shuffle_seed"), "uiLang" to "ui_lang",
         "themeMode" to "theme_mode", "customDark" to "custom_dark", "customBg" to "custom_bg", "customCard" to "custom_card",
         "customAccent" to "custom_accent", "customWord" to "custom_word",
+        "searchKeys" to "search_keys", "searchByMeaning" to "search_by_meaning",
     )
 
     fun exportJson(): JSONObject {

@@ -1934,5 +1934,21 @@
  "С клавиатурой SwiftKey Enter после пробела снова переносит строку в сообщении.": {
   "en": "With the SwiftKey keyboard, Enter after a space starts a new line in a message again.",
   "sr": "Са тастатуром SwiftKey Enter после размака поново прелази у нови ред у поруци."
+ },
+ "Показать буквы": {
+  "en": "Show letters",
+  "sr": "Прикажи слова"
+ },
+ "Скрыть буквы": {
+  "en": "Hide letters",
+  "sr": "Сакриј слова"
+ },
+ "Развёрнуто": {
+  "en": "Expanded",
+  "sr": "Проширено"
+ },
+ "Свёрнуто": {
+  "en": "Collapsed",
+  "sr": "Скупљено"
  }
 }

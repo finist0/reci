@@ -1,5 +1,10 @@
 package org.kostja.reci.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -16,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
@@ -32,6 +38,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -48,6 +55,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextRange
@@ -331,7 +340,7 @@ fun SchoolsScreen(back: () -> Unit) {
 fun SearchScreen(open: (String) -> Unit, back: () -> Unit) {
     val p = LocalPalette.current
     var query by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue()) }
-    var byMeaning by rememberSaveable { mutableStateOf(false) }
+    val byMeaning = Prefs.searchByMeaning
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
     val q = query.text.trim().lowercase()
@@ -370,39 +379,35 @@ fun SearchScreen(open: (String) -> Unit, back: () -> Unit) {
                 }
             }
         }
-        Row(Modifier.padding(start = 14.dp, top = 12.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SelectChip(Decks.wordChip, !byMeaning) { byMeaning = false }
-            SelectChip(t("Перевод"), byMeaning) { byMeaning = true }
-        }
-        if (!byMeaning && Decks.searchLetters.isNotEmpty()) {
-            for ((alphabet, letters) in Decks.searchLetters) {
-                // The Cyrillic row is wider than a 360dp phone: it scrolls there.
-                Row(
-                    Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 3.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(alphabet, fontSize = 12.sp, color = p.secondary, modifier = Modifier.width(64.dp))
-                    for (letter in letters) {
-                        Box(
-                            Modifier
-                                .size(40.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(p.card)
-                                .clickable {
-                                    val sel = query.selection
-                                    query = TextFieldValue(query.text.replaceRange(sel.min, sel.max, letter), TextRange(sel.min + letter.length))
-                                    focus.requestFocus()
-                                }
-                                .testTag("letter:$letter"),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(letter, fontSize = 18.sp, color = p.text)
-                        }
-                    }
+        val letters = !byMeaning && Decks.searchLetters.isNotEmpty()
+        // The paddings make room for the 48dp target of the icon, so its circle keeps to the edge.
+        // The row keeps that height without the icon too, so the chips stay put when it goes.
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(start = 14.dp, end = if (letters) 8.dp else 14.dp, top = 7.dp, bottom = 3.dp)
+                .heightIn(min = 48.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            // With a large font the chips scroll: the icon keeps its size, or hidden letters
+            // could not come back.
+            Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SelectChip(Decks.wordChip, !byMeaning) { Prefs.searchByMeaning = false }
+                SelectChip(t("Перевод"), byMeaning) { Prefs.searchByMeaning = true }
+            }
+            if (letters) {
+                Spacer(Modifier.width(2.dp))
+                KeysToggle(Prefs.searchKeys) {
+                    Prefs.searchKeys = !Prefs.searchKeys
+                    focus.requestFocus()
                 }
             }
-            Spacer(Modifier.height(5.dp))
+        }
+        // The letters slide in from the right, and the results make room below them.
+        SearchKeys(letters && Prefs.searchKeys) { letter ->
+            val sel = query.selection
+            query = TextFieldValue(query.text.replaceRange(sel.min, sel.max, letter), TextRange(sel.min + letter.length))
+            focus.requestFocus()
         }
         LazyColumn(Modifier.weight(1f), state = rememberLazyListState()) {
             items(results, key = { it.key }) { w ->
@@ -438,6 +443,76 @@ fun SearchScreen(open: (String) -> Unit, back: () -> Unit) {
                 }
                 HorizontalDivider(Modifier.padding(horizontal = 26.dp), color = p.divider)
             }
+        }
+    }
+}
+
+// The letters a phone keyboard lacks. They grow in height as they slide, so the results below
+// glide down and up with them.
+@Composable
+private fun SearchKeys(visible: Boolean, type: (String) -> Unit) {
+    val p = LocalPalette.current
+    AnimatedVisibility(
+        visible,
+        enter = slideInHorizontally { it } + expandVertically(expandFrom = Alignment.Top),
+        exit = slideOutHorizontally { it } + shrinkVertically(shrinkTowards = Alignment.Top),
+    ) {
+        Column(Modifier.fillMaxWidth().testTag("searchKeys").padding(bottom = 5.dp)) {
+            for ((alphabet, letters) in Decks.searchLetters) {
+                // The Cyrillic row is wider than a 360dp phone: it scrolls there.
+                Row(
+                    Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 3.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(alphabet, fontSize = 12.sp, color = p.secondary, modifier = Modifier.width(64.dp))
+                    for (letter in letters) {
+                        Box(
+                            Modifier
+                                .size(40.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(p.card)
+                                .clickable { type(letter) }
+                                .testTag("letter:$letter"),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(letter, fontSize = 18.sp, color = p.text)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Pulls the letters of the search out and back; in the accent colour while they are out. A 48dp
+// target around the 36dp circle; TalkBack hears whether the letters are out.
+@Composable
+private fun KeysToggle(open: Boolean, onClick: () -> Unit) {
+    val p = LocalPalette.current
+    val state = if (open) t("Развёрнуто") else t("Свёрнуто")
+    Box(
+        Modifier
+            .size(48.dp)
+            .clickable(
+                interactionSource = null,
+                indication = ripple(bounded = false, radius = 18.dp),
+                role = Role.Button,
+                onClick = onClick,
+            )
+            .semantics { stateDescription = state },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier.size(36.dp).clip(CircleShape).background(if (open) p.accent else p.card),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                painterResource(R.drawable.ic_keyboard),
+                if (open) t("Скрыть буквы") else t("Показать буквы"),
+                tint = if (open) Color.White else p.secondary,
+                modifier = Modifier.size(22.dp),
+            )
         }
     }
 }
