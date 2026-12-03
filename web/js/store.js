@@ -59,17 +59,28 @@ function read(key) {
     }
 }
 
-function write(key, value) {
-    try {
-        localStorage.setItem(key, JSON.stringify(value));
-    } catch {
-        // Storage full or blocked: the app keeps working for this session.
-    }
-}
-
 const listeners = new Set();
 export const onChange = f => listeners.add(f);
 const changed = () => listeners.forEach(f => f());
+
+// The storage keys the browser refused to write (storage full or blocked). The app keeps
+// working, but what this session changed there is lost on a reload unless it is saved to a
+// file. A later write of the same key that succeeds takes it off.
+const refused = new Set();
+
+// True while some settings or progress are kept in memory only.
+export const unsaved = () => refused.size > 0;
+
+function write(key, value) {
+    const was = unsaved();
+    try {
+        localStorage.setItem(key, JSON.stringify(value));
+        refused.delete(key);
+    } catch {
+        refused.add(key);
+    }
+    if (unsaved() !== was) changed();
+}
 
 const stored = read(PREFS);
 
