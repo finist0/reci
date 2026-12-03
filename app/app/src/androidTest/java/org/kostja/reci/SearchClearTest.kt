@@ -1,0 +1,251 @@
+package org.kostja.reci
+
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onChildren
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.unit.DpRect
+import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.kostja.reci.data.Prefs
+import org.kostja.reci.data.Repo
+import org.kostja.reci.ui.MainActivity
+
+// The button that empties a search field: in the search, in a word list and in the reference.
+// It is there only while the field has text; a tap empties the field, brings back what the screen
+// shows without a query and leaves the focus in the field, so the keyboard stays up. The
+// counterpart of web/tests/ui/search-clear.test.mjs; ./gradlew connectedDebugAndroidTest
+// -Pandroid.testInstrumentationRunnerArguments.class=org.kostja.reci.SearchClearTest
+@RunWith(AndroidJUnit4::class)
+class SearchClearTest {
+    @get:Rule
+    val compose = createEmptyComposeRule()
+
+    private lateinit var activity: ActivityScenario<MainActivity>
+
+    @Before
+    fun freshStart() {
+        FakeServer.install(closeNotice = true)
+        freshPrefs()
+        waitIo()
+        Repo.resetAll()
+        waitIo()
+        Repo.resetPosition()
+        activity = ActivityScenario.launch(MainActivity::class.java)
+        compose.waitUntil(10_000) { Repo.current() != null }
+    }
+
+    @After
+    fun close() = activity.close()
+
+    private val field get() = compose.onNode(hasSetTextAction())
+    private val clear get() = compose.onNodeWithContentDescription("Очистить")
+    private fun noClear() = compose.onAllNodesWithContentDescription("Очистить").assertCountEquals(0)
+    private val empty = SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString(""))
+
+    // The rows the list on screen has composed, each as the text TalkBack reads for it.
+    private fun rows(): List<String> = compose.onNode(hasScrollToIndexAction()).onChildren().fetchSemanticsNodes()
+        .map { n -> n.config.getOrNull(SemanticsProperties.Text).orEmpty().joinToString(" ") { it.text } }
+
+    private fun box(node: SemanticsNodeInteraction): DpRect = node.getUnclippedBoundsInRoot()
+    private fun DpRect.rect() = Rect(left.value, top.value, right.value, bottom.value)
+
+    // A 48dp target, a button for TalkBack, inside the screen.
+    private fun checkButton() {
+        clear.assertIsDisplayed().assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+        val b = box(clear)
+        assertEquals(48f, (b.right - b.left).value, 0.5f)
+        assertEquals(48f, (b.bottom - b.top).value, 0.5f)
+        val screen = box(compose.onRoot())
+        assertTrue("the button is on the screen: $b", b.right <= screen.right && b.left >= screen.left)
+        assertTrue("the button stands after the text", b.left >= box(field).right - 0.5.dp)
+    }
+
+    @Test
+    fun theSearchFieldIsClearedAndKeepsTheFocus() {
+        compose.onNodeWithContentDescription("Поиск").performClick()
+        compose.waitForIdle()
+        noClear()
+        field.performTextInput("ку")
+        compose.waitForIdle()
+        checkButton()
+        assertTrue(rows().isNotEmpty())
+        // Clear of the icon that pulls out the letters, which is in the row below.
+        val toggle = box(compose.onNodeWithContentDescription("Скрыть буквы"))
+        assertFalse("the button does not cover the letters icon", box(clear).rect().overlaps(toggle.rect()))
+        assertTrue(Prefs.searchKeys)
+
+        clear.performClick()
+        compose.waitForIdle()
+        field.assertIsFocused().assert(empty)
+        noClear()
+        assertEquals("no results, as before typing", emptyList<String>(), rows())
+        // The letters stay out, and a letter still goes in.
+        assertTrue(Prefs.searchKeys)
+        compose.onNodeWithContentDescription("Скрыть буквы").assertIsDisplayed()
+        compose.onNodeWithTag("letter:ћ").performClick()
+        compose.waitForIdle()
+        field.assertIsFocused().assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString("ћ")))
+        clear.assertIsDisplayed()
+    }
+
+    @Test
+    fun aClearedSearchByTranslationShowsNoResults() {
+        compose.onNodeWithContentDescription("Поиск").performClick()
+        compose.onNodeWithText("Перевод").performClick()
+        compose.waitForIdle()
+        noClear()
+        field.performTextInput("дом")
+        compose.waitForIdle()
+        checkButton()
+        assertTrue(rows().isNotEmpty())
+        clear.performClick()
+        compose.waitForIdle()
+        field.assertIsFocused().assert(empty)
+        noClear()
+        assertEquals(emptyList<String>(), rows())
+    }
+
+    @Test
+    fun aWordListComesBackWhole() {
+        compose.onNodeWithContentDescription("Настройки").performClick()
+        compose.onNodeWithText("Что учим").performClick()
+        compose.waitForIdle()
+        compose.onAllNodesWithContentDescription("Список слов")[0].performClick()
+        compose.waitForIdle()
+        noClear()
+        // Taken with the keyboard up, as it stays after the clear: it leaves fewer rows on screen.
+        field.performClick()
+        compose.waitForIdle()
+        val all = rows().take(3)
+        assertTrue(all.isNotEmpty())
+        field.performTextInput("ку")
+        compose.waitForIdle()
+        checkButton()
+        assertNotEquals("the query filters the list", all, rows().take(3))
+
+        clear.performClick()
+        compose.waitForIdle()
+        field.assertIsFocused().assert(empty)
+        noClear()
+        assertEquals("the whole list is back", all, rows().take(3))
+    }
+
+    @Test
+    fun theReferenceTabComesBackWhole() {
+        compose.onNodeWithContentDescription("Грамматика").performClick()
+        compose.waitForIdle()
+        val phrases = Repo.words.count { it.pos == "phrase" }
+        compose.onNodeWithText("Выражения · $phrases").performScrollTo().performClick()
+        compose.waitForIdle()
+        noClear()
+        // Taken with the keyboard up, as it stays after the clear: it leaves fewer rows on screen.
+        field.performClick()
+        compose.waitForIdle()
+        val all = rows().take(3)
+        assertTrue(all.size > 1)
+        field.performTextInput("мачка ти")
+        compose.waitForIdle()
+        checkButton()
+        assertEquals(1, rows().size)
+
+        clear.performClick()
+        compose.waitForIdle()
+        field.assertIsFocused().assert(empty)
+        noClear()
+        assertEquals("every phrase is back", all, rows().take(3))
+
+        // Another tab starts with an empty field and no button.
+        field.performTextInput("мачка")
+        compose.onNodeWithText("Похожие", substring = true).performScrollTo().performClick()
+        compose.waitForIdle()
+        field.assert(empty)
+        noClear()
+    }
+
+    // From a hardware keyboard Tab takes the focus to the button and Enter presses it. The button
+    // goes with the text, so the field must take the focus back by itself.
+    @OptIn(ExperimentalTestApi::class)
+    private fun clearFromTheKeyboard(text: String) {
+        field.performTextInput(text)
+        compose.waitForIdle()
+        // A key of a real keyboard takes the window out of touch mode, and only then does the
+        // button take the focus; keys sent to the compose root do not, so the test does it.
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        instrumentation.setInTouchMode(false)
+        try {
+            compose.waitForIdle()
+            field.performKeyInput { pressKey(Key.Tab) }
+            compose.waitForIdle()
+            clear.assertIsFocused()
+            clear.performKeyInput { pressKey(Key.Enter) }
+            compose.waitForIdle()
+            noClear()
+            field.assertIsFocused().assert(empty)
+        } finally {
+            instrumentation.setInTouchMode(true)
+        }
+    }
+
+    @Test
+    fun theSearchTakesTheFocusBackFromTheKeyboardsPress() {
+        compose.onNodeWithContentDescription("Поиск").performClick()
+        compose.waitForIdle()
+        clearFromTheKeyboard("ку")
+    }
+
+    @Test
+    fun aWordListTakesTheFocusBackFromTheKeyboardsPress() {
+        compose.onNodeWithContentDescription("Настройки").performClick()
+        compose.onNodeWithText("Что учим").performClick()
+        compose.waitForIdle()
+        compose.onAllNodesWithContentDescription("Список слов")[0].performClick()
+        compose.waitForIdle()
+        clearFromTheKeyboard("ку")
+    }
+
+    @Test
+    fun theReferenceTakesTheFocusBackFromTheKeyboardsPress() {
+        compose.onNodeWithContentDescription("Грамматика").performClick()
+        compose.waitForIdle()
+        val phrases = Repo.words.count { it.pos == "phrase" }
+        compose.onNodeWithText("Выражения · $phrases").performScrollTo().performClick()
+        compose.waitForIdle()
+        clearFromTheKeyboard("мачка")
+    }
+}
