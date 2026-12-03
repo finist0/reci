@@ -6,10 +6,12 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.kostja.reci.data.Deck
 import org.kostja.reci.data.Decks
+import org.kostja.reci.data.DictUpdate
 import org.kostja.reci.data.Forms
 import org.kostja.reci.data.Grammar
 import org.kostja.reci.data.I18n
@@ -31,6 +33,12 @@ import java.util.concurrent.TimeUnit
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class DeckTest {
+    // A switch of the deck looks for the patch of the new one: never on the real site.
+    @Before
+    fun noNetwork() {
+        DictUpdate.get = { null }
+    }
+
     private fun waitIo() {
         val done = CountDownLatch(1)
         Repo.afterLoad { done.countDown() }

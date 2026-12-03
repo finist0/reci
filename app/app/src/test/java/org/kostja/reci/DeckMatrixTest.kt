@@ -6,9 +6,11 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.kostja.reci.data.Decks
+import org.kostja.reci.data.DictUpdate
 import org.kostja.reci.data.Labels
 import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
@@ -44,6 +46,12 @@ class DeckMatrixTest(private val id: String) {
 
     private val start = 1_767_225_600_000L // 2026-01-01
     private var clock = start
+
+    // A switch of the deck looks for the patch of the new one: never on the real site.
+    @Before
+    fun noNetwork() {
+        DictUpdate.get = { null }
+    }
 
     private fun waitIo() {
         val done = CountDownLatch(1)
