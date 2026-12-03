@@ -1,0 +1,896 @@
+{
+ "comment": "Cards merged into others: the progress kept under an old key moves to the card that names it in \"was\". cards: [key, keys it took over] in deck order; progress before, expect after. Further along means: a later phase; then the interval of the schedule (ivl, or for a learned record without it the old ladder [7, 21, 60, 180, 365] at its step; a word being learned again keeps its ivl); then the later due of a learned word; then fewer lapses; then a longer streak; then the later last view; on a tie the card's own. The winner goes over as it is, ivl, ease and lapses left out when it has none. fav is or-ed, seen added up, last the later one. Checked by web/tests/renamed.test.mjs, RenamedTest.kt and RenamedTests.swift. forget: the keys whose pending answer the app drops after the move (those it moved or replaced), since a changed answer rebuilds the record from the one shown before the move. Every runner also feeds expect back in: a second run changes nothing.",
+ "cases": [
+  {
+   "name": "a word studied under the old key moves to the card that took it over, its schedule with it",
+   "cards": [
+    [
+     "инјекција",
+     [
+      "ињекција"
+     ]
+    ],
+    [
+     "кућа",
+     []
+    ]
+   ],
+   "progress": {
+    "ињекција": {
+     "state": 3,
+     "fav": false,
+     "seen": 12,
+     "last": 1767225600000,
+     "due": 1768435200000,
+     "step": 1,
+     "phase": 3,
+     "streak": 0,
+     "showAt": 0,
+     "ivl": 21,
+     "ease": 310
+    },
+    "кућа": {
+     "state": 3,
+     "fav": false,
+     "seen": 5,
+     "last": 1767000000000,
+     "due": 1768000000000,
+     "step": 0,
+     "phase": 3,
+     "streak": 0,
+     "showAt": 0
+    }
+   },
+   "expect": {
+    "кућа": {
+     "state": 3,
+     "fav": false,
+     "seen": 5,
+     "last": 1767000000000,
+     "due": 1768000000000,
+     "step": 0,
+     "phase": 3,
+     "streak": 0,
+     "showAt": 0
+    },
+    "инјекција": {
+     "state": 3,
+     "fav": false,
+     "seen": 12,
+     "last": 1767225600000,
+     "due": 1768435200000,
+     "step": 1,
+     "phase": 3,
+     "streak": 0,
+     "showAt": 0,
+     "ivl": 21,
+     "ease": 310
+    }
+   },
+   "forget": [
+    "инјекција",
+    "ињекција"
+   ]
+  },
+  {
+   "name": "a learned word wins over one still being learned: the old key's",
+   "cards": [
+    [
+     "инјекција",
+     [
+      "ињекција"
+     ]
+    ]
+   ],
+   "progress": {
+    "инјекција": {
+     "state": 1,
+     "fav": true,
+     "seen": 2,
+     "last": 1767312000000,
+     "due": 0,
+     "step": 0,
+     "phase": 1,
+     "streak": 0,
+     "showAt": 40
+    },
+    "ињекција": {
+     "state": 3,
+     "fav": false,
+     "seen": 12,
+     "last": 1767225600000,
+     "due": 1768435200000,
+     "step": 1,
+     "phase": 3,
+     "streak": 0,
+     "showAt": 0,
+     "ivl": 21,
+     "ease": 310
+    }
+   },
+   "expect": {
+    "инјекција": {
+     "state": 3,
+     "fav": true,
+     "seen": 14,
+     "last": 1767312000000,
+     "due": 1768435200000,
+     "step": 1,
+     "phase": 3,
+     "streak": 0,
+     "showAt": 0,
+     "ivl": 21,
+     "ease": 310
+    }
+   },
+   "forget": [
+    "инјекција",
+    "ињекција"
+   ]
+  },
+  {
+   "name": "a learned word wins over one still being learned: the card's own",
+   "cards": [
+    [
+     "инјекција",
+     [
+      "ињекција"
+     ]
+    ]
+   ],
+   "progress": {
+    "инјекција": {
+     "state": 3,
+     "fav": false,
+     "seen": 12,
+     "last": 1767225600000,
+     "due": 1768435200000,
+     "step": 1,
+     "phase": 3,
+     "streak": 0,
+     "showAt": 0,
+     "ivl": 21,
+     "ease": 310
+    },
+    "ињекција": {
+     "state": 1,
+     "fav": true,
+     "seen": 2,
+     "last": 1767312000000,
+     "due": 0,
+     "step": 0,
+     "phase": 1,
+     "streak": 0,
+     "showAt": 40
+    }
+   },
+   "expect": {
+    "инјекција": {
+     "state": 3,
+     "fav": true,
+     "seen": 14,
+     "last": 1767312000000,
+     "due": 1768435200000,
+     "step": 1,
+     "phase": 3,
+     "streak": 0,
+     "showAt": 0,
+     "ivl": 21,
+     "ease": 310
+    }
+   },
+   "forget": [
+    "инјекција",
+    "ињекција"
+   ]
+  },
+  {
+   "name": "both learned: the longer interval wins, a record from before the schedules counting the interval of its step",
+   "cards": [
+    [
+     "инјекција",
+     [
+      "ињекција"
+     ]
+    ]
+   ],
+   "progress": {
+    "инјекција": {
+     "state": 3,
+     "fav": false,
+     "seen": 12,
+     "last": 1767225600000,
+     "due": 1768435200000,
+     "step": 1,
+     "phase": 3,
+     "streak": 0,
+     "showAt": 0,
+     "ivl": 21,
+     "ease": 310
+    },
+    "ињекција": {
+     "state": 3,
+     "fav": false,
+     "seen": 8,
+     "last": 1767000000000,
+     "due": 1769000000000,
+     "step": 2,
+     "phase": 3,
+     "streak": 0,
+     "showAt": 0
+    }
+   },
+   "expect": {
+    "инјекција": {
+     "state": 3,
+     "fav": false,
+     "seen": 20,
+     "last": 1767225600000,
+     "due": 1769000000000,
+     "step": 2,
+     "phase": 3,
+     "streak": 0,
+     "showAt": 0
+    }
+   },
+   "forget": [
+    "инјекција",
+    "ињекција"
+   ]
+  },
+  {
+   "name": "both learned: a record from before the schedules whose step is past the old ladder counts its last rung",
+   "cards": [
+    [
+     "инјекција",
+     [
+      "ињекција"
+     ]
+    ]
+   ],
+   "progress": {
+    "инјекција": {
+     "state": 3,
+     "fav": false,
+     "seen": 9,
+     "last": 50,
+     "due": 1790000000000,
+     "step": 1,
+     "phase": 3,
+     "streak": 0,
+     "showAt": 0,
+     "ivl": 200,
+     "ease": 330
+    },
+    "ињекција": {
+     "state": 3,
+     "fav": false,
+     "seen": 30,
+     "last": 40,
+     "due": 1780000000000,
+     "step": 7,
+     "phase": 3,
+     "streak": 0,
+     "showAt": 0
+    }
+   },
+   "expect": {
+    "инјекција": {
+     "state": 3,
+     "fav": false,
+     "seen": 39,
+     "last": 50,
+     "due": 1780000000000,
+     "step": 7,
+     "phase": 3,
+     "streak": 0,
+     "showAt": 0
+    }
+   },
+   "forget": [
+    "инјекција",
+    "ињекција"
+   ]
+  },
+  {
+   "name": "both learned with one interval: the later check wins",
+   "cards": [
+    [
+     "инјекција",
+     [
+      "ињекција"
+     ]
+    ]
+   ],
+   "progress": {
+    "инјекција": {
+     "state": 3,
+     "fav": false,
+     "seen": 3,
+     "last": 100,
+     "due": 1768000000000,
+     "step": 1,
+     "phase": 3,
+     "streak": 0,
+     "showAt": 0,
+     "ivl": 30,
+     "ease": 300
+    },
+    "ињекција": {
+     "state": 3,
+     "fav": false,
+     "seen": 4,
+     "last": 90,
+     "due": 1769000000000,
+     "step": 1,
+     "phase": 3,
+     "streak": 0,
+     "showAt": 0,
+     "ivl": 30,
+     "ease": 280,
+     "lapses": 1
+    }
+   },
+   "expect": {
+    "инјекција": {
+     "state": 3,
+     "fav": false,
+     "seen": 7,
+     "last": 100,
+     "due": 1769000000000,
+     "step": 1,
+     "phase": 3,
+     "streak": 0,
+     "showAt": 0,
+     "ivl": 30,
+     "ease": 280,
+     "lapses": 1
+    }
+   },
+   "forget": [
+    "инјекција",
+    "ињекција"
+   ]
+  },
+  {
+   "name": "both learned with one interval and check: fewer failed checks win",
+   "cards": [
+    [
+     "инјекција",
+     [
+      "ињекција"
+     ]
+    ]
+   ],
+   "progress": {
+    "инјекција": {
+     "state": 3,
+     "fav": false,
+     "seen": 3,
+     "last": 100,
+     "due": 1768000000000,
+     "step": 1,
+     "phase": 3,
+     "streak": 0,
+     "showAt": 0,
+     "ivl": 30,
+     "ease": 260,
+     "lapses": 2
+    },
+    "ињекција": {
+     "state": 3,
+     "fav": false,
+     "seen": 4,
+     "last": 90,
+     "due": 1768000000000,
+     "step": 1,
+     "phase": 3,
+     "streak": 0,
+     "showAt": 0,
+     "ivl": 30,
+     "ease": 300
+    }
+   },
+   "expect": {
+    "инјекција": {
+     "state": 3,
+     "fav": false,
+     "seen": 7,
+     "last": 100,
+     "due": 1768000000000,
+     "step": 1,
+     "phase": 3,
+     "streak": 0,
+     "showAt": 0,
+     "ivl": 30,
+     "ease": 300
+    }
+   },
+   "forget": [
+    "инјекција",
+    "ињекција"
+   ]
+  },
+  {
+   "name": "a word learned again after a failed check keeps its interval and wins over a first recall",
+   "cards": [
+    [
+     "инјекција",
+     [
+      "ињекција"
+     ]
+    ]
+   ],
+   "progress": {
+    "инјекција": {
+     "state": 0,
+     "fav": false,
+     "seen": 6,
+     "last": 200,
+     "due": 0,
+     "step": 0,
+     "phase": 2,
+     "streak": 2,
+     "showAt": 0
+    },
+    "ињекција": {
+     "state": 1,
+     "fav": false,
+     "seen": 9,
+     "last": 150,
+     "due": 0,
+     "step": 0,
+     "phase": 2,
+     "streak": 0,
+     "showAt": 0,
+     "ivl": 14,
+     "ease": 280,
+     "lapses": 1
+    }
+   },
+   "expect": {
+    "инјекција": {
+     "state": 1,
+     "fav": false,
+     "seen": 15,
+     "last": 200,
+     "due": 0,
+     "step": 0,
+     "phase": 2,
+     "streak": 0,
+     "showAt": 0,
+     "ivl": 14,
+     "ease": 280,
+     "lapses": 1
+    }
+   },
+   "forget": [
+    "инјекција",
+    "ињекција"
+   ]
+  },
+  {
+   "name": "both being recalled: more right answers in a row win",
+   "cards": [
+    [
+     "ваљда",
+     [
+      "валјда"
+     ]
+    ]
+   ],
+   "progress": {
+    "ваљда": {
+     "state": 0,
+     "fav": false,
+     "seen": 3,
+     "last": 200,
+     "due": 0,
+     "step": 0,
+     "phase": 2,
+     "streak": 1,
+     "showAt": 0
+    },
+    "валјда": {
+     "state": 0,
+     "fav": false,
+     "seen": 4,
+     "last": 100,
+     "due": 0,
+     "step": 0,
+     "phase": 2,
+     "streak": 2,
+     "showAt": 0
+    }
+   },
+   "expect": {
+    "ваљда": {
+     "state": 0,
+     "fav": false,
+     "seen": 7,
+     "last": 200,
+     "due": 0,
+     "step": 0,
+     "phase": 2,
+     "streak": 2,
+     "showAt": 0
+    }
+   },
+   "forget": [
+    "валјда",
+    "ваљда"
+   ]
+  },
+  {
+   "name": "both never answered, only a favourite: the later view wins and the favourite stays",
+   "cards": [
+    [
+     "инјекција",
+     [
+      "ињекција"
+     ]
+    ]
+   ],
+   "progress": {
+    "инјекција": {
+     "state": 0,
+     "fav": true,
+     "seen": 0,
+     "last": 0,
+     "due": 0,
+     "step": 0,
+     "phase": 0,
+     "streak": 0,
+     "showAt": 0
+    },
+    "ињекција": {
+     "state": 0,
+     "fav": false,
+     "seen": 2,
+     "last": 5,
+     "due": 0,
+     "step": 0,
+     "phase": 0,
+     "streak": 0,
+     "showAt": 0
+    }
+   },
+   "expect": {
+    "инјекција": {
+     "state": 0,
+     "fav": true,
+     "seen": 2,
+     "last": 5,
+     "due": 0,
+     "step": 0,
+     "phase": 0,
+     "streak": 0,
+     "showAt": 0
+    }
+   },
+   "forget": [
+    "инјекција",
+    "ињекција"
+   ]
+  },
+  {
+   "name": "a tie keeps the card's own progress",
+   "cards": [
+    [
+     "пуњач",
+     [
+      "пунјач"
+     ]
+    ]
+   ],
+   "progress": {
+    "пуњач": {
+     "state": 1,
+     "fav": false,
+     "seen": 1,
+     "last": 5,
+     "due": 0,
+     "step": 0,
+     "phase": 1,
+     "streak": 0,
+     "showAt": 7
+    },
+    "пунјач": {
+     "state": 2,
+     "fav": false,
+     "seen": 4,
+     "last": 5,
+     "due": 0,
+     "step": 0,
+     "phase": 1,
+     "streak": 0,
+     "showAt": 9
+    }
+   },
+   "expect": {
+    "пуњач": {
+     "state": 1,
+     "fav": false,
+     "seen": 5,
+     "last": 5,
+     "due": 0,
+     "step": 0,
+     "phase": 1,
+     "streak": 0,
+     "showAt": 7
+    }
+   },
+   "forget": [
+    "пунјач",
+    "пуњач"
+   ]
+  },
+  {
+   "name": "two old keys go into one card one after the other, the later view wins a tie",
+   "cards": [
+    [
+     "нежења",
+     [
+      "неженја",
+      "нежења "
+     ]
+    ]
+   ],
+   "progress": {
+    "неженја": {
+     "state": 1,
+     "fav": true,
+     "seen": 2,
+     "last": 1767312000000,
+     "due": 0,
+     "step": 0,
+     "phase": 1,
+     "streak": 0,
+     "showAt": 40
+    },
+    "нежења ": {
+     "state": 1,
+     "fav": false,
+     "seen": 1,
+     "last": 1767398400000,
+     "due": 0,
+     "step": 0,
+     "phase": 1,
+     "streak": 0,
+     "showAt": 0
+    }
+   },
+   "expect": {
+    "нежења": {
+     "state": 1,
+     "fav": true,
+     "seen": 3,
+     "last": 1767398400000,
+     "due": 0,
+     "step": 0,
+     "phase": 1,
+     "streak": 0,
+     "showAt": 0
+    }
+   },
+   "forget": [
+    "неженја",
+    "нежења",
+    "нежења "
+   ]
+  },
+  {
+   "name": "an old key that is still a card keeps its own progress",
+   "cards": [
+    [
+     "инјекција",
+     [
+      "ињекција"
+     ]
+    ],
+    [
+     "ињекција",
+     []
+    ]
+   ],
+   "progress": {
+    "ињекција": {
+     "state": 3,
+     "fav": false,
+     "seen": 12,
+     "last": 1767225600000,
+     "due": 1768435200000,
+     "step": 1,
+     "phase": 3,
+     "streak": 0,
+     "showAt": 0,
+     "ivl": 21,
+     "ease": 310
+    }
+   },
+   "expect": {
+    "ињекција": {
+     "state": 3,
+     "fav": false,
+     "seen": 12,
+     "last": 1767225600000,
+     "due": 1768435200000,
+     "step": 1,
+     "phase": 3,
+     "streak": 0,
+     "showAt": 0,
+     "ivl": 21,
+     "ease": 310
+    }
+   },
+   "forget": []
+  },
+  {
+   "name": "a key taken over by two cards goes to the first one only",
+   "cards": [
+    [
+     "а",
+     [
+      "в"
+     ]
+    ],
+    [
+     "б",
+     [
+      "в"
+     ]
+    ]
+   ],
+   "progress": {
+    "в": {
+     "state": 1,
+     "fav": true,
+     "seen": 2,
+     "last": 1767312000000,
+     "due": 0,
+     "step": 0,
+     "phase": 1,
+     "streak": 0,
+     "showAt": 40
+    }
+   },
+   "expect": {
+    "а": {
+     "state": 1,
+     "fav": true,
+     "seen": 2,
+     "last": 1767312000000,
+     "due": 0,
+     "step": 0,
+     "phase": 1,
+     "streak": 0,
+     "showAt": 40
+    }
+   },
+   "forget": [
+    "а",
+    "в"
+   ]
+  },
+  {
+   "name": "nothing studied under the old key changes nothing",
+   "cards": [
+    [
+     "инјекција",
+     [
+      "ињекција"
+     ]
+    ],
+    [
+     "кућа",
+     []
+    ]
+   ],
+   "progress": {
+    "инјекција": {
+     "state": 1,
+     "fav": true,
+     "seen": 2,
+     "last": 1767312000000,
+     "due": 0,
+     "step": 0,
+     "phase": 1,
+     "streak": 0,
+     "showAt": 40
+    },
+    "кућа": {
+     "state": 3,
+     "fav": false,
+     "seen": 5,
+     "last": 1767000000000,
+     "due": 1768000000000,
+     "step": 0,
+     "phase": 3,
+     "streak": 0,
+     "showAt": 0
+    }
+   },
+   "expect": {
+    "инјекција": {
+     "state": 1,
+     "fav": true,
+     "seen": 2,
+     "last": 1767312000000,
+     "due": 0,
+     "step": 0,
+     "phase": 1,
+     "streak": 0,
+     "showAt": 40
+    },
+    "кућа": {
+     "state": 3,
+     "fav": false,
+     "seen": 5,
+     "last": 1767000000000,
+     "due": 1768000000000,
+     "step": 0,
+     "phase": 3,
+     "streak": 0,
+     "showAt": 0
+    }
+   },
+   "forget": []
+  },
+  {
+   "name": "the card on screen with a changed answer pending: its answer is forgotten, so the change cannot bring back the record before the move",
+   "cards": [
+    [
+     "инјекција",
+     [
+      "ињекција"
+     ]
+    ]
+   ],
+   "progress": {
+    "ињекција": {
+     "state": 3,
+     "fav": false,
+     "seen": 12,
+     "last": 1767225600000,
+     "due": 1768435200000,
+     "step": 1,
+     "phase": 3,
+     "streak": 0,
+     "showAt": 0,
+     "ivl": 60,
+     "ease": 280
+    },
+    "инјекција": {
+     "state": 1,
+     "fav": false,
+     "seen": 1,
+     "last": 1767312000000,
+     "due": 0,
+     "step": 0,
+     "phase": 1,
+     "streak": 0,
+     "showAt": 0
+    }
+   },
+   "expect": {
+    "инјекција": {
+     "state": 3,
+     "fav": false,
+     "seen": 13,
+     "last": 1767312000000,
+     "due": 1768435200000,
+     "step": 1,
+     "phase": 3,
+     "streak": 0,
+     "showAt": 0,
+     "ivl": 60,
+     "ease": 280
+    }
+   },
+   "forget": [
+    "инјекција",
+    "ињекција"
+   ]
+  }
+ ]
+}
