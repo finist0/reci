@@ -58,13 +58,14 @@ jobs:
           - android: 15
             api: 35
             device: pixel_6
-          # The Android the app is built for. Its plain Google APIs image keeps restarting its
-          # system server while the APK installs; the Play Store image, the one that runs the
-          # tests on the developer's machine, does not.
+          # The Android the app is built for. On emulator 37.3.10 its system server keeps
+          # restarting while the APK installs; the image and the emulator build that run the
+          # tests on the developer's machine do not.
           - android: 17
             api: "37.0"
             device: pixel_6
             target: google_apis_playstore
+            emulator-build: "16428233"
           # The tablet layout.
           - android: 15 tablet
             api: 35
@@ -88,6 +89,7 @@ jobs:
         with:
           api-level: ${{ matrix.api }}
           target: ${{ matrix.target || 'google_apis' }}
+          emulator-build: ${{ matrix.emulator-build }}
           arch: x86_64
           profile: ${{ matrix.device }}
           # The default data partition is too small for the app on the newest images. With the
