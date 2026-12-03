@@ -92,10 +92,11 @@ jobs:
           working-directory: app
           # The newest image reports a finished boot before its package service can install an
           # APK. A device that cannot install the APK runs no test, and Gradle still succeeds:
-          # such a run is tried once more, and a run with no test at all fails.
+          # such a run is tried once more, and a run with no test at all fails with what the
+          # device knows about the app and its test runner.
           script: |
             for i in $(seq 60); do adb shell pm path android >/dev/null 2>&1 && break; sleep 5; done
-            ./gradlew connectedDebugAndroidTest; s=$?; if ! grep -rqs '<testcase' app/build/outputs/androidTest-results/connected; then echo 'No test ran on the device, once more'; sleep 30; ./gradlew connectedDebugAndroidTest; s=$?; fi; grep -rqs '<testcase' app/build/outputs/androidTest-results/connected || { echo 'No test ran on the device'; exit 1; }; exit $s
+            ./gradlew connectedDebugAndroidTest; s=$?; if ! grep -rqs '<testcase' app/build/outputs/androidTest-results/connected; then echo 'No test ran on the device, once more'; sleep 30; ./gradlew connectedDebugAndroidTest --info; s=$?; fi; grep -rqs '<testcase' app/build/outputs/androidTest-results/connected || { echo 'No test ran on the device'; adb shell pm list packages org.kostja; adb shell pm list instrumentation; adb logcat -d | grep -E 'TestRunner|AndroidRuntime|ActivityManager: (Start|Force)|PackageManager|installd' | tail -100; exit 1; }; exit $s
       - name: Keep the test report
         if: failure() || cancelled()
         uses: actions/upload-artifact@v6
