@@ -247,4 +247,211 @@ final class DictUpdateTests: XCTestCase {
         let r = await task.value
         XCTAssertEqual(r, .patch)
     }
+
+    // MARK: The patches of every deck
+
+    private let ruSr = Deck(id: "ru-sr", target: "ru", native: "sr", words: "words-ru-sr.json", grammar: "")
+    private let otherBase = "c" + String(repeating: "1", count: 31)
+    private var listed: [String: Any] = [:]
+
+    // Puts the patch of a deck on the fake site next to those already there.
+    @discardableResult
+    private func publish(_ patch: [String: Any], base: String, file: String, deck: Deck) -> Data {
+        var p = patch
+        p["base"] = base
+        let data = json(p)
+        site[file] = data
+        listed[base] = ["deck": deck.id, "file": file, "sha256": SHA256.hex(data)]
+        let manifest: [String: Any] = ["format": 1, "patches": listed]
+        site["manifest.json"] = json(manifest)
+        return data
+    }
+
+    private func patch(_ words: [[String: Any]], grammar: Any = NSNull()) -> [String: Any] {
+        ["format": 1, "words": words, "removed": [String](), "grammar": grammar]
+    }
+
+    private func check(_ deck: Deck, _ base: String) async -> DictUpdate.Result {
+        await u.check(deck) { base }
+    }
+
+    private func exists(_ name: String) -> Bool { FileManager.default.fileExists(atPath: dir.appendingPathComponent(name).path) }
+
+    func testTheBaseIdOfADeckWithoutAReferenceHashesItsCardsAndANewline() {
+        let b = fixture["baseIdNoGrammar"] as! [String: String]
+        XCTAssertEqual(b["grammar"], "")
+        XCTAssertEqual(DictPatch.baseId(words: Data(b["words"]!.utf8), grammar: Data()), b["id"])
+        let files = ["words-ru-sr.json": Data(b["words"]!.utf8)]
+        XCTAssertEqual(DeckFiles.baseId(ruSr, resource: { files[$0] }), b["id"])
+    }
+
+    func testTheBaseIdOfADeckTakesItsOwnReference() {
+        let b = fixture["baseId"] as! [String: String]
+        let files = ["words.json": Data(b["words"]!.utf8), "grammar.json": Data(b["grammar"]!.utf8)]
+        XCTAssertEqual(DeckFiles.baseId(first, resource: { files[$0] }), b["id"])
+        var asked: [String] = []
+        _ = DeckFiles.baseId(ruSr) { asked.append($0); return files[$0] }
+        XCTAssertEqual(asked, ["words-ru-sr.json"], "a deck without a reference reads no other one")
+    }
+
+    // The shared patch of ru-sr: cards of that deck and a reference for it.
+    func testAPatchOfAnotherDeckIsReadAsCardsOfThatDeck() throws {
+        let o = fixture["otherDeck"] as! [String: Any]
+        XCTAssertEqual(o["deck"] as? String, ruSr.id)
+        let deck = ruSr
+        let files = ["words-ru-sr.json": json(o["base"]!)]
+        var p = o["patch"] as! [String: Any]
+        p["base"] = "b"
+        let patch = try XCTUnwrap(DictPatch.parse(json(p), base: "b", deck: deck))
+        let (words, topics) = DeckFiles.load(deck, patch: patch, resource: { files[$0] })
+        XCTAssertEqual(words.map(\.key), o["keys"] as! [String])
+        for (key, ex) in o["examples"] as! [String: [String]] {
+            let w = try XCTUnwrap(words.first { $0.key == key }, key)
+            XCTAssertEqual([w.examples[0].text, w.examples[0].tr], ex, key)
+        }
+        XCTAssertEqual(topics.map(\.id), o["topics"] as! [String])
+        let ex = try XCTUnwrap(topics.first?.blocks.first { $0.type == "ex" })
+        XCTAssertEqual([ex.line(deck.target), ex.line(deck.native)], (o["ex"] as! [String]).map { Optional($0) })
+
+        let (bare, noTopics) = DeckFiles.load(deck, patch: nil, resource: { files[$0] })
+        XCTAssertEqual(bare.count, (o["base"] as! [Any]).count)
+        XCTAssertEqual(noTopics, [], "the deck was released without a reference")
+        // Read as cards of the first deck, the same patch swaps the text and the translation.
+        let wrong = try XCTUnwrap(DictPatch.parse(json(p), base: "b", deck: first))
+        XCTAssertNotEqual(wrong.words.first { $0.key == "кот" }?.examples.first?.text, "Это [кот].")
+    }
+
+    // ru-sr without a reference of its own never gets the one of sr-ru.
+    func testADeckWithoutAReferenceNeverGetsThatOfAnother() throws {
+        let read = { (name: String) in try? Data(contentsOf: Fixtures.assets.appendingPathComponent(name)) }
+        var asked: [String] = []
+        let (words, topics) = DeckFiles.load(ruSr, patch: nil) { asked.append($0); return read($0) }
+        XCTAssertFalse(words.isEmpty)
+        XCTAssertEqual(topics, [])
+        XCTAssertEqual(asked, ["words-ru-sr.json"])
+        let (srWords, srTopics) = DeckFiles.load(first, patch: nil, resource: read)
+        XCTAssertFalse(srWords.isEmpty)
+        XCTAssertTrue(srTopics.contains { $0.id == "cases" })
+        let empty = DictPatch(base: "b")
+        XCTAssertEqual(DeckFiles.load(first, patch: empty, resource: read).topics, srTopics, "a patch without a reference keeps the deck's own")
+    }
+
+    func testAPatchOfAnotherDeckIsKeptApartFromThatOfTheFirst() async throws {
+        publish(patch([card("кућа", 1, ["первая"])]), base: base, file: "patch-a.json", deck: first)
+        publish(patch([card("дом", 1, ["друга"])]), base: otherBase, file: "patch-b.json", deck: ruSr)
+        var r = await check(ruSr, otherBase)
+        XCTAssertEqual(r, .patch)
+        XCTAssertTrue(exists("ru-sr.patch.json"))
+        XCTAssertTrue(exists("ru-sr.state.json"))
+        XCTAssertFalse(exists("patch.json"), "the first deck's patch is not touched")
+        XCTAssertFalse(exists("state.json"))
+        XCTAssertNil(u.stored(first))
+        r = await check(first, base)
+        XCTAssertEqual(r, .patch)
+        XCTAssertTrue(exists("patch.json"))
+        XCTAssertTrue(exists("state.json"))
+
+        fresh()
+        XCTAssertEqual(u.stored(first)?.words.map(\.meanings), [["первая"]])
+        XCTAssertEqual(u.stored(ruSr)?.words.map(\.meanings), [["друга"]])
+        XCTAssertEqual(u.describe(ruSr), "patch " + SHA256.hex(site["patch-b.json"]!).prefix(8))
+        XCTAssertEqual(u.kept(ruSr)?.deck, ruSr)
+    }
+
+    func testEachDeckLooksForItsPatchByItsOwnDay() async {
+        publish(patch([card("кућа", 1, ["раз"])]), base: base, file: "patch-a.json", deck: first)
+        publish(patch([card("дом", 1, ["два"])]), base: otherBase, file: "patch-b.json", deck: ruSr)
+        var r = await check(first, base)
+        XCTAssertEqual(r, .patch)
+        r = await check(first, base)
+        XCTAssertEqual(r, .none, "the first deck was checked today")
+        r = await check(ruSr, otherBase)
+        XCTAssertEqual(r, .patch, "a switch the same day checks the other deck")
+        XCTAssertEqual(gets, ["manifest.json", "patch-a.json", "manifest.json", "patch-b.json"])
+        fresh()
+        r = await check(ruSr, otherBase)
+        XCTAssertEqual(r, .none, "its day is kept")
+        clock += 24 * 3600
+        r = await check(ruSr, otherBase)
+        XCTAssertEqual(r, .none, "unchanged")
+        XCTAssertEqual(gets.last, "manifest.json")
+    }
+
+    func testAFailedLookOfOneDeckDoesNotDelayAnother() async {
+        var r = await check(first, base)
+        XCTAssertEqual(r, .none, "no network")
+        publish(patch([card("дом", 1, ["одмах"])]), base: otherBase, file: "patch-b.json", deck: ruSr)
+        clock += 60
+        r = await check(ruSr, otherBase)
+        XCTAssertEqual(r, .patch)
+        r = await check(first, base)
+        XCTAssertEqual(r, .none, "the first deck still waits out its hour")
+    }
+
+    func testACheckOfOneDeckDoesNotHoldUpAnother() async {
+        publish(patch([card("кућа", 1, ["споро"])]), base: base, file: "patch-a.json", deck: first)
+        publish(patch([card("дом", 1, ["брзо"])]), base: otherBase, file: "patch-b.json", deck: ruSr)
+        var release: CheckedContinuation<Void, Never>?
+        var hang = true
+        u.get = { [unowned self] url in
+            if hang {
+                hang = false
+                await withCheckedContinuation { release = $0 }
+            }
+            return site[String(url.split(separator: "/").last ?? "")]
+        }
+        let b = base
+        let slow = Task { await u.check(first) { b } }
+        while release == nil { await Task.yield() }
+        let r = await check(ruSr, otherBase)
+        XCTAssertEqual(r, .patch, "the new deck is checked while the old one hangs")
+        release?.resume()
+        let s = await slow.value
+        XCTAssertEqual(s, .patch)
+        XCTAssertEqual(u.stored(first)?.words.first?.meanings, ["споро"])
+        XCTAssertEqual(u.stored(ruSr)?.words.first?.meanings, ["брзо"])
+    }
+
+    func testAPatchTakenBackFromOneDeckLeavesThatOfAnother() async {
+        publish(patch([card("кућа", 1, ["остаје"])]), base: base, file: "patch-a.json", deck: first)
+        publish(patch([card("дом", 1, ["одлази"])]), base: otherBase, file: "patch-b.json", deck: ruSr)
+        _ = await check(first, base)
+        _ = await check(ruSr, otherBase)
+        listed[otherBase] = nil
+        let manifest: [String: Any] = ["format": 1, "patches": listed]
+        site["manifest.json"] = json(manifest)
+        clock += 24 * 3600
+        let r = await check(ruSr, otherBase)
+        XCTAssertEqual(r, .builtIn)
+        XCTAssertNil(u.stored(ruSr))
+        XCTAssertFalse(exists("ru-sr.patch.json"))
+        XCTAssertEqual(u.stored(first)?.words.first?.meanings, ["остаје"])
+    }
+
+    // The shared patch of ru-sr once more, through the updater.
+    func testTheUpdaterReadsAPatchOfAnotherDeckAsCardsOfThatDeck() async throws {
+        let o = fixture["otherDeck"] as! [String: Any]
+        publish(o["patch"] as! [String: Any], base: otherBase, file: "patch-b.json", deck: ruSr)
+        let r = await check(ruSr, otherBase)
+        XCTAssertEqual(r, .patch)
+        let stored = try XCTUnwrap(u.stored(ruSr))
+        XCTAssertEqual(stored.words.first { $0.key == "кот" }?.examples.first?.text, "Это [кот].")
+        XCTAssertEqual(stored.words.first { $0.key == "кот" }?.examples.first?.tr, "То је мачак.")
+        XCTAssertEqual(stored.grammar?.map(\.id), ["aspect"])
+    }
+
+    // A patch kept for sr-ru by an earlier version stays in use under its old names.
+    func testAPatchKeptBeforeTheOtherDecksStaysInUse() throws {
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let patch: [String: Any] = ["format": 1, "base": base, "words": [card("кућа", 1, ["раније"])], "removed": [String](), "grammar": NSNull()]
+        let data = json(patch)
+        try data.write(to: dir.appendingPathComponent("patch.json"))
+        let state: [String: Any] = ["base": base, "baseOf": "1.0-12", "patchSha": SHA256.hex(data), "patchOf": "1.0-12",
+                                    "checkedDay": "2026-11-2", "triedAt": clock.timeIntervalSince1970]
+        try json(state).write(to: dir.appendingPathComponent("state.json"))
+        fresh()
+        XCTAssertEqual(u.stored(first)?.words.first?.meanings, ["раније"])
+        XCTAssertNil(u.stored(ruSr))
+        XCTAssertEqual(u.describe(ruSr), "built-in")
+    }
 }
