@@ -46,6 +46,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -523,6 +524,108 @@ class CardScreenTest {
         meaning().performClick()
         toolbar.await(false, "the toolbar stayed")
         assertEquals(null, copyWithKeys(meaning()))
+    }
+
+    // The note on nicknames (feedback #42): seven of its nine words have no card of their own and
+    // a speaker after them.
+    private fun openNicknames(): Word {
+        activity.close()
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        activity = ActivityScenario.launch(Intent(ctx, MainActivity::class.java).putExtra(MainActivity.EXTRA_ROUTE, "grammar:w:note:nadimci-izgled"))
+        compose.waitForIdle()
+        return Repo.words.first { it.key == "note:nadimci-izgled" }
+    }
+
+    @Test
+    fun aLongPressAlongARowNeverTakesItsSpeaker() {
+        Prefs.accentMode = 0
+        val note = openNicknames()
+        val heard = note.related.filter { Repo.wordByCyr(it.word) == null }
+        assertTrue("no word to hear", heard.isNotEmpty())
+        for (r in heard) {
+            val word = Prefs.linked(r.word, r.acc)
+            // The row of the word, not the note's text that names it too.
+            val row = compose.onNode(hasText(word, substring = true) and hasClickAction()).performScrollTo()
+            // Presses from the word over its speaker to the translation: each selects at most a
+            // word, and a press on the speaker selects nothing.
+            for (at in listOf(0.02f, 0.08f, 0.14f, 0.2f, 0.26f, 0.32f, 0.38f, 0.44f)) {
+                clearClipboard()
+                row.performTouchInput { longClick(Offset(width * at, height / 2f)) }
+                compose.waitForIdle()
+                val copied = copyWithKeys(row).orEmpty()
+                if (at == 0.02f) assertEquals("a press on «$word»", Accents.copied(word), copied.trim())
+                assertFalse("a press at $at of «$word» took the speaker: $copied", t("Произнести") in copied)
+                compose.mainClock.advanceTimeBy(android.view.ViewConfiguration.getDoubleTapTimeout() + 300L)
+                compose.onNodeWithText(Prefs.native(note.cyr)).performClick()
+                compose.waitForIdle()
+                compose.mainClock.advanceTimeBy(android.view.ViewConfiguration.getDoubleTapTimeout() + 300L)
+            }
+        }
+    }
+
+    @Test
+    fun selectAllCopiesNoSpeaker() {
+        Prefs.accentMode = 0
+        val note = openNicknames()
+        clearClipboard()
+        selectWithToolbar(compose.onNodeWithText(Prefs.native(note.cyr)))
+        toolbar.tap(toolbar.selectAll)
+        // With everything selected, the toolbar has no Select all left to offer.
+        toolbar.await(false, "Select all stayed in the toolbar")
+        toolbar.await(true, "no Copy after Select all", toolbar.copy)
+        toolbar.tap(toolbar.copy)
+        toolbar.await(false, "the toolbar stayed after Copy", toolbar.copy)
+        val copied = clip().orEmpty()
+        for (r in note.related) assertTrue("«${r.word}» not copied: $copied", Accents.copied(Prefs.linked(r.word, r.acc)) in copied)
+        assertFalse("the speaker copied: $copied", t("Произнести") in copied)
+    }
+
+    // Every kind of row that puts a speaker after a word, in every deck: Select all and Copy
+    // take the words, never the speaker's spoken label.
+    @Test
+    fun noRowPutsItsSpeakerIntoTheSelection() {
+        val seen = mutableSetOf<String>()
+        for (deck in listOf("sr-ru", "sr-en", "ru-sr", "ru-en")) {
+            if (Prefs.deck != deck) {
+                val switched = CountDownLatch(1)
+                Repo.switchDeck(deck) { switched.countDown() }
+                assertTrue("deck did not switch", switched.await(60, TimeUnit.SECONDS))
+            }
+            val heard = { w: Word, s: String -> Repo.wordByCyr(s)?.takeIf { it.key != if (Repo.isArticle(w)) "" else w.key } == null }
+            val cards = mapOf<String, (Word) -> String?>(
+                "related" to { w -> w.related.firstOrNull { !Repo.isArticle(w) && heard(w, it.word) }?.let { Prefs.linked(it.word, it.acc) } },
+                "syn" to { w -> w.syn.withIndex().firstOrNull { !Repo.isArticle(w) && heard(w, it.value) }?.let { Prefs.linked(it.value, w.synAcc.getOrElse(it.index) { "" }) } },
+                "ant" to { w -> w.ant.withIndex().firstOrNull { !Repo.isArticle(w) && heard(w, it.value) }?.let { Prefs.linked(it.value, w.antAcc.getOrElse(it.index) { "" }) } },
+                "compare" to { w -> w.related.firstOrNull { w.pos == "compare" && heard(w, it.word) }?.let { Prefs.linked(it.word, it.acc) } },
+                "note" to { w -> w.related.firstOrNull { w.pos == "note" && heard(w, it.word) }?.let { Prefs.linked(it.word, it.acc) } },
+            )
+            for ((kind, find) in cards) {
+                val w = Repo.words.firstOrNull { find(it) != null } ?: continue
+                seen += kind
+                activity.close()
+                val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+                activity = ActivityScenario.launch(Intent(ctx, MainActivity::class.java).putExtra(MainActivity.EXTRA_ROUTE, "grammar:w:${w.key}"))
+                compose.waitForIdle()
+                val rowToolbar = TextToolbar(activity)
+                clearClipboard()
+                // The text that starts with the word: the word alone, or its whole row before the
+                // fix. Any word of it starts a selection for Select all.
+                val word = find(w)!!
+                val text = SemanticsMatcher("starts with $word") { n -> n.config.getOrNull(SemanticsProperties.Text)?.any { it.text.startsWith(word) } == true }
+                compose.onAllNodes(text, useUnmergedTree = true)[0].performScrollTo()
+                    .performTouchInput { longClick(center) }
+                rowToolbar.await(true, "no toolbar on $deck $kind ${w.key}")
+                rowToolbar.tap(rowToolbar.selectAll)
+                rowToolbar.await(false, "Select all stayed on $deck $kind ${w.key}")
+                rowToolbar.await(true, "no Copy after Select all on $deck $kind ${w.key}", rowToolbar.copy)
+                rowToolbar.tap(rowToolbar.copy)
+                rowToolbar.await(false, "the toolbar stayed on $deck $kind ${w.key}", rowToolbar.copy)
+                val copied = clip().orEmpty()
+                assertTrue("nothing copied on $deck $kind ${w.key}", Accents.copied(find(w)!!) in copied)
+                assertFalse("the speaker copied on $deck $kind ${w.key}: $copied", t("Произнести") in copied)
+            }
+        }
+        assertEquals(setOf("related", "syn", "ant", "compare", "note"), seen)
     }
 
     @Test

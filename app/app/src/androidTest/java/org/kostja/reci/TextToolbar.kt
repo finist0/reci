@@ -60,9 +60,10 @@ class TextToolbar(private val activity: ActivityScenario<out Activity>) {
 
     fun items(): Set<String> = nodes().map { it.text.toString() }.toSet()
 
-    fun await(shown: Boolean, why: String) {
+    // Waits for [item] to show in the toolbar, or to leave it.
+    fun await(shown: Boolean, why: String, item: String = selectAll) {
         val end = SystemClock.uptimeMillis() + 10_000
-        while ((selectAll in items()) != shown) {
+        while ((item in items()) != shown) {
             assertTrue(why, SystemClock.uptimeMillis() < end)
             SystemClock.sleep(50)
         }

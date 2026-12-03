@@ -30,6 +30,11 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import org.kostja.reci.ui.WordBody
+import org.kostja.reci.data.Prefs
+import androidx.compose.ui.unit.width
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -264,6 +269,36 @@ class CardLayoutTest {
         Thread.sleep(500)
         assertEquals(1, FakeServer.of("ping").size)
         assertFalse(Telemetry.counts().has("answers"))
+    }
+
+    // A long phrase in a list of words, and its translation, at the normal and the largest font:
+    // the speaker after the phrase keeps its size, and the translation its width.
+    @Test
+    fun aLongPhraseKeepsItsSpeakerAndItsTranslation() {
+        val note = Repo.words.first { it.key == "note:renting-questions" }
+        val r = note.related.filter { Repo.wordByCyr(it.word) == null }.maxBy { it.word.length }
+        val phrase = Prefs.linked(r.word, r.acc)
+        compose.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
+                ReciTheme {
+                    Box(Modifier.size(360.dp, 720.dp)) {
+                        CardText(top = 16.dp, onReport = {}, onSchools = null) { WordBody(note, slide = false, onGrammar = {}) }
+                    }
+                }
+            }
+        }
+        for (scale in listOf(1f, 2f)) {
+            fontScale = scale
+            compose.waitForIdle()
+            val row = compose.onNode(hasText(phrase, substring = true) and hasClickAction()).performScrollTo().getUnclippedBoundsInRoot()
+            val speaker = compose.onAllNodesWithTag("speaker", useUnmergedTree = true).fetchSemanticsNodes()
+                .map { with(compose.density) { it.boundsInRoot.let { b -> DpRect(b.left.toDp(), b.top.toDp(), b.right.toDp(), b.bottom.toDp()) } } }
+                .single { it.top >= row.top && it.bottom <= row.bottom }
+            val tr = compose.onNode(hasText(Prefs.native(r.tr), substring = true), useUnmergedTree = true).getUnclippedBoundsInRoot()
+            assertTrue("no speaker at $scale: $speaker", speaker.width > 8.dp && speaker.right <= row.right)
+            assertTrue("a squeezed translation at $scale: $tr", tr.width > 80.dp && tr.height > 0.dp && tr.right <= row.right)
+            assertTrue("a row too tall at $scale: $row", row.height < 360.dp)
+        }
     }
 
     private fun showText(lines: Int) {
