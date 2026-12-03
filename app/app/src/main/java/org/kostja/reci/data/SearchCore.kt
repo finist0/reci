@@ -1,0 +1,352 @@
+package org.kostja.reci.data
+
+import java.text.Normalizer
+
+// The search over the cards and the reference of one or more decks, without the screen: text
+// folding, the fields of a card, match tiers, order and sections. The same as web/js/search.js
+// and SearchCore.swift; tests/search-text.json and tests/search.json hold the cases all three run.
+object SearchCore {
+    // A field of a card or of a section of the reference, folded: the language it is in, its
+    // strict key and its loose one.
+    class Field(val lang: String, val strict: String, val loose: String)
+
+    // A card or a section of the reference: its type, its place among the articles (a note
+    // before a section of the reference), its frequency rank and its headwords folded.
+    class Doc(
+        val key: String,
+        val type: String,
+        val order: Int,
+        val rank: Int,
+        val titles: List<Field>,
+        internal val raw: () -> List<Pair<String, String>>,
+    )
+
+    // The search index of a deck. The text is folded on the first search that asks for it, once
+    // even when two searches ask at the same time.
+    class Index(val deck: Deck, val docs: List<Doc>) {
+        internal val texts: List<List<Field>> by lazy { docs.map { fields(it.raw()) } }
+    }
+
+    class Section(val lang: String, val type: String, val hits: List<String>) {
+        val total: Int get() = hits.size
+    }
+
+    val TYPES = listOf("words", "compare", "articles")
+
+    // Text needs two letters at least: a single one would find most cards.
+    const val TEXT_MIN = 2
+
+    // The 30 Serbian Cyrillic letters in lower case, as Translit.toLatin writes them, by code
+    // from U+0400.
+    private val LATIN = arrayOfNulls<String>(0x60).also { a ->
+        val pairs = "аaбbвvгgдdђđеeжžзzиiјjкkлlмmнnоoпpрrсsтtћćуuфfхhцcчčшš"
+        for (k in pairs.indices step 2) a[pairs[k].code - 0x400] = pairs[k + 1].toString()
+        a['љ'.code - 0x400] = "lj"
+        a['њ'.code - 0x400] = "nj"
+        a['џ'.code - 0x400] = "dž"
+    }
+
+    private fun nfc(s: String) = Normalizer.normalize(s, Normalizer.Form.NFC)
+    private fun nfd(s: String) = Normalizer.normalize(s, Normalizer.Form.NFD)
+
+    // Characters NFC and NFD leave alone, as in search.js: ASCII and Latin-1 up to the accented
+    // letters, đ, the Serbian and Russian Cyrillic letters but й, ё and those with marks, and the
+    // punctuation of U+2010-U+205E. Text of them only needs neither, the common case: a deck has
+    // tens of thousands of fields.
+    private const val DECOMPOSABLE = "\u0400\u0401\u0403\u0407\u040C\u040D\u040E\u0419\u0439\u0450\u0451\u0453\u0457\u045C\u045D\u045E"
+
+    private fun stable(c: Char) = when {
+        c < '\u00C0' -> true
+        c == '\u0110' || c == '\u0111' -> true
+        c in '\u0400'..'\u045F' -> c !in DECOMPOSABLE
+        else -> c in '\u2010'..'\u2027' || c in '\u2030'..'\u205E'
+    }
+
+    // Й and ё are NFC as they are, and NFD gives them no mark Accents.copied takes off.
+    private fun noMarks(c: Char) = stable(c) || c == 'Ё' || c == 'Й' || c == 'й' || c == 'ё'
+
+    // Letters, decimal digits and combining marks stay in a key.
+    private fun kept(cp: Int): Boolean = when {
+        cp < 0x80 -> cp in 0x61..0x7a || cp in 0x30..0x39 || cp in 0x41..0x5a
+        cp in 0x400..0x4ff -> cp != 0x482
+        cp in 0x300..0x36f -> true
+        else -> when (Character.getType(cp).toByte()) {
+            Character.UPPERCASE_LETTER, Character.LOWERCASE_LETTER, Character.TITLECASE_LETTER, Character.MODIFIER_LETTER,
+            Character.OTHER_LETTER, Character.DECIMAL_DIGIT_NUMBER, Character.NON_SPACING_MARK, Character.ENCLOSING_MARK,
+            Character.COMBINING_SPACING_MARK -> true
+            else -> false
+        }
+    }
+
+    private fun StringBuilder.latin(c: Char): StringBuilder {
+        val l = if (c in '\u0400'..'\u045F') LATIN[c.code - 0x400] else null
+        return if (l != null) append(l) else append(c)
+    }
+
+    // The key a text is looked up by, in the language it is in:
+    // 1. stress and length marks off, as Accents.copied takes them;
+    // 2. NFC, lower case, ё as е;
+    // 3. brackets [ ] { } off, any run of characters other than letters, decimal digits and
+    //    combining marks a single space, no space at the ends;
+    // 4. Serbian in Latin letters: NFD, the 30 Serbian Cyrillic letters as Translit.toLatin
+    //    writes them in lower case, NFC; so кућа and kuća are one key.
+    // Done in one pass over the text, with checks that only spare work.
+    fun fold(text: String, lang: String): String {
+        var s = text
+        if (!s.all(::noMarks)) s = nfc(Accents.copied(s))
+        s = s.lowercase().replace('ё', 'е')
+        // A Serbian letter with a mark goes into Latin letters apart from it (NFD), so the text of
+        // such letters is put into Latin after the pass.
+        val later = lang == "sr" && !s.all(::stable)
+        val sr = lang == "sr" && !later
+        val sb = StringBuilder(s.length + 4)
+        var gap = false
+        var i = 0
+        while (i < s.length) {
+            val c = s[i]
+            if (c == '[' || c == ']' || c == '{' || c == '}') {
+                i++
+                continue
+            }
+            val cp = if (c.isHighSurrogate()) s.codePointAt(i) else c.code
+            i += Character.charCount(cp)
+            if (!kept(cp)) {
+                gap = true
+                continue
+            }
+            if (gap && sb.isNotEmpty()) sb.append(' ')
+            gap = false
+            if (cp > 0xffff) sb.appendCodePoint(cp) else if (sr) sb.latin(c) else sb.append(c)
+        }
+        if (!later) return sb.toString()
+        val d = nfd(sb.toString())
+        val out = StringBuilder(d.length + 4)
+        for (c in d) out.latin(c)
+        return nfc(out.toString())
+    }
+
+    // A folded Serbian key without the letters a keyboard without Serbian lacks: kuća as kuca,
+    // đak and djak as dak, džep as dzep. Other languages have none: their loose key is the
+    // strict one.
+    fun loose(key: String): String {
+        // Most keys have none: the same string, not a copy of it.
+        if (key.none { it == 'č' || it == 'ć' || it == 'š' || it == 'ž' || it == 'đ' } && !key.contains("dj")) return key
+        val sb = StringBuilder(key.length)
+        for (ch in key) {
+            sb.append(
+                when (ch) {
+                    'č', 'ć' -> 'c'
+                    'š' -> 's'
+                    'ž' -> 'z'
+                    'đ' -> 'd'
+                    else -> ch
+                }
+            )
+        }
+        return sb.toString().replace("dj", "d")
+    }
+
+    // A query in plain Latin letters says nothing of the marks it lacks: it is looked up loosely,
+    // and frequency alone tells кућа from куца. One with marks or in Cyrillic is looked up as
+    // written.
+    fun isPlain(query: String) = nfc(Accents.copied(query)).lowercase().all { it.code < 128 }
+
+    // How well a field matches: 0 all of it, 1 its start, 2 the start of a word in it; text only
+    // by the start of a word, 3. -1 when it does not.
+    fun titleTier(field: String, q: String, sq: String = " $q") = when {
+        field == q -> 0
+        field.startsWith(q) -> 1
+        field.contains(sq) -> 2
+        else -> -1
+    }
+
+    fun textTier(field: String, q: String, sq: String = " $q") = if (field.startsWith(q) || field.contains(sq)) 3 else -1
+
+    // Text in a deck's own language n with words of its other language t in {…}: the two parts,
+    // each in its language.
+    private fun split(text: String, n: String, t: String, out: MutableList<Pair<String, String>>) {
+        if (text.isEmpty()) return
+        if ('{' !in text) {
+            out += n to text
+            return
+        }
+        val own = StringBuilder()
+        val other = StringBuilder()
+        var i = 0
+        while (i < text.length) {
+            val open = text.indexOf('{', i)
+            val close = if (open < 0) -1 else text.indexOf('}', open + 1)
+            if (close < 0) {
+                own.append(text, i, text.length)
+                break
+            }
+            own.append(text, i, open).append(' ')
+            other.append(text, open + 1, close).append(' ')
+            i = close + 1
+        }
+        out += n to own.toString()
+        if (other.isNotBlank()) out += t to other.toString()
+    }
+
+    private val leadingNote = Regex("""^\([^)]*\)\s*""")
+    private val trailingNote = Regex("""\s*\([^()]*\)$""")
+
+    // A headword without a note in brackets at its start or its end: "(о человеке) добрый" is
+    // "добрый", "что (союз)" is "что".
+    fun bare(item: String) = item.trim().replace(leadingNote, "").replace(trailingNote, "").trim()
+
+    // The items of a translation as headwords: parted by commas and semicolons outside brackets,
+    // without their notes in brackets.
+    fun items(meaning: String): List<String> {
+        val parts = mutableListOf<String>()
+        var depth = 0
+        val cur = StringBuilder()
+        for (ch in meaning) {
+            if (ch == '(') depth++
+            if (ch == ')') depth = maxOf(0, depth - 1)
+            if ((ch == ',' || ch == ';') && depth == 0) {
+                parts += cur.toString()
+                cur.setLength(0)
+            } else {
+                cur.append(ch)
+            }
+        }
+        parts += cur.toString()
+        return parts.map(::bare).filter { it.isNotEmpty() }
+    }
+
+    private fun typeOf(w: Word) = when (w.pos) {
+        "compare" -> "compare"
+        "note" -> "articles"
+        else -> "words"
+    }
+
+    private fun examples(w: Word, d: Deck, out: MutableList<Pair<String, String>>) {
+        for (e in w.examples) {
+            if (e.text.isNotEmpty()) out += d.target to e.text
+            split(e.tr, d.native, d.target, out)
+        }
+    }
+
+    // The headwords of a card: what is found without the text.
+    private fun cardTitles(w: Word, d: Deck): List<Pair<String, String>> {
+        val out = mutableListOf<Pair<String, String>>()
+        when (w.pos) {
+            "compare" -> w.cyr.split(" · ").forEach { out += d.target to it }
+            "note" -> split(w.cyr, d.native, d.target, out)
+            else -> {
+                out += d.target to w.cyr
+                // A phrase is translated by a phrase, whose commas are its own ("я слышал, что"):
+                // it is one headword.
+                for (m in w.meanings) {
+                    for (item in if (w.pos == "phrase") listOf(bare(m)) else items(m)) if (item.isNotEmpty()) split(item, d.native, d.target, out)
+                }
+            }
+        }
+        return out
+    }
+
+    // The text of a card: its translations, both lines of its examples and its note.
+    private fun cardTexts(w: Word, d: Deck): List<Pair<String, String>> {
+        val out = mutableListOf<Pair<String, String>>()
+        if (w.pos != "compare" && w.pos != "note") for (m in w.meanings) split(m, d.native, d.target, out)
+        examples(w, d, out)
+        split(w.note, d.native, d.target, out)
+        return out
+    }
+
+    // A section of the reference: its blocks are written in the deck's native language, with the
+    // learned one in {…}; an example has both.
+    private fun topicTexts(tp: GrammarTopic, d: Deck): List<Pair<String, String>> {
+        val out = mutableListOf<Pair<String, String>>()
+        for (b in tp.blocks) {
+            if (b.type == "ex") {
+                if (b.sr.isNotEmpty()) out += "sr" to b.sr
+                if (b.ru.isNotEmpty()) out += "ru" to b.ru
+                continue
+            }
+            split(b.text, d.native, d.target, out)
+            for (it in b.items) split(it, d.native, d.target, out)
+            for (h in b.head) split(h, d.native, d.target, out)
+            for (r in b.rows) for (c in r) split(c, d.native, d.target, out)
+        }
+        return out
+    }
+
+    private fun fields(raw: List<Pair<String, String>>) = raw.mapNotNull { (lang, text) ->
+        val strict = fold(text, lang)
+        if (strict.isEmpty()) null else Field(lang, strict, if (lang == "sr") loose(strict) else strict)
+    }
+
+    // The search index of a deck: its cards and the sections of its reference with their
+    // headwords folded.
+    fun index(deck: Deck, words: List<Word>, topics: List<GrammarTopic> = emptyList()): Index {
+        val docs = ArrayList<Doc>(words.size + topics.size)
+        for (w in words) docs += Doc(w.key, typeOf(w), 0, w.rank, fields(cardTitles(w, deck))) { cardTexts(w, deck) }
+        topics.forEachIndexed { i, tp ->
+            val titles = mutableListOf<Pair<String, String>>()
+            split(tp.title, deck.native, deck.target, titles)
+            docs += Doc("topic:${tp.id}", "articles", 1, i, fields(titles)) { topicTexts(tp, deck) }
+        }
+        return Index(deck, docs)
+    }
+
+    // What a search asks: learn, the language learned, whose sections come first; dir, the
+    // language of the query ("" for any); off, the types left out; inText, whether the text of
+    // the cards is searched too.
+    data class Settings(val learn: String = "", val dir: String = "", val off: Set<String> = emptySet(), val inText: Boolean = false)
+
+    private class Hit(val lang: String, val type: String, val tier: Int, val di: Int, val order: Int, val rank: Int, val key: String, val id: String)
+
+    private val hitOrder = compareBy<Hit>({ it.tier }, { it.di }, { it.order }, { it.rank }).thenBy { it.key }
+
+    // The hits of a query in the indexes, the first one the deck learned, in sections by the
+    // language of the field matched and by type, each hit as "deck:key", all of them.
+    fun run(indexes: List<Index>, settings: Settings, query: String): List<Section> {
+        val present = indexes.flatMap { listOf(it.deck.target, it.deck.native) }.distinct()
+        var langs = (listOf(settings.learn) + present).distinct().filter { it in present }
+        if (settings.dir.isNotEmpty()) langs = langs.filter { it == settings.dir }
+        val plain = isPlain(query)
+        // The text needs two letters typed: љ is one letter, though lj in a Serbian key.
+        val typed = fold(query, "").let { it.codePointCount(0, it.length) }
+        val qs = HashMap<String, Pair<String, String>>()
+        for (l in langs) {
+            val key = fold(query, l)
+            if (key.isNotEmpty()) {
+                val q = if (plain && l == "sr") loose(key) else key
+                qs[l] = q to " $q"
+            }
+        }
+        val hits = ArrayList<Hit>()
+        indexes.forEachIndexed { di, ix ->
+            val all = if (settings.inText) ix.texts else null
+            ix.docs.forEachIndexed { i, doc ->
+                if (doc.type in settings.off) return@forEachIndexed
+                val best = LinkedHashMap<String, Int>()
+                fun take(lang: String, tier: Int) {
+                    if (tier >= 0 && (best[lang]?.let { tier < it } != false)) best[lang] = tier
+                }
+                for (f in doc.titles) {
+                    val q = qs[f.lang] ?: continue
+                    take(f.lang, titleTier(if (plain) f.loose else f.strict, q.first, q.second))
+                }
+                if (all != null) {
+                    for (f in all[i]) {
+                        val q = qs[f.lang] ?: continue
+                        if (typed >= TEXT_MIN) take(f.lang, textTier(if (plain) f.loose else f.strict, q.first, q.second))
+                    }
+                }
+                for ((lang, tier) in best) hits += Hit(lang, doc.type, tier, di, doc.order, doc.rank, doc.key, "${ix.deck.id}:${doc.key}")
+            }
+        }
+        hits.sortWith(hitOrder)
+        val sections = ArrayList<Section>()
+        for (lang in langs) {
+            for (type in TYPES) {
+                val list = hits.filter { it.lang == lang && it.type == type }.map { it.id }
+                if (list.isNotEmpty()) sections += Section(lang, type, list)
+            }
+        }
+        return sections
+    }
+}
