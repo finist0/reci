@@ -34,6 +34,16 @@ final class SearchCoreTests: XCTestCase {
         for r in rows("plain") { XCTAssertEqual(SearchCore.isPlain(r[0] as! String), r[1] as! Bool, r[0] as! String) }
     }
 
+    func testTheDirectionAUserLeftAnOlderChoiceOfTranslationsToo() {
+        for r in rows("dir") {
+            XCTAssertEqual(SearchCore.effectiveDir(r[0] as? String, r[1] as? Bool, r[2] as! String, r[3] as! String), r[4] as! String, "\(r)")
+        }
+    }
+
+    func testTheTypesLeftOutUnknownNamesPassedOverAndAllOfThemNone() {
+        for r in rows("off") { XCTAssertEqual(SearchCore.offTypes(r[0] as? String), r[1] as! [String], "\(r)") }
+    }
+
     func testATranslationPartsIntoHeadwords() {
         for r in rows("items") { XCTAssertEqual(SearchCore.items(r[0] as! String), r[1] as! [String], r[0] as! String) }
     }
@@ -120,5 +130,14 @@ final class SearchCoreTests: XCTestCase {
         let all = SearchCore.run([srRu, ruSr], SearchCore.Settings(learn: "sr", inText: true), "дом")
         print("first search in the text of two decks, folding it: \(Int(Date().timeIntervalSince(t) * 1000)) ms")
         XCTAssertGreaterThan(all.reduce(0) { $0 + $1.total }, dom.reduce(0) { $0 + $1.total }, "the text finds more")
+    }
+
+    func testASearchOffTheMainThreadStopsOnceCancelled() {
+        let ix = real("sr-ru")
+        let settings = SearchCore.Settings(learn: "sr", inText: true)
+        var asked = 0
+        XCTAssertFalse(SearchCore.run([ix], settings, "дом", cancelled: { asked += 1; return false }).isEmpty)
+        XCTAssertEqual(asked, ix.docs.count / 256, "asked each 256 cards")
+        XCTAssertEqual(SearchCore.run([ix], settings, "дом", cancelled: { true }).count, 0)
     }
 }

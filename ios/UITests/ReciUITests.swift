@@ -137,6 +137,74 @@ final class ReciUITests: XCTestCase {
         XCTAssertEqual(field.value(forKey: "hasKeyboardFocus") as? Bool, true)
     }
 
+    // The search on the deck learned: both ways or one, the types of cards, kept after a restart.
+    func testTheSearchKeepsItsDirectionAndTypes() {
+        let field = app.textFields["searchField"]
+        XCTAssertTrue(app.buttons["Поиск"].tap(opening: field))
+        XCTAssertTrue(app.buttons["dir:"].isSelected)
+        XCTAssertEqual(app.buttons["dir:"].label, "Оба направления")
+        XCTAssertEqual(app.buttons["dir:ru"].label, "Русский → Сербский")
+        XCTAssertTrue(isOn(mark("kind:words")))
+        XCTAssertFalse(isOn(mark("inText")))
+        // Few hits, so that every section is on the screen: the list realizes only those.
+        field.tap()
+        field.typeText("падеж")
+        XCTAssertTrue(app.staticTexts["section:sr:words"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["section:ru:words"].exists)
+        XCTAssertTrue(app.staticTexts["section:ru:articles"].exists)
+        mark("kind:words").tap()
+        XCTAssertTrue(app.staticTexts["section:sr:words"].waitForNonExistence(timeout: 3))
+        XCTAssertFalse(isOn(mark("kind:words")))
+        mark("kind:words").tap()
+        app.buttons["dir:ru"].tap()
+        XCTAssertTrue(app.buttons["dir:ru"].isSelected)
+        XCTAssertTrue(app.staticTexts["section:ru:words"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["section:sr:words"].exists)
+        XCTAssertFalse(app.buttons["keysToggle"].exists, "no letters for a Russian query")
+
+        restart()
+        XCTAssertTrue(app.buttons["Поиск"].tap(opening: app.buttons["dir:ru"]))
+        XCTAssertTrue(app.buttons["dir:ru"].isSelected)
+    }
+
+    // The switch of the text finds a word in notes too, after the headwords.
+    func testTheTextFindsAWordInNotesToo() {
+        let field = app.textFields["searchField"]
+        XCTAssertTrue(app.buttons["Поиск"].tap(opening: field))
+        field.tap()
+        field.typeText("подоконник")
+        XCTAssertTrue(app.staticTexts["section:ru:words"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.staticTexts["section:ru:articles"].exists)
+        app.shown(mark("inText")).tap()
+        XCTAssertTrue(isOn(mark("inText")))
+        XCTAssertTrue(app.staticTexts["section:ru:articles"].waitForExistence(timeout: 60))
+    }
+
+    // The index of the search is made again for the cards of another deck.
+    func testASearchAfterAChangeOfTheDeckLooksInItsCards() {
+        func hit(_ word: String) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", word)).firstMatch }
+        let field = app.textFields["searchField"]
+        XCTAssertTrue(app.buttons["Поиск"].tap(opening: field))
+        field.tap()
+        field.typeText("хотеть")
+        XCTAssertTrue(hit("хтети").waitForExistence(timeout: 10))
+        back()
+
+        openSettings()
+        reach(app.buttons["Учу"].firstMatch).tap()
+        XCTAssertTrue(option("Русский").waitForExistence(timeout: 5))
+        option("Русский").tap()
+        let schools = app.buttons["Куда пойти учиться?"].firstMatch
+        wait(for: [expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: schools)], timeout: 10)
+        back()
+        XCTAssertTrue(app.buttons["Поиск"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Поиск"].tap(opening: field))
+        field.tap()
+        field.typeText("хотеть")
+        XCTAssertTrue(hit("хотеть").waitForExistence(timeout: 10), "the Russian card of the new deck")
+        XCTAssertFalse(hit("хтети").exists, "none of the deck before")
+    }
+
     func testTheFirstResultOpensWithTheLettersOutAndWithThemHidden() {
         for out in [true, false] {
             app.buttons["Поиск"].tap()
@@ -371,6 +439,14 @@ final class ReciUITests: XCTestCase {
     private func back() { app.buttons["Назад"].firstMatch.tap() }
 
     private func mark(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
+
+    // A chip of the search that is on: its value as VoiceOver reads it, or 1 where XCUITest takes
+    // a button with the toggle trait for a switch.
+    private func isOn(_ chip: XCUIElement) -> Bool {
+        let value = chip.value as? String
+        XCTAssertTrue(["Включено", "Выключено", "1", "0"].contains(value ?? ""), "\(chip)")
+        return value == "Включено" || value == "1"
+    }
 
     // Settings rows below the fold are not hittable until scrolled to.
     // A lazy grid keeps no element for a row out of sight, so the target may lie above as well.

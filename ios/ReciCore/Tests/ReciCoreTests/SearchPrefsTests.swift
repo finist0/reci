@@ -2,8 +2,7 @@ import Foundation
 import XCTest
 @testable import ReciCore
 
-// The search opens as it was left: the letters pulled out or hidden, words or translations looked
-// for. The counterpart of SearchPrefsTest.kt and web/tests/search-prefs.test.mjs.
+// The search opens as it was left: the letters, the direction, the types of cards and the text.
 final class SearchPrefsTests: XCTestCase {
     private func stored(_ store: Store) throws -> [String: Any] {
         let data = try Data(contentsOf: store.dir.appendingPathComponent("prefs.json"))
@@ -66,6 +65,34 @@ final class SearchPrefsTests: XCTestCase {
         store.prefs.searchKeys = true
         store.switchDeck("sr-ru")
         XCTAssertTrue(store.prefs.searchKeys)
+    }
+
+    func testTheDirectionTheTypesAndTheTextAreKept() throws {
+        let store = Fixtures.tempStore()
+        XCTAssertNil(store.prefs.searchDir, "not chosen yet")
+        XCTAssertEqual(store.prefs.searchOff, "")
+        XCTAssertFalse(store.prefs.searchInText)
+        store.prefs.searchDir = "ru"
+        store.prefs.searchOff = "compare,articles"
+        store.prefs.searchInText = true
+        store.savePrefs()
+        let again = Store(dir: store.dir)
+        XCTAssertEqual(again.prefs.searchDir, "ru")
+        XCTAssertEqual(again.prefs.searchOff, "compare,articles")
+        XCTAssertTrue(again.prefs.searchInText)
+        let saved = try stored(again)
+        XCTAssertEqual(saved["searchDir"] as? String, "ru")
+        XCTAssertEqual(saved["searchOff"] as? String, "compare,articles")
+        XCTAssertEqual(saved["searchInText"] as? Bool, true)
+    }
+
+    func testAnOlderChoiceOfTranslationsReadsAsTheNativeDirection() throws {
+        let store = Fixtures.tempStore()
+        let old: [String: Any] = ["deck": "sr-ru", "uiLang": "ru", "searchByMeaning": true]
+        try JSONSerialization.data(withJSONObject: old).write(to: store.dir.appendingPathComponent("prefs.json"))
+        let p = Store(dir: store.dir).prefs
+        XCTAssertNil(p.searchDir)
+        XCTAssertEqual(SearchCore.effectiveDir(p.searchDir, p.searchByMeaning, p.deck.target, p.deck.native), "ru")
     }
 
     func testTheLettersAreOfferedOnlyForSerbian() {
