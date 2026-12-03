@@ -8,6 +8,7 @@ import org.junit.runner.RunWith
 import org.kostja.reci.data.Backup
 import org.kostja.reci.data.Order
 import org.kostja.reci.data.Prefs
+import org.kostja.reci.data.SearchCore
 import org.kostja.reci.data.Progress
 import org.kostja.reci.data.ProgressDb
 import org.kostja.reci.data.Repo
@@ -60,6 +61,8 @@ class BackupTest {
         assertEquals(setOf("L2", "T:food", "X:note"), Prefs.categories)
         assertEquals(false, Prefs.searchKeys)
         assertEquals(true, Prefs.searchByMeaning)
+        assertEquals("an older choice of translations is the Russian direction", "ru",
+            SearchCore.effectiveDir(Prefs.searchDir, Prefs.searchByMeaning, "sr", "ru"))
     }
 
     @Test

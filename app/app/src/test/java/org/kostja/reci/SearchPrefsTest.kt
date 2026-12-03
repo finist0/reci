@@ -5,6 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.json.JSONObject
 import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.SearchCore
 import org.robolectric.RobolectricTestRunner
@@ -60,6 +61,15 @@ class SearchPrefsTest {
     }
 
     @Test
+    fun anOlderChoiceOfTranslationsIsTheNativeDirectionUntilOneIsChosen() {
+        sp.edit().putBoolean("search_by_meaning", true).commit()
+        assertEquals(true, Prefs.searchByMeaning)
+        assertEquals("ru", dir())
+        Prefs.searchDir = ""
+        assertEquals("a choice made now wins", "", dir())
+    }
+
+    @Test
     fun aProgressFileCarriesThemUnderTheWebNames() {
         Prefs.searchKeys = false
         Prefs.searchDir = "ru"
@@ -81,4 +91,21 @@ class SearchPrefsTest {
         assertEquals(true, Prefs.searchInText)
     }
 
+    @Test
+    fun aFileWithoutEitherChoiceLeavesNoOlderOneOfThisPhone() {
+        sp.edit().putBoolean("search_by_meaning", true).commit()
+        Prefs.searchDir = ""
+        Prefs.importJson(JSONObject("""{"latinFirst": false}"""))
+        assertEquals(null, Prefs.searchDir)
+        assertEquals(null, Prefs.searchByMeaning)
+        assertEquals("either way, as on the web and the iPhone", "", dir())
+    }
+
+    @Test
+    fun aFileOfAnOlderVersionBringsItsChoiceOfTranslations() {
+        Prefs.searchDir = ""
+        Prefs.importJson(JSONObject("""{"searchByMeaning": true}"""))
+        assertEquals(null, Prefs.searchDir)
+        assertEquals("ru", dir())
+    }
 }

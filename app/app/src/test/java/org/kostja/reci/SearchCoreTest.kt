@@ -4,6 +4,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -14,6 +15,7 @@ import org.kostja.reci.data.WordJson
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.File
+import java.util.concurrent.CancellationException
 
 // The search core over the shared fixtures and the decks the app carries; Robolectric reads the cards.
 @RunWith(RobolectricTestRunner::class)
@@ -50,6 +52,20 @@ class SearchCoreTest {
     @Test
     fun aQueryInPlainLatinLettersIsLookedUpLoosely() {
         for (r in rows("plain")) assertEquals(r.getString(0), r.getBoolean(1), SearchCore.isPlain(r.getString(0)))
+    }
+
+    @Test
+    fun theDirectionAUserLeftAnOlderChoiceOfTranslationsToo() {
+        for (r in rows("dir")) {
+            val stored = if (r.isNull(0)) null else r.getString(0)
+            val legacy = if (r.isNull(1)) null else r.getBoolean(1)
+            assertEquals(r.toString(), r.getString(4), SearchCore.effectiveDir(stored, legacy, r.getString(2), r.getString(3)))
+        }
+    }
+
+    @Test
+    fun theTypesLeftOutUnknownNamesPassedOverAndAllOfThemNone() {
+        for (r in rows("off")) assertEquals(r.getString(0), strings(r.getJSONArray(1)), SearchCore.offTypes(r.getString(0)))
     }
 
     @Test
@@ -142,5 +158,17 @@ class SearchCoreTest {
         SearchCore.run(listOf(srRu, ruSr), sr.copy(inText = true), "кућ")
         println("next search in the text: ${(System.nanoTime() - t) / 1_000_000} ms")
         assertTrue("the text finds more", all.sumOf { it.total } > dom.sumOf { it.total })
+    }
+
+    @Test
+    fun aSearchOffTheMainThreadStopsOnceCancelled() {
+        val ix = real("sr-ru")
+        val settings = SearchCore.Settings(learn = "sr", inText = true)
+        var checks = 0
+        assertTrue(SearchCore.run(listOf(ix), settings, "дом") { checks++ }.isNotEmpty())
+        assertEquals("a check each 256 cards", ix.docs.size / 256, checks)
+        assertThrows(CancellationException::class.java) {
+            SearchCore.run(listOf(ix), settings, "дом") { throw CancellationException() }
+        }
     }
 }
