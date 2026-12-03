@@ -1,0 +1,63 @@
+{
+  "_comment": "Small decks for the search cases of tests/search.json, in the format of the app's words*.json and grammar.json, read by each platform's own parser. Read by Android SearchCoreTest, web search.test.mjs and iOS SearchCoreTests.",
+  "decks": [
+    {"id": "sr-ru", "target": "sr", "native": "ru"},
+    {"id": "ru-sr", "target": "ru", "native": "sr"},
+    {"id": "sr-en", "target": "sr", "native": "en"}
+  ],
+  "words": {
+    "sr-ru": [
+      {"key": "бити", "cyr": "бити", "pos": "verb", "meanings": ["быть"], "rank": 1, "examples": [{"sr": "Ја [сам] код ку̏ће.", "ru": "Я дома."}]},
+      {"key": "што", "cyr": "што", "pos": "pron", "meanings": ["что", "почему"], "rank": 9},
+      {"key": "кућа", "cyr": "кућа", "pos": "noun", "meanings": ["дом, здание"], "rank": 164, "examples": [{"sr": "Имамо малу [ку̏ћу].", "ru": "У нас маленький дом."}]},
+      {"key": "добар", "cyr": "добар", "pos": "adj", "meanings": ["(о человеке) добрый; хороший"], "rank": 300},
+      {"key": "вода", "cyr": "вода", "pos": "noun", "meanings": ["вода"], "rank": 466},
+      {"key": "љубав", "cyr": "љубав", "pos": "noun", "meanings": ["любовь"], "rank": 600},
+      {"key": "сто", "cyr": "сто", "pos": "num", "meanings": ["сто (число)"], "rank": 829},
+      {"key": "сок", "cyr": "сок", "pos": "noun", "meanings": ["сок"], "rank": 1819},
+      {"key": "чуо сам да", "cyr": "чуо сам да", "pos": "phrase", "meanings": ["я слышал, что"], "rank": 6000},
+      {"key": "кашика", "cyr": "кашика", "pos": "noun", "meanings": ["ложка"], "rank": 55000},
+      {"key": "кашичица", "cyr": "кашичица", "pos": "noun", "meanings": ["ложечка"], "rank": 55000},
+      {"key": "вођа", "cyr": "вођа", "pos": "noun", "meanings": ["вождь, лидер"], "rank": 1214},
+      {"key": "џеп", "cyr": "џеп", "pos": "noun", "meanings": ["карман"], "rank": 1500},
+      {"key": "дом", "cyr": "дом", "pos": "noun", "meanings": ["дом (родной), очаг"], "rank": 2500},
+      {"key": "ђак", "cyr": "ђак", "pos": "noun", "meanings": ["ученик, школьник"], "rank": 3000},
+      {"key": "тржни центар", "cyr": "тржни центар", "pos": "phrase", "meanings": ["торговый центр"], "rank": 4191},
+      {"key": "куца", "cyr": "куца", "pos": "noun", "meanings": ["собачка"], "rank": 7605},
+      {"key": "cmp:дом-кућа", "cyr": "кућа · дом", "pos": "compare", "meanings": ["кућа или дом?"], "rank": 200000, "note": "{Кућа} - здание, {дом} - родной очаг."},
+      {"key": "note:turcizmi", "cyr": "Турцизмы в одежде", "pos": "note", "meanings": [], "rank": 300000, "note": "Многие названия пришли из турецкого: папуче, {чизме}."},
+      {"key": "note:small-talk", "cyr": "«Како сте?» и small talk", "pos": "note", "meanings": [], "rank": 300001, "note": "Вопрос из вежливости."}
+    ],
+    "ru-sr": [
+      {"key": "что", "cyr": "что", "pos": "pron", "meanings": ["шта", "што"], "rank": 5},
+      {"key": "дом", "cyr": "дом", "pos": "noun", "meanings": ["кућа, дом"], "rank": 50, "examples": [{"ru": "Мой [дом] там.", "sr": "Моја кућа је тамо."}]},
+      {"key": "любовь", "cyr": "любовь", "pos": "noun", "meanings": ["љубав"], "rank": 300},
+      {"key": "сто", "cyr": "сто", "pos": "num", "meanings": ["сто"], "rank": 400},
+      {"key": "собака", "cyr": "собака", "pos": "noun", "meanings": ["пас"], "rank": 900, "examples": [{"ru": "[Собака] лает.", "sr": "Пас лаје."}]},
+      {"key": "карман", "cyr": "карман", "pos": "noun", "meanings": ["џеп"], "rank": 2000},
+      {"key": "ёлка", "cyr": "ёлка", "pos": "noun", "meanings": ["јелка"], "rank": 3000},
+      {"key": "note:padezi", "cyr": "Падежи у руском", "pos": "note", "meanings": [], "rank": 300000, "note": "Руски има шест падежа: {дом}, {дома}, {дому}."}
+    ],
+    "sr-en": [
+      {"key": "бити", "cyr": "бити", "pos": "verb", "meanings": ["to be"], "rank": 1, "examples": [{"sr": "Ја [сам] код ку̏ће.", "en": "I am at home."}]},
+      {"key": "што", "cyr": "што", "pos": "pron", "meanings": ["what", "why"], "rank": 9},
+      {"key": "кућа", "cyr": "кућа", "pos": "noun", "meanings": ["house, home"], "rank": 164},
+      {"key": "кафић", "cyr": "кафић", "pos": "noun", "meanings": ["café, coffee shop"], "rank": 2000},
+      {"key": "додати", "cyr": "додати", "pos": "verb", "meanings": ["to add"], "rank": 2200},
+      {"key": "дом", "cyr": "дом", "pos": "noun", "meanings": ["home"], "rank": 2500},
+      {"key": "придев", "cyr": "придев", "pos": "noun", "meanings": ["adjective"], "rank": 5000}
+    ]
+  },
+  "grammar": {
+    "sr-ru": [
+      {"id": "alphabet", "group": "Основы", "title": "Алфавит и произношение", "blocks": [
+        {"type": "p", "text": "Сербский пишется кириллицей ({ћирилица}) и **латиницей**."},
+        {"type": "ex", "sr": "Ово је [кућа].", "ru": "Это дом."}
+      ]},
+      {"id": "cases", "group": "Существительные", "title": "Падежи", "blocks": [
+        {"type": "table", "head": ["Падеж", "Пример"], "rows": [["именительный", "{кућа}"], ["звательный", "{друже}"]]},
+        {"type": "list", "items": ["Звательный падеж есть и в русском: «мам»."]}
+      ]}
+    ]
+  }
+}
