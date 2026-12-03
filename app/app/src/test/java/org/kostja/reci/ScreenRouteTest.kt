@@ -12,7 +12,7 @@ class ScreenRouteTest {
             Screen.Card, Screen.Categories, Screen.Search, Screen.Settings(), Screen.Settings(lockGuide = true),
             Screen.Schools, Screen.Detail("кућа"), Screen.Detail("cmp:pa-a"), Screen.Detail("кућа", report = true),
             Screen.Words("L3"), Screen.Words("M:моја: листа"), Screen.GrammarIndex, Screen.GrammarTopic("padezi"),
-            Screen.ThemeEditor,
+            Screen.Forms("кућа"), Screen.ThemeEditor,
         )
         for (s in all) assertEquals(s, Screen.fromSaved(s.route))
     }
@@ -25,6 +25,7 @@ class ScreenRouteTest {
         assertEquals(Screen.Detail("кућа"), Screen.fromRoute("grammar:w:кућа"))
         assertEquals(Screen.Detail("cmp:pa-a"), Screen.fromRoute("grammar:cmp:pa-a"))
         assertEquals(Screen.GrammarTopic("padezi"), Screen.fromRoute("grammar:padezi"))
+        assertEquals(Screen.Forms("кућа"), Screen.fromRoute("grammar:forms:кућа"))
         assertEquals(null, Screen.fromRoute(null))
         assertEquals(null, Screen.fromRoute("card"))
         assertEquals(null, Screen.fromRoute("settings:guide"))
