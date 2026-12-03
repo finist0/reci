@@ -2,6 +2,7 @@
 
 import { lists } from "./data.js";
 import { nounForms, nounTable } from "./forms.js";
+import * as G from "./grammar.js";
 import * as Decks from "./decks.js";
 import * as Schedule from "./schedule.js";
 import { prefs, setPref, setPrefs, getProgress, putProgress, clearProgress, emptyProgress, useDeck, NEW, DONT_KNOW, UNSURE, KNOWN } from "./store.js";
@@ -98,43 +99,24 @@ export function comparesFor(w) {
     return (compareIndex.get(w.cyr) ?? []).slice(0, 2);
 }
 
-// The topic shown on the grammar line itself, next to the part of speech (see Grammar.kt).
-export function inlineLinkFor(w) {
-    return w.pos === "verb" && w.key !== "бити" && topic("aspect") ? "aspect" : null;
-}
-
 // The forms of a noun of a deck that teaches Serbian (data/Forms.kt), or null where it has no
 // table.
 export const formsOf = w => (formsData && Decks.current().target === "sr" ? nounForms(w, formsData) : null);
 export const formsTable = p => nounTable(p, formsData);
 
-const nounTopic = w => {
-    const g = w.gram;
-    return g.startsWith("м") ? "noun-m" : g.startsWith("ср") ? "noun-n"
-        : g.startsWith("ж") && w.cyr.endsWith("а") ? "noun-f-a" : g.startsWith("ж") ? "noun-f-cons" : "cases";
-};
+// The topics of a word card by the rules of the language learned (grammar.js, Grammar.kt), only
+// those the deck's reference has.
+const linksOf = w => G.links(Decks.current().target, w, !!formsOf(w), id => !!topic(id));
+
+// The topic shown on the grammar line itself, next to the part of speech.
+export const inlineLinkFor = w => linksOf(w).inline;
 
 // The topics under the table of forms of a noun: its declension, the cases and the prepositions.
-export const formsLinksFor = w => [...new Set([nounTopic(w), "cases", "prepositions"])].filter(id => topic(id));
+export const formsLinksFor = w => linksOf(w).formsLinks;
 
 // Topics worth opening from a word card, most specific first. A noun with a table of forms links
 // them from there.
-export function linksFor(w) {
-    let ids = [];
-    switch (w.pos) {
-        case "noun": {
-            ids = formsOf(w) ? [] : [nounTopic(w), "prepositions"];
-            break;
-        }
-        case "verb": ids = w.key === "бити" ? ["biti", "perfect"] : []; break;
-        case "prep": ids = ["prepositions", "cases"]; break;
-        case "pron": ids = ["pronouns", "clitics"]; break;
-        case "adj": ids = ["adjectives", "comparison"]; break;
-        case "num": ids = ["numbers"]; break;
-        case "part": case "conj": ids = ["clitics", "questions"]; break;
-    }
-    return ids.filter(id => topic(id));
-}
+export const linksFor = w => linksOf(w).links;
 
 export const progress = w => getProgress(w.key) ?? emptyProgress;
 

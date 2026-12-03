@@ -1,6 +1,7 @@
-// The reference of a deck: how its text is shown, the same on every platform (data/Grammar.kt,
-// ReciCore Grammar.swift). Pure functions of the deck's languages and the settings, checked
-// against tests/grammar-text.json.
+// The reference of a deck: how its text is shown and which topics a word card links to, the
+// same on every platform (data/Grammar.kt, ReciCore Grammar.swift). Pure functions of the
+// deck's languages and the settings, checked against tests/grammar-text.json and
+// tests/grammar-links.json.
 
 import { toLatin, showAccents, strip } from "./data.js";
 
@@ -58,3 +59,67 @@ export const exLines = (block, target, native, latin, accentMode, keep) => [
 // What an example reads out: the line of the language learned as written, never in Latin
 // letters, since the voice is that of the language learned.
 export const say = (block, target) => strip((block[target] ?? "").replace(/[[\]]/g, ""));
+
+// The gender of a noun from its grammar label, in the labels of any deck: m, f, n, pl for a
+// plural-only noun of whatever gender, or "" when the label names none.
+export function gender(gram) {
+    const g = (gram ?? "").trim();
+    if (g.endsWith("мн.") || g.endsWith("pl.")) return "pl";
+    // The letters up to the first other sign: "свр." is an aspect, not "с." for neuter.
+    const first = g.match(/^\p{L}*/u)[0];
+    return first === "м" || first === "m" ? "m" : first === "ж" || first === "f" ? "f"
+        : first === "ср" || first === "с" || first === "n" ? "n" : "";
+}
+
+function nounTopic(target, w) {
+    const g = gender(w.gram);
+    if (target === "ru") return g === "m" || g === "n" ? "noun-m-n" : g === "f" ? "noun-f" : "cases";
+    return g === "m" ? "noun-m" : g === "n" ? "noun-n" : g === "f" && (w.cyr ?? "").endsWith("а") ? "noun-f-a"
+        : g === "f" ? "noun-f-cons" : "cases";
+}
+
+const MOTION = new Set(["идти", "ходить", "ехать", "ездить", "нести", "носить", "вести", "водить", "везти", "возить",
+    "бежать", "бегать", "лететь", "летать", "плыть", "плавать"]);
+
+function serbian(w, table) {
+    switch (w.pos) {
+        case "noun": return table ? [] : [nounTopic("sr", w), "prepositions"];
+        case "verb": return w.key === "бити" ? ["biti", "perfect"] : [];
+        case "prep": return ["prepositions", "cases"];
+        case "pron": return ["pronouns", "clitics"];
+        case "adj": return ["adjectives", "comparison"];
+        case "num": return ["numbers"];
+        case "part": case "conj": return ["clitics", "questions"];
+        default: return [];
+    }
+}
+
+function russian(w, table) {
+    switch (w.pos) {
+        case "noun": return table ? [] : [nounTopic("ru", w), "gen-plural"];
+        case "verb": {
+            if (w.key === "быть") return ["byt", "past"];
+            const cyr = w.cyr ?? "";
+            return [...(MOTION.has(w.key) ? ["motion"] : []), ...(cyr.endsWith("ся") || cyr.endsWith("сь") ? ["reflexive"] : [])];
+        }
+        case "prep": return ["prepositions", "cases"];
+        case "pron": return ["pronouns", "possessive"];
+        case "adj": return ["adjectives", "comparison"];
+        case "num": return ["numbers"];
+        case "part": case "conj": return w.key === "не" || w.key === "ни" ? ["negation"] : w.key === "ли" ? ["questions"] : [];
+        default: return [];
+    }
+}
+
+// The topics a word card links to, by the language learned: inline on the grammar line itself
+// (the aspect of a verb), links under it, most specific first, and formsLinks under the table
+// of forms of a noun. A noun with a table links its topics from there. Only the topics the
+// deck's reference has (has); a language with no rules links nothing.
+export function links(target, w, table, has) {
+    if (target !== "sr" && target !== "ru") return { inline: null, links: [], formsLinks: [] };
+    const be = target === "sr" ? "бити" : "быть";
+    const inline = w.pos === "verb" && w.key !== be && has("aspect") ? "aspect" : null;
+    const ids = target === "sr" ? serbian(w, table) : russian(w, table);
+    const forms = [...new Set([nounTopic(target, w), "cases", "prepositions"])];
+    return { inline, links: ids.filter(has), formsLinks: forms.filter(has) };
+}
