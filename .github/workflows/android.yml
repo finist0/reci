@@ -64,14 +64,14 @@ jobs:
           # HasSharedSlotsHostMemoryAllocator on. Without it each such read, as for a task
           # snapshot, aborts SurfaceFlinger or the system server ("Assertion failed:
           # !rcEnc->featureInfo()->hasReadColorBufferDma"), and the system server restarts, an
-          # APK install under way too. GLDirectMem alone did not help on the runner, so both are
-          # forced on, and -verbose logs which features the emulator really enabled.
+          # APK install under way too. The emulator reads the API level "37.0" as 3 and so
+          # turns these features off by itself: both are forced on.
           - android: 17
             api: "37.0"
             device: pixel_6
             target: google_apis_playstore
             emulator-build: "16428233"
-            emulator-features: -feature GLDirectMem,HasSharedSlotsHostMemoryAllocator -verbose
+            emulator-features: -feature GLDirectMem,HasSharedSlotsHostMemoryAllocator
           # The tablet layout.
           - android: 15 tablet
             api: 35
