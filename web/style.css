@@ -388,6 +388,29 @@ input { font: inherit; color: var(--text); }
 .case-pop .case-link { margin-top: 8px; }
 .forms-screen .count { display: grid; gap: 4px; margin-bottom: 12px; }
 .forms-screen .count b { display: inline-block; min-width: 3em; color: var(--secondary); }
+.forms-screen .aspects { display: grid; gap: 4px; margin-bottom: 4px; }
+.forms-screen .label { margin-top: 18px; }
+.forms-screen .links { margin-top: 10px; }
+.forms-screen .aspect-name { color: var(--secondary); font-size: 13px; }
+.forms-screen .form-ctx { color: var(--secondary); }
+.adj-table thead th { width: 33.3%; }
+/* The rules of the noun table reach the adjective's through .forms-table: its names of cases keep
+   their padding and its nouns in brackets their line. */
+.adj-table .case-row th { background: transparent; padding: 6px 8px 0; font-weight: 600; font-size: 13px; }
+.adj-table .form-ctx { display: inline; font-size: inherit; line-height: inherit; }
+.adj-table .case-row + tr td { border-top: 0; }
+.adj-table td { background: color-mix(in srgb, var(--hl) 55%, transparent); }
+.forms-screen .agreement { display: grid; gap: 4px; }
+.forms-screen .agree b, .verb-table b { font-weight: 600; }
+.forms-screen .forms-line { margin-bottom: 4px; }
+.verb-table td { width: 50%; }
+.verb-table .pron { color: var(--secondary); font: 13px var(--sans); }
+.forms-note { margin-top: 6px; color: var(--secondary); font-size: 15px; }
+.forms-more { margin-top: 16px; }
+.forms-more summary { cursor: pointer; color: var(--accent); font-weight: 600; min-height: 44px; display: flex; align-items: center; }
+.forms-more summary::marker { content: ""; }
+.forms-more summary::after { content: " ›"; margin-left: 4px; }
+.forms-more[open] summary::after { content: " ⌄"; }
 
 .meanings-box { position: relative; margin-top: 18px; }
 .meanings { display: flex; flex-direction: column; gap: 8px; }

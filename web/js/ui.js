@@ -118,7 +118,9 @@ function saveScroll(entry) {
 // The help is not counted in the statistics.
 const UNCOUNTED = new Set(["howto"]);
 
-// The tour of a screen, if it has one (tours.js).
+// The tour of a screen, if it has one (tours.js). The tour of the forms tells a tap on a case,
+// which only the table of a noun has: on an adjective or a verb it would wait for a target that
+// never comes, and the tour would end as missed before the first table of a noun.
 function tourOf(name, arg) {
     switch (name) {
         case "categories": return Tours.CATEGORIES;
@@ -126,7 +128,7 @@ function tourOf(name, arg) {
         case "search": return Tours.SEARCH;
         case "grammar": return Tours.REFERENCE;
         case "topic": return Tours.TOPIC;
-        case "forms": return Tours.FORMS;
+        case "forms": return R.word(arg) && R.formsOf(R.word(arg)) ? Tours.FORMS : null;
         case "settings": return Tours.SETTINGS;
         default: return null;
     }
@@ -249,11 +251,14 @@ function legendDialog(e) {
     </div></div>`;
 }
 
+// The name of the way from a card to its table of forms, by the part of speech.
+const FORMS_LINK = { noun: "склонение", adj: "формы", verb: "спряжение" };
+
 // The part of speech and its marks; with links, also the topic that belongs on this line and the
-// way to the forms of a noun.
+// way to the forms of a word with a table.
 function gramLine(w, links = false) {
     const link = links ? R.inlineLinkFor(w) : null;
-    const forms = links && R.formsOf(w) ? `<button class="link forms-link" ${act("ref", "forms:" + w.key)} data-tour="card.forms">${esc(t("склонение"))} ›</button>` : "";
+    const forms = links && R.hasTable(w) ? `<button class="link forms-link" ${act("ref", "forms:" + w.key)} data-tour="card.forms">${esc(t(FORMS_LINK[w.pos]))} ›</button>` : "";
     return `<span>${esc(D.pos(w.pos))}</span>${gramMark(w)}${link ? topicLink(link, "card.topic") : ""}${forms}`;
 }
 
@@ -1429,6 +1434,10 @@ function caseHead(r, open, first) {
 
 function formsScreen(e) {
     const w = R.word(e.arg);
+    const a = w && R.adjFormsOf(w);
+    if (a) return adjScreen(w, a);
+    const v = w && R.verbFormsOf(w);
+    if (v) return verbScreen(w, v);
     const p = w && R.formsOf(w);
     if (!p) return `<div class="screen-col">${header("")}</div>`;
     const rows = R.formsTable(p);
@@ -1488,6 +1497,101 @@ function caseOpen(c, focus, at = c) {
         if (focus) root.querySelector(`.case-name[data-arg="${at}"]`)?.focus({ preventScroll: true });
         root.querySelector(".case-pop")?.scrollIntoView({ block: "nearest" });
     });
+}
+
+// A topic of the reference under a part of the table, where the deck's reference has it.
+const tableLink = id => (id && R.topic(id) ? `<div class="links">${topicLink(id)}</div>` : "");
+
+// --- Forms of an adjective and a verb (ui/FormsScreen.kt) ---
+
+const GENDER_NAMES = { m: "м. р.", n: "ср. р.", f: "ж. р." };
+const variants = forms => forms.join(" / ");
+
+// One number of an adjective: the names of the cases of a row on a line of their own, so the forms
+// below them have the width of the table; a cell spans the genders that share it.
+function adjNumber(title, rows, nouns) {
+    const body = rows.map(r => {
+        const cells = r.cells.map(c => {
+            const label = c.genders.map(g => t(GENDER_NAMES[g])).join(", ");
+            const own = esc(primary(variants(c.forms)));
+            const inner = c.living
+                ? `${own} <span class="form-ctx">(${esc(primary(nouns[0]))})</span><br>${esc(primary(variants(c.living)))} <span class="form-ctx">(${esc(primary(nouns[1]))})</span>`
+                : own;
+            return `<td class="sr-text" colspan="${c.genders.length}" aria-label="${esc(label)}: ${inner.replace(/<br>/g, ", ").replace(/<[^>]*>/g, "")}">${inner}</td>`;
+        }).join("");
+        return `<tr class="case-row"><th colspan="3">${esc(r.cases.map(c => t(CASE_NAMES[c])).join(" · "))}</th></tr>
+            <tr data-cases="${r.cases.join(" ")}">${cells}</tr>`;
+    }).join("");
+    return `${sectionLabel(title)}<div class="g-table forms-table adj-table"><table>
+        <thead><tr>${["m", "n", "f"].map(g => `<th>${esc(t(GENDER_NAMES[g]))}</th>`).join("")}</tr></thead>
+        <tbody>${body}</tbody></table></div>`;
+}
+
+// The forms of an adjective: its two aspects, the cases of each number with the forms that repeat
+// shown once, the agreement with a noun of each gender, the comparison and the adverb, each part
+// with the topic of the reference that explains it.
+function adjScreen(w, a) {
+    const tb = R.adjTableOf(a);
+    const nouns = [tb.agree.sg[0][1], tb.living];
+    const aspect = (form, example, name) => `<div class="aspect-line"><b class="sr-text">${esc(primary(form))}</b>
+        <span class="form-ctx sr-text">${esc(primary(example))}</span> <span class="aspect-name">${esc(t(name))}</span></div>`;
+    const agree = pairs => `<div class="agree sr-text">${pairs.map(([adj, noun]) => `<span><b>${esc(primary(adj))}</b> ${esc(primary(noun))}</span>`).join(" · ")}</div>`;
+    const sup = a.adverbComp && a.adverbComp.map(f => "нај" + f);
+    return `<div class="screen-col forms-screen">${header(primary(w.cyr))}
+        <div class="scroll" data-scroll="forms">
+            <div class="gram">${gramLine(w)}</div>
+            <div class="aspects">
+                ${a.short ? aspect(a.short, `${nouns[0]} је ${a.short}`, "краткая форма") : ""}
+                ${a.long ? aspect(a.long, `${a.long} ${nouns[0]}`, "полная форма") : ""}
+            </div>
+            ${adjNumber(t("Единственное число"), tb.sg, nouns)}
+            ${adjNumber(t("Множественное число"), tb.pl, nouns)}
+            ${sectionLabel(t("Согласование"))}
+            <div class="agreement">${agree(tb.agree.sg)}${agree(tb.agree.pl)}</div>
+            ${tableLink("adjectives")}
+            ${a.comp ? `${sectionLabel(t("Степени сравнения"))}<div class="forms-line sr-text" data-part="comp">${esc(primary(variants(a.comp)))} — ${esc(primary(variants(a.sup)))}</div>` : ""}
+            ${a.adverb ? `${sectionLabel(t("Наречие"))}<div class="forms-line sr-text" data-part="adverb">${esc(primary(variants(a.adverb)))}${a.adverbComp ? ` — ${esc(primary(variants(a.adverbComp)))} — ${esc(primary(variants(sup)))}` : ""}</div>` : ""}
+            ${a.comp || a.adverb ? tableLink("comparison") : ""}
+        </div>
+    </div>`;
+}
+
+const VERB_SECTIONS = {
+    present: "Настоящее время", presPf: "Настоящее время сов. вида", neg: "Отрицание", perfect: "Прошедшее время",
+    future: "Будущее время", conditional: "Условное наклонение", imperative: "Повелительное наклонение",
+    adverb: "Деепричастие", aorist: "Аорист (книжная форма)",
+};
+
+// A person: its pronoun, then its forms.
+const person = r => (r ? `<td class="sr-text">${r.label ? `<span class="pron">${esc(primary(r.label))}</span> ` : ""}<b>${esc(primary(r.text))}</b></td>` : "<td></td>");
+
+// The rows of a section: a grid pairs a person of the singular with the same of the plural (ја
+// радим | ми радимо), a list has a row a person; a row the verb has no person in is left out.
+function verbRows(s) {
+    const pairs = s.grid ? [0, 1, 2].map(i => [s.rows[i], s.rows[i + 3]]) : s.rows.map(r => [r]);
+    const body = pairs.filter(p => p.some(Boolean)).map(p => `<tr>${p.map(person).join("")}</tr>`).join("");
+    return `<div class="g-table forms-table verb-table"><table><tbody>${body}</tbody></table></div>
+        ${s.note ? `<div class="forms-note sr-text">${esc(primary(s.note))}</div>` : ""}`;
+}
+
+// The forms of a verb: its sections, each with the topic of the reference that explains it after
+// the last section of that topic; the aorist, a bookish form, folded.
+function verbScreen(w, v) {
+    const sections = R.verbTableOf(v, w);
+    const out = sections.map((s, i) => {
+        const link = s.topic !== sections[i + 1]?.topic ? tableLink(s.topic) : "";
+        if (s.id === "aorist") {
+            return `<details class="forms-more" data-section="aorist"><summary>${esc(t(VERB_SECTIONS[s.id]))}</summary>${verbRows(s)}</details>${link}`;
+        }
+        return `<section data-section="${s.id}">${sectionLabel(t(VERB_SECTIONS[s.id]))}${verbRows(s)}</section>${link}`;
+    }).join("");
+    const special = v.irregular ? `<span class="special">${esc(t("неправильный глагол"))}</span>` : "";
+    return `<div class="screen-col forms-screen">${header(primary(w.cyr))}
+        <div class="scroll" data-scroll="forms">
+            <div class="gram">${gramLine(w)}${special}</div>
+            ${out}
+        </div>
+    </div>`;
 }
 
 function topicScreen(e) {
