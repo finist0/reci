@@ -247,6 +247,9 @@ input { font: inherit; color: var(--text); }
 
 .tip span { flex: 1; }
 .tip.warn { padding-right: 14px; color: var(--red); }
+
+/* A hint at a first meeting (tutorial): over the bottom of the card, or under the chips of the search. */
+.card-wrap .tut-hint { position: absolute; left: 12px; right: 12px; bottom: 14px; margin: 0; box-shadow: 0 2px 8px rgba(0, 0, 0, .15); }
 .tip button { width: 40px; height: 40px; border-radius: 50%; color: var(--secondary); text-align: center; font-size: 15px; flex: none; }
 
 .toast {

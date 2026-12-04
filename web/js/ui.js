@@ -363,6 +363,12 @@ function cardShow(w) {
         });
     }
     if (show.latin !== prefs.latinFirst) Object.assign(show, { latin: prefs.latinFirst, stage: stageLabel(w) });
+    // A hint at a first meeting, asked once per showing, as soon as the texts are in.
+    if (!show.asked && tutorialReady) {
+        show.asked = true;
+        const id = tutorialMeets(w);
+        if (id && askHint(id, favHint || learnedToast !== "")) show.tut = id;
+    }
     return show;
 }
 
@@ -428,7 +434,7 @@ function cardScreen() {
                 ${s.stage ? `<div class="stage">${esc(s.stage)}</div>` : ""}
                 ${wordBody(w, { slide: prefs.cardMode === 2 && !R.isArticle(w), covered: s.covered, hideWord: s.recall && !s.revealed })}`,
                 `<button class="star ${fav ? "on" : ""}" ${act("fav", w.key)} data-long="favorites" aria-label="${t("Избранное")}">${icon(fav ? "star" : "star_border")}</button>`)}
-            ${learnedToast ? toast(learnedToast) : favHint ? favHintToast() : sentToast ? toast(sentToast) : ""}
+            ${learnedToast ? toast(learnedToast) : favHint ? favHintToast() : sentToast ? toast(sentToast) : s.tut ? tutorialHint(s.tut) : ""}
         </div>
         ${unsaved() ? unsavedNotice() : statsNotice()}
         ${prefs.useMarks && s.hint ? longPressHint() : ""}
@@ -700,6 +706,7 @@ const bottomNav = () => `
 
 // The texts of the tutorial (tutorial.js), from assets/tutorial.json; none until it is in.
 let tutorial = { limits: { hintGap: 10, seenWords: 20, inviteLater: 3 }, hints: [], tour: [], help: [] };
+let tutorialReady = false;
 
 // Where the app is: this deck and these settings. A page cannot tell whether a screen reader runs,
 // so lines about a hold give the gesture, and the keys in a line of their own.
@@ -711,6 +718,45 @@ function tutorialContext() {
     if (prefs.reviewKnown) has.push("review");
     return { platform: "web", target: Decks.current().target, has };
 }
+
+// The news of an update or a crash report came up at this start: no hint and no invitation
+// until the next one.
+let tutorialHeld = false;
+
+// The hint the card on screen meets first, if any: an article, a check of a learned word, a link
+// to another card.
+function tutorialMeets(w) {
+    if (R.isArticle(w)) return "article";
+    if (prefs.useMarks && R.isDue(R.shownProgress(w))) return "check";
+    if (R.linksOut(w)) return "links";
+    return null;
+}
+
+// Whether the hint comes up at this meeting, asked once per meeting. `busy`: another hint or
+// window is on screen.
+function askHint(id, busy) {
+    // Of a hint on what this deck or these settings lack, Tut.hint would spend the day's hint on
+    // nothing.
+    if (!tutorialReady || hintText(id) === null) return false;
+    tutorialHeld ||= news.length > 0 || crashOffer !== null;
+    const s = Tut.load();
+    const [shown, after] = Tut.hint(s, id, { day: Tut.today(), card: prefs.cardCount, news: tutorialHeld, busy }, tutorial);
+    Tut.save(after);
+    if (shown) announce(hintText(id));
+    return shown;
+}
+
+// The text of the hint `id` here, or null where it does not apply (Tut.visible).
+const hintText = id => {
+    const item = tutorial.hints.find(h => h.id === id);
+    const text = item ? Tut.visible(item, tutorialContext()) : null;
+    return text === null ? null : t(text);
+};
+
+// A hint at a first meeting: a strip with a close button over the bottom of the card, or under the
+// chips of the search. None where it no longer applies, as after the answer buttons were turned off.
+const tutorialHint = id => (hintText(id) === null ? "" : `<div class="tip tut-hint" data-hint="${id}"><span>${esc(hintText(id))}</span>
+    <button ${act("hintoff", id)} aria-label="${t("Закрыть")}">✕</button></div>`);
 
 // --- Settings → How to use ---
 
@@ -931,6 +977,8 @@ function searchScreen(e) {
     // The letters a keyboard lacks are of no use for a query in the native language.
     const rows = dir === d.native ? [] : Decks.searchLetters();
     makeIndex(e);
+    // The hint on the chips, asked once each time the search opens.
+    e.tut ??= askHint("search", false);
     if (e.sections === undefined) runSearch(e);
     // The count is told after a redraw by a chip too, once the screen is up.
     setTimeout(() => top() === e && tellResults(e), 0);
@@ -955,6 +1003,7 @@ function searchScreen(e) {
         ${rows.length ? `<div class="keys-wrap ${prefs.searchKeys ? "open" : ""}" data-keys-wrap><div class="keys" data-keys>${rows.map(([alphabet, letters]) =>
             `<div class="letters"><span class="alphabet">${alphabet}</span>${
             letters.map(l => `<button class="letter" ${act("letter", l)}>${l}</button>`).join("")}</div>`).join("")}</div></div>` : ""}
+        ${e.tut ? tutorialHint("search") : ""}
         <div class="sr-only" aria-live="polite" data-live></div>
         <div class="scroll list" data-scroll="search" data-results>${searchResults(e)}</div>
     </div>`;
@@ -1702,6 +1751,12 @@ const actions = {
         announce(t("Подсказки снова будут показываться."));
         schedule();
     },
+    hintoff: id => {
+        Tut.save(Tut.closed(Tut.load(), id));
+        if (show?.tut === id) show.tut = null;
+        if (top().tut === true && id === "search") top().tut = false;
+        schedule();
+    },
     // The article on the marks, or a short key in the decks without the reference.
     legend: () => {
         if (R.topic("stress")) return go("topic", "stress");
@@ -2070,21 +2125,23 @@ export async function start() {
     crashOffer = T.pendingCrash();
     // Showing the first card already counts as progress.
     const fresh = !hasProgress();
-    Tut.start(Tut.today());
-    fetch(R.ASSETS + "tutorial.json").then(r => r.json()).then(c => {
-        tutorial = c;
-        Tut.save(Tut.settle(Tut.load(), seenWords(), c));
-        schedule();
-    }).catch(() => {});
     // Messages need no app version, so they do not wait for it.
     T.flush();
-    fetch("../app/app/build.gradle.kts").then(r => r.text()).then(t => {
+    const told = fetch("../app/app/build.gradle.kts").then(r => r.text()).then(t => {
         appVersion = t.match(/versionName\s*=\s*"([^"]+)"/)?.[1] ?? "";
         sendStats();
         return appVersion && fetch(R.ASSETS + "whatsnew.json").then(r => r.json()).then(all => {
             news = W.check(all, appVersion, fresh);
             if (news.length) schedule();
         });
+    }).catch(() => {});
+    Tut.start(Tut.today());
+    // After the news, so that a hint never comes with them.
+    Promise.allSettled([told]).then(() => fetch(R.ASSETS + "tutorial.json")).then(r => r.json()).then(c => {
+        tutorial = c;
+        tutorialReady = true;
+        Tut.save(Tut.settle(Tut.load(), seenWords(), c));
+        schedule();
     }).catch(() => {});
     render();
 }

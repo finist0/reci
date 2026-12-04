@@ -71,6 +71,13 @@ export async function switchDeck(id) {
 export const word = key => byKey.get(key);
 export const topic = id => topics.find(t => t.id === id);
 
+// Whether a card links to another card: a synonym, an antonym or a related word with a card of its
+// own, which the card shows in the link colour.
+export const linksOut = w => [...w.syn, ...w.ant, ...w.related.map(r => r.word)].some(s => {
+    const c = wordByCyr(s);
+    return c && c.key !== w.key;
+});
+
 let byCyr = null;
 
 // The card for a word mentioned elsewhere (a synonym, an antonym), if the dictionary has one.
