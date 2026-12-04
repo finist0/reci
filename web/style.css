@@ -465,6 +465,14 @@ input { font: inherit; color: var(--text); }
 .line { height: 1px; background: var(--divider); margin-left: 18px; }
 .hint { font-size: 12px; color: var(--secondary); padding: 0 26px 8px; }
 .note { font-size: 13px; line-height: 18px; color: var(--secondary); padding: 0 18px 12px; }
+
+/* Settings → How to use. */
+.help-row, .help-top { margin-top: 14px; }
+.help-action { display: block; width: 100%; padding: 14px 18px; text-align: left; color: var(--accent); font-size: 16px; font-weight: 500; }
+.help-note { padding: 8px 26px 0; }
+.help-line { display: flex; align-items: center; gap: 8px; padding: 11px 10px 11px 18px; font-size: 15px; line-height: 21px; }
+.help-line > span { flex: 1; }
+.help-show { flex: none; padding: 8px; color: var(--accent); font-size: 14px; font-weight: 600; }
 .panel > .note:first-child { padding-top: 12px; }
 
 .flow { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 14px; }

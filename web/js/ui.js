@@ -105,8 +105,11 @@ function saveScroll(entry) {
     for (const el of document.querySelectorAll("[data-scroll]")) entry.scroll[el.dataset.scroll] = el.scrollTop;
 }
 
+// The help is not counted in the statistics.
+const UNCOUNTED = new Set(["howto"]);
+
 function go(name, arg) {
-    T.count("opened", name);
+    if (!UNCOUNTED.has(name)) T.count("opened", name);
     saveScroll(top());
     stack.push({ name, arg });
     history.pushState({ depth: stack.length }, "");
@@ -698,6 +701,37 @@ const bottomNav = () => `
 // The texts of the tutorial (tutorial.js), from assets/tutorial.json; none until it is in.
 let tutorial = { limits: { hintGap: 10, seenWords: 20, inviteLater: 3 }, hints: [], tour: [], help: [] };
 
+// Where the app is: this deck and these settings. A page cannot tell whether a screen reader runs,
+// so lines about a hold give the gesture, and the keys in a line of their own.
+function tutorialContext() {
+    const has = [];
+    if (R.topics.length > 0) has.push("reference");
+    if (Decks.current().target === "sr") has.push("forms");
+    if (prefs.useMarks) has.push("marks");
+    if (prefs.reviewKnown) has.push("review");
+    return { platform: "web", target: Decks.current().target, has };
+}
+
+// --- Settings → How to use ---
+
+function helpScreen(e) {
+    const ctx = tutorialContext();
+    // A screen reader reads "Show" with its line: a row of bare "Show" buttons says nothing.
+    let n = 0;
+    const sections = tutorial.help.map(s => {
+        const lines = s.items.map(i => [i, Tut.visible(i, ctx)]).filter(([, text]) => text);
+        if (!lines.length) return "";
+        return groupTitle(t(s.title)) + panel(lines.map(([i, text]) => `<div class="help-line"><span id="help-${++n}">${esc(t(text))}</span>${
+            i.show ? `<button class="help-show" ${act("helpshow", i.show)} data-show="${esc(i.show)}" aria-describedby="help-${n}">${t("Показать")}</button>` : ""}</div>`).join(line));
+    }).join("");
+    return `<div class="screen-col">${header(t("Как пользоваться"))}
+        <div class="scroll" data-scroll="howto">
+            <div class="help-top">${panel(`<button class="help-action" ${act("showhints")}>${t("Снова показывать подсказки")}</button>`)}</div>
+            ${e.reset ? `<div class="note help-note">${t("Подсказки снова будут показываться.")}</div>` : ""}
+            ${sections}
+        </div></div>`;
+}
+
 // --- Categories (ui/Screens.kt CategoriesScreen) ---
 
 function categoriesScreen(e) {
@@ -1168,6 +1202,7 @@ function settingsScreen(e) {
                 <div class="pc-counts"><span><span class="dot" style="background:var(--red)"></span>${counts[DONT_KNOW] + counts[UNSURE]} ${t("не знаю")}</span>
                     <span><span class="dot" style="background:var(--accent)"></span>${R.todayCount()} ${t("сегодня")}</span></div>
             </div>
+            <div class="help-row">${panel(navRow(t("Как пользоваться"), t("Все неочевидные приёмы"), "howto"))}</div>
             ${install}
             ${languages}
             ${groupTitle(t("Учёба"))}
@@ -1311,7 +1346,7 @@ const screens = {
     pair: pairScreen,
     schools: schoolsScreen,
     card: cardScreen, categories: categoriesScreen, search: searchScreen, detail: detailScreen, list: listScreen,
-    grammar: grammarScreen, topic: topicScreen, forms: formsScreen, settings: settingsScreen, theme: themeScreen,
+    grammar: grammarScreen, topic: topicScreen, forms: formsScreen, settings: settingsScreen, theme: themeScreen, howto: helpScreen,
 };
 
 // --- Rendering ---
@@ -1650,6 +1685,21 @@ const actions = {
     },
     closenotice: () => {
         T.closeNotice();
+        schedule();
+    },
+    howto: () => go("howto"),
+    // "Show" in the help: the screen the line speaks of.
+    helpshow: target => {
+        const screen = { "screen:categories": "categories", "screen:search": "search", "screen:reference": "grammar" }[target];
+        if (screen) go(screen);
+    },
+    // The hints of the tutorial and the two older ones, on the hold of «Знаю» and on where the
+    // starred cards are, come again from the start.
+    showhints: () => {
+        setPrefs({ hintDone: false, newKnownCount: 0, favHints: 0, favHintAt: 0 });
+        Tut.save(Tut.resetHints(Tut.load()));
+        top().reset = true;
+        announce(t("Подсказки снова будут показываться."));
         schedule();
     },
     // The article on the marks, or a short key in the decks without the reference.
