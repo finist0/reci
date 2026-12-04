@@ -528,6 +528,13 @@ class CardScreenTest {
 
     private fun clip() = clipboard.primaryClip?.getItemAt(0)?.text?.toString()
 
+    // The app writes the clipboard from a coroutine, so Copy can hide the toolbar before the text
+    // is there.
+    private fun copied(): String {
+        compose.waitUntil(5_000) { !clip().isNullOrEmpty() }
+        return clip()!!
+    }
+
     // Ctrl+C copies the selection, if there is one; the clipboard tells what it was.
     @OptIn(ExperimentalTestApi::class)
     private fun copyWithKeys(node: SemanticsNodeInteraction): String? {
@@ -631,7 +638,7 @@ class CardScreenTest {
         toolbar.await(true, "no Copy after Select all", toolbar.copy)
         toolbar.tap(toolbar.copy)
         toolbar.await(false, "the toolbar stayed after Copy", toolbar.copy)
-        val copied = clip().orEmpty()
+        val copied = copied()
         for (r in note.related) assertTrue("«${r.word}» not copied: $copied", Accents.copied(Prefs.linked(r.word, r.acc)) in copied)
         assertFalse("the speaker copied: $copied", t("Произнести") in copied)
     }
@@ -677,7 +684,7 @@ class CardScreenTest {
                 rowToolbar.await(true, "no Copy after Select all on $deck $kind ${w.key}", rowToolbar.copy)
                 rowToolbar.tap(rowToolbar.copy)
                 rowToolbar.await(false, "the toolbar stayed on $deck $kind ${w.key}", rowToolbar.copy)
-                val copied = clip().orEmpty()
+                val copied = copied()
                 assertTrue("nothing copied on $deck $kind ${w.key}", Accents.copied(find(w)!!) in copied)
                 assertFalse("the speaker copied on $deck $kind ${w.key}: $copied", t("Произнести") in copied)
             }
@@ -698,7 +705,7 @@ class CardScreenTest {
         selectWithToolbar(compose.onAllNodesWithText(shown, substring = true)[0])
         toolbar.tap(toolbar.copy)
         toolbar.await(false, "the toolbar stayed after Copy")
-        assertEquals(Accents.copied(shown), clip()?.trim())
+        assertEquals(Accents.copied(shown), copied().trim())
     }
 
     @Test
