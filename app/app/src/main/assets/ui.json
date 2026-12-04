@@ -2498,5 +2498,17 @@
  "Так открывается статья справочника.": {
   "en": "That is how a reference article opens.",
   "sr": "Тако се отвара чланак приручника."
+ },
+ "Поиск ищет в обе стороны: под полем выбираются направление и типы карточек, а «Перевод» ищет и в переводах, примерах и тексте статей. Найденное разбито по разделам.": {
+  "en": "Search works both ways: under the field you pick the direction and the kinds of cards, and “Translation” searches translations, examples and article text too. The results come in sections.",
+  "sr": "Претрага ради у оба смера: испод поља бираш смер и врсте картица, а „Превод” тражи и у преводима, примерима и тексту чланака. Резултати су подељени по одељцима."
+ },
+ "Появилась справка «Как пользоваться» — первая строка в настройках — и тур по скрытым приёмам. Короткие подсказки показываются, когда вы впервые встречаете приём, не чаще одной в день.": {
+  "en": "There is now a “How to use” guide, the first row of the settings, and a tour of the hidden tricks. Short hints show up when you first meet a trick, at most one a day.",
+  "sr": "Сада постоји упутство „Како се користи”, први ред у подешавањима, и обилазак скривених трикова. Кратки савети се појављују кад први пут наиђеш на трик, највише један дневно."
+ },
+ "Ещё несколько карточек-двойников объединены, и прогресс по ним сохранён.": {
+  "en": "A few more duplicate cards are merged, and their progress is kept.",
+  "sr": "Још неколико картица-двојница је спојено, а напредак је сачуван."
  }
 }
