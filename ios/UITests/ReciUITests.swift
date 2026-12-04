@@ -782,6 +782,16 @@ final class ReciUITests: XCTestCase {
         XCTAssertEqual(headword, first)
     }
 
+    // VoiceOver gets the holds as named actions; the gestures themselves must keep working.
+    func testAHoldOnATopicStillOpensItsList() {
+        openSettings()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Что учим'")).firstMatch.tap()
+        let topic = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'T:'")).firstMatch
+        XCTAssertTrue(topic.waitForExistence(timeout: 5))
+        reach(topic).press(forDuration: 1.0)
+        XCTAssertTrue(app.textFields["найти в списке"].waitForExistence(timeout: 5))
+    }
+
     func testTranslationOnlyModeHidesTheWord() {
         openSettings()
         reach(app.buttons["Перевод"].firstMatch).tap()
