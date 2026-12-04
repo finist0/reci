@@ -12,6 +12,13 @@ extension XCUIApplication {
         return el
     }
 
+    // The simulator now and then loses a tap in the settings: a segment it left unpicked is tapped again.
+    fileprivate func pick(_ el: XCUIElement) {
+        reach(el).tap()
+        let picked = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isSelected == true"), object: el)
+        if XCTWaiter().wait(for: [picked], timeout: 3) != .completed { el.tap() }
+    }
+
     fileprivate func back() { buttons["back"].firstMatch.tap() }
 }
 
@@ -187,7 +194,7 @@ final class PatchedReferenceUITests: XCTestCase {
 
     // In Latin letters the Serbian text changes script, the Russian it quotes does not.
     func testTheSerbianTextTurnsLatinAndTheRussianStays() {
-        settings { app.reach(app.buttons["Latinica"].firstMatch).tap() }
+        settings { app.pick(app.buttons["Latinica"].firstMatch) }
         app.buttons["grammar"].tap()
         XCTAssertTrue(app.buttons["tab:0"].waitForExistence(timeout: 30))
         XCTAssertTrue(app.staticTexts["GLAGOLI"].exists)
@@ -202,7 +209,7 @@ final class PatchedReferenceUITests: XCTestCase {
 
     // Without stress marks the Russian of the titles and the examples loses them too.
     func testTheTitlesAndExamplesFollowTheStressSetting() {
-        settings { app.reach(app.buttons["дорога"].firstMatch).tap() }
+        settings { app.pick(app.buttons["дорога"].firstMatch) }
         openReference()
         XCTAssertTrue(tile.label.hasPrefix("Глаголски вид: читать — прочитать"), tile.label)
         tile.tap()
