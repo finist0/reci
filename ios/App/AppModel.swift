@@ -164,6 +164,28 @@ final class AppModel: ObservableObject {
         }
     }
 
+    // Where the app is: this deck, these settings, VoiceOver on or off.
+    func tutorialContext(reader: Bool) -> Tutorial.Context {
+        var has: Set<String> = ["lock"]
+        if repo.hasReference { has.insert("reference") }
+        if deck.target == "sr" { has.insert("forms") }
+        if prefs.useMarks { has.insert("marks") }
+        if prefs.reviewKnown { has.insert("review") }
+        return Tutorial.Context(platform: "ios", target: deck.target, has: has, reader: reader)
+    }
+
+    // Settings → How to use → Show the hints again: the hints of the tutorial and the two older
+    // ones, on the hold of «Знаю» and on where the starred cards are, come again from the start.
+    func showHintsAgain() {
+        set {
+            $0.hintDone = false
+            $0.newKnownCount = 0
+            $0.favHints = 0
+            $0.favHintAt = 0
+        }
+        tutorial = Tutorial.resetHints(tutorial)
+    }
+
     // A progress file was loaded in place of the progress.
     func tutorialImported() {
         let after = Tutorial.imported(tutorial, seen: repo.seenWords, Self.tutorialContent)

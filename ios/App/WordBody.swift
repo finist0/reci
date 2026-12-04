@@ -16,11 +16,14 @@ enum Route: Hashable {
     case schools
     case list(String)
     case theme
+    // Settings → How to use: every trick that is easy to miss.
+    case help
 }
 
-// The screen's name in the statistics of opened screens.
+// The screen's name in the statistics of opened screens; none for the help, which the statistics
+// do not count.
 extension Route {
-    var statName: String {
+    var statName: String? {
         switch self {
         case .detail: "detail"
         case .topic: "topic"
@@ -32,6 +35,7 @@ extension Route {
         case .schools: "schools"
         case .list: "list"
         case .theme: "theme"
+        case .help: nil
         }
     }
 }

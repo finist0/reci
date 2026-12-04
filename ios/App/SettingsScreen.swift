@@ -45,6 +45,11 @@ struct SettingsScreen: View {
                 ScrollView {
                     VStack(spacing: 0) {
                         progressCard
+                        // First, so that the help is found before the settings it explains.
+                        Panel {
+                            navRow(t("Как пользоваться"), t("Все неочевидные приёмы"), id: "help") { router.go(.help) }
+                        }
+                        .padding(.top, 14)
                         Group {
                             GroupTitle(text: t("Язык"))
                             Panel {
