@@ -167,6 +167,13 @@ function sparse(p) {
 // Nothing touched yet: a fresh start rather than an update.
 export const hasProgress = () => progress.size > 0;
 
+// How many words of the language learned have been shown at least once.
+export function seenWords() {
+    let n = 0;
+    for (const p of progress.values()) if (p.seen > 0) n++;
+    return n;
+}
+
 let saveTimer = 0;
 
 function saveProgress() {

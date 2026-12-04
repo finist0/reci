@@ -5,13 +5,14 @@ import * as D from "./data.js";
 import * as R from "./repo.js";
 import * as Decks from "./decks.js";
 import { t, plural, primary, native } from "./decks.js";
-import { prefs, setPref, setPrefs, keepPref, onChange, exportData, hasProgress, unsaved, NEW, DONT_KNOW, UNSURE, KNOWN } from "./store.js";
+import { prefs, setPref, setPrefs, keepPref, onChange, exportData, hasProgress, seenWords, unsaved, NEW, DONT_KNOW, UNSURE, KNOWN } from "./store.js";
 import { speak, voiceName, onVoices, canSpeak } from "./speech.js";
 import * as T from "./telemetry.js";
 import * as W from "./whatsnew.js";
 import * as Th from "./theme.js";
 import * as G from "./grammar.js";
 import * as SC from "./search.js";
+import * as Tut from "./tutorial.js";
 
 const esc = D.esc;
 
@@ -693,6 +694,9 @@ const bottomNav = () => `
         <button class="circle" ${act("prev")} aria-label="${t("Предыдущее слово")}">${icon("chevron_left")}</button>
         <button class="next" ${act("next")} aria-label="${t("Дальше")}"><span class="next-label">${t("Дальше")}</span> ${icon("arrow_forward")}</button>
     </nav>`;
+
+// The texts of the tutorial (tutorial.js), from assets/tutorial.json; none until it is in.
+let tutorial = { limits: { hintGap: 10, seenWords: 20, inviteLater: 3 }, hints: [], tour: [], help: [] };
 
 // --- Categories (ui/Screens.kt CategoriesScreen) ---
 
@@ -1973,6 +1977,7 @@ root.addEventListener("change", async ev => {
         try {
             const n = R.importProgress(JSON.parse(await file.text()));
             R.resetPosition();
+            Tut.save(Tut.imported(Tut.load(), seenWords(), tutorial));
             top().msg = t("Загружен прогресс по %d %s.", n, plural(n, "слову", "словам", "словам"));
         } catch {
             top().msg = t("Это не файл с прогрессом.");
@@ -2015,6 +2020,12 @@ export async function start() {
     crashOffer = T.pendingCrash();
     // Showing the first card already counts as progress.
     const fresh = !hasProgress();
+    Tut.start(Tut.today());
+    fetch(R.ASSETS + "tutorial.json").then(r => r.json()).then(c => {
+        tutorial = c;
+        Tut.save(Tut.settle(Tut.load(), seenWords(), c));
+        schedule();
+    }).catch(() => {});
     // Messages need no app version, so they do not wait for it.
     T.flush();
     fetch("../app/app/build.gradle.kts").then(r => r.text()).then(t => {

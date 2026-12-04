@@ -64,8 +64,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 // `storage` holds more local storage entries, set for the first page load only. `lang` is the
 // language the browser asks pages in; a first start takes the interface language from it. A
 // first start asks for the languages only with `intro`, so that other tests start on the cards.
-export async function launch({ telemetry = { noticeShown: true, noticeClosed: true }, storage = {}, lang = "ru-RU", intro = false } = {}) {
+// The tutorial, its invitation and its hints come only with `tutorial`, for the same reason.
+export async function launch({ telemetry = { noticeShown: true, noticeClosed: true }, storage = {}, lang = "ru-RU", intro = false, tutorial = false } = {}) {
     if (!intro) storage = { "reci.intro": "done", ...storage };
+    if (!tutorial) storage = { "reci.tutorial": "off", ...storage };
     const profile = mkdtempSync(join(tmpdir(), "reci-ui-"));
     const chrome = spawn(process.env.CHROME ?? "google-chrome", ["--headless=new", "--disable-gpu", "--no-first-run",
         "--no-default-browser-check", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "--lang=ru", "about:blank"],
