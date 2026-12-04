@@ -44,9 +44,11 @@ sealed interface Screen {
     data object ThemeEditor : Screen
     // Settings → How to use: every trick that is easy to miss.
     data object Help : Screen
+    // The tour of the hidden tricks, at its step.
+    data class Tour(val step: Int) : Screen
 
-    // The screen's name in the statistics of opened screens; none for the help, which the
-    // statistics do not count.
+    // The screen's name in the statistics of opened screens; none for the help and the tour,
+    // which the statistics do not count.
     val statName: String?
         get() = when (this) {
             Card -> "card"
@@ -60,7 +62,7 @@ sealed interface Screen {
             is GrammarTopic -> "topic"
             is Forms -> "forms"
             ThemeEditor -> "theme"
-            Help -> null
+            Help, is Tour -> null
         }
 
     // The route back to this screen, which fromSaved reads: a recreated activity keeps the stack.
@@ -78,6 +80,7 @@ sealed interface Screen {
             is Forms -> "grammar:forms:$key"
             ThemeEditor -> "theme"
             Help -> "help"
+            is Tour -> "tour:$step"
         }
 
     companion object {
@@ -111,6 +114,7 @@ sealed interface Screen {
             route == "settings:guide" -> Settings(lockGuide = true)
             route == "theme" -> ThemeEditor
             route == "help" -> Help
+            route.startsWith("tour:") -> route.removePrefix("tour:").toIntOrNull()?.let { Tour(it) }
             route.startsWith("list:") -> Words(route.removePrefix("list:"))
             else -> fromRoute(route)
         }
@@ -187,6 +191,10 @@ class MainActivity : ComponentActivity() {
                             onFavorites = { go(Screen.Words("M:fav")) },
                             onSchools = { go(Screen.Schools) },
                             onGrammar = { id -> go(if (id == null) Screen.GrammarIndex else Screen.fromGrammar(id)) },
+                            onTour = {
+                                Tutorial.taken()
+                                go(Screen.Tour(0))
+                            },
                         )
                     }
                     Screen.Categories -> CategoriesScreen(openList = { go(Screen.Words(it)) }, back = back)
@@ -207,14 +215,27 @@ class MainActivity : ComponentActivity() {
                         back = back,
                     )
                     Screen.Help -> HelpScreen(
+                        // A step of the tour by its id ("tour:" for the first), or a screen.
                         show = { target ->
-                            when (target) {
+                            if (target.startsWith("tour:")) {
+                                Tutorial.taken()
+                                val i = Tutorial.steps(Tutorial.context(false)).indexOfFirst { it.id == target.removePrefix("tour:") }
+                                go(Screen.Tour(i.coerceAtLeast(0)))
+                            } else when (target) {
                                 "screen:categories" -> go(Screen.Categories)
                                 "screen:search" -> go(Screen.Search)
                                 "screen:reference" -> go(Screen.GrammarIndex)
                             }
                         },
                         back = back,
+                    )
+                    is Screen.Tour -> TourScreen(
+                        s.step,
+                        onStep = { n ->
+                            holder.removeState(stateKey(stack.lastIndex))
+                            stack[stack.lastIndex] = Screen.Tour(n)
+                        },
+                        close = back,
                     )
                     Screen.ThemeEditor -> ThemeEditorScreen(back)
                     Screen.Schools -> SchoolsScreen(back)

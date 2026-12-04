@@ -587,7 +587,7 @@ fun SearchScreen(open: (String) -> Unit, openTopic: (String) -> Unit, back: () -
 
 // A choice of direction: one of three, for TalkBack too.
 @Composable
-private fun DirChip(text: String, label: String, selected: Boolean, onClick: () -> Unit) {
+internal fun DirChip(text: String, label: String, selected: Boolean, onClick: () -> Unit) {
     val p = LocalPalette.current
     Box(
         Modifier
@@ -605,7 +605,7 @@ private fun DirChip(text: String, label: String, selected: Boolean, onClick: () 
 // A type of cards, or the text, looked in or not: a check box for TalkBack. The one of the text
 // carries a tick, so that it does not look like one more type.
 @Composable
-private fun ToggleChip(text: String, label: String?, on: Boolean, check: Boolean = false, onClick: () -> Unit) {
+internal fun ToggleChip(text: String, label: String?, on: Boolean, check: Boolean = false, onClick: () -> Unit) {
     val p = LocalPalette.current
     Row(
         Modifier

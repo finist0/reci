@@ -49,6 +49,8 @@ fun HelpScreen(show: (String) -> Unit, back: () -> Unit) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
             Spacer(Modifier.height(6.dp))
             Panel {
+                HelpAction(t("Пройти тур заново"), "help:tour") { show("tour:") }
+                HorizontalDivider(Modifier.padding(start = 18.dp), color = p.divider)
                 HelpAction(t("Снова показывать подсказки"), "help:hints") {
                     Prefs.showHintsAgain()
                     reset = true

@@ -104,6 +104,7 @@ fun CardScreen(
     // Set on the lock screen, where a report is written in the app after unlocking.
     onReport: ((String) -> Unit)? = null,
     onSchools: () -> Unit,
+    onTour: () -> Unit = {},
 ) {
     Repo.version.intValue
     Prefs.version.intValue
@@ -141,17 +142,19 @@ fun CardScreen(
             favHint = 0
         }
     }
-    // A hint at a first meeting (Tutorial): asked once per showing of a card, never on the lock
-    // screen, and not while another hint is up.
+    // The invitation to the tour or a hint at a first meeting (Tutorial), one thing at a time:
+    // asked once per showing of a card, never on the lock screen, and not while another hint is up.
     // What came up stays on a return from another screen and when the activity is recreated:
-    // asking again would find the day's hint spent.
+    // asking again would find the day's hint or invitation spent.
     var tutorialHint by rememberSaveable(w?.key, showId) { mutableStateOf<String?>(null) }
+    var inviting by rememberSaveable(w?.key, showId) { mutableStateOf(false) }
     var tutorialAsked by rememberSaveable(w?.key, showId) { mutableStateOf(false) }
     LaunchedEffect(w?.key, showId) {
         if (w != null && onDone == null && !tutorialAsked) {
             tutorialAsked = true
+            inviting = Tutorial.inviteNow(busy = hint || favHint > 0)
             val id = Tutorial.meets(w)
-            if (id != null && Tutorial.ask(id, busy = hint || favHint > 0)) tutorialHint = id
+            if (!inviting && id != null && Tutorial.ask(id, busy = hint || favHint > 0)) tutorialHint = id
         }
     }
     var reporting by remember { mutableStateOf<Word?>(null) }
@@ -249,6 +252,18 @@ fun CardScreen(
         }
         if (onDone == null && w != null && !Telemetry.noticeClosed) StatsNotice()
         if (Prefs.useMarks && w != null && hint) LongPressHint { hint = false; Prefs.hintDone = true }
+        if (inviting) {
+            TourInvite(
+                onLater = {
+                    Tutorial.later()
+                    inviting = false
+                },
+                onShow = {
+                    inviting = false
+                    onTour()
+                },
+            )
+        }
         if (short() && Prefs.useMarks && w != null) {
             // The lock card drops «›» here: «✓» shows the next word and closes the card.
             OneRow(
@@ -617,6 +632,40 @@ fun TutorialHint(id: String, modifier: Modifier = Modifier, onClose: () -> Unit)
     }
 }
 
+// The invitation to the tour (Tutorial), over the answer buttons until answered or the card changes.
+@Composable
+private fun TourInvite(onLater: () -> Unit, onShow: () -> Unit) {
+    val p = LocalPalette.current
+    Row(
+        Modifier
+            .semantics { liveRegion = LiveRegionMode.Polite }
+            .padding(horizontal = 14.dp, vertical = 4.dp)
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(p.highlight)
+            .padding(start = 14.dp, top = 4.dp, bottom = 4.dp, end = 4.dp)
+            .testTag("tourInvite"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(t(Tutorial.content.invite?.text ?: ""), fontSize = 13.sp, color = p.text, lineHeight = 18.sp, modifier = Modifier.weight(1f))
+        Text(
+            t("Позже"),
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = p.secondary,
+            modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable(onClick = onLater).padding(horizontal = 10.dp, vertical = 10.dp),
+        )
+        Text(
+            t("Показать"),
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = p.accent,
+            modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable(onClick = onShow).padding(horizontal = 10.dp, vertical = 10.dp)
+                .testTag("tourInvite:show"),
+        )
+    }
+}
+
 // TalkBack is on: a hold is then an item of the actions menu, not a gesture, and hints say so.
 @Composable
 fun screenReader(): Boolean =
@@ -812,7 +861,7 @@ private fun OneRow(
 }
 
 @Composable
-private fun NavCircle(icon: Int, description: String, size: Dp, onClick: () -> Unit) {
+internal fun NavCircle(icon: Int, description: String, size: Dp, onClick: () -> Unit) {
     val p = LocalPalette.current
     Box(
         Modifier
