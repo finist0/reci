@@ -51,7 +51,8 @@ class ThemeUiTest {
         val mask = Configuration.UI_MODE_NIGHT_MASK
         val want = if (on) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO
         compose.waitUntil(10_000) { inst.targetContext.applicationContext.resources.configuration.uiMode and mask == want }
-        compose.waitForIdle()
+        // Not compose.waitForIdle(): on Android 9 the activity made again may never draw the frame it waits for.
+        inst.waitForIdleSync()
     }
 
     @Before
