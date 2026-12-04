@@ -535,7 +535,7 @@ private fun FavHint(modifier: Modifier, onClick: () -> Unit) {
     ) {
         Icon(painterResource(R.drawable.ic_star), null, tint = Color.White, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
-        Text(t("Добавлено в избранное. Весь список — долгое нажатие на звёздочку"), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        Text(t("Добавлено в избранное. Весь список — удерживайте звёздочку"), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 

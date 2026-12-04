@@ -638,7 +638,7 @@ function showFavHint() {
     }, 5000);
 }
 
-const favHintToast = () => `<button class="toast fav-hint" ${act("favorites")}>${icon("star")}<span>${esc(t("Добавлено в избранное. Весь список — долгое нажатие на звёздочку"))}</span></button>`;
+const favHintToast = () => `<button class="toast fav-hint" ${act("favorites")}>${icon("star")}<span>${esc(t("Добавлено в избранное. Весь список — удерживайте звёздочку"))}</span></button>`;
 
 // A long press on «Знаю» moves on at once, so a toast shows that it worked: the word learned, or
 // the check passed.
@@ -706,7 +706,7 @@ function categoriesScreen(e) {
         <div class="scroll" data-scroll="cats">
             ${groupTitle(t("Уровни"))}${panel(levels)}
             ${groupTitle(t("Разделы"))}
-            <div class="hint">${t("Долгое нажатие на раздел, тему или отметку открывает список слов")}</div>
+            <div class="hint">${t("Удерживайте раздел, тему или отметку — откроется список слов")}</div>
             ${flow(D.sections().filter(([id]) => count(id) > 0).map(([id, name]) => chip(`${name} · ${count(id)}`, sel.has(id), "toggle", id, { long: "list" })))}
             ${groupTitle(t("Мои отметки"))}
             ${flow(D.lists().map(([id, name]) => chip(`${name} · ${count(id)}`, sel.has(id), "toggle", id, { long: "list", dot: dots[id] })))}
@@ -1104,7 +1104,7 @@ function settingsScreen(e) {
     const cats = prefs.categories;
     const modeText = [t("Слово учится по шагам: сначала показано целиком, после «Знаю» ") +
         t("надо вспомнить его по переводу, после трёх «Знаю» подряд оно выучено. ") +
-        t("«Не знаю» вернёт слово через пять карточек. Долгое нажатие на «Знаю» — слово уже знакомо."),
+        t("«Не знаю» вернёт слово через пять карточек. Удерживайте «Знаю», если слово уже знакомо."),
     t("Видно только перевод: вспомните слово и откройте его кнопкой или ответом."),
     t("Видно только слово: перевод открывается по нажатию.")][prefs.cardMode];
     const sizes = [10, 15, 20, 30];

@@ -224,7 +224,7 @@ struct FavHint: View {
             model.favHint = false
             router.go(.list("M:fav"))
         } label: {
-            Label(t("Добавлено в избранное. Весь список — долгое нажатие на звёздочку"), systemImage: "star.fill")
+            Label(t("Добавлено в избранное. Весь список — удерживайте звёздочку"), systemImage: "star.fill")
                 .font(.ui(14, .semibold)).foregroundStyle(.white).multilineTextAlignment(.leading)
                 .padding(.horizontal, 16).padding(.vertical, 9)
                 .background(RoundedRectangle(cornerRadius: 16).fill(markUnsure))

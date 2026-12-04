@@ -77,7 +77,7 @@ struct CategoriesScreen: View {
                     }
                     Group {
                         GroupTitle(text: t("Разделы"))
-                        Text(t("Долгое нажатие на раздел, тему или отметку открывает список слов"))
+                        Text(t("Удерживайте раздел, тему или отметку — откроется список слов"))
                             .font(.ui(12)).foregroundStyle(p.secondary).padding(.horizontal, 26).padding(.bottom, 8)
                             .frame(maxWidth: .infinity, alignment: .leading)
                         chips(Labels.sections.filter { count($0.0) > 0 }.map { ($0.0, "\($0.1) · \(count($0.0))") })

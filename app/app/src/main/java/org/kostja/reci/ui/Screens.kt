@@ -224,7 +224,7 @@ fun CategoriesScreen(openList: (String) -> Unit, back: () -> Unit) {
             }
             GroupTitle(t("Разделы"))
             Text(
-                t("Долгое нажатие на раздел, тему или отметку открывает список слов"),
+                t("Удерживайте раздел, тему или отметку — откроется список слов"),
                 fontSize = 12.sp,
                 color = p.secondary,
                 modifier = Modifier.padding(start = 26.dp, end = 26.dp, bottom = 8.dp),
