@@ -102,7 +102,9 @@ object Repo {
     }
 
     fun loadAsync() {
-        if (loaded == null) io.execute { load(); Grammar.preload() }
+        // The tutorial is settled before the reference loads, so that the first card finds it
+        // settled.
+        if (loaded == null) io.execute { load(); Tutorial.settle(); Grammar.preload() }
     }
 
     // Runs f on the io thread once the dictionary is loaded.
@@ -323,6 +325,9 @@ object Repo {
         Prefs.countShown(c.get(Calendar.YEAR) * 1000 + c.get(Calendar.DAY_OF_YEAR), showing)
         return true
     }
+
+    // How many words have been shown at least once, in the app or on the lock screen.
+    fun seenWords(): Int = progress.values.count { it.seen > 0 }
 
     // Waits for the dictionary and for pending writes, so call it off the main thread.
     fun allProgress(): Map<String, Progress> {

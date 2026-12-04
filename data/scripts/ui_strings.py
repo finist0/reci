@@ -36,6 +36,22 @@ def unescape(s):
     return s.replace('\\"', '"').replace("\\n", "\n").replace("\\u00A0", " ").replace("\\u{00A0}", " ")
 
 
+def tutorial_texts():
+    """Every Russian text of assets/tutorial.json: titles, lines, hints and help items."""
+    data = json.loads((TABLE.parent / "tutorial.json").read_text(encoding="utf-8"))
+    items = list(data.get("hints", []))
+    for step in data.get("tour", []):
+        yield step["title"]
+        items += step.get("lines", [])
+    for section in data.get("help", []):
+        yield section["title"]
+        items += section.get("items", [])
+    for item in items:
+        yield item["text"]
+        if "reader" in item:
+            yield item["reader"]
+
+
 def keys():
     found = {}
     for base, pattern in SOURCES:
@@ -57,6 +73,9 @@ def keys():
     news = json.loads((TABLE.parent / "whatsnew.json").read_text(encoding="utf-8"))[0]
     for item in news["items"]:
         found.setdefault(item["text"], TABLE.parent.relative_to(ROOT) / "whatsnew.json")
+    # The tour, the hints and the help are shown through t() as well.
+    for text in tutorial_texts():
+        found.setdefault(text, TABLE.parent.relative_to(ROOT) / "tutorial.json")
     # Sample words with stress marks are shown as they are.
     return {k: v for k, v in found.items() if CYR.search(k) and "\u0301" not in k and k not in OWN_NAMES}
 

@@ -61,6 +61,7 @@ object Backup {
         }
         o.optJSONObject("prefs")?.let { Prefs.importJson(it) }
         Repo.replaceProgress(all)
+        Tutorial.imported()
         return all.size
     }
 }

@@ -13,6 +13,7 @@ import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
 import org.kostja.reci.data.Speaker
 import org.kostja.reci.data.Telemetry
+import org.kostja.reci.data.Tutorial
 import org.kostja.reci.lock.LockService
 import org.kostja.reci.data.t
 
@@ -25,6 +26,7 @@ class App : Application() {
         // Before the first card stores its key, which would make a first start look like an
         // earlier user's.
         Prefs.beginIntro()
+        Prefs.beginTutorial()
         Prefs.uiLang
         I18n.init(this)
         Telemetry.init(this)
@@ -32,6 +34,7 @@ class App : Application() {
         Repo.init(this)
         Grammar.init(this)
         Forms.init(this)
+        Tutorial.init(this)
         Speaker.init(this)
         Repo.loadAsync()
         NotificationManagerCompat.from(this).createNotificationChannel(

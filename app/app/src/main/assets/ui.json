@@ -2106,5 +2106,21 @@
  "С клавиатуры: Shift+F10 на «Знаю».": {
   "en": "With a keyboard: Shift+F10 on “Know”.",
   "sr": "Са тастатуре: Shift+F10 на „Знам”."
+ },
+ "Статью читают, а не учат. «Не показывать» скроет её, вернуть можно в Настройках → Данные.": {
+  "en": "An article is read, not learned. “Don't show” hides it; bring it back in Settings → Data.",
+  "sr": "Чланак се чита, а не учи. „Не приказуј” га скрива, а вратити га можете у Подешавањима → Подаци."
+ },
+ "Проверка выученного слова. Забыли — вспомните его снова, а проверки пойдут не с нуля.": {
+  "en": "A check of a learned word. Forgot it? Recall it again; its checks will not start from scratch.",
+  "sr": "Провера научене речи. Заборавили сте? Присетите се поново, а провере неће почети од нуле."
+ },
+ "Слово со «›» открывает свою карточку. У формы или редкого слова её нет: оно только звучит.": {
+  "en": "A word with “›” opens its own card. A form or a rare word has none: it is only spoken.",
+  "sr": "Реч са „›” отвара своју картицу. Облик речи или ретка реч нема картицу: само се изговара."
+ },
+ "Под полем — направление поиска и типы карточек. «Перевод» ищет и в тексте карточек.": {
+  "en": "Under the field: the search direction and the kinds of cards. “Translation” searches the card text too.",
+  "sr": "Испод поља су смер претраге и врсте картица. „Превод” тражи и у тексту картица."
  }
 }

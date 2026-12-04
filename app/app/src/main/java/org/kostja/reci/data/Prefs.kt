@@ -338,6 +338,23 @@ object Prefs {
         if (!earlier) latinFirst = Decks.guessLatin()
     }
 
+    // The in-app tutorial (Tutorial), kept on this device only: a progress file does not bring
+    // its hints back. Without the key nothing is shown, so tests that clear the settings see none.
+    var tutorial: Tutorial.State?
+        get() {
+            version.intValue
+            return sp.getString("tutorial", null)?.let { Tutorial.State.fromJson(it) }
+        }
+        set(v) {
+            sp.edit { if (v == null) remove("tutorial") else putString("tutorial", v.toJson()) }
+            changed()
+        }
+
+    // Once per device, on the first start of a version with the tutorial.
+    fun beginTutorial() {
+        if (!sp.contains("tutorial")) tutorial = Tutorial.begin(Tutorial.today())
+    }
+
     // The showing counted last, "<key>#<card number>": the lock card and the app show the same
     // card, and a showing must count once.
     val lastShown: String
