@@ -41,6 +41,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -182,6 +183,41 @@ class CardScreenTest {
         compose.onNodeWithText("✕").performClick()
         compose.onNodeWithText("Удерживайте", substring = true).assertDoesNotExist()
         assertTrue(Prefs.hintDone)
+    }
+
+    private fun longClickLabel(label: String?) = SemanticsMatcher("hold named $label") {
+        val action = it.config.getOrNull(SemanticsActions.OnLongClick)
+        if (label == null) action == null else action?.label == label
+    }
+
+    // TalkBack offers every hold as a named action that does what the hold does, and the
+    // hints that appear on their own are read out.
+    @Test
+    fun everyHoldIsANamedActionForTalkBack() {
+        val know = compose.onNode(hasText("Знаю") and hasClickAction())
+        know.assert(longClickLabel("Отметить выученным"))
+        know.performClick()
+        compose.onNode(
+            hasText("Удерживайте", substring = true) and
+                hasAnyAncestor(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion))
+        ).assertIsDisplayed()
+        compose.onNodeWithText("Дальше").performClick()
+        compose.waitForIdle()
+        val second = current()
+        know.performSemanticsAction(SemanticsActions.OnLongClick)
+        compose.waitForIdle()
+        assertNotEquals(second, current())
+        assertEquals(State.KNOWN, Repo.progress(Repo.word(second)!!).state)
+        compose.onNodeWithContentDescription("Избранное").assert(longClickLabel("Список избранного"))
+
+        compose.onNodeWithContentDescription("Настройки").performClick()
+        compose.onNodeWithText("Что учим").performClick()
+        compose.waitForIdle()
+        compose.onNode(hasText("По частоте") and hasClickAction()).assert(longClickLabel(null))
+        compose.onNode(hasText("Избранное", substring = true) and hasClickAction()).assert(longClickLabel("Список слов"))
+        compose.onAllNodes(longClickLabel("Список слов"))[0].performSemanticsAction(SemanticsActions.OnLongClick)
+        compose.waitForIdle()
+        compose.onNodeWithText("найти в списке").assertIsDisplayed()
     }
 
     @Test
