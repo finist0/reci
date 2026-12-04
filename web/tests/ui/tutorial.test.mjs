@@ -264,3 +264,133 @@ test("the news of an update keep the hints away at that start", async t => {
     await page.sleep(300);
     assert.equal(await hint(page, "article"), false);
 });
+
+// --- The invitation and the tour ---
+
+// A newcomer of long ago, every hint spent: the invitation comes on the first card.
+const invited = JSON.stringify({ start: 0, exp: false, left: 2, at: 0, done: ["article", "check", "links", "search"], shown: {}, hday: -1, hcard: -1 });
+
+const step = page => page.eval("document.querySelector('.tour-title')?.dataset.step ?? null");
+const feedback = page => page.eval("document.querySelector('.tour-feedback')?.textContent ?? ''");
+// Everything a step could change behind the scenes.
+const kept = page => page.eval(`(async () => {
+    const R = await import('./js/repo.js'), S = await import('./js/store.js');
+    return JSON.stringify([S.exportData().progress, R.current()?.key, S.prefs.categories, S.prefs.searchDir, S.prefs.searchOff, S.prefs.searchInText]);
+})()`);
+
+test("the invitation comes on the card, and Later puts it off for three days", async t => {
+    const page = await app(t, { storage: { "reci.tutorial": invited } });
+    await page.waitFor("document.querySelector('[data-invite]')");
+    assert.match(await page.eval("document.querySelector('[data-invite]').textContent"), /неочевидных приёмов/);
+    await page.tap('[data-act="invitelater"]');
+    assert.equal(await page.eval("!!document.querySelector('[data-invite]')"), false);
+    const s = await state(page);
+    assert.equal(s.left, 1);
+    assert.equal(s.at, await page.eval("import('./js/tutorial.js').then(T => T.today() + 3)"));
+    await page.tap('[data-act="next"]');
+    assert.equal(await page.eval("!!document.querySelector('[data-invite]')"), false);
+});
+
+test("the tour from the invitation shows every trick on a live part and changes nothing", async t => {
+    const page = await app(t, { storage: { "reci.tutorial": invited } });
+    await page.waitFor("document.querySelector('[data-invite]')");
+    const before = await kept(page);
+    await page.tap('[data-act="invitetour"]');
+    await page.waitFor("document.querySelector('.screen.tour')");
+    assert.equal((await state(page)).left, 0);
+    assert.equal(await page.eval("document.querySelector('.screen.tour > [role=dialog]')?.getAttribute('aria-modal')"), "true");
+
+    assert.equal(await step(page), "hold");
+    assert.match(await page.text(), /Шаг 1 из 6/);
+    await page.longPress(".tour-demo .mark", "Знаю");
+    assert.match(await feedback(page), /сразу стало бы выученным/);
+    assert.equal(await page.eval("document.querySelector('.tour-demo .mark.on')?.textContent.trim()"), "Знаю");
+    await page.tap(".tour-demo .mark", "Не знаю");
+    assert.equal(await page.eval("document.querySelector('.tour-demo .mark.on')?.textContent.trim()"), "Не знаю");
+
+    await page.tap('[data-act="tourstep"]', "Дальше");
+    assert.equal(await step(page), "back");
+    // The focus goes to the title of the step, so a screen reader starts there.
+    assert.equal(await page.eval("document.activeElement?.id"), "tour-title");
+    assert.equal(await page.eval("document.querySelector('.tour-demo .mark.on')?.textContent.trim()"), "Не знаю");
+    await page.tap('.tour-demo [data-act="prev"]');
+    assert.match(await feedback(page), /прошлая карточка/);
+    await page.tap(".tour-demo .mark", "Знаю");
+    assert.equal(await page.eval("document.querySelector('.tour-demo .mark.on')?.textContent.trim()"), "Знаю");
+
+    await page.tap('[data-act="tourstep"]', "Дальше");
+    assert.equal(await step(page), "links");
+    assert.match(await page.eval("document.querySelector('.tour-demo').textContent"), /кућа|kuća/);
+    await page.tap('.tour-demo [data-act="word"]');
+    assert.match(await feedback(page), /карточка слова/);
+    assert.equal(await page.eval("!!document.querySelector('.screen.tour')"), true);
+
+    await page.tap('[data-act="tourstep"]', "Дальше");
+    assert.equal(await step(page), "star");
+    await page.tap(".tour-demo .star");
+    assert.equal(await page.eval("document.querySelector('.tour-demo .star').classList.contains('on')"), true);
+    await page.longPress(".tour-demo .star");
+    assert.match(await feedback(page), /список избранного/);
+    assert.equal(await page.eval("!!document.querySelector('.screen.tour')"), true);
+    // A step starts anew, as on Android and the iPhone: back on it, the star is off again.
+    await page.tap('[data-act="tourstep"]', "Дальше");
+    await page.tap(".tour-prev");
+    assert.equal(await step(page), "star");
+    assert.equal(await page.eval("document.querySelector('.tour-demo .star').classList.contains('on')"), false);
+
+    await page.tap('[data-act="tourstep"]', "Дальше");
+    assert.equal(await step(page), "learn");
+    await page.tap('.tour-demo .chip[data-arg^="T:"]');
+    assert.equal(await page.eval("document.querySelector('.tour-demo .chip[data-arg^=\"T:\"]').classList.contains('on')"), true);
+    await page.longPress('.tour-demo .chip[data-arg^="T:"]');
+    assert.match(await feedback(page), /список слов/);
+
+    await page.tap('[data-act="tourstep"]', "Дальше");
+    assert.equal(await step(page), "search");
+    await page.tap('.tour-demo [data-act="kind"]');
+    await page.tap('.tour-demo [data-act="intext"]');
+    await page.tap('.tour-demo [data-act="dir"][data-arg="ru"]');
+    assert.match(await page.text(), /Шаг 6 из 6/);
+    await page.tap('[data-act="tourclose"]', "Готово");
+    await page.waitFor("document.querySelector('.screen.card')");
+    assert.equal(await kept(page), before, "the tour changed the progress or the settings");
+    assert.equal(await page.eval("!!document.querySelector('[data-invite]')"), false);
+    assert.deepEqual(page.errors, []);
+});
+
+test("the tour is taken again from the help, and Show opens its step", async t => {
+    const page = await app(t);
+    await settled(page);
+    await openHelp(page);
+    await page.tap('[data-act="tourstart"]');
+    await page.waitFor("document.querySelector('.screen.tour')");
+    assert.equal(await step(page), "hold");
+    await page.tap('[data-act="tourclose"]');
+    await page.waitFor("document.querySelector('.screen.howto')");
+    await page.tap('[data-show="tour:star"]');
+    await page.waitFor("document.querySelector('.screen.tour')");
+    assert.equal(await step(page), "star");
+});
+
+test("without the answer buttons the tour leaves out the steps about them", async t => {
+    const page = await app(t);
+    await page.eval("import('./js/store.js').then(S => S.setPref('useMarks', false))");
+    await openHelp(page);
+    await page.tap('[data-act="tourstart"]');
+    await page.waitFor("document.querySelector('.screen.tour')");
+    assert.equal(await step(page), "links");
+    assert.match(await page.text(), /Шаг 1 из 4/);
+});
+
+test("the tour fits a narrow phone", async t => {
+    const page = await app(t);
+    await page.send("Emulation.setDeviceMetricsOverride", { width: 320, height: 568, deviceScaleFactor: 2, mobile: true });
+    await openHelp(page);
+    await page.tap('[data-act="tourstart"]');
+    await page.waitFor("document.querySelector('.screen.tour')");
+    for (let i = 0; i < 6; i++) {
+        assert.ok(await page.eval("document.documentElement.scrollWidth <= 320"), `step ${i + 1} is wider than the screen`);
+        assert.ok(await page.eval("document.querySelector('.tour-nav .next').getBoundingClientRect().bottom <= 568"), `step ${i + 1}: the button is off screen`);
+        if (i < 5) await page.tap('[data-act="tourstep"]', "Дальше");
+    }
+});
