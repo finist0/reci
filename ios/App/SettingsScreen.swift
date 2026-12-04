@@ -206,6 +206,7 @@ struct SettingsScreen: View {
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
             do {
                 let n = try Backup.import(Data(contentsOf: url), into: model.repo)
+                model.tutorialImported()
                 message = t("Загружен прогресс по %d %s.", n, plural(n, "слову", "словам", "словам"))
             } catch {
                 message = t("Это не файл с прогрессом.")

@@ -51,6 +51,11 @@ final class AppModel: ObservableObject {
     // News or a crash report came up while the app is in front: the offer waits until the app
     // comes to the front again with them closed.
     private var held = false
+    // The in-app tutorial (Tutorial), kept on this device only: a progress file does not bring
+    // its hints back. Without a state nothing is shown.
+    @Published var tutorial: Tutorial.State? {
+        didSet { Self.saveTutorial(tutorial) }
+    }
 
     init() {
         let crash = CrashReport(dir: FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -81,6 +86,7 @@ final class AppModel: ObservableObject {
         crashOffer = crash.pending
         Self.beginIntro(fresh: UserDefaults.standard.string(forKey: Self.newsSeen) == nil && repo.store.progress.isEmpty)
         news = Self.checkNews(fresh: repo.store.progress.isEmpty)
+        tutorial = Self.beginTutorial(seen: repo.seenWords)
         if !introState.pairAsked { intro = .pair }
         checkIntro()
         // UI tests: "-uitest-favs N" stars the last N words of the dictionary of a fresh install
@@ -120,7 +126,49 @@ final class AppModel: ObservableObject {
         return WhatsNew.pick(WhatsNew.parse(data, platform: "ios"), version: version, seen: seen, fresh: fresh)
     }
 
-    private static let introKeys = ["introPairAsked", "lockOfferLeft", "lockOfferAt"]
+    private static let introKeys = ["introPairAsked", "lockOfferLeft", "lockOfferAt", tutorialKey]
+
+    static let tutorialContent: Tutorial.Content = {
+        guard let url = Bundle.main.url(forResource: "tutorial", withExtension: "json"),
+              let data = try? Data(contentsOf: url) else { return Tutorial.Content() }
+        return Tutorial.parse(data)
+    }()
+
+    private static let tutorialKey = "tutorial"
+
+    // Once per install, on the first start of a version with the tutorial; whether the user knows
+    // the app is decided by the words shown. UI tests see no tutorial unless they ask for it with
+    // "-uitest-tutorial".
+    private static func beginTutorial(seen: Int) -> Tutorial.State? {
+        let args = ProcessInfo.processInfo.arguments
+        let d = UserDefaults.standard
+        if args.contains(where: { $0.hasPrefix("-uitest") }) && !args.contains("-uitest-tutorial") {
+            d.removeObject(forKey: tutorialKey)
+            return nil
+        }
+        var s = d.data(forKey: tutorialKey).flatMap { try? JSONDecoder().decode(Tutorial.State.self, from: $0) }
+        if d.object(forKey: tutorialKey) == nil { s = Tutorial.begin(day: Tutorial.today()) }
+        s = Tutorial.settle(s, seen: seen, tutorialContent)
+        // UI tests: "-uitest-tutorial-done a,b" spends the hints named, so that the one a test
+        // waits for is the first of the day.
+        if let i = args.firstIndex(of: "-uitest-tutorial-done"), i + 1 < args.count {
+            for id in args[i + 1].split(separator: ",") { s = Tutorial.closed(s, String(id)) }
+        }
+        saveTutorial(s)
+        return s
+    }
+
+    private static func saveTutorial(_ s: Tutorial.State?) {
+        if let s, let data = try? JSONEncoder().encode(s) {
+            UserDefaults.standard.set(data, forKey: tutorialKey)
+        }
+    }
+
+    // A progress file was loaded in place of the progress.
+    func tutorialImported() {
+        let after = Tutorial.imported(tutorial, seen: repo.seenWords, Self.tutorialContent)
+        if after != tutorial { tutorial = after }
+    }
 
     // Once per install, before the first news mark the app as seen: a phone without them is a new
     // user, one with them an update from a version without the intro. UI tests start on the cards

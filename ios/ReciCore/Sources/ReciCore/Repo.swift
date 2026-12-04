@@ -108,6 +108,8 @@ public final class Repo {
     // MARK: Progress and answers
 
     public func progress(_ w: Word) -> Progress { store.progress[w.key] ?? Progress() }
+    // How many words have been shown at least once, in the app or on the lock screen.
+    public var seenWords: Int { store.progress.values.reduce(0) { $1.seen > 0 ? $0 + 1 : $0 } }
     private func progressOf(_ key: String) -> Progress? { store.progress[key] }
 
     private func update(_ w: Word, _ f: (Progress) -> Progress) {
