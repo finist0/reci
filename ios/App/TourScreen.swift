@@ -64,6 +64,8 @@ struct TourScreen: View {
                         .frame(maxWidth: .infinity)
                         .background(RoundedRectangle(cornerRadius: 20).fill(p.card))
                         .padding(.horizontal, 14).padding(.top, 18).padding(.bottom, 10)
+                        // Without it the demo's id would replace the ids of the buttons in it.
+                        .accessibilityElement(children: .contain)
                         .accessibilityIdentifier("tour:demo")
                         if let feedback {
                             Text(feedback).font(.ui(14)).foregroundStyle(p.accent)
