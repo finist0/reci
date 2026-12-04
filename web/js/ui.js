@@ -105,8 +105,8 @@ function saveScroll(entry) {
     for (const el of document.querySelectorAll("[data-scroll]")) entry.scroll[el.dataset.scroll] = el.scrollTop;
 }
 
-// The help is not counted in the statistics.
-const UNCOUNTED = new Set(["howto"]);
+// The help and the tour are not counted in the statistics.
+const UNCOUNTED = new Set(["howto", "tour"]);
 
 function go(name, arg) {
     if (!UNCOUNTED.has(name)) T.count("opened", name);
@@ -363,11 +363,14 @@ function cardShow(w) {
         });
     }
     if (show.latin !== prefs.latinFirst) Object.assign(show, { latin: prefs.latinFirst, stage: stageLabel(w) });
-    // A hint at a first meeting, asked once per showing, as soon as the texts are in.
+    // The invitation to the tour, or else a hint: one thing at a time, asked once per showing, as
+    // soon as the texts are in.
     if (!show.asked && tutorialReady) {
         show.asked = true;
+        const busy = favHint || learnedToast !== "";
+        show.invite = inviteNow(busy);
         const id = tutorialMeets(w);
-        if (id && askHint(id, favHint || learnedToast !== "")) show.tut = id;
+        if (!show.invite && id && askHint(id, busy)) show.tut = id;
     }
     return show;
 }
@@ -438,6 +441,7 @@ function cardScreen() {
         </div>
         ${unsaved() ? unsavedNotice() : statsNotice()}
         ${prefs.useMarks && s.hint ? longPressHint() : ""}
+        ${s.invite ? tourInvite() : ""}
         <div class="controls">
             ${prefs.useMarks ? marksRow(s.answered, R.isArticle(w)) : ""}
             ${bottomNav()}
@@ -758,6 +762,153 @@ const hintText = id => {
 const tutorialHint = id => (hintText(id) === null ? "" : `<div class="tip tut-hint" data-hint="${id}"><span>${esc(hintText(id))}</span>
     <button ${act("hintoff", id)} aria-label="${t("Закрыть")}">✕</button></div>`);
 
+// The invitation to the tour, over the answer buttons until answered or the card changes.
+function inviteNow(busy) {
+    if (!tutorialReady) return false;
+    tutorialHeld ||= news.length > 0 || crashOffer !== null;
+    const s = Tut.load(), day = Tut.today();
+    if (!Tut.invite(s, { day, seen: seenWords(), news: tutorialHeld, busy }, tutorial)) return false;
+    Tut.save(Tut.invited(s, day, tutorial));
+    announce(t(tutorial.invite?.text ?? ""));
+    return true;
+}
+
+const tourInvite = () => `<div class="tip tour-invite" data-invite><span>${esc(t(tutorial.invite?.text ?? ""))}</span>
+    <button class="text-button" ${act("invitelater")}>${t("Позже")}</button>
+    <button class="text-button strong" ${act("invitetour")}>${t("Показать")}</button></div>`;
+
+// --- The tour of the hidden tricks ---
+//
+// A step to a screen: what is hidden, and the one live part of the card it is about. The parts
+// are in a scope of their own (data-scope="tour"): their taps and holds go to tourActs, never to
+// the progress, the favourites or another screen.
+
+const tourSteps = () => Tut.steps(tutorial, tutorialContext());
+
+const demoWord = () => R.wordByCyr(tutorial.demo?.[Decks.current().target] ?? "") ?? R.word(tutorial.demo?.[Decks.current().target] ?? "");
+
+function tourDemo(e, step) {
+    switch (step.id) {
+    case "hold":
+        return marksRow(e.answered ?? null, false);
+    case "back":
+        return `<div class="tour-back"><button class="circle" ${act("prev")} aria-label="${t("Предыдущее слово")}">${icon("chevron_left")}</button>
+            ${marksRow(e.answered ?? DONT_KNOW, false)}</div>`;
+    case "links": {
+        const w = demoWord();
+        return w ? `<div class="tour-card card-body">${wordBody(w)}</div>` : "";
+    }
+    case "star":
+        return `<button class="star tour-star ${e.fav ? "on" : ""}" ${act("fav")} data-long="favorites" aria-label="${t("Избранное")}"
+            aria-pressed="${!!e.fav}">${icon(e.fav ? "star" : "star_border")}</button>`;
+    case "learn": {
+        e.sel ??= ["L1"];
+        const [level, name] = D.levels()[0];
+        const topic = D.topics()[0], mark = D.lists()[0];
+        return `<div class="flow">${chip(name, e.sel.includes("L" + level), "cat", "L" + level, { long: "list" })}${
+            chip(topic[1], e.sel.includes("T:" + topic[0]), "cat", "T:" + topic[0], { long: "list" })}${
+            chip(mark[1], e.sel.includes(mark[0]), "cat", mark[0], { long: "list" })}</div>`;
+    }
+    case "search": {
+        const d = Decks.current();
+        e.dir ??= "";
+        e.off ??= [];
+        const dirChip = (value, text) => `<button class="chip ${e.dir === value ? "on" : ""}" role="radio" aria-checked="${e.dir === value}" ${act("dir", value)}>${esc(text)}</button>`;
+        return `<div class="flow" role="radiogroup" aria-label="${t("Направление поиска")}">${dirChip("", `${d.target} ⇄ ${d.native}`)}${
+            dirChip(d.target, `${d.target} → ${d.native}`)}${dirChip(d.native, `${d.native} → ${d.target}`)}</div>
+            <div class="flow">${SC.TYPES.map(type => `<button class="chip ${e.off.includes(type) ? "" : "on"}" aria-pressed="${!e.off.includes(type)}" ${
+            act("kind", type)}>${esc(t(TYPE_NAMES[type]))}</button>`).join("")}<button class="chip text-toggle ${e.inText ? "on" : ""}" aria-pressed="${!!e.inText}" ${
+            act("intext")}>${icon("check")}${t("Перевод")}</button></div>`;
+    }
+    }
+    return "";
+}
+
+function tourScreen(e) {
+    const steps = tourSteps();
+    if (!steps.length) return `<div class="screen-col">${header(t("Тур по скрытым приёмам"))}</div>`;
+    e.step = Math.max(0, Math.min(e.step ?? 0, steps.length - 1));
+    const step = steps[e.step];
+    const ctx = tutorialContext();
+    const lines = step.lines.map(l => Tut.visible(l, ctx)).filter(Boolean);
+    const last = e.step === steps.length - 1;
+    return `<div class="screen-col tour" role="dialog" aria-modal="true" aria-labelledby="tour-title">
+        <div class="tour-top"><span class="tour-count">${t("Шаг %d из %d", e.step + 1, steps.length)}</span>
+            <button class="round" ${act("tourclose")} aria-label="${t("Закрыть")}">✕</button></div>
+        <div class="scroll" data-scroll="tour-${e.step}">
+            <h1 id="tour-title" class="tour-title" tabindex="-1" data-step="${step.id}">${esc(t(step.title))}</h1>
+            <ul class="tour-lines">${lines.map(l => `<li>${esc(t(l))}</li>`).join("")}</ul>
+            <div class="tour-demo" data-scope="tour">${tourDemo(e, step)}</div>
+            ${e.feedback ? `<div class="tour-feedback">${esc(e.feedback)}</div>` : ""}
+        </div>
+        <nav class="tour-nav">${e.step > 0 ? `<button class="tour-prev" ${act("tourstep", e.step - 1)}>${icon("chevron_left")}${t("Назад")}</button>` : "<span></span>"}
+            <button class="next" ${last ? act("tourclose") : act("tourstep", e.step + 1)}>${last ? t("Готово") : t("Дальше")}</button></nav>
+    </div>`;
+}
+
+// What a tap in the tour does: answers, the star and the chips change only the screen of the step.
+function tourFeedback(text) {
+    top().feedback = text;
+    announce(text);
+    schedule();
+}
+
+const tourActs = {
+    mark: arg => {
+        top().answered = Number(arg);
+        schedule();
+    },
+    prev: () => tourFeedback(t("Так возвращается прошлая карточка.")),
+    fav: () => {
+        top().fav = !top().fav;
+        schedule();
+    },
+    cat: arg => {
+        const e = top();
+        e.sel = e.sel.includes(arg) ? e.sel.filter(x => x !== arg) : [...e.sel, arg];
+        schedule();
+    },
+    dir: arg => {
+        top().dir = arg;
+        schedule();
+    },
+    kind: arg => {
+        const e = top();
+        e.off = e.off.includes(arg) ? e.off.filter(x => x !== arg) : [...e.off, arg];
+        schedule();
+    },
+    intext: () => {
+        top().inText = !top().inText;
+        schedule();
+    },
+    say: arg => speak(arg),
+    word: arg => (R.wordByCyr(arg) ? tourFeedback(t("Так открывается карточка слова.")) : speak(arg)),
+    // The headword with full stress marks opens the article on the marks.
+    legend: () => tourFeedback(t("Так открывается статья справочника.")),
+    ref: arg => tourFeedback(arg.startsWith("forms:") ? t("Так открывается таблица форм.")
+        : arg.startsWith("w:") || arg.startsWith("cmp:") ? t("Так открывается карточка слова.") : t("Так открывается статья справочника.")),
+};
+
+const tourLongs = {
+    learned: () => {
+        top().answered = KNOWN;
+        tourFeedback(t("Так слово сразу стало бы выученным. Здесь прогресс не меняется."));
+    },
+    favorites: () => tourFeedback(t("Так открывается список избранного.")),
+    list: () => tourFeedback(t("Так открывается список слов.")),
+};
+
+// Opens the tour at a step, by its id from the help, and counts it as taken: no more invitations.
+function openTour(id) {
+    Tut.save(Tut.toured(Tut.load()));
+    if (show) show.invite = false;
+    const i = tourSteps().findIndex(s => s.id === id);
+    go("tour");
+    top().step = Math.max(0, i);
+    render();
+    root.querySelector("#tour-title")?.focus();
+}
+
 // --- Settings → How to use ---
 
 function helpScreen(e) {
@@ -772,7 +923,8 @@ function helpScreen(e) {
     }).join("");
     return `<div class="screen-col">${header(t("Как пользоваться"))}
         <div class="scroll" data-scroll="howto">
-            <div class="help-top">${panel(`<button class="help-action" ${act("showhints")}>${t("Снова показывать подсказки")}</button>`)}</div>
+            <div class="help-top">${panel(`<button class="help-action" ${act("tourstart")}>${t("Пройти тур заново")}</button>${line}
+                <button class="help-action" ${act("showhints")}>${t("Снова показывать подсказки")}</button>`)}</div>
             ${e.reset ? `<div class="note help-note">${t("Подсказки снова будут показываться.")}</div>` : ""}
             ${sections}
         </div></div>`;
@@ -1396,6 +1548,7 @@ const screens = {
     schools: schoolsScreen,
     card: cardScreen, categories: categoriesScreen, search: searchScreen, detail: detailScreen, list: listScreen,
     grammar: grammarScreen, topic: topicScreen, forms: formsScreen, settings: settingsScreen, theme: themeScreen, howto: helpScreen,
+    tour: tourScreen,
 };
 
 // --- Rendering ---
@@ -1737,8 +1890,25 @@ const actions = {
         schedule();
     },
     howto: () => go("howto"),
+    tourstart: () => openTour(null),
+    invitetour: () => openTour(null),
+    invitelater: () => {
+        Tut.save(Tut.later(Tut.load(), Tut.today(), tutorial));
+        if (show) show.invite = false;
+        schedule();
+    },
+    // Each step starts from its own state, as the Android and iPhone tours make each step anew.
+    tourstep: arg => {
+        Object.assign(top(), {
+            step: Number(arg), feedback: "", answered: undefined, fav: undefined, sel: undefined, dir: undefined, off: undefined, inText: undefined,
+        });
+        render();
+        root.querySelector("#tour-title")?.focus();
+    },
+    tourclose: () => back(),
     // "Show" in the help: the screen the line speaks of.
     helpshow: target => {
+        if (target.startsWith("tour:")) return openTour(target.slice(5));
         const screen = { "screen:categories": "categories", "screen:search": "search", "screen:reference": "grammar" }[target];
         if (screen) go(screen);
     },
@@ -1910,7 +2080,7 @@ const longActions = {
 };
 
 // What a hold does, from a finger, a mouse or the keyboard.
-const runLong = el => longActions[el.dataset.long]?.(el);
+const runLong = el => (el.closest("[data-scope=tour]") ? tourLongs : longActions)[el.dataset.long]?.(el);
 
 // Arrows move within a group of radio chips and choose, as in a native radio group.
 root.addEventListener("keydown", ev => {
@@ -1995,6 +2165,8 @@ root.addEventListener("click", ev => {
     const sel = getSelection();
     if (ev.detail > 0 && !sel.isCollapsed && el.contains(sel.anchorNode) &&
         (ev.detail > 1 || sel.toString() !== selectedAtPress)) return;
+    // The live parts of a step of the tour act on that step only.
+    if (el.closest("[data-scope=tour]")) return tourActs[el.dataset.act]?.(el.dataset.arg);
     actions[el.dataset.act]?.(el.dataset.arg);
 });
 
