@@ -28,6 +28,7 @@ import org.json.JSONObject
 import org.kostja.reci.R
 import org.kostja.reci.data.Decks
 import org.kostja.reci.data.DictUpdate
+import org.kostja.reci.data.Forms
 import org.kostja.reci.data.Grammar
 import org.kostja.reci.data.Intro
 import org.kostja.reci.data.Labels
@@ -350,13 +351,15 @@ class MainActivity : ComponentActivity() {
     }
 
     // The tour of a screen, if it has one: not the settings that show the steps of the lock card.
+    // The tour of the forms tells a tap on a case, which only the table of a noun has: on an
+    // adjective or a verb it would wait for a target that never comes and end as missed.
     private fun tourOf(s: Screen): String? = when (s) {
         Screen.Categories -> Tours.CATEGORIES
         is Screen.Words -> if (s.category == "M:fav") Tours.FAVOURITES else Tours.LIST
         Screen.Search -> Tours.SEARCH
         Screen.GrammarIndex -> Tours.REFERENCE
         is Screen.GrammarTopic -> Tours.TOPIC
-        is Screen.Forms -> Tours.FORMS
+        is Screen.Forms -> if (Repo.word(s.key)?.let { Forms.of(it) } != null) Tours.FORMS else null
         is Screen.Settings -> if (s.lockGuide) null else Tours.SETTINGS
         else -> null
     }

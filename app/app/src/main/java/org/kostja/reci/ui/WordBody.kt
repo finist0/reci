@@ -227,11 +227,17 @@ private fun Meaning(n: Int, text: String) {
     }
 }
 
+// The name of the way from a card to its table of forms, by the part of speech.
+private val FORMS_LINK = mapOf("noun" to "склонение", "adj" to "формы", "verb" to "спряжение")
+
+// The line wraps, so a verb's aspect chip and the way to its forms fit a narrow screen or a large
+// font.
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Grammar(w: Word, onGrammar: ((String) -> Unit)?) {
     val sh = LocalShown.current
     val p = LocalPalette.current
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    FlowRow(itemVerticalAlignment = Alignment.CenterVertically) {
         Text(Labels.pos(w.pos), fontSize = 14.sp, color = p.secondary)
         GramMark(w)
         val link = sh.inlineLinkFor(w)
@@ -239,17 +245,18 @@ private fun Grammar(w: Word, onGrammar: ((String) -> Unit)?) {
             Spacer(Modifier.width(8.dp))
             TopicChip(link, onGrammar, anchor = "card.topic")
         }
-        // The way to the table of forms of a noun: a button with a touch target of 48dp, as small as
-        // the chip looks.
-        if (onGrammar != null && sh.forms(w) != null) {
+        // The way to the table of forms of a word: a button with a touch target of 48dp, as small as
+        // the chip looks. The tour points at it on a noun only, as its tip names the declension,
+        // the same as on the web and the iPhone.
+        if (onGrammar != null && sh.hasTable(w)) {
             Spacer(Modifier.width(8.dp))
             Text(
-                t("склонение") + " ›",
+                t(FORMS_LINK.getValue(w.pos)) + " ›",
                 fontSize = 12.sp,
                 color = p.accent,
                 modifier = Modifier
                     .minimumInteractiveComponentSize()
-                    .tourAnchor("card.forms")
+                    .then(if (w.pos == "noun") Modifier.tourAnchor("card.forms") else Modifier)
                     .clip(RoundedCornerShape(50))
                     .border(1.dp, p.accent.copy(alpha = 0.35f), RoundedCornerShape(50))
                     .clickable(role = Role.Button) { onGrammar("forms:" + w.key) }

@@ -109,7 +109,7 @@ class OtherDecksTest {
         assertTrue(sh.linksFor(w).isEmpty())
         assertNull(sh.inlineLinkFor(w))
         assertNull(sh.topic("padezi"))
-        assertNull(sh.forms(w))
+        assertFalse(sh.hasTable(w))
         // In Latin first, its Russian words stay Cyrillic and its Serbian translations change.
         Prefs.latinFirst = true
         assertEquals("помощь", sh.primary("помощь"))

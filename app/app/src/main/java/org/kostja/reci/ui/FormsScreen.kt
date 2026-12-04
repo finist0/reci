@@ -9,8 +9,10 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -19,11 +21,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,12 +50,17 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
@@ -68,6 +77,7 @@ import org.kostja.reci.data.Grammar
 import org.kostja.reci.data.Labels
 import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
+import org.kostja.reci.data.Word
 import org.kostja.reci.data.t
 
 private val CASE_NAMES = mapOf(
@@ -75,52 +85,277 @@ private val CASE_NAMES = mapOf(
     "voc" to "звательный", "ins" to "творительный", "loc" to "местный",
 )
 
-// The forms of a noun: its cases in both numbers with нов in agreement, the question of each case
-// and the word that typically governs it, the forms after the numbers, and the topics of the
-// reference that explain them (FormsScreen.swift, formsScreen in web/js/ui.js).
-@OptIn(ExperimentalLayoutApi::class)
+// The table of forms of a word, by its part of speech: the cases of a noun, the cases, comparison
+// and adverb of an adjective, the tenses and moods of a verb, each with the topics of the reference
+// that explain them (FormsScreen.swift, formsScreen in web/js/ui.js).
 @Composable
 fun FormsScreen(key: String, open: (String) -> Unit, back: () -> Unit) {
     Prefs.version.intValue
     Grammar.version.intValue
     val p = LocalPalette.current
     val w = Repo.word(key)
-    val forms = w?.let { Forms.of(it) }
+    val adj = w?.let { Forms.adjOf(it) }
+    val verb = if (adj == null) w?.let { Forms.verbOf(it) } else null
+    val noun = if (adj == null && verb == null) w?.let { Forms.of(it) } else null
     Column(Modifier.fillMaxSize().background(p.card).systemBarsPadding()) {
-        Header(if (w != null && forms != null) Prefs.primary(w.cyr) else "", back)
-        if (w == null || forms == null) return@Column
+        Header(if (w != null && (adj != null || verb != null || noun != null)) Prefs.primary(w.cyr) else "", back)
+        if (w == null) return@Column
         Column(
             Modifier
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 18.dp, vertical = 8.dp),
+                .padding(horizontal = 18.dp, vertical = 8.dp)
+                .widthIn(max = 640.dp),
         ) {
-            Text(Labels.pos(w.pos) + "  " + Prefs.native(w.gram), fontSize = 14.sp, color = p.secondary)
-            if (forms.irregular) {
-                Text(
-                    t("особое склонение") + special(forms), fontSize = 14.sp, color = p.secondary,
-                    modifier = Modifier.padding(top = 4.dp).testTag("forms-irregular"),
-                )
-            }
-            Spacer(Modifier.height(12.dp))
-            FormsTable(key, forms, open)
-            forms.count?.let { c ->
-                Spacer(Modifier.height(16.dp))
-                SectionLabel(t("Счёт"))
-                Spacer(Modifier.height(6.dp))
-                CountRow("1", c.one)
-                if (c.collective) CountRow("2 / 3 / 4", "двојица / тројица / четворица " + c.few) else CountRow("2–4", c.few)
-                CountRow("5+", c.many)
-            }
-            val links = Grammar.formsLinksFor(w)
-            if (links.isNotEmpty()) {
-                Spacer(Modifier.height(16.dp))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    for (id in links) TopicChip(id, open)
-                }
+            when {
+                adj != null -> AdjForms(w, adj, open)
+                verb != null -> VerbForms(w, verb, open)
+                noun != null -> NounForms(w, noun, open)
             }
             Spacer(Modifier.height(24.dp))
         }
+    }
+}
+
+// The forms of a noun: its cases in both numbers with нов in agreement, the question of each case
+// and the word that typically governs it, the forms after the numbers, and the topics of the
+// reference that explain them.
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun NounForms(w: Word, forms: Forms.Paradigm, open: (String) -> Unit) {
+    val p = LocalPalette.current
+    Text(Labels.pos(w.pos) + "  " + Prefs.native(w.gram), fontSize = 14.sp, color = p.secondary)
+    if (forms.irregular) {
+        Text(
+            t("особое склонение") + special(forms), fontSize = 14.sp, color = p.secondary,
+            modifier = Modifier.padding(top = 4.dp).testTag("forms-irregular"),
+        )
+    }
+    Spacer(Modifier.height(12.dp))
+    FormsTable(w.key, forms, open)
+    forms.count?.let { c ->
+        Spacer(Modifier.height(16.dp))
+        SectionLabel(t("Счёт"))
+        Spacer(Modifier.height(6.dp))
+        CountRow("1", c.one)
+        if (c.collective) CountRow("2 / 3 / 4", "двојица / тројица / четворица " + c.few) else CountRow("2–4", c.few)
+        CountRow("5+", c.many)
+    }
+    val links = Grammar.formsLinksFor(w)
+    if (links.isNotEmpty()) {
+        Spacer(Modifier.height(16.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            for (id in links) TopicChip(id, open)
+        }
+    }
+}
+
+private val GENDER_NAMES = mapOf("m" to "м. р.", "n" to "ср. р.", "f" to "ж. р.")
+
+private fun variants(forms: List<String>) = Prefs.primary(forms.joinToString(" / "))
+
+// A topic of the reference under a part of the table, where the deck's reference has it.
+@Composable
+private fun TableLink(id: String?, open: (String) -> Unit) {
+    if (id == null || Grammar.topic(id) == null) return
+    Spacer(Modifier.height(10.dp))
+    Box(Modifier.testTag("forms-topic-$id")) { TopicChip(id, open) }
+}
+
+// The forms of an adjective: its two aspects, the cases of each number with the forms that repeat
+// shown once, the agreement with a noun of each gender, the comparison and the adverb, each part
+// with the topic of the reference that explains it.
+@Composable
+private fun AdjForms(w: Word, a: Forms.Adjective, open: (String) -> Unit) {
+    val p = LocalPalette.current
+    val tb = Forms.adjTableOf(a)
+    val thing = tb.agreeSg[0].second
+    Text(Labels.pos(w.pos), fontSize = 14.sp, color = p.secondary)
+    Spacer(Modifier.height(10.dp))
+    a.short?.let { AspectLine(it, "$thing је $it", t("краткая форма"), "forms-short") }
+    a.long?.let { AspectLine(it, "$it $thing", t("полная форма"), "forms-long") }
+    Spacer(Modifier.height(16.dp))
+    AdjNumber("sg", t("Единственное число"), tb.sg, thing to tb.living)
+    Spacer(Modifier.height(16.dp))
+    AdjNumber("pl", t("Множественное число"), tb.pl, thing to tb.living)
+    Spacer(Modifier.height(16.dp))
+    SectionLabel(t("Согласование"))
+    for ((tag, pairs) in listOf("forms-agree-sg" to tb.agreeSg, "forms-agree-pl" to tb.agreePl)) {
+        Text(
+            buildAnnotatedString {
+                pairs.forEachIndexed { i, (adj, noun) ->
+                    if (i > 0) withStyle(SpanStyle(color = p.secondary)) { append(" · ") }
+                    withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(Prefs.primary(adj)) }
+                    withStyle(SpanStyle(color = p.secondary)) { append(" " + Prefs.primary(noun)) }
+                }
+            },
+            fontFamily = Serif, fontSize = 16.sp, color = p.text,
+            modifier = Modifier.padding(vertical = 2.dp).testTag(tag),
+        )
+    }
+    TableLink("adjectives", open)
+    if (a.comp != null && a.sup != null) {
+        Spacer(Modifier.height(16.dp))
+        SectionLabel(t("Степени сравнения"))
+        FormsLine(variants(a.comp) + " — " + variants(a.sup), "forms-comp")
+    }
+    if (a.adverb != null) {
+        Spacer(Modifier.height(16.dp))
+        SectionLabel(t("Наречие"))
+        val comp = a.adverbComp?.let { c -> " — " + variants(c) + " — " + variants(c.map { "нај$it" }) } ?: ""
+        FormsLine(variants(a.adverb) + comp, "forms-adverb")
+    }
+    if (a.comp != null || a.adverb != null) TableLink("comparison", open)
+}
+
+// An aspect of an adjective: its form, an example and its name (нов  град је нов  краткая форма).
+@Composable
+private fun AspectLine(form: String, example: String, name: String, tag: String) {
+    val p = LocalPalette.current
+    Text(
+        buildAnnotatedString {
+            withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(Prefs.primary(form)) }
+            withStyle(SpanStyle(color = p.secondary)) { append("  " + Prefs.primary(example)) }
+            withStyle(SpanStyle(color = p.secondary, fontFamily = FontFamily.Default, fontSize = 13.sp)) { append("  " + name) }
+        },
+        fontFamily = Serif, fontSize = 16.sp, color = p.text,
+        modifier = Modifier.padding(vertical = 2.dp).testTag(tag),
+    )
+}
+
+@Composable
+private fun FormsLine(text: String, tag: String) {
+    Text(text, fontFamily = Serif, fontSize = 16.sp, color = LocalPalette.current.text, modifier = Modifier.testTag(tag))
+}
+
+// One number of an adjective: the names of the cases of a row on a line of their own, so the forms
+// below them have the width of the table; a cell spans the genders that share it, and the
+// masculine accusative has its form for a thing and for a living being (нови (град), новог
+// (брата)). Each row is read whole by TalkBack.
+@Composable
+private fun AdjNumber(num: String, title: String, rows: List<Forms.AdjRow>, nouns: Pair<String, String>) {
+    val p = LocalPalette.current
+    SectionLabel(title)
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(p.highlight.copy(alpha = 0.5f), RoundedCornerShape(14.dp))
+            .padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            for (g in listOf("m", "n", "f")) {
+                Text(t(GENDER_NAMES.getValue(g)), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = p.secondary, modifier = Modifier.weight(1f).padding(horizontal = 6.dp))
+            }
+        }
+        for (r in rows) {
+            Column(Modifier.testTag("forms-$num-" + r.cases.joinToString("-")).semantics(mergeDescendants = true) {}) {
+                Text(r.cases.joinToString(" · ") { t(CASE_NAMES.getValue(it)) }, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = p.secondary)
+                Spacer(Modifier.height(4.dp))
+                Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    for (c in r.cells) {
+                        val label = c.genders.joinToString(", ") { t(GENDER_NAMES.getValue(it)) }
+                        val text = buildAnnotatedString {
+                            append(variants(c.forms))
+                            c.living?.let { l ->
+                                withStyle(SpanStyle(color = p.secondary)) { append(" (" + Prefs.primary(nouns.first) + ")") }
+                                append("\n" + variants(l))
+                                withStyle(SpanStyle(color = p.secondary)) { append(" (" + Prefs.primary(nouns.second) + ")") }
+                            }
+                        }
+                        Text(
+                            text, fontFamily = Serif, fontSize = 16.sp, color = p.text,
+                            modifier = Modifier
+                                .weight(c.genders.size.toFloat())
+                                .fillMaxHeight()
+                                .background(p.card, RoundedCornerShape(8.dp))
+                                .padding(horizontal = 6.dp, vertical = 4.dp)
+                                .semantics { contentDescription = label + ": " + text.text.replace("\n", ", ") },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+private val VERB_SECTIONS = mapOf(
+    "present" to "Настоящее время", "presPf" to "Настоящее время сов. вида", "neg" to "Отрицание", "perfect" to "Прошедшее время",
+    "future" to "Будущее время", "conditional" to "Условное наклонение", "imperative" to "Повелительное наклонение",
+    "adverb" to "Деепричастие", "aorist" to "Аорист (книжная форма)",
+)
+
+// The forms of a verb: its sections, each with the topic of the reference that explains it after
+// the last section of that topic; the aorist, a bookish form, folded.
+@Composable
+private fun VerbForms(w: Word, v: Forms.Verb, open: (String) -> Unit) {
+    val p = LocalPalette.current
+    val sections = Forms.verbTableOf(v, w)
+    Text(Labels.pos(w.pos) + "  " + Prefs.native(w.gram), fontSize = 14.sp, color = p.secondary)
+    if (v.irregular) {
+        Text(t("неправильный глагол"), fontSize = 14.sp, color = p.secondary, modifier = Modifier.padding(top = 4.dp).testTag("forms-irregular"))
+    }
+    sections.forEachIndexed { i, s ->
+        Spacer(Modifier.height(16.dp))
+        if (s.id == "aorist") {
+            var shown by rememberSaveable(w.key) { mutableStateOf(false) }
+            val title = t(VERB_SECTIONS.getValue(s.id))
+            Text(
+                title + if (shown) "  ⌄" else "  ›",
+                fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = p.accent,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .minimumInteractiveComponentSize()
+                    .clickable(role = Role.Button) { shown = !shown }
+                    .semantics { stateDescription = if (shown) t("развёрнуто") else t("свёрнуто") }
+                    .wrapContentHeight(Alignment.CenterVertically)
+                    .testTag("forms-aorist-toggle"),
+            )
+            if (shown) VerbRows(s)
+        } else {
+            SectionLabel(t(VERB_SECTIONS.getValue(s.id)))
+            VerbRows(s)
+        }
+        if (s.topic != sections.getOrNull(i + 1)?.topic) TableLink(s.topic, open)
+    }
+}
+
+// The rows of a section: a grid pairs a person of the singular with the same of the plural (ја
+// радим | ми радимо), a list has a row a person; a row the verb has no person in is left out. Each
+// row is read whole by TalkBack, and the line under them follows.
+@Composable
+private fun VerbRows(s: Forms.VerbSection) {
+    val p = LocalPalette.current
+    val pairs = if (s.grid) (0..2).map { listOf(s.rows[it], s.rows[it + 3]) } else s.rows.map { listOf(it) }
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(p.highlight.copy(alpha = 0.5f), RoundedCornerShape(14.dp))
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .testTag("forms-${s.id}"),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        pairs.forEachIndexed { i, pair ->
+            if (pair.all { it == null }) return@forEachIndexed
+            Row(Modifier.testTag("forms-${s.id}-$i").semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                for (r in pair) {
+                    Text(
+                        buildAnnotatedString {
+                            if (r != null) {
+                                if (r.label.isNotEmpty()) {
+                                    withStyle(SpanStyle(color = p.secondary, fontFamily = FontFamily.Default, fontSize = 13.sp)) { append(Prefs.primary(r.label) + "  ") }
+                                }
+                                withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(Prefs.primary(r.text)) }
+                            }
+                        },
+                        fontFamily = Serif, fontSize = 16.sp, color = p.text, modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+        }
+    }
+    s.note?.let {
+        Text(Prefs.primary(it), fontFamily = Serif, fontSize = 15.sp, color = p.secondary, modifier = Modifier.padding(top = 6.dp).testTag("forms-${s.id}-note"))
     }
 }
 

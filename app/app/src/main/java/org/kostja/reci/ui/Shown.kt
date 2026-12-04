@@ -46,7 +46,7 @@ class Shown(private val fixed: Deck? = null, val other: OtherDecks.Held? = null)
     fun formsLinksFor(w: Word): List<String> = if (other != null) emptyList() else Grammar.formsLinksFor(w)
     fun linksFor(w: Word): List<String> = if (other != null) emptyList() else Grammar.linksFor(w)
     // The table of forms is a screen of the current deck.
-    fun forms(w: Word) = if (other != null) null else Forms.of(w)
+    fun hasTable(w: Word) = other == null && Forms.hasTable(w)
 
     fun speak(text: String) = Speaker.speak(text, deck.target)
 }
