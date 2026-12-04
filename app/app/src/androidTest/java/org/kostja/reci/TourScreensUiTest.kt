@@ -551,4 +551,34 @@ class TourScreensUiTest {
         assertFalse(has("forms-popup"))
         once(Tours.FORMS) { tap("forms-link") }
     }
+
+    // An adjective or a verb has no case to tap: its table starts no tour, which would wait for a
+    // target in vain and end as missed, and the tour comes on the first table of a noun after it.
+    @Test
+    fun theTableOfAnAdjectiveOrAVerbLeavesTheFormsTourToTheFirstNoun() {
+        start(setOf(Tours.CARD, Tours.SEARCH))
+        for ((word, row) in listOf("нов" to "forms-short", "радити" to "forms-present-0")) {
+            openWord(word)
+            tap("forms-link")
+            compose.waitUntil(20_000) { has(row) }
+            assertNull(word, Tours.running.value)
+            assertFalse(word, has("tour"))
+            assertFalse(word, Tours.isMissed(Tours.FORMS))
+            assertFalse(word, Tours.FORMS in Prefs.tours!!.done)
+            repeat(3) { back() }
+        }
+        openWord("кућа")
+        tap("forms-link")
+        awaitStep()
+        assertEquals(Tours.FORMS, Tours.running.value!!.id)
+        assertEquals(setOf("forms.case"), frames())
+    }
+
+    private fun openWord(word: String) {
+        openByDescription("Поиск")
+        compose.awaitSearch()
+        compose.onNode(hasSetTextAction()).performTextInput(word)
+        compose.onAllNodes(hasText(word) and !hasSetTextAction())[0].performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitForIdle()
+    }
 }
