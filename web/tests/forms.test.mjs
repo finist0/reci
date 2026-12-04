@@ -1,6 +1,6 @@
-// Noun forms by tests/forms.json and tests/forms-deck.json, which FormsTest.kt and ReciCore's
-// FormsTests run too, over every noun and adjective of both Serbian decks, and the word lists of
-// assets/forms.json.
+// Noun and adjective forms by tests/forms.json, tests/forms-adj.json and tests/forms-deck.json,
+// which FormsTest.kt and ReciCore's FormsTests run too, over every noun and adjective of both
+// Serbian decks, and the word lists of assets/forms.json.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
 globalThis.document = { addEventListener() {}, visibilityState: "visible" };
 
-const { nounForms, nounTable, hints, adjForms, CASES } = await import("../js/forms.js");
+const { nounForms, nounTable, hints, adjForms, adjHints, CASES } = await import("../js/forms.js");
 const { deckLine, adjLine } = await import("./forms-deck.mjs");
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -94,9 +94,21 @@ test("the word lists name nouns of the deck and each changes their forms", () =>
     }
 });
 
+const adjFixture = read("tests/forms-adj.json");
 const adjData = read("app/app/src/main/assets/forms.json").adjectives;
-const adjRu = read("app/app/src/main/assets/words.json").filter(w => w.pos === "adj");
+const wordsRu = read("app/app/src/main/assets/words.json");
+const adjRu = wordsRu.filter(w => w.pos === "adj");
 const adjEn = read("app/app/src/main/assets/words-sr-en.json").filter(w => w.pos === "adj");
+
+test("the forms field of an adjective gives its forms in both decks' labels", () => {
+    for (const [forms, want] of adjFixture.hints) assert.deepEqual(adjHints(forms), want, forms);
+});
+
+test("each adjective card of the fixture gets its forms", () => {
+    for (const [card, want] of adjFixture.adjectives) {
+        assert.equal(adjLine(adjForms({ pos: "adj", ...card }, adjData)), want, `${card.cyr} ${card.forms}`);
+    }
+});
 
 test("every adjective of the deck gets the forms tests/forms-deck.json keeps for it", () => {
     const want = read("tests/forms-deck.json").adjectives;
@@ -119,4 +131,51 @@ test("every adjective of the decks gets a form in each cell, or no table", () =>
 test("the English deck gets the same adjective forms as the Russian one", () => {
     const byKey = new Map(adjRu.map(w => [w.key, w]));
     for (const w of adjEn) assert.deepEqual(adjForms(w, adjData), adjForms(byKey.get(w.key), adjData), w.key);
+});
+
+// The form a card gives under one of the labels, "{сравн}. бољи" or "comp. бољи"; a comparative of
+// another word, "{сравн}. от «добар»", is none.
+const unmarked = s => s.normalize("NFD").replace(/\p{M}/gu, "").normalize("NFC");
+const labelled = (forms, ...labels) => unmarked(forms ?? "").replace(/[{}]/g, "").split(";")
+    .map(part => part.trim().match(/^(\p{L}+)\.\s*(\p{L}+)$/u)).find(m => m && labels.includes(m[1]))?.[2];
+
+test("the comparative and the definite form a card gives are those the rules make", () => {
+    for (const w of [...adjRu, ...adjEn]) {
+        const a = adjForms(w, adjData), comp = labelled(w.forms, "сравн", "comp"), def = labelled(w.forms, "одр", "def");
+        if (comp) assert.ok(a?.comp?.includes(comp), `${w.cyr}: ${comp} against ${a?.comp}`);
+        if (def) assert.equal(a?.long, def, w.cyr);
+    }
+});
+
+test("an adjective has the adverb its card names or the deck has a card for", () => {
+    // само "only" is a word of its own, not the adverb of сам "alone".
+    const own = new Set(["сам"]);
+    const adverbs = new Set(wordsRu.filter(w => w.pos === "adv").map(w => unmarked(w.cyr)));
+    for (const w of [...adjRu, ...adjEn]) {
+        const a = adjForms(w, adjData), lemma = unmarked(w.cyr);
+        if (!a || own.has(lemma)) continue;
+        const named = labelled(w.forms, "нареч", "adv");
+        if (named) assert.deepEqual(a.adverb, [named], lemma);
+        const form = /(ски|чки|шки)$/.test(lemma) ? lemma : a.sg.n.nom[0];
+        if (adverbs.has(form)) assert.deepEqual(a.adverb, [form], `${lemma}: the deck has ${form}`);
+    }
+});
+
+test("the adjective lists name adjectives of the deck and each changes their forms", () => {
+    const adjs = new Map(adjRu.map(w => [w.cyr, w]));
+    const without = (key, word) => ({
+        ...adjData,
+        [key]: Array.isArray(adjData[key]) ? adjData[key].filter(x => x !== word) : Object.fromEntries(Object.entries(adjData[key]).filter(([k]) => k !== word)),
+    });
+    for (const key of ["comp", "noComp", "adverb", "noAdverb", "possessive", "short", "noTable"]) {
+        for (const word of Array.isArray(adjData[key]) ? adjData[key] : Object.keys(adjData[key])) {
+            const w = adjs.get(word);
+            assert.ok(w, `${key}: ${word} is not an adjective of the deck`);
+            assert.notDeepEqual(adjForms(w, without(key, word)), adjForms(w, adjData), `${key}: ${word} changes nothing`);
+        }
+    }
+    for (const [word, [comp, source]] of Object.entries(adjData.comp)) {
+        assert.ok(source && comp.split("/").every(c => c.endsWith("и")), `${word}: ${comp} ${source}`);
+        assert.ok(!adjData.noComp.includes(word), `${word} is both compared and not`);
+    }
 });

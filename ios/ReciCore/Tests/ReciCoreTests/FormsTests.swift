@@ -2,14 +2,16 @@ import Foundation
 import XCTest
 @testable import ReciCore
 
-// Noun forms by tests/forms.json and tests/forms-deck.json, which FormsTest.kt and
-// web/tests/forms.test.mjs run too, and over every noun and adjective of both Serbian decks.
+// Noun and adjective forms by tests/forms.json, tests/forms-adj.json and tests/forms-deck.json,
+// which FormsTest.kt and web/tests/forms.test.mjs run too, and over every noun and adjective of
+// both Serbian decks.
 final class FormsTests: XCTestCase {
     private static let fixture = Fixtures.json("tests/forms.json") as! [String: Any]
     private static let data = try! Forms.Data.parse(Data(contentsOf: Fixtures.assets.appendingPathComponent("forms.json")))
     private static let ru = nouns("words.json")
     private static let en = nouns("words-sr-en.json")
 
+    private static let adjFixture = Fixtures.json("tests/forms-adj.json") as! [String: Any]
     private static let adjData = try! Forms.AdjData.parse(Data(contentsOf: Fixtures.assets.appendingPathComponent("forms.json")))
     private static let adjRu = words("words.json", "adj")
     private static let adjEn = words("words-sr-en.json", "adj")
@@ -151,6 +153,21 @@ final class FormsTests: XCTestCase {
             a.short ?? "-", a.long ?? "-", a.possessive ? "P" : "-", line(a.sg["m"])!, line(a.sg["n"])!, line(a.sg["f"])!, list(a.accLiving),
             line(a.pl["m"])!, line(a.pl["n"])!, line(a.pl["f"])!, list(a.comp), list(a.sup), list(a.adverb), list(a.adverbComp),
         ].joined(separator: " | ")
+    }
+
+    func testTheFormsFieldOfAnAdjectiveGivesItsFormsInBothDecksLabels() {
+        for c in Self.adjFixture["hints"] as! [[Any]] {
+            let forms = c[0] as! String
+            let got = Forms.adjHints(forms).map { ["fem": $0.fem, "neut": $0.neut] }
+            XCTAssertEqual(got, c[1] as? [String: String], forms)
+        }
+    }
+
+    func testEachAdjectiveCardOfTheFixtureGetsItsForms() {
+        for c in Self.adjFixture["adjectives"] as! [[Any]] {
+            let card = c[0] as! [String: Any]
+            XCTAssertEqual(adjLine(adjective(card)), c[1] as? String, "\(card["cyr"]!) \(card["forms"]!)")
+        }
     }
 
     func testEveryAdjectiveOfTheDeckGetsTheFormsTestsFormsDeckKeepsForIt() {

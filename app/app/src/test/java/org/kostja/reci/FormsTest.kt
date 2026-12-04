@@ -12,8 +12,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.File
 
-// Noun forms by tests/forms.json and tests/forms-deck.json, which web/tests/forms.test.mjs and
-// ReciCore's FormsTests run too, and over every noun and adjective of both Serbian decks.
+// Noun and adjective forms by tests/forms.json, tests/forms-adj.json and tests/forms-deck.json,
+// which web/tests/forms.test.mjs and ReciCore's FormsTests run too, and over every noun and
+// adjective of both Serbian decks.
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class FormsTest {
@@ -22,6 +23,7 @@ class FormsTest {
         private val data = Forms.Data.parse(File("src/main/assets/forms.json").readText())
         private val ru by lazy { nouns("words.json") }
         private val en by lazy { nouns("words-sr-en.json") }
+        private val adjFixture = JSONObject(File("../../tests/forms-adj.json").readText())
         private val adjData = Forms.AdjData.parse(File("src/main/assets/forms.json").readText())
         private val adjRu by lazy { words("words.json", "adj") }
         private val adjEn by lazy { words("words-sr-en.json", "adj") }
@@ -144,6 +146,25 @@ class FormsTest {
             list(it.accLiving), line(it.pl["m"]), line(it.pl["n"]), line(it.pl["f"]), list(it.comp), list(it.sup), list(it.adverb),
             list(it.adverbComp),
         ).joinToString(" | ")
+    }
+
+    @Test
+    fun theFormsFieldOfAnAdjectiveGivesItsFormsInBothDecksLabels() {
+        val cases = adjFixture.getJSONArray("hints")
+        for (i in 0 until cases.length()) {
+            val forms = cases.getJSONArray(i).getString(0)
+            val got = Forms.adjHints(forms)?.let { mapOf("fem" to it.fem, "neut" to it.neut) }
+            assertEquals(forms, json(cases.getJSONArray(i).get(1)), got)
+        }
+    }
+
+    @Test
+    fun eachAdjectiveCardOfTheFixtureGetsItsForms() {
+        val cases = adjFixture.getJSONArray("adjectives")
+        for (i in 0 until cases.length()) {
+            val card = cases.getJSONArray(i).getJSONObject(0)
+            assertEquals("${card.getString("cyr")} ${card.getString("forms")}", json(cases.getJSONArray(i).get(1)), adjLine(adjective(card)))
+        }
     }
 
     @Test
