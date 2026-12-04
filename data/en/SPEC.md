@@ -16,6 +16,10 @@ directory holds only the English side, one JSON object per card:
 - `forms` copies every Serbian or Russian form and has English labels: gen. dat. acc. instr. loc.
   (Serbian) prep. (Russian) voc. sg. pl. m. f. n. impf. pf. comp. superl. past fut. short:
   indecl. coll. 3rd pers.; a phrase has `literally: ...` instead.
+- An adjective keeps the one label per thing of sr-ru, as the tests check a labelled form against
+  the forms the apps make: `comp. бољи` a comparative, `def. нови` the definite form, `indecl.` an
+  indeclinable adjective, `adv. физички` an adverb that is not the neuter, and a card of a
+  comparative names its positive: `боља, боље; comp. of «добар»`.
 - `gram` is not stored: the build maps the Russian or Serbian label to the English one.
 - `note` and `tips` are written for an English speaker: what concerns only a speaker of the other
   Slavic language (false friends, "unlike in Russian") is left out. Words of the language learned
