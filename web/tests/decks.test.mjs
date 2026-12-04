@@ -362,8 +362,17 @@ test("a verb links its aspect from the grammar line and no longer the present te
     assert.equal(R.inlineLinkFor(verb), "aspect");
     assert.deepEqual(R.linksFor(verb), []);
     assert.equal(R.inlineLinkFor(R.word("бити")), null);
-    assert.deepEqual(R.linksFor(R.word("бити")), ["biti", "perfect"]);
+    // бити has a table of forms, which links its topics.
+    assert.deepEqual(R.linksFor(R.word("бити")), []);
+    assert.equal(R.verbTableOf(R.verbFormsOf(R.word("бити")), R.word("бити"))[0].topic, "biti");
     assert.equal(R.inlineLinkFor(R.word("кућа")), null);
+});
+
+test("an adjective with a table of forms links its topics from the table, one without from its card", () => {
+    assert.deepEqual(R.linksFor(R.word("нов")), []);
+    assert.ok(R.adjFormsOf(R.word("нов")));
+    const indecl = R.words.find(w => w.pos === "adj" && !R.adjFormsOf(w));
+    assert.deepEqual(R.linksFor(indecl), ["adjectives", "comparison"], indecl.key);
 });
 
 test("search offers the Serbian letters only for the Serbian decks", async () => {

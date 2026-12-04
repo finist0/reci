@@ -544,6 +544,9 @@ object Forms {
         val possessive: Set<String>,
         val short: Map<String, String>,
         val noTable: Set<String>,
+        // The nouns of the table: m, n, f -> singular and plural, and living, a living being.
+        val table: Map<String, List<String>> = emptyMap(),
+        val living: String = "",
     ) {
         companion object {
             fun parse(json: String): AdjData {
@@ -551,7 +554,9 @@ object Forms {
                 fun set(name: String) = o.getJSONArray(name).let { a -> (0 until a.length()).map { a.getString(it) }.toSet() }
                 val comp = o.getJSONObject("comp").let { m -> m.keys().asSequence().associateWith { m.getJSONArray(it).getString(0).split("/") } }
                 val short = o.getJSONObject("short").let { m -> m.keys().asSequence().associateWith { m.getString(it) } }
-                return AdjData(comp, set("noComp"), set("adverb"), set("noAdverb"), set("possessive"), short, set("noTable"))
+                val t = o.getJSONObject("table")
+                val table = listOf("m", "n", "f").associateWith { g -> t.getJSONArray(g).let { a -> (0 until a.length()).map { a.getString(it) } } }
+                return AdjData(comp, set("noComp"), set("adverb"), set("noAdverb"), set("possessive"), short, set("noTable"), table, t.getString("living"))
             }
         }
     }
@@ -654,6 +659,9 @@ object Forms {
         val noImperative: Set<String>,
         val lp: Map<String, List<String>>,
         val aor: Map<String, List<String>>,
+        // The pronoun of each person, and the words a perfective present is said after.
+        val persons: List<String> = emptyList(),
+        val after: List<String> = emptyList(),
     ) {
         companion object {
             fun parse(json: String): VerbData {
@@ -665,7 +673,8 @@ object Forms {
                     m.keys().asSequence().associateWith { k -> m.getJSONObject(k).let { t -> t.keys().asSequence().associateWith { t.get(it) } } }
                 }
                 return VerbData(strings("aux").mapValues { it.value.split(", ") }, irregular, strings("prefixed"), strings("neg"),
-                    listed("imperative"), set("noImperative"), listed("lp"), listed("aor"))
+                    listed("imperative"), set("noImperative"), listed("lp"), listed("aor"),
+                    o.getString("persons").split(", "), o.getString("after").split(", "))
             }
         }
     }
@@ -893,6 +902,113 @@ object Forms {
         }
     }
 
+    // --- Tables of an adjective and a verb, the rows the screens show ---
+
+    private val TABLE_CASES = listOf("nom", "gen", "dat", "acc", "ins", "loc")
+    private val GENDERS = listOf("m", "n", "f")
+
+    // A cell of the table of an adjective: the genders side by side with the same forms; living is
+    // the masculine accusative for a living being (новог брата), beside forms for a thing.
+    data class AdjCell(val genders: List<String>, val forms: List<String>, val living: List<String>?)
+
+    // A row of the table of an adjective: the cases whose forms are all the same, and their cells.
+    data class AdjRow(val cases: List<String>, val cells: List<AdjCell>)
+
+    // agreeSg, agreePl: the nominative with a noun of each gender, m, n, f (нови, град); living: the
+    // noun after the accusative of a living being (новог брата).
+    data class AdjTable(
+        val sg: List<AdjRow>,
+        val pl: List<AdjRow>,
+        val agreeSg: List<Pair<String, String>>,
+        val agreePl: List<Pair<String, String>>,
+        val living: String,
+    )
+
+    // The rows of one number: a row a case, but cases whose forms are all the same share one (the
+    // dat. and loc. of the singular, the dat., ins. and loc. of the plural), placed at the first of
+    // them. The cells go m, n, f, and genders side by side with the same forms share one (новог/новога
+    // of m and n). The vocative is the nominative and has no row. The masculine accusative has, beside
+    // the form for a thing (нови град), living: the one for a living being (новог брата).
+    private fun adjRows(num: Map<String, FormRow>, accLiving: List<String>?): List<AdjRow> {
+        val rows = mutableListOf<AdjRow>()
+        for (c in TABLE_CASES) {
+            val cells = mutableListOf<AdjCell>()
+            for (g in GENDERS) {
+                val cell = AdjCell(listOf(g), num.getValue(g).getValue(c), if (c == "acc" && g == "m") accLiving else null)
+                val prev = cells.lastOrNull()
+                if (prev != null && prev.forms == cell.forms && prev.living == cell.living) cells[cells.size - 1] = prev.copy(genders = prev.genders + g)
+                else cells.add(cell)
+            }
+            val i = rows.indexOfFirst { it.cells == cells }
+            if (i >= 0) rows[i] = rows[i].copy(cases = rows[i].cases + c) else rows.add(AdjRow(listOf(c), cells))
+        }
+        return rows
+    }
+
+    // The table of an adjective's forms (adjTable in web/js/forms.js, ReciCore Forms.swift): the rows
+    // of the singular and of the plural, and the nominative with a noun of each gender.
+    fun adjTable(a: Adjective, data: AdjData): AdjTable {
+        fun agree(num: Map<String, FormRow>, i: Int) = GENDERS.map { g -> num.getValue(g).getValue("nom")[0] to data.table.getValue(g)[i] }
+        return AdjTable(adjRows(a.sg, a.accLiving), adjRows(a.pl, null), agree(a.sg, 0), agree(a.pl, 1), data.living)
+    }
+
+    // A person of a section of the table of a verb: its pronoun and its forms.
+    data class VerbRow(val label: String, val text: String)
+
+    // A section of the table of a verb: its id, the reference topic that explains it or null, whether
+    // it pairs a person of the singular with the same of the plural (grid), its rows (null where the
+    // verb lacks the person) and a line under them.
+    data class VerbSection(val id: String, val topic: String?, val grid: Boolean, val rows: List<VerbRow?>, val note: String?)
+
+    // The forms of one person, its variants joined by " / ": радио / радила сам where the auxiliary is
+    // the same after each.
+    private fun joined(forms: List<String>): String {
+        val tails = forms.map { it.substringAfter(" ") }
+        if (forms.size > 1 && forms.all { " " in it } && tails.all { it == tails[0] }) {
+            return forms.joinToString(" / ") { it.substringBefore(" ") } + " " + tails[0]
+        }
+        return forms.joinToString(" / ")
+    }
+
+    // The table of a verb's forms (verbTable in web/js/forms.js, ReciCore Forms.swift), its sections
+    // in the order shown: the present (with a perfective one after да, ако: да урадим, ако урадим), the
+    // perfective present and the negated one of бити and the like, the perfect, the future (ја ћу
+    // радити = радићу), the conditional, the imperative (with its negation: не ради, немој радити),
+    // the adverb and the aorist. A section the verb lacks is left out. inf is the infinitive without
+    // се. A clitic stands second in its clause, after a pronoun where there is one: ја се смејем, ја
+    // сам радио, but смејаћу се. So the present, the aorist and the compound tenses have the pronoun
+    // of each person (label), with се and the auxiliary right after it; the future and the
+    // imperative, whose forms carry a clitic or are said without a pronoun, have none and се after
+    // the form.
+    fun verbTable(v: Verb, data: VerbData, inf: String): List<VerbSection> {
+        val se = if (v.reflexive) " се" else ""
+        val p = data.persons
+        val seFirst = if (v.reflexive) "се " else ""
+        fun said(cells: List<List<String>>) = cells.mapIndexed { i, c -> if (c.isEmpty()) null else VerbRow(p[i], seFirst + joined(c)) }
+        fun bare(cells: List<List<String>>) = cells.map { c -> if (c.isEmpty()) null else VerbRow("", joined(c.map { it + se })) }
+        // ја сам радио / радила, он се смејао: the auxiliary (and се) the compound form ends in, then
+        // the l-participles.
+        fun compound(kind: String) = compound(v, kind, data).mapIndexed { i, c ->
+            if (c.isEmpty()) null else VerbRow(p[i], c[0].substringAfter(" ") + " " + c.joinToString(" / ") { it.substringBefore(" ") })
+        }
+        val first = v.pres.firstOrNull { it.isNotEmpty() }?.get(0)
+        val out = mutableListOf<VerbSection>()
+        val present = if (inf == "бити") "biti" else "present"
+        val after = if (v.aspect == "pf" && first != null) data.after.joinToString(", ") { "$it$se $first" } else null
+        out += VerbSection("present", present, true, said(v.pres), after)
+        v.presPf?.let { out += VerbSection("presPf", present, true, said(it), null) }
+        v.neg?.let { out += VerbSection("neg", "negation", true, said(it), null) }
+        out += VerbSection("perfect", "perfect", false, compound("perfect"), null)
+        val fut = if (v.third || v.fut[0].isEmpty()) null
+            else "${p[0]} ${data.aux.getValue("future")[0]}$se $inf = ${joined(v.fut[0].map { it + se })}"
+        out += VerbSection("future", "future", true, bare(v.fut), fut)
+        out += VerbSection("conditional", "conditional", false, compound("conditional"), null)
+        v.imp?.let { out += VerbSection("imperative", "imperative", false, bare(it), v.impNeg?.joinToString(", ")) }
+        v.adv?.let { out += VerbSection("adverb", null, false, bare(listOf(it)), null) }
+        v.aor?.let { out += VerbSection("aorist", null, true, said(it), null) }
+        return out
+    }
+
     private lateinit var ctx: Context
 
     fun init(c: Context) {
@@ -907,4 +1023,25 @@ object Forms {
 
     // The rows of the table of forms of a noun with one.
     fun tableOf(p: Paradigm): List<TableRow> = table(p, data)
+
+    private val adjData by lazy { AdjData.parse(ctx.assets.open("forms.json").bufferedReader().use { it.readText() }) }
+    private val verbData by lazy { VerbData.parse(ctx.assets.open("forms.json").bufferedReader().use { it.readText() }) }
+
+    // The forms of an adjective or a verb of a deck that teaches Serbian, or null where it has no
+    // table.
+    fun adjOf(w: Word): Adjective? = if (Decks.current.target == "sr") adjective(w.pos, w.cyr, w.forms, adjData) else null
+    fun verbOf(w: Word): Verb? = if (Decks.current.target == "sr") verb(w.pos, w.cyr, w.gram, w.forms, verbData) else null
+
+    fun adjTableOf(a: Adjective): AdjTable = adjTable(a, adjData)
+
+    // The sections of the table of a verb, by its card.
+    fun verbTableOf(v: Verb, w: Word): List<VerbSection> = verbTable(v, verbData, Accents.strip(w.cyr).removeSuffix(" се"))
+
+    // Whether the word has a table of forms, and so a way to it from its card.
+    fun hasTable(w: Word): Boolean = when (w.pos) {
+        "noun" -> of(w) != null
+        "adj" -> adjOf(w) != null
+        "verb" -> verbOf(w) != null
+        else -> false
+    }
 }

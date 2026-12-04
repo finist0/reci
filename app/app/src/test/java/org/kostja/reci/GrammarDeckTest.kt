@@ -97,8 +97,11 @@ class GrammarDeckTest {
         Grammar.preload()
         assertNotNull(Grammar.topic("cases"))
         assertNotNull(Grammar.topic(Grammar.STRESS))
+        // бити has a table of forms, which links its topics.
         val biti = Repo.word("бити")!!
-        assertEquals(listOf("biti", "perfect"), Grammar.linksFor(biti))
+        assertEquals(emptyList<String>(), Grammar.linksFor(biti))
+        assertEquals("biti", Forms.verbTableOf(Forms.verbOf(biti)!!, biti)[0].topic)
+        assertEquals(emptyList<String>(), Grammar.linksFor(Repo.word("нов")!!))
         assertEquals("aspect", Grammar.inlineLinkFor(Repo.word("радити")!!))
         assertEquals(listOf("noun-f-a", "cases", "prepositions"), Grammar.formsLinksFor(Repo.word("кућа")!!))
     }
@@ -122,7 +125,7 @@ class GrammarDeckTest {
         assertEquals(listOf("noun-m", "prepositions"), Grammar.linksFor(Repo.word("сафари")!!))
         assertEquals("aspect", Grammar.inlineLinkFor(Repo.word("радити")!!))
         assertEquals(null, Grammar.inlineLinkFor(Repo.word("бити")!!))
-        assertEquals(listOf("biti", "perfect"), Grammar.linksFor(Repo.word("бити")!!))
+        assertEquals(emptyList<String>(), Grammar.linksFor(Repo.word("бити")!!))
         assertEquals(listOf("noun-f-a", "cases", "prepositions"), Grammar.formsLinksFor(Repo.word("кућа")!!))
     }
 

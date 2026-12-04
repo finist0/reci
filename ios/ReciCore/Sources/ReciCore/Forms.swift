@@ -573,14 +573,19 @@ public enum Forms {
         let possessive: Set<String>
         let short: [String: String]
         let noTable: Set<String>
+        // The nouns of the table: m, n, f -> singular and plural, and living, a living being.
+        var table: [String: [String]] = [:]
+        var living = ""
 
         public static func parse(_ json: Foundation.Data) throws -> AdjData {
             let root = try JSONSerialization.jsonObject(with: json) as! [String: Any]
             let o = root["adjectives"] as! [String: Any]
             let set = { (name: String) in Set(o[name] as! [String]) }
             let comp = (o["comp"] as! [String: [String]]).mapValues { $0[0].split(separator: "/").map(String.init) }
+            let t = o["table"] as! [String: Any]
             return AdjData(comp: comp, noComp: set("noComp"), adverb: set("adverb"), noAdverb: set("noAdverb"), possessive: set("possessive"),
-                           short: o["short"] as! [String: String], noTable: set("noTable"))
+                           short: o["short"] as! [String: String], noTable: set("noTable"),
+                           table: ["m", "n", "f"].reduce(into: [:]) { $0[$1] = t[$1] as? [String] }, living: t["living"] as! String)
         }
     }
 
@@ -692,6 +697,9 @@ extension Forms {
         let noImperative: Set<String>
         let lp: [String: [String]]
         let aor: [String: [String]]
+        // The pronoun of each person, and the words a perfective present is said after.
+        var persons: [String] = []
+        var after: [String] = []
 
         public static func parse(_ json: Foundation.Data) throws -> VerbData {
             let root = try JSONSerialization.jsonObject(with: json) as! [String: Any]
@@ -701,7 +709,9 @@ extension Forms {
             let aux = (o["aux"] as! [String: String]).mapValues { $0.components(separatedBy: ", ") }
             return VerbData(aux: aux, irregular: o["irregular"] as! [String: [String: Any]], prefixed: o["prefixed"] as! [String: String],
                             neg: o["neg"] as! [String: String], imperative: listed("imperative"), noImperative: set("noImperative"),
-                            lp: listed("lp"), aor: listed("aor"))
+                            lp: listed("lp"), aor: listed("aor"),
+                            persons: (o["persons"] as! String).components(separatedBy: ", "),
+                            after: (o["after"] as! String).components(separatedBy: ", "))
         }
     }
 
@@ -927,5 +937,149 @@ extension Forms {
             if v.third && (i % 3 != 2 || v.pres[i].isEmpty) { return [] }
             return genders.flatMap { g in v.lp[at + g].map { p in kind == "perfect" && v.reflexive && i == 2 ? "\(p) се" : "\(p) \(a)\(se)" } }
         }
+    }
+}
+
+// Tables of an adjective and a verb, the rows the screens show.
+extension Forms {
+    static let tableCases = ["nom", "gen", "dat", "acc", "ins", "loc"]
+    static let genders = ["m", "n", "f"]
+
+    // A cell of the table of an adjective: the genders side by side with the same forms; living is
+    // the masculine accusative for a living being (новог брата), beside forms for a thing.
+    public struct AdjCell: Equatable {
+        public var genders: [String]
+        public let forms: [String]
+        public let living: [String]?
+    }
+
+    // A row of the table of an adjective: the cases whose forms are all the same, and their cells.
+    public struct AdjRow: Equatable {
+        public var cases: [String]
+        public let cells: [AdjCell]
+    }
+
+    // agreeSg, agreePl: the nominative with a noun of each gender, m, n, f (нови, град); living: the
+    // noun after the accusative of a living being (новог брата).
+    public struct AdjTable: Equatable {
+        public let sg: [AdjRow]
+        public let pl: [AdjRow]
+        public let agreeSg: [[String]]
+        public let agreePl: [[String]]
+        public let living: String
+    }
+
+    // The rows of one number: a row a case, but cases whose forms are all the same share one (the
+    // dat. and loc. of the singular, the dat., ins. and loc. of the plural), placed at the first of
+    // them. The cells go m, n, f, and genders side by side with the same forms share one (новог/новога
+    // of m and n). The vocative is the nominative and has no row. The masculine accusative has, beside
+    // the form for a thing (нови град), living: the one for a living being (новог брата).
+    static func adjRows(_ num: [String: Row], _ accLiving: [String]?) -> [AdjRow] {
+        var rows: [AdjRow] = []
+        for c in tableCases {
+            var cells: [AdjCell] = []
+            for g in genders {
+                let cell = AdjCell(genders: [g], forms: num[g]![c]!, living: c == "acc" && g == "m" ? accLiving : nil)
+                if let prev = cells.last, prev.forms == cell.forms, prev.living == cell.living {
+                    cells[cells.count - 1].genders.append(g)
+                } else {
+                    cells.append(cell)
+                }
+            }
+            if let i = rows.firstIndex(where: { $0.cells == cells }) {
+                rows[i].cases.append(c)
+            } else {
+                rows.append(AdjRow(cases: [c], cells: cells))
+            }
+        }
+        return rows
+    }
+
+    // The table of an adjective's forms (adjTable in web/js/forms.js, data/Forms.kt): the rows of
+    // the singular and of the plural, and the nominative with a noun of each gender.
+    public static func adjTable(_ a: Adjective, data: AdjData) -> AdjTable {
+        func agree(_ num: [String: Row], _ i: Int) -> [[String]] { genders.map { [num[$0]!["nom"]![0], data.table[$0]![i]] } }
+        return AdjTable(sg: adjRows(a.sg, a.accLiving), pl: adjRows(a.pl, nil), agreeSg: agree(a.sg, 0), agreePl: agree(a.pl, 1), living: data.living)
+    }
+
+    // A person of a section of the table of a verb: its pronoun and its forms.
+    public struct VerbRow: Equatable {
+        public let label: String
+        public let text: String
+    }
+
+    // A section of the table of a verb: its id, the reference topic that explains it or nil, whether
+    // it pairs a person of the singular with the same of the plural (grid), its rows (nil where the
+    // verb lacks the person) and a line under them.
+    public struct VerbSection: Equatable {
+        public let id: String
+        public let topic: String?
+        public let grid: Bool
+        public let rows: [VerbRow?]
+        public let note: String?
+    }
+
+    // The forms of one person, its variants joined by " / ": радио / радила сам where the auxiliary is
+    // the same after each.
+    static func joined(_ forms: [String]) -> String {
+        func split(_ f: String) -> (String, String) {
+            guard let r = f.range(of: " ") else { return (f, f) }
+            return (String(f[..<r.lowerBound]), String(f[r.upperBound...]))
+        }
+        let tails = forms.map { split($0).1 }
+        if forms.count > 1, forms.allSatisfy({ $0.contains(" ") }), tails.allSatisfy({ $0 == tails[0] }) {
+            return forms.map { split($0).0 }.joined(separator: " / ") + " " + tails[0]
+        }
+        return forms.joined(separator: " / ")
+    }
+
+    // The table of a verb's forms (verbTable in web/js/forms.js, data/Forms.kt), its sections in the
+    // order shown: the present (with a perfective one after да, ако: да урадим, ако урадим), the
+    // perfective present and the negated one of бити and the like, the perfect, the future (ја ћу
+    // радити = радићу), the conditional, the imperative (with its negation: не ради, немој радити),
+    // the adverb and the aorist. A section the verb lacks is left out. inf is the infinitive without
+    // се. A clitic stands second in its clause, after a pronoun where there is one: ја се смејем, ја
+    // сам радио, but смејаћу се. So the present, the aorist and the compound tenses have the pronoun
+    // of each person (label), with се and the auxiliary right after it; the future and the
+    // imperative, whose forms carry a clitic or are said without a pronoun, have none and се after
+    // the form.
+    public static func verbTable(_ v: Verb, data: VerbData, inf: String) -> [VerbSection] {
+        let se = v.reflexive ? " се" : ""
+        let p = data.persons
+        let seFirst = v.reflexive ? "се " : ""
+        func said(_ cells: [[String]]) -> [VerbRow?] {
+            cells.enumerated().map { i, c in c.isEmpty ? nil : VerbRow(label: p[i], text: seFirst + joined(c)) }
+        }
+        func bare(_ cells: [[String]]) -> [VerbRow?] {
+            cells.map { c in c.isEmpty ? nil : VerbRow(label: "", text: joined(c.map { $0 + se })) }
+        }
+        // ја сам радио / радила, он се смејао: the auxiliary (and се) the compound form ends in, then
+        // the l-participles.
+        func compoundRows(_ kind: String) -> [VerbRow?] {
+            compound(v, kind: kind, data: data).enumerated().map { i, c in
+                guard let head = c.first?.split(separator: " ", maxSplits: 1).last else { return nil }
+                let lp: [String] = c.map { String($0.split(separator: " ", maxSplits: 1)[0]) }
+                return VerbRow(label: p[i], text: String(head) + " " + lp.joined(separator: " / "))
+            }
+        }
+        let first = v.pres.first { !$0.isEmpty }?[0]
+        var out: [VerbSection] = []
+        let present = inf == "бити" ? "biti" : "present"
+        let after = v.aspect == "pf" && first != nil ? data.after.map { "\($0)\(se) \(first!)" }.joined(separator: ", ") : nil
+        out.append(VerbSection(id: "present", topic: present, grid: true, rows: said(v.pres), note: after))
+        if let pf = v.presPf { out.append(VerbSection(id: "presPf", topic: present, grid: true, rows: said(pf), note: nil)) }
+        if let neg = v.neg { out.append(VerbSection(id: "neg", topic: "negation", grid: true, rows: said(neg), note: nil)) }
+        out.append(VerbSection(id: "perfect", topic: "perfect", grid: false, rows: compoundRows("perfect"), note: nil))
+        let fut = v.third || v.fut[0].isEmpty ? nil
+            : "\(p[0]) \(data.aux["future"]![0])\(se) \(inf) = \(joined(v.fut[0].map { $0 + se }))"
+        out.append(VerbSection(id: "future", topic: "future", grid: true, rows: bare(v.fut), note: fut))
+        out.append(VerbSection(id: "conditional", topic: "conditional", grid: false, rows: compoundRows("conditional"), note: nil))
+        if let imp = v.imp {
+            out.append(VerbSection(id: "imperative", topic: "imperative", grid: false, rows: bare(imp),
+                                   note: v.impNeg?.joined(separator: ", ")))
+        }
+        if let adv = v.adv { out.append(VerbSection(id: "adverb", topic: nil, grid: false, rows: bare([adv]), note: nil)) }
+        if let aor = v.aor { out.append(VerbSection(id: "aorist", topic: nil, grid: true, rows: said(aor), note: nil)) }
+        return out
     }
 }

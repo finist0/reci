@@ -121,7 +121,7 @@ public enum Grammar {
     ]
 
     // The rules go by the language learned, not by the deck: sr-ru and sr-en link the same
-    // topics, each in its own reference. table says whether the noun has a table of forms,
+    // topics, each in its own reference. table says whether the word has a table of forms,
     // which then links its topics instead of the card; has says whether the reference has a
     // topic, and only those are linked.
     public static func links(target: String, key: String, cyr: String, pos: String, gram: String, table: Bool,
@@ -135,11 +135,11 @@ public enum Grammar {
             nounTopic = g == "m" ? "noun-m" : g == "n" ? "noun-n" : g == "f" ? (cyr.hasSuffix("а") ? "noun-f-a" : "noun-f-cons") : "cases"
             switch pos {
             case "verb":
-                if key == "бити" { ids = ["biti", "perfect"] } else { inline = "aspect" }
+                if key == "бити" { ids = table ? [] : ["biti", "perfect"] } else { inline = "aspect" }
             case "noun": ids = table ? [] : [nounTopic, "prepositions"]
             case "prep": ids = ["prepositions", "cases"]
             case "pron": ids = ["pronouns", "clitics"]
-            case "adj": ids = ["adjectives", "comparison"]
+            case "adj": ids = table ? [] : ["adjectives", "comparison"]
             case "num": ids = ["numbers"]
             case "part", "conj": ids = ["clitics", "questions"]
             default: break

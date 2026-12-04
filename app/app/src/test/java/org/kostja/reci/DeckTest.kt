@@ -391,7 +391,8 @@ class DeckTest {
         assertTrue(Grammar.linksFor(verb).isEmpty())
         val biti = Repo.word("бити")!!
         assertEquals(null, Grammar.inlineLinkFor(biti))
-        assertEquals(listOf("biti", "perfect"), Grammar.linksFor(biti))
+        // бити has a table of forms, which links its topics.
+        assertEquals(emptyList<String>(), Grammar.linksFor(biti))
         assertEquals(null, Grammar.inlineLinkFor(Repo.word("кућа")!!))
     }
 

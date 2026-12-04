@@ -90,10 +90,42 @@ public final class Repo {
     // The rows of the table of forms of a noun with one.
     public func formsTable(_ p: Forms.Paradigm) -> [Forms.TableRow] { forms.map { Forms.table(p, $0) } ?? [] }
 
+    // The word lists of the adjective and the verb forms, set with forms.
+    public var adjForms: Forms.AdjData?
+    public var verbForms: Forms.VerbData?
+
+    // The forms of an adjective or a verb, or nil where it has no table (data/Forms.kt).
+    public func adjFormsOf(_ w: Word) -> Forms.Adjective? {
+        adjForms.flatMap { Forms.adjective(pos: w.pos, cyr: w.cyr, forms: w.forms, data: $0) }
+    }
+
+    public func verbFormsOf(_ w: Word) -> Forms.Verb? {
+        verbForms.flatMap { Forms.verb(pos: w.pos, cyr: w.cyr, gram: w.gram, forms: w.forms, data: $0) }
+    }
+
+    public func adjTable(_ a: Forms.Adjective) -> Forms.AdjTable? { adjForms.map { Forms.adjTable(a, data: $0) } }
+
+    // The sections of the table of a verb, by its card.
+    public func verbTable(_ v: Forms.Verb, _ w: Word) -> [Forms.VerbSection] {
+        var inf = Translit.strip(w.cyr)
+        if inf.hasSuffix(" се") { inf.removeLast(3) }
+        return verbForms.map { Forms.verbTable(v, data: $0, inf: inf) } ?? []
+    }
+
+    // Whether the word has a table of forms, and so a way to it from its card.
+    public func hasTable(_ w: Word) -> Bool {
+        switch w.pos {
+        case "noun": formsOf(w) != nil
+        case "adj": adjFormsOf(w) != nil
+        case "verb": verbFormsOf(w) != nil
+        default: false
+        }
+    }
+
     // The topics of the reference a card links to, by the rules of the language learned.
     private func links(_ w: Word) -> Grammar.Links {
         Grammar.links(target: prefs.deck.target, key: w.key, cyr: w.cyr, pos: w.pos, gram: w.gram,
-                      table: w.pos == "noun" && formsOf(w) != nil, has: { self.topic($0) != nil })
+                      table: hasTable(w), has: { self.topic($0) != nil })
     }
 
     // The topic shown on the grammar line itself, next to the part of speech.
@@ -102,8 +134,8 @@ public final class Repo {
     // The topics under the table of forms of a noun: its declension, the cases and the prepositions.
     public func formsLinksFor(_ w: Word) -> [String] { links(w).formsLinks }
 
-    // Topics worth opening from a word card, most specific first. A noun with a table of forms links
-    // them from there.
+    // Topics worth opening from a word card, most specific first. A noun, an adjective or бити with
+    // a table of forms links them from there.
     public func linksFor(_ w: Word) -> [String] { links(w).links }
 
     // MARK: Progress and answers

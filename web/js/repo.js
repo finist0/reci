@@ -1,7 +1,7 @@
 // The dictionary and the learning rules, ported from data/Repo.kt; keep the two in step.
 
-import { lists } from "./data.js";
-import { nounForms, nounTable } from "./forms.js";
+import { lists, strip } from "./data.js";
+import { nounForms, nounTable, adjForms, adjTable, verbForms, verbTable } from "./forms.js";
 import * as Lemmas from "./lemmas.js";
 import * as G from "./grammar.js";
 import * as Decks from "./decks.js";
@@ -14,8 +14,11 @@ export let words = [];
 let byKey = new Map();
 export let topics = [];
 
-// The word lists of the noun forms (forms.json), the same for every deck that teaches Serbian.
+// The word lists of the noun, adjective and verb forms (forms.json), the same for every deck that
+// teaches Serbian.
 let formsData = null;
+let adjData = null;
+let verbData = null;
 
 export async function load() {
     const [decks, ui, forms] = await Promise.all([
@@ -24,6 +27,8 @@ export async function load() {
         fetch(ASSETS + "forms.json").then(r => r.json()).catch(() => null),
     ]);
     formsData = forms?.nouns ?? null;
+    adjData = forms?.adjectives ?? null;
+    verbData = forms?.verbs ?? null;
     Decks.init(decks, ui);
     install(...await fetchDeck(Decks.current()));
 }
@@ -251,14 +256,23 @@ export function lemmaLookup(then) {
     return null;
 }
 
-// The forms of a noun of a deck that teaches Serbian (data/Forms.kt), or null where it has no
-// table. A card of another deck has none: the table is a screen of the deck learned.
-export const formsOf = w => (formsData && !viewing && Decks.current().target === "sr" ? nounForms(w, formsData) : null);
+// The forms of a noun, an adjective or a verb of a deck that teaches Serbian (data/Forms.kt), or
+// null where it has no table, and the rows of their tables. A card of another deck has none: the
+// table is a screen of the deck learned.
+const serbian = () => !viewing && Decks.current().target === "sr";
+export const formsOf = w => (formsData && serbian() ? nounForms(w, formsData) : null);
 export const formsTable = p => nounTable(p, formsData);
+export const adjFormsOf = w => (adjData && serbian() ? adjForms(w, adjData) : null);
+export const verbFormsOf = w => (verbData && serbian() ? verbForms(w, verbData) : null);
+export const adjTableOf = a => adjTable(a, adjData);
+export const verbTableOf = (v, w) => verbTable(v, verbData, strip(w.cyr).replace(/ се$/, ""));
+
+// Whether the word has a table of forms, and so a way to it from its card.
+export const hasTable = w => !!(w.pos === "noun" ? formsOf(w) : w.pos === "adj" ? adjFormsOf(w) : w.pos === "verb" ? verbFormsOf(w) : null);
 
 // The topics of a word card by the rules of the language learned (grammar.js, Grammar.kt), only
 // those the deck's reference has.
-const linksOf = w => G.links(Decks.current().target, w, !!formsOf(w), id => !!topic(id));
+const linksOf = w => G.links(Decks.current().target, w, hasTable(w), id => !!topic(id));
 
 // The topic shown on the grammar line itself, next to the part of speech.
 export const inlineLinkFor = w => linksOf(w).inline;
@@ -266,8 +280,8 @@ export const inlineLinkFor = w => linksOf(w).inline;
 // The topics under the table of forms of a noun: its declension, the cases and the prepositions.
 export const formsLinksFor = w => linksOf(w).formsLinks;
 
-// Topics worth opening from a word card, most specific first. A noun with a table of forms links
-// them from there.
+// Topics worth opening from a word card, most specific first. A noun, an adjective or бити with a
+// table of forms links them from there.
 export const linksFor = w => linksOf(w).links;
 
 export const progress = w => getProgress(w.key) ?? emptyProgress;

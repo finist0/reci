@@ -669,3 +669,94 @@ export function verbCompound(v, kind, data) {
         return genders.flatMap(g => v.lp[at + g].map(p => (kind === "perfect" && v.reflexive && i === 2 ? `${p} се` : `${p} ${a}${se}`)));
     });
 }
+
+// --- Tables of an adjective and a verb, the rows the screens show ---
+
+const TABLE_CASES = ["nom", "gen", "dat", "acc", "ins", "loc"];
+const GENDERS = ["m", "n", "f"];
+const sameCell = (a, b) => a.forms.join("/") === b.forms.join("/") && (a.living ?? []).join("/") === (b.living ?? []).join("/");
+const sameRow = (a, b) => a.length === b.length && a.every((c, i) => c.genders.join() === b[i].genders.join() && sameCell(c, b[i]));
+
+// The rows of one number: a row a case, but cases whose forms are all the same share one (the
+// dat. and loc. of the singular, the dat., ins. and loc. of the plural), placed at the first of
+// them. The cells go m, n, f, and genders side by side with the same forms share one (новог/новога
+// of m and n). The vocative is the nominative and has no row. The masculine accusative has, beside
+// the form for a thing (нови град), living: the one for a living being (новог брата).
+function adjRows(num, accLiving) {
+    const rows = [];
+    for (const c of TABLE_CASES) {
+        const cells = [];
+        for (const g of GENDERS) {
+            const cell = { genders: [g], forms: num[g][c], living: accLiving && c === "acc" && g === "m" ? accLiving : null };
+            const prev = cells.at(-1);
+            if (prev && sameCell(prev, cell)) prev.genders.push(g);
+            else cells.push(cell);
+        }
+        const row = rows.find(r => sameRow(r.cells, cells));
+        if (row) row.cases.push(c);
+        else rows.push({ cases: [c], cells });
+    }
+    return rows;
+}
+
+// The table of an adjective's forms (data/Forms.kt, ReciCore Forms.swift): the rows of the
+// singular and of the plural, the nominative with a noun of each gender, m, n, f, as agree.sg and
+// agree.pl ([нови, град], [ново, село], [нова, кућа]), and living, the noun after the accusative
+// of a living being (новог брата); data is the "adjectives" of forms.json.
+export function adjTable(a, data) {
+    const agree = (num, i) => GENDERS.map(g => [num[g].nom[0], data.table[g][i]]);
+    return { sg: adjRows(a.sg, a.accLiving), pl: adjRows(a.pl, null), agree: { sg: agree(a.sg, 0), pl: agree(a.pl, 1) }, living: data.table.living };
+}
+
+// The forms of one person, its variants joined by " / ": радио / радила сам where the auxiliary is
+// the same after each.
+function joined(forms) {
+    const tails = forms.map(f => f.slice(f.indexOf(" ") + 1));
+    if (forms.length > 1 && forms.every(f => f.includes(" ")) && tails.every(t => t === tails[0])) {
+        return forms.map(f => f.slice(0, f.indexOf(" "))).join(" / ") + " " + tails[0];
+    }
+    return forms.join(" / ");
+}
+
+// The table of a verb's forms (data/Forms.kt, ReciCore Forms.swift), its sections in the order
+// shown: the present (with a perfective one after да, ако: да урадим, ако урадим), the perfective
+// present and the negated one of бити and the like, the perfect, the future (ја ћу радити =
+// радићу), the conditional, the imperative (with its negation: не ради, немој радити), the adverb
+// and the aorist. A section has the reference topic that explains it, or null, and its rows, each
+// a person or null where the verb has none (a verb only of the 3rd person); a grid section pairs a
+// person of the singular with the same of the plural. A section the verb lacks is left out. inf is
+// the infinitive without се; data is the "verbs" of forms.json.
+// A clitic stands second in its clause, after a pronoun where there is one: ја се
+// смејем, ја сам радио, but смејаћу се. So the present, the aorist and the compound tenses have the
+// pronoun of each person (label), with се and the auxiliary right after it; the future and the
+// imperative, whose forms carry a clitic or are said without a pronoun, have none and се after the
+// form.
+export function verbTable(v, data, inf) {
+    const se = v.reflexive ? " се" : "";
+    const persons = data.persons.split(", ");
+    const said = cells => cells.map((c, i) => (c.length ? { label: persons[i], text: (v.reflexive ? "се " : "") + joined(c) } : null));
+    const bare = cells => cells.map(c => (c.length ? { label: "", text: joined(c.map(f => f + se)) } : null));
+    // ја сам радио / радила, он се смејао: the auxiliary (and се) the compound form ends in, then
+    // the l-participles.
+    const compound = kind => verbCompound(v, kind, data).map((c, i) => {
+        if (!c.length) return null;
+        const head = c[0].slice(c[0].indexOf(" ") + 1);
+        return { label: persons[i], text: `${head} ${c.map(f => f.slice(0, f.indexOf(" "))).join(" / ")}` };
+    });
+    const first = v.pres.find(c => c.length)?.[0];
+    const sections = [];
+    const add = (id, topic, grid, r, note = null) => sections.push({ id, topic, grid, rows: r, note });
+    const present = inf === "бити" ? "biti" : "present";
+    const after = v.aspect === "pf" && first ? data.after.split(", ").map(a => `${a}${se} ${first}`).join(", ") : null;
+    add("present", present, true, said(v.pres), after);
+    if (v.presPf) add("presPf", present, true, said(v.presPf));
+    if (v.neg) add("neg", "negation", true, said(v.neg));
+    add("perfect", "perfect", false, compound("perfect"));
+    const fut = v.third || !v.fut[0].length ? null : `${persons[0]} ${data.aux.future.split(", ")[0]}${se} ${inf} = ${joined(v.fut[0].map(f => f + se))}`;
+    add("future", "future", true, bare(v.fut), fut);
+    add("conditional", "conditional", false, compound("conditional"));
+    if (v.imp) add("imperative", "imperative", false, bare(v.imp), v.impNeg?.join(", ") ?? null);
+    if (v.adv) add("adverb", null, false, bare([v.adv]));
+    if (v.aor) add("aorist", null, true, said(v.aor));
+    return sections;
+}
