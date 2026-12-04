@@ -45,6 +45,8 @@ struct CardScreen: View {
                 .clipShape(RoundedRectangle(cornerRadius: 28))
                 .padding(.horizontal, 14).padding(.vertical, short ? 5 : 8)
                 if model.showing != nil && !model.telemetry.state.noticeClosed { StatsNotice() }
+                // The invitation stays without the answer buttons too.
+                if let s = model.showing, s.invite { TourInvite() }
                 if model.prefs.useMarks, let s = model.showing, let w = model.repo.word(s.key) {
                     if s.hint { LongPressHint() }
                     if short {
@@ -252,6 +254,37 @@ struct LearnedToast: View {
             .background(Capsule().fill(model.palette.known))
             .accessibilityIdentifier("learnedToast")
             .onAppear { AccessibilityNotification.Announcement(check ? t("Проверка пройдена") : t("Слово отмечено выученным")).post() }
+    }
+}
+
+// The invitation to the tour (Tutorial), over the answer buttons until answered or the card changes.
+struct TourInvite: View {
+    @EnvironmentObject var model: AppModel
+    @EnvironmentObject var router: Router
+
+    private var text: String { t(AppModel.tutorialContent.invite?.text ?? "") }
+
+    var body: some View {
+        let p = model.palette
+        HStack(spacing: 4) {
+            Text(text).font(.ui(14)).foregroundStyle(p.text).fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Button(t("Позже")) { model.tourLater() }
+                .font(.ui(14, .semibold)).foregroundStyle(p.secondary).padding(.horizontal, 6)
+                .accessibilityIdentifier("tourInvite:later")
+            Button(t("Показать")) {
+                model.tourTaken()
+                router.go(.tour(nil))
+            }
+            .font(.ui(14, .semibold)).foregroundStyle(p.accent).padding(.horizontal, 6)
+            .accessibilityIdentifier("tourInvite:show")
+        }
+        .padding(.leading, 12).padding(.trailing, 6).padding(.vertical, 8)
+        .background(RoundedRectangle(cornerRadius: 14).fill(p.highlight))
+        .padding(.horizontal, 14)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("tourInvite")
+        .onAppear { AccessibilityNotification.Announcement(text).post() }
     }
 }
 

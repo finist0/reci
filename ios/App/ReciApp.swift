@@ -64,6 +64,7 @@ struct ReciApp: App {
                         case .list(let id): ListScreen(id: id)
                         case .theme: ThemeEditor()
                         case .help: HelpScreen()
+                        case .tour(let id): TourScreen(from: id)
                         }
                     }
                     .toolbar(.hidden, for: .navigationBar)

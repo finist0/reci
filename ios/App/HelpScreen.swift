@@ -20,6 +20,17 @@ struct HelpScreen: View {
                 VStack(spacing: 0) {
                     Panel {
                         Button {
+                            model.tourTaken()
+                            router.go(.tour(nil))
+                        } label: {
+                            Text(t("Пройти тур заново")).font(.ui(16, .medium)).foregroundStyle(p.accent)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.horizontal, 18).padding(.vertical, 14)
+                                .contentShape(Rectangle())
+                        }
+                        .accessibilityIdentifier("help:tour")
+                        Line()
+                        Button {
                             model.showHintsAgain()
                             reset = true
                             AccessibilityNotification.Announcement(t("Подсказки снова будут показываться.")).post()
@@ -73,6 +84,10 @@ struct HelpScreen: View {
     }
 
     private func open(_ target: String) {
+        if target.hasPrefix("tour:") {
+            model.tourTaken()
+            return router.go(.tour(String(target.dropFirst(5))))
+        }
         switch target {
         case "screen:categories": router.go(.categories)
         case "screen:search": router.go(.search)

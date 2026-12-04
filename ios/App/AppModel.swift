@@ -18,8 +18,10 @@ struct Showing {
     var hintCounted = false
     var hint = false
     var mode: Int
-    // The hint at a first meeting (Tutorial) this showing brought, until closed.
+    // The hint at a first meeting (Tutorial) this showing brought, until closed, or the invitation
+    // to the tour: one thing at a time.
     var tutorialHint: String?
+    var invite = false
 }
 
 // The repository and the settings for the views. Every change bumps `version`, which redraws
@@ -152,10 +154,12 @@ final class AppModel: ObservableObject {
         if d.object(forKey: tutorialKey) == nil { s = Tutorial.begin(day: Tutorial.today()) }
         s = Tutorial.settle(s, seen: seen, tutorialContent)
         // UI tests: "-uitest-tutorial-done a,b" spends the hints named, so that the one a test
-        // waits for is the first of the day.
+        // waits for is the first of the day; "-uitest-tutorial-invite" makes the start a day
+        // earlier, so that the invitation comes on the first card.
         if let i = args.firstIndex(of: "-uitest-tutorial-done"), i + 1 < args.count {
             for id in args[i + 1].split(separator: ",") { s = Tutorial.closed(s, String(id)) }
         }
+        if args.contains("-uitest-tutorial-invite") { s?.start -= 1 }
         saveTutorial(s)
         return s
     }
@@ -262,6 +266,33 @@ final class AppModel: ObservableObject {
                                           news: tutorialHeld, busy: busy || intro != .none, Self.tutorialContent)
         if after != tutorial { tutorial = after }
         return show
+    }
+
+    // The invitation to the tour on the card screen. `busy`: a hint or another window is on screen.
+    func inviteNow(busy: Bool) -> Bool {
+        tutorialHeld = tutorialHeld || !news.isEmpty || crashOffer != nil
+        let day = Tutorial.today()
+        guard Tutorial.invite(tutorial, day: day, seen: repo.seenWords, news: tutorialHeld,
+                              busy: busy || intro != .none, Self.tutorialContent) else { return false }
+        tutorial = Tutorial.invited(tutorial, day: day, Self.tutorialContent)
+        return true
+    }
+
+    func tourLater() {
+        tutorial = Tutorial.later(tutorial, day: Tutorial.today(), Self.tutorialContent)
+        showing?.invite = false
+    }
+
+    // The tour opened, from the invitation or the help: no more invitations.
+    func tourTaken() {
+        tutorial = Tutorial.toured(tutorial)
+        showing?.invite = false
+    }
+
+    // The word of the tour's step on links: one with links of each kind the deck has.
+    var demoWord: Word? {
+        guard let key = Self.tutorialContent.demo[deck.target] else { return nil }
+        return repo.wordByCyr(key) ?? repo.word(key)
     }
 
     // The text of the hint `id` here, or nil where it does not apply; see Tutorial.visible.
@@ -535,7 +566,11 @@ final class AppModel: ObservableObject {
                 fresh: !w.isArticle && p.phase <= Repo.intro && p.streak == 0, mode: prefs.cardMode
             )
             if repo.markShown(w) { telemetry.count("cards") }
-            if let id = meets(w), askHint(id, busy: favHint) { showing?.tutorialHint = id }
+            if inviteNow(busy: favHint) {
+                showing?.invite = true
+            } else if let id = meets(w), askHint(id, busy: favHint) {
+                showing?.tutorialHint = id
+            }
         } else if var s = showing, s.mode != prefs.cardMode {
             // A card mode chosen in the settings applies to the card on screen as well.
             s.mode = prefs.cardMode

@@ -18,10 +18,12 @@ enum Route: Hashable {
     case theme
     // Settings → How to use: every trick that is easy to miss.
     case help
+    // The tour of the hidden tricks, from its step with this id (nil for the first).
+    case tour(String?)
 }
 
-// The screen's name in the statistics of opened screens; none for the help, which the statistics
-// do not count.
+// The screen's name in the statistics of opened screens; none for the help and the tour, which
+// the statistics do not count.
 extension Route {
     var statName: String? {
         switch self {
@@ -35,7 +37,7 @@ extension Route {
         case .schools: "schools"
         case .list: "list"
         case .theme: "theme"
-        case .help: nil
+        case .help, .tour: nil
         }
     }
 }
