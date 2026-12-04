@@ -40,6 +40,8 @@ def tutorial_texts():
     """Every Russian text of assets/tutorial.json: titles, lines, hints and help items."""
     data = json.loads((TABLE.parent / "tutorial.json").read_text(encoding="utf-8"))
     items = list(data.get("hints", []))
+    if "invite" in data:
+        items.append(data["invite"])
     for step in data.get("tour", []):
         yield step["title"]
         items += step.get("lines", [])

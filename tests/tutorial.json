@@ -1,10 +1,20 @@
 {
-  "limits": {"hintGap": 10, "seenWords": 20, "inviteLater": 3},
+  "limits": {"hintGap": 10, "seenWords": 20, "inviteLater": 3, "inviteIgnored": 3},
   "hints": [
     {"id": "article", "text": "a"},
     {"id": "check", "text": "c"},
     {"id": "links", "text": "l"},
     {"id": "search", "text": "s", "since": "9.1"}
+  ],
+  "tour": [
+    {"id": "hold", "title": "t", "lines": [], "needs": "marks"},
+    {"id": "links", "title": "t", "lines": []},
+    {"id": "forms", "title": "t", "lines": [], "needs": ["marks", "forms"]}
+  ],
+  "steps": [
+    {"name": "Every step whose needs the deck and the settings meet", "has": ["marks", "forms"], "expect": ["hold", "links", "forms"]},
+    {"name": "Without the answer buttons no step about them", "has": ["forms"], "expect": ["links"]},
+    {"name": "A step needs everything it names", "has": ["marks"], "expect": ["hold", "links"]}
   ],
   "scenarios": [
     {
@@ -44,6 +54,43 @@
         {"do": "later", "day": 4},
         {"invite": {"day": 7, "seen": 30}, "expect": false},
         {"invite": {"day": 400, "seen": 30}, "expect": false}
+      ]
+    },
+    {
+      "name": "An invitation left unanswered comes once a day",
+      "begin": {"day": 0, "seen": 0},
+      "steps": [
+        {"invite": {"day": 1, "seen": 0}, "expect": true},
+        {"do": "invited", "day": 1},
+        {"invite": {"day": 1, "seen": 0}, "expect": false},
+        {"invite": {"day": 2, "seen": 0}, "expect": true}
+      ]
+    },
+    {
+      "name": "Three invitations left unanswered count as Later, so the hints are not kept away for good",
+      "begin": {"day": 0, "seen": 0},
+      "steps": [
+        {"do": "invited", "day": 1},
+        {"do": "invited", "day": 2},
+        {"invite": {"day": 3, "seen": 0}, "expect": true},
+        {"do": "invited", "day": 3},
+        {"invite": {"day": 4, "seen": 0}, "expect": false},
+        {"invite": {"day": 6, "seen": 0}, "expect": true},
+        {"do": "invited", "day": 6},
+        {"do": "later", "day": 6},
+        {"invite": {"day": 30, "seen": 0}, "expect": false}
+      ]
+    },
+    {
+      "name": "Later starts the count of unanswered invitations anew",
+      "begin": {"day": 0, "seen": 0},
+      "steps": [
+        {"do": "invited", "day": 1},
+        {"do": "invited", "day": 2},
+        {"do": "later", "day": 2},
+        {"invite": {"day": 5, "seen": 0}, "expect": true},
+        {"do": "invited", "day": 5},
+        {"invite": {"day": 6, "seen": 0}, "expect": true}
       ]
     },
     {

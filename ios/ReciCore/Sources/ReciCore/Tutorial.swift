@@ -19,6 +19,7 @@ public enum Tutorial {
         public var hintGap = 10
         public var seenWords = 20
         public var inviteLater = 3
+        public var inviteIgnored = 3
         public init() {}
     }
 
@@ -65,6 +66,9 @@ public enum Tutorial {
         public var hints: [Item] = []
         public var tour: [Step] = []
         public var help: [Section] = []
+        // The word of the tour's step on links, by the language learned.
+        public var demo: [String: String] = [:]
+        public var invite: Item?
         public init() {}
     }
 
@@ -75,6 +79,7 @@ public enum Tutorial {
             c.limits.hintGap = l["hintGap"] as? Int ?? c.limits.hintGap
             c.limits.seenWords = l["seenWords"] as? Int ?? c.limits.seenWords
             c.limits.inviteLater = l["inviteLater"] as? Int ?? c.limits.inviteLater
+            c.limits.inviteIgnored = l["inviteIgnored"] as? Int ?? c.limits.inviteIgnored
         }
         c.hints = (o["hints"] as? [[String: Any]] ?? []).map(Item.init)
         c.tour = (o["tour"] as? [[String: Any]] ?? []).map { s in
@@ -85,6 +90,8 @@ public enum Tutorial {
         c.help = (o["help"] as? [[String: Any]] ?? []).map { s in
             Section(title: s["title"] as? String ?? "", items: (s["items"] as? [[String: Any]] ?? []).map(Item.init))
         }
+        c.demo = o["demo"] as? [String: String] ?? [:]
+        c.invite = (o["invite"] as? [String: Any]).map(Item.init)
         return c
     }
 
@@ -98,6 +105,37 @@ public enum Tutorial {
         public var shown: [String: Int]
         public var hday: Int
         public var hcard: Int
+        // The day the invitation was last on screen, and how many times it was left unanswered.
+        public var iday = -1
+        public var ishown = 0
+
+        init(start: Int, exp: Bool?, left: Int, at: Int, done: [String], shown: [String: Int], hday: Int, hcard: Int) {
+            self.start = start
+            self.exp = exp
+            self.left = left
+            self.at = at
+            self.done = done
+            self.shown = shown
+            self.hday = hday
+            self.hcard = hcard
+        }
+
+        enum CodingKeys: String, CodingKey { case start, exp, left, at, done, shown, hday, hcard, iday, ishown }
+
+        // A state stored before the invitation was counted has neither count.
+        public init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            start = try c.decode(Int.self, forKey: .start)
+            exp = try c.decodeIfPresent(Bool.self, forKey: .exp)
+            left = try c.decode(Int.self, forKey: .left)
+            at = try c.decode(Int.self, forKey: .at)
+            done = try c.decode([String].self, forKey: .done)
+            shown = try c.decode([String: Int].self, forKey: .shown)
+            hday = try c.decode(Int.self, forKey: .hday)
+            hcard = try c.decode(Int.self, forKey: .hcard)
+            iday = try c.decodeIfPresent(Int.self, forKey: .iday) ?? -1
+            ishown = try c.decodeIfPresent(Int.self, forKey: .ishown) ?? 0
+        }
     }
 
     // The local day number: the day changes at midnight where the user is.
@@ -134,7 +172,7 @@ public enum Tutorial {
     }
 
     public static func invite(_ s: State?, day: Int, seen: Int, news: Bool = false, busy: Bool = false, _ c: Content) -> Bool {
-        guard let s, s.left > 0, day >= s.at, !news, !busy else { return false }
+        guard let s, s.left > 0, day >= s.at, s.iday != day, !news, !busy else { return false }
         return s.exp == true || seen >= c.limits.seenWords || day > s.start
     }
 
@@ -142,6 +180,17 @@ public enum Tutorial {
         guard var s else { return nil }
         s.left -= 1
         s.at = day + c.limits.inviteLater
+        s.ishown = 0
+        return s
+    }
+
+    // The invitation came on screen. It comes once a day, and left unanswered a few times it counts
+    // as "Later": a strip nobody answers must not keep the hints away for good.
+    public static func invited(_ s: State?, day: Int, _ c: Content) -> State? {
+        guard var s else { return nil }
+        s.iday = day
+        if s.ishown + 1 >= c.limits.inviteIgnored { return later(s, day: day, c) }
+        s.ishown += 1
         return s
     }
 
@@ -177,6 +226,12 @@ public enum Tutorial {
         s.hday = -1
         s.hcard = -1
         return s
+    }
+
+    // The steps of the tour for this deck and these settings: without the answer buttons, none
+    // about them.
+    public static func steps(_ c: Content, _ ctx: Context) -> [Step] {
+        c.tour.filter { $0.needs.allSatisfy(ctx.has.contains) }
     }
 
     // Where a line is read: the platform, the language learned, what the deck and the settings

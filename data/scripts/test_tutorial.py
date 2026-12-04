@@ -51,6 +51,8 @@ def load():
 def items(data):
     """Every item with a text: hints, lines of the tour, items of the help."""
     out = list(data.get("hints", []))
+    if "invite" in data:
+        out.append(data["invite"])
     for step in data.get("tour", []):
         out += step.get("lines", [])
     for section in data.get("help", []):
@@ -110,7 +112,7 @@ class TutorialTest(unittest.TestCase):
                 kind, _, arg = show.partition(":")
                 self.assertIn(kind, ("tour", "screen"), item)
                 self.assertIn(arg, steps if kind == "tour" else SCREENS, item)
-        self.assertEqual(set(self.data["limits"]), {"hintGap", "seenWords", "inviteLater"})
+        self.assertEqual(set(self.data["limits"]), {"hintGap", "seenWords", "inviteLater", "inviteIgnored"})
 
     def test_hints_fit_a_narrow_phone(self):
         for h in self.data["hints"]:
@@ -127,6 +129,17 @@ class TutorialTest(unittest.TestCase):
                 for lang, (left, right) in QUOTES.items():
                     self.assertIn(f"{left}{self.table[name][lang]}{right}", self.table[text][lang],
                                   f"{lang} of {text!r} does not name «{name}» as the interface does")
+
+    def test_the_word_of_the_tour_links_to_other_cards_in_every_deck(self):
+        decks = json.loads((ASSETS / "decks.json").read_text(encoding="utf-8"))
+        for deck in decks:
+            key = self.data["demo"][deck["target"]]
+            words = json.loads((ASSETS / deck["words"]).read_text(encoding="utf-8"))
+            heads = {w.get("cyr", w["key"]) for w in words} | {w["key"] for w in words}
+            word = next((w for w in words if w["key"] == key), None)
+            self.assertIsNotNone(word, f"{key} is not in {deck['id']}")
+            mentioned = word.get("syn", []) + word.get("ant", []) + [r.get(deck["target"], "") for r in word.get("related", [])]
+            self.assertTrue([m for m in mentioned if m != key and m in heads], f"{key} links to no card in {deck['id']}")
 
     def test_a_text_about_a_setting_shows_only_with_it(self):
         for item, needs in with_needs(self.data):

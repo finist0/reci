@@ -33,6 +33,7 @@ final class TutorialTests: XCTestCase {
                 s = after
             } else {
                 switch step["do"] as? String {
+                case "invited": s = Tutorial.invited(s, day: int(step, "day"), c)
                 case "later": s = Tutorial.later(s, day: int(step, "day"), c)
                 case "tour": s = Tutorial.toured(s)
                 case "settle": s = Tutorial.settle(s, seen: int(step, "seen"), c)
@@ -57,6 +58,14 @@ final class TutorialTests: XCTestCase {
                 platform: ctx["platform"] as! String, target: ctx["target"] as! String,
                 has: Set(ctx["has"] as? [String] ?? []), reader: ctx["reader"] as? Bool ?? false))
             XCTAssertEqual(got, f["expect"] as? String, f["name"] as! String)
+        }
+    }
+
+    func testSteps() {
+        let c = Tutorial.parse(try! JSONSerialization.data(withJSONObject: ["tour": fixture["tour"]!]))
+        for s in fixture["steps"] as! [[String: Any]] {
+            let got = Tutorial.steps(c, Tutorial.Context(target: "sr", has: Set(s["has"] as! [String]))).map(\.id)
+            XCTAssertEqual(got, s["expect"] as! [String], s["name"] as! String)
         }
     }
 
@@ -85,5 +94,8 @@ final class TutorialTests: XCTestCase {
         XCTAssertEqual(c.hints.compactMap(\.id).sorted(), ["article", "check", "links", "search"])
         for h in c.hints { XCTAssertLessThanOrEqual(h.text.count, 90, h.id ?? "") }
         XCTAssertEqual(c.hints.first { $0.id == "search" }?.since, "2.8")
+        XCTAssertEqual(c.tour.map(\.id), ["hold", "back", "links", "star", "learn", "search"])
+        XCTAssertFalse(c.invite?.text.isEmpty ?? true)
+        XCTAssertEqual(Set(c.demo.keys), ["sr", "ru"])
     }
 }

@@ -25,6 +25,8 @@ for (const sc of fixture.scenarios) {
                 const [show, after] = Tut.hint(s, step.hint, step, c);
                 assert.equal(show, step.expect, where);
                 s = after;
+            } else if (step.do === "invited") {
+                s = Tut.invited(s, step.day, c);
             } else if (step.do === "later") {
                 s = Tut.later(s, step.day, c);
             } else if (step.do === "tour") {
@@ -48,6 +50,10 @@ for (const f of fixture.filters) {
     test(`filter: ${f.name}`, () => assert.equal(Tut.visible(f.item, f.ctx), f.expect));
 }
 
+for (const c of fixture.steps) {
+    test(`steps: ${c.name}`, () => assert.deepEqual(Tut.steps({ tour: fixture.tour }, { has: c.has }).map(s => s.id), c.expect));
+}
+
 test("the state survives a round trip through the storage format", () => {
     const s = Tut.hint(Tut.settle(Tut.begin(3), 0, c), "links", { day: 3, card: 7 }, c)[1];
     assert.deepEqual(JSON.parse(JSON.stringify(s)), s);
@@ -63,8 +69,11 @@ test("the local day changes at local midnight", () => {
 // buttons of a narrow phone.
 const content = json("app/app/src/main/assets/tutorial.json");
 
-test("the shared file has the hints the apps show", () => {
+test("the shared file has the hints, the tour and the invitation the apps show", () => {
     assert.deepEqual(content.hints.map(h => h.id).sort(), ["article", "check", "links", "search"]);
+    assert.deepEqual(content.tour.map(s => s.id), ["hold", "back", "links", "star", "learn", "search"]);
+    assert.ok(content.invite.text);
+    assert.deepEqual(Object.keys(content.demo).sort(), ["ru", "sr"]);
     for (const h of content.hints) assert.ok(h.text.length <= 90, `${h.id} is ${h.text.length} long`);
     assert.deepEqual(Object.keys(content.limits).sort(), Object.keys(fixture.limits).sort());
 });

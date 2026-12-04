@@ -23,7 +23,7 @@ const DAY = 24 * 3600 * 1000;
 export const today = (now = Date.now()) => Math.floor((now - new Date(now).getTimezoneOffset() * 60000) / DAY);
 
 export function begin(day) {
-    return { start: day, exp: null, left: 2, at: day, done: [], shown: {}, hday: -1, hcard: -1 };
+    return { start: day, exp: null, left: 2, at: day, done: [], shown: {}, hday: -1, hcard: -1, iday: -1, ishown: 0 };
 }
 
 // The user knows the app: the hints of old things are spent and one invitation is left.
@@ -46,11 +46,19 @@ export function imported(s, seen, c) {
 }
 
 export function invite(s, { day, seen, news = false, busy = false }, c) {
-    if (!s || s.left <= 0 || day < s.at || news || busy) return false;
+    if (!s || s.left <= 0 || day < s.at || (s.iday ?? -1) === day || news || busy) return false;
     return s.exp === true || seen >= c.limits.seenWords || day > s.start;
 }
 
-export const later = (s, day, c) => (s ? { ...s, left: s.left - 1, at: day + c.limits.inviteLater } : s);
+export const later = (s, day, c) => (s ? { ...s, left: s.left - 1, at: day + c.limits.inviteLater, ishown: 0 } : s);
+
+// The invitation came on screen. It comes once a day, and left unanswered a few times it counts as
+// "Later": a strip nobody answers must not keep the hints away for good.
+export function invited(s, day, c) {
+    if (!s) return s;
+    const n = (s.ishown ?? 0) + 1;
+    return n >= c.limits.inviteIgnored ? { ...later(s, day, c), iday: day } : { ...s, iday: day, ishown: n };
+}
 
 export const toured = s => (s ? { ...s, left: 0 } : s);
 
@@ -77,6 +85,9 @@ export function visible(item, { platform, target, has = [], reader = false }) {
     if (!needs.every(n => has.includes(n))) return null;
     return reader && item.reader ? item.reader : item.text;
 }
+
+// The steps of the tour for this deck and these settings: without the answer buttons, none about them.
+export const steps = (c, { has = [] }) => c.tour.filter(s => [].concat(s.needs ?? []).every(n => has.includes(n)));
 
 // --- The state on this device ---
 

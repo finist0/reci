@@ -46,6 +46,7 @@ class TutorialTest {
                     s = after
                 }
                 else -> s = when (step.getString("do")) {
+                    "invited" -> Tutorial.invited(s, step.getInt("day"), c)
                     "later" -> Tutorial.later(s, step.getInt("day"), c)
                     "tour" -> Tutorial.toured(s)
                     "settle" -> Tutorial.settle(s, step.getInt("seen"), c)
@@ -78,6 +79,18 @@ class TutorialTest {
     }
 
     @Test
+    fun steps() {
+        val c = Tutorial.parse(JSONObject().put("tour", fixture.getJSONArray("tour")).toString())
+        val all = fixture.getJSONArray("steps")
+        for (i in 0 until all.length()) {
+            val case = all.getJSONObject(i)
+            val has = case.getJSONArray("has").let { a -> (0 until a.length()).map { a.getString(it) }.toSet() }
+            val expect = case.getJSONArray("expect").let { a -> (0 until a.length()).map { a.getString(it) } }
+            assertEquals(case.getString("name"), expect, Tutorial.steps(c, Tutorial.Context(target = "sr", has = has)).map { it.id })
+        }
+    }
+
+    @Test
     fun theStateSurvivesTheStorageFormat() {
         val s = Tutorial.hint(Tutorial.settle(Tutorial.begin(3), 0, content), "links", 3, 7, false, false, content).second!!
         assertEquals(s, Tutorial.State.fromJson(s.toJson()))
@@ -106,5 +119,8 @@ class TutorialTest {
         assertEquals(listOf("article", "check", "links", "search"), c.hints.mapNotNull { it.id }.sorted())
         for (h in c.hints) assertTrue("${h.id} is ${h.text.length} long", h.text.length <= 90)
         assertEquals("2.8", c.hints.single { it.id == "search" }.since)
+        assertEquals(listOf("hold", "back", "links", "star", "learn", "search"), c.tour.map { it.id })
+        assertTrue(c.invite!!.text.isNotEmpty())
+        assertEquals(setOf("sr", "ru"), c.demo.keys)
     }
 }

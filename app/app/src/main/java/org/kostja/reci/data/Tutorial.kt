@@ -19,7 +19,7 @@ import java.util.TimeZone
 // - The state stays on this device: it is not in the progress file, so loading one does not
 //   bring the hints back. Without a state nothing is shown.
 object Tutorial {
-    data class Limits(val hintGap: Int = 10, val seenWords: Int = 20, val inviteLater: Int = 3)
+    data class Limits(val hintGap: Int = 10, val seenWords: Int = 20, val inviteLater: Int = 3, val inviteIgnored: Int = 3)
 
     // A line of the tour, a hint or an item of the help; see visible().
     data class Item(
@@ -43,6 +43,9 @@ object Tutorial {
         val hints: List<Item> = emptyList(),
         val tour: List<Step> = emptyList(),
         val help: List<Section> = emptyList(),
+        // The word of the tour's step on links, by the language learned.
+        val demo: Map<String, String> = emptyMap(),
+        val invite: Item? = null,
     )
 
     private fun strings(o: JSONObject, k: String): List<String>? = when (val v = o.opt(k)) {
@@ -72,12 +75,17 @@ object Tutorial {
         val l = o.optJSONObject("limits") ?: JSONObject()
         val d = Limits()
         return Content(
-            limits = Limits(l.optInt("hintGap", d.hintGap), l.optInt("seenWords", d.seenWords), l.optInt("inviteLater", d.inviteLater)),
+            limits = Limits(
+                l.optInt("hintGap", d.hintGap), l.optInt("seenWords", d.seenWords), l.optInt("inviteLater", d.inviteLater),
+                l.optInt("inviteIgnored", d.inviteIgnored),
+            ),
             hints = list(o.optJSONArray("hints"), ::item),
             tour = list(o.optJSONArray("tour")) { s ->
                 Step(s.optString("id"), s.optString("title"), list(s.optJSONArray("lines"), ::item), strings(s, "needs") ?: emptyList())
             },
             help = list(o.optJSONArray("help")) { s -> Section(s.optString("title"), list(s.optJSONArray("items"), ::item)) },
+            demo = o.optJSONObject("demo")?.let { d -> d.keys().asSequence().associateWith { d.getString(it) } } ?: emptyMap(),
+            invite = o.optJSONObject("invite")?.let(::item),
         )
     }
 
@@ -91,6 +99,9 @@ object Tutorial {
         val shown: Map<String, Int>,
         val hday: Int,
         val hcard: Int,
+        // The day the invitation was last on screen, and how many times it was left unanswered.
+        val iday: Int = -1,
+        val ishown: Int = 0,
     ) {
         fun toJson(): String = JSONObject().apply {
             put("start", start)
@@ -101,6 +112,8 @@ object Tutorial {
             put("shown", JSONObject(shown))
             put("hday", hday)
             put("hcard", hcard)
+            put("iday", iday)
+            put("ishown", ishown)
         }.toString()
 
         companion object {
@@ -116,6 +129,8 @@ object Tutorial {
                     shown.keys().asSequence().associateWith { shown.getInt(it) },
                     o.getInt("hday"),
                     o.getInt("hcard"),
+                    o.optInt("iday", -1),
+                    o.optInt("ishown", 0),
                 )
             }.getOrNull()
         }
@@ -146,11 +161,19 @@ object Tutorial {
         if (s == null || s.exp == true || seen < c.limits.seenWords) s else knows(s, c)
 
     fun invite(s: State?, day: Int, seen: Int, news: Boolean, busy: Boolean, c: Content): Boolean {
-        if (s == null || s.left <= 0 || day < s.at || news || busy) return false
+        if (s == null || s.left <= 0 || day < s.at || s.iday == day || news || busy) return false
         return s.exp == true || seen >= c.limits.seenWords || day > s.start
     }
 
-    fun later(s: State?, day: Int, c: Content) = s?.copy(left = s.left - 1, at = day + c.limits.inviteLater)
+    fun later(s: State?, day: Int, c: Content) = s?.copy(left = s.left - 1, at = day + c.limits.inviteLater, ishown = 0)
+
+    // The invitation came on screen. It comes once a day, and left unanswered a few times it counts
+    // as "Later": a strip nobody answers must not keep the hints away for good.
+    fun invited(s: State?, day: Int, c: Content): State? {
+        if (s == null) return null
+        val n = s.ishown + 1
+        return if (n >= c.limits.inviteIgnored) later(s, day, c)!!.copy(iday = day) else s.copy(iday = day, ishown = n)
+    }
 
     fun toured(s: State?) = s?.copy(left = 0)
 
@@ -165,6 +188,10 @@ object Tutorial {
     fun closed(s: State?, id: String) = if (s == null || id in s.done) s else s.copy(done = s.done + id)
 
     fun resetHints(s: State?) = s?.copy(done = emptyList(), shown = emptyMap(), hday = -1, hcard = -1)
+
+    // The steps of the tour for this deck and these settings: without the answer buttons, none
+    // about them.
+    fun steps(c: Content, ctx: Context) = c.tour.filter { ctx.has.containsAll(it.needs) }
 
     // Where a line is read: the platform, the language learned, what the deck and the settings
     // have ("reference", "forms", "marks", "review", "lock"...) and whether a screen reader runs.
@@ -254,6 +281,31 @@ object Tutorial {
     fun close(id: String) {
         Prefs.tutorial = closed(Prefs.tutorial, id)
     }
+
+    // The invitation to the tour on the card screen. `busy`: a hint or another window is on screen.
+    fun inviteNow(busy: Boolean): Boolean {
+        val s = Prefs.tutorial
+        // Not before the progress has decided whether the user knows the app.
+        if (s?.exp == null) return false
+        val day = today()
+        if (!invite(s, day, Repo.seenWords(), news(), busy || Intro.showing.value != Intro.Show.NONE, content)) return false
+        Prefs.tutorial = invited(s, day, content)
+        return true
+    }
+
+    fun later() {
+        Prefs.tutorial = later(Prefs.tutorial, today(), content)
+    }
+
+    // The tour opened, from the invitation or the help: no more invitations.
+    fun taken() {
+        Prefs.tutorial = toured(Prefs.tutorial)
+    }
+
+    fun steps(ctx: Context) = steps(content, ctx)
+
+    // The word of the tour's step on links: one with links of each kind the deck has.
+    fun demoWord(): Word? = content.demo[Decks.current.target]?.let { Repo.wordByCyr(it) ?: Repo.word(it) }
 
     // A progress file was loaded in place of the progress.
     fun imported() {
