@@ -93,6 +93,10 @@ struct ReciApp: App {
             router.onGo = { [weak model] r in
                 if let name = r.statName { model?.telemetry.count("opened", name) }
             }
+            router.nounTable = { [weak model] key in
+                guard let repo = model?.repo, let w = repo.word(key) else { return false }
+                return repo.formsOf(w) != nil
+            }
             // UI tests: "-uitest-open <link>" opens a link of the reference at the start, as a
             // screen kept from before a switch of decks would be.
             let args = CommandLine.arguments

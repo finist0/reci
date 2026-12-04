@@ -1,9 +1,11 @@
 import ReciCore
 import SwiftUI
 
-// The forms of a noun (ui/FormsScreen.kt, formsScreen in web/js/ui.js): its cases in both numbers
-// with нов in agreement, the question of each case and the word that typically governs it, the
-// forms after the numbers, and the topics of the reference that explain them.
+// The table of forms of a word (ui/FormsScreen.kt, formsScreen in web/js/ui.js), by its part of
+// speech: the cases of a noun in both numbers with нов in agreement, the question of each case and
+// the word that typically governs it, the forms after the numbers; the cases, comparison and adverb
+// of an adjective; the tenses and moods of a verb; each with the topics of the reference that
+// explain them.
 struct FormsScreen: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var router: Router
@@ -33,8 +35,15 @@ struct FormsScreen: View {
     var body: some View {
         let p = model.palette
         let prefs = model.prefs
+        let repo = model.repo
         VStack(spacing: 0) {
-            if let w = model.repo.word(key), let forms = model.repo.formsOf(w) {
+            if let w = repo.word(key), let a = repo.adjFormsOf(w) {
+                Header(title: prefs.primary(w.cyr))
+                ScrollView { AdjForms(w: w, a: a).padding(.horizontal, 20).padding(.bottom, 24).frame(maxWidth: 640, alignment: .leading) }
+            } else if let w = repo.word(key), let v = repo.verbFormsOf(w) {
+                Header(title: prefs.primary(w.cyr))
+                ScrollView { VerbForms(w: w, v: v).padding(.horizontal, 20).padding(.bottom, 24).frame(maxWidth: 640, alignment: .leading) }
+            } else if let w = repo.word(key), let forms = repo.formsOf(w) {
                 Header(title: prefs.primary(w.cyr))
                 ScrollView {
                     VStack(alignment: .leading, spacing: 14) {
@@ -58,7 +67,7 @@ struct FormsScreen: View {
                                 countRow("5+", c.many)
                             }
                         }
-                        let links = model.repo.formsLinksFor(w)
+                        let links = repo.formsLinksFor(w)
                         if !links.isEmpty {
                             VStack(alignment: .leading, spacing: 8) {
                                 ForEach(links, id: \.self) { id in TopicLink(id: id) }
@@ -222,5 +231,236 @@ struct FormsScreen: View {
             Text(n).font(.ui(14, .semibold)).foregroundStyle(model.palette.secondary).frame(minWidth: 40, alignment: .leading)
             Text(model.prefs.primary(form)).font(.serif(16)).foregroundStyle(model.palette.text)
         }
+    }
+}
+
+// A topic of the reference under a part of a table, where the deck's reference has it.
+private struct TableLink: View {
+    @EnvironmentObject var model: AppModel
+    let id: String?
+    var body: some View {
+        if let id, model.repo.topic(id) != nil {
+            TopicLink(id: id).accessibilityIdentifier("forms-topic-" + id)
+        }
+    }
+}
+
+private let genderNames = ["m": "м. р.", "n": "ср. р.", "f": "ж. р."]
+
+// The forms of an adjective: its two aspects, the cases of each number with the forms that repeat
+// shown once, the agreement with a noun of each gender, the comparison and the adverb, each part
+// with the topic of the reference that explains it.
+private struct AdjForms: View {
+    @EnvironmentObject var model: AppModel
+    let w: Word
+    let a: Forms.Adjective
+
+    var body: some View {
+        let p = model.palette
+        let prefs = model.prefs
+        if let tb = model.repo.adjTable(a) {
+            let thing = tb.agreeSg[0][1]
+            VStack(alignment: .leading, spacing: 14) {
+                GramLine(w: w)
+                VStack(alignment: .leading, spacing: 4) {
+                    if let short = a.short { aspect(short, "\(thing) је \(short)", t("краткая форма")).accessibilityIdentifier("forms-short") }
+                    if let long = a.long { aspect(long, "\(long) \(thing)", t("полная форма")).accessibilityIdentifier("forms-long") }
+                }
+                number("sg", t("Единственное число"), tb.sg, (thing, tb.living))
+                number("pl", t("Множественное число"), tb.pl, (thing, tb.living))
+                VStack(alignment: .leading, spacing: 4) {
+                    SectionLabel(text: t("Согласование"))
+                    agree(tb.agreeSg).accessibilityIdentifier("forms-agree-sg")
+                    agree(tb.agreePl).accessibilityIdentifier("forms-agree-pl")
+                }
+                TableLink(id: "adjectives")
+                if let comp = a.comp, let sup = a.sup {
+                    VStack(alignment: .leading, spacing: 4) {
+                        SectionLabel(text: t("Степени сравнения"))
+                        let line: String = comp.joined(separator: " / ") + " — " + sup.joined(separator: " / ")
+                        Text(prefs.primary(line))
+                            .font(.serif(16)).foregroundStyle(p.text).accessibilityIdentifier("forms-comp")
+                    }
+                }
+                if let adverb = a.adverb {
+                    VStack(alignment: .leading, spacing: 4) {
+                        SectionLabel(text: t("Наречие"))
+                        Text(prefs.primary(adverbLine(adverb, a.adverbComp)))
+                            .font(.serif(16)).foregroundStyle(p.text).accessibilityIdentifier("forms-adverb")
+                    }
+                }
+                if a.comp != nil || a.adverb != nil { TableLink(id: "comparison") }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    // The adverb and, where it is compared, its comparative and superlative: брзо — брже — најбрже.
+    private func adverbLine(_ adverb: [String], _ comp: [String]?) -> String {
+        var out: String = adverb.joined(separator: " / ")
+        if let comp {
+            out += " — " + comp.joined(separator: " / ")
+            out += " — " + comp.map { "нај" + $0 }.joined(separator: " / ")
+        }
+        return out
+    }
+
+    // An aspect: its form, an example and its name (нов  град је нов  краткая форма).
+    private func aspect(_ form: String, _ example: String, _ name: String) -> some View {
+        let p = model.palette, prefs = model.prefs
+        return (Text(prefs.primary(form)).font(.serif(16, .semibold)).foregroundColor(p.text)
+            + Text("  " + prefs.primary(example)).font(.serif(16)).foregroundColor(p.secondary)
+            + Text("  " + name).font(.ui(13)).foregroundColor(p.secondary))
+    }
+
+    private func agree(_ pairs: [[String]]) -> some View {
+        let p = model.palette, prefs = model.prefs
+        var out = Text("")
+        for (i, pair) in pairs.enumerated() {
+            if i > 0 { out = out + Text(" · ").foregroundColor(p.secondary) }
+            out = out + Text(prefs.primary(pair[0])).font(.serif(16, .semibold)).foregroundColor(p.text)
+                + Text(" " + prefs.primary(pair[1])).font(.serif(16)).foregroundColor(p.secondary)
+        }
+        return out
+    }
+
+    // One number: the names of the cases of a row on a line of their own, so the forms below them
+    // have the width of the table; a cell spans the genders that share it, and the masculine
+    // accusative has its form for a thing and for a living being (нови (град), новог (брата)). Each
+    // row is one accessibility element.
+    private func number(_ num: String, _ title: String, _ rows: [Forms.AdjRow], _ nouns: (String, String)) -> some View {
+        let p = model.palette
+        return VStack(alignment: .leading, spacing: 6) {
+            SectionLabel(text: title)
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 4) {
+                    ForEach(["m", "n", "f"], id: \.self) { g in
+                        Text(t(genderNames[g]!)).font(.ui(13, .semibold)).foregroundStyle(p.secondary)
+                            .padding(.horizontal, 6).frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+                ForEach(rows, id: \.cases) { r in
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(r.cases.map { t(FormsScreen.caseNames[$0] ?? $0) }.joined(separator: " · "))
+                            .font(.ui(13, .semibold)).foregroundStyle(p.secondary)
+                        // Three columns of the same width, which a zero-high row fixes: a cell of two
+                        // genders spans two of them.
+                        Grid(alignment: .topLeading, horizontalSpacing: 4, verticalSpacing: 0) {
+                            GridRow { ForEach(0..<3, id: \.self) { _ in Color.clear.frame(maxWidth: .infinity, maxHeight: 0) } }
+                            GridRow {
+                                ForEach(r.cells, id: \.genders) { c in cell(c, nouns).gridCellColumns(c.genders.count) }
+                            }
+                        }
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("forms-\(num)-" + r.cases.joined(separator: "-"))
+                }
+            }
+            .padding(10)
+            .background(RoundedRectangle(cornerRadius: 14).fill(p.highlight.opacity(0.5)))
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func cell(_ c: Forms.AdjCell, _ nouns: (String, String)) -> some View {
+        let p = model.palette, prefs = model.prefs
+        let own: String = c.forms.joined(separator: " / ")
+        var spoken: String = own
+        var text = Text(prefs.primary(own)).foregroundColor(p.text)
+        if let l = c.living {
+            let living: String = l.joined(separator: " / ")
+            spoken += " (\(nouns.0)), \(living) (\(nouns.1))"
+            text = text + Text(" (\(prefs.primary(nouns.0)))").foregroundColor(p.secondary)
+            text = text + Text("\n" + prefs.primary(living)).foregroundColor(p.text)
+            text = text + Text(" (\(prefs.primary(nouns.1)))").foregroundColor(p.secondary)
+        }
+        let genders: String = c.genders.map { t(genderNames[$0]!) }.joined(separator: ", ")
+        return text.font(.serif(16)).fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 6).padding(.vertical, 4)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background(RoundedRectangle(cornerRadius: 8).fill(p.card))
+            .accessibilityLabel(genders + ": " + prefs.primary(spoken))
+    }
+}
+
+private let verbSections = [
+    "present": "Настоящее время", "presPf": "Настоящее время сов. вида", "neg": "Отрицание", "perfect": "Прошедшее время",
+    "future": "Будущее время", "conditional": "Условное наклонение", "imperative": "Повелительное наклонение",
+    "adverb": "Деепричастие", "aorist": "Аорист (книжная форма)",
+]
+
+// The forms of a verb: its sections, each with the topic of the reference that explains it after
+// the last section of that topic; the aorist, a bookish form, folded.
+private struct VerbForms: View {
+    @EnvironmentObject var model: AppModel
+    let w: Word
+    let v: Forms.Verb
+    @State private var aorist = false
+
+    var body: some View {
+        let p = model.palette
+        let sections = model.repo.verbTable(v, w)
+        VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 4) {
+                GramLine(w: w)
+                if v.irregular {
+                    Text(t("неправильный глагол")).font(.ui(14)).foregroundStyle(p.secondary).accessibilityIdentifier("forms-irregular")
+                }
+            }
+            ForEach(Array(sections.enumerated()), id: \.element.id) { i, s in
+                VStack(alignment: .leading, spacing: 6) {
+                    if s.id == "aorist" {
+                        Button { aorist.toggle() } label: {
+                            Text(t(verbSections[s.id]!) + (aorist ? "  ⌄" : "  ›")).font(.ui(14, .semibold)).foregroundStyle(p.accent)
+                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        }
+                        .accessibilityValue(aorist ? t("развёрнуто") : t("свёрнуто"))
+                        .accessibilityIdentifier("forms-aorist-toggle")
+                        if aorist { rows(s) }
+                    } else {
+                        SectionLabel(text: t(verbSections[s.id]!))
+                        rows(s)
+                    }
+                    if s.topic != (i + 1 < sections.count ? sections[i + 1].topic : nil) { TableLink(id: s.topic) }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    // A grid pairs a person of the singular with the same of the plural (ја радим | ми радимо), a
+    // list has a row a person; a row the verb has no person in is left out. Each row is one
+    // accessibility element, and the line under them follows.
+    private func rows(_ s: Forms.VerbSection) -> some View {
+        let p = model.palette, prefs = model.prefs
+        let pairs: [[Forms.VerbRow?]] = s.grid ? (0..<3).map { [s.rows[$0], s.rows[$0 + 3]] } : s.rows.map { [$0] }
+        return VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 6) {
+                ForEach(Array(pairs.enumerated()), id: \.offset) { i, pair in
+                    if pair.contains(where: { $0 != nil }) {
+                        HStack(alignment: .firstTextBaseline, spacing: 12) {
+                            ForEach(Array(pair.enumerated()), id: \.offset) { _, r in
+                                person(r).frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("forms-\(s.id)-\(i)")
+                    }
+                }
+            }
+            .padding(.horizontal, 12).padding(.vertical, 8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 14).fill(p.highlight.opacity(0.5)))
+            if let note = s.note {
+                Text(prefs.primary(note)).font(.serif(15)).foregroundStyle(p.secondary).accessibilityIdentifier("forms-\(s.id)-note")
+            }
+        }
+    }
+
+    private func person(_ r: Forms.VerbRow?) -> Text {
+        guard let r else { return Text("") }
+        let p = model.palette, prefs = model.prefs
+        let label = r.label.isEmpty ? Text("") : Text(prefs.primary(r.label) + "  ").font(.ui(13)).foregroundColor(p.secondary)
+        return label + Text(prefs.primary(r.text)).font(.serif(16, .semibold)).foregroundColor(p.text)
     }
 }

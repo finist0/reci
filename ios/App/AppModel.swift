@@ -24,9 +24,9 @@ struct Showing {
 // the screens.
 @MainActor
 final class AppModel: ObservableObject {
-    // A deck that teaches Serbian also has the table of forms of its nouns.
+    // A deck that teaches Serbian also has the tables of forms of its words.
     private(set) var repo: Repo {
-        didSet { repo.forms = repo.prefs.deck.target == "sr" ? Dict.forms : nil }
+        didSet { Dict.giveForms(repo) }
     }
     @Published private(set) var version = 0
     @Published private(set) var showing: Showing?
@@ -75,7 +75,7 @@ final class AppModel: ObservableObject {
         let deck = store.prefs.deck
         let (words, topics) = Dict.load(deck: deck, patch: dict.stored(deck))
         repo = Repo(store: store, words: words, topics: topics)
-        repo.forms = deck.target == "sr" ? Dict.forms : nil
+        Dict.giveForms(repo)
         LockDeck.writeDeck(words, deck: deck)
         telemetry = Telemetry(file: Self.telemetryFile(), post: Self.transport())
         crashOffer = crash.pending

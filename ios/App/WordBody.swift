@@ -49,12 +49,18 @@ final class Router: ObservableObject {
         didSet { if path.count != oldValue.count { TourEngine.shared.depthChanged(path.count) } }
     }
     var onGo: ((Route) -> Void)?
+    // Whether the word of the key has the table of a noun, set by the app.
+    var nounTable: ((String) -> Bool)?
 
-    // The tour of the screen opened comes the first time (Tours.opened).
+    // The tour of the screen opened comes the first time (Tours.opened). The tour of the forms
+    // tells a tap on a case, which only the table of a noun has: on an adjective or a verb it
+    // would wait for a target that never comes and end as missed.
     func go(_ r: Route) {
         onGo?(r)
         path.append(r)
-        TourEngine.shared.open(r.tour, depth: path.count)
+        var tour = r.tour
+        if case .forms(let key) = r, nounTable?(key) != true { tour = nil }
+        TourEngine.shared.open(tour, depth: path.count)
     }
 
     // Grammar topics, comparison cards ("cmp:"), word cards ("w:") and the forms of a word ("forms:")
@@ -206,25 +212,41 @@ struct GramLine: View {
     @Environment(\.shown) private var sh
     let w: Word
     // With links, the line also carries the topic that belongs on it (Repo.inlineLinkFor) and the
-    // way to the forms of a noun.
+    // way to the forms of a word with a table.
     var links = false
+
+    // The name of the way to the table of forms, by the part of speech.
+    static let formsLink = ["noun": "склонение", "adj": "формы", "verb": "спряжение"]
+
     var body: some View {
         let text = Text(line()).font(.ui(14)).foregroundStyle(model.palette.secondary)
         // A card of another deck has no reference and no table of forms.
         let inline = links && !sh.looking ? model.repo.inlineLinkFor(w) : nil
-        let forms = links && !sh.looking && model.repo.formsOf(w) != nil
+        let forms = links && !sh.looking && model.repo.hasTable(w)
         if inline != nil || forms {
-            HStack(spacing: 8) {
-                text
-                if let inline { TopicLink(id: inline).tourAnchor("card.topic") }
-                if forms {
-                    LinkChip(title: t("склонение") + " ›") { router.go(.forms(w.key)) }
-                        .tourAnchor("card.forms")
-                        .accessibilityIdentifier("forms-link")
+            // On a narrow screen or with a large font the chips go under the part of speech.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) {
+                    text
+                    chips(inline, forms)
+                }
+                VStack(alignment: .leading, spacing: 6) {
+                    text
+                    HStack(spacing: 8) { chips(inline, forms) }
                 }
             }
         } else {
             text
+        }
+    }
+
+    @ViewBuilder
+    private func chips(_ inline: String?, _ forms: Bool) -> some View {
+        if let inline { TopicLink(id: inline).tourAnchor("card.topic") }
+        if forms {
+            LinkChip(title: t(Self.formsLink[w.pos] ?? "склонение") + " ›") { router.go(.forms(w.key)) }
+                .tourAnchor("card.forms")
+                .accessibilityIdentifier("forms-link")
         }
     }
 
