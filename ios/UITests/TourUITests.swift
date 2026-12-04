@@ -476,6 +476,41 @@ final class TourUITests: XCTestCase {
         XCTAssertFalse(app.tourMain.waitForExistence(timeout: uiQuiet), "the tour of the forms comes once")
     }
 
+    // An adjective or a verb has no case to tap: its table starts no tour, which would wait for a
+    // target in vain and end as missed, and the tour comes on the first table of a noun after it.
+    func testTheTableOfAnAdjectiveOrAVerbLeavesTheFormsTourToTheFirstNoun() {
+        app.launchTours(done: ["card", "search"], ["-uitest-open", "forms:нов"])
+        let adj = app.element("forms-short")
+        XCTAssertTrue(adj.waitForExistence(timeout: uiWait))
+        XCTAssertFalse(app.tourMain.waitForExistence(timeout: uiQuiet), "no tour on the table of an adjective")
+        XCTAssertFalse(app.tour.exists, "no layer of a tour on the table of an adjective")
+        app.buttons["back"].firstMatch.tap(.hides(adj))
+        openCard("радити")
+        let verb = app.element("forms-present-0")
+        app.shown(app.buttons["forms-link"]).tap(.shows(verb))
+        XCTAssertFalse(app.tourMain.waitForExistence(timeout: uiQuiet), "no tour on the table of a verb")
+        XCTAssertFalse(app.tour.exists, "no layer of a tour on the table of a verb")
+        let field = app.textFields["searchField"]
+        app.buttons["back"].firstMatch.tap(.hides(verb))
+        app.buttons["back"].firstMatch.tap(.shows(field))
+        app.buttons["back"].firstMatch.tap(.hides(field))
+        openCard("кућа")
+        app.shown(app.buttons["forms-link"]).tap(.shows(app.tour))
+        app.awaitTourStep("of the forms")
+        XCTAssertEqual(app.walkTour("of the forms"), [["forms.case"]])
+    }
+
+    // The card of a word, found by the search.
+    private func openCard(_ word: String) {
+        let field = app.textFields["searchField"]
+        app.buttons["Поиск"].tap(.shows(field))
+        field.takeFocus()
+        field.typeText(word)
+        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", word)).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: uiWait))
+        row.tap(.shows(app.staticTexts["headword"]))
+    }
+
     // An article of the reference brings its tour only with a table wider than the screen.
     func testAnArticleOfTheReferenceTellsItsWideTable() throws {
         // Narrow tables only, three short columns that fit the narrowest phone: no tour.
