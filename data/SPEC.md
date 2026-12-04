@@ -48,6 +48,9 @@ produce one card, with the smallest rank.
 Forms:
 - noun: genitive singular when it is not obvious, plural when irregular: `ген. човека; мн. људи`
 - verb: present 1st person singular and 3rd person plural, and the aspect pair: `радим, раде; сов. урадити`
+  - the apps conjugate a verb from its infinitive and this pair, and the tests check a labelled
+    form against theirs: `прош. рекао` the l-participle, `прич. рођен` the passive participle; a
+    verb only of the 3rd person gives that: `3 л. боли, боле`
 - adjective: feminine and neuter, comparative when irregular: `добра, добро; сравн. бољи`
   - the apps decline an adjective from its feminine and neuter, and the tests check a labelled
     form against theirs, so each thing has one label: `сравн. бољи` a comparative, `одр. нови` the

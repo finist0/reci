@@ -20,6 +20,8 @@ directory holds only the English side, one JSON object per card:
   the forms the apps make: `comp. бољи` a comparative, `def. нови` the definite form, `indecl.` an
   indeclinable adjective, `adv. физички` an adverb that is not the neuter, and a card of a
   comparative names its positive: `боља, боље; comp. of «добар»`.
+- A verb keeps the labels of sr-ru the same way: `past рекао` the l-participle, `part. рођен` the
+  passive participle, `3rd pers. боли, боле` a verb only of the 3rd person.
 - `gram` is not stored: the build maps the Russian or Serbian label to the English one.
 - `note` and `tips` are written for an English speaker: what concerns only a speaker of the other
   Slavic language (false friends, "unlike in Russian") is left out. Words of the language learned
