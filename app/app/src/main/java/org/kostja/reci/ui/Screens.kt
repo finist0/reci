@@ -100,6 +100,7 @@ import org.kostja.reci.data.Repo
 import org.kostja.reci.data.SearchCore
 import org.kostja.reci.data.State
 import org.kostja.reci.data.Translit
+import org.kostja.reci.data.Tutorial
 import org.kostja.reci.data.Word
 import org.kostja.reci.data.plural
 import org.kostja.reci.data.t
@@ -381,6 +382,9 @@ fun SearchScreen(open: (String) -> Unit, openTopic: (String) -> Unit, back: () -
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
     val refocus = rememberFocusLater(focus)
+    // The hint on the chips (Tutorial), asked once each time the search opens.
+    var hint by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    LaunchedEffect(Unit) { if (hint == null) hint = Tutorial.ask("search", busy = false) }
     val typed = query.text.trim()
     val q = typed.lowercase()
 
@@ -502,6 +506,10 @@ fun SearchScreen(open: (String) -> Unit, openTopic: (String) -> Unit, back: () -
             ToggleChip(t("Перевод"), t("Перевод: искать и в переводах, примерах и тексте статей"), inText, check = true) {
                 Prefs.searchInText = !inText
             }
+        }
+        if (hint == true) TutorialHint("search", Modifier.padding(top = 4.dp)) {
+            Tutorial.close("search")
+            hint = false
         }
         // The letters slide in from the right, and the results make room below them.
         SearchKeys(letters && Prefs.searchKeys) { letter ->

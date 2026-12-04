@@ -24,6 +24,7 @@ import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
 import org.kostja.reci.data.Speaker
 import org.kostja.reci.data.Telemetry
+import org.kostja.reci.data.Tutorial
 import org.kostja.reci.data.WhatsNew
 import org.kostja.reci.lock.LockService
 
@@ -253,13 +254,17 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         Intro.check(this)
+        Tutorial.started()
         sendStats()
         DictUpdate.check()
     }
 
     override fun onStop() {
         super.onStop()
-        if (!isChangingConfigurations) Intro.leftScreen()
+        if (!isChangingConfigurations) {
+            Intro.leftScreen()
+            Tutorial.leftScreen()
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

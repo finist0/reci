@@ -84,6 +84,7 @@ import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
 import org.kostja.reci.data.State
 import org.kostja.reci.data.Telemetry
+import org.kostja.reci.data.Tutorial
 import org.kostja.reci.data.Word
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -138,6 +139,19 @@ fun CardScreen(
         if (favHint > 0) {
             delay(5000)
             favHint = 0
+        }
+    }
+    // A hint at a first meeting (Tutorial): asked once per showing of a card, never on the lock
+    // screen, and not while another hint is up.
+    // What came up stays on a return from another screen and when the activity is recreated:
+    // asking again would find the day's hint spent.
+    var tutorialHint by rememberSaveable(w?.key, showId) { mutableStateOf<String?>(null) }
+    var tutorialAsked by rememberSaveable(w?.key, showId) { mutableStateOf(false) }
+    LaunchedEffect(w?.key, showId) {
+        if (w != null && onDone == null && !tutorialAsked) {
+            tutorialAsked = true
+            val id = Tutorial.meets(w)
+            if (id != null && Tutorial.ask(id, busy = hint || favHint > 0)) tutorialHint = id
         }
     }
     var reporting by remember { mutableStateOf<Word?>(null) }
@@ -223,8 +237,15 @@ fun CardScreen(
                     )
                 }
             }
+            // The toasts of an answer cover the hint for a while; it stays until closed or the card changes.
             if (learnedToast > 0) LearnedToast(checkToast, Modifier.align(Alignment.BottomCenter))
             else if (favHint > 0) FavHint(Modifier.align(Alignment.BottomCenter)) { favHint = 0; onFavorites() }
+            else tutorialHint?.let { id ->
+                TutorialHint(id, Modifier.align(Alignment.BottomCenter)) {
+                    Tutorial.close(id)
+                    tutorialHint = null
+                }
+            }
         }
         if (onDone == null && w != null && !Telemetry.noticeClosed) StatsNotice()
         if (Prefs.useMarks && w != null && hint) LongPressHint { hint = false; Prefs.hintDone = true }
@@ -559,6 +580,40 @@ fun LearnedToast(check: Boolean, modifier: Modifier = Modifier) {
         Icon(painterResource(R.drawable.ic_check), null, tint = Color.White, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
         Text(if (check) t("Проверка пройдена") else t("Слово отмечено выученным"), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+// A hint at a first meeting (Tutorial), from assets/tutorial.json: a strip with a close button, read
+// out by TalkBack when it appears.
+@Composable
+fun TutorialHint(id: String, modifier: Modifier = Modifier, onClose: () -> Unit) {
+    val p = LocalPalette.current
+    val text = Tutorial.hintText(id, Tutorial.context(screenReader())) ?: return
+    Row(
+        modifier
+            .padding(start = 12.dp, end = 12.dp, bottom = 14.dp)
+            .fillMaxWidth()
+            .shadow(3.dp, RoundedCornerShape(14.dp), clip = false)
+            .clip(RoundedCornerShape(14.dp))
+            .background(p.highlight)
+            .semantics { liveRegion = LiveRegionMode.Polite }
+            .padding(start = 14.dp, top = 8.dp, bottom = 8.dp)
+            .testTag("hint:$id"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            t(text),
+            fontSize = 13.sp,
+            color = p.text,
+            lineHeight = 18.sp,
+            modifier = Modifier.weight(1f),
+        )
+        Box(
+            Modifier.size(40.dp).clip(CircleShape).clickable(onClickLabel = t("Закрыть"), onClick = onClose),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text("✕", fontSize = 15.sp, color = p.secondary)
+        }
     }
 }
 

@@ -210,6 +210,51 @@ object Tutorial {
         reader = reader,
     )
 
+    // The news of an update or a crash report came up while the app is in front: no hint and no
+    // invitation until it comes to the front again with them closed, as with Intro.
+    private var held = false
+
+    private fun news(): Boolean {
+        held = held || WhatsNew.told || Crash.pending != null
+        return held
+    }
+
+    // The app comes to the front: news shown at this start hold the hints.
+    fun started() {
+        news()
+    }
+
+    fun leftScreen() {
+        held = WhatsNew.told || Crash.pending != null
+    }
+
+    // The hint the card on screen meets first, if any: an article, a check of a learned word, a
+    // link to another card.
+    fun meets(w: Word): String? = when {
+        Repo.isArticle(w) -> "article"
+        Prefs.useMarks && Repo.isDue(Repo.shownProgress(w)) -> "check"
+        Repo.linksOut(w) -> "links"
+        else -> null
+    }
+
+    // Whether the hint comes up at this meeting. `busy`: another hint or window is on screen.
+    fun ask(id: String, busy: Boolean): Boolean {
+        val s = Prefs.tutorial ?: return false
+        // Asked before the progress has decided whether the user knows the app, or of a hint on
+        // what this deck or these settings lack, hint() would spend the day's hint on nothing.
+        if (s.exp == null || hintText(id, context(reader = false)) == null) return false
+        val (show, after) = hint(s, id, today(), Prefs.cardCount, news(), busy || Intro.showing.value != Intro.Show.NONE, content)
+        if (after != s) Prefs.tutorial = after
+        return show
+    }
+
+    // The text of the hint `id` here, or null where it does not apply; see visible().
+    fun hintText(id: String, ctx: Context): String? = content.hints.firstOrNull { it.id == id }?.let { visible(it, ctx) }
+
+    fun close(id: String) {
+        Prefs.tutorial = closed(Prefs.tutorial, id)
+    }
+
     // A progress file was loaded in place of the progress.
     fun imported() {
         val s = Prefs.tutorial ?: return

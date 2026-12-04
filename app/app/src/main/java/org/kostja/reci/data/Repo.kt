@@ -326,6 +326,11 @@ object Repo {
         return true
     }
 
+    // Whether a card links to another card: a synonym, an antonym or a related word with a card of
+    // its own, which the card shows in the link colour.
+    fun linksOut(w: Word): Boolean =
+        (w.syn.asSequence() + w.ant.asSequence() + w.related.asSequence().map { it.word }).any { wordByCyr(it)?.let { c -> c.key != w.key } == true }
+
     // How many words have been shown at least once, in the app or on the lock screen.
     fun seenWords(): Int = progress.values.count { it.seen > 0 }
 
