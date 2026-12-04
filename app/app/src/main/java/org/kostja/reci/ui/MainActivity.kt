@@ -41,9 +41,12 @@ sealed interface Screen {
     // The table of forms of a word, by its key.
     data class Forms(val key: String) : Screen
     data object ThemeEditor : Screen
+    // Settings → How to use: every trick that is easy to miss.
+    data object Help : Screen
 
-    // The screen's name in the statistics of opened screens.
-    val statName: String
+    // The screen's name in the statistics of opened screens; none for the help, which the
+    // statistics do not count.
+    val statName: String?
         get() = when (this) {
             Card -> "card"
             Categories -> "categories"
@@ -56,6 +59,7 @@ sealed interface Screen {
             is GrammarTopic -> "topic"
             is Forms -> "forms"
             ThemeEditor -> "theme"
+            Help -> null
         }
 
     // The route back to this screen, which fromSaved reads: a recreated activity keeps the stack.
@@ -72,6 +76,7 @@ sealed interface Screen {
             is GrammarTopic -> "grammar:$id"
             is Forms -> "grammar:forms:$key"
             ThemeEditor -> "theme"
+            Help -> "help"
         }
 
     companion object {
@@ -104,6 +109,7 @@ sealed interface Screen {
             route == "card" -> Card
             route == "settings:guide" -> Settings(lockGuide = true)
             route == "theme" -> ThemeEditor
+            route == "help" -> Help
             route.startsWith("list:") -> Words(route.removePrefix("list:"))
             else -> fromRoute(route)
         }
@@ -146,7 +152,7 @@ class MainActivity : ComponentActivity() {
                 val holder = rememberSaveableStateHolder()
                 val stateKey = { i: Int -> "$i:${stack[i]}" }
                 val go = { s: Screen ->
-                    Telemetry.count("opened", s.statName)
+                    s.statName?.let { Telemetry.count("opened", it) }
                     stack.add(s)
                     Unit
                 }
@@ -196,6 +202,17 @@ class MainActivity : ComponentActivity() {
                         openCategories = { go(Screen.Categories) },
                         openSchools = { go(Screen.Schools) },
                         openThemeEditor = { go(Screen.ThemeEditor) },
+                        openHelp = { go(Screen.Help) },
+                        back = back,
+                    )
+                    Screen.Help -> HelpScreen(
+                        show = { target ->
+                            when (target) {
+                                "screen:categories" -> go(Screen.Categories)
+                                "screen:search" -> go(Screen.Search)
+                                "screen:reference" -> go(Screen.GrammarIndex)
+                            }
+                        },
                         back = back,
                     )
                     Screen.ThemeEditor -> ThemeEditorScreen(back)

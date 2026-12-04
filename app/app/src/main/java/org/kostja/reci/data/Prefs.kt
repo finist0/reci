@@ -160,6 +160,13 @@ object Prefs {
 
     const val FAV_HINT_GAP = 3 * 24 * 3600 * 1000L
 
+    // Settings → How to use → Show the hints again: the hints of the tutorial and the two older
+    // ones, on the hold of «Знаю» and on where the starred cards are, come again from the start.
+    fun showHintsAgain() {
+        sp.edit { putBoolean("hint_done", false).putInt("new_known_count", 0).putInt("fav_hints", 0).putLong("fav_hint_at", 0L) }
+        tutorial = Tutorial.resetHints(tutorial)
+    }
+
     var reviewKnown: Boolean
         get() = bool("review_known", true)
         set(v) = setBool("review_known", v)

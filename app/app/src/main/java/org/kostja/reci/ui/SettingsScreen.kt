@@ -114,7 +114,14 @@ private fun ignoresBattery(ctx: Context) =
     ctx.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(ctx.packageName)
 
 @Composable
-fun SettingsScreen(openCategories: () -> Unit, openSchools: () -> Unit, openThemeEditor: () -> Unit, back: () -> Unit, lockGuide: Boolean = false) {
+fun SettingsScreen(
+    openCategories: () -> Unit,
+    openSchools: () -> Unit,
+    openThemeEditor: () -> Unit,
+    back: () -> Unit,
+    lockGuide: Boolean = false,
+    openHelp: () -> Unit = {},
+) {
     Prefs.version.intValue
     Repo.version.intValue
     val p = LocalPalette.current
@@ -184,6 +191,10 @@ fun SettingsScreen(openCategories: () -> Unit, openSchools: () -> Unit, openThem
         }
         Column(Modifier.weight(1f).verticalScroll(scroll)) {
             ProgressCard()
+
+            // First, so that the help is found before the settings it explains.
+            Spacer(Modifier.height(14.dp))
+            Panel { NavRow(t("Как пользоваться"), t("Все неочевидные приёмы"), openHelp) }
 
             GroupTitle(t("Язык"))
             Panel {

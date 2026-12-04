@@ -196,6 +196,20 @@ object Tutorial {
         if (s.exp == null) Prefs.tutorial = settle(s, Repo.seenWords(), content)
     }
 
+    // Where the app is: this deck, these settings, TalkBack on or off.
+    fun context(reader: Boolean) = Context(
+        platform = "android",
+        target = Decks.current.target,
+        has = buildSet {
+            if (Grammar.available()) add("reference")
+            if (Decks.current.target == "sr") add("forms")
+            if (Prefs.useMarks) add("marks")
+            if (Prefs.reviewKnown) add("review")
+            add("lock")
+        },
+        reader = reader,
+    )
+
     // A progress file was loaded in place of the progress.
     fun imported() {
         val s = Prefs.tutorial ?: return
