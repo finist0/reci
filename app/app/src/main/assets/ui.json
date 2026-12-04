@@ -2102,5 +2102,9 @@
  "Слово уже знакомо? В действиях «Знаю» выберите «Отметить выученным».": {
   "en": "Already know the word? Open the actions of “Know” and choose “Mark as learned”.",
   "sr": "Већ знате реч? Међу радњама дугмета „Знам” изаберите „Означи као научену”."
+ },
+ "С клавиатуры: Shift+F10 на «Знаю».": {
+  "en": "With a keyboard: Shift+F10 on “Know”.",
+  "sr": "Са тастатуре: Shift+F10 на „Знам”."
  }
 }

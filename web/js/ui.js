@@ -600,8 +600,11 @@ const forgetDialog = () => `<div class="modal"><div class="dialog form">
         <div class="dialog-buttons"><button ${act("forgetno")}>${t("Отмена")}</button><button ${act("forgetyes")}>${t("Удалить")}</button></div>
     </div></div>`;
 
+// A page cannot tell whether a screen reader runs, so the hint names the keys as well.
+const longPressText = () => t("Слово уже знакомо? Удерживайте «Знаю» — оно сразу станет выученным.");
+const longPressKeys = () => t("С клавиатуры: Shift+F10 на «Знаю».");
 const longPressHint = () => `
-    <div class="tip"><span>${t("Слово уже знакомо? Удерживайте «Знаю» — оно сразу станет выученным.")}</span>
+    <div class="tip"><span>${longPressText()} <span class="sr-only">${longPressKeys()}</span></span>
         <button ${act("hintclose")} aria-label="${t("Закрыть")}">✕</button></div>`;
 
 // The long-press hint is shown on the 1st, 10th and 30th «Знаю» given to a new word, until it is
@@ -614,6 +617,18 @@ function hintAfterNewKnown() {
 }
 
 const toast = text => `<div class="toast">${icon("check")}<span>${esc(text)}</span></div>`;
+
+// render() rebuilds the screen, and a live region born with its text is not read out. Toasts and
+// hints are told through this one, which outlives every render.
+const announcer = Object.assign(document.createElement("div"), { className: "sr-only" });
+announcer.setAttribute("aria-live", "polite");
+announcer.dataset.announcer = "";
+document.body.append(announcer);
+
+function announce(text) {
+    announcer.textContent = "";
+    setTimeout(() => (announcer.textContent = text), 50);
+}
 
 // Where the starred cards are is told on the first star, and once more on a star three days later
 // at the earliest: by then the first hint may be forgotten. Never after that. The list opens from
@@ -631,6 +646,7 @@ function favHintNow(now = Date.now()) {
 
 function showFavHint() {
     favHint = true;
+    announce(t("Добавлено в избранное. Весь список — удерживайте звёздочку"));
     clearTimeout(favHintTimer);
     favHintTimer = setTimeout(() => {
         favHint = false;
@@ -649,6 +665,7 @@ const learnedText = check => (check ? t("Проверка пройдена") : t
 
 function showLearnedToast(check) {
     learnedToast = learnedText(check);
+    announce(learnedToast);
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => {
         learnedToast = "";
@@ -662,6 +679,7 @@ let sentTimer = 0;
 
 function showSentToast(text) {
     sentToast = text;
+    announce(text);
     clearTimeout(sentTimer);
     sentTimer = setTimeout(() => {
         sentToast = "";
@@ -1770,6 +1788,7 @@ function answer(a, learnedNow) {
         } else if (a === KNOWN && show.fresh && !show.hintCounted) {
             show.hintCounted = true;
             show.hint = hintAfterNewKnown();
+            if (show.hint) announce(`${longPressText()} ${longPressKeys()}`);
         }
     }
     schedule();
@@ -1780,6 +1799,9 @@ const longActions = {
     list: el => go("list", el.dataset.arg),
     favorites: () => go("list", "M:fav"),
 };
+
+// What a hold does, from a finger, a mouse or the keyboard.
+const runLong = el => longActions[el.dataset.long]?.(el);
 
 // Arrows move within a group of radio chips and choose, as in a native radio group.
 root.addEventListener("keydown", ev => {
@@ -1799,9 +1821,13 @@ let longFired = false;
 // The selection as a press found it: a click that ends with another one selected text.
 let selectedAtPress = "";
 
+// A finger or a mouse button is down: the context menu it brings belongs to the long press.
+let pressing = false;
+
 root.addEventListener("pointerdown", ev => {
     // Some browsers send no click after a long press, so the flag must not outlive the gesture.
     longFired = false;
+    pressing = true;
     selectedAtPress = getSelection().toString();
     // A letter button must not take the focus from the search field and close the keyboard.
     if (ev.target.closest(".letter, .keys-toggle, .field-clear")) ev.preventDefault();
@@ -1811,7 +1837,7 @@ root.addEventListener("pointerdown", ev => {
     pressTimer = setTimeout(() => {
         longFired = true;
         navigator.vibrate?.(20);
-        longActions[el.dataset.long]?.(el);
+        runLong(el);
     }, 550);
     const cancel = e2 => {
         if (e2.type === "pointermove" && Math.hypot(e2.clientX - x, e2.clientY - y) < 10) return;
@@ -1822,7 +1848,19 @@ root.addEventListener("pointerdown", ev => {
     for (const t of ["pointerup", "pointercancel"]) root.addEventListener(t, cancel, { once: true });
 });
 
-root.addEventListener("contextmenu", ev => ev.target.closest("[data-long]") && ev.preventDefault());
+// A button may be released outside the page.
+for (const t of ["pointerup", "pointercancel"]) window.addEventListener(t, () => (pressing = false));
+
+// The keyboard has no long press: Shift+F10 or the menu key on the button does what a hold does.
+// Chrome on a phone sends a context menu during a long touch too; that one is left to the timer,
+// or the action would run twice.
+root.addEventListener("contextmenu", ev => {
+    const el = ev.target.closest("[data-long]");
+    if (!el) return;
+    ev.preventDefault();
+    if (pressing || longFired) return;
+    runLong(el);
+});
 
 // Text copied from the app leaves its stress marks behind: pasted elsewhere they only get in the way.
 // A field's own text is copied as it is.
