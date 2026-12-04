@@ -81,3 +81,103 @@ test("a file with progress loaded on a new device makes a user who knows the app
     // The settings of the file are not the tutorial's: its state stays on the device.
     assert.ok(s.done.includes("article"));
 });
+
+// --- Settings → How to use ---
+
+const helpText = page => page.eval("document.querySelector('.screen.howto')?.textContent ?? ''");
+
+async function openHelp(page) {
+    await page.tap('[data-act="settings"]');
+    await page.tap('[data-act="howto"]');
+    await page.waitFor("document.querySelector('.screen.howto .help-line')");
+}
+
+test("the help is the first row of the settings and keeps to the web and the deck", async t => {
+    const page = await app(t);
+    await page.tap('[data-act="settings"]');
+    assert.equal(await page.eval("document.querySelector('.screen.settings .setting')?.dataset.act"), "howto");
+    await page.tap('[data-act="howto"]');
+    await page.waitFor("document.querySelector('.screen.howto .help-line')");
+    const text = await helpText(page);
+    assert.match(text, /Ответы и расписание/);
+    assert.match(text, /Удерживайте «Знаю», если слово уже знакомо/);
+    assert.match(text, /Shift\+F10/);
+    assert.match(text, /Прогресс хранится в этом браузере/);
+    assert.match(text, /«§» — правило в справочнике/);
+    // Android and the iPhone have their own lines; the web has no lock screen.
+    assert.doesNotMatch(text, /Поверх других окон|Card Wallpaper|Экран блокировки/);
+    // "Show" is read with its line.
+    assert.match(await page.eval("document.getElementById(document.querySelector('.help-show').getAttribute('aria-describedby'))?.textContent ?? ''"),
+        /Удерживайте «Знаю»/);
+    assert.deepEqual(page.errors, []);
+});
+
+test("without the answer buttons the help drops what they do", async t => {
+    const page = await app(t);
+    await page.eval("import('./js/store.js').then(S => S.setPref('useMarks', false))");
+    await openHelp(page);
+    const text = await helpText(page);
+    assert.match(text, /Каждая пятая карточка/);
+    assert.doesNotMatch(text, /трёх «Знаю» подряд|Удерживайте «Знаю»|«Не показывать»/);
+});
+
+test("without the checks of learned words the help says nothing of them", async t => {
+    const page = await app(t);
+    await page.eval("import('./js/store.js').then(S => S.setPref('reviewKnown', false))");
+    await openHelp(page);
+    const text = await helpText(page);
+    assert.match(text, /Удерживайте «Знаю», если слово уже знакомо/);
+    assert.doesNotMatch(text, /через три недели|[Нн]а проверке/);
+});
+
+test("the help of a deck without a grammar reference leaves the rules out", async t => {
+    const page = await app(t);
+    await page.tap('[data-act="settings"]');
+    await page.eval("document.querySelector('[data-menu=target]').value = 'ru'; document.querySelector('[data-menu=target]').dispatchEvent(new Event('change', { bubbles: true }))");
+    await page.waitFor("import('./js/decks.js').then(D => D.current().target === 'ru')");
+    await page.tap('[data-act="howto"]');
+    await page.waitFor("document.querySelector('.screen.howto .help-line')");
+    const text = await helpText(page);
+    assert.doesNotMatch(text, /«§»|склонение|латиницей/);
+    assert.match(text, /«≈» — разбор похожих слов/);
+});
+
+test("Show opens the screen the line speaks of", async t => {
+    const page = await app(t);
+    await openHelp(page);
+    await page.tap('[data-show="screen:categories"]');
+    await page.waitFor("document.querySelector('.screen.categories')");
+    await page.eval("history.back()");
+    await page.waitFor("document.querySelector('.screen.howto')");
+    await page.tap('[data-show="screen:search"]');
+    await page.waitFor("document.querySelector('.screen.search')");
+});
+
+test("Show the hints again brings back every hint and keeps the invitation", async t => {
+    const page = await app(t);
+    await settled(page);
+    await page.eval(`(async () => {
+        const S = await import('./js/store.js');
+        S.setPrefs({ hintDone: true, newKnownCount: 30, favHints: 2, favHintAt: 5 });
+        const T = await import('./js/tutorial.js');
+        T.save(T.toured(T.closed(T.load(), "article")));
+    })()`);
+    await openHelp(page);
+    await page.tap('[data-act="showhints"]');
+    assert.match(await helpText(page), /Подсказки снова будут показываться/);
+    const prefs = await page.eval("import('./js/store.js').then(S => [S.prefs.hintDone, S.prefs.newKnownCount, S.prefs.favHints])");
+    assert.deepEqual(prefs, [false, 0, 0]);
+    const s = await state(page);
+    assert.deepEqual(s.done, []);
+    assert.equal(s.left, 0);
+});
+
+test("the help and its button work without a tutorial state", async t => {
+    const page = await launch();
+    t.after(() => page.close());
+    await page.open(server.url);
+    await openHelp(page);
+    await page.tap('[data-act="showhints"]');
+    assert.equal(await state(page), "off");
+    assert.deepEqual(page.errors, []);
+});
