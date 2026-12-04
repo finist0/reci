@@ -40,6 +40,11 @@ class DictUpdateUiTest {
         Repo.resetAll()
         waitIo()
         Repo.resetPosition()
+        // The reload's look for a patch failed on the fake server and would hold the next one back.
+        val instr = InstrumentationRegistry.getInstrumentation()
+        instr.waitForIdleSync()
+        DictUpdate.settle { instr.waitForIdleSync() }
+        ctx.getSharedPreferences("dict", Context.MODE_PRIVATE).edit().clear().commit()
     }
 
     @After
