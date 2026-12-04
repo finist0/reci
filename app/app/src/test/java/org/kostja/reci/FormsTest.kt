@@ -12,9 +12,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.File
 
-// Noun and adjective forms by tests/forms.json, tests/forms-adj.json and tests/forms-deck.json,
-// which web/tests/forms.test.mjs and ReciCore's FormsTests run too, and over every noun and
-// adjective of both Serbian decks.
+// Noun, adjective and verb forms by tests/forms.json, tests/forms-adj.json and tests/forms-deck.json,
+// which web/tests/forms.test.mjs and ReciCore's FormsTests run too, and
+// over every noun, adjective and verb of both Serbian decks.
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class FormsTest {
@@ -27,6 +27,9 @@ class FormsTest {
         private val adjData = Forms.AdjData.parse(File("src/main/assets/forms.json").readText())
         private val adjRu by lazy { words("words.json", "adj") }
         private val adjEn by lazy { words("words-sr-en.json", "adj") }
+        private val verbData = Forms.VerbData.parse(File("src/main/assets/forms.json").readText())
+        private val verbRu by lazy { words("words.json", "verb") }
+        private val verbEn by lazy { words("words-sr-en.json", "verb") }
 
         private fun nouns(file: String) = words(file, "noun")
 
@@ -190,5 +193,52 @@ class FormsTest {
     fun theEnglishDeckGetsTheSameAdjectiveFormsAsTheRussianOne() {
         val byKey = adjRu.associateBy { it.getString("key") }
         for (w in adjEn) assertEquals(w.getString("key"), adjective(byKey.getValue(w.getString("key"))), adjective(w))
+    }
+
+    private fun verb(o: JSONObject) =
+        Forms.verb(o.optString("pos", "verb"), o.getString("cyr"), o.optString("gram"), o.optString("forms"), verbData)
+
+    // A row of a verb as web/tests/forms-deck.mjs writes it: cells joined by ", ", variants by "/".
+    private fun cells(r: List<List<String>>?) = r?.joinToString(", ") { it.joinToString("/").ifEmpty { "-" } } ?: "-"
+
+    // The line of a verb in tests/forms-deck.json, as web/tests/forms-deck.mjs makes it.
+    private fun verbLine(v: Forms.Verb?): String? = v?.let {
+        listOf(
+            it.aspect, if (it.reflexive) "R" else "-", if (it.third) "3" else "-", if (it.irregular) "I" else "-", cells(it.pres), cells(it.lp),
+            cells(it.fut), cells(it.imp), it.impNeg?.joinToString(", ") ?: "-", list(it.adv), cells(it.aor), cells(it.presPf), cells(it.neg),
+        ).joinToString(" | ")
+    }
+
+    @Test
+    fun everyVerbOfTheDeckGetsTheFormsTestsFormsDeckKeepsForIt() {
+        val want = JSONObject(File("../../tests/forms-deck.json").readText()).getJSONObject("verbs")
+        assertEquals(verbRu.map { it.getString("key") }.sorted(), want.keys().asSequence().toList().sorted())
+        val wrong = verbRu.map { it.getString("key") to verbLine(verb(it)) }.filter { (k, l) -> l != json(want.get(k)) }.map { it.first }
+        assertEquals(emptyList<String>(), wrong)
+    }
+
+    @Test
+    fun everyVerbOfTheDecksGetsAFormInEachCellItHasOrNoTable() {
+        for (w in verbRu + verbEn) {
+            val v = verb(w) ?: continue
+            val cyr = w.getString("cyr")
+            val persons = if (v.third) listOf(2, 5) else (0..5).toList()
+            for (r in listOf(v.pres, v.fut)) {
+                r.forEachIndexed { i, c -> assertTrue("$cyr $i", if (i in persons) c.all { it.isNotEmpty() } else c.isEmpty()) }
+                assertTrue(cyr, r[2].isNotEmpty())
+            }
+            assertTrue(cyr, v.lp.all { c -> c.isNotEmpty() && c.all { it.isNotEmpty() } })
+            for (kind in listOf("perfect", "conditional")) {
+                Forms.compound(v, kind, verbData).forEachIndexed { i, c ->
+                    assertTrue("$cyr $kind $i", if (i in persons && v.pres[i].isNotEmpty()) c.isNotEmpty() else c.isEmpty())
+                }
+            }
+        }
+    }
+
+    @Test
+    fun theEnglishDeckGetsTheSameVerbFormsAsTheRussianOne() {
+        val byKey = verbRu.associateBy { it.getString("key") }
+        for (w in verbEn) assertEquals(w.getString("key"), verb(byKey.getValue(w.getString("key"))), verb(w))
     }
 }

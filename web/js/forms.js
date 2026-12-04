@@ -477,3 +477,144 @@ export function adjForms(w, data) {
         adverb, adverbComp: adverb && comp && comp.map(neuterOf),
     };
 }
+
+// The verb: the card gives the 1st person sg. and the 3rd pl. of the present first, "радим, раде"
+// (with се after each of a reflexive verb). A verb said only in the 3rd person gives that, labelled
+// before or after ("3 {л}. боли, боле", "цури, цуре (3 {л}.)") or not at all ("деси се"). Labelled
+// forms may follow: the l-participle "{прош}. рекао" ("past рекао" in the English deck). sg1 is
+// null for a verb only of the 3rd person, which gives sg3 instead; a verb said with a dative
+// pronoun (свиђа ми се) gives nothing.
+export function verbHints(forms) {
+    const parts = strip(forms ?? "").replace(/[{}]/g, "").split(";").map(s => s.trim());
+    const first = parts[0].replace(/^(3 л\.|3rd pers\.|безл\.:|impers\.:)\s*/, "").replace(/\s*\([^)]*\)/g, "").trim();
+    const words = first.split(",").map(s => s.trim().replace(/\s+се$/, ""));
+    const lp = parts.slice(1).map(p => p.match(/^(?:прош\.|past)\s+(\p{L}+)(?:\s+се)?$/u)?.[1]).find(Boolean) ?? null;
+    const one = s => (s && /^\p{L}+$/u.test(s) ? s : null);
+    if (words.length === 2 && /м$/.test(words[0])) return one(words[0]) && one(words[1]) ? { sg1: words[0], pl3: words[1], sg3: null, lp } : null;
+    // деси се; боли, боле; захладни, захладнело је: the 3rd sg. ends in a vowel (могу, хоћу and
+    // свиђа ми are none), and a second form is the 3rd pl. only as one word of the present, not the
+    // past.
+    const pl3 = one(words[1]) && !/о$/.test(words[1]) ? words[1] : null;
+    return one(words[0]) && /[аеи]$/.test(words[0]) ? { sg1: null, pl3, sg3: words[0], lp } : null;
+}
+
+const PERSONS = 6;
+const SPLIT = s => s.split(",").map(c => (c.trim() === "-" ? [] : c.trim().split("/")));
+
+// The stem of the past of a verb in -сти or -ћи: the 3rd pl. without -у, and
+// without the н of -нем (падну -> пад, стигну -> стиг; Klajn 9.8.1).
+function consonantStem(pl3, sg1) {
+    let b = pl3.slice(0, -1);
+    if (b.endsWith("н") && sg1?.endsWith("нем")) b = b.slice(0, -1);
+    return b;
+}
+
+// The l-participle from its stem: -о after a vowel or the р that makes a syllable (умр-о), -ао
+// after a consonant, and бо of бости (*бо-о); the other genders and numbers with -ла, -ло, -ли,
+// -ле, -ла (Klajn 9.8.1, 9.11.2.1).
+function participle(stem) {
+    const m = isVowel(last(stem)) ? (last(stem) === "о" ? stem : stem + "о") : /[^аеиоу]р$/.test(stem) ? stem + "о" : stem + "ао";
+    return [m, stem + "ла", stem + "ло", stem + "ли", stem + "ле", stem + "ла"];
+}
+
+// The stems of the l-participle (Klajn 9.8.1): the infinitive without -ти where a vowel ends it
+// (писа-о, виде-о, but умре -> умр-о where the present has -рем); otherwise the 3rd pl. without -у
+// and without the т or д before it (плет-у -> пле-о, пад-ну -> па-о), but -раст-ао, -рас-ла.
+function lpStems(inf, sg1, pl3, data) {
+    const listed = data.lp[inf]?.[0];
+    if (listed) return listed.split("/").map(s => [s, s]);
+    if (/[аеиоу]ти$/.test(inf)) {
+        const b = inf.slice(0, -2);
+        return [sg1.endsWith("рем") && b.endsWith("ре") ? [b.slice(0, -1), b.slice(0, -1)] : [b, b]];
+    }
+    if (!/(сти|ћи)$/.test(inf) || !pl3) return null;
+    if (/раст$/.test(pl3.slice(0, -1))) return [[pl3.slice(0, -1), pl3.slice(0, -2)]];
+    const b = consonantStem(pl3, sg1);
+    const s = /[дт]$/.test(b) ? b.slice(0, -1) : b;
+    return [[s, s]];
+}
+
+function aspectOf(gram) {
+    const g = (gram ?? "").replace(/\s/g, "");
+    if (/^(двувид\.|impf\.\/pf\.)$/.test(g)) return "both";
+    if (/^(сов\.|pf\.)$/.test(g)) return "pf";
+    if (/^(несов\.|impf\.)$/.test(g)) return "impf";
+    return null;
+}
+
+// The ready table of an irregular verb, or of one made from it with a prefix (продати from дати,
+// појести from јести): the prefix goes before each form.
+function readyTable(inf, data) {
+    const base = data.irregular[inf] ? inf : data.prefixed[inf];
+    const t = base && data.irregular[base];
+    if (!t) return null;
+    const pre = inf.slice(0, inf.length - base.length);
+    const rows = k => (t[k] ? SPLIT(t[k]).map(c => c.map(f => pre + f)) : null);
+    return {
+        mark: t.mark !== false, pres: rows("pres"), presPf: rows("presPf"), lp: rows("lp"), fut: rows("fut"),
+    };
+}
+
+const only3 = cells => cells.map((c, i) => (i === 2 || i === 5 ? c : []));
+
+// The forms of a verb card, or null where the rules cannot be trusted: no present on the card
+// (могу needs a table), a verb said with a dative pronoun (свиђа ми се), a word of two. Each form
+// is a list of its variants, the persons in the order 1sg 2sg 3sg 1pl 2pl 3pl; a reflexive verb's
+// forms come without се (reflexive says where it goes).
+// pres: the present from the stems of the card; lp: the l-participle m. f. n. sg., m. f. n. pl.;
+// fut: the future, fused (радићу, пашћу with с -> ш, Klajn 9.6.6.1) or of two words after -ћи
+// (доћи ћу); the imperative (imp, impNeg), the adverb and the aorist are not made yet. A verb only
+// of the 3rd person has those persons; its 3rd pl. only where the card gives it.
+export function verbForms(w, data) {
+    if (w.pos !== "verb") return null;
+    const cyr = strip(w.cyr);
+    const reflexive = / се$/.test(cyr);
+    const inf = cyr.replace(/ се$/, "");
+    const aspect = aspectOf(w.gram);
+    if (!/^\p{L}+$/u.test(inf) || !aspect) return null;
+    const ready = readyTable(inf, data);
+    const h = verbHints(w.forms);
+    if (!ready && !h) return null;
+    const third = !ready && !h.sg1;
+    const sg1 = ready ? null : h.sg1 ?? h.sg3 + "м";
+    // A verb only of the 3rd person in -ем without its 3rd pl. on the card has it from the 3rd sg.
+    // (преде -> преду, Klajn 9.6.1); the stem of its past may need it.
+    const pl3 = ready ? null : h.pl3 ?? (sg1.endsWith("ем") ? sg1.slice(0, -2) + "у" : null);
+    let pres, lp, fut;
+    if (ready) {
+        ({ pres, lp, fut } = ready);
+    } else {
+        const st = sg1.slice(0, -1);
+        pres = [[sg1], [st + "ш"], [st], [st + "мо"], [st + "те"], pl3 ? [pl3] : []];
+        const stems = lpStems(inf, sg1, pl3, data);
+        if (!stems) return null;
+        lp = Array.from({ length: PERSONS }, (_, i) => stems.map(([m, rest]) => participle(i === 0 ? m : rest)[i]));
+        const fb = inf.endsWith("ћи") ? null : inf.slice(0, -2).replace(/с$/, "ш");
+        fut = data.aux.future.split(", ").map(a => [fb ? fb + a : inf + " " + a]);
+        if (third) {
+            [pres, fut] = [only3(pres), only3(fut)];
+            if (!h.pl3) for (const t of [pres, fut]) t[5] = [];
+        }
+    }
+    return {
+        aspect, reflexive, third, irregular: !!ready?.mark,
+        pres, lp, fut, imp: null, impNeg: null, adv: null, aor: null,
+        presPf: ready?.presPf ?? null, neg: data.neg[inf] ? SPLIT(data.neg[inf]) : null,
+    };
+}
+
+// The perfect or the conditional of a verb (kind "perfect" or "conditional" of aux in forms.json):
+// in each person the l-participle of each gender with the auxiliary, two genders in the 1st person
+// and three in the others (Klajn 9.5.2, 9.6.4): радио сам, радила сам; радио би, радила би, радило би.
+// A reflexive verb has се after the auxiliary, and in the 3rd sg. of the perfect instead of it:
+// смејао сам се, but смејао се (Klajn 9.6.4). Variants of the participle follow one another
+// within a gender. A verb only of the 3rd person has those persons.
+export function verbCompound(v, kind, data) {
+    const se = v.reflexive ? " се" : "";
+    return data.aux[kind].split(", ").map((a, i) => {
+        const at = i < 3 ? 0 : 3;
+        const genders = i === 0 || i === 3 ? [0, 1] : [0, 1, 2];
+        if (v.third && (i % 3 !== 2 || !v.pres[i].length)) return [];
+        return genders.flatMap(g => v.lp[at + g].map(p => (kind === "perfect" && v.reflexive && i === 2 ? `${p} се` : `${p} ${a}${se}`)));
+    });
+}

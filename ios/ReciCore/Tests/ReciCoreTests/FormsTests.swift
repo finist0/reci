@@ -2,9 +2,9 @@ import Foundation
 import XCTest
 @testable import ReciCore
 
-// Noun and adjective forms by tests/forms.json, tests/forms-adj.json and tests/forms-deck.json,
-// which FormsTest.kt and web/tests/forms.test.mjs run too, and over every noun and adjective of
-// both Serbian decks.
+// Noun, adjective and verb forms by tests/forms.json, tests/forms-adj.json and tests/forms-deck.json,
+// which FormsTest.kt and web/tests/forms.test.mjs run too, and over
+// every noun, adjective and verb of both Serbian decks.
 final class FormsTests: XCTestCase {
     private static let fixture = Fixtures.json("tests/forms.json") as! [String: Any]
     private static let data = try! Forms.Data.parse(Data(contentsOf: Fixtures.assets.appendingPathComponent("forms.json")))
@@ -15,6 +15,10 @@ final class FormsTests: XCTestCase {
     private static let adjData = try! Forms.AdjData.parse(Data(contentsOf: Fixtures.assets.appendingPathComponent("forms.json")))
     private static let adjRu = words("words.json", "adj")
     private static let adjEn = words("words-sr-en.json", "adj")
+
+    private static let verbData = try! Forms.VerbData.parse(Data(contentsOf: Fixtures.assets.appendingPathComponent("forms.json")))
+    private static let verbRu = words("words.json", "verb")
+    private static let verbEn = words("words-sr-en.json", "verb")
 
     private static func nouns(_ file: String) -> [[String: Any]] { words(file, "noun") }
 
@@ -190,5 +194,54 @@ final class FormsTests: XCTestCase {
     func testTheEnglishDeckGetsTheSameAdjectiveFormsAsTheRussianOne() {
         let byKey = Dictionary(uniqueKeysWithValues: Self.adjRu.map { ($0["key"] as! String, $0) })
         for w in Self.adjEn { XCTAssertEqual(adjective(byKey[w["key"] as! String]!), adjective(w), w["key"] as! String) }
+    }
+
+    private func verb(_ o: [String: Any]) -> Forms.Verb? {
+        Forms.verb(pos: o["pos"] as? String ?? "verb", cyr: o["cyr"] as! String, gram: o["gram"] as? String ?? "",
+                   forms: o["forms"] as? String ?? "", data: Self.verbData)
+    }
+
+    // A row of a verb as web/tests/forms-deck.mjs writes it: cells joined by ", ", variants by "/".
+    private func cells(_ r: [[String]]?) -> String {
+        r.map { $0.map { $0.isEmpty ? "-" : $0.joined(separator: "/") }.joined(separator: ", ") } ?? "-"
+    }
+
+    // The line of a verb in tests/forms-deck.json, as web/tests/forms-deck.mjs makes it.
+    private func verbLine(_ v: Forms.Verb?) -> String? {
+        guard let v else { return nil }
+        return [
+            v.aspect, v.reflexive ? "R" : "-", v.third ? "3" : "-", v.irregular ? "I" : "-", cells(v.pres), cells(v.lp), cells(v.fut),
+            cells(v.imp), v.impNeg?.joined(separator: ", ") ?? "-", list(v.adv), cells(v.aor), cells(v.presPf), cells(v.neg),
+        ].joined(separator: " | ")
+    }
+
+    func testEveryVerbOfTheDeckGetsTheFormsTestsFormsDeckKeepsForIt() {
+        let want = (Fixtures.json("tests/forms-deck.json") as! [String: Any])["verbs"] as! [String: Any]
+        XCTAssertEqual(Set(want.keys), Set(Self.verbRu.map { $0["key"] as! String }))
+        let wrong = Self.verbRu.filter { verbLine(verb($0)) != want[$0["key"] as! String] as? String }.map { $0["key"] as! String }
+        XCTAssertEqual(wrong, [])
+    }
+
+    func testEveryVerbOfTheDecksGetsAFormInEachCellItHasOrNoTable() {
+        for w in Self.verbRu + Self.verbEn {
+            guard let v = verb(w) else { continue }
+            let cyr = w["cyr"] as! String
+            let persons = v.third ? [2, 5] : Array(0..<6)
+            for r in [v.pres, v.fut] {
+                for (i, c) in r.enumerated() { XCTAssert(persons.contains(i) ? c.allSatisfy { !$0.isEmpty } : c.isEmpty, "\(cyr) \(i)") }
+                XCTAssert(!r[2].isEmpty, cyr)
+            }
+            XCTAssert(v.lp.allSatisfy { !$0.isEmpty && $0.allSatisfy { !$0.isEmpty } }, cyr)
+            for kind in ["perfect", "conditional"] {
+                for (i, c) in Forms.compound(v, kind: kind, data: Self.verbData).enumerated() {
+                    XCTAssert(persons.contains(i) && !v.pres[i].isEmpty ? !c.isEmpty : c.isEmpty, "\(cyr) \(kind) \(i)")
+                }
+            }
+        }
+    }
+
+    func testTheEnglishDeckGetsTheSameVerbFormsAsTheRussianOne() {
+        let byKey = Dictionary(uniqueKeysWithValues: Self.verbRu.map { ($0["key"] as! String, $0) })
+        for w in Self.verbEn { XCTAssertEqual(verb(byKey[w["key"] as! String]!), verb(w), w["key"] as! String) }
     }
 }

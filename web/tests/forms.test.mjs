@@ -1,6 +1,6 @@
-// Noun and adjective forms by tests/forms.json, tests/forms-adj.json and tests/forms-deck.json,
-// which FormsTest.kt and ReciCore's FormsTests run too, over every noun and adjective of both
-// Serbian decks, and the word lists of assets/forms.json.
+// Noun, adjective and verb forms by tests/forms.json, tests/forms-adj.json and tests/forms-deck.json,
+// which FormsTest.kt and ReciCore's FormsTests run too, over every noun,
+// adjective and verb of both Serbian decks, and the word lists of assets/forms.json.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -11,8 +11,8 @@ import { fileURLToPath } from "node:url";
 globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
 globalThis.document = { addEventListener() {}, visibilityState: "visible" };
 
-const { nounForms, nounTable, hints, adjForms, adjHints, CASES } = await import("../js/forms.js");
-const { deckLine, adjLine } = await import("./forms-deck.mjs");
+const { nounForms, nounTable, hints, adjForms, adjHints, verbForms, verbCompound, CASES } = await import("../js/forms.js");
+const { deckLine, adjLine, verbLine } = await import("./forms-deck.mjs");
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const read = path => JSON.parse(readFileSync(resolve(ROOT, path), "utf-8"));
@@ -179,3 +179,35 @@ test("the adjective lists name adjectives of the deck and each changes their for
         assert.ok(!adjData.noComp.includes(word), `${word} is both compared and not`);
     }
 });
+
+const verbData = read("app/app/src/main/assets/forms.json").verbs;
+const verbRu = wordsRu.filter(w => w.pos === "verb");
+const verbEn = read("app/app/src/main/assets/words-sr-en.json").filter(w => w.pos === "verb");
+
+test("every verb of the deck gets the forms tests/forms-deck.json keeps for it", () => {
+    const want = read("tests/forms-deck.json").verbs;
+    assert.deepEqual(Object.keys(want).sort(), verbRu.map(w => w.key).sort());
+    assert.deepEqual(verbRu.filter(w => verbLine(verbForms(w, verbData)) !== want[w.key]).map(w => w.key), []);
+});
+
+test("every verb of the decks gets a form in each cell it has, or no table", () => {
+    for (const w of [...verbRu, ...verbEn]) {
+        const v = verbForms(w, verbData);
+        if (!v) continue;
+        const persons = v.third ? [2, 5] : [0, 1, 2, 3, 4, 5];
+        for (const r of [v.pres, v.fut]) {
+            r.forEach((c, i) => assert.ok(persons.includes(i) ? c.every(f => f) : !c.length, `${w.cyr} ${i}`));
+            assert.ok(r[2].length, w.cyr);
+        }
+        assert.ok(v.lp.every(c => c.length && c.every(f => f)), w.cyr);
+        for (const kind of ["perfect", "conditional"]) {
+            verbCompound(v, kind, verbData).forEach((c, i) => assert.ok(persons.includes(i) && v.pres[i].length ? c.length : !c.length, `${w.cyr} ${kind} ${i}`));
+        }
+    }
+});
+
+test("the English deck gets the same verb forms as the Russian one", () => {
+    const byKey = new Map(verbRu.map(w => [w.key, w]));
+    for (const w of verbEn) assert.deepEqual(verbForms(w, verbData), verbForms(byKey.get(w.key), verbData), w.key);
+});
+

@@ -677,3 +677,205 @@ public enum Forms {
         )
     }
 }
+
+extension Forms {
+    // The "verbs" of assets/forms.json: the auxiliaries, the ready tables (each row the cells joined
+    // by ", ", variants by "/", "-" for none), the verbs made of a ready one with a prefix, the
+    // negated presents, and the lists of the imperatives, of the stems of the l-participle and of
+    // the aorist the rules do not give, with their sources, and of the verbs with no imperative.
+    public struct VerbData {
+        let aux: [String: [String]]
+        let irregular: [String: [String: Any]]
+        let prefixed: [String: String]
+        let neg: [String: String]
+        let imperative: [String: [String]]
+        let noImperative: Set<String>
+        let lp: [String: [String]]
+        let aor: [String: [String]]
+
+        public static func parse(_ json: Foundation.Data) throws -> VerbData {
+            let root = try JSONSerialization.jsonObject(with: json) as! [String: Any]
+            let o = root["verbs"] as! [String: Any]
+            let set = { (name: String) in Set(o[name] as! [String]) }
+            let listed = { (name: String) in (o[name] as! [String: [String]]).mapValues { $0[0].split(separator: "/").map(String.init) } }
+            let aux = (o["aux"] as! [String: String]).mapValues { $0.components(separatedBy: ", ") }
+            return VerbData(aux: aux, irregular: o["irregular"] as! [String: [String: Any]], prefixed: o["prefixed"] as! [String: String],
+                            neg: o["neg"] as! [String: String], imperative: listed("imperative"), noImperative: set("noImperative"),
+                            lp: listed("lp"), aor: listed("aor"))
+        }
+    }
+
+    // What a verb's "forms" gives first: the 1st sg. and the 3rd pl. of the present ("радим, раде"),
+    // or for a verb only of the 3rd person its 3rd sg. (sg3) and the 3rd pl. where given; lp: the
+    // l-participle a label gives ("{прош}. рекао", "past рекао").
+    public struct VerbHints: Equatable {
+        public let sg1: String?
+        public let pl3: String?
+        public let sg3: String?
+        public let lp: String?
+    }
+
+    // The forms of a verb, each a list of variants: the persons 1sg 2sg 3sg 1pl 2pl 3pl; lp the
+    // l-participle m. f. n. sg., m. f. n. pl.; imp 2sg 1pl 2pl. A verb only of the 3rd person
+    // (third) has empty lists in the other persons.
+    public struct Verb: Equatable {
+        public let aspect: String
+        public let reflexive: Bool
+        public let third: Bool
+        public let irregular: Bool
+        public let pres: [[String]]
+        public let lp: [[String]]
+        public let fut: [[String]]
+        public let imp: [[String]]?
+        public let impNeg: [String]?
+        public let adv: [String]?
+        public let aor: [[String]]?
+        public let presPf: [[String]]?
+        public let neg: [[String]]?
+    }
+
+    private static let thirdBeforeRe = try! Regex("^(3 л\\.|3rd pers\\.|безл\\.:|impers\\.:)\\s*")
+    private static let anyBracketRe = try! Regex("\\s*\\([^)]*\\)")
+    private static let seEndRe = try! Regex("\\s+се$")
+    private static let pastRe = try! Regex("^(?:прош\\.|past)\\s+(\\p{L}+)(?:\\s+се)?$")
+    private static let vowelTiRe = try! Regex("[аеиоу]ти$")
+    private static let consonantTiRe = try! Regex("(сти|ћи)$")
+    private static let syllabicRRe = try! Regex("[^аеиоу]р$")
+
+    private static func trimmed(_ s: some StringProtocol) -> String { s.trimmingCharacters(in: .whitespaces) }
+
+    public static func verbHints(_ forms: String) -> VerbHints? {
+        let parts = Translit.strip(forms).replacingOccurrences(of: "{", with: "").replacingOccurrences(of: "}", with: "")
+            .split(separator: ";", omittingEmptySubsequences: false).map { trimmed($0) }
+        let first = trimmed(parts[0].replacing(thirdBeforeRe, with: "").replacing(anyBracketRe, with: ""))
+        let words = first.split(separator: ",", omittingEmptySubsequences: false).map { trimmed($0).replacing(seEndRe, with: "") }
+        let lp = parts.dropFirst().lazy.compactMap { p in p.wholeMatch(of: pastRe).flatMap { $0.output[1].substring.map(String.init) } }.first
+        let one = { (s: String?) -> String? in s.flatMap { $0.wholeMatch(of: wordRe) != nil ? $0 : nil } }
+        if words.count == 2 && words[0].hasSuffix("м") {
+            return one(words[0]) != nil && one(words[1]) != nil ? VerbHints(sg1: words[0], pl3: words[1], sg3: nil, lp: lp) : nil
+        }
+        // деси се; боли, боле; захладни, захладнело је: the 3rd sg. ends in a vowel (могу, хоћу and
+        // свиђа ми are none), and a second form is the 3rd pl. only as one word of the present, not the
+        // past.
+        let pl3 = one(words.count > 1 ? words[1] : nil).flatMap { $0.hasSuffix("о") ? nil : $0 }
+        return one(words[0]).flatMap { "аеи".contains($0.last!) ? VerbHints(sg1: nil, pl3: pl3, sg3: $0, lp: lp) : nil }
+    }
+
+    private static func cells(_ s: String) -> [[String]] {
+        s.components(separatedBy: ",").map { c in trimmed(c) == "-" ? [] : trimmed(c).components(separatedBy: "/") }
+    }
+
+    // The stem of the past of a verb in -сти or -ћи: the 3rd pl. without -у, and
+    // without the н of -нем (падну -> пад, стигну -> стиг; Klajn 9.8.1).
+    private static func consonantStem(_ pl3: String, _ sg1: String) -> String {
+        let b = drop(pl3, 1)
+        return b.hasSuffix("н") && sg1.hasSuffix("нем") ? drop(b, 1) : b
+    }
+
+    // The l-participle from its stem: -о after a vowel or the р that makes a syllable (умр-о), -ао
+    // after a consonant, and бо of бости (*бо-о); the other genders and numbers with -ла, -ло, -ли,
+    // -ле, -ла (Klajn 9.8.1, 9.11.2.1).
+    private static func participle(_ stem: String) -> [String] {
+        let m = isVowel(stem.last) ? (stem.last == "о" ? stem : stem + "о") : has(stem, syllabicRRe) ? stem + "о" : stem + "ао"
+        return [m, stem + "ла", stem + "ло", stem + "ли", stem + "ле", stem + "ла"]
+    }
+
+    // The stems of the l-participle (Klajn 9.8.1), the masculine's and the others': the infinitive
+    // without -ти where a vowel ends it (писа-о, виде-о, but умре -> умр-о where the present has
+    // -рем); otherwise the 3rd pl. without -у and without the т or д before it (плет-у -> пле-о,
+    // пад-ну -> па-о), but -раст-ао, -рас-ла.
+    private static func lpStems(_ inf: String, _ sg1: String, _ pl3: String?, _ data: VerbData) -> [(String, String)]? {
+        if let l = data.lp[inf] { return l.map { ($0, $0) } }
+        if has(inf, vowelTiRe) {
+            let b = drop(inf, 2)
+            let s = sg1.hasSuffix("рем") && b.hasSuffix("ре") ? drop(b, 1) : b
+            return [(s, s)]
+        }
+        guard has(inf, consonantTiRe), let pl3 else { return nil }
+        if drop(pl3, 1).hasSuffix("раст") { return [(drop(pl3, 1), drop(pl3, 2))] }
+        let b = consonantStem(pl3, sg1)
+        let s = b.hasSuffix("д") || b.hasSuffix("т") ? drop(b, 1) : b
+        return [(s, s)]
+    }
+
+    private static func aspectOf(_ gram: String) -> String? {
+        switch gram.filter({ !$0.isWhitespace }) {
+        case "двувид.", "impf./pf.": return "both"
+        case "сов.", "pf.": return "pf"
+        case "несов.", "impf.": return "impf"
+        default: return nil
+        }
+    }
+
+    private struct ReadyVerb {
+        let mark: Bool
+        let pres: [[String]]?, presPf: [[String]]?, lp: [[String]]?, fut: [[String]]?
+    }
+
+    // The ready table of an irregular verb, or of one made from it with a prefix (продати from дати,
+    // појести from јести): the prefix goes before each form.
+    private static func readyTable(_ inf: String, _ data: VerbData) -> ReadyVerb? {
+        guard let base = data.irregular[inf] != nil ? inf : data.prefixed[inf], let t = data.irregular[base] else { return nil }
+        let pre = String(inf.dropLast(base.count))
+        let rows = { (k: String) -> [[String]]? in (t[k] as? String).map { cells($0).map { $0.map { pre + $0 } } } }
+        return ReadyVerb(mark: (t["mark"] as? Bool) != false, pres: rows("pres"), presPf: rows("presPf"), lp: rows("lp"), fut: rows("fut"))
+    }
+
+    private static func only3(_ cells: [[String]]) -> [[String]] { cells.enumerated().map { $0 == 2 || $0 == 5 ? $1 : [] } }
+    private static func no3pl(_ cells: [[String]]) -> [[String]] { cells.enumerated().map { $0 == 5 ? [] : $1 } }
+
+    // The forms of a verb card, or nil where the rules cannot be trusted: no present on the card
+    // (могу needs a table), a verb said with a dative pronoun (свиђа ми се), a word of two. A reflexive verb's forms come without се (reflexive says where it goes). pres: the
+    // present from the stems of the card; fut: the future, fused (радићу, пашћу with с -> ш, Klajn
+    // 9.6.6.1) or of two words after -ћи (доћи ћу); the imperative (imp, impNeg), the adverb and the
+    // aorist are not made yet. A verb only of the 3rd person has those persons; its 3rd pl. only
+    // where the card gives it.
+    public static func verb(pos: String, cyr: String, gram: String, forms: String, data: VerbData) -> Verb? {
+        if pos != "verb" { return nil }
+        let word = Translit.strip(cyr)
+        let reflexive = word.hasSuffix(" се")
+        let inf = reflexive ? drop(word, 3) : word
+        guard inf.wholeMatch(of: wordRe) != nil, let aspect = aspectOf(gram) else { return nil }
+        let ready = readyTable(inf, data)
+        var pres: [[String]], lp: [[String]], fut: [[String]]
+        var third = false
+        if let ready {
+            pres = ready.pres!; lp = ready.lp!; fut = ready.fut!
+        } else {
+            guard let h = verbHints(forms) else { return nil }
+            third = h.sg1 == nil
+            let s1 = h.sg1 ?? (h.sg3! + "м")
+            // A verb only of the 3rd person in -ем without its 3rd pl. on the card has it from the 3rd
+            // sg. (преде -> преду, Klajn 9.6.1); the stem of its past may need it.
+            let pl3 = h.pl3 ?? (s1.hasSuffix("ем") ? drop(s1, 2) + "у" : nil)
+            let st = drop(s1, 1)
+            pres = [[s1], [st + "ш"], [st], [st + "мо"], [st + "те"], pl3.map { [$0] } ?? []]
+            guard let stems = lpStems(inf, s1, pl3, data) else { return nil }
+            lp = (0..<6).map { i in stems.map { participle(i == 0 ? $0.0 : $0.1)[i] } }
+            let fb: String? = inf.hasSuffix("ћи") ? nil : { let b = drop(inf, 2); return b.hasSuffix("с") ? drop(b, 1) + "ш" : b }()
+            fut = data.aux["future"]!.map { a in [fb.map { $0 + a } ?? "\(inf) \(a)"] }
+            if third {
+                pres = only3(pres); fut = only3(fut)
+                if h.pl3 == nil { pres = no3pl(pres); fut = no3pl(fut) }
+            }
+        }
+        return Verb(aspect: aspect, reflexive: reflexive, third: third, irregular: ready?.mark == true, pres: pres, lp: lp, fut: fut,
+                    imp: nil, impNeg: nil, adv: nil, aor: nil, presPf: ready?.presPf, neg: data.neg[inf].map(cells))
+    }
+
+    // The perfect or the conditional of a verb (kind "perfect" or "conditional" of aux in forms.json):
+    // in each person the l-participle of each gender with the auxiliary, two genders in the 1st person
+    // and three in the others (Klajn 9.5.2, 9.6.4): радио сам, радила сам; радио би, радила би, радило би.
+    // A reflexive verb has се after the auxiliary, and in the 3rd sg. of the perfect instead of it:
+    // смејао сам се, but смејао се (Klajn 9.6.4). Variants of the participle follow one another
+    // within a gender. A verb only of the 3rd person has those persons.
+    public static func compound(_ v: Verb, kind: String, data: VerbData) -> [[String]] {
+        let se = v.reflexive ? " се" : ""
+        return data.aux[kind]!.enumerated().map { i, a in
+            let at = i < 3 ? 0 : 3
+            let genders = i == 0 || i == 3 ? [0, 1] : [0, 1, 2]
+            if v.third && (i % 3 != 2 || v.pres[i].isEmpty) { return [] }
+            return genders.flatMap { g in v.lp[at + g].map { p in kind == "perfect" && v.reflexive && i == 2 ? "\(p) се" : "\(p) \(a)\(se)" } }
+        }
+    }
+}
