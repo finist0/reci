@@ -3,6 +3,9 @@ package org.kostja.reci
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.hasScrollAction
@@ -13,7 +16,13 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import android.content.Intent
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.test.core.app.ActivityScenario
+import androidx.test.platform.app.InstrumentationRegistry
+import org.kostja.reci.lock.LockActivity
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -23,6 +32,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.kostja.reci.data.Labels
 import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
 import org.kostja.reci.data.Tutorial
@@ -187,6 +197,142 @@ class TutorialUiTest {
         compose.onNodeWithContentDescription("Поиск").performClick()
         compose.waitUntil(5_000) { hint("search") }
         compose.onNodeWithTag("hint:search").assertIsDisplayed()
+    }
+
+    // A newcomer of yesterday with every hint spent: the invitation comes on the first card.
+    private fun invited() {
+        var s = Tutorial.settle(Tutorial.begin(Tutorial.today() - 1), 0, Tutorial.content)
+        for (id in listOf("article", "check", "links", "search")) s = Tutorial.closed(s, id)
+        Prefs.tutorial = s
+    }
+
+    private fun tag(t: String) = compose.onAllNodesWithTag(t).fetchSemanticsNodes().isNotEmpty()
+
+    private fun next() {
+        compose.onNodeWithTag("tour:next").performClick()
+        compose.waitForIdle()
+    }
+
+    // Everything a step could change behind the scenes.
+    private fun kept() = listOf(Repo.allProgress(), Repo.current()?.key, Prefs.categories, Prefs.searchDir, Prefs.searchOff, Prefs.searchInText)
+
+    @Test
+    fun laterPutsTheInvitationOffForThreeDays() {
+        invited()
+        launch()
+        compose.waitUntil(5_000) { tag("tourInvite") }
+        compose.onNodeWithText("Позже").performClick()
+        compose.waitForIdle()
+        assertFalse(tag("tourInvite"))
+        assertEquals(1, Prefs.tutorial!!.left)
+        assertEquals(Tutorial.today() + 3, Prefs.tutorial!!.at)
+    }
+
+    // Asked once per showing, the invitation stays when the card comes back from another screen
+    // or with the activity recreated, and counts as shown once.
+    @Test
+    fun theInvitationStaysOnReturnFromAnotherScreenAndWhenTheScreenTurns() {
+        invited()
+        launch()
+        compose.waitUntil(5_000) { tag("tourInvite") }
+        compose.onNodeWithContentDescription("Настройки").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Назад").performClick()
+        compose.waitForIdle()
+        assertTrue(tag("tourInvite"))
+        activity!!.recreate()
+        compose.waitForIdle()
+        assertTrue(tag("tourInvite"))
+        assertEquals(1, Prefs.tutorial!!.ishown)
+    }
+
+    @Test
+    fun theTourShowsEveryTrickOnALivePartAndChangesNothing() {
+        invited()
+        launch()
+        compose.waitUntil(5_000) { tag("tourInvite") }
+        val before = kept()
+        compose.onNodeWithTag("tourInvite:show").performClick()
+        compose.waitForIdle()
+        assertEquals(0, Prefs.tutorial!!.left)
+
+        compose.onNodeWithTag("tour:hold").assertIsDisplayed()
+        compose.onNodeWithText("Шаг 1 из 6").assertIsDisplayed()
+        compose.onNode(hasText("Знаю") and hasClickAction() and hasAnyAncestor(hasTestTag("tour:demo"))).performTouchInput { longClick() }
+        compose.onNodeWithTag("tour:feedback").assertIsDisplayed()
+        next()
+        compose.onNodeWithTag("tour:back").assertIsDisplayed()
+        compose.onNode(hasContentDescription("Предыдущее слово") and hasAnyAncestor(hasTestTag("tour:demo"))).performClick()
+        compose.onNodeWithText("Так возвращается прошлая карточка.").assertIsDisplayed()
+        next()
+        compose.onNodeWithTag("tour:links").assertIsDisplayed()
+        // The screen stays on its step when it turns.
+        activity!!.recreate()
+        compose.waitForIdle()
+        compose.onNodeWithTag("tour:links").assertIsDisplayed()
+        next()
+        compose.onNodeWithTag("tour:demoStar").performClick()
+        compose.onNodeWithTag("tour:demoStar").performTouchInput { longClick() }
+        compose.onNodeWithText("Так открывается список избранного.").assertIsDisplayed()
+        next()
+        compose.onNode(hasText(Labels.topics.values.first()) and hasClickAction()).performTouchInput { longClick() }
+        compose.onNodeWithText("Так открывается список слов.").assertIsDisplayed()
+        next()
+        compose.onNodeWithText("Шаг 6 из 6").assertIsDisplayed()
+        compose.onNode(hasText("Перевод") and hasClickAction()).performClick()
+        next()
+        compose.waitUntil(5_000) { Repo.current() != null && !tag("tour:demo") }
+        assertEquals(before, kept())
+        assertFalse(tag("tourInvite"))
+    }
+
+    // The lock screen card is a short glance: no invitation and no hint there.
+    @Test
+    fun theLockScreenCardShowsNoInvitationAndNoHint() {
+        invited()
+        Prefs.tutorial = Tutorial.resetHints(Prefs.tutorial)
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        val lock = ActivityScenario.launch<LockActivity>(Intent(ctx, LockActivity::class.java))
+        try {
+            compose.waitUntil(10_000) { Repo.current() != null }
+            repeat(6) {
+                compose.waitForIdle()
+                assertFalse(tag("tourInvite"))
+                assertFalse(compose.onAllNodes(SemanticsMatcher("a hint") {
+                    it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("hint:") == true
+                }).fetchSemanticsNodes().isNotEmpty())
+                InstrumentationRegistry.getInstrumentation().runOnMainSync { Repo.step(1) }
+            }
+            assertEquals(2, Prefs.tutorial!!.left)
+        } finally {
+            lock.close()
+        }
+    }
+
+    @Test
+    fun theTourIsTakenAgainFromTheHelpAndShowOpensItsStep() {
+        launch()
+        openHelp()
+        compose.onNodeWithTag("help:tour").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("tour:hold").assertIsDisplayed()
+        compose.onNodeWithTag("tour:close").performClick()
+        compose.waitForIdle()
+        shown("Звёздочка добавляет карточку в избранное. Удерживайте её")
+        compose.onNodeWithTag("show:tour:star").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("tour:star").assertIsDisplayed()
+    }
+
+    @Test
+    fun withoutTheAnswerButtonsTheTourLeavesTheirStepsOut() {
+        Prefs.useMarks = false
+        launch()
+        openHelp()
+        compose.onNodeWithTag("help:tour").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("tour:links").assertIsDisplayed()
+        compose.onNodeWithText("Шаг 1 из 4").assertIsDisplayed()
     }
 
     @Test
