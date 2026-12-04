@@ -44,9 +44,11 @@ struct CardScreen: View {
                 if model.prefs.useMarks, let s = model.showing, let w = model.repo.word(s.key) {
                     if s.hint { LongPressHint() }
                     if short {
-                        OneRow(answered: s.answered, article: w.isArticle)
+                        OneRow(answered: s.answered, article: w.isArticle, check: model.repo.isDue(model.repo.shownProgress(w)))
                     } else {
-                        MarksRow(answered: s.answered, article: w.isArticle) { a, learned in model.answer(a, learned: learned) }
+                        MarksRow(answered: s.answered, article: w.isArticle, check: model.repo.isDue(model.repo.shownProgress(w))) { a, learned in
+                            model.answer(a, learned: learned)
+                        }
                             .padding(.horizontal, 14).padding(.vertical, 4)
                         BottomNav()
                     }
@@ -231,6 +233,7 @@ struct FavHint: View {
         }
         .padding(.horizontal, 12)
         .accessibilityIdentifier("favHint")
+        .onAppear { AccessibilityNotification.Announcement(t("Добавлено в избранное. Весь список — удерживайте звёздочку")).post() }
     }
 }
 
@@ -244,21 +247,31 @@ struct LearnedToast: View {
             .padding(.horizontal, 16).padding(.vertical, 9)
             .background(Capsule().fill(model.palette.known))
             .accessibilityIdentifier("learnedToast")
+            .onAppear { AccessibilityNotification.Announcement(check ? t("Проверка пройдена") : t("Слово отмечено выученным")).post() }
     }
 }
 
 struct LongPressHint: View {
     @EnvironmentObject var model: AppModel
+    // With VoiceOver a hold is one of the actions of the button, not a gesture.
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+
+    private var text: String {
+        voiceOver ? t("Слово уже знакомо? В действиях «Знаю» выберите «Отметить выученным».")
+            : t("Слово уже знакомо? Удерживайте «Знаю» — оно сразу станет выученным.")
+    }
+
     var body: some View {
         let p = model.palette
         HStack {
-            Text(t("Слово уже знакомо? Удерживайте «Знаю» — оно сразу станет выученным.")).font(.ui(14)).foregroundStyle(p.text)
+            Text(text).font(.ui(14)).foregroundStyle(p.text)
             Button("✕") { model.closeHint() }.foregroundStyle(p.secondary).frame(width: 40, height: 40)
                 .accessibilityLabel(t("Закрыть"))
         }
         .padding(12)
         .background(RoundedRectangle(cornerRadius: 14).fill(p.highlight))
         .padding(.horizontal, 14)
+        .onAppear { AccessibilityNotification.Announcement(text).post() }
     }
 }
 
@@ -270,6 +283,8 @@ struct MarksRow: View {
     let article: Bool
     // Lower buttons, for the one row of a short screen.
     var compact = false
+    // A check of a learned word, where the hold of «Знаю» passes the check.
+    var check = false
     let onAnswer: (Int, Bool) -> Void
 
     var body: some View {
@@ -296,6 +311,12 @@ struct MarksRow: View {
                         .onEnded { _ in if !article { onAnswer(Mark.known, true) } }
                         .exclusively(before: TapGesture().onEnded { onAnswer(Mark.known, false) })
                 )
+                // VoiceOver offers the hold as a named action.
+                .accessibilityActions {
+                    if !article {
+                        Button(check ? t("Проверка пройдена") : t("Отметить выученным")) { onAnswer(Mark.known, true) }
+                    }
+                }
         }
     }
 
@@ -344,6 +365,7 @@ struct OneRow: View {
     @EnvironmentObject var model: AppModel
     let answered: Int?
     let article: Bool
+    let check: Bool
 
     var body: some View {
         let p = model.palette
@@ -353,7 +375,7 @@ struct OneRow: View {
                     .frame(width: 46, height: 46).background(Circle().fill(p.card))
             }
             .accessibilityLabel(t("Предыдущее слово"))
-            MarksRow(answered: answered, article: article, compact: true) { a, learned in model.answer(a, learned: learned) }
+            MarksRow(answered: answered, article: article, compact: true, check: check) { a, learned in model.answer(a, learned: learned) }
             Button { model.step(1) } label: {
                 Image(systemName: "arrow.right").font(.ui(18, .semibold)).foregroundStyle(.white)
                     .frame(width: 46, height: 46).background(Circle().fill(p.accent))

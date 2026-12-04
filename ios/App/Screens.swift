@@ -23,7 +23,7 @@ struct DetailScreen: View {
                 } else if let t = model.sentToast {
                     SentToast(text: t).padding(.top, 10)
                 }
-                MarksRow(answered: answered, article: w.isArticle) { a, l in
+                MarksRow(answered: answered, article: w.isArticle, check: model.repo.isDue(model.repo.shownProgress(w))) { a, l in
                     if model.repo.answer(w, a, learned: l) { model.countAnswer(w, a, learned: l) }
                     answered = a
                     learned = l
@@ -163,6 +163,7 @@ struct CategoriesScreen: View {
                         LongPressGesture(minimumDuration: 0.5).onEnded { _ in router.go(.list(id)) }
                             .exclusively(before: TapGesture().onEnded { toggle(id) })
                     )
+                    .accessibilityAction(named: t("Список слов")) { router.go(.list(id)) }
                     .accessibilityIdentifier(id)
             }
         }
