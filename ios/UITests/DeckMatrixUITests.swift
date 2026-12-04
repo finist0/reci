@@ -39,8 +39,7 @@ final class DeckMatrixUITests: XCTestCase {
 
     // Opens the menu of a settings row and picks the option.
     private func choose(_ row: String, _ label: String) {
-        reach(app.buttons[row].firstMatch).tap()
-        XCTAssertTrue(option(label).waitForExistence(timeout: 5), "\(row): no \(label)")
+        XCTAssertTrue(reach(app.buttons[row].firstMatch).tap(opening: option(label)), "\(row): no \(label)")
         option(label).tap()
     }
 

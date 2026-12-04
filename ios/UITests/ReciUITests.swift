@@ -819,8 +819,7 @@ final class ReciUITests: XCTestCase {
         back()
         XCTAssertFalse(empty.waitForExistence(timeout: 2))
         openSettings()
-        reach(app.buttons["Куда пойти учиться?"].firstMatch).tap()
-        XCTAssertTrue(empty.waitForExistence(timeout: 5))
+        XCTAssertTrue(reach(app.buttons["Куда пойти учиться?"].firstMatch).tap(opening: empty))
     }
 
     func testTheWallpaperSetupTellsWhetherTheShortcutRan() {
