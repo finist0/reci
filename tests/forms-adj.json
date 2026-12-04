@@ -1,5 +1,5 @@
 {
- "comment": "The forms of Serbian adjectives on all three apps (adjForms in web/js/forms.js, Forms.adjective in data/Forms.kt and ReciCore) with the adjectives of assets/forms.json. hints: a forms field of an adjective card in the labels of the Russian and of the English deck and what it gives the rules: the feminine and the neuter, null without them. adjectives: a card and the line of its forms as tests/forms-deck.json keeps it (web/tests/forms-deck.mjs, adjLine), null for a card without a table. Each word of the lists comp, possessive, short and noTable has a card, and each rule a card that only it makes right: so has each branch of the adverb (јаван without degrees, аутобуски and велики without an adverb, леви, енглески).",
+ "comment": "The forms of Serbian adjectives on all three apps (adjForms in web/js/forms.js, Forms.adjective in data/Forms.kt and ReciCore) with the adjectives of assets/forms.json. hints: a forms field of an adjective card in the labels of the Russian and of the English deck and what it gives the rules: the feminine and the neuter, null without them. adjectives: a card and the line of its forms as tests/forms-deck.json keeps it (web/tests/forms-deck.mjs, adjLine), null for a card without a table. Each word of the lists comp, possessive, short and noTable has a card, and each rule a card that only it makes right: so has each branch of the adverb (јаван without degrees, аутобуски and велики without an adverb, леви, енглески). tables: the rows of the table a card shows (adjTable): each row of a number its cases and its cells, a cell the genders that share it and their forms, after ~ the masculine accusative for a living being; agree the nominative with a noun of each gender, singular and plural.",
  "hints": [
   ["нова, ново; {одр}. нови",{"fem":"нова","neut":"ново"}],
   ["нова, ново; def. нови",{"fem":"нова","neut":"ново"}],
@@ -169,5 +169,67 @@
   [{"cyr":"ново поље","forms":"нова, ново"},null],
   [{"pos":"noun","cyr":"нов","forms":"нова, ново"},null],
   [{"cyr":"но̏в","forms":"но̏ва, но̏во"},"нов | нови | - | нови новог/новога новом/новоме нови нови новим новом/новоме | ново новог/новога новом/новоме ново ново новим новом/новоме | нова нове новој нову нова новом новој | новог/новога | нови нових новим нове нови новим новим | нова нових новим нова нова новим новим | нове нових новим нове нове новим новим | новији | најновији | ново | новије"]
+ ],
+ "tables": [
+  [{"cyr": "нов", "forms": "нова, ново; {одр}. нови"}, [
+   "sg nom | m нови | n ново | f нова",
+   "sg gen | mn новог/новога | f нове",
+   "sg dat loc | mn новом/новоме | f новој",
+   "sg acc | m нови ~ новог/новога | n ново | f нову",
+   "sg ins | mn новим | f новом",
+   "pl nom | m нови | n нова | f нове",
+   "pl gen | mnf нових",
+   "pl dat ins loc | mnf новим",
+   "pl acc | m нове | n нова | f нове",
+   "agree | нови град, ново село, нова кућа | нови градови, нова села, нове куће"
+  ]],
+  [{"cyr": "врућ", "forms": "врућа, вруће"}, [
+   "sg nom | m врући | n вруће | f врућа",
+   "sg gen | mn врућег/врућега | f вруће",
+   "sg dat loc | mn врућем/врућему | f врућој",
+   "sg acc | m врући ~ врућег/врућега | n вруће | f врућу",
+   "sg ins | mn врућим | f врућом",
+   "pl nom | m врући | n врућа | f вруће",
+   "pl gen | mnf врућих",
+   "pl dat ins loc | mnf врућим",
+   "pl acc | m вруће | n врућа | f вруће",
+   "agree | врући град, вруће село, врућа кућа | врући градови, врућа села, вруће куће"
+  ]],
+  [{"cyr": "мамин", "forms": "мамина, мамино"}, [
+   "sg nom | m мамин | n мамино | f мамина",
+   "sg gen | mn маминог/маминога | f мамине",
+   "sg dat loc | mn мамином/маминоме | f маминој",
+   "sg acc | m мамин ~ маминог/маминога | n мамино | f мамину",
+   "sg ins | mn маминим | f мамином",
+   "pl nom | m мамини | n мамина | f мамине",
+   "pl gen | mnf маминих",
+   "pl dat ins loc | mnf маминим",
+   "pl acc | m мамине | n мамина | f мамине",
+   "agree | мамин град, мамино село, мамина кућа | мамини градови, мамина села, мамине куће"
+  ]],
+  [{"cyr": "велики", "forms": "велика, велико; {сравн}. већи"}, [
+   "sg nom | m велики | n велико | f велика",
+   "sg gen | mn великог/великога | f велике",
+   "sg dat loc | mn великом/великоме | f великој",
+   "sg acc | m велики ~ великог/великога | n велико | f велику",
+   "sg ins | mn великим | f великом",
+   "pl nom | m велики | n велика | f велике",
+   "pl gen | mnf великих",
+   "pl dat ins loc | mnf великим",
+   "pl acc | m велике | n велика | f велике",
+   "agree | велики град, велико село, велика кућа | велики градови, велика села, велике куће"
+  ]],
+  [{"cyr": "енглески", "forms": "енглеска, енглеско"}, [
+   "sg nom | m енглески | n енглеско | f енглеска",
+   "sg gen | mn енглеског/енглескога | f енглеске",
+   "sg dat loc | mn енглеском/енглескоме | f енглеској",
+   "sg acc | m енглески ~ енглеског/енглескога | n енглеско | f енглеску",
+   "sg ins | mn енглеским | f енглеском",
+   "pl nom | m енглески | n енглеска | f енглеске",
+   "pl gen | mnf енглеских",
+   "pl dat ins loc | mnf енглеским",
+   "pl acc | m енглеске | n енглеска | f енглеске",
+   "agree | енглески град, енглеско село, енглеска кућа | енглески градови, енглеска села, енглеске куће"
+  ]]
  ]
 }

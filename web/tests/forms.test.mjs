@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
 globalThis.document = { addEventListener() {}, visibilityState: "visible" };
 
-const { nounForms, nounTable, hints, adjForms, adjHints, verbForms, verbHints, verbCompound, CASES } = await import("../js/forms.js");
+const { nounForms, nounTable, hints, adjForms, adjHints, adjTable, verbForms, verbHints, verbCompound, verbTable, CASES } = await import("../js/forms.js");
 const { deckLine, adjLine, verbLine } = await import("./forms-deck.mjs");
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -273,4 +273,58 @@ test("the verb lists name verbs of the deck and each changes their forms", () =>
         for (const [word, [forms, source]] of Object.entries(verbData[key])) assert.ok(forms && source, `${key}: ${word}`);
     }
     for (const [word, base] of Object.entries(verbData.prefixed)) assert.ok(word.endsWith(base) && verbData.irregular[base], word);
+});
+
+// The tables of an adjective and a verb as the fixtures keep them: a row of a number its cases and
+// its cells, a cell the genders that share it and their forms, after ~ the masculine accusative for
+// a living being; a section of a verb its id, topic, layout and persons, "-" for a person it lacks.
+const adjTableLines = t => [
+    ...["sg", "pl"].flatMap(n => t[n].map(r => `${n} ${r.cases.join(" ")} | ` + r.cells.map(c => `${c.genders.join("")} ${c.forms.join("/")}${c.living ? " ~ " + c.living.join("/") : ""}`).join(" | "))),
+    "agree | " + t.agree.sg.map(p => p.join(" ")).join(", ") + " | " + t.agree.pl.map(p => p.join(" ")).join(", "),
+];
+const verbTableLines = s => s.map(x => `${x.id} ${x.topic ?? "-"} ${x.grid ? "grid" : "list"} | `
+    + x.rows.map(r => (r ? (r.label ? r.label + ": " : "") + r.text : "-")).join(" | ") + (x.note ? " | " + x.note : ""));
+const topicsSr = read("tests/grammar-links.json").topics.sr;
+
+test("each adjective card of the fixture gets its table: merged cells and rows, the accusative of a living being, the agreement", () => {
+    for (const [card, want] of adjFixture.tables) {
+        assert.deepEqual(adjTableLines(adjTable(adjForms({ pos: "adj", ...card }, adjData), adjData)), want, card.cyr);
+    }
+});
+
+test("each verb card of the fixture gets its table: pronouns, се in its place, the lines under the present, the future and the imperative", () => {
+    for (const [card, want] of verbFixture.tables) {
+        const v = verbForms({ pos: "verb", ...card }, verbData);
+        assert.deepEqual(verbTableLines(verbTable(v, verbData, lemmaOf(card))), want, card.cyr);
+    }
+});
+
+test("every adjective of the decks with forms gets a table that shows each case of each gender once", () => {
+    for (const w of [...adjRu, ...adjEn]) {
+        const a = adjForms(w, adjData);
+        if (!a) continue;
+        const t = adjTable(a, adjData);
+        for (const n of ["sg", "pl"]) {
+            assert.deepEqual(t[n].flatMap(r => r.cases).sort(), ["acc", "dat", "gen", "ins", "loc", "nom"], `${w.cyr} ${n}`);
+            for (const r of t[n]) assert.deepEqual(r.cells.flatMap(c => c.genders), ["m", "n", "f"], `${w.cyr} ${n} ${r.cases}`);
+        }
+        assert.ok([...t.agree.sg, ...t.agree.pl].every(([adj, noun]) => adj && noun), w.cyr);
+    }
+});
+
+test("every verb of the decks with forms gets a table with the present, the past, the future and the conditional", () => {
+    for (const w of [...verbRu, ...verbEn]) {
+        const v = verbForms(w, verbData);
+        if (!v) continue;
+        const sections = verbTable(v, verbData, lemmaOf(w));
+        const ids = sections.map(s => s.id);
+        for (const id of ["present", "perfect", "future", "conditional"]) assert.ok(ids.includes(id), `${w.cyr} ${id}`);
+        assert.equal(ids.includes("imperative"), !!v.imp, w.cyr);
+        assert.equal(ids.includes("aorist"), !!v.aor, w.cyr);
+        for (const s of sections) {
+            assert.ok(s.rows.some(r => r?.text), `${w.cyr} ${s.id}`);
+            assert.ok(s.topic === null || topicsSr.includes(s.topic), `${w.cyr} ${s.topic}`);
+            if (v.reflexive) assert.ok(s.rows.every(r => !r || /(^| )се( |$)/.test(r.text)), `${w.cyr} ${s.id}`);
+        }
+    }
 });

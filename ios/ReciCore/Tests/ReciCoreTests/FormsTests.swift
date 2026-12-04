@@ -110,6 +110,23 @@ final class FormsTests: XCTestCase {
         XCTAssertEqual(bare.formsLinksFor(try word("кућа")), [], "no reference, no links")
     }
 
+    func testAnAdjectiveAndBitiWithATableLinkTheirTopicsFromThereAndNotFromTheCard() throws {
+        let url = Fixtures.root.appendingPathComponent("app/app/src/main/assets/grammar.json")
+        let topics = try JSONDecoder().decode([GrammarTopic].self, from: Data(contentsOf: url))
+        let repo = Repo(store: Fixtures.tempStore(), words: Fixtures.words, topics: topics)
+        let word = { (key: String) in try XCTUnwrap(Fixtures.words.first { $0.key == key }) }
+        XCTAssertEqual(repo.linksFor(try word("нов")), ["adjectives", "comparison"], "no word lists, no table")
+        XCTAssertEqual(repo.linksFor(try word("бити")), ["biti", "perfect"])
+        repo.adjForms = Self.adjData
+        repo.verbForms = Self.verbData
+        XCTAssertTrue(repo.hasTable(try word("нов")))
+        XCTAssertEqual(repo.linksFor(try word("нов")), [])
+        XCTAssertEqual(repo.linksFor(try word("бити")), [])
+        let biti = try word("бити")
+        XCTAssertEqual(repo.verbTable(try XCTUnwrap(repo.verbFormsOf(biti)), biti).first?.topic, "biti")
+        XCTAssertEqual(repo.inlineLinkFor(try word("радити")), "aspect")
+    }
+
     func testTheTableOfACardShowsEachCaseWithItsQuestionAndTheWordsBeforeIt() {
         for c in Self.fixture["tables"] as! [[Any]] {
             let card = c[0] as! [String: Any]
@@ -269,5 +286,95 @@ final class FormsTests: XCTestCase {
     func testTheEnglishDeckGetsTheSameVerbFormsAsTheRussianOne() {
         let byKey = Dictionary(uniqueKeysWithValues: Self.verbRu.map { ($0["key"] as! String, $0) })
         for w in Self.verbEn { XCTAssertEqual(verb(byKey[w["key"] as! String]!), verb(w), w["key"] as! String) }
+    }
+
+    // The tables of an adjective and a verb as the fixtures keep them (web/tests/forms.test.mjs).
+    private func cellLine(_ c: Forms.AdjCell) -> String {
+        let living = c.living.map { " ~ " + $0.joined(separator: "/") } ?? ""
+        return c.genders.joined() + " " + c.forms.joined(separator: "/") + living
+    }
+
+    private func adjTableLines(_ t: Forms.AdjTable) -> [String] {
+        var out: [String] = []
+        for (n, rows) in [("sg", t.sg), ("pl", t.pl)] {
+            for r in rows {
+                let cells: [String] = r.cells.map(cellLine)
+                out.append(n + " " + r.cases.joined(separator: " ") + " | " + cells.joined(separator: " | "))
+            }
+        }
+        let sg: String = t.agreeSg.map { $0.joined(separator: " ") }.joined(separator: ", ")
+        let pl: String = t.agreePl.map { $0.joined(separator: " ") }.joined(separator: ", ")
+        out.append("agree | " + sg + " | " + pl)
+        return out
+    }
+
+    private func personLine(_ r: Forms.VerbRow?) -> String {
+        guard let r else { return "-" }
+        return r.label.isEmpty ? r.text : r.label + ": " + r.text
+    }
+
+    private func verbTableLines(_ sections: [Forms.VerbSection]) -> [String] {
+        sections.map { x in
+            let head: String = x.id + " " + (x.topic ?? "-") + " " + (x.grid ? "grid" : "list")
+            let persons: String = x.rows.map(personLine).joined(separator: " | ")
+            let note: String = x.note.map { " | " + $0 } ?? ""
+            return head + " | " + persons + note
+        }
+    }
+
+    private func lemmaOf(_ o: [String: Any]) -> String {
+        var s = Translit.strip(o["cyr"] as! String)
+        if s.hasSuffix(" се") { s.removeLast(3) }
+        return s
+    }
+
+    private static let topicsSr = ((Fixtures.json("tests/grammar-links.json") as! [String: Any])["topics"] as! [String: Any])["sr"] as! [String]
+
+    func testEachAdjectiveCardOfTheFixtureGetsItsTable() throws {
+        for c in Self.adjFixture["tables"] as! [[Any]] {
+            let card = c[0] as! [String: Any]
+            let a = try XCTUnwrap(adjective(card))
+            XCTAssertEqual(adjTableLines(Forms.adjTable(a, data: Self.adjData)), c[1] as! [String], card["cyr"] as! String)
+        }
+    }
+
+    func testEachVerbCardOfTheFixtureGetsItsTable() throws {
+        for c in Self.verbFixture["tables"] as! [[Any]] {
+            let card = c[0] as! [String: Any]
+            let v = try XCTUnwrap(verb(card))
+            XCTAssertEqual(verbTableLines(Forms.verbTable(v, data: Self.verbData, inf: lemmaOf(card))), c[1] as! [String], card["cyr"] as! String)
+        }
+    }
+
+    func testEveryAdjectiveOfTheDecksWithFormsGetsATableThatShowsEachCaseOfEachGenderOnce() {
+        for w in Self.adjRu + Self.adjEn {
+            guard let a = adjective(w) else { continue }
+            let cyr = w["cyr"] as! String
+            let t = Forms.adjTable(a, data: Self.adjData)
+            for (n, rows) in [("sg", t.sg), ("pl", t.pl)] {
+                XCTAssertEqual(rows.flatMap(\.cases).sorted(), ["acc", "dat", "gen", "ins", "loc", "nom"], "\(cyr) \(n)")
+                for r in rows { XCTAssertEqual(r.cells.flatMap(\.genders), ["m", "n", "f"], "\(cyr) \(n) \(r.cases)") }
+            }
+            XCTAssert((t.agreeSg + t.agreePl).allSatisfy { $0.allSatisfy { !$0.isEmpty } }, cyr)
+        }
+    }
+
+    func testEveryVerbOfTheDecksWithFormsGetsATableWithThePresentThePastTheFutureAndTheConditional() {
+        for w in Self.verbRu + Self.verbEn {
+            guard let v = verb(w) else { continue }
+            let cyr = w["cyr"] as! String
+            let sections = Forms.verbTable(v, data: Self.verbData, inf: lemmaOf(w))
+            let ids = sections.map(\.id)
+            for id in ["present", "perfect", "future", "conditional"] { XCTAssert(ids.contains(id), "\(cyr) \(id)") }
+            XCTAssertEqual(ids.contains("imperative"), v.imp != nil, cyr)
+            XCTAssertEqual(ids.contains("aorist"), v.aor != nil, cyr)
+            for s in sections {
+                XCTAssert(s.rows.contains { !($0?.text.isEmpty ?? true) }, "\(cyr) \(s.id)")
+                XCTAssert(s.topic.map { Self.topicsSr.contains($0) } ?? true, "\(cyr) \(s.topic ?? "")")
+                if v.reflexive {
+                    XCTAssert(s.rows.allSatisfy { r in r.map { $0.text.hasPrefix("се ") || $0.text.hasSuffix(" се") || $0.text.contains(" се ") } ?? true }, "\(cyr) \(s.id)")
+                }
+            }
+        }
     }
 }

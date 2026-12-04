@@ -2,8 +2,8 @@
  "comment": [
   "Which reference topics a word card links to, the same on every platform (Grammar.kt, repo.js, Repo.swift).",
   "gender: the gram of a noun -> m, f, n, pl (plural only, whatever the gender) or empty.",
-  "topics: by language learned, every topic the apps may link to; build_grammar.py checks that a reference of that language has them.",
-  "cases: inline is the topic on the grammar line itself, links those under it, formsLinks those under the table of forms of a noun. table says whether the noun has a table of forms. The topics of the reference are topics[target], or present where given; with no topics at all every case gives null, [] and []."
+  "topics: by language learned, every topic the apps may link to, from a card or from the sections of a table of forms; build_grammar.py checks that a reference of that language has them.",
+  "cases: inline is the topic on the grammar line itself, links those under it, formsLinks those under the table of forms of a noun. table says whether the word has a table of forms (a noun, an adjective, a verb), which then links its topics instead of the card. The topics of the reference are topics[target], or present where given; with no topics at all every case gives null, [] and []."
  ],
  "topics": {
   "sr": [
@@ -22,7 +22,12 @@
    "adjectives",
    "comparison",
    "numbers",
-   "questions"
+   "questions",
+   "present",
+   "future",
+   "conditional",
+   "imperative",
+   "negation"
   ],
   "ru": [
    "aspect",
@@ -469,6 +474,23 @@
    ]
   },
   {
+   "name": "sr: a verb with a table of forms keeps its aspect on the grammar line",
+   "target": "sr",
+   "word": {
+    "key": "радити",
+    "cyr": "радити",
+    "pos": "verb",
+    "gram": "несв."
+   },
+   "table": true,
+   "inline": "aspect",
+   "links": [],
+   "formsLinks": [
+    "cases",
+    "prepositions"
+   ]
+  },
+  {
    "name": "sr-en: a verb has its aspect on the grammar line",
    "target": "sr",
    "word": {
@@ -500,6 +522,23 @@
     "biti",
     "perfect"
    ],
+   "formsLinks": [
+    "cases",
+    "prepositions"
+   ]
+  },
+  {
+   "name": "sr: biti with a table of forms links its topics from the table only",
+   "target": "sr",
+   "word": {
+    "key": "бити",
+    "cyr": "бити",
+    "pos": "verb",
+    "gram": "несв."
+   },
+   "table": true,
+   "inline": null,
+   "links": [],
    "formsLinks": [
     "cases",
     "prepositions"
@@ -560,6 +599,23 @@
     "adjectives",
     "comparison"
    ],
+   "formsLinks": [
+    "cases",
+    "prepositions"
+   ]
+  },
+  {
+   "name": "sr: an adjective with a table of forms links its topics from the table only",
+   "target": "sr",
+   "word": {
+    "key": "нов",
+    "cyr": "нов",
+    "pos": "adj",
+    "gram": ""
+   },
+   "table": true,
+   "inline": null,
+   "links": [],
    "formsLinks": [
     "cases",
     "prepositions"
@@ -1028,6 +1084,26 @@
     "gram": ""
    },
    "table": false,
+   "inline": null,
+   "links": [
+    "adjectives",
+    "comparison"
+   ],
+   "formsLinks": [
+    "cases",
+    "prepositions"
+   ]
+  },
+  {
+   "name": "ru: an adjective links its topics whatever it is told of a table",
+   "target": "ru",
+   "word": {
+    "key": "новый",
+    "cyr": "новый",
+    "pos": "adj",
+    "gram": ""
+   },
+   "table": true,
    "inline": null,
    "links": [
     "adjectives",

@@ -6,6 +6,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.kostja.reci.data.Accents
 import org.kostja.reci.data.FormRow
 import org.kostja.reci.data.Forms
 import org.robolectric.RobolectricTestRunner
@@ -273,5 +274,79 @@ class FormsTest {
     fun theEnglishDeckGetsTheSameVerbFormsAsTheRussianOne() {
         val byKey = verbRu.associateBy { it.getString("key") }
         for (w in verbEn) assertEquals(w.getString("key"), verb(byKey.getValue(w.getString("key"))), verb(w))
+    }
+
+    // The tables of an adjective and a verb as the fixtures keep them (web/tests/forms.test.mjs).
+    private fun adjTableLines(t: Forms.AdjTable): List<String> =
+        listOf("sg" to t.sg, "pl" to t.pl).flatMap { (n, rows) ->
+            rows.map { r ->
+                "$n ${r.cases.joinToString(" ")} | " + r.cells.joinToString(" | ") { c ->
+                    c.genders.joinToString("") + " " + c.forms.joinToString("/") + (c.living?.let { " ~ " + it.joinToString("/") } ?: "")
+                }
+            }
+        } + ("agree | " + t.agreeSg.joinToString(", ") { "${it.first} ${it.second}" } + " | " + t.agreePl.joinToString(", ") { "${it.first} ${it.second}" })
+
+    private fun verbTableLines(sections: List<Forms.VerbSection>) = sections.map { x ->
+        "${x.id} ${x.topic ?: "-"} ${if (x.grid) "grid" else "list"} | " +
+            x.rows.joinToString(" | ") { r -> r?.let { (if (it.label.isEmpty()) "" else it.label + ": ") + it.text } ?: "-" } +
+            (x.note?.let { " | $it" } ?: "")
+    }
+
+    private fun lemmaOf(o: JSONObject) = Accents.strip(o.getString("cyr")).removeSuffix(" се")
+
+    private fun strings(a: JSONArray) = (0 until a.length()).map { a.getString(it) }
+
+    private val topicsSr by lazy { strings(JSONObject(File("../../tests/grammar-links.json").readText()).getJSONObject("topics").getJSONArray("sr")) }
+
+    @Test
+    fun eachAdjectiveCardOfTheFixtureGetsItsTable() {
+        val cases = adjFixture.getJSONArray("tables")
+        for (i in 0 until cases.length()) {
+            val c = cases.getJSONArray(i)
+            val card = c.getJSONObject(0)
+            assertEquals(card.getString("cyr"), strings(c.getJSONArray(1)), adjTableLines(Forms.adjTable(adjective(card)!!, adjData)))
+        }
+    }
+
+    @Test
+    fun eachVerbCardOfTheFixtureGetsItsTable() {
+        val cases = verbFixture.getJSONArray("tables")
+        for (i in 0 until cases.length()) {
+            val c = cases.getJSONArray(i)
+            val card = c.getJSONObject(0)
+            assertEquals(card.getString("cyr"), strings(c.getJSONArray(1)), verbTableLines(Forms.verbTable(verb(card)!!, verbData, lemmaOf(card))))
+        }
+    }
+
+    @Test
+    fun everyAdjectiveOfTheDecksWithFormsGetsATableThatShowsEachCaseOfEachGenderOnce() {
+        for (w in adjRu + adjEn) {
+            val a = adjective(w) ?: continue
+            val cyr = w.getString("cyr")
+            val t = Forms.adjTable(a, adjData)
+            for ((n, rows) in listOf("sg" to t.sg, "pl" to t.pl)) {
+                assertEquals("$cyr $n", listOf("acc", "dat", "gen", "ins", "loc", "nom"), rows.flatMap { it.cases }.sorted())
+                for (r in rows) assertEquals("$cyr $n ${r.cases}", listOf("m", "n", "f"), r.cells.flatMap { it.genders })
+            }
+            assertTrue(cyr, (t.agreeSg + t.agreePl).all { it.first.isNotEmpty() && it.second.isNotEmpty() })
+        }
+    }
+
+    @Test
+    fun everyVerbOfTheDecksWithFormsGetsATableWithThePresentThePastTheFutureAndTheConditional() {
+        for (w in verbRu + verbEn) {
+            val v = verb(w) ?: continue
+            val cyr = w.getString("cyr")
+            val sections = Forms.verbTable(v, verbData, lemmaOf(w))
+            val ids = sections.map { it.id }
+            for (id in listOf("present", "perfect", "future", "conditional")) assertTrue("$cyr $id", id in ids)
+            assertEquals(cyr, v.imp != null, "imperative" in ids)
+            assertEquals(cyr, v.aor != null, "aorist" in ids)
+            for (s in sections) {
+                assertTrue("$cyr ${s.id}", s.rows.any { it != null && it.text.isNotEmpty() })
+                assertTrue("$cyr ${s.topic}", s.topic == null || s.topic in topicsSr)
+                if (v.reflexive) assertTrue("$cyr ${s.id}", s.rows.all { it == null || Regex("(^| )се( |$)").containsMatchIn(it.text) })
+            }
+        }
     }
 }
