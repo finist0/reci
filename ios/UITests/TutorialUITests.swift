@@ -39,6 +39,58 @@ final class TutorialUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Как пользоваться"].waitForExistence(timeout: 5))
     }
 
+    // Goes on with "Next" until the card on screen is an article.
+    private func toAnArticle() {
+        for _ in 0..<12 {
+            if app.staticTexts["articleTitle"].exists { return }
+            app.buttons["next"].tap()
+            _ = app.staticTexts["headword"].waitForExistence(timeout: 2)
+        }
+        XCTAssertTrue(app.staticTexts["articleTitle"].exists, "no article in the first cards")
+    }
+
+    func testAnArticleBringsItsHintAndAClosedHintStaysAway() {
+        // One hint a day: the links of an earlier card would take the day's.
+        launch(["-uitest-tutorial-done", "links,check"])
+        toAnArticle()
+        let hint = app.descendants(matching: .any)["hint:article"]
+        XCTAssertTrue(hint.waitForExistence(timeout: 5))
+        app.buttons["hintClose:article"].tap()
+        XCTAssertFalse(hint.waitForExistence(timeout: 1))
+    }
+
+    func testWithoutTheAnswerButtonsAnArticleBringsNoHint() {
+        // The hint speaks of "Don't show", one of the answer buttons.
+        launch(["-uitest-tutorial-done", "links,check"])
+        app.buttons["Настройки"].tap()
+        // The label of a SwiftUI Toggle does not toggle it, so tap the switch itself at the right edge.
+        reach(app.switches["Кнопки «Не знаю / Знаю»"].firstMatch).coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        app.buttons["Назад"].firstMatch.tap()
+        toAnArticle()
+        XCTAssertFalse(app.descendants(matching: .any)["hint:article"].waitForExistence(timeout: 2))
+    }
+
+    func testTheFirstCardWithALinkBringsItsHintOnce() {
+        launch(["-uitest-tutorial-done", "article,check"])
+        let hint = app.descendants(matching: .any)["hint:links"]
+        for _ in 0..<12 where !hint.exists {
+            app.buttons["next"].tap()
+            _ = hint.waitForExistence(timeout: 2)
+        }
+        XCTAssertTrue(hint.exists, "no card with a link in the first cards")
+        // One hint a day, so the next card with a link brings none.
+        app.buttons["next"].tap()
+        XCTAssertFalse(hint.waitForExistence(timeout: 1))
+    }
+
+    func testOtherUITestsSeeNoHints() {
+        app.launchArguments = fresh
+        app.launch()
+        XCTAssertTrue(app.staticTexts["headword"].waitForExistence(timeout: 20) || app.staticTexts["articleTitle"].exists)
+        toAnArticle()
+        XCTAssertFalse(app.descendants(matching: .any)["hint:article"].waitForExistence(timeout: 2))
+    }
+
     func testTheHelpIsTheFirstRowOfTheSettingsAndKeepsToThisPlatform() {
         launch()
         openHelp()
