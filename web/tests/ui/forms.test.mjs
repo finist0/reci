@@ -465,6 +465,29 @@ test("the table of forms has a tour of its own, once, with a tip on the first ca
     assert.equal(await tourOn(page), null);
 });
 
+// An adjective or a verb has no case to tap: its table starts no tour, which would wait for a
+// target in vain and end as missed, and the tour comes on the first table of a noun after it.
+test("the table of an adjective or a verb leaves the tour of the forms to the first noun", async t => {
+    const page = await launch({ tours: true, storage: { "reci.tours": TOURS_BUT_FORMS } });
+    t.after(() => page.close());
+    await page.open(server.url);
+    for (const [word, table] of [["нов", ".adj-table"], ["радити", "[data-section]"]]) {
+        await card(page, word);
+        await page.tap(".forms-link");
+        await page.waitFor(`document.querySelector('${table}')`);
+        assert.equal(await tourOn(page), null, word);
+        await page.sleep(800);
+        assert.equal(await page.eval("!!document.querySelector('.tour-layer:not([hidden])')"), false, word);
+        await home(page);
+    }
+    assert.ok(!JSON.parse(await page.eval("localStorage.getItem('reci.tours')")).done.includes("forms"));
+    await card(page, "кућа");
+    await page.tap(".forms-link");
+    await tourShown(page);
+    assert.equal(await tourOn(page), "forms");
+    assert.equal((await tourStep(page)).first, "nom");
+});
+
 test("the tip of the tour leaves the article out where the deck has no reference", async t => {
     const bare = await serve({ files: { "/app/app/src/main/assets/decks.json":
         JSON.stringify(DECKS.map(d => (d.id === "sr-en" ? { ...d, grammar: "" } : d))) } });
