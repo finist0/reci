@@ -100,6 +100,56 @@ test("the long-press hint comes after Know on a new word and stays away once clo
     }
 });
 
+// The keyboard has no long press: the context-menu key (Shift+F10) on the button stands for it.
+const contextMenu = (page, sel) => page.eval(`(() => {
+    const el = document.querySelector(${JSON.stringify(sel)});
+    el.focus();
+    el.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+})()`);
+const announced = page => page.eval("document.querySelector('[data-announcer]')?.textContent ?? ''");
+
+test("the context-menu key does what a hold does: Know learns the word, a chip opens its list", async t => {
+    const page = await app(t);
+    const first = await currentKey(page);
+    await contextMenu(page, ".mark[data-long]");
+    await page.waitFor("document.querySelector('.toast')");
+    assert.notEqual(await currentKey(page), first);
+    assert.equal(await known(page), 1);
+    await page.tap('[data-act="categories"]');
+    await contextMenu(page, '.chip[data-long="list"]');
+    await page.waitFor("document.querySelector('.screen.list')");
+    assert.deepEqual(page.errors, []);
+});
+
+test("a long touch that also brings a context menu acts once", async t => {
+    const page = await app(t);
+    const first = await currentKey(page);
+    await page.eval(`(() => {
+        const el = document.querySelector('.mark[data-long]');
+        const r = el.getBoundingClientRect();
+        const o = { bubbles: true, clientX: r.x + 5, clientY: r.y + 5, pointerId: 7, pointerType: "touch" };
+        el.dispatchEvent(new PointerEvent("pointerdown", o));
+        setTimeout(() => el.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })), 500);
+        return new Promise(ok => setTimeout(() => { el.dispatchEvent(new PointerEvent("pointerup", o)); ok(); }, 700));
+    })()`);
+    assert.equal(await known(page), 1);
+    await page.tap('[data-act="prev"]');
+    assert.equal(await currentKey(page), first);
+});
+
+test("toasts and hints are read out by a screen reader", async t => {
+    const page = await app(t);
+    assert.equal(await page.eval("document.querySelector('[data-announcer]').getAttribute('aria-live')"), "polite");
+    await page.tap(".mark", "Знаю");
+    await page.waitFor("/Удерживайте «Знаю».*Shift\\+F10/.test(document.querySelector('[data-announcer]').textContent)");
+    // The hint on screen names the keys for a screen reader only.
+    assert.match(await page.eval("document.querySelector('.tip .sr-only')?.textContent ?? ''"), /Shift\+F10/);
+    await page.tap('[data-act="next"]');
+    await page.longPress(".mark", "Знаю");
+    await page.waitFor("document.querySelector('[data-announcer]').textContent === 'Слово отмечено выученным'");
+    assert.equal(await announced(page), "Слово отмечено выученным");
+});
+
 test("search keeps the keyboard focus and finds by Latin spelling and by translation", async t => {
     const page = await app(t);
     await page.tap('[data-act="search"]');
