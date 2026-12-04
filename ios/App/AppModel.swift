@@ -18,6 +18,8 @@ struct Showing {
     var hintCounted = false
     var hint = false
     var mode: Int
+    // The hint at a first meeting (Tutorial) this showing brought, until closed.
+    var tutorialHint: String?
 }
 
 // The repository and the settings for the views. Every change bumps `version`, which redraws
@@ -234,6 +236,42 @@ final class AppModel: ObservableObject {
 
     func leftScreen() {
         held = !news.isEmpty || crashOffer != nil
+        tutorialHeld = held
+    }
+
+    // The news of an update or a crash report came up while the app is in front: no hint until it
+    // comes to the front again with them closed, as with the lock screen offer.
+    private var tutorialHeld = false
+
+    // The hint the card on screen meets first, if any: an article, a check of a learned word, a
+    // link to another card.
+    private func meets(_ w: Word) -> String? {
+        if w.isArticle { return "article" }
+        if prefs.useMarks && repo.isDue(repo.shownProgress(w)) { return "check" }
+        if repo.linksOut(w) { return "links" }
+        return nil
+    }
+
+    // Whether the hint comes up at this meeting. `busy`: another hint or window is on screen.
+    func askHint(_ id: String, busy: Bool) -> Bool {
+        // Of a hint on what this deck or these settings lack, hint() would spend the day's hint
+        // on nothing.
+        guard tutorialHintText(id, reader: false) != nil else { return false }
+        tutorialHeld = tutorialHeld || !news.isEmpty || crashOffer != nil
+        let (show, after) = Tutorial.hint(tutorial, id, day: Tutorial.today(), card: prefs.cardCount,
+                                          news: tutorialHeld, busy: busy || intro != .none, Self.tutorialContent)
+        if after != tutorial { tutorial = after }
+        return show
+    }
+
+    // The text of the hint `id` here, or nil where it does not apply; see Tutorial.visible.
+    func tutorialHintText(_ id: String, reader: Bool) -> String? {
+        Self.tutorialContent.hints.first { $0.id == id }.flatMap { Tutorial.visible($0, tutorialContext(reader: reader)) }
+    }
+
+    func closeTutorialHint(_ id: String) {
+        tutorial = Tutorial.closed(tutorial, id)
+        if showing?.tutorialHint == id { showing?.tutorialHint = nil }
     }
 
     // The choice stays on screen until the cards of the pair chosen are in, so that no card of
@@ -497,6 +535,7 @@ final class AppModel: ObservableObject {
                 fresh: !w.isArticle && p.phase <= Repo.intro && p.streak == 0, mode: prefs.cardMode
             )
             if repo.markShown(w) { telemetry.count("cards") }
+            if let id = meets(w), askHint(id, busy: favHint) { showing?.tutorialHint = id }
         } else if var s = showing, s.mode != prefs.cardMode {
             // A card mode chosen in the settings applies to the card on screen as well.
             s.mode = prefs.cardMode

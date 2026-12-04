@@ -199,6 +199,7 @@ struct SearchScreen: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var router: Router
     @State private var q = ""
+    @State private var hint: Bool?
     @FocusState private var focused: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var index: SearchCore.Index?
@@ -296,6 +297,13 @@ struct SearchScreen: View {
                 .padding(.horizontal, 14)
             }
             .padding(.bottom, 8)
+            if hint == true {
+                TutorialHint(id: "search") {
+                    model.closeTutorialHint("search")
+                    hint = false
+                }
+                .padding(.bottom, 8)
+            }
             // The letters slide in from the right, and the results make room below them. They
             // fade as they go, so the list rising over them does not cover them half gone.
             if !rows.isEmpty && model.prefs.searchKeys {
@@ -326,7 +334,11 @@ struct SearchScreen: View {
             .contentMargins(.top, 0, for: .scrollContent)
         }
         .background(p.bg.ignoresSafeArea())
-        .onAppear { focused = true }
+        .onAppear {
+            focused = true
+            // The hint on the chips (Tutorial), asked once each time the search opens.
+            if hint == nil { hint = model.askHint("search", busy: false) }
+        }
         // The index of the deck learned, made once and off the main thread.
         .task(id: ObjectIdentifier(model.repo)) {
             let repo = model.repo

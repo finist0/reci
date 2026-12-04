@@ -108,6 +108,12 @@ public final class Repo {
     // MARK: Progress and answers
 
     public func progress(_ w: Word) -> Progress { store.progress[w.key] ?? Progress() }
+    // Whether a card links to another card: a synonym, an antonym or a related word with a card of
+    // its own, which the card shows in the link colour.
+    public func linksOut(_ w: Word) -> Bool {
+        (w.syn + w.ant + w.related.map(\.word)).contains { wordByCyr($0).map { $0.key != w.key } ?? false }
+    }
+
     // How many words have been shown at least once, in the app or on the lock screen.
     public var seenWords: Int { store.progress.values.reduce(0) { $1.seen > 0 ? $0 + 1 : $0 } }
     private func progressOf(_ key: String) -> Progress? { store.progress[key] }

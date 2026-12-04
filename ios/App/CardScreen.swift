@@ -33,6 +33,10 @@ struct CardScreen: View {
                             FavHint().frame(maxHeight: .infinity, alignment: .bottom).frame(maxWidth: .infinity).padding(.bottom, 14)
                         } else if let t = model.sentToast {
                             SentToast(text: t).frame(maxHeight: .infinity, alignment: .bottom).frame(maxWidth: .infinity).padding(.bottom, 14)
+                        } else if let id = s.tutorialHint {
+                            // The toasts of an answer cover the hint for a while; it stays until closed or the card changes.
+                            TutorialHint(id: id) { model.closeTutorialHint(id) }
+                                .frame(maxHeight: .infinity, alignment: .bottom).frame(maxWidth: .infinity).padding(.bottom, 14)
                         }
                     } else if model.repo.exhausted {
                         Empty().frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -248,6 +252,39 @@ struct LearnedToast: View {
             .background(Capsule().fill(model.palette.known))
             .accessibilityIdentifier("learnedToast")
             .onAppear { AccessibilityNotification.Announcement(check ? t("Проверка пройдена") : t("Слово отмечено выученным")).post() }
+    }
+}
+
+// A hint at a first meeting (Tutorial), from tutorial.json: a strip with a close button, read out
+// by VoiceOver when it appears.
+struct TutorialHint: View {
+    @EnvironmentObject var model: AppModel
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    let id: String
+    let onClose: () -> Void
+
+    // None where the hint no longer applies, as after the answer buttons were turned off.
+    private var text: String? {
+        model.tutorialHintText(id, reader: voiceOver).map { t($0) }
+    }
+
+    var body: some View {
+        let p = model.palette
+        if let text {
+            HStack {
+                Text(text).font(.ui(14)).foregroundStyle(p.text).fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Button("✕", action: onClose).foregroundStyle(p.secondary).frame(width: 40, height: 40)
+                    .accessibilityLabel(t("Закрыть"))
+                    .accessibilityIdentifier("hintClose:\(id)")
+            }
+            .padding(.leading, 12).padding(.vertical, 4)
+            .background(RoundedRectangle(cornerRadius: 14).fill(p.highlight).shadow(color: .black.opacity(0.08), radius: 3, y: 1))
+            .padding(.horizontal, 12)
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("hint:\(id)")
+            .onAppear { AccessibilityNotification.Announcement(text).post() }
+        }
     }
 }
 
