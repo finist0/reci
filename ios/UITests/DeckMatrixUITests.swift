@@ -102,8 +102,7 @@ final class DeckMatrixUITests: XCTestCase {
         app.buttons["Назад"].firstMatch.tap()
 
         XCTAssertTrue(app.buttons["Настройки"].waitForExistence(timeout: 5))
-        app.buttons["Настройки"].tap()
-        XCTAssertTrue(app.staticTexts["Настройки"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Настройки"].tap(opening: app.staticTexts["Настройки"]))
         choose("Учу", "Русский")
         shows("Учу", "Русский")
         app.buttons["Назад"].firstMatch.tap()
