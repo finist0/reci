@@ -3,15 +3,21 @@ import XCTest
 @testable import ReciCore
 
 // Noun forms by tests/forms.json and tests/forms-deck.json, which FormsTest.kt and
-// web/tests/forms.test.mjs run too, and over every noun of both Serbian decks.
+// web/tests/forms.test.mjs run too, and over every noun and adjective of both Serbian decks.
 final class FormsTests: XCTestCase {
     private static let fixture = Fixtures.json("tests/forms.json") as! [String: Any]
     private static let data = try! Forms.Data.parse(Data(contentsOf: Fixtures.assets.appendingPathComponent("forms.json")))
     private static let ru = nouns("words.json")
     private static let en = nouns("words-sr-en.json")
 
-    private static func nouns(_ file: String) -> [[String: Any]] {
-        (Fixtures.json("app/app/src/main/assets/" + file) as! [[String: Any]]).filter { $0["pos"] as? String == "noun" }
+    private static let adjData = try! Forms.AdjData.parse(Data(contentsOf: Fixtures.assets.appendingPathComponent("forms.json")))
+    private static let adjRu = words("words.json", "adj")
+    private static let adjEn = words("words-sr-en.json", "adj")
+
+    private static func nouns(_ file: String) -> [[String: Any]] { words(file, "noun") }
+
+    private static func words(_ file: String, _ pos: String) -> [[String: Any]] {
+        (Fixtures.json("app/app/src/main/assets/" + file) as! [[String: Any]]).filter { $0["pos"] as? String == pos }
     }
 
     private func forms(_ o: [String: Any]) -> Forms.Paradigm? {
@@ -130,5 +136,42 @@ final class FormsTests: XCTestCase {
     func testTheEnglishDeckGetsTheSameFormsAsTheRussianOne() {
         let byKey = Dictionary(uniqueKeysWithValues: Self.ru.map { ($0["key"] as! String, $0) })
         for w in Self.en { XCTAssertEqual(forms(byKey[w["key"] as! String]!), forms(w), w["key"] as! String) }
+    }
+
+    private func adjective(_ o: [String: Any]) -> Forms.Adjective? {
+        Forms.adjective(pos: o["pos"] as? String ?? "adj", cyr: o["cyr"] as! String, forms: o["forms"] as? String ?? "", data: Self.adjData)
+    }
+
+    private func list(_ a: [String]?) -> String { a?.joined(separator: "/") ?? "-" }
+
+    // The line of an adjective in tests/forms-deck.json, as web/tests/forms-deck.mjs makes it.
+    private func adjLine(_ a: Forms.Adjective?) -> String? {
+        guard let a else { return nil }
+        return [
+            a.short ?? "-", a.long ?? "-", a.possessive ? "P" : "-", line(a.sg["m"])!, line(a.sg["n"])!, line(a.sg["f"])!, list(a.accLiving),
+            line(a.pl["m"])!, line(a.pl["n"])!, line(a.pl["f"])!, list(a.comp), list(a.sup), list(a.adverb), list(a.adverbComp),
+        ].joined(separator: " | ")
+    }
+
+    func testEveryAdjectiveOfTheDeckGetsTheFormsTestsFormsDeckKeepsForIt() {
+        let want = (Fixtures.json("tests/forms-deck.json") as! [String: Any])["adjectives"] as! [String: Any]
+        XCTAssertEqual(Set(want.keys), Set(Self.adjRu.map { $0["key"] as! String }))
+        let wrong = Self.adjRu.filter { adjLine(adjective($0)) != want[$0["key"] as! String] as? String }.map { $0["key"] as! String }
+        XCTAssertEqual(wrong, [])
+    }
+
+    func testEveryAdjectiveOfTheDecksGetsAFormInEachCellOrNoTable() {
+        for w in Self.adjRu + Self.adjEn {
+            guard let a = adjective(w) else { continue }
+            for r in Array(a.sg.values) + Array(a.pl.values) {
+                for c in Forms.cases { XCTAssert(!r[c]!.isEmpty && r[c]!.allSatisfy { !$0.isEmpty }, "\(w["cyr"]!) \(c)") }
+            }
+            XCTAssert(a.short != nil || a.long != nil, w["cyr"] as! String)
+        }
+    }
+
+    func testTheEnglishDeckGetsTheSameAdjectiveFormsAsTheRussianOne() {
+        let byKey = Dictionary(uniqueKeysWithValues: Self.adjRu.map { ($0["key"] as! String, $0) })
+        for w in Self.adjEn { XCTAssertEqual(adjective(byKey[w["key"] as! String]!), adjective(w), w["key"] as! String) }
     }
 }

@@ -532,6 +532,115 @@ object Forms {
         if (sg == null && pl == null) null else TableRow(c, if (p.animate) meta.qLiving ?: meta.q else meta.q, sg, pl)
     }
 
+    // The "adjectives" of assets/forms.json: the comparatives the rule of stem + -ији does not give
+    // (variants joined by "/") with their sources, adjectives not compared, the adjectives in -и
+    // with an adverb and those with a short form without one, possessives, the indefinite
+    // nominative of an adjective in -и and the words the rules cannot decline.
+    class AdjData(
+        val comp: Map<String, List<String>>,
+        val noComp: Set<String>,
+        val adverb: Set<String>,
+        val noAdverb: Set<String>,
+        val possessive: Set<String>,
+        val short: Map<String, String>,
+        val noTable: Set<String>,
+    ) {
+        companion object {
+            fun parse(json: String): AdjData {
+                val o = JSONObject(json).getJSONObject("adjectives")
+                fun set(name: String) = o.getJSONArray(name).let { a -> (0 until a.length()).map { a.getString(it) }.toSet() }
+                val comp = o.getJSONObject("comp").let { m -> m.keys().asSequence().associateWith { m.getJSONArray(it).getString(0).split("/") } }
+                val short = o.getJSONObject("short").let { m -> m.keys().asSequence().associateWith { m.getString(it) } }
+                return AdjData(comp, set("noComp"), set("adverb"), set("noAdverb"), set("possessive"), short, set("noTable"))
+            }
+        }
+    }
+
+    // What an adjective's "forms" gives first: the feminine and the neuter, "нова, ново"; labelled
+    // forms may follow ("{сравн}. бољи", "{одр}. нови"), and an indeclinable has a label alone
+    // ("{неизм}."), so it has none.
+    data class AdjHints(val fem: String, val neut: String)
+
+    // The forms of an adjective: the indefinite and the definite nom. sg. m. (short, long), the
+    // definite cases of each gender in each number (sg.m.acc for a lifeless noun, accLiving for a
+    // living being), the comparison and the adverb.
+    data class Adjective(
+        val short: String?,
+        val long: String?,
+        val possessive: Boolean,
+        val sg: Map<String, FormRow>,
+        val accLiving: List<String>,
+        val pl: Map<String, FormRow>,
+        val comp: List<String>?,
+        val sup: List<String>?,
+        val adverb: List<String>?,
+        val adverbComp: List<String>?,
+    )
+
+    private val ADJ_PAIR = Regex("""^(\p{L}+), (\p{L}+)$""")
+    private val SKI = Regex("(ски|чки|шки)$")
+
+    fun adjHints(forms: String): AdjHints? {
+        val first = Accents.strip(forms).replace("{", "").replace("}", "").split(";")[0].trim()
+        return ADJ_PAIR.find(first)?.let { AdjHints(it.groupValues[1], it.groupValues[2]) }
+    }
+
+    // The endings of the definite declension after the stem (Klajn 6.3, table 9), in CASES order,
+    // variants joined by "/": новог/новога, новом/новоме; after a soft consonant врућег/врућега,
+    // врућем/врућему. The plural dat., ins. and loc. -има is said only without a noun: not shown.
+    private val ADJ_HARD = mapOf("m" to "и ог/ога ом/оме и и им ом/оме", "n" to "о ог/ога ом/оме о о им ом/оме")
+    private val ADJ_SOFT = mapOf("m" to "и ег/ега ем/ему и и им ем/ему", "n" to "е ег/ега ем/ему е е им ем/ему")
+    private const val ADJ_F = "а е ој у а ом ој"
+    private val ADJ_PL = mapOf("m" to "и их им е и им им", "n" to "а их им а а им им", "f" to "е их им е е им им")
+
+    private fun declined(stem: String, endings: String): FormRow =
+        endings.split(" ").mapIndexed { i, e -> CASES[i] to e.split("/").map { stem + it } }.toMap()
+
+    // The forms of an adjective card, or null where the rules cannot be trusted: a card without its
+    // feminine and neuter (an indeclinable, a word only of the feminine as трудна), a word in noTable.
+    // The cases are those of the definite aspect, which alone is declined today; the indefinite one
+    // is left only in the nom. sg. m. (and the acc. of a lifeless noun): short, "град је нов"
+    // (Klajn 6.3.2). An adjective in -и has only the definite aspect (енглески, мали), a possessive
+    // one only the indefinite nominative (мамин, but маминог).
+    // Comparison: the comp list or the stem + -ији, the superlative with нај-; none for a possessive,
+    // an adjective in noComp or one only definite unless comp names it. The adverb (Klajn 10.3) does
+    // not follow the comparison: it is the neuter of an adjective with a short form (брзо, јавно)
+    // unless noAdverb names it (златан); of one only definite, it is there only where the adverb list
+    // names it, the masculine of one in -ски, -чки, -шки (енглески), else the neuter (лево, мало).
+    // The adverb is compared where both it and the adjective are, with the comparative's neuter
+    // (брже, мање; Klajn 10.6).
+    fun adjective(pos: String, cyr: String, forms: String, data: AdjData): Adjective? {
+        if (pos != "adj") return null
+        val lemma = Accents.strip(cyr)
+        val h = adjHints(forms)
+        if (!WORD.matches(lemma) || h == null || !h.fem.endsWith("а") || lemma in data.noTable) return null
+        val stem = h.fem.dropLast(1)
+        val soft = h.neut.endsWith("е")
+        if (h.neut != stem + if (soft) "е" else "о") return null
+        val definiteOnly = lemma.endsWith("и")
+        if (definiteOnly && lemma != stem + "и") return null
+        val possessive = lemma in data.possessive
+        val e = if (soft) ADJ_SOFT else ADJ_HARD
+        var m = declined(stem, e.getValue("m"))
+        if (possessive) m = m + listOf("nom" to listOf(lemma), "acc" to listOf(lemma), "voc" to listOf(lemma))
+        val sg = mapOf("m" to m, "n" to declined(stem, e.getValue("n")), "f" to declined(stem, ADJ_F))
+        val pl = listOf("m", "n", "f").associateWith { declined(stem, ADJ_PL.getValue(it)) }
+        val comp = data.comp[lemma] ?: if (possessive || definiteOnly || lemma in data.noComp) null else listOf(stem + "ији")
+        val adverb = when {
+            possessive -> null
+            definiteOnly -> if (lemma in data.adverb) listOf(if (SKI.containsMatchIn(lemma)) lemma else h.neut) else null
+            else -> if (lemma in data.noAdverb) null else listOf(h.neut)
+        }
+        return Adjective(
+            short = if (definiteOnly) data.short[lemma] else lemma,
+            long = if (possessive) null else stem + "и",
+            possessive = possessive, sg = sg, accLiving = m.getValue("gen"), pl = pl,
+            comp = comp, sup = comp?.map { "нај$it" },
+            adverb = adverb,
+            adverbComp = if (adverb == null) null else comp?.map { it.dropLast(1) + "е" },
+        )
+    }
+
     private lateinit var ctx: Context
 
     fun init(c: Context) {

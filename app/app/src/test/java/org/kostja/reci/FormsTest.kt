@@ -13,7 +13,7 @@ import org.robolectric.annotation.Config
 import java.io.File
 
 // Noun forms by tests/forms.json and tests/forms-deck.json, which web/tests/forms.test.mjs and
-// ReciCore's FormsTests run too, and over every noun of both Serbian decks.
+// ReciCore's FormsTests run too, and over every noun and adjective of both Serbian decks.
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class FormsTest {
@@ -22,10 +22,15 @@ class FormsTest {
         private val data = Forms.Data.parse(File("src/main/assets/forms.json").readText())
         private val ru by lazy { nouns("words.json") }
         private val en by lazy { nouns("words-sr-en.json") }
+        private val adjData = Forms.AdjData.parse(File("src/main/assets/forms.json").readText())
+        private val adjRu by lazy { words("words.json", "adj") }
+        private val adjEn by lazy { words("words-sr-en.json", "adj") }
 
-        private fun nouns(file: String): List<JSONObject> {
+        private fun nouns(file: String) = words(file, "noun")
+
+        private fun words(file: String, pos: String): List<JSONObject> {
             val a = JSONArray(File("src/main/assets/$file").readText())
-            return (0 until a.length()).map { a.getJSONObject(it) }.filter { it.getString("pos") == "noun" }
+            return (0 until a.length()).map { a.getJSONObject(it) }.filter { it.getString("pos") == pos }
         }
     }
 
@@ -126,5 +131,43 @@ class FormsTest {
     fun theEnglishDeckGetsTheSameFormsAsTheRussianOne() {
         val byKey = ru.associateBy { it.getString("key") }
         for (w in en) assertEquals(w.getString("key"), forms(byKey.getValue(w.getString("key"))), forms(w))
+    }
+
+    private fun adjective(o: JSONObject) = Forms.adjective(o.optString("pos", "adj"), o.getString("cyr"), o.optString("forms"), adjData)
+
+    private fun list(a: List<String>?) = a?.joinToString("/") ?: "-"
+
+    // The line of an adjective in tests/forms-deck.json, as web/tests/forms-deck.mjs makes it.
+    private fun adjLine(a: Forms.Adjective?): String? = a?.let {
+        listOf(
+            it.short ?: "-", it.long ?: "-", if (it.possessive) "P" else "-", line(it.sg["m"]), line(it.sg["n"]), line(it.sg["f"]),
+            list(it.accLiving), line(it.pl["m"]), line(it.pl["n"]), line(it.pl["f"]), list(it.comp), list(it.sup), list(it.adverb),
+            list(it.adverbComp),
+        ).joinToString(" | ")
+    }
+
+    @Test
+    fun everyAdjectiveOfTheDeckGetsTheFormsTestsFormsDeckKeepsForIt() {
+        val want = JSONObject(File("../../tests/forms-deck.json").readText()).getJSONObject("adjectives")
+        assertEquals(adjRu.map { it.getString("key") }.sorted(), want.keys().asSequence().toList().sorted())
+        val wrong = adjRu.map { it.getString("key") to adjLine(adjective(it)) }.filter { (k, l) -> l != json(want.get(k)) }.map { it.first }
+        assertEquals(emptyList<String>(), wrong)
+    }
+
+    @Test
+    fun everyAdjectiveOfTheDecksGetsAFormInEachCellOrNoTable() {
+        for (w in adjRu + adjEn) {
+            val a = adjective(w) ?: continue
+            for (r in a.sg.values + a.pl.values) {
+                for (c in Forms.CASES) assertTrue("${w.getString("cyr")} $c", r.getValue(c).let { f -> f.isNotEmpty() && f.all { it.isNotEmpty() } })
+            }
+            assertTrue(w.getString("cyr"), a.short != null || a.long != null)
+        }
+    }
+
+    @Test
+    fun theEnglishDeckGetsTheSameAdjectiveFormsAsTheRussianOne() {
+        val byKey = adjRu.associateBy { it.getString("key") }
+        for (w in adjEn) assertEquals(w.getString("key"), adjective(byKey.getValue(w.getString("key"))), adjective(w))
     }
 }

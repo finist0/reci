@@ -560,4 +560,120 @@ public enum Forms {
             return sg == nil && pl == nil ? nil : TableRow(caseName: c, question: p.animate ? meta.qLiving ?? meta.q : meta.q, sg: sg, pl: pl)
         }
     }
+
+    // The "adjectives" of assets/forms.json: the comparatives the rule of stem + -ији does not give
+    // (variants joined by "/") with their sources, adjectives not compared, the adjectives in -и
+    // with an adverb and those with a short form without one, possessives, the indefinite
+    // nominative of an adjective in -и and the words the rules cannot decline.
+    public struct AdjData {
+        let comp: [String: [String]]
+        let noComp: Set<String>
+        let adverb: Set<String>
+        let noAdverb: Set<String>
+        let possessive: Set<String>
+        let short: [String: String]
+        let noTable: Set<String>
+
+        public static func parse(_ json: Foundation.Data) throws -> AdjData {
+            let root = try JSONSerialization.jsonObject(with: json) as! [String: Any]
+            let o = root["adjectives"] as! [String: Any]
+            let set = { (name: String) in Set(o[name] as! [String]) }
+            let comp = (o["comp"] as! [String: [String]]).mapValues { $0[0].split(separator: "/").map(String.init) }
+            return AdjData(comp: comp, noComp: set("noComp"), adverb: set("adverb"), noAdverb: set("noAdverb"), possessive: set("possessive"),
+                           short: o["short"] as! [String: String], noTable: set("noTable"))
+        }
+    }
+
+    // What an adjective's "forms" gives first: the feminine and the neuter, "нова, ново"; labelled
+    // forms may follow ("{сравн}. бољи", "{одр}. нови"), and an indeclinable has a label alone
+    // ("{неизм}."), so it has none.
+    public struct AdjHints: Equatable {
+        public let fem: String
+        public let neut: String
+    }
+
+    // The forms of an adjective: the indefinite and the definite nom. sg. m. (short, long), the
+    // definite cases of each gender in each number (sg["m"]["acc"] for a lifeless noun, accLiving for
+    // a living being), the comparison and the adverb.
+    public struct Adjective: Equatable {
+        public let short: String?
+        public let long: String?
+        public let possessive: Bool
+        public let sg: [String: Row]
+        public let accLiving: [String]
+        public let pl: [String: Row]
+        public let comp: [String]?
+        public let sup: [String]?
+        public let adverb: [String]?
+        public let adverbComp: [String]?
+    }
+
+    private static let adjPairRe = try! Regex("^(\\p{L}+), (\\p{L}+)$")
+    private static let skiRe = try! Regex("(ски|чки|шки)$")
+
+    public static func adjHints(_ forms: String) -> AdjHints? {
+        let first = Translit.strip(forms).replacingOccurrences(of: "{", with: "").replacingOccurrences(of: "}", with: "")
+            .split(separator: ";", omittingEmptySubsequences: false)[0].trimmingCharacters(in: .whitespaces)
+        guard let pair = first.wholeMatch(of: adjPairRe), let fem = pair.output[1].substring, let neut = pair.output[2].substring
+        else { return nil }
+        return AdjHints(fem: String(fem), neut: String(neut))
+    }
+
+    // The endings of the definite declension after the stem (Klajn 6.3, table 9), in `cases` order,
+    // variants joined by "/": новог/новога, новом/новоме; after a soft consonant врућег/врућега,
+    // врућем/врућему. The plural dat., ins. and loc. -има is said only without a noun: not shown.
+    private static let adjHard = ["m": "и ог/ога ом/оме и и им ом/оме", "n": "о ог/ога ом/оме о о им ом/оме"]
+    private static let adjSoft = ["m": "и ег/ега ем/ему и и им ем/ему", "n": "е ег/ега ем/ему е е им ем/ему"]
+    private static let adjF = "а е ој у а ом ој"
+    private static let adjPl = ["m": "и их им е и им им", "n": "а их им а а им им", "f": "е их им е е им им"]
+
+    private static func declined(_ stem: String, _ endings: String) -> Row {
+        Dictionary(uniqueKeysWithValues: endings.split(separator: " ").enumerated().map { i, e in
+            (cases[i], e.split(separator: "/").map { stem + $0 })
+        })
+    }
+
+    // The forms of an adjective card, or nil where the rules cannot be trusted: a card without its
+    // feminine and neuter (an indeclinable, a word only of the feminine as трудна), a word in noTable.
+    // The cases are those of the definite aspect, which alone is declined today; the indefinite one
+    // is left only in the nom. sg. m. (and the acc. of a lifeless noun): short, "град је нов"
+    // (Klajn 6.3.2). An adjective in -и has only the definite aspect (енглески, мали), a possessive
+    // one only the indefinite nominative (мамин, but маминог).
+    // Comparison: the comp list or the stem + -ији, the superlative with нај-; none for a possessive,
+    // an adjective in noComp or one only definite unless comp names it. The adverb (Klajn 10.3) does
+    // not follow the comparison: it is the neuter of an adjective with a short form (брзо, јавно)
+    // unless noAdverb names it (златан); of one only definite, it is there only where the adverb list
+    // names it, the masculine of one in -ски, -чки, -шки (енглески), else the neuter (лево, мало).
+    // The adverb is compared where both it and the adjective are, with the comparative's neuter
+    // (брже, мање; Klajn 10.6).
+    public static func adjective(pos: String, cyr: String, forms: String, data: AdjData) -> Adjective? {
+        if pos != "adj" { return nil }
+        let lemma = Translit.strip(cyr)
+        let h = adjHints(forms)
+        guard lemma.wholeMatch(of: wordRe) != nil, let h, h.fem.hasSuffix("а"), !data.noTable.contains(lemma) else { return nil }
+        let fem = h.fem, neut = h.neut
+        let stem = drop(fem, 1)
+        let soft = neut.hasSuffix("е")
+        if neut != stem + (soft ? "е" : "о") { return nil }
+        let definiteOnly = lemma.hasSuffix("и")
+        if definiteOnly && lemma != stem + "и" { return nil }
+        let possessive = data.possessive.contains(lemma)
+        let e = soft ? adjSoft : adjHard
+        var m = declined(stem, e["m"]!)
+        if possessive { m["nom"] = [lemma]; m["acc"] = [lemma]; m["voc"] = [lemma] }
+        let sg = ["m": m, "n": declined(stem, e["n"]!), "f": declined(stem, adjF)]
+        let pl = adjPl.mapValues { declined(stem, $0) }
+        let comp = data.comp[lemma] ?? (possessive || definiteOnly || data.noComp.contains(lemma) ? nil : [stem + "ији"])
+        let adverb: [String]? = possessive ? nil
+            : definiteOnly ? (data.adverb.contains(lemma) ? [has(lemma, skiRe) ? lemma : neut] : nil)
+            : data.noAdverb.contains(lemma) ? nil : [neut]
+        return Adjective(
+            short: definiteOnly ? data.short[lemma] : lemma,
+            long: possessive ? nil : stem + "и",
+            possessive: possessive, sg: sg, accLiving: m["gen"]!, pl: pl,
+            comp: comp, sup: comp?.map { "нај" + $0 },
+            adverb: adverb,
+            adverbComp: adverb == nil ? nil : comp?.map { drop($0, 1) + "е" }
+        )
+    }
 }

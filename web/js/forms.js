@@ -410,3 +410,70 @@ export function nounTable(p, data) {
     }
     return rows;
 }
+
+// The adjective: the card gives the feminine and the neuter first, "нова, ново"; labelled forms
+// may follow ("{сравн}. бољи", "{одр}. нови"), and an indeclinable has a label alone ("{неизм}.").
+// null for a card without the pair.
+export function adjHints(forms) {
+    const pair = strip(forms ?? "").replace(/[{}]/g, "").split(";")[0].trim().match(/^(\p{L}+), (\p{L}+)$/u);
+    return pair ? { fem: pair[1], neut: pair[2] } : null;
+}
+
+// The endings of the definite declension after the stem (Klajn 6.3, table 9), in CASES order,
+// variants joined by "/": новог/новога, новом/новоме; after a soft consonant врућег/врућега,
+// врућем/врућему. The plural dat., ins. and loc. -има is said only without a noun: not shown.
+const ADJ_ENDINGS = {
+    hard: { m: "и ог/ога ом/оме и и им ом/оме", n: "о ог/ога ом/оме о о им ом/оме" },
+    soft: { m: "и ег/ега ем/ему и и им ем/ему", n: "е ег/ега ем/ему е е им ем/ему" },
+    f: "а е ој у а ом ој",
+    pl: { m: "и их им е и им им", n: "а их им а а им им", f: "е их им е е им им" },
+};
+
+const declined = (stem, endings) => Object.fromEntries(endings.split(" ").map((e, i) => [CASES[i], e.split("/").map(x => stem + x)]));
+
+// новији -> новије: the neuter of a comparative, and the comparative of an adverb (Klajn 10.6).
+const neuterOf = comp => comp.slice(0, -1) + "е";
+
+// The forms of an adjective card, or null where the rules cannot be trusted: a card without its
+// feminine and neuter (an indeclinable, a word only of the feminine as трудна), a word in noTable.
+// The cases are those of the definite aspect, which alone is declined today; the indefinite one
+// is left only in the nom. sg. m. (and the acc. of a lifeless noun): short, "град је нов"
+// (Klajn 6.3.2). An adjective in -и has only the definite aspect (енглески, мали), a possessive
+// one only the indefinite nominative (мамин, but маминог). sg.m.acc is that of a lifeless noun;
+// accLiving that of a living being, the genitive.
+// Comparison: the comp list or the stem + -ији, the superlative with нај-; none for a possessive,
+// an adjective in noComp or one only definite unless comp names it. The adverb (Klajn 10.3) does
+// not follow the comparison: it is the neuter of an adjective with a short form (брзо, јавно)
+// unless noAdverb names it (златан); of one only definite, it is there only where the adverb list
+// names it, the masculine of one in -ски, -чки, -шки (енглески), else the neuter (лево, мало).
+// The adverb is compared where both it and the adjective are, with the comparative's neuter
+// (брже, мање; Klajn 10.6).
+export function adjForms(w, data) {
+    if (w.pos !== "adj") return null;
+    const lemma = strip(w.cyr);
+    const h = adjHints(w.forms);
+    if (!/^\p{L}+$/u.test(lemma) || !h?.fem.endsWith("а") || data.noTable.includes(lemma)) return null;
+    const stem = h.fem.slice(0, -1);
+    const soft = h.neut.endsWith("е");
+    if (h.neut !== stem + (soft ? "е" : "о")) return null;
+    const definiteOnly = lemma.endsWith("и");
+    if (definiteOnly && lemma !== stem + "и") return null;
+    const possessive = data.possessive.includes(lemma);
+    const short = definiteOnly ? data.short[lemma] ?? null : lemma;
+    const long = possessive ? null : stem + "и";
+    const e = soft ? ADJ_ENDINGS.soft : ADJ_ENDINGS.hard;
+    const m = declined(stem, e.m);
+    if (possessive) m.nom = m.acc = m.voc = [lemma];
+    const sg = { m, n: declined(stem, e.n), f: declined(stem, ADJ_ENDINGS.f) };
+    const pl = Object.fromEntries(["m", "n", "f"].map(g => [g, declined(stem, ADJ_ENDINGS.pl[g])]));
+    const listed = data.comp[lemma]?.[0].split("/");
+    const comp = listed ?? (possessive || definiteOnly || data.noComp.includes(lemma) ? null : [stem + "ији"]);
+    const adverb = possessive ? null
+        : definiteOnly ? (data.adverb.includes(lemma) ? [/(ски|чки|шки)$/.test(lemma) ? lemma : h.neut] : null)
+        : data.noAdverb.includes(lemma) ? null : [h.neut];
+    return {
+        short, long, possessive, sg, accLiving: m.gen, pl,
+        comp, sup: comp && comp.map(c => "нај" + c),
+        adverb, adverbComp: adverb && comp && comp.map(neuterOf),
+    };
+}
