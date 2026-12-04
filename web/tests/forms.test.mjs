@@ -1,5 +1,5 @@
-// Noun, adjective and verb forms by tests/forms.json, tests/forms-adj.json and tests/forms-deck.json,
-// which FormsTest.kt and ReciCore's FormsTests run too, over every noun,
+// Noun, adjective and verb forms by tests/forms.json, tests/forms-adj.json, tests/forms-verbs.json
+// and tests/forms-deck.json, which FormsTest.kt and ReciCore's FormsTests run too, over every noun,
 // adjective and verb of both Serbian decks, and the word lists of assets/forms.json.
 
 import { test } from "node:test";
@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
 globalThis.document = { addEventListener() {}, visibilityState: "visible" };
 
-const { nounForms, nounTable, hints, adjForms, adjHints, verbForms, verbCompound, CASES } = await import("../js/forms.js");
+const { nounForms, nounTable, hints, adjForms, adjHints, verbForms, verbHints, verbCompound, CASES } = await import("../js/forms.js");
 const { deckLine, adjLine, verbLine } = await import("./forms-deck.mjs");
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -180,9 +180,27 @@ test("the adjective lists name adjectives of the deck and each changes their for
     }
 });
 
+const verbFixture = read("tests/forms-verbs.json");
 const verbData = read("app/app/src/main/assets/forms.json").verbs;
 const verbRu = wordsRu.filter(w => w.pos === "verb");
 const verbEn = read("app/app/src/main/assets/words-sr-en.json").filter(w => w.pos === "verb");
+const lemmaOf = w => unmarked(w.cyr).replace(/ се$/, "");
+
+test("the forms field of a verb gives its stems in both decks' labels", () => {
+    for (const [forms, want] of verbFixture.hints) assert.deepEqual(verbHints(forms), want, forms);
+});
+
+test("each verb card of the fixture gets its forms", () => {
+    for (const [card, want] of verbFixture.verbs) {
+        assert.equal(verbLine(verbForms({ pos: "verb", ...card }, verbData)), want, `${card.cyr} ${card.forms}`);
+    }
+});
+
+test("the perfect and the conditional of a verb put the auxiliary and се in their places", () => {
+    for (const [card, kind, want] of verbFixture.compound) {
+        assert.deepEqual(verbCompound(verbForms({ pos: "verb", ...card }, verbData), kind, verbData), want, `${card.cyr} ${kind}`);
+    }
+});
 
 test("every verb of the deck gets the forms tests/forms-deck.json keeps for it", () => {
     const want = read("tests/forms-deck.json").verbs;
@@ -214,3 +232,45 @@ test("the English deck gets the same verb forms as the Russian one", () => {
     for (const w of verbEn) assert.deepEqual(verbForms(w, verbData), verbForms(byKey.get(w.key), verbData), w.key);
 });
 
+test("the l-participle and the present a verb card gives are those the rules make", () => {
+    for (const w of [...verbRu, ...verbEn]) {
+        const v = verbForms(w, verbData), h = verbHints(w.forms);
+        if (!v || !h) continue;
+        if (h.lp) assert.ok(v.lp.some(c => c.includes(h.lp)), `${w.cyr}: ${h.lp} against ${v.lp}`);
+        if (h.sg1) assert.deepEqual([v.pres[0][0], v.pres[5][0]], [h.sg1, h.pl3], w.cyr);
+    }
+});
+
+test("a verb of a ready table the rules make too gets the same forms from them", () => {
+    // Where the table keeps what the referee chose over the rule: the two aorists of дати, no
+    // imperative of смети, and the present of изволети, whose card gives the imperative instead.
+    const differs = { дати: ["aor"], смети: ["imp", "impNeg"], изволети: null };
+    for (const [inf, t] of Object.entries(verbData.irregular)) {
+        if (t.mark !== false || differs[inf] === null) continue;
+        const w = verbRu.find(x => lemmaOf(x) === inf);
+        const without = { ...verbData, irregular: Object.fromEntries(Object.entries(verbData.irregular).filter(([k]) => k !== inf)) };
+        const a = verbForms(w, verbData), b = verbForms(w, without);
+        for (const k of Object.keys(a)) if (!(differs[inf] ?? []).includes(k)) assert.deepEqual(a[k], b[k], `${inf} ${k}`);
+    }
+});
+
+test("the verb lists name verbs of the deck and each changes their forms", () => {
+    const verbs = new Map(verbRu.map(w => [lemmaOf(w), w]));
+    const without = (key, word) => ({
+        ...verbData,
+        [key]: Array.isArray(verbData[key]) ? verbData[key].filter(x => x !== word) : Object.fromEntries(Object.entries(verbData[key]).filter(([k]) => k !== word)),
+    });
+    for (const key of ["irregular", "prefixed", "neg", "imperative", "noImperative", "lp", "aor"]) {
+        for (const word of Array.isArray(verbData[key]) ? verbData[key] : Object.keys(verbData[key])) {
+            const w = verbs.get(word);
+            assert.ok(w, `${key}: ${word} is not a verb of the deck`);
+            // A table kept whole where the rules make the same (јести, рећи) is checked above.
+            if (key === "irregular" && verbData.irregular[word].mark === false) continue;
+            assert.notDeepEqual(verbForms(w, without(key, word)), verbForms(w, verbData), `${key}: ${word} changes nothing`);
+        }
+    }
+    for (const key of ["imperative", "lp", "aor"]) {
+        for (const [word, [forms, source]] of Object.entries(verbData[key])) assert.ok(forms && source, `${key}: ${word}`);
+    }
+    for (const [word, base] of Object.entries(verbData.prefixed)) assert.ok(word.endsWith(base) && verbData.irregular[base], word);
+});

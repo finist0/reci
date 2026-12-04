@@ -12,8 +12,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.File
 
-// Noun, adjective and verb forms by tests/forms.json, tests/forms-adj.json and tests/forms-deck.json,
-// which web/tests/forms.test.mjs and ReciCore's FormsTests run too, and
+// Noun, adjective and verb forms by tests/forms.json, tests/forms-adj.json, tests/forms-verbs.json
+// and tests/forms-deck.json, which web/tests/forms.test.mjs and ReciCore's FormsTests run too, and
 // over every noun, adjective and verb of both Serbian decks.
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -27,6 +27,7 @@ class FormsTest {
         private val adjData = Forms.AdjData.parse(File("src/main/assets/forms.json").readText())
         private val adjRu by lazy { words("words.json", "adj") }
         private val adjEn by lazy { words("words-sr-en.json", "adj") }
+        private val verbFixture = JSONObject(File("../../tests/forms-verbs.json").readText())
         private val verbData = Forms.VerbData.parse(File("src/main/assets/forms.json").readText())
         private val verbRu by lazy { words("words.json", "verb") }
         private val verbEn by lazy { words("words-sr-en.json", "verb") }
@@ -207,6 +208,35 @@ class FormsTest {
             it.aspect, if (it.reflexive) "R" else "-", if (it.third) "3" else "-", if (it.irregular) "I" else "-", cells(it.pres), cells(it.lp),
             cells(it.fut), cells(it.imp), it.impNeg?.joinToString(", ") ?: "-", list(it.adv), cells(it.aor), cells(it.presPf), cells(it.neg),
         ).joinToString(" | ")
+    }
+
+    @Test
+    fun theFormsFieldOfAVerbGivesItsStemsInBothDecksLabels() {
+        val cases = verbFixture.getJSONArray("hints")
+        for (i in 0 until cases.length()) {
+            val forms = cases.getJSONArray(i).getString(0)
+            val got = Forms.verbHints(forms)?.let { mapOf("sg1" to it.sg1, "pl3" to it.pl3, "sg3" to it.sg3, "lp" to it.lp) }
+            assertEquals(forms, json(cases.getJSONArray(i).get(1)), got)
+        }
+    }
+
+    @Test
+    fun eachVerbCardOfTheFixtureGetsItsForms() {
+        val cases = verbFixture.getJSONArray("verbs")
+        for (i in 0 until cases.length()) {
+            val card = cases.getJSONArray(i).getJSONObject(0)
+            assertEquals("${card.getString("cyr")} ${card.getString("forms")}", json(cases.getJSONArray(i).get(1)), verbLine(verb(card)))
+        }
+    }
+
+    @Test
+    fun thePerfectAndTheConditionalOfAVerbPutTheAuxiliaryAndSeInTheirPlaces() {
+        val cases = verbFixture.getJSONArray("compound")
+        for (i in 0 until cases.length()) {
+            val c = cases.getJSONArray(i)
+            val kind = c.getString(1)
+            assertEquals("${c.getJSONObject(0).getString("cyr")} $kind", json(c.get(2)), Forms.compound(verb(c.getJSONObject(0))!!, kind, verbData))
+        }
     }
 
     @Test

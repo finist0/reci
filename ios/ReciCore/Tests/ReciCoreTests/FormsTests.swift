@@ -2,8 +2,8 @@ import Foundation
 import XCTest
 @testable import ReciCore
 
-// Noun, adjective and verb forms by tests/forms.json, tests/forms-adj.json and tests/forms-deck.json,
-// which FormsTest.kt and web/tests/forms.test.mjs run too, and over
+// Noun, adjective and verb forms by tests/forms.json, tests/forms-adj.json, tests/forms-verbs.json
+// and tests/forms-deck.json, which FormsTest.kt and web/tests/forms.test.mjs run too, and over
 // every noun, adjective and verb of both Serbian decks.
 final class FormsTests: XCTestCase {
     private static let fixture = Fixtures.json("tests/forms.json") as! [String: Any]
@@ -16,6 +16,7 @@ final class FormsTests: XCTestCase {
     private static let adjRu = words("words.json", "adj")
     private static let adjEn = words("words-sr-en.json", "adj")
 
+    private static let verbFixture = Fixtures.json("tests/forms-verbs.json") as! [String: Any]
     private static let verbData = try! Forms.VerbData.parse(Data(contentsOf: Fixtures.assets.appendingPathComponent("forms.json")))
     private static let verbRu = words("words.json", "verb")
     private static let verbEn = words("words-sr-en.json", "verb")
@@ -213,6 +214,28 @@ final class FormsTests: XCTestCase {
             v.aspect, v.reflexive ? "R" : "-", v.third ? "3" : "-", v.irregular ? "I" : "-", cells(v.pres), cells(v.lp), cells(v.fut),
             cells(v.imp), v.impNeg?.joined(separator: ", ") ?? "-", list(v.adv), cells(v.aor), cells(v.presPf), cells(v.neg),
         ].joined(separator: " | ")
+    }
+
+    func testTheFormsFieldOfAVerbGivesItsStemsInBothDecksLabels() {
+        for c in Self.verbFixture["hints"] as! [[Any]] {
+            let forms = c[0] as! String
+            let got = Forms.verbHints(forms).map { ["sg1": flat($0.sg1), "pl3": flat($0.pl3), "sg3": flat($0.sg3), "lp": flat($0.lp)] }
+            XCTAssertEqual(got, flat(c[1] as? [String: Any]), forms)
+        }
+    }
+
+    func testEachVerbCardOfTheFixtureGetsItsForms() {
+        for c in Self.verbFixture["verbs"] as! [[Any]] {
+            let card = c[0] as! [String: Any]
+            XCTAssertEqual(verbLine(verb(card)), c[1] as? String, "\(card["cyr"]!) \(card["forms"]!)")
+        }
+    }
+
+    func testThePerfectAndTheConditionalOfAVerbPutTheAuxiliaryAndSeInTheirPlaces() {
+        for c in Self.verbFixture["compound"] as! [[Any]] {
+            let card = c[0] as! [String: Any], kind = c[1] as! String
+            XCTAssertEqual(Forms.compound(verb(card)!, kind: kind, data: Self.verbData), c[2] as! [[String]], "\(card["cyr"]!) \(kind)")
+        }
     }
 
     func testEveryVerbOfTheDeckGetsTheFormsTestsFormsDeckKeepsForIt() {
