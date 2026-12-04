@@ -91,6 +91,62 @@ final class TutorialUITests: XCTestCase {
         XCTAssertFalse(app.descendants(matching: .any)["hint:article"].waitForExistence(timeout: 2))
     }
 
+    private let allHints = ["-uitest-tutorial-done", "article,check,links,search"]
+
+    private func el(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
+
+    func testLaterPutsTheInvitationOff() {
+        launch(allHints + ["-uitest-tutorial-invite"])
+        XCTAssertTrue(el("tourInvite").waitForExistence(timeout: 5))
+        app.buttons["tourInvite:later"].tap()
+        XCTAssertFalse(el("tourInvite").waitForExistence(timeout: 1))
+        app.buttons["next"].tap()
+        XCTAssertFalse(el("tourInvite").waitForExistence(timeout: 1))
+    }
+
+    func testTheTourShowsEveryTrickOnALivePartAndLeavesTheCardAsItWas() {
+        launch(allHints + ["-uitest-tutorial-invite"])
+        XCTAssertTrue(el("tourInvite").waitForExistence(timeout: 5))
+        let word = app.staticTexts["headword"].exists ? app.staticTexts["headword"].label : ""
+        app.buttons["tourInvite:show"].tap()
+        XCTAssertTrue(el("tour:hold").waitForExistence(timeout: 5))
+        XCTAssertTrue(text("Шаг 1 из 6").exists)
+        el("tour:demo").descendants(matching: .any)["markKnow"].firstMatch.press(forDuration: 1.0)
+        XCTAssertTrue(el("tour:feedback").waitForExistence(timeout: 3))
+        app.buttons["tour:next"].tap()
+        XCTAssertTrue(el("tour:back").waitForExistence(timeout: 3))
+        app.buttons["tour:prev"].tap()
+        XCTAssertTrue(text("Так возвращается прошлая карточка.").waitForExistence(timeout: 3))
+        app.buttons["tour:next"].tap()
+        XCTAssertTrue(el("tour:links").waitForExistence(timeout: 3))
+        app.buttons["tour:next"].tap()
+        XCTAssertTrue(el("tour:star").waitForExistence(timeout: 3))
+        el("tour:demoStar").tap()
+        el("tour:demoStar").press(forDuration: 1.0)
+        XCTAssertTrue(text("Так открывается список избранного.").waitForExistence(timeout: 3))
+        app.buttons["tour:next"].tap()
+        XCTAssertTrue(el("tour:learn").waitForExistence(timeout: 3))
+        app.buttons["tour:next"].tap()
+        XCTAssertTrue(el("tour:search").waitForExistence(timeout: 3))
+        XCTAssertTrue(text("Шаг 6 из 6").exists)
+        app.buttons["tour:next"].tap()
+        // Back on the same card, with nothing answered or starred by the tour.
+        XCTAssertTrue(app.staticTexts["headword"].waitForExistence(timeout: 5) || app.staticTexts["articleTitle"].exists)
+        if !word.isEmpty { XCTAssertEqual(app.staticTexts["headword"].label, word) }
+        XCTAssertFalse(el("tourInvite").exists)
+        XCTAssertFalse(app.descendants(matching: .any)["markKnow"].firstMatch.isSelected)
+    }
+
+    func testTheTourIsTakenAgainFromTheHelpAndShowOpensItsStep() {
+        launch()
+        openHelp()
+        app.buttons["help:tour"].tap()
+        XCTAssertTrue(el("tour:hold").waitForExistence(timeout: 5))
+        app.buttons["tour:close"].tap()
+        reach(app.buttons["show:tour:star"]).tap()
+        XCTAssertTrue(el("tour:star").waitForExistence(timeout: 5))
+    }
+
     func testTheHelpIsTheFirstRowOfTheSettingsAndKeepsToThisPlatform() {
         launch()
         openHelp()
