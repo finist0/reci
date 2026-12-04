@@ -173,7 +173,7 @@ fun SelectChip(text: String, selected: Boolean, dot: Color? = null, onLongClick:
             .clip(RoundedCornerShape(50))
             .background(if (selected) p.accent else p.card)
             .border(1.dp, if (selected) p.accent else p.divider, RoundedCornerShape(50))
-            .combinedClickable(onLongClick = onLongClick, onClick = onClick)
+            .combinedClickable(onLongClickLabel = onLongClick?.let { t("Список слов") }, onLongClick = onLongClick, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -814,7 +814,7 @@ fun DetailScreen(
         var answered by remember(w.key) { mutableStateOf(Repo.answerOf(w)) }
         var learned by remember(w.key) { mutableStateOf(false) }
         if (learned) LearnedToast(Repo.isDue(Repo.shownProgress(w)), Modifier.align(Alignment.CenterHorizontally).padding(top = 10.dp))
-        MarksRow(answered, Repo.isArticle(w), Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) { a, learnedNow ->
+        MarksRow(answered, Repo.isArticle(w), Modifier.padding(horizontal = 14.dp, vertical = 12.dp), check = Repo.isDue(Repo.shownProgress(w))) { a, learnedNow ->
             if (Repo.answer(w, a, learnedNow)) countAnswer(w, a, learnedNow)
             answered = a
             learned = learnedNow

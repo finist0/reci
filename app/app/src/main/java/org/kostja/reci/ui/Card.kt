@@ -1,6 +1,7 @@
 package org.kostja.reci.ui
 
 import android.os.PowerManager
+import android.view.accessibility.AccessibilityManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -59,7 +60,9 @@ import android.content.ClipData
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -110,6 +113,7 @@ fun CardScreen(
     // card on screen keeps the layout it was shown with. A later answer replaces the earlier one.
     val showId = Prefs.cardCount
     val recall = remember(w?.key, showId) { w != null && Repo.asksRecall(w) }
+    val due = remember(w?.key, showId) { w != null && Repo.isDue(Repo.shownProgress(w)) }
     val stage = remember(w?.key, showId) { w?.let { stageLabel(it) } }
     var revealed by rememberSaveable(w?.key, showId) { mutableStateOf(w != null && Repo.answerOf(w) != null) }
     var answered by remember(w?.key, showId) { mutableStateOf(w?.let { Repo.answerOf(it) }) }
@@ -229,6 +233,7 @@ fun CardScreen(
             OneRow(
                 answered,
                 Repo.isArticle(w),
+                due,
                 onAnswer,
                 onPrev = { Repo.step(-1) },
                 onNext = onDone ?: onNext,
@@ -236,7 +241,7 @@ fun CardScreen(
             )
         } else {
             if (Prefs.useMarks && w != null) {
-                MarksRow(answered, Repo.isArticle(w), Modifier.padding(horizontal = 14.dp, vertical = 4.dp), onAnswer = onAnswer)
+                MarksRow(answered, Repo.isArticle(w), Modifier.padding(horizontal = 14.dp, vertical = 4.dp), check = due, onAnswer = onAnswer)
             }
             BottomNav(onPrev = { Repo.step(-1) }, onNext = onNext, onDone = onDone)
         }
@@ -528,6 +533,7 @@ private fun FavHint(modifier: Modifier, onClick: () -> Unit) {
             .padding(start = 12.dp, end = 12.dp, bottom = 14.dp)
             .clip(RoundedCornerShape(16.dp))
             .background(MarkUnsure)
+            .semantics { liveRegion = LiveRegionMode.Polite }
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 9.dp)
             .testTag("favHint"),
@@ -546,6 +552,7 @@ fun LearnedToast(check: Boolean, modifier: Modifier = Modifier) {
             .padding(start = 12.dp, end = 12.dp, bottom = 14.dp)
             .clip(RoundedCornerShape(50))
             .background(LocalPalette.current.known)
+            .semantics { liveRegion = LiveRegionMode.Polite }
             .padding(horizontal = 16.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -555,11 +562,17 @@ fun LearnedToast(check: Boolean, modifier: Modifier = Modifier) {
     }
 }
 
+// TalkBack is on: a hold is then an item of the actions menu, not a gesture, and hints say so.
+@Composable
+fun screenReader(): Boolean =
+    LocalContext.current.getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled == true
+
 @Composable
 private fun LongPressHint(onClose: () -> Unit) {
     val p = LocalPalette.current
     Row(
         Modifier
+            .semantics { liveRegion = LiveRegionMode.Polite }
             .padding(horizontal = 14.dp, vertical = 4.dp)
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
@@ -568,7 +581,8 @@ private fun LongPressHint(onClose: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            t("Слово уже знакомо? Удерживайте «Знаю» — оно сразу станет выученным."),
+            if (screenReader()) t("Слово уже знакомо? В действиях «Знаю» выберите «Отметить выученным».")
+            else t("Слово уже знакомо? Удерживайте «Знаю» — оно сразу станет выученным."),
             fontSize = 13.sp,
             color = p.text,
             lineHeight = 18.sp,
@@ -592,6 +606,8 @@ fun MarksRow(
     modifier: Modifier = Modifier,
     // In the one-row bar of a small screen the labels keep their size with a larger system font.
     fixedText: Boolean = false,
+    // A check of a learned word, where the hold of «Знаю» passes the check.
+    check: Boolean = false,
     onAnswer: (State, Boolean) -> Unit,
 ) {
     val p = LocalPalette.current
@@ -628,6 +644,7 @@ fun MarksRow(
                 Modifier.weight(1f),
                 style,
                 onLongClick = if (article) null else ({ onAnswer(State.KNOWN, true) }),
+                onLongClickLabel = if (check) t("Проверка пройдена") else t("Отметить выученным"),
             ) { onAnswer(State.KNOWN, false) }
         }
     }
@@ -644,13 +661,15 @@ private fun Mark(
     modifier: Modifier,
     style: TextStyle,
     onLongClick: (() -> Unit)? = null,
+    onLongClickLabel: String? = null,
     onClick: () -> Unit,
 ) {
     Row(
         modifier
             .clip(RoundedCornerShape(14.dp))
             .background(if (selected) color else Color.Transparent)
-            .combinedClickable(onLongClick = onLongClick, onClick = onClick)
+            // TalkBack offers the hold as a named action.
+            .combinedClickable(onLongClickLabel = onLongClickLabel, onLongClick = onLongClick, onClick = onClick)
             .padding(vertical = if (short()) 8.dp else 11.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
@@ -709,6 +728,7 @@ private fun BottomNav(onPrev: () -> Unit, onNext: () -> Unit, onDone: (() -> Uni
 private fun OneRow(
     answered: State?,
     article: Boolean,
+    check: Boolean,
     onAnswer: (State, Boolean) -> Unit,
     onPrev: () -> Unit,
     onNext: () -> Unit,
@@ -721,7 +741,7 @@ private fun OneRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         NavCircle(R.drawable.ic_chevron_left, t("Предыдущее слово"), 46.dp, onPrev)
-        MarksRow(answered, article, Modifier.weight(1f), fixedText = true, onAnswer = onAnswer)
+        MarksRow(answered, article, Modifier.weight(1f), fixedText = true, check = check, onAnswer = onAnswer)
         Box(
             Modifier.size(46.dp).clip(CircleShape).background(p.accent).clickable(onClick = onNext),
             contentAlignment = Alignment.Center,
