@@ -17,6 +17,8 @@ android {
         versionCode = 27
         versionName = "2.7"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // A UI test that hangs fails with its stack instead of holding the whole run.
+        testInstrumentationRunnerArguments["timeout_msec"] = "300000"
     }
 
     signingConfigs {
