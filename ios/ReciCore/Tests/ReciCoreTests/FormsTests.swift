@@ -227,11 +227,14 @@ final class FormsTests: XCTestCase {
             guard let v = verb(w) else { continue }
             let cyr = w["cyr"] as! String
             let persons = v.third ? [2, 5] : Array(0..<6)
-            for r in [v.pres, v.fut] {
+            for r in [v.pres, v.fut, v.aor].compactMap({ $0 }) {
                 for (i, c) in r.enumerated() { XCTAssert(persons.contains(i) ? c.allSatisfy { !$0.isEmpty } : c.isEmpty, "\(cyr) \(i)") }
                 XCTAssert(!r[2].isEmpty, cyr)
             }
             XCTAssert(v.lp.allSatisfy { !$0.isEmpty && $0.allSatisfy { !$0.isEmpty } }, cyr)
+            if let imp = v.imp { XCTAssert(imp.allSatisfy { !$0.isEmpty && $0.allSatisfy { !$0.isEmpty } }, cyr) }
+            XCTAssertEqual(v.aor != nil, v.aspect != "impf", cyr)
+            XCTAssert(v.adv == nil || v.aspect != "pf", cyr)
             for kind in ["perfect", "conditional"] {
                 for (i, c) in Forms.compound(v, kind: kind, data: Self.verbData).enumerated() {
                     XCTAssert(persons.contains(i) && !v.pres[i].isEmpty ? !c.isEmpty : c.isEmpty, "\(cyr) \(kind) \(i)")

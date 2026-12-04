@@ -195,11 +195,14 @@ test("every verb of the decks gets a form in each cell it has, or no table", () 
         const v = verbForms(w, verbData);
         if (!v) continue;
         const persons = v.third ? [2, 5] : [0, 1, 2, 3, 4, 5];
-        for (const r of [v.pres, v.fut]) {
+        for (const r of [v.pres, v.fut, v.aor].filter(Boolean)) {
             r.forEach((c, i) => assert.ok(persons.includes(i) ? c.every(f => f) : !c.length, `${w.cyr} ${i}`));
             assert.ok(r[2].length, w.cyr);
         }
         assert.ok(v.lp.every(c => c.length && c.every(f => f)), w.cyr);
+        if (v.imp) assert.ok(v.imp.every(c => c.length && c.every(f => f)), w.cyr);
+        assert.equal(!!v.aor, v.aspect !== "impf", w.cyr);
+        assert.ok(!v.adv || v.aspect !== "pf", w.cyr);
         for (const kind of ["perfect", "conditional"]) {
             verbCompound(v, kind, verbData).forEach((c, i) => assert.ok(persons.includes(i) && v.pres[i].length ? c.length : !c.length, `${w.cyr} ${kind} ${i}`));
         }

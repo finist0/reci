@@ -500,9 +500,11 @@ export function verbHints(forms) {
 
 const PERSONS = 6;
 const SPLIT = s => s.split(",").map(c => (c.trim() === "-" ? [] : c.trim().split("/")));
+const PALATAL_AOR = { к: "ч", г: "ж", х: "ш" };
+const SIBILANT_IMP = { к: "ц", г: "з", х: "с" };
 
-// The stem of the past of a verb in -сти or -ћи: the 3rd pl. without -у, and
-// without the н of -нем (падну -> пад, стигну -> стиг; Klajn 9.8.1).
+// The stem of the past and the aorist of a verb in -сти or -ћи: the 3rd pl. without -у, and
+// without the н of -нем (падну -> пад, стигну -> стиг; Klajn 9.6.2.1, 9.8.1).
 function consonantStem(pl3, sg1) {
     let b = pl3.slice(0, -1);
     if (b.endsWith("н") && sg1?.endsWith("нем")) b = b.slice(0, -1);
@@ -534,6 +536,36 @@ function lpStems(inf, sg1, pl3, data) {
     return [[s, s]];
 }
 
+// The aorist (Klajn 9.6.2): a stem on a vowel takes -х, -, -, -смо, -сте, -ше (урадих, уради);
+// one on a consonant, of a verb in -сти or -ћи, -ох, -е, -е, -осмо, -осте, -оше with к, г, х
+// turned to ч, ж, ш before -е (рекох, рече; стигох, стиже).
+function aorist(stem) {
+    if (isVowel(last(stem))) return ["х", "", "", "смо", "сте", "ше"].map(e => stem + e);
+    const pal = stem.slice(0, -1) + (PALATAL_AOR[last(stem)] ?? last(stem)) + "е";
+    return [stem + "ох", pal, pal, stem + "осмо", stem + "осте", stem + "оше"];
+}
+
+function aoristStems(inf, sg1, pl3, data) {
+    const listed = data.aor[inf]?.[0];
+    if (listed) return listed.split("/");
+    if (/[аеиоу]ти$/.test(inf)) return [inf.slice(0, -2)];
+    if (/(сти|ћи)$/.test(inf) && pl3) return [consonantStem(pl3, sg1)];
+    return null;
+}
+
+// The imperative from the 3rd pl. (Klajn 9.5.1): -ју or -је (always after a vowel) give -ј
+// (чекају -> чекај, броје -> број), all others the stem with -и (пишу -> пиши, мисле -> мисли), and
+// a 3rd pl. in -у turns к, г, х to ц, з, с (пеку -> пеци; Klajn 9.5.1.1), but пишке -> пишки. The
+// list gives the ones the length of a vowel decides (гаје -> гаји) and the double ones (седи,
+// седни).
+function imperative(inf, pl3, data) {
+    const listed = data.imperative[inf]?.[0];
+    const two = listed ? listed.split("/")
+        : /ј[уе]$/.test(pl3) ? [pl3.slice(0, -1)]
+        : [pl3.slice(0, -2) + (pl3.endsWith("у") ? SIBILANT_IMP[pl3.at(-2)] ?? pl3.at(-2) : pl3.at(-2)) + "и"];
+    return [two, two.map(f => f + "мо"), two.map(f => f + "те")];
+}
+
 function aspectOf(gram) {
     const g = (gram ?? "").replace(/\s/g, "");
     if (/^(двувид\.|impf\.\/pf\.)$/.test(g)) return "both";
@@ -549,9 +581,11 @@ function readyTable(inf, data) {
     const t = base && data.irregular[base];
     if (!t) return null;
     const pre = inf.slice(0, inf.length - base.length);
-    const rows = k => (t[k] ? SPLIT(t[k]).map(c => c.map(f => pre + f)) : null);
+    // A row of dashes is none: no imperative of моћи.
+    const rows = k => (t[k] && /[^-,\s]/.test(t[k]) ? SPLIT(t[k]).map(c => c.map(f => pre + f)) : null);
     return {
-        mark: t.mark !== false, pres: rows("pres"), presPf: rows("presPf"), lp: rows("lp"), fut: rows("fut"),
+        mark: t.mark !== false, pres: rows("pres"), presPf: rows("presPf"), lp: rows("lp"), fut: rows("fut"), imp: rows("imp"),
+        adv: rows("adv")?.[0] ?? null, aor: rows("aor"),
     };
 }
 
@@ -563,8 +597,11 @@ const only3 = cells => cells.map((c, i) => (i === 2 || i === 5 ? c : []));
 // forms come without се (reflexive says where it goes).
 // pres: the present from the stems of the card; lp: the l-participle m. f. n. sg., m. f. n. pl.;
 // fut: the future, fused (радићу, пашћу with с -> ш, Klajn 9.6.6.1) or of two words after -ћи
-// (доћи ћу); the imperative (imp, impNeg), the adverb and the aorist are not made yet. A verb only
-// of the 3rd person has those persons; its 3rd pl. only where the card gives it.
+// (доћи ћу); imp: 2sg 1pl 2pl, none in noImperative nor of -авати, -ајем (Klajn 9.11.1.6, n. 46);
+// impNeg: "не ради, немој радити" for an imperfective, "немој урадити" for a perfective
+// (Klajn 9.5.1.3); adv: the present adverb, of an imperfective only (Klajn 9.8.3); aor: the
+// aorist, of a perfective only (Klajn 9.6.2). A verb only of the 3rd person has those persons and
+// no imperative nor adverb; its 3rd pl. only where the card gives it.
 export function verbForms(w, data) {
     if (w.pos !== "verb") return null;
     const cyr = strip(w.cyr);
@@ -578,11 +615,11 @@ export function verbForms(w, data) {
     const third = !ready && !h.sg1;
     const sg1 = ready ? null : h.sg1 ?? h.sg3 + "м";
     // A verb only of the 3rd person in -ем without its 3rd pl. on the card has it from the 3rd sg.
-    // (преде -> преду, Klajn 9.6.1); the stem of its past may need it.
+    // (преде -> преду, Klajn 9.6.1); a stem of the past or the aorist may need it.
     const pl3 = ready ? null : h.pl3 ?? (sg1.endsWith("ем") ? sg1.slice(0, -2) + "у" : null);
-    let pres, lp, fut;
+    let pres, lp, fut, imp, aor, adv;
     if (ready) {
-        ({ pres, lp, fut } = ready);
+        ({ pres, lp, fut, imp, aor, adv } = ready);
     } else {
         const st = sg1.slice(0, -1);
         pres = [[sg1], [st + "ш"], [st], [st + "мо"], [st + "те"], pl3 ? [pl3] : []];
@@ -591,14 +628,28 @@ export function verbForms(w, data) {
         lp = Array.from({ length: PERSONS }, (_, i) => stems.map(([m, rest]) => participle(i === 0 ? m : rest)[i]));
         const fb = inf.endsWith("ћи") ? null : inf.slice(0, -2).replace(/с$/, "ш");
         fut = data.aux.future.split(", ").map(a => [fb ? fb + a : inf + " " + a]);
+        const noImp = third || data.noImperative.includes(inf) || (/авати$/.test(inf) && /ајем$/.test(sg1));
+        imp = noImp ? null : imperative(inf, pl3, data);
+        adv = pl3 && [pl3 + "ћи"];
+        const as = aoristStems(inf, sg1, pl3, data);
+        aor = as && Array.from({ length: PERSONS }, (_, i) => as.map(s => aorist(s)[i]));
         if (third) {
             [pres, fut] = [only3(pres), only3(fut)];
-            if (!h.pl3) for (const t of [pres, fut]) t[5] = [];
+            if (aor) aor = only3(aor);
+            if (!h.pl3) for (const t of [pres, fut, aor]) if (t) t[5] = [];
         }
     }
+    if (aspect === "pf" || third) adv = null;
+    if (aspect === "impf") aor = null;
+    const se = reflexive ? " се" : "";
+    // немати, the negation of имати itself (its present heads the neg row of имати), is not negated.
+    const negative = !ready && Object.values(data.neg).some(n => n.split(",")[0] === h.sg1);
+    // имати is negated by немати: немај, not не имај, made from the 3rd pl. of its negated present.
+    const not = !ready && data.neg[inf] ? imperative(inf, SPLIT(data.neg[inf])[5][0], data)[0][0] : `не ${imp?.[0][0]}`;
+    const impNeg = imp && !negative ? (aspect === "pf" ? [`немој${se} ${inf}`] : [`${not}${se}`, `немој${se} ${inf}`]) : null;
     return {
         aspect, reflexive, third, irregular: !!ready?.mark,
-        pres, lp, fut, imp: null, impNeg: null, adv: null, aor: null,
+        pres, lp, fut, imp, impNeg, adv, aor,
         presPf: ready?.presPf ?? null, neg: data.neg[inf] ? SPLIT(data.neg[inf]) : null,
     };
 }

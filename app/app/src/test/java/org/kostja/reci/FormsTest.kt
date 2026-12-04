@@ -223,11 +223,14 @@ class FormsTest {
             val v = verb(w) ?: continue
             val cyr = w.getString("cyr")
             val persons = if (v.third) listOf(2, 5) else (0..5).toList()
-            for (r in listOf(v.pres, v.fut)) {
+            for (r in listOfNotNull(v.pres, v.fut, v.aor)) {
                 r.forEachIndexed { i, c -> assertTrue("$cyr $i", if (i in persons) c.all { it.isNotEmpty() } else c.isEmpty()) }
                 assertTrue(cyr, r[2].isNotEmpty())
             }
             assertTrue(cyr, v.lp.all { c -> c.isNotEmpty() && c.all { it.isNotEmpty() } })
+            v.imp?.let { imp -> assertTrue(cyr, imp.all { c -> c.isNotEmpty() && c.all { it.isNotEmpty() } }) }
+            assertEquals(cyr, v.aspect != "impf", v.aor != null)
+            assertTrue(cyr, v.adv == null || v.aspect != "pf")
             for (kind in listOf("perfect", "conditional")) {
                 Forms.compound(v, kind, verbData).forEachIndexed { i, c ->
                     assertTrue("$cyr $kind $i", if (i in persons && v.pres[i].isNotEmpty()) c.isNotEmpty() else c.isEmpty())

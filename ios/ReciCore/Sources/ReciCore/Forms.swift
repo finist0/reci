@@ -740,7 +740,9 @@ extension Forms {
     private static let pastRe = try! Regex("^(?:прош\\.|past)\\s+(\\p{L}+)(?:\\s+се)?$")
     private static let vowelTiRe = try! Regex("[аеиоу]ти$")
     private static let consonantTiRe = try! Regex("(сти|ћи)$")
+    private static let jAfterVowelRe = try! Regex("ј[уе]$")
     private static let syllabicRRe = try! Regex("[^аеиоу]р$")
+    private static let palatalAor: [Character: Character] = ["к": "ч", "г": "ж", "х": "ш"]
 
     private static func trimmed(_ s: some StringProtocol) -> String { s.trimmingCharacters(in: .whitespaces) }
 
@@ -765,8 +767,8 @@ extension Forms {
         s.components(separatedBy: ",").map { c in trimmed(c) == "-" ? [] : trimmed(c).components(separatedBy: "/") }
     }
 
-    // The stem of the past of a verb in -сти or -ћи: the 3rd pl. without -у, and
-    // without the н of -нем (падну -> пад, стигну -> стиг; Klajn 9.8.1).
+    // The stem of the past and the aorist of a verb in -сти or -ћи: the 3rd pl. without -у, and
+    // without the н of -нем (падну -> пад, стигну -> стиг; Klajn 9.6.2.1, 9.8.1).
     private static func consonantStem(_ pl3: String, _ sg1: String) -> String {
         let b = drop(pl3, 1)
         return b.hasSuffix("н") && sg1.hasSuffix("нем") ? drop(b, 1) : b
@@ -798,6 +800,33 @@ extension Forms {
         return [(s, s)]
     }
 
+    // The aorist (Klajn 9.6.2): a stem on a vowel takes -х, -, -, -смо, -сте, -ше (урадих, уради);
+    // one on a consonant, of a verb in -сти or -ћи, -ох, -е, -е, -осмо, -осте, -оше with к, г, х
+    // turned to ч, ж, ш before -е (рекох, рече; стигох, стиже).
+    private static func aorist(_ stem: String) -> [String] {
+        if isVowel(stem.last) { return ["х", "", "", "смо", "сте", "ше"].map { stem + $0 } }
+        let pal = drop(stem, 1) + String(palatalAor[stem.last!] ?? stem.last!) + "е"
+        return [stem + "ох", pal, pal, stem + "осмо", stem + "осте", stem + "оше"]
+    }
+
+    private static func aoristStems(_ inf: String, _ sg1: String, _ pl3: String?, _ data: VerbData) -> [String]? {
+        if let l = data.aor[inf] { return l }
+        if has(inf, vowelTiRe) { return [drop(inf, 2)] }
+        if has(inf, consonantTiRe), let pl3 { return [consonantStem(pl3, sg1)] }
+        return nil
+    }
+
+    // The imperative from the 3rd pl. (Klajn 9.5.1): -ју or -је (always after a vowel) give -ј (чекају ->
+    // чекај, броје -> број), all others the stem with -и (пишу -> пиши, мисле -> мисли), and a 3rd pl.
+    // in -у turns к, г, х to ц, з, с (пеку -> пеци; Klajn 9.5.1.1), but пишке -> пишки. The list gives the ones the length of a vowel decides (гаје -> гаји) and the
+    // double ones (седи, седни).
+    private static func imperative(_ inf: String, _ pl3: String, _ data: VerbData) -> [[String]] {
+        let before = Array(pl3)[pl3.count - 2]
+        let two = data.imperative[inf]
+            ?? (has(pl3, jAfterVowelRe) ? [drop(pl3, 1)] : [drop(pl3, 2) + String(pl3.hasSuffix("у") ? velar[before] ?? before : before) + "и"])
+        return [two, two.map { $0 + "мо" }, two.map { $0 + "те" }]
+    }
+
     private static func aspectOf(_ gram: String) -> String? {
         switch gram.filter({ !$0.isWhitespace }) {
         case "двувид.", "impf./pf.": return "both"
@@ -809,7 +838,7 @@ extension Forms {
 
     private struct ReadyVerb {
         let mark: Bool
-        let pres: [[String]]?, presPf: [[String]]?, lp: [[String]]?, fut: [[String]]?
+        let pres: [[String]]?, presPf: [[String]]?, lp: [[String]]?, fut: [[String]]?, imp: [[String]]?, adv: [String]?, aor: [[String]]?
     }
 
     // The ready table of an irregular verb, or of one made from it with a prefix (продати from дати,
@@ -817,8 +846,13 @@ extension Forms {
     private static func readyTable(_ inf: String, _ data: VerbData) -> ReadyVerb? {
         guard let base = data.irregular[inf] != nil ? inf : data.prefixed[inf], let t = data.irregular[base] else { return nil }
         let pre = String(inf.dropLast(base.count))
-        let rows = { (k: String) -> [[String]]? in (t[k] as? String).map { cells($0).map { $0.map { pre + $0 } } } }
-        return ReadyVerb(mark: (t["mark"] as? Bool) != false, pres: rows("pres"), presPf: rows("presPf"), lp: rows("lp"), fut: rows("fut"))
+        // A row of dashes is none: no imperative of моћи.
+        let rows = { (k: String) -> [[String]]? in
+            guard let s = t[k] as? String, s.contains(where: { $0 != "-" && $0 != "," && !$0.isWhitespace }) else { return nil }
+            return cells(s).map { $0.map { pre + $0 } }
+        }
+        return ReadyVerb(mark: (t["mark"] as? Bool) != false, pres: rows("pres"), presPf: rows("presPf"), lp: rows("lp"), fut: rows("fut"),
+                         imp: rows("imp"), adv: rows("adv")?[0], aor: rows("aor"))
     }
 
     private static func only3(_ cells: [[String]]) -> [[String]] { cells.enumerated().map { $0 == 2 || $0 == 5 ? $1 : [] } }
@@ -827,9 +861,11 @@ extension Forms {
     // The forms of a verb card, or nil where the rules cannot be trusted: no present on the card
     // (могу needs a table), a verb said with a dative pronoun (свиђа ми се), a word of two. A reflexive verb's forms come without се (reflexive says where it goes). pres: the
     // present from the stems of the card; fut: the future, fused (радићу, пашћу with с -> ш, Klajn
-    // 9.6.6.1) or of two words after -ћи (доћи ћу); the imperative (imp, impNeg), the adverb and the
-    // aorist are not made yet. A verb only of the 3rd person has those persons; its 3rd pl. only
-    // where the card gives it.
+    // 9.6.6.1) or of two words after -ћи (доћи ћу); imp: none in noImperative nor of -авати, -ајем
+    // (Klajn 9.11.1.6, n. 46); impNeg: "не ради, немој радити" for an imperfective, "немој урадити"
+    // for a perfective (Klajn 9.5.1.3); adv: the present adverb, of an imperfective only (Klajn
+    // 9.8.3); aor: the aorist, of a perfective only (Klajn 9.6.2). A verb only of the 3rd person
+    // has those persons and no imperative nor adverb; its 3rd pl. only where the card gives it.
     public static func verb(pos: String, cyr: String, gram: String, forms: String, data: VerbData) -> Verb? {
         if pos != "verb" { return nil }
         let word = Translit.strip(cyr)
@@ -837,16 +873,18 @@ extension Forms {
         let inf = reflexive ? drop(word, 3) : word
         guard inf.wholeMatch(of: wordRe) != nil, let aspect = aspectOf(gram) else { return nil }
         let ready = readyTable(inf, data)
-        var pres: [[String]], lp: [[String]], fut: [[String]]
+        var pres: [[String]], lp: [[String]], fut: [[String]], imp: [[String]]?, aor: [[String]]?, adv: [String]?
         var third = false
+        var sg1: String? = nil
         if let ready {
-            pres = ready.pres!; lp = ready.lp!; fut = ready.fut!
+            pres = ready.pres!; lp = ready.lp!; fut = ready.fut!; imp = ready.imp; aor = ready.aor; adv = ready.adv
         } else {
             guard let h = verbHints(forms) else { return nil }
             third = h.sg1 == nil
             let s1 = h.sg1 ?? (h.sg3! + "м")
+            sg1 = h.sg1
             // A verb only of the 3rd person in -ем without its 3rd pl. on the card has it from the 3rd
-            // sg. (преде -> преду, Klajn 9.6.1); the stem of its past may need it.
+            // sg. (преде -> преду, Klajn 9.6.1); a stem of the past or the aorist may need it.
             let pl3 = h.pl3 ?? (s1.hasSuffix("ем") ? drop(s1, 2) + "у" : nil)
             let st = drop(s1, 1)
             pres = [[s1], [st + "ш"], [st], [st + "мо"], [st + "те"], pl3.map { [$0] } ?? []]
@@ -854,13 +892,25 @@ extension Forms {
             lp = (0..<6).map { i in stems.map { participle(i == 0 ? $0.0 : $0.1)[i] } }
             let fb: String? = inf.hasSuffix("ћи") ? nil : { let b = drop(inf, 2); return b.hasSuffix("с") ? drop(b, 1) + "ш" : b }()
             fut = data.aux["future"]!.map { a in [fb.map { $0 + a } ?? "\(inf) \(a)"] }
+            let noImp = third || data.noImperative.contains(inf) || (inf.hasSuffix("авати") && s1.hasSuffix("ајем"))
+            imp = noImp ? nil : pl3.map { imperative(inf, $0, data) }
+            adv = pl3.map { [$0 + "ћи"] }
+            aor = aoristStems(inf, s1, pl3, data).map { st2 in (0..<6).map { i in st2.map { aorist($0)[i] } } }
             if third {
-                pres = only3(pres); fut = only3(fut)
-                if h.pl3 == nil { pres = no3pl(pres); fut = no3pl(fut) }
+                pres = only3(pres); fut = only3(fut); aor = aor.map(only3)
+                if h.pl3 == nil { pres = no3pl(pres); fut = no3pl(fut); aor = aor.map(no3pl) }
             }
         }
+        if aspect == "pf" || third { adv = nil }
+        if aspect == "impf" { aor = nil }
+        let se = reflexive ? " се" : ""
+        // немати, the negation of имати itself (its present heads the neg row of имати), is not negated.
+        let negative = sg1 != nil && data.neg.values.contains { $0.components(separatedBy: ",")[0] == sg1 }
+        // имати is negated by немати: немај, not не имај, made from the 3rd pl. of its negated present.
+        let not = ready == nil ? data.neg[inf].map { imperative(inf, cells($0)[5][0], data)[0][0] } : nil
+        let impNeg = negative ? nil : imp.map { aspect == "pf" ? ["немој\(se) \(inf)"] : ["\(not ?? "не \($0[0][0])")\(se)", "немој\(se) \(inf)"] }
         return Verb(aspect: aspect, reflexive: reflexive, third: third, irregular: ready?.mark == true, pres: pres, lp: lp, fut: fut,
-                    imp: nil, impNeg: nil, adv: nil, aor: nil, presPf: ready?.presPf, neg: data.neg[inf].map(cells))
+                    imp: imp, impNeg: impNeg, adv: adv, aor: aor, presPf: ready?.presPf, neg: data.neg[inf].map(cells))
     }
 
     // The perfect or the conditional of a verb (kind "perfect" or "conditional" of aux in forms.json):
