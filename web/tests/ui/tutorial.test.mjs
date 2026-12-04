@@ -181,3 +181,86 @@ test("the help and its button work without a tutorial state", async t => {
     assert.equal(await state(page), "off");
     assert.deepEqual(page.errors, []);
 });
+
+// --- The hints at a first meeting ---
+
+// A newcomer's state with the hints named spent: one hint a day, and the one a test waits for
+// must be the first.
+const newcomer = (...spent) => JSON.stringify({ start: 0, exp: false, left: 0, at: 0, done: spent, shown: {}, hday: -1, hcard: -1 });
+
+const hint = (page, id) => page.eval(`!!document.querySelector('[data-hint="${id}"]')`);
+
+async function nextUntil(page, expr, n = 12) {
+    for (let i = 0; i < n && !(await page.eval(expr)); i++) await page.tap('[data-act="next"]');
+    assert.ok(await page.eval(expr), `not within ${n} cards: ${expr}`);
+}
+
+const article = "import('./js/repo.js').then(R => R.isArticle(R.current()))";
+
+test("an article brings its hint, read out; a closed hint stays away", async t => {
+    const page = await app(t, { storage: { "reci.tutorial": newcomer("links", "check") } });
+    await page.waitFor("document.querySelector('.card-wrap')");
+    await page.sleep(300);
+    await nextUntil(page, article);
+    await page.waitFor(`document.querySelector('[data-hint="article"]')`);
+    assert.match(await page.eval("document.querySelector('[data-announcer]').textContent"), /Статью читают/);
+    await page.tap('[data-act="hintoff"]');
+    assert.equal(await hint(page, "article"), false);
+    assert.ok((await state(page)).done.includes("article"));
+});
+
+test("without the answer buttons an article brings no hint and spends no day", async t => {
+    // The hint speaks of "Don't show", one of the answer buttons.
+    const page = await app(t, { storage: { "reci.tutorial": newcomer("links", "check"), "reci.prefs": JSON.stringify({ useMarks: false }) } });
+    await page.waitFor("document.querySelector('.card-wrap')");
+    await page.sleep(300);
+    await nextUntil(page, article);
+    await page.sleep(300);
+    assert.equal(await hint(page, "article"), false);
+    assert.equal((await state(page)).hday, -1);
+});
+
+test("the first card with a link brings its hint and the next one none", async t => {
+    const page = await app(t, { storage: { "reci.tutorial": newcomer("article", "check") } });
+    await page.waitFor("document.querySelector('.card-wrap')");
+    await page.sleep(300);
+    await nextUntil(page, `!!document.querySelector('[data-hint="links"]')`);
+    assert.ok(await page.eval("import('./js/repo.js').then(R => R.linksOut(R.current()))"));
+    await page.tap('[data-act="next"]');
+    assert.equal(await hint(page, "links"), false);
+});
+
+test("without a tutorial state no hint comes", async t => {
+    const page = await launch();
+    t.after(() => page.close());
+    await page.open(server.url);
+    await nextUntil(page, article);
+    await page.sleep(300);
+    assert.equal(await page.eval("!!document.querySelector('.tut-hint')"), false);
+});
+
+test("an updated user is told about the new search only", async t => {
+    // An update from a version with the news seen already: the news would hold the hints.
+    const page = await app(t, { storage: { "reci.progress": progress(25), "reci.whatsNewSeen": "999" } });
+    await settled(page);
+    await page.tap('[data-act="search"]');
+    await page.waitFor(`document.querySelector('[data-hint="search"]')`);
+    await page.tap('[data-act="hintoff"]');
+    assert.equal(await hint(page, "search"), false);
+});
+
+test("the news of an update keep the hints away at that start", async t => {
+    const news = await serve({ files: {
+        "/app/app/build.gradle.kts": 'versionName = "9.9"\n',
+        "/app/app/src/main/assets/whatsnew.json": JSON.stringify([{ version: "9.9", items: [{ text: "Новое в 9.9" }] }]),
+    } });
+    t.after(() => news.close());
+    const page = await launch({ tutorial: true, storage: { "reci.whatsNewSeen": "9.8", "reci.tutorial": newcomer("links", "check") } });
+    t.after(() => page.close());
+    await page.open(news.url);
+    await page.waitFor("document.querySelector('.news')");
+    await page.tap(".news button", "Понятно");
+    await nextUntil(page, article);
+    await page.sleep(300);
+    assert.equal(await hint(page, "article"), false);
+});
