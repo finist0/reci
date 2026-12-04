@@ -1,0 +1,219 @@
+{
+  "limits": {"hintGap": 10, "seenWords": 20, "inviteLater": 3},
+  "hints": [
+    {"id": "article", "text": "a"},
+    {"id": "check", "text": "c"},
+    {"id": "links", "text": "l"},
+    {"id": "search", "text": "s", "since": "9.1"}
+  ],
+  "scenarios": [
+    {
+      "name": "Nothing is shown without a state: a test that cleared it, a blocked storage",
+      "state": false,
+      "steps": [
+        {"invite": {"day": 5, "seen": 100}, "expect": false},
+        {"hint": "article", "day": 5, "card": 50, "expect": false}
+      ]
+    },
+    {
+      "name": "A new user is invited once twenty words have been shown",
+      "begin": {"day": 0, "seen": 0},
+      "steps": [
+        {"invite": {"day": 0, "seen": 0}, "expect": false},
+        {"invite": {"day": 0, "seen": 19}, "expect": false},
+        {"invite": {"day": 0, "seen": 20}, "expect": true}
+      ]
+    },
+    {
+      "name": "A new user is invited on the next day with fewer words",
+      "begin": {"day": 10, "seen": 0},
+      "steps": [
+        {"invite": {"day": 10, "seen": 3}, "expect": false},
+        {"invite": {"day": 11, "seen": 3}, "expect": true}
+      ]
+    },
+    {
+      "name": "Later brings the invitation back once, three days on",
+      "begin": {"day": 0, "seen": 0},
+      "steps": [
+        {"invite": {"day": 1, "seen": 0}, "expect": true},
+        {"do": "later", "day": 1},
+        {"invite": {"day": 1, "seen": 30}, "expect": false},
+        {"invite": {"day": 3, "seen": 30}, "expect": false},
+        {"invite": {"day": 4, "seen": 30}, "expect": true},
+        {"do": "later", "day": 4},
+        {"invite": {"day": 7, "seen": 30}, "expect": false},
+        {"invite": {"day": 400, "seen": 30}, "expect": false}
+      ]
+    },
+    {
+      "name": "The tour taken, from the invitation or from the help, ends the invitations",
+      "begin": {"day": 0, "seen": 0},
+      "steps": [
+        {"do": "tour"},
+        {"invite": {"day": 5, "seen": 50}, "expect": false}
+      ]
+    },
+    {
+      "name": "The invitation never comes with the news of an update or over another window",
+      "begin": {"day": 0, "seen": 0},
+      "steps": [
+        {"invite": {"day": 1, "seen": 0, "news": true}, "expect": false},
+        {"invite": {"day": 1, "seen": 0, "busy": true}, "expect": false},
+        {"invite": {"day": 1, "seen": 0}, "expect": true}
+      ]
+    },
+    {
+      "name": "An update with progress is invited once, at once, and gets only the hints of new things",
+      "begin": {"day": 0, "seen": 20},
+      "steps": [
+        {"invite": {"day": 0, "seen": 20, "news": true}, "expect": false},
+        {"invite": {"day": 0, "seen": 20}, "expect": true},
+        {"hint": "article", "day": 0, "card": 100, "expect": false},
+        {"hint": "check", "day": 1, "card": 120, "expect": false},
+        {"hint": "links", "day": 2, "card": 140, "expect": false},
+        {"hint": "search", "day": 3, "card": 160, "expect": true},
+        {"do": "later", "day": 3},
+        {"invite": {"day": 10, "seen": 50}, "expect": false}
+      ]
+    },
+    {
+      "name": "A user who knows the app is invited at once, also in a deck with no word shown yet",
+      "begin": {"day": 0, "seen": 20},
+      "steps": [
+        {"invite": {"day": 0, "seen": 0}, "expect": true}
+      ]
+    },
+    {
+      "name": "An update with little progress is new: all hints, the invitation after twenty words",
+      "begin": {"day": 0, "seen": 19},
+      "steps": [
+        {"invite": {"day": 0, "seen": 19}, "expect": false},
+        {"hint": "article", "day": 0, "card": 5, "expect": true},
+        {"invite": {"day": 0, "seen": 20}, "expect": true}
+      ]
+    },
+    {
+      "name": "Being experienced is decided once: a new user's learned words do not take the hints away",
+      "begin": {"day": 0, "seen": 0},
+      "steps": [
+        {"hint": "article", "day": 0, "card": 5, "expect": true},
+        {"do": "settle", "seen": 500},
+        {"hint": "check", "day": 9, "card": 300, "expect": true},
+        {"hint": "links", "day": 10, "card": 330, "expect": true}
+      ]
+    },
+    {
+      "name": "A new phone that loads a file with progress is treated as an update",
+      "begin": {"day": 0, "seen": 0},
+      "steps": [
+        {"do": "import", "seen": 500},
+        {"hint": "article", "day": 0, "card": 5, "expect": false},
+        {"hint": "search", "day": 0, "card": 5, "expect": true},
+        {"invite": {"day": 0, "seen": 500}, "expect": true},
+        {"do": "later", "day": 0},
+        {"invite": {"day": 30, "seen": 500}, "expect": false}
+      ]
+    },
+    {
+      "name": "A file with little progress changes nothing",
+      "begin": {"day": 0, "seen": 0},
+      "steps": [
+        {"do": "import", "seen": 3},
+        {"hint": "article", "day": 0, "card": 5, "expect": true},
+        {"invite": {"day": 0, "seen": 3}, "expect": false}
+      ]
+    },
+    {
+      "name": "At most one hint a day",
+      "begin": {"day": 0, "seen": 0},
+      "steps": [
+        {"hint": "article", "day": 0, "card": 5, "expect": true},
+        {"hint": "links", "day": 0, "card": 40, "expect": false},
+        {"hint": "links", "day": 1, "card": 41, "expect": true}
+      ]
+    },
+    {
+      "name": "Ten cards at least between two hints, also across days",
+      "begin": {"day": 0, "seen": 0},
+      "steps": [
+        {"hint": "article", "day": 0, "card": 5, "expect": true},
+        {"hint": "links", "day": 1, "card": 14, "expect": false},
+        {"hint": "links", "day": 1, "card": 15, "expect": true}
+      ]
+    },
+    {
+      "name": "A card count of another language, lower than the last hint's, is no gap",
+      "begin": {"day": 0, "seen": 0},
+      "steps": [
+        {"hint": "article", "day": 0, "card": 500, "expect": true},
+        {"hint": "links", "day": 1, "card": 3, "expect": true}
+      ]
+    },
+    {
+      "name": "A hint waits for the news, a crash report and any other window or hint",
+      "begin": {"day": 0, "seen": 0},
+      "steps": [
+        {"hint": "article", "day": 0, "card": 5, "news": true, "expect": false},
+        {"hint": "article", "day": 0, "card": 6, "busy": true, "expect": false},
+        {"hint": "article", "day": 0, "card": 7, "expect": true}
+      ]
+    },
+    {
+      "name": "A closed hint never comes back; one shown twice neither",
+      "begin": {"day": 0, "seen": 0},
+      "steps": [
+        {"hint": "article", "day": 0, "card": 5, "expect": true},
+        {"do": "close", "id": "article"},
+        {"hint": "article", "day": 1, "card": 50, "expect": false},
+        {"hint": "links", "day": 2, "card": 60, "expect": true},
+        {"hint": "links", "day": 3, "card": 70, "expect": true},
+        {"hint": "links", "day": 4, "card": 80, "expect": false}
+      ]
+    },
+    {
+      "name": "Show the hints again brings every hint back and lifts the day's limit",
+      "begin": {"day": 0, "seen": 20},
+      "steps": [
+        {"hint": "search", "day": 0, "card": 5, "expect": true},
+        {"do": "close", "id": "search"},
+        {"do": "reset"},
+        {"hint": "article", "day": 0, "card": 6, "expect": true},
+        {"hint": "search", "day": 1, "card": 20, "expect": true}
+      ]
+    },
+    {
+      "name": "Taking the tour again resets nothing",
+      "begin": {"day": 0, "seen": 0},
+      "steps": [
+        {"hint": "article", "day": 0, "card": 5, "expect": true},
+        {"do": "close", "id": "article"},
+        {"do": "tour"},
+        {"hint": "article", "day": 1, "card": 50, "expect": false},
+        {"hint": "links", "day": 0, "card": 50, "expect": false}
+      ]
+    },
+    {
+      "name": "Show the hints again keeps the invitation as it was",
+      "begin": {"day": 0, "seen": 0},
+      "steps": [
+        {"do": "tour"},
+        {"do": "reset"},
+        {"invite": {"day": 5, "seen": 50}, "expect": false}
+      ]
+    }
+  ],
+  "filters": [
+    {"name": "A plain line is for everyone", "item": {"text": "x"}, "ctx": {"platform": "android", "target": "sr"}, "expect": "x"},
+    {"name": "Only another platform", "item": {"text": "x", "only": ["web"]}, "ctx": {"platform": "ios", "target": "sr"}, "expect": null},
+    {"name": "Only this platform", "item": {"text": "x", "only": ["ios", "web"]}, "ctx": {"platform": "web", "target": "ru"}, "expect": "x"},
+    {"name": "Another language learned", "item": {"text": "x", "target": "sr"}, "ctx": {"platform": "android", "target": "ru"}, "expect": null},
+    {"name": "The language learned", "item": {"text": "x", "target": "sr"}, "ctx": {"platform": "android", "target": "sr"}, "expect": "x"},
+    {"name": "A need the deck lacks", "item": {"text": "x", "needs": "reference"}, "ctx": {"platform": "web", "target": "ru"}, "expect": null},
+    {"name": "A need met", "item": {"text": "x", "needs": "reference"}, "ctx": {"platform": "web", "target": "sr", "has": ["reference", "forms"]}, "expect": "x"},
+    {"name": "Every need must be met", "item": {"text": "x", "needs": ["reference", "lock"]}, "ctx": {"platform": "web", "target": "sr", "has": ["reference"]}, "expect": null},
+    {"name": "A screen reader gets the line that names the action", "item": {"text": "hold", "reader": "action"}, "ctx": {"platform": "android", "target": "sr", "reader": true}, "expect": "action"},
+    {"name": "Without a screen reader the gesture", "item": {"text": "hold", "reader": "action"}, "ctx": {"platform": "ios", "target": "sr"}, "expect": "hold"},
+    {"name": "A line with no other wording reads the same to a screen reader", "item": {"text": "x"}, "ctx": {"platform": "ios", "target": "sr", "reader": true}, "expect": "x"}
+  ]
+}
