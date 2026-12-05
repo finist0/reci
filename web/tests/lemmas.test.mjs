@@ -107,7 +107,7 @@ for (const id of ["sr-ru", "ru-sr"]) {
             const found = L.resolve(lem, ws, w.key);
             for (const s of ws) {
                 const k = L.lookupKey(s, d.target);
-                const keys = full.exact.get(k) ?? full.derived.get(k) ?? new Set();
+                const keys = new Set([...(full.exact.get(k) ?? []), ...(full.derived.get(k) ?? [])]);
                 const want = keys.has(w.key) ? [] : [...keys].sort((a, b) => rank.get(a).rank - rank.get(b).rank || (a < b ? -1 : 1));
                 assert.deepEqual(found.get(k) ?? [], want, `${w.key}: ${s}`);
             }

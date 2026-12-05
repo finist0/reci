@@ -1,5 +1,5 @@
 {
- "comment": "A tap on a word of the language learned opens the card of its base form (web/js/lemmas.js, data/Lemmas.kt). listed: a card's forms field and part of speech, and the forms of the word itself it lists. pieces: a text of a card in a deck, in the language learned (own, an example) or in the user's (a note), and its words: learned, the words of the language learned in order; head, the words in [ ]. lookup: words looked up on a card (self, empty for none) of a real deck the app carries, and the cards each opens: one opens at once, several are offered to choose from, none is a word that opens nothing. A headword wins over a form of another card; the card's own word opens nothing.",
+ "comment": "A tap on a word of the language learned opens the card of its base form (web/js/lemmas.js, data/Lemmas.kt). listed: a card's forms field and part of speech, and the forms of the word itself it lists. pieces: a text of a card in a deck, in the language learned (own, an example) or in the user's (a note), and its words: learned, the words of the language learned in order; head, the words in [ ]. lookup: words looked up on a card (self, empty for none) of a real deck the app carries, and the cards each opens: one opens at once, several are offered to choose from, none is a word that opens nothing. A word that is a headword and a form of another card offers both; the card's own word, as a headword or a form, opens nothing.",
  "listed": [
   ["сам, си, је, смо, сте, су; нисам; {буд}. бићу", "verb", ["сам", "си", "је", "смо", "сте", "су", "нисам", "бићу"]],
   ["хоћу, хоћеш; кратко ћу, ћеш; нећу", "verb", ["хоћу", "хоћеш", "ћу", "ћеш", "нећу"]],
@@ -53,15 +53,16 @@
   {"name": "the form of a headword in its own examples", "deck": "sr-ru", "self": "", "words": {"вѐлику": ["велики"], "велику": ["велики"], "идемо": ["ићи"]}},
   {"name": "the words in [ ] of a phrase are its parts, not its forms", "deck": "sr-ru", "self": "", "words": {"Видимо": ["видети"], "идем": ["ићи"]}},
   {"name": "a verb with се by the verb alone", "deck": "sr-ru", "self": "", "words": {"бојати": ["бојати се"]}},
-  {"name": "a headword wins over a form of another card", "deck": "sr-ru", "self": "", "words": {"људи": ["људи"], "сам": ["сам"]}},
+  {"name": "a headword and a form of another card offer both", "deck": "sr-ru", "self": "", "words": {"људи": ["човек", "људи"], "сам": ["бити", "сам"], "имам": ["имати", "имам"], "кафе": ["кафа", "кафе"]}},
   {"name": "several cards: homonyms and shared forms, by frequency", "deck": "sr-ru", "self": "", "words": {"око": ["око", "око#2"], "деце": ["дете", "деца"], "људима": ["човек", "људи"], "говори": ["говорити", "говор"], "Немам": ["имати", "немати"], "биће": ["биће", "phr:биће"]}},
   {"name": "a verb form neither the forms field nor an example gives opens nothing", "deck": "sr-ru", "self": "", "words": {"мислили": [], "радимо": []}},
   {"name": "a word without a card opens nothing", "deck": "sr-ru", "self": "", "words": {"пет": [], "Марко": []}},
   {"name": "the card's own word, as a headword or a form, opens nothing", "deck": "sr-ru", "self": "кућа", "words": {"кућа": [], "кући": [], "град": ["град"]}},
   {"name": "on a homonym its headword opens nothing, not the other card", "deck": "sr-ru", "self": "око", "words": {"око": [], "очи": []}},
+  {"name": "a form of the card itself opens nothing, also where another card has it as its headword", "deck": "sr-ru", "self": "бити", "words": {"сам": [], "смо": []}},
   {"name": "an article opens the words it compares", "deck": "sr-ru", "self": "cmp:договор-уговор", "words": {"у̏гово̄р": ["уговор"], "договор": ["договор"]}},
   {"name": "the English deck of Serbian", "deck": "sr-en", "self": "", "words": {"kućama": ["кућа"], "пса": ["пас"], "мене": ["ја"]}},
-  {"name": "Russian: headwords, forms from the forms field and from examples, ё as е", "deck": "ru-sr", "self": "", "words": {"представля́ешь": ["представлять"], "представляешь": ["представлять"], "могу": ["мочь"], "всё": ["всё"], "все": ["всё"], "дома": ["дом"]}},
-  {"name": "Russian with English translations", "deck": "ru-en", "self": "", "words": {"дома": ["дом"], "всё": ["всё"]}}
+  {"name": "Russian: headwords, forms from the forms field and from examples, ё as е", "deck": "ru-sr", "self": "", "words": {"представля́ешь": ["представлять"], "представляешь": ["представлять"], "могу": ["мочь"], "всё": ["всё", "весь"], "все": ["всё", "весь"], "дома": ["дом"]}},
+  {"name": "Russian with English translations", "deck": "ru-en", "self": "", "words": {"дома": ["дом"], "всё": ["всё", "весь"]}}
  ]
 }
