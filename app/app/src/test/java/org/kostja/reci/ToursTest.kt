@@ -3,14 +3,20 @@ package org.kostja.reci
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.kostja.reci.data.DictUpdate
+import org.kostja.reci.data.Intro
 import org.kostja.reci.data.Prefs
+import org.kostja.reci.data.Telemetry
 import org.kostja.reci.data.Tours
+import org.kostja.reci.ui.MainActivity
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
@@ -250,6 +256,28 @@ class ToursTest {
         assertEquals(Tours.Run(Tours.CATEGORIES, group = 1, depth = 2, seen = listOf("cats.levelCheck")), Tours.running.value)
         Tours.next(parts = 1, steps = 3, more = false, shown = listOf("cats.levelList"))
         assertEquals(Tours.Run(Tours.CATEGORIES, step = 1, depth = 2), Tours.running.value)
+    }
+
+    // The task of the app was swept away from the recent apps in the middle of the tour of the
+    // settings, and the service of the lock card kept the process. The new activity starts on the
+    // card with a stack of its own: the tour of the old one is not left running, unseen, to hold
+    // every other tour and the lock screen offer, or to come up over the next screen opened at
+    // its depth. A turned screen keeps its tour.
+    @Test
+    fun aNewActivityDropsTheTourOfTheOldOne() {
+        Telemetry.post = { _, _ -> 204 }
+        DictUpdate.get = { null }
+        Prefs.intro = Intro.State(pairAsked = true, offerLeft = 0, offerAt = 0)
+        Intro.showing.value = Intro.Show.NONE
+        Prefs.tours = Tours.State(setOf(Tours.CARD, Tours.ARTICLE))
+        Tours.running.value = Tours.Run(Tours.SETTINGS, step = 1, depth = 2)
+        val main = Robolectric.buildActivity(MainActivity::class.java).setup()
+        assertNull("the tour of the old activity", Tours.running.value)
+        assertFalse(Tours.SETTINGS in Prefs.tours!!.done)
+        Tours.open(Tours.SEARCH, 2)
+        assertEquals(Tours.Run(Tours.SEARCH, depth = 2), Tours.running.value)
+        main.recreate()
+        assertEquals(Tours.Run(Tours.SEARCH, depth = 2), Tours.running.value)
     }
 
     // Show the tours again: every tour waits again, the screens' too.
