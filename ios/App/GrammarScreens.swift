@@ -29,6 +29,9 @@ struct GrammarScreen: View {
     @State private var chosen: Int?
     @State private var q = ""
     @FocusState private var focused: Bool
+    // The phrases have ticks: a second tap on one takes back a slip of the first only until the
+    // reference is opened again, not on the way back from a card opened from it.
+    @State private var started = false
 
     // A deck without a reference has the comparisons and the notes only; a patch may bring one.
     private var withGrammar: Bool { model.repo.hasReference }
@@ -95,6 +98,12 @@ struct GrammarScreen: View {
             }
         }
         .background(p.bg.ignoresSafeArea())
+        .onAppear {
+            if !started {
+                started = true
+                model.repo.listOpened()
+            }
+        }
     }
 
     private func tabChip(_ title: String, _ index: Int) -> some View {

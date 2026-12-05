@@ -641,9 +641,9 @@ final class AppModel: ObservableObject {
     }
 
     // The tick of a word in a list. The card on screen no longer has the answer it was given:
-    // the tick replaced it.
+    // the tick replaced it. A second tap that takes a slip back gives the answer back too.
     func setLearned(_ w: Word, _ on: Bool) {
-        if repo.setLearned(w, on) && showing?.key == w.key { showing?.answered = nil }
+        if repo.setLearned(w, on) && showing?.key == w.key { showing?.answered = repo.answerOf(w) }
         changed()
     }
 

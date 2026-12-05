@@ -513,6 +513,9 @@ struct ListScreen: View {
     // until it is opened again, whatever unstars or unticks them meanwhile, so a slip of the
     // finger is undone in place.
     @State private var opened: Set<String>?
+    // A second tap on a tick takes back a slip of the first one only until the list is opened
+    // again, not on the way back from a card opened from it.
+    @State private var started = false
 
     var body: some View {
         let p = model.palette
@@ -572,6 +575,10 @@ struct ListScreen: View {
         .background(p.bg.ignoresSafeArea())
         .onAppear {
             if marks && opened == nil { opened = Set(all.map(\.key)) }
+            if !started {
+                started = true
+                model.repo.listOpened()
+            }
         }
     }
 
