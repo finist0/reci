@@ -1,0 +1,100 @@
+{
+  "about": "When a tour starts (Tours.due) and whether the lock screen offer waits for it (Tours.holdsOffer). A scenario starts from `state` (null: no state, as in tests that clear the settings; {done: [...]}: the tours done) and runs its steps in order. A step with `scene` checks what is due on that screen: `expect` is the tour that starts, or null; `offerHeld` whether the lock screen offer waits. The scene fields that are left out take their defaults: choosing, crash, news false; onCard, ready true; article false; shown [card, article]. A step with `do` changes the state: finish (the tour done or skipped), again (Show the tours again). `off`: the test switch is on.",
+  "scenarios": [
+    {
+      "name": "A new user gets the card tour once the languages are chosen and the cards are in",
+      "state": {"done": []},
+      "steps": [
+        {"scene": {"choosing": true}, "expect": null, "offerHeld": true},
+        {"scene": {"ready": false}, "expect": null, "offerHeld": true},
+        {"scene": {}, "expect": "card", "offerHeld": true},
+        {"do": "finish", "tour": "card"},
+        {"scene": {}, "expect": null, "offerHeld": false}
+      ]
+    },
+    {
+      "name": "An update from 2.8 gets the card tour after the news are closed",
+      "state": {"done": []},
+      "steps": [
+        {"scene": {"news": true}, "expect": null, "offerHeld": true},
+        {"scene": {}, "expect": "card"},
+        {"do": "finish", "tour": "card"},
+        {"scene": {}, "expect": null}
+      ]
+    },
+    {
+      "name": "A crash report comes first, the tour after it",
+      "state": {"done": []},
+      "steps": [
+        {"scene": {"crash": true}, "expect": null},
+        {"scene": {"crash": true, "news": true}, "expect": null},
+        {"scene": {}, "expect": "card"}
+      ]
+    },
+    {
+      "name": "The tour waits for the card screen in front",
+      "state": {"done": []},
+      "steps": [
+        {"scene": {"onCard": false}, "expect": null, "offerHeld": true},
+        {"scene": {"onCard": true}, "expect": "card"}
+      ]
+    },
+    {
+      "name": "A skipped tour counts as done",
+      "state": {"done": []},
+      "steps": [
+        {"scene": {}, "expect": "card"},
+        {"do": "finish", "tour": "card"},
+        {"scene": {}, "expect": null},
+        {"scene": {"article": true}, "expect": "article"}
+      ]
+    },
+    {
+      "name": "The article tour comes after the card tour, on an article, once",
+      "state": {"done": []},
+      "steps": [
+        {"scene": {"article": true}, "expect": "card"},
+        {"do": "finish", "tour": "card"},
+        {"scene": {}, "expect": null},
+        {"scene": {"article": true}, "expect": "article"},
+        {"scene": {"article": true, "news": true}, "expect": null},
+        {"do": "finish", "tour": "article"},
+        {"scene": {"article": true}, "expect": null}
+      ]
+    },
+    {
+      "name": "An article tour with no steps here, without the answer buttons, waits and is not done",
+      "state": {"done": ["card"]},
+      "steps": [
+        {"scene": {"article": true, "shown": ["card"]}, "expect": null},
+        {"scene": {"article": true}, "expect": "article"}
+      ]
+    },
+    {
+      "name": "Show the tours again brings the card tour back at once",
+      "state": {"done": ["card", "article"]},
+      "steps": [
+        {"scene": {}, "expect": null, "offerHeld": false},
+        {"do": "again"},
+        {"scene": {}, "expect": "card", "offerHeld": true}
+      ]
+    },
+    {
+      "name": "Without a state no tour comes and nothing waits for one",
+      "state": null,
+      "steps": [
+        {"scene": {}, "expect": null, "offerHeld": false},
+        {"scene": {"article": true}, "expect": null}
+      ]
+    },
+    {
+      "name": "The test switch keeps every tour away",
+      "state": {"done": []},
+      "off": true,
+      "steps": [
+        {"scene": {}, "expect": null, "offerHeld": false},
+        {"scene": {"article": true}, "expect": null}
+      ]
+    }
+  ]
+}

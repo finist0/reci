@@ -362,6 +362,29 @@ object Prefs {
         if (!sp.contains("tutorial")) tutorial = Tutorial.begin(Tutorial.today())
     }
 
+    // The tours done (Tours), kept on this device only, as the tutorial of 2.8 was. Without the
+    // key no tour comes, so tests that clear the settings see none.
+    var tours: Tours.State?
+        get() {
+            version.intValue
+            return sp.getString("tours", null)?.let { Tours.State.fromJson(it) }
+        }
+        set(v) {
+            sp.edit { if (v == null) remove("tours") else putString("tours", v.toJson()) }
+            changed()
+        }
+
+    // Once per device, on the first start of a version with the tours: the card tour waits, as
+    // for a new user. The state of the tour, the hints and the invitation of 2.8 goes.
+    fun beginTours() {
+        if (sp.contains("tours")) return
+        sp.edit {
+            putString("tours", Tours.State(emptySet()).toJson())
+            for (k in listOf("tutorial", "hint_done", "new_known_count", "fav_hints", "fav_hint_at")) remove(k)
+        }
+        changed()
+    }
+
     // The showing counted last, "<key>#<card number>": the lock card and the app show the same
     // card, and a showing must count once.
     val lastShown: String

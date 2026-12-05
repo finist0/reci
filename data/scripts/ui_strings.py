@@ -54,6 +54,21 @@ def tutorial_texts():
             yield item["reader"]
 
 
+def tours_texts():
+    """Every Russian text of assets/tours.json: the main texts and tips of the steps, their
+    texts for a screen reader and the tip after a skip."""
+    data = json.loads((TABLE.parent / "tours.json").read_text(encoding="utf-8"))
+    yield data["skip"]
+    for tour in data.get("tours", []):
+        for step in tour.get("steps", []):
+            if step.get("main"):
+                yield step["main"]
+            for tip in step.get("tips", []):
+                yield tip["text"]
+                if "reader" in tip:
+                    yield tip["reader"]
+
+
 def keys():
     found = {}
     for base, pattern in SOURCES:
@@ -78,6 +93,9 @@ def keys():
     # The tour, the hints and the help are shown through t() as well.
     for text in tutorial_texts():
         found.setdefault(text, TABLE.parent.relative_to(ROOT) / "tutorial.json")
+    # So are the texts of the tours.
+    for text in tours_texts():
+        found.setdefault(text, TABLE.parent.relative_to(ROOT) / "tours.json")
     # Sample words with stress marks are shown as they are.
     return {k: v for k, v in found.items() if CYR.search(k) and "\u0301" not in k and k not in OWN_NAMES}
 
