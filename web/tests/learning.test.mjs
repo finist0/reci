@@ -42,6 +42,8 @@ function run(sc) {
     let clock = Date.UTC(2026, 0, 1);
     R.clock.now = () => clock;
     const vars = {};
+    // Whole records of words with the answers of their cards, kept to compare with later ones.
+    const kept = {};
     let distance = -1;
     let collected = [];
 
@@ -53,6 +55,9 @@ function run(sc) {
     const current = () => R.current() ?? assert.fail("no card on screen");
     const kind = w => (R.isArticle(w) ? "article" : w.pos === "phrase" ? "phrase" : "word");
     const word = name => R.word(vars[name]?.key) ?? assert.fail(`no word ${name}`);
+    // The schedule fields at 0 are not stored, so a record is compared with them filled in.
+    const record = w => ({ progress: { ...S.emptyProgress, ivl: 0, ease: 0, lapses: 0, ...R.progress(w) }, answer: R.answerOf(w) });
+    const answers = { know: S.KNOWN, dontknow: S.DONT_KNOW };
 
     // What the card screen does after a step: the card on screen is counted as shown.
     const move = delta => {
@@ -89,8 +94,10 @@ function run(sc) {
         restart: () => R.restart(),
         // An answer from the word screen, opened from search or a list, not from the cards.
         answerWord: st => R.answer(word(st.word), st.a === "know" ? S.KNOWN : S.DONT_KNOW),
-        // The tick of the word in a list of words.
+        // The tick of the word in a list of words, and a list of words opened anew.
         tick: st => R.setLearned(word(st.word), st.on),
+        openList: () => R.listOpened(),
+        keep: st => (kept[st.as] = record(word(st.word))),
         // The answer saved as a version before the schedule of each word saved it.
         pendingFromOldVersion: () => {
             const { ivl, ease, lapses, ...before } = S.prefs.pendingAnswer.before;
@@ -137,7 +144,7 @@ function run(sc) {
 
     const known = new Set(["word", "phase", "streak", "state", "fav", "seen", "dueInDays", "step", "ivl", "ease", "lapses",
         "current", "currentNot", "distance", "cardNumber", "activeCount", "distinctWords", "hidden", "articleSlots",
-        "articlesAlternate", "kindsAt", "keyAt", "notSeen"]);
+        "articlesAlternate", "kindsAt", "keyAt", "notSeen", "sameAs", "answered"]);
     const expect = e => {
         for (const k of Object.keys(e)) assert.ok(known.has(k), `unknown expectation ${k}`);
         if ("word" in e) {
@@ -155,6 +162,8 @@ function run(sc) {
                 if (e.dueInDays === null) assert.equal(p.due, 0, `no check for ${w.key}`);
                 else assert.equal(Math.round((p.due - clock) / DAY), e.dueInDays, `days to check of ${w.key}`);
             }
+            if ("sameAs" in e) assert.deepEqual(record(w), kept[e.sameAs] ?? assert.fail(`nothing kept as ${e.sameAs}`), `record of ${w.key}`);
+            if ("answered" in e) assert.equal(R.answerOf(w), e.answered === null ? null : answers[e.answered] ?? assert.fail(`unknown answer ${e.answered}`), `answer of ${w.key}`);
         }
         if ("current" in e) assert.equal(current().key, vars[e.current]?.key);
         if ("currentNot" in e) for (const n of e.currentNot) assert.notEqual(current().key, vars[n]?.key);

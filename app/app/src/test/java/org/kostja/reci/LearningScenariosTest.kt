@@ -10,6 +10,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.kostja.reci.data.Order
 import org.kostja.reci.data.Prefs
+import org.kostja.reci.data.Progress
 import org.kostja.reci.data.Repo
 import org.kostja.reci.data.State
 import org.kostja.reci.data.Word
@@ -41,12 +42,16 @@ class LearningScenariosTest(private val name: String, private val index: Int) {
         private const val DAY = 24 * 60 * 60 * 1000L
         private val phases = mapOf("new" to 0, "intro" to Repo.INTRO, "recall" to Repo.RECALL, "learned" to Repo.LEARNED)
         private val states = mapOf("new" to State.NEW, "dontknow" to State.DONT_KNOW, "known" to State.KNOWN)
+        private val answers = mapOf("know" to State.KNOWN, "dontknow" to State.DONT_KNOW)
     }
 
     private class Mark(val key: String, val n: Int)
 
     private var clock = 1_767_225_600_000L // 2026-01-01
     private val vars = HashMap<String, Mark>()
+
+    // Whole records of words with the answers of their cards, kept to compare with later ones.
+    private val kept = HashMap<String, Pair<Progress, State?>>()
     private var distance = -1
     private var collected = emptyList<Triple<Int, String, String>>()
 
@@ -105,8 +110,10 @@ class LearningScenariosTest(private val name: String, private val index: Int) {
             "restart" -> Repo.restart()
             // An answer from the word screen, opened from search or a list, not from the cards.
             "answerWord" -> Repo.answer(word(step.getString("word")), if (step.getString("a") == "know") State.KNOWN else State.DONT_KNOW)
-            // The tick of the word in a list of words.
+            // The tick of the word in a list of words, and a list of words opened anew.
             "tick" -> Repo.setLearned(word(step.getString("word")), step.getBoolean("on"))
+            "openList" -> Repo.listOpened()
+            "keep" -> word(step.getString("word")).let { kept[step.getString("as")] = Repo.progress(it) to Repo.answerOf(it) }
             // The answer saved as a version before the schedule of each word saved it.
             "pendingFromOldVersion" -> {
                 val o = JSONObject(Prefs.pendingAnswer)
@@ -159,7 +166,7 @@ class LearningScenariosTest(private val name: String, private val index: Int) {
     private val known = setOf(
         "word", "phase", "streak", "state", "fav", "seen", "dueInDays", "step", "ivl", "ease", "lapses", "current",
         "currentNot", "distance", "cardNumber", "activeCount", "distinctWords", "hidden", "articleSlots", "articlesAlternate",
-        "kindsAt", "keyAt", "notSeen",
+        "kindsAt", "keyAt", "notSeen", "sameAs", "answered",
     )
 
     private fun expect(e: JSONObject) {
@@ -179,6 +186,13 @@ class LearningScenariosTest(private val name: String, private val index: Int) {
             if (e.has("dueInDays")) {
                 if (e.isNull("dueInDays")) assertEquals("no check for ${w.key}", 0L, p.due)
                 else assertEquals("days to check of ${w.key}", e.getLong("dueInDays"), ((p.due - clock) / DAY.toDouble()).roundToLong())
+            }
+            if (e.has("sameAs")) {
+                val k = kept[e.getString("sameAs")] ?: error("nothing kept as ${e.getString("sameAs")}")
+                assertEquals("record of ${w.key}", k, p to Repo.answerOf(w))
+            }
+            if (e.has("answered")) {
+                assertEquals("answer of ${w.key}", if (e.isNull("answered")) null else answers.getValue(e.getString("answered")), Repo.answerOf(w))
             }
         }
         if (e.has("current")) assertEquals(vars[e.getString("current")]?.key, current().key)

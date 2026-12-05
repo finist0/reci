@@ -29,6 +29,8 @@ final class LearningScenariosTests: XCTestCase {
         var repo: Repo
         var clock = 1_767_225_600_000 // 2026-01-01
         var vars: [String: (key: String, n: Int)] = [:]
+        // Whole records of words with the answers of their cards, kept to compare with later ones.
+        var kept: [String: (progress: ReciCore.Progress, answer: Int?)] = [:]
         var distance = -1
         var collected: [(n: Int, key: String, kind: String)] = []
 
@@ -107,8 +109,12 @@ final class LearningScenariosTests: XCTestCase {
                 repo.now = { [unowned self] in self.clock }
             // An answer from the word screen, opened from search or a list, not from the cards.
             case "answerWord": repo.answer(try word(st["word"] as! String), st["a"] as? String == "know" ? Mark.known : Mark.dontKnow)
-            // The tick of the word in a list of words.
+            // The tick of the word in a list of words, and a list of words opened anew.
             case "tick": repo.setLearned(try word(st["word"] as! String), st["on"] as? Bool ?? false)
+            case "openList": repo.listOpened()
+            case "keep":
+                let w = try word(st["word"] as! String)
+                kept[st["as"] as! String] = (repo.progress(w), repo.answerOf(w))
             // The answer saved as a version before the schedule of each word saved it (0 is not written).
             case "pendingFromOldVersion":
                 var p = repo.prefs
@@ -155,7 +161,7 @@ final class LearningScenariosTests: XCTestCase {
         static let known: Set<String> = [
             "word", "phase", "streak", "state", "fav", "seen", "dueInDays", "step", "ivl", "ease", "lapses", "current",
             "currentNot", "distance", "cardNumber", "activeCount", "distinctWords", "hidden", "articleSlots", "articlesAlternate",
-            "kindsAt", "keyAt", "notSeen",
+            "kindsAt", "keyAt", "notSeen", "sameAs", "answered",
         ]
 
         func expect(_ e: [String: Any]) throws {
@@ -181,6 +187,18 @@ final class LearningScenariosTests: XCTestCase {
                     } else {
                         try check(p.due == 0, "no check for \(w.key): \(p.due)")
                     }
+                }
+                if let v = e["sameAs"] as? String {
+                    guard let k = kept[v] else { throw Failure(description: "nothing kept as \(v)") }
+                    try check(p == k.progress, "record of \(w.key): \(p), kept \(k.progress)")
+                    try check(repo.answerOf(w) == k.answer, "answer of \(w.key): \(String(describing: repo.answerOf(w)))")
+                }
+                if e.keys.contains("answered") {
+                    let answers = ["know": Mark.known, "dontknow": Mark.dontKnow]
+                    let want = e["answered"] as? String
+                    if let want { try check(answers[want] != nil, "unknown answer \(want)") }
+                    let got = repo.answerOf(w)
+                    try check(got == want.flatMap { answers[$0] }, "answer of \(w.key): \(String(describing: got))")
                 }
             }
             if let v = e["current"] as? String {

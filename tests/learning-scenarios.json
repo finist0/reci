@@ -456,6 +456,99 @@
     ]
   },
   {
+    "name": "a second tap on a tick takes a slip back: a word never shown is new again",
+    "steps": [
+      {"do": "next"},
+      {"do": "pick", "level": 3, "by": "alpha", "as": "b"},
+      {"do": "openList"},
+      {"do": "keep", "word": "b", "as": "b0"},
+      {"expect": {"word": "b", "phase": "new", "state": "new", "seen": 0}},
+      {"do": "tick", "word": "b", "on": true},
+      {"expect": {"word": "b", "phase": "learned", "state": "known", "dueInDays": 21}},
+      {"do": "advanceDays", "days": 1},
+      {"do": "tick", "word": "b", "on": false},
+      {"expect": {"word": "b", "sameAs": "b0", "phase": "new", "state": "new", "dueInDays": null}},
+      {"do": "advanceDays", "days": 1},
+      {"do": "tick", "word": "b", "on": true},
+      {"expect": {"word": "b", "phase": "learned", "state": "known", "dueInDays": 21, "ivl": 21}}
+    ]
+  },
+  {
+    "name": "a second tap on a tick takes a slip back: a learned word keeps the interval of its checks",
+    "steps": [
+      {"do": "next"}, {"do": "remember", "as": "a"},
+      {"do": "answer", "a": "long"},
+      {"do": "advanceDays", "days": 22},
+      {"do": "until", "word": "a", "max": 8, "answer": "know"}, {"do": "answer", "a": "know"},
+      {"expect": {"word": "a", "phase": "learned", "dueInDays": 63, "ivl": 63, "ease": 310, "step": 1}},
+      {"do": "next"},
+      {"do": "openList"},
+      {"do": "keep", "word": "a", "as": "a0"},
+      {"do": "advanceDays", "days": 2},
+      {"do": "tick", "word": "a", "on": false},
+      {"expect": {"word": "a", "phase": "recall", "streak": 0, "dueInDays": null, "ivl": 0, "step": 0}},
+      {"do": "advanceDays", "days": 1},
+      {"do": "tick", "word": "a", "on": true},
+      {"expect": {"word": "a", "sameAs": "a0", "phase": "learned", "dueInDays": 60, "ivl": 63, "ease": 310, "step": 1}}
+    ]
+  },
+  {
+    "name": "a second tap on a tick gives the card on screen its answer back, also after a restart",
+    "steps": [
+      {"do": "next"}, {"do": "remember", "as": "a"},
+      {"do": "answer", "a": "know"},
+      {"expect": {"word": "a", "phase": "recall", "streak": 0, "answered": "know"}},
+      {"do": "openList"},
+      {"do": "keep", "word": "a", "as": "a0"},
+      {"do": "tick", "word": "a", "on": true},
+      {"expect": {"word": "a", "phase": "learned", "answered": null}},
+      {"do": "tick", "word": "a", "on": false},
+      {"expect": {"word": "a", "sameAs": "a0", "answered": "know"}},
+      {"do": "restart"},
+      {"do": "answer", "a": "dontknow"},
+      {"expect": {"word": "a", "phase": "intro", "state": "dontknow", "lapses": 0}}
+    ]
+  },
+  {
+    "name": "a tap on a tick after the list is opened again is no undo",
+    "steps": [
+      {"do": "next"},
+      {"do": "pick", "level": 3, "by": "alpha", "as": "b"},
+      {"do": "openList"},
+      {"do": "tick", "word": "b", "on": true},
+      {"do": "openList"},
+      {"do": "tick", "word": "b", "on": false},
+      {"expect": {"word": "b", "phase": "recall", "streak": 0, "state": "new"}}
+    ]
+  },
+  {
+    "name": "a tap on a tick after an answer to the word is no undo",
+    "steps": [
+      {"do": "next"},
+      {"do": "pick", "level": 3, "by": "alpha", "as": "b"},
+      {"do": "tick", "word": "b", "on": true},
+      {"do": "openList"},
+      {"do": "tick", "word": "b", "on": false},
+      {"do": "answerWord", "word": "b", "a": "know"},
+      {"expect": {"word": "b", "phase": "recall", "streak": 1}},
+      {"do": "advanceDays", "days": 2},
+      {"do": "tick", "word": "b", "on": true},
+      {"expect": {"word": "b", "phase": "learned", "dueInDays": 21, "ivl": 21}}
+    ]
+  },
+  {
+    "name": "a second tap on a tick leaves a star given meanwhile",
+    "steps": [
+      {"do": "next"}, {"do": "remember", "as": "a"},
+      {"do": "openList"},
+      {"expect": {"word": "a", "phase": "intro", "streak": 0, "state": "new", "fav": false}},
+      {"do": "tick", "word": "a", "on": true},
+      {"do": "fav"},
+      {"do": "tick", "word": "a", "on": false},
+      {"expect": {"word": "a", "phase": "intro", "streak": 0, "state": "new", "dueInDays": null, "ivl": 0, "fav": true}}
+    ]
+  },
+  {
     "name": "an article has no tick",
     "settings": {"categories": ["L3", "X:compare", "X:note"]},
     "steps": [
