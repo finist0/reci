@@ -350,13 +350,14 @@ object Prefs {
     }
 
     // Settings that mean the same in the web version, under its names. Lock screen settings
-    // stay on the device: they depend on permissions granted there.
+    // stay on the device: they depend on permissions granted there. The hint settings of 2.8
+    // (hintDone, newKnownCount) are gone: a file that has them loads, and they are left out.
     private val portable get() = listOf(
         "latinFirst" to "latin_first", "showBothScripts" to "show_both", "autoSpeak" to "auto_speak",
-        "useMarks" to "use_marks", "reviewKnown" to "review_known", "hintDone" to "hint_done",
+        "useMarks" to "use_marks", "reviewKnown" to "review_known",
         "cardMode" to "card_mode", "activeSize" to "active_size", "cardCount" to Decks.scoped("card_count"),
         "accentMode" to "accent_mode", "accentKey" to "accent_key", "theme" to "theme", "wordSize" to "word_size", "order" to "order",
-        "newKnownCount" to "new_known_count", "shuffleSeed" to Decks.scoped("shuffle_seed"), "uiLang" to "ui_lang",
+        "shuffleSeed" to Decks.scoped("shuffle_seed"), "uiLang" to "ui_lang",
         "themeMode" to "theme_mode", "customDark" to "custom_dark", "customBg" to "custom_bg", "customCard" to "custom_card",
         "customAccent" to "custom_accent", "customWord" to "custom_word",
         "searchKeys" to "search_keys", "searchByMeaning" to "search_by_meaning", "searchDir" to "search_dir",
