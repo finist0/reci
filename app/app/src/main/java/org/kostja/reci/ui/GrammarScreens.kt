@@ -154,16 +154,19 @@ fun GrammarIndexScreen(open: (String) -> Unit, openCard: (String) -> Unit, back:
             if (tab != 0) {
                 items(cards, key = { it.key }) { w ->
                     val state = Repo.progress(w).state
+                    // Of the reference cards only a phrase is learnt: it has a tick, while for a
+                    // comparison or a note «learnt» means «Не показывать».
+                    val phrase = w.pos == "phrase"
                     Row(
                         Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(16.dp))
                             .background(p.card)
                             .clickable { openCard(w.key) }
-                            .padding(horizontal = 18.dp, vertical = 14.dp),
+                            .padding(start = 18.dp, end = if (phrase) 4.dp else 18.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Column(Modifier.weight(1f)) {
+                        Column(Modifier.weight(1f).padding(vertical = 14.dp)) {
                             Text(
                                 when (w.pos) {
                                     "compare" -> Prefs.native(w.meanings.firstOrNull().orEmpty()).ifBlank { Prefs.primary(w.cyr) }
@@ -177,7 +180,12 @@ fun GrammarIndexScreen(open: (String) -> Unit, openCard: (String) -> Unit, back:
                                 Text(Prefs.native(w.meanings.firstOrNull().orEmpty()), fontSize = 14.sp, color = p.secondary)
                             }
                         }
-                        if (state != State.NEW) StateMark(state, Modifier.padding(start = 10.dp))
+                        if (phrase) {
+                            if (state == State.DONT_KNOW || state == State.UNSURE) StateMark(state, Modifier.padding(start = 10.dp))
+                            LearnedTick(w, Prefs.primary(w.cyr))
+                        } else if (state != State.NEW) {
+                            StateMark(state, Modifier.padding(start = 10.dp))
+                        }
                     }
                 }
             }

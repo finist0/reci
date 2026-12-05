@@ -840,19 +840,20 @@ fun WordListScreen(category: String, open: (String) -> Unit, back: () -> Unit, l
     val focus = remember { FocusRequester() }
     val refocus = rememberFocusLater(focus)
     val favs = category == "M:fav"
-    // The words starred when the list opened keep their rows until it is opened again, whatever
-    // unstars them meanwhile, so a slip of the finger is undone in place. Taken once the
-    // dictionary is in: the list may open before it.
+    // The words in a list of marks (starred, «Знаю», «Не знаю») when it opened keep their rows
+    // until it is opened again, whatever unstars or unticks them meanwhile, so a slip of the
+    // finger is undone in place. Taken once the dictionary is in: the list may open before it.
+    val marks = category.startsWith("M:")
     var opened by rememberSaveable { mutableStateOf<Set<String>?>(null) }
     LaunchedEffect(Repo.isLoaded) {
-        if (favs && opened == null && Repo.isLoaded) {
+        if (marks && opened == null && Repo.isLoaded) {
             opened = Repo.words.filter { Repo.inCategory(it, category) }.mapTo(HashSet()) { it.key }
         }
     }
     val all = remember(Repo.version.intValue, category, opened) {
         Repo.words.filter { Repo.inCategory(it, category) || opened?.contains(it.key) == true }
     }
-    val count = if (favs) all.count { Repo.progress(it).fav } else all.size
+    val count = all.count { Repo.inCategory(it, category) }
     val q = query.trim().lowercase()
     val shown = if (q.isEmpty()) all else all.filter { w ->
         val cyr = Translit.plain(w.cyr).lowercase()
@@ -897,12 +898,13 @@ fun WordListScreen(category: String, open: (String) -> Unit, back: () -> Unit, l
         LazyColumn(Modifier.weight(1f).padding(top = 6.dp), state = list) {
             items(shown, key = { it.key }) { w ->
                 val state = Repo.progress(w).state
+                val article = Repo.isArticle(w)
                 val title = if (w.pos == "compare") Prefs.native(w.meanings.firstOrNull().orEmpty()).ifBlank { Prefs.primary(w.cyr) } else Prefs.headword(w)
                 Row(
                     Modifier
                         .fillMaxWidth()
                         .clickable { open(w.key) }
-                        .padding(start = 26.dp, end = if (favs) 14.dp else 26.dp, top = 10.dp, bottom = 10.dp),
+                        .padding(start = 26.dp, end = if (article && !favs) 26.dp else 14.dp, top = 10.dp, bottom = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
@@ -925,9 +927,21 @@ fun WordListScreen(category: String, open: (String) -> Unit, back: () -> Unit, l
                             )
                         }
                     }
-                    if (state != State.NEW) {
-                        Spacer(Modifier.width(10.dp))
-                        StateMark(state)
+                    if (article) {
+                        if (state != State.NEW) {
+                            Spacer(Modifier.width(10.dp))
+                            StateMark(state)
+                        }
+                    } else {
+                        // The dot of «Не знаю» stays before the tick: it tells which words were not known.
+                        if (state == State.DONT_KNOW || state == State.UNSURE) {
+                            Spacer(Modifier.width(10.dp))
+                            StateMark(state, Modifier.testTag("stateDot:${w.key}"))
+                        }
+                        LearnedTick(w, title) {
+                            // A word ticked or unticked since the list opened keeps its row too.
+                            if (marks) opened = opened.orEmpty() + w.key
+                        }
                     }
                     if (favs) {
                         val fav = Repo.progress(w).fav
@@ -966,6 +980,28 @@ fun WordListScreen(category: String, open: (String) -> Unit, back: () -> Unit, l
                 Text(t("Учить только их"), color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
             }
         }
+    }
+}
+
+// The tick of a word in a list, green when it is learnt and grey otherwise: a tap learns the
+// word, or sends a learnt one back to be recalled. A screen reader comes to the ticks one after
+// another: each names its word.
+@Composable
+fun LearnedTick(w: Word, title: String, changed: () -> Unit = {}) {
+    val p = LocalPalette.current
+    val on = Repo.progress(w).state == State.KNOWN
+    Box(
+        Modifier
+            .size(48.dp)
+            .clip(CircleShape)
+            .toggleable(on, role = Role.Checkbox) {
+                Repo.setLearned(w, it)
+                changed()
+            }
+            .testTag("learnedTick:${w.key}"),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(painterResource(R.drawable.ic_check), t("Выучено: %s", title), tint = if (on) p.known else p.faint, modifier = Modifier.size(18.dp))
     }
 }
 

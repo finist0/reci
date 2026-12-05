@@ -31,6 +31,7 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
@@ -307,7 +308,8 @@ class CardScreenTest {
         compose.onNodeWithContentDescription("Избранное").performTouchInput { longClick() }
         compose.waitForIdle()
         compose.onNodeWithText("Избранное · 1").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Выучено").assertIsDisplayed()
+        compose.onNodeWithTag("learnedTick:${w.key}").assertIsDisplayed().assertIsOn()
+            .assert(hasContentDescription("Выучено: ${Prefs.headword(w)}"))
     }
 
     @Test
