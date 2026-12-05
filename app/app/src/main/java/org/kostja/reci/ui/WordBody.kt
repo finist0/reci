@@ -656,9 +656,9 @@ private fun CardChoice(at: Rect, keys: List<String>, onDismiss: () -> Unit, onPi
 }
 
 // The speaker before an example, which says it: a tap on the example itself opens the cards of
-// its words.
+// its words. The examples of the reference have it too.
 @Composable
-private fun ExampleSpeaker(text: String) {
+fun ExampleSpeaker(text: String) {
     val p = LocalPalette.current
     Box(
         Modifier

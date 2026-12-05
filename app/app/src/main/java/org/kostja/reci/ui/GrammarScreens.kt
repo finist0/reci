@@ -57,6 +57,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import org.kostja.reci.data.Decks
 import org.kostja.reci.data.Grammar
 import org.kostja.reci.data.GrammarBlock
 import org.kostja.reci.data.Prefs
@@ -270,16 +271,24 @@ private fun Block(b: GrammarBlock, keep: Boolean) {
                 }
             }
         }
-        "ex" -> Column(
+        "ex" -> Row(
             Modifier
                 .fillMaxWidth()
                 .background(p.panel, RoundedCornerShape(8.dp))
                 .padding(horizontal = 12.dp, vertical = 8.dp)
         ) {
-            // The language learned first, the deck's own language under it.
-            val (first, second) = Grammar.shownEx(b, keep)
-            Text(highlighted(first, p.accent), fontSize = 16.sp, color = p.text)
-            if (second.isNotEmpty()) Text(second, fontSize = 14.sp, color = p.secondary)
+            // The speaker says the example in the language learned, as on a card.
+            val say = Grammar.say(b, Decks.current.target)
+            if (say.isNotBlank()) {
+                ExampleSpeaker(say)
+                Spacer(Modifier.width(10.dp))
+            }
+            Column(Modifier.weight(1f)) {
+                // The language learned first, the deck's own language under it.
+                val (first, second) = Grammar.shownEx(b, keep)
+                Text(highlighted(first, p.accent), fontSize = 16.sp, color = p.text)
+                if (second.isNotEmpty()) Text(second, fontSize = 14.sp, color = p.secondary)
+            }
         }
         "table" -> Table(b.head, b.rows, keep)
     }
