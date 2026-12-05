@@ -2650,5 +2650,113 @@
  "Тур по экрану": {
   "en": "Tour of the screen",
   "sr": "Обилазак екрана"
+ },
+ "Отметь уровни, разделы, темы — слова пойдут из всех отмеченных": {
+  "en": "Tick levels, sections, topics: the words come from all you tick",
+  "sr": "Означи нивое, одељке, теме — речи долазе из свих означених"
+ },
+ "**›** — слова уровня списком": {
+  "en": "**›** lists the words of the level",
+  "sr": "**›** — речи нивоа на списку"
+ },
+ "«Список слов» — слова уровня списком": {
+  "en": "“Word list” lists the words of the level",
+  "sr": "„Списак речи” — речи нивоа на списку"
+ },
+ "Раздел, тему или отметку **подержи** — откроется список слов": {
+  "en": "**Hold** a section, a topic or a mark to open its word list",
+  "sr": "**Задржи** одељак, тему или ознаку — отвориће се списак речи"
+ },
+ "У раздела, темы и отметки в действиях — «Список слов»": {
+  "en": "A section, a topic and a mark have “Word list” in their actions",
+  "sr": "Одељак, тема и ознака у радњама имају „Списак речи”"
+ },
+ "**Не знаю** — слова с ответом «Не знаю». **Избранное** — со звёздочкой": {
+  "en": "**Don't know**: the words answered “Don't know”. **Favourites**: the starred ones",
+  "sr": "**Не знам** — речи са одговором „Не знам”. **Омиљено** — оне са звездицом"
+ },
+ "Выбор применится только этой кнопкой. «Назад» — без изменений": {
+  "en": "Only this button applies the choice. “Back” changes nothing",
+  "sr": "Избор важи тек овим дугметом. „Назад” — без промена"
+ },
+ "Тап по **серой галочке** — слово выучено, как от долгого «Знаю». По **зелёной** — снова учить. Второй тап, пока список открыт, отменит первый": {
+  "en": "Tap a **grey tick**: the word is learned, as by holding “Know”. A **green** one: learn it again. A second tap, while the list is open, undoes the first",
+  "sr": "Додир **сиве квачице** — реч је научена, као дугим „Знам”. **Зелене** — поново је учиш. Други додир, док је списак отворен, поништава први"
+ },
+ "Тап по **серой галочке** — слово выучено. По **зелёной** — снова учить. Второй тап, пока список открыт, отменит первый": {
+  "en": "Tap a **grey tick**: the word is learned. A **green** one: learn it again. A second tap, while the list is open, undoes the first",
+  "sr": "Додир **сиве квачице** — реч је научена. **Зелене** — поново је учиш. Други додир, док је списак отворен, поништава први"
+ },
+ "Отметка «Выучено» у слова: включи — слово выучено, выключи — снова учить. Второе нажатие, пока список открыт, отменит первое": {
+  "en": "The “Learned” mark of a word: on, the word is learned; off, learn it again. A second press, while the list is open, undoes the first",
+  "sr": "Ознака „Научено” код речи: укључи — реч је научена, искључи — поново је учиш. Други притисак, док је списак отворен, поништава први"
+ },
+ "**★** — убрать из избранного. Строка останется, пока список открыт: передумаешь — верни": {
+  "en": "**★** removes from favourites. The row stays while the list is open: change your mind and put it back",
+  "sr": "**★** — уклони из омиљеног. Ред остаје док је списак отворен: ако се предомислиш, врати"
+ },
+ "Звёздочка — убрать из избранного. Строка останется, пока список открыт: передумаешь — верни": {
+  "en": "The star removes from favourites. The row stays while the list is open: change your mind and put it back",
+  "sr": "Звездица — уклони из омиљеног. Ред остаје док је списак отворен: ако се предомислиш, врати"
+ },
+ "Учить только избранное: прежний выбор в «Что учим» заменится": {
+  "en": "Learn the favourites only: this replaces your choice in “What to learn”",
+  "sr": "Учи само омиљено: досадашњи избор у „Шта учимо” биће замењен"
+ },
+ "**Как словарь**: ищи слово на любом из двух языков. «%s» — сразу на обоих, или выбери один": {
+  "en": "**Like a dictionary**: look a word up in either language. “%s” searches both at once, or pick one",
+  "sr": "**Као речник**: тражи реч на било ком од два језика. „%s” — на оба одједном, или изабери један"
+ },
+ "Как словарь: ищи слово на любом из двух языков. «Оба направления» — сразу на обоих, или выбери один": {
+  "en": "Like a dictionary: look a word up in either language. “Both directions” searches both at once, or pick one",
+  "sr": "Као речник: тражи реч на било ком од два језика. „Оба смера” — на оба одједном, или изабери један"
+ },
+ "Что искать: слова, похожие слова, статьи. **Перевод** — ещё и в переводах, примерах и тексте статей": {
+  "en": "What to look for: words, similar words, articles. **Translation** also looks in translations, examples and the text of articles",
+  "sr": "Шта тражиш: речи, сличне речи, чланке. **Превод** — и у преводима, примерима и тексту чланака"
+ },
+ "Буквы, которых нет на клавиатуре. Можно и без них: kuca найдёт кућа": {
+  "en": "Letters your keyboard lacks. You can do without them: kuca finds кућа",
+  "sr": "Слова којих нема на тастатури. Може и без њих: kuca налази кућа"
+ },
+ "«Показать буквы» — буквы, которых нет на клавиатуре. Можно и без них: kuca найдёт кућа": {
+  "en": "“Show letters”: letters your keyboard lacks. You can do without them: kuca finds кућа",
+  "sr": "„Прикажи слова” — слова којих нема на тастатури. Може и без њих: kuca налази кућа"
+ },
+ "Здесь не только грамматика: разборы похожих слов, заметки, выражения": {
+  "en": "Not only grammar here: similar words compared, notes, phrases",
+  "sr": "Овде није само граматика: поређења сличних речи, белешке, изрази"
+ },
+ "Таблица шире экрана — листай её вбок": {
+  "en": "The table is wider than the screen: scroll it sideways",
+  "sr": "Табела је шира од екрана — листај је у страну"
+ },
+ "Все приёмы по пунктам и **туры заново** — здесь": {
+  "en": "Every trick point by point, and the **tours again**, are here",
+  "sr": "Сви трикови редом и **обиласци поново** — овде"
+ },
+ "Сколько слов учится по кругу одновременно. Меньше — каждое приходит чаще": {
+  "en": "How many words are learned in turn at once. Fewer, and each comes more often",
+  "sr": "Колико речи се учи укруг истовремено. Мање — свака долази чешће"
+ },
+ "Карточка при каждом включении экрана — учишь между делом": {
+  "en": "A card each time the screen turns on: learn in passing",
+  "sr": "Картица сваки пут кад се екран упали — учиш успут"
+ },
+ "**Ударения**: выбери «%s» — тап по заглавному слову на карточке объяснит знаки": {
+  "en": "**Stress marks**: choose “%s”, and a tap on the headword of a card explains the marks",
+  "sr": "**Акценти**: изабери „%s” — додир главне речи на картици објасниће знаке"
+ },
+ "**Ударения**: выбери «%s» и включи пояснения — тап по заглавному слову на карточке объяснит знаки": {
+  "en": "**Stress marks**: choose “%s” and turn the explanations on, and a tap on the headword of a card explains the marks",
+  "sr": "**Акценти**: изабери „%s” и укључи објашњење — додир главне речи на картици објасниће знаке"
+ },
+ "Тап по заглавному слову на карточке объяснит знаки ударения": {
+  "en": "A tap on the headword of a card explains the stress marks",
+  "sr": "Додир главне речи на картици објасниће акценатске знаке"
+ },
+ "Включи — и тап по заглавному слову на карточке объяснит знаки ударения": {
+  "en": "Turn it on, and a tap on the headword of a card explains the stress marks",
+  "sr": "Укључи — и додир главне речи на картици објасниће акценатске знаке"
  }
 }

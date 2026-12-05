@@ -10,7 +10,7 @@ import androidx.compose.runtime.mutableStateOf
 // A new user is offered the card on the start after the one the languages were chosen on and,
 // after "Later", once more three days on. An update from a version without the offer gets it
 // once. Neither comes while the card already works, nor on a start that shows the news of an
-// update, the report of a crash or the tour of the card ("news" below).
+// update, the report of a crash or a tour ("news" below).
 object Intro {
     const val LATER = 3 * 24 * 60 * 60 * 1000L
 
@@ -43,7 +43,9 @@ object Intro {
     // closed. A turned screen is not a new start.
     private var held = false
 
-    private fun busy() = WhatsNew.told || Crash.pending != null || Tours.holdsOffer(Prefs.tours, Tours.off)
+    // A tour on screen holds it too: a return to the app in the middle of the tour of another
+    // screen must not put the offer under it.
+    private fun busy() = WhatsNew.told || Crash.pending != null || Tours.holdsOffer(Prefs.tours, Tours.off) || Tours.running.value != null
 
     // The card works once it is on and Android lets it over the lock screen.
     fun check(ctx: Context) {

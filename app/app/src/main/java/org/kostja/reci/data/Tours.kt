@@ -11,6 +11,11 @@ import org.json.JSONObject
 // - The card tour comes once, as soon as the card is on screen with nothing else over it: right
 //   after the languages are chosen, and on the first start of an update from a version without
 //   it. The tour of an article comes the first time an article is on the card after that.
+// - Each other screen with a tour (Что учим, a list of words, the favourites, the search, the
+//   reference, an article of the reference, the settings) gets it the first time the user opens
+//   the screen after the card tour, by a tap in the app: a route of the lock card brings none.
+//   The tour of an article of the reference waits for an article with a table wider than the
+//   screen.
 // - Skipped or done, a tour is done; "Show the tours again" makes them all wait again.
 // - The state stays on this device, not in the progress file. Without it no tour comes, so the
 //   instrumented tests, which clear the settings, see none; the test runner also sets `off`.
@@ -24,19 +29,50 @@ object Tours {
 
     const val CARD = "card"
     const val ARTICLE = "article"
+    const val CATEGORIES = "categories"
+    const val LIST = "list"
+    const val FAVOURITES = "favourites"
+    const val SEARCH = "search"
+    const val REFERENCE = "reference"
+    const val TOPIC = "topic"
+    const val SETTINGS = "settings"
+
+    // The tours of the screens other than the card, which come when the user opens the screen.
+    val SCREENS = setOf(CATEGORIES, LIST, FAVOURITES, SEARCH, REFERENCE, TOPIC, SETTINGS)
 
     // The targets the screens mark (Modifier.tourAnchor); the tips of assets/tours.json point at them.
     val ANCHORS = setOf(
         "card.deck", "card.search", "card.reference", "card.settings", "card.star", "card.topic", "card.compare",
         "card.forms", "card.word", "card.flag", "card.know", "card.stage", "card.headword", "card.hide",
+        "cats.levelCheck", "cats.levelList", "cats.section", "cats.marks", "cats.learn",
+        "list.tick", "fav.star", "fav.learn",
+        "search.dir", "search.types", "search.keys",
+        "ref.tabs", "topic.table",
+        "settings.help", "settings.activeSize", "settings.lock", "settings.accents", "settings.accentKey",
     )
 
     // What a step or a tip may need: what the deck, the settings and the card of the tour have.
-    val NEEDS = setOf("reference", "topic", "compare", "forms", "word", "marks", "review", "accents", "reader")
+    // The card: reference, topic, compare, forms, word, accents. The settings: marks (the answer
+    // buttons), review (checks of learned words), sr (Serbian learned), fullAccents, accentKey
+    // (a tap on the headword explains the marks), letters (the search offers the letters a
+    // keyboard lacks), listDone (the tour of a list was seen). The screen: listWord (a list
+    // with a word, not only articles), favs (a starred card), favWord (a starred word).
+    val NEEDS = setOf(
+        "reference", "topic", "compare", "forms", "word", "marks", "review", "accents", "reader",
+        "sr", "fullAccents", "accentKey", "letters", "listDone", "listWord", "favs", "favWord",
+    )
 
     // A tip of a step: the target it points at, its text with **bold** parts, the text a screen
     // reader gets instead, and what the deck, the settings or the card must have for it.
-    data class Tip(val anchor: String, val text: String, val reader: String? = null, val needs: List<String> = emptyList())
+    // `covers`: tours that need not come any more once this tip was seen (the favourites tell
+    // of the tick of the lists).
+    data class Tip(
+        val anchor: String,
+        val text: String,
+        val reader: String? = null,
+        val needs: List<String> = emptyList(),
+        val covers: List<String> = emptyList(),
+    )
 
     data class Step(val id: String, val main: String?, val tips: List<Tip>, val needs: List<String> = emptyList())
 
@@ -60,7 +96,9 @@ object Tours {
                     Step(
                         s.getString("id"),
                         s.str("main"),
-                        list(s.optJSONArray("tips")) { p -> Tip(p.getString("anchor"), p.getString("text"), p.str("reader"), strings(p.optJSONArray("needs"))) },
+                        list(s.optJSONArray("tips")) { p ->
+                            Tip(p.getString("anchor"), p.getString("text"), p.str("reader"), strings(p.optJSONArray("needs")), strings(p.optJSONArray("covers")))
+                        },
                         strings(s.optJSONArray("needs")),
                     )
                 })
@@ -113,10 +151,18 @@ object Tours {
         return null
     }
 
+    // The tour of a screen just opened, if it comes now: `own`, the user opened it in the app,
+    // not a route of the lock card; only after the card tour, and once.
+    fun opened(s: State?, off: Boolean, id: String, own: Boolean): String? {
+        if (s == null || off || !own || id !in SCREENS) return null
+        if (CARD !in s.done || id in s.done) return null
+        return id
+    }
+
     // Whether the lock screen offer waits: the card tour has yet to come.
     fun holdsOffer(s: State?, off: Boolean) = s != null && !off && CARD !in s.done
 
-    fun finished(s: State?, id: String) = s?.copy(done = s.done + id)
+    fun finished(s: State?, id: String, also: Set<String> = emptySet()) = s?.copy(done = s.done + id + also)
 
     // Settings → How to use → Show the tours again.
     fun again() = State(emptySet())
@@ -132,20 +178,40 @@ object Tours {
 
     fun tour(id: String) = content.tours.firstOrNull { it.id == id }
 
-    // A tour on screen: its step, the turn of the step when its targets are too far apart to be
-    // in view together, the screen of the turn when the layout splits it, and whether
-    // the tip on how to see it again is up after a skip. Kept for the process, so a turned screen
-    // keeps it; a process that died starts the tour anew, as it was not done.
-    data class Run(val id: String, val step: Int = 0, val part: Int = 0, val skipped: Boolean = false, val group: Int = 0)
+    // A tour on screen: the depth of its screen in the stack (1, the card), its step, the turn of
+    // the step when its targets are too far apart to be in view together, the targets the
+    // earlier turns of the step showed, the screen of the turn when the layout splits it, and
+    // whether the tip on how to see it again is up after a skip; the tours the steps seen cover.
+    // Kept for the process, so a turned screen keeps it, turn and all; a process that died
+    // starts the tour anew, as it was not done.
+    data class Run(
+        val id: String,
+        val step: Int = 0,
+        val part: Int = 0,
+        val skipped: Boolean = false,
+        val group: Int = 0,
+        val depth: Int = 1,
+        val seen: List<String> = emptyList(),
+        val covers: Set<String> = emptySet(),
+    )
 
     val running = mutableStateOf<Run?>(null)
 
-    // What the card of the tour has and what the settings make of it, for the needs of its tips.
+    // What the card of the tour has and what the deck and the settings make of it, for the
+    // needs of its tips.
     fun has(w: Word?, reader: Boolean): Set<String> = buildSet {
+        val d = Decks.current
         if (Grammar.available()) add("reference")
         if (Prefs.useMarks) add("marks")
         if (Prefs.reviewKnown) add("review")
         if (reader) add("reader")
+        if (d.target == "sr") add("sr")
+        if (Prefs.accentMode == 0) add("fullAccents")
+        if (Prefs.accentKey) add("accentKey")
+        if (Decks.searchLetters.isNotEmpty() && SearchCore.effectiveDir(Prefs.searchDir, Prefs.searchByMeaning, d.target, d.native) != d.native) {
+            add("letters")
+        }
+        if (Prefs.tours?.done?.contains(LIST) == true) add("listDone")
         if (w == null) return@buildSet
         if (Grammar.inlineLinkFor(w) != null || Grammar.linksFor(w).isNotEmpty()) add("topic")
         if (Repo.comparesFor(w).isNotEmpty()) add("compare")
@@ -171,43 +237,77 @@ object Tours {
         return null
     }
 
-    fun start(id: String) {
-        running.value = Run(id)
+    // `depth`: of the screen it runs over in the stack.
+    fun start(id: String, depth: Int = 1) {
+        armed = null
+        running.value = Run(id, depth = depth)
+    }
+
+    // The user opened a screen in the app, at that depth of the stack: its tour starts if it is
+    // due. The tour of an article of the reference only waits for a wide table (wideTable).
+    fun open(id: String?, depth: Int) {
+        armed = null
+        if (id == null || running.value != null) return
+        if (opened(Prefs.tours, off, id, own = true) == null) return
+        if (id == TOPIC) armed = depth else start(id, depth)
+    }
+
+    // The depth of the article of the reference opened, whose tour waits for a wide table.
+    private var armed: Int? = null
+
+    // A route of the lock card or Back changed the screen: the article waits no more.
+    fun disarm() {
+        armed = null
+    }
+
+    // A table of the article on screen is wider than the screen.
+    fun wideTable() {
+        val at = armed ?: return
+        if (running.value == null) start(TOPIC, at)
     }
 
     // "Next": the next screen of the turn, the next turn of the step, or the next step. `parts`:
-    // the screens of this turn; `more`: targets of the step are left for another turn.
-    fun next(parts: Int, steps: Int, more: Boolean = false) {
+    // the screens of this turn; `more`: targets of the step are left for another turn; `shown`:
+    // the targets this turn showed.
+    fun next(parts: Int, steps: Int, more: Boolean = false, shown: List<String> = emptyList()) {
         val r = running.value ?: return
         running.value = when {
             r.part + 1 < parts -> r.copy(part = r.part + 1)
-            more -> r.copy(group = r.group + 1, part = 0)
-            r.step + 1 < steps -> r.copy(step = r.step + 1, part = 0, group = 0)
+            more -> r.copy(group = r.group + 1, part = 0, seen = r.seen + shown)
+            r.step + 1 < steps -> r.copy(step = r.step + 1, part = 0, group = 0, seen = emptyList())
             else -> return end()
         }
+    }
+
+    // A tip on screen marks the tours it covers, to be done with this one.
+    fun cover(ids: List<String>) {
+        val r = running.value ?: return
+        if (!r.covers.containsAll(ids)) running.value = r.copy(covers = r.covers + ids)
     }
 
     // Done: the tour does not come again.
     fun end() {
         val r = running.value ?: return
-        Prefs.tours = finished(Prefs.tours, r.id)
+        Prefs.tours = finished(Prefs.tours, r.id, r.covers)
         running.value = null
     }
 
     // Skipped: done as well, and the tip on how to see it again comes up.
     fun skip() {
         val r = running.value ?: return
-        Prefs.tours = finished(Prefs.tours, r.id)
+        Prefs.tours = finished(Prefs.tours, r.id, r.covers)
         running.value = r.copy(skipped = true)
     }
 
-    // The tip after a skip is closed.
+    // The tip after a skip is closed; or a tour is left without being done: nothing of it is on
+    // this screen, or a route of the lock card put another screen over it. It comes again.
     fun close() {
         running.value = null
     }
 
     fun showAgain() {
         Prefs.tours = again()
+        armed = null
         running.value = null
     }
 }
