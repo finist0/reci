@@ -77,6 +77,7 @@ test("a grey tick learns the word as a long press does, and the row stays in «�
         return dot.right <= tick.left; })()`);
     assert.ok(order, "the dot is left of the tick");
     assert.equal(await checked(page, a), "false");
+    const before = await progress(page, a);
 
     await tick(page, a);
     await titleIs(page, "Не знаю · 1");
@@ -86,11 +87,13 @@ test("a grey tick learns the word as a long press does, and the row stays in «�
     assert.deepEqual([p.phase, p.state, p.ivl], [3, 3, 21]);
     assert.equal(await checked(page, b), "false");
 
-    // A tap again takes it back: the row is still there to undo a slip.
+    // A tap again takes it back: the row is still there to undo a slip, and the word is the one
+    // it was, «Не знаю» with its dot.
     await tick(page, a);
-    await titleIs(page, "Не знаю · 1");
+    await titleIs(page, "Не знаю · 2");
     assert.equal(await checked(page, a), "false");
-    assert.equal((await progress(page, a)).phase, 2);
+    assert.deepEqual(await progress(page, a), before);
+    assert.ok(await page.eval(`!!document.querySelector('.row[data-arg="${a}"] .dot')`), "the dot is back");
 
     await tick(page, a);
     await titleIs(page, "Не знаю · 1");
@@ -122,6 +125,27 @@ test("a green tick sends the word back to recall, and the row stays in «Зна�
     await page.longPress('[data-act="toggle"][data-arg="M:known"]');
     await titleIs(page, "Знаю · 1");
     assert.ok(!(await hasRow(page, b)));
+    assert.equal(await checked(page, a), "true");
+    assert.deepEqual(page.errors, []);
+});
+
+test("a second tap takes a slip back after a card opened from the list too", async t => {
+    const page = await app(t);
+    const [a, b] = await twoWords(page, "(R, S, w) => R.setLearned(w, true)");
+    // Five days on: a word learned anew would get its check three weeks from then, not where it was.
+    await page.eval("import('./js/repo.js').then(R => { const now = R.clock.now; R.clock.now = () => now() + 5 * 864e5; })");
+    await openList(page, "M:known", "Знаю");
+    const before = await progress(page, b);
+    await tick(page, b);
+    await titleIs(page, "Знаю · 1");
+    await page.tap(`.row[data-arg="${b}"]`);
+    await page.waitFor("document.querySelector('.screen .card-wrap.detail')");
+    await back(page);
+    await titleIs(page, "Знаю · 1");
+    await tick(page, b);
+    await titleIs(page, "Знаю · 2");
+    assert.equal(await checked(page, b), "true");
+    assert.deepEqual(await progress(page, b), before, "the record from before the slip, its check where it was");
     assert.equal(await checked(page, a), "true");
     assert.deepEqual(page.errors, []);
 });
