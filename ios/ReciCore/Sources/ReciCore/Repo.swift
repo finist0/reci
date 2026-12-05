@@ -249,6 +249,30 @@ public final class Repo {
 
     public func toggleFav(_ w: Word) { update(w) { var p = $0; p.fav.toggle(); return p } }
 
+    // The tick of a word in a list. Ticked, the word is learned as by a long press on «Знаю».
+    // Unticked, it is not known after all but no longer new either: it is recalled from the
+    // translation again, from no «Знаю» on, and learned anew it gets the first check of a new
+    // word. Articles have no tick: for them «learned» means «Не показывать». An answer the
+    // card gave the word before is forgotten, so that changing it on the card does not bring
+    // back the progress the tick replaced. False when nothing changes.
+    @discardableResult
+    public func setLearned(_ w: Word, _ on: Bool) -> Bool {
+        var p = progress(w)
+        if w.isArticle || (p.state == Mark.known) == on { return false }
+        answers[w.key] = nil
+        if prefs.pendingAnswer?.key == w.key { prefs.pendingAnswer = nil }
+        if !on {
+            p.state = Mark.new; p.phase = Repo.recall; p.streak = 0; p.step = 0; p.due = 0; p.ivl = 0; p.showAt = 0
+        } else if p.phase == Repo.learned {
+            p.state = Mark.known
+            p = Schedule.passed(p, now: now())
+        } else {
+            p = learnedNow(p, long: true)
+        }
+        store.put(w.key, p)
+        return true
+    }
+
     private func today() -> Int {
         let c = Calendar.current.dateComponents([.year, .month, .day], from: Date(timeIntervalSince1970: Double(now()) / 1000))
         return (c.year ?? 0) * 10000 + (c.month ?? 0) * 100 + (c.day ?? 0)

@@ -107,6 +107,8 @@ final class LearningScenariosTests: XCTestCase {
                 repo.now = { [unowned self] in self.clock }
             // An answer from the word screen, opened from search or a list, not from the cards.
             case "answerWord": repo.answer(try word(st["word"] as! String), st["a"] as? String == "know" ? Mark.known : Mark.dontKnow)
+            // The tick of the word in a list of words.
+            case "tick": repo.setLearned(try word(st["word"] as! String), st["on"] as? Bool ?? false)
             // The answer saved as a version before the schedule of each word saved it (0 is not written).
             case "pendingFromOldVersion":
                 var p = repo.prefs
