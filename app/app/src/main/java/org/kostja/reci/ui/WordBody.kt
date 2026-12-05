@@ -590,11 +590,10 @@ private fun LinkedText(
         }
     }
     val tapped by rememberUpdatedState { at: Offset ->
-        val l = layout
-        val hit = l?.let { words.firstOrNull { (r, _) -> l.getPathForRange(r.first, r.last + 1).getBounds().contains(at) } }
+        val hit = layout?.let { wordAt(it, words, at) }
         if (hit != null && onGrammar != null) {
-            val (r, keys) = hit
-            if (keys.size == 1) onGrammar("w:" + keys[0]) else choice = l.getPathForRange(r.first, r.last + 1).getBounds() to keys
+            val (keys, under) = hit
+            if (keys.size == 1) onGrammar("w:" + keys[0]) else choice = under to keys
         }
     }
     val cards = words.flatMap { it.second }.distinct()
@@ -612,6 +611,13 @@ private fun LinkedText(
             }
         }
     }
+}
+
+// The word of a text under a finger at `at`, of `words`, the places of the words that open cards
+// in it: the keys of their cards and where the word stands, for the cards to choose from under it.
+internal fun wordAt(l: TextLayoutResult, words: List<Pair<IntRange, List<String>>>, at: Offset): Pair<List<String>, Rect>? {
+    val (r, keys) = words.firstOrNull { (r, _) -> l.getPathForRange(r.first, r.last + 1).getBounds().contains(at) } ?: return null
+    return keys to l.getPathForRange(r.first, r.last + 1).getBounds()
 }
 
 // The annotation of a word that opens cards: their keys, space separated.
