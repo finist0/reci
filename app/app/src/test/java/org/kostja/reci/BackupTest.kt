@@ -1,7 +1,10 @@
 package org.kostja.reci
 
 import org.json.JSONObject
+import android.content.Context
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertThrows
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -76,10 +79,28 @@ class BackupTest {
         for (k in prefs.keys()) {
             when (k) {
                 "currentKey", "todayDate", "todayCount", "shuffleSeed" -> {}
+                // The hint settings of 2.8 are no more.
+                "hintDone", "newKnownCount" -> assertFalse(k, saved.has(k))
                 "categories" -> assertEquals(k, prefs.getJSONArray(k).toSet(), saved.getJSONArray(k).toSet())
                 else -> assertEquals(k, prefs.get(k), saved.get(k))
             }
         }
+    }
+
+    // A file of 2.8 or of today's iPhone app and web has the settings of the hints of 2.8: it
+    // loads all the same, and they do not come back on this phone.
+    @Test
+    fun aFileWithTheHintSettingsOf28StillLoads() {
+        assertTrue(json.getJSONObject("prefs").has("hintDone"))
+        assertTrue(json.getJSONObject("prefs").has("newKnownCount"))
+        assertEquals(json.getJSONObject("progress").length(), Backup.import(sample))
+        assertEquals(expected(), Repo.allProgress())
+        val sp = RuntimeEnvironment.getApplication().getSharedPreferences("prefs", Context.MODE_PRIVATE)
+        assertFalse(sp.contains("hint_done"))
+        assertFalse(sp.contains("new_known_count"))
+        val saved = JSONObject(Backup.export()).getJSONObject("prefs")
+        assertFalse(saved.has("hintDone"))
+        assertFalse(saved.has("newKnownCount"))
     }
 
     @Test
