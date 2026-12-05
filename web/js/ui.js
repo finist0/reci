@@ -108,6 +108,9 @@ const UNCOUNTED = new Set(["howto", "tour"]);
 function go(name, arg) {
     if (!UNCOUNTED.has(name)) T.count("opened", name);
     saveScroll(top());
+    // A second tap on a tick takes back a slip of the first one only until its screen is opened
+    // again: a list or the reference, whose phrases have ticks.
+    if (name === "list" || name === "grammar") R.listOpened();
     stack.push({ name, arg });
     history.pushState({ depth: stack.length }, "");
     render();
@@ -1825,8 +1828,9 @@ const actions = {
         // A word ticked or unticked since the list opened keeps its row too.
         top().opened?.add(arg);
         const w = R.word(arg);
-        // The card on screen no longer has the answer it was given: the tick replaced it.
-        if (R.setLearned(w, R.progress(w).state !== KNOWN) && show?.key === arg) show.answered = null;
+        // The card on screen no longer has the answer it was given: the tick replaced it. A
+        // second tap that takes a slip back gives the answer back too.
+        if (R.setLearned(w, R.progress(w).state !== KNOWN) && show?.key === arg) show.answered = R.answerOf(w);
     },
     // The starred cards are a list of one's own: it is learnt on its own straight from the list.
     learnfav: () => {
