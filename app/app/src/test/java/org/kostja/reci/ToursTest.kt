@@ -5,10 +5,14 @@ import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.After
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Tours
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import java.io.File
 
@@ -47,9 +51,12 @@ class ToursTest {
                 val step = steps.getJSONObject(i)
                 val at = "$name, step ${i + 1}"
                 when (step.optString("do")) {
-                    "finish" -> s = Tours.finished(s, step.getString("tour"))
+                    "finish" -> s = Tours.finished(s, step.getString("tour"), strings(step.optJSONArray("also")).orEmpty().toSet())
                     "again" -> s = Tours.again()
-                    "" -> {
+                    "" -> if (step.has("open")) {
+                        val want = if (step.isNull("expect")) null else step.getString("expect")
+                        assertEquals(at, want, Tours.opened(s, off, step.getString("open"), step.getBoolean("own")))
+                    } else {
                         val want = if (step.isNull("expect")) null else step.getString("expect")
                         assertEquals(at, want, Tours.due(s, off, scene(step.getJSONObject("scene"))))
                         if (step.has("offerHeld")) assertEquals("$at, offer", step.getBoolean("offerHeld"), Tours.holdsOffer(s, off))
@@ -83,11 +90,12 @@ class ToursTest {
     fun theToursPointAtTargetsTheScreensMark() {
         val decks = Regex("\"id\":\\s*\"([^\"]*)\"").findAll(File("src/main/assets/decks.json").readText()).map { it.groupValues[1] }.toSet()
         assertEquals(decks, content.demo.keys)
-        assertEquals(setOf(Tours.CARD, Tours.ARTICLE), content.tours.map { it.id }.toSet())
+        assertEquals(setOf(Tours.CARD, Tours.ARTICLE) + Tours.SCREENS, content.tours.map { it.id }.toSet())
         assertTrue(content.skip.isNotBlank())
         for (t in content.tours) for (s in t.steps) {
             for (need in s.needs + s.tips.flatMap { it.needs }) assertTrue("${t.id}.${s.id}: $need", need.removePrefix("!") in Tours.NEEDS)
             for (tip in s.tips) assertTrue("${t.id}.${s.id}: ${tip.anchor}", tip.anchor in Tours.ANCHORS)
+            for (tip in s.tips) for (c in tip.covers) assertTrue("${t.id}.${s.id}: covers $c", c in Tours.SCREENS && c != t.id)
         }
         val all = Tours.NEEDS.toList()
         for (mask in 0 until (1 shl all.size)) {
@@ -116,4 +124,141 @@ class ToursTest {
         assertTrue(know(setOf("marks", "review")).contains("проверим"))
         assertTrue(!know(setOf("marks")).contains("провер"))
     }
+
+    // The tours of the screens, in the order their steps come, with every need met and with
+    // none: what a user of each deck and settings may see.
+    private fun ids(id: String, has: Set<String>) = Tours.steps(content.tours.first { it.id == id }, has).map { s -> s.id to s.tips.map { it.anchor } }
+
+    @Test
+    fun theScreenToursHaveTheirSteps() {
+        val all = Tours.NEEDS - "listDone"
+        assertEquals(listOf("choose" to listOf("cats.levelCheck", "cats.levelList"), "lists" to listOf("cats.section", "cats.marks"), "learn" to listOf("cats.learn")), ids(Tours.CATEGORIES, emptySet()))
+        assertEquals(listOf("tick" to listOf("list.tick")), ids(Tours.LIST, setOf("listWord")))
+        // A list of articles only has no tick: nothing to show.
+        assertEquals(emptyList<Pair<String, List<String>>>(), ids(Tours.LIST, all - "listWord"))
+        assertEquals(listOf("row" to listOf("fav.star", "list.tick"), "learn" to listOf("fav.learn")), ids(Tours.FAVOURITES, all))
+        // The tick once the tour of a list was seen, or with no word starred, is not told again.
+        assertEquals(listOf("row" to listOf("fav.star"), "learn" to listOf("fav.learn")), ids(Tours.FAVOURITES, all + "listDone"))
+        assertEquals(listOf("row" to listOf("fav.star"), "learn" to listOf("fav.learn")), ids(Tours.FAVOURITES, all - "favWord"))
+        assertEquals(emptyList<Pair<String, List<String>>>(), ids(Tours.FAVOURITES, all - "favs"))
+        assertEquals(listOf("dir", "types", "keys"), ids(Tours.SEARCH, all).map { it.first })
+        assertEquals(listOf("dir", "types"), ids(Tours.SEARCH, all - "letters").map { it.first })
+        assertEquals(listOf("tabs" to listOf("ref.tabs")), ids(Tours.REFERENCE, all))
+        // The decks without grammar have two tabs, which say what they are.
+        assertEquals(emptyList<Pair<String, List<String>>>(), ids(Tours.REFERENCE, all - "reference"))
+        assertEquals(listOf("table" to listOf("topic.table")), ids(Tours.TOPIC, emptySet()))
+        assertEquals(
+            listOf("help" to listOf("settings.help"), "active" to listOf("settings.activeSize"), "lock" to listOf("settings.lock"), "accents" to listOf("settings.accents")),
+            ids(Tours.SETTINGS, setOf("sr", "accentKey")),
+        )
+        assertEquals(listOf("help", "active", "lock"), ids(Tours.SETTINGS, all - "sr").map { it.first })
+        assertEquals("settings.accentKey", ids(Tours.SETTINGS, setOf("sr", "fullAccents")).last().second.single())
+    }
+
+    // The tick works as a long press on «Знаю» only where there is a «Знаю» to hold.
+    @Test
+    fun theTickNamesKnowOnlyWithTheAnswerButtons() {
+        val tick = { has: Set<String> -> Tours.steps(content.tours.first { it.id == Tours.LIST }, has).single().tips.single().text }
+        assertTrue(tick(setOf("listWord", "marks")).contains("«Знаю»"))
+        assertTrue(!tick(setOf("listWord")).contains("«Знаю»"))
+        assertTrue(tick(setOf("listWord")).contains("отменит первый"))
+    }
+
+    // The steps of the search are to be checked again once it looks in both decks: they say so.
+    @Test
+    fun theSearchTourSaysItIsToBeRevised() {
+        val search = JSONObject(File("src/main/assets/tours.json").readText()).getJSONArray("tours").let { a ->
+            List(a.length()) { a.getJSONObject(it) }.first { it.getString("id") == Tours.SEARCH }
+        }
+        assertTrue(search.getString("revise").contains("both decks"))
+    }
+
+    @Before
+    fun prefs() {
+        Prefs.init(RuntimeEnvironment.getApplication())
+        Tours.off = false
+        Tours.running.value = null
+        Tours.disarm()
+    }
+
+    @After
+    fun clean() {
+        Tours.running.value = null
+        Tours.disarm()
+    }
+
+    // A screen the user opens starts its tour over that screen, at its depth in the stack.
+    @Test
+    fun openingAScreenStartsItsTourOverIt() {
+        Prefs.tours = Tours.State(setOf(Tours.CARD))
+        Tours.open(Tours.SEARCH, 2)
+        assertEquals(Tours.Run(Tours.SEARCH, depth = 2), Tours.running.value)
+        // Another screen opened meanwhile does not take its place.
+        Tours.open(Tours.SETTINGS, 3)
+        assertEquals(Tours.SEARCH, Tours.running.value!!.id)
+        Tours.end()
+        assertEquals(setOf(Tours.CARD, Tours.SEARCH), Prefs.tours!!.done)
+        Tours.open(Tours.SEARCH, 2)
+        assertNull(Tours.running.value)
+        Tours.open(null, 2)
+        assertNull(Tours.running.value)
+    }
+
+    // An article of the reference starts its tour only once a wide table shows, on the article
+    // the user opened.
+    @Test
+    fun anArticleWaitsForAWideTable() {
+        Prefs.tours = Tours.State(setOf(Tours.CARD))
+        Tours.open(Tours.TOPIC, 3)
+        assertNull(Tours.running.value)
+        Tours.wideTable()
+        assertEquals(Tours.Run(Tours.TOPIC, depth = 3), Tours.running.value)
+        Tours.close()
+        // Not done: the next article with a wide table brings it again, but not one left by
+        // Back or a route of the lock card.
+        Tours.open(Tours.TOPIC, 3)
+        Tours.disarm()
+        Tours.wideTable()
+        assertNull(Tours.running.value)
+        // Nor a wide table after the tour was done.
+        Prefs.tours = Tours.State(setOf(Tours.CARD, Tours.TOPIC))
+        Tours.open(Tours.TOPIC, 3)
+        Tours.wideTable()
+        assertNull(Tours.running.value)
+    }
+
+    // A tip of the favourites covers the tour of a list: done or skipped, both are done.
+    @Test
+    fun aTipCoversAnotherTour() {
+        Prefs.tours = Tours.State(setOf(Tours.CARD))
+        Tours.open(Tours.FAVOURITES, 2)
+        Tours.cover(listOf(Tours.LIST))
+        Tours.skip()
+        assertEquals(setOf(Tours.CARD, Tours.FAVOURITES, Tours.LIST), Prefs.tours!!.done)
+        assertTrue(Tours.running.value!!.skipped)
+        Tours.close()
+        assertNull(Tours.running.value)
+    }
+
+    // The targets of the turns shown are kept with the run: a turned screen goes on with the
+    // turn it was at, and the next step starts afresh.
+    @Test
+    fun theTurnsOfAStepOutliveTheScreen() {
+        Prefs.tours = Tours.State(setOf(Tours.CARD))
+        Tours.open(Tours.CATEGORIES, 2)
+        Tours.next(parts = 1, steps = 3, more = true, shown = listOf("cats.levelCheck"))
+        assertEquals(Tours.Run(Tours.CATEGORIES, group = 1, depth = 2, seen = listOf("cats.levelCheck")), Tours.running.value)
+        Tours.next(parts = 1, steps = 3, more = false, shown = listOf("cats.levelList"))
+        assertEquals(Tours.Run(Tours.CATEGORIES, step = 1, depth = 2), Tours.running.value)
+    }
+
+    // Show the tours again: every tour waits again, the screens' too.
+    @Test
+    fun showAgainMakesEveryTourWait() {
+        Prefs.tours = Tours.State(setOf(Tours.CARD, Tours.ARTICLE) + Tours.SCREENS)
+        Tours.showAgain()
+        assertEquals(emptySet<String>(), Prefs.tours!!.done)
+        assertNull(Tours.running.value)
+    }
 }
+

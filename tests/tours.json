@@ -1,5 +1,5 @@
 {
-  "about": "When a tour starts (Tours.due) and whether the lock screen offer waits for it (Tours.holdsOffer). A scenario starts from `state` (null: no state, as in tests that clear the settings; {done: [...]}: the tours done) and runs its steps in order. A step with `scene` checks what is due on that screen: `expect` is the tour that starts, or null; `offerHeld` whether the lock screen offer waits. The scene fields that are left out take their defaults: choosing, crash, news false; onCard, ready true; article false; shown [card, article]. A step with `do` changes the state: finish (the tour done or skipped), again (Show the tours again). `off`: the test switch is on.",
+  "about": "When a tour starts (Tours.due) and whether the lock screen offer waits for it (Tours.holdsOffer). A scenario starts from `state` (null: no state, as in tests that clear the settings; {done: [...]}: the tours done) and runs its steps in order. A step with `scene` checks what is due on that screen: `expect` is the tour that starts, or null; `offerHeld` whether the lock screen offer waits. The scene fields that are left out take their defaults: choosing, crash, news false; onCard, ready true; article false; shown [card, article]. A step with `do` changes the state: finish (the tour done or skipped), again (Show the tours again). `off`: the test switch is on. A step with `open` opens the screen of that tour (Tours.opened): `own` false when a route of the lock card opened it rather than the user; `expect` is the tour that starts, or null. A finish with `also` marks those tours done too (a tip of the favourites covers the tour of a list).",
   "scenarios": [
     {
       "name": "A new user gets the card tour once the languages are chosen and the cards are in",
@@ -94,6 +94,97 @@
       "steps": [
         {"scene": {}, "expect": null, "offerHeld": false},
         {"scene": {"article": true}, "expect": null}
+      ]
+    },
+    {
+      "name": "A screen gets its tour the first time the user opens it, after the card tour",
+      "state": {"done": ["card"]},
+      "steps": [
+        {"open": "categories", "own": true, "expect": "categories"},
+        {"do": "finish", "tour": "categories"},
+        {"open": "categories", "own": true, "expect": null},
+        {"open": "search", "own": true, "expect": "search"},
+        {"open": "settings", "own": true, "expect": "settings"},
+        {"open": "reference", "own": true, "expect": "reference"},
+        {"open": "list", "own": true, "expect": "list"},
+        {"open": "favourites", "own": true, "expect": "favourites"},
+        {"open": "topic", "own": true, "expect": "topic"}
+      ]
+    },
+    {
+      "name": "No screen tour comes before the card tour is done or skipped",
+      "state": {"done": []},
+      "steps": [
+        {"open": "search", "own": true, "expect": null},
+        {"scene": {}, "expect": "card"},
+        {"do": "finish", "tour": "card"},
+        {"open": "search", "own": true, "expect": "search"}
+      ]
+    },
+    {
+      "name": "A route of the lock card brings no tour, and the next own visit does",
+      "state": {"done": ["card"]},
+      "steps": [
+        {"open": "search", "own": false, "expect": null},
+        {"open": "favourites", "own": false, "expect": null},
+        {"open": "search", "own": true, "expect": "search"}
+      ]
+    },
+    {
+      "name": "A skipped screen tour is done, the others still come",
+      "state": {"done": ["card"]},
+      "steps": [
+        {"open": "list", "own": true, "expect": "list"},
+        {"do": "finish", "tour": "list"},
+        {"open": "list", "own": true, "expect": null},
+        {"open": "favourites", "own": true, "expect": "favourites"}
+      ]
+    },
+    {
+      "name": "The tick told in the favourites covers the tour of a list",
+      "state": {"done": ["card"]},
+      "steps": [
+        {"open": "favourites", "own": true, "expect": "favourites"},
+        {"do": "finish", "tour": "favourites", "also": ["list"]},
+        {"open": "list", "own": true, "expect": null}
+      ]
+    },
+    {
+      "name": "Show the tours again brings the tours of the screens back, after the card tour",
+      "state": {"done": ["card", "article", "search", "settings"]},
+      "steps": [
+        {"open": "search", "own": true, "expect": null},
+        {"do": "again"},
+        {"open": "search", "own": true, "expect": null},
+        {"scene": {}, "expect": "card"},
+        {"do": "finish", "tour": "card"},
+        {"open": "search", "own": true, "expect": "search"},
+        {"open": "settings", "own": true, "expect": "settings"}
+      ]
+    },
+    {
+      "name": "Screens without a tour of their own get none",
+      "state": {"done": ["card"]},
+      "steps": [
+        {"open": "card", "own": true, "expect": null},
+        {"open": "article", "own": true, "expect": null},
+        {"open": "help", "own": true, "expect": null}
+      ]
+    },
+    {
+      "name": "Without a state or with the test switch no screen tour comes",
+      "state": null,
+      "steps": [
+        {"open": "search", "own": true, "expect": null}
+      ]
+    },
+    {
+      "name": "The test switch keeps the screen tours away",
+      "state": {"done": ["card"]},
+      "off": true,
+      "steps": [
+        {"open": "search", "own": true, "expect": null},
+        {"open": "categories", "own": true, "expect": null}
       ]
     }
   ]
