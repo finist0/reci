@@ -171,7 +171,9 @@ object TourLayout {
             }
             val mainBox = slide(ms, inner.b - ms.h, y + SPACE, -STEP).firstOrNull() ?: return null
             if (arrows.any { crosses(it!!, mainBox) }) return null
-            return Placement(targets, rings, tips.toList(), arrows.map { it!! }, mainBox)
+            // A tip placed later may still lie across the arrow of one above it, as when the row
+            // is far from the edge the tips start at: then the stack is no way.
+            return Placement(targets, rings, tips.toList(), arrows.map { it!! }, mainBox).takeIf { problems(area, it).isEmpty() }
         }
 
         // How many arrows an attempt may try before it gives up: a screen too small for the step
