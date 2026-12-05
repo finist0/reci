@@ -2,11 +2,14 @@ package org.kostja.reci
 
 import android.content.Context
 import android.content.Intent
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -19,6 +22,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -29,6 +33,7 @@ import org.kostja.reci.data.DictUpdate
 import org.kostja.reci.data.Grammar
 import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
+import org.kostja.reci.data.Speaker
 import org.kostja.reci.ui.MainActivity
 import java.io.File
 import java.security.MessageDigest
@@ -200,6 +205,34 @@ class GrammarUiTest {
         compose.waitForIdle()
         compose.onNodeWithText(Grammar.shownTitle(Grammar.topic("cases")!!)).assertIsDisplayed()
         compose.onAllNodesWithText("Справочник").assertCountEquals(0)
+    }
+
+    // As on a card, a speaker before each example of a topic says it in the language learned,
+    // without its marks; the iPhone and the web say an example by a tap on it.
+    @Test
+    fun aSpeakerBeforeEachExampleOfATopicSaysIt() {
+        val spoken = mutableListOf<String>()
+        Speaker.heard = { spoken += it }
+        try {
+            launch("grammar:cases")
+            compose.waitUntil(10_000) { Grammar.topics.isNotEmpty() }
+            compose.waitForIdle()
+            val topic = Grammar.topic("cases")!!
+            val examples = topic.blocks.filter { it.type == "ex" }
+            assertTrue("the topic has examples", examples.size >= 2)
+            val speakers = compose.onAllNodesWithTag("example-speaker")
+            speakers.assertCountEquals(examples.size)
+            for (i in examples.indices) {
+                speakers[i].assert(hasContentDescription("Произнести пример")).performScrollTo().performClick()
+                compose.waitForIdle()
+                val said = Grammar.say(examples[i], "sr")
+                assertTrue("the example has no marks: $said", said.none { it == '[' || it == ']' || it == '\u0301' })
+                assertEquals(said, spoken.last())
+            }
+            assertEquals(examples.size, spoken.size)
+        } finally {
+            Speaker.heard = null
+        }
     }
 
     companion object {
