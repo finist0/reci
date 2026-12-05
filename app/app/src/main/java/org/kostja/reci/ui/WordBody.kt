@@ -615,9 +615,16 @@ private fun LinkedText(
 
 // The word of a text under a finger at `at`, of `words`, the places of the words that open cards
 // in it: the keys of their cards and where the word stands, for the cards to choose from under it.
+// A finger is on a word when it is on one of its letters: a word broken over two lines at its
+// hyphen has no box over both, and the cards stand under its part on the line tapped.
 internal fun wordAt(l: TextLayoutResult, words: List<Pair<IntRange, List<String>>>, at: Offset): Pair<List<String>, Rect>? {
-    val (r, keys) = words.firstOrNull { (r, _) -> l.getPathForRange(r.first, r.last + 1).getBounds().contains(at) } ?: return null
-    return keys to l.getPathForRange(r.first, r.last + 1).getBounds()
+    for ((r, keys) in words) {
+        val hit = r.firstOrNull { l.getBoundingBox(it).contains(at) } ?: continue
+        val line = l.getLineForOffset(hit)
+        val boxes = r.filter { l.getLineForOffset(it) == line }.map { l.getBoundingBox(it) }
+        return keys to Rect(boxes.minOf { it.left }, boxes.minOf { it.top }, boxes.maxOf { it.right }, boxes.maxOf { it.bottom })
+    }
+    return null
 }
 
 // The annotation of a word that opens cards: their keys, space separated.
