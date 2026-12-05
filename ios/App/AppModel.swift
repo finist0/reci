@@ -640,6 +640,13 @@ final class AppModel: ObservableObject {
         changed()
     }
 
+    // The tick of a word in a list. The card on screen no longer has the answer it was given:
+    // the tick replaced it.
+    func setLearned(_ w: Word, _ on: Bool) {
+        if repo.setLearned(w, on) && showing?.key == w.key { showing?.answered = nil }
+        changed()
+    }
+
     func toggleFav(_ w: Word, hint: Bool = true) {
         repo.toggleFav(w)
         var p = repo.prefs

@@ -80,8 +80,11 @@ struct GrammarScreen: View {
                             switch w.pos {
                             case "compare":
                                 tile(w.meanings.first.map { model.prefs.native($0) } ?? w.cyr, state: state) { router.go(.detail(w.key)) }
+                            // Of the reference cards only a phrase is learnt: it has a tick, while for a
+                            // comparison or a note «learnt» means «Не показывать».
                             case "phrase":
-                                tile(model.prefs.primary(w.cyr), model.prefs.native(w.meanings.first ?? ""), state: state) { router.go(.detail(w.key)) }
+                                tile(model.prefs.primary(w.cyr), model.prefs.native(w.meanings.first ?? ""),
+                                     state: state == Mark.known ? Mark.new : state, tick: w) { router.go(.detail(w.key)) }
                             default:
                                 tile(model.prefs.native(w.cyr), state: state) { router.go(.detail(w.key)) }
                             }
@@ -127,21 +130,37 @@ struct GrammarScreen: View {
         }
     }
 
-    private func tile(_ title: String, _ subtitle: String = "", state: Int = Mark.new, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 10) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(.ui(16)).foregroundStyle(model.palette.text)
-                    if !subtitle.isEmpty { Text(subtitle).font(.ui(14)).foregroundStyle(model.palette.secondary) }
-                }
-                .multilineTextAlignment(.leading)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                StateMark(state: state)
+    // A phrase has its tick beside the button of its tile, inside its card.
+    @ViewBuilder
+    private func tile(_ title: String, _ subtitle: String = "", state: Int = Mark.new, tick: Word? = nil,
+                      _ action: @escaping () -> Void) -> some View {
+        if let tick {
+            HStack(spacing: 0) {
+                Button(action: action) { tileLabel(title, subtitle, state: state, trailing: 4) }
+                RowTick(w: tick, title: title) {}.padding(.trailing, 6)
             }
-                .padding(16)
-                .background(RoundedRectangle(cornerRadius: 16).fill(model.palette.card))
+            .background(RoundedRectangle(cornerRadius: 16).fill(model.palette.card))
+            .padding(.horizontal, 14)
+        } else {
+            Button(action: action) {
+                tileLabel(title, subtitle, state: state)
+                    .background(RoundedRectangle(cornerRadius: 16).fill(model.palette.card))
+            }
+            .padding(.horizontal, 14)
         }
-        .padding(.horizontal, 14)
+    }
+
+    private func tileLabel(_ title: String, _ subtitle: String, state: Int, trailing: CGFloat = 16) -> some View {
+        HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.ui(16)).foregroundStyle(model.palette.text)
+                if !subtitle.isEmpty { Text(subtitle).font(.ui(14)).foregroundStyle(model.palette.secondary) }
+            }
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            StateMark(state: state)
+        }
+            .padding(.leading, 16).padding(.vertical, 16).padding(.trailing, trailing)
     }
 }
 

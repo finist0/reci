@@ -509,15 +509,17 @@ struct ListScreen: View {
     let id: String
     @State private var q = ""
     @FocusState private var focused: Bool
-    // The words starred when the list opened keep their rows until it is opened again, whatever
-    // unstars them meanwhile, so a slip of the finger is undone in place.
+    // The words in a list of marks (starred, «Знаю», «Не знаю») when it opened keep their rows
+    // until it is opened again, whatever unstars or unticks them meanwhile, so a slip of the
+    // finger is undone in place.
     @State private var opened: Set<String>?
 
     var body: some View {
         let p = model.palette
         let favs = id == "M:fav"
+        let marks = id.hasPrefix("M:")
         let all = model.repo.words.filter { model.repo.inCategory($0, id) || opened?.contains($0.key) == true }
-        let count = favs ? all.filter { model.repo.progress($0).fav }.count : all.count
+        let count = all.filter { model.repo.inCategory($0, id) }.count
         let query = q.trimmingCharacters(in: .whitespaces).lowercased()
         let shown = query.isEmpty ? all : all.filter { w in
             let cyr = Translit.plain(w.cyr).lowercased()
@@ -531,14 +533,17 @@ struct ListScreen: View {
                 .searchField($q) { focused = true }.padding(.horizontal, 14)
             List(shown, id: \.key) { w in
                 Group {
-                    if favs {
+                    // An article has no tick: for it «learnt» means «Не показывать».
+                    if favs || !w.isArticle {
                         // A tap in a row of a List fires every button of the row unless each one
                         // keeps to its own frame.
                         HStack(spacing: 4) {
                             Button { router.go(.detail(w.key)) } label: { row(w).contentShape(Rectangle()) }
                                 .buttonStyle(.borderless)
+                            // A word ticked or unticked since the list opened keeps its row too.
+                            if !w.isArticle { RowTick(w: w, title: title(w)) { if marks { opened?.insert(w.key) } } }
                             // A word starred since the list opened keeps its row too.
-                            RowStar(w: w, title: title(w)) { opened?.insert(w.key) }
+                            if favs { RowStar(w: w, title: title(w)) { opened?.insert(w.key) } }
                         }
                     } else {
                         Button { router.go(.detail(w.key)) } label: { row(w) }
@@ -566,7 +571,7 @@ struct ListScreen: View {
         }
         .background(p.bg.ignoresSafeArea())
         .onAppear {
-            if favs && opened == nil { opened = Set(all.map(\.key)) }
+            if marks && opened == nil { opened = Set(all.map(\.key)) }
         }
     }
 
@@ -586,7 +591,9 @@ struct ListScreen: View {
             }
             .multilineTextAlignment(.leading)
             .frame(maxWidth: .infinity, alignment: .leading)
-            StateMark(state: model.repo.progress(w).state)
+            // A word has its tick beside the row; the dot of «Не знаю» stays before it.
+            let state = model.repo.progress(w).state
+            if w.isArticle || state != Mark.known { StateMark(state: state) }
         }
     }
 }
@@ -648,6 +655,31 @@ struct RowStar: View {
         .accessibilityLabel(t("Избранное: %s", title))
         .accessibilityAddTraits(fav ? .isSelected : [])
         .accessibilityIdentifier("rowStar")
+    }
+}
+
+// The tick of a word in a list, green when it is learnt and grey otherwise: a tap learns the
+// word, or sends a learnt one back to be recalled.
+struct RowTick: View {
+    @EnvironmentObject var model: AppModel
+    let w: Word
+    let title: String
+    let onTap: () -> Void
+    var body: some View {
+        let on = model.repo.progress(w).state == Mark.known
+        Button {
+            onTap()
+            model.setLearned(w, !on)
+        } label: {
+            Image(systemName: "checkmark").font(.system(size: 15, weight: .bold))
+                .foregroundStyle(on ? model.palette.known : model.palette.faint)
+                .frame(width: 44, height: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless)
+        // VoiceOver comes to the ticks one after another: each names its word.
+        .accessibilityLabel(t("Выучено: %s", title))
+        .accessibilityAddTraits(on ? .isSelected : [])
+        .accessibilityIdentifier("rowTick")
     }
 }
 
