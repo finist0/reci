@@ -44,7 +44,7 @@ object Speaker : TextToSpeech.OnInitListener {
                 latinOnly = latin
                 ready = true
                 voice.value = loc
-                pending?.let { speak(it) }
+                pending?.let { utter(it) }
                 pending = null
                 return
             }
@@ -69,7 +69,15 @@ object Speaker : TextToSpeech.OnInitListener {
     // Tests replace it to hear what would be said.
     internal var say: (String) -> Unit = ::speak
 
+    // Tests listen to what is said, whatever says it.
+    internal var heard: ((String) -> Unit)? = null
+
     fun speak(cyr: String) {
+        heard?.invoke(cyr)
+        utter(cyr)
+    }
+
+    private fun utter(cyr: String) {
         connect()
         if (!ready) {
             pending = cyr

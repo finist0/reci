@@ -10,13 +10,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -25,32 +24,47 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.LastBaseline
+import androidx.compose.ui.input.pointer.PointerInputScope
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.kostja.reci.R
@@ -59,11 +73,16 @@ import org.kostja.reci.data.Decks
 import org.kostja.reci.data.Forms
 import org.kostja.reci.data.Grammar
 import org.kostja.reci.data.Labels
+import org.kostja.reci.data.LemmaCache
+import org.kostja.reci.data.Lemmas
 import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
 import org.kostja.reci.data.Speaker
 import org.kostja.reci.data.Word
 import org.kostja.reci.data.t
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlin.math.roundToInt
 
 // "[x]" marks the headword inside an example sentence.
 fun highlighted(text: String, color: Color): AnnotatedString = buildAnnotatedString {
@@ -94,8 +113,10 @@ fun WordBody(
     // Off on the lock screen card: a dialog over the keyguard would lead into the locked app.
     explainMarks: Boolean = true,
 ) {
+    // Words of the language learned open their cards; not on the lock card, which has no way in.
+    val links = wordLinks(w, onGrammar != null)
     if (w.pos == "compare" || w.pos == "note") {
-        ArticleBody(w, onGrammar)
+        ArticleBody(w, onGrammar, links)
         return
     }
     val p = LocalPalette.current
@@ -168,7 +189,7 @@ fun WordBody(
                 }
             }
         }
-        Details(w, onGrammar)
+        Details(w, onGrammar, links)
     }
 }
 
@@ -408,7 +429,7 @@ private fun dashed(tr: String) = buildAnnotatedString {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Details(w: Word, onGrammar: ((String) -> Unit)?) {
+private fun Details(w: Word, onGrammar: ((String) -> Unit)?, links: Map<String, List<String>>?) {
     // "w:" marks a word key for the same navigation callback that opens grammar topics.
     val open = { sr: String ->
         val target = cardOf(sr, w.key)
@@ -420,16 +441,12 @@ private fun Details(w: Word, onGrammar: ((String) -> Unit)?) {
         SectionLabel(t("Примеры"))
         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
             for (e in w.examples) {
-                Row(
-                    Modifier
-                        .height(IntrinsicSize.Min)
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable { Speaker.speak(plain(e.text)) }
-                ) {
-                    Box(Modifier.width(3.dp).fillMaxHeight().clip(RoundedCornerShape(2.dp)).background(p.highlight))
-                    Spacer(Modifier.width(12.dp))
+                Row {
+                    ExampleSpeaker(e.text)
+                    Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(highlighted(Prefs.primary(Prefs.marked(e.text)), p.accent), fontFamily = Serif, fontSize = 17.sp, color = p.text, lineHeight = 24.sp)
+                        // The headword in it is this card's own: no link.
+                        LinkedText(e.text, true, links, onGrammar, heads = false, fontFamily = Serif, fontSize = 17.sp, lineHeight = 24.sp)
                         Text(Prefs.native(e.tr), fontSize = 14.sp, color = p.secondary, lineHeight = 19.sp)
                     }
                 }
@@ -474,7 +491,7 @@ private fun Details(w: Word, onGrammar: ((String) -> Unit)?) {
             for (t in listOfNotNull(w.note.takeIf { it.isNotBlank() }) + w.tips) {
                 Row {
                     Text("•", fontSize = 15.sp, color = p.accent, modifier = Modifier.width(14.dp))
-                    Text(Prefs.native(Prefs.marked(t)), fontSize = 15.sp, color = p.text, lineHeight = 21.sp)
+                    LinkedText(t, false, links, onGrammar, fontSize = 15.sp, lineHeight = 21.sp)
                 }
             }
         }
@@ -499,9 +516,166 @@ private fun Chips(items: List<String>, accs: List<String>, bg: Color, self: Stri
     }
 }
 
+// --- Words of the language learned that open their cards ---
+
+// The texts of a card whose words may open cards: its examples, in the language learned, and its
+// notes, in the user's.
+private fun linkTexts(w: Word): List<Pair<String, Boolean>> =
+    w.examples.map { it.text to true } + (listOf(w.note) + w.tips).filter { it.isNotBlank() }.map { it to false }
+
+// The cards the words of a card open, by Lemmas.lookupKey; null until they are found, off the main
+// thread, and where words open nothing. A word card's own headword in its examples opens none.
+@Composable
+private fun wordLinks(w: Word, on: Boolean): Map<String, List<String>>? {
+    val words = Repo.words
+    val d = Decks.current
+    val found by produceState<Map<String, List<String>>?>(null, w, words, d, on) {
+        value = null
+        if (!on || words.isEmpty()) return@produceState
+        value = withContext(Dispatchers.Default) {
+            val article = Repo.isArticle(w)
+            val asked = linkTexts(w).flatMap { (text, own) ->
+                Lemmas.pieces(text, own, d.target, d.native).filter { it.learned && (article || !it.head) }.map { it.text }
+            }.toSet()
+            LemmaCache.resolve(words, d.target, asked, w.key)
+        }
+    }
+    return found
+}
+
+// A text of a card as the settings show it: in the language learned (own, an example) or in the
+// user's (a note), the words of the other language in their own script, with the stress marks
+// the setting wants.
+private fun shown(p: Lemmas.Piece, own: Boolean) = Prefs.marked(p.text).let { if (p.other == own) Prefs.native(it) else Prefs.primary(it) }
+
+// A text of a card whose words of the language learned open their cards. The words are not marked:
+// a tap on one with a card opens it, or offers the cards to choose from under it where it has
+// several; a tap on any other does nothing. heads: the words in [ ] may open cards too; on a word
+// card they are its own headword and are shown in the accent colour.
+//
+// The words are no LinkAnnotations: Compose puts a clickable box over each, which takes the press
+// from the selection, so a long press on such a word selects nothing and its release opens the
+// card. The text itself watches for taps instead and takes nothing from a press; a screen reader
+// gets an action for each card the text opens.
+@Composable
+private fun LinkedText(
+    text: String,
+    own: Boolean,
+    links: Map<String, List<String>>?,
+    onGrammar: ((String) -> Unit)?,
+    heads: Boolean = true,
+    fontFamily: FontFamily? = null,
+    fontSize: TextUnit,
+    lineHeight: TextUnit = TextUnit.Unspecified,
+) {
+    val p = LocalPalette.current
+    val d = Decks.current
+    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+    var choice by remember(text) { mutableStateOf<Pair<Rect, List<String>>?>(null) }
+    val words = ArrayList<Pair<IntRange, List<String>>>()
+    val annotated = buildAnnotatedString {
+        for (piece in Lemmas.pieces(text, own, d.target, d.native)) {
+            val s = shown(piece, own)
+            val head = own && piece.head
+            val keys = if (onGrammar != null && piece.learned && (heads || !piece.head)) links?.get(Lemmas.lookupKey(piece.text, d.target)) else null
+            val add = { if (head) withStyle(SpanStyle(color = p.accent, fontWeight = FontWeight.SemiBold)) { append(s) } else append(s) }
+            if (keys == null) {
+                add()
+                continue
+            }
+            words += (length until length + s.length) to keys
+            pushStringAnnotation(WORD_CARDS, keys.joinToString(" "))
+            add()
+            pop()
+        }
+    }
+    val tapped by rememberUpdatedState { at: Offset ->
+        val l = layout
+        val hit = l?.let { words.firstOrNull { (r, _) -> l.getPathForRange(r.first, r.last + 1).getBounds().contains(at) } }
+        if (hit != null && onGrammar != null) {
+            val (r, keys) = hit
+            if (keys.size == 1) onGrammar("w:" + keys[0]) else choice = l.getPathForRange(r.first, r.last + 1).getBounds() to keys
+        }
+    }
+    val cards = words.flatMap { it.second }.distinct()
+    val opens = if (onGrammar == null || cards.isEmpty()) Modifier else Modifier
+        .pointerInput(Unit) { awaitTaps { tapped(it) } }
+        .semantics {
+            customActions = cards.mapNotNull { k -> Repo.word(k)?.let { w -> CustomAccessibilityAction(t("Открыть карточку: %s", Prefs.headword(w))) { onGrammar("w:$k"); true } } }
+        }
+    Box {
+        Text(annotated, fontFamily = fontFamily, fontSize = fontSize, lineHeight = lineHeight, color = p.text, onTextLayout = { layout = it }, modifier = opens)
+        choice?.let { (at, keys) ->
+            CardChoice(at, keys, { choice = null }) {
+                choice = null
+                onGrammar?.invoke("w:$it")
+            }
+        }
+    }
+}
+
+// The annotation of a word that opens cards: their keys, space separated.
+internal const val WORD_CARDS = "cards"
+
+// Each tap: a press let go before it is long and before it moves. Nothing of it is consumed, so
+// the selection and the scroll see the press as on any other text.
+private suspend fun PointerInputScope.awaitTaps(onTap: (Offset) -> Unit) = awaitEachGesture {
+    val down = awaitFirstDown(requireUnconsumed = false)
+    while (true) {
+        val c = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+        if ((c.position - down.position).getDistance() > viewConfiguration.touchSlop) break
+        if (!c.pressed) {
+            if (c.uptimeMillis - down.uptimeMillis < viewConfiguration.longPressTimeoutMillis) onTap(c.position)
+            break
+        }
+    }
+}
+
+// The cards a word of several opens, under it: each with its headword, its part of speech and
+// its first meaning, the most frequent first.
+@Composable
+private fun CardChoice(at: Rect, keys: List<String>, onDismiss: () -> Unit, onPick: (String) -> Unit) {
+    val p = LocalPalette.current
+    Box(Modifier.offset { IntOffset(at.left.roundToInt(), at.bottom.roundToInt()) }) {
+        DropdownMenu(expanded = true, onDismissRequest = onDismiss, modifier = Modifier.testTag("card-choice")) {
+            for (k in keys) {
+                val c = Repo.word(k) ?: continue
+                DropdownMenuItem(
+                    text = {
+                        Column {
+                            Text(Prefs.headword(c), fontWeight = FontWeight.SemiBold, color = p.word)
+                            val about = listOf(Labels.pos(c.pos), Prefs.native(c.meanings.firstOrNull().orEmpty())).filter { it.isNotBlank() }
+                            Text(about.joinToString(" · "), fontSize = 13.sp, color = p.secondary)
+                        }
+                    },
+                    onClick = { onPick(k) },
+                )
+            }
+        }
+    }
+}
+
+// The speaker before an example, which says it: a tap on the example itself opens the cards of
+// its words.
+@Composable
+private fun ExampleSpeaker(text: String) {
+    val p = LocalPalette.current
+    Box(
+        Modifier
+            .size(30.dp)
+            .clip(CircleShape)
+            .background(p.highlight)
+            .clickable(role = Role.Button) { Speaker.speak(plain(text)) }
+            .testTag("example-speaker"),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(painterResource(R.drawable.ic_volume), t("Произнести пример"), tint = p.accent, modifier = Modifier.size(16.dp))
+    }
+}
+
 // Comparisons ("compare") and short notes ("note") share the card but not the word layout.
 @Composable
-private fun ArticleBody(w: Word, onGrammar: ((String) -> Unit)?) {
+private fun ArticleBody(w: Word, onGrammar: ((String) -> Unit)?, links: Map<String, List<String>>?) {
     val p = LocalPalette.current
     val open = { sr: String ->
         val target = cardOf(sr)
@@ -540,10 +714,10 @@ private fun ArticleBody(w: Word, onGrammar: ((String) -> Unit)?) {
             }
             if (w.note.isNotBlank()) {
                 Spacer(Modifier.height(14.dp))
-                Text(Prefs.native(Prefs.marked(w.note)), fontSize = 16.sp, color = p.text, lineHeight = 23.sp)
+                LinkedText(w.note, false, links, onGrammar, fontSize = 16.sp, lineHeight = 23.sp)
             }
         } else {
-            if (w.note.isNotBlank()) Text(Prefs.native(Prefs.marked(w.note)), fontSize = 16.sp, color = p.text, lineHeight = 23.sp)
+            if (w.note.isNotBlank()) LinkedText(w.note, false, links, onGrammar, fontSize = 16.sp, lineHeight = 23.sp)
             if (w.related.isNotEmpty()) {
                 if (w.note.isNotBlank()) Spacer(Modifier.height(16.dp))
                 SectionLabel(t("Слова"))
@@ -559,9 +733,14 @@ private fun ArticleBody(w: Word, onGrammar: ((String) -> Unit)?) {
             SectionLabel(t("Примеры"))
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 for (e in w.examples) {
-                    Column(Modifier.clickable { Speaker.speak(plain(e.text)) }) {
-                        Text(highlighted(Prefs.primary(Prefs.marked(e.text)), p.accent), fontFamily = Serif, fontSize = 17.sp, color = p.text)
-                        Text(Prefs.native(e.tr), fontSize = 14.sp, color = p.secondary)
+                    Row {
+                        ExampleSpeaker(e.text)
+                        Spacer(Modifier.width(10.dp))
+                        // The words in [ ] are those the article compares: links to their cards.
+                        Column(Modifier.weight(1f)) {
+                            LinkedText(e.text, true, links, onGrammar, fontFamily = Serif, fontSize = 17.sp)
+                            Text(Prefs.native(e.tr), fontSize = 14.sp, color = p.secondary)
+                        }
                     }
                 }
             }
