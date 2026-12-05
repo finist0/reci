@@ -102,9 +102,10 @@ fun themePalette(systemDark: Boolean): Palette {
 }
 
 // A change of the system theme recreates the activities, the lock card's too, and they read it
-// again here.
+// again here. `overlay` is drawn over the whole window, on a tablet too, where the content takes
+// a column in the middle.
 @Composable
-fun ReciTheme(content: @Composable () -> Unit) {
+fun ReciTheme(overlay: @Composable () -> Unit = {}, content: @Composable () -> Unit) {
     val p = themePalette(isSystemInDarkTheme())
     // Dialogs, fields and menus take the surface containers and outlines; left out, they come
     // in the default lavender of Material 3.
@@ -155,20 +156,25 @@ fun ReciTheme(content: @Composable () -> Unit) {
         }
     }
     CompositionLocalProvider(LocalPalette provides p) {
-        MaterialTheme(colorScheme = scheme) { Adaptive(p, content) }
+        MaterialTheme(colorScheme = scheme) { Adaptive(p, content, overlay) }
     }
 }
 
 // A tablet gets the phone layout a size larger, in a column of reading width in the middle of
 // the screen: stretched to the full width, lines grow too long and the buttons drift apart.
 @Composable
-private fun Adaptive(p: Palette, content: @Composable () -> Unit) {
+private fun Adaptive(p: Palette, content: @Composable () -> Unit, overlay: @Composable () -> Unit) {
     val cfg = LocalConfiguration.current
-    if (cfg.smallestScreenWidthDp < 600) return content()
+    if (cfg.smallestScreenWidthDp < 600) {
+        content()
+        overlay()
+        return
+    }
     val d = LocalDensity.current
     CompositionLocalProvider(LocalDensity provides Density(d.density * 1.15f, d.fontScale)) {
         Box(Modifier.fillMaxSize().background(p.bg), contentAlignment = Alignment.TopCenter) {
             Box(Modifier.widthIn(max = 680.dp).fillMaxSize()) { content() }
+            overlay()
         }
     }
 }

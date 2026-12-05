@@ -132,10 +132,11 @@ object Tours {
 
     fun tour(id: String) = content.tours.firstOrNull { it.id == id }
 
-    // A tour on screen: its step, the screen of the step when the layout splits it, and whether
+    // A tour on screen: its step, the turn of the step when its targets are too far apart to be
+    // in view together, the screen of the turn when the layout splits it, and whether
     // the tip on how to see it again is up after a skip. Kept for the process, so a turned screen
     // keeps it; a process that died starts the tour anew, as it was not done.
-    data class Run(val id: String, val step: Int = 0, val part: Int = 0, val skipped: Boolean = false)
+    data class Run(val id: String, val step: Int = 0, val part: Int = 0, val skipped: Boolean = false, val group: Int = 0)
 
     val running = mutableStateOf<Run?>(null)
 
@@ -172,6 +173,18 @@ object Tours {
 
     fun start(id: String) {
         running.value = Run(id)
+    }
+
+    // "Next": the next screen of the turn, the next turn of the step, or the next step. `parts`:
+    // the screens of this turn; `more`: targets of the step are left for another turn.
+    fun next(parts: Int, steps: Int, more: Boolean = false) {
+        val r = running.value ?: return
+        running.value = when {
+            r.part + 1 < parts -> r.copy(part = r.part + 1)
+            more -> r.copy(group = r.group + 1, part = 0)
+            r.step + 1 < steps -> r.copy(step = r.step + 1, part = 0, group = 0)
+            else -> return end()
+        }
     }
 
     // Done: the tour does not come again.

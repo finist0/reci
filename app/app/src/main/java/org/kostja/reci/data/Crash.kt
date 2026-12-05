@@ -1,6 +1,7 @@
 package org.kostja.reci.data
 
 import android.content.Context
+import androidx.compose.runtime.mutableIntStateOf
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -35,7 +36,18 @@ object Crash {
     // The report of the last crash, until it is sent or declined.
     val pending: String? get() = runCatching { file.readText() }.getOrNull()?.ifBlank { null }
 
+    // Bumped when the report is sent or declined, for the screens that wait for its dialog.
+    private val cleared = mutableIntStateOf(0)
+
+    // A report waits for its dialog: a tour does not start over it.
+    val waiting: Boolean
+        get() {
+            cleared.intValue
+            return pending != null
+        }
+
     fun clear() {
         file.delete()
+        cleared.intValue++
     }
 }

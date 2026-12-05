@@ -7,7 +7,13 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.hideFromAccessibility
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -24,7 +30,9 @@ import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
 import org.kostja.reci.data.Speaker
 import org.kostja.reci.data.Telemetry
+import org.kostja.reci.data.Tours
 import org.kostja.reci.data.WhatsNew
+import org.kostja.reci.data.Word
 import org.kostja.reci.lock.LockService
 
 sealed interface Screen {
@@ -142,7 +150,9 @@ class MainActivity : ComponentActivity() {
         }
         setContent {
             Prefs.version.intValue
-            ReciTheme {
+            // The tour runs over the card at the top of the stack; the screen a route of the lock
+            // card put over it waits under it until Back.
+            ReciTheme(overlay = { if (stack.size == 1 && Intro.showing.value != Intro.Show.PAIR) TourOverlay(tourWord()) }) {
                 if (Intro.showing.value == Intro.Show.PAIR) {
                     PairScreen { Intro.choose(applicationContext, it) }
                     return@ReciTheme
@@ -166,19 +176,34 @@ class MainActivity : ComponentActivity() {
                 val home = { while (stack.size > 1) back() }
                 BackHandler(enabled = stack.size > 1) { back() }
                 val s = stack.last()
+                val touring = Tours.running.value != null
+                TourTrigger(stack.size == 1, Repo.current(), busy = Intro.showing.value == Intro.Show.OFFER)
+                // Under a tour the screen is a picture: TalkBack reads the tips only.
+                CompositionLocalProvider(LocalTour provides true) {
+                Box(Modifier.fillMaxSize().then(if (touring) Modifier.semantics { hideFromAccessibility() } else Modifier)) {
                 holder.SaveableStateProvider(stateKey(stack.lastIndex)) {
                 when (s) {
                     Screen.Card -> {
-                        val w = Repo.current()
-                        // Once per word shown: not again on the way back from a topic or the settings.
+                        // The card tour shows its own card, as a new word, and leaves the
+                        // user's where it was.
+                        val demo = if (Tours.running.value?.id == Tours.CARD) Tours.demoWord() else null
+                        val w = demo ?: Repo.current()
+                        // Once per word shown: not again on the way back from a topic or the
+                        // settings, and not under a tour or before the card tour.
                         var heard by rememberSaveable { mutableStateOf<String?>(null) }
-                        LaunchedEffect(w?.key) {
-                            if (w != null && w.key != heard) {
+                        // The card tour waits or runs: the card speaks after it.
+                        val quiet = touring || Tours.holdsOffer(Prefs.tours, Tours.off)
+                        LaunchedEffect(w?.key, quiet) {
+                            if (w != null && w.key != heard && !quiet) {
                                 heard = w.key
                                 Speaker.autoSpeak(w)
                             }
                         }
                         CardScreen(
+                            demo = demo,
+                            // The strip on the statistics moves the card: it waits until the
+                            // card tour is over.
+                            quiet = quiet,
                             onNext = { Repo.step(1) },
                             onSearch = { go(Screen.Search) },
                             onSettings = { go(Screen.Settings()) },
@@ -203,9 +228,17 @@ class MainActivity : ComponentActivity() {
                         openSchools = { go(Screen.Schools) },
                         openThemeEditor = { go(Screen.ThemeEditor) },
                         openHelp = { go(Screen.Help) },
+                        showTours = {
+                            Tours.showAgain()
+                            home()
+                        },
                         back = back,
                     )
                     Screen.Help -> HelpScreen(
+                        showTours = {
+                            Tours.showAgain()
+                            home()
+                        },
                         // The screen a line of the help speaks of.
                         show = { target ->
                             when (target) {
@@ -239,6 +272,8 @@ class MainActivity : ComponentActivity() {
                     is Screen.Forms -> FormsScreen(s.key, open = { go(Screen.GrammarTopic(it)) }, back = back)
                 }
                 }
+                }
+                }
                 if (Intro.showing.value == Intro.Show.OFFER) {
                     LockOffer(onLater = Intro::later, onSetUp = {
                         Intro.setUp()
@@ -249,6 +284,12 @@ class MainActivity : ComponentActivity() {
                 CrashDialog()
             }
         }
+    }
+
+    // The card the tour of the card speaks of.
+    private fun tourWord(): Word? {
+        val current = Repo.current()
+        return if (Tours.running.value?.id == Tours.CARD) Tours.demoWord() ?: current else current
     }
 
     override fun onStart() {

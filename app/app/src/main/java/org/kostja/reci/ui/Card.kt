@@ -103,20 +103,24 @@ fun CardScreen(
     // Set on the lock screen, where a report is written in the app after unlocking.
     onReport: ((String) -> Unit)? = null,
     onSchools: () -> Unit,
+    // The card of a tour, shown instead of the user's as a new word: not counted, not answered.
+    demo: Word? = null,
+    // No strip on the statistics: it would move the card under a tour.
+    quiet: Boolean = false,
 ) {
     Repo.version.intValue
     Prefs.version.intValue
     val p = LocalPalette.current
-    val w = Repo.current()
+    val w = demo ?: Repo.current()
 
     // Fixed for one showing of a card: answering moves the word to its next stage, but the
     // card on screen keeps the layout it was shown with. A later answer replaces the earlier one.
     val showId = Prefs.cardCount
-    val recall = remember(w?.key, showId) { w != null && Repo.asksRecall(w) }
-    val due = remember(w?.key, showId) { w != null && Repo.isDue(Repo.shownProgress(w)) }
-    val stage = remember(w?.key, showId) { w?.let { stageLabel(it) } }
+    val recall = remember(w?.key, showId, demo) { demo == null && w != null && Repo.asksRecall(w) }
+    val due = remember(w?.key, showId, demo) { demo == null && w != null && Repo.isDue(Repo.shownProgress(w)) }
+    val stage = remember(w?.key, showId, demo) { if (demo != null) t("Новое слово") else w?.let { stageLabel(it) } }
     var revealed by rememberSaveable(w?.key, showId) { mutableStateOf(w != null && Repo.answerOf(w) != null) }
-    var answered by remember(w?.key, showId) { mutableStateOf(w?.let { Repo.answerOf(it) }) }
+    var answered by remember(w?.key, showId, demo) { mutableStateOf(if (demo != null) null else w?.let { Repo.answerOf(it) }) }
     // A long press on «Знаю» moves on at once, so a toast shows that it worked: the word learned,
     // or the check passed.
     var learnedToast by remember { mutableIntStateOf(0) }
@@ -128,7 +132,8 @@ fun CardScreen(
         }
     }
     var reporting by remember { mutableStateOf<Word?>(null) }
-    val onAnswer = { a: State, learnedNow: Boolean ->
+    val onAnswer = answer@{ a: State, learnedNow: Boolean ->
+        if (demo != null) return@answer
         val check = w != null && Repo.isDue(Repo.shownProgress(w))
         if (w != null) {
             if (Repo.answer(w, a, learnedNow)) countAnswer(w, a, learnedNow, onLockScreen = onDone != null)
@@ -171,7 +176,7 @@ fun CardScreen(
             val ctx = LocalContext.current
             var counted by rememberSaveable(w.key, showId) { mutableStateOf(false) }
             LifecycleResumeEffect(w.key, showId) {
-                if (!counted && ctx.getSystemService(PowerManager::class.java).isInteractive) {
+                if (demo == null && !counted && ctx.getSystemService(PowerManager::class.java).isInteractive) {
                     counted = true
                     if (Repo.markShown(w)) Telemetry.count("cards")
                 }
@@ -183,17 +188,17 @@ fun CardScreen(
                     onReport = { if (onReport != null) onReport(w.key) else reporting = w },
                     onSchools = onSchools,
                     star = {
-                        Star(w, Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 10.dp), onList = onFavorites)
+                        Star(w, Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 10.dp).tourAnchor("card.star"), onList = onFavorites)
                     },
                     selectable = onDone == null,
                 ) {
                     if (stage != null) {
-                        Text(stage, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = p.accent)
+                        Text(stage, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = p.accent, modifier = Modifier.tourAnchor("card.stage"))
                         Spacer(Modifier.height(6.dp))
                     }
                     WordBody(
                         w,
-                        slide = Prefs.cardMode == 2 && !Repo.isArticle(w),
+                        slide = demo == null && Prefs.cardMode == 2 && !Repo.isArticle(w),
                         onGrammar = onGrammar,
                         hideWord = recall && !revealed,
                         onReveal = { revealed = true },
@@ -203,7 +208,7 @@ fun CardScreen(
             }
             if (learnedToast > 0) LearnedToast(checkToast, Modifier.align(Alignment.BottomCenter))
         }
-        if (onDone == null && w != null && !Telemetry.noticeClosed) StatsNotice()
+        if (onDone == null && w != null && !quiet && !Telemetry.noticeClosed) StatsNotice()
         if (short() && Prefs.useMarks && w != null) {
             // The lock card drops «›» here: «✓» shows the next word and closes the card.
             OneRow(
@@ -272,7 +277,7 @@ private fun CardScroll(
                 horizontalArrangement = Arrangement.End,
             ) {
                 if (onSchools != null && Decks.current.target == "sr") SchoolsButton(onClick = onSchools)
-                ReportFlag(onClick = onReport)
+                ReportFlag(Modifier.tourAnchor("card.flag"), onClick = onReport)
             }
         }
         // Text cut by the card edge fades out instead of ending mid-line.
@@ -378,7 +383,7 @@ private fun TopBar(onSearch: () -> Unit, onGrammar: () -> Unit, onSettings: () -
             Modifier.weight(1f, fill = false).padding(start = 8.dp, top = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            DeckChip(onCategories, Modifier.weight(1f, fill = false).height(BAR_HEIGHT).widthIn(max = 150.dp))
+            DeckChip(onCategories, Modifier.weight(1f, fill = false).height(BAR_HEIGHT).widthIn(max = 150.dp).tourAnchor("card.deck"))
             Spacer(Modifier.width(8.dp))
             Row(
                 Modifier
@@ -388,18 +393,19 @@ private fun TopBar(onSearch: () -> Unit, onGrammar: () -> Unit, onSettings: () -
                     .padding(horizontal = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                BarIcon(R.drawable.ic_search, t("Поиск"), onSearch)
-                BarIcon(R.drawable.ic_book, t("Грамматика"), onGrammar)
-                BarIcon(R.drawable.ic_settings, t("Настройки"), onSettings)
+                BarIcon(R.drawable.ic_search, t("Поиск"), "card.search", onSearch)
+                BarIcon(R.drawable.ic_book, t("Грамматика"), "card.reference", onGrammar)
+                BarIcon(R.drawable.ic_settings, t("Настройки"), "card.settings", onSettings)
             }
         }
     }
 }
 
 @Composable
-private fun BarIcon(icon: Int, description: String, onClick: () -> Unit) {
+private fun BarIcon(icon: Int, description: String, anchor: String, onClick: () -> Unit) {
     Box(
         Modifier
+            .tourAnchor(anchor)
             .size(if (narrow()) 40.dp else 42.dp)
             .clip(CircleShape)
             .clickable(onClick = onClick),
@@ -561,12 +567,13 @@ fun MarksRow(
                 Modifier.weight(1f),
                 style,
             ) { onAnswer(State.DONT_KNOW, false) }
+            val knowLabel = if (article) fit(t("Не показывать"), t("Скрыть")) else t("Знаю")
             Mark(
                 if (article) t("Не показывать") else t("Знаю"),
-                if (article) fit(t("Не показывать"), t("Скрыть")) else t("Знаю"),
+                knowLabel,
                 answered == State.KNOWN,
                 p.known,
-                Modifier.weight(1f),
+                Modifier.weight(1f).tourAnchor(if (article) "card.hide" else "card.know", knowLabel),
                 style,
                 onLongClick = if (article) null else ({ onAnswer(State.KNOWN, true) }),
                 onLongClickLabel = if (check) t("Проверка пройдена") else t("Отметить выученным"),

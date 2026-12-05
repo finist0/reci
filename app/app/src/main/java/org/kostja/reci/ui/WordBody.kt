@@ -33,6 +33,7 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -70,6 +71,7 @@ import androidx.compose.ui.unit.sp
 import org.kostja.reci.R
 import org.kostja.reci.data.Accents
 import org.kostja.reci.data.Decks
+import org.kostja.reci.data.Tours
 import org.kostja.reci.data.Forms
 import org.kostja.reci.data.Grammar
 import org.kostja.reci.data.Labels
@@ -146,7 +148,8 @@ fun WordBody(
             lineHeight = (size * 1.2f).sp,
             fontWeight = FontWeight.SemiBold,
             color = p.word,
-            modifier = Modifier.padding(end = 40.dp).then(if (withLegend) Modifier.clickable { if (toArticle != null) toArticle("stress") else legend = true } else Modifier),
+            modifier = Modifier.padding(end = 40.dp).tourAnchor("card.headword")
+                .then(if (withLegend) Modifier.clickable { if (toArticle != null) toArticle("stress") else legend = true } else Modifier),
         )
         if (legend) AccentLegend { legend = false }
         Spacer(Modifier.height(10.dp))
@@ -225,7 +228,7 @@ private fun Grammar(w: Word, onGrammar: ((String) -> Unit)?) {
         val link = Grammar.inlineLinkFor(w)
         if (onGrammar != null && link != null) {
             Spacer(Modifier.width(8.dp))
-            TopicChip(link, onGrammar)
+            TopicChip(link, onGrammar, anchor = "card.topic")
         }
         // The way to the table of forms of a noun: a button with a touch target of 48dp, as small as
         // the chip looks.
@@ -237,6 +240,7 @@ private fun Grammar(w: Word, onGrammar: ((String) -> Unit)?) {
                 color = p.accent,
                 modifier = Modifier
                     .minimumInteractiveComponentSize()
+                    .tourAnchor("card.forms")
                     .clip(RoundedCornerShape(50))
                     .border(1.dp, p.accent.copy(alpha = 0.35f), RoundedCornerShape(50))
                     .clickable(role = Role.Button) { onGrammar("forms:" + w.key) }
@@ -309,7 +313,7 @@ private fun AccentLegend(onDismiss: () -> Unit) {
 // but on a switch to another deck the card on screen may be drawn once more with the new deck's
 // reference, which may lack the topic.
 @Composable
-fun TopicChip(id: String, onGrammar: (String) -> Unit) {
+fun TopicChip(id: String, onGrammar: (String) -> Unit, anchor: String? = null) {
     val p = LocalPalette.current
     val topic = Grammar.topic(id) ?: return
     Text(
@@ -317,6 +321,7 @@ fun TopicChip(id: String, onGrammar: (String) -> Unit) {
         fontSize = 12.sp,
         color = p.accent,
         modifier = Modifier
+            .then(if (anchor != null) Modifier.tourAnchor(anchor) else Modifier)
             .clip(RoundedCornerShape(50))
             .border(1.dp, p.accent.copy(alpha = 0.35f), RoundedCornerShape(50))
             .clickable { onGrammar(id) }
@@ -336,19 +341,22 @@ private fun GrammarLinks(w: Word, onGrammar: (String) -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        for (c in compares) {
+        for ((i, c) in compares.withIndex()) {
             Text(
                 "≈ " + Prefs.native(c.meanings.firstOrNull().orEmpty()).ifBlank { Prefs.primary(c.cyr) },
                 fontSize = 12.sp,
                 color = p.accent,
                 modifier = Modifier
+                    .then(if (i == 0) Modifier.tourAnchor("card.compare") else Modifier)
                     .clip(RoundedCornerShape(50))
                     .background(p.highlight)
                     .clickable { onGrammar(c.key) }
                     .padding(horizontal = 10.dp, vertical = 4.dp),
             )
         }
-        for (id in links) TopicChip(id, onGrammar)
+        // The first chip of a topic is the target of the tour, unless the line above has one.
+        val chipAbove = Grammar.inlineLinkFor(w) != null
+        for ((i, id) in links.withIndex()) TopicChip(id, onGrammar, anchor = if (i == 0 && !chipAbove) "card.topic" else null)
     }
 }
 
@@ -436,17 +444,34 @@ private fun Details(w: Word, onGrammar: ((String) -> Unit)?, links: Map<String, 
         if (target != null && onGrammar != null) onGrammar("w:" + target.key) else Speaker.speak(sr)
     }
     val p = LocalPalette.current
+    // The word the tour points at: one that opens another card.
+    val d = Decks.current
+    val tourWord = if (touring() && links != null) {
+        remember(w.key, links) { Tours.wordToOpen(w.examples.map { it.text }, d.target, d.native, links) }
+    } else {
+        null
+    }
+    if (touring() && onGrammar != null && w.examples.isNotEmpty()) {
+        val busy = links == null
+        DisposableEffect(busy) {
+            if (busy) TourAnchors.pending["card.word"] = Unit
+            onDispose { TourAnchors.pending.remove("card.word") }
+        }
+    }
     if (w.examples.isNotEmpty()) {
         HorizontalDivider(Modifier.padding(vertical = 20.dp), color = p.divider)
         SectionLabel(t("Примеры"))
         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            for (e in w.examples) {
+            for ((i, e) in w.examples.withIndex()) {
                 Row {
                     ExampleSpeaker(e.text)
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
                         // The headword in it is this card's own: no link.
-                        LinkedText(e.text, true, links, onGrammar, heads = false, fontFamily = Serif, fontSize = 17.sp, lineHeight = 24.sp)
+                        LinkedText(
+                            e.text, true, links, onGrammar, heads = false, fontFamily = Serif, fontSize = 17.sp, lineHeight = 24.sp,
+                            anchor = tourWord?.takeIf { it.first == i }?.second,
+                        )
                         Text(Prefs.native(e.tr), fontSize = 14.sp, color = p.secondary, lineHeight = 19.sp)
                     }
                 }
@@ -567,12 +592,15 @@ private fun LinkedText(
     fontFamily: FontFamily? = null,
     fontSize: TextUnit,
     lineHeight: TextUnit = TextUnit.Unspecified,
+    // The word of the text a tour points at.
+    anchor: String? = null,
 ) {
     val p = LocalPalette.current
     val d = Decks.current
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     var choice by remember(text) { mutableStateOf<Pair<Rect, List<String>>?>(null) }
     val words = ArrayList<Pair<IntRange, List<String>>>()
+    var anchorAt: IntRange? = null
     val annotated = buildAnnotatedString {
         for (piece in Lemmas.pieces(text, own, d.target, d.native)) {
             val s = shown(piece, own)
@@ -584,6 +612,7 @@ private fun LinkedText(
                 continue
             }
             words += (length until length + s.length) to keys
+            if (anchorAt == null && piece.text == anchor) anchorAt = length until length + s.length
             pushStringAnnotation(WORD_CARDS, keys.joinToString(" "))
             add()
             pop()
@@ -604,6 +633,18 @@ private fun LinkedText(
         }
     Box {
         Text(annotated, fontFamily = fontFamily, fontSize = fontSize, lineHeight = lineHeight, color = p.text, onTextLayout = { layout = it }, modifier = opens)
+        val at = anchorAt
+        val l = layout
+        if (at != null && l != null && at.last < l.layoutInput.text.length) {
+            val b = l.getPathForRange(at.first, at.last + 1).getBounds()
+            val density = LocalDensity.current
+            Box(
+                Modifier
+                    .offset { IntOffset(b.left.roundToInt(), b.top.roundToInt()) }
+                    .size(with(density) { b.width.toDp() }, with(density) { b.height.toDp() })
+                    .tourAnchor("card.word"),
+            )
+        }
         choice?.let { (at, keys) ->
             CardChoice(at, keys, { choice = null }) {
                 choice = null

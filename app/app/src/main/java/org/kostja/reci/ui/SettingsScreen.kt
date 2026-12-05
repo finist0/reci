@@ -121,6 +121,7 @@ fun SettingsScreen(
     back: () -> Unit,
     lockGuide: Boolean = false,
     openHelp: () -> Unit = {},
+    showTours: () -> Unit = {},
 ) {
     Prefs.version.intValue
     Repo.version.intValue
@@ -194,7 +195,11 @@ fun SettingsScreen(
 
             // First, so that the help is found before the settings it explains.
             Spacer(Modifier.height(14.dp))
-            Panel { NavRow(t("Как пользоваться"), t("Все неочевидные приёмы"), openHelp) }
+            Panel {
+                NavRow(t("Как пользоваться"), t("Все неочевидные приёмы"), openHelp)
+                Line()
+                NavRow(t("Показать туры заново"), null, showTours)
+            }
 
             GroupTitle(t("Язык"))
             Panel {
