@@ -211,8 +211,31 @@ class TickListTest {
         assertEquals(1, p.lapses)
     }
 
+    // A comparison and a note hidden by «Не показывать», for which «learned» means hidden.
+    private fun hideArticles(): List<Word> {
+        val hidden = listOf("compare", "note").map { pos -> Repo.words.first { it.pos == pos } }
+        onMain { hidden.forEach { Repo.answer(it, State.KNOWN) } }
+        hidden.forEach { assertEquals(Repo.LEARNED, Repo.progress(it).phase) }
+        return hidden
+    }
+
+    private val learnedMark = SemanticsMatcher("a mark of a learned word") {
+        it.config.getOrNull(SemanticsProperties.ContentDescription)?.any { d -> d.startsWith("Выучено") } == true
+    }
+
+    @Test
+    fun aHiddenArticleHasNoTickInTheListOfKnownWords() {
+        val hidden = hideArticles()
+        launch()
+        openList("Знаю", 2)
+        compose.onNodeWithText(Prefs.headword(hidden[1])).assertIsDisplayed()
+        compose.onAllNodes(learnedMark).assertCountEquals(0)
+        for (w in hidden) compose.onAllNodesWithTag("learnedTick:${w.key}").assertCountEquals(0)
+    }
+
     @Test
     fun articlesHaveNoTickAndPhrasesOfTheReferenceDo() {
+        hideArticles()
         launch()
         compose.onNodeWithContentDescription("Грамматика").performClick()
         compose.waitUntil(10_000) { Grammar.topics.isNotEmpty() }
@@ -224,6 +247,7 @@ class TickListTest {
             compose.waitForIdle()
             compose.onNodeWithText(SEARCH).assertIsDisplayed()
             compose.onAllNodes(ticks).assertCountEquals(0)
+            compose.onAllNodes(learnedMark).assertCountEquals(0)
         }
         tab("Выражения")
         compose.waitForIdle()

@@ -161,18 +161,35 @@ test("a tick on the card on screen drops its answer: a changed answer starts fro
     assert.deepEqual([p.phase, p.state, p.lapses], [2, 1, 1], "a failed check of the learnt word, not the answer the card was shown with");
 });
 
-test("an article has no tick, in a list and in the reference", async t => {
+test("an article has no tick and no mark, hidden or not, in a list and in the reference", async t => {
     const page = await app(t);
+    // A comparison and a note hidden by «Не показывать», which makes them «learnt».
+    const hidden = await page.eval(`import('./js/repo.js').then(R => ["compare", "note"].map(pos => {
+        const w = R.words.find(w => w.pos === pos);
+        R.answer(w, 3);
+        return w.key;
+    }))`);
+    assert.deepEqual(await Promise.all(hidden.map(async k => (await progress(page, k)).phase)), [3, 3]);
+    const marks = "document.querySelectorAll('.screen .row-tick, .screen .dot, .screen [aria-label=\"Выучено\"]').length";
+    const articleRows = sel => page.eval(`[...document.querySelectorAll('${sel}')].filter(r => ${JSON.stringify(hidden)}.includes(r.dataset.arg)).length`);
     await openList(page, "X:compare", "Похожие слова");
     await page.waitFor("document.querySelector('.screen.list .row')");
-    assert.equal(await page.eval("document.querySelectorAll('.screen.list .row-tick').length"), 0);
+    assert.equal(await articleRows(".screen.list .row"), 1);
+    assert.equal(await page.eval(marks), 0);
+    await back(page);
+    // In «Знаю» the hidden articles are listed, still with no tick.
+    await page.longPress('[data-act="toggle"][data-arg="M:known"]');
+    await titleIs(page, "Знаю · 2");
+    assert.equal(await articleRows(".screen.list .row"), 2);
+    assert.equal(await page.eval(marks), 0);
     await back(page);
     await back(page);
     await page.tap('[data-act="ref"]');
     for (const tab of ["Похожие", "Заметки"]) {
         await page.tap('[data-act="tab"]', tab);
         await page.waitFor("document.querySelector('.tile')");
-        assert.equal(await page.eval("document.querySelectorAll('.row-tick').length"), 0, tab);
+        assert.equal(await articleRows(".tile"), 1, tab);
+        assert.equal(await page.eval(marks), 0, tab);
     }
 });
 
