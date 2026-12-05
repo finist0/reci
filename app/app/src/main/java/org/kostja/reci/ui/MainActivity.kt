@@ -143,6 +143,12 @@ class MainActivity : ComponentActivity() {
         WhatsNew.checkOnce(this)
         // A recreated activity (a turned screen, a new theme) has handled its intent already.
         if (savedInstanceState == null) {
+            // A new stack, on the card. A tour the process kept from an activity gone before (its
+            // task swept away while the service of the lock card kept the process) goes, not
+            // done: left running, it would hold every other tour and the lock screen offer, and
+            // come up over the next screen opened at its depth.
+            Tours.close()
+            Tours.disarm()
             handle(intent)
         } else {
             stack.clear()
