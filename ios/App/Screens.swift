@@ -591,9 +591,10 @@ struct ListScreen: View {
             }
             .multilineTextAlignment(.leading)
             .frame(maxWidth: .infinity, alignment: .leading)
-            // A word has its tick beside the row; the dot of «Не знаю» stays before it.
+            // A word has its tick beside the row; the dot of «Не знаю» stays before it. An article
+            // has no mark: for it «learnt» means «Не показывать».
             let state = model.repo.progress(w).state
-            if w.isArticle || state != Mark.known { StateMark(state: state) }
+            if !w.isArticle && state != Mark.known { StateMark(state: state) }
         }
     }
 }

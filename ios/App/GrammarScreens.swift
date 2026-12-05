@@ -79,14 +79,14 @@ struct GrammarScreen: View {
                             let state = model.repo.progress(w).state
                             switch w.pos {
                             case "compare":
-                                tile(w.meanings.first.map { model.prefs.native($0) } ?? w.cyr, state: state) { router.go(.detail(w.key)) }
-                            // Of the reference cards only a phrase is learnt: it has a tick, while for a
-                            // comparison or a note «learnt» means «Не показывать».
+                                tile(w.meanings.first.map { model.prefs.native($0) } ?? w.cyr) { router.go(.detail(w.key)) }
+                            // Of the reference cards only a phrase is learnt: it has a tick, while a
+                            // comparison or a note has no mark, as for it «learnt» means «Не показывать».
                             case "phrase":
                                 tile(model.prefs.primary(w.cyr), model.prefs.native(w.meanings.first ?? ""),
                                      state: state == Mark.known ? Mark.new : state, tick: w) { router.go(.detail(w.key)) }
                             default:
-                                tile(model.prefs.native(w.cyr), state: state) { router.go(.detail(w.key)) }
+                                tile(model.prefs.native(w.cyr)) { router.go(.detail(w.key)) }
                             }
                         }
                     }
