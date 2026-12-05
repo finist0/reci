@@ -402,8 +402,30 @@ input { font: inherit; color: var(--text); }
 .examples { display: flex; flex-direction: column; gap: 14px; }
 /* A card's text can be selected and copied, also where a tap speaks it or opens a word. */
 .card-body :is(.headword, .example, .rel, .item, .wchip) { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
-.example { display: flex; flex-direction: column; border-left: 3px solid var(--hl); padding-left: 12px; border-radius: 2px; }
-.example.plain { border: 0; padding: 0; }
+/* The speaker before an example says it; the words of the example open their cards. They are
+   not marked: only the keyboard focus shows where a link is. */
+.example { display: flex; align-items: flex-start; gap: 10px; }
+.ex-body { display: flex; flex-direction: column; min-width: 0; }
+.say-ex { width: 30px; height: 30px; border-radius: 50%; background: var(--hl); color: var(--accent); display: grid; place-items: center; flex: none; }
+.say-ex .ic { width: 16px; height: 16px; }
+.lw { cursor: pointer; }
+.lw:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: 3px; }
+.card-choice {
+    position: fixed;
+    z-index: 30;
+    min-width: 200px;
+    max-width: 272px;
+    padding: 6px 0;
+    border-radius: 12px;
+    background: var(--card);
+    box-shadow: 0 6px 24px rgba(0, 0, 0, .25);
+    display: flex;
+    flex-direction: column;
+}
+.card-choice button { display: flex; flex-direction: column; padding: 8px 14px; }
+.card-choice button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.card-choice b { color: var(--word); font-weight: 600; font-size: 16px; }
+.card-choice span { color: var(--secondary); font-size: 13px; }
 .sr-text { font: 17px/24px var(--serif); color: var(--text); }
 .ru { font-size: 14px; line-height: 19px; color: var(--secondary); }
 .hl { color: var(--accent); font-weight: 600; }

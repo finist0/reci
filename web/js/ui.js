@@ -13,6 +13,7 @@ import * as Th from "./theme.js";
 import * as G from "./grammar.js";
 import * as SC from "./search.js";
 import * as Tut from "./tutorial.js";
+import * as Lm from "./lemmas.js";
 
 const esc = D.esc;
 
@@ -240,13 +241,80 @@ const wordLink = (word, acc, self = "") => (cardOf(word, self)
     ? `<b class="linkword">${esc(linked(word, acc))} ›</b>`
     : `<b>${esc(linked(word, acc))} ${icon("volume", "say-icon")}</b>`);
 
+// --- Words of the language learned that open their cards (LinkedText in WordBody.kt) ---
+
+// The cards the words of a card open, by Lm.lookupKey: looked up when the card is first drawn,
+// once the lookup of the dictionary is there, and kept for that card. A word card's own headword
+// in its examples opens none.
+let cardLinks = null;
+
+function linksOf(w) {
+    if (cardLinks?.key === w.key && cardLinks.words === R.words) return cardLinks.links;
+    const lem = R.lemmaLookup(schedule);
+    if (!lem) return null;
+    const d = Decks.current(), article = R.isArticle(w);
+    const texts = [...w.examples.map(e => [e.text, true]), ...[w.note, ...w.tips].filter(Boolean).map(s => [s, false])];
+    const asked = new Set(texts.flatMap(([text, own]) =>
+        Lm.pieces(text, own, d.target, d.native).filter(p => p.learned && (article || !p.head)).map(p => p.text)));
+    cardLinks = { key: w.key, words: R.words, links: Lm.resolve(lem, asked, w.key) };
+    return cardLinks.links;
+}
+
+// A text of a card as the settings show it: in the language learned (own, an example) or in the
+// user's (a note), the words of the other language in their own script.
+const shownPiece = (p, own) => (p.other === own ? native : primary)(marked(p.text));
+
+// A text of a card whose words of the language learned open their cards. The words are not
+// marked: one with a card is a link a tap or Enter follows, or that offers the cards to choose
+// from where it has several. heads: the words in [ ] may be links too; on a word card they are
+// its own headword, shown in the accent colour.
+function linkedText(text, own, links, heads = true) {
+    const d = Decks.current();
+    return Lm.pieces(text, own, d.target, d.native).map(p => {
+        let s = esc(shownPiece(p, own));
+        if (own && p.head) s = `<b class="hl">${s}</b>`;
+        const keys = p.learned && (heads || !p.head) ? links?.get(Lm.lookupKey(p.text, d.target)) : null;
+        return keys ? `<span class="lw" role="link" tabindex="0" ${act("lemma", JSON.stringify(keys))}>${s}</span>` : s;
+    }).join("");
+}
+
+// An example with the speaker before it, which says it; a tap on the example itself opens the
+// cards of its words, and says nothing.
+const exampleRow = (e, links, heads, cls = "") => `
+            <div class="example ${cls}"><button class="say-ex" ${act("say", plain(e.text))} aria-label="${t("Произнести пример")}">${icon("volume")}</button><div class="ex-body"><span class="sr-text">${linkedText(e.text, true, links, heads)}</span><span class="ru">${esc(native(e.tr))}</span></div></div>`;
+
+// The cards a word of several opens, under it: each with its headword, its part of speech and its
+// first meaning, the most frequent first. It goes with the next drawing of the screen.
+function showChoice(el, keys) {
+    closeChoice();
+    const r = el.getBoundingClientRect();
+    const menu = document.createElement("div");
+    menu.className = "card-choice";
+    menu.setAttribute("role", "menu");
+    menu.style.left = `${Math.max(8, Math.min(r.left, innerWidth - 280))}px`;
+    menu.style.top = `${r.bottom + 4}px`;
+    menu.innerHTML = keys.map(R.word).filter(Boolean).map(c => `
+        <button role="menuitem" ${act("detail", c.key)}><b>${esc(headword(c))}</b><span>${esc([D.pos(c.pos), native(c.meanings[0] ?? "")].filter(Boolean).join(" · "))}</span></button>`).join("");
+    menu.dataset.from = el.dataset.arg;
+    root.append(menu);
+    if (el.matches(":focus-visible")) menu.querySelector("button")?.focus();
+}
+
+function closeChoice() {
+    root.querySelector(".card-choice")?.remove();
+}
+
+function openLemma(arg, el) {
+    const keys = JSON.parse(arg);
+    if (keys.length === 1) go("detail", keys[0]);
+    else showChoice(el, keys);
+}
+
 function details(w) {
     let out = "";
+    const links = linksOf(w);
     if (w.examples.length) {
-        out += divider + sectionLabel(t("Примеры")) + '<div class="examples">' + w.examples.map(e => `
-            <button class="example" ${act("say", plain(e.text))}>
-                <span class="sr-text">${highlighted(primary(marked(e.text)))}</span><span class="ru">${esc(native(e.tr))}</span>
-            </button>`).join("") + "</div>";
+        out += divider + sectionLabel(t("Примеры")) + '<div class="examples">' + w.examples.map(e => exampleRow(e, links, false)).join("") + "</div>";
     }
     if (w.syn.length || w.ant.length) {
         out += divider;
@@ -263,7 +331,7 @@ function details(w) {
     const notes = [w.note, ...w.tips].filter(Boolean);
     if (notes.length) {
         out += `<div class="useful"><div class="useful-title">${t("Полезно знать")}</div>${notes.map(s =>
-            `<div class="bullet"><span>•</span><span>${esc(native(marked(s)))}</span></div>`).join("")}</div>`;
+            `<div class="bullet"><span>•</span><span>${linkedText(s, false, links)}</span></div>`).join("")}</div>`;
     }
     return out;
 }
@@ -304,24 +372,23 @@ function recallBody(w) {
 // Comparisons ("compare") and short notes ("note") share the card but not the word layout.
 function articleBody(w) {
     const compare = w.pos === "compare";
+    const links = linksOf(w);
     let out = sectionLabel(compare ? t("Похожие слова") : t("Заметка")) +
         `<div class="article-title">${esc(compare ? (native(w.meanings[0] ?? "") || primary(w.cyr)) : native(w.cyr))}</div>`;
     if (compare) {
         out += '<div class="items">' + w.related.map(r => `
             <button class="item" ${act("word", r.word)}>${wordLink(r.word, r.acc)}<span>${esc(native(r.tr))}</span></button>`).join("") + "</div>";
-        if (w.note) out += `<p class="article-text">${esc(native(marked(w.note)))}</p>`;
+        if (w.note) out += `<p class="article-text">${linkedText(w.note, false, links)}</p>`;
     } else {
-        if (w.note) out += `<p class="article-text">${esc(native(marked(w.note)))}</p>`;
+        if (w.note) out += `<p class="article-text">${linkedText(w.note, false, links)}</p>`;
         if (w.related.length) {
             out += sectionLabel(t("Слова")) + '<div class="related">' + w.related.map(r => `
                 <button class="rel" ${act("word", r.word)}>${wordLink(r.word, r.acc)}<span class="dash">—</span>${esc(native(r.tr))}</button>`).join("") + "</div>";
         }
     }
+    // The words in [ ] are those the article compares: links to their cards.
     if (w.examples.length) {
-        out += divider + sectionLabel(t("Примеры")) + '<div class="examples">' + w.examples.map(e => `
-            <button class="example plain" ${act("say", plain(e.text))}>
-                <span class="sr-text">${highlighted(primary(marked(e.text)))}</span><span class="ru">${esc(native(e.tr))}</span>
-            </button>`).join("") + "</div>";
+        out += divider + sectionLabel(t("Примеры")) + '<div class="examples">' + w.examples.map(e => exampleRow(e, links, true, "plain")).join("") + "</div>";
     }
     return out;
 }
@@ -883,6 +950,7 @@ const tourActs = {
     },
     say: arg => speak(arg),
     word: arg => (R.wordByCyr(arg) ? tourFeedback(t("Так открывается карточка слова.")) : speak(arg)),
+    lemma: () => tourFeedback(t("Так открывается карточка слова.")),
     // The headword with full stress marks opens the article on the marks.
     legend: () => tourFeedback(t("Так открывается статья справочника.")),
     ref: arg => tourFeedback(arg.startsWith("forms:") ? t("Так открывается таблица форм.")
@@ -1617,6 +1685,8 @@ const fade = el => el.parentElement.classList.toggle("more", el.scrollTop + el.c
 addEventListener("resize", fit);
 document.fonts?.ready.then(fit);
 root.addEventListener("scroll", ev => ev.target.classList?.contains("card-scroll") && fade(ev.target), true);
+// The cards a word offers stand under it: they go when the card under them moves.
+root.addEventListener("scroll", closeChoice, true);
 
 let pending = false;
 
@@ -1709,6 +1779,7 @@ const actions = {
         render();
     },
     detail: arg => go("detail", arg),
+    lemma: (arg, el) => openLemma(arg, el),
     list: arg => go("list", arg),
     say: arg => speak(arg),
     word: arg => {
@@ -2082,6 +2153,19 @@ const longActions = {
 // What a hold does, from a finger, a mouse or the keyboard.
 const runLong = el => (el.closest("[data-scope=tour]") ? tourLongs : longActions)[el.dataset.long]?.(el);
 
+// Enter follows a link in a card's text, as it does a native link; Escape closes the cards a
+// word offers and goes back to the word.
+root.addEventListener("keydown", ev => {
+    if (ev.key === "Enter" && ev.target.matches?.('[role="link"][data-act]')) {
+        ev.preventDefault();
+        ev.target.click();
+    } else if (ev.key === "Escape" && root.querySelector(".card-choice")) {
+        const from = root.querySelector(".card-choice").dataset.from;
+        closeChoice();
+        root.querySelector(`[data-act="lemma"][data-arg="${CSS.escape(from)}"]`)?.focus();
+    }
+});
+
 // Arrows move within a group of radio chips and choose, as in a native radio group.
 root.addEventListener("keydown", ev => {
     const radio = ev.target.closest?.('[role="radio"]');
@@ -2110,6 +2194,15 @@ root.addEventListener("pointerdown", ev => {
     selectedAtPress = getSelection().toString();
     // A letter button must not take the focus from the search field and close the keyboard.
     if (ev.target.closest(".letter, .keys-toggle, .field-clear")) ev.preventDefault();
+    // A drag that starts on a focusable word selects nothing in Chrome: the word leaves the
+    // keyboard's order for the press only, so the drag selects as on any other text.
+    const word = ev.target.closest(".lw[tabindex]");
+    if (word) {
+        word.removeAttribute("tabindex");
+        const back = () => word.setAttribute("tabindex", "0");
+        window.addEventListener("pointerup", back, { once: true });
+        window.addEventListener("pointercancel", back, { once: true });
+    }
     const el = ev.target.closest("[data-long]");
     if (!el) return;
     const [x, y] = [ev.clientX, ev.clientY];
@@ -2153,6 +2246,9 @@ document.addEventListener("copy", ev => {
 });
 
 root.addEventListener("click", ev => {
+    // A tap anywhere closes the cards a word offers; on one of them, it opens it.
+    const choice = root.querySelector(".card-choice");
+    if (choice && !choice.contains(ev.target) && ev.target.closest?.("[data-act]")?.dataset.arg !== choice.dataset.from) closeChoice();
     if (longFired) {
         longFired = false;
         ev.preventDefault();
@@ -2167,7 +2263,7 @@ root.addEventListener("click", ev => {
         (ev.detail > 1 || sel.toString() !== selectedAtPress)) return;
     // The live parts of a step of the tour act on that step only.
     if (el.closest("[data-scope=tour]")) return tourActs[el.dataset.act]?.(el.dataset.arg);
-    actions[el.dataset.act]?.(el.dataset.arg);
+    actions[el.dataset.act]?.(el.dataset.arg, el);
 });
 
 const inputs = {

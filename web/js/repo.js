@@ -2,6 +2,7 @@
 
 import { lists } from "./data.js";
 import { nounForms, nounTable } from "./forms.js";
+import * as Lemmas from "./lemmas.js";
 import * as G from "./grammar.js";
 import * as Decks from "./decks.js";
 import * as Schedule from "./schedule.js";
@@ -105,6 +106,26 @@ export function comparesFor(w) {
         }
     }
     return (compareIndex.get(w.cyr) ?? []).slice(0, 2);
+}
+
+// What the words of cards are looked up by (lemmas.js), made once per dictionary in an idle
+// moment, as it takes a while: null until then, and `then` runs once it is there.
+let lookup = null;
+let looking = null;
+
+export function lemmaLookup(then) {
+    if (lookup?.words === words) return lookup.lem;
+    if (looking !== words) {
+        const ws = words, target = Decks.current().target;
+        looking = ws;
+        (globalThis.requestIdleCallback ?? setTimeout)(() => {
+            if (looking !== ws) return;
+            lookup = { words: ws, lem: Lemmas.prepare(ws, target, target === "sr" ? formsData : null) };
+            looking = null;
+            if (ws === words) then?.();
+        });
+    }
+    return null;
 }
 
 // The forms of a noun of a deck that teaches Serbian (data/Forms.kt), or null where it has no
