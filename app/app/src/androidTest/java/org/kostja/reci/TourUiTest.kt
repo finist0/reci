@@ -261,8 +261,8 @@ class TourUiTest {
         awaitStep()
         assertEquals(Tours.ARTICLE, Tours.running.value!!.id)
         assertEquals(setOf("card.hide"), frames())
-        // One step: no "Skip", no count, and the label on the button is named.
-        assertFalse(has("tour.skip"))
+        // One step: "Skip" as on every tour, no count, and the label on the button is named.
+        assertTrue(has("tour.skip"))
         assertFalse(has("tour.count"))
         val label = TourAnchors.labels["card.hide"]
         assertNotNull(label)

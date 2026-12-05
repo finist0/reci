@@ -3,6 +3,7 @@ package org.kostja.reci.ui
 import androidx.compose.foundation.background
 import org.kostja.reci.data.State
 import org.kostja.reci.data.Repo
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.size
@@ -57,10 +58,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 import org.kostja.reci.data.Decks
 import org.kostja.reci.data.Grammar
 import org.kostja.reci.data.GrammarBlock
 import org.kostja.reci.data.Prefs
+import org.kostja.reci.data.Tours
 import org.kostja.reci.data.t
 
 // A text of the reference as the deck and the settings show it (Grammar.segments): the language
@@ -113,12 +116,11 @@ fun GrammarIndexScreen(open: (String) -> Unit, openCard: (String) -> Unit, back:
 
     Column(Modifier.fillMaxSize().background(p.bg).systemBarsPadding()) {
         Header(t("Справочник"), back)
-        Row(
-            Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            listOf(t("Грамматика"), t("Похожие"), t("Заметки"), t("Выражения")).forEachIndexed { i, name ->
-                if (shown(i)) SelectChip(if (i == 0) name else "$name · ${counts[i]}", tab == i) { chosen = i; query = "" }
+        Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp)) {
+            Row(Modifier.tourAnchor("ref.tabs", bring = false), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(t("Грамматика"), t("Похожие"), t("Заметки"), t("Выражения")).forEachIndexed { i, name ->
+                    if (shown(i)) SelectChip(if (i == 0) name else "$name · ${counts[i]}", tab == i) { chosen = i; query = "" }
+                }
             }
         }
         if (tab != 0) {
@@ -218,6 +220,9 @@ fun GrammarTopicScreen(id: String, open: (String) -> Unit, back: () -> Unit) {
     val p = LocalPalette.current
     val t = Grammar.topic(id)
     val keep = id == Grammar.STRESS
+    // The first table wider than the screen, by its block: the tour of an article points at it.
+    var wideAt by remember(id) { mutableIntStateOf(-1) }
+    LaunchedEffect(wideAt) { if (wideAt >= 0) Tours.wideTable() }
     Column(Modifier.fillMaxSize().background(p.card).systemBarsPadding()) {
         Header(t?.let { Grammar.shownTitle(it) } ?: "", back)
         if (t == null) return@Column
@@ -227,8 +232,8 @@ fun GrammarTopicScreen(id: String, open: (String) -> Unit, back: () -> Unit) {
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 18.dp, vertical = 8.dp)
         ) {
-            for (b in t.blocks) {
-                Block(b, keep)
+            for ((i, b) in t.blocks.withIndex()) {
+                Block(b, keep, wide = i == wideAt) { if (wideAt < 0 || i < wideAt) wideAt = i }
                 Spacer(Modifier.height(12.dp))
             }
             val i = Grammar.topics.indexOfFirst { it.id == id }
@@ -249,7 +254,8 @@ fun GrammarTopicScreen(id: String, open: (String) -> Unit, back: () -> Unit) {
 }
 
 @Composable
-private fun Block(b: GrammarBlock, keep: Boolean) {
+// `wide`: this is the first table wider than the screen; `onWide`: the table is wider.
+private fun Block(b: GrammarBlock, keep: Boolean, wide: Boolean = false, onWide: () -> Unit = {}) {
     val p = LocalPalette.current
     when (b.type) {
         "p" -> Text(grammarText(b.text, p, keep), fontSize = 16.sp, color = p.text, lineHeight = 23.sp)
@@ -290,12 +296,15 @@ private fun Block(b: GrammarBlock, keep: Boolean) {
                 if (second.isNotEmpty()) Text(second, fontSize = 14.sp, color = p.secondary)
             }
         }
-        "table" -> Table(b.head, b.rows, keep)
+        "table" -> Table(b.head, b.rows, keep, wide, onWide)
     }
 }
 
+// How long a table must stay wider than the screen before its tour comes.
+const val WIDE_SETTLED_MS = 500L
+
 @Composable
-private fun Table(head: List<String>, rows: List<List<String>>, keep: Boolean) {
+private fun Table(head: List<String>, rows: List<List<String>>, keep: Boolean, wide: Boolean, onWide: () -> Unit) {
     val p = LocalPalette.current
     val all = listOf(head) + rows
     val base = LocalTextStyle.current.merge(TextStyle(fontSize = 14.sp))
@@ -332,14 +341,29 @@ private fun Table(head: List<String>, rows: List<List<String>>, keep: Boolean) {
                 else -> lo + ((avail - loSum).toLong() * (hi - lo) / (hiSum - loSum)).toInt()
             }
         }.map { with(density) { (it + 1).toDp() } + 16.dp }
+        // A table its longest words make wider than the screen scrolls sideways. The rounding of
+        // the widths may leave a few pixels to scroll: less than the padding of a cell hides no
+        // text, and brings no tour. Nor does a table that scrolls only for a moment as the article
+        // opens: the tour waits for the table to keep its width.
+        val scroll = rememberScrollState()
+        val hides = scroll.maxValue > pad / 2
+        LaunchedEffect(hides) {
+            if (hides) {
+                delay(WIDE_SETTLED_MS)
+                onWide()
+            }
+        }
         Column(
             Modifier
-                .horizontalScroll(rememberScrollState())
+                .horizontalScroll(scroll)
                 .border(1.dp, p.divider, RoundedCornerShape(8.dp))
         ) {
             for ((r, row) in all.withIndex()) {
+                // The tour rings the head of the table: a whole table can be taller than a
+                // small phone, with no room left for the tip.
                 Row(
                     Modifier
+                        .then(if (wide && r == 0) Modifier.tourAnchor("topic.table") else Modifier)
                         .height(IntrinsicSize.Min)
                         .background(if (r == 0) p.panel else p.card)
                 ) {

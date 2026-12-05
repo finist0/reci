@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -34,7 +33,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,7 +40,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
@@ -60,6 +57,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
@@ -74,6 +73,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -120,9 +120,10 @@ object TourAnchors {
     var shown: Pair<TourLayout.Area, TourLayout.Placement>? = null
 }
 
-// Marks a target of the tours. Nothing is measured while no tour runs.
+// Marks a target of the tours. Nothing is measured while no tour runs. `bring`: the tour may
+// scroll it into view; not a row of chips in a sideways scroll, which would only lose its start.
 @Composable
-fun Modifier.tourAnchor(id: String, label: String? = null): Modifier {
+fun Modifier.tourAnchor(id: String, label: String? = null, bring: Boolean = true): Modifier {
     if (!LocalTour.current || Tours.running.value == null) return this
     val req = remember { BringIntoViewRequester() }
     DisposableEffect(id, req) {
@@ -137,7 +138,7 @@ fun Modifier.tourAnchor(id: String, label: String? = null): Modifier {
         }
     }
     if (label != null) SideEffect { TourAnchors.labels[id] = label }
-    return bringIntoViewRequester(req).onGloballyPositioned {
+    return (if (bring) bringIntoViewRequester(req) else this).onGloballyPositioned {
         TourAnchors.rects[id] = it.boundsInRoot()
         TourAnchors.sizes[id] = it.size
     }
@@ -171,15 +172,16 @@ private fun tipText(tip: Tours.Tip, reader: Boolean): String {
     return if ("%s" in raw) t(raw, TourAnchors.labels[tip.anchor] ?: "") else t(raw)
 }
 
-// The tour on screen, over the card. `word`: the card the tour speaks of, for the tips that
-// depend on what it has.
+// The tour on screen, over the card or another screen. `word`: the card the tour speaks of, for
+// the tips that depend on what it has; `extra`: what the screen under the tour has (a list with
+// a word, a starred card...).
 @Composable
-fun TourOverlay(word: Word?) {
+fun TourOverlay(word: Word?, extra: Set<String> = emptySet()) {
     val run = Tours.running.value ?: return
     val tour = Tours.tour(run.id)
     val reader = screenReader()
-    val steps = remember(run.id, word?.key, reader, Prefs.version.intValue, Grammar.version.intValue) {
-        tour?.let { Tours.steps(it, Tours.has(word, reader)) } ?: emptyList()
+    val steps = remember(run.id, word?.key, reader, extra, Prefs.version.intValue, Grammar.version.intValue) {
+        tour?.let { Tours.steps(it, Tours.has(word, reader) + extra) } ?: emptyList()
     }
     // Nothing of it is left here: it goes, not done, and comes when there is something to show.
     if (steps.isEmpty() && !run.skipped) {
@@ -189,30 +191,58 @@ fun TourOverlay(word: Word?) {
     BackHandler { if (run.skipped) Tours.close() else Tours.skip() }
     val stepAt = run.step.coerceAtMost(steps.lastIndex.coerceAtLeast(0))
     val step = if (run.skipped) null else steps[stepAt]
-    val ids = step?.tips?.map { it.anchor } ?: listOf("card.settings")
+    // After a skip the card points at the gear; another screen has none, and says the way in
+    // words alone.
+    val onCard = run.id == Tours.CARD || run.id == Tours.ARTICLE
+    val ids = step?.tips?.map { it.anchor } ?: if (onCard) listOf("card.settings") else emptyList()
 
     // The step waits for its targets, a moment at most, scrolls them into view and measures them.
     // Targets too far apart to be seen together (an example and the flag at the end of a long
     // card) are shown in turns: each turn scrolls to the first target left and shows it with the
-    // ones after it that are in view too.
-    val before = remember(run.id, stepAt, run.skipped) { mutableStateListOf<String>() }
+    // ones after it that are in view too. The targets of the turns before are kept with the run,
+    // so that a turned screen goes on with the turn it was at.
+    val before = run.seen
     var inView by remember(run.id, stepAt, run.group, run.skipped) { mutableStateOf<List<String>?>(null) }
+    // Targets that never came (a row of a list out of its window, never composed): left out of
+    // the step. A target scrolled out of view is there, of no size: it waits for another turn.
+    var gone by remember(run.id, stepAt, run.group, run.skipped) { mutableStateOf(emptyList<String>()) }
     LaunchedEffect(run.id, stepAt, run.group, run.skipped) {
         val left = ids.filter { it !in before }
         withTimeoutOrNull(10_000) { snapshotFlow { left.none { it in TourAnchors.pending } }.first { it } }
         withTimeoutOrNull(2000) { snapshotFlow { left.all { it in TourAnchors.requesters && it in TourAnchors.rects } }.first { it } }
         for (id in left.reversed()) TourAnchors.requesters[id]?.let { runCatching { it.bringIntoView() } }
         repeat(2) { withFrameNanos {} }
-        inView = left.filterIndexed { i, id ->
-            val r = TourAnchors.rects[id]
+        gone = left.filter { it !in TourAnchors.rects }
+        inView = (left - gone.toSet()).filterIndexed { i, id ->
+            val r = TourAnchors.rects.getValue(id)
             val whole = TourAnchors.sizes[id]
-            r != null && r.width >= 1f && r.height >= 1f &&
+            r.width >= 1f && r.height >= 1f &&
                 (i == 0 || whole == null || (r.width >= whole.width - 1f && r.height >= whole.height - 1f))
         }
+        // Not even the first target came into view: another turn would show nothing again.
+        if (inView!!.isEmpty()) gone = left
     }
     val settled = inView != null
     // Targets left for another turn of this step.
-    val more = inView?.let { v -> ids.any { it !in before && it !in v } } == true
+    val more = inView?.let { v -> ids.any { it !in before && it !in v && it !in gone } } == true
+    // None of the targets of the step came, and it has no text of its own: on to the next step,
+    // or the tour goes, not done, if it showed nothing at all.
+    if (settled && step != null && inView!!.isEmpty() && step.main.isNullOrBlank()) {
+        LaunchedEffect(run) {
+            when {
+                more -> Tours.next(1, steps.size, more = true)
+                stepAt < steps.lastIndex -> Tours.next(1, steps.size)
+                stepAt == 0 && run.group == 0 -> Tours.close()
+                else -> Tours.end()
+            }
+        }
+        return
+    }
+    // The tips seen cover other tours (the tick of the lists, told in the favourites).
+    LaunchedEffect(run.id, stepAt, inView) {
+        val covers = step?.tips?.filter { it.anchor in inView.orEmpty() }?.flatMap { it.covers }.orEmpty()
+        if (covers.isNotEmpty()) Tours.cover(covers)
+    }
 
     val p = LocalPalette.current
     val density = LocalDensity.current
@@ -252,9 +282,10 @@ fun TourOverlay(word: Word?) {
             val r = TourAnchors.rects.getValue(ids[i]).translate(-origin)
             TourLayout.Box(r.left / d, r.top / d, r.right / d, r.bottom / d)
         }
-        val tips = if (step == null) listOf(Tours.content.skip.let { t(it) }) else found.map { tipText(step.tips[it], reader) }
+        val skipText = t(Tours.content.skip)
+        val tips = if (step == null) (if (onCard) listOf(skipText) else emptyList()) else found.map { tipText(step.tips[it], reader) }
         val tipTexts = tips.map { tourText(it, p.link) }
-        val mainText = step?.main?.takeIf { it.isNotBlank() }?.let { tourText(t(it), p.link) }
+        val mainText = if (step == null && !onCard) tourText(skipText, p.link) else step?.main?.takeIf { it.isNotBlank() }?.let { tourText(t(it), p.link) }
 
         // `whole`: a tip of a target, which must not break a word; the main tip takes any width.
         fun size(text: AnnotatedString, maxW: Float, whole: Boolean = false): TourLayout.Size {
@@ -319,25 +350,16 @@ fun TourOverlay(word: Word?) {
                 for (text in paragraphs(shown.merged)) Text(text, style = tipStyle)
             }
             Spacer(Modifier.height(BETWEEN))
-            Row(Modifier.height(buttonsH.dp), verticalAlignment = Alignment.CenterVertically) {
-                val single = steps.size == 1 && placements.size == 1
-                if (!run.skipped && !single) {
-                    TextButton(onClick = Tours::skip, modifier = Modifier.testTag("tour.skip")) {
-                        Text(t("Пропустить"), style = buttonStyle, color = TIP_FAINT)
-                    }
-                }
-                Spacer(Modifier.weight(1f))
-                if (!run.skipped && steps.size > 1) {
-                    Text("${stepAt + 1} / ${steps.size}", fontSize = 13.sp, color = TIP_FAINT, modifier = Modifier.testTag("tour.count"))
-                    Spacer(Modifier.weight(1f))
-                }
+            // Every tour may be skipped, one of a single tip too: a skip tells how to see the tours
+            // again. The main button comes first: on a small phone with large letters the count
+            // of the steps goes, then "Skip" gets less room, never the button.
+            Buttons(Modifier.height(buttonsH.dp)) {
                 Button(
                     onClick = {
                         when {
                             run.skipped -> Tours.close()
                             !last -> {
-                                if (run.part + 1 >= placements.size && more) before += inView.orEmpty()
-                                Tours.next(placements.size, steps.size, more)
+                                Tours.next(placements.size, steps.size, more, inView.orEmpty())
                             }
                             else -> Tours.end()
                         }
@@ -346,12 +368,43 @@ fun TourOverlay(word: Word?) {
                     colors = ButtonDefaults.buttonColors(containerColor = p.accent, contentColor = Color.White),
                     modifier = Modifier.testTag("tour.next"),
                 ) {
-                    Text(if (run.skipped) t("Понятно") else if (last) t("Готово") else t("Дальше"), style = buttonStyle)
+                    Text(if (run.skipped) t("Понятно") else if (last) t("Готово") else t("Дальше"), style = buttonStyle, maxLines = 1)
+                }
+                if (!run.skipped) {
+                    TextButton(onClick = Tours::skip, modifier = Modifier.testTag("tour.skip")) {
+                        Text(t("Пропустить"), style = buttonStyle, color = TIP_FAINT, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                if (!run.skipped && steps.size > 1) {
+                    Text("${stepAt + 1} / ${steps.size}", fontSize = 13.sp, color = TIP_FAINT, maxLines = 1, modifier = Modifier.testTag("tour.count"))
                 }
             }
         }
         // TalkBack goes to the main tip on each step.
         LaunchedEffect(run, shown) { runCatching { focus.requestFocus() } }
+    }
+}
+
+// The buttons of a tip: the main one (first) at the right end, "Skip" (second) at the left,
+// the count of the steps (third) half way between them when it fits.
+@Composable
+private fun Buttons(modifier: Modifier, content: @Composable () -> Unit) {
+    Layout(content, modifier) { items, c ->
+        val loose = c.copy(minWidth = 0, minHeight = 0)
+        val main = items[0].measure(loose)
+        val skip = items.getOrNull(1)?.measure(loose.copy(maxWidth = (c.maxWidth - main.width).coerceAtLeast(0)))
+        val gap = 8.dp.roundToPx()
+        val count = items.getOrNull(2)?.measure(loose)?.takeIf { (skip?.width ?: 0) + main.width + it.width + 2 * gap <= c.maxWidth }
+        val h = c.maxHeight.takeIf { it != Constraints.Infinity } ?: listOfNotNull(main, skip, count).maxOf { it.height }
+        layout(c.maxWidth, h) {
+            fun y(pl: Placeable) = (h - pl.height) / 2
+            main.place(c.maxWidth - main.width, y(main))
+            skip?.place(0, y(skip))
+            if (count != null) {
+                val l = skip?.width ?: 0
+                count.place(l + (c.maxWidth - main.width - l - count.width) / 2, y(count))
+            }
+        }
     }
 }
 
@@ -397,6 +450,18 @@ private fun Scrim(shown: TourLayout.Placement?) {
             }
             drawPath(head, Color.White)
         }
+    }
+}
+
+// What a list of words under a tour has, for the needs of its tips: a word (a list of articles
+// has no ticks), and in the favourites starred cards and words.
+fun listHas(category: String): Set<String> {
+    val cards = Repo.words.filter { Repo.inCategory(it, category) }
+    val word = cards.any { !Repo.isArticle(it) }
+    return buildSet {
+        if (word) add("listWord")
+        if (category == "M:fav" && cards.isNotEmpty()) add("favs")
+        if (category == "M:fav" && word) add("favWord")
     }
 }
 

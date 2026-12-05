@@ -195,7 +195,7 @@ fun SettingsScreen(
 
             // First, so that the help is found before the settings it explains.
             Spacer(Modifier.height(14.dp))
-            Panel {
+            Panel(Modifier.tourAnchor("settings.help")) {
                 NavRow(t("Как пользоваться"), t("Все неочевидные приёмы"), openHelp)
                 Line()
                 NavRow(t("Показать туры заново"), null, showTours)
@@ -241,7 +241,10 @@ fun SettingsScreen(
                     modifier = Modifier.padding(start = 18.dp, end = 18.dp, bottom = 12.dp),
                 )
                 Line()
-                Choice(t("Слов в работе одновременно"), listOf("10", "15", "20", "30"), listOf(10, 15, 20, 30).indexOf(Prefs.activeSize).coerceAtLeast(0)) {
+                Choice(
+                    t("Слов в работе одновременно"), listOf("10", "15", "20", "30"), listOf(10, 15, 20, 30).indexOf(Prefs.activeSize).coerceAtLeast(0),
+                    Modifier.tourAnchor("settings.activeSize"),
+                ) {
                     Prefs.activeSize = listOf(10, 15, 20, 30)[it]
                 }
                 Line()
@@ -264,7 +267,10 @@ fun SettingsScreen(
                 GroupTitle(t("Экран блокировки"))
             }
             Panel {
-                Toggle(t("Карточка при включении экрана"), null, Prefs.lockEnabled, highlight = lockGuide && !Prefs.lockEnabled) {
+                Toggle(
+                    t("Карточка при включении экрана"), null, Prefs.lockEnabled, highlight = lockGuide && !Prefs.lockEnabled,
+                    modifier = Modifier.tourAnchor("settings.lock"),
+                ) {
                     Prefs.lockEnabled = it
                     if (it && !notify && Build.VERSION.SDK_INT >= 33) {
                         notifyLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -326,10 +332,15 @@ fun SettingsScreen(
                 if (Decks.current.target == "sr") {
                     Toggle(t("Подпись другим алфавитом"), null, Prefs.showBothScripts) { Prefs.showBothScripts = it }
                     Line()
-                    Choice(t("Ударения"), Decks.accentSamples, Prefs.accentMode) { Prefs.accentMode = it }
+                    // The tour names the choice with all the marks as it is shown.
+                    Choice(t("Ударения"), Decks.accentSamples, Prefs.accentMode, Modifier.tourAnchor("settings.accents", Decks.accentSamples[0])) {
+                        Prefs.accentMode = it
+                    }
                     if (Prefs.accentMode == 0) {
                         Line()
-                        Toggle(t("Пояснять ударения по тапу на слово"), null, Prefs.accentKey) { Prefs.accentKey = it }
+                        Toggle(t("Пояснять ударения по тапу на слово"), null, Prefs.accentKey, modifier = Modifier.tourAnchor("settings.accentKey")) {
+                            Prefs.accentKey = it
+                        }
                     }
                 } else {
                     // One kind of mark only: "with" is mode 1, "without" is mode 2.
@@ -685,10 +696,17 @@ private fun LockGuide(ready: Boolean) {
 private fun Line() = HorizontalDivider(Modifier.padding(start = 18.dp), color = LocalPalette.current.divider)
 
 @Composable
-private fun Toggle(title: String, summary: String?, value: Boolean, highlight: Boolean = false, onChange: (Boolean) -> Unit) {
+private fun Toggle(
+    title: String,
+    summary: String?,
+    value: Boolean,
+    highlight: Boolean = false,
+    modifier: Modifier = Modifier,
+    onChange: (Boolean) -> Unit,
+) {
     val p = LocalPalette.current
     Row(
-        Modifier
+        modifier
             .fillMaxWidth()
             .highlighted(highlight, title, p)
             .clickable { onChange(!value) }
@@ -777,9 +795,9 @@ private fun MenuChoice(
 }
 
 @Composable
-private fun Choice(title: String, options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
+private fun Choice(title: String, options: List<String>, selected: Int, modifier: Modifier = Modifier, onSelect: (Int) -> Unit) {
     val p = LocalPalette.current
-    Column(Modifier.padding(horizontal = 18.dp, vertical = 12.dp)) {
+    Column(modifier.padding(horizontal = 18.dp, vertical = 12.dp)) {
         Text(title, fontSize = 16.sp, color = p.text)
         Spacer(Modifier.height(8.dp))
         Row(

@@ -155,10 +155,11 @@ fun GroupTitle(title: String) {
 }
 
 @Composable
-fun Panel(content: @Composable () -> Unit) {
+fun Panel(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Column(
         Modifier
             .padding(horizontal = 14.dp)
+            .then(modifier)
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
             .background(LocalPalette.current.card)
@@ -166,10 +167,17 @@ fun Panel(content: @Composable () -> Unit) {
 }
 
 @Composable
-fun SelectChip(text: String, selected: Boolean, dot: Color? = null, onLongClick: (() -> Unit)? = null, onClick: () -> Unit) {
+fun SelectChip(
+    text: String,
+    selected: Boolean,
+    dot: Color? = null,
+    onLongClick: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
     val p = LocalPalette.current
     Row(
-        Modifier
+        modifier
             .clip(RoundedCornerShape(50))
             .background(if (selected) p.accent else p.card)
             .border(1.dp, if (selected) p.accent else p.divider, RoundedCornerShape(50))
@@ -187,9 +195,9 @@ fun SelectChip(text: String, selected: Boolean, dot: Color? = null, onLongClick:
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ChipFlow(content: @Composable () -> Unit) {
+private fun ChipFlow(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     FlowRow(
-        Modifier.padding(horizontal = 14.dp),
+        Modifier.padding(horizontal = 14.dp).then(modifier),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) { content() }
@@ -219,7 +227,7 @@ fun CategoriesScreen(openList: (String) -> Unit, back: () -> Unit) {
                 Labels.levels.entries.forEachIndexed { i, (level, name) ->
                     if (i > 0) HorizontalDivider(color = p.divider)
                     val id = "L$level"
-                    LevelRow(name, known(id), count(id), id in sel, onList = { openList(id) }) { toggle(id) }
+                    LevelRow(name, known(id), count(id), id in sel, onList = { openList(id) }, first = i == 0) { toggle(id) }
                 }
             }
             GroupTitle(t("Разделы"))
@@ -230,12 +238,19 @@ fun CategoriesScreen(openList: (String) -> Unit, back: () -> Unit) {
                 modifier = Modifier.padding(start = 26.dp, end = 26.dp, bottom = 8.dp),
             )
             ChipFlow {
+                // The tour points at the first section: a hold opens its list.
+                val first = Labels.sections.keys.firstOrNull { count(it) > 0 }
                 for ((id, name) in Labels.sections) {
-                    if (count(id) > 0) SelectChip("$name · ${count(id)}", id in sel, onLongClick = { openList(id) }) { toggle(id) }
+                    if (count(id) > 0) {
+                        SelectChip(
+                            "$name · ${count(id)}", id in sel, onLongClick = { openList(id) },
+                            modifier = if (id == first) Modifier.tourAnchor("cats.section") else Modifier,
+                        ) { toggle(id) }
+                    }
                 }
             }
             GroupTitle(t("Мои отметки"))
-            ChipFlow {
+            ChipFlow(Modifier.tourAnchor("cats.marks")) {
                 for ((id, name) in Labels.lists) SelectChip("$name · ${count(id)}", id in sel, dots[id], onLongClick = { openList(id) }) { toggle(id) }
             }
             GroupTitle(t("Темы"))
@@ -254,6 +269,7 @@ fun CategoriesScreen(openList: (String) -> Unit, back: () -> Unit) {
         Row(
             Modifier
                 .padding(14.dp)
+                .tourAnchor("cats.learn")
                 .fillMaxWidth()
                 .height(54.dp)
                 .clip(RoundedCornerShape(27.dp))
@@ -272,7 +288,7 @@ fun CategoriesScreen(openList: (String) -> Unit, back: () -> Unit) {
 }
 
 @Composable
-private fun LevelRow(name: String, known: Int, total: Int, selected: Boolean, onList: () -> Unit, onClick: () -> Unit) {
+private fun LevelRow(name: String, known: Int, total: Int, selected: Boolean, onList: () -> Unit, first: Boolean = false, onClick: () -> Unit) {
     val p = LocalPalette.current
     Row(
         Modifier
@@ -310,6 +326,7 @@ private fun LevelRow(name: String, known: Int, total: Int, selected: Boolean, on
         Spacer(Modifier.width(8.dp))
         Box(
             Modifier
+                .then(if (first) Modifier.tourAnchor("cats.levelList") else Modifier)
                 .size(40.dp)
                 .clip(CircleShape)
                 .background(p.panel)
@@ -321,6 +338,7 @@ private fun LevelRow(name: String, known: Int, total: Int, selected: Boolean, on
         Spacer(Modifier.width(10.dp))
         Box(
             Modifier
+                .then(if (first) Modifier.tourAnchor("cats.levelCheck") else Modifier)
                 .size(24.dp)
                 .clip(CircleShape)
                 .background(if (selected) p.accent else Color.Transparent)
@@ -379,7 +397,9 @@ fun SearchScreen(open: (String) -> Unit, openTopic: (String) -> Unit, back: () -
     val off = SearchCore.offTypes(Prefs.searchOff)
     val inText = Prefs.searchInText
     val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.requestFocus() }
+    // The keyboard would cover half the screen under a tour: it comes once the tour is over.
+    val touring = touring()
+    LaunchedEffect(touring) { if (!touring) focus.requestFocus() }
     val refocus = rememberFocusLater(focus)
     val typed = query.text.trim()
     val q = typed.lowercase()
@@ -474,33 +494,37 @@ fun SearchScreen(open: (String) -> Unit, openTopic: (String) -> Unit, back: () -
                     .horizontalScroll(rememberScrollState())
                     .selectableGroup()
                     .semantics { contentDescription = t("Направление поиска") },
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                val name = { code: String -> Decks.name(code) }
-                DirChip("${d.target} ⇄ ${d.native}", t("Оба направления"), dir == "") { Prefs.searchDir = "" }
-                DirChip("${d.target} → ${d.native}", "${name(d.target)} → ${name(d.native)}", dir == d.target) { Prefs.searchDir = d.target }
-                DirChip("${d.native} → ${d.target}", "${name(d.native)} → ${name(d.target)}", dir == d.native) { Prefs.searchDir = d.native }
+                // The tour rings the chips, not the empty end of the row on a wide screen.
+                Row(
+                    Modifier.tourAnchor("search.dir", "${d.target} ⇄ ${d.native}", bring = false),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    val name = { code: String -> Decks.name(code) }
+                    DirChip("${d.target} ⇄ ${d.native}", t("Оба направления"), dir == "") { Prefs.searchDir = "" }
+                    DirChip("${d.target} → ${d.native}", "${name(d.target)} → ${name(d.native)}", dir == d.target) { Prefs.searchDir = d.target }
+                    DirChip("${d.native} → ${d.target}", "${name(d.native)} → ${name(d.target)}", dir == d.native) { Prefs.searchDir = d.native }
+                }
             }
             if (letters) {
                 Spacer(Modifier.width(2.dp))
-                KeysToggle(Prefs.searchKeys) {
+                KeysToggle(Prefs.searchKeys, Modifier.tourAnchor("search.keys")) {
                     Prefs.searchKeys = !Prefs.searchKeys
                     focus.requestFocus()
                 }
             }
         }
-        Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 14.dp, end = 14.dp, bottom = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            for (type in SearchCore.TYPES) {
-                ToggleChip(t(TYPE_NAMES.getValue(type)), null, type !in off) {
-                    val now = off.toMutableSet().apply { if (!remove(type)) add(type) }
-                    Prefs.searchOff = SearchCore.TYPES.filter { it in now }.joinToString(",")
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 14.dp, end = 14.dp, bottom = 6.dp)) {
+            Row(Modifier.tourAnchor("search.types", bring = false), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (type in SearchCore.TYPES) {
+                    ToggleChip(t(TYPE_NAMES.getValue(type)), null, type !in off) {
+                        val now = off.toMutableSet().apply { if (!remove(type)) add(type) }
+                        Prefs.searchOff = SearchCore.TYPES.filter { it in now }.joinToString(",")
+                    }
                 }
-            }
-            ToggleChip(t("Перевод"), t("Перевод: искать и в переводах, примерах и тексте статей"), inText, check = true) {
-                Prefs.searchInText = !inText
+                ToggleChip(t("Перевод"), t("Перевод: искать и в переводах, примерах и тексте статей"), inText, check = true) {
+                    Prefs.searchInText = !inText
+                }
             }
         }
         // The letters slide in from the right, and the results make room below them.
@@ -754,11 +778,11 @@ internal fun ClearButton(onClick: () -> Unit) {
 // Pulls the letters of the search out and back; in the accent colour while they are out. A 48dp
 // target around the 36dp circle; TalkBack hears whether the letters are out.
 @Composable
-private fun KeysToggle(open: Boolean, onClick: () -> Unit) {
+private fun KeysToggle(open: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val p = LocalPalette.current
     val state = if (open) t("Развёрнуто") else t("Свёрнуто")
     Box(
-        Modifier
+        modifier
             .size(48.dp)
             .clickable(
                 interactionSource = null,
@@ -889,6 +913,9 @@ fun WordListScreen(category: String, open: (String) -> Unit, back: () -> Unit, l
             if (query.isEmpty() && filtered) list.scrollToItem(0)
             filtered = query.isNotEmpty()
         }
+        // The tour points at the tick of the first word and the star of the first row.
+        val tickKey = shown.firstOrNull { !Repo.isArticle(it) }?.key
+        val starKey = shown.firstOrNull()?.key
         // The pill stands 2dp inside its row: the gap from it to the list stays 8dp.
         LazyColumn(Modifier.weight(1f).padding(top = 6.dp), state = list) {
             items(shown, key = { it.key }) { w ->
@@ -930,7 +957,7 @@ fun WordListScreen(category: String, open: (String) -> Unit, back: () -> Unit, l
                             Spacer(Modifier.width(10.dp))
                             StateMark(state, Modifier.testTag("stateDot:${w.key}"))
                         }
-                        LearnedTick(w, title) {
+                        LearnedTick(w, title, if (w.key == tickKey) Modifier.tourAnchor("list.tick") else Modifier) {
                             // A word ticked or unticked since the list opened keeps its row too.
                             if (marks) opened = opened.orEmpty() + w.key
                         }
@@ -939,6 +966,7 @@ fun WordListScreen(category: String, open: (String) -> Unit, back: () -> Unit, l
                         val fav = Repo.progress(w).fav
                         Box(
                             Modifier
+                                .then(if (w.key == starKey) Modifier.tourAnchor("fav.star") else Modifier)
                                 .size(48.dp)
                                 .clip(CircleShape)
                                 .toggleable(fav, role = Role.Checkbox) {
@@ -961,6 +989,7 @@ fun WordListScreen(category: String, open: (String) -> Unit, back: () -> Unit, l
             Row(
                 Modifier
                     .padding(14.dp)
+                    .tourAnchor("fav.learn")
                     .fillMaxWidth()
                     .height(54.dp)
                     .clip(RoundedCornerShape(27.dp))
@@ -993,11 +1022,11 @@ fun TicksOpened() {
 // word, or sends a learnt one back to be recalled. A screen reader comes to the ticks one after
 // another: each names its word.
 @Composable
-fun LearnedTick(w: Word, title: String, changed: () -> Unit = {}) {
+fun LearnedTick(w: Word, title: String, modifier: Modifier = Modifier, changed: () -> Unit = {}) {
     val p = LocalPalette.current
     val on = Repo.progress(w).state == State.KNOWN
     Box(
-        Modifier
+        modifier
             .size(48.dp)
             .clip(CircleShape)
             .toggleable(on, role = Role.Checkbox) {

@@ -21,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import org.kostja.reci.R
 import org.kostja.reci.data.DictUpdate
@@ -150,9 +151,17 @@ class MainActivity : ComponentActivity() {
         }
         setContent {
             Prefs.version.intValue
-            // The tour runs over the card at the top of the stack; the screen a route of the lock
-            // card put over it waits under it until Back.
-            ReciTheme(overlay = { if (stack.size == 1 && Intro.showing.value != Intro.Show.PAIR) TourOverlay(tourWord()) }) {
+            // A tour runs over the screen it came on, at the top of the stack: a route of the lock
+            // card that puts another screen over it ends it first.
+            ReciTheme(
+                overlay = {
+                    if (Tours.running.value?.depth == stack.size && Intro.showing.value != Intro.Show.PAIR) {
+                        val top = stack.last()
+                        val extra = remember(top, Repo.version.intValue, Repo.isLoaded) { tourExtra(top) }
+                        TourOverlay(tourWord(), extra)
+                    }
+                },
+            ) {
                 if (Intro.showing.value == Intro.Show.PAIR) {
                     PairScreen { Intro.choose(applicationContext, it) }
                     return@ReciTheme
@@ -161,12 +170,14 @@ class MainActivity : ComponentActivity() {
                 // until it is popped, so coming back from a card restores it.
                 val holder = rememberSaveableStateHolder()
                 val stateKey = { i: Int -> "$i:${stack[i]}" }
+                // A screen the user opens gets its tour the first time.
                 val go = { s: Screen ->
                     s.statName?.let { Telemetry.count("opened", it) }
                     stack.add(s)
-                    Unit
+                    Tours.open(tourOf(s), stack.size)
                 }
                 val back = {
+                    Tours.disarm()
                     if (stack.size > 1) {
                         holder.removeState(stateKey(stack.lastIndex))
                         stack.removeAt(stack.lastIndex)
@@ -176,7 +187,7 @@ class MainActivity : ComponentActivity() {
                 val home = { while (stack.size > 1) back() }
                 BackHandler(enabled = stack.size > 1) { back() }
                 val s = stack.last()
-                val touring = Tours.running.value != null
+                val touring = Tours.running.value?.depth == stack.size
                 TourTrigger(stack.size == 1, Repo.current(), busy = Intro.showing.value == Intro.Show.OFFER)
                 // Under a tour the screen is a picture: TalkBack reads the tips only.
                 CompositionLocalProvider(LocalTour provides true) {
@@ -286,6 +297,20 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    // The tour of a screen, if it has one: not the settings that show the steps of the lock card.
+    private fun tourOf(s: Screen): String? = when (s) {
+        Screen.Categories -> Tours.CATEGORIES
+        is Screen.Words -> if (s.category == "M:fav") Tours.FAVOURITES else Tours.LIST
+        Screen.Search -> Tours.SEARCH
+        Screen.GrammarIndex -> Tours.REFERENCE
+        is Screen.GrammarTopic -> Tours.TOPIC
+        is Screen.Settings -> if (s.lockGuide) null else Tours.SETTINGS
+        else -> null
+    }
+
+    // What a screen under a tour has, for the needs of its tips.
+    private fun tourExtra(s: Screen): Set<String> = if (s is Screen.Words) listHas(s.category) else emptySet()
+
     // The card the tour of the card speaks of.
     private fun tourWord(): Word? {
         val current = Repo.current()
@@ -322,6 +347,10 @@ class MainActivity : ComponentActivity() {
         // again with the intent that first opened it.
         if (intent == null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
         val s = Screen.fromRoute(intent.getStringExtra(EXTRA_ROUTE)) ?: return
+        // A tour under way goes, not done: the screen the lock card asks for is not the one the
+        // tour speaks of. It comes again on the card, or on the next visit to its screen.
+        Tours.close()
+        Tours.disarm()
         // The same word reported again from the lock card needs its form up again.
         if (stack.last() != s || (s is Screen.Detail && s.report)) stack.add(s)
         else if (s == Screen.Words("M:fav")) favouritesReopened.intValue++
