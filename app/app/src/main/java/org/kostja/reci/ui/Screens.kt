@@ -835,6 +835,7 @@ fun DetailScreen(
 fun WordListScreen(category: String, open: (String) -> Unit, back: () -> Unit, learn: (() -> Unit)? = null) {
     Repo.version.intValue
     Prefs.version.intValue
+    TicksOpened()
     val p = LocalPalette.current
     var query by rememberSaveable { mutableStateOf("") }
     val focus = remember { FocusRequester() }
@@ -978,6 +979,20 @@ fun WordListScreen(category: String, open: (String) -> Unit, back: () -> Unit, l
             ) {
                 Text(t("Учить только их"), color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
             }
+        }
+    }
+}
+
+// A screen with ticks opened: a second tap on a tick takes back a slip of the first one only
+// until the screen is opened again. Not on the way back from a card opened from it, nor when the
+// activity is recreated.
+@Composable
+fun TicksOpened() {
+    var done by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (!done) {
+            done = true
+            Repo.listOpened()
         }
     }
 }

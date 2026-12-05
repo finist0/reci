@@ -83,6 +83,8 @@ private val REFERENCE_CARDS = listOf("compare", "note", "phrase")
 fun GrammarIndexScreen(open: (String) -> Unit, openCard: (String) -> Unit, back: () -> Unit) {
     Prefs.version.intValue
     Repo.version.intValue
+    // The phrases have ticks.
+    TicksOpened()
     val p = LocalPalette.current
     val all = Grammar.topics
     // A deck without a reference has the comparisons and the notes only. Known before the
