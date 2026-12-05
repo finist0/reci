@@ -95,7 +95,7 @@ class IntroUiTest {
     }
 
     @Test
-    fun aNewUserChoosesTheLanguagesThenIsOfferedTheCardAndPutsItOff() {
+    fun aNewUserChoosesTheLanguagesThenIsOfferedTheCardOnTheNextStartAndPutsItOff() {
         start(Intro.begin(fresh = true))
         assertTrue(has("pair"))
         assertFalse(has("lockOffer"))
@@ -111,6 +111,9 @@ class IntroUiTest {
         compose.waitUntil(30_000) { Prefs.deck == "sr-en" && Repo.current() != null }
         assertTrue(Prefs.intro.pairAsked)
         assertFalse(has("pair"))
+        // Not over the card just chosen, where the tour of the card comes: on the next start.
+        assertFalse("not on the start the languages were chosen on", has("lockOffer"))
+        comeBack()
         assertTrue(has("lockOffer"))
 
         val now = System.currentTimeMillis()
@@ -128,6 +131,7 @@ class IntroUiTest {
         start(Intro.begin(fresh = true))
         click("Начать")
         assertFalse(has("pair"))
+        comeBack()
         assertTrue(has("lockOffer"))
         assertEquals("sr-ru", Prefs.deck)
     }
