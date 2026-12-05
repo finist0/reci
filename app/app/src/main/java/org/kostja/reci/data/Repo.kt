@@ -52,6 +52,7 @@ object Repo {
                 history.clear()
                 forward.clear()
                 answers.clear()
+                ticked.clear()
                 progress.clear()
                 revisit = false
             }
@@ -169,7 +170,10 @@ object Repo {
         m.drop.forEach { progress.remove(it) }
         // A changed answer would bring back the record the card had before the move.
         val moved = m.put.keys + m.drop
-        moved.forEach { answers.remove(it) }
+        moved.forEach {
+            answers.remove(it)
+            ticked.remove(it)
+        }
         if (runCatching { JSONObject(Prefs.pendingAnswer).optString("key") }.getOrNull() in moved) Prefs.pendingAnswer = ""
         io.execute { db.move(m.put, m.drop) }
     }
@@ -228,6 +232,12 @@ object Repo {
     // be changed, also after going back to the card.
     private val answers = ConcurrentHashMap<String, Answer>()
 
+    // What a word had before its first tick or untick in the list open now: its progress, the
+    // answer its card gave it and whether that answer was the one kept over a restart.
+    private class Ticked(val before: Progress, val answer: Answer?, val pending: Boolean)
+
+    private val ticked = ConcurrentHashMap<String, Ticked>()
+
     fun answerOf(w: Word): State? = answers[w.key]?.state
 
     // The progress the card was shown with, before it was answered.
@@ -239,6 +249,8 @@ object Repo {
     fun answer(w: Word, a: State, learned: Boolean = false): Boolean {
         val old = answers[w.key]
         if (old != null && old.state == a && old.learned == learned) return false
+        // An answer is meant: a tick after it starts from it, not from before it.
+        ticked.remove(w.key)
         update(w) { cur ->
             val before = answers[w.key]?.before ?: cur
             answers[w.key] = Answer(before, a, learned)
@@ -286,6 +298,7 @@ object Repo {
         history.clear()
         forward.clear()
         answers.clear()
+        ticked.clear()
         revisit = false
         exhausted.value = false
         restorePending()
@@ -317,16 +330,41 @@ object Repo {
 
     fun toggleFav(w: Word) = update(w) { it.copy(fav = !it.fav) }
 
+    private fun pendingKey() = runCatching { JSONObject(Prefs.pendingAnswer).optString("key") }.getOrNull()
+
+    // A list with ticks opened: a tap there takes back only what was tapped since.
+    fun listOpened() = ticked.clear()
+
     // The tick of a word in a list. Ticked, the word is learned as by a long press on «Знаю».
     // Unticked, it is not known after all but no longer new either: it is recalled from the
     // translation again, from no «Знаю» on, and learned anew it gets the first check of a new
     // word. Articles have no tick: for them «learned» means «Не показывать». An answer the
     // card gave the word before is forgotten, so that changing it on the card does not bring
     // back the progress the tick replaced. False when nothing changes.
+    //
+    // A tap that brings the tick back to where it was when the list opened takes a slip back
+    // instead: the word gets its progress and its card's answer from before the first tap, so
+    // a new word is new again and a learned one keeps the interval of its checks. The star and
+    // the showings are left as they are now: the tick never changes them.
     fun setLearned(w: Word, on: Boolean): Boolean {
-        if (isArticle(w) || (progress(w).state == State.KNOWN) == on) return false
+        val cur = progress(w)
+        if (isArticle(w) || (cur.state == State.KNOWN) == on) return false
+        val first = ticked.getOrPut(w.key) { Ticked(cur, answers[w.key], pendingKey() == w.key) }
         answers.remove(w.key)
-        if (runCatching { JSONObject(Prefs.pendingAnswer).optString("key") }.getOrNull() == w.key) Prefs.pendingAnswer = ""
+        if (pendingKey() == w.key) Prefs.pendingAnswer = ""
+        if ((first.before.state == State.KNOWN) == on) {
+            val b = first.before
+            update(w) {
+                it.copy(
+                    state = b.state, phase = b.phase, streak = b.streak, step = b.step, due = b.due, showAt = b.showAt,
+                    ivl = b.ivl, ease = b.ease, lapses = b.lapses,
+                )
+            }
+            first.answer?.let { answers[w.key] = it }
+            // Unless another answer was kept since.
+            if (first.pending && Prefs.pendingAnswer.isEmpty()) savePending(w.key)
+            return true
+        }
         update(w) { p ->
             when {
                 !on -> p.copy(state = State.NEW, phase = RECALL, streak = 0, step = 0, due = 0, ivl = 0, showAt = 0)
@@ -375,6 +413,7 @@ object Repo {
         db.clear()
         progress.clear()
         answers.clear()
+        ticked.clear()
         Prefs.pendingAnswer = ""
         version.intValue++
     }
@@ -541,6 +580,7 @@ object Repo {
         history.clear()
         forward.clear()
         answers.clear()
+        ticked.clear()
         Prefs.pendingAnswer = ""
         exhausted.value = false
         Prefs.setCurrent(0, null, null, System.nanoTime())

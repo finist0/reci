@@ -194,6 +194,7 @@ function adoptRenamed() {
     // A changed answer would bring back the record the card had before the move.
     const moved = k => put.has(k) || drop.has(k);
     for (const k of [...answers.keys()]) if (moved(k)) answers.delete(k);
+    for (const k of [...ticked.keys()]) if (moved(k)) ticked.delete(k);
     if (prefs.pendingAnswer && moved(prefs.pendingAnswer.key)) setPref("pendingAnswer", null);
 }
 
@@ -239,6 +240,10 @@ export function asksRecall(w) {
 // be changed, also after going back to the card.
 const answers = new Map();
 
+// What a word had before its first tick or untick in the list open now: its progress, the
+// answer its card gave it and whether that answer was the one kept over a reload.
+const ticked = new Map();
+
 export const answerOf = w => answers.get(w.key)?.state ?? null;
 
 // The progress the card was shown with, before it was answered.
@@ -250,6 +255,8 @@ export const shownProgress = w => answers.get(w.key)?.before ?? progress(w);
 export function answer(w, a, learnedNow = false) {
     const old = answers.get(w.key);
     if (old && old.state === a && old.learned === learnedNow) return false;
+    // An answer is meant: a tick after it starts from it, not from before it.
+    ticked.delete(w.key);
     update(w, cur => {
         const before = old?.before ?? cur;
         answers.set(w.key, { before, state: a, learned: learnedNow });
@@ -276,6 +283,7 @@ export function restart() {
     history.length = 0;
     forward.length = 0;
     answers.clear();
+    ticked.clear();
     revisit = false;
     exhausted = false;
     restorePending();
@@ -308,16 +316,38 @@ function advance(w, p, a) {
 
 export const toggleFav = w => update(w, p => ({ ...p, fav: !p.fav }));
 
+// A list with ticks opened: a tap there takes back only what was tapped since.
+export const listOpened = () => ticked.clear();
+
 // The tick of a word in a list. Ticked, the word is learned as by a long press on «Знаю».
 // Unticked, it is not known after all but no longer new either: it is recalled from the
 // translation again, from no «Знаю» on, and learned anew it gets the first check of a new
 // word. Articles have no tick: for them «learned» means «Не показывать». An answer the
 // card gave the word before is forgotten, so that changing it on the card does not bring
 // back the progress the tick replaced. False when nothing changes.
+//
+// A tap that brings the tick back to where it was when the list opened takes a slip back
+// instead: the word gets its progress and its card's answer from before the first tap, so
+// a new word is new again and a learned one keeps the interval of its checks. The star and
+// the showings are left as they are now: the tick never changes them.
 export function setLearned(w, on) {
-    if (isArticle(w) || (progress(w).state === KNOWN) === on) return false;
+    const cur = progress(w);
+    if (isArticle(w) || (cur.state === KNOWN) === on) return false;
+    if (!ticked.has(w.key)) ticked.set(w.key, { before: { ...cur }, answer: answers.get(w.key), pending: prefs.pendingAnswer?.key === w.key });
+    const first = ticked.get(w.key);
     answers.delete(w.key);
     if (prefs.pendingAnswer?.key === w.key) setPref("pendingAnswer", null);
+    if ((first.before.state === KNOWN) === on) {
+        const b = first.before;
+        update(w, p => ({
+            ...p, state: b.state, phase: b.phase, streak: b.streak, step: b.step, due: b.due, showAt: b.showAt ?? 0,
+            ivl: b.ivl ?? 0, ease: b.ease ?? 0, lapses: b.lapses ?? 0,
+        }));
+        if (first.answer) answers.set(w.key, first.answer);
+        // Unless another answer was kept since.
+        if (first.pending && first.answer && !prefs.pendingAnswer) setPref("pendingAnswer", { key: w.key, ...first.answer });
+        return true;
+    }
     update(w, p => {
         if (!on) return { ...p, state: NEW, phase: RECALL, streak: 0, step: 0, due: 0, ivl: 0, showAt: 0 };
         return p.phase === LEARNED ? Schedule.passed({ ...p, state: KNOWN }, clock.now()) : learned(p, true);
@@ -344,6 +374,7 @@ export function markShown(w) {
 
 export function resetAll() {
     answers.clear();
+    ticked.clear();
     setPref("pendingAnswer", null);
     clearProgress();
 }
@@ -541,6 +572,7 @@ export function resetPosition() {
     history.length = 0;
     forward.length = 0;
     answers.clear();
+    ticked.clear();
     exhausted = false;
     setPrefs({ currentKey: null, shuffleSeed: Math.floor(Math.random() * 2 ** 31), pendingAnswer: null });
 }

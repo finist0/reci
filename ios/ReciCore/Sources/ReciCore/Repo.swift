@@ -37,6 +37,7 @@ public final class Repo {
         // A changed answer would bring back the record the card had before the move.
         moved.formUnion(m.drop.union(m.put.keys))
         answers = answers.filter { !moved.contains($0.key) }
+        ticked = ticked.filter { !moved.contains($0.key) }
         if let a = prefs.pendingAnswer, moved.contains(a.key) { prefs.pendingAnswer = nil }
     }
 
@@ -152,6 +153,16 @@ public final class Repo {
     // be changed, also after going back to the card.
     private var answers: [String: Answer] = [:]
 
+    // What a word had before its first tick or untick in the list open now: its progress, the
+    // answer its card gave it and whether that answer was the one kept over a restart.
+    private struct Ticked {
+        var before: Progress
+        var answer: Answer?
+        var pending: Bool
+    }
+
+    private var ticked: [String: Ticked] = [:]
+
     public func answerOf(_ w: Word) -> Int? { answers[w.key]?.state }
 
     // The progress the card was shown with, before it was answered.
@@ -164,6 +175,8 @@ public final class Repo {
     public func answer(_ w: Word, _ a: Int, learned: Bool = false) -> Bool {
         let old = answers[w.key]
         if let old, old.state == a, old.learned == learned { return false }
+        // An answer is meant: a tick after it starts from it, not from before it.
+        ticked[w.key] = nil
         let cur = progress(w)
         let before = old?.before ?? cur
         answers[w.key] = Answer(before: before, state: a, learned: learned)
@@ -202,6 +215,8 @@ public final class Repo {
             revisit = false
             exhausted = false
         }
+        // A widget may have answered a word ticked in a list: a tap after it starts from that.
+        ticked.removeAll()
         restorePending()
     }
 
@@ -249,18 +264,40 @@ public final class Repo {
 
     public func toggleFav(_ w: Word) { update(w) { var p = $0; p.fav.toggle(); return p } }
 
+    // A list with ticks opened: a tap there takes back only what was tapped since.
+    public func listOpened() { ticked.removeAll() }
+
     // The tick of a word in a list. Ticked, the word is learned as by a long press on «Знаю».
     // Unticked, it is not known after all but no longer new either: it is recalled from the
     // translation again, from no «Знаю» on, and learned anew it gets the first check of a new
     // word. Articles have no tick: for them «learned» means «Не показывать». An answer the
     // card gave the word before is forgotten, so that changing it on the card does not bring
     // back the progress the tick replaced. False when nothing changes.
+    //
+    // A tap that brings the tick back to where it was when the list opened takes a slip back
+    // instead: the word gets its progress and its card's answer from before the first tap, so
+    // a new word is new again and a learned one keeps the interval of its checks. The star and
+    // the showings are left as they are now: the tick never changes them.
     @discardableResult
     public func setLearned(_ w: Word, _ on: Bool) -> Bool {
         var p = progress(w)
         if w.isArticle || (p.state == Mark.known) == on { return false }
+        let first = ticked[w.key] ?? Ticked(before: p, answer: answers[w.key], pending: prefs.pendingAnswer?.key == w.key)
+        ticked[w.key] = first
         answers[w.key] = nil
         if prefs.pendingAnswer?.key == w.key { prefs.pendingAnswer = nil }
+        if (first.before.state == Mark.known) == on {
+            let b = first.before
+            p.state = b.state; p.phase = b.phase; p.streak = b.streak; p.step = b.step; p.due = b.due; p.showAt = b.showAt
+            p.ivl = b.ivl; p.ease = b.ease; p.lapses = b.lapses
+            store.put(w.key, p)
+            answers[w.key] = first.answer
+            // Unless another answer was kept since.
+            if first.pending, let a = first.answer, prefs.pendingAnswer == nil {
+                prefs.pendingAnswer = PendingAnswer(key: w.key, state: a.state, learned: a.learned, before: a.before)
+            }
+            return true
+        }
         if !on {
             p.state = Mark.new; p.phase = Repo.recall; p.streak = 0; p.step = 0; p.due = 0; p.ivl = 0; p.showAt = 0
         } else if p.phase == Repo.learned {
@@ -299,6 +336,7 @@ public final class Repo {
 
     public func resetAll() {
         answers.removeAll()
+        ticked.removeAll()
         prefs.pendingAnswer = nil
         store.replaceProgress([:])
     }
@@ -308,6 +346,7 @@ public final class Repo {
         // A file saved before a card was merged into another one still has the old key.
         adoptRenamed()
         answers.removeAll()
+        ticked.removeAll()
         resetPosition()
     }
 
@@ -512,6 +551,7 @@ public final class Repo {
         history.removeAll()
         forward.removeAll()
         answers.removeAll()
+        ticked.removeAll()
         exhausted = false
         var p = prefs
         p.currentKey = nil
