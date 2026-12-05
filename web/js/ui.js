@@ -5,7 +5,7 @@ import * as D from "./data.js";
 import * as R from "./repo.js";
 import * as Decks from "./decks.js";
 import { t, plural, primary, native } from "./decks.js";
-import { prefs, setPref, setPrefs, keepPref, onChange, exportData, hasProgress, seenWords, unsaved, NEW, DONT_KNOW, UNSURE, KNOWN } from "./store.js";
+import { prefs, setPref, setPrefs, keepPref, onChange, exportData, hasProgress, seenWords, unsaved, DONT_KNOW, UNSURE, KNOWN } from "./store.js";
 import { speak, voiceName, onVoices, canSpeak } from "./speech.js";
 import * as T from "./telemetry.js";
 import * as W from "./whatsnew.js";
@@ -91,10 +91,6 @@ const grammarText = (s, keep = false) => G.segments(s, ...reading(), keep).map(x
 // A title of a topic or of a group, as plain text.
 const topicTitle = s => G.title(s, ...reading());
 
-// How far a word in a list has got: a tick when it is learnt, a dot of the answer otherwise.
-const dot = state => (state === NEW ? "" : state === KNOWN
-    ? `<span class="state-check" role="img" aria-label="${t("Выучено")}">${icon("check")}</span>`
-    : `<span class="dot" style="background:var(${state === UNSURE ? "--unsure" : "--red"})"></span>`);
 
 // --- Navigation ---
 
@@ -1251,9 +1247,10 @@ function learnedTick(w, title) {
         aria-label="${esc(t("Выучено: %s", title))}">${icon("check")}</button>`;
 }
 
-// The dot of «Не знаю» of a word that has a tick: it stays before the tick and tells which words
-// were not known.
-const tickDot = state => (state === DONT_KNOW || state === UNSURE ? dot(state) : "");
+// The dot of «Не знаю» of a word in a list, yellow for an answer of the removed «Почти»: it stays
+// before the tick and tells which words were not known.
+const tickDot = state => (state === DONT_KNOW || state === UNSURE
+    ? `<span class="dot" style="background:var(${state === UNSURE ? "--unsure" : "--red"})"></span>` : "");
 
 function listResults(e) {
     const q = norm((e.q ?? "").trim());
@@ -1267,11 +1264,12 @@ function listResults(e) {
     return shown.map(w => {
         const title = w.pos === "compare" ? (native(w.meanings[0] ?? "") || primary(w.cyr)) : headword(w);
         const state = R.progress(w).state;
-        // An article has no tick: for it «learnt» means «Не показывать».
+        // An article has no mark: for it «learnt» means «Не показывать», and a tick would read as a
+        // word learnt.
         const article = R.isArticle(w);
         const row = `
         <button class="row" ${act("detail", w.key)}>
-            <span class="row-top"><span class="row-word">${esc(title)}</span>${article ? dot(state) : tickDot(state)}</span>
+            <span class="row-top"><span class="row-word">${esc(title)}</span>${article ? "" : tickDot(state)}</span>
             ${!article ? `<span class="row-sub">${esc(native(w.meanings.join(" · ")))}</span>` : ""}
         </button>`;
         const fav = R.progress(w).fav;
@@ -1306,9 +1304,9 @@ function grammarResults(e) {
     const q = norm((e.q ?? "").trim());
     return R.words.filter(w => w.pos === REFERENCE_CARDS[e.tab - 1]).filter(w => !q || norm(w.cyr).includes(q) ||
         D.toLatin(norm(w.cyr)).includes(q) || w.meanings.some(m => norm(m).includes(q)) || w.related.some(r => r.word.includes(q)))
-        // Of the reference cards only a phrase is learnt: it has a tick, while for a comparison or a
-        // note «learnt» means «Не показывать».
-        .map(w => w.pos !== "phrase" ? `<button class="tile" ${act("detail", w.key)}><span>${tileText(w)}</span>${dot(R.progress(w).state)}</button>`
+        // Of the reference cards only a phrase is learnt: it has a tick, while a comparison or a note
+        // has no mark, as for it «learnt» means «Не показывать».
+        .map(w => w.pos !== "phrase" ? `<button class="tile" ${act("detail", w.key)}><span>${tileText(w)}</span></button>`
             : `<div class="tile-row"><button class="tile" ${act("detail", w.key)}><span>${tileText(w)}</span>${tickDot(R.progress(w).state)}</button>${
                 learnedTick(w, primary(w.cyr))}</div>`).join("");
 }

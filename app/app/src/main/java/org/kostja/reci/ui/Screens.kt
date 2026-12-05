@@ -840,13 +840,15 @@ fun WordListScreen(category: String, open: (String) -> Unit, back: () -> Unit, l
     val focus = remember { FocusRequester() }
     val refocus = rememberFocusLater(focus)
     val favs = category == "M:fav"
-    // The words in a list of marks (starred, «Знаю», «Не знаю») when it opened keep their rows
-    // until it is opened again, whatever unstars or unticks them meanwhile, so a slip of the
-    // finger is undone in place. Taken once the dictionary is in: the list may open before it.
+    // The words starred when the list opened keep their rows until it is opened again, whatever
+    // unstars them meanwhile, so a slip of the finger is undone in place. Taken once the
+    // dictionary is in: the list may open before it. In the lists of «Знаю» and «Не знаю» only
+    // the words ticked or unticked here keep theirs: the list of all words known would be too
+    // much to save with the screen.
     val marks = category.startsWith("M:")
     var opened by rememberSaveable { mutableStateOf<Set<String>?>(null) }
     LaunchedEffect(Repo.isLoaded) {
-        if (marks && opened == null && Repo.isLoaded) {
+        if (favs && opened == null && Repo.isLoaded) {
             opened = Repo.words.filter { Repo.inCategory(it, category) }.mapTo(HashSet()) { it.key }
         }
     }
@@ -927,12 +929,9 @@ fun WordListScreen(category: String, open: (String) -> Unit, back: () -> Unit, l
                             )
                         }
                     }
-                    if (article) {
-                        if (state != State.NEW) {
-                            Spacer(Modifier.width(10.dp))
-                            StateMark(state)
-                        }
-                    } else {
+                    // An article has no mark: for it «learned» means «Не показывать», and a tick
+                    // would read as a word learned.
+                    if (!article) {
                         // The dot of «Не знаю» stays before the tick: it tells which words were not known.
                         if (state == State.DONT_KNOW || state == State.UNSURE) {
                             Spacer(Modifier.width(10.dp))
@@ -1005,13 +1004,8 @@ fun LearnedTick(w: Word, title: String, changed: () -> Unit = {}) {
     }
 }
 
-// How far a word in a list has got: a tick when it is learnt, a dot of the answer otherwise.
+// The dot of «Не знаю» of a word in a list, yellow for an answer of the removed «Почти».
 @Composable
 fun StateMark(state: State, modifier: Modifier = Modifier) {
-    val p = LocalPalette.current
-    if (state == State.KNOWN) {
-        Icon(painterResource(R.drawable.ic_check), t("Выучено"), tint = p.known, modifier = modifier.size(16.dp))
-    } else {
-        Box(modifier.size(9.dp).clip(CircleShape).background(if (state == State.UNSURE) MarkUnsure else MarkDontKnow))
-    }
+    Box(modifier.size(9.dp).clip(CircleShape).background(if (state == State.UNSURE) MarkUnsure else MarkDontKnow))
 }

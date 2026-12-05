@@ -155,8 +155,8 @@ fun GrammarIndexScreen(open: (String) -> Unit, openCard: (String) -> Unit, back:
             if (tab != 0) {
                 items(cards, key = { it.key }) { w ->
                     val state = Repo.progress(w).state
-                    // Of the reference cards only a phrase is learnt: it has a tick, while for a
-                    // comparison or a note «learnt» means «Не показывать».
+                    // Of the reference cards only a phrase is learnt: it has a tick, while a
+                    // comparison or a note has no mark, as for it «learnt» means «Не показывать».
                     val phrase = w.pos == "phrase"
                     Row(
                         Modifier
@@ -184,8 +184,6 @@ fun GrammarIndexScreen(open: (String) -> Unit, openCard: (String) -> Unit, back:
                         if (phrase) {
                             if (state == State.DONT_KNOW || state == State.UNSURE) StateMark(state, Modifier.padding(start = 10.dp))
                             LearnedTick(w, Prefs.primary(w.cyr))
-                        } else if (state != State.NEW) {
-                            StateMark(state, Modifier.padding(start = 10.dp))
                         }
                     }
                 }
