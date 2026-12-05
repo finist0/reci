@@ -612,6 +612,37 @@ final class ReciUITests: XCTestCase {
         return try XCTUnwrap(stars.first { abs($0.frame.midY - r.frame.midY) < r.frame.height / 2 }, "no star at \(word)")
     }
 
+    // The tick on the level of the row, as the star.
+    private func rowTick(_ word: String) throws -> XCUIElement {
+        let r = row(word)
+        XCTAssertTrue(r.waitForExistence(timeout: 5), "no row of \(word)")
+        let ticks = app.buttons.matching(identifier: "rowTick").allElementsBoundByIndex
+        return try XCTUnwrap(ticks.first { abs($0.frame.midY - r.frame.midY) < r.frame.height / 2 }, "no tick at \(word)")
+    }
+
+    // A tick learns its word and a second tap takes it back; it stars nothing.
+    func testEveryRowHasATickOfItsOwnThatLearnsTheWordAndTakesItBack() throws {
+        let words = starWords(2)
+        openFavourites(2)
+        for w in words {
+            let tick = try rowTick(w)
+            XCTAssertFalse(tick.isSelected, "\(w) is not learnt yet")
+            XCTAssertEqual(tick.label, "Выучено: \(w)", "VoiceOver names the word of the tick")
+            XCTAssertGreaterThanOrEqual(tick.frame.width, 44)
+            XCTAssertGreaterThanOrEqual(tick.frame.height, 44)
+            XCTAssertFalse(row(w).frame.intersects(tick.frame), "the tick is no part of the row's button")
+        }
+        let tick = try rowTick(words[0])
+        tick.tap()
+        expectation(for: NSPredicate(format: "isSelected == true"), evaluatedWith: tick)
+        waitForExpectations(timeout: 5)
+        XCTAssertFalse(try rowTick(words[1]).isSelected)
+        XCTAssertTrue(app.staticTexts["Избранное · 2"].exists, "a tick unstars nothing")
+        tick.tap()
+        expectation(for: NSPredicate(format: "isSelected == false"), evaluatedWith: tick)
+        waitForExpectations(timeout: 5)
+    }
+
     func testEveryRowOfTheFavouritesHasAStarOfItsOwn() throws {
         let words = starWords(3)
         openFavourites(3)
