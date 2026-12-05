@@ -12,6 +12,10 @@ on:
         description: Upload the build to App Store Connect
         type: boolean
         default: false
+      tests:
+        description: Only these tests, e.g. ReciUITests/ReciUITests/testX (space-separated); empty runs all
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -122,11 +126,14 @@ jobs:
         # xcodebuild hands TEST_RUNNER_ variables to the tests without the prefix.
         env:
           TEST_RUNNER_SCREENSHOT_LANGUAGES: ${{ matrix.shots }}
+          TESTS: ${{ inputs.tests }}
         run: |
           set -o pipefail
+          only=()
+          for t in $TESTS; do only+=("-only-testing:$t"); done
           xcodebuild test -project Reci.xcodeproj -scheme Reci \
             -destination "platform=iOS Simulator,name=${{ matrix.device }},OS=${{ matrix.os }}" \
-            -resultBundlePath build/Reci.xcresult \
+            -resultBundlePath build/Reci.xcresult "${only[@]}" \
             CODE_SIGNING_ALLOWED=NO
       # The screens ScreenshotUITests took, as PNG files named after the shots.
       - name: Export the screenshots
