@@ -136,6 +136,7 @@ class TickListTest {
         onMain { listOf(a, b).forEach { Repo.answer(it, State.DONT_KNOW) } }
         launch()
         openList("Не знаю", 2)
+        val before = Repo.progress(a)
         tick(a).performClick()
         compose.waitForIdle()
         tick(a).assertIsOn()
@@ -147,12 +148,13 @@ class TickListTest {
         assertEquals("as a long press: three weeks", 21, p.ivl)
         tick(b).assertIsOff()
 
-        // A slip is undone in place.
+        // A slip is undone in place: the word is the one it was, «Не знаю» with its dot.
         tick(a).performClick()
         compose.waitForIdle()
         tick(a).assertIsOff()
-        assertEquals(Repo.RECALL, Repo.progress(a).phase)
-        compose.onNodeWithText("Не знаю · 1").assertIsDisplayed()
+        assertEquals(before, Repo.progress(a))
+        compose.onNodeWithText("Не знаю · 2").assertIsDisplayed()
+        compose.onNodeWithTag("stateDot:${a.key}", useUnmergedTree = true).assertIsDisplayed()
 
         tick(a).performClick()
         compose.waitForIdle()
@@ -182,6 +184,36 @@ class TickListTest {
         reopen("Знаю", 1)
         compose.onAllNodesWithText(Prefs.headword(b)).assertCountEquals(0)
         tick(a).assertIsOn()
+    }
+
+    @Test
+    fun aSecondTapTakesASlipBackAfterACardOpenedFromTheListToo() {
+        onMain {
+            listOf(a, b).forEach { Repo.setLearned(it, true) }
+            // Five days on: a word learned anew would get its check three weeks from then, not where
+            // it was.
+            Repo.now = { System.currentTimeMillis() + 5 * 24 * 3600 * 1000L }
+        }
+        try {
+            launch()
+            openList("Знаю", 2)
+            val before = Repo.progress(b)
+            tick(b).performClick()
+            compose.waitForIdle()
+            tick(b).assertIsOff()
+            row(b).performClick()
+            compose.waitForIdle()
+            compose.onAllNodesWithTag("learnedTick:${b.key}").assertCountEquals(0)
+            compose.onNodeWithContentDescription("Назад").performClick()
+            compose.waitForIdle()
+            tick(b).assertIsOff().performClick()
+            compose.waitForIdle()
+            tick(b).assertIsOn()
+            assertEquals("the record from before the slip, its check where it was", before, Repo.progress(b))
+            compose.onNodeWithText("Знаю · 2").assertIsDisplayed()
+        } finally {
+            onMain { Repo.now = System::currentTimeMillis }
+        }
     }
 
     @Test
