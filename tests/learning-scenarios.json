@@ -382,5 +382,90 @@
       {"do": "showArticlesAgain", "pos": "compare"},
       {"expect": {"hidden": {"compare": 0, "note": 0}, "word": "x", "phase": "new", "fav": true}}
     ]
+  },
+  {
+    "name": "a tick in a list learns a word as a long press does, first check in three weeks",
+    "steps": [
+      {"do": "next"}, {"do": "remember", "as": "a"},
+      {"do": "pick", "level": 3, "by": "alpha", "as": "b"},
+      {"expect": {"word": "b", "phase": "new", "state": "new"}},
+      {"do": "tick", "word": "b", "on": true},
+      {"expect": {"word": "b", "phase": "learned", "state": "known", "dueInDays": 21, "ivl": 21, "step": 0}},
+      {"do": "tick", "word": "a", "on": true},
+      {"expect": {"word": "a", "phase": "learned", "state": "known", "dueInDays": 21, "ivl": 21}},
+      {"do": "skim", "count": 30, "answer": "know", "collect": true},
+      {"expect": {"notSeen": "b"}}
+    ]
+  },
+  {
+    "name": "a tick in a list learns a word answered Don't know",
+    "steps": [
+      {"do": "next"}, {"do": "remember", "as": "a"},
+      {"do": "answer", "a": "dontknow"},
+      {"do": "next"},
+      {"do": "tick", "word": "a", "on": true},
+      {"expect": {"word": "a", "phase": "learned", "state": "known", "dueInDays": 21}}
+    ]
+  },
+  {
+    "name": "an untick sends a learned word back to recall with no Know, then it is learned as a new one",
+    "steps": [
+      {"do": "next"}, {"do": "remember", "as": "a"},
+      {"do": "answer", "a": "long"},
+      {"do": "next"},
+      {"do": "tick", "word": "a", "on": false},
+      {"expect": {"word": "a", "phase": "recall", "streak": 0, "state": "new", "dueInDays": null, "ivl": 0, "step": 0, "lapses": 0}},
+      {"do": "until", "word": "a", "max": 60, "answer": "know"}, {"do": "answer", "a": "know"},
+      {"expect": {"word": "a", "phase": "recall", "streak": 1}},
+      {"do": "until", "word": "a", "max": 60, "answer": "know"}, {"do": "answer", "a": "know"},
+      {"do": "until", "word": "a", "max": 60, "answer": "know"}, {"do": "answer", "a": "know"},
+      {"expect": {"word": "a", "phase": "learned", "state": "known", "dueInDays": 7, "ivl": 7}}
+    ]
+  },
+  {
+    "name": "an untick takes a due check away and counts no lapse",
+    "steps": [
+      {"do": "next"}, {"do": "remember", "as": "a"},
+      {"do": "answer", "a": "long"},
+      {"do": "next"},
+      {"do": "advanceDays", "days": 22},
+      {"do": "tick", "word": "a", "on": false},
+      {"expect": {"word": "a", "phase": "recall", "streak": 0, "dueInDays": null, "lapses": 0}}
+    ]
+  },
+  {
+    "name": "a tick on the card on screen drops its answer, so a changed answer starts from the tick",
+    "steps": [
+      {"do": "next"}, {"do": "remember", "as": "a"},
+      {"do": "answer", "a": "know"},
+      {"do": "tick", "word": "a", "on": true},
+      {"expect": {"word": "a", "phase": "learned", "state": "known"}},
+      {"do": "answer", "a": "dontknow"},
+      {"expect": {"word": "a", "phase": "recall", "state": "dontknow", "lapses": 1}}
+    ]
+  },
+  {
+    "name": "an untick on the card on screen drops its answer, also after a restart",
+    "steps": [
+      {"do": "next"}, {"do": "remember", "as": "a"},
+      {"do": "answer", "a": "long"},
+      {"do": "tick", "word": "a", "on": false},
+      {"do": "restart"},
+      {"do": "answer", "a": "know"},
+      {"expect": {"word": "a", "phase": "recall", "streak": 1, "state": "new"}}
+    ]
+  },
+  {
+    "name": "an article has no tick",
+    "settings": {"categories": ["L3", "X:compare", "X:note"]},
+    "steps": [
+      {"do": "next"},
+      {"do": "untilArticle", "max": 10, "answer": "know"}, {"do": "remember", "as": "x"},
+      {"do": "tick", "word": "x", "on": true},
+      {"expect": {"word": "x", "phase": "new", "state": "new"}},
+      {"do": "answer", "a": "hide"},
+      {"do": "tick", "word": "x", "on": false},
+      {"expect": {"word": "x", "phase": "learned", "state": "known", "hidden": {"compare": 1, "note": 0}}}
+    ]
   }
 ]

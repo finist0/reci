@@ -89,6 +89,8 @@ function run(sc) {
         restart: () => R.restart(),
         // An answer from the word screen, opened from search or a list, not from the cards.
         answerWord: st => R.answer(word(st.word), st.a === "know" ? S.KNOWN : S.DONT_KNOW),
+        // The tick of the word in a list of words.
+        tick: st => R.setLearned(word(st.word), st.on),
         // The answer saved as a version before the schedule of each word saved it.
         pendingFromOldVersion: () => {
             const { ivl, ease, lapses, ...before } = S.prefs.pendingAnswer.before;

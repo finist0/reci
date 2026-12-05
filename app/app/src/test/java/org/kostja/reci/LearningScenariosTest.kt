@@ -105,6 +105,8 @@ class LearningScenariosTest(private val name: String, private val index: Int) {
             "restart" -> Repo.restart()
             // An answer from the word screen, opened from search or a list, not from the cards.
             "answerWord" -> Repo.answer(word(step.getString("word")), if (step.getString("a") == "know") State.KNOWN else State.DONT_KNOW)
+            // The tick of the word in a list of words.
+            "tick" -> Repo.setLearned(word(step.getString("word")), step.getBoolean("on"))
             // The answer saved as a version before the schedule of each word saved it.
             "pendingFromOldVersion" -> {
                 val o = JSONObject(Prefs.pendingAnswer)
