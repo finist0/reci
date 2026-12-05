@@ -626,7 +626,7 @@ final class ReciUITests: XCTestCase {
         openFavourites(2)
         for w in words {
             let tick = try rowTick(w)
-            XCTAssertFalse(tick.isSelected, "\(w) is not learnt yet")
+            XCTAssertFalse(tick.isSelected, "\(w) is not learnt yet: \(tick.debugDescription)")
             XCTAssertEqual(tick.label, "Выучено: \(w)", "VoiceOver names the word of the tick")
             XCTAssertGreaterThanOrEqual(tick.frame.width, 44)
             XCTAssertGreaterThanOrEqual(tick.frame.height, 44)

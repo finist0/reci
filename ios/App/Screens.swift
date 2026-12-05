@@ -682,6 +682,8 @@ struct RowTick: View {
             Image(systemName: "checkmark").font(.system(size: 15, weight: .bold))
                 .foregroundStyle(on ? model.palette.known : model.palette.faint)
                 .frame(width: 44, height: 44).contentShape(Rectangle())
+                // The button names the tick itself; the symbol under it is left out.
+                .accessibilityHidden(true)
         }
         .buttonStyle(.borderless)
         // VoiceOver comes to the ticks one after another: each names its word.
