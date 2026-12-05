@@ -1,0 +1,270 @@
+package org.kostja.reci.data
+
+// A tap on a word of the language learned opens the card of its base form: the word as a
+// headword, or as a form of one (a noun's case, a form its card lists in "forms", the form of its
+// headword in its own examples). The counterpart of web/js/lemmas.js; tests/lemmas.json keeps the
+// two in step.
+//
+// No index of all the forms of a deck is kept: it would take megabytes. A card's words are
+// looked up when it is shown, among the cards near them (resolve); the few forms far from their
+// headword (сам of бити, мене of ја) are kept once per deck (prepare).
+object Lemmas {
+    // A word of a text of a card, or what lies between two words. head: in [ ], the headword in an
+    // example; other: in { }, the other language; learned: a word of the language learned, which
+    // a tap may open a card by.
+    data class Piece(val text: String, val word: Boolean, val head: Boolean, val other: Boolean, val learned: Boolean)
+
+    private val SR_ONLY = Regex("[јљњћђџЈЉЊЋЂЏ]")
+    private val RU_ONLY = Regex("[ёйщъыьэюяЁЙЩЪЫЬЭЮЯ]")
+    // What ends a clause of a note: a word of the language learned is told from one of the
+    // user's by the letters of its clause.
+    private val CLAUSE_END = Regex("""[«»“”„"()\[\]:;.!?—–=+/]|\s-\s|^-|-$""")
+
+    private fun cyrillicLang(lang: String) = lang == "sr" || lang == "ru"
+
+    private fun isLetter(cp: Int) = when (Character.getType(cp).toByte()) {
+        Character.UPPERCASE_LETTER, Character.LOWERCASE_LETTER, Character.TITLECASE_LETTER, Character.MODIFIER_LETTER,
+        Character.OTHER_LETTER, Character.NON_SPACING_MARK, Character.ENCLOSING_MARK, Character.COMBINING_SPACING_MARK -> true
+        else -> false
+    }
+
+    private fun cyrillic(s: String) = s.codePoints().anyMatch { Character.UnicodeScript.of(it) == Character.UnicodeScript.CYRILLIC }
+
+    // The words of a text of a card and what lies between them. own: the text is in the language
+    // learned (an example) rather than in the user's (a note). [x] marks the headword in an
+    // example, {x} words of the other language; the marks are not kept. A word is letters with
+    // their marks and the hyphens inside it.
+    fun pieces(text: String, own: Boolean, target: String, native: String): List<Piece> {
+        val cps = text.codePoints().toArray()
+        val out = ArrayList<Piece>()
+        var head = false
+        var other = false
+        var word = false
+        val buf = StringBuilder()
+        fun flush() {
+            if (buf.isNotEmpty()) out += Piece(buf.toString(), word, head, other, word && (if (own) !other else other))
+            buf.setLength(0)
+        }
+        for ((i, c) in cps.withIndex()) {
+            when (c) {
+                '['.code, ']'.code, '{'.code, '}'.code -> {
+                    flush()
+                    when (c) {
+                        '['.code -> head = true
+                        ']'.code -> head = false
+                        '{'.code -> other = true
+                        else -> other = false
+                    }
+                    continue
+                }
+            }
+            val letter = isLetter(c) || (c == '-'.code && word && buf.isNotEmpty() && i + 1 < cps.size && isLetter(cps[i + 1]))
+            if (letter != word) flush()
+            word = letter
+            buf.appendCodePoint(c)
+        }
+        flush()
+        return if (own) out else learnedInNote(out, target, native)
+    }
+
+    // The words of the language learned outside braces in the user's text: by their script where
+    // the two languages have different ones. Serbian and Russian share theirs: a word with a
+    // letter only one of them has is of that language, and a word without one is of the language
+    // learned only in a clause where such words are and none of the user's. A Serbian word in a
+    // Russian clause, or a short quote without such a letter, opens nothing: a tap on a Russian
+    // word must not open a Serbian card.
+    private fun learnedInNote(out: List<Piece>, target: String, native: String): List<Piece> {
+        if (cyrillicLang(target) != cyrillicLang(native)) {
+            return out.map { if (it.word && !it.other) it.copy(learned = cyrillic(it.text) == cyrillicLang(target)) else it }
+        }
+        val own = if (native == "ru") RU_ONLY else SR_ONLY
+        val learned = if (target == "ru") RU_ONLY else SR_ONLY
+        val result = out.toMutableList()
+        val clause = ArrayList<Int>()
+        fun close() {
+            val texts = clause.map { result[it].text }
+            val isLearned = texts.any { learned.containsMatchIn(it) } && texts.none { own.containsMatchIn(it) }
+            for (i in clause) {
+                val t = result[i].text
+                result[i] = result[i].copy(learned = learned.containsMatchIn(t) || (isLearned && !own.containsMatchIn(t)))
+            }
+            clause.clear()
+        }
+        for ((i, p) in out.withIndex()) {
+            if (p.other) continue
+            if (p.word) clause += i else if (CLAUSE_END.containsMatchIn(p.text)) close()
+        }
+        close()
+        return result
+    }
+
+    // --- The forms a card lists ---
+
+    // The labels before the forms in "forms" that give forms of the word itself: cases, the
+    // comparative, the definite and short forms, the past, the future, the negation, variants.
+    // Aspect partners, the feminine of a noun and other words derived from it are cards of their
+    // own. Gender labels give forms of a pronoun or an adjective only.
+    private val FORM_TAGS = setOf(
+        "ген", "gen", "мн", "pl", "ед", "sg", "дат", "dat", "вин", "acc", "ак", "твор", "тв", "инстр", "instr", "зв", "вок", "зват", "voc",
+        "лок", "loc", "предл", "prep", "сравн", "comp", "комп", "превосх", "superl", "опр", "опред", "одр", "def", "прош", "буд", "fut",
+        "отр", "neg", "вар", "var", "разг", "colloq", "кратко", "кр", "л", "ч", "р",
+    )
+    private val GENDER_TAGS = setOf("ж", "f", "м", "m", "ср", "с", "n", "жен", "муж")
+    private val TAG = Regex("""^(?:\d+\.?\s*)?(?:\{([^}]+)\}|([a-z]+)\.)\.?:?\s*(?:/\s*)?""")
+    private val ONE_WORD = Regex("""^[\p{L}\p{M}]+(?:-[\p{L}\p{M}]+)*$""")
+    private val OWN_BRACKET = Regex("""(^|\s)\([^)]*\)""")
+    private val ENDING = Regex("""([\p{L}\p{M}]+)\(([\p{L}\p{M}]+)\)""")
+    private val HEAD = Regex("""\[([^\]]*)]""")
+    private val SE = Regex("""^(\S+) \(?се\)?$""")
+
+    // The forms of the word itself that a card's "forms" lists, as written there: "сам, си, је;
+    // нисам" of бити, "{ген}./{вин}. мене, ме" of ја, "тог(а)" as тог and тога. Phrases, the words
+    // after "+" (the case a preposition takes) and those in a bracket of their own say something
+    // else.
+    fun listed(forms: String, pos: String = ""): List<String> {
+        val out = ArrayList<String>()
+        if (forms.isEmpty()) return out
+        val text = ENDING.replace(OWN_BRACKET.replace(forms, "$1;"), "$1/$1$2")
+        for (part in text.split(";")) {
+            var ok = true
+            for (piece in part.split(",")) {
+                var rest = piece.trim()
+                if (rest.startsWith("+")) {
+                    ok = false
+                    continue
+                }
+                val tags = ArrayList<String>()
+                while (true) {
+                    val m = TAG.find(rest) ?: break
+                    tags += (m.groups[1]?.value ?: m.groups[2]!!.value).trim()
+                    rest = rest.substring(m.value.length)
+                }
+                if (rest.startsWith("кратко ")) rest = rest.substring(7)
+                if (tags.isNotEmpty()) ok = tags.all { it in FORM_TAGS || (pos != "noun" && it in GENDER_TAGS) }
+                if (!ok) continue
+                for (w in rest.split("/")) if (ONE_WORD.matches(w.trim())) out += w.trim()
+            }
+        }
+        return out
+    }
+
+    // --- Looking words up ---
+
+    // The cards a tap may open: those a card mentions open (Repo.wordByCyr), not the articles.
+    private fun opens(w: Word) = w.level > 0 || w.pos == "phrase"
+
+    // All the forms by which a card is found besides its headword, folded. A phrase has none: the
+    // words in [ ] in its examples are its parts, not its forms.
+    private fun formsOf(w: Word, target: String, data: Forms.Data?): Set<String> {
+        val out = HashSet<String>()
+        if (w.pos == "phrase") return out
+        fun add(s: String) {
+            out += SearchCore.fold(s, target)
+        }
+        if (target == "sr" && data != null && w.pos == "noun") {
+            Forms.noun(w.pos, w.cyr, w.gram, w.forms, w.anim, data)?.let { p ->
+                for (r in listOfNotNull(p.sg, p.pl)) for (c in Forms.CASES) r[c]?.forEach(::add)
+            }
+        }
+        for (f in listed(w.forms, w.pos)) add(f)
+        for (e in w.examples) for (m in HEAD.findAll(e.text)) if (ONE_WORD.matches(Accents.strip(m.groupValues[1]).trim())) add(m.groupValues[1])
+        // A verb with its се is found by the verb alone: смејати of смејати се.
+        SE.find(Accents.strip(w.cyr))?.let { add(it.groupValues[1]) }
+        out -= ""
+        out -= SearchCore.fold(w.cyr, target)
+        return out
+    }
+
+    // Whether a form is near its card's headword: they start alike, or a short noun starts with
+    // the same letter (пас, пса; око, очи). A card whose headword is near none of the words looked
+    // up need not be looked into.
+    private fun shortNoun(h: String, w: Word) = h.length <= 4 && w.pos == "noun"
+
+    private fun near(h: String, w: Word, f: String) = f.take(3) == h.take(3) || (shortNoun(h, w) && f.firstOrNull() == h.firstOrNull())
+
+    class Head(val h: String, val w: Word)
+
+    // What a deck needs kept for its lookups: its cards by folded headword, in order, and the forms
+    // far from their headword, by folded form.
+    class Prepared(val target: String, val data: Forms.Data?, val heads: List<Head>, val short: Map<Char, List<Head>>, val far: Map<String, Set<Word>>)
+
+    fun prepare(words: List<Word>, target: String, data: Forms.Data?): Prepared {
+        val heads = ArrayList<Head>()
+        val short = HashMap<Char, MutableList<Head>>()
+        val far = HashMap<String, MutableSet<Word>>()
+        for (w in words) {
+            if (!opens(w)) continue
+            val h = SearchCore.fold(w.cyr, target)
+            val e = Head(h, w)
+            heads += e
+            if (shortNoun(h, w) && h.isNotEmpty()) short.getOrPut(h[0]) { ArrayList() } += e
+            for (f in formsOf(w, target, data)) if (!near(h, w, f)) far.getOrPut(f) { LinkedHashSet() } += w
+        }
+        heads.sortBy { it.h }
+        return Prepared(target, data, heads, short, far)
+    }
+
+    // The cards whose headword starts with p3, the first three letters of a word, or is p3 when
+    // the word is shorter.
+    private fun startingWith(heads: List<Head>, p3: String): List<Head> {
+        var lo = 0
+        var hi = heads.size
+        while (lo < hi) {
+            val mid = (lo + hi) ushr 1
+            if (heads[mid].h < p3) lo = mid + 1 else hi = mid
+        }
+        val out = ArrayList<Head>()
+        var i = lo
+        while (i < heads.size && heads[i].h.startsWith(p3)) {
+            if (heads[i].h.take(3) == p3) out += heads[i]
+            i++
+        }
+        return out
+    }
+
+    private val byRank = compareBy<Word>({ it.rank }, { it.key })
+
+    // The cards each of the words opens, by the word folded (lookupKey): a headword first, else
+    // the forms. Several cards are offered to choose from; the card the words are on opens none
+    // of them, as a word of its own. Words without a card are left out.
+    fun resolve(p: Prepared, words: Collection<String>, self: String = "", check: () -> Unit = {}): Map<String, List<String>> {
+        val keys = words.map { SearchCore.fold(it, p.target) }.filter { it.isNotEmpty() }.toSet()
+        val exact = HashMap<String, MutableSet<Word>>()
+        val derived = HashMap<String, MutableSet<Word>>()
+        val looked = HashSet<Word>()
+        fun look(e: Head) {
+            if (!looked.add(e.w)) return
+            check()
+            if (e.h in keys) exact.getOrPut(e.h) { LinkedHashSet() } += e.w
+            for (f in formsOf(e.w, p.target, p.data)) if (f in keys && near(e.h, e.w, f)) derived.getOrPut(f) { LinkedHashSet() } += e.w
+        }
+        for (p3 in keys.map { it.take(3) }.toSet()) for (e in startingWith(p.heads, p3)) look(e)
+        for (c in keys.map { it[0] }.toSet()) for (e in p.short[c].orEmpty()) look(e)
+        val out = LinkedHashMap<String, List<String>>()
+        for (k in keys) {
+            val found = exact[k] ?: (derived[k].orEmpty() + p.far[k].orEmpty())
+            if (found.isEmpty() || found.any { it.key == self }) continue
+            out[k] = found.sortedWith(byRank).map { it.key }
+        }
+        return out
+    }
+
+    // The key a word is looked up by in what resolve gives.
+    fun lookupKey(word: String, target: String) = SearchCore.fold(word, target)
+}
+
+// What the lookups of the dictionary on screen keep, made once per dictionary, off the main
+// thread: a switch of the deck or a patch of the dictionary brings a new list of cards.
+object LemmaCache {
+    private var last: Pair<List<Word>, Lemmas.Prepared>? = null
+
+    // The cards each word of a card opens, off the main thread. The forms of nouns come from
+    // assets/forms.json in a deck that teaches Serbian.
+    fun resolve(words: List<Word>, target: String, texts: Collection<String>, self: String): Map<String, List<String>> {
+        val p = synchronized(this) {
+            last?.takeIf { it.first === words && it.second.target == target }?.second
+                ?: Lemmas.prepare(words, target, if (target == "sr") Forms.data else null).also { last = words to it }
+        }
+        return Lemmas.resolve(p, texts, self)
+    }
+}

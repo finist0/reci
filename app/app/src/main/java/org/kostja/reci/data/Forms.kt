@@ -538,7 +538,8 @@ object Forms {
         ctx = c.applicationContext
     }
 
-    private val data by lazy { Data.parse(ctx.assets.open("forms.json").bufferedReader().use { it.readText() }) }
+    // The word lists of assets/forms.json; also what Lemmas makes the forms of nouns from.
+    val data: Data by lazy { Data.parse(ctx.assets.open("forms.json").bufferedReader().use { it.readText() }) }
 
     // The forms of a noun of a deck that teaches Serbian, or null where it has no table.
     fun of(w: Word): Paradigm? = if (Decks.current.target == "sr") noun(w.pos, w.cyr, w.gram, w.forms, w.anim, data) else null
