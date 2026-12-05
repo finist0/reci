@@ -224,9 +224,10 @@ object Lemmas {
 
     private val byRank = compareBy<Word>({ it.rank }, { it.key })
 
-    // The cards each of the words opens, by the word folded (lookupKey): a headword first, else
-    // the forms. Several cards are offered to choose from; the card the words are on opens none
-    // of them, as a word of its own. Words without a card are left out.
+    // The cards each of the words opens, by the word folded (lookupKey): those it is the headword
+    // of and those it is a form of, as «сам» is a card of its own and a form of бити. Several cards
+    // are offered to choose from; the card the words are on opens none of them, as a word of its
+    // own. Words without a card are left out.
     fun resolve(p: Prepared, words: Collection<String>, self: String = "", check: () -> Unit = {}): Map<String, List<String>> {
         val keys = words.map { SearchCore.fold(it, p.target) }.filter { it.isNotEmpty() }.toSet()
         val exact = HashMap<String, MutableSet<Word>>()
@@ -242,7 +243,7 @@ object Lemmas {
         for (c in keys.map { it[0] }.toSet()) for (e in p.short[c].orEmpty()) look(e)
         val out = LinkedHashMap<String, List<String>>()
         for (k in keys) {
-            val found = exact[k] ?: (derived[k].orEmpty() + p.far[k].orEmpty())
+            val found = exact[k].orEmpty() + derived[k].orEmpty() + p.far[k].orEmpty()
             if (found.isEmpty() || found.any { it.key == self }) continue
             out[k] = found.sortedWith(byRank).map { it.key }
         }

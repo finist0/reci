@@ -194,9 +194,10 @@ function* startingWith(heads, p3) {
 
 const byRank = (a, b) => a.rank - b.rank || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
 
-// The cards each of the words opens, by the word folded (lookupKey): a headword first, else the
-// forms. Several cards are offered to choose from; the card the words are on opens none of
-// them, as a word of its own. Words without a card are left out.
+// The cards each of the words opens, by the word folded (lookupKey): those it is the headword of
+// and those it is a form of, as «сам» is a card of its own and a form of бити. Several cards are
+// offered to choose from; the card the words are on opens none of them, as a word of its own.
+// Words without a card are left out.
 export function resolve(lem, words, self = "") {
     const keys = new Set([...words].map(s => fold(s, lem.target)).filter(Boolean));
     const near3 = new Set([...keys].map(k => k.slice(0, 3)));
@@ -217,7 +218,7 @@ export function resolve(lem, words, self = "") {
     for (const c of near1) for (const e of lem.short.get(c) ?? []) look(e);
     const out = new Map();
     for (const k of keys) {
-        const found = exact.get(k) ?? new Set([...(derived.get(k) ?? []), ...(lem.far.get(k) ?? [])]);
+        const found = new Set([...(exact.get(k) ?? []), ...(derived.get(k) ?? []), ...(lem.far.get(k) ?? [])]);
         if (!found.size || [...found].some(w => w.key === self)) continue;
         out.set(k, [...found].sort(byRank).map(w => w.key));
     }
