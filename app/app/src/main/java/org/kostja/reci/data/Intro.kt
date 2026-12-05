@@ -7,10 +7,10 @@ import androidx.compose.runtime.mutableStateOf
 // The screens of a first start: which languages to learn, then the offer to put the card on the
 // lock screen. The counterpart of ReciCore/Intro.swift; tests/intro.json checks both.
 //
-// A new user is offered the card right after choosing the languages and, after "Later", once
-// more three days on. An update from a version without the offer gets it once. Neither comes
-// while the card already works, nor on a start that shows the news of an update or the report
-// of a crash ("news" below).
+// A new user is offered the card on the start after the one the languages were chosen on and,
+// after "Later", once more three days on. An update from a version without the offer gets it
+// once. Neither comes while the card already works, nor on a start that shows the news of an
+// update, the report of a crash or the tour of the card ("news" below).
 object Intro {
     const val LATER = 3 * 24 * 60 * 60 * 1000L
 
@@ -38,14 +38,17 @@ object Intro {
     // What the main screen shows over the cards, kept in Prefs.intro between starts.
     val showing = mutableStateOf(Show.NONE)
 
-    // News or a crash report came up while the app is in front: the offer waits until the app
-    // comes to the front again with them closed. A turned screen is not a new start.
+    // News, a crash report or the tour of the card came up while the app is in front, or the
+    // languages were chosen: the offer waits until the app comes to the front again with them
+    // closed. A turned screen is not a new start.
     private var held = false
+
+    private fun busy() = WhatsNew.told || Crash.pending != null || Tours.holdsOffer(Prefs.tours, Tours.off)
 
     // The card works once it is on and Android lets it over the lock screen.
     fun check(ctx: Context) {
         if (showing.value != Show.NONE) return
-        held = held || WhatsNew.told || Crash.pending != null
+        held = held || busy()
         val (show, s) = next(Prefs.intro, System.currentTimeMillis(), Prefs.lockEnabled && Settings.canDrawOverlays(ctx), held)
         if (s != Prefs.intro) Prefs.intro = s
         showing.value = show
@@ -60,6 +63,7 @@ object Intro {
     fun choose(ctx: Context, deck: String) {
         val finish = {
             Prefs.intro = chosen(Prefs.intro)
+            held = true
             showing.value = Show.NONE
             check(ctx)
         }
@@ -82,6 +86,6 @@ object Intro {
     }
 
     fun leftScreen() {
-        held = WhatsNew.told || Crash.pending != null
+        held = busy()
     }
 }
