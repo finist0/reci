@@ -132,41 +132,6 @@ object Prefs {
         get() = bool("review_notification", false)
         set(v) = setBool("review_notification", v)
 
-    // The long-press hint is shown on the 1st, 10th and 30th «Знаю» given to a new word, until
-    // it is closed or the long press is used once.
-    var hintDone: Boolean
-        get() = bool("hint_done", false)
-        set(v) = setBool("hint_done", v)
-
-    fun hintAfterNewKnown(): Boolean {
-        if (hintDone) return false
-        val n = sp.getInt("new_known_count", 0) + 1
-        sp.edit { putInt("new_known_count", n) }
-        if (n >= 30) hintDone = true
-        return n == 1 || n == 10 || n == 30
-    }
-
-    // Where the starred cards are is told on the first star, and once more on a star three days
-    // later at the earliest: by then the first hint may be forgotten. Never after that.
-    fun favHintNow(now: Long = System.currentTimeMillis()): Boolean {
-        val shown = sp.getInt("fav_hints", 0)
-        if (shown >= 2 || shown == 1 && now - sp.getLong("fav_hint_at", 0L) < FAV_HINT_GAP) return false
-        sp.edit {
-            putInt("fav_hints", shown + 1)
-            if (shown == 0) putLong("fav_hint_at", now)
-        }
-        return true
-    }
-
-    const val FAV_HINT_GAP = 3 * 24 * 3600 * 1000L
-
-    // Settings → How to use → Show the hints again: the hints of the tutorial and the two older
-    // ones, on the hold of «Знаю» and on where the starred cards are, come again from the start.
-    fun showHintsAgain() {
-        sp.edit { putBoolean("hint_done", false).putInt("new_known_count", 0).putInt("fav_hints", 0).putLong("fav_hint_at", 0L) }
-        tutorial = Tutorial.resetHints(tutorial)
-    }
-
     var reviewKnown: Boolean
         get() = bool("review_known", true)
         set(v) = setBool("review_known", v)
@@ -345,25 +310,9 @@ object Prefs {
         if (!earlier) latinFirst = Decks.guessLatin()
     }
 
-    // The in-app tutorial (Tutorial), kept on this device only: a progress file does not bring
-    // its hints back. Without the key nothing is shown, so tests that clear the settings see none.
-    var tutorial: Tutorial.State?
-        get() {
-            version.intValue
-            return sp.getString("tutorial", null)?.let { Tutorial.State.fromJson(it) }
-        }
-        set(v) {
-            sp.edit { if (v == null) remove("tutorial") else putString("tutorial", v.toJson()) }
-            changed()
-        }
-
-    // Once per device, on the first start of a version with the tutorial.
-    fun beginTutorial() {
-        if (!sp.contains("tutorial")) tutorial = Tutorial.begin(Tutorial.today())
-    }
-
-    // The tours done (Tours), kept on this device only, as the tutorial of 2.8 was. Without the
-    // key no tour comes, so tests that clear the settings see none.
+    // The tours done (Tours), kept on this device only, as the tutorial of 2.8 was: a progress
+    // file does not bring them back. Without the key no tour comes, so tests that clear the
+    // settings see none.
     var tours: Tours.State?
         get() {
             version.intValue

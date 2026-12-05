@@ -26,7 +26,6 @@ class App : Application() {
         // Before the first card stores its key, which would make a first start look like an
         // earlier user's.
         Prefs.beginIntro()
-        Prefs.beginTutorial()
         Prefs.uiLang
         I18n.init(this)
         Telemetry.init(this)

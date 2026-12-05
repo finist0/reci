@@ -177,31 +177,17 @@ class CardScreenTest {
         assertEquals(Repo.INTRO, Repo.progress(w).phase)
     }
 
-    @Test
-    fun theLongPressHintComesOnceAndStaysClosed() {
-        compose.onNodeWithText("Знаю").performClick()
-        compose.onNodeWithText("Удерживайте", substring = true).assertIsDisplayed()
-        compose.onNodeWithText("✕").performClick()
-        compose.onNodeWithText("Удерживайте", substring = true).assertDoesNotExist()
-        assertTrue(Prefs.hintDone)
-    }
-
     private fun longClickLabel(label: String?) = SemanticsMatcher("hold named $label") {
         val action = it.config.getOrNull(SemanticsActions.OnLongClick)
         if (label == null) action == null else action?.label == label
     }
 
-    // TalkBack offers every hold as a named action that does what the hold does, and the
-    // hints that appear on their own are read out.
+    // TalkBack offers every hold as a named action that does what the hold does.
     @Test
     fun everyHoldIsANamedActionForTalkBack() {
         val know = compose.onNode(hasText("Знаю") and hasClickAction())
         know.assert(longClickLabel("Отметить выученным"))
         know.performClick()
-        compose.onNode(
-            hasText("Удерживайте", substring = true) and
-                hasAnyAncestor(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion))
-        ).assertIsDisplayed()
         compose.onNodeWithText("Дальше").performClick()
         compose.waitForIdle()
         val second = current()
@@ -248,43 +234,12 @@ class CardScreenTest {
         compose.onNodeWithText("Что такое, кошка язык съела?").assertIsDisplayed()
     }
 
-    // The hint on where the starred cards are comes on the first star and once more three days later.
     @Test
-    fun theStarTellsTwiceWhereTheFavouritesAre() {
-        val star = compose.onNodeWithContentDescription("Избранное")
-        val restar = {
-            star.performClick()
-            star.performClick()
-            compose.waitForIdle()
-        }
-        val ago = { days: Int ->
-            InstrumentationRegistry.getInstrumentation().targetContext.getSharedPreferences("prefs", Context.MODE_PRIVATE).edit()
-                .putLong("fav_hint_at", System.currentTimeMillis() - days * 24 * 3600 * 1000L - 60_000).commit()
-        }
-        star.performClick()
-        compose.onNodeWithTag("favHint").assertIsDisplayed()
-        compose.mainClock.advanceTimeBy(6_000)
-        compose.onAllNodesWithTag("favHint").assertCountEquals(0)
-        restar()
-        compose.onAllNodesWithTag("favHint").assertCountEquals(0)
-        ago(2)
-        restar()
-        compose.onAllNodesWithTag("favHint").assertCountEquals(0)
-        ago(3)
-        restar()
-        compose.onNodeWithTag("favHint").assertIsDisplayed()
-        compose.mainClock.advanceTimeBy(6_000)
-        ago(30)
-        restar()
-        compose.onAllNodesWithTag("favHint").assertCountEquals(0)
-    }
-
-    @Test
-    fun theHintAndAHoldOnAnyStarOpenTheFavouritesToLearnOnTheirOwn() {
+    fun aHoldOnTheStarOpensTheFavouritesToLearnOnTheirOwn() {
         val star = compose.onNodeWithContentDescription("Избранное")
         val word = current()
         star.performClick()
-        compose.onNodeWithTag("favHint").performClick()
+        star.performTouchInput { longClick() }
         compose.waitForIdle()
         compose.onNodeWithText("Избранное · 1").assertIsDisplayed()
         compose.onNodeWithText("Учить только их").performClick()

@@ -262,17 +262,4 @@ class FavouritesListTest {
         compose.onAllNodes(SemanticsMatcher("a list star") { it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("favStar:") == true })
             .assertCountEquals(0)
     }
-
-    // The hint on where the starred cards are belongs to the card's star: the list does not spend it.
-    @Test
-    fun starringInTheListLeavesTheHintToTheCard() {
-        star(b).performClick()
-        star(b).performClick()
-        compose.waitForIdle()
-        compose.onAllNodesWithTag("favHint").assertCountEquals(0)
-        compose.onNodeWithContentDescription("Назад").performClick()
-        compose.waitForIdle()
-        compose.onNodeWithContentDescription("Избранное").performClick()
-        compose.onNodeWithTag("favHint").assertIsDisplayed()
-    }
 }

@@ -103,9 +103,7 @@ object Repo {
     }
 
     fun loadAsync() {
-        // The tutorial is settled before the reference loads, so that the first card finds it
-        // settled.
-        if (loaded == null) io.execute { load(); Tutorial.settle(); Grammar.preload() }
+        if (loaded == null) io.execute { load(); Grammar.preload() }
     }
 
     // Runs f on the io thread once the dictionary is loaded.

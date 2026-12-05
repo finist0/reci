@@ -43,27 +43,9 @@ fun HelpScreen(show: (String) -> Unit, back: () -> Unit) {
     Prefs.version.intValue
     val p = LocalPalette.current
     val ctx = Tutorial.context(screenReader())
-    var reset by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().background(p.bg).systemBarsPadding()) {
         Header(t("Как пользоваться"), back)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
-            Spacer(Modifier.height(6.dp))
-            Panel {
-                HelpAction(t("Пройти тур заново"), "help:tour") { show("tour:") }
-                HorizontalDivider(Modifier.padding(start = 18.dp), color = p.divider)
-                HelpAction(t("Снова показывать подсказки"), "help:hints") {
-                    Prefs.showHintsAgain()
-                    reset = true
-                }
-            }
-            if (reset) {
-                Text(
-                    t("Подсказки снова будут показываться."),
-                    fontSize = 13.sp,
-                    color = p.secondary,
-                    modifier = Modifier.padding(start = 26.dp, end = 26.dp, top = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
-                )
-            }
             for (section in Tutorial.content.help) {
                 val lines = section.items.mapNotNull { item -> Tutorial.visible(item, ctx)?.let { item to it } }
                 if (lines.isEmpty()) continue

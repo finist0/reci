@@ -84,7 +84,6 @@ import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
 import org.kostja.reci.data.State
 import org.kostja.reci.data.Telemetry
-import org.kostja.reci.data.Tutorial
 import org.kostja.reci.data.Word
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -104,7 +103,6 @@ fun CardScreen(
     // Set on the lock screen, where a report is written in the app after unlocking.
     onReport: ((String) -> Unit)? = null,
     onSchools: () -> Unit,
-    onTour: () -> Unit = {},
 ) {
     Repo.version.intValue
     Prefs.version.intValue
@@ -119,11 +117,6 @@ fun CardScreen(
     val stage = remember(w?.key, showId) { w?.let { stageLabel(it) } }
     var revealed by rememberSaveable(w?.key, showId) { mutableStateOf(w != null && Repo.answerOf(w) != null) }
     var answered by remember(w?.key, showId) { mutableStateOf(w?.let { Repo.answerOf(it) }) }
-    val fresh = remember(w?.key, showId) {
-        w != null && !Repo.isArticle(w) && Repo.shownProgress(w).let { it.phase <= Repo.INTRO && it.streak == 0 }
-    }
-    var hintCounted by remember(w?.key, showId) { mutableStateOf(false) }
-    var hint by remember(w?.key, showId) { mutableStateOf(false) }
     // A long press on «Знаю» moves on at once, so a toast shows that it worked: the word learned,
     // or the check passed.
     var learnedToast by remember { mutableIntStateOf(0) }
@@ -132,29 +125,6 @@ fun CardScreen(
         if (learnedToast > 0) {
             delay(2500)
             learnedToast = 0
-        }
-    }
-    // A first star tells where the starred cards are; the list opens from the hint too.
-    var favHint by remember { mutableIntStateOf(0) }
-    LaunchedEffect(favHint) {
-        if (favHint > 0) {
-            delay(5000)
-            favHint = 0
-        }
-    }
-    // The invitation to the tour or a hint at a first meeting (Tutorial), one thing at a time:
-    // asked once per showing of a card, never on the lock screen, and not while another hint is up.
-    // What came up stays on a return from another screen and when the activity is recreated:
-    // asking again would find the day's hint or invitation spent.
-    var tutorialHint by rememberSaveable(w?.key, showId) { mutableStateOf<String?>(null) }
-    var inviting by rememberSaveable(w?.key, showId) { mutableStateOf(false) }
-    var tutorialAsked by rememberSaveable(w?.key, showId) { mutableStateOf(false) }
-    LaunchedEffect(w?.key, showId) {
-        if (w != null && onDone == null && !tutorialAsked) {
-            tutorialAsked = true
-            inviting = Tutorial.inviteNow(busy = hint || favHint > 0)
-            val id = Tutorial.meets(w)
-            if (!inviting && id != null && Tutorial.ask(id, busy = hint || favHint > 0)) tutorialHint = id
         }
     }
     var reporting by remember { mutableStateOf<Word?>(null) }
@@ -168,14 +138,9 @@ fun CardScreen(
         if (onDone != null) sendStats()
         revealed = true
         if (learnedNow) {
-            Prefs.hintDone = true
-            hint = false
             checkToast = check
             learnedToast++
             onNext()
-        } else if (a == State.KNOWN && fresh && !hintCounted) {
-            hintCounted = true
-            hint = Prefs.hintAfterNewKnown()
         }
     }
 
@@ -218,11 +183,7 @@ fun CardScreen(
                     onReport = { if (onReport != null) onReport(w.key) else reporting = w },
                     onSchools = onSchools,
                     star = {
-                        Star(
-                            w, Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 10.dp),
-                            onStarred = { if (Prefs.favHintNow()) favHint++ },
-                            onList = onFavorites,
-                        )
+                        Star(w, Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 10.dp), onList = onFavorites)
                     },
                     selectable = onDone == null,
                 ) {
@@ -240,30 +201,9 @@ fun CardScreen(
                     )
                 }
             }
-            // The toasts of an answer cover the hint for a while; it stays until closed or the card changes.
             if (learnedToast > 0) LearnedToast(checkToast, Modifier.align(Alignment.BottomCenter))
-            else if (favHint > 0) FavHint(Modifier.align(Alignment.BottomCenter)) { favHint = 0; onFavorites() }
-            else tutorialHint?.let { id ->
-                TutorialHint(id, Modifier.align(Alignment.BottomCenter)) {
-                    Tutorial.close(id)
-                    tutorialHint = null
-                }
-            }
         }
         if (onDone == null && w != null && !Telemetry.noticeClosed) StatsNotice()
-        if (Prefs.useMarks && w != null && hint) LongPressHint { hint = false; Prefs.hintDone = true }
-        if (inviting) {
-            TourInvite(
-                onLater = {
-                    Tutorial.later()
-                    inviting = false
-                },
-                onShow = {
-                    inviting = false
-                    onTour()
-                },
-            )
-        }
         if (short() && Prefs.useMarks && w != null) {
             // The lock card drops «›» here: «✓» shows the next word and closes the card.
             OneRow(
@@ -535,16 +475,13 @@ private fun DeckChip(onCategories: () -> Unit, modifier: Modifier) {
 
 @Composable
 @OptIn(ExperimentalFoundationApi::class)
-private fun Star(w: Word, modifier: Modifier, onStarred: () -> Unit, onList: () -> Unit) {
+private fun Star(w: Word, modifier: Modifier, onList: () -> Unit) {
     val fav = Repo.progress(w).fav
     Box(
         modifier
             .size(44.dp)
             .clip(CircleShape)
-            .combinedClickable(onLongClickLabel = t("Список избранного"), onLongClick = onList) {
-                Repo.toggleFav(w)
-                if (!fav) onStarred()
-            },
+            .combinedClickable(onLongClickLabel = t("Список избранного"), onLongClick = onList) { Repo.toggleFav(w) },
         contentAlignment = Alignment.Center,
     ) {
         StarIcon(fav, t("Избранное"))
@@ -560,25 +497,6 @@ fun StarIcon(fav: Boolean, label: String) {
         tint = if (fav) MarkUnsure else LocalPalette.current.faint,
         modifier = Modifier.size(24.dp),
     )
-}
-
-@Composable
-private fun FavHint(modifier: Modifier, onClick: () -> Unit) {
-    Row(
-        modifier
-            .padding(start = 12.dp, end = 12.dp, bottom = 14.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(MarkUnsure)
-            .semantics { liveRegion = LiveRegionMode.Polite }
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 9.dp)
-            .testTag("favHint"),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(painterResource(R.drawable.ic_star), null, tint = Color.White, modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(8.dp))
-        Text(t("Добавлено в избранное. Весь список — удерживайте звёздочку"), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-    }
 }
 
 @Composable
@@ -598,108 +516,11 @@ fun LearnedToast(check: Boolean, modifier: Modifier = Modifier) {
     }
 }
 
-// A hint at a first meeting (Tutorial), from assets/tutorial.json: a strip with a close button, read
-// out by TalkBack when it appears.
-@Composable
-fun TutorialHint(id: String, modifier: Modifier = Modifier, onClose: () -> Unit) {
-    val p = LocalPalette.current
-    val text = Tutorial.hintText(id, Tutorial.context(screenReader())) ?: return
-    Row(
-        modifier
-            .padding(start = 12.dp, end = 12.dp, bottom = 14.dp)
-            .fillMaxWidth()
-            .shadow(3.dp, RoundedCornerShape(14.dp), clip = false)
-            .clip(RoundedCornerShape(14.dp))
-            .background(p.highlight)
-            .semantics { liveRegion = LiveRegionMode.Polite }
-            .padding(start = 14.dp, top = 8.dp, bottom = 8.dp)
-            .testTag("hint:$id"),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            t(text),
-            fontSize = 13.sp,
-            color = p.text,
-            lineHeight = 18.sp,
-            modifier = Modifier.weight(1f),
-        )
-        Box(
-            Modifier.size(40.dp).clip(CircleShape).clickable(onClickLabel = t("Закрыть"), onClick = onClose),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text("✕", fontSize = 15.sp, color = p.secondary)
-        }
-    }
-}
-
-// The invitation to the tour (Tutorial), over the answer buttons until answered or the card changes.
-@Composable
-private fun TourInvite(onLater: () -> Unit, onShow: () -> Unit) {
-    val p = LocalPalette.current
-    Row(
-        Modifier
-            .semantics { liveRegion = LiveRegionMode.Polite }
-            .padding(horizontal = 14.dp, vertical = 4.dp)
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(p.highlight)
-            .padding(start = 14.dp, top = 4.dp, bottom = 4.dp, end = 4.dp)
-            .testTag("tourInvite"),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(t(Tutorial.content.invite?.text ?: ""), fontSize = 13.sp, color = p.text, lineHeight = 18.sp, modifier = Modifier.weight(1f))
-        Text(
-            t("Позже"),
-            fontSize = 14.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = p.secondary,
-            modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable(onClick = onLater).padding(horizontal = 10.dp, vertical = 10.dp),
-        )
-        Text(
-            t("Показать"),
-            fontSize = 14.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = p.accent,
-            modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable(onClick = onShow).padding(horizontal = 10.dp, vertical = 10.dp)
-                .testTag("tourInvite:show"),
-        )
-    }
-}
-
-// TalkBack is on: a hold is then an item of the actions menu, not a gesture, and hints say so.
+// TalkBack is on: a hold is then an item of the actions menu, not a gesture, and the help and
+// the tours say so.
 @Composable
 fun screenReader(): Boolean =
     LocalContext.current.getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled == true
-
-@Composable
-private fun LongPressHint(onClose: () -> Unit) {
-    val p = LocalPalette.current
-    Row(
-        Modifier
-            .semantics { liveRegion = LiveRegionMode.Polite }
-            .padding(horizontal = 14.dp, vertical = 4.dp)
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(p.highlight)
-            .padding(start = 14.dp, top = 8.dp, bottom = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            if (screenReader()) t("Слово уже знакомо? В действиях «Знаю» выберите «Отметить выученным».")
-            else t("Слово уже знакомо? Удерживайте «Знаю» — оно сразу станет выученным."),
-            fontSize = 13.sp,
-            color = p.text,
-            lineHeight = 18.sp,
-            modifier = Modifier.weight(1f),
-        )
-        Box(
-            Modifier.size(40.dp).clip(CircleShape).clickable(onClick = onClose),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text("✕", fontSize = 15.sp, color = p.secondary)
-        }
-    }
-}
 
 // Long-press on «Знаю» marks a word the user already knows as learned at once. Articles are
 // read, not learned, so their buttons only say whether to show them again.
