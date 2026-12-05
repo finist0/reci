@@ -627,14 +627,32 @@ input { font: inherit; color: var(--text); }
     border-bottom: 1px solid var(--divider);
 }
 
-.fav-row {
+/* A row with buttons of its own beside it: the tick of a word, the star of a starred card. */
+.mark-row {
     display: flex;
     align-items: center;
     margin: 0 14px 0 26px;
     border-bottom: 1px solid var(--divider);
 }
 
-.fav-row .row { flex: 1; min-width: 0; width: auto; margin: 0; border-bottom: 0; }
+.mark-row .row { flex: 1; min-width: 0; width: auto; margin: 0; border-bottom: 0; }
+
+/* Grey until the word is learnt, then green. */
+.row-tick {
+    flex: none;
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    color: var(--faint);
+}
+.row-tick .ic { width: 18px; height: 18px; }
+.row-tick.on { color: var(--known); }
+
+/* A phrase of the reference: its tick inside the tile. */
+.tile-row { display: flex; align-items: center; padding-right: 4px; border-radius: 16px; background: var(--card); }
+.tile-row .tile { flex: 1; min-width: 0; }
 
 .row-star {
     flex: none;

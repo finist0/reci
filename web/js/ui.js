@@ -1242,24 +1242,42 @@ function detailScreen(e) {
     </div>`;
 }
 
+// The tick of a word in a list, green when it is learnt and grey otherwise: a tap learns the
+// word, or sends a learnt one back to be recalled. A screen reader comes to the ticks one after
+// another: each names its word.
+function learnedTick(w, title) {
+    const on = R.progress(w).state === KNOWN;
+    return `<button class="row-tick ${on ? "on" : ""}" role="checkbox" aria-checked="${on}" ${act("tick", w.key)}
+        aria-label="${esc(t("Выучено: %s", title))}">${icon("check")}</button>`;
+}
+
+// The dot of «Не знаю» of a word that has a tick: it stays before the tick and tells which words
+// were not known.
+const tickDot = state => (state === DONT_KNOW || state === UNSURE ? dot(state) : "");
+
 function listResults(e) {
     const q = norm((e.q ?? "").trim());
-    // The words starred when the list opened keep their rows until it is opened again, whatever
-    // unstars them meanwhile, so a slip of the finger is undone in place.
-    if (e.arg === "M:fav") e.opened ??= new Set(R.words.filter(w => R.inCategory(w, e.arg)).map(w => w.key));
+    // The words in a list of marks (starred, «Знаю», «Не знаю») when it opened keep their rows
+    // until it is opened again, whatever unstars or unticks them meanwhile, so a slip of the
+    // finger is undone in place.
+    if (e.arg.startsWith("M:")) e.opened ??= new Set(R.words.filter(w => R.inCategory(w, e.arg)).map(w => w.key));
     const all = R.words.filter(w => R.inCategory(w, e.arg) || e.opened?.has(w.key));
     const shown = !q ? all : all.filter(w => norm(w.cyr).includes(q) || D.toLatin(norm(w.cyr)).includes(q) ||
         w.meanings.some(m => norm(m).includes(q) || D.toLatin(norm(m)).includes(q)));
     return shown.map(w => {
         const title = w.pos === "compare" ? (native(w.meanings[0] ?? "") || primary(w.cyr)) : headword(w);
+        const state = R.progress(w).state;
+        // An article has no tick: for it «learnt» means «Не показывать».
+        const article = R.isArticle(w);
         const row = `
         <button class="row" ${act("detail", w.key)}>
-            <span class="row-top"><span class="row-word">${esc(title)}</span>${dot(R.progress(w).state)}</span>
-            ${w.pos !== "note" && w.pos !== "compare" ? `<span class="row-sub">${esc(native(w.meanings.join(" · ")))}</span>` : ""}
+            <span class="row-top"><span class="row-word">${esc(title)}</span>${article ? dot(state) : tickDot(state)}</span>
+            ${!article ? `<span class="row-sub">${esc(native(w.meanings.join(" · ")))}</span>` : ""}
         </button>`;
-        if (e.arg !== "M:fav") return row;
         const fav = R.progress(w).fav;
-        return `<div class="fav-row">${row}<button class="row-star ${fav ? "on" : ""}" ${act("rowfav", w.key)} aria-pressed="${fav}" aria-label="${esc(t("Избранное: %s", title))}">${icon(fav ? "star" : "star_border")}</button></div>`;
+        const star = e.arg !== "M:fav" ? "" : `<button class="row-star ${fav ? "on" : ""}" ${act("rowfav", w.key)} aria-pressed="${fav}" aria-label="${esc(t("Избранное: %s", title))}">${icon(fav ? "star" : "star_border")}</button>`;
+        if (article && !star) return row;
+        return `<div class="mark-row ${star ? "fav-row" : ""}">${row}${article ? "" : learnedTick(w, title)}${star}</div>`;
     }).join("");
 }
 
@@ -1288,7 +1306,11 @@ function grammarResults(e) {
     const q = norm((e.q ?? "").trim());
     return R.words.filter(w => w.pos === REFERENCE_CARDS[e.tab - 1]).filter(w => !q || norm(w.cyr).includes(q) ||
         D.toLatin(norm(w.cyr)).includes(q) || w.meanings.some(m => norm(m).includes(q)) || w.related.some(r => r.word.includes(q)))
-        .map(w => `<button class="tile" ${act("detail", w.key)}><span>${tileText(w)}</span>${dot(R.progress(w).state)}</button>`).join("");
+        // Of the reference cards only a phrase is learnt: it has a tick, while for a comparison or a
+        // note «learnt» means «Не показывать».
+        .map(w => w.pos !== "phrase" ? `<button class="tile" ${act("detail", w.key)}><span>${tileText(w)}</span>${dot(R.progress(w).state)}</button>`
+            : `<div class="tile-row"><button class="tile" ${act("detail", w.key)}><span>${tileText(w)}</span>${tickDot(R.progress(w).state)}</button>${
+                learnedTick(w, primary(w.cyr))}</div>`).join("");
 }
 
 // Comparisons, notes and phrases are cards in the dictionary; the reference lists them for
@@ -1800,6 +1822,13 @@ const actions = {
         // A word starred since the list opened keeps its row too.
         top().opened?.add(arg);
         R.toggleFav(R.word(arg));
+    },
+    tick: arg => {
+        // A word ticked or unticked since the list opened keeps its row too.
+        top().opened?.add(arg);
+        const w = R.word(arg);
+        // The card on screen no longer has the answer it was given: the tick replaced it.
+        if (R.setLearned(w, R.progress(w).state !== KNOWN) && show?.key === arg) show.answered = null;
     },
     // The starred cards are a list of one's own: it is learnt on its own straight from the list.
     learnfav: () => {

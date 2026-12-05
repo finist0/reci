@@ -486,8 +486,10 @@ test("a learnt word is ticked in a list", async t => {
     await page.eval(`import('./js/repo.js').then(R => { const w = R.current(); R.toggleFav(w); R.answer(w, 3, true); })`);
     await page.longPress(".star");
     await page.waitFor("/Избранное · 1/.test(document.body.innerText)");
-    assert.equal(await page.eval("document.querySelector('.list .state-check')?.getAttribute('aria-label')"), "Выучено");
-    assert.ok(await page.eval("!!document.querySelector('.list .state-check svg')"));
+    const word = await page.eval("document.querySelector('.list .row-word').textContent");
+    assert.equal(await page.eval("document.querySelector('.list .row-tick')?.getAttribute('aria-label')"), `Выучено: ${word}`);
+    assert.equal(await page.eval("document.querySelector('.list .row-tick').getAttribute('aria-checked')"), "true");
+    assert.ok(await page.eval("!!document.querySelector('.list .row-tick svg')"));
     assert.ok(!(await page.eval("!!document.querySelector('.list .dot')")), "no dot for a learnt word");
 });
 
