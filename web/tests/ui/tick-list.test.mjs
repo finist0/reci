@@ -185,6 +185,26 @@ test("a tick on the card on screen drops its answer: a changed answer starts fro
     assert.deepEqual([p.phase, p.state, p.lapses], [2, 1, 1], "a failed check of the learnt word, not the answer the card was shown with");
 });
 
+test("a second tap on the tick of the card on screen gives the card its answer back", async t => {
+    const page = await app(t);
+    const key = await page.eval("import('./js/repo.js').then(R => R.current().key)");
+    await page.tap(".star");
+    await page.tap(`[data-act="mark"][data-arg="3"]`);
+    const before = await progress(page, key);
+    await page.longPress(".star");
+    await titleIs(page, "Избранное · 1");
+    await tick(page, key);
+    await page.waitFor(`document.querySelector(${q(key)})?.getAttribute("aria-checked") === "true"`);
+    await tick(page, key);
+    await page.waitFor(`document.querySelector(${q(key)})?.getAttribute("aria-checked") === "false"`);
+    assert.deepEqual(await progress(page, key), before);
+    await back(page);
+    await page.waitFor("document.querySelector('.marks')");
+    assert.deepEqual(await page.eval("[...document.querySelectorAll('.marks .mark.on')].map(m => m.dataset.arg)"), ["3"],
+        "«Знаю» is shown as chosen again");
+    assert.deepEqual(page.errors, []);
+});
+
 test("an article has no tick and no mark, hidden or not, in a list and in the reference", async t => {
     const page = await app(t);
     // A comparison and a note hidden by «Не показывать», which makes them «learnt».
