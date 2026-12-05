@@ -317,6 +317,26 @@ object Repo {
 
     fun toggleFav(w: Word) = update(w) { it.copy(fav = !it.fav) }
 
+    // The tick of a word in a list. Ticked, the word is learned as by a long press on «Знаю».
+    // Unticked, it is not known after all but no longer new either: it is recalled from the
+    // translation again, from no «Знаю» on, and learned anew it gets the first check of a new
+    // word. Articles have no tick: for them «learned» means «Не показывать». An answer the
+    // card gave the word before is forgotten, so that changing it on the card does not bring
+    // back the progress the tick replaced. False when nothing changes.
+    fun setLearned(w: Word, on: Boolean): Boolean {
+        if (isArticle(w) || (progress(w).state == State.KNOWN) == on) return false
+        answers.remove(w.key)
+        if (runCatching { JSONObject(Prefs.pendingAnswer).optString("key") }.getOrNull() == w.key) Prefs.pendingAnswer = ""
+        update(w) { p ->
+            when {
+                !on -> p.copy(state = State.NEW, phase = RECALL, streak = 0, step = 0, due = 0, ivl = 0, showAt = 0)
+                p.phase == LEARNED -> Schedule.passed(p.copy(state = State.KNOWN), now())
+                else -> learned(p, true)
+            }
+        }
+        return true
+    }
+
     fun markShown(w: Word): Boolean {
         val showing = "${w.key}#${Prefs.cardCount}"
         if (revisit || Prefs.lastShown == showing) return false

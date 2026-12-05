@@ -308,6 +308,23 @@ function advance(w, p, a) {
 
 export const toggleFav = w => update(w, p => ({ ...p, fav: !p.fav }));
 
+// The tick of a word in a list. Ticked, the word is learned as by a long press on «Знаю».
+// Unticked, it is not known after all but no longer new either: it is recalled from the
+// translation again, from no «Знаю» on, and learned anew it gets the first check of a new
+// word. Articles have no tick: for them «learned» means «Не показывать». An answer the
+// card gave the word before is forgotten, so that changing it on the card does not bring
+// back the progress the tick replaced. False when nothing changes.
+export function setLearned(w, on) {
+    if (isArticle(w) || (progress(w).state === KNOWN) === on) return false;
+    answers.delete(w.key);
+    if (prefs.pendingAnswer?.key === w.key) setPref("pendingAnswer", null);
+    update(w, p => {
+        if (!on) return { ...p, state: NEW, phase: RECALL, streak: 0, step: 0, due: 0, ivl: 0, showAt: 0 };
+        return p.phase === LEARNED ? Schedule.passed({ ...p, state: KNOWN }, clock.now()) : learned(p, true);
+    });
+    return true;
+}
+
 function today() {
     const d = new Date();
     return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
