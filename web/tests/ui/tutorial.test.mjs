@@ -89,7 +89,14 @@ const helpText = page => page.eval("document.querySelector('.screen.howto')?.tex
 async function openHelp(page) {
     await page.tap('[data-act="settings"]');
     await page.tap('[data-act="howto"]');
-    await page.waitFor("document.querySelector('.screen.howto .help-line')");
+    await page.waitFor("document.querySelector('.screen.howto .help-card')");
+}
+
+// The page as it looks, to be looked at, when SHOTS names a directory.
+async function shot(page, name) {
+    if (!process.env.SHOTS) return;
+    const { data } = await page.send("Page.captureScreenshot", { format: "png" });
+    writeFileSync(join(process.env.SHOTS, `help-web-${name}.png`), Buffer.from(data, "base64"));
 }
 
 test("the help is the first row of the settings and keeps to the web and the deck", async t => {
@@ -97,18 +104,51 @@ test("the help is the first row of the settings and keeps to the web and the dec
     await page.tap('[data-act="settings"]');
     assert.equal(await page.eval("document.querySelector('.screen.settings .setting')?.dataset.act"), "howto");
     await page.tap('[data-act="howto"]');
-    await page.waitFor("document.querySelector('.screen.howto .help-line')");
+    await page.waitFor("document.querySelector('.screen.howto .help-card')");
     const text = await helpText(page);
-    assert.match(text, /Ответы и расписание/);
-    assert.match(text, /Удерживайте «Знаю», если слово уже знакомо/);
+    assert.match(text, /Карточка/);
+    assert.match(text, /Удерживайте «Знаю» — слово сразу станет выученным/);
     assert.match(text, /Shift\+F10/);
-    assert.match(text, /Прогресс хранится в этом браузере/);
+    assert.match(text, /очистка данных сайта/);
     assert.match(text, /«§» — правило в справочнике/);
-    // Android and the iPhone have their own lines; the web has no lock screen.
-    assert.doesNotMatch(text, /Поверх других окон|Card Wallpaper|Экран блокировки/);
-    // "Show" is read with its line.
-    assert.match(await page.eval("document.getElementById(document.querySelector('.help-show').getAttribute('aria-describedby'))?.textContent ?? ''"),
-        /Удерживайте «Знаю»/);
+    assert.match(text, /Нажмите на любое слово примера/);
+    // Android and the iPhone have their own lines; the web has no lock screen, and no tours yet.
+    assert.doesNotMatch(text, /Поверх других окон|Card Wallpaper|Экран блокировки|«Скопировать»|Показать на экране|Показать туры заново/);
+    // Nothing obvious.
+    assert.doesNotMatch(text, /«‹»|ответ на них можно поменять/);
+    assert.deepEqual(page.errors, []);
+});
+
+// Each question a card: the question a heading that names the card, its answer under it; the
+// sections are headings over their cards.
+test("the help is questions on cards in sections", async t => {
+    const page = await app(t);
+    await openHelp(page);
+    const cards = await page.eval(`[...document.querySelectorAll('.screen.howto .help-card')].map(c => ({
+        q: c.querySelector('h3.help-q')?.textContent ?? '',
+        named: document.getElementById(c.getAttribute('aria-labelledby')) === c.querySelector('h3'),
+        answers: c.querySelectorAll('p.help-a').length,
+        bg: getComputedStyle(c).backgroundColor,
+        radius: parseFloat(getComputedStyle(c).borderTopLeftRadius),
+    }))`);
+    assert.ok(cards.length >= 20, `${cards.length} cards`);
+    for (const c of cards) {
+        assert.match(c.q, /\?$/);
+        assert.ok(c.named, c.q);
+        assert.ok(c.answers >= 1, c.q);
+        assert.ok(c.radius > 0, c.q);
+        assert.notEqual(c.bg, "rgba(0, 0, 0, 0)", c.q);
+    }
+    // A gap between two cards.
+    const gap = await page.eval(`(() => { const [a, b] = document.querySelectorAll('.screen.howto .help-card');
+        return b.getBoundingClientRect().top - a.getBoundingClientRect().bottom; })()`);
+    assert.ok(gap >= 6, `gap ${gap}`);
+    const sections = await page.eval("[...document.querySelectorAll('.screen.howto h2.help-title')].map(h => h.textContent)");
+    assert.ok(sections.includes("Карточка") && sections.includes("Поиск"), sections.join());
+    assert.ok(!sections.includes("Экран блокировки"));
+    await shot(page, "top");
+    await page.eval("document.querySelector('.screen.howto .scroll').scrollTop = 1400");
+    await shot(page, "middle");
     assert.deepEqual(page.errors, []);
 });
 
@@ -118,7 +158,7 @@ test("without the answer buttons the help drops what they do", async t => {
     await openHelp(page);
     const text = await helpText(page);
     assert.match(text, /Каждая пятая карточка/);
-    assert.doesNotMatch(text, /трёх «Знаю» подряд|Удерживайте «Знаю»|«Не показывать»/);
+    assert.doesNotMatch(text, /Три «Знаю» подряд|Удерживайте «Знаю»|«Не показывать»/);
 });
 
 test("without the checks of learned words the help says nothing of them", async t => {
@@ -126,7 +166,7 @@ test("without the checks of learned words the help says nothing of them", async 
     await page.eval("import('./js/store.js').then(S => S.setPref('reviewKnown', false))");
     await openHelp(page);
     const text = await helpText(page);
-    assert.match(text, /Удерживайте «Знаю», если слово уже знакомо/);
+    assert.match(text, /Удерживайте «Знаю» — слово сразу станет выученным/);
     assert.doesNotMatch(text, /через три недели|[Нн]а проверке/);
 });
 
@@ -136,21 +176,11 @@ test("the help of a deck without a grammar reference leaves the rules out", asyn
     await page.eval("document.querySelector('[data-menu=target]').value = 'ru'; document.querySelector('[data-menu=target]').dispatchEvent(new Event('change', { bubbles: true }))");
     await page.waitFor("import('./js/decks.js').then(D => D.current().target === 'ru')");
     await page.tap('[data-act="howto"]');
-    await page.waitFor("document.querySelector('.screen.howto .help-line')");
+    await page.waitFor("document.querySelector('.screen.howto .help-card')");
     const text = await helpText(page);
-    assert.doesNotMatch(text, /«§»|склонение|латиницей/);
-    assert.match(text, /«≈» — разбор похожих слов/);
-});
-
-test("Show opens the screen the line speaks of", async t => {
-    const page = await app(t);
-    await openHelp(page);
-    await page.tap('[data-show="screen:categories"]');
-    await page.waitFor("document.querySelector('.screen.categories')");
-    await page.eval("history.back()");
-    await page.waitFor("document.querySelector('.screen.howto')");
-    await page.tap('[data-show="screen:search"]');
-    await page.waitFor("document.querySelector('.screen.search')");
+    assert.doesNotMatch(text, /«§»|склонение|латиницей|Правила грамматики/);
+    assert.match(text, /«≈» — чем похожие слова отличаются/);
+    assert.match(text, /Разборы похожих слов и заметки/);
 });
 
 test("Show the hints again brings back every hint and keeps the invitation", async t => {
@@ -358,7 +388,7 @@ test("the tour from the invitation shows every trick on a live part and changes 
     assert.deepEqual(page.errors, []);
 });
 
-test("the tour is taken again from the help, and Show opens its step", async t => {
+test("the tour is taken again from the help", async t => {
     const page = await app(t);
     await settled(page);
     await openHelp(page);
@@ -367,9 +397,6 @@ test("the tour is taken again from the help, and Show opens its step", async t =
     assert.equal(await step(page), "hold");
     await page.tap('[data-act="tourclose"]');
     await page.waitFor("document.querySelector('.screen.howto')");
-    await page.tap('[data-show="tour:star"]');
-    await page.waitFor("document.querySelector('.screen.tour')");
-    assert.equal(await step(page), "star");
 });
 
 test("without the answer buttons the tour leaves out the steps about them", async t => {
