@@ -248,8 +248,6 @@ input { font: inherit; color: var(--text); }
 .tip span { flex: 1; }
 .tip.warn { padding-right: 14px; color: var(--red); }
 
-/* A hint at a first meeting (tutorial): over the bottom of the card, or under the chips of the search. */
-.card-wrap .tut-hint { position: absolute; left: 12px; right: 12px; bottom: 14px; margin: 0; box-shadow: 0 2px 8px rgba(0, 0, 0, .15); }
 .tip button { width: 40px; height: 40px; border-radius: 50%; color: var(--secondary); text-align: center; font-size: 15px; flex: none; }
 
 .toast {
@@ -271,7 +269,6 @@ input { font: inherit; color: var(--text); }
     box-shadow: 0 2px 8px rgba(0, 0, 0, .2);
 }
 
-.toast.fav-hint { background: var(--unsure); white-space: normal; border-radius: 16px; width: max-content; text-align: start; }
 .toast .ic { width: 18px; height: 18px; }
 .toast span { overflow: hidden; text-overflow: ellipsis; }
 
@@ -489,34 +486,48 @@ input { font: inherit; color: var(--text); }
 .hint { font-size: 12px; color: var(--secondary); padding: 0 26px 8px; }
 .note { font-size: 13px; line-height: 18px; color: var(--secondary); padding: 0 18px 12px; }
 
-/* The invitation to the tour, over the answer buttons. */
-.tour-invite { gap: 2px; padding-right: 4px; }
-.text-button { flex: none; padding: 8px 10px; color: var(--secondary); font-size: 14px; font-weight: 600; }
-.text-button.strong { color: var(--accent); }
-
-/* The tour: a step to a screen, its live part in a panel of its own. */
-.tour-top { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px 4px 26px; flex: none; }
-.tour-count { font-size: 13px; color: var(--secondary); }
-.tour-title { margin: 8px 26px 10px; font-family: var(--serif, serif); font-size: 24px; font-weight: 600; color: var(--word); outline: none; }
-.tour-lines { margin: 0 26px; padding-left: 18px; font-size: 16px; line-height: 23px; }
-.tour-lines li { margin: 6px 0; }
-.tour-demo { position: relative; margin: 18px 14px 10px; padding: 16px 12px; border-radius: 20px; background: var(--card); }
-.tour-demo .flow { padding: 0; }
-.tour-demo .flow + .flow { margin-top: 10px; }
-.tour-back { display: flex; gap: 10px; align-items: center; }
-.tour-back .marks { flex: 1; }
-.tour-demo .star { position: static; }
-.tour-card { padding: 0 6px; }
-.tour-feedback { margin: 0 26px 16px; font-size: 14px; line-height: 19px; color: var(--accent); }
-.tour-nav { display: flex; gap: 10px; align-items: center; padding: 6px 14px 12px; flex: none; }
-.tour-nav .next { flex: 1; }
-.tour-prev { display: flex; align-items: center; gap: 2px; height: 54px; padding: 0 18px 0 10px; border-radius: 27px; background: var(--card); color: var(--text); font-weight: 600; }
+/* A tour over the screen (tour.js): the screen dimmed with holes at the targets, white rings and
+   arrows, white tips. The tips are white in any theme, their bold parts and the main button a
+   dark green that reads on white. The sizes match those tour.js measures with (PAD_H, PAD_V,
+   BETWEEN) and those of Android. */
+.tour-layer { position: fixed; inset: 0; z-index: 100; -webkit-user-select: none; user-select: none; touch-action: none; }
+.tour-layer[hidden], .tour-layer [hidden] { display: none !important; }
+.tour-scrim { position: absolute; inset: 0; }
+.tour-dim { fill: rgba(16, 20, 16, .5); }
+.tour-ring, .tour-arrow { fill: none; stroke: #fff; stroke-width: 2.5; stroke-linecap: round; }
+.tour-head { fill: #fff; }
+.tour-tip, .tour-main {
+    position: absolute;
+    padding: 10px 14px;
+    border-radius: 14px;
+    background: #fff;
+    color: #1F2420;
+    font: 15px/20px var(--sans);
+    overflow-wrap: normal;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, .3);
+}
+.tour-tip b, .tour-main b { font-weight: 600; color: #4F7F34; }
+.tour-measure { visibility: hidden; left: 0; top: 0; width: max-content; }
+.tour-main { display: flex; flex-direction: column; outline: none; box-shadow: 0 4px 14px rgba(0, 0, 0, .35); }
+.tour-main:focus-visible { outline: 2px solid #4F7F34; outline-offset: 2px; }
+.tour-texts { display: flex; flex-direction: column; gap: 8px; flex: 1 1 auto; min-height: 0; margin-bottom: 8px; }
+.tour-texts.scroll { overflow-y: auto; }
+.tour-texts.none { margin-bottom: 0; }
+.tour-texts p { margin: 0; }
+.tour-buttons { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex: none; overflow: hidden; }
+.tour-skip { min-width: 0; padding: 8px 4px; color: #7A7F78; font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tour-count { flex: none; color: #7A7F78; font-size: 13px; white-space: nowrap; }
+.tour-next { flex: none; min-height: 40px; padding: 0 20px; border-radius: 999px; background: #4F7F34; color: #fff; font-size: 15px; font-weight: 600; white-space: nowrap; }
+.tour-next:focus-visible, .tour-skip:focus-visible { outline: 2px solid #1F2420; outline-offset: 2px; }
 
 /* Settings → How to use. */
 .help-row, .help-top { margin-top: 14px; }
 .help-action { display: block; width: 100%; padding: 14px 18px; text-align: left; color: var(--accent); font-size: 16px; font-weight: 500; }
-.help-note { padding: 8px 26px 0; }
 .help-title { margin: 0; }
+/* A section's title with its link to the tour of its screen at the right. */
+.help-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding-right: 14px; }
+.help-head .help-title { flex: 1; min-width: 0; }
+.help-show { flex: none; padding: 22px 12px 8px; color: var(--accent); font-size: 14px; font-weight: 600; white-space: nowrap; }
 .help-cards { display: flex; flex-direction: column; gap: 8px; margin: 0 14px; }
 .help-card { padding: 14px 18px; border-radius: 16px; background: var(--card); }
 .help-q { margin: 0; font-size: 16px; line-height: 21px; font-weight: 600; color: var(--text); }

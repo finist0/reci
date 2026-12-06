@@ -39,10 +39,6 @@ const defaults = {
     categories: ["L3", "L4", "X:phrase", "X:compare", "X:note"],
     todayDate: 0,
     todayCount: 0,
-    hintDone: false,
-    newKnownCount: 0,
-    favHints: 0,
-    favHintAt: 0,
     lastShown: "",
     pendingAnswer: null,
     // The search as left last time: the letters a phone keyboard lacks pulled out or hidden, the
@@ -88,6 +84,9 @@ function write(key, value) {
 }
 
 const stored = read(PREFS);
+// The hints went with the tours: what an older version kept of them goes with the next write. A
+// progress file that has them loads, and they are left out.
+for (const k of ["hintDone", "newKnownCount", "favHints", "favHintAt"]) delete stored[k];
 
 // The deck in use; null until decks.js picks one on a first start.
 export const deck = () => stored.deck ?? null;
@@ -166,13 +165,6 @@ function sparse(p) {
 
 // Nothing touched yet: a fresh start rather than an update.
 export const hasProgress = () => progress.size > 0;
-
-// How many words of the language learned have been shown at least once.
-export function seenWords() {
-    let n = 0;
-    for (const p of progress.values()) if (p.seen > 0) n++;
-    return n;
-}
 
 let saveTimer = 0;
 
