@@ -52,8 +52,8 @@ struct ReciApp: App {
                 .navigationDestination(for: Route.self) { route in
                     Group {
                         switch route {
-                        case .detail(let key): DetailScreen(key: key)
-                        case .topic(let id): TopicScreen(id: id)
+                        case .detail(let key, let deck, let found): DetailScreen(key: key, deck: deck, found: found)
+                        case .topic(let id, let found): TopicScreen(id: id, found: found)
                         case .forms(let key): FormsScreen(key: key)
                         case .grammar: GrammarScreen()
                         case .categories: CategoriesScreen()
@@ -107,6 +107,12 @@ struct ReciApp: App {
             .environmentObject(model)
         }
         .modifier(FollowSystemScheme(model: model))
+        // The deck searched along (SearchCore.pairedDeck) is held while the search, or a card of
+        // it, is on the stack, and let go once the user leaves them.
+        .onChange(of: pairedHeld, initial: true) { old, now in
+            if let now { OtherDecks.shared.hold(now, "search") { [dict = model.dict] in dict.stored($0) } }
+            if let old, old != now { OtherDecks.shared.release(old, "search") }
+        }
         .alert(t("Приложение закрылось с ошибкой"), isPresented: .constant(model.crashOffer != nil)) {
             Button(t("Не отправлять"), role: .cancel) { model.answerCrash(send: false) }
             Button(t("Отправить")) { model.answerCrash(send: true) }
@@ -119,6 +125,15 @@ struct ReciApp: App {
 }
 
 extension ReciApp {
+    private var pairedHeld: String? {
+        let searching = router.path.contains { r in
+            if r == .search { return true }
+            if case .detail(_, let deck?, _) = r { return deck != model.deck.id }
+            return false
+        }
+        return searching ? SearchCore.pairedDeck(model.deck, Decks.all)?.id : nil
+    }
+
     private var newsTitle: String {
         model.news.count == 1 ? t("Что нового в версии %s", model.news[0].version) : t("Что нового")
     }
@@ -161,6 +176,9 @@ struct Header: View {
     @EnvironmentObject var model: AppModel
     @Environment(\.dismiss) private var dismiss
     let title: String
+    // A title with marks or arrows of its own: the direction of a deck in the system font.
+    var styled: AttributedString?
+    var sans = false
 
     var body: some View {
         HStack(spacing: 12) {
@@ -170,7 +188,8 @@ struct Header: View {
             }
             .accessibilityLabel(t("Назад"))
             .accessibilityIdentifier("back")
-            Text(title).font(.serif(24, .semibold)).foregroundStyle(model.palette.word).lineLimit(1)
+            Text(styled ?? AttributedString(title)).font(sans ? .ui(24, .semibold) : .serif(24, .semibold))
+                .foregroundStyle(model.palette.word).lineLimit(1)
             Spacer()
         }
         .padding(.horizontal, 14).padding(.vertical, 8)

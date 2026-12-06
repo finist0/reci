@@ -285,6 +285,8 @@ private struct PictureField: View {
 struct ReportSheet: View {
     @EnvironmentObject var model: AppModel
     let w: Word
+    // The deck of a card of another deck only looked at; the deck learned's otherwise.
+    var deck: String?
     @State private var problem: String?
     @State private var text = ""
     @State private var email = ""
@@ -336,7 +338,7 @@ struct ReportSheet: View {
         }
         let card = CardInfo(key: String(w.key.prefix(120)), word: String(Translit.plain(w.cyr).prefix(120)), problem: problem,
                             latin: model.prefs.latinFirst, stress: model.prefs.accentMode,
-                            deck: model.prefs.deckId)
+                            deck: deck ?? model.prefs.deckId)
         model.sendFeedback(kind: "card", text: body, card: card, email: mail, image: picture)
         return true
     }

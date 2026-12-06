@@ -61,42 +61,47 @@ struct LinkedText: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var router: Router
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    @Environment(\.shown) private var sh
     let text: String
     let own: Bool
     let links: [String: [String]]?
     var heads = true
     var serif = false
     var size: CGFloat = 17
-    // Under the text, read with it and copied with it: the translation of an example.
+    // Under the text, read with it and copied with it: the translation of an example; shown with
+    // what the search looked for marked (underShown).
     var under: String?
+    var underShown: AttributedString?
     // The word of the text the tour points at.
     var anchor: String?
 
-    // A run of the text a line does not break inside: up to and with the spaces after it.
+    // A run of the text a line does not break inside: up to and with the spaces after it. other:
+    // the piece is in the other language of the deck than the text.
     private struct Chunk {
-        var pieces: [(text: String, keys: [String]?, head: Bool, raw: String)]
+        var pieces: [(text: String, keys: [String]?, head: Bool, raw: String, other: Bool)]
     }
 
     private func chunks() -> [Chunk] {
-        let d = model.deck
+        let d = sh.deck(model)
+        let prefs = sh.prefs(model)
         var out: [Chunk] = []
         var cur = Chunk(pieces: [])
         // The run has had its spaces: what is not a space starts the next one.
         var spaced = false
-        func add(_ text: String, _ keys: [String]?, _ head: Bool, _ raw: String) {
+        func add(_ text: String, _ keys: [String]?, _ head: Bool, _ raw: String, _ other: Bool) {
             if spaced {
                 out.append(cur)
                 cur = Chunk(pieces: [])
                 spaced = false
             }
-            cur.pieces.append((text, keys, head, raw))
+            cur.pieces.append((text, keys, head, raw, other))
         }
         for piece in Lemmas.pieces(text, own: own, target: d.target, native: d.native) {
-            let s = shownPiece(piece, own: own, model.prefs)
+            let s = shownPiece(piece, own: own, prefs)
             let head = own && piece.head
             let keys = piece.learned && (heads || !piece.head) ? links?[Lemmas.lookupKey(piece.text, target: d.target)] : nil
             if piece.word {
-                add(s, keys, head, piece.text)
+                add(s, keys, head, piece.text, piece.other)
                 continue
             }
             // Between the words: the spaces end a run, a mark after them goes with the next word.
@@ -104,7 +109,7 @@ struct LinkedText: View {
             for ch in s {
                 let space = ch.isWhitespace && ch != "\u{00A0}"
                 if !space && spaced && !part.isEmpty {
-                    cur.pieces.append((part, nil, head, part))
+                    cur.pieces.append((part, nil, head, part, piece.other))
                     part = ""
                 }
                 if !space && spaced {
@@ -115,7 +120,7 @@ struct LinkedText: View {
                 part.append(ch)
                 if space { spaced = true }
             }
-            if !part.isEmpty { cur.pieces.append((part, nil, head, part)) }
+            if !part.isEmpty { cur.pieces.append((part, nil, head, part, piece.other)) }
         }
         if !cur.pieces.isEmpty { out.append(cur) }
         return out
@@ -126,21 +131,54 @@ struct LinkedText: View {
 
     // The whole text as it is copied: without the marks of [ ] and with its translation.
     private var copied: String {
-        let d = model.deck
-        let text = Lemmas.pieces(self.text, own: own, target: d.target, native: d.native).map { shownPiece($0, own: own, model.prefs) }.joined()
+        let d = sh.deck(model)
+        let text = Lemmas.pieces(self.text, own: own, target: d.target, native: d.native).map { shownPiece($0, own: own, sh.prefs(model)) }.joined()
         return under.map { text + "\n" + $0 } ?? text
+    }
+
+    // Where what the search looked for is in the text, by its pieces: the spans of each in its
+    // own UTF-16 offsets; and the whole text with them marked, for the UI tests.
+    private func marks(_ all: [Chunk]) -> (pieces: [[Range<Int>]], whole: AttributedString)? {
+        guard let q = sh.found, !q.isEmpty else { return nil }
+        let d = sh.deck(model)
+        let pieces = all.flatMap(\.pieces)
+        let shown = pieces.map(\.text).joined()
+        let braced = pieces.map { $0.other ? "{" + $0.text + "}" : $0.text }.joined()
+        let lang = own ? d.target : d.native
+        let spans = SearchCore.marks(braced, q, [lang, lang == d.target ? d.native : d.target], dir: sh.dir(model))
+        var at = 0
+        var out: [[Range<Int>]] = []
+        for piece in pieces {
+            let len = piece.text.utf16.count
+            out.append(spans.compactMap { r in
+                let lo = max(r.lowerBound, at), hi = min(r.upperBound, at + len)
+                return lo < hi ? (lo - at)..<(hi - at) : nil
+            })
+            at += len
+        }
+        var whole = AttributedString(shown)
+        markSpans(&whole, shown, spans, model.palette.highlight)
+        return (out, whole)
     }
 
     var body: some View {
         let p = model.palette
         let all = chunks()
         let target = anchored(all)
+        let found = marks(all)
+        // The first piece of each run, in the pieces of the whole text.
+        let starts = all.reduce(into: [0]) { $0.append($0.last! + $1.pieces.count) }
         VStack(alignment: .leading, spacing: 2) {
             WordFlow {
                 ForEach(Array(all.enumerated()), id: \.offset) { c, chunk in
                     HStack(alignment: .firstTextBaseline, spacing: 0) {
                         ForEach(Array(chunk.pieces.enumerated()), id: \.offset) { i, piece in
-                            let text: Text = Text(piece.text).font(piece.head ? headFont : font).foregroundColor(piece.head ? p.accent : p.text)
+                            let shown: AttributedString = {
+                                var a = AttributedString(piece.text)
+                                if let found { markSpans(&a, piece.text, found.pieces[starts[c] + i], p.highlight) }
+                                return a
+                            }()
+                            let text: Text = Text(shown).font(piece.head ? headFont : font).foregroundColor(piece.head ? p.accent : p.text)
                             if let keys = piece.keys {
                                 LinkedWord(text: text, keys: keys)
                                     .tourAnchor(target?.0 == c && target?.1 == i ? "card.word" : nil)
@@ -152,8 +190,12 @@ struct LinkedText: View {
                     .fixedSize()
                 }
             }
-            if let under { Text(under).font(.ui(14)).foregroundStyle(p.secondary) }
+            if let under {
+                Text(underShown ?? AttributedString(under)).font(.ui(14)).foregroundStyle(p.secondary)
+                    .traceMarks("translation", underShown ?? AttributedString(under))
+            }
         }
+        .traceMarks(own ? "example" : "note", found?.whole ?? AttributedString())
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
         .textSelection(.disabled)
@@ -273,11 +315,12 @@ private struct CardChoice: View {
 // its words. The examples of the reference have it too.
 struct ExampleSpeaker: View {
     @EnvironmentObject var model: AppModel
+    @Environment(\.shown) private var sh
     let text: String
 
     var body: some View {
         let p = model.palette
-        Button { model.speech.speak(text) } label: {
+        Button { sh.speak(model, text) } label: {
             // A target of 40pt, the circle of 30pt in its corner, 10pt before the text.
             Image(systemName: "speaker.wave.2.fill").font(.ui(13)).foregroundStyle(p.accent)
                 .frame(width: 30, height: 30).background(Circle().fill(p.highlight))
@@ -293,6 +336,7 @@ struct ExampleSpeaker: View {
 // An example of a card: the speaker, the text whose words open their cards, its translation.
 struct ExampleRow: View {
     @EnvironmentObject var model: AppModel
+    @Environment(\.shown) private var sh
     let e: Example
     let links: [String: [String]]?
     var heads = true
@@ -302,7 +346,7 @@ struct ExampleRow: View {
         HStack(alignment: .top, spacing: 0) {
             ExampleSpeaker(text: plain(e.text))
             LinkedText(text: e.text, own: true, links: links, heads: heads, serif: true, size: 17,
-                       under: model.prefs.native(e.tr), anchor: anchor)
+                       under: sh.prefs(model).native(e.tr), underShown: sh.native(model, e.tr), anchor: anchor)
                 .padding(.top, 3)
         }
     }

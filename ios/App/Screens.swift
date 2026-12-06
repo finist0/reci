@@ -4,15 +4,53 @@ import UIKit
 
 struct DetailScreen: View {
     @EnvironmentObject var model: AppModel
+    @ObservedObject private var others = OtherDecks.shared
     let key: String
+    // A card of another deck the search found: only looked at.
+    var deck: String?
+    // What the search that opened the card looked for, marked on it.
+    var found: String?
     @State private var answered: Int?
     @State private var learned = false
     @State private var started = false
     @State private var reporting = false
 
     var body: some View {
+        if let deck {
+            look(deck)
+        } else {
+            own.environment(\.shown, Shown(found: found)).marksForTests()
+        }
+    }
+
+    // A card of another deck: no answers, no star, no progress; its header names its direction.
+    // Until its cards are in, the header alone.
+    private func look(_ id: String) -> some View {
         let p = model.palette
-        VStack(spacing: 0) {
+        let held = others.held(id)
+        let d = held?.deck ?? Decks.deck(id)
+        let w = held?.byKey[key]
+        return VStack(spacing: 0) {
+            Header(title: "\(d.target) → \(d.native)", styled: arrowed("\(d.target) → \(d.native)", size: 24, weight: .semibold), sans: true)
+            if let w {
+                CardText(w: w, top: 24, onReport: { reporting = true }, star: false) { WordBody(w: w) }
+                    .background(RoundedRectangle(cornerRadius: 28).fill(p.card))
+                    .clipShape(RoundedRectangle(cornerRadius: 28))
+                    .padding(.horizontal, 14).padding(.bottom, 14)
+            }
+            Spacer(minLength: 0)
+        }
+        .environment(\.shown, Shown(other: held, found: found))
+        .marksForTests()
+        .background(p.bg.ignoresSafeArea())
+        .sheet(isPresented: $reporting) {
+            if let w { ReportSheet(w: w, deck: d.id).environmentObject(model) }
+        }
+    }
+
+    private var own: some View {
+        let p = model.palette
+        return VStack(spacing: 0) {
             Header(title: "")
             if let w = model.repo.word(key) {
                 CardText(w: w, top: 24, onReport: { reporting = true }, star: false) { WordBody(w: w) }
@@ -208,11 +246,14 @@ private let typeNames = ["words": "Слова и выражения", "compare":
 struct SearchScreen: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var router: Router
+    @ObservedObject private var others = OtherDecks.shared
     @State private var q = ""
     @FocusState private var focused: Bool
     @ObservedObject private var engine = TourEngine.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var index: SearchCore.Index?
+    // The index of the deck searched along (ReciApp holds its cards), of its cards only.
+    @State private var pindex: SearchCore.Index?
     // The hits with the text, for the query and settings they were found for.
     @State private var texts: (key: String, sections: [SearchCore.Section])?
     @State private var more: [String: Int] = [:]
@@ -239,28 +280,44 @@ struct SearchScreen: View {
 
     private var typed: String { q.trimmingCharacters(in: .whitespaces) }
 
+    // The deck searched along and its cards, once they are in.
+    private var paired: Deck? { SearchCore.pairedDeck(model.deck, Decks.all) }
+    private var other: OtherDecks.Held? { paired.flatMap { others.held($0.id) } }
+
+    // The deck learned first; the deck searched along once its cards are indexed.
+    private var indexes: [SearchCore.Index] {
+        guard let index else { return [] }
+        return [index] + (pindex.map { [$0] } ?? [])
+    }
+
     private var textKey: String {
-        "\(typed)|\(dir)|\(model.prefs.searchOff)|\(model.prefs.searchInText)|\(index.map { ObjectIdentifier($0).hashValue } ?? 0)"
+        let ids = indexes.map { String(ObjectIdentifier($0).hashValue) }.joined(separator: ",")
+        return "\(typed)|\(dir)|\(model.prefs.searchOff)|\(model.prefs.searchInText)|\(ids)"
     }
 
     // The headwords and, with «Перевод», the translations are searched at once; the text, after
     // a pause and off the main thread, its hits replacing these when they come.
     private var sections: [SearchCore.Section] {
         if model.prefs.searchInText, let texts, texts.key == textKey { return texts.sections }
-        guard let index, !typed.isEmpty else { return [] }
-        let key = "\(typed)|\(dir)|\(model.prefs.searchOff)|\(model.prefs.searchInText)|\(ObjectIdentifier(index).hashValue)"
+        let indexes = self.indexes
+        guard !indexes.isEmpty, !typed.isEmpty else { return [] }
+        let key = textKey
         if heads.key != key {
             var first = settings
             first.inText = model.prefs.searchInText
             first.skipText = true
-            heads.sections = SearchCore.run([index], first, typed)
+            heads.sections = SearchCore.run(indexes, first, typed)
             heads.key = key
         }
         return heads.sections
     }
 
-    // Nothing is told while the index or the text is still being searched.
-    private var pending: Bool { !typed.isEmpty && (index == nil || model.prefs.searchInText && texts?.key != textKey) }
+    // Nothing is told while the index or the text is still being searched, nor while the deck
+    // searched along is loading or being indexed: its hits may be all there is.
+    private var pending: Bool {
+        let waiting = paired.map { others.loading($0.id) || other != nil && pindex == nil } ?? false
+        return !typed.isEmpty && (index == nil || model.prefs.searchInText && texts?.key != textKey || waiting)
+    }
 
     var body: some View {
         let p = model.palette
@@ -332,7 +389,7 @@ struct SearchScreen: View {
                     let shown = sectionRows + (more[s.id] ?? 0)
                     Section {
                         ForEach(Array(s.hits.prefix(shown)), id: \.self) { hit in
-                            hitRow(String(hit.dropFirst(d.id.count + 1)), target: s.lang == d.target)
+                            hitRow(hit)
                         }
                         if s.total > shown {
                             Button(t("Ещё %d", s.total - shown)) { more[s.id, default: 0] += moreRows }
@@ -373,17 +430,27 @@ struct SearchScreen: View {
             SearchCache.last = (repo, built)
             index = built
         }
+        // The index of the deck searched along, once its cards are in; made once for them.
+        .task(id: other.map { ObjectIdentifier($0) }) {
+            guard let other else {
+                pindex = nil
+                return
+            }
+            let built = await others.index(other)
+            if !Task.isCancelled { pindex = built }
+        }
         // The text: after a pause, off the main thread; a newer query or setting cancels it.
         .task(id: textKey) {
             more = [:]
-            guard model.prefs.searchInText, !typed.isEmpty, let index else { return }
+            let indexes = self.indexes
+            guard model.prefs.searchInText, !typed.isEmpty, !indexes.isEmpty else { return }
             try? await Task.sleep(nanoseconds: 150_000_000)
             if Task.isCancelled { return }
             let (key, query, settings) = (textKey, typed, self.settings)
             var full = settings
             full.inText = true
             // A detached task does not inherit the cancellation of this one: it is passed on.
-            let search = Task.detached(priority: .userInitiated) { SearchCore.run([index], full, query) { Task.isCancelled } }
+            let search = Task.detached(priority: .userInitiated) { SearchCore.run(indexes, full, query) { Task.isCancelled } }
             let found = await withTaskCancellationHandler { await search.value } onCancel: { search.cancel() }
             if !Task.isCancelled { texts = (key, found) }
         }
@@ -436,13 +503,20 @@ struct SearchScreen: View {
         .accessibilityIdentifier(id)
     }
 
-    // A hit: a word with its translations, a comparison or a note by its title, a section of the
-    // reference with its group.
+    // A hit, "deck:key": a word with its translations, a comparison or a note by its title, a
+    // section of the reference with its group. A hit of the deck searched along has its direction
+    // beside it and opens its card only to look at, in its own languages.
     @ViewBuilder
-    private func hitRow(_ key: String, target: Bool) -> some View {
+    private func hitRow(_ hit: String) -> some View {
         let p = model.palette
-        if key.hasPrefix("topic:"), let tp = model.repo.topic(String(key.dropFirst(6))) {
-            Button { router.go(.topic(tp.id)) } label: {
+        let colon = hit.firstIndex(of: ":") ?? hit.startIndex
+        let deck = String(hit[..<colon]), key = String(hit[hit.index(after: colon)...])
+        let foreign = deck != model.deck.id
+        let held = foreign ? others.held(deck) : nil
+        let prefs = Shown(other: held).prefs(model)
+        let w = foreign ? held?.byKey[key] : model.repo.word(key)
+        if !foreign, key.hasPrefix("topic:"), let tp = model.repo.topic(String(key.dropFirst(6))) {
+            Button { router.go(.topic(tp.id, found: typed)) } label: {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(tp.title).font(.ui(17, .semibold)).foregroundStyle(p.word)
                     Text(tp.group).font(.ui(14)).foregroundStyle(p.secondary)
@@ -450,26 +524,41 @@ struct SearchScreen: View {
                 .multilineTextAlignment(.leading)
             }
             .listRowBackground(p.card)
-        } else if let w = model.repo.word(key) {
-            Button { router.go(.detail(w.key)) } label: {
+        } else if let w {
+            Button { router.go(.detail(w.key, deck: foreign ? deck : nil, found: typed)) } label: {
                 if w.pos == "compare" || w.pos == "note" {
-                    let title = w.pos == "compare" ? model.prefs.native(w.meanings.first ?? "") : model.prefs.native(w.cyr)
-                    Text(title.isEmpty ? model.prefs.primary(w.cyr) : title).font(.serif(18, .semibold)).foregroundStyle(p.word)
-                        .multilineTextAlignment(.leading)
+                    let title = w.pos == "compare" ? prefs.native(w.meanings.first ?? "") : prefs.native(w.cyr)
+                    HStack {
+                        Text(title.isEmpty ? prefs.primary(w.cyr) : title).font(.serif(18, .semibold)).foregroundStyle(p.word)
+                            .multilineTextAlignment(.leading)
+                            .accessibilityIdentifier("hitWord")
+                        if let held { deckTag(held.deck) }
+                    }
                 } else {
                     VStack(alignment: .leading, spacing: 2) {
                         HStack {
-                            Text(model.prefs.primary(w.cyr)).font(.serif(18, .semibold)).foregroundStyle(p.word)
+                            Text(prefs.primary(w.cyr)).font(.serif(18, .semibold)).foregroundStyle(p.word)
+                                .accessibilityIdentifier("hitWord")
+                            if let held { deckTag(held.deck) }
                             Spacer()
                             Text(Labels.levelShort(w.level)).font(.ui(12)).foregroundStyle(p.secondary)
                         }
-                        Text(model.prefs.native(w.meanings.joined(separator: " · "))).font(.ui(14)).foregroundStyle(p.secondary)
+                        Text(prefs.native(w.meanings.joined(separator: " · "))).font(.ui(14)).foregroundStyle(p.secondary)
                     }
                     .multilineTextAlignment(.leading)
                 }
             }
             .listRowBackground(p.card)
         }
+    }
+
+    // The direction of the deck of a hit of the deck searched along.
+    private func deckTag(_ d: Deck) -> some View {
+        let p = model.palette
+        return Text(arrowed("\(d.target) → \(d.native)", size: 11, weight: .medium)).font(.ui(11, .medium)).foregroundStyle(p.secondary)
+            .padding(.horizontal, 6).padding(.vertical, 1)
+            .overlay(Capsule().stroke(p.divider))
+            .accessibilityIdentifier("hitDeck")
     }
 
     private var keysToggle: some View {

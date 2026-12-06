@@ -36,6 +36,8 @@ final class AppModel: ObservableObject {
     @Published var sentToast: String?
     private var toastShown = 0
     let speech = Speech()
+    // The voice of a card of another deck only looked at (Shown.speak).
+    let lookSpeech = Speech()
     let telemetry: Telemetry
     let dict: DictUpdate
     let crash: CrashReport

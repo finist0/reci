@@ -23,6 +23,32 @@ func grammarText(_ s: String, prefs: Prefs, palette p: Palette, keep: Bool = fal
     return out
 }
 
+// A text of the reference with what the search looked for marked (Shown.found), as on a card:
+// its words of the language learned, in { } in the source, are in that language, the rest in
+// the deck's own. head: a title, marked by any number of letters.
+@MainActor
+func grammarMarked(_ a: AttributedString, _ s: String, _ model: AppModel, _ sh: Shown, keep: Bool, head: Bool = false) -> AttributedString {
+    guard let q = sh.found, !q.isEmpty else { return a }
+    let d = model.deck
+    let segs = model.prefs.refSegments(s, keep: keep)
+    let shown = segs.map(\.text).joined()
+    let braced = segs.map { $0.kind == .p ? $0.text : "{" + $0.text + "}" }.joined()
+    var out = a
+    markSpans(&out, shown, SearchCore.marks(braced, q, [d.native, d.target], head: head, dir: sh.dir(model)), model.palette.highlight)
+    return out
+}
+
+// A line of the reference in one language, lang, with what the search looked for marked.
+@MainActor
+func lineMarked(_ a: AttributedString, lang: String, _ model: AppModel, _ sh: Shown) -> AttributedString {
+    guard let q = sh.found, !q.isEmpty else { return a }
+    let d = model.deck
+    let text = String(a.characters)
+    var out = a
+    markSpans(&out, text, SearchCore.marks(text, q, [lang, lang == d.target ? d.native : d.target], dir: sh.dir(model)), model.palette.highlight)
+    return out
+}
+
 struct GrammarScreen: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var router: Router
@@ -178,6 +204,10 @@ struct TopicScreen: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var router: Router
     let id: String
+    // What the search that opened the topic looked for, marked in it.
+    var found: String?
+
+    private var sh: Shown { Shown(found: found) }
     // The first table wider than the screen, by its block: the tour of an article points at it.
     @State private var wideAt: Int?
 
@@ -188,7 +218,9 @@ struct TopicScreen: View {
         // index rather than an empty screen.
         if let topic = model.repo.topic(id) {
             VStack(spacing: 0) {
-                Header(title: model.prefs.refTitle(topic.title))
+                let title = grammarMarked(AttributedString(model.prefs.refTitle(topic.title)), topic.title, model, sh, keep: false, head: true)
+                Header(title: model.prefs.refTitle(topic.title), styled: title)
+                    .traceMarks("title", title)
                 ScrollView {
                     VStack(alignment: .leading, spacing: 12) {
                         ForEach(Array(topic.blocks.enumerated()), id: \.offset) { i, b in block(b, at: i) }
@@ -207,6 +239,8 @@ struct TopicScreen: View {
                 .tourScroll()
             }
             .background(p.bg.ignoresSafeArea())
+            .environment(\.shown, sh)
+            .marksForTests()
             .onChange(of: wideAt) { _, now in if now != nil { TourEngine.shared.wideTable() } }
         } else {
             GrammarScreen()
@@ -217,7 +251,10 @@ struct TopicScreen: View {
     private func block(_ b: GrammarBlock, at i: Int) -> some View {
         let p = model.palette
         let keep = Grammar.keeps(id)
-        let text = { (s: String) in Text(grammarText(s, prefs: model.prefs, palette: p, keep: keep)).foregroundStyle(p.text) }
+        let text = { (s: String) in
+            let a = grammarMarked(grammarText(s, prefs: model.prefs, palette: p, keep: keep), s, model, sh, keep: keep)
+            return Text(a).foregroundStyle(p.text).traceMarks("text", a)
+        }
         // The language learned first, highlighted and read out in its own voice; the deck's own
         // language under it.
         let ex = b.type == "ex" ? model.prefs.refEx(b, keep: keep) : (first: "", second: "")
@@ -240,8 +277,10 @@ struct TopicScreen: View {
                 let say = model.prefs.refSay(b)
                 if !say.isEmpty { ExampleSpeaker(text: say) }
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(highlighted(ex.first, p.accent)).font(.serif(17)).foregroundStyle(p.text)
-                    Text(ex.second).font(.ui(14)).foregroundStyle(p.secondary)
+                    let first = lineMarked(highlighted(ex.first, p.accent), lang: model.deck.target, model, sh)
+                    let second = lineMarked(AttributedString(ex.second), lang: model.deck.native, model, sh)
+                    Text(first).font(.serif(17)).foregroundStyle(p.text).traceMarks("example", first)
+                    Text(second).font(.ui(14)).foregroundStyle(p.secondary).traceMarks("translation", second)
                 }
                 .padding(.top, 3)
                 .multilineTextAlignment(.leading)
@@ -265,6 +304,7 @@ struct TopicScreen: View {
 // phone, with no room left for the tip.
 private struct TableBlock: View {
     @EnvironmentObject var model: AppModel
+    @Environment(\.shown) private var sh
     let b: GrammarBlock
     let keep: Bool
     let wide: Bool
@@ -276,8 +316,13 @@ private struct TableBlock: View {
     // A few points to scroll hide no text, and bring no tour.
     private var hides: Bool { shown > 0 && whole - shown > 6 }
 
-    private func text(_ s: String) -> Text {
-        Text(grammarText(s, prefs: model.prefs, palette: model.palette, keep: keep)).foregroundColor(model.palette.text)
+    private func marked(_ s: String) -> AttributedString {
+        grammarMarked(grammarText(s, prefs: model.prefs, palette: model.palette, keep: keep), s, model, sh, keep: keep)
+    }
+
+    private func text(_ s: String) -> some View {
+        let a = marked(s)
+        return Text(a).foregroundColor(model.palette.text).traceMarks("cell", a)
     }
 
     var body: some View {

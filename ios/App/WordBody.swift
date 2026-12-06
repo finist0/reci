@@ -3,8 +3,10 @@ import SwiftUI
 import UIKit
 
 enum Route: Hashable {
-    case detail(String)
-    case topic(String)
+    // A card by its key; deck: that of a card of another deck the search found, only looked at;
+    // found: what the search that opened it looked for, marked on it.
+    case detail(String, deck: String? = nil, found: String? = nil)
+    case topic(String, found: String? = nil)
     // The table of forms of a word, by its key.
     case forms(String)
     case grammar
@@ -108,6 +110,7 @@ struct SectionLabel: View {
 struct WordBody: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var router: Router
+    @Environment(\.shown) private var sh
     let w: Word
     var covered = false
     var hideWord = false
@@ -117,7 +120,7 @@ struct WordBody: View {
     // The cards the words of its texts open; nil while they are looked up.
     @State private var links: [String: [String]]?
 
-    private var withLegend: Bool { model.deck.target == "sr" && model.prefs.accentMode == 0 && model.prefs.accentKey && !w.acc.isEmpty }
+    private var withLegend: Bool { sh.deck(model).target == "sr" && prefs.accentMode == 0 && prefs.accentKey && !w.acc.isEmpty }
 
     var body: some View {
         Group {
@@ -129,16 +132,18 @@ struct WordBody: View {
                 wordView
             }
         }
-        // Looked up again for another card, a newer dictionary or another deck.
-        .task(id: "\(w.key)|\(ObjectIdentifier(model.repo).hashValue)|\(model.deck.id)") {
+        // Looked up again for another card, a newer dictionary or another deck. The words of a
+        // card of another deck open nothing: the lookup is of the deck learned.
+        .task(id: "\(w.key)|\(ObjectIdentifier(model.repo).hashValue)|\(model.deck.id)|\(sh.looking)") {
             links = nil
+            if sh.looking { return }
             let found = await model.wordLinks(w)
             if !Task.isCancelled { links = found }
         }
     }
 
     private var p: Palette { model.palette }
-    private var prefs: Prefs { model.prefs }
+    private var prefs: Prefs { sh.prefs(model) }
 
     private var wordView: some View {
         // Phrases are several words long and would wrap badly at the headword size.
@@ -147,7 +152,11 @@ struct WordBody: View {
             if let sec = prefs.secondary(w.cyr) {
                 Text(sec).font(.ui(15)).foregroundStyle(p.secondary).padding(.trailing, 40)
             }
-            Text(prefs.headword(w)).font(.serif(size, .semibold)).foregroundStyle(p.word)
+            // As Prefs.headword: a note's title is in the user's language.
+            let head = w.pos == "note" ? sh.native(model, w.cyr, head: true)
+                : sh.primary(model, w.acc.isEmpty ? w.cyr : Translit.showAccents(w.acc, prefs.accentMode), head: true)
+            Text(head).font(.serif(size, .semibold)).foregroundStyle(p.word)
+                .traceMarks("headword", head)
                 .tourAnchor("card.headword")
                 .padding(.trailing, 40)
                 .accessibilityIdentifier("headword")
@@ -155,7 +164,7 @@ struct WordBody: View {
                 // them, or a short key in the decks without the reference.
                 .onTapGesture {
                     guard withLegend else { return }
-                    if model.repo.topic("stress") != nil { router.go(.topic("stress")) } else { legend = true }
+                    if !sh.looking && model.repo.topic("stress") != nil { router.go(.topic("stress")) } else { legend = true }
                 }
                 .alert(t("Знаки ударения"), isPresented: $legend) {
                     Button(t("Понятно"), role: .cancel) {}
@@ -163,7 +172,7 @@ struct WordBody: View {
                     Text(Translit.legend.map { "\($0.mark)  \(t($0.name))" }.joined(separator: "\n"))
                 }
             HStack(spacing: 12) {
-                Button { model.speech.speak(w.cyr) } label: {
+                Button { sh.speak(model, w.cyr) } label: {
                     Image(systemName: "speaker.wave.2.fill").foregroundStyle(p.accent).frame(width: 38, height: 38)
                         .background(Circle().fill(p.highlight))
                 }
@@ -194,14 +203,16 @@ struct WordBody: View {
 struct GramLine: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var router: Router
+    @Environment(\.shown) private var sh
     let w: Word
     // With links, the line also carries the topic that belongs on it (Repo.inlineLinkFor) and the
     // way to the forms of a noun.
     var links = false
     var body: some View {
         let text = Text(line()).font(.ui(14)).foregroundStyle(model.palette.secondary)
-        let inline = links ? model.repo.inlineLinkFor(w) : nil
-        let forms = links && model.repo.formsOf(w) != nil
+        // A card of another deck has no reference and no table of forms.
+        let inline = links && !sh.looking ? model.repo.inlineLinkFor(w) : nil
+        let forms = links && !sh.looking && model.repo.formsOf(w) != nil
         if inline != nil || forms {
             HStack(spacing: 8) {
                 text
@@ -218,13 +229,13 @@ struct GramLine: View {
     }
 
     private func line() -> AttributedString {
-        let prefs = model.prefs
+        let prefs = sh.prefs(model)
         var out = AttributedString(Labels.pos(w.pos))
         guard !w.gram.isEmpty else { return out }
         var g = AttributedString("  " + prefs.native(w.gram))
         g.font = .ui(14, .semibold)
         // The gender in Russian is a hint for those who read Russian translations only.
-        if w.ruGram.isEmpty || model.deck.native != "ru" {
+        if w.ruGram.isEmpty || sh.deck(model).native != "ru" {
             g.foregroundColor = w.pos == "noun" ? model.palette.accent : model.palette.text
             return out + g
         }
@@ -238,6 +249,7 @@ struct GramLine: View {
 
 struct Meanings: View {
     @EnvironmentObject var model: AppModel
+    @Environment(\.shown) private var sh
     let w: Word
     // While the word is hidden: the meanings that would give it away have "…" (Word.recall).
     var hidden = false
@@ -248,7 +260,8 @@ struct Meanings: View {
                 HStack(alignment: .top, spacing: 10) {
                     Text("\(i + 1)").font(.ui(12, .bold)).foregroundStyle(p.accent)
                         .frame(width: 22, height: 22).background(Circle().fill(p.highlight))
-                    Text(model.prefs.native(m)).font(.serif(19)).foregroundStyle(p.text)
+                    let shown = sh.native(model, m)
+                    Text(shown).font(.serif(19)).foregroundStyle(p.text).traceMarks("meaning", shown)
                 }
             }
         }
@@ -259,16 +272,20 @@ struct Meanings: View {
 struct GrammarLinks: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var router: Router
+    @Environment(\.shown) private var sh
     let w: Word
     var body: some View {
-        let compares = model.repo.comparesFor(w), links = model.repo.linksFor(w)
+        let prefs = sh.prefs(model)
+        let compares = sh.comparesFor(model, w), links = sh.looking ? [] : model.repo.linksFor(w)
         // The first chip of a topic is the target of the tour, unless the line above has one.
-        let chipAbove = model.repo.inlineLinkFor(w) != nil
+        let chipAbove = !sh.looking && model.repo.inlineLinkFor(w) != nil
         if !compares.isEmpty || !links.isEmpty {
             // The chips wrap onto the next line, as on Android: the tour points at the first ones.
             FlowLayout(spacing: 8) {
                 ForEach(Array(compares.enumerated()), id: \.offset) { i, c in
-                    LinkChip(title: "≈ " + (c.meanings.first.map { model.prefs.native($0) } ?? model.prefs.primary(c.cyr))) { router.go(.detail(c.key)) }
+                    LinkChip(title: "≈ " + (c.meanings.first.map { prefs.native($0) } ?? prefs.primary(c.cyr))) {
+                        router.go(.detail(c.key, deck: sh.other?.deck.id))
+                    }
                         .tourAnchor(i == 0 ? "card.compare" : nil)
                 }
                 ForEach(Array(links.enumerated()), id: \.offset) { i, id in
@@ -286,9 +303,10 @@ struct GrammarLinks: View {
 struct TopicLink: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var router: Router
+    @Environment(\.shown) private var sh
     let id: String
     var body: some View {
-        if let topic = model.repo.topic(id) {
+        if !sh.looking, let topic = model.repo.topic(id) {
             LinkChip(title: "§ " + model.prefs.refTitle(topic.title)) { router.go(.topic(id)) }
         }
     }
@@ -314,33 +332,48 @@ struct LinkChip: View {
 // alike; a word's own card is no link from itself. acc is the word with stress marks, when the
 // card gives it.
 @MainActor
-func cardOf(_ model: AppModel, _ word: String, from: String) -> Word? {
-    model.repo.wordByCyr(word).flatMap { $0.key == from ? nil : $0 }
+func cardOf(_ model: AppModel, _ sh: Shown, _ word: String, from: String) -> Word? {
+    sh.wordByCyr(model, word).flatMap { $0.key == from ? nil : $0 }
+}
+
+// The word as shown, with what the search looked for marked, and its "›" when it opens a card.
+@MainActor
+func wordShown(_ model: AppModel, _ sh: Shown, _ word: String, acc: String, from: String) -> AttributedString {
+    let text = sh.prefs(model).linked(word, acc: acc, sh.wordByCyr(model, word))
+    return sh.marked(model, text + (cardOf(model, sh, word, from: from) != nil ? " ›" : " "), own: sh.deck(model).target)
 }
 
 @MainActor
-func wordLabel(_ model: AppModel, _ word: String, acc: String, from: String) -> Text {
-    let text = model.prefs.linked(word, acc: acc, model.repo.wordByCyr(word))
-    if cardOf(model, word, from: from) != nil { return Text(text + " ›").foregroundColor(model.palette.link) }
-    return Text(text + " ").foregroundColor(model.palette.word) + Text(Image(systemName: "speaker.wave.2")).foregroundColor(model.palette.secondary)
+func wordLabel(_ model: AppModel, _ sh: Shown, _ word: String, acc: String, from: String) -> Text {
+    let text = Text(wordShown(model, sh, word, acc: acc, from: from))
+    if cardOf(model, sh, word, from: from) != nil { return text.foregroundColor(model.palette.link) }
+    return text.foregroundColor(model.palette.word) + Text(Image(systemName: "speaker.wave.2")).foregroundColor(model.palette.secondary)
+}
+
+// What a tap on a word a card mentions does: opens its card, of the same deck, or says it.
+@MainActor
+func openWord(_ model: AppModel, _ sh: Shown, _ router: Router, _ word: String, from: String) {
+    if let target = cardOf(model, sh, word, from: from) { router.go(.detail(target.key, deck: sh.other?.deck.id)) } else { sh.speak(model, word) }
 }
 
 struct WordChip: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var router: Router
+    @Environment(\.shown) private var sh
     let word: String
     var acc: String = ""
     var from: String = ""
     var body: some View {
         Button {
-            if let target = cardOf(model, word, from: from) { router.go(.detail(target.key)) } else { model.speech.speak(word) }
+            openWord(model, sh, router, word, from: from)
         } label: {
-            wordLabel(model, word, acc: acc, from: from).font(.ui(15))
+            wordLabel(model, sh, word, acc: acc, from: from).font(.ui(15))
                 .multilineTextAlignment(.leading)
                 .padding(.horizontal, 12).padding(.vertical, 6)
                 .background(Capsule().fill(model.palette.panel))
         }
-        .copyable(model.prefs.linked(word, acc: acc, model.repo.wordByCyr(word)))
+        .copyable(sh.prefs(model).linked(word, acc: acc, sh.wordByCyr(model, word)))
+        .traceMarks("word", wordShown(model, sh, word, acc: acc, from: from))
     }
 }
 
@@ -357,6 +390,7 @@ extension View {
 struct Details: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var router: Router
+    @Environment(\.shown) private var sh
     @ObservedObject private var engine = TourEngine.shared
     let w: Word
     let links: [String: [String]]?
@@ -368,7 +402,7 @@ struct Details: View {
 
     var body: some View {
         let p = model.palette
-        let d = model.deck
+        let d = sh.deck(model)
         let pick = touring ? links.flatMap { Tours.wordToOpen(w.examples.map(\.text), target: d.target, native: d.native, links: $0) } : nil
         VStack(alignment: .leading, spacing: 0) {
             if !w.examples.isEmpty {
@@ -429,22 +463,26 @@ struct Details: View {
 struct RelatedList: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var router: Router
+    @Environment(\.shown) private var sh
     let items: [Related]
     var from = ""
     var body: some View {
         let p = model.palette
         VStack(alignment: .leading, spacing: 8) {
             ForEach(Array(items.enumerated()), id: \.offset) { _, r in
+                let tr = sh.native(model, r.tr)
                 Button {
-                    if let target = cardOf(model, r.word, from: from) { router.go(.detail(target.key)) } else { model.speech.speak(r.word) }
+                    openWord(model, sh, router, r.word, from: from)
                 } label: {
-                    (wordLabel(model, r.word, acc: r.acc, from: from).fontWeight(.semibold)
-                        + Text("  —  ").foregroundColor(p.faint) + Text(model.prefs.native(r.tr)).foregroundColor(p.text))
+                    (wordLabel(model, sh, r.word, acc: r.acc, from: from).fontWeight(.semibold)
+                        + Text("  —  ").foregroundColor(p.faint) + Text(tr).foregroundColor(p.text))
                         .font(.ui(16))
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .multilineTextAlignment(.leading)
                 }
-                .copyable(model.prefs.linked(r.word, acc: r.acc, model.repo.wordByCyr(r.word)) + " — " + model.prefs.native(r.tr))
+                .copyable(sh.prefs(model).linked(r.word, acc: r.acc, sh.wordByCyr(model, r.word)) + " — " + sh.prefs(model).native(r.tr))
+                .traceMarks("word", wordShown(model, sh, r.word, acc: r.acc, from: from))
+                .traceMarks("related", tr)
             }
         }
     }
@@ -483,6 +521,7 @@ struct RecallBody: View {
 struct ArticleBody: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var router: Router
+    @Environment(\.shown) private var sh
     let w: Word
     let links: [String: [String]]?
     var body: some View {
@@ -490,8 +529,11 @@ struct ArticleBody: View {
         let compare = w.pos == "compare"
         VStack(alignment: .leading, spacing: 12) {
             SectionLabel(text: compare ? t("Похожие слова") : t("Заметка"))
-            Text(compare ? (w.meanings.first.map { model.prefs.native($0) } ?? model.prefs.primary(w.cyr)) : model.prefs.native(w.cyr))
+            let title = compare ? (w.meanings.first.map { sh.native(model, $0, head: true) } ?? sh.primary(model, w.cyr, head: true))
+                : sh.native(model, w.cyr, head: true)
+            Text(title)
                 .font(.serif(26, .semibold)).foregroundStyle(p.word)
+                .traceMarks("title", title)
                 .accessibilityIdentifier("articleTitle")
             if compare {
                 RelatedList(items: w.related, from: w.key)

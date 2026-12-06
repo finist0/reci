@@ -1,0 +1,232 @@
+import ReciCore
+import SwiftUI
+import UIKit
+
+// The search over two decks and its marks, as on Android (data/OtherDecks.kt, ui/Shown.kt) and
+// the web (repo.js holdDeck, ui.js markFound).
+
+// The cards of decks other than the current one, loaded only while something holds them. The
+// search holds the deck searched along with the current one (SearchCore.pairedDeck) while it, or
+// a card of that deck, is on the navigation stack, so that a second deck is not kept for good.
+// Its reference is not loaded: a card of it opens no topic.
+@MainActor
+final class OtherDecks: ObservableObject {
+    static let shared = OtherDecks()
+
+    final class Held {
+        let deck: Deck
+        let words: [Word]
+        let byKey: [String: Word]
+        // The search index of its cards, made once, off the main thread, by the search.
+        var index: SearchCore.Index?
+
+        init(deck: Deck, words: [Word]) {
+            self.deck = deck
+            self.words = words
+            var m: [String: Word] = [:]
+            for w in words where m[w.key] == nil { m[w.key] = w }
+            byKey = m
+        }
+
+        // The card for a word mentioned elsewhere, as Repo.wordByCyr.
+        lazy var byCyr: [String: Word] = {
+            var m: [String: Word] = [:]
+            for w in words where (w.level > 0 || w.pos == "phrase") && m[w.cyr] == nil { m[w.cyr] = w }
+            return m
+        }()
+
+        // The comparisons that discuss a word, as Repo.comparesFor.
+        lazy var compares: [String: [Word]] = {
+            var m: [String: [Word]] = [:]
+            for c in words where c.pos == "compare" {
+                for r in c.related { m[r.word, default: []].append(c) }
+            }
+            return m
+        }()
+    }
+
+    private final class Entry {
+        var holders: Set<String> = []
+        var held: Held?
+    }
+
+    private var entries: [String: Entry] = [:]
+    // Bumped when the cards of a deck come in or go, so that the screens are drawn again.
+    @Published private(set) var version = 0
+
+    // Holds the cards of deck id for holder, and loads them unless they are held already: its
+    // cards as shipped, with the patch kept for that deck. A load that ends after the last holder
+    // let go is dropped.
+    func hold(_ id: String, _ holder: String, patch: @escaping (Deck) -> DictPatch?) {
+        guard let d = Decks.all.first(where: { $0.id == id }) else { return }
+        if let e = entries[id] {
+            e.holders.insert(holder)
+            return
+        }
+        let e = Entry()
+        e.holders.insert(holder)
+        entries[id] = e
+        version += 1
+        let kept = patch(d)
+        Task {
+            let words = await Task.detached(priority: .userInitiated) { Dict.load(deck: d, patch: kept).words }.value
+            guard self.entries[id] === e else { return }
+            e.held = Held(deck: d, words: words)
+            self.version += 1
+        }
+    }
+
+    func release(_ id: String, _ holder: String) {
+        guard let e = entries[id] else { return }
+        e.holders.remove(holder)
+        if e.holders.isEmpty {
+            entries[id] = nil
+            version += 1
+        }
+    }
+
+    // The cards of a deck held and loaded, else nil.
+    func held(_ id: String) -> Held? { entries[id]?.held }
+
+    // Whether the cards of a deck held are still on their way.
+    func loading(_ id: String) -> Bool { entries[id].map { $0.held == nil } ?? false }
+
+    // The search index of a deck held, made off the main thread on the first call.
+    func index(_ h: Held) async -> SearchCore.Index {
+        if let ix = h.index { return ix }
+        let (deck, words) = (h.deck, h.words)
+        let ix = await Task.detached(priority: .userInitiated) { SearchCore.index(deck, words) }.value
+        h.index = ix
+        return ix
+    }
+}
+
+// The deck of the cards a screen shows, and what the search that opened it looked for. A card of
+// another deck (other) is only looked at: its texts, the cards its words link to and its voice go
+// by that deck; it has no answers, no star, no reference, no table of forms and no words that
+// open cards. found: the query marked on a card or a topic opened from the search.
+struct Shown {
+    var other: OtherDecks.Held?
+    var found: String?
+
+    var looking: Bool { other != nil }
+
+    @MainActor func deck(_ m: AppModel) -> Deck { other?.deck ?? m.deck }
+
+    // The settings with the deck of the card: its languages and scripts.
+    @MainActor func prefs(_ m: AppModel) -> Prefs {
+        guard let o = other else { return m.prefs }
+        var p = m.prefs
+        p.deckId = o.deck.id
+        return p
+    }
+
+    @MainActor func word(_ m: AppModel, _ key: String) -> Word? {
+        if let o = other { return o.byKey[key] }
+        return m.repo.word(key)
+    }
+
+    @MainActor func wordByCyr(_ m: AppModel, _ cyr: String) -> Word? {
+        if let o = other { return o.byCyr[cyr] }
+        return m.repo.wordByCyr(cyr)
+    }
+
+    @MainActor func comparesFor(_ m: AppModel, _ w: Word) -> [Word] {
+        guard let o = other else { return m.repo.comparesFor(w) }
+        return w.pos == "compare" ? [] : Array((o.compares[w.cyr] ?? []).prefix(2))
+    }
+
+    // A word said aloud in the voice of the deck of the card: another deck's in a voice of its
+    // own, which leaves that of the deck learned as it was.
+    @MainActor func speak(_ m: AppModel, _ text: String) {
+        guard let o = other else { return m.speech.speak(text) }
+        m.lookSpeech.deck = o.deck
+        m.lookSpeech.speak(text)
+    }
+
+    // The direction the search looked in, "" for both: the one chosen for the deck learned,
+    // which a card of the deck searched along goes by too.
+    @MainActor func dir(_ m: AppModel) -> String {
+        SearchCore.effectiveDir(m.prefs.searchDir, m.prefs.searchByMeaning, m.deck.target, m.deck.native)
+    }
+
+    // A text shown in the language own of the deck of the card, with what was searched marked:
+    // folded as the search folds, at the start of a word, in the language and the direction the
+    // search looked in (SearchCore.marks); a headword or a title (head) by any number of letters.
+    // braced: the text with its parts in the other language of the deck in { }, when it has any.
+    @MainActor func marked(_ m: AppModel, _ shown: String, own: String, head: Bool = false, braced: String? = nil) -> AttributedString {
+        var a = AttributedString(shown)
+        guard let q = found, !q.isEmpty else { return a }
+        let d = deck(m)
+        let langs = [own, own == d.target ? d.native : d.target]
+        markSpans(&a, shown, SearchCore.marks(braced ?? shown, q, langs, head: head, dir: dir(m)), m.palette.highlight)
+        return a
+    }
+
+    // A text of a card in the language learned (an example, a word) or in the user's (a
+    // translation, a note), from the card's text with its parts in { }: shown as the settings
+    // show it, with what was searched marked.
+    @MainActor func primary(_ m: AppModel, _ raw: String, head: Bool = false) -> AttributedString {
+        let p = prefs(m)
+        let braced = found == nil ? nil : Translit.mixed(raw, { p.primary($0) }, { "{" + p.native($0) + "}" })
+        return marked(m, p.primary(raw), own: deck(m).target, head: head, braced: braced)
+    }
+
+    @MainActor func native(_ m: AppModel, _ raw: String, head: Bool = false) -> AttributedString {
+        let p = prefs(m)
+        let braced = found == nil ? nil : Translit.mixed(raw, { p.native($0) }, { "{" + p.primary($0) + "}" })
+        return marked(m, p.native(raw), own: deck(m).native, head: head, braced: braced)
+    }
+}
+
+// Marks the spans of a text a (UTF-16 offsets in text, as SearchCore.marks gives them) with the
+// highlight colour behind them.
+func markSpans(_ a: inout AttributedString, _ text: String, _ spans: [Range<Int>], _ color: Color) {
+    for r in spans {
+        let lo = String.Index(utf16Offset: r.lowerBound, in: text), hi = String.Index(utf16Offset: r.upperBound, in: text)
+        guard let from = AttributedString.Index(lo, within: a), let to = AttributedString.Index(hi, within: a) else { continue }
+        a[from..<to].swiftUI.backgroundColor = color
+    }
+}
+
+private struct ShownKey: EnvironmentKey {
+    static let defaultValue = Shown()
+}
+
+extension EnvironmentValues {
+    var shown: Shown {
+        get { self[ShownKey.self] }
+        set { self[ShownKey.self] = newValue }
+    }
+}
+
+// UI tests: the stretches of text marked on a screen, each with the place it is in, read from
+// the value of an element "marks" ("headword:к|meaning:дом"). Without "-uitest…" there is none.
+struct FoundMarks: PreferenceKey {
+    static var defaultValue: [String] = []
+    static func reduce(value: inout [String], nextValue: () -> [String]) { value += nextValue() }
+
+    static let traced = ProcessInfo.processInfo.arguments.contains { $0.hasPrefix("-uitest") }
+}
+
+extension View {
+    // Tells the UI tests what is marked in a, a text shown in the place named where.
+    func traceMarks(_ place: String, _ a: AttributedString) -> some View {
+        let found = FoundMarks.traced ? a.runs.filter { $0.swiftUI.backgroundColor != nil }.map { "\(place):" + String(a[$0.range].characters) } : []
+        return transformPreference(FoundMarks.self) { $0 += found }
+    }
+
+    // The element the UI tests read the marks of the screen from.
+    func marksForTests() -> some View {
+        overlayPreferenceValue(FoundMarks.self) { marks in
+            if FoundMarks.traced {
+                Color.clear.frame(width: 1, height: 1)
+                    .accessibilityElement()
+                    .accessibilityLabel("marks")
+                    .accessibilityValue(marks.joined(separator: "|"))
+                    .accessibilityIdentifier("marks")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            }
+        }
+    }
+}
