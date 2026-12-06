@@ -134,17 +134,7 @@ object SearchCore {
         // Most keys have none: the same string, not a copy of it.
         if (key.none { it == 'č' || it == 'ć' || it == 'š' || it == 'ž' || it == 'đ' } && !key.contains("dj")) return key
         val sb = StringBuilder(key.length)
-        for (ch in key) {
-            sb.append(
-                when (ch) {
-                    'č', 'ć' -> 'c'
-                    'š' -> 's'
-                    'ž' -> 'z'
-                    'đ' -> 'd'
-                    else -> ch
-                }
-            )
-        }
+        for (ch in key) sb.append(looseOf(ch))
         return sb.toString().replace("dj", "d")
     }
 
@@ -393,5 +383,181 @@ object SearchCore {
             }
         }
         return sections
+    }
+
+    // The deck searched along with d (all: the decks listed): its mirror, the two languages the
+    // other way round (sr-ru and ru-sr), else the first deck of the same translations and another
+    // language learned (sr-en and ru-en). null when there is none.
+    fun pairedDeck(d: Deck, all: List<Deck>): Deck? =
+        all.firstOrNull { it.target == d.native && it.native == d.target }
+            ?: all.firstOrNull { it.native == d.native && it.target != d.target }
+
+    // A character of a text with the marks that follow it, as the folding sees them.
+    private val cluster = Regex("""\P{M}\p{M}*|\p{M}+""")
+
+    // The folded text of one language and, for each of its UTF-16 units, the span of the text it
+    // comes from: what fold() makes, one character at a time. A character away from the part of
+    // the text in that language (away(at) true) parts words, as a space does.
+    private class Spans(val out: String, val from: IntArray, val to: IntArray)
+
+    private fun foldedSpans(text: String, lang: String, plain: Boolean, away: (Int) -> Boolean = { false }): Spans {
+        val out = StringBuilder()
+        val from = ArrayList<Int>()
+        val to = ArrayList<Int>()
+        var gap = false
+        for (m in cluster.findAll(text)) {
+            val c = m.value
+            val s = m.range.first
+            val e = m.range.last + 1
+            if (c == "[" || c == "]" || c == "{" || c == "}") continue
+            val f = if (away(s)) "" else fold(c, lang)
+            if (f.isEmpty()) {
+                gap = true
+                continue
+            }
+            if (gap && out.isNotEmpty()) {
+                out.append(' ')
+                from += s
+                to += s
+            }
+            gap = false
+            for (ch in f) {
+                out.append(ch)
+                from += s
+                to += e
+            }
+        }
+        if (!plain || lang != "sr") return Spans(out.toString(), from.toIntArray(), to.toIntArray())
+        // The loose key: the letters a keyboard without Serbian lacks, and dj as d.
+        val lo = StringBuilder()
+        val lf = ArrayList<Int>()
+        val lt = ArrayList<Int>()
+        var i = 0
+        while (i < out.length) {
+            val ch = looseOf(out[i])
+            if (ch == 'd' && i + 1 < out.length && looseOf(out[i + 1]) == 'j') {
+                lo.append('d')
+                lf += from[i]
+                lt += to[i + 1]
+                i += 2
+                continue
+            }
+            lo.append(ch)
+            lf += from[i]
+            lt += to[i]
+            i++
+        }
+        return Spans(lo.toString(), lf.toIntArray(), lt.toIntArray())
+    }
+
+    // A letter of a folded Serbian key as a keyboard without Serbian types it.
+    private fun looseOf(c: Char) = when (c) {
+        'č', 'ć' -> 'c'
+        'š' -> 's'
+        'ž' -> 'z'
+        'đ' -> 'd'
+        else -> c
+    }
+
+    // A text without the braces of its parts in the other language, and for each of its UTF-16
+    // units whether it is in one. A brace without its pair is a character of the text, as split()
+    // takes it.
+    private fun unbraced(text: String): Pair<String, BooleanArray> {
+        val shown = StringBuilder(text.length)
+        val quoted = BooleanArray(text.length)
+        var inside = false
+        for ((i, c) in text.withIndex()) {
+            if (c == '{' && !inside && text.indexOf('}', i + 1) >= 0) {
+                inside = true
+                continue
+            }
+            if (c == '}' && inside) {
+                inside = false
+                continue
+            }
+            quoted[shown.length] = inside
+            shown.append(c)
+        }
+        return shown.toString() to quoted
+    }
+
+    // Where a query is in a text shown on a card, as the search finds it: folded the same way, at
+    // the start of a word, in the languages the search looked in. langs: the language of the text
+    // and, for a text that quotes words of the other language of its deck in {…} as a card's
+    // texts do, the language of those; a part of no language given is not marked. The braces are
+    // not shown: the spans leave them out. dir: the language of the query, "" for either; a part
+    // in another language is not marked, as the search did not look there. A shown text may be in
+    // Latin letters or without stress marks: the folding makes no matter of it. The text needs two
+    // letters typed, as in the search, but a headword (head) any. The spans [start, end) in UTF-16
+    // units of the text without its braces, in order and apart.
+    fun marks(text: String, query: String, langs: List<String>, head: Boolean = false, dir: String = ""): List<IntRange> {
+        val typed = fold(query, "").let { it.codePointCount(0, it.length) }
+        if (typed == 0 || text.isEmpty() || (!head && typed < TEXT_MIN)) return emptyList()
+        val plain = isPlain(query)
+        val (shown, quoted) = unbraced(text)
+        val spans = ArrayList<IntArray>()
+        for (k in 0 until minOf(2, langs.size)) {
+            val lang = langs[k]
+            if (lang.isEmpty() || (dir.isNotEmpty() && lang != dir)) continue
+            val key = fold(query, lang)
+            if (key.isEmpty()) continue
+            val q = if (plain && lang == "sr") loose(key) else key
+            val f = foldedSpans(shown, lang, plain) { quoted[it] != (k == 1) }
+            var p = f.out.indexOf(q)
+            while (p >= 0) {
+                if (p == 0 || f.out[p - 1] == ' ') spans += intArrayOf(f.from[p], f.to[p + q.length - 1])
+                p = f.out.indexOf(q, p + 1)
+            }
+        }
+        spans.sortWith(compareBy<IntArray>({ it[0] }, { it[1] }))
+        val merged = ArrayList<IntArray>()
+        for (s in spans) {
+            val last = merged.lastOrNull()
+            if (last != null && s[0] <= last[1]) last[1] = maxOf(last[1], s[1]) else merged += s.copyOf()
+        }
+        return merged.map { it[0] until it[1] }
+    }
+
+    // The alphabet of the search letters: "cyr" for the Cyrillic row only, "lat" for the Latin
+    // one, "" for both. The alphabet of the last letter typed tells: a keyboard may change its
+    // alphabet and keep the language it tells (Samsung Keyboard and SwiftKey switch layouts in
+    // one input type). With no letter typed a keyboard whose language is known (layout: a
+    // language tag such as "sr-Latn" or "ru_RU", "" when unknown) tells, as it types one
+    // alphabet: the letters it lacks are of the same one. Else the one shown before (last) stays,
+    // both at first.
+    fun keyAlphabet(layout: String?, query: String, last: String = ""): String {
+        var i = query.length
+        while (i > 0) {
+            val cp = query.codePointBefore(i)
+            i -= Character.charCount(cp)
+            if (!Character.isLetter(cp)) continue
+            val script = Character.UnicodeScript.of(cp)
+            if (script == Character.UnicodeScript.CYRILLIC) return "cyr"
+            if (script == Character.UnicodeScript.LATIN) return "lat"
+        }
+        layoutAlphabet(layout.orEmpty()).let { if (it.isNotEmpty()) return it }
+        return if (last == "cyr" || last == "lat") last else ""
+    }
+
+    // Languages a keyboard types in Cyrillic, unless its tag says Latin: Serbian among them.
+    private val cyrillicKeyboards = setOf("ru", "sr", "uk", "be", "bg", "mk", "kk", "ky", "mn", "tg", "tt", "ba", "cv", "sah", "ce")
+
+    // Languages a keyboard types in Latin letters.
+    private val latinKeyboards = setOf(
+        "en", "hr", "bs", "sl", "sh", "cnr", "de", "fr", "es", "it", "pt", "pl", "cs", "sk", "hu", "ro", "nl", "sv", "no", "nb",
+        "nn", "da", "fi", "et", "lv", "lt", "tr", "az", "uz", "sq", "id", "ms", "vi", "ca", "eu", "gl", "ga", "cy", "is", "mt",
+        "af", "sw", "tl", "fil",
+    )
+
+    private fun layoutAlphabet(layout: String): String {
+        val parts = layout.lowercase().split('-', '_', '#').filter { it.isNotEmpty() }
+        return when {
+            parts.isEmpty() -> ""
+            "latn" in parts -> "lat"
+            "cyrl" in parts -> "cyr"
+            parts[0] in cyrillicKeyboards -> "cyr"
+            parts[0] in latinKeyboards -> "lat"
+            else -> ""
+        }
     }
 }
