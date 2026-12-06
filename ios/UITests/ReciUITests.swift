@@ -146,6 +146,9 @@ final class ReciUITests: XCTestCase {
         XCTAssertEqual(app.buttons["dir:ru"].label, "Русский → Сербский")
         XCTAssertTrue(isOn(mark("kind:words")))
         XCTAssertFalse(isOn(mark("inText")))
+        // The Russian cards come by their translations, with «Перевод».
+        app.shown(mark("inText")).tap()
+        XCTAssertTrue(isOn(mark("inText")))
         // Few hits, so that every section is on the screen: the list realizes only those.
         field.tap()
         field.typeText("падеж")
@@ -167,16 +170,16 @@ final class ReciUITests: XCTestCase {
         XCTAssertTrue(app.buttons["dir:ru"].isSelected)
     }
 
-    // The switch of the text finds a word in notes too, after the headwords.
+    // The switch of the text finds a word in notes too, after the cards it translates, which
+    // come at once.
     func testTheTextFindsAWordInNotesToo() {
         let field = app.textFields["searchField"]
         XCTAssertTrue(app.buttons["Поиск"].tap(opening: field))
+        app.shown(mark("inText")).tap()
+        XCTAssertTrue(isOn(mark("inText")))
         field.tap()
         field.typeText("подоконник")
         XCTAssertTrue(app.staticTexts["section:ru:words"].waitForExistence(timeout: 10))
-        XCTAssertFalse(app.staticTexts["section:ru:articles"].exists)
-        app.shown(mark("inText")).tap()
-        XCTAssertTrue(isOn(mark("inText")))
         XCTAssertTrue(app.staticTexts["section:ru:articles"].waitForExistence(timeout: 60))
     }
 
@@ -185,6 +188,8 @@ final class ReciUITests: XCTestCase {
         func hit(_ word: String) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", word)).firstMatch }
         let field = app.textFields["searchField"]
         XCTAssertTrue(app.buttons["Поиск"].tap(opening: field))
+        // A Russian query finds the Serbian card by its translation, with «Перевод».
+        app.shown(mark("inText")).tap()
         field.tap()
         field.typeText("хотеть")
         XCTAssertTrue(hit("хтети").waitForExistence(timeout: 10))
@@ -199,6 +204,9 @@ final class ReciUITests: XCTestCase {
         back()
         XCTAssertTrue(app.buttons["Поиск"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["Поиск"].tap(opening: field))
+        // By the headwords only: the Russian card is a headword of the new deck.
+        app.shown(mark("inText")).tap()
+        XCTAssertFalse(isOn(mark("inText")))
         field.tap()
         field.typeText("хотеть")
         XCTAssertTrue(hit("хотеть").waitForExistence(timeout: 10), "the Russian card of the new deck")
@@ -242,6 +250,8 @@ final class ReciUITests: XCTestCase {
         XCTAssertTrue(russian.isSelected)
         XCTAssertFalse(toggle.exists)
         XCTAssertFalse(app.buttons["letter:ћ"].exists)
+        // The Serbian card comes by its translation, with «Перевод».
+        app.shown(mark("inText")).tap()
         let field = app.textFields["searchField"]
         field.tap()
         field.typeText("кошка")

@@ -11,13 +11,15 @@ object SearchCore {
     class Field(val lang: String, val strict: String, val loose: String)
 
     // A card or a section of the reference: its type, its place among the articles (a note
-    // before a section of the reference), its frequency rank and its headwords folded.
+    // before a section of the reference), its frequency rank, its headwords in its own language
+    // and the items of its translations folded.
     class Doc(
         val key: String,
         val type: String,
         val order: Int,
         val rank: Int,
         val titles: List<Field>,
+        val trans: List<Field>,
         internal val raw: () -> List<Pair<String, String>>,
     )
 
@@ -228,20 +230,27 @@ object SearchCore {
         }
     }
 
-    // The headwords of a card: what is found without the text.
+    // The translations of a card: a comparison and a note have none, their meanings are titles.
+    private fun meaningsOf(w: Word) = if (w.pos == "compare" || w.pos == "note") emptyList() else w.meanings
+
+    // The headwords of a card in its own language: what is found without «Перевод».
     private fun cardTitles(w: Word, d: Deck): List<Pair<String, String>> {
         val out = mutableListOf<Pair<String, String>>()
         when (w.pos) {
             "compare" -> w.cyr.split(" · ").forEach { out += d.target to it }
             "note" -> split(w.cyr, d.native, d.target, out)
-            else -> {
-                out += d.target to w.cyr
-                // A phrase is translated by a phrase, whose commas are its own ("я слышал, что"):
-                // it is one headword.
-                for (m in w.meanings) {
-                    for (item in if (w.pos == "phrase") listOf(bare(m)) else items(m)) if (item.isNotEmpty()) split(item, d.native, d.target, out)
-                }
-            }
+            else -> out += d.target to w.cyr
+        }
+        return out
+    }
+
+    // The items of a card's translations: with «Перевод» they match as headwords do, just after
+    // them, but by two letters at least, as the text: one letter finds headwords only. A phrase
+    // is translated by a phrase, whose commas are its own ("я слышал, что"): it is one item.
+    private fun cardTranslations(w: Word, d: Deck): List<Pair<String, String>> {
+        val out = mutableListOf<Pair<String, String>>()
+        for (m in meaningsOf(w)) {
+            for (item in if (w.pos == "phrase") listOf(bare(m)) else items(m)) if (item.isNotEmpty()) split(item, d.native, d.target, out)
         }
         return out
     }
@@ -249,7 +258,7 @@ object SearchCore {
     // The text of a card: its translations, both lines of its examples and its note.
     private fun cardTexts(w: Word, d: Deck): List<Pair<String, String>> {
         val out = mutableListOf<Pair<String, String>>()
-        if (w.pos != "compare" && w.pos != "note") for (m in w.meanings) split(m, d.native, d.target, out)
+        for (m in meaningsOf(w)) split(m, d.native, d.target, out)
         examples(w, d, out)
         split(w.note, d.native, d.target, out)
         return out
@@ -279,14 +288,14 @@ object SearchCore {
     }
 
     // The search index of a deck: its cards and the sections of its reference with their
-    // headwords folded.
+    // headwords and the items of their translations folded.
     fun index(deck: Deck, words: List<Word>, topics: List<GrammarTopic> = emptyList()): Index {
         val docs = ArrayList<Doc>(words.size + topics.size)
-        for (w in words) docs += Doc(w.key, typeOf(w), 0, w.rank, fields(cardTitles(w, deck))) { cardTexts(w, deck) }
+        for (w in words) docs += Doc(w.key, typeOf(w), 0, w.rank, fields(cardTitles(w, deck)), fields(cardTranslations(w, deck))) { cardTexts(w, deck) }
         topics.forEachIndexed { i, tp ->
             val titles = mutableListOf<Pair<String, String>>()
             split(tp.title, deck.native, deck.target, titles)
-            docs += Doc("topic:${tp.id}", "articles", 1, i, fields(titles)) { topicTexts(tp, deck) }
+            docs += Doc("topic:${tp.id}", "articles", 1, i, fields(titles), emptyList()) { topicTexts(tp, deck) }
         }
         return Index(deck, docs)
     }
@@ -310,13 +319,20 @@ object SearchCore {
     }
 
     // What a search asks: learn, the language learned, whose sections come first; dir, the
-    // language of the query ("" for any); off, the types left out; inText, whether the text of
-    // the cards is searched too.
-    data class Settings(val learn: String = "", val dir: String = "", val off: Set<String> = emptySet(), val inText: Boolean = false)
+    // language of the query ("" for any); off, the types left out; inText, «Перевод»: whether
+    // the translations and the text of the cards are searched too, not only their headwords;
+    // skipText, the text left out even so, for a first pass at once while the text is folded.
+    data class Settings(
+        val learn: String = "",
+        val dir: String = "",
+        val off: Set<String> = emptySet(),
+        val inText: Boolean = false,
+        val skipText: Boolean = false,
+    )
 
-    private class Hit(val lang: String, val type: String, val tier: Int, val di: Int, val order: Int, val rank: Int, val key: String, val id: String)
+    private class Hit(val lang: String, val type: String, val score: Int, val di: Int, val order: Int, val rank: Int, val key: String, val id: String)
 
-    private val hitOrder = compareBy<Hit>({ it.tier }, { it.di }, { it.order }, { it.rank }).thenBy { it.key }
+    private val hitOrder = compareBy<Hit>({ it.score }, { it.di }, { it.order }, { it.rank }).thenBy { it.key }
 
     // The hits of a query in the indexes, the first one the deck learned, in sections by the
     // language of the field matched and by type, each hit as "deck:key", all of them. check is
@@ -338,25 +354,34 @@ object SearchCore {
         }
         val hits = ArrayList<Hit>()
         indexes.forEachIndexed { di, ix ->
-            val all = if (settings.inText) ix.texts else null
+            val all = if (settings.inText && !settings.skipText) ix.texts else null
             ix.docs.forEachIndexed { i, doc ->
                 if (i % 256 == 255) check()
                 if (doc.type in settings.off) return@forEachIndexed
+                // The score of a hit: a headword by its tier, an item of a translation just after a
+                // headword of the same tier, the text after both.
                 val best = LinkedHashMap<String, Int>()
-                fun take(lang: String, tier: Int) {
-                    if (tier >= 0 && (best[lang]?.let { tier < it } != false)) best[lang] = tier
+                fun take(lang: String, tier: Int, then: Int) {
+                    val score = tier * 2 + then
+                    if (tier >= 0 && (best[lang]?.let { score < it } != false)) best[lang] = score
                 }
                 for (f in doc.titles) {
                     val q = qs[f.lang] ?: continue
-                    take(f.lang, titleTier(if (plain) f.loose else f.strict, q.first, q.second))
+                    take(f.lang, titleTier(if (plain) f.loose else f.strict, q.first, q.second), 0)
+                }
+                if (settings.inText && typed >= TEXT_MIN) {
+                    for (f in doc.trans) {
+                        val q = qs[f.lang] ?: continue
+                        take(f.lang, titleTier(if (plain) f.loose else f.strict, q.first, q.second), 1)
+                    }
                 }
                 if (all != null) {
                     for (f in all[i]) {
                         val q = qs[f.lang] ?: continue
-                        if (typed >= TEXT_MIN) take(f.lang, textTier(if (plain) f.loose else f.strict, q.first, q.second))
+                        if (typed >= TEXT_MIN) take(f.lang, textTier(if (plain) f.loose else f.strict, q.first, q.second), 0)
                     }
                 }
-                for ((lang, tier) in best) hits += Hit(lang, doc.type, tier, di, doc.order, doc.rank, doc.key, "${ix.deck.id}:${doc.key}")
+                for ((lang, score) in best) hits += Hit(lang, doc.type, score, di, doc.order, doc.rank, doc.key, "${ix.deck.id}:${doc.key}")
             }
         }
         hits.sortWith(hitOrder)

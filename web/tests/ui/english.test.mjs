@@ -38,6 +38,8 @@ test("a browser in another language starts on Serbian with English and finds wor
 
     await page.tap('[data-act="search"]');
     await page.waitFor("document.activeElement?.dataset?.input === 'search'");
+    // «Перевод»: an English query finds the Serbian card by its translation.
+    await page.tap('[data-act="intext"]');
     await search(page, "en", "to be");
     assert.ok((await results(page)).includes("бити"));
     await search(page, "sr", "biti");

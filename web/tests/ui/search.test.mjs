@@ -52,10 +52,14 @@ test("a fresh install looks both ways, in every type, in the headwords", async t
     assert.equal(s0.letters, true);
     await type(page, "дом");
     const s = await screen(page);
-    assert.deepEqual(s.sections.map(x => x.replace(/ · \d+$/, "")), ["Сербский · Слова и выражения", "Сербский · Похожие слова", "Русский · Слова и выражения", "Русский · Статьи"]);
+    assert.deepEqual(s.sections.map(x => x.replace(/ · \d+$/, "")), ["Сербский · Слова и выражения", "Сербский · Похожие слова", "Русский · Статьи"]);
     assert.match(s.live, /^Найдено: \d+$/);
-    const words = await titles(page);
+    let words = await titles(page);
     assert.equal(words[0], "дом", "the Serbian word first");
+    assert.ok(!words.includes("кућа"), "a card is found by its own headword, not by its translation");
+    // «Перевод» adds the cards translated so, at once, before the text.
+    await page.tap('[data-act="intext"]');
+    words = await titles(page);
     assert.ok(words.includes("кућа"), "and the cards translated as дом");
     // The start typed comes in colour in the headwords of the language learned only: домаћи is
     // found by домашний, not by its own start.
@@ -292,6 +296,9 @@ test("after a change of the deck the search looks in the cards of the new one", 
     const page = await app(t);
     const keys = () => page.eval("[...document.querySelectorAll('[data-results] [data-act=detail]')].map(e => e.dataset.arg)");
     await openSearch(page);
+    // «Перевод»: a Russian query finds the Serbian card by its translation.
+    await page.tap('[data-act="intext"]');
+    await page.eval("document.querySelector('[data-input=search]').focus()");
     await type(page, "хотеть");
     assert.ok((await keys()).includes("хтети"));
     await page.tap('[data-act="back"]');

@@ -50,6 +50,8 @@ final class EnglishDeckTests: XCTestCase {
         let ya = try XCTUnwrap(try cards("ru-en").first { $0.key == "я" })
         XCTAssertEqual(ya.meanings, ["I"])
         XCTAssertTrue(ya.examples.allSatisfy { !$0.tr.isEmpty })
-        XCTAssertTrue(finds(ya, Decks.deck("ru-en"), "i", dir: "en"))
+        // One letter finds headwords only; the English of its examples is searched with more.
+        XCTAssertFalse(finds(ya, Decks.deck("ru-en"), "i", dir: "en"))
+        XCTAssertTrue(finds(ya, Decks.deck("ru-en"), "live", dir: "en"))
     }
 }

@@ -409,12 +409,13 @@ fun SearchScreen(open: (String) -> Unit, openTopic: (String) -> Unit, back: () -
     val ix by produceState(SearchCache.peek(d, words, topics), d, words, topics) {
         value = withContext(Dispatchers.Default) { SearchCache.of(d, words, topics) }
     }
-    // The headwords are searched at once; the text, after a pause and off the main thread, its
-    // hits replacing these when they come. A newer query or setting cancels an older search.
+    // The headwords and, with «Перевод», the translations are searched at once; the text, after
+    // a pause and off the main thread, its hits replacing these when they come. A newer query or
+    // setting cancels an older search.
     val settings = SearchCore.Settings(learn = d.target, dir = dir, off = off.toSet())
-    val heads = remember(ix, typed, settings) {
+    val heads = remember(ix, typed, settings, inText) {
         val i = ix
-        if (i == null || typed.isEmpty()) emptyList() else SearchCore.run(listOf(i), settings, typed)
+        if (i == null || typed.isEmpty()) emptyList() else SearchCore.run(listOf(i), settings.copy(inText = inText, skipText = true), typed)
     }
     var texts by remember { mutableStateOf<Pair<Any, List<SearchCore.Section>>?>(null) }
     val textKey = listOf(ix, typed, settings)

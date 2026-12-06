@@ -909,15 +909,15 @@ const MORE_ROWS = 100;
 
 const TYPE_NAMES = { words: "Слова и выражения", compare: "Похожие слова", articles: "Статьи" };
 
-// Runs the search of the screen: the headwords at once, the text after a pause and in slices,
-// both its folding and the search in it, so that typing never waits for it. A newer query or
-// setting makes an older run give up.
+// Runs the search of the screen: the headwords and, with «Перевод», the translations at once,
+// the text after a pause and in slices, both its folding and the search in it, so that typing
+// never waits for it. A newer query or setting makes an older run give up.
 function runSearch(e) {
     const gen = (e.gen = (e.gen ?? 0) + 1);
     const settings = searchSettings();
     const q = (e.q ?? "").trim();
     const ix = searchIx();
-    e.sections = q && ix ? SC.run([ix], { ...settings, inText: false }, q) : [];
+    e.sections = q && ix ? SC.run([ix], { ...settings, skipText: true }, q) : [];
     // Nothing is told while the index or the text is still being searched.
     e.pending = !!q && (!ix || settings.inText);
     if (!q || !ix || !settings.inText) return;

@@ -185,7 +185,10 @@ function examples(w, d, out) {
     }
 }
 
-// The headwords of a card: what is found without the text.
+// The translations of a card: a comparison and a note have none, their meanings are titles.
+const meaningsOf = w => (w.pos === "compare" || w.pos === "note" ? [] : w.meanings);
+
+// The headwords of a card in its own language: what is found without «Перевод».
 function cardTitles(w, d) {
     const out = [];
     if (w.pos === "compare") {
@@ -194,17 +197,23 @@ function cardTitles(w, d) {
         split(w.cyr, d.native, d.target, out);
     } else {
         out.push([d.target, w.cyr]);
-        // A phrase is translated by a phrase, whose commas are its own ("я слышал, что"): it is
-        // one headword.
-        for (const m of w.meanings) for (const item of w.pos === "phrase" ? [bare(m)] : items(m)) if (item) split(item, d.native, d.target, out);
     }
+    return out;
+}
+
+// The items of a card's translations: with «Перевод» they match as headwords do, just after them,
+// but by two letters at least, as the text: one letter finds headwords only. A phrase is
+// translated by a phrase, whose commas are its own ("я слышал, что"): it is one item.
+function cardTranslations(w, d) {
+    const out = [];
+    for (const m of meaningsOf(w)) for (const item of w.pos === "phrase" ? [bare(m)] : items(m)) if (item) split(item, d.native, d.target, out);
     return out;
 }
 
 // The text of a card: its translations, both lines of its examples and its note.
 function cardTexts(w, d) {
     const out = [];
-    if (w.pos !== "compare" && w.pos !== "note") for (const m of w.meanings) split(m, d.native, d.target, out);
+    for (const m of meaningsOf(w)) split(m, d.native, d.target, out);
     examples(w, d, out);
     split(w.note, d.native, d.target, out);
     return out;
@@ -234,13 +243,15 @@ const folded = fields => fields.map(([lang, text]) => {
 }).filter(f => f.strict);
 
 // The search index of a deck: its cards and the sections of its reference with their headwords
-// folded; the text is folded on the first search that asks for it.
+// and the items of their translations folded; the text is folded on the first search that asks
+// for it.
 export function index(deck, words, topics = []) {
-    const docs = words.map(w => ({ key: w.key, type: typeOf(w), order: 0, rank: w.rank, titles: folded(cardTitles(w, deck)), raw: () => cardTexts(w, deck) }));
+    const docs = words.map(w => ({ key: w.key, type: typeOf(w), order: 0, rank: w.rank, titles: folded(cardTitles(w, deck)),
+        trans: folded(cardTranslations(w, deck)), raw: () => cardTexts(w, deck) }));
     topics.forEach((tp, i) => {
         const titles = [];
         split(tp.title, deck.native, deck.target, titles);
-        docs.push({ key: "topic:" + tp.id, type: "articles", order: 1, rank: i, titles: folded(titles), raw: () => topicTexts(tp, deck) });
+        docs.push({ key: "topic:" + tp.id, type: "articles", order: 1, rank: i, titles: folded(titles), trans: [], raw: () => topicTexts(tp, deck) });
     });
     return { deck, docs, texts: null };
 }
@@ -283,8 +294,10 @@ const byUtf16 = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 // The hits of a query in the indexes, the first one the deck learned, in sections by the
 // language of the field matched and by type. settings: learn, the language learned, whose
 // sections come first; dir, the language of the query ("" for any); off, the types left out;
-// inText, whether the text of the cards is searched too. A section: {lang, type, total, hits},
-// the hits as "deck:key", all of them.
+// inText, «Перевод»: whether the translations and the text of the cards are searched too, not
+// only their headwords; skipText, the text left out even so, for a first pass at once while the
+// text is still folded. A section: {lang, type, total, hits}, the hits as "deck:key", all of
+// them.
 export function run(indexes, settings, query) {
     const search = start(indexes, settings, query);
     search.step(Infinity);
@@ -295,7 +308,7 @@ export function run(indexes, settings, query) {
 // the cards for about ms milliseconds and tells whether it is through; sections() gives the hits
 // once it is. The text must be folded already (prepareText) if it is searched.
 export function start(indexes, settings, query) {
-    const { learn = "", dir = "", off = [], inText = false } = settings;
+    const { learn = "", dir = "", off = [], inText = false, skipText = false } = settings;
     const present = [...new Set(indexes.flatMap(ix => [ix.deck.target, ix.deck.native]))];
     let langs = [...new Set([learn, ...present])].filter(l => present.includes(l));
     if (dir) langs = langs.filter(l => l === dir);
@@ -313,32 +326,41 @@ export function start(indexes, settings, query) {
         const end = performance.now() + ms;
         for (; di < indexes.length; di++, i = 0) {
             const ix = indexes[di];
-            const all = inText ? texts(ix) : null;
+            const all = inText && !skipText ? texts(ix) : null;
             for (; i < ix.docs.length; i++) {
                 if (i % 256 === 255 && performance.now() > end) return false;
                 const doc = ix.docs[i];
                 if (off.includes(doc.type)) continue;
+                // The score of a hit: a headword by its tier, an item of a translation just after
+                // a headword of the same tier, the text after both.
                 const best = new Map();
-                const take = (f, tier) => {
-                    if (tier >= 0 && (!best.has(f.lang) || tier < best.get(f.lang))) best.set(f.lang, tier);
+                const take = (f, tier, then) => {
+                    const score = tier * 2 + then;
+                    if (tier >= 0 && (!best.has(f.lang) || score < best.get(f.lang))) best.set(f.lang, score);
                 };
                 for (const f of doc.titles) {
                     const q = qs.get(f.lang);
-                    if (q) take(f, titleTier(plain ? f.loose : f.strict, q[0], q[1]));
+                    if (q) take(f, titleTier(plain ? f.loose : f.strict, q[0], q[1]), 0);
+                }
+                if (inText && typed >= TEXT_MIN) {
+                    for (const f of doc.trans) {
+                        const q = qs.get(f.lang);
+                        if (q) take(f, titleTier(plain ? f.loose : f.strict, q[0], q[1]), 1);
+                    }
                 }
                 if (all) {
                     for (const f of all[i]) {
                         const q = qs.get(f.lang);
-                        if (q && typed >= TEXT_MIN) take(f, textTier(plain ? f.loose : f.strict, q[0], q[1]));
+                        if (q && typed >= TEXT_MIN) take(f, textTier(plain ? f.loose : f.strict, q[0], q[1]), 0);
                     }
                 }
-                for (const [lang, tier] of best) hits.push({ lang, type: doc.type, tier, di, order: doc.order, rank: doc.rank, key: doc.key, id: ix.deck.id + ":" + doc.key });
+                for (const [lang, score] of best) hits.push({ lang, type: doc.type, score, di, order: doc.order, rank: doc.rank, key: doc.key, id: ix.deck.id + ":" + doc.key });
             }
         }
         return true;
     };
     const sections = () => {
-        hits.sort((a, b) => a.tier - b.tier || a.di - b.di || a.order - b.order || a.rank - b.rank || byUtf16(a.key, b.key));
+        hits.sort((a, b) => a.score - b.score || a.di - b.di || a.order - b.order || a.rank - b.rank || byUtf16(a.key, b.key));
         const out = [];
         for (const lang of langs) {
             for (const type of TYPES) {

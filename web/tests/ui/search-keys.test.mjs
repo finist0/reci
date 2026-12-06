@@ -148,6 +148,9 @@ test("the search opens as it was left, after a reload too", async t => {
     await openSearch(page);
     assert.deepEqual(await page.eval("[...document.querySelectorAll('[role=radio][aria-checked=true]')].map(c => c.textContent.trim())"), ["ru → sr"]);
     assert.equal(await page.eval("document.querySelector('[data-input=search]').placeholder"), "слово по-русски");
+    // «Перевод»: the Serbian card is found by its translation.
+    await page.tap('[data-act="intext"]');
+    await page.eval("document.querySelector('[data-input=search]').focus()");
     await page.type("кошка");
     assert.ok((await page.eval("[...document.querySelectorAll('.row-word')].map(e => e.textContent)")).includes("мачка"));
 

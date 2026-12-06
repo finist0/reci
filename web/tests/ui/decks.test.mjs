@@ -223,6 +223,8 @@ test("the Russian deck speaks Russian and searches Russian without ё", async t 
     assert.match(await page.eval("document.querySelector('[data-input=search]').placeholder"), /^слово \//, "either language");
     await page.type("еще");
     assert.ok((await page.eval("[...document.querySelectorAll('.row-word')].map(e => e.textContent)")).includes("ещё"));
+    // «Перевод»: a Serbian query finds the Russian cards by their translations.
+    await page.tap('[data-act="intext"]');
     await page.tap('[data-act="dir"][data-arg="sr"]');
     await page.eval("(() => { const i = document.querySelector('[data-input=search]'); i.focus(); i.select(); })()");
     await page.type("kuć");

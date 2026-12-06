@@ -468,7 +468,8 @@ test("the texts of the English decks", async () => {
 test("English translations are found in Latin letters, as Serbian Latin is", async () => {
     const SC = await import("../js/search.js");
     const ix = SC.index(srEn, [R.parse({ key: "реч", cyr: "реч", meanings: ["word", "speech"] }, srEn)]);
-    const found = (q, dir) => SC.run([ix], { learn: "sr", dir }, q).map(s => s.lang + ":" + s.hits.join());
+    // With «Перевод», which looks in the translations too.
+    const found = (q, dir) => SC.run([ix], { learn: "sr", dir, inText: true }, q).map(s => s.lang + ":" + s.hits.join());
     assert.deepEqual(found("speech", "en"), ["en:sr-en:реч"]);
     assert.deepEqual(found("wor", "en"), ["en:sr-en:реч"]);
     assert.deepEqual(found("reč", "sr"), ["sr:sr-en:реч"], "Serbian Latin");

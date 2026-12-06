@@ -105,9 +105,10 @@ class SearchScreenTest {
         compose.onNodeWithContentDescription("Перевод: искать и в переводах, примерах и тексте статей").assert(checkbox).assert(toggle(false))
         compose.onNodeWithText("${Decks.wordHint} / ${Decks.meaningHint}").assertIsDisplayed()
         // Few hits, so that every section is on the screen: the list composes only those.
+        // Without «Перевод» a card is found by its own headword only, not by its translation.
         type("падеж")
         val h = headings().map { it.substringBeforeLast(" · ") }
-        assertEquals(listOf("СЕРБСКИЙ · СЛОВА И ВЫРАЖЕНИЯ", "РУССКИЙ · СЛОВА И ВЫРАЖЕНИЯ", "РУССКИЙ · СТАТЬИ"), h)
+        assertEquals(listOf("СЕРБСКИЙ · СЛОВА И ВЫРАЖЕНИЯ", "РУССКИЙ · СТАТЬИ"), h)
         assertTrue(live(), live().startsWith("Найдено: "))
         compose.onNodeWithTag("searchLive").assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
     }
@@ -182,9 +183,11 @@ class SearchScreenTest {
     fun theTextFindsAWordInNotesTooAfterTheHeadwords() {
         openSearch()
         type("подоконник")
-        assertEquals(listOf("СЛОВА И ВЫРАЖЕНИЯ"), headings().map { it.substringBeforeLast(" · ") })
+        assertEquals("no Serbian card has it as its headword", emptyList<String>(), headings())
         compose.onNodeWithContentDescription("Перевод: искать и в переводах, примерах и тексте статей").performScrollTo().performClick()
         assertEquals(true, Prefs.searchInText)
+        // The translations come at once, the text after them.
+        compose.waitUntil(5_000) { headings().any { it.startsWith("СЛОВА И ВЫРАЖЕНИЯ") } }
         compose.waitUntil(30_000) { headings().any { it.startsWith("СТАТЬИ") } }
         assertEquals(listOf("СЛОВА И ВЫРАЖЕНИЯ", "СТАТЬИ"), headings().map { it.substringBeforeLast(" · ") })
         // The count of the text comes once the pause after its hits is over.

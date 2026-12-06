@@ -113,7 +113,7 @@ class SearchCoreTest {
         for (i in 0 until cases.length()) {
             val c = cases.getJSONObject(i)
             val s = c.getJSONObject("settings")
-            val settings = SearchCore.Settings(s.getString("learn"), s.getString("dir"), strings(s.getJSONArray("off")).toSet(), s.getBoolean("inText"))
+            val settings = SearchCore.Settings(s.getString("learn"), s.getString("dir"), strings(s.getJSONArray("off")).toSet(), s.getBoolean("inText"), s.optBoolean("skipText"))
             val got = SearchCore.run(strings(c.getJSONArray("decks")).map { indexes.getValue(it) }, settings, c.getString("query"))
                 .map { listOf(it.lang, it.type, it.total, it.hits) }
             val expect = c.getJSONArray("expect").let { a ->
@@ -150,7 +150,9 @@ class SearchCoreTest {
         val dom = SearchCore.run(listOf(srRu, ruSr), sr, "дом")
         assertEquals("дом in both languages", listOf("sr", "ru"), dom.map { it.lang }.distinct())
         assertTrue("ru-sr:дом" in dom.first { it.lang == "ru" && it.type == "words" }.hits)
-        assertTrue("sr-en:бити" in SearchCore.run(listOf(srEn), sr.copy(dir = "en"), "to be").first().hits)
+        assertTrue("an English query finds by the translations", "sr-en:бити" in SearchCore.run(listOf(srEn), sr.copy(dir = "en", inText = true), "to be").first().hits)
+        assertTrue("and only with «Перевод»", SearchCore.run(listOf(srEn), sr.copy(dir = "en"), "to be").none { it.type == "words" })
+        assertTrue("without «Перевод» a card is found by its own headword only", "sr-ru:кућа" !in dom.first { it.lang == "ru" && it.type == "words" }.hits)
         t = System.nanoTime()
         val all = SearchCore.run(listOf(srRu, ruSr), sr.copy(inText = true), "дом")
         println("first search in the text of two decks, folding it: ${(System.nanoTime() - t) / 1_000_000} ms")

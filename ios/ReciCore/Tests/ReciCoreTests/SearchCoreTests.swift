@@ -88,7 +88,8 @@ final class SearchCoreTests: XCTestCase {
         for c in cases {
             let s = c["settings"] as! [String: Any]
             let settings = SearchCore.Settings(learn: s["learn"] as! String, dir: s["dir"] as! String,
-                                               off: Set(s["off"] as! [String]), inText: s["inText"] as! Bool)
+                                               off: Set(s["off"] as! [String]), inText: s["inText"] as! Bool,
+                                               skipText: s["skipText"] as? Bool ?? false)
             let got = SearchCore.run((c["decks"] as! [String]).map { indexes[$0]! }, settings, c["query"] as! String)
                 .map { "\($0.lang) \($0.type) \($0.total) \($0.hits)" }
             let expect = (c["expect"] as! [[Any]]).map { "\($0[0] as! String) \($0[1] as! String) \($0[2] as! Int) \($0[3] as! [String])" }
@@ -125,7 +126,11 @@ final class SearchCoreTests: XCTestCase {
         for s in dom where !langs.contains(s.lang) { langs.append(s.lang) }
         XCTAssertEqual(langs, ["sr", "ru"], "дом in both languages")
         XCTAssertTrue(dom.first { $0.lang == "ru" && $0.type == "words" }?.hits.contains("ru-sr:дом") ?? false)
-        XCTAssertTrue(SearchCore.run([srEn], SearchCore.Settings(learn: "sr", dir: "en"), "to be").first?.hits.contains("sr-en:бити") ?? false)
+        XCTAssertTrue(SearchCore.run([srEn], SearchCore.Settings(learn: "sr", dir: "en", inText: true), "to be").first?.hits.contains("sr-en:бити") ?? false,
+                      "an English query finds by the translations")
+        XCTAssertFalse(SearchCore.run([srEn], SearchCore.Settings(learn: "sr", dir: "en"), "to be").contains { $0.type == "words" }, "and only with «Перевод»")
+        XCTAssertFalse(dom.first { $0.lang == "ru" && $0.type == "words" }?.hits.contains("sr-ru:кућа") ?? true,
+                       "without «Перевод» a card is found by its own headword only")
         t = Date()
         let all = SearchCore.run([srRu, ruSr], SearchCore.Settings(learn: "sr", inText: true), "дом")
         print("first search in the text of two decks, folding it: \(Int(Date().timeIntervalSince(t) * 1000)) ms")

@@ -20,6 +20,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.text.TextRange
@@ -214,6 +215,8 @@ class SearchKeysTest {
         // Translations are looked for: the hint says so and there are no letters.
         compose.onNodeWithText(Decks.meaningHint).assertIsDisplayed()
         compose.onAllNodesWithTag("letter:ћ").assertCountEquals(0)
+        // «Перевод»: the Serbian card is found by its translation.
+        compose.onNodeWithContentDescription("Перевод: искать и в переводах, примерах и тексте статей").performScrollTo().performClick()
         field.performTextInput("кошка")
         compose.onNodeWithText(Prefs.primary("мачка")).assertIsDisplayed()
 

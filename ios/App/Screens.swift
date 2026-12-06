@@ -238,14 +238,17 @@ struct SearchScreen: View {
         "\(typed)|\(dir)|\(model.prefs.searchOff)|\(model.prefs.searchInText)|\(index.map { ObjectIdentifier($0).hashValue } ?? 0)"
     }
 
-    // The headwords are searched at once; the text, after a pause and off the main thread, its
-    // hits replacing these when they come.
+    // The headwords and, with «Перевод», the translations are searched at once; the text, after
+    // a pause and off the main thread, its hits replacing these when they come.
     private var sections: [SearchCore.Section] {
         if model.prefs.searchInText, let texts, texts.key == textKey { return texts.sections }
         guard let index, !typed.isEmpty else { return [] }
-        let key = "\(typed)|\(dir)|\(model.prefs.searchOff)|\(ObjectIdentifier(index).hashValue)"
+        let key = "\(typed)|\(dir)|\(model.prefs.searchOff)|\(model.prefs.searchInText)|\(ObjectIdentifier(index).hashValue)"
         if heads.key != key {
-            heads.sections = SearchCore.run([index], settings, typed)
+            var first = settings
+            first.inText = model.prefs.searchInText
+            first.skipText = true
+            heads.sections = SearchCore.run([index], first, typed)
             heads.key = key
         }
         return heads.sections

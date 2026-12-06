@@ -3,6 +3,7 @@ package org.kostja.reci
 import android.os.Looper
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -88,7 +89,9 @@ class EnglishDeckTest {
         assertTrue(ya.examples.all { it.tr.isNotBlank() })
         Prefs.latinFirst = true
         assertEquals("nothing Serbian to transliterate", ya.note, Prefs.native(ya.note))
-        assertTrue(finds(ya, Decks.current, "i", "en"))
+        // One letter finds headwords only; the English of its examples is searched with more.
+        assertFalse(finds(ya, Decks.current, "i", "en"))
+        assertTrue(finds(ya, Decks.current, "live", "en"))
         switchTo("ru-sr")
         assertEquals(listOf("ја"), Repo.word("я")!!.meanings)
     }

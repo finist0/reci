@@ -135,7 +135,9 @@ test("the decks the app carries", () => {
     const dom = S.run([srRu, ruSr], { learn: "sr" }, "дом");
     assert.deepEqual([...new Set(dom.map(s => s.lang))], ["sr", "ru"], "дом in both languages");
     assert.ok(dom.find(s => s.lang === "ru" && s.type === "words").hits.includes("ru-sr:дом"));
-    assert.ok(S.run([srEn], { learn: "sr", dir: "en" }, "to be")[0].hits.includes("sr-en:бити"));
+    assert.ok(S.run([srEn], { learn: "sr", dir: "en", inText: true }, "to be")[0].hits.includes("sr-en:бити"), "an English query finds by the translations");
+    assert.ok(!S.run([srEn], { learn: "sr", dir: "en" }, "to be").some(s => s.type === "words"), "and only with «Перевод»");
+    assert.ok(!dom.find(s => s.lang === "ru" && s.type === "words").hits.includes("sr-ru:кућа"), "without «Перевод» a card is found by its own headword only");
     t = performance.now();
     const all = S.run([srRu, ruSr], { learn: "sr", inText: true }, "дом");
     console.log(`first search in the text of two decks, folding it: ${Math.round(performance.now() - t)} ms`);

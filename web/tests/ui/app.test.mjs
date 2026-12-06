@@ -137,13 +137,14 @@ test("toasts are read out by a screen reader, and Know brings no hint", async t 
     assert.equal(await announced(page), "Слово отмечено выученным");
 });
 
-test("search keeps the keyboard focus and finds by Latin spelling and by translation", async t => {
+test("search keeps the keyboard focus and finds by Latin spelling and, with «Перевод», by translation", async t => {
     const page = await app(t);
     await page.tap('[data-act="search"]');
     await page.waitFor("document.activeElement?.dataset?.input === 'search'");
     await page.type("kuć");
     assert.equal(await page.eval("document.activeElement?.dataset?.input"), "search");
     assert.ok((await page.eval("[...document.querySelectorAll('.row-word')].map(e => e.textContent)")).includes("кућа"));
+    await page.tap('[data-act="intext"]');
     await page.tap('[data-act="dir"][data-arg="ru"]');
     await page.eval("(() => { const i = document.querySelector('[data-input=search]'); i.focus(); i.select(); })()");
     await page.type("дом");

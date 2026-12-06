@@ -1,9 +1,10 @@
 import Foundation
 @testable import ReciCore
 
-// Whether a search in the language dir finds the card w of the deck d.
+// Whether a search in the language dir finds the card w of the deck d, with «Перевод», which looks
+// in its translations too.
 func finds(_ w: Word, _ d: Deck, _ query: String, dir: String) -> Bool {
-    SearchCore.run([SearchCore.index(d, [w])], SearchCore.Settings(learn: d.target, dir: dir), query).contains { $0.hits.contains("\(d.id):\(w.key)") }
+    SearchCore.run([SearchCore.index(d, [w])], SearchCore.Settings(learn: d.target, dir: dir, inText: true), query).contains { $0.hits.contains("\(d.id):\(w.key)") }
 }
 
 enum Fixtures {

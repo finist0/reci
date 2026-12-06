@@ -15,13 +15,15 @@ public enum SearchCore {
     }
 
     // A card or a section of the reference: its type, its place among the articles (a note
-    // before a section of the reference), its frequency rank and its headwords folded.
+    // before a section of the reference), its frequency rank, its headwords in its own language
+    // and the items of its translations folded.
     struct Doc {
         let key: String
         let type: String
         let order: Int
         let rank: Int
         let titles: [Field]
+        let trans: [Field]
         let raw: () -> [(String, String)]
     }
 
@@ -56,16 +58,18 @@ public enum SearchCore {
     }
 
     // What a search asks: learn, the language learned, whose sections come first; dir, the
-    // language of the query ("" for any); off, the types left out; inText, whether the text of
-    // the cards is searched too.
+    // language of the query ("" for any); off, the types left out; inText, «Перевод»: whether
+    // the translations and the text of the cards are searched too, not only their headwords;
+    // skipText, the text left out even so, for a first pass at once while the text is folded.
     public struct Settings {
         public var learn: String
         public var dir: String
         public var off: Set<String>
         public var inText: Bool
+        public var skipText: Bool
 
-        public init(learn: String = "", dir: String = "", off: Set<String> = [], inText: Bool = false) {
-            (self.learn, self.dir, self.off, self.inText) = (learn, dir, off, inText)
+        public init(learn: String = "", dir: String = "", off: Set<String> = [], inText: Bool = false, skipText: Bool = false) {
+            (self.learn, self.dir, self.off, self.inText, self.skipText) = (learn, dir, off, inText, skipText)
         }
     }
 
@@ -273,7 +277,10 @@ public enum SearchCore {
         }
     }
 
-    // The headwords of a card: what is found without the text.
+    // The translations of a card: a comparison and a note have none, their meanings are titles.
+    private static func meaningsOf(_ w: Word) -> [String] { w.pos == "compare" || w.pos == "note" ? [] : w.meanings }
+
+    // The headwords of a card in its own language: what is found without «Перевод».
     private static func cardTitles(_ w: Word, _ d: Deck) -> [(String, String)] {
         var out: [(String, String)] = []
         switch w.pos {
@@ -283,11 +290,17 @@ public enum SearchCore {
             split(w.cyr, d.native, d.target, &out)
         default:
             out.append((d.target, w.cyr))
-            // A phrase is translated by a phrase, whose commas are its own ("я слышал, что"): it is
-            // one headword.
-            for m in w.meanings {
-                for item in w.pos == "phrase" ? [bare(m)] : items(m) where !item.isEmpty { split(item, d.native, d.target, &out) }
-            }
+        }
+        return out
+    }
+
+    // The items of a card's translations: with «Перевод» they match as headwords do, just after
+    // them, but by two letters at least, as the text: one letter finds headwords only. A phrase
+    // is translated by a phrase, whose commas are its own ("я слышал, что"): it is one item.
+    private static func cardTranslations(_ w: Word, _ d: Deck) -> [(String, String)] {
+        var out: [(String, String)] = []
+        for m in meaningsOf(w) {
+            for item in w.pos == "phrase" ? [bare(m)] : items(m) where !item.isEmpty { split(item, d.native, d.target, &out) }
         }
         return out
     }
@@ -295,7 +308,7 @@ public enum SearchCore {
     // The text of a card: its translations, both lines of its examples and its note.
     private static func cardTexts(_ w: Word, _ d: Deck) -> [(String, String)] {
         var out: [(String, String)] = []
-        if w.pos != "compare" && w.pos != "note" { for m in w.meanings { split(m, d.native, d.target, &out) } }
+        for m in meaningsOf(w) { split(m, d.native, d.target, &out) }
         examples(w, d, &out)
         split(w.note, d.native, d.target, &out)
         return out
@@ -327,19 +340,19 @@ public enum SearchCore {
     }
 
     // The search index of a deck: its cards and the sections of its reference with their
-    // headwords folded.
+    // headwords and the items of their translations folded.
     public static func index(_ deck: Deck, _ words: [Word], _ topics: [GrammarTopic] = []) -> Index {
         var docs: [Doc] = []
         docs.reserveCapacity(words.count + topics.count)
         for w in words {
             docs.append(Doc(key: w.key, type: typeOf(w), order: 0, rank: w.rank, titles: fields(cardTitles(w, deck)),
-                            raw: { cardTexts(w, deck) }))
+                            trans: fields(cardTranslations(w, deck)), raw: { cardTexts(w, deck) }))
         }
         for (i, tp) in topics.enumerated() {
             var titles: [(String, String)] = []
             split(tp.title, deck.native, deck.target, &titles)
             docs.append(Doc(key: "topic:" + tp.id, type: "articles", order: 1, rank: i, titles: fields(titles),
-                            raw: { topicTexts(tp, deck) }))
+                            trans: [], raw: { topicTexts(tp, deck) }))
         }
         return Index(deck: deck, docs: docs)
     }
@@ -363,12 +376,12 @@ public enum SearchCore {
 
     private struct Hit {
         let lang: String, type: String
-        let tier: Int, di: Int, order: Int, rank: Int
+        let score: Int, di: Int, order: Int, rank: Int
         let key: String, id: String
     }
 
     private static func before(_ a: Hit, _ b: Hit) -> Bool {
-        if a.tier != b.tier { return a.tier < b.tier }
+        if a.score != b.score { return a.score < b.score }
         if a.di != b.di { return a.di < b.di }
         if a.order != b.order { return a.order < b.order }
         if a.rank != b.rank { return a.rank < b.rank }
@@ -398,25 +411,34 @@ public enum SearchCore {
         }
         var hits: [Hit] = []
         for (di, ix) in indexes.enumerated() {
-            let all = settings.inText ? ix.texts : nil
+            let all = settings.inText && !settings.skipText ? ix.texts : nil
             for (i, doc) in ix.docs.enumerated() where !settings.off.contains(doc.type) {
                 if i % 256 == 255 && cancelled() { return [] }
+                // The score of a hit: a headword by its tier, an item of a translation just after a
+                // headword of the same tier, the text after both.
                 var best: [String: Int] = [:]
-                func take(_ lang: String, _ tier: Int) {
-                    if tier >= 0 && tier < (best[lang] ?? Int.max) { best[lang] = tier }
+                func take(_ lang: String, _ tier: Int, _ then: Int) {
+                    let score = tier * 2 + then
+                    if tier >= 0 && score < (best[lang] ?? Int.max) { best[lang] = score }
                 }
                 for f in doc.titles {
                     guard let q = qs[f.lang] else { continue }
-                    take(f.lang, titleTier(plain ? f.loose : f.strict, q.0, q.1))
+                    take(f.lang, titleTier(plain ? f.loose : f.strict, q.0, q.1), 0)
+                }
+                if settings.inText && typed >= textMin {
+                    for f in doc.trans {
+                        guard let q = qs[f.lang] else { continue }
+                        take(f.lang, titleTier(plain ? f.loose : f.strict, q.0, q.1), 1)
+                    }
                 }
                 if let all {
                     for f in all[i] {
                         guard let q = qs[f.lang], typed >= textMin else { continue }
-                        take(f.lang, textTier(plain ? f.loose : f.strict, q.0, q.1))
+                        take(f.lang, textTier(plain ? f.loose : f.strict, q.0, q.1), 0)
                     }
                 }
-                for (lang, tier) in best {
-                    hits.append(Hit(lang: lang, type: doc.type, tier: tier, di: di, order: doc.order, rank: doc.rank,
+                for (lang, score) in best {
+                    hits.append(Hit(lang: lang, type: doc.type, score: score, di: di, order: doc.order, rank: doc.rank,
                                     key: doc.key, id: ix.deck.id + ":" + doc.key))
                 }
             }

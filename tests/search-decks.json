@@ -13,6 +13,7 @@
       {"key": "добар", "cyr": "добар", "pos": "adj", "meanings": ["(о человеке) добрый; хороший"], "rank": 300},
       {"key": "вода", "cyr": "вода", "pos": "noun", "meanings": ["вода"], "rank": 466},
       {"key": "љубав", "cyr": "љубав", "pos": "noun", "meanings": ["любовь"], "rank": 600},
+      {"key": "помоћ", "cyr": "помоћ", "pos": "noun", "meanings": ["помощь"], "rank": 700},
       {"key": "сто", "cyr": "сто", "pos": "num", "meanings": ["сто (число)"], "rank": 829},
       {"key": "сок", "cyr": "сок", "pos": "noun", "meanings": ["сок"], "rank": 1819},
       {"key": "чуо сам да", "cyr": "чуо сам да", "pos": "phrase", "meanings": ["я слышал, что"], "rank": 6000},
@@ -32,10 +33,12 @@
       {"key": "что", "cyr": "что", "pos": "pron", "meanings": ["шта", "што"], "rank": 5},
       {"key": "дом", "cyr": "дом", "pos": "noun", "meanings": ["кућа, дом"], "rank": 50, "examples": [{"ru": "Мой [дом] там.", "sr": "Моја кућа је тамо."}]},
       {"key": "любовь", "cyr": "любовь", "pos": "noun", "meanings": ["љубав"], "rank": 300},
+      {"key": "помощь", "cyr": "помощь", "pos": "noun", "meanings": ["помоћ"], "rank": 800},
       {"key": "сто", "cyr": "сто", "pos": "num", "meanings": ["сто"], "rank": 400},
       {"key": "собака", "cyr": "собака", "pos": "noun", "meanings": ["пас"], "rank": 900, "examples": [{"ru": "[Собака] лает.", "sr": "Пас лаје."}]},
       {"key": "карман", "cyr": "карман", "pos": "noun", "meanings": ["џеп"], "rank": 2000},
       {"key": "ёлка", "cyr": "ёлка", "pos": "noun", "meanings": ["јелка"], "rank": 3000},
+      {"key": "яблочный сок", "cyr": "яблочный сок", "pos": "phrase", "meanings": ["сок од јабуке"], "rank": 5000},
       {"key": "note:padezi", "cyr": "Падежи у руском", "pos": "note", "meanings": [], "rank": 300000, "note": "Руски има шест падежа: {дом}, {дома}, {дому}."}
     ],
     "sr-en": [
