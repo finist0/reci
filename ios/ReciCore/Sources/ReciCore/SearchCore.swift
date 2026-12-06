@@ -169,16 +169,19 @@ public enum SearchCore {
         // Most keys have none: the same string, not a copy of it.
         if !key.unicodeScalars.contains(where: { $0 == "č" || $0 == "ć" || $0 == "š" || $0 == "ž" || $0 == "đ" }) && !key.contains("dj") { return key }
         var out = String.UnicodeScalarView()
-        for u in key.unicodeScalars {
-            switch u {
-            case "č", "ć": out.append("c")
-            case "š": out.append("s")
-            case "ž": out.append("z")
-            case "đ": out.append("d")
-            default: out.append(u)
-            }
-        }
+        for u in key.unicodeScalars { out.append(Unicode.Scalar(looseOf(u.value)) ?? u) }
         return String(out).replacingOccurrences(of: "dj", with: "d", options: .literal)
+    }
+
+    // A letter of a folded Serbian key as a keyboard without Serbian types it.
+    private static func looseOf(_ v: UInt32) -> UInt32 {
+        switch v {
+        case 0x10D, 0x107: return 0x63 // č ć
+        case 0x161: return 0x73 // š
+        case 0x17E: return 0x7A // ž
+        case 0x111: return 0x64 // đ
+        default: return v
+        }
     }
 
     // A query in plain Latin letters says nothing of the marks it lacks: it is looked up loosely,
@@ -452,5 +455,183 @@ public enum SearchCore {
             }
         }
         return sections
+    }
+
+    // The deck searched along with d (all: the decks listed): its mirror, the two languages the
+    // other way round (sr-ru and ru-sr), else the first deck of the same translations and another
+    // language learned (sr-en and ru-en). nil when there is none.
+    public static func pairedDeck(_ d: Deck, _ all: [Deck]) -> Deck? {
+        all.first { $0.target == d.native && $0.native == d.target } ?? all.first { $0.native == d.native && $0.target != d.target }
+    }
+
+    private static func isMark(_ u: Unicode.Scalar) -> Bool {
+        switch u.properties.generalCategory {
+        case .nonspacingMark, .spacingMark, .enclosingMark: return true
+        default: return false
+        }
+    }
+
+    // The folded text of one language as UTF-16 units and, for each, the span of the text it
+    // comes from in UTF-16 units: what fold() makes, one character with its marks at a time. A
+    // character away from the part of the text in that language (away(at) true) parts words, as
+    // a space does.
+    private static func foldedSpans(_ text: String, _ lang: String, _ plain: Bool, away: (Int) -> Bool = { _ in false }) -> (out: [UInt16], from: [Int], to: [Int]) {
+        var out: [UInt16] = [], from: [Int] = [], to: [Int] = []
+        var gap = false
+        let scalars = Array(text.unicodeScalars)
+        var i = 0, at = 0
+        while i < scalars.count {
+            var j = i + 1
+            while j < scalars.count && isMark(scalars[j]) { j += 1 }
+            var c = String.UnicodeScalarView()
+            c.append(contentsOf: scalars[i..<j])
+            let s = at, e = at + scalars[i..<j].reduce(0) { $0 + $1.utf16.count }
+            (i, at) = (j, e)
+            let cluster = String(c)
+            if cluster == "[" || cluster == "]" || cluster == "{" || cluster == "}" { continue }
+            let f = away(s) ? "" : fold(cluster, lang)
+            if f.isEmpty {
+                gap = true
+                continue
+            }
+            if gap && !out.isEmpty {
+                out.append(0x20)
+                from.append(s)
+                to.append(s)
+            }
+            gap = false
+            for u in f.utf16 {
+                out.append(u)
+                from.append(s)
+                to.append(e)
+            }
+        }
+        guard plain && lang == "sr" else { return (out, from, to) }
+        // The loose key: the letters a keyboard without Serbian lacks, and dj as d.
+        func looseOf(_ u: UInt16) -> UInt16 { UInt16(SearchCore.looseOf(UInt32(u))) }
+        var lo: [UInt16] = [], lf: [Int] = [], lt: [Int] = []
+        var k = 0
+        while k < out.count {
+            let ch = looseOf(out[k])
+            if ch == 0x64 && k + 1 < out.count && looseOf(out[k + 1]) == 0x6A {
+                lo.append(0x64)
+                lf.append(from[k])
+                lt.append(to[k + 1])
+                k += 2
+                continue
+            }
+            lo.append(ch)
+            lf.append(from[k])
+            lt.append(to[k])
+            k += 1
+        }
+        return (lo, lf, lt)
+    }
+
+    // A text without the braces of its parts in the other language, and for each of its UTF-16
+    // units whether it is in one. A brace without its pair is a character of the text, as split()
+    // takes it.
+    private static func unbraced(_ text: String) -> (shown: String, quoted: [Bool]) {
+        let u = Array(text.utf16)
+        var shown: [UInt16] = [], quoted: [Bool] = []
+        var inside = false
+        for (i, c) in u.enumerated() {
+            if c == 0x7B && !inside && u[(i + 1)...].contains(0x7D) {
+                inside = true
+                continue
+            }
+            if c == 0x7D && inside {
+                inside = false
+                continue
+            }
+            shown.append(c)
+            quoted.append(inside)
+        }
+        return (String(decoding: shown, as: UTF16.self), quoted)
+    }
+
+    // Where a query is in a text shown on a card, as the search finds it: folded the same way, at
+    // the start of a word, in the languages the search looked in. langs: the language of the text
+    // and, for a text that quotes words of the other language of its deck in {…} as a card's
+    // texts do, the language of those; a part of no language given is not marked. The braces are
+    // not shown: the spans leave them out. dir: the language of the query, "" for either; a part
+    // in another language is not marked, as the search did not look there. A shown text may be in
+    // Latin letters or without stress marks: the folding makes no matter of it. The text needs two
+    // letters typed, as in the search, but a headword (head) any. The spans [start, end) in UTF-16
+    // units of the text without its braces, in order and apart: String.Index(utf16Offset:in:)
+    // gives their places in it.
+    public static func marks(_ text: String, _ query: String, _ langs: [String], head: Bool = false, dir: String = "") -> [Range<Int>] {
+        let typed = fold(query, "").unicodeScalars.count
+        if typed == 0 || text.isEmpty || (!head && typed < textMin) { return [] }
+        let plain = isPlain(query)
+        let (shown, quoted) = unbraced(text)
+        var spans: [(Int, Int)] = []
+        for (k, lang) in langs.prefix(2).enumerated() {
+            if lang.isEmpty || (!dir.isEmpty && lang != dir) { continue }
+            let key = fold(query, lang)
+            if key.isEmpty { continue }
+            let q = Array((plain && lang == "sr" ? loose(key) : key).utf16)
+            let f = foldedSpans(shown, lang, plain) { quoted[$0] != (k == 1) }
+            guard q.count <= f.out.count else { continue }
+            for p in 0...(f.out.count - q.count) where (p == 0 || f.out[p - 1] == 0x20) && f.out[p..<(p + q.count)].elementsEqual(q) {
+                spans.append((f.from[p], f.to[p + q.count - 1]))
+            }
+        }
+        spans.sort { $0.0 != $1.0 ? $0.0 < $1.0 : $0.1 < $1.1 }
+        var merged: [(Int, Int)] = []
+        for s in spans {
+            if let last = merged.last, s.0 <= last.1 {
+                merged[merged.count - 1].1 = max(last.1, s.1)
+            } else {
+                merged.append(s)
+            }
+        }
+        return merged.map { $0.0..<$0.1 }
+    }
+
+    // The alphabet of the search letters: "cyr" for the Cyrillic row only, "lat" for the Latin
+    // one, "" for both. The alphabet of the last letter typed tells: a keyboard may change its
+    // alphabet and keep the language it tells (several switch layouts in one input mode). With no
+    // letter typed a keyboard whose language is known (layout: a language tag such as "sr-Latn"
+    // or "ru_RU", "" or nil when unknown) tells, as it types one alphabet: the letters it lacks
+    // are of the same one. Else the one shown before (last) stays, both at first.
+    public static func keyAlphabet(_ layout: String?, _ query: String, last: String = "") -> String {
+        for u in query.unicodeScalars.reversed() where u.properties.isAlphabetic && !isMark(u) {
+            let v = u.value
+            if (0x400...0x52F).contains(v) || (0x1C80...0x1C8F).contains(v) || (0x2DE0...0x2DFF).contains(v) || (0xA640...0xA69F).contains(v) {
+                return "cyr"
+            }
+            if latinScalar(v) { return "lat" }
+        }
+        let byLayout = layoutAlphabet(layout ?? "")
+        if !byLayout.isEmpty { return byLayout }
+        return last == "cyr" || last == "lat" ? last : ""
+    }
+
+    // The blocks of Latin letters.
+    private static func latinScalar(_ v: UInt32) -> Bool {
+        (0x41...0x5A).contains(v) || (0x61...0x7A).contains(v) || v == 0xAA || v == 0xBA || (0xC0...0x24F).contains(v) && v != 0xD7 && v != 0xF7
+            || (0x1E00...0x1EFF).contains(v) || (0x2C60...0x2C7F).contains(v) || (0xA720...0xA7FF).contains(v) || (0xFF21...0xFF3A).contains(v)
+            || (0xFF41...0xFF5A).contains(v)
+    }
+
+    // Languages a keyboard types in Cyrillic, unless its tag says Latin: Serbian among them.
+    private static let cyrillicKeyboards: Set<String> = ["ru", "sr", "uk", "be", "bg", "mk", "kk", "ky", "mn", "tg", "tt", "ba", "cv", "sah", "ce"]
+
+    // Languages a keyboard types in Latin letters.
+    private static let latinKeyboards: Set<String> = [
+        "en", "hr", "bs", "sl", "sh", "cnr", "de", "fr", "es", "it", "pt", "pl", "cs", "sk", "hu", "ro", "nl", "sv", "no", "nb",
+        "nn", "da", "fi", "et", "lv", "lt", "tr", "az", "uz", "sq", "id", "ms", "vi", "ca", "eu", "gl", "ga", "cy", "is", "mt",
+        "af", "sw", "tl", "fil",
+    ]
+
+    private static func layoutAlphabet(_ layout: String) -> String {
+        let parts = layout.lowercased().split(whereSeparator: { $0 == "-" || $0 == "_" || $0 == "#" }).map(String.init)
+        guard let first = parts.first else { return "" }
+        if parts.contains("latn") { return "lat" }
+        if parts.contains("cyrl") { return "cyr" }
+        if cyrillicKeyboards.contains(first) { return "cyr" }
+        if latinKeyboards.contains(first) { return "lat" }
+        return ""
     }
 }

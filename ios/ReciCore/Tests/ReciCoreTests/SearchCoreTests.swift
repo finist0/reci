@@ -56,6 +56,81 @@ final class SearchCoreTests: XCTestCase {
         }
     }
 
+    func testEachDeckIsSearchedAlongWithItsMirrorElseWithTheDeckOfTheSameTranslations() {
+        let p = text["paired"] as! [String: Any]
+        let listed = (p["decks"] as! [[String: String]]).map { Deck(id: $0["id"]!, target: $0["target"]!, native: $0["native"]!, words: "", grammar: "") }
+        for r in p["cases"] as! [[Any]] {
+            let id = r[0] as! String
+            XCTAssertEqual(SearchCore.pairedDeck(listed.first { $0.id == id }!, listed)?.id, r[1] as? String, id)
+        }
+        // The decks the app carries.
+        let all = try! JSONDecoder().decode([Deck].self, from: Data(contentsOf: Fixtures.assets.appendingPathComponent("decks.json")))
+        for d in all {
+            guard let paired = SearchCore.pairedDeck(d, all) else { return XCTFail(d.id) }
+            XCTAssertNotEqual(paired.target, d.target, d.id)
+            XCTAssertEqual(SearchCore.pairedDeck(paired, all)?.id, d.id, "\(d.id) and \(paired.id) go together")
+        }
+    }
+
+    // The text with ⟦ ⟧ around the spans of marks(), in UTF-16 units.
+    private func marked(_ text: String, _ spans: [Range<Int>]) -> String {
+        let u = Array(text.utf16)
+        var out: [UInt16] = [], at = 0
+        for r in spans {
+            out += u[at..<r.lowerBound] + Array("⟦".utf16) + u[r] + Array("⟧".utf16)
+            at = r.upperBound
+        }
+        out += u[at...]
+        return String(decoding: out, as: UTF16.self)
+    }
+
+    func testWhatWasSearchedIsMarkedInATextAsTheSearchFoldsIt() {
+        let cases = rows("marks")
+        XCTAssertGreaterThan(cases.count, 30)
+        for r in cases {
+            let (input, query, langs, dir) = (r[0] as! String, r[1] as! String, r[2] as! [String], r[3] as! String)
+            let (head, expect) = (r[4] as! Bool, r[5] as! String)
+            let spans = SearchCore.marks(input, query, langs, head: head, dir: dir)
+            // The braces of the parts in the other language are not shown.
+            let shown = input.replacingOccurrences(of: "\\{([^}]*)\\}", with: "$1", options: .regularExpression)
+            XCTAssertEqual(marked(shown, spans), expect, "\(r)")
+            for i in spans.indices.dropFirst() { XCTAssertLessThan(spans[i - 1].upperBound, spans[i].lowerBound, "apart and in order") }
+        }
+    }
+
+    func testEachWordASearchFindsInAFieldIsMarkedInItAndNoneItDoesNotFind() {
+        // A field of the small decks found by a query of the cases, in a direction or both, is
+        // marked by it, at the start of a word; one it is not found in is not. One letter finds a
+        // headword only, and marks only it.
+        for d in decks.prefix(2) {
+            let words = try! Word.decode(data((fx["words"] as! [String: Any])[d.id]!), deck: d)
+            for w in words {
+                let both = [d.native, d.target]
+                // The meanings of a comparison or a note are no text of it the search looks in.
+                let meanings = w.pos == "compare" || w.pos == "note" ? [] : w.meanings
+                var fields: [(String, [String], Bool)] = [(w.cyr, w.pos == "note" ? both : [d.target], true)]
+                fields += meanings.map { ($0, both, false) }
+                for e in w.examples { fields += [(e.text, [d.target], false), (e.tr, both, false)] }
+                fields.append((w.note, both, false))
+                for q in ["kuc", "кућ", "дом", "sam", "ко", "к", "k", "д", "doma", "cizm"] {
+                    for dir in ["", d.target, d.native] {
+                        let settings = SearchCore.Settings(learn: d.target, dir: dir, inText: true)
+                        let found = !SearchCore.run([SearchCore.index(d, [w])], settings, q).isEmpty
+                        let marked = fields.filter { !SearchCore.marks($0.0, q, $0.1, head: $0.2, dir: dir).isEmpty }
+                        XCTAssertEqual(!marked.isEmpty, found, "\(w.key) / \(q) / \(dir)")
+                        if q.unicodeScalars.count == 1 { XCTAssertTrue(marked.allSatisfy(\.2), "\(w.key) / \(q): the headword only") }
+                    }
+                }
+            }
+        }
+    }
+
+    func testTheSearchLettersShowTheAlphabetOfTheLastLetterTypedElseOfTheKeyboard() {
+        for r in rows("keys") {
+            XCTAssertEqual(SearchCore.keyAlphabet(r[0] as? String, r[1] as! String, last: r[2] as? String ?? ""), r[3] as! String, "\(r)")
+        }
+    }
+
     func testPlainLatinFindsBothWordsOfAPairByFrequencyAWordTypedAsWrittenOnlyItself() {
         let d = decks[0]
         let pairs = text["pairs"] as! [[String]]
