@@ -123,13 +123,17 @@ function tourOf(name, arg) {
 // `shown`: the tour the help asked for on this screen, done or not. Any other screen the user
 // opens gets its tour the first time; it starts before the screen is drawn, so that the search
 // does not take the focus under it.
-function go(name, arg, shown = null) {
+function go(name, arg, shown = null, deck = R.viewing ? Decks.current().id : undefined) {
     if (!UNCOUNTED.has(name)) T.count("opened", name);
-    saveScroll(top());
+    const from = top();
+    saveScroll(from);
     // A second tap on a tick takes back a slip of the first one only until its screen is opened
     // again: a list or the reference, whose phrases have ticks.
     if (name === "list" || name === "grammar") R.listOpened();
-    stack.push({ name, arg });
+    const e = { name, arg };
+    // A card of another deck (deck) is only looked at; a card opened from it is of that deck too.
+    if (deck) e.deck = deck;
+    stack.push(e);
     history.pushState({ depth: stack.length }, "");
     if (shown) Tour.start(shown, stack.length);
     else Tour.opened(tourOf(name, arg), stack.length);
@@ -182,10 +186,11 @@ function openWord(sr, from) {
 
 // --- Shared pieces ---
 
-const header = title => `
+// html: a title with markup, such as the arrow of a direction, instead of the plain one.
+const header = (title, html = "") => `
     <header class="head">
         <button class="round" ${act("back")} aria-label="${t("Назад")}">${icon("back")}</button>
-        <h1>${esc(title)}</h1>
+        <h1>${html || esc(title)}</h1>
     </header>`;
 
 const groupTitle = t => `<div class="group">${esc(t)}</div>`;
@@ -884,12 +889,42 @@ function makeIndex(e) {
     if (searchIx()) return;
     setTimeout(() => {
         if (!searchIx()) searchIndex = { words: R.words, topics: R.topics, ix: SC.index(Decks.current(), R.words, R.topics) };
-        if (top() === e && (e.q ?? "").trim()) {
-            runSearch(e);
-            showResults(e);
-        }
+        searchAgain(e);
     }, 0);
 }
+
+function searchAgain(e) {
+    if (top() === e && (e.q ?? "").trim()) {
+        runSearch(e);
+        showResults(e);
+    }
+}
+
+// The deck searched along with the one learned (pairedDeck): sr-ru with ru-sr, sr-en with ru-en.
+// Its cards are held while the search, or a card of it opened from there, is on the stack, and
+// let go when the user leaves them; its index, of its cards only, goes with them.
+let pairedHeld = null;
+let pairedIndex = null;
+
+function holdPaired() {
+    const want = stack.some(x => x.name === "search" || x.deck) ? SC.pairedDeck(Decks.learned(), Decks.all)?.id ?? null : null;
+    if (want === pairedHeld) return;
+    if (pairedHeld) R.releaseDeck(pairedHeld, "search");
+    pairedHeld = want;
+    pairedIndex = null;
+    if (want) R.holdDeck(want, "search", () => {
+        const e = top();
+        if (e.name === "search") searchAgain(e);
+        else if (e.deck === want) schedule();
+    });
+}
+
+const pairedIx = () => {
+    const o = pairedHeld && R.heldDeck(pairedHeld);
+    if (!o) return null;
+    if (pairedIndex?.words !== o.words) pairedIndex = { words: o.words, ix: SC.index(o.deck, o.words) };
+    return pairedIndex.ix;
+};
 
 // The search as the user left it: the language of the query ("" for either), the types left out,
 // whether the text is searched too.
@@ -917,20 +952,24 @@ function runSearch(e) {
     const settings = searchSettings();
     const q = (e.q ?? "").trim();
     const ix = searchIx();
-    e.sections = q && ix ? SC.run([ix], { ...settings, skipText: true }, q) : [];
-    // Nothing is told while the index or the text is still being searched.
-    e.pending = !!q && (!ix || settings.inText);
+    // The deck searched along comes in when its cards do, the deck learned first.
+    const all = ix ? [ix, pairedIx()].filter(Boolean) : [];
+    e.sections = q && ix ? SC.run(all, { ...settings, skipText: true }, q) : [];
+    // Nothing is told while the index, the cards of the deck searched along or the text are
+    // still on their way: a word of that deck would come after "nothing found".
+    const waiting = () => !!pairedHeld && R.loadingDeck(pairedHeld);
+    e.pending = !!q && (!ix || settings.inText || waiting());
     if (!q || !ix || !settings.inText) return;
     let search = null;
     const step = () => {
         if (e.gen !== gen) return;
         if (!search) {
-            if (!SC.prepareText(ix, 12)) return void setTimeout(step, 0);
-            search = SC.start([ix], settings, q);
+            if (!all.every(x => SC.prepareText(x, 12))) return void setTimeout(step, 0);
+            search = SC.start(all, settings, q);
         }
         if (!search.step(12)) return void setTimeout(step, 0);
         e.sections = search.sections();
-        e.pending = false;
+        e.pending = waiting();
         showResults(e);
     };
     setTimeout(step, 120);
@@ -941,9 +980,23 @@ function sectionTitle(s, many) {
     return many ? `${Decks.name(s.lang)} · ${type}` : type;
 }
 
+// A hit is "deck:key". A card of the deck searched along is drawn in its languages, with the
+// direction of its deck after it, and opens for a look (act "other").
 function hitRow(e, id, lang) {
+    const at = id.indexOf(":");
+    const deck = id.slice(0, at), key = id.slice(at + 1);
+    if (deck === Decks.current().id) return ownHitRow(e, key, lang);
+    const o = R.heldDeck(deck);
+    if (!o) return "";
+    const w = o.byKey.get(key);
+    if (!w) return "";
+    const tag = `<span class="row-deck">${arrows(esc(`${o.deck.target} → ${o.deck.native}`))}</span>`;
+    return R.viewAs(o, () => ownHitRow(e, key, lang, id, tag));
+}
+
+function ownHitRow(e, key, lang, other = "", tag = "") {
     const d = Decks.current();
-    const key = id.slice(d.id.length + 1);
+    const open = other ? act("other", other) : act("detail", key);
     if (key.startsWith("topic:")) {
         const tp = R.topic(key.slice(6));
         return tp ? `<button class="row" ${act("ref", tp.id)}><span class="row-top"><span class="row-word">${esc(tp.title)}</span></span>
@@ -953,15 +1006,15 @@ function hitRow(e, id, lang) {
     if (!w) return "";
     if (w.pos === "compare" || w.pos === "note") {
         const title = w.pos === "compare" ? native(w.meanings[0] ?? "") || primary(w.cyr) : native(w.cyr);
-        return `<button class="row" ${act("detail", w.key)}><span class="row-top"><span class="row-word">${esc(title)}</span></span></button>`;
+        return `<button class="row" ${open}><span class="row-top"><span class="row-word">${esc(title)}</span>${tag}</span></button>`;
     }
     // The start of a headword typed as it is shown comes in the accent colour.
     const shown = primary(w.cyr);
     const q = D.norm((e.q ?? "").trim());
     const n = lang === d.target && D.norm(shown).startsWith(q) ? q.length : 0;
-    return `<button class="row" ${act("detail", w.key)}>
+    return `<button class="row" ${open}>
         <span class="row-top"><span class="row-word"><span class="match">${esc(shown.slice(0, n))}</span>${esc(shown.slice(n))}</span>
-        <span class="row-level">${esc(D.levelShort(w.level))}</span></span>
+        ${tag}<span class="row-level">${esc(D.levelShort(w.level))}</span></span>
         <span class="row-sub">${esc(native(w.meanings.join(" · ")))}</span></button>`;
 }
 
@@ -1094,6 +1147,14 @@ function searchScreen(e) {
 function detailScreen(e) {
     const w = R.word(e.arg);
     if (!w) return `<div class="screen-col">${header("")}</div>`;
+    // A card of another deck is only looked at: it has no answers there.
+    if (e.deck) {
+        return `<div class="screen-col">${header("", arrows(esc(`${Decks.current().target} → ${Decks.current().native}`)))}
+        <div class="card-wrap detail">${cardScroll("detail", w, wordBody(w))}${sentToast ? toast(sentToast) : ""}</div>
+        ${reportDialog(e)}
+        ${legendDialog(e)}
+    </div>`;
+    }
     e.answered ??= R.answerOf(w);
     return `<div class="screen-col">${header("")}
         <div class="card-wrap detail">${cardScroll("detail", w, wordBody(w))}
@@ -1525,6 +1586,9 @@ function reachable(e) {
 }
 
 function render() {
+    // Drawn with the deck learned, never inside a look at a card of another deck.
+    if (R.viewing) return void schedule();
+    holdPaired();
     const e = reachable(Decks.pairPending() ? pair : top());
     // Re-rendering the same screen keeps its scroll; returning to a screen restores it.
     if (rendered === e) saveScroll(e);
@@ -1533,7 +1597,7 @@ function render() {
     const toggle = document.activeElement?.matches?.("[aria-pressed][data-act], [aria-checked][data-act]") ? document.activeElement.dataset : null;
     applyTheme();
     document.documentElement.lang = Decks.lang();
-    root.innerHTML = `<div class="screen ${e.name}">${screens[e.name](e)}</div>${crashDialog()}${newsDialog()}`;
+    root.innerHTML = `<div class="screen ${e.name}">${drawScreen(e)}</div>${crashDialog()}${newsDialog()}`;
     for (const el of root.querySelectorAll("[data-scroll]")) el.scrollTop = e.scroll?.[el.dataset.scroll] ?? 0;
     // The search does not take the focus from a tour; it takes it when the tour is gone.
     if (Tour.running()) {
@@ -1555,6 +1619,14 @@ function render() {
 // What CSS cannot do: the deck chip drops its count, its "+N" and its arrow before it cuts the
 // title; a row of answer buttons too narrow for its labels takes the short ones, then drops the
 // dots; a card with more text below fades out at its edge.
+// A screen of a card of another deck is drawn with that deck's cards and languages, once they
+// are in.
+function drawScreen(e) {
+    if (!e.deck) return screens[e.name](e);
+    const o = R.heldDeck(e.deck);
+    return o ? R.viewAs(o, () => screens[e.name](e)) : `<div class="screen-col">${header("")}</div>`;
+}
+
 function fit() {
     for (const deck of root.querySelectorAll(".deck")) {
         const steps = ["no-count", "no-more", "no-arrow"];
@@ -1673,6 +1745,11 @@ const actions = {
         render();
     },
     detail: arg => go("detail", arg),
+    // A card of the deck searched along, "deck:key".
+    other: arg => {
+        const at = arg.indexOf(":");
+        go("detail", arg.slice(at + 1), null, arg.slice(0, at));
+    },
     lemma: (arg, el) => openLemma(arg, el),
     list: arg => go("list", arg),
     say: arg => speak(arg),
@@ -2126,7 +2203,11 @@ root.addEventListener("click", ev => {
     const sel = getSelection();
     if (ev.detail > 0 && !sel.isCollapsed && el.contains(sel.anchorNode) &&
         (ev.detail > 1 || sel.toString() !== selectedAtPress)) return;
-    actions[el.dataset.act]?.(el.dataset.arg, el);
+    // On a card of another deck the actions see its cards and languages.
+    const o = top().deck && R.heldDeck(top().deck);
+    const run = () => actions[el.dataset.act]?.(el.dataset.arg, el);
+    if (o) R.viewAs(o, run);
+    else run();
 });
 
 const inputs = {

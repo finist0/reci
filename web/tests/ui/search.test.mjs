@@ -51,8 +51,11 @@ test("a fresh install looks both ways, in every type, in the headwords", async t
     assert.equal(s0.live, "", "nothing to tell before a query");
     assert.equal(s0.letters, true);
     await type(page, "дом");
+    // The Russian deck is searched along, once its cards are in.
+    await page.waitFor("document.querySelector('.row-deck')");
     const s = await screen(page);
-    assert.deepEqual(s.sections.map(x => x.replace(/ · \d+$/, "")), ["Сербский · Слова и выражения", "Сербский · Похожие слова", "Русский · Статьи"]);
+    assert.deepEqual(s.sections.map(x => x.replace(/ · \d+$/, "")), ["Сербский · Слова и выражения", "Сербский · Похожие слова",
+        "Русский · Слова и выражения", "Русский · Похожие слова", "Русский · Статьи"]);
     assert.match(s.live, /^Найдено: \d+$/);
     let words = await titles(page);
     assert.equal(words[0], "дом", "the Serbian word first");
@@ -63,13 +66,14 @@ test("a fresh install looks both ways, in every type, in the headwords", async t
     assert.ok(words.includes("кућа"), "and the cards translated as дом");
     // The start typed comes in colour in the headwords of the language learned only: домаћи is
     // found by домашний, not by its own start.
+    // A card of the Russian deck has Russian headwords: they come in colour there.
     const marks = await page.eval(`[...document.querySelectorAll('.hits')].map(s => [s.querySelector('h2').textContent,
         [...s.querySelectorAll('.row-word')].filter(w => w.textContent.startsWith('дом')).length,
-        [...s.querySelectorAll('.match')].filter(m => m.textContent).length])`);
+        [...s.querySelectorAll('.row:not(:has(.row-deck)) .match')].filter(m => m.textContent).length])`);
     const [srWords, ruWords] = ["Сербский · Слова", "Русский · Слова"].map(h => marks.find(m => m[0].startsWith(h)));
     assert.ok(srWords[2] > 0, "the Serbian start in colour");
     assert.ok(ruWords[1] > 0, "a Serbian headword that starts with дом among the Russian hits");
-    assert.equal(ruWords[2], 0, "nothing in colour among the Russian hits");
+    assert.equal(ruWords[2], 0, "nothing in colour among the Serbian cards of the Russian hits");
     assert.deepEqual(page.errors, []);
 });
 
