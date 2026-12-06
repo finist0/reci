@@ -27,6 +27,7 @@ import org.kostja.reci.R
 import org.kostja.reci.data.DictUpdate
 import org.kostja.reci.data.Grammar
 import org.kostja.reci.data.Intro
+import org.kostja.reci.data.Labels
 import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
 import org.kostja.reci.data.Speaker
@@ -256,12 +257,17 @@ class MainActivity : ComponentActivity() {
                             Tours.showAgain()
                             home()
                         },
-                        // The screen a line of the help speaks of.
-                        show = { target ->
-                            when (target) {
-                                "screen:categories" -> go(Screen.Categories)
-                                "screen:search" -> go(Screen.Search)
-                                "screen:reference" -> go(Screen.GrammarIndex)
+                        // «Показать на экране ›» of a section: its screen with its tour, done or
+                        // not, asked for. The card is the one at the bottom of the stack.
+                        show = { tour ->
+                            if (tour == Tours.CARD) {
+                                home()
+                                Tours.start(Tours.CARD)
+                            } else {
+                                screenOf(tour)?.let {
+                                    go(it)
+                                    Tours.start(tour, stack.size)
+                                }
                             }
                         },
                         back = back,
@@ -311,6 +317,18 @@ class MainActivity : ComponentActivity() {
         Screen.GrammarIndex -> Tours.REFERENCE
         is Screen.GrammarTopic -> Tours.TOPIC
         is Screen.Settings -> if (s.lockGuide) null else Tours.SETTINGS
+        else -> null
+    }
+
+    // The screen the help shows a tour on: for the tour of a list, the list of the first level,
+    // which always has words with ticks.
+    private fun screenOf(tour: String): Screen? = when (tour) {
+        Tours.CATEGORIES -> Screen.Categories
+        Tours.LIST -> Screen.Words("L" + Labels.levels.keys.first())
+        Tours.FAVOURITES -> Screen.Words("M:fav")
+        Tours.SEARCH -> Screen.Search
+        Tours.REFERENCE -> Screen.GrammarIndex
+        Tours.SETTINGS -> Screen.Settings()
         else -> null
     }
 

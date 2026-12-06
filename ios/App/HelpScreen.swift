@@ -1,10 +1,12 @@
 import ReciCore
 import SwiftUI
 
-// Settings → How to use: every trick that is easy to miss, from tutorial.json. Lines about another
-// platform, another language learned or something this deck or these settings lack are left out;
-// with VoiceOver a line about a hold names the action instead. "Show" opens the screen the line
-// speaks of. The counterpart of HelpScreen.kt.
+// Settings → How to use: each question a card of its own, its answer under it, the cards in
+// sections, from tutorial.json. Tutorial.page leaves out what is of another platform, another
+// language learned, or something this deck or these settings lack; with VoiceOver a line about a
+// hold names the action instead. A section's link to its tour («Показать на экране ›») waits for
+// the tours of this app; until then the 2.8 tour and its hints keep their buttons at the top.
+// The counterpart of HelpScreen.kt.
 struct HelpScreen: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var router: Router
@@ -48,17 +50,15 @@ struct HelpScreen: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.horizontal, 26).padding(.top, 8)
                     }
-                    ForEach(Array(AppModel.tutorialContent.help.enumerated()), id: \.offset) { _, section in
-                        let lines = section.items.compactMap { item in Tutorial.visible(item, ctx).map { (item, $0) } }
-                        if !lines.isEmpty {
-                            GroupTitle(text: t(section.title))
-                            Panel {
-                                ForEach(Array(lines.enumerated()), id: \.offset) { i, line in
-                                    if i > 0 { Line() }
-                                    row(t(line.1), show: line.0.show)
-                                }
+                    ForEach(Array(Tutorial.page(AppModel.tutorialContent.help, ctx).enumerated()), id: \.offset) { _, section in
+                        GroupTitle(text: t(section.title))
+                            .accessibilityAddTraits(.isHeader)
+                        VStack(spacing: 8) {
+                            ForEach(Array(section.cards.enumerated()), id: \.offset) { _, card in
+                                self.card(card)
                             }
                         }
+                        .padding(.horizontal, 14)
                     }
                 }
                 .padding(.bottom, 24)
@@ -67,32 +67,21 @@ struct HelpScreen: View {
         .background(p.bg.ignoresSafeArea())
     }
 
-    private func row(_ text: String, show target: String?) -> some View {
+    // A question in bold with the lines of its answer, read by VoiceOver as one.
+    private func card(_ card: Tutorial.ShownCard) -> some View {
         let p = model.palette
-        return HStack(spacing: 8) {
-            Text(text).font(.ui(15)).foregroundStyle(p.text).fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            if let target {
-                // VoiceOver reads the line with the button: a row of bare "Show" buttons says nothing.
-                Button(t("Показать")) { open(target) }
-                    .font(.ui(14, .semibold)).foregroundStyle(p.accent)
-                    .accessibilityLabel("\(t("Показать")): \(text)")
-                    .accessibilityIdentifier("show:\(target)")
+        return VStack(alignment: .leading, spacing: 6) {
+            Text(t(card.title)).font(.ui(16, .semibold)).foregroundStyle(p.text)
+                .fixedSize(horizontal: false, vertical: true)
+            ForEach(Array(card.lines.enumerated()), id: \.offset) { _, line in
+                Text(t(line)).font(.ui(15)).foregroundStyle(p.text)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .padding(.leading, 18).padding(.trailing, 14).padding(.vertical, 11)
-    }
-
-    private func open(_ target: String) {
-        if target.hasPrefix("tour:") {
-            model.tourTaken()
-            return router.go(.tour(String(target.dropFirst(5))))
-        }
-        switch target {
-        case "screen:categories": router.go(.categories)
-        case "screen:search": router.go(.search)
-        case "screen:reference": router.go(.grammar)
-        default: break
-        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 18).padding(.vertical, 14)
+        .background(RoundedRectangle(cornerRadius: 16).fill(p.card))
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("helpCard")
     }
 }

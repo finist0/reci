@@ -2135,85 +2135,13 @@
   "en": "Under the field: the search direction and the kinds of cards. “Translation” searches the card text too.",
   "sr": "Испод поља су смер претраге и врсте картица. „Превод” тражи и у тексту картица."
  },
- "Ответы и расписание": {
-  "en": "Answers and schedule",
-  "sr": "Одговори и распоред"
- },
- "Избранное и «Что учим»": {
-  "en": "Favourites and “What to learn”",
-  "sr": "Омиљено и „Шта учимо”"
- },
- "Поиск и справочник": {
-  "en": "Search and reference",
-  "sr": "Претрага и приручник"
- },
- "Полезные настройки": {
-  "en": "Useful settings",
-  "sr": "Корисна подешавања"
- },
- "Слово выучено после трёх «Знаю» подряд, когда вы вспоминаете его по переводу.": {
-  "en": "A word is learned after three “Know” answers in a row while you recall it from its translation.",
-  "sr": "Реч је научена после три „Знам” заредом, кад је се присећате по преводу."
- },
- "«Не знаю» — честный ответ: слово вернётся через пять карточек.": {
-  "en": "“Don't know” is an honest answer: the word comes back after five cards.",
-  "sr": "„Не знам” је искрен одговор: реч се враћа после пет картица."
- },
- "Выученное слово придёт на проверку примерно через неделю, потом всё реже, до раза в год.": {
-  "en": "A learned word comes back for a check in about a week, then ever less often, up to once a year.",
-  "sr": "Научена реч долази на проверу за отприлике недељу дана, па све ређе, до једном годишње."
- },
  "Забытое на проверке слово снова надо вспомнить три раза, но следующие проверки начнутся не с нуля.": {
   "en": "A word forgotten at a check has to be recalled three times again, but its next checks do not start from scratch.",
   "sr": "Речи коју сте заборавили на провери треба поново да се присетите три пута, али следеће провере не почињу од нуле."
  },
- "Удерживайте «Знаю», если слово уже знакомо: оно сразу станет выученным.": {
-  "en": "Hold “Know” if you already know the word: it is learned at once.",
-  "sr": "Држите „Знам” ако вам је реч већ позната: одмах је научена."
- },
- "Действие «Отметить выученным» у «Знаю» сразу делает знакомое слово выученным.": {
-  "en": "The “Mark as learned” action on “Know” makes a word you know learned at once.",
-  "sr": "Радња „Означи као научену” дугмета „Знам” одмах чини познату реч наученом."
- },
  "Такое слово придёт на проверку примерно через три недели.": {
   "en": "Such a word comes up for a check in about three weeks.",
   "sr": "Таква реч долази на проверу за отприлике три недеље."
- },
- "На проверке то же действие значит «Проверка пройдена».": {
-  "en": "At a check the same action means “Check passed”.",
-  "sr": "На провери иста радња значи „Провера је успела”."
- },
- "С клавиатуры вместо удержания — Shift+F10.": {
-  "en": "With a keyboard, Shift+F10 does what a hold does.",
-  "sr": "Са тастатуре уместо држања: Shift+F10."
- },
- "«‹» внизу возвращает прошлые карточки, ответ на них можно поменять.": {
-  "en": "“‹” at the bottom brings back earlier cards, and their answers can be changed.",
-  "sr": "„‹” доле враћа претходне картице, а одговор на њих може да се промени."
- },
- "Ответ на карточке из поиска, списка или по ссылке тоже меняет прогресс.": {
-  "en": "An answer on a card opened from search, a list or a link changes the progress too.",
-  "sr": "Одговор на картици отвореној из претраге, списка или преко везе такође мења напредак."
- },
- "Слова учатся по кругу: сколько их сразу, задаёт «Слов в работе одновременно».": {
-  "en": "Words are learned in a round: how many at once is set by “Words in progress at once”.",
-  "sr": "Речи се уче у кругу: колико њих одједном, одређује „Речи које се уче истовремено”."
- },
- "Каждая пятая карточка — статья.": {
-  "en": "Every fifth card is an article.",
-  "sr": "Свака пета картица је чланак."
- },
- "«Не показывать» на статье скроет её, вернуть можно в Настройках → Данные.": {
-  "en": "“Don't show” on an article hides it; bring it back in Settings → Data.",
-  "sr": "„Не приказуј” на чланку га скрива, а вратити га можете у Подешавањима → Подаци."
- },
- "Скрытое слово вспомните по переводу, потом нажмите «Показать слово».": {
-  "en": "Recall a hidden word from its translation, then tap “Show the word”.",
-  "sr": "Скривене речи се присетите по преводу, па притисните „Прикажи реч”."
- },
- "Слово со значком «›» открывает свою карточку. У формы или редкого слова её нет: оно только звучит.": {
-  "en": "A word with “›” opens its own card. A form or a rare word has none: it is only spoken.",
-  "sr": "Реч са „›” отвара своју картицу. Облик речи или ретка реч нема картицу: само се изговара."
  },
  "«≈» — разбор похожих слов.": {
   "en": "“≈” is a comparison of similar words.",
@@ -2231,38 +2159,6 @@
   "en": "Tap an example to hear it.",
   "sr": "Притисните пример да га чујете."
  },
- "Динамик перед примером произносит его. Нажмите на слово — откроется его карточка, если она есть.": {
-  "en": "The speaker before an example says it. Tap a word to open its card, if it has one.",
-  "sr": "Звучник испред примера га изговара. Притисните реч да отворите њену картицу, ако је има."
- },
- "При полных ударениях нажмите на слово — откроется объяснение знаков.": {
-  "en": "With full stress marks, tap the word to see what the marks mean.",
-  "sr": "Уз пуне акценте притисните реч и отвориће се објашњење знакова."
- },
- "Текст карточки можно выделить и скопировать; ударения при копировании убираются.": {
-  "en": "The text of a card can be selected and copied; the stress marks are left out of the copy.",
-  "sr": "Текст картице може да се означи и копира; акценти се при копирању уклањају."
- },
- "В конце карточки — флажок «Сообщить об ошибке».": {
-  "en": "At the end of a card there is a flag, “Report a mistake”.",
-  "sr": "На крају картице је заставица „Пријави грешку”."
- },
- "Звёздочка добавляет карточку в избранное. Удерживайте её — откроется список избранного.": {
-  "en": "The star adds a card to favourites. Hold it to open the list of favourites.",
-  "sr": "Звездица додаје картицу у омиљено. Држите је и отвориће се списак омиљених."
- },
- "Звёздочка добавляет карточку в избранное. Её действие «Список избранного» открывает список.": {
-  "en": "The star adds a card to favourites. Its action “Favourites list” opens the list.",
-  "sr": "Звездица додаје картицу у омиљено. Њена радња „Списак омиљених” отвара списак."
- },
- "В списке избранного «Учить только их» оставляет в учёбе только избранные слова.": {
-  "en": "In the list of favourites, “Learn only these” leaves only the starred words to learn.",
-  "sr": "У списку омиљених „Учи само њих” оставља за учење само омиљене речи."
- },
- "Плашка уровня вверху открывает «Что учим». Цифры на ней — сколько выучено из выбранного.": {
-  "en": "The level badge at the top opens “What to learn”. Its numbers tell how much of the choice is learned.",
-  "sr": "Плочица нивоа горе отвара „Шта учимо”. Бројеви на њој кажу колико је од изабраног научено."
- },
  "В «Что учим» выбор складывается: тема добавляет свои слова к уровням, а не выбирает из них.": {
   "en": "In “What to learn” the choices add up: a topic adds its words to the levels rather than picking from them.",
   "sr": "У „Шта учимо” избор се сабира: тема додаје своје речи нивоима, а не бира међу њима."
@@ -2275,17 +2171,9 @@
   "en": "Sections, topics and marks have the action “Word list”.",
   "sr": "Одељци, теме и ознаке имају радњу „Списак речи”."
  },
- "Выученные слова в учёбу возвращает отметка «Знаю» в «Мои отметки».": {
-  "en": "The mark “Know” in “My marks” brings learned words back into study.",
-  "sr": "Научене речи у учење враћа ознака „Знам” у „Моје ознаке”."
- },
  "Поиск ищет на обоих языках колоды, чипы направления сужают его до одного.": {
   "en": "Search looks in both languages of the deck; the direction chips narrow it to one.",
   "sr": "Претрага тражи на оба језика шпила, а чипови смера је сужавају на један."
- },
- "Снятый чип «Слова и выражения», «Похожие слова» или «Статьи» убирает этот тип из поиска.": {
-  "en": "Turning off the chip “Words and phrases”, “Similar words” or “Articles” leaves that kind out of the search.",
-  "sr": "Искључени чип „Речи и изрази”, „Сличне речи” или „Чланци” уклања ту врсту из претраге."
  },
  "«Перевод» — искать и в переводах, примерах и тексте статей.": {
   "en": "“Translation” searches translations, examples and article text too.",
@@ -2294,90 +2182,6 @@
  "Можно писать латиницей и без č, ć, š, ž, đ.": {
   "en": "You can type in Latin letters and without č, ć, š, ž, đ.",
   "sr": "Можете да куцате латиницом и без č, ć, š, ž, đ."
- },
- "Буквы, которых нет на клавиатуре, — в ряду под полем; значок клавиатуры прячет его.": {
-  "en": "Letters your keyboard lacks are in a row under the field; the keyboard icon hides it.",
-  "sr": "Слова којих нема на тастатури су у реду испод поља; иконица тастатуре га скрива."
- },
- "В справочнике — разборы похожих слов, заметки и выражения.": {
-  "en": "The reference has comparisons of similar words, notes and phrases.",
-  "sr": "У приручнику су поређења сличних речи, белешке и изрази."
- },
- "Там же правила грамматики.": {
-  "en": "The grammar rules are there too.",
-  "sr": "Ту су и правила граматике."
- },
- "В статье справочника примеры звучат по нажатию, а внизу — ссылка на следующую тему.": {
-  "en": "In a reference article, examples are spoken when tapped, and at the bottom a link leads to the next topic.",
-  "sr": "У чланку приручника примери се изговарају на додир, а доле је веза ка следећој теми."
- },
- "Карточку на экране блокировки включает «Карточка при включении экрана»; ей нужно разрешение «Поверх других окон».": {
-  "en": "“A card when the screen turns on” turns the lock screen card on; it needs the “Over other windows” permission.",
-  "sr": "Картицу на закључаном екрану укључује „Картица кад се екран упали”; потребна јој је дозвола „Изнад других прозора”."
- },
- "«Готово» переключает на следующую карточку и закрывает экран, «‹ ›» листают.": {
-  "en": "“Done” moves on to the next card and closes the screen; “‹ ›” page through.",
-  "sr": "„Готово” прелази на следећу картицу и затвара екран, „‹ ›” листају."
- },
- "Звёздочка и ссылки откроют приложение после разблокировки.": {
-  "en": "The star and the links open the app after unlocking.",
-  "sr": "Звездица и везе отварају апликацију после откључавања."
- },
- "Карточку можно отложить на час, на три часа или до конца дня; во время звонков её нет.": {
-  "en": "The card can be paused for an hour, three hours or the rest of the day; it stays away during calls.",
-  "sr": "Картица може да се паузира на сат, на три сата или до краја дана; током позива је нема."
- },
- "«Слова на повторение в шторке» показывает слова с «Не знаю».": {
-  "en": "“Words to review in the notification shade” shows the words answered “Don't know”.",
-  "sr": "„Речи за понављање у траци обавештења” приказује речи са „Не знам”."
- },
- "Виджеты: широкий с карточкой и круглые «Знаю» и «Не знаю». Ответ из виджета — обычный ответ.": {
-  "en": "Widgets: a wide one with the card and round “Know” and “Don't know”. An answer from a widget is an ordinary answer.",
-  "sr": "Виџети: широки са картицом и округли „Знам” и „Не знам”. Одговор из виџета је обичан одговор."
- },
- "Обои с карточкой рисует действие Card Wallpaper из приложения Shortcuts; картинка меняется, когда срабатывает автоматизация.": {
-  "en": "A wallpaper with the card is drawn by the Card Wallpaper action of the Shortcuts app; it changes when the automation runs.",
-  "sr": "Позадину са картицом црта радња Card Wallpaper из апликације Shortcuts; слика се мења кад се аутоматизација покрене."
- },
- "«Карточки» в разделе «Учёба»: в режиме «Перевод» видно только перевод, в режиме «Слово» — только слово.": {
-  "en": "“Cards” under “Study”: in “Translation” only the translation shows, in “Word” only the word.",
-  "sr": "„Картице” у одељку „Учење”: у режиму „Превод” види се само превод, у режиму „Реч” само реч."
- },
- "Кнопки ответа можно выключить и просто листать карточки.": {
-  "en": "The answer buttons can be turned off to just page through the cards.",
-  "sr": "Дугмад за одговор могу да се искључе, па само листате картице."
- },
- "«Ударения»: полные, только место ударения или без них.": {
-  "en": "“Stress marks”: full, the place of the stress only, or none.",
-  "sr": "„Акценти”: пуни, само место акцента или без њих."
- },
- "«Алфавит»: кириллица или латиница; «Подпись другим алфавитом» добавляет второй.": {
-  "en": "“Script”: Cyrillic or Latin; “Caption in the other script” adds the other one.",
-  "sr": "„Писмо”: ћирилица или латиница; „Потпис другим писмом” додаје и друго."
- },
- "Прогресс сохраняется в файл и загружается на другом телефоне, iPhone или в браузере. Загрузка заменяет текущий прогресс.": {
-  "en": "Progress is saved to a file and loaded on another phone, an iPhone or in a browser. Loading replaces the current progress.",
-  "sr": "Напредак се чува у датотеку и учитава на другом телефону, iPhone-у или у прегледачу. Учитавање замењује тренутни напредак."
- },
- "Прогресс хранится в этом браузере: очистка данных сайта сотрёт его, поэтому сохраняйте его в файл.": {
-  "en": "Progress is kept in this browser: clearing the site's data erases it, so save it to a file.",
-  "sr": "Напредак се чува у овом прегледачу: брисање података сајта га брише, зато га чувајте у датотеку."
- },
- "Исправления карточек приходят сами, без обновления приложения.": {
-  "en": "Fixes to the cards arrive on their own, without an app update.",
-  "sr": "Исправке картица стижу саме, без ажурирања апликације."
- },
- "Скрытые статьи возвращают «Снова показывать разборы» и «Снова показывать заметки».": {
-  "en": "Hidden articles come back with “Show comparisons again” and “Show notes again”.",
-  "sr": "Скривене чланке враћају „Поново приказуј поређења” и „Поново приказуј белешке”."
- },
- "Что приложение отправляет и как удалить свои данные с сервера — в «Что отправляется».": {
-  "en": "What the app sends and how to delete your data from the server: see “What is sent”.",
-  "sr": "Шта апликација шаље и како да обришете своје податке са сервера: у „Шта се шаље”."
- },
- "К письму в «Написать разработчику» можно приложить снимок экрана.": {
-  "en": "A message sent with “Write to the developer” can carry a screenshot.",
-  "sr": "Поруци у „Пиши програмеру” може да се приложи снимак екрана."
  },
  "Как пользоваться": {
   "en": "How to use",
@@ -2758,5 +2562,449 @@
  "Включи — и тап по заглавному слову на карточке объяснит знаки ударения": {
   "en": "Turn it on, and a tap on the headword of a card explains the stress marks",
   "sr": "Укључи — и додир главне речи на картици објасниће акценатске знаке"
+ },
+ "Показать на экране": {
+  "en": "Show on screen",
+  "sr": "Прикажи на екрану"
+ },
+ "Когда слово считается выученным?": {
+  "en": "When is a word learned?",
+  "sr": "Када је реч научена?"
+ },
+ "После первого «Знаю» новое слово надо вспомнить. Три «Знаю» подряд — и оно выучено.": {
+  "en": "After the first “Know” a new word has to be recalled. Three “Know” in a row, and it is learned.",
+  "sr": "После првог „Знам” нову реч треба да се присетите. Три „Знам” заредом — и научена је."
+ },
+ "Что будет после «Не знаю»?": {
+  "en": "What happens after “Don't know”?",
+  "sr": "Шта бива после „Не знам”?"
+ },
+ "Слово вернётся через пять карточек.": {
+  "en": "The word comes back five cards later.",
+  "sr": "Реч се враћа после пет картица."
+ },
+ "Слово давно знакомо?": {
+  "en": "Know the word well already?",
+  "sr": "Реч вам је одавно позната?"
+ },
+ "В действиях «Знаю» выберите «Отметить выученным» — слово сразу станет выученным.": {
+  "en": "In the actions of “Know” choose “Mark as learned”: the word is learned at once.",
+  "sr": "У радњама дугмета „Знам” изаберите „Означи као научену” — реч одмах постаје научена."
+ },
+ "На проверку оно придёт примерно через три недели.": {
+  "en": "It comes for a check in about three weeks.",
+  "sr": "На проверу долази за отприлике три недеље."
+ },
+ "С клавиатуры вместо удержания — Shift+F10, мышью — правая кнопка.": {
+  "en": "Instead of a hold: Shift+F10 on the keyboard, the right button of the mouse.",
+  "sr": "Уместо држања: Shift+F10 на тастатури, десни тастер миша."
+ },
+ "Когда выученное слово придёт снова?": {
+  "en": "When does a learned word come again?",
+  "sr": "Када научена реч поново долази?"
+ },
+ "На проверку — примерно через неделю, потом всё реже, до раза в год.": {
+  "en": "For a check: in about a week, then less and less often, down to once a year.",
+  "sr": "На проверу: за отприлике недељу дана, па све ређе, до једном годишње."
+ },
+ "На проверке удержание «Знаю» значит «Проверка пройдена».": {
+  "en": "On a check, holding “Know” means “Check passed”.",
+  "sr": "На провери држање „Знам” значи „Провера је успела”."
+ },
+ "На проверке это действие «Знаю» называется «Проверка пройдена».": {
+  "en": "On a check this action of “Know” is called “Check passed”.",
+  "sr": "На провери се ова радња дугмета „Знам” зове „Провера је успела”."
+ },
+ "Что значат значки на карточке?": {
+  "en": "What do the signs on a card mean?",
+  "sr": "Шта значе знакови на картици?"
+ },
+ "Звёздочка — в избранное. Удерживайте её — откроется список избранного.": {
+  "en": "The star adds the card to the favourites. Hold it to open the favourites list.",
+  "sr": "Звездица додаје картицу у омиљено. Држите је — отвориће се списак омиљених."
+ },
+ "Звёздочка — в избранное. В её действиях — «Список избранного».": {
+  "en": "The star adds the card to the favourites. Its actions have “Favourites list”.",
+  "sr": "Звездица додаје картицу у омиљено. Међу њеним радњама је „Списак омиљених”."
+ },
+ "«≈» — чем похожие слова отличаются.": {
+  "en": "“≈” tells how similar words differ.",
+  "sr": "„≈” објашњава по чему се сличне речи разликују."
+ },
+ "«склонение» в строке грамматики — таблица всех форм слова.": {
+  "en": "“declension” in the grammar line opens a table of all forms of the word.",
+  "sr": "„деклинација” у граматичком реду отвара табелу свих облика речи."
+ },
+ "Как открыть карточку слова из примера?": {
+  "en": "How to open the card of a word in an example?",
+  "sr": "Како отворити картицу речи из примера?"
+ },
+ "Нажмите на любое слово примера — откроется его карточка, если она есть.": {
+  "en": "Tap any word of an example: its card opens, if there is one.",
+  "sr": "Додирните било коју реч примера — отвориће се њена картица, ако постоји."
+ },
+ "Карточки слов примера — в его действиях.": {
+  "en": "The cards of the words of an example are in its actions.",
+  "sr": "Картице речи примера су међу његовим радњама."
+ },
+ "Сам пример произносит динамик перед ним.": {
+  "en": "The speaker before an example says it aloud.",
+  "sr": "Звучник испред примера изговара пример."
+ },
+ "Как послушать пример?": {
+  "en": "How to hear an example?",
+  "sr": "Како чути пример?"
+ },
+ "Что значит «›» после слова?": {
+  "en": "What does “›” after a word mean?",
+  "sr": "Шта значи „›” после речи?"
+ },
+ "Синоним, антоним или слово по теме со «›» открывает свою карточку. Без «›» карточки нет: слово только звучит.": {
+  "en": "A synonym, an antonym or a related word with “›” opens its card. Without “›” there is no card: the word is only said aloud.",
+  "sr": "Синоним, антоним или реч из исте теме са „›” отвара своју картицу. Без „›” картице нема: реч се само изговара."
+ },
+ "Как скопировать текст?": {
+  "en": "How to copy the text?",
+  "sr": "Како копирати текст?"
+ },
+ "Удерживайте слово — оно выделится, и текст можно скопировать.": {
+  "en": "Hold a word: it gets selected, and the text can be copied.",
+  "sr": "Држите реч — биће означена, и текст може да се копира."
+ },
+ "Удерживайте слово или пример и выберите «Скопировать».": {
+  "en": "Hold a word or an example and choose “Copy”.",
+  "sr": "Држите реч или пример и изаберите „Копирај”."
+ },
+ "Выделите текст и скопируйте его.": {
+  "en": "Select the text and copy it.",
+  "sr": "Означите текст и копирајте га."
+ },
+ "Ударения при копировании убираются.": {
+  "en": "The stress marks are left out of the copy.",
+  "sr": "Акценти се при копирању уклањају."
+ },
+ "Нашли ошибку в карточке?": {
+  "en": "Found a mistake in a card?",
+  "sr": "Нашли сте грешку у картици?"
+ },
+ "Нажмите флажок «Сообщить об ошибке» внизу карточки. Можно приложить картинку, например снимок экрана.": {
+  "en": "Tap the flag “Report a mistake” at the bottom of the card. A picture can go with it, such as a screenshot.",
+  "sr": "Додирните заставицу „Пријави грешку” на дну картице. Може да се приложи слика, на пример снимак екрана."
+ },
+ "Что значат знаки ударения?": {
+  "en": "What do the stress marks mean?",
+  "sr": "Шта значе акценатски знаци?"
+ },
+ "При полных ударениях (Настройки → «Ударения») нажмите на заглавное слово — откроется объяснение знаков.": {
+  "en": "With the full marks (Settings → “Stress marks”) tap the headword: the marks are explained.",
+  "sr": "Уз пуне акценте (Подешавања → „Акценти”) додирните главну реч — отвориће се објашњење знакова."
+ },
+ "Статьи на карточках": {
+  "en": "Articles on the cards",
+  "sr": "Чланци на картицама"
+ },
+ "Почему вместо слова пришла статья?": {
+  "en": "Why did an article come instead of a word?",
+  "sr": "Зашто је уместо речи дошао чланак?"
+ },
+ "Каждая пятая карточка — статья: разбор похожих слов или заметка. Её читают, а не учат.": {
+  "en": "Every fifth card is an article: a comparison of similar words or a note. It is read, not learned.",
+  "sr": "Свака пета картица је чланак: поређење сличних речи или белешка. Чланак се чита, не учи."
+ },
+ "Статьи приходят, пока в «Что учим» отмечены «Похожие слова» или «Заметки».": {
+  "en": "Articles come while “Similar words” or “Notes” are ticked in “What to learn”.",
+  "sr": "Чланци долазе док су у „Шта учимо” означене „Сличне речи” или „Белешке”."
+ },
+ "Как убрать статью?": {
+  "en": "How to remove an article?",
+  "sr": "Како уклонити чланак?"
+ },
+ "«Не показывать» на статье скроет её. Вернуть скрытые — Настройки → Данные: «Снова показывать разборы» или «Снова показывать заметки».": {
+  "en": "“Don't show” on an article hides it. To bring the hidden back: Settings → Data, “Show comparisons again” or “Show notes again”.",
+  "sr": "„Не приказуј” на чланку га скрива. Скривене враћате у Подешавања → Подаци: „Поново приказуј поређења” или „Поново приказуј белешке”."
+ },
+ "Где выбрать, что учить?": {
+  "en": "Where to choose what to learn?",
+  "sr": "Где се бира шта се учи?"
+ },
+ "Плашка уровня вверху карточки открывает «Что учим». Цифры на ней — сколько выучено из выбранного.": {
+  "en": "The level chip at the top of the card opens “What to learn”. Its numbers tell how much of the chosen is learned.",
+  "sr": "Плочица нивоа на врху картице отвара „Шта учимо”. Бројеви на њој кажу колико је од изабраног научено."
+ },
+ "Как складывается выбор?": {
+  "en": "How does a choice add up?",
+  "sr": "Како се избор сабира?"
+ },
+ "Слова идут из всего отмеченного: тема добавляет свои слова к уровням, а не выбирает из них.": {
+  "en": "Words come from everything ticked: a topic adds its words to the levels, it does not pick from them.",
+  "sr": "Речи долазе из свега означеног: тема додаје своје речи нивоима, не бира међу њима."
+ },
+ "Что такое «Мои отметки»?": {
+  "en": "What are “My marks”?",
+  "sr": "Шта су „Моје ознаке”?"
+ },
+ "«Не знаю» — слова, на которые последний ответ был «Не знаю». «Избранное» — карточки со звёздочкой.": {
+  "en": "“Don't know”: the words whose last answer was “Don't know”. “Favourites”: the cards with a star.",
+  "sr": "„Не знам” — речи на које је последњи одговор био „Не знам”. „Омиљено” — картице са звездицом."
+ },
+ "Когда выбор начнёт действовать?": {
+  "en": "When does the choice take effect?",
+  "sr": "Када избор почиње да важи?"
+ },
+ "Только после кнопки внизу экрана. Без неё останется прежний выбор.": {
+  "en": "Only after the button at the bottom of the screen. Without it the earlier choice stays.",
+  "sr": "Тек после дугмета на дну екрана. Без њега остаје претходни избор."
+ },
+ "Списки слов": {
+  "en": "Lists of words",
+  "sr": "Спискови речи"
+ },
+ "Как открыть список слов?": {
+  "en": "How to open a list of words?",
+  "sr": "Како отворити списак речи?"
+ },
+ "В «Что учим» у уровня — кнопка «›», раздел, тему или отметку удерживайте.": {
+  "en": "In “What to learn” a level has a “›” button; hold a section, a topic or a mark.",
+  "sr": "У „Шта учимо” ниво има дугме „›”, а одељак, тему или ознаку држите."
+ },
+ "В «Что учим» у уровня, раздела, темы и отметки есть действие «Список слов».": {
+  "en": "In “What to learn” every level, section, topic and mark has the action “Word list”.",
+  "sr": "У „Шта учимо” сваки ниво, одељак, тема и ознака имају радњу „Списак речи”."
+ },
+ "Что значит галочка у слова?": {
+  "en": "What does the tick of a word mean?",
+  "sr": "Шта значи квачица поред речи?"
+ },
+ "Серая — слово учится, зелёная — выучено. Нажмите на галочку, чтобы переключить. Второе нажатие, пока список открыт, отменит первое.": {
+  "en": "Grey: the word is being learned; green: it is learned. Tap the tick to switch. A second tap, while the list is open, takes the first one back.",
+  "sr": "Сива — реч се учи, зелена — научена је. Додирните квачицу да је пребаците. Други додир, док је списак отворен, поништава први."
+ },
+ "Отметка «Выучено» у слова: включите — слово выучено, выключите — снова учится. Второе нажатие, пока список открыт, отменит первое.": {
+  "en": "The “Learned” switch of a word: on, the word is learned; off, it is learned again. A second tap, while the list is open, takes the first one back.",
+  "sr": "Ознака „Научено” поред речи: укључите — реч је научена, искључите — поново се учи. Други додир, док је списак отворен, поништава први."
+ },
+ "Слово, у которого сняли галочку, снова надо вспомнить три раза подряд.": {
+  "en": "A word whose tick was taken off has to be recalled three times in a row again.",
+  "sr": "Реч којој је скинута квачица треба поново да се присетите три пута заредом."
+ },
+ "Как убрать карточку из избранного?": {
+  "en": "How to take a card out of the favourites?",
+  "sr": "Како уклонити картицу из омиљених?"
+ },
+ "Нажмите звёздочку в строке списка. Строка останется, пока список открыт: передумаете — нажмите ещё раз.": {
+  "en": "Tap the star in its row of the list. The row stays while the list is open: changed your mind, tap again.",
+  "sr": "Додирните звездицу у реду списка. Ред остаје док је списак отворен: ако се предомислите, додирните поново."
+ },
+ "Как учить только избранное?": {
+  "en": "How to learn only the favourites?",
+  "sr": "Како учити само омиљено?"
+ },
+ "Кнопка «Учить только их» внизу списка оставит в учёбе только избранные карточки. Прежний выбор в «Что учим» заменится.": {
+  "en": "The button “Learn only these” at the bottom of the list keeps only the starred cards in learning. The earlier choice in “What to learn” is replaced.",
+  "sr": "Дугме „Учи само њих” на дну списка оставља у учењу само омиљене картице. Претходни избор у „Шта учимо” биће замењен."
+ },
+ "На каком языке искать?": {
+  "en": "In which language to search?",
+  "sr": "На ком језику тражити?"
+ },
+ "На любом из двух языков колоды. Чипы направления ищут сразу на обоих или только на одном.": {
+  "en": "In either language of the deck. The chips of the direction search both at once or only one.",
+  "sr": "На било ком од два језика шпила. Чипови смера траже на оба одједном или само на једном."
+ },
+ "Что найдёт поиск?": {
+  "en": "What does the search find?",
+  "sr": "Шта претрага налази?"
+ },
+ "Снятый чип «Слова и выражения», «Похожие слова» или «Статьи» убирает этот тип из поиска. «Перевод» ищет ещё и в переводах, примерах и тексте статей.": {
+  "en": "A chip “Words and phrases”, “Similar words” or “Articles” turned off leaves that kind out. “Translation” also searches the translations, the examples and the text of the articles.",
+  "sr": "Искључен чип „Речи и изрази”, „Сличне речи” или „Чланци” изоставља ту врсту из претраге. „Превод” тражи и у преводима, примерима и тексту чланака."
+ },
+ "Нет сербских букв на клавиатуре?": {
+  "en": "No Serbian letters on the keyboard?",
+  "sr": "Нема српских слова на тастатури?"
+ },
+ "Пишите латиницей и без č, ć, š, ž, đ: kuca найдёт кућа.": {
+  "en": "Type in Latin letters and without č, ć, š, ž, đ: kuca finds кућа.",
+  "sr": "Пишите латиницом и без č, ć, š, ž, đ: kuca налази кућа."
+ },
+ "Нужные буквы — в ряду под полем; значок клавиатуры показывает и прячет его.": {
+  "en": "The letters are in a row under the field; the keyboard icon shows and hides it.",
+  "sr": "Потребна слова су у реду испод поља; иконица тастатуре га приказује и скрива."
+ },
+ "Что есть в справочнике?": {
+  "en": "What is in the reference?",
+  "sr": "Шта има у приручнику?"
+ },
+ "Правила грамматики, разборы похожих слов, заметки и выражения.": {
+  "en": "Grammar rules, comparisons of similar words, notes and phrases.",
+  "sr": "Граматичка правила, поређења сличних речи, белешке и изрази."
+ },
+ "Разборы похожих слов и заметки.": {
+  "en": "Comparisons of similar words and notes.",
+  "sr": "Поређења сличних речи и белешке."
+ },
+ "Как послушать пример в статье справочника?": {
+  "en": "How to hear an example in a reference topic?",
+  "sr": "Како чути пример у чланку приручника?"
+ },
+ "Таблица не помещается на экране?": {
+  "en": "A table does not fit the screen?",
+  "sr": "Табела не стаје на екран?"
+ },
+ "Листайте её вбок.": {
+  "en": "Scroll it sideways.",
+  "sr": "Померајте је у страну."
+ },
+ "Учёба и настройки": {
+  "en": "Learning and settings",
+  "sr": "Учење и подешавања"
+ },
+ "Что значит «Слов в работе одновременно»?": {
+  "en": "What does “Words in progress at once” mean?",
+  "sr": "Шта значи „Речи које се уче истовремено”?"
+ },
+ "Сколько слов учится по кругу сразу: новые и те, что надо вспомнить. Новое слово приходит, когда одно из них выучено. Чем их меньше, тем чаще приходит каждое.": {
+  "en": "How many words are learned in turn at once: new ones and those to recall. A new word comes when one of them is learned. The fewer they are, the more often each comes.",
+  "sr": "Колико се речи учи наизменично одједном: нове и оне којих треба да се присетите. Нова реч долази кад се једна од њих научи. Што их је мање, то свака чешће долази."
+ },
+ "Можно учить только по переводу?": {
+  "en": "Can I learn from the translation only?",
+  "sr": "Може ли да се учи само из превода?"
+ },
+ "Да: в Настройках → «Карточки» в режиме «Перевод» видно только перевод, в режиме «Слово» — только слово. «Обучение» ведёт слово по шагам.": {
+  "en": "Yes: in Settings → “Cards” the mode “Translation” shows only the translation, the mode “Word” only the word. “Learning” takes a word step by step.",
+  "sr": "Да: у Подешавањима → „Картице” режим „Превод” приказује само превод, режим „Реч” само реч. „Учење” води реч корак по корак."
+ },
+ "Можно без ответов?": {
+  "en": "Can I go without answers?",
+  "sr": "Може ли без одговора?"
+ },
+ "Да: выключите кнопки ответа в Настройках → Учёба, и карточки будут просто листаться.": {
+  "en": "Yes: turn the answer buttons off in Settings → Study, and the cards just turn.",
+  "sr": "Да: искључите дугмад за одговор у Подешавањима → Учење, и картице ће се само листати."
+ },
+ "Ответ на открытой карточке считается?": {
+  "en": "Does an answer on an opened card count?",
+  "sr": "Да ли се рачуна одговор на отвореној картици?"
+ },
+ "Да: ответ на карточке из поиска, списка или по ссылке тоже меняет прогресс.": {
+  "en": "Yes: an answer on a card opened from the search, a list or a link changes the progress too.",
+  "sr": "Да: одговор на картици отвореној из претраге, списка или преко везе такође мења напредак."
+ },
+ "Как работают туры?": {
+  "en": "How do the tours work?",
+  "sr": "Како раде обиласци?"
+ },
+ "Тур экрана приходит, когда вы впервые его открываете. «Пропустить» закрывает только этот тур.": {
+  "en": "The tour of a screen comes when you first open it. “Skip” ends only that tour.",
+  "sr": "Обилазак екрана долази кад га први пут отворите. „Прескочи” затвара само тај обилазак."
+ },
+ "«Показать туры заново» вверху этой страницы вернёт все туры, а «Показать на экране» у раздела сразу покажет его тур.": {
+  "en": "“Show the tours again” at the top of this page brings all the tours back, and “Show on screen” of a section shows its tour at once.",
+  "sr": "„Поново прикажи обиласке” на врху ове странице враћа све обиласке, а „Прикажи на екрану” код одељка одмах приказује његов обилазак."
+ },
+ "Как поставить карточку на экран блокировки?": {
+  "en": "How to put a card on the lock screen?",
+  "sr": "Како ставити картицу на закључани екран?"
+ },
+ "Настройки → «Карточка при включении экрана»; ей нужно разрешение «Поверх других окон».": {
+  "en": "Settings → “A card when the screen turns on”; it needs the permission “Over other windows”.",
+  "sr": "Подешавања → „Картица кад се екран упали”; потребна јој је дозвола „Изнад других прозора”."
+ },
+ "После выбора языков приложение само предложит это при следующем запуске.": {
+  "en": "After the languages are chosen, the app offers it itself on the next start.",
+  "sr": "Пошто изаберете језике, апликација ће то сама понудити при следећем покретању."
+ },
+ "Настройки → «Карточка на экране блокировки»: «Виджеты» или «Обои», там же шаги.": {
+  "en": "Settings → “Card on the lock screen”: “Widgets” or “Wallpaper”, with the steps right there.",
+  "sr": "Подешавања → „Картица на закључаном екрану”: „Виџети” или „Позадина”, ту су и кораци."
+ },
+ "Ответ виджетом «Знаю» или «Не знаю» — обычный ответ, он меняет прогресс.": {
+  "en": "An answer by the widget “Know” or “Don't know” is an answer like any other: it changes the progress.",
+  "sr": "Одговор виџетом „Знам” или „Не знам” је обичан одговор, мења напредак."
+ },
+ "Что можно на карточке экрана блокировки?": {
+  "en": "What can the lock screen card do?",
+  "sr": "Шта може картица на закључаном екрану?"
+ },
+ "Кнопки, которые ведут на другие экраны, откроют приложение после разблокировки.": {
+  "en": "The buttons that lead to other screens open the app once the phone is unlocked.",
+  "sr": "Дугмад која воде на друге екране отварају апликацију после откључавања."
+ },
+ "Карточка мешает?": {
+  "en": "The card is in the way?",
+  "sr": "Картица смета?"
+ },
+ "«Пауза» в Настройках отложит её на час, на три часа или до конца дня. Во время звонков её нет, пока включено «Не показывать во время звонков».": {
+  "en": "“Pause” in the Settings puts it off for an hour, three hours or the rest of the day. During calls it stays away while “Don't show during calls” is on.",
+  "sr": "„Пауза” у Подешавањима је одлаже на сат, на три сата или до краја дана. Током позива је нема док је укључено „Не приказуј током позива”."
+ },
+ "Карточка перестала появляться?": {
+  "en": "The card no longer comes up?",
+  "sr": "Картица је престала да се појављује?"
+ },
+ "Некоторые телефоны останавливают фоновые службы: включите «Без ограничений батареи» в Настройках → Экран блокировки.": {
+  "en": "Some phones stop background services: turn on “No battery restrictions” in Settings → Lock screen.",
+  "sr": "Неки телефони заустављају позадинске услуге: укључите „Без ограничења батерије” у Подешавањима → Закључани екран."
+ },
+ "Прогресс и устройства": {
+  "en": "Progress and devices",
+  "sr": "Напредак и уређаји"
+ },
+ "Как перенести прогресс на другое устройство?": {
+  "en": "How to move the progress to another device?",
+  "sr": "Како пренети напредак на други уређај?"
+ },
+ "Настройки → Данные → «Сохранить прогресс в файл», а на другом устройстве — «Загрузить прогресс из файла». Файл подходит для Android, iPhone и браузера.": {
+  "en": "Settings → Data → “Save progress to a file”, and on the other device “Load progress from a file”. The file suits Android, iPhone and a browser alike.",
+  "sr": "Подешавања → Подаци → „Сачувај напредак у датотеку”, а на другом уређају „Учитај напредак из датотеке”. Датотека одговара за Android, iPhone и прегледач."
+ },
+ "Где хранится прогресс?": {
+  "en": "Where is the progress kept?",
+  "sr": "Где се чува напредак?"
+ },
+ "В этом браузере: очистка данных сайта сотрёт его. Сохраняйте его в файл.": {
+  "en": "In this browser: clearing the data of the site erases it. Save it to a file.",
+  "sr": "У овом прегледачу: брисање података сајта га брише. Чувајте га у датотеку."
+ },
+ "Сменили язык перевода — прогресс пропадёт?": {
+  "en": "Changed the language of the translation: is the progress lost?",
+  "sr": "Променили сте језик превода — да ли напредак нестаје?"
+ },
+ "Нет: прогресс общий у колод с одним изучаемым языком.": {
+  "en": "No: decks of the same language learned share the progress.",
+  "sr": "Не: шпилови истог језика који се учи деле напредак."
+ },
+ "Исправления и связь": {
+  "en": "Fixes and contact",
+  "sr": "Исправке и контакт"
+ },
+ "Как приходят исправления карточек?": {
+  "en": "How do fixes of the cards arrive?",
+  "sr": "Како стижу исправке картица?"
+ },
+ "Сами, без обновления приложения.": {
+  "en": "By themselves, with no update of the app.",
+  "sr": "Саме, без ажурирања апликације."
+ },
+ "Как написать разработчику?": {
+  "en": "How to write to the developer?",
+  "sr": "Како писати програмеру?"
+ },
+ "Настройки → «Написать разработчику». К сообщению можно приложить картинку, например снимок экрана.": {
+  "en": "Settings → “Write to the developer”. A picture can go with the message, such as a screenshot.",
+  "sr": "Подешавања → „Пиши програмеру”. Уз поруку може да се приложи слика, на пример снимак екрана."
+ },
+ "Что приложение отправляет?": {
+  "en": "What does the app send?",
+  "sr": "Шта апликација шаље?"
+ },
+ "Раз в день — анонимную статистику. Что именно и когда ушло в последний раз — в Настройках → «Что отправляется»; там же можно удалить свои данные с сервера.": {
+  "en": "Once a day, anonymous statistics. What exactly, and when it last went, is in Settings → “What is sent”; your data can be deleted from the server there too.",
+  "sr": "Једном дневно — анонимну статистику. Шта тачно и када је последњи пут послато пише у Подешавањима → „Шта се шаље”; ту можете и да обришете своје податке са сервера."
+ },
+ "Выключить статистику можно там же: «Анонимная статистика».": {
+  "en": "The statistics can be turned off there too: “Anonymous statistics”.",
+  "sr": "Статистика може да се искључи на истом месту: „Анонимна статистика”."
  }
 }

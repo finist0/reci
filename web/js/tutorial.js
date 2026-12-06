@@ -86,6 +86,20 @@ export function visible(item, { platform, target, has = [], reader = false }) {
     return reader && item.reader ? item.reader : item.text;
 }
 
+// What the help shows here, section by section: the title, the tour its link «Показать на
+// экране ›» starts (`show`: its id, filtered as a line; null where it does not apply) and the
+// cards, each a question with the lines of its answer that apply. A card whose question or
+// every line does not apply goes, and so does a section with no card left.
+export function page(help, ctx) {
+    return help.map(s => {
+        const cards = s.cards.map(c => ({
+            title: c.title,
+            lines: visible({ ...c, text: c.title }, ctx) === null ? [] : c.lines.map(l => visible(l, ctx)).filter(t => t !== null),
+        })).filter(c => c.lines.length);
+        return { title: s.title, show: s.show ? visible({ ...s.show, text: s.show.tour }, ctx) : null, cards };
+    }).filter(s => s.cards.length);
+}
+
 // The steps of the tour for this deck and these settings: without the answer buttons, none about them.
 export const steps = (c, { has = [] }) => c.tour.filter(s => [].concat(s.needs ?? []).every(n => has.includes(n)));
 

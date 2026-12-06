@@ -32,21 +32,25 @@ public enum Tutorial {
         public var target: String?
         public var needs: [String] = []
         public var since: String?
-        // What "Show" opens from the help: "tour:<step>" or "screen:<name>".
-        public var show: String?
 
         public init(text: String) { self.text = text }
 
-        init(_ o: [String: Any]) {
+        init(_ o: [String: Any], text: String? = nil) {
             id = o["id"] as? String
-            text = o["text"] as? String ?? ""
+            self.text = text ?? o["text"] as? String ?? ""
             reader = o["reader"] as? String
             only = o["only"] as? [String]
             target = o["target"] as? String
             needs = (o["needs"] as? [String]) ?? (o["needs"] as? String).map { [$0] } ?? []
             since = o["since"] as? String
-            show = o["show"] as? String
         }
+    }
+
+    // A question of the help and the lines of its answer. `filter`: where the question applies.
+    public struct Card: Equatable {
+        public var title: String
+        public var filter: Item
+        public var lines: [Item]
     }
 
     public struct Step: Equatable {
@@ -56,9 +60,25 @@ public enum Tutorial {
         public var needs: [String]
     }
 
+    // `show`: the tour the link «Показать на экране ›» of the section starts, as an item whose
+    // text is the id of the tour, so that its platforms and needs filter it as a line.
     public struct Section: Equatable {
         public var title: String
-        public var items: [Item]
+        public var cards: [Card]
+        public var show: Item?
+    }
+
+    // A section as the help shows it here: the tour its link starts, if any, and the cards with
+    // the lines that apply.
+    public struct Shown: Equatable {
+        public var title: String
+        public var show: String?
+        public var cards: [ShownCard]
+    }
+
+    public struct ShownCard: Equatable {
+        public var title: String
+        public var lines: [String]
     }
 
     public struct Content: Equatable {
@@ -81,17 +101,23 @@ public enum Tutorial {
             c.limits.inviteLater = l["inviteLater"] as? Int ?? c.limits.inviteLater
             c.limits.inviteIgnored = l["inviteIgnored"] as? Int ?? c.limits.inviteIgnored
         }
-        c.hints = (o["hints"] as? [[String: Any]] ?? []).map(Item.init)
+        c.hints = (o["hints"] as? [[String: Any]] ?? []).map { Item($0) }
         c.tour = (o["tour"] as? [[String: Any]] ?? []).map { s in
             Step(id: s["id"] as? String ?? "", title: s["title"] as? String ?? "",
-                 lines: (s["lines"] as? [[String: Any]] ?? []).map(Item.init),
+                 lines: (s["lines"] as? [[String: Any]] ?? []).map { Item($0) },
                  needs: (s["needs"] as? [String]) ?? (s["needs"] as? String).map { [$0] } ?? [])
         }
         c.help = (o["help"] as? [[String: Any]] ?? []).map { s in
-            Section(title: s["title"] as? String ?? "", items: (s["items"] as? [[String: Any]] ?? []).map(Item.init))
+            Section(
+                title: s["title"] as? String ?? "",
+                cards: (s["cards"] as? [[String: Any]] ?? []).map { card in
+                    let title = card["title"] as? String ?? ""
+                    return Card(title: title, filter: Item(card, text: title), lines: (card["lines"] as? [[String: Any]] ?? []).map { Item($0) })
+                },
+                show: (s["show"] as? [String: Any]).map { Item($0, text: $0["tour"] as? String ?? "") })
         }
         c.demo = o["demo"] as? [String: String] ?? [:]
-        c.invite = (o["invite"] as? [String: Any]).map(Item.init)
+        c.invite = (o["invite"] as? [String: Any]).map { Item($0) }
         return c
     }
 
@@ -259,5 +285,17 @@ public enum Tutorial {
         if let t = item.target, t != ctx.target { return nil }
         if !item.needs.allSatisfy(ctx.has.contains) { return nil }
         return ctx.reader ? item.reader ?? item.text : item.text
+    }
+
+    // What the help shows here: a card whose question or every line of whose answer does not
+    // apply goes, and so does a section with no card left.
+    public static func page(_ help: [Section], _ ctx: Context) -> [Shown] {
+        help.compactMap { s in
+            let cards = s.cards.compactMap { c -> ShownCard? in
+                let lines = visible(c.filter, ctx) == nil ? [] : c.lines.compactMap { visible($0, ctx) }
+                return lines.isEmpty ? nil : ShownCard(title: c.title, lines: lines)
+            }
+            return cards.isEmpty ? nil : Shown(title: s.title, show: s.show.flatMap { visible($0, ctx) }, cards: cards)
+        }
     }
 }

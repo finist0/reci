@@ -965,28 +965,28 @@ const tourLongs = {
     list: () => tourFeedback(t("Так открывается список слов.")),
 };
 
-// Opens the tour at a step, by its id from the help, and counts it as taken: no more invitations.
-function openTour(id) {
+// Opens the tour, from the help or the invitation, and counts it as taken: no more invitations.
+function openTour() {
     Tut.save(Tut.toured(Tut.load()));
     if (show) show.invite = false;
-    const i = tourSteps().findIndex(s => s.id === id);
     go("tour");
-    top().step = Math.max(0, i);
+    top().step = 0;
     render();
     root.querySelector("#tour-title")?.focus();
 }
 
 // --- Settings → How to use ---
 
+// Each question a card of its own, its answer under it, the cards in sections (Tut.page leaves
+// out what is of another platform, another language learned, or something this deck or these
+// settings lack). A section's link to its tour («Показать на экране ›») waits for the tours of
+// the web; until then the 2.8 tour and its hints keep their buttons at the top.
 function helpScreen(e) {
-    const ctx = tutorialContext();
-    // A screen reader reads "Show" with its line: a row of bare "Show" buttons says nothing.
     let n = 0;
-    const sections = tutorial.help.map(s => {
-        const lines = s.items.map(i => [i, Tut.visible(i, ctx)]).filter(([, text]) => text);
-        if (!lines.length) return "";
-        return groupTitle(t(s.title)) + panel(lines.map(([i, text]) => `<div class="help-line"><span id="help-${++n}">${esc(t(text))}</span>${
-            i.show ? `<button class="help-show" ${act("helpshow", i.show)} data-show="${esc(i.show)}" aria-describedby="help-${n}">${t("Показать")}</button>` : ""}</div>`).join(line));
+    const sections = Tut.page(tutorial.help, tutorialContext()).map(s => {
+        const cards = s.cards.map(c => `<div class="help-card" role="group" aria-labelledby="help-q-${++n}">
+            <h3 class="help-q" id="help-q-${n}">${esc(t(c.title))}</h3>${c.lines.map(l => `<p class="help-a">${esc(t(l))}</p>`).join("")}</div>`).join("");
+        return `<h2 class="group help-title">${esc(t(s.title))}</h2><div class="help-cards">${cards}</div>`;
     }).join("");
     return `<div class="screen-col">${header(t("Как пользоваться"))}
         <div class="scroll" data-scroll="howto">
@@ -1992,8 +1992,8 @@ const actions = {
         schedule();
     },
     howto: () => go("howto"),
-    tourstart: () => openTour(null),
-    invitetour: () => openTour(null),
+    tourstart: () => openTour(),
+    invitetour: () => openTour(),
     invitelater: () => {
         Tut.save(Tut.later(Tut.load(), Tut.today(), tutorial));
         if (show) show.invite = false;
@@ -2008,12 +2008,6 @@ const actions = {
         root.querySelector("#tour-title")?.focus();
     },
     tourclose: () => back(),
-    // "Show" in the help: the screen the line speaks of.
-    helpshow: target => {
-        if (target.startsWith("tour:")) return openTour(target.slice(5));
-        const screen = { "screen:categories": "categories", "screen:search": "search", "screen:reference": "grammar" }[target];
-        if (screen) go(screen);
-    },
     // The hints of the tutorial and the two older ones, on the hold of «Знаю» and on where the
     // starred cards are, come again from the start.
     showhints: () => {
