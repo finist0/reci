@@ -46,8 +46,14 @@ struct SettingsScreen: View {
                     VStack(spacing: 0) {
                         progressCard
                         // First, so that the help is found before the settings it explains.
-                        Panel {
+                        Panel(anchor: "settings.help") {
                             navRow(t("Как пользоваться"), t("Все неочевидные приёмы"), id: "help") { router.go(.help) }
+                            Line()
+                            // The tours wait again; the card tour starts on the card.
+                            navRow(t("Показать туры заново"), nil, id: "settings:tours") {
+                                TourEngine.shared.showAgain()
+                                router.path.removeAll()
+                            }
                         }
                         .padding(.top, 14)
                         Group {
@@ -78,6 +84,7 @@ struct SettingsScreen: View {
                                 choice(t("Слов в работе одновременно"), sizes.map(String.init), max(0, sizes.firstIndex(of: prefs.activeSize) ?? 0)) { i in
                                     model.set { $0.activeSize = sizes[i] }
                                 }
+                                .tourAnchor("settings.activeSize")
                                 Line()
                                 toggle(t("Кнопки «Не знаю / Знаю»"), nil, prefs.useMarks) { v in model.set { $0.useMarks = v } }
                                 Line()
@@ -102,6 +109,7 @@ struct SettingsScreen: View {
                             }
                             Panel {
                                 choice(t("Карточка на экране блокировки"), [t("Виджеты"), t("Обои")], prefs.lockMode) { i in model.set { $0.lockMode = i } }
+                                    .tourAnchor("settings.lock")
                                 LockSetup(mode: prefs.lockMode).padding(.horizontal, 18).padding(.bottom, 14)
                             }
                             .overlay(RoundedRectangle(cornerRadius: 20).stroke(lockGuide ? p.accent : .clear, lineWidth: 2).padding(.horizontal, 14))
@@ -119,9 +127,11 @@ struct SettingsScreen: View {
                                     toggle(t("Подпись другим алфавитом"), nil, prefs.showBothScripts) { v in model.set { $0.showBothScripts = v } }
                                     Line()
                                     choice(t("Ударения"), deck.accentSamples, prefs.accentMode) { i in model.set { $0.accentMode = i } }
+                                        .tourAnchor("settings.accents", label: deck.accentSamples.first)
                                     if prefs.accentMode == 0 {
                                         Line()
                                         toggle(t("Пояснять ударения по тапу на слово"), nil, prefs.accentKey) { v in model.set { $0.accentKey = v } }
+                                            .tourAnchor("settings.accentKey")
                                     }
                                 } else {
                                     // One kind of mark only: "with" is mode 1, "without" is mode 2.
@@ -192,6 +202,7 @@ struct SettingsScreen: View {
                         Spacer(minLength: 28)
                     }
                 }
+                .tourScroll()
                 .onAppear {
                     guard lockGuide, !guided else { return }
                     guided = true
@@ -211,7 +222,6 @@ struct SettingsScreen: View {
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
             do {
                 let n = try Backup.import(Data(contentsOf: url), into: model.repo)
-                model.tutorialImported()
                 message = t("Загружен прогресс по %d %s.", n, plural(n, "слову", "словам", "словам"))
             } catch {
                 message = t("Это не файл с прогрессом.")

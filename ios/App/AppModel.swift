@@ -15,13 +15,9 @@ struct Showing {
     var revealed: Bool
     var covered: Bool
     let fresh: Bool
-    var hintCounted = false
-    var hint = false
     var mode: Int
-    // The hint at a first meeting (Tutorial) this showing brought, until closed, or the invitation
-    // to the tour: one thing at a time.
-    var tutorialHint: String?
-    var invite = false
+    // Counted as shown: not while the card tour shows its own card over it.
+    var counted = false
 }
 
 // The repository and the settings for the views. Every change bumps `version`, which redraws
@@ -37,8 +33,6 @@ final class AppModel: ObservableObject {
     @Published var learnedToast = false
     // The long press passed a due check rather than learned a word.
     @Published var checkToast = false
-    // The hint on where the starred cards are; the list opens from it too.
-    @Published var favHint = false
     @Published var sentToast: String?
     private var toastShown = 0
     let speech = Speech()
@@ -52,14 +46,9 @@ final class AppModel: ObservableObject {
     @Published var news: [WhatsNew.Entry] = []
     // What a first start shows over the cards (Intro), kept between starts in introState.
     @Published private(set) var intro: Intro.Show = .none
-    // News or a crash report came up while the app is in front: the offer waits until the app
-    // comes to the front again with them closed.
+    // News, a crash report or a tour came up while the app is in front: the offer waits until
+    // the app comes to the front again with them closed.
     private var held = false
-    // The in-app tutorial (Tutorial), kept on this device only: a progress file does not bring
-    // its hints back. Without a state nothing is shown.
-    @Published var tutorial: Tutorial.State? {
-        didSet { Self.saveTutorial(tutorial) }
-    }
 
     init() {
         let crash = CrashReport(dir: FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -90,11 +79,9 @@ final class AppModel: ObservableObject {
         crashOffer = crash.pending
         Self.beginIntro(fresh: UserDefaults.standard.string(forKey: Self.newsSeen) == nil && repo.store.progress.isEmpty)
         news = Self.checkNews(fresh: repo.store.progress.isEmpty)
-        tutorial = Self.beginTutorial(seen: repo.seenWords)
         if !introState.pairAsked { intro = .pair }
         checkIntro()
-        // UI tests: "-uitest-favs N" stars the last N words of the dictionary of a fresh install
-        // without the card's star, so the hint on where the starred cards are is still to come.
+        // UI tests: "-uitest-favs N" stars the last N words of the dictionary of a fresh install.
         let args = ProcessInfo.processInfo.arguments
         if args.contains("-uitest-reset"), let i = args.firstIndex(of: "-uitest-favs"), i + 1 < args.count,
            let n = Int(args[i + 1]) {
@@ -130,72 +117,24 @@ final class AppModel: ObservableObject {
         return WhatsNew.pick(WhatsNew.parse(data, platform: "ios"), version: version, seen: seen, fresh: fresh)
     }
 
-    private static let introKeys = ["introPairAsked", "lockOfferLeft", "lockOfferAt", tutorialKey]
+    private static let introKeys = ["introPairAsked", "lockOfferLeft", "lockOfferAt"]
 
-    static let tutorialContent: Tutorial.Content = {
+    // The help, from tutorial.json.
+    static let helpContent: Tutorial.Content = {
         guard let url = Bundle.main.url(forResource: "tutorial", withExtension: "json"),
               let data = try? Data(contentsOf: url) else { return Tutorial.Content() }
         return Tutorial.parse(data)
     }()
 
-    private static let tutorialKey = "tutorial"
-
-    // Once per install, on the first start of a version with the tutorial; whether the user knows
-    // the app is decided by the words shown. UI tests see no tutorial unless they ask for it with
-    // "-uitest-tutorial".
-    private static func beginTutorial(seen: Int) -> Tutorial.State? {
-        let args = ProcessInfo.processInfo.arguments
-        let d = UserDefaults.standard
-        if args.contains(where: { $0.hasPrefix("-uitest") }) && !args.contains("-uitest-tutorial") {
-            d.removeObject(forKey: tutorialKey)
-            return nil
-        }
-        var s = d.data(forKey: tutorialKey).flatMap { try? JSONDecoder().decode(Tutorial.State.self, from: $0) }
-        if d.object(forKey: tutorialKey) == nil { s = Tutorial.begin(day: Tutorial.today()) }
-        s = Tutorial.settle(s, seen: seen, tutorialContent)
-        // UI tests: "-uitest-tutorial-done a,b" spends the hints named, so that the one a test
-        // waits for is the first of the day; "-uitest-tutorial-invite" makes the start a day
-        // earlier, so that the invitation comes on the first card.
-        if let i = args.firstIndex(of: "-uitest-tutorial-done"), i + 1 < args.count {
-            for id in args[i + 1].split(separator: ",") { s = Tutorial.closed(s, String(id)) }
-        }
-        if args.contains("-uitest-tutorial-invite") { s?.start -= 1 }
-        saveTutorial(s)
-        return s
-    }
-
-    private static func saveTutorial(_ s: Tutorial.State?) {
-        if let s, let data = try? JSONEncoder().encode(s) {
-            UserDefaults.standard.set(data, forKey: tutorialKey)
-        }
-    }
-
-    // Where the app is: this deck, these settings, VoiceOver on or off.
-    func tutorialContext(reader: Bool) -> Tutorial.Context {
+    // Where the app is, for the help: this deck, these settings, a starred card, VoiceOver.
+    func helpContext(reader: Bool) -> Tutorial.Context {
         var has: Set<String> = ["lock"]
         if repo.hasReference { has.insert("reference") }
         if deck.target == "sr" { has.insert("forms") }
         if prefs.useMarks { has.insert("marks") }
         if prefs.reviewKnown { has.insert("review") }
+        if repo.words.contains(where: { repo.progress($0).fav }) { has.insert("favs") }
         return Tutorial.Context(platform: "ios", target: deck.target, has: has, reader: reader)
-    }
-
-    // Settings → How to use → Show the hints again: the hints of the tutorial and the two older
-    // ones, on the hold of «Знаю» and on where the starred cards are, come again from the start.
-    func showHintsAgain() {
-        set {
-            $0.hintDone = false
-            $0.newKnownCount = 0
-            $0.favHints = 0
-            $0.favHintAt = 0
-        }
-        tutorial = Tutorial.resetHints(tutorial)
-    }
-
-    // A progress file was loaded in place of the progress.
-    func tutorialImported() {
-        let after = Tutorial.imported(tutorial, seen: repo.seenWords, Self.tutorialContent)
-        if after != tutorial { tutorial = after }
     }
 
     // Once per install, before the first news mark the app as seen: a phone without them is a new
@@ -225,10 +164,14 @@ final class AppModel: ObservableObject {
         set { Self.save(newValue) }
     }
 
+    // The news, a crash report, the card tour waiting or any tour on screen hold the offer: a
+    // return to the app in the middle of the tour of a screen must not put the offer under it.
+    private var busy: Bool { !news.isEmpty || crashOffer != nil || TourEngine.shared.holdsCard || TourEngine.shared.running != nil }
+
     // The card works once iOS shows the card widget or Card Wallpaper has drawn it.
     func checkIntro() {
         guard intro == .none, introState.offerLeft > 0 else { return }
-        held = held || !news.isEmpty || crashOffer != nil
+        held = held || busy
         Task { @MainActor in
             let works = await Stats.widgets()?.lock.contains("card") == true || LockDeck.wallpaperDrawn != nil
             guard intro == .none else { return }
@@ -239,78 +182,17 @@ final class AppModel: ObservableObject {
     }
 
     func leftScreen() {
-        held = !news.isEmpty || crashOffer != nil
-        tutorialHeld = held
-    }
-
-    // The news of an update or a crash report came up while the app is in front: no hint until it
-    // comes to the front again with them closed, as with the lock screen offer.
-    private var tutorialHeld = false
-
-    // The hint the card on screen meets first, if any: an article, a check of a learned word, a
-    // link to another card.
-    private func meets(_ w: Word) -> String? {
-        if w.isArticle { return "article" }
-        if prefs.useMarks && repo.isDue(repo.shownProgress(w)) { return "check" }
-        if repo.linksOut(w) { return "links" }
-        return nil
-    }
-
-    // Whether the hint comes up at this meeting. `busy`: another hint or window is on screen.
-    func askHint(_ id: String, busy: Bool) -> Bool {
-        // Of a hint on what this deck or these settings lack, hint() would spend the day's hint
-        // on nothing.
-        guard tutorialHintText(id, reader: false) != nil else { return false }
-        tutorialHeld = tutorialHeld || !news.isEmpty || crashOffer != nil
-        let (show, after) = Tutorial.hint(tutorial, id, day: Tutorial.today(), card: prefs.cardCount,
-                                          news: tutorialHeld, busy: busy || intro != .none, Self.tutorialContent)
-        if after != tutorial { tutorial = after }
-        return show
-    }
-
-    // The invitation to the tour on the card screen. `busy`: a hint or another window is on screen.
-    func inviteNow(busy: Bool) -> Bool {
-        tutorialHeld = tutorialHeld || !news.isEmpty || crashOffer != nil
-        let day = Tutorial.today()
-        guard Tutorial.invite(tutorial, day: day, seen: repo.seenWords, news: tutorialHeld,
-                              busy: busy || intro != .none, Self.tutorialContent) else { return false }
-        tutorial = Tutorial.invited(tutorial, day: day, Self.tutorialContent)
-        return true
-    }
-
-    func tourLater() {
-        tutorial = Tutorial.later(tutorial, day: Tutorial.today(), Self.tutorialContent)
-        showing?.invite = false
-    }
-
-    // The tour opened, from the invitation or the help: no more invitations.
-    func tourTaken() {
-        tutorial = Tutorial.toured(tutorial)
-        showing?.invite = false
-    }
-
-    // The word of the tour's step on links: one with links of each kind the deck has.
-    var demoWord: Word? {
-        guard let key = Self.tutorialContent.demo[deck.target] else { return nil }
-        return repo.wordByCyr(key) ?? repo.word(key)
-    }
-
-    // The text of the hint `id` here, or nil where it does not apply; see Tutorial.visible.
-    func tutorialHintText(_ id: String, reader: Bool) -> String? {
-        Self.tutorialContent.hints.first { $0.id == id }.flatMap { Tutorial.visible($0, tutorialContext(reader: reader)) }
-    }
-
-    func closeTutorialHint(_ id: String) {
-        tutorial = Tutorial.closed(tutorial, id)
-        if showing?.tutorialHint == id { showing?.tutorialHint = nil }
+        held = busy
     }
 
     // The choice stays on screen until the cards of the pair chosen are in, so that no card of
     // the guess shows and counts meanwhile.
     func choosePair(_ id: String) {
+        // The card tour comes now; the lock screen offer, on the next start.
         let finish: @MainActor () -> Void = { [weak self] in
             guard let self else { return }
             self.introState = Intro.chosen(self.introState)
+            self.held = true
             self.intro = .none
             self.checkIntro()
         }
@@ -565,12 +447,6 @@ final class AppModel: ObservableObject {
                 revealed: answered != nil, covered: prefs.cardMode == 2 && !w.isArticle,
                 fresh: !w.isArticle && p.phase <= Repo.intro && p.streak == 0, mode: prefs.cardMode
             )
-            if repo.markShown(w) { telemetry.count("cards") }
-            if inviteNow(busy: favHint) {
-                showing?.invite = true
-            } else if let id = meets(w), askHint(id, busy: favHint) {
-                showing?.tutorialHint = id
-            }
         } else if var s = showing, s.mode != prefs.cardMode {
             // A card mode chosen in the settings applies to the card on screen as well.
             s.mode = prefs.cardMode
@@ -583,6 +459,11 @@ final class AppModel: ObservableObject {
         if var s = showing, s.key == w.key, s.stage != stageLabel(w) {
             s.stage = stageLabel(w)
             showing = s
+        }
+        // Counted once it is seen: the card tour shows its own card over it.
+        if showing?.counted == false && !TourEngine.shared.holdsCard {
+            showing?.counted = true
+            if repo.markShown(w) { telemetry.count("cards") }
         }
     }
 
@@ -606,11 +487,6 @@ final class AppModel: ObservableObject {
         changed()
     }
 
-    func closeHint() {
-        showing?.hint = false
-        set { $0.hintDone = true }
-    }
-
     func answer(_ a: Int, learned: Bool) {
         guard var s = showing, let w = repo.word(s.key) else { return }
         let check = repo.isDue(repo.shownProgress(w))
@@ -618,9 +494,7 @@ final class AppModel: ObservableObject {
         s.answered = a
         s.revealed = true
         if learned {
-            s.hint = false
             showing = s
-            set { $0.hintDone = true }
             checkToast = check
             learnedToast = true
             Task { @MainActor in
@@ -629,12 +503,6 @@ final class AppModel: ObservableObject {
             }
             step(1)
             return
-        }
-        if a == Mark.known && s.fresh && !s.hintCounted {
-            s.hintCounted = true
-            var p = repo.prefs
-            s.hint = p.hintAfterNewKnown()
-            repo.prefs = p
         }
         showing = s
         changed()
@@ -647,17 +515,8 @@ final class AppModel: ObservableObject {
         changed()
     }
 
-    func toggleFav(_ w: Word, hint: Bool = true) {
+    func toggleFav(_ w: Word) {
         repo.toggleFav(w)
-        var p = repo.prefs
-        if hint && repo.progress(w).fav && p.favHintNow(Date()) {
-            repo.prefs = p
-            favHint = true
-            Task { @MainActor in
-                try? await Task.sleep(nanoseconds: 5_000_000_000)
-                self.favHint = false
-            }
-        }
         changed()
     }
 }

@@ -134,14 +134,16 @@ struct LinkedText: View {
     var body: some View {
         let p = model.palette
         let all = chunks()
+        let target = anchored(all)
         VStack(alignment: .leading, spacing: 2) {
             WordFlow {
-                ForEach(Array(all.enumerated()), id: \.offset) { _, chunk in
+                ForEach(Array(all.enumerated()), id: \.offset) { c, chunk in
                     HStack(alignment: .firstTextBaseline, spacing: 0) {
-                        ForEach(Array(chunk.pieces.enumerated()), id: \.offset) { _, piece in
+                        ForEach(Array(chunk.pieces.enumerated()), id: \.offset) { i, piece in
                             let text: Text = Text(piece.text).font(piece.head ? headFont : font).foregroundColor(piece.head ? p.accent : p.text)
                             if let keys = piece.keys {
                                 LinkedWord(text: text, keys: keys)
+                                    .tourAnchor(target?.0 == c && target?.1 == i ? "card.word" : nil)
                             } else {
                                 text
                             }
@@ -157,6 +159,15 @@ struct LinkedText: View {
         .textSelection(.disabled)
         .copyable(copied)
         .modifier(ReaderActions(on: voiceOver, label: copied, cards: cards(all), copied: copied))
+    }
+
+    // The first word that opens cards and is the word the tour points at: its run and its place.
+    private func anchored(_ all: [Chunk]) -> (Int, Int)? {
+        guard let anchor else { return nil }
+        for (c, chunk) in all.enumerated() {
+            if let i = chunk.pieces.firstIndex(where: { $0.keys != nil && $0.raw == anchor }) { return (c, i) }
+        }
+        return nil
     }
 
     // The cards the words of the text open, each once, in their order.

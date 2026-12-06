@@ -24,7 +24,7 @@ TARGETS = {"sr", "ru"}
 NEEDS = {"reference", "forms", "marks", "review", "lock", "articles", "favs"}
 # The platforms that have the tours of assets/tours.json: only there a section of the help links
 # to its tour («Показать на экране ›»). Add a platform here when its tours land.
-TOURS_ON = {"android", "web"}
+TOURS_ON = {"android", "ios", "web"}
 # What the help must not tell, as the user asked (WISHES 1): the buttons back and forward, that
 # an answer can be changed, buttons that say what they do.
 OBVIOUS = [

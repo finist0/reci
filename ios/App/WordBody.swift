@@ -18,12 +18,10 @@ enum Route: Hashable {
     case theme
     // Settings → How to use: every trick that is easy to miss.
     case help
-    // The tour of the hidden tricks, from its step with this id (nil for the first).
-    case tour(String?)
 }
 
-// The screen's name in the statistics of opened screens; none for the help and the tour, which
-// the statistics do not count.
+// The screen's name in the statistics of opened screens; none for the help, which the
+// statistics do not count.
 extension Route {
     var statName: String? {
         switch self {
@@ -37,19 +35,24 @@ extension Route {
         case .schools: "schools"
         case .list: "list"
         case .theme: "theme"
-        case .help, .tour: nil
+        case .help: nil
         }
     }
 }
 
 @MainActor
 final class Router: ObservableObject {
-    @Published var path: [Route] = []
+    // A tour of a screen no longer at the top goes (Tours.Machine.depthChanged).
+    @Published var path: [Route] = [] {
+        didSet { if path.count != oldValue.count { TourEngine.shared.depthChanged(path.count) } }
+    }
     var onGo: ((Route) -> Void)?
 
+    // The tour of the screen opened comes the first time (Tours.opened).
     func go(_ r: Route) {
         onGo?(r)
         path.append(r)
+        TourEngine.shared.open(r.tour, depth: path.count)
     }
 
     // Grammar topics, comparison cards ("cmp:"), word cards ("w:") and the forms of a word ("forms:")
@@ -144,7 +147,9 @@ struct WordBody: View {
             if let sec = prefs.secondary(w.cyr) {
                 Text(sec).font(.ui(15)).foregroundStyle(p.secondary).padding(.trailing, 40)
             }
-            Text(prefs.headword(w)).font(.serif(size, .semibold)).foregroundStyle(p.word).padding(.trailing, 40)
+            Text(prefs.headword(w)).font(.serif(size, .semibold)).foregroundStyle(p.word)
+                .tourAnchor("card.headword")
+                .padding(.trailing, 40)
                 .accessibilityIdentifier("headword")
                 // With full accentuation the marks need a key: a tap on the word opens the article on
                 // them, or a short key in the decks without the reference.
@@ -200,9 +205,10 @@ struct GramLine: View {
         if inline != nil || forms {
             HStack(spacing: 8) {
                 text
-                if let inline { TopicLink(id: inline) }
+                if let inline { TopicLink(id: inline).tourAnchor("card.topic") }
                 if forms {
                     LinkChip(title: t("склонение") + " ›") { router.go(.forms(w.key)) }
+                        .tourAnchor("card.forms")
                         .accessibilityIdentifier("forms-link")
                 }
             }
@@ -256,13 +262,17 @@ struct GrammarLinks: View {
     let w: Word
     var body: some View {
         let compares = model.repo.comparesFor(w), links = model.repo.linksFor(w)
+        // The first chip of a topic is the target of the tour, unless the line above has one.
+        let chipAbove = model.repo.inlineLinkFor(w) != nil
         if !compares.isEmpty || !links.isEmpty {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(compares) { c in
-                        LinkChip(title: "≈ " + (c.meanings.first.map { model.prefs.native($0) } ?? model.prefs.primary(c.cyr))) { router.go(.detail(c.key)) }
-                    }
-                    ForEach(links, id: \.self) { id in TopicLink(id: id) }
+            // The chips wrap onto the next line, as on Android: the tour points at the first ones.
+            FlowLayout(spacing: 8) {
+                ForEach(Array(compares.enumerated()), id: \.offset) { i, c in
+                    LinkChip(title: "≈ " + (c.meanings.first.map { model.prefs.native($0) } ?? model.prefs.primary(c.cyr))) { router.go(.detail(c.key)) }
+                        .tourAnchor(i == 0 ? "card.compare" : nil)
+                }
+                ForEach(Array(links.enumerated()), id: \.offset) { i, id in
+                    TopicLink(id: id).tourAnchor(i == 0 && !chipAbove ? "card.topic" : nil)
                 }
             }
             .padding(.top, 10)
@@ -347,18 +357,26 @@ extension View {
 struct Details: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var router: Router
+    @ObservedObject private var engine = TourEngine.shared
     let w: Word
     let links: [String: [String]]?
 
+    // The card tour points at a word of an example that opens another card.
+    private var touring: Bool { engine.running?.id == Tours.card }
+    // The tip waits for the cards the words open, which are looked up a moment after the card shows.
+    private var looking: Bool { touring && links == nil && !w.examples.isEmpty }
+
     var body: some View {
         let p = model.palette
+        let d = model.deck
+        let pick = touring ? links.flatMap { Tours.wordToOpen(w.examples.map(\.text), target: d.target, native: d.native, links: $0) } : nil
         VStack(alignment: .leading, spacing: 0) {
             if !w.examples.isEmpty {
                 Divider().overlay(p.divider).padding(.vertical, 16)
                 SectionLabel(text: t("Примеры"))
                 // The headword in an example is this card's own: no link.
-                ForEach(Array(w.examples.enumerated()), id: \.offset) { _, e in
-                    ExampleRow(e: e, links: links, heads: false).padding(.bottom, 10)
+                ForEach(Array(w.examples.enumerated()), id: \.offset) { i, e in
+                    ExampleRow(e: e, links: links, heads: false, anchor: pick?.0 == i ? pick?.1 : nil).padding(.bottom, 10)
                 }
             }
             if !w.syn.isEmpty || !w.ant.isEmpty {
@@ -398,6 +416,13 @@ struct Details: View {
                 .padding(.top, 18)
             }
         }
+        .onAppear { markLooking(looking) }
+        .onChange(of: looking) { _, now in markLooking(now) }
+        .onDisappear { markLooking(false) }
+    }
+
+    private func markLooking(_ on: Bool) {
+        if on { engine.anchors.pending.insert("card.word") } else { engine.anchors.pending.remove("card.word") }
     }
 }
 
@@ -508,7 +533,7 @@ struct FlowLayout: Layout {
         let width = proposal.width ?? 300
         var x: CGFloat = 0, y: CGFloat = 0, row: CGFloat = 0
         for s in subviews {
-            let size = s.sizeThatFits(.unspecified)
+            let size = s.sizeThatFits(ProposedViewSize(width: width, height: nil))
             if x > 0 && x + size.width > width {
                 x = 0
                 y += row + spacing
@@ -523,7 +548,7 @@ struct FlowLayout: Layout {
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         var x = bounds.minX, y = bounds.minY, row: CGFloat = 0
         for s in subviews {
-            let size = s.sizeThatFits(.unspecified)
+            let size = s.sizeThatFits(ProposedViewSize(width: bounds.width, height: nil))
             if x > bounds.minX && x + size.width > bounds.maxX {
                 x = bounds.minX
                 y += row + spacing

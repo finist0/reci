@@ -9,6 +9,8 @@ final class BackupTests: XCTestCase {
     private var json: [String: Any] { try! JSONSerialization.jsonObject(with: sample) as! [String: Any] }
     // Settings of one device or one session, which the Android app does not carry over either.
     private let local: Set<String> = ["currentKey", "todayDate", "todayCount", "shuffleSeed"]
+    // The settings of the hints of 2.8, which are no more.
+    private let gone: Set<String> = ["hintDone", "newKnownCount", "favHints", "favHintAt"]
 
     private func repo() -> Repo { Repo(store: Fixtures.tempStore(), words: Fixtures.words) }
 
@@ -41,11 +43,29 @@ final class BackupTests: XCTestCase {
         XCTAssertEqual(NSDictionary(dictionary: out["progress"] as! [String: Any]), NSDictionary(dictionary: json["progress"] as! [String: Any]))
         let saved = out["prefs"] as! [String: Any]
         for (k, v) in json["prefs"] as! [String: Any] where !local.contains(k) {
-            if k == "categories" {
+            if gone.contains(k) {
+                XCTAssertNil(saved[k], k)
+            } else if k == "categories" {
                 XCTAssertEqual(Set(saved[k] as! [String]), Set(v as! [String]), k)
             } else {
                 XCTAssertEqual(saved[k] as? NSObject, v as? NSObject, k)
             }
+        }
+    }
+
+    // A file of 2.8 has the settings of its hints: it loads all the same, and they do not come
+    // back, neither in the settings kept on the phone nor in a file saved from them.
+    func testAFileWithTheHintSettingsOf28StillLoads() throws {
+        let prefs = json["prefs"] as! [String: Any]
+        XCTAssertNotNil(prefs["hintDone"])
+        XCTAssertNotNil(prefs["newKnownCount"])
+        let r = repo()
+        XCTAssertEqual(try Backup.import(sample, into: r), (json["progress"] as! [String: Any]).count)
+        let kept = try JSONSerialization.jsonObject(with: JSONEncoder().encode(r.prefs)) as! [String: Any]
+        let saved = (try JSONSerialization.jsonObject(with: Backup.export(r)) as! [String: Any])["prefs"] as! [String: Any]
+        for k in gone {
+            XCTAssertNil(kept[k], k)
+            XCTAssertNil(saved[k], k)
         }
     }
 

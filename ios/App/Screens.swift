@@ -71,7 +71,7 @@ struct CategoriesScreen: View {
                         Panel {
                             ForEach(Array(Labels.levels.enumerated()), id: \.offset) { i, item in
                                 if i > 0 { Line() }
-                                levelRow(item.0, item.1, known: counts["L\(item.0)"]?.known ?? 0, all: count("L\(item.0)"))
+                                levelRow(item.0, item.1, known: counts["L\(item.0)"]?.known ?? 0, all: count("L\(item.0)"), first: i == 0)
                             }
                         }
                     }
@@ -80,11 +80,11 @@ struct CategoriesScreen: View {
                         Text(t("Удерживайте раздел, тему или отметку — откроется список слов"))
                             .font(.ui(12)).foregroundStyle(p.secondary).padding(.horizontal, 26).padding(.bottom, 8)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                        chips(Labels.sections.filter { count($0.0) > 0 }.map { ($0.0, "\($0.1) · \(count($0.0))") })
+                        chips(Labels.sections.filter { count($0.0) > 0 }.map { ($0.0, "\($0.1) · \(count($0.0))") }, first: "cats.section")
                     }
                     Group {
                         GroupTitle(text: t("Мои отметки"))
-                        chips(Labels.lists.map { ($0.0, "\($0.1) · \(count($0.0))") })
+                        chips(Labels.lists.map { ($0.0, "\($0.1) · \(count($0.0))") }, whole: "cats.marks")
                     }
                     Group {
                         GroupTitle(text: t("Темы"))
@@ -102,6 +102,7 @@ struct CategoriesScreen: View {
                     Spacer(minLength: 16)
                 }
             }
+            .tourScroll()
             Button {
                 guard !sel.isEmpty else { return }
                 model.repo.setCategories(Array(sel).sorted(), order: order)
@@ -115,6 +116,7 @@ struct CategoriesScreen: View {
                     .background(Capsule().fill(sel.isEmpty ? p.faint : p.accent))
             }
             .accessibilityIdentifier("learn")
+            .tourAnchor("cats.learn")
             .padding(14)
         }
         .background(p.bg.ignoresSafeArea())
@@ -131,7 +133,8 @@ struct CategoriesScreen: View {
         if sel.contains(id) { sel.remove(id) } else { sel.insert(id) }
     }
 
-    private func levelRow(_ level: Int, _ name: String, known: Int, all: Int) -> some View {
+    // The first row carries the targets of the tour: its list and its tick.
+    private func levelRow(_ level: Int, _ name: String, known: Int, all: Int, first: Bool) -> some View {
         let p = model.palette
         let id = "L\(level)"
         let on = sel.contains(id)
@@ -147,7 +150,9 @@ struct CategoriesScreen: View {
                 Image(systemName: "chevron.right").foregroundStyle(p.secondary).frame(width: 32, height: 32)
             }
             .accessibilityLabel(t("Список слов"))
+            .tourAnchor(first ? "cats.levelList" : nil)
             Image(systemName: on ? "checkmark.circle.fill" : "circle").foregroundStyle(on ? p.accent : p.faint)
+                .tourAnchor(first ? "cats.levelCheck" : nil)
         }
         .padding(.horizontal, 16).padding(.vertical, 12)
         .contentShape(Rectangle())
@@ -155,9 +160,11 @@ struct CategoriesScreen: View {
         .accessibilityIdentifier(id)
     }
 
-    private func chips(_ items: [(String, String)]) -> some View {
+    // `first`: the target of the tour on the first chip; `whole`: on all of them.
+    private func chips(_ items: [(String, String)], first: String? = nil, whole: String? = nil) -> some View {
         FlowLayout(spacing: 8) {
-            ForEach(items, id: \.0) { id, title in
+            ForEach(Array(items.enumerated()), id: \.offset) { i, item in
+                let id = item.0, title = item.1
                 chip(title, on: sel.contains(id))
                     .gesture(
                         LongPressGesture(minimumDuration: 0.5).onEnded { _ in router.go(.list(id)) }
@@ -165,8 +172,10 @@ struct CategoriesScreen: View {
                     )
                     .accessibilityAction(named: t("Список слов")) { router.go(.list(id)) }
                     .accessibilityIdentifier(id)
+                    .tourAnchor(i == 0 ? first : nil)
             }
         }
+        .tourAnchor(whole)
         .padding(.horizontal, 14)
     }
 
@@ -199,8 +208,8 @@ struct SearchScreen: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var router: Router
     @State private var q = ""
-    @State private var hint: Bool?
     @FocusState private var focused: Bool
+    @ObservedObject private var engine = TourEngine.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var index: SearchCore.Index?
     // The hits with the text, for the query and settings they were found for.
@@ -269,15 +278,17 @@ struct SearchScreen: View {
             let inset: CGFloat = rows.isEmpty ? 0 : 4
             HStack(spacing: 10 - inset) {
                 ScrollView(.horizontal, showsIndicators: false) {
+                    // The tour rings the chips, not the empty end of the row on a wide screen.
                     HStack(spacing: 8) {
                         dirChip("", "\(d.target) ⇄ \(d.native)", t("Оба направления"))
                         dirChip(d.target, "\(d.target) → \(d.native)", "\(Decks.name(d.target)) → \(Decks.name(d.native))")
                         dirChip(d.native, "\(d.native) → \(d.target)", "\(Decks.name(d.native)) → \(Decks.name(d.target))")
                     }
+                    .tourAnchor("search.dir", label: "\(d.target) ⇄ \(d.native)")
                 }
                 .accessibilityElement(children: .contain)
                 .accessibilityLabel(t("Направление поиска"))
-                if !rows.isEmpty { keysToggle }
+                if !rows.isEmpty { keysToggle.tourAnchor("search.keys") }
             }
             .frame(minHeight: 44)
             .padding(.vertical, 6).padding(.leading, 14).padding(.trailing, 14 - inset)
@@ -294,16 +305,10 @@ struct SearchScreen: View {
                         model.set { $0.searchInText.toggle() }
                     }
                 }
+                .tourAnchor("search.types")
                 .padding(.horizontal, 14)
             }
             .padding(.bottom, 8)
-            if hint == true {
-                TutorialHint(id: "search") {
-                    model.closeTutorialHint("search")
-                    hint = false
-                }
-                .padding(.bottom, 8)
-            }
             // The letters slide in from the right, and the results make room below them. They
             // fade as they go, so the list rising over them does not cover them half gone.
             if !rows.isEmpty && model.prefs.searchKeys {
@@ -334,11 +339,9 @@ struct SearchScreen: View {
             .contentMargins(.top, 0, for: .scrollContent)
         }
         .background(p.bg.ignoresSafeArea())
-        .onAppear {
-            focused = true
-            // The hint on the chips (Tutorial), asked once each time the search opens.
-            if hint == nil { hint = model.askHint("search", busy: false) }
-        }
+        // The keyboard would cover the tips of the tour: it comes when the tour is over.
+        .onAppear { if engine.running == nil { focused = true } }
+        .onChange(of: engine.running == nil) { _, over in if over && router.path.last == .search { focused = true } }
         // The index of the deck learned, made once and off the main thread.
         .task(id: ObjectIdentifier(model.repo)) {
             let repo = model.repo
@@ -529,6 +532,9 @@ struct ListScreen: View {
             return cyr.contains(query) || Translit.toLatin(cyr).contains(query)
                 || w.meanings.contains { Translit.plain($0).lowercased().contains(query) }
         }
+        // The targets of the tour: the tick of the first word, the star of the first row.
+        let tickKey = shown.first { !$0.isArticle }?.key
+        let starKey = shown.first?.key
         VStack(spacing: 0) {
             Header(title: "\(Labels.category(id)) · \(count)")
             TextField(t("найти в списке"), text: $q).textInputAutocapitalization(.never).autocorrectionDisabled()
@@ -544,9 +550,15 @@ struct ListScreen: View {
                             Button { router.go(.detail(w.key)) } label: { row(w).contentShape(Rectangle()) }
                                 .buttonStyle(.borderless)
                             // A word ticked or unticked since the list opened keeps its row too.
-                            if !w.isArticle { RowTick(w: w, title: title(w)) { if marks { opened?.insert(w.key) } } }
+                            if !w.isArticle {
+                                RowTick(w: w, title: title(w)) { if marks { opened?.insert(w.key) } }
+                                    .tourAnchor(w.key == tickKey ? "list.tick" : nil)
+                            }
                             // A word starred since the list opened keeps its row too.
-                            if favs { RowStar(w: w, title: title(w)) { opened?.insert(w.key) } }
+                            if favs {
+                                RowStar(w: w, title: title(w)) { opened?.insert(w.key) }
+                                    .tourAnchor(w.key == starKey ? "fav.star" : nil)
+                            }
                         }
                     } else {
                         Button { router.go(.detail(w.key)) } label: { row(w) }
@@ -569,6 +581,7 @@ struct ListScreen: View {
                         .background(Capsule().fill(p.accent))
                 }
                 .accessibilityIdentifier("learnFav")
+                .tourAnchor("fav.learn")
                 .padding(14)
             }
         }
@@ -643,8 +656,7 @@ extension View {
     }
 }
 
-// The star of a row in the list of starred cards. Unlike the card's star it shows no hint on
-// where the starred cards are: they are on screen.
+// The star of a row in the list of starred cards.
 struct RowStar: View {
     @EnvironmentObject var model: AppModel
     let w: Word
@@ -654,7 +666,7 @@ struct RowStar: View {
         let fav = model.repo.progress(w).fav
         Button {
             onTap()
-            model.toggleFav(w, hint: false)
+            model.toggleFav(w)
         } label: {
             StarIcon(fav: fav).frame(width: 44, height: 44).contentShape(Rectangle())
         }

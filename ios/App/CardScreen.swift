@@ -4,10 +4,16 @@ import SwiftUI
 struct CardScreen: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var router: Router
+    @ObservedObject private var engine = TourEngine.shared
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @State private var reporting: Word?
 
     var body: some View {
         let p = model.palette
+        // The card tour shows its own card, as a new word, and leaves the user's where it was:
+        // not counted, not answered.
+        let demo = engine.running?.id == Tours.card ? model.tourDemo : nil
+        let shown = demo ?? model.showing.flatMap { model.repo.word($0.key) }
         // On a short screen the bars around the card get tighter, so the card keeps room for its text.
         GeometryReader { screen in
             let short = screen.size.height < 700
@@ -15,13 +21,18 @@ struct CardScreen: View {
                 TopBar()
                 ZStack(alignment: .topTrailing) {
                     RoundedRectangle(cornerRadius: 28).fill(p.card).shadow(color: .black.opacity(0.08), radius: 4, y: 2)
-                    if let s = model.showing, let w = model.repo.word(s.key) {
+                    if let demo {
+                        CardText(w: demo, top: short ? 16 : 22, onReport: {}) {
+                            VStack(alignment: .leading, spacing: 6) {
+                                StageLabel(text: t("Новое слово"))
+                                WordBody(w: demo)
+                            }
+                        }
+                        .id("tour:demo")
+                    } else if let s = model.showing, let w = model.repo.word(s.key) {
                         CardText(w: w, top: short ? 16 : 22, onReport: { reporting = w }) {
                             VStack(alignment: .leading, spacing: 6) {
-                                if let stage = s.stage {
-                                    Text(stage).font(.ui(12, .semibold)).foregroundStyle(p.accent)
-                                        .accessibilityIdentifier("stage")
-                                }
+                                if let stage = s.stage { StageLabel(text: stage) }
                                 WordBody(w: w, covered: s.covered, hideWord: s.recall && !s.revealed,
                                          onUncover: { model.uncover() }, onReveal: { model.reveal() })
                             }
@@ -29,14 +40,8 @@ struct CardScreen: View {
                         .id(s.id)
                         if model.learnedToast {
                             LearnedToast(check: model.checkToast).frame(maxHeight: .infinity, alignment: .bottom).frame(maxWidth: .infinity).padding(.bottom, 14)
-                        } else if model.favHint {
-                            FavHint().frame(maxHeight: .infinity, alignment: .bottom).frame(maxWidth: .infinity).padding(.bottom, 14)
                         } else if let t = model.sentToast {
                             SentToast(text: t).frame(maxHeight: .infinity, alignment: .bottom).frame(maxWidth: .infinity).padding(.bottom, 14)
-                        } else if let id = s.tutorialHint {
-                            // The toasts of an answer cover the hint for a while; it stays until closed or the card changes.
-                            TutorialHint(id: id) { model.closeTutorialHint(id) }
-                                .frame(maxHeight: .infinity, alignment: .bottom).frame(maxWidth: .infinity).padding(.bottom, 14)
                         }
                     } else if model.repo.exhausted {
                         Empty().frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -44,16 +49,16 @@ struct CardScreen: View {
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 28))
                 .padding(.horizontal, 14).padding(.vertical, short ? 5 : 8)
-                if model.showing != nil && !model.telemetry.state.noticeClosed { StatsNotice() }
-                // The invitation stays without the answer buttons too.
-                if let s = model.showing, s.invite { TourInvite() }
-                if model.prefs.useMarks, let s = model.showing, let w = model.repo.word(s.key) {
-                    if s.hint { LongPressHint() }
+                // The strip on the statistics moves the card: it waits until the card tour is over.
+                if model.showing != nil && !model.telemetry.state.noticeClosed && !engine.holdsCard && engine.running == nil { StatsNotice() }
+                if model.prefs.useMarks, let w = shown {
+                    let answered = demo == nil ? model.showing?.answered : nil
+                    let check = demo == nil && model.repo.isDue(model.repo.shownProgress(w))
                     if short {
-                        OneRow(answered: s.answered, article: w.isArticle, check: model.repo.isDue(model.repo.shownProgress(w)))
+                        OneRow(answered: answered, article: w.isArticle, check: check)
                     } else {
-                        MarksRow(answered: s.answered, article: w.isArticle, check: model.repo.isDue(model.repo.shownProgress(w))) { a, learned in
-                            model.answer(a, learned: learned)
+                        MarksRow(answered: answered, article: w.isArticle, check: check) { a, learned in
+                            if demo == nil { model.answer(a, learned: learned) }
                         }
                             .padding(.horizontal, 14).padding(.vertical, 4)
                         BottomNav()
@@ -65,7 +70,48 @@ struct CardScreen: View {
         }
         .background(p.bg.ignoresSafeArea())
         .onAppear { model.syncShowing() }
+        // The card under the card tour counts once the tour is over.
+        .onChange(of: engine.holdsCard) { _, now in if !now { model.syncShowing() } }
+        // A tour starts when its time comes, on the card with nothing over it.
+        .task(id: due) {
+            if let due, engine.running == nil { engine.start(due, depth: 0) }
+        }
         .sheet(item: $reporting) { w in ReportSheet(w: w).environmentObject(model) }
+    }
+
+    // The tour that comes now (Tours.due): the card tour first, the one of an article when an
+    // article is on the card after it.
+    private var due: String? {
+        guard let state = engine.state, engine.running == nil else { return nil }
+        let current = model.showing.flatMap { model.repo.word($0.key) }
+        var scene = Tours.Scene()
+        scene.choosing = model.intro == .pair || model.switching
+        scene.crash = model.crashOffer != nil
+        scene.news = !model.news.isEmpty
+        scene.onCard = router.path.isEmpty && reporting == nil && model.intro != .offer
+        scene.article = current?.isArticle == true
+        var shown: Set<String> = []
+        if !state.done.contains(Tours.card),
+           !Tours.steps(TourEngine.content.tour(Tours.card), model.tourHas(model.tourDemo ?? current, reader: voiceOver)).isEmpty {
+            shown.insert(Tours.card)
+        }
+        if let current, current.isArticle, !state.done.contains(Tours.article),
+           !Tours.steps(TourEngine.content.tour(Tours.article), model.tourHas(current, reader: voiceOver)).isEmpty {
+            shown.insert(Tours.article)
+        }
+        scene.shown = shown
+        return Tours.due(state, off: false, scene)
+    }
+}
+
+// The stage of the word on the card: new, learning, a check.
+struct StageLabel: View {
+    @EnvironmentObject var model: AppModel
+    let text: String
+    var body: some View {
+        Text(text).font(.ui(12, .semibold)).foregroundStyle(model.palette.accent)
+            .tourAnchor("card.stage")
+            .accessibilityIdentifier("stage")
     }
 }
 
@@ -93,13 +139,13 @@ struct CardText<Content: View>: View {
                         .padding(.horizontal, 24).padding(.top, top)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .overlay(alignment: .topTrailing) {
-                            if star { Star(w: w).padding(10) }
+                            if star { Star(w: w).tourAnchor("card.star").padding(10) }
                         }
                     Spacer(minLength: 4)
                     HStack(spacing: 0) {
                         Spacer()
                         SchoolsButton()
-                        FlagButton(action: onReport)
+                        FlagButton(action: onReport).tourAnchor("card.flag")
                     }
                     .padding(8)
                 }
@@ -108,6 +154,7 @@ struct CardText<Content: View>: View {
                     Color.clear.preference(key: TextBottom.self, value: text.frame(in: .named("cardText")).maxY)
                 })
             }
+            .tourScroll()
             .coordinateSpace(.named("cardText"))
             .onPreferenceChange(TextBottom.self) { more = $0 > box.size.height + 1 }
             .overlay(alignment: .bottom) {
@@ -133,15 +180,17 @@ struct TopBar: View {
     var body: some View {
         let p = model.palette
         HStack {
-            DeckChip().layoutPriority(1)
+            DeckChip().tourAnchor("card.deck").layoutPriority(1)
             Spacer()
-            ForEach([("magnifyingglass", t("Поиск"), Route.search), ("book", t("Грамматика"), Route.grammar), ("gearshape", t("Настройки"), Route.settings)],
+            ForEach([("magnifyingglass", t("Поиск"), Route.search, "card.search"), ("book", t("Грамматика"), Route.grammar, "card.reference"),
+                     ("gearshape", t("Настройки"), Route.settings, "card.settings")],
                     id: \.1) { item in
                 Button { router.go(item.2) } label: {
                     Image(systemName: item.0).font(.ui(19)).foregroundStyle(p.text).frame(width: 40, height: 40)
                 }
                 .accessibilityLabel(item.1)
                 .accessibilityIdentifier(item.2.statName ?? "")
+                .tourAnchor(item.3)
             }
         }
         .padding(.horizontal, 14).padding(.top, 4)
@@ -171,6 +220,7 @@ struct DeckChip: View {
             .padding(.horizontal, 14).padding(.vertical, 8)
             .background(Capsule().fill(p.card))
         }
+        .accessibilityIdentifier("deckChip")
     }
 
     private func chip(_ title: String, count: String?, arrow: Bool) -> some View {
@@ -224,25 +274,6 @@ struct StarIcon: View {
     }
 }
 
-struct FavHint: View {
-    @EnvironmentObject var model: AppModel
-    @EnvironmentObject var router: Router
-    var body: some View {
-        Button {
-            model.favHint = false
-            router.go(.list("M:fav"))
-        } label: {
-            Label(t("Добавлено в избранное. Весь список — удерживайте звёздочку"), systemImage: "star.fill")
-                .font(.ui(14, .semibold)).foregroundStyle(.white).multilineTextAlignment(.leading)
-                .padding(.horizontal, 16).padding(.vertical, 9)
-                .background(RoundedRectangle(cornerRadius: 16).fill(markUnsure))
-        }
-        .padding(.horizontal, 12)
-        .accessibilityIdentifier("favHint")
-        .onAppear { AccessibilityNotification.Announcement(t("Добавлено в избранное. Весь список — удерживайте звёздочку")).post() }
-    }
-}
-
 struct LearnedToast: View {
     @EnvironmentObject var model: AppModel
     // A due check passed rather than a word learned.
@@ -254,94 +285,6 @@ struct LearnedToast: View {
             .background(Capsule().fill(model.palette.known))
             .accessibilityIdentifier("learnedToast")
             .onAppear { AccessibilityNotification.Announcement(check ? t("Проверка пройдена") : t("Слово отмечено выученным")).post() }
-    }
-}
-
-// The invitation to the tour (Tutorial), over the answer buttons until answered or the card changes.
-struct TourInvite: View {
-    @EnvironmentObject var model: AppModel
-    @EnvironmentObject var router: Router
-
-    private var text: String { t(AppModel.tutorialContent.invite?.text ?? "") }
-
-    var body: some View {
-        let p = model.palette
-        HStack(spacing: 4) {
-            Text(text).font(.ui(14)).foregroundStyle(p.text).fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            Button(t("Позже")) { model.tourLater() }
-                .font(.ui(14, .semibold)).foregroundStyle(p.secondary).padding(.horizontal, 6)
-                .accessibilityIdentifier("tourInvite:later")
-            Button(t("Показать")) {
-                model.tourTaken()
-                router.go(.tour(nil))
-            }
-            .font(.ui(14, .semibold)).foregroundStyle(p.accent).padding(.horizontal, 6)
-            .accessibilityIdentifier("tourInvite:show")
-        }
-        .padding(.leading, 12).padding(.trailing, 6).padding(.vertical, 8)
-        .background(RoundedRectangle(cornerRadius: 14).fill(p.highlight))
-        .padding(.horizontal, 14)
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("tourInvite")
-        .onAppear { AccessibilityNotification.Announcement(text).post() }
-    }
-}
-
-// A hint at a first meeting (Tutorial), from tutorial.json: a strip with a close button, read out
-// by VoiceOver when it appears.
-struct TutorialHint: View {
-    @EnvironmentObject var model: AppModel
-    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
-    let id: String
-    let onClose: () -> Void
-
-    // None where the hint no longer applies, as after the answer buttons were turned off.
-    private var text: String? {
-        model.tutorialHintText(id, reader: voiceOver).map { t($0) }
-    }
-
-    var body: some View {
-        let p = model.palette
-        if let text {
-            HStack {
-                Text(text).font(.ui(14)).foregroundStyle(p.text).fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                Button("✕", action: onClose).foregroundStyle(p.secondary).frame(width: 40, height: 40)
-                    .accessibilityLabel(t("Закрыть"))
-                    .accessibilityIdentifier("hintClose:\(id)")
-            }
-            .padding(.leading, 12).padding(.vertical, 4)
-            .background(RoundedRectangle(cornerRadius: 14).fill(p.highlight).shadow(color: .black.opacity(0.08), radius: 3, y: 1))
-            .padding(.horizontal, 12)
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("hint:\(id)")
-            .onAppear { AccessibilityNotification.Announcement(text).post() }
-        }
-    }
-}
-
-struct LongPressHint: View {
-    @EnvironmentObject var model: AppModel
-    // With VoiceOver a hold is one of the actions of the button, not a gesture.
-    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
-
-    private var text: String {
-        voiceOver ? t("Слово уже знакомо? В действиях «Знаю» выберите «Отметить выученным».")
-            : t("Слово уже знакомо? Удерживайте «Знаю» — оно сразу станет выученным.")
-    }
-
-    var body: some View {
-        let p = model.palette
-        HStack {
-            Text(text).font(.ui(14)).foregroundStyle(p.text)
-            Button("✕") { model.closeHint() }.foregroundStyle(p.secondary).frame(width: 40, height: 40)
-                .accessibilityLabel(t("Закрыть"))
-        }
-        .padding(12)
-        .background(RoundedRectangle(cornerRadius: 14).fill(p.highlight))
-        .padding(.horizontal, 14)
-        .onAppear { AccessibilityNotification.Announcement(text).post() }
     }
 }
 
@@ -376,6 +319,7 @@ struct MarksRow: View {
                 .onTapGesture { onAnswer(Mark.dontKnow, false) }
             mark(article ? t("Не показывать") : t("Знаю"), brief: brief ? t("Скрыть") : nil, dot: dots,
                  id: "markKnow", on: answered == Mark.known, color: p.known)
+                .tourAnchor(article ? "card.hide" : "card.know", label: brief ? t("Скрыть") : article ? t("Не показывать") : t("Знаю"))
                 .gesture(
                     LongPressGesture(minimumDuration: 0.5)
                         .onEnded { _ in if !article { onAnswer(Mark.known, true) } }
