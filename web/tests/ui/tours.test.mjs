@@ -26,8 +26,8 @@ const allBut = (...ids) => done(...["card", "article", "categories", "list", "fa
 // An article of the reference with a table wider than a phone.
 const WIDE_TOPIC = "noun-m";
 
-async function app(t, { size = [390, 844], mobile = true, storage = {}, tours = true, telemetry, srv = server } = {}) {
-    const page = await launch({ tours, storage, ...(telemetry ? { telemetry } : {}) });
+async function app(t, { size = [390, 844], mobile = true, storage = {}, tours = true, intro = false, telemetry, srv = server } = {}) {
+    const page = await launch({ tours, storage, intro, ...(telemetry ? { telemetry } : {}) });
     t.after(() => page.close());
     await page.send("Emulation.setDeviceMetricsOverride", { width: size[0], height: size[1], deviceScaleFactor: 2, mobile });
     if (!mobile) await page.send("Emulation.setTouchEmulationEnabled", { enabled: false });
@@ -228,6 +228,27 @@ test("a first start brings the card tour over a demo card, which changes no prog
     assert.equal(await page.eval("localStorage.getItem('reci.progress')"), progress);
     assert.equal(await page.eval("import('./js/repo.js').then(R => R.current().key)"), current);
     assert.deepEqual(await state(page), { done: ["card"] });
+    assert.deepEqual(page.errors, []);
+});
+
+// A first visit chooses the languages first: the card tour comes after, on the demo card of the
+// deck chosen; a deck without a reference has its own tip on the book.
+test("a first visit gets the card tour once the languages are chosen", async t => {
+    const page = await app(t, { intro: true });
+    await page.waitFor("document.querySelector('#app .screen.pair')");
+    await page.sleep(1000);
+    assert.equal(await running(page), null, "no tour over the choice of the languages");
+    await page.tap('.pair-option[data-code="ru"]');
+    await page.tap('.pair-chip[data-code="en"]');
+    if (await page.eval("!!document.querySelector('.pair-ui[data-code=\"ru\"]')")) await page.tap('.pair-ui[data-code="ru"]');
+    await page.tap('[data-act="pairstart"]');
+    const s = await step(page);
+    assert.equal(s.id, "card");
+    assert.equal(await page.eval("import('./js/decks.js').then(D => D.current().id)"), "ru-en");
+    assert.ok(await page.eval(`!!document.querySelector('#app .card-scroll[data-scroll="card-demo-${content.demo["ru-en"]}"]')`));
+    const tip = s.tips.find(p => p.id === "card.reference")?.text ?? s.text.join(" ");
+    assert.doesNotMatch(tip, /грамматика/);
+    await walk(page, "card", "ru-en-");
     assert.deepEqual(page.errors, []);
 });
 
