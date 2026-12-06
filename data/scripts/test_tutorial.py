@@ -24,7 +24,7 @@ TARGETS = {"sr", "ru"}
 NEEDS = {"reference", "forms", "marks", "review", "lock", "articles", "favs"}
 # The platforms that have the tours of assets/tours.json: only there a section of the help links
 # to its tour («Показать на экране ›»). Add a platform here when its tours land.
-TOURS_ON = {"android"}
+TOURS_ON = {"android", "web"}
 # What the help must not tell, as the user asked (WISHES 1): the buttons back and forward, that
 # an answer can be changed, buttons that say what they do.
 OBVIOUS = [
@@ -172,7 +172,7 @@ class TutorialTest(unittest.TestCase):
         self.assertEqual(len(search), 1)
         self.assertIn("both decks", search[0].get("revise", ""))
 
-    # The help only: the tour of 2.8 the iPhone app and the web still show goes with their tours.
+    # The help only: the tour of 2.8 the iPhone app still shows goes with its tours.
     def test_nothing_obvious_in_the_help(self):
         help_texts = [s["title"] for s in self.data["help"]]
         for card in cards(self.data):

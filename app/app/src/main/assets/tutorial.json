@@ -158,7 +158,8 @@
       "show": {
         "tour": "card",
         "only": [
-          "android"
+          "android",
+          "web"
         ]
       },
       "cards": [
@@ -363,7 +364,8 @@
       "show": {
         "tour": "categories",
         "only": [
-          "android"
+          "android",
+          "web"
         ]
       },
       "cards": [
@@ -406,7 +408,8 @@
       "show": {
         "tour": "list",
         "only": [
-          "android"
+          "android",
+          "web"
         ]
       },
       "cards": [
@@ -441,7 +444,8 @@
       "show": {
         "tour": "favourites",
         "only": [
-          "android"
+          "android",
+          "web"
         ],
         "needs": [
           "favs"
@@ -471,7 +475,8 @@
       "show": {
         "tour": "search",
         "only": [
-          "android"
+          "android",
+          "web"
         ]
       },
       "revise": "Written for the search of one deck. Check every card again once the search looks in both decks, as a dictionary in any language (WISHES 17).",
@@ -511,7 +516,8 @@
       "show": {
         "tour": "reference",
         "only": [
-          "android"
+          "android",
+          "web"
         ],
         "needs": [
           "reference"
@@ -566,7 +572,8 @@
       "show": {
         "tour": "settings",
         "only": [
-          "android"
+          "android",
+          "web"
         ]
       },
       "cards": [
@@ -608,7 +615,8 @@
         {
           "title": "Как работают туры?",
           "only": [
-            "android"
+            "android",
+            "web"
           ],
           "lines": [
             {
