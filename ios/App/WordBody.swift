@@ -111,16 +111,26 @@ struct WordBody: View {
     var onUncover: () -> Void = {}
     var onReveal: () -> Void = {}
     @State private var legend = false
+    // The cards the words of its texts open; nil while they are looked up.
+    @State private var links: [String: [String]]?
 
     private var withLegend: Bool { model.deck.target == "sr" && model.prefs.accentMode == 0 && model.prefs.accentKey && !w.acc.isEmpty }
 
     var body: some View {
-        if w.isArticle {
-            ArticleBody(w: w)
-        } else if hideWord {
-            RecallBody(w: w, onReveal: onReveal)
-        } else {
-            wordView
+        Group {
+            if w.isArticle {
+                ArticleBody(w: w, links: links)
+            } else if hideWord {
+                RecallBody(w: w, onReveal: onReveal)
+            } else {
+                wordView
+            }
+        }
+        // Looked up again for another card, a newer dictionary or another deck.
+        .task(id: "\(w.key)|\(ObjectIdentifier(model.repo).hashValue)|\(model.deck.id)") {
+            links = nil
+            let found = await model.wordLinks(w)
+            if !Task.isCancelled { links = found }
         }
     }
 
@@ -171,7 +181,7 @@ struct WordBody: View {
                 }
             }
             .padding(.top, 18)
-            Details(w: w)
+            Details(w: w, links: links)
         }
     }
 }
@@ -334,31 +344,11 @@ extension View {
     }
 }
 
-// An example and its translation; a tap says it.
-struct ExampleButton: View {
-    @EnvironmentObject var model: AppModel
-    let e: Example
-
-    var body: some View {
-        let p = model.palette
-        let text = highlighted(model.prefs.primary(model.prefs.marked(e.text)), p.accent)
-        let tr = model.prefs.native(e.tr)
-        Button { model.speech.speak(plain(e.text)) } label: {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(text).font(.serif(17)).foregroundStyle(p.text)
-                Text(tr).font(.ui(14)).foregroundStyle(p.secondary)
-            }
-            .multilineTextAlignment(.leading)
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .copyable(String(text.characters) + "\n" + tr)
-    }
-}
-
 struct Details: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var router: Router
     let w: Word
+    let links: [String: [String]]?
 
     var body: some View {
         let p = model.palette
@@ -366,8 +356,9 @@ struct Details: View {
             if !w.examples.isEmpty {
                 Divider().overlay(p.divider).padding(.vertical, 16)
                 SectionLabel(text: t("Примеры"))
+                // The headword in an example is this card's own: no link.
                 ForEach(Array(w.examples.enumerated()), id: \.offset) { _, e in
-                    ExampleButton(e: e).padding(.bottom, 10)
+                    ExampleRow(e: e, links: links, heads: false).padding(.bottom, 10)
                 }
             }
             if !w.syn.isEmpty || !w.ant.isEmpty {
@@ -396,10 +387,9 @@ struct Details: View {
                     Text(t("Полезно знать")).font(.ui(13, .semibold)).foregroundStyle(p.accent)
                     ForEach(notes, id: \.self) { tip in
                         HStack(alignment: .top, spacing: 6) {
-                            Text("•")
-                            Text(model.prefs.native(model.prefs.marked(tip)))
+                            Text("•").font(.ui(15)).foregroundStyle(p.text)
+                            LinkedText(text: tip, own: false, links: links, size: 15)
                         }
-                        .font(.ui(15)).foregroundStyle(p.text)
                     }
                 }
                 .padding(14)
@@ -469,6 +459,7 @@ struct ArticleBody: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var router: Router
     let w: Word
+    let links: [String: [String]]?
     var body: some View {
         let p = model.palette
         let compare = w.pos == "compare"
@@ -479,9 +470,9 @@ struct ArticleBody: View {
                 .accessibilityIdentifier("articleTitle")
             if compare {
                 RelatedList(items: w.related, from: w.key)
-                if !w.note.isEmpty { Text(model.prefs.native(model.prefs.marked(w.note))).font(.ui(16)).foregroundStyle(p.text) }
+                if !w.note.isEmpty { LinkedText(text: w.note, own: false, links: links, size: 16) }
             } else {
-                if !w.note.isEmpty { Text(model.prefs.native(model.prefs.marked(w.note))).font(.ui(16)).foregroundStyle(p.text) }
+                if !w.note.isEmpty { LinkedText(text: w.note, own: false, links: links, size: 16) }
                 if !w.related.isEmpty {
                     SectionLabel(text: t("Слова"))
                     RelatedList(items: w.related, from: w.key)
@@ -490,8 +481,9 @@ struct ArticleBody: View {
             if !w.examples.isEmpty {
                 Divider().overlay(p.divider)
                 SectionLabel(text: t("Примеры"))
+                // The words in [ ] are those the article compares: links to their cards.
                 ForEach(Array(w.examples.enumerated()), id: \.offset) { _, e in
-                    ExampleButton(e: e)
+                    ExampleRow(e: e, links: links)
                 }
             }
         }

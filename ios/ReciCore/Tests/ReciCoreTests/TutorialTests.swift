@@ -80,7 +80,8 @@ final class TutorialTests: XCTestCase {
         }
     }
 
-    // The help of the iPhone app: no link to a tour (it has none yet), its own lines only.
+    // The help of the iPhone app: no link to a tour (it has none yet), the tap on a word of an
+    // example, its own lines only.
     func testTheHelpOfTheIPhoneKeepsToIt() throws {
         let c = Tutorial.parse(try Data(contentsOf: Fixtures.assets.appendingPathComponent("tutorial.json")))
         let page = Tutorial.page(c.help, Tutorial.Context(platform: "ios", target: "sr", has: ["marks", "review", "reference", "forms", "lock", "favs"]))
@@ -92,7 +93,9 @@ final class TutorialTests: XCTestCase {
         XCTAssertFalse(text.contains("Shift+F10"))
         XCTAssertFalse(text.contains("Поверх других окон"))
         XCTAssertFalse(text.contains("Показать туры заново"))
-        XCTAssertFalse(text.contains("Нажмите на любое слово примера"))
+        XCTAssertTrue(text.contains("Нажмите на любое слово примера"))
+        XCTAssertTrue(text.contains("Сам пример произносит динамик перед ним."))
+        XCTAssertFalse(text.contains("Нажмите на пример — он прозвучит."))
     }
 
     func testSteps() {

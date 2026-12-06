@@ -173,7 +173,7 @@ final class PatchedReferenceUITests: XCTestCase {
 
     // The example: Russian first, the language learned, and its Serbian translation under it.
     private func example(_ translation: String) -> String {
-        let ex = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", translation)).firstMatch
+        let ex = app.descendants(matching: .any).matching(identifier: "example").matching(NSPredicate(format: "label CONTAINS %@", translation)).firstMatch
         XCTAssertTrue(ex.waitForExistence(timeout: 5), translation)
         return ex.label
     }
