@@ -35,7 +35,7 @@ extension XCUIApplication {
 
     // A step laid out: its main tip comes once its targets are in place.
     func awaitTourStep(_ what: String, timeout: TimeInterval = 20) {
-        XCTAssertTrue(tourMain.waitForExistence(timeout: timeout), "no step of the tour \(what)")
+        XCTAssertTrue(tourMain.waitForExistence(timeout: timeout), "no step of the tour \(what): \(tour.exists ? "\(tour.value ?? "")" : "no overlay")")
     }
 
     func tourShown() -> TourShown {
@@ -125,8 +125,10 @@ extension XCUIApplication {
         let skipped = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == 'Понятно'"), object: buttons["tour.next"])
         XCTAssertEqual(XCTWaiter().wait(for: [skipped], timeout: 10), .completed, "no tip after a skip")
         buttons["tour.next"].tap()
+        // On the search the field takes the focus then: the first keyboard of a fresh simulator
+        // holds the screen for seconds.
         let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: tour)
-        XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 5), .completed, "the tip after a skip stayed")
+        XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 20), .completed, "the tip after a skip stayed")
     }
 
     // The number of steps of the tour on screen, by its count «1 / N».
@@ -429,8 +431,8 @@ final class TourUITests: XCTestCase {
 
     // An article of the reference brings its tour only with a table wider than the screen.
     func testAnArticleOfTheReferenceTellsItsWideTable() throws {
-        // Narrow tables only: no tour.
-        app.launchTours(done: ["card", "reference"], ["-uitest-open", "clitics"])
+        // Narrow tables only, three short columns that fit the narrowest phone: no tour.
+        app.launchTours(done: ["card", "reference"], ["-uitest-open", "noun-n"])
         XCTAssertTrue(app.buttons["back"].waitForExistence(timeout: 20))
         XCTAssertFalse(app.tour.waitForExistence(timeout: 3), "a tour without a wide table")
         // The widest tables first, until one is wider than this screen.
