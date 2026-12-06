@@ -183,6 +183,11 @@ private struct TourAnchor: ViewModifier {
                     .onAppear { TourEngine.shared.anchors.place(id, f, clip: clip, token: token, label: label) }
                     .onChange(of: f) { _, now in TourEngine.shared.anchors.place(id, now, clip: clip, token: token, label: label) }
                     .onChange(of: label) { _, now in TourEngine.shared.anchors.place(id, f, clip: clip, token: token, label: now) }
+                    // The same view may mark another target (the know mark of an article hides it).
+                    .onChange(of: id) { old, now in
+                        TourEngine.shared.anchors.remove(old, token: token)
+                        TourEngine.shared.anchors.place(now, f, clip: clip, token: token, label: label)
+                    }
                     .onDisappear { TourEngine.shared.anchors.remove(id, token: token) }
             })
     }
