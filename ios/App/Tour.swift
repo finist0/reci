@@ -69,10 +69,22 @@ final class TourEngine: ObservableObject {
         if let s { UserDefaults.standard.set(s.json(), forKey: key) }
     }
 
-    private func update(_ f: (inout Tours.Machine) -> Void) {
+    // UI tests with the tours: what the tours did, read from the value of the overlay.
+    static let tracing = ProcessInfo.processInfo.arguments.contains("-uitest-tours")
+    private static let born = Date()
+    private(set) var trace: [String] = []
+
+    func note(_ s: String) {
+        guard Self.tracing else { return }
+        trace.append(String(format: "%.1f ", Date().timeIntervalSince(Self.born)) + s)
+        if trace.count > 40 { trace.removeFirst(trace.count - 40) }
+    }
+
+    private func update(_ what: String = #function, _ f: (inout Tours.Machine) -> Void) {
         var m = machine
         f(&m)
         guard m != machine else { return }
+        note("\(what) -> \(m.running.map { "\($0.id)@\($0.depth)/\($0.step)" } ?? "none")")
         if m.state != machine.state { Self.save(m.state) }
         machine = m
     }
@@ -389,7 +401,20 @@ private struct TourLayer: View {
     // The targets of the turn in view, and those that never came, once the turn settled.
     @State private var settled: (key: String, inView: [String], gone: [String])?
     @State private var memo = Memo()
+    @State private var traced = 0
     @AccessibilityFocusState private var focused: Bool
+
+    private var traceValue: String {
+        guard TourEngine.tracing else { return "" }
+        let now = "key=\(settleKey) s=\(settled?.key ?? "nil") placed=\(memo.placements.count) #\(traced)"
+        return (engine.trace + [now]).joined(separator: " | ")
+    }
+
+    private func mark(_ s: String) {
+        guard TourEngine.tracing else { return }
+        engine.note(s)
+        traced += 1
+    }
 
     final class Memo {
         var key = ""
@@ -428,8 +453,13 @@ private struct TourLayer: View {
         .accessibilityAddTraits(reader ? .isModal : [])
         .accessibilityAction(.escape) { if run.skipped { engine.close() } else { engine.skip() } }
         .accessibilityIdentifier("tour")
+        .accessibilityValue(traceValue)
         .task(id: settleKey) { await settle() }
-        .onAppear { UIAccessibility.post(notification: .screenChanged, argument: nil) }
+        .onAppear {
+            mark("layer \(run.id) steps=\(steps.count)")
+            UIAccessibility.post(notification: .screenChanged, argument: nil)
+        }
+        .onDisappear { mark("layer gone") }
     }
 
     // The targets of the turn: a moment for them to come, the first of them scrolled into view,
@@ -439,21 +469,24 @@ private struct TourLayer: View {
         let before = run.seen
         let left = ids.filter { !before.contains($0) }
         let a = engine.anchors
+        mark("settle \(key) left=\(left)")
         for _ in 0..<200 where left.contains(where: { a.pending.contains($0) }) {
             try? await Task.sleep(nanoseconds: 50_000_000)
         }
         for _ in 0..<40 where left.contains(where: { a.entry($0) == nil }) {
             try? await Task.sleep(nanoseconds: 50_000_000)
         }
+        mark("entries \(left.map { a.entry($0).map { "\(Int($0.rect.minX)),\(Int($0.rect.minY)),\(Int($0.rect.width))x\(Int($0.rect.height))" } ?? "nil" })")
         for id in left.reversed() where a.entry(id) != nil { engine.bring.send(id) }
         try? await Task.sleep(nanoseconds: 350_000_000)
-        if Task.isCancelled { return }
+        if Task.isCancelled { mark("cancelled \(key)"); return }
         var seen: [String: Tours.Seen] = [:]
         for id in left {
             guard let v = a.seen(id, within: screen) else { continue }
             seen[id] = Tours.Seen(whole: box(v.whole), shown: v.shown.map(box))
         }
         let r = Tours.settle(left, seen)
+        mark("settled screen=\(Int(screen.minX)),\(Int(screen.minY)),\(Int(screen.width))x\(Int(screen.height)) in=\(r.inView) gone=\(r.gone)")
         settled = (key, r.inView, r.gone)
         let covers = step?.tips.filter { r.inView.contains($0.anchor) }.flatMap(\.covers) ?? []
         if !covers.isEmpty { engine.cover(covers) }
