@@ -83,6 +83,85 @@ class SearchCoreTest {
     }
 
     @Test
+    fun eachDeckIsSearchedAlongWithItsMirrorElseWithTheDeckOfTheSameTranslations() {
+        val p = text.getJSONObject("paired")
+        val listed = p.getJSONArray("decks").let { a ->
+            List(a.length()) { a.getJSONObject(it) }.map { Deck(it.getString("id"), it.getString("target"), it.getString("native"), "", "") }
+        }
+        for (r in p.getJSONArray("cases").let { a -> List(a.length()) { a.getJSONArray(it) } }) {
+            val paired = SearchCore.pairedDeck(listed.first { it.id == r.getString(0) }, listed)
+            assertEquals(r.getString(0), if (r.isNull(1)) null else r.getString(1), paired?.id)
+        }
+        // The decks the app carries.
+        val a = JSONArray(File("src/main/assets/decks.json").readText())
+        val all = List(a.length()) { a.getJSONObject(it) }.map { Deck(it.getString("id"), it.getString("target"), it.getString("native"), "", "") }
+        for (d in all) {
+            val paired = SearchCore.pairedDeck(d, all)!!
+            assertNotEquals(d.id, d.target, paired.target)
+            assertEquals("${d.id} and ${paired.id} go together", d.id, SearchCore.pairedDeck(paired, all)?.id)
+        }
+    }
+
+    // The text with ⟦ ⟧ around the spans of marks().
+    private fun marked(text: String, spans: List<IntRange>) = buildString {
+        var at = 0
+        for (r in spans) {
+            append(text, at, r.first).append('⟦').append(text, r.first, r.last + 1).append('⟧')
+            at = r.last + 1
+        }
+        append(text, at, text.length)
+    }
+
+    @Test
+    fun whatWasSearchedIsMarkedInATextAsTheSearchFoldsIt() {
+        val cases = rows("marks")
+        assertTrue(cases.size > 30)
+        for (r in cases) {
+            val langs = strings(r.getJSONArray(2))
+            val spans = SearchCore.marks(r.getString(0), r.getString(1), langs, r.getBoolean(4), r.getString(3))
+            // The braces of the parts in the other language are not shown.
+            assertEquals(r.toString(), r.getString(5), marked(r.getString(0).replace(Regex("""\{([^}]*)\}"""), "$1"), spans))
+            for (i in 1 until spans.size) assertTrue("apart and in order", spans[i - 1].last + 1 < spans[i].first)
+        }
+    }
+
+    @Test
+    fun eachWordASearchFindsInAFieldIsMarkedInItAndNoneItDoesNotFind() {
+        // A field of the small decks found by a query of the cases, in a direction or both, is
+        // marked by it, at the start of a word; one it is not found in is not. One letter finds a
+        // headword only, and marks only it.
+        for (d in decks.take(2)) {
+            for (w in words(d, fx.getJSONObject("words").getJSONArray(d.id))) {
+                val both = listOf(d.native, d.target)
+                // The meanings of a comparison or a note are no text of it the search looks in.
+                val meanings = if (w.pos == "compare" || w.pos == "note") emptyList() else w.meanings
+                val fields = listOf(Triple(w.cyr, if (w.pos == "note") both else listOf(d.target), true)) +
+                    meanings.map { Triple(it, both, false) } +
+                    w.examples.flatMap { listOf(Triple(it.text, listOf(d.target), false), Triple(it.tr, both, false)) } +
+                    Triple(w.note, both, false)
+                for (q in listOf("kuc", "кућ", "дом", "sam", "ко", "к", "k", "д", "doma", "cizm")) {
+                    for (dir in listOf("", d.target, d.native)) {
+                        val settings = SearchCore.Settings(learn = d.target, dir = dir, inText = true)
+                        val found = SearchCore.run(listOf(SearchCore.index(d, listOf(w))), settings, q).isNotEmpty()
+                        val marked = fields.filter { (f, langs, head) -> SearchCore.marks(f, q, langs, head, dir).isNotEmpty() }
+                        assertEquals("${w.key} / $q / $dir", found, marked.isNotEmpty())
+                        if (q.codePointCount(0, q.length) == 1) assertTrue("${w.key} / $q: the headword only", marked.all { it.third })
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun theSearchLettersShowTheAlphabetOfTheLastLetterTypedElseOfTheKeyboard() {
+        for (r in rows("keys")) {
+            val layout = if (r.isNull(0)) null else r.getString(0)
+            val last = if (r.isNull(2)) "" else r.getString(2)
+            assertEquals(r.toString(), r.getString(3), SearchCore.keyAlphabet(layout, r.getString(1), last))
+        }
+    }
+
+    @Test
     fun plainLatinFindsBothWordsOfAPairByFrequencyAWordTypedAsWrittenOnlyItself() {
         val d = decks[0]
         val pairs = rows("pairs")
