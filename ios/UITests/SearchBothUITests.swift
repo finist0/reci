@@ -1,0 +1,197 @@
+import XCTest
+
+// The search over the deck learned and the deck of the two languages the other way round, the
+// marks of what was searched on the card or the topic it opens, and the look of the search
+// screen: no tick on a chip, one alphabet of letters. The counterpart of SearchBothTest.kt and
+// web/tests/ui/search-both.test.mjs. The app tells the tests what it marked in the value of an
+// element "marks": "headword:к|meaning:дом".
+final class SearchBothUITests: XCTestCase {
+    private var app: XCUIApplication!
+
+    private func launch(_ extra: [String] = []) {
+        continueAfterFailure = false
+        app = XCUIApplication()
+        app.launchArguments = fresh + extra
+        app.launch()
+        XCTAssertTrue(app.staticTexts["headword"].waitForExistence(timeout: 20) || app.staticTexts["articleTitle"].exists)
+    }
+
+    override func setUp() { launch() }
+
+    private var field: XCUIElement { app.textFields["searchField"] }
+
+    private func openSearch() {
+        XCTAssertTrue(app.buttons["Поиск"].tap(opening: field))
+    }
+
+    private func type(_ text: String) {
+        field.tap()
+        field.typeText(text)
+    }
+
+    private func clear() {
+        app.buttons["clearSearch"].tap()
+        XCTAssertTrue(app.buttons["clearSearch"].waitForNonExistence(timeout: 3))
+    }
+
+    private var inText: XCUIElement { app.descendants(matching: .any)["inText"].firstMatch }
+
+    // A row of the hits whose word is word: its label starts with it, and goes on with no letter.
+    private func row(_ word: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label MATCHES %@", "(?s)\(word)([^\\p{L}\\p{M}].*)?")).firstMatch
+    }
+
+    private func open(_ word: String) {
+        let r = row(word)
+        XCTAssertTrue(r.waitForExistence(timeout: 20), "no row \(word)")
+        app.shown(r).tap()
+    }
+
+    // What the screen marks, each with its place: "headword:к".
+    private func marks() -> [String] {
+        let el = app.descendants(matching: .any)["marks"].firstMatch
+        guard el.waitForExistence(timeout: 5) else { return [] }
+        let value = el.value as? String ?? ""
+        return value.isEmpty ? [] : value.components(separatedBy: "|")
+    }
+
+    // Marks once there are some.
+    private func someMarks() -> [String] {
+        for _ in 0..<20 {
+            let m = marks()
+            if !m.isEmpty { return m }
+            usleep(250_000)
+        }
+        return []
+    }
+
+    // A text without its stress marks, in small letters.
+    private func plain(_ s: String) -> String {
+        String(String.UnicodeScalarView(s.decomposedStringWithCanonicalMapping.unicodeScalars.filter { !(0x300...0x36F).contains($0.value) })).lowercased()
+    }
+
+    func testARussianWordFindsTheCardOfTheRussianDeckWhichOpensForALookOnly() {
+        openSearch()
+        type("помощь")
+        // The row of ru-sr, with its direction; no Serbian card by its translation without «Перевод».
+        let r = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'помощь' AND label CONTAINS 'ru → sr'")).firstMatch
+        XCTAssertTrue(r.waitForExistence(timeout: 20))
+        XCTAssertFalse(row("помоћ").exists)
+        r.tap()
+        XCTAssertTrue(app.staticTexts["ru → sr"].waitForExistence(timeout: 10), "the header names the direction")
+        XCTAssertTrue(app.staticTexts["headword"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["Знаю"].exists, "no answers on a card only looked at")
+        XCTAssertFalse(app.descendants(matching: .any)["favStar"].exists, "no star")
+        let m = someMarks()
+        XCTAssertFalse(m.isEmpty)
+        XCTAssertTrue(m.allSatisfy { plain($0) == "headword:помощь" || plain($0).hasSuffix(":помощь") }, "\(m)")
+    }
+
+    func testOneLetterMarksOnlyTheHeadword() {
+        openSearch()
+        type("к")
+        open("ко")
+        let m = someMarks()
+        XCTAssertFalse(m.isEmpty)
+        XCTAssertEqual(Set(m.map { plain($0) }), ["headword:к"], "the card has many a word with к")
+    }
+
+    func testATranslationFoundIsMarkedInTheTranslations() {
+        openSearch()
+        app.shown(inText).tap()
+        type("дом")
+        open("кућа")
+        let m = someMarks()
+        XCTAssertTrue(m.contains { plain($0) == "meaning:дом" }, "\(m)")
+    }
+
+    func testACardMarksWhatWasSearchedOnlyInTheLanguageAndTheDirectionSearched() {
+        openSearch()
+        app.shown(inText).tap()
+        // Plain Latin finds Serbian only: the Russian домашний of домаћи is not marked, though it
+        // starts with the same letters read as Serbian.
+        type("doma")
+        open("домаћи")
+        var m = someMarks()
+        XCTAssertTrue(m.contains { plain($0) == "headword:дома" }, "\(m)")
+        XCTAssertFalse(m.contains { $0.hasPrefix("meaning:") || $0.hasPrefix("translation:") }, "\(m)")
+        app.buttons["Назад"].firstMatch.tap()
+        // Russian to Serbian: the Serbian card found by its translation is marked in its
+        // translations, not in its headword.
+        app.buttons["dir:ru"].tap()
+        clear()
+        type("дом")
+        open("кућа")
+        m = someMarks()
+        XCTAssertFalse(m.isEmpty)
+        XCTAssertTrue(m.allSatisfy { plain($0).hasSuffix(":дом") }, "\(m)")
+        XCTAssertFalse(m.contains { $0.hasPrefix("headword:") }, "\(m)")
+    }
+
+    func testATopicOpenedFromTheSearchMarksItsTitleAndTheCellsOfItsTables() {
+        openSearch()
+        type("падеж")
+        let topic = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Падежи: обзор'")).firstMatch
+        XCTAssertTrue(topic.waitForExistence(timeout: 20))
+        app.shown(topic).tap()
+        var m = someMarks()
+        XCTAssertTrue(m.contains("title:Падеж"), "\(m)")
+        app.buttons["Назад"].firstMatch.tap()
+        // A Serbian word of a table, typed plain, with «Перевод».
+        app.shown(inText).tap()
+        clear()
+        type("srbij")
+        XCTAssertTrue(topic.waitForExistence(timeout: 30))
+        app.shown(topic).tap()
+        m = someMarks()
+        XCTAssertTrue(m.contains { $0 == "cell:Србиј" || $0 == "cell:Srbij" }, "\(m)")
+        XCTAssertFalse(m.contains { $0.hasPrefix("title:") }, "\(m)")
+    }
+
+    func testACardOpenedFromTheMarkedCardMarksNothing() {
+        openSearch()
+        type("кућ")
+        open("кућа")
+        XCTAssertFalse(someMarks().isEmpty)
+        // Its synonym дом opens its own card, which is no longer the one searched.
+        let link = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'дом ›'")).firstMatch
+        XCTAssertTrue(link.waitForExistence(timeout: 5))
+        app.shown(link).tap()
+        XCTAssertTrue(app.staticTexts["headword"].waitForExistence(timeout: 5))
+        XCTAssertEqual(marks(), [])
+    }
+
+    func testNoChipHasATickTheTranslationChipLooksAsTheOthers() {
+        openSearch()
+        let off = inText.frame.width
+        inText.tap()
+        XCTAssertEqual(inText.frame.width, off, accuracy: 0.5, "the chip grows no tick")
+    }
+
+    private func rows() -> [String] {
+        ["ћирилица", "latinica"].filter { app.descendants(matching: .any)["letters:\($0)"].exists }
+    }
+
+    func testTheLettersShowTheAlphabetOfTheLastLetterTypedElseOfTheKeyboard() {
+        openSearch()
+        XCTAssertEqual(rows(), ["ћирилица", "latinica"], "a keyboard of no known language: both")
+        type("k")
+        XCTAssertTrue(app.descendants(matching: .any)["letters:ћирилица"].waitForNonExistence(timeout: 3))
+        XCTAssertEqual(rows(), ["latinica"])
+        field.typeText("у")
+        XCTAssertTrue(app.descendants(matching: .any)["letters:ћирилица"].waitForExistence(timeout: 3))
+        XCTAssertEqual(rows(), ["ћирилица"])
+        clear()
+        XCTAssertEqual(rows(), ["ћирилица"], "an empty field keeps the row")
+
+        // A keyboard of a known language, before any letter: its alphabet; a letter typed tells
+        // more than the keyboard.
+        app.terminate()
+        launch(["-uitest-keyboard", "sr-Latn"])
+        openSearch()
+        XCTAssertEqual(rows(), ["latinica"])
+        type("ж")
+        XCTAssertTrue(app.descendants(matching: .any)["letters:ћирилица"].waitForExistence(timeout: 3))
+        XCTAssertEqual(rows(), ["ћирилица"])
+    }
+}
