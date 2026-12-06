@@ -170,15 +170,6 @@ class ToursTest {
         assertTrue(tick(setOf("listWord")).contains("отменит первый"))
     }
 
-    // The steps of the search are to be checked again once it looks in both decks: they say so.
-    @Test
-    fun theSearchTourSaysItIsToBeRevised() {
-        val search = JSONObject(File("src/main/assets/tours.json").readText()).getJSONArray("tours").let { a ->
-            List(a.length()) { a.getJSONObject(it) }.first { it.getString("id") == Tours.SEARCH }
-        }
-        assertTrue(search.getString("revise").contains("both decks"))
-    }
-
     @Before
     fun prefs() {
         Prefs.init(RuntimeEnvironment.getApplication())

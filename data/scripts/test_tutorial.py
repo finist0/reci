@@ -165,12 +165,15 @@ class TutorialTest(unittest.TestCase):
         self.assertIn("reference", needs.get("reference", {"reference"}))
         self.assertIn("favs", needs.get("favourites", {"favs"}))
 
-    # The search is to be reworked (both decks, a dictionary in any language): its section says
-    # so, to be checked again.
-    def test_the_search_section_is_marked_for_a_revision(self):
+    # The three apps search alike (both decks, the marks, one row of letters): the help of the
+    # search is the same on each.
+    def test_the_search_section_is_the_same_on_every_app(self):
         search = [s for s in self.data["help"] if s.get("show", {}).get("tour") == "search"]
         self.assertEqual(len(search), 1)
-        self.assertIn("both decks", search[0].get("revise", ""))
+        for card in search[0]["cards"]:
+            self.assertNotIn("only", card, card["title"])
+            for line in card["lines"]:
+                self.assertNotIn("only", line, line["text"])
 
     # The help only: the tour of 2.8 the iPhone app still shows goes with its tours.
     def test_nothing_obvious_in_the_help(self):

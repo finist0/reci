@@ -2863,6 +2863,26 @@
   "en": "The letters are in a row under the field; the keyboard icon shows and hides it.",
   "sr": "Потребна слова су у реду испод поља; иконица тастатуре га приказује и скрива."
  },
+ "Поиск смотрит и во второй колоде, где учат другой язык: сербская — и в русской, и наоборот. Её карточка открывается только посмотреть, колода не меняется.": {
+  "en": "The search also looks in the second deck, the one of the other language learned: the Serbian deck in the Russian one, and the other way round. Its card opens only to look at; the deck stays.",
+  "sr": "Претрага гледа и у други шпил, у ком се учи други језик: српски и у руском, и обрнуто. Његова картица се отвара само за преглед, шпил се не мења."
+ },
+ "Пока чип «Перевод» снят, карточка находится только по своему слову, на своём языке.": {
+  "en": "While the chip “Translation” is off, a card is found only by its own word, in its own language.",
+  "sr": "Док је чип „Превод” искључен, картица се налази само по својој речи, на свом језику."
+ },
+ "Где на карточке то, что искали?": {
+  "en": "Where on the card is what was searched?",
+  "sr": "Где је на картици оно што сте тражили?"
+ },
+ "На карточке, открытой из поиска, найденное подсвечено: в слове, переводах, примерах и заметках.": {
+  "en": "On a card opened from the search, what was found is highlighted: in the word, the translations, the examples and the notes.",
+  "sr": "На картици отвореној из претраге нађено је истакнуто: у речи, преводима, примерима и белешкама."
+ },
+ "В ряду — буквы того алфавита, которым пишете: кириллицы или латиницы.": {
+  "en": "The row has the letters of the alphabet you type in: Cyrillic or Latin.",
+  "sr": "У реду су слова писма којим пишете: ћирилице или латинице."
+ },
  "Что есть в справочнике?": {
   "en": "What is in the reference?",
   "sr": "Шта има у приручнику?"

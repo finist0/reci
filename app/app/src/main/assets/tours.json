@@ -126,7 +126,6 @@
     },
     {
       "id": "search",
-      "revise": "Written for the search of one deck. Check every step again once the search looks in both decks (WISHES 17).",
       "steps": [
         {
           "id": "dir",
