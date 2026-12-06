@@ -21,7 +21,10 @@ globalThis.document = { addEventListener() {}, visibilityState: "visible" };
 const S = await import("../js/store.js");
 
 // Settings that belong to one device or one session are not carried over by Android.
-const shared = Object.keys(sample.prefs).filter(k => !["currentKey", "todayDate", "todayCount", "shuffleSeed"].includes(k));
+const local = ["currentKey", "todayDate", "todayCount", "shuffleSeed"];
+// The settings of the hints of 2.8, which went with the tours.
+const hints = ["hintDone", "newKnownCount", "favHints", "favHintAt"];
+const shared = Object.keys(sample.prefs).filter(k => !local.includes(k) && !hints.includes(k));
 
 test("a progress file loads with every word and setting", () => {
     S.clearProgress();
@@ -37,6 +40,19 @@ test("a saved file has the same fields as the sample", () => {
     assert.equal(out.format, sample.format);
     assert.deepEqual(out.progress, sample.progress);
     for (const k of shared) assert.deepEqual(out.prefs[k], sample.prefs[k], k);
+});
+
+// A file of 2.8, of the iPhone app or of an older web has the settings of the hints: it loads all
+// the same, and they are neither kept nor saved again.
+test("a file with the hint settings of 2.8 still loads and leaves them out", () => {
+    assert.ok("hintDone" in sample.prefs && "newKnownCount" in sample.prefs);
+    const old = structuredClone(sample);
+    Object.assign(old.prefs, { favHints: 2, favHintAt: 5 });
+    assert.equal(S.importData(old), Object.keys(sample.progress).length);
+    for (const k of hints) assert.equal(k in S.prefs, false, k);
+    const out = JSON.parse(JSON.stringify(S.exportData()));
+    for (const k of hints) assert.equal(k in out.prefs, false, k);
+    assert.doesNotMatch(storage.get("reci.prefs") ?? "", /hintDone|newKnownCount|favHint/);
 });
 
 test("a file of another kind is refused and changes nothing", () => {

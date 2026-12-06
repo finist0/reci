@@ -86,20 +86,6 @@ test("an answer can be changed with plain taps", async t => {
     assert.equal(await page.eval("document.querySelector('.mark.on')?.textContent.trim()"), "Не знаю");
 });
 
-test("the long-press hint comes after Know on a new word and stays away once closed", async t => {
-    const page = await app(t);
-    await page.tap(".mark", "Знаю");
-    assert.match(await page.eval("document.querySelector('.tip')?.textContent ?? ''"), /Удерживайте «Знаю»/);
-    await page.tap('[data-act="hintclose"]');
-    assert.equal(await page.eval("!!document.querySelector('.tip')"), false);
-    for (let i = 0; i < 12; i++) {
-        await page.tap('[data-act="next"]');
-        const word = await page.eval("!!document.querySelector('.headword')");
-        if (word) await page.tap(".mark", "Знаю");
-        assert.equal(await page.eval("!!document.querySelector('.tip')"), false, `hint came back on card ${i + 2}`);
-    }
-});
-
 // The keyboard has no long press: the context-menu key (Shift+F10) on the button stands for it.
 const contextMenu = (page, sel) => page.eval(`(() => {
     const el = document.querySelector(${JSON.stringify(sel)});
@@ -137,13 +123,14 @@ test("a long touch that also brings a context menu acts once", async t => {
     assert.equal(await currentKey(page), first);
 });
 
-test("toasts and hints are read out by a screen reader", async t => {
+// The tours tell of the hold now: a «Знаю» on a new word brings no hint.
+test("toasts are read out by a screen reader, and Know brings no hint", async t => {
     const page = await app(t);
     assert.equal(await page.eval("document.querySelector('[data-announcer]').getAttribute('aria-live')"), "polite");
     await page.tap(".mark", "Знаю");
-    await page.waitFor("/Удерживайте «Знаю».*Shift\\+F10/.test(document.querySelector('[data-announcer]').textContent)");
-    // The hint on screen names the keys for a screen reader only.
-    assert.match(await page.eval("document.querySelector('.tip .sr-only')?.textContent ?? ''"), /Shift\+F10/);
+    await page.sleep(300);
+    assert.equal(await page.eval("!!document.querySelector('.tip, .toast')"), false);
+    assert.equal(await announced(page), "");
     await page.tap('[data-act="next"]');
     await page.longPress(".mark", "Знаю");
     await page.waitFor("document.querySelector('[data-announcer]').textContent === 'Слово отмечено выученным'");
@@ -439,37 +426,13 @@ test("an answer survives a reload and can still be changed", async t => {
     assert.equal(await page.eval("import('./js/repo.js').then(R => R.progress(R.current()).phase)"), 1);
 });
 
-const favHint = page => page.eval("!!document.querySelector('.fav-hint')");
-const favHints = page => page.eval("import('./js/store.js').then(S => S.prefs.favHints)");
-const hintAgo = (page, days) => page.eval(`import('./js/store.js').then(S => S.setPrefs({ favHintAt: Date.now() - ${days} * 864e5 - 6e4 }))`);
-
-test("the star tells twice where the favourites are", async t => {
-    const page = await app(t);
-    await page.tap(".star");
-    assert.ok(await favHint(page));
-    const restar = async () => {
-        await page.tap(".star");
-        await page.tap(".star");
-    };
-    await restar();
-    assert.equal(await favHints(page), 1, "not again at once");
-    await hintAgo(page, 2);
-    await restar();
-    assert.equal(await favHints(page), 1, "not again within three days");
-    await hintAgo(page, 3);
-    await restar();
-    assert.equal(await favHints(page), 2);
-    assert.ok(await favHint(page));
-    await hintAgo(page, 30);
-    await restar();
-    assert.equal(await favHints(page), 2, "never a third time");
-});
-
-test("the hint and a hold on any star open the favourites, to be learnt on their own", async t => {
+// The star tells nothing of the favourites: the tours do.
+test("a hold on any star opens the favourites, to be learnt on their own", async t => {
     const page = await app(t);
     const word = await currentKey(page);
     await page.tap(".star");
-    await page.tap(".fav-hint");
+    assert.equal(await page.eval("!!document.querySelector('.toast')"), false);
+    await page.longPress(".star");
     assert.match(await page.eval("document.querySelector('h1, .title')?.textContent ?? document.body.innerText"), /Избранное · 1/);
     await page.tap(".learn-fav");
     await page.waitFor("!!document.querySelector('.star')");

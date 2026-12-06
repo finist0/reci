@@ -184,17 +184,6 @@ test("the keyboard stays on a star it toggles", async t => {
     assert.equal(await focused(), b);
 });
 
-test("starring in the list leaves the hint on the favourites to the card", async t => {
-    const { page, b } = await favourites(t);
-    await star(page, b);
-    await star(page, b);
-    assert.ok(!(await has(page, ".fav-hint")));
-    assert.equal(await page.eval("import('./js/store.js').then(S => S.prefs.favHints ?? 0)"), 0);
-    await back(page);
-    await page.tap(".star");
-    assert.ok(await has(page, ".fav-hint"));
-});
-
 test("other word lists have no stars", async t => {
     const { page } = await favourites(t);
     await back(page);
