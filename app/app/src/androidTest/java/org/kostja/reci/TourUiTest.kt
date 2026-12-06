@@ -2,10 +2,12 @@ package org.kostja.reci
 
 import android.content.SharedPreferences
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -20,6 +22,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -31,6 +34,7 @@ import org.kostja.reci.data.Repo
 import org.kostja.reci.data.TourLayout
 import org.kostja.reci.data.Tours
 import org.kostja.reci.data.WhatsNew
+import org.kostja.reci.data.t
 import org.kostja.reci.ui.MainActivity
 import org.kostja.reci.ui.TourAnchors
 
@@ -130,6 +134,40 @@ class TourUiTest {
         assertEquals(null, Tours.running.value)
         assertTrue(Tours.CARD in Prefs.tours!!.done)
         assertFalse(has("tour"))
+    }
+
+    private fun spoken(): String = compose.onNodeWithTag("tour.main", useUnmergedTree = true).fetchSemanticsNode()
+        .config[SemanticsProperties.ContentDescription].joinToString("\n")
+
+    private fun tipTexts(): List<String> = compose.onAllNodes(
+        SemanticsMatcher("a tip at a target") { it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("tour.tip:") == true },
+        useUnmergedTree = true,
+    ).fetchSemanticsNodes().map { n -> n.config[SemanticsProperties.Text].joinToString("") { it.text } }
+
+    // TalkBack hears each step after «Дальше»: the main tip is a live region that
+    // says the whole step, the tips at the targets too, and each step brings a main tip of its
+    // own that takes the focus.
+    @Test
+    fun eachStepIsSaidWholeAndTakesTheFocus() {
+        start()
+        awaitStep()
+        val node = compose.onNodeWithTag("tour.main", useUnmergedTree = true).fetchSemanticsNode()
+        assertEquals(LiveRegionMode.Polite, node.config[SemanticsProperties.LiveRegion])
+        val first = spoken()
+        for (tip in tipTexts()) assertTrue(tip, first.contains(tip))
+        tap("tour.next")
+        awaitStep()
+        assertNotEquals(first, spoken())
+        // On a small screen the first step may come in turns.
+        while (Tours.running.value!!.step < 1) {
+            tap("tour.next")
+            awaitStep()
+        }
+        val second = spoken()
+        val main = Tours.steps(Tours.tour(Tours.CARD)!!, Tours.has(Tours.demoWord(), false))[1].main!!
+        assertTrue(second, second.startsWith(t(main)))
+        for (tip in tipTexts()) assertTrue(tip, second.contains(tip))
+        compose.onNodeWithTag("tour.main", useUnmergedTree = true).assertIsFocused()
     }
 
     @Test
