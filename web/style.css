@@ -424,6 +424,8 @@ input { font: inherit; color: var(--text); }
 .sr-text { font: 17px/24px var(--serif); color: var(--text); }
 .ru { font-size: 14px; line-height: 19px; color: var(--secondary); }
 .hl { color: var(--accent); font-weight: 600; }
+/* What was searched, on the card or the topic the search opened. */
+mark.found { background: var(--hl); color: inherit; border-radius: 3px; box-shadow: 0 0 0 1px var(--hl); }
 
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .wchip { font-size: 15px; font-weight: 600; border-radius: 999px; padding: 6px 14px; }

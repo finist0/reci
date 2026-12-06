@@ -77,6 +77,12 @@ const secondary = cyr =>
 const highlighted = text => esc(text).replace(/\[([^\]]*)\]/g, '<b class="hl">$1</b>');
 const plain = text => D.strip(text.replace(/[[\]]/g, ""));
 
+// The language of a text of a card, for the marks of the search (markFound): an element in
+// one, and the words of the language learned in a text in the user's own language, {...} in it,
+// each in a span of theirs. A text of none, a label or the grammar line, is never marked.
+const langAttr = l => `data-l="${l}"`;
+const nativeHtml = s => Decks.nativeParts(s).map(([x, learned]) => (learned ? `<span ${langAttr(Decks.current().target)}>${esc(x)}</span>` : esc(x))).join("");
+
 // The text of the reference in the deck's languages (grammar.js): the language learned, in {},
 // in the word colour, an ending after "|" in the accent colour, **x** bold. The topic on stress
 // keeps its marks whatever the setting.
@@ -86,12 +92,17 @@ const reading = () => {
 };
 
 const grammarText = (s, keep = false) => G.segments(s, ...reading(), keep).map(x => {
-    const text = x.k === "p" ? esc(x.t) : `<span class="${x.k === "t" ? "sr" : "ending"}">${esc(x.t)}</span>`;
+    const text = x.k === "p" ? esc(x.t) : `<span class="${x.k === "t" ? "sr" : "ending"}" ${langAttr(Decks.current().target)}>${esc(x.t)}</span>`;
     return x.b ? `<b>${text}</b>` : text;
 }).join("");
 
 // A title of a topic or of a group, as plain text.
 const topicTitle = s => G.title(s, ...reading());
+
+// The title of a topic over it, in the user's language with the words of the language learned in
+// their own (langAttr).
+const topicHeading = s => `<span ${langAttr(Decks.current().native)}>${G.segments(s, ...reading()).map(x =>
+    (x.k === "p" ? esc(x.t) : `<span ${langAttr(Decks.current().target)}>${esc(x.t)}</span>`)).join("")}</span>`;
 
 
 // --- Navigation ---
@@ -133,6 +144,8 @@ function go(name, arg, shown = null, deck = R.viewing ? Decks.current().id : und
     const e = { name, arg };
     // A card of another deck (deck) is only looked at; a card opened from it is of that deck too.
     if (deck) e.deck = deck;
+    // A card or a topic opened from the search marks what was searched (markFound).
+    if (from.name === "search" && (name === "detail" || name === "topic")) e.found = (from.q ?? "").trim();
     stack.push(e);
     history.pushState({ depth: stack.length }, "");
     if (shown) Tour.start(shown, stack.length);
@@ -257,7 +270,7 @@ const topicLink = (id, anchor = "") => `<button class="link" ${act("ref", id)}${
 
 // The meanings shown while the word is hidden quote no Serbian that would give it away (recall).
 const meanings = (w, hidden = false) => `<div class="meanings">${(hidden && w.recall?.length ? w.recall : w.meanings).map((m, i) =>
-    `<div class="meaning"><span class="num">${i + 1}</span><span>${esc(native(m))}</span></div>`).join("")}</div>`;
+    `<div class="meaning"><span class="num">${i + 1}</span><span ${langAttr(Decks.current().native)}>${nativeHtml(m)}</span></div>`).join("")}</div>`;
 
 // The first comparison and the first topic are the targets of the tour of the card, the topic
 // unless the grammar line has one.
@@ -275,9 +288,13 @@ const divider = '<div class="divider"></div>';
 // A Serbian word a card mentions (see MentionedWord in WordBody.kt): one with a card of its own reads
 // as a link, in the link colour with a "›", and opens that card; any other only says itself aloud,
 // and a speaker says so. One element either way, as some lists stack their children.
-const wordLink = (word, acc, self = "") => (cardOf(word, self)
-    ? `<b class="linkword">${esc(linked(word, acc))} ›</b>`
-    : `<b>${esc(linked(word, acc))} ${icon("volume", "say-icon")}</b>`);
+// head: one of the words a comparison compares, its headwords.
+const wordLink = (word, acc, self = "", head = false) => {
+    const lang = `${langAttr(Decks.current().target)}${head ? " data-head" : ""}`;
+    return cardOf(word, self)
+        ? `<b class="linkword" ${lang}>${esc(linked(word, acc))} ›</b>`
+        : `<b ${lang}>${esc(linked(word, acc))} ${icon("volume", "say-icon")}</b>`;
+};
 
 // --- Words of the language learned that open their cards (LinkedText in WordBody.kt) ---
 
@@ -314,14 +331,16 @@ function linkedText(text, own, links, heads = true, tour = null) {
         const keys = p.learned && (heads || !p.head) ? links?.get(Lm.lookupKey(p.text, d.target)) : null;
         const mark = keys && p.text === tour ? ' data-tour="card.word"' : "";
         if (mark) tour = null;
-        return keys ? `<span class="lw" role="link" tabindex="0" ${act("lemma", JSON.stringify(keys))}${mark}>${s}</span>` : s;
+        if (keys) s = `<span class="lw" role="link" tabindex="0" ${act("lemma", JSON.stringify(keys))}${mark}>${s}</span>`;
+        // A part in braces is in the other language of the text.
+        return p.other ? `<span ${langAttr(own ? d.native : d.target)}>${s}</span>` : s;
     }).join("");
 }
 
 // An example with the speaker before it, which says it; a tap on the example itself opens the
 // cards of its words, and says nothing.
 const exampleRow = (e, links, heads, cls = "", tour = null) => `
-            <div class="example ${cls}"><button class="say-ex" ${act("say", plain(e.text))} aria-label="${t("Произнести пример")}">${icon("volume")}</button><div class="ex-body"><span class="sr-text">${linkedText(e.text, true, links, heads, tour)}</span><span class="ru">${esc(native(e.tr))}</span></div></div>`;
+            <div class="example ${cls}"><button class="say-ex" ${act("say", plain(e.text))} aria-label="${t("Произнести пример")}">${icon("volume")}</button><div class="ex-body"><span class="sr-text" ${langAttr(Decks.current().target)}>${linkedText(e.text, true, links, heads, tour)}</span><span class="ru" ${langAttr(Decks.current().native)}>${nativeHtml(e.tr)}</span></div></div>`;
 
 // The word of an example the card tour points at, on its demo card: [the example, the word].
 function tourWord(w, links) {
@@ -375,12 +394,12 @@ function details(w) {
     }
     if (w.related.length) {
         out += divider + sectionLabel(t("Ещё по теме")) + '<div class="related">' + w.related.map(r => `
-            <button class="rel" ${act("word", r.word)}>${wordLink(r.word, r.acc, w.key)}<span class="dash">—</span>${esc(native(r.tr))}</button>`).join("") + "</div>";
+            <button class="rel" ${act("word", r.word)}>${wordLink(r.word, r.acc, w.key)}<span class="dash">—</span><span ${langAttr(Decks.current().native)}>${nativeHtml(r.tr)}</span></button>`).join("") + "</div>";
     }
     const notes = [w.note, ...w.tips].filter(Boolean);
     if (notes.length) {
         out += `<div class="useful"><div class="useful-title">${t("Полезно знать")}</div>${notes.map(s =>
-            `<div class="bullet"><span>•</span><span>${linkedText(s, false, links)}</span></div>`).join("")}</div>`;
+            `<div class="bullet"><span>•</span><span ${langAttr(Decks.current().native)}>${linkedText(s, false, links)}</span></div>`).join("")}</div>`;
     }
     return out;
 }
@@ -393,8 +412,8 @@ function wordBody(w, { slide = false, covered = slide, hideWord = false } = {}) 
     const size = w.pos === "phrase" ? "calc(var(--word-size) * 0.72)" : "var(--word-size)";
     return `
         ${sec !== null ? `<div class="secondary">${esc(sec)}</div>` : ""}
-        ${withLegend(w) ? `<button class="headword" ${act("legend")} data-tour="card.headword" style="font-size:${size}">${esc(headword(w))}</button>`
-            : `<div class="headword" style="font-size:${size}">${esc(headword(w))}</div>`}
+        ${withLegend(w) ? `<button class="headword" ${act("legend")} data-tour="card.headword" ${langAttr(Decks.current().target)} data-head style="font-size:${size}">${esc(headword(w))}</button>`
+            : `<div class="headword" ${langAttr(Decks.current().target)} data-head style="font-size:${size}">${esc(headword(w))}</div>`}
         <div class="gramrow">
             <button class="speak" ${act("say", w.cyr)} aria-label="${t("Произнести")}">${icon("volume")}</button>
             <div><div class="gram">${gramLine(w, true)}</div>${w.forms ? `<div class="forms">${esc(primary(w.forms))}</div>` : ""}</div>
@@ -422,17 +441,22 @@ function recallBody(w) {
 function articleBody(w) {
     const compare = w.pos === "compare";
     const links = linksOf(w);
-    let out = sectionLabel(compare ? t("Похожие слова") : t("Заметка")) +
-        `<div class="article-title">${esc(compare ? (native(w.meanings[0] ?? "") || primary(w.cyr)) : native(w.cyr))}</div>`;
+    const d = Decks.current();
+    // A comparison is titled by its meaning, else by the words it compares.
+    const title = compare && !native(w.meanings[0] ?? "") ? `<div class="article-title" ${langAttr(d.target)} data-head>${esc(primary(w.cyr))}</div>`
+        : `<div class="article-title" ${langAttr(d.native)} data-head>${nativeHtml(compare ? w.meanings[0] : w.cyr)}</div>`;
+    let out = sectionLabel(compare ? t("Похожие слова") : t("Заметка")) + title;
+    const text = w.note ? `<p class="article-text" ${langAttr(d.native)}>${linkedText(w.note, false, links)}</p>` : "";
     if (compare) {
+        // The words compared are its headwords.
         out += '<div class="items">' + w.related.map(r => `
-            <button class="item" ${act("word", r.word)}>${wordLink(r.word, r.acc)}<span>${esc(native(r.tr))}</span></button>`).join("") + "</div>";
-        if (w.note) out += `<p class="article-text">${linkedText(w.note, false, links)}</p>`;
+            <button class="item" ${act("word", r.word)}>${wordLink(r.word, r.acc, "", true)}<span ${langAttr(d.native)}>${nativeHtml(r.tr)}</span></button>`).join("") + "</div>";
+        out += text;
     } else {
-        if (w.note) out += `<p class="article-text">${linkedText(w.note, false, links)}</p>`;
+        out += text;
         if (w.related.length) {
             out += sectionLabel(t("Слова")) + '<div class="related">' + w.related.map(r => `
-                <button class="rel" ${act("word", r.word)}>${wordLink(r.word, r.acc)}<span class="dash">—</span>${esc(native(r.tr))}</button>`).join("") + "</div>";
+                <button class="rel" ${act("word", r.word)}>${wordLink(r.word, r.acc)}<span class="dash">—</span><span ${langAttr(d.native)}>${nativeHtml(r.tr)}</span></button>`).join("") + "</div>";
         }
     }
     // The words in [ ] are those the article compares: links to their cards.
@@ -1276,7 +1300,7 @@ function block(b, keep) {
         case "ex": {
             // The language learned first, highlighted, then the deck's own; read out as written.
             const [first, second] = G.exLines(b, ...reading(), keep);
-            return `<button class="g-ex" ${act("say", G.say(b, Decks.current().target))}><span class="sr-text">${highlighted(first)}</span>${second ? `<span class="ru">${esc(second)}</span>` : ""}</button>`;
+            return `<button class="g-ex" ${act("say", G.say(b, Decks.current().target))}><span class="sr-text" ${langAttr(Decks.current().target)}>${highlighted(first)}</span>${second ? `<span class="ru">${esc(second)}</span>` : ""}</button>`;
         }
         case "table": return `<div class="g-table"><table><thead><tr>${b.head.map(h => `<th>${text(h)}</th>`).join("")}</tr></thead>
             <tbody>${b.rows.map(r => `<tr>${r.map(c => `<td>${text(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
@@ -1330,8 +1354,8 @@ function formsScreen(e) {
 function topicScreen(e) {
     const tp = R.topic(e.arg);
     const next = R.topics[R.topics.indexOf(tp) + 1];
-    return `<div class="screen-col topic">${header(topicTitle(tp.title))}
-        <div class="scroll" data-scroll="topic">
+    return `<div class="screen-col topic">${header(topicTitle(tp.title), topicHeading(tp.title))}
+        <div class="scroll" data-scroll="topic" ${langAttr(Decks.current().native)}>
             ${tp.blocks.map(b => block(b, tp.id === "stress")).join("")}
             ${next ? `<button class="next-topic" ${act("topic", next.id)}>${esc(t("Дальше: %s ›", topicTitle(next.title)))}</button>` : ""}
         </div>
@@ -1598,6 +1622,7 @@ function render() {
     applyTheme();
     document.documentElement.lang = Decks.lang();
     root.innerHTML = `<div class="screen ${e.name}">${drawScreen(e)}</div>${crashDialog()}${newsDialog()}`;
+    markFound(e);
     for (const el of root.querySelectorAll("[data-scroll]")) el.scrollTop = e.scroll?.[el.dataset.scroll] ?? 0;
     // The search does not take the focus from a tour; it takes it when the tour is gone.
     if (Tour.running()) {
@@ -1616,9 +1641,63 @@ function render() {
     Tour.afterRender();
 }
 
-// What CSS cannot do: the deck chip drops its count, its "+N" and its arrow before it cuts the
-// title; a row of answer buttons too narrow for its labels takes the short ones, then drops the
-// dots; a card with more text below fades out at its edge.
+// What was searched, marked on the card or the topic the search opened: in every text of it
+// where the search would find it (SC.marks), in the language of each part of the text (langAttr)
+// and only in the direction searched, a headword or a title by any number of letters. Labels,
+// the grammar line and the links carry no language: the search does not look there. The texts
+// are marked once drawn, a block of text at a time, across the links and the bold of its words.
+function markFound(e) {
+    if (!e.found) return;
+    const d = Decks.learned();
+    const dir = SC.effectiveDir(prefs.searchDir, prefs.searchByMeaning, d.target, d.native);
+    const areas = e.name === "detail" ? root.querySelectorAll(".card-body")
+        : root.querySelectorAll(".screen.topic h1, [data-scroll=topic]");
+    const blocks = new Map();
+    for (const area of areas) {
+        const walk = document.createTreeWalker(area, NodeFilter.SHOW_TEXT);
+        for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+            if (!n.nodeValue || n.parentElement.closest(".next-topic, .cover, .reveal")) continue;
+            let b = n.parentElement;
+            while (b !== area && getComputedStyle(b).display === "inline") b = b.parentElement;
+            if (!blocks.has(b)) blocks.set(b, []);
+            blocks.get(b).push(n);
+        }
+    }
+    for (const [b, nodes] of blocks) {
+        // The block as SC.marks takes it: the language of its first text, the parts in the other
+        // one in braces, a text of none as spaces, so that the places stay those of the nodes.
+        const langs = [];
+        const text = nodes.map(n => {
+            const l = n.parentElement.closest("[data-l]")?.dataset.l;
+            if (!l) return " ".repeat(n.nodeValue.length);
+            if (!langs.includes(l)) langs.push(l);
+            return l === langs[0] ? n.nodeValue : `{${n.nodeValue}}`;
+        }).join("");
+        if (!langs.length) continue;
+        const spans = SC.marks(text, e.found, langs, !!b.closest("[data-head], h1"), dir);
+        if (!spans.length) continue;
+        let at = 0;
+        for (const n of nodes) {
+            const from = at, to = at + n.nodeValue.length;
+            at = to;
+            const parts = spans.filter(([a, z]) => a < to && z > from).map(([a, z]) => [Math.max(a, from) - from, Math.min(z, to) - from]);
+            if (!parts.length) continue;
+            const v = n.nodeValue, frag = document.createDocumentFragment();
+            let i = 0;
+            for (const [a, z] of parts) {
+                if (a > i) frag.append(v.slice(i, a));
+                const m = document.createElement("mark");
+                m.className = "found";
+                m.textContent = v.slice(a, z);
+                frag.append(m);
+                i = z;
+            }
+            if (i < v.length) frag.append(v.slice(i));
+            n.replaceWith(frag);
+        }
+    }
+}
+
 // A screen of a card of another deck is drawn with that deck's cards and languages, once they
 // are in.
 function drawScreen(e) {
@@ -1627,6 +1706,9 @@ function drawScreen(e) {
     return o ? R.viewAs(o, () => screens[e.name](e)) : `<div class="screen-col">${header("")}</div>`;
 }
 
+// What CSS cannot do: the deck chip drops its count, its "+N" and its arrow before it cuts the
+// title; a row of answer buttons too narrow for its labels takes the short ones, then drops the
+// dots; a card with more text below fades out at its edge.
 function fit() {
     for (const deck of root.querySelectorAll(".deck")) {
         const steps = ["no-count", "no-more", "no-arrow"];

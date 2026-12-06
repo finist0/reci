@@ -154,6 +154,10 @@ const inNative = s => (prefs.latinFirst && serbianInNative(current()) ? toLatin(
 // note, a Russian gloss in the forms of a Serbian word. Each part keeps the script of its own.
 const mixed = (s, own, other) => s.replace(/\{([^}]*)\}|[^{]+|\{/g, (m, inner) => (inner === undefined ? own(m) : other(inner)));
 
+// The parts of a text in the user's own language, each in its script: [text, whether it is a
+// word of the language learned, one in {...}], for a screen that tells the two apart.
+export const nativeParts = s => [...s.matchAll(/\{([^}]*)\}|[^{]+|\{/g)].map(m => (m[1] === undefined ? [inNative(m[0]), false] : [inTarget(m[1]), true]));
+
 // Text in the language learned: Serbian in the script the user reads first.
 export const primary = s => mixed(s, inTarget, inNative);
 
