@@ -1,0 +1,356 @@
+import ReciCore
+import SwiftUI
+import UIKit
+
+// A tap on any word of an example or a note opens its card, as on Android (LinkedText in
+// WordBody.kt) and the web: the words of the language learned are looked up by their forms
+// (Lemmas), off the main thread. A word of several cards offers them under it; a speaker before
+// an example says it.
+
+// The index of the words of the deck in use, made once for its cards: a deck has thousands.
+@MainActor
+enum LemmaCache {
+    // The repo itself, not its address: a freed one's address may be taken by the next.
+    static var last: (repo: Repo, prepared: Lemmas.Prepared)?
+}
+
+// The texts of a card whose words may open cards: its examples, in the language learned, and its
+// notes, in the user's.
+func linkTexts(_ w: Word) -> [(text: String, own: Bool)] {
+    w.examples.map { ($0.text, true) } + ([w.note] + w.tips).filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }.map { ($0, false) }
+}
+
+extension AppModel {
+    // The cards the words of a card open, by Lemmas.lookupKey; a word card's own headword in its
+    // examples opens none, nor the card itself.
+    func wordLinks(_ w: Word) async -> [String: [String]] {
+        let repo = self.repo
+        let d = deck
+        let article = w.isArticle
+        let asked = Set(linkTexts(w).flatMap { text, own in
+            Lemmas.pieces(text, own: own, target: d.target, native: d.native).filter { $0.learned && (article || !$0.head) }.map(\.text)
+        })
+        if asked.isEmpty { return [:] }
+        let cached = LemmaCache.last.flatMap { $0.repo === repo ? $0.prepared : nil }
+        let (words, forms, key) = (repo.words, repo.forms, w.key)
+        let (prepared, found) = await Task.detached(priority: .userInitiated) { () -> (Lemmas.Prepared, [String: [String]]) in
+            let p = cached ?? Lemmas.prepare(words, target: d.target, data: d.target == "sr" ? forms : nil)
+            return (p, Lemmas.resolve(p, asked, self: key))
+        }.value
+        if cached == nil && self.repo === repo { LemmaCache.last = (repo, prepared) }
+        return found
+    }
+}
+
+// A text of a card as the settings show it: in the language learned (own, an example) or in the
+// user's (a note), the words of the other language in their own script, with the stress marks
+// the setting wants.
+@MainActor
+func shownPiece(_ p: Lemmas.Piece, own: Bool, _ prefs: Prefs) -> String {
+    let m = prefs.marked(p.text)
+    return p.other == own ? prefs.native(m) : prefs.primary(m)
+}
+
+// A text of a card whose words of the language learned open their cards. The words are not
+// marked: a tap on one with a card opens it, or offers the cards to choose from under it where it
+// has several; a tap on any other does nothing. A hold offers «Скопировать» (copy), the text
+// without stress marks. heads: the words in [ ] may open cards too; on a word card they are its
+// own headword and are shown in the accent colour. With VoiceOver the text is one element with
+// an action for each card it opens; without it each word that opens cards is a button.
+struct LinkedText: View {
+    @EnvironmentObject var model: AppModel
+    @EnvironmentObject var router: Router
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    let text: String
+    let own: Bool
+    let links: [String: [String]]?
+    var heads = true
+    var serif = false
+    var size: CGFloat = 17
+    // Under the text, read with it and copied with it: the translation of an example.
+    var under: String?
+    // The word of the text the tour points at.
+    var anchor: String?
+
+    // A run of the text a line does not break inside: up to and with the spaces after it.
+    private struct Chunk {
+        var pieces: [(text: String, keys: [String]?, head: Bool, raw: String)]
+    }
+
+    private func chunks() -> [Chunk] {
+        let d = model.deck
+        var out: [Chunk] = []
+        var cur = Chunk(pieces: [])
+        // The run has had its spaces: what is not a space starts the next one.
+        var spaced = false
+        func add(_ text: String, _ keys: [String]?, _ head: Bool, _ raw: String) {
+            if spaced {
+                out.append(cur)
+                cur = Chunk(pieces: [])
+                spaced = false
+            }
+            cur.pieces.append((text, keys, head, raw))
+        }
+        for piece in Lemmas.pieces(text, own: own, target: d.target, native: d.native) {
+            let s = shownPiece(piece, own: own, model.prefs)
+            let head = own && piece.head
+            let keys = piece.learned && (heads || !piece.head) ? links?[Lemmas.lookupKey(piece.text, target: d.target)] : nil
+            if piece.word {
+                add(s, keys, head, piece.text)
+                continue
+            }
+            // Between the words: the spaces end a run, a mark after them goes with the next word.
+            var part = ""
+            for ch in s {
+                let space = ch.isWhitespace && ch != "\u{00A0}"
+                if !space && spaced && !part.isEmpty {
+                    cur.pieces.append((part, nil, head, part))
+                    part = ""
+                }
+                if !space && spaced {
+                    out.append(cur)
+                    cur = Chunk(pieces: [])
+                    spaced = false
+                }
+                part.append(ch)
+                if space { spaced = true }
+            }
+            if !part.isEmpty { cur.pieces.append((part, nil, head, part)) }
+        }
+        if !cur.pieces.isEmpty { out.append(cur) }
+        return out
+    }
+
+    private var font: Font { serif ? .serif(size) : .ui(size) }
+    private var headFont: Font { serif ? .serif(size, .semibold) : .ui(size, .semibold) }
+
+    // The whole text as it is copied: without the marks of [ ] and with its translation.
+    private var copied: String {
+        let d = model.deck
+        let text = Lemmas.pieces(self.text, own: own, target: d.target, native: d.native).map { shownPiece($0, own: own, model.prefs) }.joined()
+        return under.map { text + "\n" + $0 } ?? text
+    }
+
+    var body: some View {
+        let p = model.palette
+        let all = chunks()
+        VStack(alignment: .leading, spacing: 2) {
+            WordFlow {
+                ForEach(Array(all.enumerated()), id: \.offset) { _, chunk in
+                    HStack(alignment: .firstTextBaseline, spacing: 0) {
+                        ForEach(Array(chunk.pieces.enumerated()), id: \.offset) { _, piece in
+                            let text: Text = Text(piece.text).font(piece.head ? headFont : font).foregroundColor(piece.head ? p.accent : p.text)
+                            if let keys = piece.keys {
+                                LinkedWord(text: text, keys: keys)
+                            } else {
+                                text
+                            }
+                        }
+                    }
+                    .fixedSize()
+                }
+            }
+            if let under { Text(under).font(.ui(14)).foregroundStyle(p.secondary) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+        .textSelection(.disabled)
+        .copyable(copied)
+        .modifier(ReaderActions(on: voiceOver, label: copied, cards: cards(all), copied: copied))
+    }
+
+    // The cards the words of the text open, each once, in their order.
+    private func cards(_ all: [Chunk]) -> [String] {
+        var out: [String] = []
+        for k in all.flatMap({ $0.pieces.flatMap { $0.keys ?? [] } }) where !out.contains(k) { out.append(k) }
+        return out
+    }
+}
+
+// With VoiceOver: the text is one element, the cards its words open and the copy in its actions.
+private struct ReaderActions: ViewModifier {
+    @EnvironmentObject var model: AppModel
+    @EnvironmentObject var router: Router
+    let on: Bool
+    let label: String
+    let cards: [String]
+    let copied: String
+
+    func body(content: Content) -> some View {
+        if on {
+            content
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Translit.copied(label))
+                .accessibilityActions {
+                    ForEach(cards, id: \.self) { k in
+                        if let w = model.repo.word(k) {
+                            Button(t("Открыть карточку: %s", model.prefs.headword(w))) { router.go(.detail(k)) }
+                        }
+                    }
+                    Button(t("Скопировать")) { UIPasteboard.general.string = Translit.copied(copied) }
+                }
+        } else {
+            content
+        }
+    }
+}
+
+// A word that opens a card, or offers its cards to choose from under it.
+private struct LinkedWord: View {
+    @EnvironmentObject var model: AppModel
+    @EnvironmentObject var router: Router
+    let text: Text
+    let keys: [String]
+    @State private var choosing = false
+
+    var body: some View {
+        text
+            .contentShape(Rectangle())
+            .onTapGesture {
+                if keys.count == 1 { router.go(.detail(keys[0])) } else { choosing = true }
+            }
+            .accessibilityAddTraits(.isButton)
+            .accessibilityIdentifier("word")
+            .popover(isPresented: $choosing, attachmentAnchor: .rect(.bounds), arrowEdge: .top) {
+                CardChoice(keys: keys) { k in
+                    choosing = false
+                    router.go(.detail(k))
+                }
+                .environmentObject(model)
+                .presentationCompactAdaptation(.popover)
+            }
+    }
+}
+
+// The cards a word of several opens: each with its headword, its part of speech and its first
+// meaning, the most frequent first.
+private struct CardChoice: View {
+    @EnvironmentObject var model: AppModel
+    let keys: [String]
+    let onPick: (String) -> Void
+
+    var body: some View {
+        let p = model.palette
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(keys, id: \.self) { k in
+                if let c = model.repo.word(k) {
+                    Button { onPick(k) } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(model.prefs.headword(c)).font(.ui(16, .semibold)).foregroundStyle(p.word)
+                            let about = [Labels.pos(c.pos), model.prefs.native(c.meanings.first ?? "")].filter { !$0.isEmpty }
+                            Text(about.joined(separator: " · ")).font(.ui(13)).foregroundStyle(p.secondary)
+                        }
+                        .multilineTextAlignment(.leading)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 16).padding(.vertical, 10)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("choice:\(k)")
+                }
+            }
+        }
+        .frame(minWidth: 220, maxWidth: 320)
+        .padding(.vertical, 6)
+        .background(p.card)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("card-choice")
+    }
+}
+
+// The speaker before an example, which says it: a tap on the example itself opens the cards of
+// its words. The examples of the reference have it too.
+struct ExampleSpeaker: View {
+    @EnvironmentObject var model: AppModel
+    let text: String
+
+    var body: some View {
+        let p = model.palette
+        Button { model.speech.speak(text) } label: {
+            // A target of 40pt, the circle of 30pt in its corner, 10pt before the text.
+            Image(systemName: "speaker.wave.2.fill").font(.ui(13)).foregroundStyle(p.accent)
+                .frame(width: 30, height: 30).background(Circle().fill(p.highlight))
+                .frame(width: 40, height: 40, alignment: .topLeading)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(t("Произнести пример"))
+        .accessibilityIdentifier("example-speaker")
+    }
+}
+
+// An example of a card: the speaker, the text whose words open their cards, its translation.
+struct ExampleRow: View {
+    @EnvironmentObject var model: AppModel
+    let e: Example
+    let links: [String: [String]]?
+    var heads = true
+    var anchor: String?
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 0) {
+            ExampleSpeaker(text: plain(e.text))
+            LinkedText(text: e.text, own: true, links: links, heads: heads, serif: true, size: 17,
+                       under: model.prefs.native(e.tr), anchor: anchor)
+                .padding(.top, 3)
+        }
+    }
+}
+
+// Runs of text laid out as the lines of a paragraph: each on the line while it fits, the next
+// line under the tallest of the line before.
+struct WordFlow: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? .infinity
+        let lines = self.lines(width, subviews)
+        let w = lines.map { $0.width }.max() ?? 0
+        return CGSize(width: width.isFinite ? width : w, height: lines.reduce(0) { $0 + $1.height })
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var y = bounds.minY
+        for line in lines(bounds.width, subviews) {
+            var x = bounds.minX
+            for i in line.items {
+                let size = subviews[i].sizeThatFits(.unspecified)
+                let fit = min(size.width, bounds.width)
+                subviews[i].place(at: CGPoint(x: x, y: y + line.baseline - (subviews[i].dimensions(in: .unspecified)[.firstTextBaseline])),
+                                  proposal: ProposedViewSize(width: fit, height: size.height))
+                x += fit
+            }
+            y += line.height
+        }
+    }
+
+    private struct Line {
+        var items: [Int] = []
+        var width: CGFloat = 0
+        var height: CGFloat = 0
+        var baseline: CGFloat = 0
+    }
+
+    private func lines(_ width: CGFloat, _ subviews: Subviews) -> [Line] {
+        var out: [Line] = []
+        var cur = Line()
+        var below: CGFloat = 0
+        for (i, s) in subviews.enumerated() {
+            let size = s.sizeThatFits(.unspecified)
+            let base = s.dimensions(in: .unspecified)[.firstTextBaseline]
+            if !cur.items.isEmpty && cur.width + size.width > width {
+                cur.height = cur.baseline + below
+                out.append(cur)
+                cur = Line()
+                below = 0
+            }
+            cur.items.append(i)
+            cur.width += min(size.width, width)
+            cur.baseline = max(cur.baseline, base)
+            below = max(below, size.height - base)
+        }
+        if !cur.items.isEmpty {
+            cur.height = cur.baseline + below
+            out.append(cur)
+        }
+        return out
+    }
+}

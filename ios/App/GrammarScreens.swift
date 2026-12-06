@@ -229,13 +229,22 @@ struct TopicScreen: View {
                 }
             }
         case "ex":
-            Button { model.speech.speak(model.prefs.refSay(b)) } label: {
+            // The speaker says the example in the language learned, as on a card; a hold on the
+            // example copies it.
+            HStack(alignment: .top, spacing: 0) {
+                let say = model.prefs.refSay(b)
+                if !say.isEmpty { ExampleSpeaker(text: say) }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(highlighted(ex.first, p.accent)).font(.serif(17)).foregroundStyle(p.text)
                     Text(ex.second).font(.ui(14)).foregroundStyle(p.secondary)
                 }
+                .padding(.top, 3)
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("example")
+                .copyable(plain(ex.first) + "\n" + ex.second)
             }
         case "table":
             ScrollView(.horizontal, showsIndicators: false) {
