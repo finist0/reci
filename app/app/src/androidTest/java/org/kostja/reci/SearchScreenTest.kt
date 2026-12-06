@@ -105,10 +105,11 @@ class SearchScreenTest {
         compose.onNodeWithContentDescription("Перевод: искать и в переводах, примерах и тексте статей").assert(checkbox).assert(toggle(false))
         compose.onNodeWithText("${Decks.wordHint} / ${Decks.meaningHint}").assertIsDisplayed()
         // Few hits, so that every section is on the screen: the list composes only those.
-        // Without «Перевод» a card is found by its own headword only, not by its translation.
+        // Without «Перевод» a card is found by its own headword only, not by its translation. The
+        // Serbian article is the note of ru-sr on numbers and cases, of the deck searched along.
         type("падеж")
         val h = headings().map { it.substringBeforeLast(" · ") }
-        assertEquals(listOf("СЕРБСКИЙ · СЛОВА И ВЫРАЖЕНИЯ", "РУССКИЙ · СТАТЬИ"), h)
+        assertEquals(listOf("СЕРБСКИЙ · СЛОВА И ВЫРАЖЕНИЯ", "СЕРБСКИЙ · СТАТЬИ", "РУССКИЙ · СТАТЬИ"), h)
         assertTrue(live(), live().startsWith("Найдено: "))
         compose.onNodeWithTag("searchLive").assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
     }
@@ -125,7 +126,8 @@ class SearchScreenTest {
         val silent = firstHeading()
         compose.mainClock.advanceTimeBy(1000)
         compose.mainClock.autoAdvance = true
-        compose.waitForIdle()
+        // Nothing is told before the deck searched along is in, which no clock of the test holds.
+        compose.waitUntil(20_000) { live().isNotEmpty() }
         assertTrue(live(), live().startsWith("Найдено: "))
         assertEquals("the list stays where it was", silent, firstHeading())
     }

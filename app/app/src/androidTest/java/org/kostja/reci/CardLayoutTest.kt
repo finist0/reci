@@ -127,7 +127,7 @@ class CardLayoutTest {
         compose.setContent {
             Phone(width, height, scale) {
                 ReciTheme {
-                    Box(Modifier.size(width.dp, height.dp)) { SearchScreen(open = {}, openTopic = {}, back = {}) }
+                    Box(Modifier.size(width.dp, height.dp)) { SearchScreen(open = { _, _, _ -> }, openTopic = { _, _ -> }, back = {}) }
                 }
             }
         }

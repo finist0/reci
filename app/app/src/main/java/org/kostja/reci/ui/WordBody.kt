@@ -143,7 +143,7 @@ fun WordBody(
         val withLegend = explainMarks && onGrammar != null && sh.deck.target == "sr" && Prefs.accentMode == 0 && Prefs.accentKey && w.acc.isNotEmpty()
         val toArticle = onGrammar?.takeIf { sh.topic("stress") != null }
         Text(
-            sh.headword(w),
+            found(sh.headword(w), if (w.pos == "note") sh.deck.native else sh.deck.target, head = true) { sh.headword(w, true) },
             fontFamily = Serif,
             fontSize = size.sp,
             lineHeight = (size * 1.2f).sp,
@@ -178,7 +178,7 @@ fun WordBody(
         Spacer(Modifier.height(18.dp))
         Box(Modifier.fillMaxWidth()) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                w.meanings.forEachIndexed { i, m -> Meaning(i + 1, sh.native(m)) }
+                w.meanings.forEachIndexed { i, m -> Meaning(i + 1, m) }
             }
             if (covered) {
                 Box(
@@ -216,7 +216,7 @@ private fun Meaning(n: Int, text: String) {
             Text("$n", fontSize = 12.sp, lineHeight = 12.sp, fontWeight = FontWeight.Bold, color = p.accent)
         }
         Spacer(Modifier.width(12.dp))
-        Text(text, fontSize = 19.sp, color = p.meaning, lineHeight = 25.sp)
+        Text(foundNative(text), fontSize = 19.sp, color = p.meaning, lineHeight = 25.sp)
     }
 }
 
@@ -410,7 +410,7 @@ private fun MentionedWord(
     FlowRow(modifier.then(tap).padding(contentPadding)) {
         Row {
             Text(
-                sh.linked(word, acc) + if (linked) " ›" else "",
+                found(sh.linked(word, acc) + if (linked) " ›" else "", sh.deck.target),
                 fontFamily = fontFamily,
                 fontSize = fontSize,
                 fontWeight = FontWeight.SemiBold,
@@ -439,7 +439,7 @@ private fun MentionedWord(
 private fun dashed(tr: String) = buildAnnotatedString {
     val sh = LocalShown.current
     withStyle(SpanStyle(color = LocalPalette.current.faint)) { append("  —  ") }
-    append(sh.native(tr))
+    append(foundNative(tr))
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -480,7 +480,7 @@ private fun Details(w: Word, onGrammar: ((String) -> Unit)?, links: Map<String, 
                             e.text, true, links, onGrammar, heads = false, fontFamily = Serif, fontSize = 17.sp, lineHeight = 24.sp,
                             anchor = tourWord?.takeIf { it.first == i }?.second,
                         )
-                        Text(sh.native(e.tr), fontSize = 14.sp, color = p.secondary, lineHeight = 19.sp)
+                        Text(foundNative(e.tr), fontSize = 14.sp, color = p.secondary, lineHeight = 19.sp)
                     }
                 }
             }
@@ -608,13 +608,17 @@ private fun LinkedText(
     val sh = LocalShown.current
     val p = LocalPalette.current
     val d = sh.deck
+    val found = LocalFound.current
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     var choice by remember(text) { mutableStateOf<Pair<Rect, List<String>>?>(null) }
     val words = ArrayList<Pair<IntRange, List<String>>>()
     var anchorAt: IntRange? = null
+    // The text with its parts in the other language in { }, for the marks.
+    val braced = StringBuilder()
     val annotated = buildAnnotatedString {
         for (piece in Lemmas.pieces(text, own, d.target, d.native)) {
             val s = shown(sh, piece, own)
+            braced.append(if (piece.other) "{$s}" else s)
             val head = own && piece.head
             val keys = if (onGrammar != null && piece.learned && (heads || !piece.head)) links?.get(Lemmas.lookupKey(piece.text, d.target)) else null
             val add = { if (head) withStyle(SpanStyle(color = p.accent, fontWeight = FontWeight.SemiBold)) { append(s) } else append(s) }
@@ -628,6 +632,7 @@ private fun LinkedText(
             add()
             pop()
         }
+        markFound(found, d.langsOf(if (own) d.target else d.native), p.highlight, braced = braced.toString())
     }
     val tapped by rememberUpdatedState { at: Offset ->
         val hit = layout?.let { wordAt(it, words, at) }
@@ -753,7 +758,9 @@ private fun ArticleBody(w: Word, onGrammar: ((String) -> Unit)?, links: Map<Stri
     Column(Modifier.fillMaxWidth()) {
         SectionLabel(if (compare) t("Похожие слова") else t("Заметка"))
         Text(
-            if (compare) sh.native(w.meanings.firstOrNull().orEmpty()).ifBlank { sh.primary(w.cyr) } else sh.native(w.cyr),
+            w.meanings.firstOrNull().orEmpty().let { m ->
+                if (!compare) foundNative(w.cyr, head = true) else if (sh.native(m).isNotBlank()) foundNative(m, head = true) else foundPrimary(w.cyr, head = true)
+            },
             fontFamily = Serif,
             fontSize = 26.sp,
             lineHeight = 32.sp,
@@ -775,7 +782,7 @@ private fun ArticleBody(w: Word, onGrammar: ((String) -> Unit)?, links: Map<Stri
                     ) {
                         Column {
                             MentionedWord(r.word, r.acc, "", 19.sp, null, fontFamily = Serif)
-                            Text(sh.native(r.tr), fontSize = 14.sp, color = p.text, lineHeight = 19.sp)
+                            Text(foundNative(r.tr), fontSize = 14.sp, color = p.text, lineHeight = 19.sp)
                         }
                     }
                 }
@@ -807,7 +814,7 @@ private fun ArticleBody(w: Word, onGrammar: ((String) -> Unit)?, links: Map<Stri
                         // The words in [ ] are those the article compares: links to their cards.
                         Column(Modifier.weight(1f)) {
                             LinkedText(e.text, true, links, onGrammar, fontFamily = Serif, fontSize = 17.sp)
-                            Text(sh.native(e.tr), fontSize = 14.sp, color = p.secondary)
+                            Text(foundNative(e.tr), fontSize = 14.sp, color = p.secondary)
                         }
                     }
                 }
@@ -834,7 +841,7 @@ private fun RecallBody(w: Word, onReveal: () -> Unit) {
         Grammar(w, null)
         Spacer(Modifier.height(18.dp))
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            w.recall.ifEmpty { w.meanings }.forEachIndexed { i, m -> Meaning(i + 1, sh.native(m)) }
+            w.recall.ifEmpty { w.meanings }.forEachIndexed { i, m -> Meaning(i + 1, m) }
         }
         // The Russian side of the examples as a hint; the Serbian sentences would give the word away.
         if (w.examples.isNotEmpty()) {

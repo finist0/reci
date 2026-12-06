@@ -410,11 +410,14 @@ object Prefs {
     private fun inNative(s: String, d: Deck) = if (latinFirst && d.serbianInNative) Translit.toLatin(s) else s
 
     // Text in the language learned: Serbian in the script the user reads first. d: the deck of
-    // the card, another one for a card only looked at (ui/Shown.kt).
-    fun primary(cyr: String, d: Deck = Decks.current) = Translit.mixed(cyr, { inTarget(it, d) }, { inNative(it, d) })
+    // the card, another one for a card only looked at (ui/Shown.kt). braced: the parts in the
+    // other language kept in { }, for the marks of the search (SearchCore.marks).
+    fun primary(cyr: String, d: Deck = Decks.current, braced: Boolean = false) =
+        Translit.mixed(cyr, { inTarget(it, d) }, { inNative(it, d).let { s -> if (braced) "{$s}" else s } })
 
     // Text in the user's own language: a translation, a note, a grammar label.
-    fun native(text: String, d: Deck = Decks.current) = Translit.mixed(text, { inNative(it, d) }, { inTarget(it, d) })
+    fun native(text: String, d: Deck = Decks.current, braced: Boolean = false) =
+        Translit.mixed(text, { inNative(it, d) }, { inTarget(it, d).let { s -> if (braced) "{$s}" else s } })
 
     // Serbian text that may carry stress marks: an example, a note.
     fun marked(text: String) = Accents.show(text, accentMode)
@@ -423,10 +426,10 @@ object Prefs {
     fun linked(word: String, acc: String = "", d: Deck = Decks.current, card: Word? = Repo.wordByCyr(word)) =
         primary(acc.ifEmpty { null }?.let { marked(it) } ?: card?.acc?.ifEmpty { null }?.let { marked(it) } ?: word, d)
 
-    fun headword(w: Word, d: Deck = Decks.current): String {
+    fun headword(w: Word, d: Deck = Decks.current, braced: Boolean = false): String {
         // A note's title is in the user's language.
-        if (w.pos == "note") return native(w.cyr, d)
-        return primary(if (w.acc.isEmpty()) w.cyr else Accents.show(w.acc, accentMode), d)
+        if (w.pos == "note") return native(w.cyr, d, braced)
+        return primary(if (w.acc.isEmpty()) w.cyr else Accents.show(w.acc, accentMode), d, braced)
     }
 
     fun secondary(cyr: String, d: Deck = Decks.current): String? {

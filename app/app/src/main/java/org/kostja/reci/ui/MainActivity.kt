@@ -10,6 +10,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.hideFromAccessibility
@@ -23,13 +24,17 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import org.json.JSONObject
 import org.kostja.reci.R
+import org.kostja.reci.data.Decks
 import org.kostja.reci.data.DictUpdate
 import org.kostja.reci.data.Grammar
 import org.kostja.reci.data.Intro
 import org.kostja.reci.data.Labels
+import org.kostja.reci.data.OtherDecks
 import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
+import org.kostja.reci.data.SearchCore
 import org.kostja.reci.data.Speaker
 import org.kostja.reci.data.Telemetry
 import org.kostja.reci.data.Tours
@@ -44,10 +49,12 @@ sealed interface Screen {
     // From the lock screen offer, the settings show the steps to set up the card.
     data class Settings(val lockGuide: Boolean = false) : Screen
     data object Schools : Screen
-    data class Detail(val key: String, val report: Boolean = false) : Screen
+    // deck: a card of another deck, only looked at (ui/Shown.kt). found: what the search that
+    // opened it looked for, marked on it.
+    data class Detail(val key: String, val report: Boolean = false, val deck: String? = null, val found: String? = null) : Screen
     data class Words(val category: String) : Screen
     data object GrammarIndex : Screen
-    data class GrammarTopic(val id: String) : Screen
+    data class GrammarTopic(val id: String, val found: String? = null) : Screen
     // The table of forms of a word, by its key.
     data class Forms(val key: String) : Screen
     data object ThemeEditor : Screen
@@ -80,10 +87,14 @@ sealed interface Screen {
             Search -> "search"
             is Settings -> if (lockGuide) "settings:guide" else "settings"
             Schools -> "schools"
-            is Detail -> if (report) "report:$key" else "grammar:w:$key"
+            is Detail -> when {
+                report -> "report:$key"
+                deck != null || found != null -> "detail:" + JSONObject().put("key", key).put("deck", deck).put("found", found)
+                else -> "grammar:w:$key"
+            }
             is Words -> "list:$category"
             GrammarIndex -> "grammar"
-            is GrammarTopic -> "grammar:$id"
+            is GrammarTopic -> if (found != null) "topic:" + JSONObject().put("id", id).put("found", found) else "grammar:$id"
             is Forms -> "grammar:forms:$key"
             ThemeEditor -> "theme"
             Help -> "help"
@@ -121,6 +132,12 @@ sealed interface Screen {
             route == "theme" -> ThemeEditor
             route == "help" -> Help
             route.startsWith("list:") -> Words(route.removePrefix("list:"))
+            route.startsWith("detail:") -> JSONObject(route.removePrefix("detail:")).let {
+                Detail(it.getString("key"), deck = it.optString("deck").ifEmpty { null }, found = it.optString("found").ifEmpty { null })
+            }
+            route.startsWith("topic:") -> JSONObject(route.removePrefix("topic:")).let {
+                GrammarTopic(it.getString("id"), found = it.optString("found").ifEmpty { null })
+            }
             else -> fromRoute(route)
         }
     }
@@ -194,6 +211,17 @@ class MainActivity : ComponentActivity() {
                 val home = { while (stack.size > 1) back() }
                 BackHandler(enabled = stack.size > 1) { back() }
                 val s = stack.last()
+                // The deck searched along (SearchCore.pairedDeck) is held while the search, or a
+                // card of it, is on the stack, and let go once the user leaves them.
+                val paired = if (stack.any { it == Screen.Search || it is Screen.Detail && it.deck != null }) {
+                    SearchCore.pairedDeck(Decks.current, Decks.all)?.id
+                } else {
+                    null
+                }
+                DisposableEffect(paired) {
+                    paired?.let { OtherDecks.hold(it, "search") }
+                    onDispose { paired?.let { OtherDecks.release(it, "search") } }
+                }
                 val touring = Tours.running.value?.depth == stack.size
                 TourTrigger(stack.size == 1, Repo.current(), busy = Intro.showing.value == Intro.Show.OFFER)
                 // Under a tour the screen is a picture: TalkBack reads the tips only.
@@ -239,7 +267,11 @@ class MainActivity : ComponentActivity() {
                             learn = if (s.category == "M:fav") ({ Repo.setCategories(setOf("M:fav")); home() }) else null,
                         )
                     }
-                    Screen.Search -> SearchScreen(open = { go(Screen.Detail(it)) }, openTopic = { go(Screen.GrammarTopic(it)) }, back = back)
+                    Screen.Search -> SearchScreen(
+                        open = { key, deck, q -> go(Screen.Detail(key, deck = deck, found = q)) },
+                        openTopic = { id, q -> go(Screen.GrammarTopic(id, found = q)) },
+                        back = back,
+                    )
                     is Screen.Settings -> SettingsScreen(
                         lockGuide = s.lockGuide,
                         openCategories = { go(Screen.Categories) },
@@ -274,7 +306,11 @@ class MainActivity : ComponentActivity() {
                     )
                     Screen.ThemeEditor -> ThemeEditorScreen(back)
                     Screen.Schools -> SchoolsScreen(back)
-                    is Screen.Detail -> DetailScreen(s.key, back, s.report, onSchools = { go(Screen.Schools) }) { go(Screen.fromGrammar(it)) }
+                    // A card of another deck links to cards of that deck only.
+                    is Screen.Detail -> DetailScreen(s.key, back, s.report, onSchools = { go(Screen.Schools) }, deck = s.deck, found = s.found) {
+                        val next = Screen.fromGrammar(it)
+                        go(if (s.deck != null && next is Screen.Detail) next.copy(deck = s.deck) else next)
+                    }
                     Screen.GrammarIndex -> GrammarIndexScreen(
                         open = { go(Screen.GrammarTopic(it)) },
                         openCard = { go(Screen.Detail(it)) },
@@ -290,7 +326,7 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     } else {
-                        GrammarTopicScreen(s.id, open = { go(Screen.GrammarTopic(it)) }, back = back)
+                        GrammarTopicScreen(s.id, open = { go(Screen.GrammarTopic(it)) }, back = back, found = s.found)
                     }
                     is Screen.Forms -> FormsScreen(s.key, open = { go(Screen.GrammarTopic(it)) }, back = back)
                 }

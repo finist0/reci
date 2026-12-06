@@ -45,6 +45,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -78,10 +79,12 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.BaselineShift
@@ -103,6 +106,7 @@ import org.kostja.reci.data.Grammar
 import org.kostja.reci.data.GrammarTopic
 import org.kostja.reci.data.Labels
 import org.kostja.reci.data.Order
+import org.kostja.reci.data.OtherDecks
 import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
 import org.kostja.reci.data.SearchCore
@@ -113,7 +117,10 @@ import org.kostja.reci.data.plural
 import org.kostja.reci.data.t
 
 @Composable
-fun Header(title: String, onBack: () -> Unit) {
+fun Header(title: String, onBack: () -> Unit) = Header(AnnotatedString(title), onBack)
+
+@Composable
+fun Header(title: AnnotatedString, onBack: () -> Unit, fontFamily: FontFamily? = Serif) {
     val p = LocalPalette.current
     Row(
         Modifier
@@ -125,7 +132,7 @@ fun Header(title: String, onBack: () -> Unit) {
         Spacer(Modifier.width(12.dp))
         Text(
             title,
-            fontFamily = Serif,
+            fontFamily = fontFamily,
             fontSize = 24.sp,
             fontWeight = FontWeight.SemiBold,
             color = p.word,
@@ -397,7 +404,7 @@ private const val MORE_ROWS = 100
 private val TYPE_NAMES = mapOf("words" to "Слова и выражения", "compare" to "Похожие слова", "articles" to "Статьи")
 
 @Composable
-fun SearchScreen(open: (String) -> Unit, openTopic: (String) -> Unit, back: () -> Unit) {
+fun SearchScreen(open: (key: String, deck: String?, query: String) -> Unit, openTopic: (id: String, query: String) -> Unit, back: () -> Unit) {
     val p = LocalPalette.current
     var query by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue()) }
     val d = Decks.current
@@ -417,27 +424,35 @@ fun SearchScreen(open: (String) -> Unit, openTopic: (String) -> Unit, back: () -
     val ix by produceState(SearchCache.peek(d, words, topics), d, words, topics) {
         value = withContext(Dispatchers.Default) { SearchCache.of(d, words, topics) }
     }
+    // The deck searched along (MainActivity holds it): searched once its cards and its index
+    // are in, the deck learned first. Its index, of its cards only, goes with its cards.
+    val paired = SearchCore.pairedDeck(d, Decks.all)
+    val other = paired?.let { OtherDecks.held(it.id) }
+    val pix by produceState(other?.searchIndex, other) {
+        value = other?.let { o -> withContext(Dispatchers.Default) { o.index() } }
+    }
+    val indexes = listOfNotNull(ix, pix).takeIf { ix != null }.orEmpty()
     // The headwords and, with «Перевод», the translations are searched at once; the text, after
     // a pause and off the main thread, its hits replacing these when they come. A newer query or
     // setting cancels an older search.
     val settings = SearchCore.Settings(learn = d.target, dir = dir, off = off.toSet())
-    val heads = remember(ix, typed, settings, inText) {
-        val i = ix
-        if (i == null || typed.isEmpty()) emptyList() else SearchCore.run(listOf(i), settings.copy(inText = inText, skipText = true), typed)
+    val heads = remember(indexes, typed, settings, inText) {
+        if (indexes.isEmpty() || typed.isEmpty()) emptyList() else SearchCore.run(indexes, settings.copy(inText = inText, skipText = true), typed)
     }
     var texts by remember { mutableStateOf<Pair<Any, List<SearchCore.Section>>?>(null) }
-    val textKey = listOf(ix, typed, settings)
+    val textKey = listOf(indexes, typed, settings)
     LaunchedEffect(textKey, inText) {
-        val i = ix
-        if (i == null || !inText || typed.isEmpty()) return@LaunchedEffect
+        if (indexes.isEmpty() || !inText || typed.isEmpty()) return@LaunchedEffect
         delay(150)
-        val found = withContext(Dispatchers.Default) { SearchCore.run(listOf(i), settings.copy(inText = true), typed) { ensureActive() } }
+        val found = withContext(Dispatchers.Default) { SearchCore.run(indexes, settings.copy(inText = true), typed) { ensureActive() } }
         texts = textKey to found
     }
     val textReady = inText && texts?.first == textKey
     val sections = if (textReady) texts!!.second else heads
-    // Nothing is told while the index or the text is still being searched.
-    val pending = typed.isNotEmpty() && (ix == null || inText && !textReady)
+    // Nothing is told while the index or the text is still being searched, nor while the deck
+    // searched along is loading or being indexed: its hits may be all there is.
+    val waiting = paired != null && (OtherDecks.loading(paired.id) || other != null && pix == null)
+    val pending = typed.isNotEmpty() && (ix == null || inText && !textReady || waiting)
     val more = remember(typed, settings, inText) { mutableStateMapOf<String, Int>() }
 
     Column(Modifier.fillMaxSize().background(p.bg).systemBarsPadding()) {
@@ -597,7 +612,7 @@ fun SearchScreen(open: (String) -> Unit, openTopic: (String) -> Unit, back: () -
                 }
                 val shown = SECTION_ROWS + (more[id] ?: 0)
                 // A card can be in two sections, one per language: the key names the section too.
-                items(s.hits.take(shown), key = { "$id|$it" }) { hit -> HitRow(hit.removePrefix("${d.id}:"), s.lang == d.target, q, open, openTopic) }
+                items(s.hits.take(shown), key = { "$id|$it" }) { hit -> HitRow(hit, s.lang, q, typed, other, open, openTopic) }
                 if (s.total > shown) {
                     item(key = "m:$id") {
                         Text(
@@ -633,17 +648,17 @@ internal fun arrowShift(arrow: String, weight: Int): Float = arrowShifts.getOrPu
     ((a.top + a.bottom) / 2f - (x.top + x.bottom) / 2f) / -paint.ascent()
 }
 
-// A text with the arrow of a direction at the middle of its small letters.
+// A text with the arrow of a direction at the middle of its small letters, in the default font.
+internal fun arrowed(text: String, fontWeight: FontWeight) = buildAnnotatedString {
+    for (c in text) {
+        val a = c.toString()
+        if (a == "→" || a == "⇄") withStyle(SpanStyle(baselineShift = BaselineShift(arrowShift(a, fontWeight.weight)))) { append(a) } else append(a)
+    }
+}
+
 @Composable
 internal fun ArrowText(text: String, fontSize: TextUnit, color: Color, fontWeight: FontWeight = FontWeight.Normal, modifier: Modifier = Modifier) {
-    val shown = remember(text, fontWeight) {
-        buildAnnotatedString {
-            for (c in text) {
-                val a = c.toString()
-                if (a == "→" || a == "⇄") withStyle(SpanStyle(baselineShift = BaselineShift(arrowShift(a, fontWeight.weight)))) { append(a) } else append(a)
-            }
-        }
-    }
+    val shown = remember(text, fontWeight) { arrowed(text, fontWeight) }
     Text(shown, fontSize = fontSize, fontWeight = fontWeight, color = color, modifier = modifier)
 }
 
@@ -686,16 +701,38 @@ internal fun ToggleChip(text: String, label: String?, on: Boolean, onClick: () -
 // A hit of the search: a word with its translations, a comparison or a note by its title, a
 // section of the reference with its group. The start of a headword typed as it is shown comes in
 // the accent colour.
+// A hit is "deck:key": a card of the deck searched along (other) is put in its languages, with
+// the direction of its deck after it, and opens for a look.
 @Composable
-private fun HitRow(key: String, target: Boolean, q: String, open: (String) -> Unit, openTopic: (String) -> Unit) {
+private fun HitRow(
+    hit: String,
+    lang: String,
+    q: String,
+    typed: String,
+    other: OtherDecks.Held?,
+    open: (key: String, deck: String?, query: String) -> Unit,
+    openTopic: (id: String, query: String) -> Unit,
+) {
     val p = LocalPalette.current
-    val tp = if (key.startsWith("topic:")) Grammar.topic(key.removePrefix("topic:")) else null
-    val w = if (tp == null) Repo.word(key) else null
+    val deckId = hit.substringBefore(':')
+    val key = hit.substringAfter(':')
+    val foreign = deckId != Decks.current.id
+    if (foreign && other?.deck?.id != deckId) return
+    val sh = if (foreign) Shown(other!!.deck, other) else Shown()
+    val target = lang == sh.deck.target
+    val tp = if (key.startsWith("topic:") && !foreign) Grammar.topic(key.removePrefix("topic:")) else null
+    val w = if (tp == null) sh.word(key) else null
     if (tp == null && w == null) return
+    val tag: @Composable () -> Unit = {
+        if (foreign) {
+            Spacer(Modifier.width(8.dp))
+            ArrowText("${sh.deck.target} → ${sh.deck.native}", fontSize = 11.sp, color = p.secondary)
+        }
+    }
     Column(
         Modifier
             .fillMaxWidth()
-            .clickable { if (tp != null) openTopic(tp.id) else open(key) }
+            .clickable { if (tp != null) openTopic(tp.id, typed) else open(key, if (foreign) deckId else null, typed) }
             .padding(horizontal = 26.dp, vertical = 11.dp)
     ) {
         when {
@@ -704,12 +741,15 @@ private fun HitRow(key: String, target: Boolean, q: String, open: (String) -> Un
                 Text(tp.group, fontSize = 14.sp, color = p.secondary)
             }
             w!!.pos == "compare" || w.pos == "note" -> {
-                val title = if (w.pos == "compare") Prefs.native(w.meanings.firstOrNull().orEmpty()).ifBlank { Prefs.primary(w.cyr) } else Prefs.native(w.cyr)
-                Text(title, fontFamily = Serif, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = p.word)
+                val title = if (w.pos == "compare") sh.native(w.meanings.firstOrNull().orEmpty()).ifBlank { sh.primary(w.cyr) } else sh.native(w.cyr)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(title, fontFamily = Serif, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = p.word, modifier = Modifier.weight(1f, fill = false).testTag("hitWord"))
+                    tag()
+                }
             }
             else -> {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    val shown = Prefs.primary(w.cyr)
+                    val shown = sh.primary(w.cyr)
                     Text(
                         buildAnnotatedString {
                             val n = if (target && q.isNotEmpty() && shown.lowercase().startsWith(q)) q.length else 0
@@ -720,12 +760,14 @@ private fun HitRow(key: String, target: Boolean, q: String, open: (String) -> Un
                         fontSize = 19.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = p.word,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).testTag("hitWord"),
                     )
+                    tag()
+                    Spacer(Modifier.width(if (foreign) 8.dp else 0.dp))
                     Text(Labels.levels[w.level]?.substringBefore(' ') ?: "", fontSize = 11.sp, color = p.faint)
                 }
                 Text(
-                    Prefs.native(w.meanings.joinToString(" · ")),
+                    sh.native(w.meanings.joinToString(" · ")),
                     fontSize = 14.sp,
                     color = p.secondary,
                     maxLines = 1,
@@ -882,10 +924,49 @@ fun DetailScreen(
     back: () -> Unit,
     report: Boolean = false,
     onSchools: (() -> Unit)? = null,
+    // A card of another deck, only looked at (Shown), and what the search that opened the card
+    // looked for, marked on it.
+    deck: String? = null,
+    found: String? = null,
     onGrammar: ((String) -> Unit)? = null,
 ) {
     Repo.version.intValue
     Prefs.version.intValue
+    val other = deck?.let { OtherDecks.held(it) }
+    val shown = remember(deck, other) { if (deck == null) Shown() else Shown(other?.deck, other) }
+    CompositionLocalProvider(LocalShown provides shown, LocalFound provides found) {
+        if (deck == null) DetailBody(key, back, report, onSchools, onGrammar) else LookBody(key, other, back, onSchools, onGrammar)
+    }
+}
+
+// A card of another deck: no answers, no star, no progress; its header names its direction.
+// Until its cards are in, the header alone.
+@Composable
+private fun LookBody(key: String, other: OtherDecks.Held?, back: () -> Unit, onSchools: (() -> Unit)?, onGrammar: ((String) -> Unit)?) {
+    val p = LocalPalette.current
+    val w = other?.byKey?.get(key)
+    var reporting by rememberSaveable(key) { mutableStateOf(false) }
+    Column(Modifier.fillMaxSize().background(p.bg).systemBarsPadding()) {
+        // The direction of the deck of a card only looked at, its arrow centred as in the search.
+        if (other != null) Header(arrowed("${other.deck.target} → ${other.deck.native}", FontWeight.SemiBold), back, fontFamily = null) else Header("", back)
+        if (w == null) return@Column
+        Box(
+            Modifier
+                .weight(1f)
+                .padding(start = 14.dp, end = 14.dp, bottom = 14.dp)
+                .clip(RoundedCornerShape(28.dp))
+                .background(p.card)
+        ) {
+            CardText(top = 24.dp, onReport = { reporting = true }, onSchools = onSchools) {
+                WordBody(w, slide = false, onGrammar = onGrammar)
+            }
+        }
+    }
+    if (reporting && w != null) ReportDialog(w, other.deck.id) { reporting = false }
+}
+
+@Composable
+private fun DetailBody(key: String, back: () -> Unit, report: Boolean, onSchools: (() -> Unit)?, onGrammar: ((String) -> Unit)?) {
     val p = LocalPalette.current
     val w = Repo.word(key)
     // Opened from the flag on the lock card: the report form is up at once.

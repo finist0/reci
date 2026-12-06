@@ -50,7 +50,9 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -79,6 +81,16 @@ fun grammarText(s: String, p: Palette, keep: Boolean = false): AnnotatedString =
         withStyle(style) { append(seg.text) }
     }
 }
+
+// A text of the reference with its words of the language learned in { }, as SearchCore.marks
+// takes it: the rest is in the deck's own language.
+private fun bracedGrammar(s: String, keep: Boolean) =
+    Grammar.shown(s, keep).joinToString("") { if (it.kind == 'p') it.text else "{${it.text}}" }
+
+// A text of the reference shown with what the search looked for marked; head for a title.
+private fun markedGrammar(a: AnnotatedString, s: String, keep: Boolean, q: String?, color: Color, head: Boolean = false) =
+    if (q.isNullOrEmpty()) a
+    else buildAnnotatedString { append(a); markFound(q, Decks.current.langsOf(Decks.current.native), color, head, bracedGrammar(s, keep)) }
 
 private val REFERENCE_CARDS = listOf("compare", "note", "phrase")
 
@@ -215,7 +227,7 @@ fun GrammarIndexScreen(open: (String) -> Unit, openCard: (String) -> Unit, back:
 }
 
 @Composable
-fun GrammarTopicScreen(id: String, open: (String) -> Unit, back: () -> Unit) {
+fun GrammarTopicScreen(id: String, open: (String) -> Unit, back: () -> Unit, found: String? = null) {
     Prefs.version.intValue
     val p = LocalPalette.current
     val t = Grammar.topic(id)
@@ -224,7 +236,8 @@ fun GrammarTopicScreen(id: String, open: (String) -> Unit, back: () -> Unit) {
     var wideAt by remember(id) { mutableIntStateOf(-1) }
     LaunchedEffect(wideAt) { if (wideAt >= 0) Tours.wideTable() }
     Column(Modifier.fillMaxSize().background(p.card).systemBarsPadding()) {
-        Header(t?.let { Grammar.shownTitle(it) } ?: "", back)
+        // The title is marked as a headword of a card: by any number of letters.
+        Header(t?.let { markedGrammar(AnnotatedString(Grammar.shownTitle(it)), it.title, false, found, p.highlight, head = true) } ?: AnnotatedString(""), back)
         if (t == null) return@Column
         Column(
             Modifier
@@ -232,9 +245,12 @@ fun GrammarTopicScreen(id: String, open: (String) -> Unit, back: () -> Unit) {
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 18.dp, vertical = 8.dp)
         ) {
-            for ((i, b) in t.blocks.withIndex()) {
-                Block(b, keep, wide = i == wideAt) { if (wideAt < 0 || i < wideAt) wideAt = i }
-                Spacer(Modifier.height(12.dp))
+            // What the search that opened the topic looked for is marked in its text.
+            CompositionLocalProvider(LocalFound provides found) {
+                for ((i, b) in t.blocks.withIndex()) {
+                    Block(b, keep, wide = i == wideAt) { if (wideAt < 0 || i < wideAt) wideAt = i }
+                    Spacer(Modifier.height(12.dp))
+                }
             }
             val i = Grammar.topics.indexOfFirst { it.id == id }
             Grammar.topics.getOrNull(i + 1)?.let { next ->
@@ -257,10 +273,12 @@ fun GrammarTopicScreen(id: String, open: (String) -> Unit, back: () -> Unit) {
 // `wide`: this is the first table wider than the screen; `onWide`: the table is wider.
 private fun Block(b: GrammarBlock, keep: Boolean, wide: Boolean = false, onWide: () -> Unit = {}) {
     val p = LocalPalette.current
+    val q = LocalFound.current
+    val shownText = { text: String, p: Palette, keep: Boolean -> markedGrammar(grammarText(text, p, keep), text, keep, q, p.highlight) }
     when (b.type) {
-        "p" -> Text(grammarText(b.text, p, keep), fontSize = 16.sp, color = p.text, lineHeight = 23.sp)
+        "p" -> Text(shownText(b.text, p, keep), fontSize = 16.sp, color = p.text, lineHeight = 23.sp)
         "tip" -> Text(
-            grammarText(b.text, p, keep),
+            shownText(b.text, p, keep),
             fontSize = 15.sp,
             color = p.text,
             lineHeight = 22.sp,
@@ -273,7 +291,7 @@ private fun Block(b: GrammarBlock, keep: Boolean, wide: Boolean = false, onWide:
             for (item in b.items) {
                 Row(Modifier.padding(vertical = 3.dp)) {
                     Text("•", fontSize = 16.sp, color = p.accent, modifier = Modifier.width(16.dp))
-                    Text(grammarText(item, p, keep), fontSize = 16.sp, color = p.text, lineHeight = 22.sp)
+                    Text(shownText(item, p, keep), fontSize = 16.sp, color = p.text, lineHeight = 22.sp)
                 }
             }
         }
@@ -292,8 +310,9 @@ private fun Block(b: GrammarBlock, keep: Boolean, wide: Boolean = false, onWide:
             Column(Modifier.weight(1f)) {
                 // The language learned first, the deck's own language under it.
                 val (first, second) = Grammar.shownEx(b, keep)
-                Text(highlighted(first, p.accent), fontSize = 16.sp, color = p.text)
-                if (second.isNotEmpty()) Text(second, fontSize = 14.sp, color = p.secondary)
+                val d = Decks.current
+                Text(highlighted(first, p.accent).let { a -> if (q.isNullOrEmpty()) a else buildAnnotatedString { append(a); markFound(q, d.langsOf(d.target), p.highlight) } }, fontSize = 16.sp, color = p.text)
+                if (second.isNotEmpty()) Text(found(second, d.native), fontSize = 14.sp, color = p.secondary)
             }
         }
         "table" -> Table(b.head, b.rows, keep, wide, onWide)
@@ -306,6 +325,7 @@ const val WIDE_SETTLED_MS = 500L
 @Composable
 private fun Table(head: List<String>, rows: List<List<String>>, keep: Boolean, wide: Boolean, onWide: () -> Unit) {
     val p = LocalPalette.current
+    val q = LocalFound.current
     val all = listOf(head) + rows
     val base = LocalTextStyle.current.merge(TextStyle(fontSize = 14.sp))
     val measurer = rememberTextMeasurer()
@@ -369,7 +389,7 @@ private fun Table(head: List<String>, rows: List<List<String>>, keep: Boolean, w
                 ) {
                     row.forEachIndexed { c, cell ->
                         Text(
-                            grammarText(cell, p, keep),
+                            markedGrammar(grammarText(cell, p, keep), cell, keep, q, p.highlight),
                             fontSize = 14.sp,
                             fontWeight = if (r == 0) FontWeight.Bold else FontWeight.Normal,
                             color = if (r == 0) p.chipText else p.text,

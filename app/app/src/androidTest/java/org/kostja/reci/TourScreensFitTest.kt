@@ -230,7 +230,7 @@ class TourScreensFitTest(private val width: Int, private val height: Int, privat
     }
 
     @Test
-    fun theSearch() = run(Tours.SEARCH) { SearchScreen(open = {}, openTopic = {}, back = {}) }
+    fun theSearch() = run(Tours.SEARCH) { SearchScreen(open = { _, _, _ -> }, openTopic = { _, _ -> }, back = {}) }
 
     @Test
     fun theReference() = run(Tours.REFERENCE) { GrammarIndexScreen(open = {}, openCard = {}, back = {}) }
@@ -274,7 +274,7 @@ class TourScreensFitTest(private val width: Int, private val height: Int, privat
     @Test
     fun theTipAfterASkip() {
         Tours.start(Tours.SEARCH)
-        compose.setContent { Host { SearchScreen(open = {}, openTopic = {}, back = {}) } }
+        compose.setContent { Host { SearchScreen(open = { _, _, _ -> }, openTopic = { _, _ -> }, back = {}) } }
         awaitStep()
         tap("tour.skip")
         assertEquals(emptyList<String>(), screen("$name, after a skip", "search-$name-skip"))
