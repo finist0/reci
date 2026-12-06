@@ -93,7 +93,22 @@ export function init(decks, ui) {
     if (!prefs.uiLang) setPref("uiLang", earlier ? current().native : guessUi());
 }
 
-export const current = () => all.find(d => d.id === deck()) ?? all[0];
+// The deck whose card is drawn (viewAs), else the one learned.
+let viewed = null;
+// The deck learned, whatever card is drawn.
+export const learned = () => all.find(d => d.id === deck()) ?? all[0];
+export const current = () => viewed ?? learned();
+
+// Runs fn with deck d taken as the current one: its languages, not its progress (repo.js viewAs).
+export function viewAs(d, fn) {
+    const before = viewed;
+    viewed = d;
+    try {
+        return fn();
+    } finally {
+        viewed = before;
+    }
+}
 
 // Tests set it to see a language without switching decks.
 export const i18n = { override: null };

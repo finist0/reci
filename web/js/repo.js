@@ -69,6 +69,82 @@ export async function switchDeck(id) {
     install(w, g);
 }
 
+// --- Another deck, shown but not learned ---
+
+// The cards of other decks, loaded only while something holds them: the search holds the deck
+// searched along with the current one (search.js pairedDeck) and lets it go when it is left, so
+// that a second deck is not kept for good. id -> { deck, words, byKey, topics, holders, ready }.
+const others = new Map();
+
+// Holds the cards of deck id for `holder` and loads them, unless held already; `then` runs once
+// they are in, or once their load has failed. A load that fails leaves the deck out, and one
+// that ends after the last holder let go is dropped.
+export function holdDeck(id, holder, then) {
+    const d = Decks.all.find(x => x.id === id);
+    if (!d) return;
+    let o = others.get(id);
+    if (!o) {
+        o = { deck: d, words: [], byKey: new Map(), topics: [], byCyr: null, compareIndex: null, holders: new Set(), ready: false, thens: [] };
+        others.set(id, o);
+        // Its cards only: a card of the deck opens no topic of its reference.
+        fetch(ASSETS + d.words).then(r => r.json()).then(list => {
+            if (others.get(id) !== o) return;
+            const w = list.map(x => parse(x, d));
+            o.words = w;
+            o.byKey = new Map(w.map(x => [x.key, x]));
+            o.ready = true;
+            for (const f of o.thens) f();
+            o.thens = [];
+        }).catch(() => {
+            if (others.get(id) !== o) return;
+            others.delete(id);
+            for (const f of o.thens) f();
+        });
+    }
+    o.holders.add(holder);
+    if (then) {
+        if (o.ready) then();
+        else o.thens.push(then);
+    }
+}
+
+export function releaseDeck(id, holder) {
+    const o = others.get(id);
+    if (!o) return;
+    o.holders.delete(holder);
+    if (!o.holders.size) others.delete(id);
+}
+
+// The cards of a deck held and loaded, else null.
+export const heldDeck = id => (others.get(id)?.ready ? others.get(id) : null);
+
+// Whether the cards of a deck held are still on their way: not once they are in or have failed.
+export const loadingDeck = id => others.get(id)?.ready === false;
+
+// Whether the screen shows a card of another deck (viewAs): no answer, star or progress of the
+// deck learned is to touch it.
+export let viewing = false;
+
+// Runs fn with the cards and the languages of another deck held as those of the current one, to
+// draw a card of it or act on its screen. Nothing in fn may wait: the deck learned is back as
+// soon as fn returns.
+export function viewAs(o, fn) {
+    const own = { words, byKey, topics, byCyr, compareIndex, viewing };
+    words = o.words;
+    byKey = o.byKey;
+    topics = o.topics;
+    byCyr = o.byCyr;
+    compareIndex = o.compareIndex;
+    viewing = true;
+    try {
+        return Decks.viewAs(o.deck, fn);
+    } finally {
+        o.byCyr = byCyr;
+        o.compareIndex = compareIndex;
+        ({ words, byKey, topics, byCyr, compareIndex, viewing } = own);
+    }
+}
+
 export const word = key => byKey.get(key);
 export const topic = id => topics.find(t => t.id === id);
 
@@ -115,6 +191,9 @@ let looking = null;
 
 export function lemmaLookup(then) {
     if (lookup?.words === words) return lookup.lem;
+    // The words of a card of another deck open nothing: its lookup would replace the one of the
+    // deck learned.
+    if (viewing) return null;
     if (looking !== words) {
         const ws = words, target = Decks.current().target;
         looking = ws;
@@ -129,8 +208,8 @@ export function lemmaLookup(then) {
 }
 
 // The forms of a noun of a deck that teaches Serbian (data/Forms.kt), or null where it has no
-// table.
-export const formsOf = w => (formsData && Decks.current().target === "sr" ? nounForms(w, formsData) : null);
+// table. A card of another deck has none: the table is a screen of the deck learned.
+export const formsOf = w => (formsData && !viewing && Decks.current().target === "sr" ? nounForms(w, formsData) : null);
 export const formsTable = p => nounTable(p, formsData);
 
 // The topics of a word card by the rules of the language learned (grammar.js, Grammar.kt), only
