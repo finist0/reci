@@ -40,6 +40,7 @@ import org.kostja.reci.data.Grammar
 import org.kostja.reci.data.SearchCore
 import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
+import org.kostja.reci.ui.KeyboardLanguage
 import org.kostja.reci.ui.MainActivity
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -68,6 +69,9 @@ class SearchKeysTest {
         Repo.resetAll()
         waitIo()
         Repo.resetPosition()
+        // The rows follow the letters typed, as with a keyboard of no known language.
+        KeyboardLanguage.source = { "" }
+        KeyboardLanguage.last = ""
         launch()
     }
 

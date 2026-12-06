@@ -1,5 +1,7 @@
 package org.kostja.reci.ui
 
+import android.content.Context
+import android.view.inputmethod.InputMethodManager
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
@@ -44,6 +46,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -56,6 +59,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.CornerRadius
@@ -63,6 +67,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -78,10 +84,12 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.BaselineShift
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
@@ -523,13 +531,20 @@ fun SearchScreen(open: (String) -> Unit, openTopic: (String) -> Unit, back: () -
                         Prefs.searchOff = SearchCore.TYPES.filter { it in now }.joinToString(",")
                     }
                 }
-                ToggleChip(t("Перевод"), t("Перевод: искать и в переводах, примерах и тексте статей"), inText, check = true) {
+                ToggleChip(t("Перевод"), t("Перевод: искать и в переводах, примерах и тексте статей"), inText) {
                     Prefs.searchInText = !inText
                 }
             }
         }
-        // The letters slide in from the right, and the results make room below them.
-        SearchKeys(letters && Prefs.searchKeys) { letter ->
+        // The letters slide in from the right, and the results make room below them. One row:
+        // the alphabet of the last letter typed; in an empty field that of the keyboard, read
+        // again at each change of the text; with a keyboard of unknown language, the row shown
+        // last.
+        val context = LocalContext.current
+        val layout = remember(query.text) { KeyboardLanguage.of(context) }
+        val alphabet = SearchCore.keyAlphabet(layout, query.text, KeyboardLanguage.last)
+        SideEffect { KeyboardLanguage.last = alphabet }
+        SearchKeys(letters && Prefs.searchKeys, alphabet) { letter ->
             val sel = query.selection
             query = TextFieldValue(query.text.replaceRange(sel.min, sel.max, letter), TextRange(sel.min + letter.length))
             focus.requestFocus()
@@ -602,6 +617,36 @@ fun SearchScreen(open: (String) -> Unit, openTopic: (String) -> Unit, back: () -
     }
 }
 
+// In most fonts the ink of → and ⇄ stands a pixel or two above the middle of the small letters
+// of the languages around it, at the axis of the plus. The arrows move by the difference,
+// measured once per arrow and weight in the font of the text, as a share of its ascent, which a
+// BaselineShift takes.
+private val arrowShifts = HashMap<String, Float>()
+
+internal fun arrowShift(arrow: String, weight: Int): Float = arrowShifts.getOrPut("$arrow/$weight") {
+    val paint = android.graphics.Paint().apply {
+        textSize = 100f
+        typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, weight, false)
+    }
+    val x = android.graphics.Rect().also { paint.getTextBounds("x", 0, 1, it) }
+    val a = android.graphics.Rect().also { paint.getTextBounds(arrow, 0, arrow.length, it) }
+    ((a.top + a.bottom) / 2f - (x.top + x.bottom) / 2f) / -paint.ascent()
+}
+
+// A text with the arrow of a direction at the middle of its small letters.
+@Composable
+internal fun ArrowText(text: String, fontSize: TextUnit, color: Color, fontWeight: FontWeight = FontWeight.Normal, modifier: Modifier = Modifier) {
+    val shown = remember(text, fontWeight) {
+        buildAnnotatedString {
+            for (c in text) {
+                val a = c.toString()
+                if (a == "→" || a == "⇄") withStyle(SpanStyle(baselineShift = BaselineShift(arrowShift(a, fontWeight.weight)))) { append(a) } else append(a)
+            }
+        }
+    }
+    Text(shown, fontSize = fontSize, fontWeight = fontWeight, color = color, modifier = modifier)
+}
+
 // A choice of direction: one of three, for TalkBack too.
 @Composable
 internal fun DirChip(text: String, label: String, selected: Boolean, onClick: () -> Unit) {
@@ -615,14 +660,14 @@ internal fun DirChip(text: String, label: String, selected: Boolean, onClick: ()
             .semantics { contentDescription = label }
             .padding(horizontal = 14.dp, vertical = 8.dp),
     ) {
-        Text(text, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = if (selected) Color.White else p.text)
+        ArrowText(text, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = if (selected) Color.White else p.text)
     }
 }
 
-// A type of cards, or the text, looked in or not: a check box for TalkBack. The one of the text
-// carries a tick, so that it does not look like one more type.
+// A type of cards, or the text, looked in or not: a check box for TalkBack. No chip has a tick:
+// the one of the text looks as the others do.
 @Composable
-internal fun ToggleChip(text: String, label: String?, on: Boolean, check: Boolean = false, onClick: () -> Unit) {
+internal fun ToggleChip(text: String, label: String?, on: Boolean, onClick: () -> Unit) {
     val p = LocalPalette.current
     Row(
         Modifier
@@ -634,10 +679,6 @@ internal fun ToggleChip(text: String, label: String?, on: Boolean, check: Boolea
             .padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (check && on) {
-            Icon(painterResource(R.drawable.ic_check), null, tint = Color.White, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(6.dp))
-        }
         Text(text, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = if (on) Color.White else p.text)
     }
 }
@@ -699,18 +740,29 @@ private fun HitRow(key: String, target: Boolean, q: String, open: (String) -> Un
 // The letters a phone keyboard lacks. They grow in height as they slide, so the results below
 // glide down and up with them.
 @Composable
-private fun SearchKeys(visible: Boolean, type: (String) -> Unit) {
+private fun SearchKeys(visible: Boolean, shown: String, type: (String) -> Unit) {
     val p = LocalPalette.current
     AnimatedVisibility(
         visible,
         enter = slideInHorizontally { it } + expandVertically(expandFrom = Alignment.Top),
         exit = slideOutHorizontally { it } + shrinkVertically(shrinkTowards = Alignment.Top),
     ) {
-        Column(Modifier.fillMaxWidth().testTag("searchKeys").padding(bottom = 5.dp)) {
+        // The rows stand on a card of their own with a shadow, which the padding leaves room for;
+        // its colours are mixed from those of the theme.
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .testTag("searchKeys")
+                .padding(start = 14.dp, end = 14.dp, top = 2.dp, bottom = 10.dp)
+                .shadow(3.dp, RoundedCornerShape(16.dp))
+                .background(lerp(p.bg, p.card, 0.45f), RoundedCornerShape(16.dp))
+                .padding(top = 5.dp, bottom = 3.dp),
+        ) {
             for ((alphabet, letters) in Decks.searchLetters) {
+                if (shown.isNotEmpty() && ROW_ALPHABET[alphabet] != shown) continue
                 // The Cyrillic row is wider than a 360dp phone: it scrolls there.
                 Row(
-                    Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 3.dp),
+                    Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 3.dp).testTag("letters:$alphabet"),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -720,7 +772,7 @@ private fun SearchKeys(visible: Boolean, type: (String) -> Unit) {
                             Modifier
                                 .size(40.dp)
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(p.card)
+                                .background(lerp(p.bg, p.text, 0.04f))
                                 .clickable { type(letter) }
                                 .testTag("letter:$letter"),
                             contentAlignment = Alignment.Center,
@@ -732,6 +784,22 @@ private fun SearchKeys(visible: Boolean, type: (String) -> Unit) {
             }
         }
     }
+}
+
+private val ROW_ALPHABET = mapOf("ћирилица" to "cyr", "latinica" to "lat")
+
+// The language of the keyboard on screen, as a tag such as "sr-Latn" or "ru", "" when unknown
+// (SearchCore.keyAlphabet), and the alphabet of the letters shown last. Tests set source.
+internal object KeyboardLanguage {
+    var source: (Context) -> String = { c ->
+        c.getSystemService(InputMethodManager::class.java)?.currentInputMethodSubtype?.let { st ->
+            st.languageTag.ifEmpty { @Suppress("DEPRECATION") st.locale }
+        }.orEmpty()
+    }
+
+    var last = ""
+
+    fun of(c: Context): String = runCatching { source(c) }.getOrDefault("")
 }
 
 // The pill of a search field, drawn inside a row 48dp high: a 44dp pill still holds the 48dp target
