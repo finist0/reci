@@ -2407,6 +2407,14 @@
   "en": "**Tap any word** for its card, if it has one. **Select** text to copy it without stress marks",
   "sr": "**Додирни било коју реч** — њена картица, ако постоји. **Означи** текст — копира се без акцената"
  },
+ "**Тап по любому слову** — его карточка, если есть. **Подержи** — можно скопировать без ударений": {
+  "en": "**Tap any word** for its card, if it has one. **Hold** the text to copy it without stress marks",
+  "sr": "**Додирни било коју реч** — њена картица, ако постоји. **Задржи** — може да се копира без акцената"
+ },
+ "Карточки слов текста и «Скопировать» без ударений — в его действиях": {
+  "en": "The cards of the words and “Copy” without stress marks are in the text's actions",
+  "sr": "Картице речи из текста и „Копирај” без акцената су у његовим радњама"
+ },
  "Карточки слов текста — в его действиях. Текст можно выделить и скопировать без ударений": {
   "en": "The cards of the words are in the text's actions. The text can be selected and copied without stress marks",
   "sr": "Картице речи из текста су у његовим радњама. Текст може да се означи и копира без акцената"
@@ -2562,6 +2570,10 @@
  "Сколько слов учится по кругу одновременно. Меньше — каждое приходит чаще": {
   "en": "How many words are learned in turn at once. Fewer, and each comes more often",
   "sr": "Колико речи се учи укруг истовремено. Мање — свака долази чешће"
+ },
+ "Карточка на экране блокировки — виджеты и обои": {
+  "en": "The card on the lock screen: widgets and wallpaper",
+  "sr": "Картица на закључаном екрану — виџети и позадина"
  },
  "Карточка при каждом включении экрана — учишь между делом": {
   "en": "A card each time the screen turns on: learn in passing",

@@ -59,7 +59,7 @@ def tutorial_texts():
 
 def tours_texts():
     """Every Russian text of assets/tours.json: the main texts and tips of the steps, their
-    texts for a screen reader and for the web, and the tip after a skip."""
+    texts for a screen reader and for the web and the iPhone, and the tip after a skip."""
     data = json.loads((TABLE.parent / "tours.json").read_text(encoding="utf-8"))
     yield data["skip"]
     for tour in data.get("tours", []):
@@ -70,9 +70,11 @@ def tours_texts():
                 yield tip["text"]
                 if "reader" in tip:
                     yield tip["reader"]
-                # The text of the web, where a hold is also a right click or Shift+F10.
-                if "web" in tip:
-                    yield tip["web"]
+                # The text of the web, where a hold is also a right click or Shift+F10, and those
+                # of the iPhone, where a hold offers «Скопировать» and the lock screen is widgets.
+                for key in ("web", "ios", "iosReader"):
+                    if key in tip:
+                        yield tip[key]
 
 
 def keys():
