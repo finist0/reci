@@ -58,6 +58,7 @@ struct GrammarScreen: View {
                     // The Russian decks have no phrases: no empty tab for them.
                     if n("phrase") > 0 { tabChip(t("Выражения") + " · \(n("phrase"))", 3) }
                 }
+                .tourAnchor("ref.tabs")
                 .padding(.horizontal, 14)
             }
             .padding(.bottom, 10)
@@ -177,6 +178,8 @@ struct TopicScreen: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var router: Router
     let id: String
+    // The first table wider than the screen, by its block: the tour of an article points at it.
+    @State private var wideAt: Int?
 
     var body: some View {
         let p = model.palette
@@ -188,7 +191,7 @@ struct TopicScreen: View {
                 Header(title: model.prefs.refTitle(topic.title))
                 ScrollView {
                     VStack(alignment: .leading, spacing: 12) {
-                        ForEach(Array(topic.blocks.enumerated()), id: \.offset) { _, b in block(b) }
+                        ForEach(Array(topic.blocks.enumerated()), id: \.offset) { i, b in block(b, at: i) }
                         if let i = topics.firstIndex(where: { $0.id == id }), i + 1 < topics.count {
                             let next = topics[i + 1]
                             Button { router.go(.topic(next.id)) } label: {
@@ -201,15 +204,17 @@ struct TopicScreen: View {
                     .padding(.horizontal, 20).padding(.bottom, 24)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
+                .tourScroll()
             }
             .background(p.bg.ignoresSafeArea())
+            .onChange(of: wideAt) { _, now in if now != nil { TourEngine.shared.wideTable() } }
         } else {
             GrammarScreen()
         }
     }
 
     @ViewBuilder
-    private func block(_ b: GrammarBlock) -> some View {
+    private func block(_ b: GrammarBlock, at i: Int) -> some View {
         let p = model.palette
         let keep = Grammar.keeps(id)
         let text = { (s: String) in Text(grammarText(s, prefs: model.prefs, palette: p, keep: keep)).foregroundStyle(p.text) }
@@ -247,24 +252,74 @@ struct TopicScreen: View {
                 .copyable(plain(ex.first) + "\n" + ex.second)
             }
         case "table":
-            ScrollView(.horizontal, showsIndicators: false) {
-                Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 8) {
-                    GridRow {
-                        ForEach(Array((b.head ?? []).enumerated()), id: \.offset) { _, h in
-                            text(h).font(.ui(13, .semibold)).fixedSize()
-                        }
-                    }
-                    ForEach(Array((b.rows ?? []).enumerated()), id: \.offset) { _, row in
-                        GridRow {
-                            ForEach(Array(row.enumerated()), id: \.offset) { _, c in text(c).font(.ui(15)).fixedSize() }
-                        }
-                    }
-                }
-                .padding(12)
-            }
-            .background(RoundedRectangle(cornerRadius: 14).fill(p.card))
+            TableBlock(b: b, keep: keep, wide: wideAt == i) { if wideAt == nil || i < wideAt! { wideAt = i } }
         default:
             EmptyView()
         }
     }
+}
+
+// A table of an article. One wider than the screen scrolls sideways; it tells so once it keeps
+// its width for a moment, as an article may be laid out twice as it opens. The tour of an
+// article rings its head, the first wide table's only: a whole table can be taller than a small
+// phone, with no room left for the tip.
+private struct TableBlock: View {
+    @EnvironmentObject var model: AppModel
+    let b: GrammarBlock
+    let keep: Bool
+    let wide: Bool
+    let onWide: () -> Void
+    @State private var shown: CGFloat = 0
+    @State private var whole: CGFloat = 0
+    @State private var head: CGFloat = 0
+
+    // A few points to scroll hide no text, and bring no tour.
+    private var hides: Bool { shown > 0 && whole - shown > 6 }
+
+    private func text(_ s: String) -> Text {
+        Text(grammarText(s, prefs: model.prefs, palette: model.palette, keep: keep)).foregroundColor(model.palette.text)
+    }
+
+    var body: some View {
+        let p = model.palette
+        ScrollView(.horizontal, showsIndicators: false) {
+            Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 8) {
+                GridRow {
+                    ForEach(Array((b.head ?? []).enumerated()), id: \.offset) { _, h in
+                        text(h).font(.ui(13, .semibold)).fixedSize()
+                            .background(GeometryReader { g in
+                                Color.clear.preference(key: TableHead.self, value: g.frame(in: .named("table")).maxY)
+                            })
+                    }
+                }
+                ForEach(Array((b.rows ?? []).enumerated()), id: \.offset) { _, row in
+                    GridRow {
+                        ForEach(Array(row.enumerated()), id: \.offset) { _, c in text(c).font(.ui(15)).fixedSize() }
+                    }
+                }
+            }
+            .padding(12)
+            .coordinateSpace(.named("table"))
+            .background(GeometryReader { g in Color.clear.onAppear { whole = g.size.width }.onChange(of: g.size.width) { _, w in whole = w } })
+        }
+        .background(GeometryReader { g in Color.clear.onAppear { shown = g.size.width }.onChange(of: g.size.width) { _, w in shown = w } })
+        .onPreferenceChange(TableHead.self) { head = $0 }
+        .overlay(alignment: .top) {
+            if wide && head > 0 {
+                Color.clear.frame(height: head + 6).allowsHitTesting(false).tourAnchor("topic.table")
+            }
+        }
+        .background(RoundedRectangle(cornerRadius: 14).fill(p.card))
+        .task(id: hides) {
+            guard hides else { return }
+            try? await Task.sleep(nanoseconds: 500_000_000)
+            if !Task.isCancelled && hides { onWide() }
+        }
+    }
+}
+
+// The bottom of the head of a table, in the coordinates of the table.
+private struct TableHead: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
 }

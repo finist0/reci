@@ -159,6 +159,7 @@
         "tour": "card",
         "only": [
           "android",
+          "ios",
           "web"
         ]
       },
@@ -350,6 +351,7 @@
         "tour": "categories",
         "only": [
           "android",
+          "ios",
           "web"
         ]
       },
@@ -394,6 +396,7 @@
         "tour": "list",
         "only": [
           "android",
+          "ios",
           "web"
         ]
       },
@@ -430,6 +433,7 @@
         "tour": "favourites",
         "only": [
           "android",
+          "ios",
           "web"
         ],
         "needs": [
@@ -461,6 +465,7 @@
         "tour": "search",
         "only": [
           "android",
+          "ios",
           "web"
         ]
       },
@@ -502,6 +507,7 @@
         "tour": "reference",
         "only": [
           "android",
+          "ios",
           "web"
         ],
         "needs": [
@@ -557,6 +563,7 @@
         "tour": "settings",
         "only": [
           "android",
+          "ios",
           "web"
         ]
       },
@@ -598,10 +605,6 @@
         },
         {
           "title": "Как работают туры?",
-          "only": [
-            "android",
-            "web"
-          ],
           "lines": [
             {
               "text": "Тур экрана приходит, когда вы впервые его открываете. «Пропустить» закрывает только этот тур."
@@ -632,7 +635,8 @@
             {
               "text": "После выбора языков приложение само предложит это при следующем запуске.",
               "only": [
-                "android"
+                "android",
+                "ios"
               ]
             },
             {

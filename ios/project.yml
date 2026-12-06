@@ -44,6 +44,8 @@ targets:
         buildPhase: resources
       - path: ../app/app/src/main/assets/tutorial.json
         buildPhase: resources
+      - path: ../app/app/src/main/assets/tours.json
+        buildPhase: resources
       - path: ../app/app/src/main/res/font/literata.ttf
         buildPhase: resources
       - path: ../app/app/src/main/res/font/ruslan_display.ttf

@@ -45,11 +45,6 @@ public struct Prefs: Codable, Equatable {
     public var categories = ["L3", "L4", "X:phrase", "X:compare", "X:note"]
     public var todayDate = 0
     public var todayCount = 0
-    public var hintDone = false
-    public var newKnownCount = 0
-    // How often the hint on where the starred cards are was shown, and when first (ms since 1970).
-    public var favHints = 0
-    public var favHintAt: Double = 0
     // iPhone only: how the card reaches the lock screen, 0: widgets, 1: wallpaper via Shortcuts.
     public var lockMode = 0
     // The showing counted last, "<key>#<card number>".
@@ -74,8 +69,8 @@ public struct Prefs: Codable, Equatable {
     enum CodingKeys: String, CodingKey, CaseIterable {
         case deckId = "deck"
         case uiLang, latinFirst, showBothScripts, autoSpeak, cardMode, activeSize, cardCount, useMarks, reviewKnown, accentMode, accentKey
-        case theme, wordSize, order, shuffleSeed, currentKey, categories, todayDate, todayCount, hintDone, newKnownCount
-        case favHints, favHintAt, lockMode, lastShown, pendingAnswer
+        case theme, wordSize, order, shuffleSeed, currentKey, categories, todayDate, todayCount
+        case lockMode, lastShown, pendingAnswer
         case themeMode, customDark, customBg, customCard, customAccent, customWord
         case searchKeys, searchByMeaning, searchDir, searchOff, searchInText
     }
@@ -103,10 +98,6 @@ public struct Prefs: Codable, Equatable {
         categories = try c.decodeIfPresent([String].self, forKey: .categories) ?? d.categories
         todayDate = try c.decodeIfPresent(Int.self, forKey: .todayDate) ?? d.todayDate
         todayCount = try c.decodeIfPresent(Int.self, forKey: .todayCount) ?? d.todayCount
-        hintDone = try c.decodeIfPresent(Bool.self, forKey: .hintDone) ?? d.hintDone
-        newKnownCount = try c.decodeIfPresent(Int.self, forKey: .newKnownCount) ?? d.newKnownCount
-        favHints = try c.decodeIfPresent(Int.self, forKey: .favHints) ?? d.favHints
-        favHintAt = try c.decodeIfPresent(Double.self, forKey: .favHintAt) ?? d.favHintAt
         lockMode = try c.decodeIfPresent(Int.self, forKey: .lockMode) ?? d.lockMode
         lastShown = try c.decodeIfPresent(String.self, forKey: .lastShown) ?? d.lastShown
         pendingAnswer = try c.decodeIfPresent(PendingAnswer.self, forKey: .pendingAnswer)
@@ -121,26 +112,5 @@ public struct Prefs: Codable, Equatable {
         searchDir = try c.decodeIfPresent(String.self, forKey: .searchDir)
         searchOff = try c.decodeIfPresent(String.self, forKey: .searchOff) ?? d.searchOff
         searchInText = try c.decodeIfPresent(Bool.self, forKey: .searchInText) ?? d.searchInText
-    }
-
-    // The long-press hint is shown on the 1st, 10th and 30th «Знаю» given to a new word, until
-    // it is closed or the long press is used once.
-    public mutating func hintAfterNewKnown() -> Bool {
-        if hintDone { return false }
-        newKnownCount += 1
-        if newKnownCount >= 30 { hintDone = true }
-        return newKnownCount == 1 || newKnownCount == 10 || newKnownCount == 30
-    }
-
-    public static let favHintGap: Double = 3 * 24 * 3600 * 1000
-
-    // Where the starred cards are is told on the first star, and once more on a star three days
-    // later at the earliest: by then the first hint may be forgotten. Never after that.
-    public mutating func favHintNow(_ now: Date) -> Bool {
-        let ms = now.timeIntervalSince1970 * 1000
-        if favHints >= 2 || favHints == 1 && ms - favHintAt < Self.favHintGap { return false }
-        if favHints == 0 { favHintAt = ms }
-        favHints += 1
-        return true
     }
 }

@@ -64,17 +64,19 @@ struct ReciApp: App {
                         case .list(let id): ListScreen(id: id)
                         case .theme: ThemeEditor()
                         case .help: HelpScreen()
-                        case .tour(let id): TourScreen(from: id)
                         }
                     }
                     .toolbar(.hidden, for: .navigationBar)
                 }
         }
+        .modifier(UnderTour())
         // On an iPad the phone layout stays a column of reading width in the middle: stretched to
         // the full width, lines grow too long and the buttons drift apart.
         .frame(maxWidth: 680 * uiScale)
         .frame(maxWidth: .infinity)
         .background(model.palette.bg.ignoresSafeArea())
+        // A tour dims the whole window, the margins of an iPad too.
+        .overlay { TourOverlay() }
         .modifier(LargerOnPad())
         .environmentObject(model)
         .environmentObject(router)
@@ -128,6 +130,18 @@ extension ReciApp {
     }
 }
 
+// The screen under a tour of it: VoiceOver reads the tips only. A UI test still finds what is
+// under the tips, which takes no touch.
+private struct UnderTour: ViewModifier {
+    @EnvironmentObject var router: Router
+    @ObservedObject private var engine = TourEngine.shared
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+
+    func body(content: Content) -> some View {
+        content.accessibilityHidden(voiceOver && engine.running?.depth == router.path.count)
+    }
+}
+
 // With no scheme forced, under Авто, the environment holds the system's, and a change of it
 // recolours the app. Under a forced one it holds that one, which nothing reads then; once Авто
 // lifts it, the system's comes back here.
@@ -175,10 +189,13 @@ struct GroupTitle: View {
 
 struct Panel<Content: View>: View {
     @EnvironmentObject var model: AppModel
+    // A target of the tours: the panel, without the margins around it.
+    var anchor: String? = nil
     @ViewBuilder let content: Content
     var body: some View {
         VStack(alignment: .leading, spacing: 0) { content }
             .background(RoundedRectangle(cornerRadius: 20).fill(model.palette.card))
+            .tourAnchor(anchor)
             .padding(.horizontal, 14)
     }
 }
