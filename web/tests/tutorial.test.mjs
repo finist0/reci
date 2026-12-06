@@ -50,6 +50,10 @@ for (const f of fixture.filters) {
     test(`filter: ${f.name}`, () => assert.equal(Tut.visible(f.item, f.ctx), f.expect));
 }
 
+for (const c of fixture.help.pages) {
+    test(`help: ${c.name}`, () => assert.deepEqual(Tut.page(fixture.help.content, c.ctx), c.expect));
+}
+
 for (const c of fixture.steps) {
     test(`steps: ${c.name}`, () => assert.deepEqual(Tut.steps({ tour: fixture.tour }, { has: c.has }).map(s => s.id), c.expect));
 }
@@ -76,4 +80,15 @@ test("the shared file has the hints, the tour and the invitation the apps show",
     assert.deepEqual(Object.keys(content.demo).sort(), ["ru", "sr"]);
     for (const h of content.hints) assert.ok(h.text.length <= 90, `${h.id} is ${h.text.length} long`);
     assert.deepEqual(Object.keys(content.limits).sort(), Object.keys(fixture.limits).sort());
+});
+
+// The help of the web: no link to a tour (the web has none yet), no line of another platform.
+test("the help of the web has no link to a tour and keeps to the web", () => {
+    const page = Tut.page(content.help, { platform: "web", target: "sr", has: ["marks", "review", "reference", "forms", "favs"] });
+    assert.ok(page.length > 5);
+    assert.deepEqual(page.filter(s => s.show), []);
+    const text = page.flatMap(s => s.cards.flatMap(c => [c.title, ...c.lines])).join("\n");
+    assert.match(text, /Shift\+F10/);
+    assert.match(text, /очистка данных сайта/);
+    assert.doesNotMatch(text, /Показать туры заново|«Скопировать»|Поверх других окон|Виджеты/);
 });

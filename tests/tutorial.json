@@ -262,5 +262,48 @@
     {"name": "A screen reader gets the line that names the action", "item": {"text": "hold", "reader": "action"}, "ctx": {"platform": "android", "target": "sr", "reader": true}, "expect": "action"},
     {"name": "Without a screen reader the gesture", "item": {"text": "hold", "reader": "action"}, "ctx": {"platform": "ios", "target": "sr"}, "expect": "hold"},
     {"name": "A line with no other wording reads the same to a screen reader", "item": {"text": "x"}, "ctx": {"platform": "ios", "target": "sr", "reader": true}, "expect": "x"}
-  ]
+  ],
+  "help": {
+    "content": [
+      {"title": "S1", "show": {"tour": "card", "only": ["android"]}, "cards": [
+        {"title": "Q1?", "lines": [{"text": "a"}, {"text": "web", "only": ["web"]}, {"text": "hold", "reader": "action"}]},
+        {"title": "Q2?", "only": ["ios"], "lines": [{"text": "i"}]},
+        {"title": "Q3?", "needs": ["marks"], "lines": [{"text": "m"}, {"text": "r", "needs": "review"}]}
+      ]},
+      {"title": "S2", "show": {"tour": "reference", "only": ["android"], "needs": ["reference"]}, "cards": [
+        {"title": "Q4?", "lines": [{"text": "sr", "target": "sr"}]},
+        {"title": "Q5?", "lines": [{"text": "android", "only": ["android"]}]}
+      ]},
+      {"title": "S3", "cards": [
+        {"title": "Q6?", "lines": [{"text": "x", "only": ["android"]}]}
+      ]}
+    ],
+    "pages": [
+      {"name": "Android gets the links to its tours and every card its settings meet",
+       "ctx": {"platform": "android", "target": "sr", "has": ["marks", "review", "reference"]},
+       "expect": [
+         {"title": "S1", "show": "card", "cards": [{"title": "Q1?", "lines": ["a", "hold"]}, {"title": "Q3?", "lines": ["m", "r"]}]},
+         {"title": "S2", "show": "reference", "cards": [{"title": "Q4?", "lines": ["sr"]}, {"title": "Q5?", "lines": ["android"]}]},
+         {"title": "S3", "show": null, "cards": [{"title": "Q6?", "lines": ["x"]}]}
+       ]},
+      {"name": "No link where there are no tours; a section with no card left goes",
+       "ctx": {"platform": "web", "target": "sr", "has": ["marks"]},
+       "expect": [
+         {"title": "S1", "show": null, "cards": [{"title": "Q1?", "lines": ["a", "web", "hold"]}, {"title": "Q3?", "lines": ["m"]}]},
+         {"title": "S2", "show": null, "cards": [{"title": "Q4?", "lines": ["sr"]}]}
+       ]},
+      {"name": "A card of this platform alone; with a screen reader the line that names the action",
+       "ctx": {"platform": "ios", "target": "ru", "reader": true},
+       "expect": [
+         {"title": "S1", "show": null, "cards": [{"title": "Q1?", "lines": ["a", "action"]}, {"title": "Q2?", "lines": ["i"]}]}
+       ]},
+      {"name": "A link whose tour has nothing to show here is left out, its cards stay",
+       "ctx": {"platform": "android", "target": "ru", "has": ["marks"]},
+       "expect": [
+         {"title": "S1", "show": "card", "cards": [{"title": "Q1?", "lines": ["a", "hold"]}, {"title": "Q3?", "lines": ["m"]}]},
+         {"title": "S2", "show": null, "cards": [{"title": "Q5?", "lines": ["android"]}]},
+         {"title": "S3", "show": null, "cards": [{"title": "Q6?", "lines": ["x"]}]}
+       ]}
+    ]
+  }
 }

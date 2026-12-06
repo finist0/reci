@@ -1,6 +1,8 @@
 """Checks of assets/tutorial.json, the texts of the tour, the hints and the help.
 
-- The fields hold only what the apps know: platforms, languages, needs, what "Show" opens.
+- The fields hold only what the apps know: platforms, languages, needs, the tour a section of
+  the help shows on screen.
+- The help is cards: each a question with an answer, in sections; nothing obvious in it.
 - A button or setting named in quotes is named as the interface names it, in every language.
 - A hint fits a strip over the answer buttons of a narrow phone.
 - Numbers are words, and the words agree with the learning rules in the code.
@@ -19,8 +21,17 @@ DATA = ROOT / "app" / "app" / "src" / "main" / "java" / "org" / "kostja" / "reci
 PLATFORMS = {"android", "ios", "web"}
 TARGETS = {"sr", "ru"}
 # What a deck or the settings may have; each app tells which of them it has.
-NEEDS = {"reference", "forms", "marks", "review", "lock", "articles"}
-SCREENS = {"reference", "categories", "search"}
+NEEDS = {"reference", "forms", "marks", "review", "lock", "articles", "favs"}
+# The platforms that have the tours of assets/tours.json: only there a section of the help links
+# to its tour («Показать на экране ›»). Add a platform here when its tours land.
+TOURS_ON = {"android"}
+# What the help must not tell, as the user asked (WISHES 1): the buttons back and forward, that
+# an answer can be changed, buttons that say what they do.
+OBVIOUS = [
+    re.compile(r"«‹»|«‹ ›»|«Дальше»|«Назад»|\bвперёд\b"),
+    re.compile(r"ответ\w*[^.]*\b(можно|можете)\s+(по|из)мен"),
+    re.compile(r"«Показать (слово|перевод)»"),
+]
 HINT_MAX = 90
 CYR = re.compile(r"[А-Яа-яЁё]")
 # The closing quote of each language around a name from the interface.
@@ -48,15 +59,19 @@ def load():
     return json.loads((ASSETS / "tutorial.json").read_text(encoding="utf-8"))
 
 
+def cards(data):
+    return [card for section in data.get("help", []) for card in section.get("cards", [])]
+
+
 def items(data):
-    """Every item with a text: hints, lines of the tour, items of the help."""
+    """Every item with a text: hints, lines of the tour, lines of the answers of the help."""
     out = list(data.get("hints", []))
     if "invite" in data:
         out.append(data["invite"])
     for step in data.get("tour", []):
         out += step.get("lines", [])
-    for section in data.get("help", []):
-        out += section.get("items", [])
+    for card in cards(data):
+        out += card.get("lines", [])
     return out
 
 
@@ -67,9 +82,9 @@ def with_needs(data):
     for step in data.get("tour", []):
         for line in step.get("lines", []):
             yield line, set(as_list(step.get("needs"))) | set(as_list(line.get("needs")))
-    for section in data.get("help", []):
-        for item in section.get("items", []):
-            yield item, set(as_list(item.get("needs")))
+    for card in cards(data):
+        for line in card.get("lines", []):
+            yield line, set(as_list(card.get("needs"))) | set(as_list(line.get("needs")))
 
 
 def texts(data):
@@ -77,6 +92,8 @@ def texts(data):
         yield step["title"]
     for section in data.get("help", []):
         yield section["title"]
+    for card in cards(data):
+        yield card["title"]
     for item in items(data):
         yield item["text"]
         if "reader" in item:
@@ -98,7 +115,8 @@ class TutorialTest(unittest.TestCase):
         self.table = json.loads((ASSETS / "ui.json").read_text(encoding="utf-8"))
 
     def test_fields_hold_what_the_apps_know(self):
-        for item in items(self.data) + self.data.get("tour", []):
+        links = [s["show"] for s in self.data["help"] if "show" in s]
+        for item in items(self.data) + self.data.get("tour", []) + cards(self.data) + links:
             self.assertTrue(set(as_list(item.get("only"))) <= PLATFORMS, item)
             self.assertIn(item.get("target", "sr"), TARGETS, item)
             self.assertTrue(set(as_list(item.get("needs"))) <= NEEDS, item)
@@ -106,13 +124,78 @@ class TutorialTest(unittest.TestCase):
         hints = [h["id"] for h in self.data["hints"]]
         self.assertEqual(len(steps), len(set(steps)))
         self.assertEqual(len(hints), len(set(hints)))
-        for item in items(self.data):
-            show = item.get("show")
-            if show:
-                kind, _, arg = show.partition(":")
-                self.assertIn(kind, ("tour", "screen"), item)
-                self.assertIn(arg, steps if kind == "tour" else SCREENS, item)
         self.assertEqual(set(self.data["limits"]), {"hintGap", "seenWords", "inviteLater", "inviteIgnored"})
+
+    def test_the_help_is_questions_with_answers_in_sections(self):
+        self.assertGreater(len(self.data["help"]), 5)
+        for section in self.data["help"]:
+            self.assertTrue(set(section) <= {"title", "show", "revise", "cards"}, section["title"])
+            self.assertTrue(section["cards"], section["title"])
+            for card in section["cards"]:
+                self.assertTrue(set(card) <= {"title", "lines", "only", "target", "needs"}, card["title"])
+                self.assertTrue(card["title"].endswith("?"), f"{card['title']!r} is no question")
+                self.assertTrue(card["lines"], card["title"])
+                for line in card["lines"]:
+                    self.assertTrue(set(line) <= {"text", "reader", "only", "target", "needs"}, line["text"])
+                    self.assertRegex(line["text"], r"[.?!]$", "an answer is a sentence")
+        # The walkers of this test and of ui_strings.py see the cards.
+        self.assertGreater(len(cards(self.data)), 20)
+        self.assertTrue(set(c["title"] for c in cards(self.data)) <= set(texts(self.data)))
+
+    # A section links to the tour of its screen («Показать на экране ›») only where the tours are:
+    # the other platforms get the link by adding themselves to `only`.
+    def test_a_link_shows_a_tour_of_a_platform_with_tours(self):
+        tours = json.loads((ASSETS / "tours.json").read_text(encoding="utf-8"))
+        ids = {t["id"] for t in tours["tours"]}
+        linked = []
+        for section in self.data["help"]:
+            show = section.get("show")
+            if not show:
+                continue
+            self.assertTrue(set(show) <= {"tour", "only", "target", "needs"}, section["title"])
+            self.assertIn(show["tour"], ids, section["title"])
+            self.assertTrue(show.get("only"), section["title"])
+            self.assertTrue(set(show["only"]) <= TOURS_ON, section["title"])
+            linked.append(show["tour"])
+        self.assertEqual(len(linked), len(set(linked)))
+        self.assertIn("card", linked)
+        # The tour of the reference has no step without a reference, the favourites none
+        # without a starred card: no link there to a screen with nothing to show.
+        needs = {s["show"]["tour"]: set(as_list(s["show"].get("needs"))) for s in self.data["help"] if "show" in s}
+        self.assertIn("reference", needs.get("reference", {"reference"}))
+        self.assertIn("favs", needs.get("favourites", {"favs"}))
+
+    # The search is to be reworked (both decks, a dictionary in any language): its section says
+    # so, to be checked again.
+    def test_the_search_section_is_marked_for_a_revision(self):
+        search = [s for s in self.data["help"] if s.get("show", {}).get("tour") == "search"]
+        self.assertEqual(len(search), 1)
+        self.assertIn("both decks", search[0].get("revise", ""))
+
+    # The help only: the tour of 2.8 the iPhone app and the web still show goes with their tours.
+    def test_nothing_obvious_in_the_help(self):
+        help_texts = [s["title"] for s in self.data["help"]]
+        for card in cards(self.data):
+            help_texts.append(card["title"])
+            for line in card["lines"]:
+                help_texts += [line["text"], line.get("reader", "")]
+        self.assertGreater(len(help_texts), 40)
+        for text in help_texts:
+            for pattern in OBVIOUS:
+                self.assertNotRegex(text, pattern, "obvious, the user asked to leave it out")
+
+    # Every card is shown somewhere: its filters and those of its lines leave some platform and
+    # some language learned, with everything the settings may have.
+    def test_every_card_is_shown_somewhere(self):
+        for card in cards(self.data):
+            seen = False
+            for platform in PLATFORMS:
+                for target in TARGETS:
+                    def ok(o):
+                        return ((not o.get("only") or platform in o["only"]) and o.get("target", target) == target)
+                    if ok(card) and any(ok(line) for line in card["lines"]):
+                        seen = True
+            self.assertTrue(seen, card["title"])
 
     def test_hints_fit_a_narrow_phone(self):
         for h in self.data["hints"]:

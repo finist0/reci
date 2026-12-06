@@ -61,6 +61,40 @@ final class TutorialTests: XCTestCase {
         }
     }
 
+    // Which sections, questions, lines and links to the tours a page of the help shows.
+    func testHelpPages() {
+        let help = fixture["help"] as! [String: Any]
+        let content = Tutorial.parse(try! JSONSerialization.data(withJSONObject: ["help": help["content"]!]))
+        let pages = help["pages"] as! [[String: Any]]
+        XCTAssertGreaterThanOrEqual(pages.count, 4)
+        for c in pages {
+            let ctx = c["ctx"] as! [String: Any]
+            let got = Tutorial.page(content.help, Tutorial.Context(
+                platform: ctx["platform"] as! String, target: ctx["target"] as! String,
+                has: Set(ctx["has"] as? [String] ?? []), reader: ctx["reader"] as? Bool ?? false))
+            let expect = (c["expect"] as! [[String: Any]]).map { s in
+                Tutorial.Shown(title: s["title"] as! String, show: s["show"] as? String,
+                               cards: (s["cards"] as! [[String: Any]]).map { Tutorial.ShownCard(title: $0["title"] as! String, lines: $0["lines"] as! [String]) })
+            }
+            XCTAssertEqual(got, expect, c["name"] as! String)
+        }
+    }
+
+    // The help of the iPhone app: no link to a tour (it has none yet), its own lines only.
+    func testTheHelpOfTheIPhoneKeepsToIt() throws {
+        let c = Tutorial.parse(try Data(contentsOf: Fixtures.assets.appendingPathComponent("tutorial.json")))
+        let page = Tutorial.page(c.help, Tutorial.Context(platform: "ios", target: "sr", has: ["marks", "review", "reference", "forms", "lock", "favs"]))
+        XCTAssertGreaterThan(page.count, 5)
+        XCTAssertEqual(page.compactMap(\.show), [])
+        let text = page.flatMap { s in s.cards.flatMap { [$0.title] + $0.lines } }.joined(separator: "\n")
+        XCTAssertTrue(text.contains("«Скопировать»"))
+        XCTAssertTrue(text.contains("«Виджеты»"))
+        XCTAssertFalse(text.contains("Shift+F10"))
+        XCTAssertFalse(text.contains("Поверх других окон"))
+        XCTAssertFalse(text.contains("Показать туры заново"))
+        XCTAssertFalse(text.contains("Нажмите на любое слово примера"))
+    }
+
     func testSteps() {
         let c = Tutorial.parse(try! JSONSerialization.data(withJSONObject: ["tour": fixture["tour"]!]))
         for s in fixture["steps"] as! [[String: Any]] {
