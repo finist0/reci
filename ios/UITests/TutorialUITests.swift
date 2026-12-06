@@ -137,31 +137,44 @@ final class TutorialUITests: XCTestCase {
         XCTAssertFalse(app.descendants(matching: .any)["markKnow"].firstMatch.isSelected)
     }
 
-    func testTheTourIsTakenAgainFromTheHelpAndShowOpensItsStep() {
+    // A card of the help is one element, the question and its answer read as one.
+    private func help(_ part: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", part)).firstMatch
+    }
+
+    func testTheTourIsTakenAgainFromTheHelp() {
         launch()
         openHelp()
         app.buttons["help:tour"].tap()
         XCTAssertTrue(el("tour:hold").waitForExistence(timeout: 5))
         app.buttons["tour:close"].tap()
-        reach(app.buttons["show:tour:star"]).tap()
-        XCTAssertTrue(el("tour:star").waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Как пользоваться"].waitForExistence(timeout: 5))
     }
 
     func testTheHelpIsTheFirstRowOfTheSettingsAndKeepsToThisPlatform() {
         launch()
         openHelp()
-        XCTAssertTrue(reach(text("Удерживайте «Знаю», если слово уже знакомо")).exists)
-        XCTAssertTrue(reach(text("Card Wallpaper")).exists)
+        XCTAssertTrue(reach(help("Удерживайте «Знаю» — слово сразу станет выученным")).exists)
+        XCTAssertTrue(reach(help("«Виджеты» или «Обои»")).exists)
         // Android and the web have their own lines.
-        XCTAssertFalse(text("Поверх других окон").exists)
-        XCTAssertFalse(text("Shift+F10").exists)
+        XCTAssertFalse(help("Поверх других окон").exists)
+        XCTAssertFalse(help("Shift+F10").exists)
+        XCTAssertFalse(help("Как работают туры?").exists)
     }
 
-    func testShowOpensTheScreenTheLineSpeaksOf() {
+    // Each question a card in a section, with no link to a tour until this app has the tours.
+    func testTheHelpIsQuestionsOnCardsInSections() {
         launch()
         openHelp()
-        reach(app.buttons["show:screen:categories"]).tap()
-        XCTAssertTrue(app.staticTexts["Что учим"].waitForExistence(timeout: 5))
+        let cards = app.descendants(matching: .any).matching(identifier: "helpCard")
+        XCTAssertTrue(cards.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["КАРТОЧКА"].exists)
+        let first = help("Когда слово считается выученным?")
+        XCTAssertTrue(first.exists)
+        XCTAssertTrue(first.label.contains("Три «Знаю» подряд"))
+        XCTAssertFalse(help("Показать на экране").exists)
+        XCTAssertTrue(reach(app.staticTexts["ЭКРАН БЛОКИРОВКИ"]).exists)
+        XCTAssertGreaterThan(cards.count, 5)
     }
 
     func testShowTheHintsAgainSaysItDid() {
