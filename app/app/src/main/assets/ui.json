@@ -2367,6 +2367,10 @@
   "en": "**★** adds to favourites. **Hold** it for the whole list",
   "sr": "**★** — у омиљено. **Задржи** — цео списак"
  },
+ "**★** — в избранное. **Подержи** (правая кнопка, Shift+F10) — весь список": {
+  "en": "**★** adds to favourites. **Hold** it (right button, Shift+F10) for the whole list",
+  "sr": "**★** — у омиљено. **Задржи** (десни тастер, Shift+F10) — цео списак"
+ },
  "Звёздочка — в избранное. В её действиях — «Список избранного»": {
   "en": "The star adds to favourites. Its actions have “Favourites list”",
   "sr": "Звездица — у омиљено. У њеним радњама је „Списак омиљених”"
@@ -2399,6 +2403,10 @@
   "en": "**Tap any word** for its card, if it has one. **Hold** it to select it and copy it without stress marks",
   "sr": "**Додирни било коју реч** — њена картица, ако постоји. **Задржи** — реч се означи, може да се копира без акцената"
  },
+ "**Тап по любому слову** — его карточка, если есть. **Выдели** текст — скопируется без ударений": {
+  "en": "**Tap any word** for its card, if it has one. **Select** text to copy it without stress marks",
+  "sr": "**Додирни било коју реч** — њена картица, ако постоји. **Означи** текст — копира се без акцената"
+ },
  "Карточки слов текста — в его действиях. Текст можно выделить и скопировать без ударений": {
   "en": "The cards of the words are in the text's actions. The text can be selected and copied without stress marks",
   "sr": "Картице речи из текста су у његовим радњама. Текст може да се означи и копира без акцената"
@@ -2419,6 +2427,10 @@
   "en": "**Hold “Know”** if you have long known the word: it is learned at once, with a check in about three weeks",
   "sr": "**Задржи „Знам”** ако реч одавно знаш: одмах постаје научена, проверићемо је за отприлике три недеље"
  },
+ "**Подержи «Знаю»** (правая кнопка, Shift+F10), если слово давно знаешь: оно сразу станет выученным, проверим примерно через три недели": {
+  "en": "**Hold “Know”** (right button, Shift+F10) if you have long known the word: it is learned at once, with a check in about three weeks",
+  "sr": "**Задржи „Знам”** (десни тастер, Shift+F10) ако реч одавно знаш: одмах постаје научена, проверићемо је за отприлике три недеље"
+ },
  "Слово давно знаешь? В действиях «Знаю» выбери «Отметить выученным»: оно сразу станет выученным, проверим примерно через три недели": {
   "en": "Long known the word? In the actions of “Know” choose “Mark as learned”: it is learned at once, with a check in about three weeks",
   "sr": "Одавно знаш реч? У радњама дугмета „Знам” изабери „Означи као научену”: одмах постаје научена, проверићемо је за отприлике три недеље"
@@ -2426,6 +2438,10 @@
  "**Подержи «Знаю»**, если слово давно знаешь: оно сразу станет выученным": {
   "en": "**Hold “Know”** if you have long known the word: it is learned at once",
   "sr": "**Задржи „Знам”** ако реч одавно знаш: одмах постаје научена"
+ },
+ "**Подержи «Знаю»** (правая кнопка, Shift+F10), если слово давно знаешь: оно сразу станет выученным": {
+  "en": "**Hold “Know”** (right button, Shift+F10) if you have long known the word: it is learned at once",
+  "sr": "**Задржи „Знам”** (десни тастер, Shift+F10) ако реч одавно знаш: одмах постаје научена"
  },
  "Слово давно знаешь? В действиях «Знаю» выбери «Отметить выученным»: оно сразу станет выученным": {
   "en": "Long known the word? In the actions of “Know” choose “Mark as learned”: it is learned at once",
@@ -2470,6 +2486,10 @@
  "Раздел, тему или отметку **подержи** — откроется список слов": {
   "en": "**Hold** a section, a topic or a mark to open its word list",
   "sr": "**Задржи** одељак, тему или ознаку — отвориће се списак речи"
+ },
+ "Раздел, тему или отметку **подержи** (правая кнопка, Shift+F10) — откроется список слов": {
+  "en": "**Hold** a section, a topic or a mark (right button, Shift+F10) to open its word list",
+  "sr": "**Задржи** одељак, тему или ознаку (десни тастер, Shift+F10) — отвориће се списак речи"
  },
  "У раздела, темы и отметки в действиях — «Список слов»": {
   "en": "A section, a topic and a mark have “Word list” in their actions",
