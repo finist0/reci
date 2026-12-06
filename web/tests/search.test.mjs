@@ -48,6 +48,66 @@ test("the types left out, unknown names passed over and all of them none", () =>
     for (const [stored, off] of text.off) assert.deepEqual(S.offTypes(stored), off, stored);
 });
 
+test("each deck is searched along with its mirror, else with the deck of the same translations", () => {
+    const { decks, cases } = text.paired;
+    for (const [id, paired] of cases) assert.equal(S.pairedDeck(decks.find(d => d.id === id), decks)?.id ?? null, paired, id);
+    // The decks the app carries.
+    const all = json("../app/app/src/main/assets/decks.json");
+    for (const d of all) {
+        const p = S.pairedDeck(d, all);
+        assert.ok(p, d.id);
+        assert.notEqual(p.target, d.target, d.id);
+        assert.equal(S.pairedDeck(p, all).id, d.id, `${d.id} and ${p.id} go together`);
+    }
+});
+
+// The text with ⟦ ⟧ around the spans of marks().
+const marked = (text, spans) => {
+    let out = "", at = 0;
+    for (const [s, e] of spans) {
+        out += text.slice(at, s) + "⟦" + text.slice(s, e) + "⟧";
+        at = e;
+    }
+    return out + text.slice(at);
+};
+
+test("what was searched is marked in a text as the search folds it", () => {
+    assert.ok(text.marks.length > 30);
+    for (const [input, query, langs, dir, head, expect] of text.marks) {
+        const spans = S.marks(input, query, langs, head, dir);
+        // The braces of the parts in the other language are not shown.
+        assert.equal(marked(input.replace(/\{([^}]*)\}/g, "$1"), spans), expect, JSON.stringify([input, query, langs, dir, head]));
+        for (let i = 1; i < spans.length; i++) assert.ok(spans[i - 1][1] < spans[i][0], "apart and in order");
+    }
+});
+
+test("each word a search finds in a field is marked in it, and none it does not find", () => {
+    // A field of the small decks found by a query of the cases, in a direction or both, is marked
+    // by it, at the start of a word; one it is not found in is not. One letter finds a headword
+    // only, and marks only it.
+    for (const d of fx.decks.slice(0, 2)) {
+        for (const w of fx.words[d.id].map(x => parse(x, d))) {
+            const both = [d.native, d.target];
+            // The meanings of a comparison or a note are no text of it the search looks in.
+            const meanings = w.pos === "compare" || w.pos === "note" ? [] : w.meanings;
+            const fields = [[w.cyr, w.pos === "note" ? both : [d.target], true], ...meanings.map(m => [m, both, false]),
+                ...w.examples.flatMap(e => [[e.text, [d.target], false], [e.tr, both, false]]), [w.note, both, false]];
+            for (const q of ["kuc", "кућ", "дом", "sam", "ко", "к", "k", "д", "doma", "cizm"]) {
+                for (const dir of ["", d.target, d.native]) {
+                    const found = S.run([S.index(d, [w])], { learn: d.target, dir, inText: true }, q).length > 0;
+                    const marked = fields.filter(([f, langs, head]) => S.marks(f, q, langs, head, dir).length > 0);
+                    assert.equal(marked.length > 0, found, `${w.key} / ${q} / ${dir}`);
+                    if ([...q].length === 1) assert.ok(marked.every(([, , head]) => head), `${w.key} / ${q}: the headword only`);
+                }
+            }
+        }
+    }
+});
+
+test("the search letters show the alphabet of the last letter typed, else of the keyboard", () => {
+    for (const [layout, query, last, expect] of text.keys) assert.equal(S.keyAlphabet(layout, query, last ?? ""), expect, JSON.stringify([layout, query, last]));
+});
+
 test("the text folds in slices as well as at once", () => {
     const d = fx.decks[0];
     const words = fx.words[d.id].map(x => parse(x, d));
