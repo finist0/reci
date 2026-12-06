@@ -372,3 +372,151 @@ export function start(indexes, settings, query) {
     };
     return { step, sections };
 }
+
+// The deck searched along with d (decks.json lists all): its mirror, the two languages the other
+// way round (sr-ru and ru-sr), else the first deck of the same translations and another language
+// learned (sr-en and ru-en). null when there is none.
+export function pairedDeck(d, all) {
+    return all.find(x => x.target === d.native && x.native === d.target)
+        ?? all.find(x => x.native === d.native && x.target !== d.target) ?? null;
+}
+
+// Characters of a text with the marks that follow each, as the folding sees them.
+const CLUSTERS = /\P{M}\p{M}*|\p{M}+/gu;
+const BRACKETS = new Set(["[", "]", "{", "}"]);
+
+// The folded text of one language with, for each of its UTF-16 units, the span of the text it
+// comes from: what fold() makes, one character at a time. A character away from the part of the
+// text in that language (away(at) true) parts words, as a space does.
+function foldedSpans(text, lang, plain, away = () => false) {
+    let out = "";
+    const from = [], to = [];
+    let gap = false;
+    for (const m of text.matchAll(CLUSTERS)) {
+        const c = m[0], s = m.index, e = s + c.length;
+        if (BRACKETS.has(c)) continue;
+        const f = away(s) ? "" : fold(c, lang);
+        if (!f) {
+            gap = true;
+            continue;
+        }
+        if (gap && out) {
+            out += " ";
+            from.push(s);
+            to.push(s);
+        }
+        gap = false;
+        for (let i = 0; i < f.length; i++) {
+            out += f[i];
+            from.push(s);
+            to.push(e);
+        }
+    }
+    if (!plain || lang !== "sr") return { out, from, to };
+    // The loose key: the letters a keyboard without Serbian lacks, and dj as d.
+    let lo = "";
+    const lf = [], lt = [];
+    for (let i = 0; i < out.length; i++) {
+        const ch = LOOSE[out[i]] ?? out[i];
+        if (ch === "d" && (LOOSE[out[i + 1]] ?? out[i + 1]) === "j") {
+            lo += "d";
+            lf.push(from[i]);
+            lt.push(to[i + 1]);
+            i++;
+            continue;
+        }
+        lo += ch;
+        lf.push(from[i]);
+        lt.push(to[i]);
+    }
+    return { out: lo, from: lf, to: lt };
+}
+
+// A text without the braces of its parts in the other language, and for each of its UTF-16
+// units whether it is in one. A brace without its pair is a character of the text, as split()
+// takes it.
+function unbraced(text) {
+    let shown = "";
+    const quoted = [];
+    let inside = false;
+    for (let i = 0; i < text.length; i++) {
+        const c = text[i];
+        if (c === "{" && !inside && text.indexOf("}", i + 1) >= 0) {
+            inside = true;
+            continue;
+        }
+        if (c === "}" && inside) {
+            inside = false;
+            continue;
+        }
+        shown += c;
+        quoted.push(inside);
+    }
+    return { shown, quoted };
+}
+
+// Where a query is in a text shown on a card, as the search finds it: folded the same way, at
+// the start of a word, in the languages the search looked in. langs: the language of the text
+// and, for a text that quotes words of the other language of its deck in {…} as a card's texts
+// do, the language of those; a part of no language given is not marked. The braces are not
+// shown: the spans leave them out. dir: the language of the query, "" for either; a part in
+// another language is not marked, as the search did not look there. A shown text may be in Latin
+// letters or without stress marks: the folding makes no matter of it. The text needs two letters
+// typed, as in the search, but a headword (head) any. The spans [start, end) in UTF-16 units of
+// the text without its braces, in order and apart.
+export function marks(text, query, langs, head = false, dir = "") {
+    const typed = [...fold(query, "")].length;
+    if (!typed || !text || (!head && typed < TEXT_MIN)) return [];
+    const plain = isPlain(query);
+    const { shown, quoted } = unbraced(text);
+    const spans = [];
+    for (let k = 0; k < 2; k++) {
+        const lang = langs[k];
+        if (!lang || (dir && lang !== dir)) continue;
+        const q = queryKey(query, lang, plain);
+        if (!q) continue;
+        const { out, from, to } = foldedSpans(shown, lang, plain, at => quoted[at] !== (k === 1));
+        for (let p = out.indexOf(q); p >= 0; p = out.indexOf(q, p + 1)) {
+            if (p === 0 || out[p - 1] === " ") spans.push([from[p], to[p + q.length - 1]]);
+        }
+    }
+    spans.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    const merged = [];
+    for (const s of spans) {
+        const last = merged[merged.length - 1];
+        if (last && s[0] <= last[1]) last[1] = Math.max(last[1], s[1]);
+        else merged.push([...s]);
+    }
+    return merged;
+}
+
+// The alphabet of the search letters: "cyr" for the Cyrillic row only, "lat" for the Latin one,
+// "" for both. The alphabet of the last letter typed tells: a keyboard may change its alphabet
+// and keep the language it tells (Samsung Keyboard and SwiftKey switch layouts in one input
+// type). With no letter typed a keyboard whose language is known (layout: a language tag such
+// as "sr-Latn" or "ru_RU", "" when unknown) tells, as it types one alphabet: the letters it lacks
+// are of the same one. Else the one shown before (last) stays, both at first.
+export function keyAlphabet(layout, query, last = "") {
+    for (const ch of [...query].reverse()) {
+        if (!/\p{L}/u.test(ch)) continue;
+        if (/\p{Script=Cyrillic}/u.test(ch)) return "cyr";
+        if (/\p{Script=Latin}/u.test(ch)) return "lat";
+    }
+    return layoutAlphabet(layout ?? "") || (last === "cyr" || last === "lat" ? last : "");
+}
+// Languages a keyboard types in Cyrillic, unless its tag says Latin: Serbian among them.
+const CYRILLIC_KEYBOARDS = new Set(["ru", "sr", "uk", "be", "bg", "mk", "kk", "ky", "mn", "tg", "tt", "ba", "cv", "sah", "ce"]);
+// Languages a keyboard types in Latin letters.
+const LATIN_KEYBOARDS = new Set(["en", "hr", "bs", "sl", "sh", "cnr", "de", "fr", "es", "it", "pt", "pl", "cs", "sk", "hu", "ro",
+    "nl", "sv", "no", "nb", "nn", "da", "fi", "et", "lv", "lt", "tr", "az", "uz", "sq", "id", "ms", "vi", "ca", "eu", "gl", "ga",
+    "cy", "is", "mt", "af", "sw", "tl", "fil"]);
+
+function layoutAlphabet(layout) {
+    const parts = layout.toLowerCase().split(/[-_#]+/).filter(Boolean);
+    if (!parts.length) return "";
+    if (parts.includes("latn")) return "lat";
+    if (parts.includes("cyrl")) return "cyr";
+    if (CYRILLIC_KEYBOARDS.has(parts[0])) return "cyr";
+    if (LATIN_KEYBOARDS.has(parts[0])) return "lat";
+    return "";
+}
