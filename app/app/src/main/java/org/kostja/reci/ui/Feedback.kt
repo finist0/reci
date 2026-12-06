@@ -299,7 +299,8 @@ private fun PictureField(state: PictureState) {
 }
 
 @Composable
-fun ReportDialog(w: Word, onDismiss: () -> Unit) {
+// deck: the deck of the card, another one for a card only looked at.
+fun ReportDialog(w: Word, deck: String = Decks.current.id, onDismiss: () -> Unit) {
     val p = LocalPalette.current
     val ctx = LocalContext.current
     val toast = sentToast()
@@ -337,7 +338,7 @@ fun ReportDialog(w: Word, onDismiss: () -> Unit) {
                 if (error.isNotEmpty()) return@TextButton
                 val card = JSONObject()
                     .put("key", w.key.take(120)).put("word", Translit.plain(w.cyr).take(120)).put("problem", problem)
-                    .put("latin", Prefs.latinFirst).put("stress", Prefs.accentMode).put("deck", Decks.current.id)
+                    .put("latin", Prefs.latinFirst).put("stress", Prefs.accentMode).put("deck", deck)
                 Telemetry.sendFeedback("card", text.text.trim().toString(), card, mail, Env.of(ctx), picture.json, toast)
                 onDismiss()
             }) { Text(t("Отправить")) }

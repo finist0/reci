@@ -406,30 +406,31 @@ object Prefs {
         changed()
     }
 
-    private fun inTarget(s: String) = if (latinFirst && Decks.current.target == "sr") Translit.toLatin(s) else s
-    private fun inNative(s: String) = if (latinFirst && Decks.current.serbianInNative) Translit.toLatin(s) else s
+    private fun inTarget(s: String, d: Deck) = if (latinFirst && d.target == "sr") Translit.toLatin(s) else s
+    private fun inNative(s: String, d: Deck) = if (latinFirst && d.serbianInNative) Translit.toLatin(s) else s
 
-    // Text in the language learned: Serbian in the script the user reads first.
-    fun primary(cyr: String) = Translit.mixed(cyr, ::inTarget, ::inNative)
+    // Text in the language learned: Serbian in the script the user reads first. d: the deck of
+    // the card, another one for a card only looked at (ui/Shown.kt).
+    fun primary(cyr: String, d: Deck = Decks.current) = Translit.mixed(cyr, { inTarget(it, d) }, { inNative(it, d) })
 
     // Text in the user's own language: a translation, a note, a grammar label.
-    fun native(text: String) = Translit.mixed(text, ::inNative, ::inTarget)
+    fun native(text: String, d: Deck = Decks.current) = Translit.mixed(text, { inNative(it, d) }, { inTarget(it, d) })
 
     // Serbian text that may carry stress marks: an example, a note.
     fun marked(text: String) = Accents.show(text, accentMode)
 
     // A word a card refers to, stressed as given or as on its own card.
-    fun linked(word: String, acc: String = "") =
-        primary(acc.ifEmpty { null }?.let { marked(it) } ?: Repo.wordByCyr(word)?.acc?.ifEmpty { null }?.let { marked(it) } ?: word)
+    fun linked(word: String, acc: String = "", d: Deck = Decks.current, card: Word? = Repo.wordByCyr(word)) =
+        primary(acc.ifEmpty { null }?.let { marked(it) } ?: card?.acc?.ifEmpty { null }?.let { marked(it) } ?: word, d)
 
-    fun headword(w: Word): String {
+    fun headword(w: Word, d: Deck = Decks.current): String {
         // A note's title is in the user's language.
-        if (w.pos == "note") return native(w.cyr)
-        return primary(if (w.acc.isEmpty()) w.cyr else Accents.show(w.acc, accentMode))
+        if (w.pos == "note") return native(w.cyr, d)
+        return primary(if (w.acc.isEmpty()) w.cyr else Accents.show(w.acc, accentMode), d)
     }
 
-    fun secondary(cyr: String): String? {
-        if (!showBothScripts || Decks.current.target != "sr") return null
+    fun secondary(cyr: String, d: Deck = Decks.current): String? {
+        if (!showBothScripts || d.target != "sr") return null
         return if (latinFirst) cyr else Translit.toLatin(cyr)
     }
 }
