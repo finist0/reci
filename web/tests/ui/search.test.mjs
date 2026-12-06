@@ -351,3 +351,50 @@ test("a patch of the dictionary while the search is open: the search looks in th
     assert.deepEqual(await titles(page), ["закрпа"]);
     assert.deepEqual(page.errors, []);
 });
+
+// The middle of the ink of a direction chip, in CSS pixels from its top: of the letters before
+// its arrow and of the arrow, from a picture of the screen. A pixel is ink where it differs from
+// the background of the chip beside the text.
+async function arrowInk(page, i) {
+    const box = await page.eval(`(() => { const c = document.querySelectorAll('[role=radio]')[${i}], r = c.getBoundingClientRect(),
+        a = c.querySelector('.arrow').getBoundingClientRect(), pad = parseFloat(getComputedStyle(c).paddingLeft);
+        return { x: r.x, y: r.y, w: r.width, h: r.height, pad, a0: a.x - r.x, a1: a.right - r.x }; })()`);
+    const { data } = await page.send("Page.captureScreenshot", { format: "png", clip: { x: box.x, y: box.y, width: box.w, height: box.h, scale: 1 } });
+    return page.eval(`(async () => {
+        const img = new Image();
+        img.src = "data:image/png;base64,${data}";
+        await img.decode();
+        const c = document.createElement("canvas");
+        c.width = img.width;
+        c.height = img.height;
+        const g = c.getContext("2d");
+        g.drawImage(img, 0, 0);
+        const k = img.width / ${box.w}, px = g.getImageData(0, 0, img.width, img.height).data;
+        const at = (x, y) => px.slice((y * img.width + x) * 4, (y * img.width + x) * 4 + 3);
+        const bg = at(Math.round(${box.pad / 2} * k), Math.round(img.height / 2));
+        const middle = (x0, x1) => {
+            let top = Infinity, bottom = -1;
+            for (let x = Math.round(x0 * k); x < Math.round(x1 * k); x++) {
+                for (let y = 0; y < img.height; y++) {
+                    const p = at(x, y);
+                    if (Math.abs(p[0] - bg[0]) + Math.abs(p[1] - bg[1]) + Math.abs(p[2] - bg[2]) > 120) {
+                        top = Math.min(top, y);
+                        bottom = Math.max(bottom, y);
+                    }
+                }
+            }
+            return (top + bottom) / 2 / k;
+        };
+        return { letters: middle(${box.pad}, ${box.a0}), arrow: middle(${box.a0}, ${box.a1}) };
+    })()`);
+}
+
+test("the arrow of each direction stands at the middle of the letters around it", async t => {
+    const page = await app(t);
+    await openSearch(page);
+    for (const i of [0, 1, 2]) {
+        const ink = await arrowInk(page, i);
+        assert.ok(Math.abs(ink.arrow - ink.letters) <= 0.75, `chip ${i}: the arrow at ${ink.arrow}, the letters at ${ink.letters}`);
+    }
+    assert.deepEqual(page.errors, []);
+});
