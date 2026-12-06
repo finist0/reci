@@ -554,20 +554,17 @@ final class ReciUITests: XCTestCase {
         XCTAssertNotEqual(headword, first)
     }
 
-    // The second showing of the hint, three days later, is checked in ReciCore's FavHintTests.
-    func testTheStarTellsWhereTheFavouritesAreAndAHoldOpensThem() {
+    // A tap stars the card, a hold opens the list of starred cards; the card tour tells of both.
+    func testTheStarStarsTheCardAndAHoldOpensTheFavourites() {
         let star = app.descendants(matching: .any)["favStar"]
         star.tap()
-        let hint = app.buttons["favHint"]
-        XCTAssertTrue(hint.waitForExistence(timeout: 3))
-        hint.tap()
+        star.press(forDuration: 1.0)
         XCTAssertTrue(app.staticTexts["Избранное · 1"].waitForExistence(timeout: 5))
         let learn = app.buttons["learnFav"]
         XCTAssertTrue(learn.exists)
         learn.tap()
         XCTAssertTrue(star.waitForExistence(timeout: 5))
         star.tap()
-        XCTAssertFalse(hint.waitForExistence(timeout: 2), "no hint on taking the star off")
         star.press(forDuration: 1.0)
         XCTAssertTrue(app.staticTexts["Избранное · 0"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["learnFav"].exists, "nothing to learn in an empty list")
@@ -576,17 +573,11 @@ final class ReciUITests: XCTestCase {
     // Stars the card on screen and the next ones; the headwords of the `n` words starred.
     private func starWords(_ n: Int) -> [String] {
         let star = app.descendants(matching: .any)["favStar"]
-        let hint = app.buttons["favHint"]
         var words: [String] = []
         for _ in 0..<12 where words.count < n {
             if app.staticTexts["headword"].waitForExistence(timeout: 5) && !words.contains(headword) {
                 words.append(headword)
                 star.tap()
-                // The hint on the first star lies over the bottom of the card for five seconds.
-                if hint.waitForExistence(timeout: 2) {
-                    expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: hint)
-                    waitForExpectations(timeout: 10)
-                }
             }
             app.buttons["next"].tap()
         }
@@ -717,28 +708,6 @@ final class ReciUITests: XCTestCase {
             expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: row(other))
         }
         waitForExpectations(timeout: 5)
-    }
-
-    // The hint on where the starred cards are belongs to the card's star: the list does not spend it.
-    func testStarringInTheListLeavesTheHintToTheCard() {
-        app.terminate()
-        app.launchArguments = fresh + ["-uitest-favs", "3"]
-        app.launch()
-        XCTAssertTrue(app.staticTexts["headword"].waitForExistence(timeout: 20))
-        openFavourites(3)
-        let stars = app.buttons.matching(identifier: "rowStar")
-        XCTAssertEqual(stars.count, 3)
-        stars.element(boundBy: 0).tap()
-        stars.element(boundBy: 0).tap()
-        stars.element(boundBy: 1).tap()
-        XCTAssertTrue(app.staticTexts["Избранное · 2"].waitForExistence(timeout: 5))
-        app.buttons["back"].tap()
-        let star = app.descendants(matching: .any)["favStar"]
-        XCTAssertTrue(star.waitForExistence(timeout: 5))
-        // A hint shown by the list would still be up here, and the one below would prove nothing.
-        XCTAssertFalse(app.buttons["favHint"].exists, "the list showed the hint")
-        star.tap()
-        XCTAssertTrue(app.buttons["favHint"].waitForExistence(timeout: 3), "the list spent the hint")
     }
 
     func testOtherWordListsHaveNoStars() {

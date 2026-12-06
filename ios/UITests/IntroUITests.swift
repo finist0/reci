@@ -1,7 +1,9 @@
 import XCTest
 
 // The first start screens: the language pair and the lock screen offer with its two ways, the
-// counterpart of IntroUiTest.kt. "-uitest-intro" lets a UI test see them.
+// counterpart of IntroUiTest.kt. "-uitest-intro" lets a UI test see them. The offer comes on the
+// start after the one the languages were chosen on, not over the card just chosen, where the
+// card tour comes.
 final class IntroUITests: XCTestCase {
     private var app: XCUIApplication!
 
@@ -14,6 +16,19 @@ final class IntroUITests: XCTestCase {
 
     private func gone(_ el: XCUIElement) {
         wait(for: [expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: el)], timeout: 10)
+    }
+
+    // The app is left and opened again: a next start for the offer.
+    private func comeBack() {
+        XCUIDevice.shared.press(.home)
+        app.activate()
+    }
+
+    // The languages are chosen: the cards of the pair come, the offer waits for the next start.
+    private func toTheOffer() {
+        XCTAssertTrue(app.staticTexts["headword"].waitForExistence(timeout: 20) || app.staticTexts["articleTitle"].exists)
+        XCTAssertFalse(app.buttons["lockLater"].waitForExistence(timeout: 3), "not on the start the languages were chosen on")
+        comeBack()
     }
 
     private func choosePair() {
@@ -31,9 +46,10 @@ final class IntroUITests: XCTestCase {
         app.buttons["pairStart"].tap()
     }
 
-    func testAFirstStartChoosesTheLanguagesThenOffersTheCardAndShowsBothWays() {
+    func testAFirstStartChoosesTheLanguagesThenOffersTheCardOnTheNextStartAndShowsBothWays() {
         launch(fresh + ["-uitest-intro"])
         choosePair()
+        toTheOffer()
         XCTAssertTrue(app.buttons["lockLater"].waitForExistence(timeout: 10))
         XCTAssertEqual(app.buttons["lockSetUp"].label, "Настроить виджеты")
 
@@ -62,12 +78,14 @@ final class IntroUITests: XCTestCase {
         launch(fresh + ["-uitest-intro"])
         XCTAssertTrue(app.buttons["pairStart"].waitForExistence(timeout: 20))
         app.buttons["pairStart"].tap()
+        toTheOffer()
         XCTAssertTrue(app.buttons["lockLater"].waitForExistence(timeout: 10))
     }
 
     func testTheWayChosenOpensItsStepsInTheSettings() {
         launch(fresh + ["-uitest-intro"])
         choosePair()
+        toTheOffer()
         XCTAssertTrue(app.buttons["lockLater"].waitForExistence(timeout: 10))
         app.otherElements["wayWallpaper"].tap()
         XCTAssertEqual(app.buttons["lockSetUp"].label, "Настроить обои")
@@ -83,6 +101,7 @@ final class IntroUITests: XCTestCase {
     func testSetUpFromTheLookOpensTheSteps() {
         launch(fresh + ["-uitest-intro"])
         choosePair()
+        toTheOffer()
         XCTAssertTrue(app.buttons["lookWallpaper"].waitForExistence(timeout: 10))
         app.buttons["lookWallpaper"].tap()
         XCTAssertTrue(app.buttons["lookSetUp"].waitForExistence(timeout: 5))
