@@ -1014,8 +1014,49 @@ const searchField = (name, hint, q = "", cls = "", attrs = "") => `<div class="f
     type="search" autocomplete="off" ${attrs} placeholder="${esc(hint)}" aria-label="${esc(hint)}" value="${esc(q ?? "")}"></label>
     <button class="field-clear" ${act("clear", name)} aria-label="${t("Очистить")}" ${q ? "" : "hidden"}>${icon("clear")}</button></div>`;
 
+// The alphabet of the search letters shown last (SC.keyAlphabet): a browser does not tell the
+// language of its keyboard, so the last letter typed tells which of the two rows is of use, and
+// an empty field keeps the row it had.
+let keysAlphabet = "";
+
+const ROW_ALPHABET = { "ћирилица": "cyr", "latinica": "lat" };
+
+function keyRows(rows, q) {
+    keysAlphabet = SC.keyAlphabet("", q ?? "", keysAlphabet);
+    const shown = rows.filter(([name]) => !keysAlphabet || ROW_ALPHABET[name] === keysAlphabet);
+    return `<div class="keys-card">${shown.map(([alphabet, letters]) => `<div class="letters" data-alphabet="${ROW_ALPHABET[alphabet]}"><span class="alphabet">${alphabet}</span>${
+        letters.map(l => `<button class="letter" ${act("letter", l)}>${l}</button>`).join("")}</div>`).join("")}</div>`;
+}
+
+// The rows follow the letters typed, and nothing else of the screen is drawn again: the row
+// that stays keeps where it was scrolled to.
+function showKeyRows(e) {
+    const keys = root.querySelector("[data-keys]");
+    const now = SC.keyAlphabet("", e.q ?? "", keysAlphabet);
+    if (!keys || now === keysAlphabet) return;
+    const kept = now && keys.querySelector(`[data-alphabet="${now}"]`);
+    if (kept) {
+        keysAlphabet = now;
+        for (const row of keys.querySelectorAll(".letters")) if (row !== kept) row.remove();
+    } else {
+        keys.innerHTML = keyRows(Decks.searchLetters(), e.q);
+    }
+}
+
 const keysToggle = open => `<button class="round keys-toggle ${open ? "on" : ""}" ${act("keys")} aria-expanded="${open}" data-tour="search.keys"
     aria-label="${open ? t("Скрыть буквы") : t("Показать буквы")}">${icon("keyboard")}</button>`;
+
+// The arrow of a direction is drawn, not typed: the ink of → and ⇄ of a font stands where the
+// font puts it, in most a pixel or two above the middle of the small letters of the languages
+// around it. A drawing set with vertical-align: middle has its middle at half the height of an
+// x, within the one line of the chip's text. The character stays for the text of the chip,
+// unseen.
+const ARROW_PATHS = {
+    "→": "M1 5H14.5M10.5 1.5L14.5 5L10.5 8.5",
+    "⇄": "M1 2.5H14.5M11.5 0L14.5 2.5L11.5 5M15 7.5H1.5M4.5 5L1.5 7.5L4.5 10",
+};
+const arrows = html => html.replace(/[→⇄]/g, a => `<span class="arrow"><svg viewBox="0 0 16 10" aria-hidden="true"><path d="${ARROW_PATHS[a]}"/></svg><span class="sr-only">${a}</span></span>`);
+
 
 function searchScreen(e) {
     const d = Decks.current();
@@ -1030,7 +1071,7 @@ function searchScreen(e) {
     // One choice of three: a single stop for Tab, arrows move within (the keydown handler). The
     // label starts with the text shown, so a voice command names the chip as it reads.
     const dirChip = (value, text, label) => `<button class="chip ${dir === value ? "on" : ""}" role="radio" aria-checked="${dir === value}"
-        tabindex="${dir === value ? 0 : -1}" aria-label="${esc(`${text}, ${label}`)}" ${act("dir", value)}>${esc(text)}</button>`;
+        tabindex="${dir === value ? 0 : -1}" aria-label="${esc(`${text}, ${label}`)}" ${act("dir", value)}><span>${arrows(esc(text))}</span></button>`;
     const kindChip = type => `<button class="chip ${off.includes(type) ? "" : "on"}" aria-pressed="${!off.includes(type)}" ${act("kind", type)}>${esc(t(TYPE_NAMES[type]))}</button>`;
     return `<div class="screen-col">
         <div class="searchbar">
@@ -1043,10 +1084,8 @@ function searchScreen(e) {
             dirChip(d.native, `${d.native} → ${d.target}`, `${Decks.name(d.native)} → ${Decks.name(d.target)}`)}</div>${
             rows.length ? keysToggle(prefs.searchKeys) : ""}</div>
         <div class="flow tabs search-kinds" data-tour="search.types" data-tour-bring="no">${SC.TYPES.map(kindChip).join("")}<button class="chip text-toggle ${inText ? "on" : ""}" aria-pressed="${inText}"
-            aria-label="${t("Перевод: искать и в переводах, примерах и тексте статей")}" ${act("intext")}>${icon("check")}${t("Перевод")}</button></div>
-        ${rows.length ? `<div class="keys-wrap ${prefs.searchKeys ? "open" : ""}" data-keys-wrap><div class="keys" data-keys>${rows.map(([alphabet, letters]) =>
-            `<div class="letters"><span class="alphabet">${alphabet}</span>${
-            letters.map(l => `<button class="letter" ${act("letter", l)}>${l}</button>`).join("")}</div>`).join("")}</div></div>` : ""}
+            aria-label="${t("Перевод: искать и в переводах, примерах и тексте статей")}" ${act("intext")}>${t("Перевод")}</button></div>
+        ${rows.length ? `<div class="keys-wrap ${prefs.searchKeys ? "open" : ""}" data-keys-wrap><div class="keys" data-keys>${keyRows(rows, e.q)}</div></div>` : ""}
         <div class="sr-only" aria-live="polite" data-live></div>
         <div class="scroll list" data-scroll="search" data-results>${searchResults(e)}</div>
     </div>`;
@@ -2123,6 +2162,7 @@ root.addEventListener("input", ev => {
         e.more = {};
         runSearch(e);
         showResults(e);
+        showKeyRows(e);
         return;
     }
     const results = root.querySelector("[data-results]");

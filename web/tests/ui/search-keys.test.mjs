@@ -57,7 +57,10 @@ test("the letters slide away to the right and back, the results making room belo
     await page.waitFor(shown);
     assert.deepEqual(await toggle(page), { label: "Скрыть буквы", expanded: "true" });
     const out = await page.eval(layout);
-    assert.ok(out.keys > 80, `the letters take ${out.keys}px`);
+    // One row: the Cyrillic one, of the letters typed, whole and no more.
+    const rows = await page.eval("[...document.querySelectorAll('[data-keys] .letters')].map(r => [r.dataset.alphabet, r.getBoundingClientRect().height])");
+    assert.deepEqual(rows.map(([a]) => a), ["cyr"]);
+    assert.ok(out.keys > rows[0][1] && out.keys < 2 * rows[0][1], `the letters take ${out.keys}px, a row ${rows[0][1]}px`);
     assert.ok(await page.eval(firstResultFree), "the first result is clear of the letters");
     await page.eval("document.querySelector('[data-input=search]').setSelectionRange(1, 1)");
     // A press on the icon keeps the focus where it is, so a phone keeps its keyboard up.

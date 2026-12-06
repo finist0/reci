@@ -688,8 +688,8 @@ input { font: inherit; color: var(--text); }
 .search-tabs .flow.tabs { flex: 1; min-width: 0; padding: 0; }
 /* The types of the search and the switch of the text, in a row of their own below the direction. */
 .search-kinds { padding: 0 14px 8px; flex: none; }
-.text-toggle .ic { width: 16px; height: 16px; display: none; }
-.text-toggle.on .ic { display: block; }
+/* The arrow of a direction chip, at the middle of the small letters around it. */
+.arrow svg { width: 1.15em; height: .72em; vertical-align: middle; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
 /* The sections of the hits: a heading for a screen reader too, and a button for more rows. */
 .hits h2.group { margin: 0; }
 .more { display: block; margin: 4px 26px 8px; padding: 12px 0; color: var(--accent); font-weight: 600; }
@@ -715,10 +715,18 @@ input { font: inherit; color: var(--text); }
 @media (prefers-reduced-motion: reduce) {
     .keys-wrap, .keys-wrap .keys, .keys-wrap.open .keys { transition: none; }
 }
+/* The letters on a card of their own with a shadow, which its margin leaves room for. */
+.keys-card {
+    margin: 0 14px 10px;
+    padding: 8px 0 2px;
+    border-radius: 16px;
+    background: color-mix(in srgb, var(--card) 45%, var(--bg));
+    box-shadow: 0 2px 6px rgba(0, 0, 0, .14);
+}
 /* The Cyrillic row is wider than a 360px phone: it scrolls there. */
-.letters { display: flex; align-items: center; gap: 6px; padding: 0 14px 6px; overflow-x: auto; }
+.letters { display: flex; align-items: center; gap: 6px; padding: 0 10px 6px; overflow-x: auto; }
 .alphabet { flex: none; width: 64px; font-size: 12px; color: var(--secondary); }
-.letter { flex: none; width: 40px; height: 40px; border-radius: 10px; background: var(--card); font-size: 18px; text-align: center; }
+.letter { flex: none; width: 40px; height: 40px; border-radius: 10px; background: color-mix(in srgb, var(--bg) 96%, var(--text)); font-size: 18px; text-align: center; }
 .tile-sub { display: block; margin-top: 2px; color: var(--secondary); font-size: 14px; }
 
 .tile {
