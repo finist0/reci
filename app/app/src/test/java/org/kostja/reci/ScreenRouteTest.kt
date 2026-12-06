@@ -2,9 +2,15 @@ package org.kostja.reci
 
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import org.junit.runner.RunWith
 import org.kostja.reci.ui.Screen
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
-// A recreated activity rebuilds its screens from their routes: ./gradlew testDebugUnitTest.
+// A recreated activity rebuilds its screens from their routes: ./gradlew testDebugUnitTest. The
+// routes of the screens the search opens are JSON, which needs Robolectric.
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
 class ScreenRouteTest {
     @Test
     fun everyScreenComesBackFromItsRoute() {
@@ -13,6 +19,9 @@ class ScreenRouteTest {
             Screen.Schools, Screen.Detail("кућа"), Screen.Detail("cmp:pa-a"), Screen.Detail("кућа", report = true),
             Screen.Words("L3"), Screen.Words("M:моја: листа"), Screen.GrammarIndex, Screen.GrammarTopic("padezi"),
             Screen.Forms("кућа"), Screen.ThemeEditor, Screen.Help,
+            // Opened from the search: a card of the deck searched along, what was searched.
+            Screen.Detail("cmp:куча-дом", deck = "ru-sr", found = "дом: \"{a}\""), Screen.Detail("кућа", found = "kuc"),
+            Screen.GrammarTopic("padezi", found = "падеж"),
         )
         for (s in all) assertEquals(s, Screen.fromSaved(s.route))
     }
@@ -27,6 +36,8 @@ class ScreenRouteTest {
         assertEquals(Screen.GrammarTopic("padezi"), Screen.fromRoute("grammar:padezi"))
         assertEquals(Screen.Forms("кућа"), Screen.fromRoute("grammar:forms:кућа"))
         assertEquals(null, Screen.fromRoute(null))
+        // Only the app itself opens a card of another deck.
+        assertEquals(null, Screen.fromRoute(Screen.Detail("помощь", deck = "ru-sr").route))
         assertEquals(null, Screen.fromRoute("card"))
         assertEquals(null, Screen.fromRoute("settings:guide"))
         assertEquals(null, Screen.fromRoute("list:L3"))

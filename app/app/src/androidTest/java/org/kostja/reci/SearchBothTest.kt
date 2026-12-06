@@ -1,0 +1,385 @@
+package org.kostja.reci
+
+import android.graphics.Bitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextClearance
+import androidx.compose.ui.test.performTextInput
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import kotlin.math.abs
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.kostja.reci.data.OtherDecks
+import org.kostja.reci.data.Prefs
+import org.kostja.reci.data.Repo
+import org.kostja.reci.ui.FOUND
+import org.kostja.reci.ui.KeyboardLanguage
+import org.kostja.reci.ui.MainActivity
+
+// The search over the deck learned and the deck of the two languages the other way round, the
+// marks of what was searched on the card it opens, and the look of the search screen: no tick on
+// a chip, arrows at the middle of the letters, one alphabet of letters. The counterpart of
+// web/tests/ui/search-both.test.mjs. Run: ./gradlew connectedDebugAndroidTest
+// -Pandroid.testInstrumentationRunnerArguments.class=org.kostja.reci.SearchBothTest
+@RunWith(AndroidJUnit4::class)
+class SearchBothTest {
+    @get:Rule
+    val compose = createEmptyComposeRule()
+
+    private lateinit var activity: ActivityScenario<MainActivity>
+
+    @Before
+    fun fresh() {
+        FakeServer.install(closeNotice = true)
+        freshPrefs()
+        waitIo()
+        Repo.resetAll()
+        waitIo()
+        Repo.resetPosition()
+        // The keyboard of the emulator is of no known language unless a test says.
+        KeyboardLanguage.source = { "" }
+        KeyboardLanguage.last = ""
+        activity = ActivityScenario.launch(MainActivity::class.java)
+        compose.waitUntil(10_000) { Repo.current() != null }
+    }
+
+    @After
+    fun close() = activity.close()
+
+    private fun openSearch() {
+        compose.onNodeWithContentDescription("Поиск").performClick()
+        compose.awaitSearch()
+        compose.waitForIdle()
+    }
+
+    private val field get() = compose.onNode(hasSetTextAction())
+
+    private fun live(): String = compose.onAllNodesWithTag("searchLive").fetchSemanticsNodes().firstOrNull()?.config
+        ?.getOrNull(SemanticsProperties.Text)?.joinToString { it.text }.orEmpty()
+
+    private fun type(text: String) {
+        field.performTextInput(text)
+        compose.waitUntil(10_000) { live().isNotEmpty() }
+    }
+
+    private fun exists(text: String, substring: Boolean = false) =
+        compose.onAllNodesWithText(text, substring = substring, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+
+    // The words of the rows of the hits.
+    private fun words(): List<String> = compose.onAllNodesWithTag("hitWord", useUnmergedTree = true).fetchSemanticsNodes()
+        .map { n -> n.config.getOrNull(SemanticsProperties.Text)?.joinToString { it.text }.orEmpty() }
+
+    private fun openRow(text: String) {
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(text))
+        // The word of a row, not the field, which may hold the same text.
+        compose.onAllNodes(hasTestTag("hitWord") and hasText(text), useUnmergedTree = true)[0].performClick()
+        compose.waitForIdle()
+    }
+
+    // The whole texts that have a mark.
+    private fun markedTexts(): List<String> = compose.onAllNodes(SemanticsMatcher("any") { true }, useUnmergedTree = true).fetchSemanticsNodes()
+        .flatMap { n -> n.config.getOrNull(SemanticsProperties.Text).orEmpty() }
+        .filter { a -> a.getStringAnnotations(FOUND, 0, a.length).isNotEmpty() }
+        .map { it.text }
+
+    private val chip get() = compose.onNodeWithContentDescription("Перевод: искать и в переводах, примерах и тексте статей")
+
+    // The stretches of text marked as found.
+    private fun marked(): List<String> = compose.onAllNodes(SemanticsMatcher("any") { true }, useUnmergedTree = true).fetchSemanticsNodes()
+        .flatMap { n -> n.config.getOrNull(SemanticsProperties.Text).orEmpty() }
+        .flatMap { a -> a.getStringAnnotations(FOUND, 0, a.length).map { a.text.substring(it.start, it.end) } }
+
+    @Test
+    fun aRussianWordFindsTheCardOfTheRussianDeckWhichOpensForALookOnly() {
+        openSearch()
+        type("помощь")
+        compose.waitUntil(20_000) { exists("ru → sr") }
+        // The row of ru-sr shows помоћ as its translation; no row has it as its word.
+        assertTrue("no Serbian card by its translation without «Перевод»", "помоћ" !in words())
+        openRow("помощь")
+        // The rows of the search say помощь and ru → sr too: the card is in once it is marked.
+        compose.waitUntil(10_000) { marked().isNotEmpty() }
+        assertTrue(exists("ru → sr"))
+        assertTrue("no answers on a card only looked at", !exists("Знаю"))
+        assertTrue("no star on a card only looked at", compose.onAllNodesWithContentDescription("Избранное").fetchSemanticsNodes().isEmpty())
+        assertEquals("sr-ru", Prefs.deck)
+        assertTrue(marked().toString(), marked().isNotEmpty() && marked().all { it == "по́мощь" || it == "помощь" })
+        // Away from the search, the deck searched along goes.
+        activity.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        activity.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        compose.waitUntil(10_000) { OtherDecks.held("ru-sr") == null }
+        assertNull(OtherDecks.held("ru-sr"))
+    }
+
+    @Test
+    fun aCardOfTheRussianDeckIsReportedAsACardOfThatDeck() {
+        openSearch()
+        type("помощь")
+        compose.waitUntil(20_000) { exists("ru → sr") }
+        openRow("помощь")
+        compose.waitUntil(10_000) { compose.onAllNodesWithContentDescription("Сообщить об ошибке").fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodesWithContentDescription("Сообщить об ошибке")[0].performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Перевод").performSemanticsAction(SemanticsActions.OnClick)
+        compose.onNodeWithTag("comment").performTextInput("перевод неполный")
+        compose.onNodeWithText("Отправить").performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitUntil(10_000) { FakeServer.of("feedback").isNotEmpty() }
+        val m = FakeServer.of("feedback")[0]
+        assertEquals("помощь", m.getJSONObject("card").getString("key"))
+        assertEquals("the card of ru-sr", "ru-sr", m.getJSONObject("card").getString("deck"))
+        assertEquals("sent from sr-ru", "sr-ru", m.getJSONObject("env").getString("deck"))
+        assertEquals("sr-ru", Prefs.deck)
+    }
+
+    @Test
+    fun aSerbianCardOpenedFromTheSearchMarksWhatWasSearchedAsTheSearchFoldsIt() {
+        openSearch()
+        type("kuc")
+        compose.onNodeWithContentDescription("Перевод: искать и в переводах, примерах и тексте статей").performScrollTo().performClick()
+        compose.waitUntil(30_000) { exists("кућа") }
+        openRow("кућа")
+        compose.waitUntil(10_000) { marked().isNotEmpty() }
+        val marks = marked()
+        assertTrue(marks.toString(), marks.size >= 2)
+        for (m in marks) {
+            val plain = java.text.Normalizer.normalize(m, java.text.Normalizer.Form.NFD).replace(Regex("\\p{M}"), "").lowercase()
+            assertTrue(marks.toString(), plain.matches(Regex("ку[ћч]|ku[cćč]")))
+        }
+    }
+
+    @Test
+    fun oneLetterMarksOnlyTheHeadword() {
+        openSearch()
+        type("к")
+        compose.waitUntil(10_000) { exists("ко") }
+        openRow("ко")
+        compose.waitUntil(10_000) { marked().isNotEmpty() }
+        assertEquals(listOf("к"), marked().map { it.lowercase() }.distinct())
+        // In the headword, and in no other text of the card, which has many a word with к.
+        assertEquals(listOf("ко"), markedTexts().map { plain(it) }.distinct())
+    }
+
+    @Test
+    fun aCardMarksWhatWasSearchedOnlyInTheLanguageAndTheDirectionSearched() {
+        openSearch()
+        chip.performScrollTo().performClick()
+        // Plain Latin finds Serbian only: the Russian домашний of домаћи is not marked, though
+        // it starts with the same letters read as Serbian. The text of both decks is folded on
+        // this first search of it: the count may take a while, the row of the headword not.
+        field.performTextInput("doma")
+        compose.waitUntil(30_000) { "домаћи" in words() }
+        openRow("домаћи")
+        compose.waitUntil(10_000) { marked().isNotEmpty() }
+        assertTrue(markedTexts().toString(), markedTexts().any { plain(it).startsWith("домаћи") })
+        assertTrue(markedTexts().toString(), markedTexts().none { "домашн" in plain(it) })
+        activity.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        compose.awaitSearch()
+        // Russian to Serbian: the Serbian card found by its translation is marked in its
+        // translations, not in its headword.
+        compose.onNodeWithContentDescription("Русский → Сербский").performClick()
+        field.performTextClearance()
+        field.performTextInput("дом")
+        compose.waitUntil(30_000) {
+            runCatching { compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("кућа")) }.isSuccess
+        }
+        openRow("кућа")
+        compose.waitUntil(10_000) { marked().isNotEmpty() }
+        assertTrue(marked().toString(), marked().all { plain(it) == "дом" })
+        assertTrue(markedTexts().toString(), markedTexts().none { plain(it) == "кућа" })
+    }
+
+    @Test
+    fun aTopicOpenedFromTheSearchMarksItsTitleAndTheCellsOfItsTables() {
+        openSearch()
+        type("падеж")
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Падежи: обзор"))
+        compose.onAllNodesWithText("Падежи: обзор", useUnmergedTree = true)[0].performClick()
+        compose.waitUntil(10_000) { marked().isNotEmpty() }
+        assertTrue("the title: ${markedTexts()}", "Падежи: обзор" in markedTexts())
+        activity.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        compose.awaitSearch()
+        // A Serbian word of a table, typed plain, with «Перевод».
+        chip.performScrollTo().performClick()
+        field.performTextClearance()
+        field.performTextInput("srbij")
+        compose.waitUntil(30_000) {
+            runCatching { compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Падежи: обзор")) }.isSuccess
+        }
+        compose.onAllNodesWithText("Падежи: обзор", useUnmergedTree = true)[0].performClick()
+        compose.waitUntil(10_000) { marked().isNotEmpty() }
+        assertTrue(marked().toString(), marked().all { it.matches(Regex("Србиј|Srbij")) })
+        assertTrue("the title is not marked: ${markedTexts()}", "Падежи: обзор" !in markedTexts())
+    }
+
+    @Test
+    fun nothingFoundIsNotToldWhileTheCardsOfTheDeckSearchedAlongAreOnTheirWay() {
+        // The cards of ru-sr come only when the test lets them.
+        val gate = java.util.concurrent.CountDownLatch(1)
+        OtherDecks.io.execute { gate.await() }
+        try {
+            openSearch()
+            // Only the deck searched along has the Russian word.
+            field.performTextInput("помощь")
+            Thread.sleep(2000)
+            compose.waitForIdle()
+            assertEquals("", live())
+        } finally {
+            gate.countDown()
+        }
+        compose.waitUntil(20_000) { live().isNotEmpty() }
+        assertTrue(live(), live().startsWith("Найдено: "))
+        assertTrue(exists("ru → sr"))
+    }
+
+    private fun plain(s: String) = java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD).replace(Regex("\\p{M}"), "").lowercase()
+
+    @Test
+    fun aTranslationFoundIsMarkedInTheTranslations() {
+        openSearch()
+        type("дом")
+        compose.onNodeWithContentDescription("Перевод: искать и в переводах, примерах и тексте статей").performScrollTo().performClick()
+        // Below the headwords that start with дом: the list composes it once scrolled to.
+        compose.waitUntil(30_000) {
+            runCatching { compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("кућа")) }.isSuccess
+        }
+        openRow("кућа")
+        compose.waitUntil(10_000) { marked().isNotEmpty() }
+        assertTrue(marked().toString(), marked().any { plain(it) == "дом" })
+    }
+
+    @Test
+    fun aCardOpenedFromTheMarkedCardMarksNothing() {
+        openSearch()
+        type("кућ")
+        compose.waitUntil(10_000) { "кућа" in words() }
+        openRow("кућа")
+        compose.waitUntil(10_000) { marked().isNotEmpty() }
+        // Its synonym дом opens its own card, which is no longer the one searched.
+        val link = compose.onAllNodes(SemanticsMatcher("дом ›") { n ->
+            n.config.getOrNull(SemanticsProperties.Text).orEmpty().any { plain(it.text) == "дом ›" }
+        }, useUnmergedTree = true)
+        link[0].performScrollTo().performClick()
+        compose.waitUntil(10_000) { marked().isEmpty() }
+        compose.waitForIdle()
+        assertEquals(emptyList<String>(), marked())
+        assertTrue("on the card of дом", compose.onAllNodes(SemanticsMatcher("до") { n ->
+            n.config.getOrNull(SemanticsProperties.Text).orEmpty().any { plain(it.text) == "дом" }
+        }, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+    }
+
+    @Test
+    fun anArticleOrATopicOpenedFromTheSearchMarksWhatWasSearched() {
+        openSearch()
+        type("падеж")
+        // The Russian article of sr-ru on cases; the field holds падеж in small letters.
+        compose.waitUntil(10_000) { exists("Падеж", substring = true) }
+        compose.onAllNodesWithText("Падеж", substring = true, useUnmergedTree = true)[0].performClick()
+        compose.waitUntil(10_000) { marked().isNotEmpty() }
+        assertTrue(marked().toString(), marked().all { plain(it) == "падеж" })
+    }
+
+    @Test
+    fun noChipHasATickTheTranslationChipLooksAsTheOthers() {
+        openSearch()
+        val chip = compose.onNodeWithContentDescription("Перевод: искать и в переводах, примерах и тексте статей")
+        val off = chip.getUnclippedBoundsInRoot()
+        chip.performClick()
+        compose.waitForIdle()
+        val on = chip.getUnclippedBoundsInRoot()
+        assertEquals("the chip grows no tick", off.right - off.left, on.right - on.left)
+    }
+
+    @Test
+    fun theLettersShowTheAlphabetOfTheLastLetterTypedElseOfTheKeyboard() {
+        val rows = { listOf("ћирилица", "latinica").filter { compose.onAllNodesWithTag("letters:$it").fetchSemanticsNodes().isNotEmpty() } }
+        openSearch()
+        assertEquals(listOf("ћирилица", "latinica"), rows())
+        field.performTextInput("k")
+        compose.waitForIdle()
+        assertEquals(listOf("latinica"), rows())
+        field.performTextInput("у")
+        compose.waitForIdle()
+        assertEquals(listOf("ћирилица"), rows())
+        field.performTextClearance()
+        compose.waitForIdle()
+        assertEquals("an empty field keeps the row", listOf("ћирилица"), rows())
+        // A keyboard of a known language, before any letter: its alphabet.
+        KeyboardLanguage.source = { "sr-Latn" }
+        field.performTextInput("1")
+        compose.waitForIdle()
+        assertEquals(listOf("latinica"), rows())
+        // A letter typed tells more than the keyboard.
+        field.performTextInput("ж")
+        compose.waitForIdle()
+        assertEquals(listOf("ћирилица"), rows())
+        field.performTextClearance()
+        compose.waitForIdle()
+        assertEquals(listOf("latinica"), rows())
+        KeyboardLanguage.source = { "ru" }
+        field.performTextInput("z")
+        compose.waitForIdle()
+        assertEquals(listOf("latinica"), rows())
+        field.performTextClearance()
+        compose.waitForIdle()
+        assertEquals(listOf("ћирилица"), rows())
+    }
+
+    // The middle of the ink of the letters of a direction chip and of its arrow, in pixels from
+    // its top. A column is ink where a pixel differs from the background beside the text; the
+    // widest run of ink columns is the arrow.
+    private fun arrowInk(label: String): Pair<Float, Float> {
+        val b: Bitmap = compose.onNodeWithContentDescription(label).captureToImage().asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, false)
+        val bg = b.getPixel(b.width / 20, b.height / 2)
+        fun ink(x: Int, y: Int): Boolean {
+            val c = b.getPixel(x, y)
+            return abs((c shr 16 and 255) - (bg shr 16 and 255)) + abs((c shr 8 and 255) - (bg shr 8 and 255)) + abs((c and 255) - (bg and 255)) > 120
+        }
+        val inner = (b.height / 6) until (b.height - b.height / 6)
+        val cols = (b.width / 10 until b.width - b.width / 10).filter { x -> inner.any { y -> ink(x, y) } }
+        val runs = mutableListOf<IntRange>()
+        for (x in cols) if (runs.isNotEmpty() && runs.last().last == x - 1) runs[runs.lastIndex] = runs.last().first..x else runs += x..x
+        val arrow = runs.maxBy { it.last - it.first }
+        fun middle(xs: List<Int>): Float {
+            val ys = xs.flatMap { x -> inner.filter { y -> ink(x, y) } }
+            return (ys.min() + ys.max()) / 2f
+        }
+        return middle(cols.filter { it !in arrow }) to middle(arrow.toList())
+    }
+
+    @Test
+    fun theArrowOfEachDirectionStandsAtTheMiddleOfTheLetters() {
+        openSearch()
+        val density = activity.let { var d = 0f; it.onActivity { a -> d = a.resources.displayMetrics.density }; d }
+        for (label in listOf("Оба направления", "Сербский → Русский", "Русский → Сербский")) {
+            val (letters, arrow) = arrowInk(label)
+            assertTrue("$label: the arrow at $arrow, the letters at $letters", abs(arrow - letters) <= 0.75f * density)
+        }
+    }
+}
