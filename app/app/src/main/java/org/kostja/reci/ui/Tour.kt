@@ -33,6 +33,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -64,6 +65,10 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.hideFromAccessibility
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -329,54 +334,73 @@ fun TourOverlay(word: Word?, extra: Set<String> = emptySet()) {
                     .shadow(8.dp, TIP_SHAPE)
                     .background(Color.White, TIP_SHAPE)
                     .padding(horizontal = PAD_H, vertical = PAD_V)
+                    // TalkBack hears it with the main tip, which says the whole step.
+                    .semantics { hideFromAccessibility() }
                     .testTag("tour.tip:" + ids[found[target]]),
             )
         }
         val last = run.skipped || (stepAt == steps.lastIndex && run.part >= placements.lastIndex && !more)
-        Column(
-            Modifier
-                .place(shown.main)
-                .shadow(10.dp, TIP_SHAPE)
-                .background(Color.White, TIP_SHAPE)
-                .padding(horizontal = PAD_H, vertical = PAD_V)
-                .testTag("tour.main")
-                .focusRequester(focus)
-                .focusable(),
-        ) {
+        // The whole step as TalkBack says it: the main text, then the tips, those in the main tip
+        // and those at their targets, in their order. A step of tips alone has no main text.
+        val spoken = (paragraphs(shown.merged) + shown.tips.indices.filter { shown.tips[it] != null }.map { tipTexts[shown.targets[it]] })
+            .joinToString("\n") { it.text }
+        // A new node for each step and turn: TalkBack moves to the tip that takes the focus, where
+        // the node it was on, «Дальше», would keep it and say nothing of the new text.
+        key(run.id, stepAt, run.group, run.part, run.skipped) {
             Column(
-                Modifier.weight(1f).then(if (shown.scroll) Modifier.verticalScroll(rememberScrollState()) else Modifier),
-                verticalArrangement = Arrangement.spacedBy(BETWEEN),
-            ) {
-                for (text in paragraphs(shown.merged)) Text(text, style = tipStyle)
-            }
-            Spacer(Modifier.height(BETWEEN))
-            // Every tour may be skipped, one of a single tip too: a skip tells how to see the tours
-            // again. The main button comes first: on a small phone with large letters the count
-            // of the steps goes, then "Skip" gets less room, never the button.
-            Buttons(Modifier.height(buttonsH.dp)) {
-                Button(
-                    onClick = {
-                        when {
-                            run.skipped -> Tours.close()
-                            !last -> {
-                                Tours.next(placements.size, steps.size, more, inView.orEmpty())
-                            }
-                            else -> Tours.end()
-                        }
-                    },
-                    shape = RoundedCornerShape(50),
-                    colors = ButtonDefaults.buttonColors(containerColor = p.accent, contentColor = Color.White),
-                    modifier = Modifier.testTag("tour.next"),
-                ) {
-                    Text(if (run.skipped) t("Понятно") else if (last) t("Готово") else t("Дальше"), style = buttonStyle, maxLines = 1)
-                }
-                if (!run.skipped) {
-                    TextButton(onClick = Tours::skip, modifier = Modifier.testTag("tour.skip")) {
-                        Text(t("Пропустить"), style = buttonStyle, color = TIP_FAINT, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Modifier
+                    .place(shown.main)
+                    .shadow(10.dp, TIP_SHAPE)
+                    .background(Color.White, TIP_SHAPE)
+                    .padding(horizontal = PAD_H, vertical = PAD_V)
+                    // Read out as soon as it changes: the next step is heard after «Дальше» even
+                    // where the focus stays where it was. On the main tip, which is there and
+                    // has a size on every step, also one whose text is all in tips at targets.
+                    .semantics(mergeDescendants = true) {
+                        liveRegion = LiveRegionMode.Polite
+                        contentDescription = spoken
                     }
+                    .testTag("tour.main")
+                    .focusRequester(focus)
+                    .focusable(),
+            ) {
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .then(if (shown.scroll) Modifier.verticalScroll(rememberScrollState()) else Modifier),
+                    verticalArrangement = Arrangement.spacedBy(BETWEEN),
+                ) {
+                    for (text in paragraphs(shown.merged)) Text(text, style = tipStyle)
                 }
-                if (!run.skipped && steps.size > 1) {
-                    Text("${stepAt + 1} / ${steps.size}", fontSize = 13.sp, color = TIP_FAINT, maxLines = 1, modifier = Modifier.testTag("tour.count"))
+                Spacer(Modifier.height(BETWEEN))
+                // Every tour may be skipped, one of a single tip too: a skip tells how to see the tours
+                // again. The main button comes first: on a small phone with large letters the count
+                // of the steps goes, then "Skip" gets less room, never the button.
+                Buttons(Modifier.height(buttonsH.dp)) {
+                    Button(
+                        onClick = {
+                            when {
+                                run.skipped -> Tours.close()
+                                !last -> {
+                                    Tours.next(placements.size, steps.size, more, inView.orEmpty())
+                                }
+                                else -> Tours.end()
+                            }
+                        },
+                        shape = RoundedCornerShape(50),
+                        colors = ButtonDefaults.buttonColors(containerColor = p.accent, contentColor = Color.White),
+                        modifier = Modifier.testTag("tour.next"),
+                    ) {
+                        Text(if (run.skipped) t("Понятно") else if (last) t("Готово") else t("Дальше"), style = buttonStyle, maxLines = 1)
+                    }
+                    if (!run.skipped) {
+                        TextButton(onClick = Tours::skip, modifier = Modifier.testTag("tour.skip")) {
+                            Text(t("Пропустить"), style = buttonStyle, color = TIP_FAINT, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                    if (!run.skipped && steps.size > 1) {
+                        Text("${stepAt + 1} / ${steps.size}", fontSize = 13.sp, color = TIP_FAINT, maxLines = 1, modifier = Modifier.testTag("tour.count"))
+                    }
                 }
             }
         }
