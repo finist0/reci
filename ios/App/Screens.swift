@@ -1,5 +1,6 @@
 import ReciCore
 import SwiftUI
+import UIKit
 
 struct DetailScreen: View {
     @EnvironmentObject var model: AppModel
@@ -218,6 +219,10 @@ struct SearchScreen: View {
     // The headword hits of the last query and settings: SwiftUI recomputes the body often, and a
     // search goes through every card.
     @State private var heads = HeadsMemo()
+    // The language of the keyboard on screen ("sr-Latn", "ru-RU"), nil when unknown, and the
+    // alphabet of the letters shown last (SearchCore.keyAlphabet).
+    @State private var layout: String?
+    @State private var alphabet = ""
 
     final class HeadsMemo {
         var key = ""
@@ -304,7 +309,7 @@ struct SearchScreen: View {
                             model.set { $0.searchOff = SearchCore.types.filter { now.contains($0) }.joined(separator: ",") }
                         }
                     }
-                    toggleChip(t("Перевод"), t("Перевод: искать и в переводах, примерах и тексте статей"), on: inText, check: true, id: "inText") {
+                    toggleChip(t("Перевод"), t("Перевод: искать и в переводах, примерах и тексте статей"), on: inText, id: "inText") {
                         model.set { $0.searchInText.toggle() }
                     }
                 }
@@ -313,9 +318,13 @@ struct SearchScreen: View {
             }
             .padding(.bottom, 8)
             // The letters slide in from the right, and the results make room below them. They
-            // fade as they go, so the list rising over them does not cover them half gone.
+            // fade as they go, so the list rising over them does not cover them half gone. One
+            // row: the alphabet of the last letter typed; in an empty field that of the keyboard.
             if !rows.isEmpty && model.prefs.searchKeys {
-                keys(rows).transition(.move(edge: .trailing).combined(with: .opacity))
+                let shown = SearchCore.keyAlphabet(layout, q, last: alphabet)
+                keys(rows.filter { shown.isEmpty || rowAlphabet[$0.alphabet] == shown })
+                    .transition(.move(edge: .trailing).combined(with: .opacity))
+                    .onChange(of: shown, initial: true) { _, now in alphabet = now }
             }
             List {
                 ForEach(sections, id: \.id) { s in
@@ -345,6 +354,11 @@ struct SearchScreen: View {
         // The keyboard would cover the tips of the tour: it comes when the tour is over.
         .onAppear { if engine.running == nil { focused = true } }
         .onChange(of: engine.running == nil) { _, over in if over && router.path.last == .search { focused = true } }
+        // The language of the keyboard: read again at each change of the text and of the keyboard.
+        .onChange(of: q, initial: true) { _, _ in layout = KeyboardLanguage.current() }
+        .onReceive(NotificationCenter.default.publisher(for: UITextInputMode.currentInputModeDidChangeNotification)) { _ in
+            layout = KeyboardLanguage.current()
+        }
         // The index of the deck learned, made once and off the main thread.
         .task(id: ObjectIdentifier(model.repo)) {
             let repo = model.repo
@@ -389,12 +403,13 @@ struct SearchScreen: View {
         return n == 0 ? t("Ничего не найдено") : t("Найдено: %d", n)
     }
 
-    // A choice of direction: one of three, for VoiceOver too.
+    // A choice of direction: one of three, for VoiceOver too. Its arrow stands at the middle of
+    // the small letters.
     private func dirChip(_ value: String, _ text: String, _ label: String) -> some View {
         let p = model.palette
         let on = dir == value
         return Button { model.set { $0.searchDir = value } } label: {
-            Text(text).font(.ui(14, .medium)).foregroundStyle(on ? .white : p.text)
+            Text(arrowed(text, size: 14, weight: .medium)).font(.ui(14, .medium)).foregroundStyle(on ? .white : p.text)
                 .padding(.horizontal, 14).padding(.vertical, 8)
                 .background(Capsule().fill(on ? p.accent : p.card))
                 .overlay(Capsule().stroke(on ? p.accent : p.divider))
@@ -404,19 +419,16 @@ struct SearchScreen: View {
         .accessibilityIdentifier("dir:\(value)")
     }
 
-    // A type of cards, or the text, looked in or not: a switch for VoiceOver. The one of the text
-    // carries a tick, so that it does not look like one more type.
-    private func toggleChip(_ text: String, _ label: String?, on: Bool, check: Bool = false, id: String, _ action: @escaping () -> Void) -> some View {
+    // A type of cards, or the text, looked in or not: a switch for VoiceOver. On and off by its
+    // colours alone, the text as the types: a tick would make it grow.
+    private func toggleChip(_ text: String, _ label: String?, on: Bool, id: String, _ action: @escaping () -> Void) -> some View {
         let p = model.palette
         return Button(action: action) {
-            HStack(spacing: 6) {
-                if check && on { Image(systemName: "checkmark").font(.system(size: 12, weight: .bold)) }
-                Text(text).font(.ui(14, .medium))
-            }
-            .foregroundStyle(on ? .white : p.text)
-            .padding(.horizontal, 14).padding(.vertical, 8)
-            .background(Capsule().fill(on ? p.accent : p.card))
-            .overlay(Capsule().stroke(on ? p.accent : p.divider))
+            Text(text).font(.ui(14, .medium))
+                .foregroundStyle(on ? .white : p.text)
+                .padding(.horizontal, 14).padding(.vertical, 8)
+                .background(Capsule().fill(on ? p.accent : p.card))
+                .overlay(Capsule().stroke(on ? p.accent : p.divider))
         }
         .accessibilityLabel(label ?? text)
         .accessibilityValue(on ? t("Включено") : t("Выключено"))
@@ -480,6 +492,8 @@ struct SearchScreen: View {
         .accessibilityIdentifier("keysToggle")
     }
 
+    // The rows stand on a card of their own with a shadow; its colours are mixed from those of
+    // the theme.
     private func keys(_ rows: [(alphabet: String, letters: [String])]) -> some View {
         let p = model.palette
         return VStack(spacing: 0) {
@@ -492,21 +506,55 @@ struct SearchScreen: View {
                         ForEach(row.letters, id: \.self) { letter in
                             Button { q += letter; focused = true } label: {
                                 Text(letter).font(.ui(18)).foregroundStyle(p.text).frame(width: 40, height: 40)
-                                    .background(RoundedRectangle(cornerRadius: 10).fill(p.card))
+                                    .background(RoundedRectangle(cornerRadius: 10).fill(p.keysKey))
                             }
                             .accessibilityIdentifier("letter:\(letter)")
                         }
                     }
-                    .padding(.horizontal, 14)
+                    .padding(.horizontal, 10)
                 }
-                .padding(.bottom, 6)
+                .padding(.vertical, 3)
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("letters:\(row.alphabet)")
             }
         }
+        .padding(.top, 5).padding(.bottom, 3)
+        .background(RoundedRectangle(cornerRadius: 16).fill(p.keysCard).shadow(color: .black.opacity(0.14), radius: 3, y: 2))
+        .padding(.horizontal, 14).padding(.top, 2).padding(.bottom, 10)
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("searchKeys")
     }
 
+}
+
+private let rowAlphabet = ["ћирилица": "cyr", "latinica": "lat"]
+
+// The language of the keyboard on screen, as its tag ("sr-Latn", "ru-RU"), nil when unknown: that
+// of the text field being typed in.
+@MainActor
+enum KeyboardLanguage {
+    static func current() -> String? {
+        // UI tests: "-uitest-keyboard <tag>" stands for the keyboard; else none is known, as the
+        // simulator's says nothing of the phone's.
+        let args = ProcessInfo.processInfo.arguments
+        if let i = args.firstIndex(of: "-uitest-keyboard") { return i + 1 < args.count ? args[i + 1] : nil }
+        if args.contains(where: { $0.hasPrefix("-uitest") }) { return nil }
+        FirstResponder.found = nil
+        UIApplication.shared.sendAction(#selector(UIResponder.reciFindFirstResponder(_:)), to: nil, from: nil, for: nil)
+        return FirstResponder.found?.textInputMode?.primaryLanguage
+    }
+}
+
+@MainActor
+private enum FirstResponder {
+    static weak var found: UIResponder?
+}
+
+extension UIResponder {
+    @objc func reciFindFirstResponder(_ sender: Any?) {
+        FirstResponder.found = self
+    }
 }
 
 struct ListScreen: View {

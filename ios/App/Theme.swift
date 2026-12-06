@@ -18,6 +18,9 @@ struct Palette {
     // The accent of a word that is a link (Theme.kt).
     let link: Color
     let panel: Color
+    // The card of the letters of the search and its keys: mixed from the colours of the theme.
+    let keysCard: Color
+    let keysKey: Color
 
     init(_ c: ThemeColors) {
         name = c.name
@@ -29,6 +32,8 @@ struct Palette {
         dark = c.dark
         link = Color(hex: c.link)
         panel = Color(hex: c.panel)
+        keysCard = mix(c.bg, c.card, 0.45)
+        keysKey = mix(c.bg, c.dark ? 0xF1EFEC : 0x1E1F24, 0.04)
         // The Know mark is always green: the accent where it is green itself, the Lipa green elsewhere.
         let r = (c.accent >> 16) & 0xFF, g = (c.accent >> 8) & 0xFF, b = c.accent & 0xFF
         known = Color(hex: g > r && g > b ? c.accent : c.dark ? 0x5B9440 : 0x4F7F34)
@@ -39,6 +44,13 @@ struct Palette {
     var faint: Color { Color(hex: dark ? 0x6F737B : 0xA8A29A) }
     var divider: Color { Color(hex: dark ? 0x2B2E35 : 0xEAE3D8) }
     var titleRed: Color { Color(hex: dark ? 0xE5574A : 0xB8322A) }
+}
+
+// A colour t of the way from a to b.
+private func mix(_ a: UInt32, _ b: UInt32, _ t: Double) -> Color {
+    func c(_ x: UInt32, _ shift: UInt32) -> Double { Double((x >> shift) & 0xFF) / 255 }
+    func m(_ shift: UInt32) -> Double { c(a, shift) + (c(b, shift) - c(a, shift)) * t }
+    return Color(red: m(16), green: m(8), blue: m(0))
 }
 
 let markDontKnow = Color(hex: 0xD64545)
@@ -78,4 +90,35 @@ extension Font {
     }
 
     static func display(_ size: CGFloat) -> Font { .custom("RuslanDisplay", size: size * uiScale) }
+}
+
+// A text with the arrow of a direction at the middle of its small letters: in most fonts the
+// ink of → and ⇄ stands a little above it, at the axis of the plus. The arrows move by the
+// difference, measured once per arrow, size and weight in the system font of the text.
+private var arrowShifts: [String: CGFloat] = [:]
+
+private func arrowShift(_ arrow: Character, _ size: CGFloat, _ weight: UIFont.Weight) -> CGFloat {
+    let key = "\(arrow)/\(size)/\(weight.rawValue)"
+    if let s = arrowShifts[key] { return s }
+    let font = UIFont.systemFont(ofSize: size, weight: weight)
+    var chars = Array(String(arrow).utf16)
+    var glyphs = [CGGlyph](repeating: 0, count: chars.count)
+    var shift: CGFloat = 0
+    if CTFontGetGlyphsForCharacters(font as CTFont, &chars, &glyphs, chars.count), glyphs[0] != 0 {
+        var box = CGRect.zero
+        CTFontGetBoundingRectsForGlyphs(font as CTFont, .horizontal, glyphs, &box, 1)
+        shift = font.xHeight / 2 - box.midY
+    }
+    arrowShifts[key] = shift
+    return shift
+}
+
+func arrowed(_ text: String, size: CGFloat, weight: UIFont.Weight) -> AttributedString {
+    var out = AttributedString()
+    for ch in text {
+        var a = AttributedString(String(ch))
+        if ch == "→" || ch == "⇄" { a.swiftUI.baselineOffset = arrowShift(ch, size * uiScale, weight) }
+        out += a
+    }
+    return out
 }
