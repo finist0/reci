@@ -32,9 +32,10 @@ final class DeckMatrixUITests: XCTestCase {
     }
 
     // Waits for a settings row to show the value; a menu row is named in the interface language.
-    // A new deck is loaded before the row changes, which takes a while on a busy simulator.
+    // A new deck is loaded before the row changes, which takes a while on a busy simulator: on
+    // an iPhone 17 Pro Max of the CI one check of the row took 30 s.
     private func shows(_ row: String, _ label: String) {
-        wait(for: [expectation(for: NSPredicate(format: "label ENDSWITH %@", label), evaluatedWith: app.buttons[row].firstMatch)], timeout: 30)
+        wait(for: [expectation(for: NSPredicate(format: "label ENDSWITH %@", label), evaluatedWith: app.buttons[row].firstMatch)], timeout: 90)
     }
 
     // Opens the menu of a settings row and picks the option.

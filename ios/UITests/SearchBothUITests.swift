@@ -98,6 +98,8 @@ final class SearchBothUITests: XCTestCase {
 
     func testATranslationFoundIsMarkedInTheTranslations() {
         openSearch()
+        // Russian only: both ways the Serbian hits of дом come first, a hundred rows above кућа.
+        app.buttons["dir:ru"].tap()
         app.shown(inText).tap()
         type("дом")
         open("кућа")
@@ -137,9 +139,10 @@ final class SearchBothUITests: XCTestCase {
         var m = someMarks()
         XCTAssertTrue(m.contains("title:Падеж"), "\(m)")
         app.buttons["Назад"].firstMatch.tap()
-        // A Serbian word of a table, typed plain, with «Перевод».
-        app.shown(inText).tap()
+        // A Serbian word of a table, typed plain, with «Перевод». The list was scrolled down to
+        // the topic and took the chips along: an empty field brings them back.
         clear()
+        app.shown(inText).tap()
         type("srbij")
         // Below the words with the letters: the list makes its row once scrolled to.
         XCTAssertTrue(app.inList(topic, timeout: 30))

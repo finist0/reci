@@ -14,11 +14,15 @@ extension XCUIElement {
 extension XCUIApplication {
     // The results of the search once they stand still: the deck searched along comes a moment
     // later and its hits move the rows, so a row found at once may be gone by the tap.
+    // The headers are read from one snapshot of the list: read one by one, a header that went
+    // between the count and the read failed the test.
     func searchSettled() {
-        let headers = descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'section:'"))
+        func headers(_ s: XCUIElementSnapshot) -> [String] {
+            (s.identifier.hasPrefix("section:") ? [s.label] : []) + s.children.flatMap { headers($0) }
+        }
         var before = ""
         for _ in 0..<20 {
-            let now = headers.allElementsBoundByIndex.map(\.label).joined(separator: "|")
+            let now = (try? collectionViews.firstMatch.snapshot()).map { headers($0).joined(separator: "|") } ?? ""
             if !now.isEmpty && now == before { return }
             before = now
             Thread.sleep(forTimeInterval: 1)
@@ -192,12 +196,15 @@ final class ReciUITests: XCTestCase {
         XCTAssertEqual(app.buttons["dir:ru"].label, "Русский → Сербский")
         XCTAssertTrue(isOn(mark("kind:words")))
         XCTAssertFalse(isOn(mark("inText")))
-        // The Russian cards come by their translations, with «Перевод».
         app.shown(mark("inText")).tap()
         XCTAssertTrue(isOn(mark("inText")))
-        // Few hits, so that every section is on the screen: the list realizes only those.
+        app.shown(mark("inText")).tap()
+        XCTAssertFalse(isOn(mark("inText")))
+        // Few hits, so that every section is on the screen: the list realizes only those. With
+        // «Перевод» the text of both decks brings hundreds; without it «предлог» is a Serbian
+        // card, a Russian one of the deck searched along and a few articles.
         field.tap()
-        field.typeText("падеж")
+        field.typeText("предлог")
         XCTAssertTrue(app.staticTexts["section:sr:words"].waitForExistence(timeout: 10))
         // The deck searched along adds its hits: on a small phone the last section is below.
         XCTAssertTrue(app.inList(app.staticTexts["section:ru:words"]))
