@@ -82,7 +82,7 @@ final class TourEngine: ObservableObject {
     func note(_ s: String) {
         guard Self.tracing else { return }
         trace.append(String(format: "%.1f ", Date().timeIntervalSince(Self.born)) + s)
-        if trace.count > 40 { trace.removeFirst(trace.count - 40) }
+        if trace.count > 150 { trace.removeFirst(trace.count - 150) }
     }
 
     private func update(_ what: String = #function, _ f: (inout Tours.Machine) -> Void) {
@@ -164,6 +164,7 @@ final class TourAnchors {
             list[i].clip = clip
         } else {
             list.append(Entry(rect: rect, clip: clip, token: token))
+            TourEngine.shared.note("+\(id) \(token.uuidString.prefix(4)) \(Int(rect.minX)),\(Int(rect.minY)),\(Int(rect.width))x\(Int(rect.height)) n=\(list.count)")
         }
         stacks[id] = list
         if let label { labels[id] = label }
@@ -174,6 +175,7 @@ final class TourAnchors {
     func remove(_ id: String, token: UUID) {
         guard let list = stacks[id], list.contains(where: { $0.token == token }) else { return }
         let left = list.filter { $0.token != token }
+        TourEngine.shared.note("-\(id) \(token.uuidString.prefix(4)) n=\(left.count)")
         stacks[id] = left.isEmpty ? nil : left
         TourEngine.shared.placed(id)
     }
@@ -412,6 +414,13 @@ struct TourOverlay: View {
             }
             .ignoresSafeArea()
             .id(engine.serial)
+        } else if TourEngine.tracing {
+            // UI tests: what the tours did when none is on screen.
+            Color.clear.frame(width: 1, height: 1)
+                .allowsHitTesting(false)
+                .accessibilityElement()
+                .accessibilityIdentifier("tour.trace")
+                .accessibilityValue((engine.trace + ["running=\(engine.running.map { "\($0.id)@\($0.depth)" } ?? "none") path=\(router.path.count) intro=\(model.intro)"]).joined(separator: " | "))
         }
     }
 
@@ -437,7 +446,8 @@ private struct TourLayer: View {
 
     private var traceValue: String {
         guard TourEngine.tracing else { return "" }
-        let now = "key=\(settleKey) s=\(settled?.key ?? "nil") placed=\(memo.placements.count) #\(traced)"
+        memo.bodies += 1
+        let now = "key=\(settleKey) s=\(settled?.key ?? "nil") placed=\(memo.placements.count) #\(traced) b=\(memo.bodies) serial=\(engine.serial)"
         return (engine.trace + [now]).joined(separator: " | ")
     }
 
@@ -450,6 +460,8 @@ private struct TourLayer: View {
     final class Memo {
         var key = ""
         var placements: [TourLayout.Placement] = []
+        // UI tests: how many times the layer was drawn.
+        var bodies = 0
     }
 
     private var stepAt: Int { min(run.step, max(0, steps.count - 1)) }
@@ -488,7 +500,7 @@ private struct TourLayer: View {
         .task(id: settleKey) { await settle() }
         .onAppear {
             engine.layerAppeared()
-            mark("layer \(run.id) steps=\(steps.count)")
+            mark("layer \(run.id) steps=\(steps.count) serial=\(engine.serial)")
             UIAccessibility.post(notification: .screenChanged, argument: nil)
         }
         .onDisappear { mark("layer gone") }

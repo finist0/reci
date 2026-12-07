@@ -75,7 +75,10 @@ struct CardScreen: View {
         .onChange(of: engine.holdsCard) { _, now in if !now { model.syncShowing() } }
         // A tour starts when its time comes, on the card with nothing over it.
         .task(id: due) {
-            if let due, engine.running == nil { engine.start(due, depth: 0) }
+            if let due, engine.running == nil {
+                engine.note("due \(due) phase=\(phase)")
+                engine.start(due, depth: 0)
+            }
         }
         .sheet(item: $reporting) { w in ReportSheet(w: w).environmentObject(model) }
     }
