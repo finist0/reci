@@ -71,7 +71,8 @@ test("the tap after a long press is not lost when the browser sends no click", a
         const r = el.getBoundingClientRect();
         const o = { bubbles: true, clientX: r.x + 5, clientY: r.y + 5, pointerId: 7, pointerType: "touch" };
         el.dispatchEvent(new PointerEvent("pointerdown", o));
-        return new Promise(ok => setTimeout(() => { el.dispatchEvent(new PointerEvent("pointerup", o)); ok(); }, 700));
+        // The finger lifts from the button on screen: the card may have been drawn anew meanwhile.
+        return new Promise(ok => setTimeout(() => { (el.isConnected ? el : document.querySelector('.mark[data-long]')).dispatchEvent(new PointerEvent("pointerup", o)); ok(); }, 700));
     })()`);
     assert.notEqual(await currentKey(page), first);
     await page.tap('[data-act="prev"]');
@@ -116,7 +117,8 @@ test("a long touch that also brings a context menu acts once", async t => {
         const o = { bubbles: true, clientX: r.x + 5, clientY: r.y + 5, pointerId: 7, pointerType: "touch" };
         el.dispatchEvent(new PointerEvent("pointerdown", o));
         setTimeout(() => el.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })), 500);
-        return new Promise(ok => setTimeout(() => { el.dispatchEvent(new PointerEvent("pointerup", o)); ok(); }, 700));
+        // The finger lifts from the button on screen: the card may have been drawn anew meanwhile.
+        return new Promise(ok => setTimeout(() => { (el.isConnected ? el : document.querySelector('.mark[data-long]')).dispatchEvent(new PointerEvent("pointerup", o)); ok(); }, 700));
     })()`);
     assert.equal(await known(page), 1);
     await page.tap('[data-act="prev"]');
@@ -443,6 +445,55 @@ test("a hold on any star opens the favourites, to be learnt on their own", async
     await page.longPress(".star");
     await page.waitFor("/Избранное · 0/.test(document.body.innerText)");
     assert.ok(!(await page.eval("!!document.querySelector('.learn-fav')")), "nothing to learn in an empty list");
+});
+
+// The page is busy for a while once after the start, when it looks up the words of the cards:
+// a press is handled late then, and the lift goes before the timer of the hold, as a browser
+// handles input before timers.
+test("a hold handled late by a busy page is still a hold", async t => {
+    const page = await app(t);
+    await page.eval(`(() => {
+        const el = document.querySelector('.star[data-long]');
+        const r = el.getBoundingClientRect();
+        const o = { bubbles: true, clientX: r.x + 5, clientY: r.y + 5, pointerId: 7, pointerType: "touch" };
+        const down = new PointerEvent("pointerdown", o);
+        const end = performance.now() + 400;
+        while (performance.now() < end);
+        el.dispatchEvent(down);
+        // The card may be drawn anew meanwhile, as the words of its text get looked up.
+        const up = () => (el.isConnected ? el : document.querySelector('.star')).dispatchEvent(new PointerEvent("pointerup", o));
+        return new Promise(ok => setTimeout(() => { up(); ok(); }, 400));
+    })()`);
+    await page.waitFor("/Избранное · 0/.test(document.body.innerText)", 3000);
+    assert.deepEqual(page.errors, []);
+});
+
+// The other way round: the timer of a hold falls due while the page is busy, the finger has
+// lifted meanwhile, and the timer runs first.
+test("a tap the page sees late is still a tap", async t => {
+    const page = await app(t);
+    const first = await currentKey(page);
+    await page.eval(`(() => {
+        const el = document.querySelector('.mark[data-long]');
+        const r = el.getBoundingClientRect();
+        const o = { bubbles: true, clientX: r.x + 5, clientY: r.y + 5, pointerId: 7, pointerType: "touch" };
+        el.dispatchEvent(new PointerEvent("pointerdown", o));
+        return new Promise(ok => setTimeout(() => {
+            // The finger lifts 40 ms after it touched, the page is busy for long after, and the
+            // lift comes after the timer of the hold, due before it.
+            const up = new PointerEvent("pointerup", o);
+            setTimeout(() => {
+                (el.isConnected ? el : document.querySelector('.mark[data-long]')).dispatchEvent(up);
+                document.querySelector('.mark[data-long]').click();
+                ok();
+            }, 520);
+            const end = performance.now() + 700;
+            while (performance.now() < end);
+        }, 40));
+    })()`);
+    assert.equal(await currentKey(page), first, "a tap does not move on as a hold on Know does");
+    assert.equal(await page.eval("document.querySelector('.mark.on')?.textContent.trim()"), "Знаю");
+    assert.deepEqual(page.errors, []);
 });
 
 test("a learnt word is ticked in a list", async t => {
