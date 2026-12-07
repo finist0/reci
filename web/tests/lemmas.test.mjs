@@ -115,6 +115,24 @@ for (const id of ["sr-ru", "ru-sr"]) {
     });
 }
 
+// The page makes the lookup in slices between its other tasks (repo.js lemmaLookup).
+test("the lookup made in slices is the one made in one go, and a slice stops in time", () => {
+    const { d, words, data, lem } = deck("sr-ru");
+    const p = L.preparing(words, d.target, data);
+    assert.equal(p.step(0), false, "a slice of no time goes no further than a few cards");
+    let slices = 1;
+    while (!p.step(2)) slices++;
+    assert.ok(slices > 10, `${slices} slices`);
+    const got = p.result();
+    const heads = x => x.heads.map(e => `${e.h} ${e.w.key}`);
+    const sets = m => [...m].map(([k, v]) => `${k}: ${[...v].map(w => w.key).join(" ")}`);
+    assert.deepEqual(heads(got), heads(lem));
+    assert.deepEqual(sets(got.far), sets(lem.far));
+    assert.deepEqual([...got.short].map(([k, v]) => `${k}: ${v.map(e => e.w.key).join(" ")}`),
+        [...lem.short].map(([k, v]) => `${k}: ${v.map(e => e.w.key).join(" ")}`));
+    assert.deepEqual(L.resolve(got, ["кућама", "смо", "пса"]), L.resolve(lem, ["кућама", "смо", "пса"]));
+});
+
 test("a dictionary without the forms data still finds headwords", () => {
     const { words } = deck("sr-ru");
     const lem = L.prepare(words, "sr", null);
