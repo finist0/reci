@@ -406,6 +406,17 @@ struct SearchScreen: View {
             }
             .scrollContentBackground(.hidden)
             .contentMargins(.top, 0, for: .scrollContent)
+            // UI tests: the sections of the hits, whether the list has made their rows or not,
+            // in the value of an element "searchSections" ("sr:words|ru:words").
+            .overlay(alignment: .topLeading) {
+                if FoundMarks.traced {
+                    Color.clear.frame(width: 1, height: 1)
+                        .accessibilityElement()
+                        .accessibilityLabel("searchSections")
+                        .accessibilityValue(sections.map(\.id).joined(separator: "|"))
+                        .accessibilityIdentifier("searchSections")
+                }
+            }
         }
         .background(p.bg.ignoresSafeArea())
         // The keyboard would cover the tips of the tour: it comes when the tour is over.

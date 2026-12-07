@@ -187,6 +187,22 @@ final class ReciUITests: XCTestCase {
         XCTAssertEqual(field.value(forKey: "hasKeyboardFocus") as? Bool, true)
     }
 
+    // The sections of the hits of the search, as the app names them for the tests.
+    private func sectionIds() -> Set<String> {
+        let el = app.descendants(matching: .any)["searchSections"].firstMatch
+        return el.exists ? Set(((el.value as? String) ?? "").split(separator: "|").map(String.init)) : []
+    }
+
+    // Whether the sections come to be as wanted within the time given.
+    private func sectionsShown(timeout: TimeInterval = 90, _ ok: (Set<String>) -> Bool) -> Bool {
+        let end = Date().addingTimeInterval(timeout)
+        while Date() < end {
+            if ok(sectionIds()) { return true }
+            Thread.sleep(forTimeInterval: 1)
+        }
+        return ok(sectionIds())
+    }
+
     // The search on the deck learned: both ways or one, the types of cards, kept after a restart.
     func testTheSearchKeepsItsDirectionAndTypes() {
         let field = app.textFields["searchField"]
@@ -206,12 +222,13 @@ final class ReciUITests: XCTestCase {
         field.tap()
         field.typeText("предлог")
         XCTAssertTrue(app.staticTexts["section:sr:words"].waitForExistence(timeout: 10))
-        // The deck searched along adds its hits: on a small phone the last section is below.
-        XCTAssertTrue(app.inList(app.staticTexts["section:ru:words"]))
-        XCTAssertTrue(app.inList(app.staticTexts["section:ru:articles"]))
-        XCTAssertTrue(app.inList(app.staticTexts["section:sr:words"]))
+        // The deck searched along adds its hits. On a small phone the last sections are under the
+        // keyboard, where the list makes no rows: the app names the sections in an element of
+        // its own, and a slow phone may take a while.
+        let want: Set<String> = ["sr:words", "ru:words", "ru:articles"]
+        XCTAssertTrue(sectionsShown { want.isSubset(of: $0) }, "\(sectionIds())")
         mark("kind:words").tap()
-        XCTAssertTrue(app.staticTexts["section:sr:words"].waitForNonExistence(timeout: 3))
+        XCTAssertTrue(sectionsShown { !$0.contains("sr:words") }, "\(sectionIds())")
         XCTAssertFalse(isOn(mark("kind:words")))
         mark("kind:words").tap()
         app.buttons["dir:ru"].tap()

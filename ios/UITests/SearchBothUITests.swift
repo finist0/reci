@@ -140,9 +140,11 @@ final class SearchBothUITests: XCTestCase {
         XCTAssertTrue(m.contains("title:Падеж"), "\(m)")
         app.buttons["Назад"].firstMatch.tap()
         // A Serbian word of a table, typed plain, with «Перевод». The list was scrolled down to
-        // the topic and took the chips along: an empty field brings them back.
+        // the topic and took the chips along: an empty field brings them back. The words left
+        // out, the topic is near the top: on a small phone a long list hides it under the keyboard.
         clear()
         app.shown(inText).tap()
+        for kind in ["kind:words", "kind:compare"] { app.shown(app.descendants(matching: .any)[kind].firstMatch).tap() }
         type("srbij")
         // Below the words with the letters: the list makes its row once scrolled to.
         XCTAssertTrue(app.inList(topic, timeout: 30))
