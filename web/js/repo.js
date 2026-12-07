@@ -184,14 +184,32 @@ export function comparesFor(w) {
     return (compareIndex.get(w.cyr) ?? []).slice(0, 2);
 }
 
-// What the words of cards are looked up by (lemmas.js), made once per dictionary in idle
-// moments, as it takes a while: null until then, and `then` runs once it is there. It is made in
-// slices of a few milliseconds: in one go it would hold up a tap or a hold for a third of a
-// second, more on a slow phone.
+// What the words of cards are looked up by (lemmas.js), made once per dictionary, as it takes a
+// while: null until then, and `then` runs once it is there. It is made in slices of a few
+// milliseconds: in one go it would hold up a tap or a hold for a third of a second, more on a
+// slow phone. It starts in an idle moment, and the slices then follow each other at once, with
+// what came meanwhile in between: waiting for an idle moment before each would spread it over
+// as long as the page is busy, a minute on a slow one, and the words of the card on screen
+// would become links when the user is long at something else.
 let lookup = null;
 let looking = null;
+const SLICE_MS = 12;
 
 const idle = f => (globalThis.requestIdleCallback ? requestIdleCallback(f, { timeout: 500 }) : setTimeout(f));
+
+// Runs f as a task of its own, after what is waiting already: a timeout of 0 would be held back
+// to 4 ms once nested.
+const soon = (() => {
+    if (!globalThis.MessageChannel) return f => setTimeout(f);
+    const ch = new MessageChannel(), queue = [];
+    ch.port1.onmessage = () => queue.shift()?.();
+    // Node, which runs the tests, would wait for the channel before it exits.
+    ch.port1.unref?.();
+    return f => {
+        queue.push(f);
+        ch.port2.postMessage(0);
+    };
+})();
 
 export function lemmaLookup(then) {
     if (lookup?.words === words) return lookup.lem;
@@ -202,10 +220,9 @@ export function lemmaLookup(then) {
         const ws = words, target = Decks.current().target;
         const p = Lemmas.preparing(ws, target, target === "sr" ? formsData : null);
         looking = ws;
-        const slice = deadline => {
+        const slice = () => {
             if (looking !== ws) return;
-            // An idle moment lasts up to 50 ms; one the timeout forced has none left.
-            if (!p.step(Math.max(4, Math.min(deadline?.timeRemaining() ?? 8, 12)))) return void idle(slice);
+            if (!p.step(SLICE_MS)) return void soon(slice);
             lookup = { words: ws, lem: p.result() };
             looking = null;
             if (ws === words) then?.();

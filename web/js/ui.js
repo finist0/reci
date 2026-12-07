@@ -302,10 +302,17 @@ const wordLink = (word, acc, self = "", head = false) => {
 // once the lookup of the dictionary is there, and kept for that card. A word card's own headword
 // in its examples opens none.
 let cardLinks = null;
+// The screen on top drew a card whose words wait for the lookup: only such a screen is drawn
+// again once it is there. Any other is left alone, as a new drawing of it would take the
+// selection, and may move the focus or say again what a screen reader was told.
+let drawnWithoutLinks = false;
+
+const lookupDone = () => drawnWithoutLinks && schedule();
 
 function linksOf(w) {
     if (cardLinks?.key === w.key && cardLinks.words === R.words) return cardLinks.links;
-    const lem = R.lemmaLookup(schedule);
+    const lem = R.lemmaLookup(lookupDone);
+    drawnWithoutLinks ||= !lem;
     if (!lem) return null;
     const d = Decks.current(), article = R.isArticle(w);
     const texts = [...w.examples.map(e => [e.text, true]), ...[w.note, ...w.tips].filter(Boolean).map(s => [s, false])];
@@ -1619,6 +1626,7 @@ function render() {
     const focused = document.activeElement?.dataset?.input;
     // A toggle stays where it was, and so does the focus of a keyboard or a screen reader on it.
     const toggle = document.activeElement?.matches?.("[aria-pressed][data-act], [aria-checked][data-act]") ? document.activeElement.dataset : null;
+    drawnWithoutLinks = false;
     applyTheme();
     document.documentElement.lang = Decks.lang();
     root.innerHTML = `<div class="screen ${e.name}">${drawScreen(e)}</div>${crashDialog()}${newsDialog()}`;
