@@ -41,6 +41,8 @@ final class TourEngine: ObservableObject {
     // Each start draws its tour afresh: a tour started again with the same step must not find
     // the layer of the run before it, settled on targets that were not there.
     @Published private(set) var serial = 0
+    // The start whose layer came on screen.
+    private var layerShown = -1
 
     private init() {
         machine = Tours.Machine(state: Self.load())
@@ -92,6 +94,7 @@ final class TourEngine: ObservableObject {
         let begun = m.running != nil && (m.running?.id != machine.running?.id || m.running?.depth != machine.running?.depth)
         if begun { serial += 1 }
         machine = m
+        if begun { watch(serial, tries: 3) }
     }
 
     func start(_ id: String, depth: Int) { update { $0.start(id, depth: depth) } }
@@ -106,6 +109,20 @@ final class TourEngine: ObservableObject {
     func skip() { update { $0.skip() } }
     func close() { update { $0.close() } }
     func showAgain() { update { $0.showAgain() } }
+
+    // The layer of a start came on screen.
+    func layerAppeared() { layerShown = serial }
+
+    // A tour whose layer never came on screen is drawn again: a layer put in at the launch of the
+    // app may not appear (iOS 26), and dims the screen with no tip.
+    private func watch(_ n: Int, tries: Int) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [self] in
+            guard serial == n, running != nil, layerShown != n, tries > 0 else { return }
+            note("no layer #\(n), again")
+            serial += 1
+            watch(serial, tries: tries - 1)
+        }
+    }
 
     // A target came, moved or went. A step on screen redraws once for all the moves of a frame.
     func placed(_ id: String) {
@@ -470,6 +487,7 @@ private struct TourLayer: View {
         .accessibilityValue(traceValue)
         .task(id: settleKey) { await settle() }
         .onAppear {
+            engine.layerAppeared()
             mark("layer \(run.id) steps=\(steps.count)")
             UIAccessibility.post(notification: .screenChanged, argument: nil)
         }

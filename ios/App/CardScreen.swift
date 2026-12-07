@@ -6,6 +6,7 @@ struct CardScreen: View {
     @EnvironmentObject var router: Router
     @ObservedObject private var engine = TourEngine.shared
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    @Environment(\.scenePhase) private var phase
     @State private var reporting: Word?
 
     var body: some View {
@@ -89,6 +90,9 @@ struct CardScreen: View {
         scene.crash = model.crashOffer != nil
         scene.news = !model.news.isEmpty
         scene.onCard = router.path.isEmpty && reporting == nil && model.intro != .offer
+        // Not while the app is still coming up: a tour put on screen at the launch may never lay
+        // out its tips (iOS 26).
+        scene.ready = phase == .active
         scene.article = current?.isArticle == true
         var shown: Set<String> = []
         if !state.done.contains(Tours.card),
