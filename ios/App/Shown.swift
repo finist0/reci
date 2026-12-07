@@ -7,8 +7,9 @@ import UIKit
 
 // The cards of decks other than the current one, loaded only while something holds them. The
 // search holds the deck searched along with the current one (SearchCore.pairedDeck) while it, or
-// a card of that deck, is on the navigation stack, so that a second deck is not kept for good.
-// Its reference is not loaded: a card of it opens no topic.
+// a card of that deck, is on the navigation stack, so that a second deck is not kept for good; a
+// tap on a word of the user's language on a card holds the deck of that language
+// (Lemmas.otherDeck) the same way. Its reference is not loaded: a card of it opens no topic.
 @MainActor
 final class OtherDecks: ObservableObject {
     static let shared = OtherDecks()
@@ -19,6 +20,9 @@ final class OtherDecks: ObservableObject {
         let byKey: [String: Word]
         // The search index of its cards, made once, off the main thread, by the search.
         var index: SearchCore.Index?
+        // The lookup of the words of its cards (Lemmas.prepare), made once, off the main thread,
+        // by a tap on a word of the user's language on a card of the current deck.
+        var lemmas: Lemmas.Prepared?
 
         init(deck: Deck, words: [Word]) {
             self.deck = deck
@@ -85,11 +89,36 @@ final class OtherDecks: ObservableObject {
         }
     }
 
+    // Lets go a moment later: a tap that opens a card of the deck lets go once the screen of
+    // that card holds it, so that its cards are not loaded again.
+    func releaseSoon(_ id: String, _ holder: String) {
+        Task {
+            try? await Task.sleep(for: .seconds(1))
+            self.release(id, holder)
+        }
+    }
+
     // The cards of a deck held and loaded, else nil.
     func held(_ id: String) -> Held? { entries[id]?.held }
 
     // Whether the cards of a deck held are still on their way.
     func loading(_ id: String) -> Bool { entries[id].map { $0.held == nil } ?? false }
+
+    // The cards of a deck held, once they are in; nil if their load failed or the deck was let go.
+    func loaded(_ id: String) async -> Held? {
+        while loading(id) { try? await Task.sleep(for: .milliseconds(50)) }
+        return held(id)
+    }
+
+    // The lookup of the words of a deck held, made off the main thread on the first call; forms:
+    // the forms of nouns, for a deck that teaches Serbian.
+    func lemmas(_ h: Held, forms: Forms.Data?) async -> Lemmas.Prepared {
+        if let p = h.lemmas { return p }
+        let (deck, words) = (h.deck, h.words)
+        let p = await Task.detached(priority: .userInitiated) { Lemmas.prepare(words, target: deck.target, data: deck.target == "sr" ? forms : nil) }.value
+        h.lemmas = p
+        return p
+    }
 
     // The search index of a deck held, made off the main thread on the first call.
     func index(_ h: Held) async -> SearchCore.Index {

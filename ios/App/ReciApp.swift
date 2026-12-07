@@ -108,7 +108,8 @@ struct ReciApp: App {
         }
         .modifier(FollowSystemScheme(model: model))
         // The deck searched along (SearchCore.pairedDeck) is held while the search, or a card of
-        // it, is on the stack, and let go once the user leaves them.
+        // it, is on the stack; the deck of a card that a tap on a word of the user's language
+        // opened (Lemmas.otherDeck), while that card is. Each is let go once the user leaves them.
         .onChange(of: pairedHeld, initial: true) { old, now in
             if let now { OtherDecks.shared.hold(now, "search") { [dict = model.dict] in dict.stored($0) } }
             if let old, old != now { OtherDecks.shared.release(old, "search") }
@@ -125,13 +126,14 @@ struct ReciApp: App {
 }
 
 extension ReciApp {
+    // The deck searched along while the search is on the stack, else the deck of a card of
+    // another deck on it: one that a tap on a word of the user's language opened.
     private var pairedHeld: String? {
-        let searching = router.path.contains { r in
-            if r == .search { return true }
-            if case .detail(_, let deck?, _) = r { return deck != model.deck.id }
-            return false
+        if router.path.contains(.search) { return SearchCore.pairedDeck(model.deck, Decks.all)?.id }
+        for r in router.path {
+            if case .detail(_, let deck?, _) = r, deck != model.deck.id { return deck }
         }
-        return searching ? SearchCore.pairedDeck(model.deck, Decks.all)?.id : nil
+        return nil
     }
 
     private var newsTitle: String {

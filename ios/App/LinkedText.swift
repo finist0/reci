@@ -53,7 +53,9 @@ func shownPiece(_ p: Lemmas.Piece, own: Bool, _ prefs: Prefs) -> String {
 
 // A text of a card whose words of the language learned open their cards. The words are not
 // marked: a tap on one with a card opens it, or offers the cards to choose from under it where it
-// has several; a tap on any other does nothing. A hold offers «Скопировать» (copy), the text
+// has several; a tap on any other does nothing. A word of the user's language on a card of the
+// current deck opens its card in the deck of that language (Lemmas.otherDeck) the same way, for a
+// look (ForeignWord). A hold offers «Скопировать» (copy), the text
 // without stress marks. heads: the words in [ ] may open cards too; on a word card they are its
 // own headword and are shown in the accent colour. With VoiceOver the text is one element with
 // an action for each card it opens; without it each word that opens cards is a button.
@@ -78,8 +80,11 @@ struct LinkedText: View {
     // A run of the text a line does not break inside: up to and with the spaces after it. other:
     // the piece is in the other language of the deck than the text.
     private struct Chunk {
-        var pieces: [(text: String, keys: [String]?, head: Bool, raw: String, other: Bool)]
+        var pieces: [(text: String, keys: [String]?, head: Bool, raw: String, other: Bool, foreign: String?)]
     }
+
+    // The deck a word of the user's language opens a card of; none on a card only looked at.
+    private var otherDeck: String? { sh.looking ? nil : Lemmas.otherDeck(sh.deck(model), Decks.all)?.id }
 
     private func chunks() -> [Chunk] {
         let d = sh.deck(model)
@@ -88,20 +93,21 @@ struct LinkedText: View {
         var cur = Chunk(pieces: [])
         // The run has had its spaces: what is not a space starts the next one.
         var spaced = false
-        func add(_ text: String, _ keys: [String]?, _ head: Bool, _ raw: String, _ other: Bool) {
+        let away = otherDeck != nil
+        func add(_ text: String, _ keys: [String]?, _ head: Bool, _ raw: String, _ other: Bool, _ foreign: String?) {
             if spaced {
                 out.append(cur)
                 cur = Chunk(pieces: [])
                 spaced = false
             }
-            cur.pieces.append((text, keys, head, raw, other))
+            cur.pieces.append((text, keys, head, raw, other, foreign))
         }
         for piece in Lemmas.pieces(text, own: own, target: d.target, native: d.native) {
             let s = shownPiece(piece, own: own, prefs)
             let head = own && piece.head
             let keys = piece.learned && (heads || !piece.head) ? links?[Lemmas.lookupKey(piece.text, target: d.target)] : nil
             if piece.word {
-                add(s, keys, head, piece.text, piece.other)
+                add(s, keys, head, piece.text, piece.other, keys == nil && away && piece.foreign ? piece.text : nil)
                 continue
             }
             // Between the words: the spaces end a run, a mark after them goes with the next word.
@@ -109,7 +115,7 @@ struct LinkedText: View {
             for ch in s {
                 let space = ch.isWhitespace && ch != "\u{00A0}"
                 if !space && spaced && !part.isEmpty {
-                    cur.pieces.append((part, nil, head, part, piece.other))
+                    cur.pieces.append((part, nil, head, part, piece.other, nil))
                     part = ""
                 }
                 if !space && spaced {
@@ -120,7 +126,7 @@ struct LinkedText: View {
                 part.append(ch)
                 if space { spaced = true }
             }
-            if !part.isEmpty { cur.pieces.append((part, nil, head, part, piece.other)) }
+            if !part.isEmpty { cur.pieces.append((part, nil, head, part, piece.other, nil)) }
         }
         if !cur.pieces.isEmpty { out.append(cur) }
         return out
@@ -182,6 +188,8 @@ struct LinkedText: View {
                             if let keys = piece.keys {
                                 LinkedWord(text: text, keys: keys)
                                     .tourAnchor(target?.0 == c && target?.1 == i ? "card.word" : nil)
+                            } else if let word = piece.foreign, let deck = otherDeck {
+                                ForeignWord(text: text, word: word, deck: deck)
                             } else {
                                 text
                             }
@@ -275,22 +283,80 @@ private struct LinkedWord: View {
     }
 }
 
+// What holds the deck of the user's language for a tap on a word of it.
+private let tapHolder = "tap"
+
+// A word of the user's language: a tap holds the deck of that language and loads it unless it is
+// held already, looks the word up in it as a word of the language learned is looked up in the
+// deck learned (Lemmas), and opens its card there for a look, or offers its cards to choose
+// from. A word without a card does nothing: which have one is not known before the tap. The card
+// opened holds the deck while it is on the stack.
+private struct ForeignWord: View {
+    @EnvironmentObject var model: AppModel
+    @EnvironmentObject var router: Router
+    let text: Text
+    let word: String
+    let deck: String
+    @State private var keys: [String] = []
+    @State private var held: OtherDecks.Held?
+    @State private var choosing = false
+
+    var body: some View {
+        text
+            .contentShape(Rectangle())
+            .onTapGesture { Task { await open() } }
+            .accessibilityIdentifier("foreign-word")
+            .popover(isPresented: $choosing, attachmentAnchor: .rect(.bounds), arrowEdge: .top) {
+                CardChoice(keys: keys, held: held) { k in
+                    choosing = false
+                    router.go(.detail(k, deck: deck))
+                }
+                .environmentObject(model)
+                .presentationCompactAdaptation(.popover)
+            }
+            .onChange(of: choosing) { _, now in
+                if !now, held != nil {
+                    held = nil
+                    OtherDecks.shared.releaseSoon(deck, tapHolder)
+                }
+            }
+    }
+
+    private func open() async {
+        let others = OtherDecks.shared
+        others.hold(deck, tapHolder) { [dict = model.dict] in dict.stored($0) }
+        guard let h = await others.loaded(deck) else { return others.releaseSoon(deck, tapHolder) }
+        let found = Lemmas.resolve(await others.lemmas(h, forms: model.repo.forms), [word])[Lemmas.lookupKey(word, target: h.deck.target)] ?? []
+        if found.count > 1 {
+            keys = found
+            held = h
+            choosing = true
+            return
+        }
+        if let k = found.first { router.go(.detail(k, deck: deck)) }
+        others.releaseSoon(deck, tapHolder)
+    }
+}
+
 // The cards a word of several opens: each with its headword, its part of speech and its first
-// meaning, the most frequent first.
+// meaning, the most frequent first. held: the deck of the cards when it is not the current one.
 private struct CardChoice: View {
     @EnvironmentObject var model: AppModel
     let keys: [String]
+    var held: OtherDecks.Held?
     let onPick: (String) -> Void
 
     var body: some View {
         let p = model.palette
+        let sh = Shown(other: held)
+        let prefs = sh.prefs(model)
         VStack(alignment: .leading, spacing: 0) {
             ForEach(keys, id: \.self) { k in
-                if let c = model.repo.word(k) {
+                if let c = sh.word(model, k) {
                     Button { onPick(k) } label: {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(model.prefs.headword(c)).font(.ui(16, .semibold)).foregroundStyle(p.word)
-                            let about = [Labels.pos(c.pos), model.prefs.native(c.meanings.first ?? "")].filter { !$0.isEmpty }
+                            Text(prefs.headword(c)).font(.ui(16, .semibold)).foregroundStyle(p.word)
+                            let about = [Labels.pos(c.pos), prefs.native(c.meanings.first ?? "")].filter { !$0.isEmpty }
                             Text(about.joined(separator: " · ")).font(.ui(13)).foregroundStyle(p.secondary)
                         }
                         .multilineTextAlignment(.leading)
