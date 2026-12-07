@@ -112,6 +112,8 @@ export async function launch({ telemetry = { noticeShown: true, noticeClosed: tr
     await send("Network.enable");
     await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
     await send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+    // CPU=4: a page four times slower, as on a slow runner or phone.
+    if (process.env.CPU) await send("Emulation.setCPUThrottlingRate", { rate: Number(process.env.CPU) });
     if (lang) await send("Emulation.setUserAgentOverride", { userAgent: (await send("Browser.getVersion")).userAgent, acceptLanguage: lang });
     await send("Page.addScriptToEvaluateOnNewDocument", { source: `
         window.reciServer = location.origin + "/srv";

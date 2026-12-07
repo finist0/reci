@@ -215,11 +215,18 @@ test("with the marks explained by a tap the card tour ends on the headword", asy
 
 // --- When a tour comes ---
 
+// The card of the user comes first, and is counted as shown before the card tour comes over the
+// demo card; the progress is stored a moment later. What the tour must not change is that.
+const storedProgress = async page => {
+    await page.waitFor("localStorage.getItem('reci.progress') !== null");
+    return page.eval("localStorage.getItem('reci.progress')");
+};
+
 test("a first start brings the card tour over a demo card, which changes no progress", async t => {
     const page = await app(t);
     const s = await step(page);
     assert.equal(s.id, "card");
-    const progress = await page.eval("localStorage.getItem('reci.progress')");
+    const progress = await storedProgress(page);
     const current = await page.eval("import('./js/repo.js').then(R => R.current().key)");
     // The demo card of the deck, whatever the card of the user.
     assert.ok(await page.eval(`!!document.querySelector('#app .card-scroll[data-scroll="card-demo-${content.demo["sr-ru"]}"]')`));
@@ -268,6 +275,7 @@ test("the main tip says the tips at the targets to a screen reader", async t => 
 test("a tap on the screen under a tour does nothing", async t => {
     const page = await app(t);
     await step(page);
+    await storedProgress(page);
     const before = await page.eval("JSON.stringify([localStorage.getItem('reci.progress'), location.href, history.length])");
     await page.tap('#app [data-act="settings"]');
     await page.tap("#app .star");
