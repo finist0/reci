@@ -1,7 +1,8 @@
 import XCTest
 
 // A tap on a word of the language learned on a card opens the card of its base form, a word of
-// several cards offers them, a speaker before each example says it and a hold copies it: the
+// several cards offers them, a word of the user's language opens its card in the deck of that
+// language for a look, a speaker before each example says it and a hold copies it: the
 // counterpart of TapWordTest.kt and web/tests/ui/tap-word.test.mjs, on the same cards.
 final class TapWordUITests: XCTestCase {
     private var app: XCUIApplication!
@@ -108,8 +109,13 @@ final class TapWordUITests: XCTestCase {
         onCard("велики", "after a hold")
     }
 
-    // A note of the card in the user's language: its Serbian words open their cards, its Russian
-    // ones nothing.
+    // A word of the user's language: not marked, as which have a card is known only on the tap.
+    private func foreign(_ text: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: "foreign-word").matching(same(text)).firstMatch
+    }
+
+    // A note of the card in the user's language: its Serbian words open their cards; its Russian
+    // ones are no links of the deck learned.
     func testASerbianWordOfANoteOpensItsCard() {
         open("велики")
         let w = word("Јелен")
@@ -117,5 +123,50 @@ final class TapWordUITests: XCTestCase {
         XCTAssertFalse(word("форма").exists, "a Russian word is a link")
         app.shown(w).tap()
         onCard("јелен")
+    }
+
+    // A Russian word of the note opens its card of ru-sr for a look only: the header names the
+    // direction, no answers and no star; back is the card it came from.
+    func testARussianWordOfANoteOpensItsCardInTheRussianDeckForALook() {
+        open("велики")
+        let w = foreign("форма")
+        XCTAssertTrue(w.waitForExistence(timeout: 20), "«форма» of the note is not there")
+        app.shown(w).tap()
+        XCTAssertTrue(app.staticTexts["ru → sr"].waitForExistence(timeout: 20), "the header names the direction")
+        onCard("форма")
+        XCTAssertFalse(app.buttons["Знаю"].exists, "no answers on a card only looked at")
+        XCTAssertFalse(app.descendants(matching: .any)["favStar"].exists, "no star")
+        app.buttons["back"].firstMatch.tap()
+        onCard("велики", "after back")
+    }
+
+    // «уже» is a card of ru-sr and a form of «узкий»: both are offered, and the one picked opens
+    // for a look.
+    func testARussianWordOfTwoCardsOffersBoth() {
+        open("велики")
+        let w = foreign("уже")
+        XCTAssertTrue(w.waitForExistence(timeout: 20), "«уже» of the note is not there")
+        app.shown(w).tap()
+        let choices = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'choice:'"))
+        XCTAssertTrue(choices.firstMatch.waitForExistence(timeout: 20), "no cards offered")
+        XCTAssertEqual(choices.count, 2)
+        XCTAssertTrue(NSPredicate(format: "SELF BEGINSWITH[cd] %@", "уже").evaluate(with: choices.element(boundBy: 0).label), choices.element(boundBy: 0).label)
+        XCTAssertTrue(NSPredicate(format: "SELF BEGINSWITH[cd] %@", "узкий").evaluate(with: choices.element(boundBy: 1).label), choices.element(boundBy: 1).label)
+        onCard("велики", "while the cards are offered")
+        choices.element(boundBy: 1).tap()
+        XCTAssertTrue(app.staticTexts["ru → sr"].waitForExistence(timeout: 10), "the header names the direction")
+        onCard("узкий")
+    }
+
+    // A Russian word without a card of ru-sr: the tap leaves the card where it is.
+    func testARussianWordWithoutACardOpensNothing() {
+        open("велики")
+        let w = foreign("конкретном")
+        XCTAssertTrue(w.waitForExistence(timeout: 20), "«конкретном» of the note is not there")
+        app.shown(w).tap()
+        sleep(3)
+        onCard("велики", "after a tap on a Russian word without a card")
+        XCTAssertFalse(app.staticTexts["ru → sr"].exists)
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'choice:'")).firstMatch.exists)
     }
 }
