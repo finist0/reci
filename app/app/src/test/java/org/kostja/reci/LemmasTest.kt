@@ -70,6 +70,18 @@ class LemmasTest {
             assertEquals("the pieces make up the text: $text", text.replace(Regex("""[\[\]{}]"""), ""), ps.joinToString("") { it.text })
             assertEquals(text, strings(c.getJSONArray("learned")), ps.filter { it.learned }.map { it.text })
             assertEquals(text, strings(c.getJSONArray("head")), ps.filter { it.word && it.head }.map { it.text })
+            assertEquals(text, strings(c.getJSONArray("foreign")), ps.filter { it.foreign }.map { it.text })
+        }
+    }
+
+    @Test
+    fun aWordOfTheUsersLanguageOpensACardOfTheOtherDeck() {
+        val a = fixture.getJSONArray("otherDeck")
+        for (i in 0 until a.length()) {
+            val c = a.getJSONObject(i)
+            val all = strings(c.getJSONArray("decks")).map { decks.getValue(it) }
+            val want = if (c.isNull("other")) null else c.getString("other")
+            assertEquals("${c.getString("deck")} among $all", want, Lemmas.otherDeck(decks.getValue(c.getString("deck")), all)?.id)
         }
     }
 

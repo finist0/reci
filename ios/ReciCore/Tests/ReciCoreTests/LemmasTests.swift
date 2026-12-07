@@ -42,8 +42,17 @@ final class LemmasTests: XCTestCase {
             let pieces = Lemmas.pieces(text, own: c["own"] as! Bool, target: d.target, native: d.native)
             XCTAssertEqual(pieces.filter(\.learned).map(\.text), c["learned"] as! [String], text)
             XCTAssertEqual(pieces.filter { $0.word && $0.head }.map(\.text), c["head"] as! [String], text)
+            XCTAssertEqual(pieces.filter(\.foreign).map(\.text), c["foreign"] as! [String], text)
             // Nothing of the text is lost but the marks of [ ] and { }.
             XCTAssertEqual(pieces.map(\.text).joined(), text.filter { !"[]{}".contains($0) }, text)
+        }
+    }
+
+    func testAWordOfTheUsersLanguageOpensACardOfTheOtherDeck() {
+        for case let c as [String: Any] in Self.fixture["otherDeck"] as! [Any] {
+            let all = (c["decks"] as! [String]).map { Decks.deck($0) }
+            let id = c["deck"] as! String
+            XCTAssertEqual(Lemmas.otherDeck(Decks.deck(id), all)?.id, c["other"] as? String, "\(id) among \(all.map(\.id))")
         }
     }
 

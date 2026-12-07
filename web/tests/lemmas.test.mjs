@@ -44,6 +44,14 @@ test("a text gives its words of the language learned", () => {
         assert.equal(ps.map(p => p.text).join(""), c.text.replace(/[[\]{}]/g, ""), "the pieces make up the text: " + c.text);
         assert.deepEqual(ps.filter(p => p.learned).map(p => p.text), c.learned, c.text);
         assert.deepEqual(ps.filter(p => p.word && p.head).map(p => p.text), c.head, c.text);
+        assert.deepEqual(ps.filter(p => p.foreign).map(p => p.text), c.foreign, c.text);
+    }
+});
+
+test("a word of the user's language opens a card of the other deck", () => {
+    for (const c of fixture.otherDeck) {
+        const all = c.decks.map(id => decks.find(x => x.id === id));
+        assert.equal(L.otherDeck(decks.find(x => x.id === c.deck), all)?.id ?? null, c.other, `${c.deck} among ${c.decks}`);
     }
 });
 

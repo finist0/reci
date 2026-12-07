@@ -1,5 +1,5 @@
 {
- "comment": "A tap on a word of the language learned opens the card of its base form (web/js/lemmas.js, data/Lemmas.kt). listed: a card's forms field and part of speech, and the forms of the word itself it lists. pieces: a text of a card in a deck, in the language learned (own, an example) or in the user's (a note), and its words: learned, the words of the language learned in order; head, the words in [ ]. lookup: words looked up on a card (self, empty for none) of a real deck the app carries, and the cards each opens: one opens at once, several are offered to choose from, none is a word that opens nothing. A word that is a headword and a form of another card offers both; the card's own word, as a headword or a form, opens nothing.",
+ "comment": "A tap on a word of a card opens the card of its base form (web/js/lemmas.js, data/Lemmas.kt, ReciCore Lemmas.swift): a word of the language learned in the deck learned, one of the user's language in the other deck. listed: a card's forms field and part of speech, and the forms of the word itself it lists. pieces: a text of a card in a deck, in the language learned (own, an example) or in the user's (a note), and its words: learned, the words of the language learned in order; head, the words in [ ]; foreign, the words of the user's language, which a tap looks up in the other deck. otherDeck: the deck a word of the user's language on a card of a deck opens a card of, among the decks listed (the ids of decks.json), null for none. lookup: words looked up on a card (self, empty for none) of a real deck the app carries, and the cards each opens: one opens at once, several are offered to choose from, none is a word that opens nothing. A word that is a headword and a form of another card offers both; the card's own word, as a headword or a form, opens nothing.",
  "listed": [
   ["сам, си, је, смо, сте, су; нисам; {буд}. бићу", "verb", ["сам", "си", "је", "смо", "сте", "су", "нисам", "бићу"]],
   ["хоћу, хоћеш; кратко ћу, ћеш; нећу", "verb", ["хоћу", "хоћеш", "ћу", "ћеш", "нећу"]],
@@ -30,20 +30,28 @@
   ["", "noun", []]
  ],
  "pieces": [
-  {"deck": "sr-ru", "own": true, "text": "Имају [вѐлику] кућу.", "learned": ["Имају", "вѐлику", "кућу"], "head": ["вѐлику"]},
-  {"deck": "sr-ru", "own": true, "text": "[Добро јутро], како сте?", "learned": ["Добро", "јутро", "како", "сте"], "head": ["Добро", "јутро"]},
-  {"deck": "sr-ru", "own": true, "text": "То је е-пошта.", "learned": ["То", "је", "е-пошта"], "head": []},
-  {"deck": "sr-ru", "own": false, "text": "связка не опускается: «ја сам студент» - я студент", "learned": ["ја", "сам", "студент"], "head": []},
-  {"deck": "sr-ru", "own": false, "text": "в речи - пауза «э-э, ну»: «Па не знам, овај... треба размислити».", "learned": ["Па", "не", "знам", "овај"], "head": []},
-  {"deck": "sr-ru", "own": false, "text": "за + вин. о времени - через: за пет минута", "learned": [], "head": []},
-  {"deck": "sr-ru", "own": false, "text": "Полные формы јесам/јеси/јесте: в вопросе (јеси ли), в ответе «јесам»", "learned": ["јесам", "јеси", "јесте", "јеси", "ли", "јесам"], "head": []},
-  {"deck": "sr-en", "own": false, "text": "colloq. «је л'» = је ли: Је л' то истина?", "learned": ["је", "л", "је", "ли", "Је", "л", "то", "истина"], "head": []},
-  {"deck": "sr-en", "own": false, "text": "The 1st person singular is могу, not «можем».", "learned": ["могу", "можем"], "head": []},
-  {"deck": "ru-sr", "own": false, "text": "померање нагласка: {могу́} (крај), {мо́жешь} (корен)", "learned": ["могу́", "мо́жешь"], "head": []},
-  {"deck": "ru-sr", "own": false, "text": "у разговору значи и «али»", "learned": [], "head": []},
-  {"deck": "ru-en", "own": false, "text": "after a preposition it takes н-: у неё, к ней, с ней", "learned": ["н", "у", "неё", "к", "ней", "с", "ней"], "head": []},
-  {"deck": "ru-sr", "own": true, "text": "Ты [представля́ешь], что случилось?", "learned": ["Ты", "представля́ешь", "что", "случилось"], "head": ["представля́ешь"]},
-  {"deck": "sr-ru", "own": true, "text": "Пише {по-русски}.", "learned": ["Пише"], "head": []}
+  {"deck": "sr-ru", "own": true, "text": "Имају [вѐлику] кућу.", "learned": ["Имају", "вѐлику", "кућу"], "head": ["вѐлику"], "foreign": []},
+  {"deck": "sr-ru", "own": true, "text": "[Добро јутро], како сте?", "learned": ["Добро", "јутро", "како", "сте"], "head": ["Добро", "јутро"], "foreign": []},
+  {"deck": "sr-ru", "own": true, "text": "То је е-пошта.", "learned": ["То", "је", "е-пошта"], "head": [], "foreign": []},
+  {"deck": "sr-ru", "own": false, "text": "связка не опускается: «ја сам студент» - я студент", "learned": ["ја", "сам", "студент"], "head": [], "foreign": ["связка", "не", "опускается", "я", "студент"]},
+  {"deck": "sr-ru", "own": false, "text": "в речи - пауза «э-э, ну»: «Па не знам, овај... треба размислити».", "learned": ["Па", "не", "знам", "овај"], "head": [], "foreign": ["в", "речи", "пауза", "э-э", "ну", "треба", "размислити"]},
+  {"deck": "sr-ru", "own": false, "text": "за + вин. о времени - через: за пет минута", "learned": [], "head": [], "foreign": ["за", "вин", "о", "времени", "через", "за", "пет", "минута"]},
+  {"deck": "sr-ru", "own": false, "text": "Полные формы јесам/јеси/јесте: в вопросе (јеси ли), в ответе «јесам»", "learned": ["јесам", "јеси", "јесте", "јеси", "ли", "јесам"], "head": [], "foreign": ["Полные", "формы", "в", "вопросе", "в", "ответе"]},
+  {"deck": "sr-en", "own": false, "text": "colloq. «је л'» = је ли: Је л' то истина?", "learned": ["је", "л", "је", "ли", "Је", "л", "то", "истина"], "head": [], "foreign": ["colloq"]},
+  {"deck": "sr-en", "own": false, "text": "The 1st person singular is могу, not «можем».", "learned": ["могу", "можем"], "head": [], "foreign": ["The", "st", "person", "singular", "is", "not"]},
+  {"deck": "ru-sr", "own": false, "text": "померање нагласка: {могу́} (крај), {мо́жешь} (корен)", "learned": ["могу́", "мо́жешь"], "head": [], "foreign": ["померање", "нагласка", "крај", "корен"]},
+  {"deck": "ru-sr", "own": false, "text": "у разговору значи и «али»", "learned": [], "head": [], "foreign": ["у", "разговору", "значи", "и", "али"]},
+  {"deck": "ru-en", "own": false, "text": "after a preposition it takes н-: у неё, к ней, с ней", "learned": ["н", "у", "неё", "к", "ней", "с", "ней"], "head": [], "foreign": ["after", "a", "preposition", "it", "takes"]},
+  {"deck": "ru-sr", "own": true, "text": "Ты [представля́ешь], что случилось?", "learned": ["Ты", "представля́ешь", "что", "случилось"], "head": ["представля́ешь"], "foreign": []},
+  {"deck": "sr-ru", "own": true, "text": "Пише {по-русски}.", "learned": ["Пише"], "head": [], "foreign": ["по-русски"]}
+ ],
+ "otherDeck": [
+  {"decks": ["sr-ru", "ru-sr", "sr-en", "ru-en"], "deck": "sr-ru", "other": "ru-sr"},
+  {"decks": ["sr-ru", "ru-sr", "sr-en", "ru-en"], "deck": "ru-sr", "other": "sr-ru"},
+  {"decks": ["sr-ru", "ru-sr", "sr-en", "ru-en"], "deck": "sr-en", "other": null},
+  {"decks": ["sr-ru", "ru-sr", "sr-en", "ru-en"], "deck": "ru-en", "other": null},
+  {"decks": ["sr-ru", "ru-en"], "deck": "sr-ru", "other": "ru-en"},
+  {"decks": ["sr-ru", "sr-en"], "deck": "sr-ru", "other": null}
  ],
  "lookup": [
   {"name": "a headword, in any case and script", "deck": "sr-ru", "self": "", "words": {"кућа": ["кућа"], "Кућа": ["кућа"], "kuća": ["кућа"]}},
@@ -63,6 +71,8 @@
   {"name": "an article opens the words it compares", "deck": "sr-ru", "self": "cmp:договор-уговор", "words": {"у̏гово̄р": ["уговор"], "договор": ["договор"]}},
   {"name": "the English deck of Serbian", "deck": "sr-en", "self": "", "words": {"kućama": ["кућа"], "пса": ["пас"], "мене": ["ја"]}},
   {"name": "Russian: headwords, forms from the forms field and from examples, ё as е", "deck": "ru-sr", "self": "", "words": {"представля́ешь": ["представлять"], "представляешь": ["представлять"], "могу": ["мочь"], "всё": ["всё", "весь"], "все": ["всё", "весь"], "дома": ["дом"]}},
-  {"name": "Russian with English translations", "deck": "ru-en", "self": "", "words": {"дома": ["дом"], "всё": ["всё", "весь"]}}
+  {"name": "Russian with English translations", "deck": "ru-en", "self": "", "words": {"дома": ["дом"], "всё": ["всё", "весь"]}},
+  {"name": "the Russian words of the notes of Serbian cards, in the Russian deck", "deck": "ru-sr", "self": "", "words": {"форма": ["форма"], "дома": ["дом"], "был": ["быть"], "мёртв": ["мёртвый"], "уже": ["уже", "узкий"], "гомила": [], "велики": []}},
+  {"name": "the Serbian words of the notes of Russian cards, in the Serbian deck", "deck": "sr-ru", "self": "", "words": {"кући": ["кућа"], "предлога": ["предлог"], "је": ["бити"], "што": ["шта", "што"], "дубровачки": []}}
  ]
 }
