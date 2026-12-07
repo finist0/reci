@@ -97,7 +97,7 @@ final class DeckMatrixUITests: XCTestCase {
         app.buttons["Поиск"].tap()
         XCTAssertTrue(app.textFields["searchField"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["keysToggle"].exists)
-        XCTAssertTrue(app.otherElements["searchKeys"].exists)
+        XCTAssertTrue(app.element("searchKeys").exists)
         XCTAssertTrue(app.buttons["letter:ћ"].exists)
         app.buttons["Назад"].firstMatch.tap()
 
@@ -110,7 +110,7 @@ final class DeckMatrixUITests: XCTestCase {
         app.buttons["Поиск"].tap()
         XCTAssertTrue(app.textFields["searchField"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["keysToggle"].exists)
-        XCTAssertFalse(app.otherElements["searchKeys"].exists)
+        XCTAssertFalse(app.element("searchKeys").exists)
         XCTAssertFalse(app.buttons["letter:ћ"].exists)
     }
 }

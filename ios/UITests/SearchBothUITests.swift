@@ -43,8 +43,8 @@ final class SearchBothUITests: XCTestCase {
 
     private func open(_ word: String) {
         let r = row(word)
-        XCTAssertTrue(r.waitForExistence(timeout: 20), "no row \(word)")
-        app.shown(r).tap()
+        XCTAssertTrue(app.inList(r), "no row \(word)")
+        r.tap()
     }
 
     // What the screen marks, each with its place: "headword:к".
@@ -132,8 +132,8 @@ final class SearchBothUITests: XCTestCase {
         openSearch()
         type("падеж")
         let topic = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Падежи: обзор'")).firstMatch
-        XCTAssertTrue(topic.waitForExistence(timeout: 20))
-        app.shown(topic).tap()
+        XCTAssertTrue(app.inList(topic))
+        topic.tap()
         var m = someMarks()
         XCTAssertTrue(m.contains("title:Падеж"), "\(m)")
         app.buttons["Назад"].firstMatch.tap()
@@ -141,8 +141,9 @@ final class SearchBothUITests: XCTestCase {
         app.shown(inText).tap()
         clear()
         type("srbij")
-        XCTAssertTrue(topic.waitForExistence(timeout: 30))
-        app.shown(topic).tap()
+        // Below the words with the letters: the list makes its row once scrolled to.
+        XCTAssertTrue(app.inList(topic, timeout: 30))
+        topic.tap()
         m = someMarks()
         XCTAssertTrue(m.contains { $0 == "cell:Србиј" || $0 == "cell:Srbij" }, "\(m)")
         XCTAssertFalse(m.contains { $0.hasPrefix("title:") }, "\(m)")
@@ -153,8 +154,9 @@ final class SearchBothUITests: XCTestCase {
         type("кућ")
         open("кућа")
         XCTAssertFalse(someMarks().isEmpty)
-        // Its synonym дом opens its own card, which is no longer the one searched.
-        let link = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'дом ›'")).firstMatch
+        // Its synonym дом opens its own card, which is no longer the one searched. The link
+        // carries the stress mark: "до́м ›".
+        let link = app.buttons.matching(NSPredicate(format: "label BEGINSWITH[d] 'дом ›'")).firstMatch
         XCTAssertTrue(link.waitForExistence(timeout: 5))
         app.shown(link).tap()
         XCTAssertTrue(app.staticTexts["headword"].waitForExistence(timeout: 5))
@@ -163,23 +165,28 @@ final class SearchBothUITests: XCTestCase {
 
     func testNoChipHasATickTheTranslationChipLooksAsTheOthers() {
         openSearch()
-        let off = inText.frame.width
+        // The last chip of a row wider than a phone.
+        let off = app.shown(inText).frame.width
         inText.tap()
         XCTAssertEqual(inText.frame.width, off, accuracy: 0.5, "the chip grows no tick")
     }
 
+    // The rows of letters on screen, by a letter of each: a single row takes the name of the
+    // whole panel for VoiceOver, and loses its own.
     private func rows() -> [String] {
-        ["ћирилица", "latinica"].filter { app.descendants(matching: .any)["letters:\($0)"].exists }
+        ["ћирилица", "latinica"].filter { letter($0).exists }
     }
+
+    private func letter(_ row: String) -> XCUIElement { app.buttons[row == "latinica" ? "letter:č" : "letter:ђ"] }
 
     func testTheLettersShowTheAlphabetOfTheLastLetterTypedElseOfTheKeyboard() {
         openSearch()
         XCTAssertEqual(rows(), ["ћирилица", "latinica"], "a keyboard of no known language: both")
         type("k")
-        XCTAssertTrue(app.descendants(matching: .any)["letters:ћирилица"].waitForNonExistence(timeout: 3))
+        XCTAssertTrue(letter("ћирилица").waitForNonExistence(timeout: 3))
         XCTAssertEqual(rows(), ["latinica"])
         field.typeText("у")
-        XCTAssertTrue(app.descendants(matching: .any)["letters:ћирилица"].waitForExistence(timeout: 3))
+        XCTAssertTrue(letter("ћирилица").waitForExistence(timeout: 3))
         XCTAssertEqual(rows(), ["ћирилица"])
         clear()
         XCTAssertEqual(rows(), ["ћирилица"], "an empty field keeps the row")
@@ -191,7 +198,7 @@ final class SearchBothUITests: XCTestCase {
         openSearch()
         XCTAssertEqual(rows(), ["latinica"])
         type("ж")
-        XCTAssertTrue(app.descendants(matching: .any)["letters:ћирилица"].waitForExistence(timeout: 3))
+        XCTAssertTrue(letter("ћирилица").waitForExistence(timeout: 3))
         XCTAssertEqual(rows(), ["ћирилица"])
     }
 }

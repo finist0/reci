@@ -12,6 +12,52 @@ extension XCUIElement {
 }
 
 extension XCUIApplication {
+    // The results of the search once they stand still: the deck searched along comes a moment
+    // later and its hits move the rows, so a row found at once may be gone by the tap.
+    func searchSettled() {
+        let headers = descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'section:'"))
+        var before = ""
+        for _ in 0..<20 {
+            let now = headers.allElementsBoundByIndex.map(\.label).joined(separator: "|")
+            if !now.isEmpty && now == before { return }
+            before = now
+            Thread.sleep(forTimeInterval: 1)
+        }
+    }
+
+    // An element of the list of the search results, brought whole into view above the keyboard
+    // by short drags of the list: a list makes only the rows near the screen. Not there, it is
+    // looked for further down, then, from the end of the list, up. False if it never came.
+    @discardableResult
+    func inList(_ el: XCUIElement, timeout: TimeInterval = 20) -> Bool {
+        let list = collectionViews.firstMatch
+        guard list.waitForExistence(timeout: timeout) else { return false }
+        searchSettled()
+        let origin = coordinate(withNormalizedOffset: .zero)
+        var back = false
+        var last = ""
+        for _ in 0..<60 {
+            let frame = list.frame
+            let keyboard = keyboards.firstMatch
+            let bottom = keyboard.exists ? min(frame.maxY, keyboard.frame.minY) : frame.maxY
+            if el.exists {
+                let f = el.frame
+                if f.minY >= frame.minY - 1 && f.maxY <= bottom + 1 { return true }
+            }
+            // The list stood still: its end.
+            let first = list.cells.firstMatch
+            let now = first.exists ? "\(first.frame)" : ""
+            if now == last && !el.exists { back.toggle() }
+            last = now
+            let up = el.exists ? el.frame.maxY > bottom : !back
+            let span = max(30, min(240, bottom - frame.minY - 40))
+            let low = origin.withOffset(CGVector(dx: frame.midX, dy: frame.minY + 20 + span))
+            let high = origin.withOffset(CGVector(dx: frame.midX, dy: frame.minY + 20))
+            (up ? low : high).press(forDuration: 0.05, thenDragTo: up ? high : low, withVelocity: .slow, thenHoldForDuration: 0.2)
+        }
+        return el.exists
+    }
+
     // On iOS 18 a tap does not scroll a button of a row wider than the screen into view, and asking
     // whether such a button is hittable fails the test: bring it in by its frame instead.
     func shown(_ el: XCUIElement) -> XCUIElement {
@@ -96,7 +142,7 @@ final class ReciUITests: XCTestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["dir:"].isSelected, "a fresh install looks both ways")
         let toggle = app.buttons["keysToggle"]
-        let panel = app.otherElements["searchKeys"]
+        let panel = app.element("searchKeys")
         XCTAssertEqual(toggle.label, "Скрыть буквы")
         XCTAssertEqual(toggle.value as? String, "Развёрнуто", "VoiceOver hears that the letters are out")
         XCTAssertEqual(toggle.frame.size, CGSize(width: 44, height: 44), "a 44pt target around the circle")
@@ -153,8 +199,10 @@ final class ReciUITests: XCTestCase {
         field.tap()
         field.typeText("падеж")
         XCTAssertTrue(app.staticTexts["section:sr:words"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.staticTexts["section:ru:words"].exists)
-        XCTAssertTrue(app.staticTexts["section:ru:articles"].exists)
+        // The deck searched along adds its hits: on a small phone the last section is below.
+        XCTAssertTrue(app.inList(app.staticTexts["section:ru:words"]))
+        XCTAssertTrue(app.inList(app.staticTexts["section:ru:articles"]))
+        XCTAssertTrue(app.inList(app.staticTexts["section:sr:words"]))
         mark("kind:words").tap()
         XCTAssertTrue(app.staticTexts["section:sr:words"].waitForNonExistence(timeout: 3))
         XCTAssertFalse(isOn(mark("kind:words")))
@@ -219,13 +267,13 @@ final class ReciUITests: XCTestCase {
             let field = app.textFields["searchField"]
             XCTAssertTrue(field.waitForExistence(timeout: 5))
             if !out { app.buttons["keysToggle"].tap() }
-            XCTAssertEqual(app.otherElements["searchKeys"].exists, out)
+            XCTAssertEqual(app.element("searchKeys").exists, out)
             field.tap()
             field.typeText("кућа")
             let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'кућа'")).firstMatch
             XCTAssertTrue(row.waitForExistence(timeout: 3))
             XCTAssertTrue(row.isHittable, "the first result is whole on the screen")
-            if out { XCTAssertGreaterThanOrEqual(row.frame.minY, app.otherElements["searchKeys"].frame.maxY) }
+            if out { XCTAssertGreaterThanOrEqual(row.frame.minY, app.element("searchKeys").frame.maxY) }
             row.tap()
             XCTAssertTrue(app.staticTexts["headword"].waitForExistence(timeout: 5))
             back()
@@ -239,7 +287,7 @@ final class ReciUITests: XCTestCase {
         let toggle = app.buttons["keysToggle"]
         XCTAssertTrue(toggle.waitForExistence(timeout: 5))
         toggle.tap()
-        XCTAssertTrue(app.otherElements["searchKeys"].waitForNonExistence(timeout: 3))
+        XCTAssertTrue(app.element("searchKeys").waitForNonExistence(timeout: 3))
         app.buttons["dir:ru"].tap()
         XCTAssertFalse(toggle.exists, "no letters while Russian is looked for")
 
