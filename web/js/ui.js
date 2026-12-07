@@ -2203,7 +2203,10 @@ root.addEventListener("keydown", ev => {
 });
 
 // Long press: a timer started on touch, cancelled when the finger moves or lifts.
+const HOLD_MS = 550;
+const LATE_MS = 50;
 let pressTimer = 0;
+let pressGesture = null;
 let longFired = false;
 // The selection as a press found it: a click that ends with another one selected text.
 let selectedAtPress = "";
@@ -2227,21 +2230,37 @@ root.addEventListener("pointerdown", ev => {
         window.addEventListener("pointerup", back, { once: true });
         window.addEventListener("pointercancel", back, { once: true });
     }
+    pressGesture?.abort();
     const el = ev.target.closest("[data-long]");
     if (!el) return;
     const [x, y] = [ev.clientX, ev.clientY];
-    pressTimer = setTimeout(() => {
+    const fire = () => {
         longFired = true;
         navigator.vibrate?.(20);
         runLong(el);
-    }, 550);
+    };
+    // A page busy for a while (the words of the cards are looked up once in an idle moment, and
+    // that takes a second on a slow phone) handles a press late, and its timer later still. A
+    // finger lifted meanwhile waits behind the timer, so a late timer does not decide: it waits a
+    // moment more, for the lift to come first if there is one. The lift decides by the times of
+    // the events, which are those of the finger.
+    let due = performance.now() + HOLD_MS;
+    const timer = () => {
+        if (performance.now() - due > LATE_MS) {
+            due = performance.now() + LATE_MS;
+            pressTimer = setTimeout(timer, LATE_MS);
+        } else fire();
+    };
+    pressTimer = setTimeout(timer, HOLD_MS);
+    // The listeners of a press end with it, or with the next press if it ended outside the page.
+    const gesture = (pressGesture = new AbortController());
     const cancel = e2 => {
         if (e2.type === "pointermove" && Math.hypot(e2.clientX - x, e2.clientY - y) < 10) return;
         clearTimeout(pressTimer);
-        root.removeEventListener("pointermove", cancel);
+        gesture.abort();
+        if (e2.type === "pointerup" && !longFired && e2.timeStamp - ev.timeStamp >= HOLD_MS) fire();
     };
-    root.addEventListener("pointermove", cancel);
-    for (const t of ["pointerup", "pointercancel"]) root.addEventListener(t, cancel, { once: true });
+    for (const t of ["pointermove", "pointerup", "pointercancel"]) root.addEventListener(t, cancel, { signal: gesture.signal });
 });
 
 // A button may be released outside the page.
