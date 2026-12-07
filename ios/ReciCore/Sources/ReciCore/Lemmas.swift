@@ -11,13 +11,22 @@ import Foundation
 public enum Lemmas {
     // A word of a text of a card, or what lies between two words. head: in [ ], the headword in an
     // example; other: in { }, the other language; learned: a word of the language learned, which a
-    // tap may open a card by.
+    // tap may open a card by; foreign: a word of the user's language, which a tap may open a card
+    // of the other deck by (otherDeck).
     public struct Piece: Equatable {
         public var text: String
         public var word: Bool
         public var head: Bool
         public var other: Bool
         public var learned: Bool
+        public var foreign: Bool { word && !learned }
+    }
+
+    // The deck a word of the user's language on a card of d opens a card of (all: the decks
+    // listed): one that teaches that language, the mirror of d first (ru-sr for sr-ru). nil when
+    // there is none, as for English.
+    public static func otherDeck(_ d: Deck, _ all: [Deck]) -> Deck? {
+        all.first { $0.target == d.native && $0.native == d.target } ?? all.first { $0.target == d.native }
     }
 
     private static let srOnly = Set("јљњћђџЈЉЊЋЂЏ".unicodeScalars)

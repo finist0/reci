@@ -11,8 +11,17 @@ package org.kostja.reci.data
 object Lemmas {
     // A word of a text of a card, or what lies between two words. head: in [ ], the headword in an
     // example; other: in { }, the other language; learned: a word of the language learned, which
-    // a tap may open a card by.
-    data class Piece(val text: String, val word: Boolean, val head: Boolean, val other: Boolean, val learned: Boolean)
+    // a tap may open a card by; foreign: a word of the user's language, which a tap may open a
+    // card of the other deck by (otherDeck).
+    data class Piece(val text: String, val word: Boolean, val head: Boolean, val other: Boolean, val learned: Boolean) {
+        val foreign get() = word && !learned
+    }
+
+    // The deck a word of the user's language on a card of d opens a card of (all: the decks
+    // listed): one that teaches that language, the mirror of d first (ru-sr for sr-ru). null
+    // when there is none, as for English.
+    fun otherDeck(d: Deck, all: List<Deck>): Deck? =
+        all.firstOrNull { it.target == d.native && it.native == d.target } ?: all.firstOrNull { it.target == d.native }
 
     private val SR_ONLY = Regex("[јљњћђџЈЉЊЋЂЏ]")
     private val RU_ONLY = Regex("[ёйщъыьэюяЁЙЩЪЫЬЭЮЯ]")

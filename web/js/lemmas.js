@@ -24,7 +24,8 @@ const cyrillicLang = lang => lang === "sr" || lang === "ru";
 // learned (an example) rather than in the user's (a note). [x] marks the headword in an
 // example (head), {x} words of the other language (other); the marks are not kept. A word is
 // letters with their marks and the hyphens inside it; learned says it is in the language
-// learned, so a tap on it may open a card.
+// learned, so a tap on it may open a card; foreign, that it is in the user's, so a tap on it
+// may open a card of the other deck (otherDeck).
 export function pieces(text, own, target, native) {
     const out = [];
     const ch = [...text];
@@ -51,8 +52,15 @@ export function pieces(text, own, target, native) {
     flush();
     for (const p of out) p.learned = p.word && (own ? !p.other : p.other);
     if (!own) learnedInNote(out, target, native);
+    for (const p of out) p.foreign = p.word && !p.learned;
     return out;
 }
+
+// The deck a word of the user's language on a card of d opens a card of (all: the decks
+// listed): one that teaches that language, the mirror of d first (ru-sr for sr-ru). null when
+// there is none, as for English.
+export const otherDeck = (d, all) =>
+    all.find(x => x.target === d.native && x.native === d.target) ?? all.find(x => x.target === d.native) ?? null;
 
 // The words of the language learned outside braces in the user's text: by their script where
 // the two languages have different ones. Serbian and Russian share theirs: a word with a letter
