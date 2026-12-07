@@ -185,7 +185,7 @@ extension Tours {
     }
 
     // The tour of a screen, by its route: "categories", "list:<category>", "search", "grammar",
-    // "topic", "settings"; the settings that show the steps of the lock screen have none.
+    // "topic", "forms", "settings"; the settings that show the steps of the lock screen have none.
     public static func of(route: String) -> String? {
         if route.hasPrefix("list:") { return route == "list:M:fav" ? favourites : list }
         switch route {
@@ -193,6 +193,7 @@ extension Tours {
         case "search": return search
         case "grammar": return reference
         case "topic": return topic
+        case "forms": return forms
         case "settings": return settings
         default: return nil
         }

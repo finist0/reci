@@ -158,8 +158,9 @@ final class TourRunTests: XCTestCase {
         XCTAssertEqual(Tours.of(route: "search"), Tours.search)
         XCTAssertEqual(Tours.of(route: "grammar"), Tours.reference)
         XCTAssertEqual(Tours.of(route: "topic"), Tours.topic)
+        XCTAssertEqual(Tours.of(route: "forms"), Tours.forms)
         XCTAssertEqual(Tours.of(route: "settings"), Tours.settings)
-        for none in ["lockSetup", "detail", "help", "forms", "theme", "schools"] { XCTAssertNil(Tours.of(route: none), none) }
+        for none in ["lockSetup", "detail", "help", "theme", "schools"] { XCTAssertNil(Tours.of(route: none), none) }
     }
 
     // The first target needs only a part in view; the ones after it must be whole, or they wait

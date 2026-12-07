@@ -329,6 +329,7 @@ extension Route {
         case .search: Tours.of(route: "search")
         case .grammar: Tours.of(route: "grammar")
         case .topic: Tours.of(route: "topic")
+        case .forms: Tours.of(route: "forms")
         case .settings: Tours.of(route: "settings")
         default: nil
         }

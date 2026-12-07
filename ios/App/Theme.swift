@@ -78,18 +78,26 @@ extension Font {
         .system(size: size * uiScale, weight: weight, design: design)
     }
 
-    // Literata is a variable font: the weight is a position on its "wght" axis.
     static func serif(_ points: CGFloat, _ weight: Font.Weight = .regular) -> Font {
-        let size = points * uiScale
-        let wght: Double = weight == .bold ? 700 : weight == .semibold ? 600 : weight == .medium ? 500 : 400
-        guard let base = UIFont(name: "Literata-Regular", size: size) else { return .system(size: size, weight: weight, design: .serif) }
-        // "wght" and "opsz": the large headwords want Literata's large-size drawing.
-        let axes: [Int: Double] = [0x7767_6874: wght, 0x6F70_737A: min(max(Double(size), 7), 72)]
-        let desc = base.fontDescriptor.addingAttributes([UIFontDescriptor.AttributeName(rawValue: kCTFontVariationAttribute as String): axes])
-        return Font(UIFont(descriptor: desc, size: size))
+        guard let font = UIFont.serif(points, weight) else { return .system(size: points * uiScale, weight: weight, design: .serif) }
+        return Font(font)
     }
 
     static func display(_ size: CGFloat) -> Font { .custom("RuslanDisplay", size: size * uiScale) }
+}
+
+extension UIFont {
+    // Literata is a variable font: the weight is a position on its "wght" axis. Font.serif draws
+    // with it; the table of forms measures its words with it.
+    static func serif(_ points: CGFloat, _ weight: Font.Weight = .regular) -> UIFont? {
+        let size = points * uiScale
+        let wght: Double = weight == .bold ? 700 : weight == .semibold ? 600 : weight == .medium ? 500 : 400
+        guard let base = UIFont(name: "Literata-Regular", size: size) else { return nil }
+        // "wght" and "opsz": the large headwords want Literata's large-size drawing.
+        let axes: [Int: Double] = [0x7767_6874: wght, 0x6F70_737A: min(max(Double(size), 7), 72)]
+        let desc = base.fontDescriptor.addingAttributes([UIFontDescriptor.AttributeName(rawValue: kCTFontVariationAttribute as String): axes])
+        return UIFont(descriptor: desc, size: size)
+    }
 }
 
 // A text with the arrow of a direction at the middle of its small letters: in most fonts the
