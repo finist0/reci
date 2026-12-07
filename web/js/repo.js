@@ -84,7 +84,7 @@ export function holdDeck(id, holder, then) {
     if (!d) return;
     let o = others.get(id);
     if (!o) {
-        o = { deck: d, words: [], byKey: new Map(), topics: [], byCyr: null, compareIndex: null, holders: new Set(), ready: false, thens: [] };
+        o = { deck: d, words: [], byKey: new Map(), topics: [], byCyr: null, compareIndex: null, lem: null, lemThens: null, holders: new Set(), ready: false, thens: [] };
         others.set(id, o);
         // Its cards only: a card of the deck opens no topic of its reference.
         fetch(ASSETS + d.words).then(r => r.json()).then(list => {
@@ -113,6 +113,23 @@ export function releaseDeck(id, holder) {
     if (!o) return;
     o.holders.delete(holder);
     if (!o.holders.size) others.delete(id);
+}
+
+// The lookup of the words of a deck held (lemmas.js), for a tap on a word of the user's language
+// on a card: made once while the deck is held, in slices as that of the deck learned, though
+// not in idle moments, as a finger waits for it; `then` gets it.
+export function heldLemmas(o, then) {
+    if (o.lem) return void then(o.lem);
+    if (o.lemThens) return void o.lemThens.push(then);
+    o.lemThens = [then];
+    const p = Lemmas.preparing(o.words, o.deck.target, o.deck.target === "sr" ? formsData : null);
+    const slice = () => {
+        if (!p.step(12)) return void setTimeout(slice);
+        o.lem = p.result();
+        for (const f of o.lemThens) f(o.lem);
+        o.lemThens = null;
+    };
+    setTimeout(slice);
 }
 
 // The cards of a deck held and loaded, else null.

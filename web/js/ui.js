@@ -328,10 +328,14 @@ const shownPiece = (p, own) => (p.other === own ? native : primary)(marked(p.tex
 
 // A text of a card whose words of the language learned open their cards. The words are not
 // marked: one with a card is a link a tap or Enter follows, or that offers the cards to choose
-// from where it has several. heads: the words in [ ] may be links too; on a word card they are
-// its own headword, shown in the accent colour. tour: the word the tour of the card points at.
+// from where it has several. A word of the user's language opens its card in the deck of that
+// language the same way, for a look (openAway). heads: the words in [ ] may be links too; on a
+// word card they are its own headword, shown in the accent colour. tour: the word the tour of
+// the card points at.
 function linkedText(text, own, links, heads = true, tour = null) {
     const d = Decks.current();
+    // A card of another deck, only looked at, opens no card of a third.
+    const away = !R.viewing && Lm.otherDeck(d, Decks.all);
     return Lm.pieces(text, own, d.target, d.native).map(p => {
         let s = esc(shownPiece(p, own));
         if (own && p.head) s = `<b class="hl">${s}</b>`;
@@ -339,6 +343,8 @@ function linkedText(text, own, links, heads = true, tour = null) {
         const mark = keys && p.text === tour ? ' data-tour="card.word"' : "";
         if (mark) tour = null;
         if (keys) s = `<span class="lw" role="link" tabindex="0" ${act("lemma", JSON.stringify(keys))}${mark}>${s}</span>`;
+        // A word of the user's language: whether it has a card is known only once it is tapped.
+        else if (away && p.foreign) s = `<span class="fw" ${act("away", p.text)}>${s}</span>`;
         // A part in braces is in the other language of the text.
         return p.other ? `<span ${langAttr(own ? d.native : d.target)}>${s}</span>` : s;
     }).join("");
@@ -358,7 +364,8 @@ function tourWord(w, links) {
 
 // The cards a word of several opens, under it: each with its headword, its part of speech and its
 // first meaning, the most frequent first. It goes with the next drawing of the screen.
-function showChoice(el, keys) {
+// o: the deck of the cards held, when it is not the one learned.
+function showChoice(el, keys, o = null) {
     closeChoice();
     const r = el.getBoundingClientRect();
     const menu = document.createElement("div");
@@ -366,8 +373,9 @@ function showChoice(el, keys) {
     menu.setAttribute("role", "menu");
     menu.style.left = `${Math.max(8, Math.min(r.left, innerWidth - 280))}px`;
     menu.style.top = `${r.bottom + 4}px`;
-    menu.innerHTML = keys.map(R.word).filter(Boolean).map(c => `
-        <button role="menuitem" ${act("detail", c.key)}><b>${esc(headword(c))}</b><span>${esc([D.pos(c.pos), native(c.meanings[0] ?? "")].filter(Boolean).join(" · "))}</span></button>`).join("");
+    const items = () => keys.map(R.word).filter(Boolean).map(c => `
+        <button role="menuitem" ${o ? act("other", `${o.deck.id}:${c.key}`) : act("detail", c.key)}><b>${esc(headword(c))}</b><span>${esc([D.pos(c.pos), native(c.meanings[0] ?? "")].filter(Boolean).join(" · "))}</span></button>`).join("");
+    menu.innerHTML = o ? R.viewAs(o, items) : items();
     menu.dataset.from = el.dataset.arg;
     root.append(menu);
     if (el.matches(":focus-visible")) menu.querySelector("button")?.focus();
@@ -375,12 +383,46 @@ function showChoice(el, keys) {
 
 function closeChoice() {
     root.querySelector(".card-choice")?.remove();
+    letGoOfChoice();
+}
+
+// The deck held for the cards of another deck a word offers, till they go.
+let choiceHeld = null;
+
+function letGoOfChoice() {
+    if (choiceHeld) R.releaseDeck(choiceHeld, "tap");
+    choiceHeld = null;
 }
 
 function openLemma(arg, el) {
     const keys = JSON.parse(arg);
     if (keys.length === 1) go("detail", keys[0]);
     else showChoice(el, keys);
+}
+
+// A word of the user's language: the deck of that language (Lm.otherDeck) is held for the tap and
+// loaded unless held already, and the word looked up in it as a word of the language learned is
+// looked up in the deck learned. One card opens for a look, several are offered under the word,
+// none: nothing happens. The card opened holds the deck while it is on the stack (holdPaired), so
+// that the deck goes once the user leaves it.
+function openAway(word, el) {
+    const id = Lm.otherDeck(Decks.current(), Decks.all)?.id;
+    if (!id) return;
+    const from = top();
+    R.holdDeck(id, "tap", () => {
+        const o = R.heldDeck(id);
+        if (!o || top() !== from) return void R.releaseDeck(id, "tap");
+        R.heldLemmas(o, lem => {
+            const keys = top() === from ? Lm.resolve(lem, [word]).get(Lm.lookupKey(word, o.deck.target)) : null;
+            if (keys?.length === 1) go("detail", keys[0], null, id);
+            else if (keys && el.isConnected) {
+                showChoice(el, keys, o);
+                choiceHeld = id;
+                return;
+            }
+            R.releaseDeck(id, "tap");
+        });
+    });
 }
 
 function details(w) {
@@ -933,12 +975,15 @@ function searchAgain(e) {
 
 // The deck searched along with the one learned (pairedDeck): sr-ru with ru-sr, sr-en with ru-en.
 // Its cards are held while the search, or a card of it opened from there, is on the stack, and
-// let go when the user leaves them; its index, of its cards only, goes with them.
+// let go when the user leaves them; its index, of its cards only, goes with them. Without the
+// search, the deck of a card of another deck on the stack is held the same way: one a tap on a
+// word of the user's language opened (openAway).
 let pairedHeld = null;
 let pairedIndex = null;
 
 function holdPaired() {
-    const want = stack.some(x => x.name === "search" || x.deck) ? SC.pairedDeck(Decks.learned(), Decks.all)?.id ?? null : null;
+    const want = stack.some(x => x.name === "search") ? SC.pairedDeck(Decks.learned(), Decks.all)?.id ?? null
+        : stack.find(x => x.deck)?.deck ?? null;
     if (want === pairedHeld) return;
     if (pairedHeld) R.releaseDeck(pairedHeld, "search");
     pairedHeld = want;
@@ -1630,6 +1675,8 @@ function render() {
     applyTheme();
     document.documentElement.lang = Decks.lang();
     root.innerHTML = `<div class="screen ${e.name}">${drawScreen(e)}</div>${crashDialog()}${newsDialog()}`;
+    // The cards a word offered went with the drawing; a card of them opened holds its deck now.
+    letGoOfChoice();
     markFound(e);
     for (const el of root.querySelectorAll("[data-scroll]")) el.scrollTop = e.scroll?.[el.dataset.scroll] ?? 0;
     // The search does not take the focus from a tour; it takes it when the tour is gone.
@@ -1841,6 +1888,7 @@ const actions = {
         go("detail", arg.slice(at + 1), null, arg.slice(0, at));
     },
     lemma: (arg, el) => openLemma(arg, el),
+    away: (arg, el) => openAway(arg, el),
     list: arg => go("list", arg),
     say: arg => speak(arg),
     word: arg => {
