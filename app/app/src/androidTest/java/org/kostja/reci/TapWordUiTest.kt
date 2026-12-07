@@ -15,6 +15,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
@@ -33,6 +34,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.kostja.reci.data.OtherDecks
 import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
 import org.kostja.reci.data.Speaker
@@ -42,7 +44,8 @@ import org.kostja.reci.ui.WORD_CARDS
 import org.kostja.reci.ui.plain
 import java.util.concurrent.CopyOnWriteArrayList
 
-// A tap on a word of the language learned on a card opens the card of its base form; a speaker
+// A tap on a word of the language learned on a card opens the card of its base form, one of the
+// user's language its card in the deck of that language, for a look; a speaker
 // before each example says it, and a tap on the example itself says nothing. On a device or an
 // emulator: ./gradlew connectedDebugAndroidTest. The lookup itself is LemmasTest's.
 @RunWith(AndroidJUnit4::class)
@@ -234,17 +237,77 @@ class TapWordUiTest {
     }
 
     @Test
-    fun aSerbianWordOfANoteOpensItsCardAndARussianOneNothing() {
+    fun aSerbianWordOfANoteOpensItsCard() {
         open("велики")
-        val tip = big.tips.first { "Јелен" in it }
-        val shown = note(tip)
+        val shown = note(bigTip)
         awaitLinks(shown)
-        assertEquals("a Russian word is a link", null, linkAt(shown, "форма"))
-        touch(shown, "форма")
-        settle()
-        assertStays("велики", "a Russian word left the card")
+        assertEquals("a Russian word is a link of the deck learned", null, linkAt(shown, "форма"))
         touch(shown, "Јелен")
         awaitCard("јелен")
+    }
+
+    // The tip of велики in Russian, with Serbian words in it.
+    private val bigTip get() = big.tips.first { "Јелен" in it }
+
+    private fun exists(text: String) = compose.onAllNodesWithText(text, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+
+    // A text on screen that is [word] but for its stress marks: a headword.
+    private fun shownPlain(word: String) = compose.onAllNodes(SemanticsMatcher("is «$word»") { n ->
+        n.config.getOrNull(SemanticsProperties.Text)?.any { bare(it.text) == word } == true
+    }, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+
+    private fun bare(s: String) = plain(s).lowercase()
+
+    private fun ruSrHeld() = OtherDecks.held("ru-sr") != null || OtherDecks.loading("ru-sr")
+
+    // The deck of ru-sr is loaded only on the tap and goes with the card it opened.
+    @Test
+    fun aRussianWordOfANoteOpensItsCardInTheRussianDeckForALook() {
+        open("велики")
+        val shown = note(bigTip)
+        awaitLinks(shown)
+        assertTrue("the Russian deck is loaded before the tap", !ruSrHeld())
+        touch(shown, "форма")
+        compose.waitUntil(20_000) { exists("ru → sr") && shownPlain("форма") }
+        assertTrue("no answers on a card only looked at", !exists("Знаю"))
+        assertTrue("no star on a card only looked at", compose.onAllNodesWithContentDescription("Избранное").fetchSemanticsNodes().isEmpty())
+        assertEquals("sr-ru", Prefs.deck)
+        // The card holds the deck once the tap has let it go.
+        Thread.sleep(1_500)
+        assertTrue("the deck went from under its card", OtherDecks.held("ru-sr") != null)
+        activity!!.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        awaitCard("велики")
+        compose.waitUntil(10_000) { !ruSrHeld() }
+    }
+
+    @Test
+    fun aRussianWordWithoutACardDoesNothingAndTheDeckGoes() {
+        open("велики")
+        val shown = note(bigTip)
+        awaitLinks(shown)
+        touch(shown, "конкретном")
+        compose.waitUntil(10_000) { ruSrHeld() }
+        compose.waitUntil(20_000) { !ruSrHeld() }
+        assertStays("велики", "a Russian word without a card left the card")
+        compose.onAllNodesWithTag("card-choice").assertCountEquals(0)
+    }
+
+    @Test
+    fun aRussianWordOfTwoCardsOffersBothAndThePickedOneOpensForALook() {
+        open("велики")
+        val shown = note(bigTip)
+        awaitLinks(shown)
+        touch(shown, "уже")
+        compose.waitUntil(20_000) { compose.onAllNodesWithTag("card-choice").fetchSemanticsNodes().isNotEmpty() }
+        val offered = compose.onAllNodes(SemanticsMatcher("a text") { SemanticsProperties.Text in it.config } and hasAnyAncestor(hasTestTag("card-choice")), useUnmergedTree = true)
+            .fetchSemanticsNodes().flatMap { n -> n.config[SemanticsProperties.Text].map { bare(it.text) } }
+        assertTrue("$offered", "уже" in offered && "узкий" in offered)
+        assertStays("велики", "the choice left the card")
+        compose.onNode(SemanticsMatcher("is «узкий»") { n -> n.config.getOrNull(SemanticsProperties.Text)?.any { bare(it.text) == "узкий" } == true } and hasAnyAncestor(hasTestTag("card-choice")), useUnmergedTree = true).performClick()
+        compose.waitUntil(20_000) { exists("ru → sr") && shownPlain("узкий") }
+        activity!!.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        awaitCard("велики")
+        compose.waitUntil(10_000) { !ruSrHeld() }
     }
 
     @Test
