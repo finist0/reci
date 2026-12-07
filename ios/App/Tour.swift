@@ -38,6 +38,9 @@ final class TourEngine: ObservableObject {
     let bring = PassthroughSubject<String, Never>()
     @Published private(set) var moved = 0
     private var movePending = false
+    // Each start draws its tour afresh: a tour started again with the same step must not find
+    // the layer of the run before it, settled on targets that were not there.
+    @Published private(set) var serial = 0
 
     private init() {
         machine = Tours.Machine(state: Self.load())
@@ -86,6 +89,8 @@ final class TourEngine: ObservableObject {
         guard m != machine else { return }
         note("\(what) -> \(m.running.map { "\($0.id)@\($0.depth)/\($0.step)" } ?? "none")")
         if m.state != machine.state { Self.save(m.state) }
+        let begun = m.running != nil && (m.running?.id != machine.running?.id || m.running?.depth != machine.running?.depth)
+        if begun { serial += 1 }
         machine = m
     }
 
@@ -389,6 +394,7 @@ struct TourOverlay: View {
                 TourLayer(run: run, steps: steps(run), geo: geo, reader: voiceOver)
             }
             .ignoresSafeArea()
+            .id(engine.serial)
         }
     }
 
