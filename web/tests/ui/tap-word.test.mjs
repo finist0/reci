@@ -34,6 +34,17 @@ async function card(page, word, shown = word) {
     await page.waitFor("document.querySelector('.lw')");
 }
 
+// The card of a word opened from the list of starred cards, not from the search: the search
+// keeps the deck of the other language loaded for itself.
+async function starredCard(page, word) {
+    await page.eval(`import('./js/repo.js').then(R => R.toggleFav(R.word(${JSON.stringify(word)})))`);
+    await page.longPress(".star");
+    await page.waitFor("/Избранное · 1(?!\\d)/.test(document.body.innerText)");
+    await page.tap(".row-word");
+    await page.waitFor("document.querySelector('.headword')");
+    await page.waitFor("document.querySelector('.lw')");
+}
+
 async function onCard(page, word) {
     await page.waitFor(`${HEADWORD}.then(h => h === ${JSON.stringify(word)})`, 10000).catch(async () => assert.equal(await headword(page), word));
 }
@@ -41,13 +52,17 @@ async function onCard(page, word) {
 // A real touch on `word` inside the first element matching `sel` that has it, as a finger gives it:
 // the word need not be an element of its own.
 async function tapWord(page, sel, word, hold = 0) {
-    const p = await page.eval(`(() => {
+    // Text scrolled into view may take a font of its own only then, and move: it is measured once
+    // the fonts are in.
+    const p = await page.eval(`(async () => {
         for (const el of document.querySelectorAll(${JSON.stringify(sel)})) {
             const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
             for (let n; (n = walk.nextNode());) {
                 const i = n.data.search(new RegExp("(?<![\\\\p{L}\\\\p{M}])" + ${JSON.stringify(word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))} + "(?![\\\\p{L}\\\\p{M}])", "u"));
                 if (i < 0) continue;
                 n.parentElement.scrollIntoView({ block: "center" });
+                await new Promise(f => requestAnimationFrame(() => requestAnimationFrame(f)));
+                await document.fonts.ready;
                 const r = document.createRange();
                 r.setStart(n, i);
                 r.setEnd(n, i + ${word.length});
@@ -58,9 +73,11 @@ async function tapWord(page, sel, word, hold = 0) {
         return null;
     })()`);
     assert.ok(p, `no «${word}» in ${sel}`);
-    await page.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [p] });
+    // The times of the finger, not those of a page that may be busy: chrome.mjs's tap.
+    const start = Date.now() / 1000;
+    await page.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [p], timestamp: start });
     await page.sleep(hold || 40);
-    await page.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await page.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [], timestamp: start + (hold || 40) / 1000 });
     await page.sleep(300);
 }
 
@@ -162,16 +179,80 @@ test("a selection over a word opens nothing", async t => {
     assert.ok(!copied.includes("Произнести"), copied);
 });
 
-test("a Serbian word of a note opens its card, a Russian one nothing", async t => {
+test("a Serbian word of a note opens its card, a Russian one its card in the Russian deck", async t => {
     const page = await app(t);
     await card(page, "велики");
     const words = await links(page, ".useful");
     assert.ok(words.includes("Јелен"), words.join());
-    assert.ok(!words.includes("форма"), "a Russian word is a link");
-    await tapWord(page, ".useful", "форма");
-    assert.equal(await headword(page), "велики");
+    assert.ok(!words.includes("форма"), "a Russian word is a link of the deck learned");
     await tapWord(page, ".useful", "Јелен");
     await onCard(page, "јелен");
+});
+
+// The cards of ru-sr: whether it is held, and how many times they were fetched.
+const held = page => page.eval("import('./js/repo.js').then(R => !!R.heldDeck('ru-sr') || R.loadingDeck('ru-sr'))");
+const fetches = (page, file = "words-ru-sr.json") => page.eval(`performance.getEntriesByType('resource').filter(r => r.name.endsWith('/${file}')).length`);
+
+test("a Russian word of a note opens its card in the Russian deck for a look, and the deck goes with the card", async t => {
+    const page = await app(t);
+    await starredCard(page, "велики");
+    assert.equal(await held(page), false, "the Russian deck is loaded before the tap");
+    await tapWord(page, ".useful", "форма");
+    await onCard(page, "форма");
+    assert.equal(await page.eval("document.querySelector('.screen.detail .head h1')?.textContent"), "ru → sr");
+    assert.equal(await page.eval("!!document.querySelector('.marks, .star')"), false, "answers or a star on a card only looked at");
+    assert.equal(await fetches(page), 1);
+    assert.equal(await held(page), true);
+    await page.tap('[data-act="back"]');
+    await onCard(page, "велики");
+    assert.equal(await held(page), false, "the Russian deck is kept after its card");
+    assert.deepEqual(await spoken(page), []);
+    assert.deepEqual(page.errors, []);
+});
+
+test("a Russian word without a card does nothing, and the deck goes", async t => {
+    const page = await app(t);
+    await starredCard(page, "велики");
+    await tapWord(page, ".useful", "конкретном");
+    await page.waitFor(`${JSON.stringify(1)} === performance.getEntriesByType('resource').filter(r => r.name.endsWith('/words-ru-sr.json')).length`);
+    await page.waitFor("import('./js/repo.js').then(R => !R.heldDeck('ru-sr') && !R.loadingDeck('ru-sr'))");
+    assert.equal(await headword(page), "велики");
+    assert.equal(await page.eval("document.querySelector('.card-choice')"), null);
+    assert.deepEqual(page.errors, []);
+});
+
+test("a Russian word of two cards offers both, and the one picked opens for a look", async t => {
+    const page = await app(t);
+    await starredCard(page, "велики");
+    await tapWord(page, ".useful", "уже");
+    await page.waitFor("document.querySelector('.card-choice')");
+    const offered = await page.eval("import('./js/data.js').then(D => [...document.querySelectorAll('.card-choice [role=menuitem] b')].map(b => D.copied(b.textContent)))");
+    assert.deepEqual(offered, ["уже", "узкий"]);
+    assert.equal(await headword(page), "велики");
+    assert.equal(await held(page), true, "the deck is let go while its cards are offered");
+    // Closed by a tap elsewhere, the choice lets the deck go; offered again, it holds it again.
+    await tapWord(page, ".meanings", await page.eval("document.querySelector('.meaning span:last-child').textContent.split(/[ ,]/)[0]"));
+    assert.equal(await page.eval("document.querySelector('.card-choice')"), null);
+    await page.waitFor("import('./js/repo.js').then(R => !R.heldDeck('ru-sr') && !R.loadingDeck('ru-sr'))");
+    await tapWord(page, ".useful", "уже");
+    await page.waitFor("document.querySelector('.card-choice')");
+    await page.tap(".card-choice [role=menuitem]:nth-child(2)");
+    await onCard(page, "узкий");
+    assert.equal(await page.eval("document.querySelector('.screen.detail .head h1')?.textContent"), "ru → sr");
+    assert.equal(await fetches(page), 2, "the deck let go is fetched again");
+    await page.tap('[data-act="back"]');
+    await onCard(page, "велики");
+    assert.equal(await held(page), false);
+});
+
+test("an English word of a card opens nothing: no deck teaches English", async t => {
+    const page = await app(t, { deck: "sr-en" });
+    await starredCard(page, "велики");
+    await tapWord(page, ".useful", "form");
+    await page.sleep(500);
+    assert.equal(await headword(page), "велики");
+    assert.equal(await page.eval("document.querySelector('.useful .fw')"), null, "an English word waits for a tap");
+    assert.equal(await page.eval("performance.getEntriesByType('resource').filter(r => /words-ru-/.test(r.name)).length"), 0);
 });
 
 test("in Latin letters a word opens its card", async t => {
