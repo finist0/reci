@@ -430,6 +430,22 @@ final class TourUITests: XCTestCase {
         XCTAssertEqual(app.walkTour("of the reference"), [["ref.tabs"]])
     }
 
+    // The table of forms tells a tap on a case, on the first one, and opens no popup itself; it
+    // comes once.
+    func testTheFormsTellATapOnACase() {
+        app.launchTours(done: ["card"], ["-uitest-open", "forms:кућа"])
+        app.awaitTourStep("of the forms")
+        XCTAssertEqual(app.buttons["tour.next"].label, "Готово")
+        XCTAssertEqual(app.walkTour("of the forms"), [["forms.case"]])
+        XCTAssertFalse(app.element("forms-popup").exists, "the tour opens no popup")
+        XCTAssertTrue(app.buttons["forms-case-nom"].exists)
+        app.terminate()
+        app.launchArguments = fresh + ["-uitest-tours", "-uitest-tours-done", "card,forms", "-uitest-open", "forms:кућа"]
+        app.launch()
+        XCTAssertTrue(app.buttons["forms-case-nom"].waitForExistence(timeout: 20))
+        XCTAssertFalse(app.tourMain.waitForExistence(timeout: 3), "the tour of the forms comes once")
+    }
+
     // An article of the reference brings its tour only with a table wider than the screen.
     func testAnArticleOfTheReferenceTellsItsWideTable() throws {
         // Narrow tables only, three short columns that fit the narrowest phone: no tour.
