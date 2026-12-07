@@ -161,23 +161,42 @@ const near = (h, w, f) => f.slice(0, 3) === h.slice(0, 3) || (shortNoun(h, w) &&
 // What a deck needs kept for its lookups: its cards by folded headword, in order, and the forms
 // far from their headword, by folded form.
 export function prepare(words, target, data) {
+    const p = preparing(words, target, data);
+    p.step(Infinity);
+    return p.result();
+}
+
+// The same in slices, so that a page can make it between its other tasks: step(ms) goes on for
+// about ms milliseconds and tells whether it is done; result() then gives what prepare gives.
+// A deck takes a third of a second on a laptop, which in one go would hold up a tap.
+export function preparing(words, target, data) {
     const heads = [], short = new Map(), far = new Map();
-    for (const w of words) {
-        if (!opens(w)) continue;
-        const h = fold(w.cyr, target);
-        heads.push({ h, w });
-        if (shortNoun(h, w)) {
-            if (!short.has(h[0])) short.set(h[0], []);
-            short.get(h[0]).push({ h, w });
-        }
-        for (const f of formsOf(w, target, data)) {
-            if (near(h, w, f)) continue;
-            if (!far.has(f)) far.set(f, new Set());
-            far.get(f).add(w);
-        }
-    }
-    heads.sort((a, b) => (a.h < b.h ? -1 : a.h > b.h ? 1 : 0));
-    return { target, data, heads, short, far };
+    let i = 0, sorted = false;
+    return {
+        step(ms) {
+            const end = performance.now() + ms;
+            for (; i < words.length; i++) {
+                if (i % 32 === 0 && performance.now() > end) return false;
+                const w = words[i];
+                if (!opens(w)) continue;
+                const h = fold(w.cyr, target);
+                heads.push({ h, w });
+                if (shortNoun(h, w)) {
+                    if (!short.has(h[0])) short.set(h[0], []);
+                    short.get(h[0]).push({ h, w });
+                }
+                for (const f of formsOf(w, target, data)) {
+                    if (near(h, w, f)) continue;
+                    if (!far.has(f)) far.set(f, new Set());
+                    far.get(f).add(w);
+                }
+            }
+            if (!sorted) heads.sort((a, b) => (a.h < b.h ? -1 : a.h > b.h ? 1 : 0));
+            sorted = true;
+            return true;
+        },
+        result: () => ({ target, data, heads, short, far }),
+    };
 }
 
 // The cards whose headword starts with p3, the first three letters of a word, or is p3 when the

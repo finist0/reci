@@ -184,10 +184,14 @@ export function comparesFor(w) {
     return (compareIndex.get(w.cyr) ?? []).slice(0, 2);
 }
 
-// What the words of cards are looked up by (lemmas.js), made once per dictionary in an idle
-// moment, as it takes a while: null until then, and `then` runs once it is there.
+// What the words of cards are looked up by (lemmas.js), made once per dictionary in idle
+// moments, as it takes a while: null until then, and `then` runs once it is there. It is made in
+// slices of a few milliseconds: in one go it would hold up a tap or a hold for a third of a
+// second, more on a slow phone.
 let lookup = null;
 let looking = null;
+
+const idle = f => (globalThis.requestIdleCallback ? requestIdleCallback(f, { timeout: 500 }) : setTimeout(f));
 
 export function lemmaLookup(then) {
     if (lookup?.words === words) return lookup.lem;
@@ -196,13 +200,17 @@ export function lemmaLookup(then) {
     if (viewing) return null;
     if (looking !== words) {
         const ws = words, target = Decks.current().target;
+        const p = Lemmas.preparing(ws, target, target === "sr" ? formsData : null);
         looking = ws;
-        (globalThis.requestIdleCallback ?? setTimeout)(() => {
+        const slice = deadline => {
             if (looking !== ws) return;
-            lookup = { words: ws, lem: Lemmas.prepare(ws, target, target === "sr" ? formsData : null) };
+            // An idle moment lasts up to 50 ms; one the timeout forced has none left.
+            if (!p.step(Math.max(4, Math.min(deadline?.timeRemaining() ?? 8, 12)))) return void idle(slice);
+            lookup = { words: ws, lem: p.result() };
             looking = null;
             if (ws === words) then?.();
-        });
+        };
+        idle(slice);
     }
     return null;
 }
