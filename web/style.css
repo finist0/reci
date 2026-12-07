@@ -353,10 +353,39 @@ input { font: inherit; color: var(--text); }
 .forms-link { margin-left: 8px; }
 .forms-screen .gram { margin: 4px 0 12px; }
 .forms-screen .special { margin-left: 8px; color: var(--secondary); }
+/* The table of forms: the cases short, the hint words small on a line above each form, the form
+   itself on a line of its own; the popup of a case may stand out of the table. */
+.forms-screen .scroll { padding: 4px 12px 20px; }
+.forms-table { overflow: visible; }
+.forms-table table { table-layout: fixed; width: 100%; }
+.forms-table thead th:first-child, .forms-table tbody th { width: 4em; }
+.forms-table thead th:first-child { border-top-left-radius: 7px; }
+.forms-table thead th:last-child { border-top-right-radius: 7px; }
+.forms-table tbody tr:last-child th { border-bottom-left-radius: 7px; }
+.forms-table tbody tr:last-child td:last-child { border-bottom-right-radius: 7px; }
+.forms-table th, .forms-table td { padding: 6px 5px; vertical-align: bottom; }
+.forms-table tbody th { position: relative; padding: 0; vertical-align: middle; }
 .forms-table td { font-family: var(--serif); }
-.forms-table .form-ctx { color: var(--secondary); }
-.forms-table .form-noun { color: var(--text); font-weight: 600; }
-.case-q { display: block; font-weight: 400; font-size: 12px; }
+.forms-table .form-ctx { display: block; color: var(--secondary); font-size: 12px; line-height: 15px; }
+.forms-table .form-noun { color: var(--text); font-weight: 600; font-size: var(--form-size, 17px); }
+.forms-table .nw { white-space: nowrap; }
+.forms-table.squeeze .nw { white-space: normal; overflow-wrap: anywhere; }
+.case-name {
+    display: block; width: 100%; min-height: 44px; padding: 6px 5px; text-align: left;
+    color: var(--secondary); font-weight: 600; font-size: 13px;
+    text-decoration: underline dotted; text-underline-offset: 3px;
+}
+.case-name:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 6px; }
+.forms-table tr.case-on > * { background: color-mix(in srgb, var(--unsure) 30%, var(--card)); }
+.case-pop {
+    position: absolute; left: 4px; top: calc(100% - 4px); z-index: 5;
+    width: max-content; max-width: min(260px, 80vw); padding: 10px 12px;
+    border-radius: 12px; background: var(--card); box-shadow: 0 6px 22px rgba(0, 0, 0, .3);
+    font-weight: 400; font-size: 14px; line-height: 19px; color: var(--text); text-align: left; white-space: normal;
+}
+.case-pop .case-title { display: block; font-size: 15px; font-weight: 600; }
+.case-pop .case-qs { color: var(--secondary); margin-top: 2px; }
+.case-pop .case-link { margin-top: 8px; }
 .forms-screen .count { display: grid; gap: 4px; margin-bottom: 12px; }
 .forms-screen .count b { display: inline-block; min-width: 3em; color: var(--secondary); }
 

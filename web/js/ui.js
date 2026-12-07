@@ -126,6 +126,7 @@ function tourOf(name, arg) {
         case "search": return Tours.SEARCH;
         case "grammar": return Tours.REFERENCE;
         case "topic": return Tours.TOPIC;
+        case "forms": return Tours.FORMS;
         case "settings": return Tours.SETTINGS;
         default: return null;
     }
@@ -1374,16 +1375,55 @@ function specialOf(p) {
     return `: ${esc(label)} <span class="sr-text">${esc(primary(p[num][c].join(" / ")))}</span>`;
 }
 
+// The table names a case short; a tap on the name opens its full name, its question in Serbian
+// and in the user's language and the article on the cases. A screen reader hears the full name.
+const CASE_SHORT = { nom: "им.", gen: "род.", dat: "дат.", acc: "вин.", voc: "зв.", ins: "твор.", loc: "местн." };
+const CASE_TITLES = { nom: "Именительный падеж", gen: "Родительный падеж", dat: "Дательный падеж", acc: "Винительный падеж",
+    voc: "Звательный падеж", ins: "Творительный падеж", loc: "Местный падеж" };
+// The question of the table in Russian, which ui.json gives in the other languages; the vocative
+// asks none and says what it is for.
+const CASE_QUESTIONS = { "ко? шта?": "кто? что?", "кога? чега?": "кого? чего?", "коме? чему?": "кому? чему?",
+    "кога? шта?": "кого? что?", "чиме?": "чем?", "с ким?": "с кем?", "о коме? о чему?": "о ком? о чём?" };
+const CASE_TOPIC = "cases";
+
+// The questions line of a case: the Serbian one, then the user's, once where they are the same
+// (a Serbian interface).
+function caseQuestions(q) {
+    if (!q) return `<span>${esc(t("обращение"))}</span>`;
+    const own = CASE_QUESTIONS[q] ? t(CASE_QUESTIONS[q]) : "";
+    const sr = `<span ${langAttr("sr")}>${esc(primary(q))}</span>`;
+    return own && own !== q ? `${sr} — <span>${esc(own)}</span>` : sr;
+}
+
+function casePopup(r) {
+    const title = t(CASE_TITLES[r.case]);
+    return `<div class="case-pop" role="dialog" aria-label="${esc(title)}" data-case-pop="${r.case}">
+        <b class="case-title">${esc(title)}</b>
+        <div class="case-qs">${caseQuestions(r.question)}</div>
+        ${R.topic(CASE_TOPIC) ? `<button class="link case-link" ${act("caseref", CASE_TOPIC)}>§ ${esc(topicTitle(R.topic(CASE_TOPIC).title))}</button>` : ""}
+    </div>`;
+}
+
+// The name of a case in the table: short, the full one for a screen reader; the popup of the
+// case open follows it.
+function caseHead(r, open, first) {
+    return `<th><button class="case-name" ${act("case", r.case)} aria-label="${esc(t(CASE_NAMES[r.case]))}" aria-expanded="${open}"
+        aria-haspopup="dialog"${first ? ' data-tour="forms.case"' : ""}>${esc(t(CASE_SHORT[r.case]))}</button>${open ? casePopup(r) : ""}</th>`;
+}
+
 function formsScreen(e) {
     const w = R.word(e.arg);
     const p = w && R.formsOf(w);
     if (!p) return `<div class="screen-col">${header("")}</div>`;
     const rows = R.formsTable(p);
+    if (!rows.some(r => r.case === e.caseOpen)) e.caseOpen = null;
     const plural = p.pluralCollective ? `${t("мн. ч.")} (${t("собир.")})` : t("мн. ч.");
     const cols = [p.sg ? t("ед. ч.") : null, p.pl ? plural : null].filter(Boolean);
-    // The noun stands out; the word before it and нов are there to show the case and the agreement.
-    const cell = x => `<td class="sr-text">${x ? [x.before, x.adj].filter(Boolean).map(s => `<span class="form-ctx">${esc(primary(s))}</span> `).join("")
-        + `<b class="form-noun">${esc(primary(x.noun))}</b>` : ""}</td>`;
+    // The noun stands out on a line of its own, each of its variants unbroken (fitForms); the
+    // word before it and нов, small above it, are there to show the case and the agreement.
+    const ctx = x => [x.before, x.adj].filter(Boolean).join(" ");
+    const cell = x => `<td class="sr-text">${x ? (ctx(x) ? `<span class="form-ctx">${esc(primary(ctx(x)))}</span> ` : "")
+        + `<b class="form-noun">${x.noun.split(" / ").map(f => `<span class="nw">${esc(primary(f))}</span>`).join(" / ")}</b>` : ""}</td>`;
     const c = p.count;
     const special = p.irregular ? `<span class="special">${esc(t("особое склонение"))}${specialOf(p)}</span>` : "";
     const links = R.formsLinksFor(w);
@@ -1392,7 +1432,7 @@ function formsScreen(e) {
             <div class="gram">${gramLine(w)}${special}</div>
             <div class="g-table forms-table"><table>
                 <thead><tr><th></th>${cols.map(h => `<th>${esc(h)}</th>`).join("")}</tr></thead>
-                <tbody>${rows.map(r => `<tr data-case="${r.case}"><th>${esc(t(CASE_NAMES[r.case]))}${r.question ? `<span class="case-q">${esc(primary(r.question))}</span>` : ""}</th>${p.sg ? cell(r.sg) : ""}${p.pl ? cell(r.pl) : ""}</tr>`).join("")}</tbody>
+                <tbody>${rows.map((r, i) => `<tr data-case="${r.case}"${e.caseOpen === r.case ? ' class="case-on"' : ""}>${caseHead(r, e.caseOpen === r.case, i === 0)}${p.sg ? cell(r.sg) : ""}${p.pl ? cell(r.pl) : ""}</tr>`).join("")}</tbody>
             </table></div>
             ${c ? `${sectionLabel(t("Счёт"))}<div class="count">
                 <div><b>1</b> ${esc(primary(c.one))}</div>
@@ -1401,6 +1441,37 @@ function formsScreen(e) {
             ${links.length ? `<div class="links">${links.map(topicLink).join("")}</div>` : ""}
         </div>
     </div>`;
+}
+
+// A form longer than its column, such as градовима on a small phone, makes the forms of the
+// table smaller, all alike, rather than break; one too long even then (пољопривредницима at
+// 320 px) breaks where it must.
+const FORM_MIN_PX = 12;
+function fitForms() {
+    for (const table of root.querySelectorAll(".forms-table")) {
+        table.style.removeProperty("--form-size");
+        table.classList.remove("squeeze");
+        const over = () => [...table.querySelectorAll("td")].some(td => {
+            const cs = getComputedStyle(td);
+            const room = td.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+            return [...td.querySelectorAll(".nw")].some(e => e.getBoundingClientRect().width > room + 0.5);
+        });
+        const noun = table.querySelector(".form-noun");
+        let size = noun ? parseFloat(getComputedStyle(noun).fontSize) : 0;
+        while (noun && over() && size > FORM_MIN_PX) table.style.setProperty("--form-size", `${--size}px`);
+        if (noun && over()) table.classList.add("squeeze");
+    }
+}
+
+// Opens the popup of a case, or closes it (null). Drawn again, the screen keeps the focus on the
+// case (`focus`, the case that had it) and brings the whole popup into view.
+function caseOpen(c, focus, at = c) {
+    top().caseOpen = c;
+    schedule();
+    queueMicrotask(() => {
+        if (focus) root.querySelector(`.case-name[data-arg="${at}"]`)?.focus({ preventScroll: true });
+        root.querySelector(".case-pop")?.scrollIntoView({ block: "nearest" });
+    });
 }
 
 function topicScreen(e) {
@@ -1780,6 +1851,7 @@ function fit() {
         if (cut()) row.classList.add("nodot");
     }
     for (const el of root.querySelectorAll(".card-scroll")) fade(el);
+    fitForms();
 }
 
 const fade = el => el.parentElement.classList.toggle("more", el.scrollTop + el.clientHeight < el.scrollHeight - 1);
@@ -1882,6 +1954,12 @@ const actions = {
         render();
     },
     detail: arg => go("detail", arg),
+    // The popup of a case in the table of forms: a tap on a case opens it, on the open one closes it.
+    case: (arg, el) => caseOpen(top().caseOpen === arg ? null : arg, el === document.activeElement, arg),
+    caseref: arg => {
+        top().caseOpen = null;
+        openRef(arg);
+    },
     // A card of the deck searched along, "deck:key".
     other: arg => {
         const at = arg.indexOf(":");
@@ -2256,6 +2334,16 @@ root.addEventListener("keydown", ev => {
     ev.preventDefault();
     next.focus();
     next.click();
+});
+
+// The popup of a case closes on a tap anywhere but on it or on a case, and on Escape.
+root.addEventListener("click", ev => {
+    if (top().caseOpen && !ev.target.closest?.(".case-pop, .case-name")) caseOpen(null, false);
+});
+document.addEventListener("keydown", ev => {
+    if (ev.key !== "Escape" || !top().caseOpen || Tour.running()) return;
+    ev.preventDefault();
+    caseOpen(null, true, top().caseOpen);
 });
 
 // Long press: a timer started on touch, cancelled when the finger moves or lifts.
