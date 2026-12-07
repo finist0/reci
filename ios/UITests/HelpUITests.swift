@@ -17,11 +17,21 @@ final class HelpUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["headword"].waitForExistence(timeout: 20) || app.staticTexts["articleTitle"].exists)
     }
 
-    // Rows below the fold are not hittable until scrolled to.
+    // Rows below the fold are not hittable until scrolled to. A swipe leaves the list still
+    // moving: a tap then only stops it, so the row is reached once it stands still.
     private func reach(_ el: XCUIElement) -> XCUIElement {
         for up in [true, false] {
             for _ in 0..<15 {
-                if el.exists && el.isHittable { return el }
+                if el.exists && el.isHittable {
+                    var frame = el.frame
+                    for _ in 0..<10 {
+                        Thread.sleep(forTimeInterval: 0.3)
+                        guard el.exists else { break }
+                        if el.frame == frame { break }
+                        frame = el.frame
+                    }
+                    if el.exists && el.isHittable { return el }
+                }
                 if up { app.swipeUp() } else { app.swipeDown() }
             }
         }
@@ -97,6 +107,10 @@ final class HelpUITests: XCTestCase {
             launch(["-uitest-favs", "3"])
             openHelp()
             reach(link(tour)).tap()
+            // A tap after the swipes to the link was once lost on an iPhone 17 Pro Max (iOS 26),
+            // the help still there with the link in view: once more then.
+            let left = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: app.buttons["help:tours"])
+            if XCTWaiter().wait(for: [left], timeout: 5) != .completed && link(tour).isHittable { link(tour).tap() }
             app.awaitTourStep("\(tour) from the help")
             XCTAssertTrue(screen().exists, "the link to \(tour) did not open its screen")
             XCTAssertFalse(app.buttons["help:tours"].exists, "still on the help")
