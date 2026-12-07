@@ -183,25 +183,33 @@ extension EnvironmentValues {
 private struct TourAnchor: ViewModifier {
     let id: String
     let label: String?
-    @Environment(\.tourClip) private var clip
-    @State private var token = UUID()
 
     func body(content: Content) -> some View {
         content
             .id("tour:" + id)
-            .background(GeometryReader { g in
-                let f = g.frame(in: .global)
-                Color.clear
-                    .onAppear { TourEngine.shared.anchors.place(id, f, clip: clip, token: token, label: label) }
-                    .onChange(of: f) { _, now in TourEngine.shared.anchors.place(id, now, clip: clip, token: token, label: label) }
-                    .onChange(of: label) { _, now in TourEngine.shared.anchors.place(id, f, clip: clip, token: token, label: now) }
-                    // The same view may mark another target (the know mark of an article hides it).
-                    .onChange(of: id) { old, now in
-                        TourEngine.shared.anchors.remove(old, token: token)
-                        TourEngine.shared.anchors.place(now, f, clip: clip, token: token, label: label)
-                    }
-                    .onDisappear { TourEngine.shared.anchors.remove(id, token: token) }
-            })
+            // The same view may mark another target (the know mark of an article hides it): each
+            // target gets a probe of its own, which takes away only what it put.
+            .background(TourProbe(id: id, label: label).id(id))
+    }
+}
+
+// Where a target is, kept in TourAnchors while the probe is on screen.
+private struct TourProbe: View {
+    let id: String
+    let label: String?
+    @Environment(\.tourClip) private var clip
+    @State private var token = UUID()
+
+    var body: some View {
+        GeometryReader { g in
+            let f = g.frame(in: .global)
+            Color.clear
+                .onAppear { TourEngine.shared.anchors.place(id, f, clip: clip, token: token, label: label) }
+                .onChange(of: f) { _, now in TourEngine.shared.anchors.place(id, now, clip: clip, token: token, label: label) }
+                .onChange(of: label) { _, now in TourEngine.shared.anchors.place(id, f, clip: clip, token: token, label: now) }
+                .onChange(of: clip) { _, now in TourEngine.shared.anchors.place(id, f, clip: now, token: token, label: label) }
+                .onDisappear { TourEngine.shared.anchors.remove(id, token: token) }
+        }
     }
 }
 

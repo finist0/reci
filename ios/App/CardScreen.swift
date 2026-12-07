@@ -307,6 +307,9 @@ struct MarksRow: View {
             if article { row(brief: true, dots: true) }
             row(brief: article, dots: false)
         }
+        // Built afresh between a word and an article: the know mark of an article is another
+        // target of the tours, which a row kept from the word did not always mark.
+        .id(article)
         .padding(4)
         .background(Capsule().fill(model.palette.panel))
     }
