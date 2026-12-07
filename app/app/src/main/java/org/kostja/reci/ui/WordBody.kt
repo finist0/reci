@@ -33,12 +33,15 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -77,12 +80,15 @@ import org.kostja.reci.data.Grammar
 import org.kostja.reci.data.Labels
 import org.kostja.reci.data.LemmaCache
 import org.kostja.reci.data.Lemmas
+import org.kostja.reci.data.OtherDecks
 import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
 import org.kostja.reci.data.Speaker
 import org.kostja.reci.data.Word
 import org.kostja.reci.data.t
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
@@ -586,7 +592,10 @@ private fun shown(sh: Shown, p: Lemmas.Piece, own: Boolean) = Prefs.marked(p.tex
 // A text of a card whose words of the language learned open their cards. The words are not marked:
 // a tap on one with a card opens it, or offers the cards to choose from under it where it has
 // several; a tap on any other does nothing. heads: the words in [ ] may open cards too; on a word
-// card they are its own headword and are shown in the accent colour.
+// card they are its own headword and are shown in the accent colour. A word of the user's
+// language on a card of the current deck opens its card in the deck of that language
+// (Lemmas.otherDeck) the same way, for a look: that deck is loaded on the tap and let go with the
+// card, so it is not known before the tap which of these words have a card.
 //
 // The words are no LinkAnnotations: Compose puts a clickable box over each, which takes the press
 // from the selection, so a long press on such a word selects nothing and its release opens the
@@ -612,6 +621,13 @@ private fun LinkedText(
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     var choice by remember(text) { mutableStateOf<Pair<Rect, List<String>>?>(null) }
     val words = ArrayList<Pair<IntRange, List<String>>>()
+    // The words of the user's language and the deck they open cards of, and the cards of that
+    // deck a word of several offers.
+    val other = if (onGrammar != null && !sh.looking) Lemmas.otherDeck(d, Decks.all)?.id else null
+    val foreign = ArrayList<Pair<IntRange, List<String>>>()
+    var otherChoice by remember { mutableStateOf<Triple<Rect, List<String>, OtherDecks.Held>?>(null) }
+    val scope = rememberCoroutineScope()
+    DisposableEffect(Unit) { onDispose { otherChoice?.let { OtherDecks.releaseSoon(it.third.deck.id, TAP_HOLDER) } } }
     var anchorAt: IntRange? = null
     // The text with its parts in the other language in { }, for the marks.
     val braced = StringBuilder()
@@ -623,6 +639,7 @@ private fun LinkedText(
             val keys = if (onGrammar != null && piece.learned && (heads || !piece.head)) links?.get(Lemmas.lookupKey(piece.text, d.target)) else null
             val add = { if (head) withStyle(SpanStyle(color = p.accent, fontWeight = FontWeight.SemiBold)) { append(s) } else append(s) }
             if (keys == null) {
+                if (other != null && piece.foreign) foreign += (length until length + s.length) to listOf(piece.text)
                 add()
                 continue
             }
@@ -636,13 +653,17 @@ private fun LinkedText(
     }
     val tapped by rememberUpdatedState { at: Offset ->
         val hit = layout?.let { wordAt(it, words, at) }
+        val away = if (hit == null && other != null) layout?.let { wordAt(it, foreign, at) } else null
         if (hit != null && onGrammar != null) {
             val (keys, under) = hit
             if (keys.size == 1) onGrammar("w:" + keys[0]) else choice = under to keys
+        } else if (away != null && other != null && onGrammar != null) {
+            val (word, under) = away
+            scope.launch { openOther(other, word[0], onGrammar) { keys, held -> otherChoice = Triple(under, keys, held) } }
         }
     }
     val cards = words.flatMap { it.second }.distinct()
-    val opens = if (onGrammar == null || cards.isEmpty()) Modifier else Modifier
+    val opens = if (onGrammar == null || cards.isEmpty() && foreign.isEmpty()) Modifier else Modifier
         .pointerInput(Unit) { awaitTaps { tapped(it) } }
         .semantics {
             customActions = cards.mapNotNull { k -> sh.word(k)?.let { w -> CustomAccessibilityAction(t("Открыть карточку: %s", sh.headword(w))) { onGrammar("w:$k"); true } } }
@@ -667,6 +688,45 @@ private fun LinkedText(
                 onGrammar?.invoke("w:$it")
             }
         }
+        otherChoice?.let { (at, keys, held) ->
+            val close = {
+                otherChoice = null
+                OtherDecks.releaseSoon(held.deck.id, TAP_HOLDER)
+            }
+            CompositionLocalProvider(LocalShown provides Shown(held.deck, held)) {
+                CardChoice(at, keys, close) {
+                    close()
+                    onGrammar?.invoke("o:${held.deck.id}:$it")
+                }
+            }
+        }
+    }
+}
+
+// What holds the deck of the user's language for a tap on a word of it.
+private const val TAP_HOLDER = "tap"
+
+// The card a word of the user's language opens in the deck of that language (id): the deck is
+// held for the tap and loaded unless held already, the word looked up in it as a word of the
+// language learned is in the deck learned (Lemmas). One card opens, several are offered (choose,
+// which holds the deck till a choice is made), none: nothing happens. The card opened holds the
+// deck while it is on screen.
+private suspend fun openOther(id: String, word: String, onGrammar: (String) -> Unit, choose: (List<String>, OtherDecks.Held) -> Unit) {
+    OtherDecks.hold(id, TAP_HOLDER)
+    var chosen = false
+    try {
+        val held = snapshotFlow { OtherDecks.held(id) to OtherDecks.loading(id) }.first { it.first != null || !it.second }.first ?: return
+        val keys = withContext(Dispatchers.Default) {
+            Lemmas.resolve(held.lemmas(), listOf(word))[Lemmas.lookupKey(word, held.deck.target)]
+        } ?: return
+        if (keys.size == 1) {
+            onGrammar("o:$id:${keys[0]}")
+        } else {
+            choose(keys, held)
+            chosen = true
+        }
+    } finally {
+        if (!chosen) OtherDecks.releaseSoon(id, TAP_HOLDER)
     }
 }
 

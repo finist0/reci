@@ -116,11 +116,13 @@ sealed interface Screen {
             }
         }
 
-        // A link from a card or a grammar topic: a comparison, a word, the forms of a word or another
-        // topic.
+        // A link from a card or a grammar topic: a comparison, a word, a word of another deck, the
+        // forms of a word or another topic.
         fun fromGrammar(id: String): Screen = when {
             id.startsWith("cmp:") -> Detail(id)
             id.startsWith("w:") -> Detail(id.drop(2))
+            // A card of another deck, only looked at: "o:deck:key".
+            id.startsWith("o:") -> id.drop(2).let { Detail(it.substringAfter(':'), deck = it.substringBefore(':')) }
             id.startsWith("forms:") -> Forms(id.removePrefix("forms:"))
             else -> GrammarTopic(id)
         }
@@ -212,11 +214,13 @@ class MainActivity : ComponentActivity() {
                 BackHandler(enabled = stack.size > 1) { back() }
                 val s = stack.last()
                 // The deck searched along (SearchCore.pairedDeck) is held while the search, or a
-                // card of it, is on the stack, and let go once the user leaves them.
-                val paired = if (stack.any { it == Screen.Search || it is Screen.Detail && it.deck != null }) {
+                // card of it, is on the stack; the deck of a card that a tap on a word of the
+                // user's language opened (Lemmas.otherDeck), while that card is. Each is let go
+                // once the user leaves them.
+                val paired = if (stack.any { it == Screen.Search }) {
                     SearchCore.pairedDeck(Decks.current, Decks.all)?.id
                 } else {
-                    null
+                    stack.firstNotNullOfOrNull { (it as? Screen.Detail)?.deck }
                 }
                 DisposableEffect(paired) {
                     paired?.let { OtherDecks.hold(it, "search") }

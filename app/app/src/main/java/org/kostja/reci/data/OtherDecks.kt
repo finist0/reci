@@ -5,8 +5,9 @@ import java.util.concurrent.Executors
 
 // The cards of decks other than the current one, loaded only while something holds them. The
 // search holds the deck searched along with the current one (SearchCore.pairedDeck) and lets it
-// go when the user leaves it, so that a second deck is not kept for good; a tap on a word of a
-// card may hold one the same way. Its reference is not loaded: a card of it opens no topic.
+// go when the user leaves it, so that a second deck is not kept for good; a tap on a word of the
+// user's language on a card holds the deck of that language (Lemmas.otherDeck) the same way. Its
+// reference is not loaded: a card of it opens no topic.
 object OtherDecks {
     class Held(val deck: Deck, val words: List<Word>) {
         val byKey: Map<String, Word> = words.associateBy { it.key }
@@ -22,6 +23,14 @@ object OtherDecks {
             private set
 
         fun index(): SearchCore.Index = searchIndex ?: SearchCore.index(deck, words).also { searchIndex = it }
+
+        // The lookup of the words of its cards (Lemmas.prepare), made once, off the main thread,
+        // by a tap on a word of the user's language on a card of the current deck.
+        @Volatile
+        private var lemmaLookup: Lemmas.Prepared? = null
+
+        fun lemmas(): Lemmas.Prepared =
+            lemmaLookup ?: Lemmas.prepare(words, deck.target, if (deck.target == "sr") Forms.data else null).also { lemmaLookup = it }
 
         // The comparisons that discuss a word, as Repo.comparesFor.
         val compares: Map<String, List<Word>> by lazy {
@@ -80,6 +89,13 @@ object OtherDecks {
             entries.remove(id)
             version.intValue++
         }
+    }
+
+    // Lets go a moment later: a tap that opens a card of the deck lets go once the screen of
+    // that card holds it, so that its cards are not loaded again. The screen holds the deck when
+    // it is first drawn, after the tap's own screen has gone.
+    fun releaseSoon(id: String, holder: String) {
+        main.postDelayed({ release(id, holder) }, 1000)
     }
 
     // The cards of a deck held and loaded, else null.
