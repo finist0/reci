@@ -8,9 +8,9 @@ import Foundation
 //   after the languages are chosen, and on the first start of an update from a version without
 //   it. The tour of an article comes the first time an article is on the card after that.
 // - Each other screen with a tour (Что учим, a list of words, the favourites, the search, the
-//   reference, an article of the reference, the settings) gets it the first time the user opens
-//   the screen after the card tour. The tour of an article of the reference waits for an article
-//   with a table wider than the screen.
+//   reference, an article of the reference, the forms of a noun, the settings) gets it the first
+//   time the user opens the screen after the card tour. The tour of an article of the reference
+//   waits for an article with a table wider than the screen.
 // - Skipped or done, a tour is done; "Show the tours again" makes them all wait again.
 // - The state stays on this device, not in the progress file. Without it no tour comes; the UI
 //   tests of other things start without it.
@@ -27,10 +27,11 @@ public enum Tours {
     public static let search = "search"
     public static let reference = "reference"
     public static let topic = "topic"
+    public static let forms = "forms"
     public static let settings = "settings"
 
     // The tours of the screens other than the card, which come when the user opens the screen.
-    public static let screens: Set<String> = [categories, list, favourites, search, reference, topic, settings]
+    public static let screens: Set<String> = [categories, list, favourites, search, reference, topic, forms, settings]
 
     // The targets the screens of the iPhone app mark (.tourAnchor); the tips of tours.json point
     // at them.
@@ -40,7 +41,7 @@ public enum Tours {
         "cats.levelCheck", "cats.levelList", "cats.section", "cats.marks", "cats.learn",
         "list.tick", "fav.star", "fav.learn",
         "search.dir", "search.types", "search.keys",
-        "ref.tabs", "topic.table",
+        "ref.tabs", "topic.table", "forms.case",
         "settings.help", "settings.activeSize", "settings.lock", "settings.accents", "settings.accentKey",
     ]
 

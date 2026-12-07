@@ -12,10 +12,10 @@ import org.json.JSONObject
 //   after the languages are chosen, and on the first start of an update from a version without
 //   it. The tour of an article comes the first time an article is on the card after that.
 // - Each other screen with a tour (Что учим, a list of words, the favourites, the search, the
-//   reference, an article of the reference, the settings) gets it the first time the user opens
-//   the screen after the card tour, by a tap in the app: a route of the lock card brings none.
-//   The tour of an article of the reference waits for an article with a table wider than the
-//   screen.
+//   reference, an article of the reference, the forms of a noun, the settings) gets it the first
+//   time the user opens the screen after the card tour, by a tap in the app: a route of the lock
+//   card brings none. The tour of an article of the reference waits for an article with a table
+//   wider than the screen.
 // - Skipped or done, a tour is done; "Show the tours again" makes them all wait again.
 // - The state stays on this device, not in the progress file. Without it no tour comes, so the
 //   instrumented tests, which clear the settings, see none; the test runner also sets `off`.
@@ -35,10 +35,11 @@ object Tours {
     const val SEARCH = "search"
     const val REFERENCE = "reference"
     const val TOPIC = "topic"
+    const val FORMS = "forms"
     const val SETTINGS = "settings"
 
     // The tours of the screens other than the card, which come when the user opens the screen.
-    val SCREENS = setOf(CATEGORIES, LIST, FAVOURITES, SEARCH, REFERENCE, TOPIC, SETTINGS)
+    val SCREENS = setOf(CATEGORIES, LIST, FAVOURITES, SEARCH, REFERENCE, TOPIC, FORMS, SETTINGS)
 
     // The targets the screens mark (Modifier.tourAnchor); the tips of assets/tours.json point at them.
     val ANCHORS = setOf(
@@ -47,7 +48,7 @@ object Tours {
         "cats.levelCheck", "cats.levelList", "cats.section", "cats.marks", "cats.learn",
         "list.tick", "fav.star", "fav.learn",
         "search.dir", "search.types", "search.keys",
-        "ref.tabs", "topic.table",
+        "ref.tabs", "topic.table", "forms.case",
         "settings.help", "settings.activeSize", "settings.lock", "settings.accents", "settings.accentKey",
     )
 

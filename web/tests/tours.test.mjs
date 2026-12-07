@@ -112,6 +112,12 @@ test("the card tour and the screen tours have the steps of Android", () => {
     assert.deepEqual(ids(Tours.SEARCH, has()), ["dir", "types"]);
     assert.deepEqual(ids(Tours.REFERENCE, has()), []);
     assert.deepEqual(ids(Tours.TOPIC, has()), ["table"]);
+    assert.deepEqual(ids(Tours.FORMS, has()), ["case"]);
+    // The tip on a case tells of the article only where the deck has a reference.
+    const caseTip = h => Tours.steps(tour(Tours.FORMS), h)[0].tips.map(p => p.text);
+    assert.match(caseTip(has("reference")).join(), /справочнике/);
+    assert.equal(caseTip(has("reference")).length, 1);
+    assert.doesNotMatch(caseTip(has()).join(), /справочнике/);
     assert.deepEqual(ids(Tours.ARTICLE, has()), []);
 });
 

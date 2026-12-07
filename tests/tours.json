@@ -108,7 +108,10 @@
         {"open": "reference", "own": true, "expect": "reference"},
         {"open": "list", "own": true, "expect": "list"},
         {"open": "favourites", "own": true, "expect": "favourites"},
-        {"open": "topic", "own": true, "expect": "topic"}
+        {"open": "topic", "own": true, "expect": "topic"},
+        {"open": "forms", "own": true, "expect": "forms"},
+        {"do": "finish", "tour": "forms"},
+        {"open": "forms", "own": true, "expect": null}
       ]
     },
     {

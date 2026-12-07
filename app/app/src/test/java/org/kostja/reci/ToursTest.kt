@@ -153,6 +153,9 @@ class ToursTest {
         // The decks without grammar have two tabs, which say what they are.
         assertEquals(emptyList<Pair<String, List<String>>>(), ids(Tours.REFERENCE, all - "reference"))
         assertEquals(listOf("table" to listOf("topic.table")), ids(Tours.TOPIC, emptySet()))
+        // One tip on a tap on a case, which tells of the article only where the deck has one.
+        assertEquals(listOf("case" to listOf("forms.case")), ids(Tours.FORMS, all))
+        assertEquals(listOf("case" to listOf("forms.case")), ids(Tours.FORMS, emptySet()))
         assertEquals(
             listOf("help" to listOf("settings.help"), "active" to listOf("settings.activeSize"), "lock" to listOf("settings.lock"), "accents" to listOf("settings.accents")),
             ids(Tours.SETTINGS, setOf("sr", "accentKey")),

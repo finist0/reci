@@ -133,6 +133,8 @@ final class ToursTests: XCTestCase {
         XCTAssertEqual(anchors(Tours.reference, all), [["ref.tabs"]])
         XCTAssertEqual(ids(Tours.reference, all.subtracting(["reference"])), [])
         XCTAssertEqual(anchors(Tours.topic, []), [["topic.table"]])
+        XCTAssertEqual(anchors(Tours.forms, all), [["forms.case"]])
+        XCTAssertEqual(anchors(Tours.forms, []), [["forms.case"]])
         XCTAssertEqual(ids(Tours.article, []), [])
         XCTAssertEqual(ids(Tours.article, ["marks"]), ["hide"])
     }

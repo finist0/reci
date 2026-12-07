@@ -6,9 +6,9 @@
 //   after the languages are chosen, and on the first start of an update from a version without
 //   it. The tour of an article comes the first time an article is on the card after that.
 // - Each other screen with a tour (Что учим, a list of words, the favourites, the search, the
-//   reference, an article of the reference, the settings) gets it the first time the user opens
-//   the screen after the card tour. The tour of an article of the reference waits for an article
-//   with a table wider than the screen.
+//   reference, an article of the reference, the forms of a noun, the settings) gets it the first
+//   time the user opens the screen after the card tour. The tour of an article of the reference
+//   waits for an article with a table wider than the screen.
 // - Skipped or done, a tour is done; "Show the tours again" makes them all wait again.
 // - The state stays in this browser, not in the progress file. Without it no tour comes; the
 //   UI tests of other things store it as OFF.
@@ -31,10 +31,11 @@ export const FAVOURITES = "favourites";
 export const SEARCH = "search";
 export const REFERENCE = "reference";
 export const TOPIC = "topic";
+export const FORMS = "forms";
 export const SETTINGS = "settings";
 
 // The tours of the screens other than the card, which come when the user opens the screen.
-export const SCREENS = new Set([CATEGORIES, LIST, FAVOURITES, SEARCH, REFERENCE, TOPIC, SETTINGS]);
+export const SCREENS = new Set([CATEGORIES, LIST, FAVOURITES, SEARCH, REFERENCE, TOPIC, FORMS, SETTINGS]);
 
 // The targets the screens of the web mark (data-tour); the tips of tours.json point at them.
 // Android also has settings.lock, a step the web leaves out.
@@ -44,7 +45,7 @@ export const ANCHORS = new Set([
     "cats.levelCheck", "cats.levelList", "cats.section", "cats.marks", "cats.learn",
     "list.tick", "fav.star", "fav.learn",
     "search.dir", "search.types", "search.keys",
-    "ref.tabs", "topic.table",
+    "ref.tabs", "topic.table", "forms.case",
     "settings.help", "settings.activeSize", "settings.accents", "settings.accentKey",
 ]);
 
