@@ -23,6 +23,9 @@ struct Effect {
     // An element goes.
     static func hides(_ el: XCUIElement) -> Effect { Effect(what: "\(el) to go") { !el.exists } }
 
+    // An element turns selected: a chip of a choice.
+    static func selected(_ el: XCUIElement) -> Effect { Effect(what: "\(el) to be selected") { el.isSelected } }
+
     // A field takes the keyboard focus.
     static func focus(_ field: XCUIElement) -> Effect {
         Effect(what: "\(field) to take the focus") { NSPredicate(format: "hasKeyboardFocus == true").evaluate(with: field) }
