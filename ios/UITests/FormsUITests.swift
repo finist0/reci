@@ -20,8 +20,8 @@ final class FormsUITests: XCTestCase {
         field.typeText(word)
         let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", word)).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 3))
-        row.tap()
-        XCTAssertTrue(app.staticTexts["headword"].waitForExistence(timeout: 5))
+        // The newest simulator now and then loses the tap on the row: tap again if no card opens.
+        XCTAssertTrue(row.tap(opening: app.staticTexts["headword"]))
     }
 
     private func forms(_ word: String) {
