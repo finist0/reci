@@ -307,9 +307,7 @@ final class TourUITests: XCTestCase {
         onCard()
         for _ in 0..<15 where !app.staticTexts["articleTitle"].exists {
             XCTAssertFalse(app.tour.exists, "a tour on a word card")
-            let headword = app.staticTexts["headword"], article = app.staticTexts["articleTitle"]
-            let before = headword.exists ? headword.label : nil
-            app.buttons["next"].tap(Effect(what: "the next card") { article.exists || headword.exists && headword.label != before })
+            app.buttons["next"].tap(.nextCard(app))
         }
         XCTAssertTrue(app.staticTexts["articleTitle"].exists, "no article in the first cards")
         app.awaitTourStep("of an article")

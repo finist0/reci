@@ -80,10 +80,7 @@ final class DeckMatrixUITests: XCTestCase {
                 XCTAssertNil(word.range(of: "[A-Za-z]", options: .regularExpression), word)
                 XCTAssertGreaterThan(english.count, 0, "no English translation of \(word)")
             }
-            let before = headword.exists ? headword.label : nil
-            app.buttons["next"].tap(Effect(what: "the next card") {
-                self.app.staticTexts["articleTitle"].exists || headword.exists && headword.label != before
-            })
+            app.buttons["next"].tap(.nextCard(app))
         }
         let all = words.joined()
         XCTAssertGreaterThan(words.count, 3, "too few words among the cards")

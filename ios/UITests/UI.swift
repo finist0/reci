@@ -44,6 +44,13 @@ struct Effect {
         Effect(what: "\(field) to take the focus") { NSPredicate(format: "hasKeyboardFocus == true").evaluate(with: field) }
     }
 
+    // «Дальше» on a card: another word comes, or an article.
+    static func nextCard(_ app: XCUIApplication) -> Effect {
+        let word = app.staticTexts["headword"], article = app.staticTexts["articleTitle"]
+        let before = word.exists ? word.label : nil
+        return Effect(what: "the next card") { article.exists || word.exists && word.label != before }
+    }
+
     // The value of an element becomes one of these.
     static func value(_ el: XCUIElement, in values: [String]) -> Effect {
         Effect(what: "\(el) to read one of \(values)") { values.contains(el.value as? String ?? "") }

@@ -537,11 +537,7 @@ final class ReciUITests: XCTestCase {
     private var toTheCard: Effect { .shows(app.buttons["next"]) }
 
     // «Дальше», and the card after it: another word, or an article.
-    private func nextCard() {
-        let word = app.staticTexts["headword"], article = app.staticTexts["articleTitle"]
-        let before = word.exists ? word.label : nil
-        app.buttons["next"].tap(Effect(what: "the next card") { article.exists || word.exists && word.label != before })
-    }
+    private func nextCard() { app.buttons["next"].tap(.nextCard(app)) }
 
     private func mark(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
 
