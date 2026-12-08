@@ -39,7 +39,25 @@ extension XCUIApplication {
                       "no step of the tour \(what): \(tour.exists ? "\(tour.value ?? "")" : "no overlay: \(element("tour.trace").value ?? "")") || now: \(element("tour.live").value ?? "")")
     }
 
+    // Read from one snapshot of the app: a query for each ring and tip costs about a second on
+    // a simulator of the CI. Without a snapshot or a main tip, the queries one by one, as before.
     func tourShown() -> TourShown {
+        var rings: [String: CGRect] = [:], tips: [String: CGRect] = [:], main: CGRect?, buttons: [CGRect] = []
+        func walk(_ s: XCUIElementSnapshot) {
+            let id = s.identifier
+            if id.hasPrefix("tour.frame:") { rings[String(id.dropFirst("tour.frame:".count))] = s.frame }
+            if id.hasPrefix("tour.tip:") { tips[String(id.dropFirst("tour.tip:".count))] = s.frame }
+            if id == "tour.main" && main == nil { main = s.frame }
+            if (id == "tour.next" || id == "tour.skip") && s.elementType == .button { buttons.append(s.frame) }
+            s.children.forEach(walk)
+        }
+        guard let tree = try? snapshot() else { return tourShownByQueries() }
+        walk(tree)
+        guard let main else { return tourShownByQueries() }
+        return TourShown(rings: rings, tips: tips, main: buttons.reduce(main) { $0.union($1) })
+    }
+
+    private func tourShownByQueries() -> TourShown {
         func byPrefix(_ prefix: String) -> [String: CGRect] {
             var out: [String: CGRect] = [:]
             let all = descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", prefix))
