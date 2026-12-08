@@ -175,10 +175,17 @@ jobs:
           only=()
           for t in $TESTS; do only+=("-only-testing:$t"); done
           if [ "$WORKERS" -gt 1 ]; then only+=(-parallel-testing-enabled YES -parallel-testing-worker-count "$WORKERS"); fi
-          xcodebuild test -project Reci.xcodeproj -scheme Reci \
-            -destination "platform=iOS Simulator,name=${{ matrix.device }},OS=${{ matrix.os }}" \
-            -resultBundlePath build/Reci.xcresult "${only[@]}" \
-            CODE_SIGNING_ALLOWED=NO
+          run_tests() {
+            rm -rf build/Reci.xcresult; mkdir -p build
+            xcodebuild test -project Reci.xcodeproj -scheme Reci \
+              -destination "platform=iOS Simulator,name=${{ matrix.device }},OS=${{ matrix.os }}" \
+              -resultBundlePath build/Reci.xcresult "${only[@]}" \
+              CODE_SIGNING_ALLOWED=NO 2>&1 | tee build/test.log
+          }
+          run_tests && exit 0
+          if grep -q "^Test Case '" build/test.log || ! grep -q 'failed to initialize for UI testing' build/test.log; then exit 1; fi
+          echo 'The UI test runner did not start, once more'
+          run_tests
       # The screens ScreenshotUITests took, as PNG files named after the shots.
       - name: Export the screenshots
         if: always()
