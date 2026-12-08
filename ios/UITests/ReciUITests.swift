@@ -1045,10 +1045,21 @@ final class FeedbackUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["headword"].waitForExistence(timeout: 20) || app.staticTexts["articleTitle"].exists)
     }
 
+    // A swipe leaves the list gliding, and a tap on a list still moving only stops it (iPad): once
+    // the button is in, its place is waited for to stay put.
     private func reach(_ el: XCUIElement) -> XCUIElement {
+        var swiped = false
         for _ in 0..<15 {
             if el.exists && el.isHittable { break }
             app.swipeUp()
+            swiped = true
+        }
+        var last = CGRect.null
+        var n = 0
+        while swiped && n < 20 && el.exists && el.frame != last {
+            last = el.frame
+            n += 1
+            Thread.sleep(forTimeInterval: 0.2)
         }
         return el
     }
