@@ -496,6 +496,28 @@ test("a tap the page sees late is still a tap", async t => {
     assert.deepEqual(page.errors, []);
 });
 
+// Two fingers: one on the star, then another down elsewhere before the first lifts. The first
+// press ends there, its timer too, and the star does not open the favourites.
+test("a press elsewhere before the finger on the star lifts is no hold", async t => {
+    const page = await app(t);
+    await page.eval(`(() => {
+        const el = document.querySelector('.star[data-long]');
+        const r = el.getBoundingClientRect();
+        const o = { bubbles: true, clientX: r.x + 5, clientY: r.y + 5, pointerType: "touch" };
+        el.dispatchEvent(new PointerEvent("pointerdown", { ...o, pointerId: 7 }));
+        return new Promise(ok => setTimeout(() => {
+            const other = document.querySelector('.headword');
+            other.dispatchEvent(new PointerEvent("pointerdown", { ...o, pointerId: 8 }));
+            other.dispatchEvent(new PointerEvent("pointerup", { ...o, pointerId: 8 }));
+            ok();
+        }, 100));
+    })()`);
+    await page.sleep(1000);
+    assert.ok(!(await page.eval("/Избранное · /.test(document.body.innerText)")), "the favourites did not open");
+    assert.ok(await page.eval("!!document.querySelector('.screen.card .star')"), "the card stays");
+    assert.deepEqual(page.errors, []);
+});
+
 test("a learnt word is ticked in a list", async t => {
     const page = await app(t);
     await page.eval(`import('./js/repo.js').then(R => { const w = R.current(); R.toggleFav(w); R.answer(w, 3, true); })`);
