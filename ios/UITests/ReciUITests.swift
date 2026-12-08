@@ -1358,7 +1358,7 @@ final class ScreenshotUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = lang.args
         app.launch()
-        XCTAssertTrue(app.staticTexts["headword"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.staticTexts["headword"].waitForExistence(timeout: uiWait))
         let shot = { (name: String) in
             // Let screen transitions and button highlights finish.
             sleep(1)
@@ -1373,25 +1373,29 @@ final class ScreenshotUITests: XCTestCase {
             if flag.isHittable { break }
             app.swipeUp()
         }
-        flag.tap(opening: app.buttons["problem:stress"])
-        app.buttons["problem:stress"].tap()
+        let send = app.buttons["send"], stress = app.buttons["problem:stress"]
+        flag.tap(.shows(stress))
+        // A chip of a problem tells nothing of its choice on screen but the send button.
+        stress.tap(Effect(what: "\(send) to be enabled") { send.isEnabled })
         shot("2-report")
-        app.buttons["cancel"].tap()
-        app.buttons["closeNotice"].tap()
-        app.buttons["next"].tap()
+        app.buttons["cancel"].tap(.hides(stress))
+        app.buttons["closeNotice"].tap(.hides(app.buttons["closeNotice"]))
+        app.buttons["next"].tap(.nextCard(app))
         shot("3-card")
-        app.buttons["search"].tap()
-        app.textFields.firstMatch.tap()
+        let field = app.textFields.firstMatch, card = app.buttons["next"]
+        app.buttons["search"].tap(.shows(field))
+        field.tap(.focus(field))
         // A fresh simulator explains swipe typing over the keyboard first.
-        if app.buttons["Continue"].waitForExistence(timeout: 2) { app.buttons["Continue"].tap() }
-        app.textFields.firstMatch.typeText(lang.query)
+        let explained = app.buttons["Continue"]
+        if explained.waitForExistence(timeout: uiQuiet) { explained.tap(.hides(explained)) }
+        field.typeText(lang.query)
         shot("4-search")
-        app.buttons["back"].firstMatch.tap()
-        app.buttons["grammar"].tap()
+        app.buttons["back"].firstMatch.tap(.shows(card))
+        app.buttons["grammar"].tap(.shows(app.buttons["tab:1"]))
         shot("5-grammar")
-        app.buttons["back"].firstMatch.tap()
-        app.buttons["settings"].tap()
-        _ = app.staticTexts["knownCount"].waitForExistence(timeout: 5)
+        app.buttons["back"].firstMatch.tap(.shows(card))
+        app.buttons["settings"].tap(.shows(app.staticTexts["knownCount"]))
+        _ = app.staticTexts["knownCount"].waitForExistence(timeout: uiWait)
         shot("6-settings")
         let help = app.buttons["helpTheAuthor"]
         for _ in 0..<15 {
@@ -1399,12 +1403,12 @@ final class ScreenshotUITests: XCTestCase {
             app.swipeUp()
         }
         shot("7-settings-feedback")
-        app.buttons["whatIsSent"].tap()
-        _ = app.staticTexts["packet"].waitForExistence(timeout: 5)
+        app.buttons["whatIsSent"].tap(.shows(app.staticTexts["packet"]))
+        _ = app.staticTexts["packet"].waitForExistence(timeout: uiWait)
         shot("8-what-is-sent")
-        app.buttons["close"].tap()
-        help.tap()
-        _ = app.buttons["share"].waitForExistence(timeout: 5)
+        app.buttons["close"].tap(.hides(app.staticTexts["packet"]))
+        help.tap(.shows(app.buttons["share"]))
+        _ = app.buttons["share"].waitForExistence(timeout: uiWait)
         shot("9-help-the-author")
     }
 
@@ -1415,7 +1419,7 @@ final class ScreenshotUITests: XCTestCase {
             let app = XCUIApplication()
             app.launchArguments = lang.args + ["-uitest-lockpreview", mode]
             app.launch()
-            XCTAssertTrue(app.descendants(matching: .any)["lockPreview"].firstMatch.waitForExistence(timeout: 20))
+            XCTAssertTrue(app.descendants(matching: .any)["lockPreview"].firstMatch.waitForExistence(timeout: uiWait))
             let a = XCTAttachment(screenshot: app.screenshot())
             a.name = "\(lang.prefix)10-lock-\(mode)"
             a.lifetime = .keepAlways
