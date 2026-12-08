@@ -14,7 +14,7 @@ final class HelpUITests: XCTestCase {
     // Every tour done: none comes over the screens on the way to the help.
     private func launch(_ more: [String] = []) {
         app.launchTours(done: allTours, more)
-        XCTAssertTrue(app.staticTexts["headword"].waitForExistence(timeout: 20) || app.staticTexts["articleTitle"].exists)
+        XCTAssertTrue(app.firstScreen())
     }
 
     // Rows below the fold are not hittable until scrolled to. A swipe leaves the list still
@@ -39,10 +39,10 @@ final class HelpUITests: XCTestCase {
     }
 
     private func openHelp() {
-        app.buttons["Настройки"].tap()
-        XCTAssertTrue(app.buttons["help"].waitForExistence(timeout: 5))
-        app.buttons["help"].tap()
-        XCTAssertTrue(app.buttons["help:tours"].waitForExistence(timeout: 5))
+        app.buttons["Настройки"].tap(.shows(app.buttons["help"]))
+        XCTAssertTrue(app.buttons["help"].waitForExistence(timeout: uiWait))
+        app.buttons["help"].tap(.shows(app.buttons["help:tours"]))
+        XCTAssertTrue(app.buttons["help:tours"].waitForExistence(timeout: uiWait))
     }
 
     // A card of the help is one element, the question and its answer read as one.
@@ -69,7 +69,7 @@ final class HelpUITests: XCTestCase {
         launch()
         openHelp()
         let cards = app.descendants(matching: .any).matching(identifier: "helpCard")
-        XCTAssertTrue(cards.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(cards.firstMatch.waitForExistence(timeout: uiWait))
         XCTAssertTrue(app.staticTexts["КАРТОЧКА"].exists)
         let first = help("Когда слово считается выученным?")
         XCTAssertTrue(first.exists)
@@ -108,17 +108,13 @@ final class HelpUITests: XCTestCase {
         for (tour, screen) in screens {
             if !app.buttons["help:tours"].exists {
                 if app.buttons["back"].exists {
-                    app.buttons["back"].tap()
-                    XCTAssertTrue(app.buttons["help:tours"].waitForExistence(timeout: 5), "\(tour): «Назад» did not bring the help back")
+                    app.buttons["back"].tap(.shows(app.buttons["help:tours"]))
+                    XCTAssertTrue(app.buttons["help:tours"].waitForExistence(timeout: uiWait), "\(tour): «Назад» did not bring the help back")
                 } else {
                     openHelp()
                 }
             }
-            reach(link(tour)).tap()
-            // A tap after the swipes to the link was once lost on an iPhone 17 Pro Max (iOS 26),
-            // the help still there with the link in view: once more then.
-            let left = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: app.buttons["help:tours"])
-            if XCTWaiter().wait(for: [left], timeout: 5) != .completed && link(tour).isHittable { link(tour).tap() }
+            reach(link(tour)).tap(.hides(app.buttons["help:tours"]))
             app.awaitTourStep("\(tour) from the help")
             XCTAssertTrue(screen().exists, "the link to \(tour) did not open its screen")
             XCTAssertFalse(app.buttons["help:tours"].exists, "still on the help")
@@ -135,7 +131,7 @@ final class HelpUITests: XCTestCase {
     func testShowTheToursAgainStartsTheCardTour() {
         launch()
         openHelp()
-        app.buttons["help:tours"].tap()
+        app.buttons["help:tours"].tap(.shows(app.tourMain))
         app.awaitTourStep("of the card from the help")
         XCTAssertTrue(app.element("tour.count").label.hasPrefix("1 / "))
         XCTAssertFalse(app.buttons["back"].exists, "not on the card")
