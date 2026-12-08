@@ -67,8 +67,13 @@ extension XCUIApplication {
     func shown(_ el: XCUIElement) -> XCUIElement {
         let screen = windows.firstMatch.frame
         // On an iPad the screens stand in a column down the middle: drags outside it scroll nothing.
-        // The widest scroll view spans it: the first one may be a narrower row of the screen.
-        let widest = scrollViews.allElementsBoundByIndex.map(\.frame).filter { !$0.isEmpty }.max { $0.width < $1.width }
+        // The widest scroll view spans it: the first one may be a narrower row of the screen. They
+        // are read from one snapshot: one by one, a scroll view gone between the count and its
+        // frame fails the test.
+        func scrolls(_ s: XCUIElementSnapshot) -> [CGRect] {
+            (s.elementType == .scrollView ? [s.frame] : []) + s.children.flatMap(scrolls)
+        }
+        let widest = ((try? snapshot()).map(scrolls) ?? []).filter { !$0.isEmpty }.max { $0.width < $1.width }
         let column = widest.map { screen.intersection($0) } ?? screen
         let origin = coordinate(withNormalizedOffset: .zero)
         // Slow and held at the end, a drag moves the content by its own length and no further.
