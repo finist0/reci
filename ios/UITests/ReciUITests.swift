@@ -1107,7 +1107,10 @@ final class FeedbackUITests: XCTestCase {
         launch(fresh + ["-uitest-crash"])
         XCTAssertTrue(app.alerts["Приложение закрылось с ошибкой"].waitForExistence(timeout: 10))
         app.alerts.buttons["Отправить"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["sentToast"].firstMatch.waitForExistence(timeout: 5))
+        // A tap while the alert is still coming in is lost: the alert stays, and is answered again.
+        let toast = app.descendants(matching: .any)["sentToast"].firstMatch
+        if !toast.waitForExistence(timeout: 5) && app.alerts["Приложение закрылось с ошибкой"].exists { app.alerts.buttons["Отправить"].tap() }
+        XCTAssertTrue(toast.waitForExistence(timeout: 5))
         XCTAssertTrue(app.descendants(matching: .any)["sentToast"].firstMatch.label.contains("Спасибо"))
         app.terminate()
         launch(["-uitest"])
