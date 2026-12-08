@@ -317,6 +317,33 @@ test("a screen opened before the card tour gets no tour", async t => {
     assert.equal((await step(page)).id, "search");
 });
 
+// On a slow phone the tours may come after the user opened a screen: its tour starts then, as
+// long as the screen is in front. The tours come here only when the test lets them.
+test("a screen opened before the tours came gets its tour once they come", async t => {
+    const page = await launch({ tours: true, storage: { "reci.tours": allBut("settings") } });
+    t.after(() => page.close());
+    await page.send("Page.addScriptToEvaluateOnNewDocument", { source: `{ const f = window.fetch; window.fetch = (u, ...a) =>
+        String(u).endsWith("/tours.json") ? new Promise(ok => (window.letToursIn = () => ok(f(u, ...a)))) : f(u, ...a); }` });
+    await page.open(server.url);
+    await page.waitFor("!!window.letToursIn && !!document.querySelector('[data-act=\"settings\"]')");
+    await click(page, '[data-act="settings"]');
+    await page.waitFor("document.querySelector('#app .screen')?.classList[1] === 'settings'");
+    assert.equal(await running(page), null);
+    await page.eval("window.letToursIn()");
+    assert.equal((await step(page)).id, "settings");
+    // Not once the screen is left before they come.
+    await page.reload();
+    await page.waitFor("!!window.letToursIn && !!document.querySelector('[data-act=\"settings\"]')");
+    await click(page, '[data-act="settings"]');
+    await page.waitFor("document.querySelector('#app .screen')?.classList[1] === 'settings'");
+    await page.eval("history.back()");
+    await page.waitFor("document.querySelector('#app .screen')?.classList[1] === 'card'");
+    await page.eval("window.letToursIn()");
+    await page.sleep(800);
+    assert.equal(await running(page), null);
+    assert.deepEqual(page.errors, []);
+});
+
 test("the test switch keeps every tour away", async t => {
     const page = await app(t, { tours: false });
     await page.sleep(800);
