@@ -16,6 +16,17 @@ on:
         description: Only these tests, e.g. ReciUITests/ReciUITests/testX (space-separated); empty runs all
         type: string
         default: ""
+      devices:
+        description: Only these devices, e.g. iphone-16 iphone-17-pro ipad-pro-13 (space-separated); empty runs all
+        type: string
+        default: ""
+      label:
+        description: A note for the name of the run, e.g. a copy number
+        type: string
+        default: ""
+
+# A full run and a run of some tests tell apart by the name, which counts the green runs in a row.
+run-name: iOS ${{ inputs.tests == '' && 'full' || 'tests' }} ${{ inputs.devices }} ${{ inputs.label }}
 
 permissions:
   contents: read
@@ -23,6 +34,7 @@ permissions:
 jobs:
   core-linux:
     name: Learning logic on Linux
+    if: inputs.tests == '' && inputs.devices == ''
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     container: swift:6.1
@@ -31,16 +43,18 @@ jobs:
       - run: swift test
         working-directory: ios/ReciCore
 
-  app-simulator:
-    name: App and UI tests on ${{ matrix.device }}, iOS ${{ matrix.os }}
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 150
-    # GitHub may not offer the newest macOS image to every account yet.
-    continue-on-error: ${{ matrix.experimental }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
+  # The devices of the run: all of them, or those named in "devices".
+  plan:
+    name: Devices
+    runs-on: ubuntu-24.04
+    outputs:
+      include: ${{ steps.pick.outputs.include }}
+    steps:
+      - id: pick
+        env:
+          DEVICES: ${{ inputs.devices }}
+        run: |
+          yq -o=json -I=0 . > all.json <<'EOF'
           - runner: macos-15
             device: iPhone 16
             slug: iphone-16
@@ -76,17 +90,33 @@ jobs:
             experimental: true
             main: false
             shots: en sr
+          EOF
+          jq -c --arg d " $DEVICES " '[.[] | select(.slug as $s | $d == "  " or ($d | contains(" " + $s + " ")))]' all.json > picked.json
+          [ "$(jq length picked.json)" -gt 0 ] || { echo "No device among: $(jq -r 'map(.slug) | join(" ")' all.json)"; exit 1; }
+          echo "include=$(cat picked.json)" >> "$GITHUB_OUTPUT"
+
+  app-simulator:
+    name: App and UI tests on ${{ matrix.device }}, iOS ${{ matrix.os }}
+    needs: plan
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 150
+    # GitHub may not offer the newest macOS image to every account yet.
+    continue-on-error: ${{ matrix.experimental }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.include) }}
     steps:
       - uses: actions/checkout@v5
       - run: brew install xcodegen
       - run: xcodegen
         working-directory: ios
       - name: Learning logic on macOS
-        if: matrix.main
+        if: matrix.main && inputs.tests == ''
         run: swift test
         working-directory: ios/ReciCore
       - name: Build an unsigned .ipa for a phone
-        if: matrix.main
+        if: matrix.main && inputs.tests == ''
         working-directory: ios
         run: |
           set -o pipefail
@@ -97,7 +127,7 @@ jobs:
           cp -R build/device/Build/Products/Release-iphoneos/Reci.app build/ipa/Payload/
           (cd build/ipa && zip -qry ../Reci-unsigned.ipa Payload)
       - name: Keep the .ipa
-        if: matrix.main
+        if: matrix.main && inputs.tests == ''
         uses: actions/upload-artifact@v6
         with:
           name: reci-unsigned-ipa
