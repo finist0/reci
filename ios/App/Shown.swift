@@ -104,9 +104,13 @@ final class OtherDecks: ObservableObject {
     // Whether the cards of a deck held are still on their way.
     func loading(_ id: String) -> Bool { entries[id].map { $0.held == nil } ?? false }
 
-    // The cards of a deck held, once they are in; nil if their load failed or the deck was let go.
+    // The cards of a deck held, once they are in; nil if their load failed, the deck was let go or
+    // the task waiting was cancelled: a cancelled sleep returns at once, and the wait would spin.
     func loaded(_ id: String) async -> Held? {
-        while loading(id) { try? await Task.sleep(for: .milliseconds(50)) }
+        while loading(id) {
+            if Task.isCancelled { return nil }
+            try? await Task.sleep(for: .milliseconds(50))
+        }
         return held(id)
     }
 

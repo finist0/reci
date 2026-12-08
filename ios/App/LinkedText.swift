@@ -283,9 +283,6 @@ private struct LinkedWord: View {
     }
 }
 
-// What holds the deck of the user's language for a tap on a word of it.
-private let tapHolder = "tap"
-
 // A word of the user's language: a tap holds the deck of that language and loads it unless it is
 // held already, looks the word up in it as a word of the language learned is looked up in the
 // deck learned (Lemmas), and opens its card there for a look, or offers its cards to choose
@@ -300,11 +297,18 @@ private struct ForeignWord: View {
     @State private var keys: [String] = []
     @State private var held: OtherDecks.Held?
     @State private var choosing = false
+    // The tap under way, and what holds the deck for it: each tap its own, so that one let go
+    // does not let go the deck another still needs.
+    @State private var opening: Task<Void, Never>?
+    @State private var holder = ""
 
     var body: some View {
         text
             .contentShape(Rectangle())
-            .onTapGesture { Task { await open() } }
+            .onTapGesture {
+                opening?.cancel()
+                opening = Task { await open() }
+            }
             .accessibilityIdentifier("foreign-word")
             .popover(isPresented: $choosing, attachmentAnchor: .rect(.bounds), arrowEdge: .top) {
                 CardChoice(keys: keys, held: held) { k in
@@ -315,26 +319,46 @@ private struct ForeignWord: View {
                 .presentationCompactAdaptation(.popover)
             }
             .onChange(of: choosing) { _, now in
-                if !now, held != nil {
-                    held = nil
-                    OtherDecks.shared.releaseSoon(deck, tapHolder)
-                }
+                if !now { letGo() }
             }
+            // A tap still under way when the user leaves gives up, and a choice left open lets
+            // its deck go: nothing opens over the screen the user went to.
+            .onDisappear {
+                opening?.cancel()
+                opening = nil
+                choosing = false
+                letGo()
+            }
+    }
+
+    private func letGo() {
+        guard held != nil else { return }
+        held = nil
+        OtherDecks.shared.releaseSoon(deck, holder)
     }
 
     private func open() async {
         let others = OtherDecks.shared
-        others.hold(deck, tapHolder) { [dict = model.dict] in dict.stored($0) }
-        guard let h = await others.loaded(deck) else { return others.releaseSoon(deck, tapHolder) }
+        let mine = "tap:" + UUID().uuidString
+        let at = router.path
+        var kept = false
+        others.hold(deck, mine) { [dict = model.dict] in dict.stored($0) }
+        defer { if !kept { others.releaseSoon(deck, mine) } }
+        // The deck and its lookup take a while on the first tap: the user may have gone on.
+        let still = { !Task.isCancelled && router.path == at }
+        guard let h = await others.loaded(deck), still() else { return }
         let found = Lemmas.resolve(await others.lemmas(h, forms: model.repo.forms), [word])[Lemmas.lookupKey(word, target: h.deck.target)] ?? []
+        guard still() else { return }
         if found.count > 1 {
+            letGo()
             keys = found
             held = h
+            holder = mine
+            kept = true
             choosing = true
             return
         }
         if let k = found.first { router.go(.detail(k, deck: deck)) }
-        others.releaseSoon(deck, tapHolder)
     }
 }
 
