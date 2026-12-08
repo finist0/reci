@@ -25,7 +25,7 @@ final class SearchBothUITests: XCTestCase {
     }
 
     private func type(_ text: String) {
-        field.tap(.focus(field))
+        field.takeFocus()
         field.typeText(text)
     }
 

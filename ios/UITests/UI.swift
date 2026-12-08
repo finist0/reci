@@ -111,6 +111,13 @@ extension XCUIElement {
         tapAndWait(nil, effect, file: file, line: line)
     }
 
+    // A text field made ready for typing: tapped for the focus unless it has it already, as a
+    // field that its screen focuses when it opens.
+    func takeFocus(file: StaticString = #filePath, line: UInt = #line) {
+        let focus = Effect.focus(self)
+        if !focus.holds() { tap(focus, file: file, line: line) }
+    }
+
     // The same, at a point of the element in fractions of its size: a control the element holds,
     // or a place beside the others. Only the element is waited for to stand still: the place
     // may be on a scrim or a region no query calls hittable.

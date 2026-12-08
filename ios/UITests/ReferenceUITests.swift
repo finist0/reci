@@ -48,7 +48,7 @@ final class ReferenceUITests: XCTestCase {
     private func card(_ word: String) {
         let field = app.textFields["searchField"]
         app.buttons["search"].tap(.shows(field))
-        field.tap(.focus(field))
+        field.takeFocus()
         field.typeText(word)
         let row = app.buttons.matching(label(beginning: word)).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: uiWait))
@@ -221,7 +221,7 @@ final class PatchedReferenceUITests: XCTestCase {
         let field = app.textFields["searchField"]
         app.buttons["search"].tap(.shows(field))
         XCTAssertTrue(field.waitForExistence(timeout: uiWait))
-        field.tap(.focus(field))
+        field.takeFocus()
         field.typeText("читать")
         let row = app.buttons.matching(label(beginning: "читать")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: uiWait))

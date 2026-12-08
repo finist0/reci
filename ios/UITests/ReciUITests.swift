@@ -126,7 +126,7 @@ final class ReciUITests: XCTestCase {
         XCTAssertTrue(phrases.waitForExistence(timeout: uiWait))
         app.shown(phrases).tap(.selected(phrases))
         let field = app.textFields["найти по слову или названию"]
-        field.tap(.focus(field))
+        field.takeFocus()
         field.typeText("мачка ти")
         let tile = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'мачка ти је појела језик'")).firstMatch
         XCTAssertTrue(tile.waitForExistence(timeout: uiWait))
@@ -142,7 +142,7 @@ final class ReciUITests: XCTestCase {
         XCTAssertTrue(field.waitForExistence(timeout: uiWait))
         XCTAssertTrue(app.staticTexts["ћирилица"].exists)
         XCTAssertTrue(app.staticTexts["latinica"].exists)
-        field.tap(.focus(field))
+        field.takeFocus()
         field.typeText("ку")
         app.buttons["letter:ћ"].tap(.value(field, in: ["кућ"]))
         field.typeText("а")
@@ -164,7 +164,7 @@ final class ReciUITests: XCTestCase {
         XCTAssertEqual(toggle.value as? String, "Развёрнуто", "VoiceOver hears that the letters are out")
         XCTAssertEqual(toggle.frame.size, CGSize(width: 44, height: 44), "a 44pt target around the circle")
         XCTAssertTrue(panel.exists)
-        field.tap(.focus(field))
+        field.takeFocus()
         field.typeText("ку")
         let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'ку'")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: uiWait))
@@ -232,7 +232,7 @@ final class ReciUITests: XCTestCase {
         // Few hits, so that every section is on the screen: the list realizes only those. With
         // «Перевод» the text of both decks brings hundreds; without it «предлог» is a Serbian
         // card, a Russian one of the deck searched along and a few articles.
-        field.tap(.focus(field))
+        field.takeFocus()
         field.typeText("предлог")
         XCTAssertTrue(app.staticTexts["section:sr:words"].waitForExistence(timeout: uiWait))
         // The deck searched along adds its hits. On a small phone the last sections are under the
@@ -262,7 +262,7 @@ final class ReciUITests: XCTestCase {
         app.buttons["Поиск"].tap(.shows(field))
         turn(mark("inText"), on: true)
         XCTAssertTrue(isOn(mark("inText")))
-        field.tap(.focus(field))
+        field.takeFocus()
         field.typeText("подоконник")
         XCTAssertTrue(app.staticTexts["section:ru:words"].waitForExistence(timeout: uiWait))
         XCTAssertTrue(app.staticTexts["section:ru:articles"].waitForExistence(timeout: uiLoad))
@@ -275,7 +275,7 @@ final class ReciUITests: XCTestCase {
         app.buttons["Поиск"].tap(.shows(field))
         // A Russian query finds the Serbian card by its translation, with «Перевод».
         turn(mark("inText"), on: true)
-        field.tap(.focus(field))
+        field.takeFocus()
         field.typeText("хотеть")
         XCTAssertTrue(hit("хтети").waitForExistence(timeout: uiWait))
         back(toTheCard)
@@ -292,7 +292,7 @@ final class ReciUITests: XCTestCase {
         // By the headwords only: the Russian card is a headword of the new deck.
         turn(mark("inText"), on: false)
         XCTAssertFalse(isOn(mark("inText")))
-        field.tap(.focus(field))
+        field.takeFocus()
         field.typeText("хотеть")
         XCTAssertTrue(hit("хотеть").waitForExistence(timeout: uiWait), "the Russian card of the new deck")
         XCTAssertFalse(hit("хтети").exists, "none of the deck before")
@@ -305,7 +305,7 @@ final class ReciUITests: XCTestCase {
             XCTAssertTrue(field.waitForExistence(timeout: uiWait))
             if !out { app.buttons["keysToggle"].tap(.hides(app.element("searchKeys"))) }
             XCTAssertEqual(app.element("searchKeys").exists, out)
-            field.tap(.focus(field))
+            field.takeFocus()
             field.typeText("кућа")
             let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'кућа'")).firstMatch
             XCTAssertTrue(row.waitForExistence(timeout: uiWait))
@@ -338,7 +338,7 @@ final class ReciUITests: XCTestCase {
         // The Serbian card comes by its translation, with «Перевод».
         turn(mark("inText"), on: true)
         let field = app.textFields["searchField"]
-        field.tap(.focus(field))
+        field.takeFocus()
         field.typeText("кошка")
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'мачка'")).firstMatch.waitForExistence(timeout: uiWait))
 
@@ -384,7 +384,7 @@ final class ReciUITests: XCTestCase {
         app.buttons["Поиск"].tap(.shows(field))
         XCTAssertTrue(field.waitForExistence(timeout: uiWait))
         XCTAssertFalse(clearButton.exists, "an empty field has no button")
-        field.tap(.focus(field))
+        field.takeFocus()
         field.typeText("ку")
         checkClearButton(after: field)
         let toggle = app.buttons["keysToggle"]
@@ -410,7 +410,7 @@ final class ReciUITests: XCTestCase {
         XCTAssertFalse(clearButton.exists, "an empty field has no button")
         let plain = String(String.UnicodeScalarView(word.decomposedStringWithCanonicalMapping.unicodeScalars
             .filter { !(0x300...0x36F).contains($0.value) }))
-        field.tap(.focus(field))
+        field.takeFocus()
         field.typeText(plain)
         checkClearButton(after: field)
         for other in words where other != word {
@@ -437,7 +437,7 @@ final class ReciUITests: XCTestCase {
         let label = try XCTUnwrap(first?.label, "no phrase under the field")
         XCTAssertFalse(label.hasPrefix("мачка ти је појела језик"), "the first phrase is the one looked for")
         let firstTile = app.buttons.matching(NSPredicate(format: "label == %@", label)).firstMatch
-        field.tap(.focus(field))
+        field.takeFocus()
         field.typeText("мачка ти")
         checkClearButton(after: field)
         let tile = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'мачка ти је појела језик'")).firstMatch
@@ -454,7 +454,7 @@ final class ReciUITests: XCTestCase {
         XCTAssertTrue(app.buttons["tab:2"].waitForExistence(timeout: uiWait))
         app.buttons["tab:2"].tap(.selected(app.buttons["tab:2"]))
         let field = app.textFields["найти по слову или названию"]
-        field.tap(.focus(field))
+        field.takeFocus()
         field.typeText("кошек")
         let tile = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Как называют кошек'")).firstMatch
         XCTAssertTrue(tile.waitForExistence(timeout: uiWait))
@@ -470,7 +470,7 @@ final class ReciUITests: XCTestCase {
         XCTAssertTrue(app.buttons["tab:2"].waitForExistence(timeout: uiWait))
         app.buttons["tab:2"].tap(.selected(app.buttons["tab:2"]))
         let field = app.textFields["найти по слову или названию"]
-        field.tap(.focus(field))
+        field.takeFocus()
         field.typeText("кошек")
         let tile = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Как называют кошек'")).firstMatch
         XCTAssertTrue(tile.waitForExistence(timeout: uiWait))
@@ -497,7 +497,7 @@ final class ReciUITests: XCTestCase {
         XCTAssertTrue(app.buttons["tab:2"].waitForExistence(timeout: uiWait))
         app.buttons["tab:2"].tap(.selected(app.buttons["tab:2"]))
         let field = app.textFields["найти по слову или названию"]
-        field.tap(.focus(field))
+        field.takeFocus()
         field.typeText("спортзал")
         let tile = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'В спортзале'")).firstMatch
         XCTAssertTrue(tile.waitForExistence(timeout: uiWait))
@@ -515,7 +515,7 @@ final class ReciUITests: XCTestCase {
         let field = app.textFields["searchField"]
         app.buttons["Поиск"].tap(.shows(field))
         XCTAssertTrue(field.waitForExistence(timeout: uiWait))
-        field.tap(.focus(field))
+        field.takeFocus()
         field.typeText("нарочито")
         let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'нар'")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: uiWait))
@@ -809,7 +809,7 @@ final class ReciUITests: XCTestCase {
         let plain = String(String.UnicodeScalarView(word.decomposedStringWithCanonicalMapping.unicodeScalars
             .filter { !(0x300...0x36F).contains($0.value) }))
         let field = app.textFields["найти в списке"]
-        field.tap(.focus(field))
+        field.takeFocus()
         field.typeText(plain)
         XCTAssertFalse(try rowStar(word).isSelected)
         for other in words where other != word {
@@ -1083,7 +1083,7 @@ final class FeedbackUITests: XCTestCase {
 
     private func type(_ id: String, _ text: String) {
         let field = app.textFields[id].exists ? app.textFields[id] : app.textViews[id]
-        field.tap(.focus(field))
+        field.takeFocus()
         field.typeText(text)
     }
 
@@ -1385,7 +1385,7 @@ final class ScreenshotUITests: XCTestCase {
         shot("3-card")
         let field = app.textFields.firstMatch, card = app.buttons["next"]
         app.buttons["search"].tap(.shows(field))
-        field.tap(.focus(field))
+        field.takeFocus()
         // A fresh simulator explains swipe typing over the keyboard first.
         let explained = app.buttons["Continue"]
         if explained.waitForExistence(timeout: uiQuiet) { explained.tap(.hides(explained)) }
