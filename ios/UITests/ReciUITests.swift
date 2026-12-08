@@ -796,7 +796,8 @@ final class ReciUITests: XCTestCase {
         for other in words where other != word {
             expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: row(other))
         }
-        waitForExpectations(timeout: 5)
+        // The simulators of iOS 26 on GitHub stall for half a minute at times.
+        waitForExpectations(timeout: 30)
     }
 
     func testOtherWordListsHaveNoStars() {
