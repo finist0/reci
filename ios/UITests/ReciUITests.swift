@@ -20,7 +20,8 @@ extension XCUIApplication {
 
     // An element of the list of the search results, brought whole into view above the keyboard
     // by short drags of the list: a list makes only the rows near the screen. Not there, it is
-    // looked for further down, then, from the end of the list, up. False if it never came.
+    // looked for further down, then, from the end of the list, up. False if it never came into
+    // view.
     // Each drag reads the screen from two snapshots, of the app and of the element: every
     // query costs about a second on a simulator of the CI, whatever it asks.
     @discardableResult
@@ -31,6 +32,17 @@ extension XCUIApplication {
         func first(_ type: XCUIElement.ElementType, _ s: XCUIElementSnapshot) -> XCUIElementSnapshot? {
             s.elementType == type ? s : s.children.lazy.compactMap { first(type, $0) }.first
         }
+        // The top of the keyboard: the bar of its suggestions stands above the element Keyboard,
+        // in the view of the input that holds both. A drag that starts on the bar moves nothing,
+        // and a row under it takes no tap.
+        func keyboardTop(_ tree: XCUIElementSnapshot) -> CGFloat? {
+            guard let keyboard = first(.keyboard, tree) else { return nil }
+            func tops(_ s: XCUIElementSnapshot) -> [CGFloat] {
+                (["inputView", "SystemInputAssistantView"].contains(s.identifier) && !s.frame.isEmpty ? [s.frame.minY] : [])
+                    + s.children.flatMap(tops)
+            }
+            return (tops(tree) + [keyboard.frame.minY]).min()
+        }
         let origin = coordinate(withNormalizedOffset: .zero)
         var back = false
         var last = ""
@@ -40,7 +52,7 @@ extension XCUIApplication {
                 continue
             }
             let frame = shot.frame
-            let bottom = first(.keyboard, tree).map { min(frame.maxY, $0.frame.minY) } ?? frame.maxY
+            let bottom = keyboardTop(tree).map { min(frame.maxY, $0) } ?? frame.maxY
             let found = (try? el.snapshot())?.frame
             if let f = found, f.minY >= frame.minY - 1 && f.maxY <= bottom + 1 { return true }
             // The list stood still: its end.
@@ -53,7 +65,7 @@ extension XCUIApplication {
             let high = origin.withOffset(CGVector(dx: frame.midX, dy: frame.minY + 20))
             (up ? low : high).press(forDuration: 0.05, thenDragTo: up ? high : low, withVelocity: .slow, thenHoldForDuration: 0.2)
         }
-        return el.exists
+        return false
     }
 
     // On iOS 18 a tap does not scroll a button of a row wider than the screen into view, and asking
