@@ -146,9 +146,14 @@ class TourScreensUiTest {
     private fun expected(id: String, extra: Set<String> = emptySet()): List<Set<String>> =
         Tours.steps(Tours.tour(id)!!, Tours.has(null, false) + extra).map { s -> s.tips.map { it.anchor }.toSet() }
 
-    // A tap on the dimmed screen at the middle of a target.
+    // A tap on the dimmed screen at the middle of a target, unless a tip or the card of the tour
+    // lies over that point: a tap there could hit its buttons and skip the tour.
     private fun tapOver(anchor: String) {
         val r = TourAnchors.rects[anchor] ?: return
+        val tour = SemanticsMatcher("a tip or the card of the tour") { n ->
+            n.config.getOrNull(SemanticsProperties.TestTag).let { it == "tour.main" || it?.startsWith("tour.tip:") == true }
+        }
+        if (compose.onAllNodes(tour, useUnmergedTree = true).fetchSemanticsNodes().any { r.center in it.boundsInRoot }) return
         compose.onNodeWithTag("tour", useUnmergedTree = true).performTouchInput { click(Offset(r.center.x, r.center.y)) }
         compose.waitForIdle()
     }
