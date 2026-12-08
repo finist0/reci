@@ -93,3 +93,22 @@ dependencies {
     androidTestImplementation("androidx.test.espresso:espresso-core:3.7.0")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
 }
+
+// Robolectric takes the Android framework from a jar it fetches from Maven Central at test time,
+// once and with no retry: on CI one failed fetch failed every test class. Gradle fetches the jar
+// with the other dependencies instead, into its cache, and the tests run offline. The jar follows
+// the version of Robolectric (its table of SDKs) and the SDK of the tests, @Config(sdk = [35]).
+val robolectricAndroid: Configuration by configurations.creating
+dependencies {
+    robolectricAndroid("org.robolectric:android-all-instrumented:15-robolectric-13954326-i7")
+}
+val robolectricJars = layout.buildDirectory.dir("robolectric-jars")
+val copyRobolectricJars by tasks.registering(Copy::class) {
+    from(robolectricAndroid)
+    into(robolectricJars)
+}
+tasks.withType<Test>().configureEach {
+    dependsOn(copyRobolectricJars)
+    systemProperty("robolectric.offline", "true")
+    systemProperty("robolectric.dependency.dir", robolectricJars.get().asFile.absolutePath)
+}
