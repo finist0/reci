@@ -86,15 +86,14 @@ final class FormsUITests: XCTestCase {
     // The texts of the popup in their order.
     private func popupTexts() -> [String] { popup.staticTexts.allElementsBoundByIndex.map(\.label) }
 
-    // A tap outside the popup, which closes it: the region a popover leaves around itself, or a
-    // corner of the screen far from it.
+    // A tap outside the popup, which closes it: on the region a popover leaves around itself, or
+    // on the screen, at its right edge, in the half the popup is not in. The middle of the region,
+    // where a plain tap on it goes, may be under the popup on a small screen.
     private func tapOutside() {
         let region = app.otherElements["PopoverDismissRegion"]
-        if region.exists {
-            region.tap()
-        } else {
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.97)).tap()
-        }
+        let screen = app.windows.firstMatch.frame
+        let dy: CGFloat = popup.frame.midY > screen.midY ? 0.3 : 0.97
+        (region.exists ? region : app).coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: dy)).tap()
         let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: popup)
         XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 5), .completed, "the popup stayed")
     }
