@@ -11,7 +11,7 @@ final class DeckMatrixUITests: XCTestCase {
         app = XCUIApplication()
         app.launchArguments = fresh
         app.launch()
-        XCTAssertTrue(app.staticTexts["headword"].waitForExistence(timeout: 20) || app.staticTexts["articleTitle"].exists)
+        XCTAssertTrue(app.firstScreen())
     }
 
     private func mark(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
@@ -35,20 +35,20 @@ final class DeckMatrixUITests: XCTestCase {
     // A new deck is loaded before the row changes, which takes a while on a busy simulator: on
     // an iPhone 17 Pro Max of the CI one check of the row took 30 s.
     private func shows(_ row: String, _ label: String) {
-        wait(for: [expectation(for: NSPredicate(format: "label ENDSWITH %@", label), evaluatedWith: app.buttons[row].firstMatch)], timeout: 90)
+        wait(for: [expectation(for: NSPredicate(format: "label ENDSWITH %@", label), evaluatedWith: app.buttons[row].firstMatch)], timeout: uiLoad)
     }
 
     // Opens the menu of a settings row and picks the option.
     private func choose(_ row: String, _ label: String) {
-        XCTAssertTrue(reach(app.buttons[row].firstMatch).tap(opening: option(label)), "\(row): no \(label)")
-        option(label).tap()
+        reach(app.buttons[row].firstMatch).tap(.shows(option(label)))
+        option(label).tap(.hides(option(label)))
     }
 
     func testRussianWithEnglishTranslationsUnderTheSerbianInterface() {
-        app.buttons["Настройки"].tap()
-        XCTAssertTrue(app.staticTexts["Настройки"].waitForExistence(timeout: 5))
+        app.buttons["Настройки"].tap(.shows(app.staticTexts["Настройки"]))
+        XCTAssertTrue(app.staticTexts["Настройки"].waitForExistence(timeout: uiWait))
         choose("Язык интерфейса", "Српски")
-        XCTAssertTrue(app.staticTexts["Подешавања"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Подешавања"].waitForExistence(timeout: uiWait))
         shows("Језик интерфејса", "Српски")
         choose("Учим", "Руски")
         shows("Учим", "Руски")
@@ -59,11 +59,11 @@ final class DeckMatrixUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Учим"].firstMatch.label.hasSuffix("Руски"), "the language learned stays")
         XCTAssertTrue(app.buttons["Језик интерфејса"].firstMatch.label.hasSuffix("Српски"), "the interface is not the deck's")
         XCTAssertTrue(app.staticTexts["Подешавања"].exists)
-        app.buttons["Назад"].firstMatch.tap()
+        let headword = app.staticTexts["headword"]
+        app.buttons["Назад"].firstMatch.tap(.shows(headword))
 
         // The interface speaks Serbian.
-        let headword = app.staticTexts["headword"]
-        XCTAssertTrue(headword.waitForExistence(timeout: 10))
+        XCTAssertTrue(headword.waitForExistence(timeout: uiWait))
         XCTAssertEqual(app.staticTexts["stage"].label, "Нова реч")
         XCTAssertEqual(mark("markKnow").label, "Знам")
         XCTAssertEqual(mark("markDontKnow").label, "Не знам")
@@ -80,8 +80,10 @@ final class DeckMatrixUITests: XCTestCase {
                 XCTAssertNil(word.range(of: "[A-Za-z]", options: .regularExpression), word)
                 XCTAssertGreaterThan(english.count, 0, "no English translation of \(word)")
             }
-            app.buttons["next"].tap()
-            _ = headword.waitForExistence(timeout: 5) || app.staticTexts["articleTitle"].waitForExistence(timeout: 5)
+            let before = headword.exists ? headword.label : nil
+            app.buttons["next"].tap(Effect(what: "the next card") {
+                self.app.staticTexts["articleTitle"].exists || headword.exists && headword.label != before
+            })
         }
         let all = words.joined()
         XCTAssertGreaterThan(words.count, 3, "too few words among the cards")
@@ -94,22 +96,22 @@ final class DeckMatrixUITests: XCTestCase {
     // SearchKeysTest.aDeckLearningRussianHasNoLettersToPullOutOneLearningSerbianHas and
     // web/tests/ui/search-keys.test.mjs.
     func testADeckLearningRussianHasNoLettersToPullOutOneLearningSerbianHas() {
-        XCTAssertTrue(app.buttons["Поиск"].waitForExistence(timeout: 10))
-        app.buttons["Поиск"].tap()
-        XCTAssertTrue(app.textFields["searchField"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Поиск"].waitForExistence(timeout: uiWait))
+        app.buttons["Поиск"].tap(.shows(app.textFields["searchField"]))
+        XCTAssertTrue(app.textFields["searchField"].waitForExistence(timeout: uiWait))
         XCTAssertTrue(app.buttons["keysToggle"].exists)
         XCTAssertTrue(app.element("searchKeys").exists)
         XCTAssertTrue(app.buttons["letter:ћ"].exists)
-        app.buttons["Назад"].firstMatch.tap()
+        app.buttons["Назад"].firstMatch.tap(.shows(app.buttons["Настройки"]))
 
-        XCTAssertTrue(app.buttons["Настройки"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["Настройки"].tap(opening: app.staticTexts["Настройки"]))
+        XCTAssertTrue(app.buttons["Настройки"].waitForExistence(timeout: uiWait))
+        app.buttons["Настройки"].tap(.shows(app.staticTexts["Настройки"]))
         choose("Учу", "Русский")
         shows("Учу", "Русский")
-        app.buttons["Назад"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["Поиск"].waitForExistence(timeout: 10))
-        app.buttons["Поиск"].tap()
-        XCTAssertTrue(app.textFields["searchField"].waitForExistence(timeout: 5))
+        app.buttons["Назад"].firstMatch.tap(.shows(app.buttons["Поиск"]))
+        XCTAssertTrue(app.buttons["Поиск"].waitForExistence(timeout: uiWait))
+        app.buttons["Поиск"].tap(.shows(app.textFields["searchField"]))
+        XCTAssertTrue(app.textFields["searchField"].waitForExistence(timeout: uiWait))
         XCTAssertFalse(app.buttons["keysToggle"].exists)
         XCTAssertFalse(app.element("searchKeys").exists)
         XCTAssertFalse(app.buttons["letter:ћ"].exists)

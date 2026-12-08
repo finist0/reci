@@ -4,6 +4,10 @@ import XCTest
 // second, and the first keyboard of a fresh simulator holds the screen for seconds.
 let uiWait: TimeInterval = 30
 
+// How long a test waits for a new deck to load or the text of a deck to be searched: on an
+// iPhone 17 Pro Max of the CI one check of a settings row took 30 s while a deck loaded.
+let uiLoad: TimeInterval = 90
+
 // How long a test watches for what must not come: what the app still has on its way comes
 // within it.
 let uiQuiet: TimeInterval = 3
