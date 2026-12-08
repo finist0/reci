@@ -2,6 +2,7 @@ package org.kostja.reci
 
 import android.Manifest
 import android.os.Build
+import android.os.ParcelFileDescriptor
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -82,8 +83,9 @@ class SettingsScreenTest {
         inst.uiAutomation.grantRuntimePermission(inst.targetContext.packageName, permission)
     }
 
+    // The output is read to its end: the command has finished by then.
     private fun shell(cmd: String) {
-        InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(cmd).close()
+        ParcelFileDescriptor.AutoCloseInputStream(InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(cmd)).use { it.readBytes() }
     }
 
     private fun word() = Repo.current()!!
