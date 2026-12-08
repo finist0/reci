@@ -140,6 +140,10 @@ class StoreScreenshots {
         if (InstrumentationRegistry.getArguments().getString("screenshots") != "true") return
         out.mkdirs()
         val args = InstrumentationRegistry.getArguments()
+        // What the device had, put back at the end: these outlive the run.
+        val overlayFound = Overlay.mode()
+        val demoFound = shellOut("settings get global sysui_demo_allowed").trim()
+        val fontFound = shellOut("settings get system font_scale").trim()
         shell("wm size ${args.getString("size") ?: "1080x2160"}")
         shell("wm density ${args.getString("density") ?: "420"}")
         shell("settings put system font_scale ${args.getString("fontScale") ?: "1.0"}")
@@ -168,7 +172,7 @@ class StoreScreenshots {
             if (Build.VERSION.SDK_INT >= 33) {
                 inst.uiAutomation.grantRuntimePermission(ctx.packageName, Manifest.permission.POST_NOTIFICATIONS)
             }
-            shell("appops set ${ctx.packageName} SYSTEM_ALERT_WINDOW allow")
+            Overlay.allow(true)
             Prefs.lockEnabled = true
             LockService.sync(ctx)
             Thread.sleep(1000)
@@ -192,10 +196,15 @@ class StoreScreenshots {
             LockService.sync(ctx)
             shell("wm dismiss-keyguard")
             shell("am broadcast -a com.android.systemui.demo -e command exit")
-            shell("settings put global sysui_demo_allowed 0")
+            putBack("global", "sysui_demo_allowed", demoFound)
             shell("wm size reset")
             shell("wm density reset")
-            shell("settings put system font_scale 1.0")
+            putBack("system", "font_scale", fontFound)
+            Overlay.set(overlayFound)
         }
     }
+
+    // A setting the device did not have ("null") is deleted rather than set.
+    private fun putBack(table: String, key: String, value: String) =
+        shell(if (value == "null") "settings delete $table $key" else "settings put $table $key $value")
 }
