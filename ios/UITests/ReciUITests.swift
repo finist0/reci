@@ -1293,7 +1293,10 @@ struct ShotLanguage {
 // Screens of the app for the store pages and for looking at the app without an iPhone. They
 // are kept in the test results; the iOS workflow exports them as PNG files.
 final class ScreenshotUITests: XCTestCase {
-    func testScreens() { screens(.ru) }
+    func testScreens() throws {
+        try skipUnlessAsked(.ru)
+        screens(.ru)
+    }
 
     func testScreensInEnglish() throws {
         try skipUnlessAsked(.en)
@@ -1305,7 +1308,10 @@ final class ScreenshotUITests: XCTestCase {
         screens(.sr)
     }
 
-    func testLockScreen() { lockScreen(.ru) }
+    func testLockScreen() throws {
+        try skipUnlessAsked(.ru)
+        lockScreen(.ru)
+    }
 
     func testLockScreenInEnglish() throws {
         try skipUnlessAsked(.en)
@@ -1317,8 +1323,10 @@ final class ScreenshotUITests: XCTestCase {
         lockScreen(.sr)
     }
 
-    // Only the devices that feed the App Store need the other languages: CI sets
-    // TEST_RUNNER_SCREENSHOT_LANGUAGES there, and xcodebuild passes it on without the prefix.
+    // The screens are taken only when asked, before a release: CI sets
+    // TEST_RUNNER_SCREENSHOT_LANGUAGES for a tag or a run with "screenshots", Russian on every
+    // device and the other languages on those that feed the App Store; xcodebuild passes it on
+    // without the prefix. By hand: TEST_RUNNER_SCREENSHOT_LANGUAGES="ru en sr" xcodebuild test.
     private func skipUnlessAsked(_ lang: ShotLanguage) throws {
         let asked = (ProcessInfo.processInfo.environment["SCREENSHOT_LANGUAGES"] ?? "").split(separator: " ").map(String.init)
         try XCTSkipUnless(asked.contains(lang.code), "SCREENSHOT_LANGUAGES has no \(lang.code)")

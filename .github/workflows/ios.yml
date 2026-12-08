@@ -28,6 +28,10 @@ on:
         description: Simulator clones that run the test classes side by side
         type: string
         default: "1"
+      screenshots:
+        description: Take the screenshots (ScreenshotUITests); a release tag always does
+        type: boolean
+        default: false
 
 # A full run and a run of some tests tell apart by the name, which counts the green runs in a row.
 run-name: iOS ${{ inputs.tests == '' && 'full' || 'tests' }} ${{ inputs.devices }} ${{ inputs.label }}
@@ -65,27 +69,31 @@ jobs:
             os: "18.6"
             experimental: false
             main: true
+            shots: ru
           - runner: macos-15
             device: iPhone SE (3rd generation)
             slug: iphone-se
             os: "18.6"
             experimental: false
             main: false
+            shots: ru
           - runner: macos-26
             device: iPhone 17 Pro
             slug: iphone-17-pro
             os: latest
             experimental: true
             main: false
+            shots: ru
           # The largest iPhone and the iPad give the screenshots the App Store asks for, also
-          # in English and in Serbian for its English and Croatian pages.
+          # in English and in Serbian for its English and Croatian pages. The screenshots are
+          # taken only for a release tag or a run with "screenshots".
           - runner: macos-26
             device: iPhone 17 Pro Max
             slug: iphone-17-pro-max
             os: latest
             experimental: true
             main: false
-            shots: en sr
+            shots: ru en sr
           # The iPad layout; its UI tests are not required to pass yet.
           - runner: macos-15
             device: iPad Pro 13-inch (M4)
@@ -93,7 +101,7 @@ jobs:
             os: "18.6"
             experimental: true
             main: false
-            shots: en sr
+            shots: ru en sr
           EOF
           jq -c --arg d " $DEVICES " '[.[] | select(.slug as $s | $d == "  " or ($d | contains(" " + $s + " ")))]' all.json > picked.json
           [ "$(jq length picked.json)" -gt 0 ] || { echo "No device among: $(jq -r 'map(.slug) | join(" ")' all.json)"; exit 1; }
@@ -159,7 +167,7 @@ jobs:
         working-directory: ios
         # xcodebuild hands TEST_RUNNER_ variables to the tests without the prefix.
         env:
-          TEST_RUNNER_SCREENSHOT_LANGUAGES: ${{ matrix.shots }}
+          TEST_RUNNER_SCREENSHOT_LANGUAGES: ${{ (startsWith(github.ref, 'refs/tags/') || inputs.screenshots) && matrix.shots || '' }}
           TESTS: ${{ inputs.tests }}
           WORKERS: ${{ inputs.workers || '1' }}
         run: |
