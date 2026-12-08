@@ -313,7 +313,8 @@ const lookupDone = () => drawnWithoutLinks && schedule();
 function linksOf(w) {
     if (cardLinks?.key === w.key && cardLinks.words === R.words) return cardLinks.links;
     const lem = R.lemmaLookup(lookupDone);
-    drawnWithoutLinks ||= !lem;
+    // A card of another deck gets no links at all: it waits for no lookup.
+    drawnWithoutLinks ||= !lem && !R.viewing;
     if (!lem) return null;
     const d = Decks.current(), article = R.isArticle(w);
     const texts = [...w.examples.map(e => [e.text, true]), ...[w.note, ...w.tips].filter(Boolean).map(s => [s, false])];
