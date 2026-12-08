@@ -1,16 +1,5 @@
 import XCTest
 
-extension XCUIElement {
-    // The newest simulator now and then loses a tap on a button in a scroll view.
-    @discardableResult
-    func tap(opening screen: XCUIElement) -> Bool {
-        tap()
-        if screen.waitForExistence(timeout: 5) { return true }
-        if isHittable { tap() }
-        return screen.waitForExistence(timeout: 5)
-    }
-}
-
 extension XCUIApplication {
     // The results of the search once they stand still: the deck searched along comes a moment
     // later and its hits move the rows, so a row found at once may be gone by the tap.
@@ -35,7 +24,7 @@ extension XCUIApplication {
     // Each drag reads the screen from two snapshots, of the app and of the element: every
     // query costs about a second on a simulator of the CI, whatever it asks.
     @discardableResult
-    func inList(_ el: XCUIElement, timeout: TimeInterval = 20) -> Bool {
+    func inList(_ el: XCUIElement, timeout: TimeInterval = uiWait) -> Bool {
         let list = collectionViews.firstMatch
         guard list.waitForExistence(timeout: timeout) else { return false }
         searchSettled()
