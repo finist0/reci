@@ -391,7 +391,7 @@ function closeChoice() {
 let choiceHeld = null;
 
 function letGoOfChoice() {
-    if (choiceHeld) R.releaseDeck(choiceHeld, "tap");
+    if (choiceHeld) R.releaseDeck(...choiceHeld);
     choiceHeld = null;
 }
 
@@ -405,23 +405,28 @@ function openLemma(arg, el) {
 // loaded unless held already, and the word looked up in it as a word of the language learned is
 // looked up in the deck learned. One card opens for a look, several are offered under the word,
 // none: nothing happens. The card opened holds the deck while it is on the stack (holdPaired), so
-// that the deck goes once the user leaves it.
+// that the deck goes once the user leaves it. Each tap holds the deck for itself, so that one let
+// go does not take the deck from another, and of quick taps the last one decides.
+let taps = 0;
 function openAway(word, el) {
     const id = Lm.otherDeck(Decks.current(), Decks.all)?.id;
     if (!id) return;
-    const from = top();
-    R.holdDeck(id, "tap", () => {
+    const from = top(), tap = ++taps, holder = "tap:" + tap;
+    const still = () => top() === from && tap === taps;
+    R.holdDeck(id, holder, () => {
         const o = R.heldDeck(id);
-        if (!o || top() !== from) return void R.releaseDeck(id, "tap");
+        if (!o || !still()) return void R.releaseDeck(id, holder);
         R.heldLemmas(o, lem => {
-            const keys = top() === from ? Lm.resolve(lem, [word]).get(Lm.lookupKey(word, o.deck.target)) : null;
+            const keys = still() ? Lm.resolve(lem, [word]).get(Lm.lookupKey(word, o.deck.target)) : null;
+            // The card may have been drawn anew meanwhile: the word is found on it again.
+            const at = el.isConnected ? el : root.querySelector(`[data-act="away"][data-arg="${CSS.escape(word)}"]`);
             if (keys?.length === 1) go("detail", keys[0], null, id);
-            else if (keys && el.isConnected) {
-                showChoice(el, keys, o);
-                choiceHeld = id;
+            else if (keys && at) {
+                showChoice(at, keys, o);
+                choiceHeld = [id, holder];
                 return;
             }
-            R.releaseDeck(id, "tap");
+            R.releaseDeck(id, holder);
         });
     });
 }
