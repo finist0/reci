@@ -36,7 +36,9 @@ class WordHitTest {
     // a long word with a hyphen at a large font on a card.
     private fun brokenAtTheHyphen(): TextLayoutResult {
         val hyphen = hyphened.first + 3
-        for (width in 1200 downTo 100 step 2) {
+        // In pixels, from wide to as narrow as a word: a tablet of a lower density draws the word in
+        // fewer of them than any phone.
+        for (width in 1200 downTo 20) {
             val l = measurer.measure(text, TextStyle(fontSize = 17.sp), constraints = Constraints(maxWidth = width))
             val line = l.getLineForOffset(hyphened.first)
             if (l.getLineForOffset(hyphen) == line && l.getLineForOffset(hyphen + 1) == line + 1) return l
