@@ -535,13 +535,10 @@ final class ReciUITests: XCTestCase {
     private func mark(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
 
     // Turns a chip of the search on or off with a tap; it must be the other way before. The value
-    // reads the new way a moment after the tap, and the newest simulator now and then loses a tap
-    // on a control just scrolled into view: a chip that has not turned in 5 s is tapped once more.
+    // reads the new way a moment after the tap.
     private func turn(_ chip: XCUIElement, on: Bool) {
         XCTAssertEqual(isOn(app.shown(chip)), !on, "\(chip) before the tap")
-        chip.tap()
-        let turned = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value IN %@", on ? ["Включено", "1"] : ["Выключено", "0"]), object: chip)
-        if XCTWaiter().wait(for: [turned], timeout: 5) != .completed && chip.isHittable { chip.tap() }
+        chip.tap(.value(chip, in: on ? ["Включено", "1"] : ["Выключено", "0"]))
     }
 
     // A chip of the search that is on: its value as VoiceOver reads it, or 1 where XCUITest takes
