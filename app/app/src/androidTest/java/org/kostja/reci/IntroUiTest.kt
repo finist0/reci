@@ -62,6 +62,9 @@ class IntroUiTest {
         activity?.close()
         File(ctx.filesDir, "crash.txt").delete()
         Intro.showing.value = Intro.Show.NONE
+        // A test that failed before its offer was answered leaves it due: the next class that
+        // starts the app without fresh settings would show it over its screens.
+        Prefs.intro = Intro.done(Prefs.intro)
         Prefs.lockEnabled = false
         LockService.sync(ctx)
         if (Prefs.deck != "sr-ru") {

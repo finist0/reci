@@ -16,6 +16,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertTrue
 import org.kostja.reci.data.Decks
 import org.kostja.reci.data.Grammar
+import org.kostja.reci.data.Intro
 import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
 import org.kostja.reci.ui.SearchCache
@@ -25,7 +26,11 @@ import java.util.concurrent.TimeUnit
 // The settings of a new install on the sr-ru deck. The dictionary in use goes over to sr-ru
 // first: the settings name the deck it was loaded for, and once they say sr-ru a switch finds
 // nothing to do and leaves the cards of the deck an earlier test class ended on.
+// What the main screen shows over the cards is kept in the process, not in the settings: an
+// offer of the lock card an earlier class left up would stay over every later screen, since a
+// start does not look at the intro again while something is shown.
 fun freshPrefs(more: SharedPreferences.Editor.() -> Unit = {}) {
+    Intro.showing.value = Intro.Show.NONE
     if (Prefs.deck != "sr-ru") {
         val switched = CountDownLatch(1)
         Repo.switchDeck("sr-ru") { switched.countDown() }
