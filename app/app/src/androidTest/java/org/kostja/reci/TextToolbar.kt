@@ -3,9 +3,11 @@ package org.kostja.reci
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.Activity
 import android.graphics.Rect
+import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.view.ActionMode
+import android.view.MenuItem
 import android.view.Window
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.core.app.ActivityScenario
@@ -71,7 +73,20 @@ class TextToolbar(private val activity: ActivityScenario<out Activity>, private 
     private fun walk(node: AccessibilityNodeInfo): List<AccessibilityNodeInfo> =
         listOf(node) + (0 until node.childCount).mapNotNull { node.getChild(it) }.flatMap(::walk)
 
-    fun items(): Set<String> = nodes().map { it.text.toString() }.toSet()
+    // On Android 17 the accessibility tree may never show the toolbar the system lends the app:
+    // the window of the toolbar is on screen and its menu open, but the tree stays without it
+    // (GitHub, a note card of sr-en). There the menu of the open toolbar counts as shown too.
+    private val lent = Build.VERSION.SDK_INT >= 37
+
+    // The items the open toolbar offers, its hidden ones left out.
+    private fun menu(): List<MenuItem> {
+        var items = emptyList<MenuItem>()
+        activity.onActivity { _ -> items = open?.menu?.let { m -> (0 until m.size()).map { m.getItem(it) } }.orEmpty().filter { it.isVisible } }
+        return items
+    }
+
+    fun items(): Set<String> =
+        nodes().map { it.text.toString() }.toSet() + if (lent) menu().map { "${it.title}" }.filter { it == copy || it == selectAll } else emptySet()
 
     // Waits for the window of the app to take the input focus. Until then a real touch goes to
     // the window under it, and the platform hides a text toolbar: a window just opened or
@@ -133,16 +148,38 @@ class TextToolbar(private val activity: ActivityScenario<out Activity>, private 
 
     // The embedded toolbar takes no accessibility click: a real tap goes on the item. The toolbar
     // may be built again just after it showed, and its item is missing a moment: it is waited for.
+    // On Android 17, when the tree still has no item a while after the open menu offers it, the
+    // item of the menu is performed as a tap on it would: the toolbar answers a tap on an item
+    // by performing that item of its menu.
     fun tap(item: String) {
-        val end = SystemClock.uptimeMillis() + 10_000
-        var node = nodes().firstOrNull { it.text.toString() == item }
-        while (node == null) {
-            assertTrue("no $item in the toolbar", SystemClock.uptimeMillis() < end)
+        val start = SystemClock.uptimeMillis()
+        while (true) {
+            val node = nodes().firstOrNull { it.text.toString() == item }
+            if (node != null) {
+                val bounds = Rect().also { node.getBoundsInScreen(it) }
+                input("tap ${bounds.centerX()} ${bounds.centerY()}")
+                return
+            }
+            val now = SystemClock.uptimeMillis()
+            if (lent && now > start + 2_000 && perform(item)) return
+            assertTrue("no $item in the toolbar (${state()})", now < start + 10_000)
             pause(50)
-            node = nodes().firstOrNull { it.text.toString() == item }
         }
-        val bounds = Rect().also { node.getBoundsInScreen(it) }
-        input("tap ${bounds.centerX()} ${bounds.centerY()}")
+    }
+
+    // Performs [item] of the open menu, if it offers it.
+    private fun perform(item: String): Boolean {
+        var done = false
+        var shared = false
+        activity.onActivity { _ ->
+            val m = open?.menu ?: return@onActivity
+            val found = (0 until m.size()).map { m.getItem(it) }.firstOrNull { it.isVisible && "${it.title}" == item } ?: return@onActivity
+            // The menu performs an item found by its id: another item with the same id would go instead.
+            shared = m.findItem(found.itemId) !== found
+            if (!shared) done = m.performIdentifierAction(found.itemId, 0)
+        }
+        assertTrue("another item of the menu has the id of $item", !shared)
+        return done
     }
 
     // Where a text or a description of the app is on screen. Compose answers no search by
