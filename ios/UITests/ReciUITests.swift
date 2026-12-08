@@ -32,28 +32,33 @@ extension XCUIApplication {
     // An element of the list of the search results, brought whole into view above the keyboard
     // by short drags of the list: a list makes only the rows near the screen. Not there, it is
     // looked for further down, then, from the end of the list, up. False if it never came.
+    // Each drag reads the screen from two snapshots, of the app and of the element: every
+    // query costs about a second on a simulator of the CI, whatever it asks.
     @discardableResult
     func inList(_ el: XCUIElement, timeout: TimeInterval = 20) -> Bool {
         let list = collectionViews.firstMatch
         guard list.waitForExistence(timeout: timeout) else { return false }
         searchSettled()
+        func first(_ type: XCUIElement.ElementType, _ s: XCUIElementSnapshot) -> XCUIElementSnapshot? {
+            s.elementType == type ? s : s.children.lazy.compactMap { first(type, $0) }.first
+        }
         let origin = coordinate(withNormalizedOffset: .zero)
         var back = false
         var last = ""
         for _ in 0..<60 {
-            let frame = list.frame
-            let keyboard = keyboards.firstMatch
-            let bottom = keyboard.exists ? min(frame.maxY, keyboard.frame.minY) : frame.maxY
-            if el.exists {
-                let f = el.frame
-                if f.minY >= frame.minY - 1 && f.maxY <= bottom + 1 { return true }
+            guard let tree = try? snapshot(), let shot = first(.collectionView, tree) else {
+                Thread.sleep(forTimeInterval: 0.5)
+                continue
             }
+            let frame = shot.frame
+            let bottom = first(.keyboard, tree).map { min(frame.maxY, $0.frame.minY) } ?? frame.maxY
+            let found = (try? el.snapshot())?.frame
+            if let f = found, f.minY >= frame.minY - 1 && f.maxY <= bottom + 1 { return true }
             // The list stood still: its end.
-            let first = list.cells.firstMatch
-            let now = first.exists ? "\(first.frame)" : ""
-            if now == last && !el.exists { back.toggle() }
+            let now = first(.cell, shot).map { "\($0.frame)" } ?? ""
+            if now == last && found == nil { back.toggle() }
             last = now
-            let up = el.exists ? el.frame.maxY > bottom : !back
+            let up = found.map { $0.maxY > bottom } ?? !back
             let span = max(30, min(240, bottom - frame.minY - 40))
             let low = origin.withOffset(CGVector(dx: frame.midX, dy: frame.minY + 20 + span))
             let high = origin.withOffset(CGVector(dx: frame.midX, dy: frame.minY + 20))
