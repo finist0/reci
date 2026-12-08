@@ -486,9 +486,9 @@ class CardScreenTest {
     private fun clip() = clipboard.primaryClip?.getItemAt(0)?.text?.toString()
 
     // The app writes the clipboard from a coroutine, so Copy can hide the toolbar before the text
-    // is there.
+    // is there; on a loaded emulator that takes seconds.
     private fun copied(): String {
-        compose.waitUntil(5_000) { !clip().isNullOrEmpty() }
+        compose.waitUntil(15_000) { !clip().isNullOrEmpty() }
         return clip()!!
     }
 
