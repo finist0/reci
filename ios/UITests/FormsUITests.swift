@@ -9,24 +9,22 @@ final class FormsUITests: XCTestCase {
         app = XCUIApplication()
         app.launchArguments = fresh
         app.launch()
-        XCTAssertTrue(app.staticTexts["headword"].waitForExistence(timeout: 20) || app.staticTexts["articleTitle"].exists)
+        XCTAssertTrue(app.firstScreen())
     }
 
     private func card(_ word: String) {
         let field = app.textFields["searchField"]
-        // A tap at once after the start is now and then lost: tap again if no search opens.
-        XCTAssertTrue(app.buttons["Поиск"].tap(opening: field))
-        field.tap()
+        app.buttons["Поиск"].tap(.shows(field))
+        field.tap(.focus(field))
         field.typeText(word)
         let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", word)).firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 3))
-        // The newest simulator now and then loses the tap on the row: tap again if no card opens.
-        XCTAssertTrue(row.tap(opening: app.staticTexts["headword"]))
+        XCTAssertTrue(row.waitForExistence(timeout: uiWait))
+        row.tap(.shows(app.staticTexts["headword"]))
     }
 
     private func forms(_ word: String) {
         card(word)
-        app.shown(app.buttons["forms-link"]).tap(opening: row("nom"))
+        app.shown(app.buttons["forms-link"]).tap(.shows(row("nom")))
     }
 
     private func row(_ c: String) -> XCUIElement { app.descendants(matching: .any)["forms-" + c].firstMatch }
@@ -35,7 +33,7 @@ final class FormsUITests: XCTestCase {
         card("вожња")
         XCTAssertTrue(app.buttons["forms-link"].exists)
         XCTAssertFalse(app.buttons["§ Предлоги и падежи"].exists, "no § links under a noun with a table")
-        app.shown(app.buttons["forms-link"]).tap(opening: row("nom"))
+        app.shown(app.buttons["forms-link"]).tap(.shows(row("nom")))
         XCTAssertTrue(row("gen").label.contains("без нових вожњи"), row("gen").label)
         XCTAssertFalse(row("voc").exists, "a lifeless noun has no vocative")
     }
@@ -62,8 +60,8 @@ final class FormsUITests: XCTestCase {
         forms("кућа")
         let link = app.buttons.matching(NSPredicate(format: "label BEGINSWITH '§ '")).firstMatch
         let title = String(link.label.dropFirst(2))
-        app.shown(link).tap()
-        XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 5), "the article \(title) opens")
+        app.shown(link).tap(.shows(app.staticTexts[title]))
+        XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: uiWait), "the article \(title) opens")
     }
 
     func testANounWithoutATableKeepsItsTopicLinks() {
@@ -79,8 +77,8 @@ final class FormsUITests: XCTestCase {
 
     // A tap on the short name of a case, and its popup on screen.
     private func open(_ c: String) {
-        app.shown(caseButton(c)).tap()
-        XCTAssertTrue(popup.waitForExistence(timeout: 5), "no popup for \(c)")
+        app.shown(caseButton(c)).tap(.shows(popup))
+        XCTAssertTrue(popup.waitForExistence(timeout: uiWait), "no popup for \(c)")
     }
 
     // The texts of the popup in their order.
@@ -93,9 +91,9 @@ final class FormsUITests: XCTestCase {
         let region = app.otherElements["PopoverDismissRegion"]
         let screen = app.windows.firstMatch.frame
         let dy: CGFloat = popup.frame.midY > screen.midY ? 0.3 : 0.97
-        (region.exists ? region : app).coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: dy)).tap()
+        (region.exists ? region : app).tap(at: CGVector(dx: 0.95, dy: dy), .hides(popup))
         let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: popup)
-        XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 5), .completed, "the popup stayed")
+        XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: uiWait), .completed, "the popup stayed")
     }
 
     func testTheCasesAreShortAndVoiceOverHearsThemWhole() {
@@ -138,10 +136,10 @@ final class FormsUITests: XCTestCase {
     func testTheLinkOfThePopupOpensTheArticleOnTheCases() {
         forms("кућа")
         open("dat")
-        popup.buttons["§ Падежи: обзор"].tap()
-        XCTAssertTrue(app.staticTexts["Падежи: обзор"].waitForExistence(timeout: 5), "the article on the cases opens")
-        app.buttons["back"].tap()
-        XCTAssertTrue(row("nom").waitForExistence(timeout: 5))
+        popup.buttons["§ Падежи: обзор"].tap(.shows(app.staticTexts["Падежи: обзор"]))
+        XCTAssertTrue(app.staticTexts["Падежи: обзор"].waitForExistence(timeout: uiWait), "the article on the cases opens")
+        app.buttons["back"].tap(.shows(row("nom")))
+        XCTAssertTrue(row("nom").waitForExistence(timeout: uiWait))
         XCTAssertFalse(popup.exists, "the popup stays closed after the article")
     }
 
