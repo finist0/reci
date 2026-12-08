@@ -56,8 +56,13 @@ class SettingsScreenTest {
 
     private lateinit var activity: ActivityScenario<MainActivity>
 
+    // The mode of drawing over other apps this test found: the tests of the lock card set the
+    // one they need, and it is put back after each.
+    private lateinit var overlayFound: String
+
     @Before
     fun freshStart() {
+        overlayFound = Overlay.mode()
         FakeServer.install(closeNotice = true)
         freshPrefs()
         waitIo()
@@ -74,6 +79,7 @@ class SettingsScreenTest {
         Prefs.lockEnabled = false
         LockService.sync(InstrumentationRegistry.getInstrumentation().targetContext)
         activity.close()
+        Overlay.set(overlayFound)
     }
 
     // Notifications became a runtime permission in Android 13; before it there is nothing to grant.
@@ -477,6 +483,8 @@ class SettingsScreenTest {
         val inst = InstrumentationRegistry.getInstrumentation()
         grant(Manifest.permission.POST_NOTIFICATIONS)
         grant(Manifest.permission.READ_PHONE_STATE)
+        // The card can show: the rows under it are those of a card that works.
+        Overlay.allow(true)
         compose.onNodeWithContentDescription("Настройки").performClick()
         click("Карточка при включении экрана")
         compose.onNodeWithTag("permission:Звонки", useUnmergedTree = true).assertTextEquals("есть")
@@ -488,9 +496,8 @@ class SettingsScreenTest {
     @Test
     fun theLockCardAppearsWhenTheScreenTurnsBackOn() {
         val inst = InstrumentationRegistry.getInstrumentation()
-        val pkg = inst.targetContext.packageName
         grant(Manifest.permission.POST_NOTIFICATIONS)
-        shell("appops set $pkg SYSTEM_ALERT_WINDOW allow")
+        Overlay.allow(true)
         compose.onNodeWithContentDescription("Настройки").performClick()
         click("Карточка при включении экрана")
         assertTrue(Prefs.lockEnabled)

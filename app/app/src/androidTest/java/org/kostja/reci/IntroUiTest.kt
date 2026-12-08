@@ -2,8 +2,6 @@ package org.kostja.reci
 
 import android.Manifest
 import android.os.Build
-import android.os.ParcelFileDescriptor
-import android.provider.Settings
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -17,6 +15,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -57,6 +56,15 @@ class IntroUiTest {
         compose.waitForIdle()
     }
 
+    // The mode of drawing over other apps this test found: some tests change it, and it is put
+    // back after each.
+    private lateinit var overlayFound: String
+
+    @Before
+    fun readOverlay() {
+        overlayFound = Overlay.mode()
+    }
+
     @After
     fun close() {
         activity?.close()
@@ -67,6 +75,7 @@ class IntroUiTest {
         Prefs.intro = Intro.done(Prefs.intro)
         Prefs.lockEnabled = false
         LockService.sync(ctx)
+        Overlay.set(overlayFound)
         if (Prefs.deck != "sr-ru") {
             Repo.switchDeck("sr-ru")
             Thread.sleep(500)
@@ -74,16 +83,7 @@ class IntroUiTest {
         }
     }
 
-    // The output is read to its end: the command has finished by then. Closing it at once would
-    // leave the command running while the test goes on.
-    private fun shell(cmd: String) {
-        ParcelFileDescriptor.AutoCloseInputStream(inst.uiAutomation.executeShellCommand(cmd)).use { it.readBytes() }
-    }
-
-    private fun overlay(allowed: Boolean) {
-        shell("appops set ${ctx.packageName} SYSTEM_ALERT_WINDOW ${if (allowed) "allow" else "ignore"}")
-        assertEquals("the permission to draw over other apps", allowed, Settings.canDrawOverlays(ctx))
-    }
+    private fun overlay(allowed: Boolean) = Overlay.allow(allowed)
 
     private fun click(text: String) {
         compose.onNodeWithText(text).performSemanticsAction(SemanticsActions.OnClick)
