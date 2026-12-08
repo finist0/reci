@@ -61,9 +61,12 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -487,7 +490,10 @@ private fun Star(w: Word, modifier: Modifier, onList: () -> Unit) {
         modifier
             .size(44.dp)
             .clip(CircleShape)
-            .combinedClickable(onLongClickLabel = t("Список избранного"), onLongClick = onList) { Repo.toggleFav(w) },
+            // A check box, as the star of a row in the list of starred cards: a screen reader says
+            // whether the card is starred. Not toggleable(), which takes no hold.
+            .combinedClickable(role = Role.Checkbox, onLongClickLabel = t("Список избранного"), onLongClick = onList) { Repo.toggleFav(w) }
+            .semantics { toggleableState = ToggleableState(fav) },
         contentAlignment = Alignment.Center,
     ) {
         StarIcon(fav, t("Избранное"))

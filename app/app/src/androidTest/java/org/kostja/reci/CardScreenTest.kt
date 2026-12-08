@@ -5,6 +5,7 @@ import android.content.Context
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
@@ -29,6 +30,7 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.longClick
@@ -249,6 +251,23 @@ class CardScreenTest {
         star.performTouchInput { longClick() }
         compose.waitForIdle()
         compose.onNodeWithText("Избранное · 0").assertIsDisplayed()
+    }
+
+    // TalkBack reads the star of the card as a check box, on or off with the card starred.
+    @Test
+    fun theStarSaysWhetherTheCardIsStarred() {
+        val star = compose.onNodeWithContentDescription("Избранное")
+        val w = Repo.word(current())!!
+        assertFalse(Repo.progress(w).fav)
+        star.assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox)).assertIsOff()
+        star.performClick()
+        compose.waitForIdle()
+        assertTrue(Repo.progress(w).fav)
+        star.assertIsOn()
+        star.performClick()
+        compose.waitForIdle()
+        assertFalse(Repo.progress(w).fav)
+        star.assertIsOff()
     }
 
     @Test
