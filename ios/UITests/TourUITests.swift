@@ -426,7 +426,7 @@ final class TourUITests: XCTestCase {
         XCTAssertFalse(app.tour.waitForExistence(timeout: uiQuiet))
         app.buttons["back"].tap(.shows(star))
         XCTAssertTrue(star.waitForExistence(timeout: uiWait))
-        star.tap(.unseen("the card starred: the list after the hold counts it"))
+        star.tap(.selected(star))
         star.press(forDuration: 1.0)
         XCTAssertTrue(app.staticTexts["Избранное · 1"].waitForExistence(timeout: uiWait))
         app.awaitTourStep("of the favourites after a star")

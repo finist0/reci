@@ -665,14 +665,16 @@ final class ReciUITests: XCTestCase {
     // A tap stars the card, a hold opens the list of starred cards; the card tour tells of both.
     func testTheStarStarsTheCardAndAHoldOpensTheFavourites() {
         let star = app.descendants(matching: .any)["favStar"]
-        star.tap(.unseen("the card starred: the list after the hold counts it"))
+        star.tap(.turned(star))
+        XCTAssertTrue(star.isSelected, "the star says the card is starred")
         star.press(forDuration: 1.0)
         XCTAssertTrue(app.staticTexts["Избранное · 1"].waitForExistence(timeout: uiWait))
         let learn = app.buttons["learnFav"]
         XCTAssertTrue(learn.exists)
         learn.tap(.shows(star))
         XCTAssertTrue(star.waitForExistence(timeout: uiWait))
-        star.tap(.unseen("the card unstarred: the list after the hold counts it"))
+        star.tap(.turned(star))
+        XCTAssertFalse(star.isSelected, "the star says the card is not starred")
         star.press(forDuration: 1.0)
         XCTAssertTrue(app.staticTexts["Избранное · 0"].waitForExistence(timeout: uiWait))
         XCTAssertFalse(app.buttons["learnFav"].exists, "nothing to learn in an empty list")
@@ -685,7 +687,7 @@ final class ReciUITests: XCTestCase {
         for _ in 0..<12 where words.count < n {
             if app.staticTexts["headword"].waitForExistence(timeout: uiWait) && !words.contains(headword) {
                 words.append(headword)
-                star.tap(.unseen("the card starred: the list counts it"))
+                star.tap(.selected(star))
             }
             nextCard()
         }

@@ -41,6 +41,12 @@ struct Effect {
     // An element turns selected: a chip of a choice.
     static func selected(_ el: XCUIElement) -> Effect { Effect(what: "\(el) to be selected") { el.isSelected } }
 
+    // The selection of an element turns over: a star, a chip of several that may be chosen.
+    static func turned(_ el: XCUIElement) -> Effect {
+        let before = el.isSelected
+        return Effect(what: "\(el) to turn \(before ? "off" : "on")") { el.isSelected != before }
+    }
+
     // A field takes the keyboard focus.
     static func focus(_ field: XCUIElement) -> Effect {
         Effect(what: "\(field) to take the focus") { NSPredicate(format: "hasKeyboardFocus == true").evaluate(with: field) }

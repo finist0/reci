@@ -264,7 +264,8 @@ struct Star: View {
             )
             .accessibilityElement()
             .accessibilityLabel(t("Избранное"))
-            .accessibilityAddTraits(.isButton)
+            // VoiceOver says whether the card is starred, as of a starred row of a list.
+            .accessibilityAddTraits(model.repo.progress(w).fav ? [.isButton, .isSelected] : .isButton)
             .accessibilityAction { model.toggleFav(w) }
             .accessibilityAction(named: t("Список избранного")) { router.go(.list("M:fav")) }
             .accessibilityIdentifier("favStar")
