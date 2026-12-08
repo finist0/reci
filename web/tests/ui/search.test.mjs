@@ -127,6 +127,10 @@ test("the switch of the text finds a word in examples and notes too, without hol
     await page.tap('[data-act="intext"]');
     assert.equal((await screen(page)).kinds[3][1], "true");
     assert.equal((await saved(page)).searchInText, true);
+    // The cards of the deck searched along are in, and the words of the cards looked up, before
+    // the letter: those come once after the start, in slices of their own, and are not the
+    // search measured here.
+    await page.waitFor("import('./js/repo.js').then(R => !!R.heldDeck('ru-sr') && !!R.lemmaLookup())", 60000);
     // A slow phone: the text takes longer than a pause in typing. What the screen tells and the
     // tasks longer than 50 ms are noted from here on.
     await page.send("Emulation.setCPUThrottlingRate", { rate: 4 });
@@ -145,18 +149,19 @@ test("the switch of the text finds a word in examples and notes too, without hol
     const total = s.sections.reduce((n, x) => n + Number(x.match(/(\d+)$/)[1]), 0);
     await page.waitFor("document.querySelector('[data-live]').textContent !== ''");
     // The text is folded and searched in slices: no task after the letter takes as long as the
-    // search in the folded text does at once, measured here on the same slowed CPU. A loaded
-    // machine stretches both.
+    // first search with the text would at once: the folding of the text and the search in both
+    // decks, the best of three on the same slowed CPU. A loaded machine stretches both.
     const tasks = (await page.eval("long")).filter(([start]) => start > since).map(([, ms]) => Math.round(ms));
     const whole = await page.eval(`(async () => {
         const [SC, R, Decks] = await Promise.all(["search", "repo", "decks"].map(m => import(\`./js/\${m}.js\`)));
-        const ix = SC.index(Decks.current(), R.words, R.topics);
-        SC.prepareText(ix, Infinity);
+        const paired = R.heldDeck("ru-sr");
         const settings = { learn: Decks.current().target, inText: true };
         let best = Infinity;
         for (let i = 0; i < 3; i++) {
+            const all = [SC.index(Decks.current(), R.words, R.topics), SC.index(paired.deck, paired.words)];
             const t = performance.now();
-            SC.run([ix], settings, "подоконник");
+            all.forEach(ix => SC.prepareText(ix, Infinity));
+            SC.run(all, settings, "подоконник");
             best = Math.min(best, performance.now() - t);
         }
         return Math.round(best);
