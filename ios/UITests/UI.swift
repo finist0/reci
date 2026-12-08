@@ -1,0 +1,118 @@
+import XCTest
+
+// How long a test waits for what it expects. A simulator of the CI answers a query in about a
+// second, and the first keyboard of a fresh simulator holds the screen for seconds.
+let uiWait: TimeInterval = 30
+
+// How long a test watches for what must not come: what the app still has on its way comes
+// within it.
+let uiQuiet: TimeInterval = 3
+
+// What a tap is for. The tap waits for it, and fails without it.
+struct Effect {
+    let what: String
+    let holds: () -> Bool
+
+    // An element comes: a screen, a popup, a toast.
+    static func shows(_ el: XCUIElement) -> Effect { Effect(what: "\(el) to show") { el.exists } }
+
+    // An element goes.
+    static func hides(_ el: XCUIElement) -> Effect { Effect(what: "\(el) to go") { !el.exists } }
+
+    // A field takes the keyboard focus.
+    static func focus(_ field: XCUIElement) -> Effect {
+        Effect(what: "\(field) to take the focus") { NSPredicate(format: "hasKeyboardFocus == true").evaluate(with: field) }
+    }
+
+    // The value of an element becomes one of these.
+    static func value(_ el: XCUIElement, in values: [String]) -> Effect {
+        Effect(what: "\(el) to read one of \(values)") { values.contains(el.value as? String ?? "") }
+    }
+}
+
+// True once [holds] does, asked until [timeout] runs out.
+func eventually(_ timeout: TimeInterval = uiWait, _ holds: () -> Bool) -> Bool {
+    let end = Date().addingTimeInterval(timeout)
+    while true {
+        if holds() { return true }
+        if Date() > end { return false }
+        Thread.sleep(forTimeInterval: 0.1)
+    }
+}
+
+extension XCUIApplication {
+    // The first screen after a launch: a card, or an article where the deck starts with one.
+    func firstScreen() -> Bool { eventually { staticTexts["headword"].exists || staticTexts["articleTitle"].exists } }
+}
+
+// The window of the app; the same for the whole run.
+private var knownWindow: CGRect?
+private var uiWindow: CGRect {
+    if let w = knownWindow { return w }
+    let w = XCUIApplication().windows.firstMatch.frame
+    if !w.isEmpty { knownWindow = w }
+    return w
+}
+
+// What is on the screen, for a failure: the top of the tree of the app in the message, the
+// whole tree and a screenshot attached to the result.
+private func screenRecord() -> String {
+    let tree = XCUIApplication().debugDescription
+    XCTContext.runActivity(named: "The screen at the failure") { activity in
+        activity.add(XCTAttachment(screenshot: XCUIScreen.main.screenshot()))
+        activity.add(XCTAttachment(string: tree))
+    }
+    return tree.split(separator: "\n").prefix(60).joined(separator: "\n")
+}
+
+extension XCUIElement {
+    // The one tap of the UI tests. It waits for the element to stand still, out of a scroll, an
+    // animation or the keyboard coming in, and to be hittable where it stands, taps it, and
+    // waits for [effect]. A tap with no effect fails with what the screen showed: an app that
+    // ignores a tap on a still, hittable control has a bug, and a second tap would hide it.
+    // A second tap is allowed only for a case proven to be the test environment, each named
+    // here in one line; there is none yet.
+    func tap(_ effect: Effect, file: StaticString = #filePath, line: UInt = #line) {
+        tapAndWait(nil, effect, file: file, line: line)
+    }
+
+    // The same, at a point of the element in fractions of its size: a control the element holds,
+    // or a place beside the others. Only the element is waited for to stand still: the place
+    // may be on a scrim or a region no query calls hittable.
+    func tap(at offset: CGVector, _ effect: Effect, file: StaticString = #filePath, line: UInt = #line) {
+        tapAndWait(offset, effect, file: file, line: line)
+    }
+
+    private func tapAndWait(_ offset: CGVector?, _ effect: Effect, file: StaticString, line: UInt) {
+        var seen = "not there"
+        guard let before = stillFrame(hittable: offset == nil, seen: &seen) else {
+            XCTFail("\(self) did not stand still and hittable in \(Int(uiWait)) s: \(seen)\n\(screenRecord())", file: file, line: line)
+            return
+        }
+        if let offset { coordinate(withNormalizedOffset: offset).tap() } else { tap() }
+        if eventually(uiWait, effect.holds) { return }
+        let after = (try? snapshot())?.frame
+        let hittable = after.map { uiWindow.contains($0) ? "\(isHittable)" : "off the window" } ?? "gone"
+        XCTFail("no \(effect.what) in \(Int(uiWait)) s after a tap on \(self) at \(before); after it the element is at \(after.map { "\($0)" } ?? "-"), hittable: \(hittable)\n\(screenRecord())", file: file, line: line)
+    }
+
+    // The frame of the element once it stands still: two snapshots in a row give the same frame.
+    // Whole in the window it must be hittable too; out of it, the tap brings it in, as before.
+    // Nil if that never came; [seen] tells what came instead.
+    private func stillFrame(hittable: Bool, seen: inout String) -> CGRect? {
+        let end = Date().addingTimeInterval(uiWait)
+        var last: CGRect?
+        while Date() < end {
+            let now = (try? snapshot())?.frame
+            if let f = now, f == last, !f.isEmpty {
+                if !hittable || !uiWindow.contains(f) || isHittable { return f }
+                seen = "still at \(f), not hittable"
+            } else {
+                seen = now.map { "moving, at \($0)" } ?? "not there"
+            }
+            last = now
+            if now == nil { Thread.sleep(forTimeInterval: 0.1) }
+        }
+        return nil
+    }
+}
