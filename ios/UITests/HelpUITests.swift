@@ -102,10 +102,18 @@ final class HelpUITests: XCTestCase {
             ("reference", { self.app.staticTexts["Справочник"] }),
             ("settings", { self.app.buttons["help"] }),
         ]
+        // One launch: a link puts its screen over the help, so «Назад» brings the help back where
+        // it was scrolled to. Only the card's link clears the stack, and it comes first.
+        launch(["-uitest-favs", "3"])
         for (tour, screen) in screens {
-            app.terminate()
-            launch(["-uitest-favs", "3"])
-            openHelp()
+            if !app.buttons["help:tours"].exists {
+                if app.buttons["back"].exists {
+                    app.buttons["back"].tap()
+                    XCTAssertTrue(app.buttons["help:tours"].waitForExistence(timeout: 5), "\(tour): «Назад» did not bring the help back")
+                } else {
+                    openHelp()
+                }
+            }
             reach(link(tour)).tap()
             // A tap after the swipes to the link was once lost on an iPhone 17 Pro Max (iOS 26),
             // the help still there with the link in view: once more then.

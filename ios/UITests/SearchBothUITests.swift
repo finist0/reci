@@ -89,6 +89,8 @@ final class SearchBothUITests: XCTestCase {
 
     func testOneLetterMarksOnlyTheHeadword() {
         openSearch()
+        // Serbian only: both ways the Russian hits of к come first, a few hundred rows above ко.
+        app.buttons["dir:sr"].tap()
         type("к")
         open("ко")
         let m = someMarks()
@@ -142,15 +144,15 @@ final class SearchBothUITests: XCTestCase {
         // A Serbian word of a table, typed plain, with «Перевод». The list was scrolled down to
         // the topic and took the chips along: an empty field brings them back. The words left
         // out, the topic is near the top: on a small phone a long list hides it under the keyboard.
+        // A country no other article names: Србија in many an article put the topic far down.
         clear()
         app.shown(inText).tap()
         for kind in ["kind:words", "kind:compare"] { app.shown(app.descendants(matching: .any)[kind].firstMatch).tap() }
-        type("srbij")
-        // Below the words with the letters: the list makes its row once scrolled to.
+        type("ukrajin")
         XCTAssertTrue(app.inList(topic, timeout: 30))
         topic.tap()
         m = someMarks()
-        XCTAssertTrue(m.contains { $0 == "cell:Србиј" || $0 == "cell:Srbij" }, "\(m)")
+        XCTAssertTrue(m.contains { plain($0) == "cell:украјин" || plain($0) == "cell:ukrajin" }, "\(m)")
         XCTAssertFalse(m.contains { $0.hasPrefix("title:") }, "\(m)")
     }
 
