@@ -402,6 +402,20 @@ enum TipText {
 
 // MARK: The overlay
 
+// UI tests: the trace of the tours as it is now, read again each second. The value of the layer
+// is only as fresh as its last drawing, which may be long ago when a step never comes.
+struct TourTraceLive: View {
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { _ in
+            Color.clear.frame(width: 1, height: 1)
+                .allowsHitTesting(false)
+                .accessibilityElement()
+                .accessibilityIdentifier("tour.live")
+                .accessibilityValue(TourEngine.shared.trace.joined(separator: " | "))
+        }
+    }
+}
+
 // The tour on screen, over the whole window, when its screen is at the top.
 struct TourOverlay: View {
     @EnvironmentObject var model: AppModel

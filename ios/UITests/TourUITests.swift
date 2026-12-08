@@ -36,7 +36,7 @@ extension XCUIApplication {
     // A step laid out: its main tip comes once its targets are in place.
     func awaitTourStep(_ what: String, timeout: TimeInterval = 20) {
         XCTAssertTrue(tourMain.waitForExistence(timeout: timeout),
-                      "no step of the tour \(what): \(tour.exists ? "\(tour.value ?? "")" : "no overlay: \(element("tour.trace").value ?? "")")")
+                      "no step of the tour \(what): \(tour.exists ? "\(tour.value ?? "")" : "no overlay: \(element("tour.trace").value ?? "")") || now: \(element("tour.live").value ?? "")")
     }
 
     func tourShown() -> TourShown {
