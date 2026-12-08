@@ -41,8 +41,11 @@ final class TourEngine: ObservableObject {
     // Each start draws its tour afresh: a tour started again with the same step must not find
     // the layer of the run before it, settled on targets that were not there.
     @Published private(set) var serial = 0
-    // The start whose layer came on screen.
+    // The start whose layer came on screen, and the one whose main tip did.
     private var layerShown = -1
+    private var stepShown = -1
+    // How many times the layer of this start was drawn afresh for a tip that did not come.
+    private var redraws = 0
 
     private init() {
         machine = Tours.Machine(state: Self.load())
@@ -92,7 +95,10 @@ final class TourEngine: ObservableObject {
         note("\(what) -> \(m.running.map { "\($0.id)@\($0.depth)/\($0.step)" } ?? "none")")
         if m.state != machine.state { Self.save(m.state) }
         let begun = m.running != nil && (m.running?.id != machine.running?.id || m.running?.depth != machine.running?.depth)
-        if begun { serial += 1 }
+        if begun {
+            serial += 1
+            redraws = 0
+        }
         machine = m
         if begun { watch(serial, tries: 3) }
     }
@@ -112,6 +118,27 @@ final class TourEngine: ObservableObject {
 
     // The layer of a start came on screen.
     func layerAppeared() { layerShown = serial }
+
+    // The main tip of a step came on screen.
+    func stepAppeared() {
+        stepShown = serial
+        note("tip #\(serial)")
+    }
+
+    // A step settled on its targets, and its main tip is due. On iOS 26 the layer of a tour
+    // started with the launch of the app may appear and settle, yet not draw again: the screen
+    // stays dim with no tip. Such a layer is drawn afresh, twice at most, as one that never came.
+    func stepSettled() {
+        let n = serial
+        let run = running
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [self] in
+            guard serial == n, running != nil, running == run, layerShown == n, stepShown != n, redraws < 2 else { return }
+            note("no step #\(n), again")
+            redraws += 1
+            serial += 1
+            watch(serial, tries: 2)
+        }
+    }
 
     // A tour whose layer never came on screen is drawn again: a layer put in at the launch of the
     // app may not appear (iOS 26), and dims the screen with no tip.
@@ -548,6 +575,7 @@ private struct TourLayer: View {
         let r = Tours.settle(left, seen)
         mark("settled screen=\(Int(screen.minX)),\(Int(screen.minY)),\(Int(screen.width))x\(Int(screen.height)) in=\(r.inView) gone=\(r.gone)")
         settled = (key, r.inView, r.gone)
+        engine.stepSettled()
         let covers = step?.tips.filter { r.inView.contains($0.anchor) }.flatMap(\.covers) ?? []
         if !covers.isEmpty { engine.cover(covers) }
     }
@@ -691,7 +719,10 @@ private struct TourLayer: View {
         .background(RoundedRectangle(cornerRadius: 14).fill(.white).shadow(color: .black.opacity(0.3), radius: 10, y: 3))
         .position(x: b.cx, y: b.cy)
         .id("\(run.id)|\(stepAt)|\(run.group)|\(run.part)|\(run.skipped)")
-        .onAppear { focused = true }
+        .onAppear {
+            focused = true
+            engine.stepAppeared()
+        }
     }
 
     private func buttons(last: Bool, count: Bool, more: Bool, inView: [String], parts: Int) -> some View {
