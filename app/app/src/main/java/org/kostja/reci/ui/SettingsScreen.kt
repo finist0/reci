@@ -64,6 +64,7 @@ import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
@@ -1041,16 +1042,16 @@ private fun Pause() {
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (paused) {
-                SelectChip(t("Снять паузу"), true) { Prefs.pausedUntil = 0 }
+                SelectChip(t("Снять паузу"), true, role = Role.Button) { Prefs.pausedUntil = 0 }
             } else {
-                SelectChip(t("1 час"), false) { Prefs.pausedUntil = now + 60 * 60_000L }
-                SelectChip(t("3 часа"), false) { Prefs.pausedUntil = now + 3 * 60 * 60_000L }
-                SelectChip(t("До конца дня"), false) { Prefs.pausedUntil = endOfDay }
+                SelectChip(t("1 час"), false, role = Role.Button) { Prefs.pausedUntil = now + 60 * 60_000L }
+                SelectChip(t("3 часа"), false, role = Role.Button) { Prefs.pausedUntil = now + 3 * 60 * 60_000L }
+                SelectChip(t("До конца дня"), false, role = Role.Button) { Prefs.pausedUntil = endOfDay }
             }
         }
         Spacer(Modifier.height(8.dp))
         // Switching off stops the service as well, unlike a timed pause.
-        SelectChip(t("Отключить совсем"), false) {
+        SelectChip(t("Отключить совсем"), false, role = Role.Button) {
             Prefs.lockEnabled = false
             LockService.sync(ctx)
         }

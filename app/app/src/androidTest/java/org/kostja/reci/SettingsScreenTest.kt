@@ -2,9 +2,14 @@ package org.kostja.reci
 
 import android.Manifest
 import android.os.Build
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
@@ -173,6 +178,32 @@ class SettingsScreenTest {
         val coll = Collator.getInstance(Locale.forLanguageTag("sr"))
         val first = Repo.words.filter { it.level == 1 && it.pos != "phrase" }.minWith { a, b -> coll.compare(a.cyr, b.cyr) }
         assertEquals(first.key, word().key)
+    }
+
+    // A check box of what to learn, on or off, turns over on a tap.
+    private fun turnsOver(text: String) {
+        val box = compose.onNodeWithText(text, substring = true)
+        box.assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox))
+        val before = box.fetchSemanticsNode().config[SemanticsProperties.ToggleableState]
+        click(text, substring = true)
+        box.assert(SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, if (before == ToggleableState.On) ToggleableState.Off else ToggleableState.On))
+        click(text, substring = true)
+        box.assert(SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, before))
+    }
+
+    // TalkBack hears what is chosen to learn: a section is a check box on or off, the order a
+    // choice of one.
+    @Test
+    fun theChipsOfWhatToLearnSayWhichAreChosen() {
+        compose.onNodeWithContentDescription("Настройки").performClick()
+        click("Что учим")
+        turnsOver("Выражения")
+        val other = Order.entries.first { it != Prefs.order }
+        compose.onNodeWithText(Prefs.order.label).assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton)).assertIsSelected()
+        compose.onNodeWithText(other.label).assertIsNotSelected()
+        click(other.label)
+        compose.onNodeWithText(other.label).assertIsSelected()
+        compose.onNodeWithText(Prefs.order.label).assertIsNotSelected()
     }
 
     @Test

@@ -77,8 +77,11 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextRange
@@ -181,6 +184,9 @@ fun Panel(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     ) { content() }
 }
 
+// A chip lit when [selected]. A screen reader hears its state by [role]: a radio button or a tab
+// is selected or not, a check box of a choice of several on or off; a button is an action, its
+// light only marks it.
 @Composable
 fun SelectChip(
     text: String,
@@ -188,6 +194,7 @@ fun SelectChip(
     dot: Color? = null,
     onLongClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
+    role: Role = Role.RadioButton,
     onClick: () -> Unit,
 ) {
     val p = LocalPalette.current
@@ -196,7 +203,14 @@ fun SelectChip(
             .clip(RoundedCornerShape(50))
             .background(if (selected) p.accent else p.card)
             .border(1.dp, if (selected) p.accent else p.divider, RoundedCornerShape(50))
-            .combinedClickable(onLongClickLabel = onLongClick?.let { t("Список слов") }, onLongClick = onLongClick, onClick = onClick)
+            .combinedClickable(role = role, onLongClickLabel = onLongClick?.let { t("Список слов") }, onLongClick = onLongClick, onClick = onClick)
+            .semantics {
+                when (role) {
+                    Role.Checkbox -> toggleableState = ToggleableState(selected)
+                    Role.Button -> {}
+                    else -> this.selected = selected
+                }
+            }
             .padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -259,20 +273,20 @@ fun CategoriesScreen(openList: (String) -> Unit, back: () -> Unit) {
                     if (count(id) > 0) {
                         SelectChip(
                             "$name · ${count(id)}", id in sel, onLongClick = { openList(id) },
-                            modifier = if (id == first) Modifier.tourAnchor("cats.section") else Modifier,
+                            modifier = if (id == first) Modifier.tourAnchor("cats.section") else Modifier, role = Role.Checkbox,
                         ) { toggle(id) }
                     }
                 }
             }
             GroupTitle(t("Мои отметки"))
             ChipFlow(Modifier.tourAnchor("cats.marks")) {
-                for ((id, name) in Labels.lists) SelectChip("$name · ${count(id)}", id in sel, dots[id], onLongClick = { openList(id) }) { toggle(id) }
+                for ((id, name) in Labels.lists) SelectChip("$name · ${count(id)}", id in sel, dots[id], onLongClick = { openList(id) }, role = Role.Checkbox) { toggle(id) }
             }
             GroupTitle(t("Темы"))
             ChipFlow {
                 for ((code, name) in Labels.topics) {
                     val id = "T:$code"
-                    if (count(id) > 0) SelectChip("$name · ${count(id)}", id in sel, onLongClick = { openList(id) }) { toggle(id) }
+                    if (count(id) > 0) SelectChip("$name · ${count(id)}", id in sel, onLongClick = { openList(id) }, role = Role.Checkbox) { toggle(id) }
                 }
             }
             GroupTitle(t("Порядок"))

@@ -32,6 +32,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
@@ -226,7 +228,11 @@ class CardScreenTest {
         compose.onNodeWithContentDescription("Грамматика").performClick()
         compose.waitForIdle()
         val phrases = Repo.words.count { it.pos == "phrase" }
-        compose.onNodeWithText("Выражения · $phrases").performScrollTo().performClick()
+        // The tabs say which is open, for TalkBack.
+        val tab = compose.onNodeWithText("Выражения · $phrases")
+        tab.assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)).assertIsNotSelected()
+        tab.performScrollTo().performClick()
+        tab.assertIsSelected()
         compose.onNode(hasSetTextAction()).performTextInput("мачка ти")
         compose.onNodeWithText("Кошка язык съела", substring = true).assertIsDisplayed()
         compose.onNodeWithText("мачка ти је појела језик").performClick()

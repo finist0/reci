@@ -7,11 +7,15 @@ import android.graphics.BitmapFactory
 import android.util.Base64
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -187,6 +191,25 @@ class FeedbackTest {
         assertTrue(m.getJSONObject("env").getString("device").isNotBlank())
         report()
         compose.onNodeWithTag("email").assert(hasText("me@example.org"))
+    }
+
+    // TalkBack hears which kind of error is chosen: the kinds are radio buttons, one selected.
+    @Test
+    fun theChosenKindOfErrorIsSelected() {
+        launch()
+        report()
+        val stress = compose.onNodeWithText("Ударение")
+        val translation = compose.onNodeWithText("Перевод")
+        stress.assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton)).assertIsNotSelected()
+        translation.assertIsNotSelected()
+        stress.performClick()
+        compose.waitForIdle()
+        stress.assertIsSelected()
+        translation.assertIsNotSelected()
+        translation.performClick()
+        compose.waitForIdle()
+        stress.assertIsNotSelected()
+        translation.assertIsSelected()
     }
 
     @Test

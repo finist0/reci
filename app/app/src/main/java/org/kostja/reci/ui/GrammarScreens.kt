@@ -48,6 +48,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -131,7 +132,7 @@ fun GrammarIndexScreen(open: (String) -> Unit, openCard: (String) -> Unit, back:
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp)) {
             Row(Modifier.tourAnchor("ref.tabs", bring = false), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(t("Грамматика"), t("Похожие"), t("Заметки"), t("Выражения")).forEachIndexed { i, name ->
-                    if (shown(i)) SelectChip(if (i == 0) name else "$name · ${counts[i]}", tab == i) { chosen = i; query = "" }
+                    if (shown(i)) SelectChip(if (i == 0) name else "$name · ${counts[i]}", tab == i, role = Role.Tab) { chosen = i; query = "" }
                 }
             }
         }
