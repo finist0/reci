@@ -1,5 +1,6 @@
 package org.kostja.reci
 
+import android.graphics.Rect
 import android.os.SystemClock
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -62,9 +63,18 @@ class CardToolbarTest {
         // flag it is empty.
         val label = toolbar.bounds("Новое слово")
         val screen = InstrumentationRegistry.getInstrumentation().targetContext.resources.displayMetrics.heightPixels
-        repeat(3) { toolbar.input("swipe ${label.centerX()} ${label.bottom + screen * 2 / 5} ${label.centerX()} ${label.bottom} 500") }
-        val flag = toolbar.bounds("Сообщить об ошибке")
-        toolbar.closesWhole("the toolbar stayed") { toolbar.input("tap ${label.left} ${flag.centerY()}") }
+        // Swipes up to the end of the card: the flag shows and a swipe moves it no more.
+        var flag: Rect? = null
+        var swipes = 0
+        while (true) {
+            assertTrue("the card did not come to its end, the flag at $flag", swipes++ < 8)
+            toolbar.input("swipe ${label.centerX()} ${label.bottom + screen * 2 / 5} ${label.centerX()} ${label.bottom} 500")
+            val now = toolbar.settled("Сообщить об ошибке")
+            if (now != null && now == flag) break
+            flag = now
+        }
+        val at = "${label.left} ${flag!!.centerY()}"
+        toolbar.closesWhole("the toolbar stayed after a tap at $at, the flag at $flag") { toolbar.input("tap $at") }
     }
 
     // Select all keeps its toolbar: the links of the words, which come a moment after the card,

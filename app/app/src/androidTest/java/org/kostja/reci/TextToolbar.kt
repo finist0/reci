@@ -123,7 +123,7 @@ class TextToolbar(private val activity: ActivityScenario<out Activity>, private 
         await(false, why)
         val end = SystemClock.uptimeMillis() + 5_000
         while (closedMenus.size == before) {
-            assertTrue("the toolbar did not finish", SystemClock.uptimeMillis() < end)
+            assertTrue("$why: the toolbar did not finish (${state()})", SystemClock.uptimeMillis() < end)
             pause(50)
         }
         for (menu in closedMenus.drop(before)) assertTrue("the toolbar closed showing $menu", copy in menu)
@@ -149,10 +149,29 @@ class TextToolbar(private val activity: ActivityScenario<out Activity>, private 
     fun bounds(text: String): Rect {
         val end = SystemClock.uptimeMillis() + 10_000
         while (true) {
-            val node = automation.rootInActiveWindow?.let(::walk)?.firstOrNull { it.text?.toString() == text || it.contentDescription?.toString() == text }
-            if (node != null) return Rect().also { node.getBoundsInScreen(it) }
+            find(text)?.let { return it }
             assertTrue("no «$text» on screen", SystemClock.uptimeMillis() < end)
             pause(100)
+        }
+    }
+
+    // The bounds of [text] on screen now, or null.
+    private fun find(text: String): Rect? =
+        automation.rootInActiveWindow?.let(::walk)?.firstOrNull { it.text?.toString() == text || it.contentDescription?.toString() == text }
+            ?.let { node -> Rect().also { node.getBoundsInScreen(it) } }
+
+    // The bounds of [text] once the screen stands still under it, or null when it is not on
+    // screen. A swipe goes on moving the screen after it ends, and a tap on a screen that still
+    // moves may only stop it.
+    fun settled(text: String): Rect? {
+        val end = SystemClock.uptimeMillis() + 5_000
+        var last = find(text)
+        while (true) {
+            pause(250)
+            val now = find(text)
+            if (now == last) return now
+            assertTrue("the screen did not stand still under «$text»", SystemClock.uptimeMillis() < end)
+            last = now
         }
     }
 
