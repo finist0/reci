@@ -13,16 +13,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -103,13 +109,29 @@ class FormsLayoutTest {
     private fun breaks(): List<String> = compose.onAllNodes(SemanticsMatcher.keyIsDefined(FormBreaks), useUnmergedTree = true)
         .fetchSemanticsNodes().flatMap { it.config[FormBreaks] }
 
-    // Every row ends inside the screen.
+    // Every row ends inside the screen, and so does each of its texts, none of them cut: the row
+    // fills the width whatever its texts do, so its own edge tells nothing of them.
     private fun inside(word: String, width: Int) {
         for (c in Forms.CASES) {
             val rows = compose.onAllNodesWithTag("forms-$c").fetchSemanticsNodes()
             if (rows.isEmpty()) continue
             val r = compose.onNodeWithTag("forms-$c").getUnclippedBoundsInRoot()
             assertTrue("$word $c: ${r.right} > $width", r.right.value <= width + 0.5f)
+            val texts = compose.onAllNodes(hasAnyAncestor(hasTestTag("forms-$c")) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Text), useUnmergedTree = true)
+            val nodes = texts.fetchSemanticsNodes()
+            assertTrue("$word $c: no texts", nodes.size >= 2)
+            for ((i, node) in nodes.withIndex()) {
+                val what = "$word $c «" + node.config[SemanticsProperties.Text].joinToString { it.text } + "»"
+                val b = texts[i].getUnclippedBoundsInRoot()
+                assertTrue("$what: ${b.right} > $width", b.right.value <= width + 0.5f)
+                val layouts = mutableListOf<TextLayoutResult>()
+                // The phrases of the forms read as one text (clearAndSetSemantics): only their
+                // bounds tell. A line of its own wider than the text's box is cut (didOverflowWidth
+                // tells nothing here: a text that may not wrap is laid out without a width).
+                node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(layouts)
+                val l = layouts.singleOrNull() ?: continue
+                if (l.lineCount == 1) assertFalse("$what is cut: ${l.multiParagraph.maxIntrinsicWidth} > ${l.size.width}", l.multiParagraph.maxIntrinsicWidth > l.size.width + 0.5f)
+            }
         }
     }
 
@@ -140,12 +162,15 @@ class FormsLayoutTest {
         }
     }
 
-    // A large font may break a form, but never pushes the table out of the screen.
+    // A large font may break a form, but never pushes the table out of the screen nor cuts the
+    // short name of a case: its column grows with the font.
     @Test
     fun aLargeFontKeepsTheTableOnTheScreen() {
-        for (word in listOf("кућа", "пријатељ") + longest(1)) {
-            show(word, scale = 1.5f)
-            inside(word, 320)
+        for (scale in listOf(1.3f, 1.5f, 2f)) {
+            for (word in listOf("кућа", "пријатељ") + longest(1)) {
+                show(word, scale = scale)
+                inside("$word at $scale", 320)
+            }
         }
     }
 
