@@ -16,12 +16,21 @@ let uiQuiet: TimeInterval = 3
 struct Effect {
     let what: String
     let holds: () -> Bool
+    // Checked once uiQuiet has passed, not as soon as it holds: for a tap that must change nothing.
+    var quiet = false
 
     // An element comes: a screen, a popup, a toast.
     static func shows(_ el: XCUIElement) -> Effect { Effect(what: "\(el) to show") { el.exists } }
 
     // An element goes.
     static func hides(_ el: XCUIElement) -> Effect { Effect(what: "\(el) to go") { !el.exists } }
+
+    // Nothing changes: the element is still there with its label once uiQuiet has passed. For a
+    // tap that must open nothing.
+    static func stays(_ el: XCUIElement) -> Effect {
+        let label = el.label
+        return Effect(what: "\(el) to stay «\(label)»", holds: { el.exists && el.label == label }, quiet: true)
+    }
 
     // An element turns selected: a chip of a choice.
     static func selected(_ el: XCUIElement) -> Effect { Effect(what: "\(el) to be selected") { el.isSelected } }
@@ -97,10 +106,11 @@ extension XCUIElement {
             return
         }
         if let offset { coordinate(withNormalizedOffset: offset).tap() } else { tap() }
-        if eventually(uiWait, effect.holds) { return }
+        if effect.quiet { Thread.sleep(forTimeInterval: uiQuiet) }
+        if eventually(effect.quiet ? 0 : uiWait, effect.holds) { return }
         let after = (try? snapshot())?.frame
         let hittable = after.map { uiWindow.contains($0) ? "\(isHittable)" : "off the window" } ?? "gone"
-        XCTFail("no \(effect.what) in \(Int(uiWait)) s after a tap on \(self) at \(before); after it the element is at \(after.map { "\($0)" } ?? "-"), hittable: \(hittable)\n\(screenRecord())", file: file, line: line)
+        XCTFail("no \(effect.what) in \(Int(effect.quiet ? uiQuiet : uiWait)) s after a tap on \(self) at \(before); after it the element is at \(after.map { "\($0)" } ?? "-"), hittable: \(hittable)\n\(screenRecord())", file: file, line: line)
     }
 
     // The frame of the element once it stands still: two snapshots in a row give the same frame.
