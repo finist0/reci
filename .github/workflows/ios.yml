@@ -24,6 +24,10 @@ on:
         description: A note for the name of the run, e.g. a copy number
         type: string
         default: ""
+      workers:
+        description: Simulator clones that run the test classes side by side
+        type: string
+        default: "1"
 
 # A full run and a run of some tests tell apart by the name, which counts the green runs in a row.
 run-name: iOS ${{ inputs.tests == '' && 'full' || 'tests' }} ${{ inputs.devices }} ${{ inputs.label }}
@@ -157,10 +161,12 @@ jobs:
         env:
           TEST_RUNNER_SCREENSHOT_LANGUAGES: ${{ matrix.shots }}
           TESTS: ${{ inputs.tests }}
+          WORKERS: ${{ inputs.workers || '1' }}
         run: |
           set -o pipefail
           only=()
           for t in $TESTS; do only+=("-only-testing:$t"); done
+          if [ "$WORKERS" -gt 1 ]; then only+=(-parallel-testing-enabled YES -parallel-testing-worker-count "$WORKERS"); fi
           xcodebuild test -project Reci.xcodeproj -scheme Reci \
             -destination "platform=iOS Simulator,name=${{ matrix.device }},OS=${{ matrix.os }}" \
             -resultBundlePath build/Reci.xcresult "${only[@]}" \

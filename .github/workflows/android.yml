@@ -20,6 +20,10 @@ on:
         description: A note for the name of the run, e.g. a copy number
         type: string
         default: ""
+      shards:
+        description: Split the tests of each device into this many jobs that run side by side
+        type: string
+        default: "1"
 
 # A full run and a run of some tests tell apart by the name, which counts the green runs in a row.
 run-name: Android ${{ inputs.tests == '' && 'full' || 'tests' }} ${{ inputs.devices }} ${{ inputs.label }}
@@ -66,6 +70,7 @@ jobs:
       - id: pick
         env:
           DEVICES: ${{ inputs.devices }}
+          SHARDS: ${{ inputs.shards || '1' }}
         run: |
           yq -o=json -I=0 . > all.json <<'EOF'
           # The oldest Android the app supports, on a smaller screen.
@@ -105,10 +110,11 @@ jobs:
           EOF
           jq -c --arg d " $DEVICES " '[.[] | select(.slug as $s | $d == "  " or ($d | contains(" " + $s + " ")))]' all.json > picked.json
           [ "$(jq length picked.json)" -gt 0 ] || { echo "No device among: $(jq -r 'map(.slug) | join(" ")' all.json)"; exit 1; }
-          echo "include=$(cat picked.json)" >> "$GITHUB_OUTPUT"
+          jq -c --argjson n "$SHARDS" '[.[] as $d | range($n) | $d + {shard: ., part: (if $n > 1 then " part \(. + 1)/\($n)" else "" end)}]' picked.json > parts.json
+          echo "include=$(cat parts.json)" >> "$GITHUB_OUTPUT"
 
   emulator:
-    name: UI tests on Android ${{ matrix.android }}
+    name: UI tests on Android ${{ matrix.android }}${{ matrix.part }}
     needs: plan
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -134,6 +140,8 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         env:
           TESTS: ${{ inputs.tests }}
+          SHARDS: ${{ inputs.shards || '1' }}
+          SHARD: ${{ matrix.shard }}
         with:
           api-level: ${{ matrix.api }}
           target: ${{ matrix.target || 'google_apis' }}
@@ -155,13 +163,13 @@ jobs:
           script: |
             nohup adb logcat -v threadtime > app/device.log 2>&1 < /dev/null &
             sh ../.github/emulator-ready.sh
-            if [ -n "$TESTS" ]; then echo "-Pandroid.testInstrumentationRunnerArguments.class=$(echo $TESTS | sed -E 's/(^| )([A-Z])/\1org.kostja.reci.\2/g; s/ /,/g')"; fi > only.arg
+            { if [ -n "$TESTS" ]; then echo "-Pandroid.testInstrumentationRunnerArguments.class=$(echo $TESTS | sed -E 's/(^| )([A-Z])/\1org.kostja.reci.\2/g; s/ /,/g')"; fi; if [ "$SHARDS" -gt 1 ]; then echo "-Pandroid.testInstrumentationRunnerArguments.numShards=$SHARDS -Pandroid.testInstrumentationRunnerArguments.shardIndex=$SHARD"; fi; } > only.arg
             ./gradlew connectedDebugAndroidTest $(cat only.arg); s=$?; if ! grep -rqs '<testcase' app/build/outputs/androidTest-results/connected; then echo 'No test ran on the device, once more'; sleep 30; ./gradlew connectedDebugAndroidTest $(cat only.arg) --info; s=$?; fi; grep -rqs '<testcase' app/build/outputs/androidTest-results/connected || { echo 'No test ran on the device'; adb shell pm list packages org.kostja; adb shell pm list instrumentation; adb logcat -d | grep -E 'TestRunner|AndroidRuntime|FATAL|Abort message|Watchdog|lowmemorykiller|ActivityManager: (Start|Force)|PackageManager: [^g]|installd' | tail -150; exit 1; }; exit $s
       - name: Keep the test report
         if: failure() || cancelled()
         uses: actions/upload-artifact@v6
         with:
-          name: android-ui-test-report-${{ matrix.android }}
+          name: android-ui-test-report-${{ matrix.android }}${{ matrix.shard && format('-{0}', matrix.shard) || '' }}
           # The device log tells which test hung when the step runs out of time.
           path: |
             app/app/build/reports/androidTests/connected
