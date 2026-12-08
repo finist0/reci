@@ -97,9 +97,17 @@ class TextToolbar(private val activity: ActivityScenario<out Activity>) {
         for (menu in closedMenus.drop(before)) assertTrue("the toolbar closed showing $menu", copy in menu)
     }
 
-    // The embedded toolbar takes no accessibility click: a real tap goes on the item.
+    // The embedded toolbar takes no accessibility click: a real tap goes on the item. The toolbar
+    // may be built again just after it showed, and its item is missing a moment: it is waited for.
     fun tap(item: String) {
-        val bounds = Rect().also { r -> nodes().first { it.text.toString() == item }.getBoundsInScreen(r) }
+        val end = SystemClock.uptimeMillis() + 10_000
+        var node = nodes().firstOrNull { it.text.toString() == item }
+        while (node == null) {
+            assertTrue("no $item in the toolbar", SystemClock.uptimeMillis() < end)
+            SystemClock.sleep(50)
+            node = nodes().firstOrNull { it.text.toString() == item }
+        }
+        val bounds = Rect().also { node.getBoundsInScreen(it) }
         input("tap ${bounds.centerX()} ${bounds.centerY()}")
     }
 
