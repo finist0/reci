@@ -24,8 +24,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
-import androidx.compose.ui.test.performTextInputSelection
-import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import androidx.test.core.app.ActivityScenario
@@ -201,7 +199,7 @@ class SearchKeysTest {
         field.performTextInput("куа")
         hide.performClick()
         show.performClick()
-        field.performTextInputSelection(TextRange(2))
+        compose.cursorTo(2)
         compose.onNodeWithTag("letter:ћ").performClick()
         field.assert(hasText("кућа")).assertIsFocused()
     }

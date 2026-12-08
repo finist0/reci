@@ -5,6 +5,10 @@ import android.content.SharedPreferences
 import android.os.SystemClock
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.performTextInputSelection
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.onRoot
@@ -56,4 +60,18 @@ fun ComposeTestRule.screenColour(): Color {
 fun ComposeTestRule.awaitSearch() {
     waitUntil(30_000) { SearchCache.peek(Decks.current, Repo.words, Grammar.topics) != null }
     waitForIdle()
+}
+
+// Puts the cursor of the text field at `at`. The keyboard of the device may answer typed text
+// late, as it starts its input again, and put the cursor back at the end (Android 13 on GitHub):
+// the cursor is set again until it stays there a moment.
+fun ComposeTestRule.cursorTo(at: Int) {
+    val field = onNode(hasSetTextAction())
+    fun where() = field.fetchSemanticsNode().config[SemanticsProperties.TextSelectionRange]
+    waitUntil(10_000) {
+        if (where() != TextRange(at)) field.performTextInputSelection(TextRange(at))
+        SystemClock.sleep(500)
+        waitForIdle()
+        where() == TextRange(at)
+    }
 }

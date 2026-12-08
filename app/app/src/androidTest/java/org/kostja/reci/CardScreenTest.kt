@@ -22,10 +22,8 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.assertIsFocused
-import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -288,7 +286,7 @@ class CardScreenTest {
         compose.awaitSearch()
         compose.onNode(hasSetTextAction()).performTextInput("куа")
         // The letter goes where the cursor is, and the field keeps the focus and the keyboard.
-        compose.onNode(hasSetTextAction()).performTextInputSelection(TextRange(2))
+        compose.cursorTo(2)
         compose.onNodeWithTag("letter:ћ").performClick()
         compose.onNode(hasSetTextAction()).assert(hasText("кућа")).assertIsFocused()
         compose.onAllNodesWithText("кућа")[1].assertIsDisplayed()
