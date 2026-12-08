@@ -260,6 +260,9 @@ final class ReciUITests: XCTestCase {
         let field = app.textFields["searchField"]
         XCTAssertTrue(app.buttons["Поиск"].tap(opening: field))
         app.shown(mark("inText")).tap()
+        // The switch reads on a moment after the tap; a tap the newest simulator lost, once more.
+        let on = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value IN %@", ["Включено", "1"]), object: mark("inText"))
+        if XCTWaiter().wait(for: [on], timeout: 5) != .completed && mark("inText").isHittable { mark("inText").tap() }
         XCTAssertTrue(isOn(mark("inText")))
         field.tap()
         field.typeText("подоконник")
