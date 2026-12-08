@@ -11,6 +11,7 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -21,6 +22,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.text.TextRange
@@ -222,7 +224,13 @@ class SearchKeysTest {
         // «Перевод»: the Serbian card is found by its translation.
         compose.onNodeWithContentDescription("Перевод: искать и в переводах, примерах и тексте статей").performScrollTo().performClick()
         field.performTextInput("кошка")
-        compose.onNodeWithText(Prefs.primary("мачка")).assertIsDisplayed()
+        // The headword of the Serbian card: the card «кошка» of ru-sr, searched along, may show
+        // «мачка» as its meaning once its deck is in. The tag of the headword is on its own node,
+        // not on the row it merges into: the tree is the unmerged one. The list is scrolled to
+        // the card, wherever its section comes.
+        val card = hasTestTag("hitWord") and hasText(Prefs.primary("мачка"))
+        compose.waitUntil(10_000) { runCatching { compose.onNode(hasScrollToIndexAction(), useUnmergedTree = true).performScrollToNode(card) }.isSuccess }
+        compose.onNode(card, useUnmergedTree = true).assertIsDisplayed()
 
         // Translations in between leave the letters as they were.
         compose.onNodeWithContentDescription("Оба направления").performClick()
