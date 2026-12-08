@@ -1053,6 +1053,8 @@ final class ReciUITests: XCTestCase {
 // its own requests in UI tests, so nothing reaches the real server.
 final class FeedbackUITests: XCTestCase {
     private var app: XCUIApplication!
+    // The toast of a message sent, or kept until the network comes.
+    private var toast: XCUIElement { app.descendants(matching: .any)["sentToast"].firstMatch }
 
     private func launch(_ args: [String] = fresh) {
         continueAfterFailure = false
@@ -1074,13 +1076,13 @@ final class FeedbackUITests: XCTestCase {
     }
 
     private func openSettings() {
-        app.buttons["Настройки"].tap()
-        XCTAssertTrue(app.staticTexts["Настройки"].waitForExistence(timeout: 5))
+        app.buttons["Настройки"].tap(.shows(app.staticTexts["Настройки"]))
+        XCTAssertTrue(app.staticTexts["Настройки"].waitForExistence(timeout: uiWait))
     }
 
     private func type(_ id: String, _ text: String) {
         let field = app.textFields[id].exists ? app.textFields[id] : app.textViews[id]
-        field.tap()
+        field.tap(.focus(field))
         field.typeText(text)
     }
 
@@ -1088,36 +1090,37 @@ final class FeedbackUITests: XCTestCase {
     // going in: wait for the predicate before reading what it checks.
     private func waitUntil(_ el: XCUIElement, _ format: String, _ text: String) {
         let done = XCTNSPredicateExpectation(predicate: NSPredicate(format: format, text), object: el)
-        _ = XCTWaiter().wait(for: [done], timeout: 5)
+        _ = XCTWaiter().wait(for: [done], timeout: uiWait)
     }
 
+    // A chip of a problem tells nothing of its choice on screen but the send button.
     private func report(problem: String) {
-        XCTAssertTrue(reach(app.buttons["Сообщить об ошибке"].firstMatch).tap(opening: app.navigationBars["Что не так?"]))
-        XCTAssertFalse(app.buttons["send"].isEnabled)
-        app.buttons["problem:\(problem)"].tap()
+        reach(app.buttons["Сообщить об ошибке"].firstMatch).tap(.shows(app.navigationBars["Что не так?"]))
+        let send = app.buttons["send"]
+        XCTAssertFalse(send.isEnabled)
+        app.buttons["problem:\(problem)"].tap(Effect(what: "\(send) to be enabled") { send.isEnabled })
     }
 
     func testTheNoticeTellsWhereToTurnStatisticsOffAndStaysClosed() {
         launch()
         let notice = app.staticTexts["statsNotice"]
-        XCTAssertTrue(notice.waitForExistence(timeout: 5))
+        XCTAssertTrue(notice.waitForExistence(timeout: uiWait))
         XCTAssertTrue(notice.label.contains("Настройки → «Анонимная статистика»"))
-        app.buttons["Понятно"].tap()
+        app.buttons["Понятно"].tap(.hides(notice))
         // waitForExistence answers at once while the notice is still on its way out.
         let gone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: notice)
-        wait(for: [gone], timeout: 5)
+        wait(for: [gone], timeout: uiWait)
         app.terminate()
         launch(["-uitest"])
-        XCTAssertFalse(app.staticTexts["statsNotice"].waitForExistence(timeout: 3))
+        XCTAssertFalse(app.staticTexts["statsNotice"].waitForExistence(timeout: uiQuiet))
     }
 
     func testTheLastCrashIsOfferedOnceAndSentOnYes() {
         launch(fresh + ["-uitest-crash"])
         XCTAssertTrue(app.alerts["Приложение закрылось с ошибкой"].waitForExistence(timeout: uiWait))
-        let toast = app.descendants(matching: .any)["sentToast"].firstMatch
         app.alerts.buttons["Отправить"].tap(.shows(toast))
         XCTAssertTrue(toast.waitForExistence(timeout: uiWait))
-        XCTAssertTrue(app.descendants(matching: .any)["sentToast"].firstMatch.label.contains("Спасибо"))
+        XCTAssertTrue(toast.label.contains("Спасибо"))
         app.terminate()
         launch(["-uitest"])
         XCTAssertFalse(app.alerts["Приложение закрылось с ошибкой"].waitForExistence(timeout: uiQuiet))
@@ -1125,43 +1128,43 @@ final class FeedbackUITests: XCTestCase {
 
     func testADeclinedCrashReportIsNotOfferedAgain() {
         launch(fresh + ["-uitest-crash"])
-        XCTAssertTrue(app.alerts["Приложение закрылось с ошибкой"].waitForExistence(timeout: 10))
-        app.alerts.buttons["Не отправлять"].tap()
-        XCTAssertFalse(app.descendants(matching: .any)["sentToast"].firstMatch.waitForExistence(timeout: 2))
+        XCTAssertTrue(app.alerts["Приложение закрылось с ошибкой"].waitForExistence(timeout: uiWait))
+        app.alerts.buttons["Не отправлять"].tap(.hides(app.alerts["Приложение закрылось с ошибкой"]))
+        XCTAssertFalse(toast.waitForExistence(timeout: uiQuiet))
         app.terminate()
         launch(["-uitest"])
-        XCTAssertFalse(app.alerts["Приложение закрылось с ошибкой"].waitForExistence(timeout: 3))
+        XCTAssertFalse(app.alerts["Приложение закрылось с ошибкой"].waitForExistence(timeout: uiQuiet))
     }
 
     func testTheNewsOfAnUpdateAreShownOnce() {
         let news = { self.app.alerts.matching(NSPredicate(format: "label BEGINSWITH 'Что нового'")).firstMatch }
         launch(fresh + ["-uitest-whatsnew"])
-        XCTAssertTrue(news().waitForExistence(timeout: 10))
+        XCTAssertTrue(news().waitForExistence(timeout: uiWait))
         XCTAssertTrue(news().staticTexts.matching(NSPredicate(format: "label CONTAINS '• '")).firstMatch.exists)
-        news().buttons["Понятно"].tap()
+        news().buttons["Понятно"].tap(.hides(news()))
         let gone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: news())
-        wait(for: [gone], timeout: 5)
+        wait(for: [gone], timeout: uiWait)
         app.terminate()
         launch(["-uitest"])
-        XCTAssertFalse(news().waitForExistence(timeout: 3))
+        XCTAssertFalse(news().waitForExistence(timeout: uiQuiet))
     }
 
     func testAFreshInstallIsNotToldAboutChanges() {
         launch()
-        XCTAssertFalse(app.alerts.matching(NSPredicate(format: "label BEGINSWITH 'Что нового'")).firstMatch.waitForExistence(timeout: 3))
+        XCTAssertFalse(app.alerts.matching(NSPredicate(format: "label BEGINSWITH 'Что нового'")).firstMatch.waitForExistence(timeout: uiQuiet))
     }
 
     func testACardIsReportedFromTheCard() {
         launch()
         report(problem: "stress")
-        app.buttons["send"].tap()
-        XCTAssertTrue(app.staticTexts["Напишите, что не так"].waitForExistence(timeout: 3))
+        app.buttons["send"].tap(.shows(app.staticTexts["Напишите, что не так"]))
+        XCTAssertTrue(app.staticTexts["Напишите, что не так"].waitForExistence(timeout: uiWait))
         type("message", "ударение на втором слоге")
         type("email", "me@example.org")
-        app.buttons["send"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["sentToast"].firstMatch.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.descendants(matching: .any)["sentToast"].firstMatch.label.contains("Спасибо"))
-        XCTAssertTrue(reach(app.buttons["Сообщить об ошибке"].firstMatch).tap(opening: app.textFields["email"]))
+        app.buttons["send"].tap(.shows(toast))
+        XCTAssertTrue(toast.waitForExistence(timeout: uiWait))
+        XCTAssertTrue(toast.label.contains("Спасибо"))
+        reach(app.buttons["Сообщить об ошибке"].firstMatch).tap(.shows(app.textFields["email"]))
         XCTAssertEqual(app.textFields["email"].value as? String, "me@example.org")
     }
 
@@ -1178,10 +1181,10 @@ final class FeedbackUITests: XCTestCase {
         field.typeText("😀")
         waitUntil(app.staticTexts["count"], "label == %@", "18 / 2000")
         XCTAssertEqual(app.staticTexts["count"].label, "18 / 2000")
-        app.buttons["cancel"].tap()
+        app.buttons["cancel"].tap(.hides(app.staticTexts["count"]))
         openSettings()
-        reach(app.buttons["Написать разработчику"]).tap()
-        XCTAssertTrue(app.staticTexts["count"].waitForExistence(timeout: 5))
+        reach(app.buttons["Написать разработчику"]).tap(.shows(app.staticTexts["count"]))
+        XCTAssertTrue(app.staticTexts["count"].waitForExistence(timeout: uiWait))
         XCTAssertEqual(app.staticTexts["count"].label, "0 / 4000")
     }
 
@@ -1190,8 +1193,8 @@ final class FeedbackUITests: XCTestCase {
         report(problem: "translation")
         type("message", "не тот перевод")
         type("email", "me@example")
-        app.buttons["send"].tap()
-        XCTAssertTrue(app.staticTexts["Проверьте адрес почты"].waitForExistence(timeout: 3))
+        app.buttons["send"].tap(.shows(app.staticTexts["Проверьте адрес почты"]))
+        XCTAssertTrue(app.staticTexts["Проверьте адрес почты"].waitForExistence(timeout: uiWait))
         XCTAssertTrue(app.navigationBars["Что не так?"].exists)
     }
 
@@ -1199,9 +1202,8 @@ final class FeedbackUITests: XCTestCase {
         launch(fresh + ["-uitest-offline"])
         report(problem: "other")
         type("message", "карточка повторяется")
-        app.buttons["send"].tap()
-        let toast = app.descendants(matching: .any)["sentToast"].firstMatch
-        XCTAssertTrue(toast.waitForExistence(timeout: 5))
+        app.buttons["send"].tap(.shows(toast))
+        XCTAssertTrue(toast.waitForExistence(timeout: uiWait))
         XCTAssertTrue(toast.label.contains("интернет"))
         openSettings()
         XCTAssertTrue(reach(app.buttons["Написать разработчику"]).label.contains("Ждут отправки: 1"))
@@ -1210,13 +1212,13 @@ final class FeedbackUITests: XCTestCase {
     func testWritingToTheDeveloperFromTheSettings() {
         launch()
         openSettings()
-        reach(app.buttons["Написать разработчику"]).tap()
-        XCTAssertTrue(app.navigationBars["Сообщение"].waitForExistence(timeout: 5))
-        app.buttons["send"].tap()
-        XCTAssertTrue(app.staticTexts["Напишите сообщение"].waitForExistence(timeout: 3))
+        reach(app.buttons["Написать разработчику"]).tap(.shows(app.navigationBars["Сообщение"]))
+        XCTAssertTrue(app.navigationBars["Сообщение"].waitForExistence(timeout: uiWait))
+        app.buttons["send"].tap(.shows(app.staticTexts["Напишите сообщение"]))
+        XCTAssertTrue(app.staticTexts["Напишите сообщение"].waitForExistence(timeout: uiWait))
         type("message", "Добавьте глаголы движения")
-        app.buttons["send"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["sentToast"].firstMatch.waitForExistence(timeout: 5))
+        app.buttons["send"].tap(.shows(toast))
+        XCTAssertTrue(toast.waitForExistence(timeout: uiWait))
     }
 
     // The photo picker is out of reach of a UI test: "-uitest-picture" makes the button take a
@@ -1224,53 +1226,55 @@ final class FeedbackUITests: XCTestCase {
     func testAPictureGoesWithAMessageAndCanBeRemoved() {
         launch(fresh + ["-uitest-picture"])
         openSettings()
-        reach(app.buttons["Написать разработчику"]).tap()
-        XCTAssertTrue(app.navigationBars["Сообщение"].waitForExistence(timeout: 5))
+        reach(app.buttons["Написать разработчику"]).tap(.shows(app.navigationBars["Сообщение"]))
+        XCTAssertTrue(app.navigationBars["Сообщение"].waitForExistence(timeout: uiWait))
         XCTAssertFalse(app.staticTexts["Картинка уйдёт только разработчику, на почту."].exists)
         XCTAssertEqual(app.buttons["attach"].label, "Приложить картинку")
-        app.buttons["attach"].tap()
-        XCTAssertTrue(app.images["picture"].waitForExistence(timeout: 30))
+        app.buttons["attach"].tap(.shows(app.images["picture"]))
+        XCTAssertTrue(app.images["picture"].waitForExistence(timeout: uiWait))
         XCTAssertTrue(app.staticTexts["Картинка уйдёт только разработчику, на почту."].exists)
         // The icon on the line of the count gives way to the picture, and comes back when it goes.
         XCTAssertFalse(app.buttons["attach"].exists)
         let size = app.staticTexts.matching(NSPredicate(format: "label ENDSWITH %@", " КБ")).firstMatch
         XCTAssertLessThanOrEqual(Int(size.label.split(separator: " ")[0]) ?? .max, 700_000 / 1024 + 1)
-        app.buttons["unattach"].tap()
-        XCTAssertFalse(app.images["picture"].waitForExistence(timeout: 2))
-        app.buttons["attach"].tap()
-        XCTAssertTrue(app.images["picture"].waitForExistence(timeout: 30))
+        app.buttons["unattach"].tap(.hides(app.images["picture"]))
+        XCTAssertFalse(app.images["picture"].waitForExistence(timeout: uiQuiet))
+        app.buttons["attach"].tap(.shows(app.images["picture"]))
+        XCTAssertTrue(app.images["picture"].waitForExistence(timeout: uiWait))
         type("message", "Посмотрите на снимок")
-        app.buttons["send"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["sentToast"].firstMatch.waitForExistence(timeout: 5))
+        app.buttons["send"].tap(.shows(toast))
+        XCTAssertTrue(toast.waitForExistence(timeout: uiWait))
     }
 
     func testHelpTheAuthor() {
         launch()
         openSettings()
-        reach(app.buttons["helpTheAuthor"]).tap()
-        XCTAssertTrue(app.navigationBars["Помочь автору"].waitForExistence(timeout: 5))
+        reach(app.buttons["helpTheAuthor"]).tap(.shows(app.navigationBars["Помочь автору"]))
+        XCTAssertTrue(app.navigationBars["Помочь автору"].waitForExistence(timeout: uiWait))
         XCTAssertTrue(app.buttons["share"].exists)
         XCTAssertTrue(app.buttons["star"].exists)
-        app.buttons["share"].tap()
         // The system share sheet comes up over the app.
-        XCTAssertTrue(app.otherElements["ActivityListView"].waitForExistence(timeout: 5) || app.collectionViews.firstMatch.waitForExistence(timeout: 1))
+        let sheet = app.otherElements["ActivityListView"], list = app.collectionViews.firstMatch
+        app.buttons["share"].tap(Effect(what: "the share sheet") { sheet.exists || list.exists })
+        XCTAssertTrue(sheet.exists || list.exists)
     }
 
     func testWhatIsSentShowsBothIdsAndForgetsThemOnRequest() {
         launch()
         openSettings()
-        reach(app.buttons["whatIsSent"]).tap()
         let installId = app.staticTexts["installId"]
-        XCTAssertTrue(installId.waitForExistence(timeout: 5))
+        reach(app.buttons["whatIsSent"]).tap(.shows(installId))
+        XCTAssertTrue(installId.waitForExistence(timeout: uiWait))
         let before = installId.label
         XCTAssertNotNil(before.range(of: #"^[0-9a-f-]{36}$"#, options: .regularExpression))
         XCTAssertNotEqual(app.staticTexts["feedbackId"].label, before)
-        reach(app.buttons["Удалить мои данные с сервера"]).tap()
-        app.alerts.buttons["Отмена"].tap()
+        let alert = app.alerts.firstMatch
+        reach(app.buttons["Удалить мои данные с сервера"]).tap(.shows(alert))
+        app.alerts.buttons["Отмена"].tap(.hides(alert))
         XCTAssertFalse(app.staticTexts["forgetResult"].exists)
-        app.buttons["Удалить мои данные с сервера"].tap()
-        app.alerts.buttons["Удалить"].tap()
-        XCTAssertTrue(app.staticTexts["forgetResult"].waitForExistence(timeout: 5))
+        app.buttons["Удалить мои данные с сервера"].tap(.shows(alert))
+        app.alerts.buttons["Удалить"].tap(.shows(app.staticTexts["forgetResult"]))
+        XCTAssertTrue(app.staticTexts["forgetResult"].waitForExistence(timeout: uiWait))
         XCTAssertEqual(app.staticTexts["forgetResult"].label, "Данные удалены с сервера")
         XCTAssertNotEqual(app.staticTexts["installId"].label, before)
     }
@@ -1280,12 +1284,12 @@ final class FeedbackUITests: XCTestCase {
         openSettings()
         let row = reach(app.buttons["whatIsSent"])
         XCTAssertTrue(row.label.contains("Последний раз:"))
-        row.tap()
-        XCTAssertTrue(app.staticTexts["packet"].waitForExistence(timeout: 5))
-        app.buttons["Закрыть"].tap()
+        row.tap(.shows(app.staticTexts["packet"]))
+        XCTAssertTrue(app.staticTexts["packet"].waitForExistence(timeout: uiWait))
+        app.buttons["Закрыть"].tap(.hides(app.staticTexts["packet"]))
         let toggle = reach(app.switches["Анонимная статистика"].firstMatch)
         XCTAssertEqual(toggle.value as? String, "1")
-        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        toggle.tap(at: CGVector(dx: 0.95, dy: 0.5), .value(toggle, in: ["0"]))
         XCTAssertEqual(toggle.value as? String, "0")
     }
 }
