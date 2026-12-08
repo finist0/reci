@@ -1055,7 +1055,7 @@ final class FeedbackUITests: XCTestCase {
         app = XCUIApplication()
         app.launchArguments = args
         app.launch()
-        XCTAssertTrue(app.staticTexts["headword"].waitForExistence(timeout: 20) || app.staticTexts["articleTitle"].exists)
+        XCTAssertTrue(app.firstScreen())
     }
 
     // A button with a sliver at the bottom edge is hittable, yet a tap goes to its middle, off
@@ -1109,16 +1109,14 @@ final class FeedbackUITests: XCTestCase {
 
     func testTheLastCrashIsOfferedOnceAndSentOnYes() {
         launch(fresh + ["-uitest-crash"])
-        XCTAssertTrue(app.alerts["Приложение закрылось с ошибкой"].waitForExistence(timeout: 10))
-        app.alerts.buttons["Отправить"].tap()
-        // A tap while the alert is still coming in is lost: the alert stays, and is answered again.
+        XCTAssertTrue(app.alerts["Приложение закрылось с ошибкой"].waitForExistence(timeout: uiWait))
         let toast = app.descendants(matching: .any)["sentToast"].firstMatch
-        if !toast.waitForExistence(timeout: 5) && app.alerts["Приложение закрылось с ошибкой"].exists { app.alerts.buttons["Отправить"].tap() }
-        XCTAssertTrue(toast.waitForExistence(timeout: 5))
+        app.alerts.buttons["Отправить"].tap(.shows(toast))
+        XCTAssertTrue(toast.waitForExistence(timeout: uiWait))
         XCTAssertTrue(app.descendants(matching: .any)["sentToast"].firstMatch.label.contains("Спасибо"))
         app.terminate()
         launch(["-uitest"])
-        XCTAssertFalse(app.alerts["Приложение закрылось с ошибкой"].waitForExistence(timeout: 3))
+        XCTAssertFalse(app.alerts["Приложение закрылось с ошибкой"].waitForExistence(timeout: uiQuiet))
     }
 
     func testADeclinedCrashReportIsNotOfferedAgain() {
