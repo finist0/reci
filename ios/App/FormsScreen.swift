@@ -122,7 +122,9 @@ struct FormsScreen: View {
             }
             ForEach(Array(rows.enumerated()), id: \.element.caseName) { i, r in
                 HStack(alignment: .center, spacing: 0) {
-                    caseName(r, first: i == 0)
+                    // The target of the tour marks the name with its popover, not inside it: on
+                    // iOS 26 a probe under the popover's source never appeared.
+                    caseName(r).tourAnchor(i == 0 ? "forms.case" : nil)
                     HStack(alignment: .bottom, spacing: 0) {
                         if forms.sg != nil { phrase(r.sg, size) }
                         if forms.pl != nil { phrase(r.pl, size) }
@@ -144,7 +146,7 @@ struct FormsScreen: View {
     }
 
     // The short name of a case and the popup it opens: a tap outside the popup closes it.
-    private func caseName(_ r: Forms.TableRow, first: Bool) -> some View {
+    private func caseName(_ r: Forms.TableRow) -> some View {
         let c = r.caseName
         return Button { open = open == c ? nil : c } label: {
             Text(t(Self.caseShort[c] ?? c)).font(.ui(13, .semibold)).underline(true, pattern: .dot)
@@ -156,7 +158,6 @@ struct FormsScreen: View {
         .buttonStyle(.plain)
         .accessibilityLabel(t(Self.caseNames[c] ?? c))
         .accessibilityIdentifier("forms-case-" + c)
-        .tourAnchor(first ? "forms.case" : nil)
         .popover(isPresented: Binding(get: { open == c }, set: { if !$0 && open == c { open = nil } }), arrowEdge: .top) {
             popup(r).presentationCompactAdaptation(.popover)
         }
