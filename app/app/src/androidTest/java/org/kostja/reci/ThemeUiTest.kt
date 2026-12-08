@@ -55,8 +55,12 @@ class ThemeUiTest {
         inst.waitForIdleSync()
     }
 
+    // The night mode of the device before the test, put back after it: it outlives the run.
+    private lateinit var nightFound: String
+
     @Before
     fun freshStart() {
+        nightFound = shellOut("cmd uimode night").substringAfter("Night mode:").trim()
         night(false)
         FakeServer.install(closeNotice = true)
         freshPrefs()
@@ -72,6 +76,14 @@ class ThemeUiTest {
     fun close() {
         night(false)
         activity.close()
+        when (nightFound) {
+            "no" -> {}
+            "yes" -> night(true)
+            else -> {
+                shellOut("cmd uimode night $nightFound")
+                inst.waitForIdleSync()
+            }
+        }
     }
 
     private fun background() = compose.onRoot().captureToImage().toPixelMap().let { it[2, it.height / 2] }
