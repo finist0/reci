@@ -356,6 +356,7 @@ class MainActivity : ComponentActivity() {
         Screen.Search -> Tours.SEARCH
         Screen.GrammarIndex -> Tours.REFERENCE
         is Screen.GrammarTopic -> Tours.TOPIC
+        is Screen.Forms -> Tours.FORMS
         is Screen.Settings -> if (s.lockGuide) null else Tours.SETTINGS
         else -> null
     }

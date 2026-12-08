@@ -1,7 +1,11 @@
 package org.kostja.reci.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -10,23 +14,53 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsPropertyKey
+import androidx.compose.ui.semantics.SemanticsPropertyReceiver
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
+import androidx.compose.ui.window.PopupProperties
 import org.kostja.reci.data.Forms
 import org.kostja.reci.data.Grammar
 import org.kostja.reci.data.Labels
@@ -41,8 +75,7 @@ private val CASE_NAMES = mapOf(
 
 // The forms of a noun: its cases in both numbers with нов in agreement, the question of each case
 // and the word that typically governs it, the forms after the numbers, and the topics of the
-// reference that explain them (FormsScreen.swift, formsScreen in web/js/ui.js). Each row puts the
-// name of the case on a line of its own, so a large font does not break it.
+// reference that explain them (FormsScreen.swift, formsScreen in web/js/ui.js).
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun FormsScreen(key: String, open: (String) -> Unit, back: () -> Unit) {
@@ -68,31 +101,7 @@ fun FormsScreen(key: String, open: (String) -> Unit, back: () -> Unit) {
                 )
             }
             Spacer(Modifier.height(12.dp))
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .background(p.highlight.copy(alpha = 0.5f), RoundedCornerShape(14.dp))
-                    .padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Row {
-                    val plural = if (forms.pluralCollective) t("мн. ч.") + " (" + t("собир.") + ")" else t("мн. ч.")
-                    if (forms.sg != null) Text(t("ед. ч."), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = p.secondary, modifier = Modifier.weight(1f))
-                    if (forms.pl != null) Text(plural, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = p.secondary, modifier = Modifier.weight(1f))
-                }
-                for (r in Forms.tableOf(forms)) {
-                    Column(Modifier.testTag("forms-" + r.case).semantics(mergeDescendants = true) {}) {
-                        Text(
-                            t(CASE_NAMES.getValue(r.case)) + if (r.question.isEmpty()) "" else "  " + Prefs.primary(r.question),
-                            fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = p.secondary,
-                        )
-                        Row {
-                            if (forms.sg != null) Phrase(r.sg, Modifier.weight(1f))
-                            if (forms.pl != null) Phrase(r.pl, Modifier.weight(1f))
-                        }
-                    }
-                }
-            }
+            FormsTable(key, forms, open)
             forms.count?.let { c ->
                 Spacer(Modifier.height(16.dp))
                 SectionLabel(t("Счёт"))
@@ -121,19 +130,195 @@ private fun special(forms: Forms.Paradigm): String {
     return ": " + label + " " + Prefs.primary(row.getValue(c).joinToString(" / "))
 }
 
-// The noun stands out; the word before it and нов are there to show the case and the agreement.
+// The table names a case short; a tap on the name opens its full name, its question in Serbian
+// and in the user's language and the article on the cases. A screen reader hears the full name.
+private val CASE_SHORT = mapOf(
+    "nom" to "им.", "gen" to "род.", "dat" to "дат.", "acc" to "вин.", "voc" to "зв.", "ins" to "твор.", "loc" to "местн.",
+)
+private val CASE_TITLES = mapOf(
+    "nom" to "Именительный падеж", "gen" to "Родительный падеж", "dat" to "Дательный падеж", "acc" to "Винительный падеж",
+    "voc" to "Звательный падеж", "ins" to "Творительный падеж", "loc" to "Местный падеж",
+)
+
+// The question of the table in Russian, which ui.json gives in the other languages; the vocative
+// asks none and says what it is for.
+private val CASE_QUESTIONS = mapOf(
+    "ко? шта?" to "кто? что?", "кога? чега?" to "кого? чего?", "коме? чему?" to "кому? чему?",
+    "кога? шта?" to "кого? что?", "чиме?" to "чем?", "с ким?" to "с кем?", "о коме? о чему?" to "о ком? о чём?",
+)
+private const val CASE_TOPIC = "cases"
+
+private val CASE_COLUMN = 56.dp
+private val CELL_PAD = 5.dp
+private const val FORM_SP = 17f
+private const val FORM_MIN_SP = 12f
+
+// The yellow of the row of the case open: the colour of «не уверен» mixed into the card, so that
+// the words keep their contrast in a dark theme too.
 @Composable
-private fun Phrase(x: Forms.Phrase?, modifier: Modifier) {
+private fun caseLit() = lerp(LocalPalette.current.card, MarkUnsure, 0.3f)
+
+// The questions line of a case: the Serbian one, then the user's, once where they are the same
+// (a Serbian interface).
+fun caseQuestions(q: String): String {
+    if (q.isEmpty()) return t("обращение")
+    val own = CASE_QUESTIONS[q]?.let { t(it) }
+    return if (own == null || own == q) Prefs.primary(q) else Prefs.primary(q) + " — " + own
+}
+
+// The cases in both numbers. The noun stands out on a line of its own, each of its variants
+// unbroken: a form longer than its column, such as градовима on a small phone, makes the forms of
+// the table smaller, all alike, down to FORM_MIN_SP; one too long even then breaks where it must.
+// The word before it and нов, small above it, show the case and the agreement.
+@Composable
+private fun FormsTable(key: String, forms: Forms.Paradigm, open: (String) -> Unit) {
     val p = LocalPalette.current
-    val text = buildAnnotatedString {
-        if (x != null) {
-            withStyle(SpanStyle(color = p.secondary)) {
-                for (s in listOf(x.before, x.adj)) if (s.isNotEmpty()) append(Prefs.primary(s) + " ")
+    val rows = Forms.tableOf(forms)
+    var shown by rememberSaveable(key) { mutableStateOf<String?>(null) }
+    BackHandler(enabled = shown != null) { shown = null }
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    BoxWithConstraints(
+        Modifier
+            .fillMaxWidth()
+            .background(p.highlight.copy(alpha = 0.5f), RoundedCornerShape(14.dp))
+            .padding(vertical = 8.dp, horizontal = 6.dp),
+    ) {
+        val numbers = listOfNotNull(forms.sg, forms.pl).size
+        val room = with(density) { ((maxWidth - CASE_COLUMN) / numbers - CELL_PAD * 2).toPx() }
+        // Measured as Text draws it: over the style of the theme, whose letter spacing widens a form.
+        val style = LocalTextStyle.current.merge(TextStyle(fontFamily = Serif, fontSize = FORM_SP.sp, fontWeight = FontWeight.SemiBold))
+        // The letter spacing does not shrink with the font, so the size the widths suggest is
+        // checked, and lowered further where a form still does not fit.
+        val size = remember(rows, style, density, room) {
+            val variants = rows.flatMap { listOfNotNull(it.sg, it.pl) }.flatMap { Prefs.primary(it.noun).split(" / ") }
+            fun widest(sp: Float) = variants.maxOfOrNull { measurer.measure(it, style.copy(fontSize = sp.sp), softWrap = false, maxLines = 1).size.width } ?: 0
+            val w = widest(FORM_SP)
+            var s = if (w <= room) FORM_SP else maxOf(FORM_MIN_SP, kotlin.math.floor(FORM_SP * room / w * 2) / 2)
+            while (s > FORM_MIN_SP && widest(s) > room) s -= 0.5f
+            s
+        }
+        Column(Modifier.testTag("forms-table")) {
+            Row(Modifier.padding(start = CASE_COLUMN)) {
+                val plural = if (forms.pluralCollective) t("мн. ч.") + " (" + t("собир.") + ")" else t("мн. ч.")
+                if (forms.sg != null) Text(t("ед. ч."), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = p.secondary, modifier = Modifier.weight(1f).padding(horizontal = CELL_PAD))
+                if (forms.pl != null) Text(plural, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = p.secondary, modifier = Modifier.weight(1f).padding(horizontal = CELL_PAD))
             }
-            withStyle(SpanStyle(color = p.text, fontWeight = FontWeight.SemiBold)) { append(Prefs.primary(x.noun)) }
+            for ((i, r) in rows.withIndex()) {
+                val on = shown == r.case
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp)
+                        .background(if (on) caseLit() else Color.Transparent, RoundedCornerShape(8.dp))
+                        .testTag("forms-" + r.case)
+                        .semantics(mergeDescendants = true) { if (on) selected = true },
+                    verticalAlignment = Alignment.Bottom,
+                ) {
+                    CaseName(r, on, first = i == 0, toggle = { shown = if (shown == r.case) null else r.case }, close = { shown = null }, open = open)
+                    if (forms.sg != null) Phrase(r.sg, size, Modifier.weight(1f))
+                    if (forms.pl != null) Phrase(r.pl, size, Modifier.weight(1f))
+                }
+            }
         }
     }
-    Text(text, fontFamily = Serif, fontSize = 16.sp, color = p.text, modifier = modifier)
+}
+
+// The short name of a case, the full one for a screen reader, and its popup when open: under the
+// name, or over it where the screen ends; a tap outside it or Back closes it.
+@Composable
+private fun CaseName(r: Forms.TableRow, on: Boolean, first: Boolean, toggle: () -> Unit, close: () -> Unit, open: (String) -> Unit) {
+    val p = LocalPalette.current
+    val full = t(CASE_NAMES.getValue(r.case))
+    Box(
+        Modifier
+            .width(CASE_COLUMN)
+            .heightIn(min = 44.dp)
+            .then(if (first) Modifier.tourAnchor("forms.case") else Modifier)
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(role = Role.Button, onClick = toggle)
+            .semantics { contentDescription = full }
+            .testTag("forms-case-" + r.case)
+            .padding(horizontal = CELL_PAD, vertical = 6.dp),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Text(
+            t(CASE_SHORT.getValue(r.case)), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = p.secondary,
+            style = TextStyle(textDecoration = TextDecoration.Underline), maxLines = 1, softWrap = false,
+        )
+        if (on) Popup(popupPositionProvider = BelowOrAbove, onDismissRequest = close, properties = PopupProperties(focusable = true)) {
+            CasePopup(r, close, open)
+        }
+    }
+}
+
+@Composable
+private fun CasePopup(r: Forms.TableRow, close: () -> Unit, open: (String) -> Unit) {
+    val p = LocalPalette.current
+    Column(
+        Modifier
+            .widthIn(max = 280.dp)
+            .shadow(10.dp, RoundedCornerShape(12.dp))
+            .background(p.card, RoundedCornerShape(12.dp))
+            .padding(horizontal = 14.dp, vertical = 10.dp)
+            .testTag("forms-popup"),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Text(t(CASE_TITLES.getValue(r.case)), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = p.text, modifier = Modifier.semantics { heading() })
+        Text(caseQuestions(r.question), fontSize = 14.sp, color = p.secondary)
+        if (LocalShown.current.topic(CASE_TOPIC) != null) {
+            Spacer(Modifier.height(6.dp))
+            TopicChip(CASE_TOPIC, { close(); open(it) })
+        }
+    }
+}
+
+// Under the anchor, from its left edge, kept on the screen; over it where there is no room below.
+private object BelowOrAbove : PopupPositionProvider {
+    override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize): IntOffset {
+        val x = anchorBounds.left.coerceIn(0, maxOf(0, windowSize.width - popupContentSize.width))
+        val below = anchorBounds.bottom
+        val y = if (below + popupContentSize.height <= windowSize.height) below else maxOf(0, anchorBounds.top - popupContentSize.height)
+        return IntOffset(x, y)
+    }
+}
+
+// The variants of a form that do not fit their line, for the tests: none but on the smallest
+// screens with the longest words.
+val FormBreaks = SemanticsPropertyKey<List<String>>("FormBreaks")
+var SemanticsPropertyReceiver.formBreaks by FormBreaks
+
+// The hint words small above, the noun under them, as one phrase for a screen reader and the
+// tests: без нове куће.
+@Composable
+private fun Phrase(x: Forms.Phrase?, size: Float, modifier: Modifier) {
+    val p = LocalPalette.current
+    val ctx = if (x == null) "" else listOf(x.before, x.adj).filter { it.isNotEmpty() }.joinToString(" ") { Prefs.primary(it) }
+    val noun = if (x == null) "" else Prefs.primary(x.noun)
+    var breaks by remember(noun) { mutableStateOf(emptyList<String>()) }
+    Column(
+        modifier
+            .padding(horizontal = CELL_PAD, vertical = 4.dp)
+            .clearAndSetSemantics {
+                if (x != null) text = AnnotatedString(listOf(ctx, noun).filter { it.isNotEmpty() }.joinToString(" "))
+                formBreaks = breaks
+            },
+    ) {
+        if (ctx.isNotEmpty()) Text(ctx, fontFamily = Serif, fontSize = 12.sp, lineHeight = 15.sp, color = p.secondary)
+        if (noun.isNotEmpty()) {
+            Text(
+                noun, fontFamily = Serif, fontSize = size.sp, fontWeight = FontWeight.SemiBold, color = p.text,
+                onTextLayout = { l ->
+                    var at = 0
+                    breaks = noun.split(" / ").filter { v ->
+                        val split = l.getLineForOffset(at) != l.getLineForOffset(at + v.length - 1)
+                        at += v.length + 3
+                        split
+                    }
+                },
+            )
+        }
+    }
 }
 
 @Composable
