@@ -507,18 +507,17 @@ final class TourUITests: XCTestCase {
     func testSkipOnAScreenTellsTheWayBackInWords() {
         app.launchTours(done: ["card"])
         onCard()
-        app.buttons["Поиск"].tap()
+        app.buttons["Поиск"].tap(.shows(app.textFields["searchField"]))
         app.awaitTourStep("of the search")
-        app.buttons["tour.skip"].tap()
-        let skipped = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == 'Понятно'"), object: app.buttons["tour.next"])
-        XCTAssertEqual(XCTWaiter().wait(for: [skipped], timeout: 10), .completed)
+        let next = app.buttons["tour.next"]
+        app.buttons["tour.skip"].tap(Effect(what: "the tip after a skip") { next.label == "Понятно" })
+        let skipped = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == 'Понятно'"), object: next)
+        XCTAssertEqual(XCTWaiter().wait(for: [skipped], timeout: uiWait), .completed)
         app.awaitTourStep("after a skip")
         XCTAssertEqual(app.tourShown().rings, [:])
         XCTAssertTrue(app.tourMain.label.contains("Настройки → Как пользоваться → Показать туры заново"), app.tourMain.label)
-        app.buttons["tour.next"].tap()
-        // The field of the search takes the focus then: the first keyboard of a fresh simulator
-        // holds the screen for seconds, as in skipTour().
-        gone(app.tour, "the tip after a skip stayed", timeout: 20)
+        next.tap(.hides(app.tour))
+        gone(app.tour, "the tip after a skip stayed", timeout: uiWait)
         XCTAssertTrue(app.textFields["searchField"].exists)
     }
 }
