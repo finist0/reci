@@ -2,6 +2,7 @@ package org.kostja.reci
 
 import android.content.Intent
 import android.content.Context
+import android.os.SystemClock
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
@@ -509,9 +510,15 @@ class CardScreenTest {
     private fun clip() = clipboard.primaryClip?.getItemAt(0)?.text?.toString()
 
     // The app writes the clipboard from a coroutine, so Copy can hide the toolbar before the text
-    // is there; on a loaded emulator that takes seconds.
-    private fun copied(): String {
-        compose.waitUntil(15_000) { !clip().isNullOrEmpty() }
+    // is there; on a loaded emulator that takes seconds. Nothing copied tells what [bar] showed:
+    // the menu it closed with says whether Copy went through, or the toolbar closed under it.
+    private fun copied(bar: TextToolbar = toolbar): String {
+        val end = SystemClock.uptimeMillis() + 15_000
+        while (clip().isNullOrEmpty()) {
+            assertTrue("nothing copied (${bar.state()})", SystemClock.uptimeMillis() < end)
+            compose.waitForIdle()
+            SystemClock.sleep(100)
+        }
         return clip()!!
     }
 
@@ -667,7 +674,7 @@ class CardScreenTest {
                 rowToolbar.staysOpen("the toolbar of Select all closed by itself on $deck $kind ${w.key}", 2_000)
                 rowToolbar.tap(rowToolbar.copy)
                 rowToolbar.await(false, "the toolbar stayed on $deck $kind ${w.key}", rowToolbar.copy)
-                val copied = copied()
+                val copied = copied(rowToolbar)
                 assertTrue("nothing copied on $deck $kind ${w.key}", Accents.copied(find(w)!!) in copied)
                 assertFalse("the speaker copied on $deck $kind ${w.key}: $copied", t("Произнести") in copied)
             }

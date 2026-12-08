@@ -109,7 +109,8 @@ class TextToolbar(private val activity: ActivityScenario<out Activity>, private 
         }
     }
 
-    private fun state(): String {
+    // What the toolbar shows and showed, for the message of a check that failed.
+    fun state(): String {
         var menu: List<String>? = null
         activity.onActivity { _ -> menu = open?.menu?.let { m -> (0 until m.size()).map { m.getItem(it).run { if (isVisible) "$title" else "$title (hidden)" } } } }
         return "seen ${items()}, open menu $menu, closed ${closedMenus.takeLast(3)}"
