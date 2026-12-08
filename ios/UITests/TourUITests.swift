@@ -34,7 +34,7 @@ extension XCUIApplication {
     }
 
     // A step laid out: its main tip comes once its targets are in place.
-    func awaitTourStep(_ what: String, timeout: TimeInterval = 20) {
+    func awaitTourStep(_ what: String, timeout: TimeInterval = uiWait) {
         XCTAssertTrue(tourMain.waitForExistence(timeout: timeout),
                       "no step of the tour \(what): \(tour.exists ? "\(tour.value ?? "")" : "no overlay: \(element("tour.trace").value ?? "")") || now: \(element("tour.live").value ?? "")")
     }
@@ -91,10 +91,11 @@ extension XCUIApplication {
 
     // «Дальше», and the next screen of the tour laid out, or the tour gone.
     func tourNext() {
-        let before = tourMain.label
-        buttons["tour.next"].tap()
-        let moved = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in !self.tourMain.exists || self.tourMain.label != before }, object: nil)
-        _ = XCTWaiter().wait(for: [moved], timeout: 3)
+        let main = tourMain, count = element("tour.count")
+        let before = (main.label, count.exists ? count.label : "")
+        buttons["tour.next"].tap(Effect(what: "the next screen of the tour") {
+            !main.exists || main.label != before.0 || (count.exists ? count.label : "") != before.1
+        })
     }
 
     // Through the tour with «Дальше» to its end: the targets of each screen of it, each screen
@@ -103,7 +104,7 @@ extension XCUIApplication {
     func walkTour(_ what: String, each: () -> Void = {}) -> [Set<String>] {
         var screens: [Set<String>] = []
         for _ in 0..<30 where tour.exists {
-            awaitTourStep(what, timeout: 10)
+            awaitTourStep(what)
             let s = tourShown()
             XCTAssertEqual(tourProblems(s), [], "\(what), screen \(screens.count + 1)")
             screens.append(Set(s.rings.keys))
@@ -111,18 +112,26 @@ extension XCUIApplication {
             tourNext()
         }
         let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: tour)
-        XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 5), .completed, "the tour \(what) did not end")
+        XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: uiWait), .completed, "the tour \(what) did not end")
         return screens
     }
 
-    // A tap at the middle of a target, on the dimmed screen over it.
+    // A tap at the middle of a target, on the dimmed screen over it. The tour stays; what the
+    // tap must not change is checked by the test once the taps of a screen are done.
     func tapOverTarget(_ id: String) {
         guard let r = tourShown().rings[id] else { return }
-        coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: r.midX, dy: r.midY)).tap()
+        let main = tourMain
+        tap(atPoint: CGPoint(x: r.midX, y: r.midY), Effect(what: "the tour to stay") { main.exists })
+    }
+
+    // A tap at a point of the screen.
+    private func tap(atPoint p: CGPoint, _ effect: Effect, file: StaticString = #filePath, line: UInt = #line) {
+        let w = frame
+        tap(at: CGVector(dx: (p.x - w.minX) / w.width, dy: (p.y - w.minY) / w.height), effect, file: file, line: line)
     }
 
     // A tap on the dimmed screen clear of the tips and the rings.
-    func tapAwayFromTheTips() {
+    func tapAwayFromTheTips(_ effect: Effect) {
         let s = tourShown()
         let w = windows.firstMatch.frame
         let taken = [s.main] + Array(s.tips.values) + Array(s.rings.values)
@@ -130,7 +139,7 @@ extension XCUIApplication {
             for x in [0.5, 0.25, 0.75] {
                 let p = CGPoint(x: w.minX + w.width * x, y: w.minY + w.height * y)
                 if !taken.contains(where: { $0.insetBy(dx: -10, dy: -10).contains(p) }) {
-                    coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: p.x, dy: p.y)).tap()
+                    tap(atPoint: p, effect)
                     return
                 }
             }
@@ -140,14 +149,13 @@ extension XCUIApplication {
 
     // "Skip", then the tip on how to see the tours again closed.
     func skipTour() {
-        buttons["tour.skip"].tap()
-        let skipped = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == 'Понятно'"), object: buttons["tour.next"])
-        XCTAssertEqual(XCTWaiter().wait(for: [skipped], timeout: 10), .completed, "no tip after a skip")
-        buttons["tour.next"].tap()
-        // On the search the field takes the focus then: the first keyboard of a fresh simulator
-        // holds the screen for seconds.
+        let next = buttons["tour.next"]
+        buttons["tour.skip"].tap(Effect(what: "the tip after a skip") { next.label == "Понятно" })
+        let skipped = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == 'Понятно'"), object: next)
+        XCTAssertEqual(XCTWaiter().wait(for: [skipped], timeout: uiWait), .completed, "no tip after a skip")
+        next.tap(.hides(tour))
         let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: tour)
-        XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 20), .completed, "the tip after a skip stayed")
+        XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: uiWait), .completed, "the tip after a skip stayed")
     }
 
     // The number of steps of the tour on screen, by its count «1 / N».
@@ -167,10 +175,10 @@ final class TourUITests: XCTestCase {
     }
 
     private func onCard() {
-        XCTAssertTrue(app.staticTexts["headword"].waitForExistence(timeout: 20) || app.staticTexts["articleTitle"].exists)
+        XCTAssertTrue(app.firstScreen())
     }
 
-    private func gone(_ el: XCUIElement, _ message: String, timeout: TimeInterval = 5) {
+    private func gone(_ el: XCUIElement, _ message: String, timeout: TimeInterval = uiWait) {
         let e = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: el)
         XCTAssertEqual(XCTWaiter().wait(for: [e], timeout: timeout), .completed, message)
     }
@@ -204,7 +212,7 @@ final class TourUITests: XCTestCase {
         app.launchArguments = ["-uitest", "-uitest-tours", "-AppleLanguages", "(ru)"]
         app.launch()
         onCard()
-        XCTAssertFalse(app.tour.waitForExistence(timeout: 3), "the card tour came twice")
+        XCTAssertFalse(app.tour.waitForExistence(timeout: uiQuiet), "the card tour came twice")
     }
 
     // The tip on taps points at a word of an example of the card that opens a card.
@@ -235,15 +243,16 @@ final class TourUITests: XCTestCase {
         onCard()
         XCTAssertFalse(app.descendants(matching: .any)["markKnow"].firstMatch.isSelected, "the tour answered the card")
         app.descendants(matching: .any)["favStar"].press(forDuration: 1.0)
-        XCTAssertTrue(app.staticTexts["Избранное · 0"].waitForExistence(timeout: 5), "the tour starred a card")
+        XCTAssertTrue(app.staticTexts["Избранное · 0"].waitForExistence(timeout: uiWait), "the tour starred a card")
     }
 
     func testSkipPointsAtTheSettingsAndTheHelpBringsTheToursBack() {
         app.launchTours(done: ["settings"])
         app.awaitTourStep("of the card")
-        app.buttons["tour.skip"].tap()
-        let skipped = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == 'Понятно'"), object: app.buttons["tour.next"])
-        XCTAssertEqual(XCTWaiter().wait(for: [skipped], timeout: 10), .completed)
+        let next = app.buttons["tour.next"]
+        app.buttons["tour.skip"].tap(Effect(what: "the tip after a skip") { next.label == "Понятно" })
+        let skipped = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == 'Понятно'"), object: next)
+        XCTAssertEqual(XCTWaiter().wait(for: [skipped], timeout: uiWait), .completed)
         app.awaitTourStep("after a skip")
         XCTAssertFalse(app.buttons["tour.skip"].exists)
         XCTAssertTrue(app.tourMain.label.contains("Показать туры заново"), app.tourMain.label)
@@ -251,15 +260,15 @@ final class TourUITests: XCTestCase {
         XCTAssertEqual(Set(s.rings.keys), ["card.settings"])
         XCTAssertEqual(app.tourProblems(s), [])
         // One tap anywhere closes it.
-        app.tapAwayFromTheTips()
+        app.tapAwayFromTheTips(.hides(app.tour))
         gone(app.tour, "a tap did not close the tip")
         // Done: the card again, then the help, which brings it back.
-        app.buttons["Настройки"].tap()
-        XCTAssertTrue(app.buttons["help"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.tour.waitForExistence(timeout: 2), "the settings tour was done")
-        app.buttons["help"].tap()
-        XCTAssertTrue(app.buttons["help:tours"].waitForExistence(timeout: 5))
-        app.buttons["help:tours"].tap()
+        app.buttons["Настройки"].tap(.shows(app.buttons["help"]))
+        XCTAssertTrue(app.buttons["help"].waitForExistence(timeout: uiWait))
+        XCTAssertFalse(app.tour.waitForExistence(timeout: uiQuiet), "the settings tour was done")
+        app.buttons["help"].tap(.shows(app.buttons["help:tours"]))
+        XCTAssertTrue(app.buttons["help:tours"].waitForExistence(timeout: uiWait))
+        app.buttons["help:tours"].tap(.shows(app.tourMain))
         app.awaitTourStep("of the card again")
         XCTAssertTrue(app.element("tour.count").label.hasPrefix("1 / "))
         XCTAssertFalse(app.buttons["back"].exists, "not on the card")
@@ -269,15 +278,15 @@ final class TourUITests: XCTestCase {
     func testShowTheToursAgainInTheSettingsBringsEveryTourBack() {
         app.launchTours(done: allTours)
         onCard()
-        app.buttons["Настройки"].tap()
         let again = app.buttons["settings:tours"]
-        XCTAssertTrue(again.waitForExistence(timeout: 5))
+        app.buttons["Настройки"].tap(.shows(again))
+        XCTAssertTrue(again.waitForExistence(timeout: uiWait))
         XCTAssertFalse(app.tour.exists)
-        again.tap()
+        again.tap(.shows(app.tourMain))
         app.awaitTourStep("of the card after «Показать туры заново»")
         XCTAssertTrue(app.element("tour.count").label.hasPrefix("1 / "))
         app.skipTour()
-        app.buttons["Поиск"].tap()
+        app.buttons["Поиск"].tap(.shows(app.textFields["searchField"]))
         app.awaitTourStep("of the search after «Показать туры заново»")
         XCTAssertTrue(app.textFields["searchField"].exists)
     }
@@ -286,10 +295,10 @@ final class TourUITests: XCTestCase {
         app.launchArguments = fresh
         app.launch()
         onCard()
-        XCTAssertFalse(app.tour.waitForExistence(timeout: 3))
-        app.buttons["Поиск"].tap()
-        XCTAssertTrue(app.textFields["searchField"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.tour.waitForExistence(timeout: 2))
+        XCTAssertFalse(app.tour.waitForExistence(timeout: uiQuiet))
+        app.buttons["Поиск"].tap(.shows(app.textFields["searchField"]))
+        XCTAssertTrue(app.textFields["searchField"].waitForExistence(timeout: uiWait))
+        XCTAssertFalse(app.tour.waitForExistence(timeout: uiQuiet))
     }
 
     // An article on the card after the card tour gets its own: one step, the button that hides it.
@@ -298,8 +307,9 @@ final class TourUITests: XCTestCase {
         onCard()
         for _ in 0..<15 where !app.staticTexts["articleTitle"].exists {
             XCTAssertFalse(app.tour.exists, "a tour on a word card")
-            app.buttons["next"].tap()
-            _ = app.staticTexts["headword"].waitForExistence(timeout: 2)
+            let headword = app.staticTexts["headword"], article = app.staticTexts["articleTitle"]
+            let before = headword.exists ? headword.label : nil
+            app.buttons["next"].tap(Effect(what: "the next card") { article.exists || headword.exists && headword.label != before })
         }
         XCTAssertTrue(app.staticTexts["articleTitle"].exists, "no article in the first cards")
         app.awaitTourStep("of an article")
@@ -311,7 +321,7 @@ final class TourUITests: XCTestCase {
         // The label of the button is named.
         XCTAssertTrue(app.tourMain.label.contains("«Не показывать»") || app.tourMain.label.contains("«Скрыть»"), app.tourMain.label)
         XCTAssertEqual(app.buttons["tour.next"].label, "Готово")
-        app.buttons["tour.next"].tap()
+        app.buttons["tour.next"].tap(.hides(app.tour))
         gone(app.tour, "the tour of an article did not end")
         XCTAssertTrue(app.staticTexts["articleTitle"].exists)
     }
@@ -321,15 +331,15 @@ final class TourUITests: XCTestCase {
     func testTheOfferOfTheLockScreenComesAfterTheCardTour() {
         app.launchArguments = fresh + ["-uitest-intro", "-uitest-tours"]
         app.launch()
-        XCTAssertTrue(app.buttons["pairStart"].waitForExistence(timeout: 20))
-        app.buttons["pairStart"].tap()
+        XCTAssertTrue(app.buttons["pairStart"].waitForExistence(timeout: uiWait))
+        app.buttons["pairStart"].tap(.hides(app.buttons["pairStart"]))
         app.awaitTourStep("of the card after the languages")
         XCTAssertFalse(app.buttons["lockLater"].exists, "the offer over the tour")
         app.skipTour()
-        XCTAssertFalse(app.buttons["lockLater"].waitForExistence(timeout: 3), "the offer on the start of the tour")
+        XCTAssertFalse(app.buttons["lockLater"].waitForExistence(timeout: uiQuiet), "the offer on the start of the tour")
         XCUIDevice.shared.press(.home)
         app.activate()
-        XCTAssertTrue(app.buttons["lockLater"].waitForExistence(timeout: 10), "no offer on the next start")
+        XCTAssertTrue(app.buttons["lockLater"].waitForExistence(timeout: uiWait), "no offer on the next start")
         XCTAssertFalse(app.tour.exists)
     }
 
@@ -338,7 +348,7 @@ final class TourUITests: XCTestCase {
     func testWhatToLearnTellsTheChoiceAndChangesNothing() {
         app.launchTours(done: ["card"])
         onCard()
-        app.buttons["deckChip"].tap()
+        app.buttons["deckChip"].tap(.shows(app.buttons["learn"]))
         app.awaitTourStep("of what to learn")
         let learn = app.buttons["learn"].label
         let seen = app.walkTour("of what to learn") {
@@ -349,32 +359,32 @@ final class TourUITests: XCTestCase {
         XCTAssertTrue(app.buttons["learn"].exists, "a tap went through the tour")
         XCTAssertEqual(app.buttons["learn"].label, learn)
         // Once.
-        app.buttons["back"].tap()
-        app.buttons["deckChip"].tap()
-        XCTAssertTrue(app.buttons["learn"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.tour.waitForExistence(timeout: 2), "the tour came twice")
+        app.buttons["back"].tap(.shows(app.buttons["deckChip"]))
+        app.buttons["deckChip"].tap(.shows(app.buttons["learn"]))
+        XCTAssertTrue(app.buttons["learn"].waitForExistence(timeout: uiWait))
+        XCTAssertFalse(app.tour.waitForExistence(timeout: uiQuiet), "the tour came twice")
     }
 
     // A back swipe under a tour does not leave the screen.
     func testASwipeBackDoesNotLeaveTheScreenOfATour() {
         app.launchTours(done: ["card"])
         onCard()
-        app.buttons["deckChip"].tap()
+        app.buttons["deckChip"].tap(.shows(app.buttons["learn"]))
         app.awaitTourStep("of what to learn")
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.5))
             .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)))
-        XCTAssertTrue(app.tourMain.waitForExistence(timeout: 3))
+        XCTAssertTrue(app.tourMain.waitForExistence(timeout: uiWait))
         XCTAssertTrue(app.buttons["learn"].exists, "the swipe left the screen")
     }
 
     func testAListTellsItsTickAndTheTickIsLeftAlone() {
         app.launchTours(done: ["card", "categories"])
         onCard()
-        app.buttons["deckChip"].tap()
         let list = app.buttons["Список слов"].firstMatch
-        XCTAssertTrue(list.waitForExistence(timeout: 5))
+        app.buttons["deckChip"].tap(.shows(list))
+        XCTAssertTrue(list.waitForExistence(timeout: uiWait))
         XCTAssertFalse(app.tour.exists)
-        list.tap()
+        list.tap(.shows(app.buttons.matching(identifier: "rowTick").firstMatch))
         app.awaitTourStep("of a list")
         let tick = app.buttons.matching(identifier: "rowTick").firstMatch
         XCTAssertFalse(tick.isSelected)
@@ -387,7 +397,7 @@ final class TourUITests: XCTestCase {
         app.launchTours(done: ["card"], ["-uitest-favs", "3"])
         onCard()
         app.descendants(matching: .any)["favStar"].press(forDuration: 1.0)
-        XCTAssertTrue(app.staticTexts["Избранное · 3"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Избранное · 3"].waitForExistence(timeout: uiWait))
         app.awaitTourStep("of the favourites")
         let seen = app.walkTour("of the favourites") { for a in ["fav.star", "list.tick", "fav.learn"] { self.app.tapOverTarget(a) } }
         XCTAssertEqual(union(seen), ["fav.star", "list.tick", "fav.learn"])
@@ -398,13 +408,13 @@ final class TourUITests: XCTestCase {
         for i in 0..<3 { XCTAssertTrue(stars.element(boundBy: i).isSelected) }
         XCTAssertFalse(app.buttons.matching(identifier: "rowTick").firstMatch.isSelected)
         // The tick told here covers the tour of a list.
-        app.buttons["back"].tap()
-        app.buttons["deckChip"].tap()
+        app.buttons["back"].tap(.shows(app.buttons["deckChip"]))
+        app.buttons["deckChip"].tap(.shows(app.buttons["learn"]))
         app.awaitTourStep("of what to learn")
         app.skipTour()
-        app.buttons["Список слов"].firstMatch.tap()
-        XCTAssertTrue(app.buttons.matching(identifier: "rowTick").firstMatch.waitForExistence(timeout: 5))
-        XCTAssertFalse(app.tour.waitForExistence(timeout: 2), "the tour of a list came after the favourites told the tick")
+        app.buttons["Список слов"].firstMatch.tap(.shows(app.buttons.matching(identifier: "rowTick").firstMatch))
+        XCTAssertTrue(app.buttons.matching(identifier: "rowTick").firstMatch.waitForExistence(timeout: uiWait))
+        XCTAssertFalse(app.tour.waitForExistence(timeout: uiQuiet), "the tour of a list came after the favourites told the tick")
     }
 
     // With nothing starred the favourites have nothing to show: no tour, and it waits for a star.
@@ -413,33 +423,33 @@ final class TourUITests: XCTestCase {
         onCard()
         let star = app.descendants(matching: .any)["favStar"]
         star.press(forDuration: 1.0)
-        XCTAssertTrue(app.staticTexts["Избранное · 0"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.tour.waitForExistence(timeout: 3))
-        app.buttons["back"].tap()
-        XCTAssertTrue(star.waitForExistence(timeout: 5))
-        star.tap()
+        XCTAssertTrue(app.staticTexts["Избранное · 0"].waitForExistence(timeout: uiWait))
+        XCTAssertFalse(app.tour.waitForExistence(timeout: uiQuiet))
+        app.buttons["back"].tap(.shows(star))
+        XCTAssertTrue(star.waitForExistence(timeout: uiWait))
+        star.tap(.unseen("the card starred: the list after the hold counts it"))
         star.press(forDuration: 1.0)
-        XCTAssertTrue(app.staticTexts["Избранное · 1"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Избранное · 1"].waitForExistence(timeout: uiWait))
         app.awaitTourStep("of the favourites after a star")
     }
 
     func testTheSearchTellsItsChoicesWithoutTheKeyboard() {
         app.launchTours(done: ["card"])
         onCard()
-        app.buttons["Поиск"].tap()
+        app.buttons["Поиск"].tap(.shows(app.textFields["searchField"]))
         app.awaitTourStep("of the search")
         let field = app.textFields["searchField"]
         XCTAssertNotEqual(field.value(forKey: "hasKeyboardFocus") as? Bool, true, "the keyboard under the tour")
         let seen = app.walkTour("of the search")
         XCTAssertEqual(union(seen), ["search.dir", "search.types", "search.keys"])
         let focused = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in field.value(forKey: "hasKeyboardFocus") as? Bool == true }, object: nil)
-        XCTAssertEqual(XCTWaiter().wait(for: [focused], timeout: 5), .completed, "the field takes no focus after the tour")
+        XCTAssertEqual(XCTWaiter().wait(for: [focused], timeout: uiWait), .completed, "the field takes no focus after the tour")
     }
 
     func testTheReferenceTellsItsTabsInOneStep() {
         app.launchTours(done: ["card"])
         onCard()
-        app.buttons["Грамматика"].tap()
+        app.buttons["Грамматика"].tap(.shows(app.buttons["tab:1"]))
         app.awaitTourStep("of the reference")
         // One step: "Skip" as on every tour, no count.
         XCTAssertTrue(app.buttons["tour.skip"].exists)
@@ -460,23 +470,23 @@ final class TourUITests: XCTestCase {
         app.terminate()
         app.launchArguments = fresh + ["-uitest-tours", "-uitest-tours-done", "card,forms", "-uitest-open", "forms:кућа"]
         app.launch()
-        XCTAssertTrue(app.buttons["forms-case-nom"].waitForExistence(timeout: 20))
-        XCTAssertFalse(app.tourMain.waitForExistence(timeout: 3), "the tour of the forms comes once")
+        XCTAssertTrue(app.buttons["forms-case-nom"].waitForExistence(timeout: uiWait))
+        XCTAssertFalse(app.tourMain.waitForExistence(timeout: uiQuiet), "the tour of the forms comes once")
     }
 
     // An article of the reference brings its tour only with a table wider than the screen.
     func testAnArticleOfTheReferenceTellsItsWideTable() throws {
         // Narrow tables only, three short columns that fit the narrowest phone: no tour.
         app.launchTours(done: ["card", "reference"], ["-uitest-open", "noun-n"])
-        XCTAssertTrue(app.buttons["back"].waitForExistence(timeout: 20))
-        XCTAssertFalse(app.tour.waitForExistence(timeout: 3), "a tour without a wide table")
+        XCTAssertTrue(app.buttons["back"].waitForExistence(timeout: uiWait))
+        XCTAssertFalse(app.tour.waitForExistence(timeout: uiQuiet), "a tour without a wide table")
         // The widest tables first, until one is wider than this screen.
         var wide: String?
         for id in ["noun-m", "comparison", "numbers", "cases", "prepositions", "future"] {
             app.terminate()
             app.launchTours(done: ["card", "reference"], ["-uitest-open", id])
-            XCTAssertTrue(app.buttons["back"].waitForExistence(timeout: 20))
-            if app.tourMain.waitForExistence(timeout: 5) {
+            XCTAssertTrue(app.buttons["back"].waitForExistence(timeout: uiWait))
+            if app.tourMain.waitForExistence(timeout: uiWait) {
                 wide = id
                 break
             }
@@ -490,7 +500,7 @@ final class TourUITests: XCTestCase {
     func testTheSettingsScrollToEachTargetAndChangeNothing() {
         app.launchTours(done: ["card"])
         onCard()
-        app.buttons["Настройки"].tap()
+        app.buttons["Настройки"].tap(.shows(app.buttons["help"]))
         app.awaitTourStep("of the settings")
         let seen = app.walkTour("of the settings") {
             for a in ["settings.help", "settings.activeSize", "settings.lock", "settings.accents", "settings.accentKey"] { self.app.tapOverTarget(a) }

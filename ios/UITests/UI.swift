@@ -32,6 +32,10 @@ struct Effect {
         return Effect(what: "\(el) to stay «\(label)»", holds: { el.exists && el.label == label }, quiet: true)
     }
 
+    // The effect shows nowhere on this screen, and the test checks it later as it says: for a
+    // control that tells nothing of its state.
+    static func unseen(_ what: String) -> Effect { Effect(what: what) { true } }
+
     // An element turns selected: a chip of a choice.
     static func selected(_ el: XCUIElement) -> Effect { Effect(what: "\(el) to be selected") { el.isSelected } }
 
