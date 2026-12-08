@@ -206,6 +206,14 @@ class SettingsScreenTest {
         compose.onNodeWithText(Prefs.order.label).assertIsNotSelected()
     }
 
+    // TalkBack hears which levels are chosen: each is a check box on or off.
+    @Test
+    fun theLevelsOfWhatToLearnSayWhichAreChosen() {
+        compose.onNodeWithContentDescription("Настройки").performClick()
+        click("Что учим")
+        turnsOver("Средний")
+    }
+
     @Test
     fun withNothingLeftTheCardSaysSoAndOffersAChoice() {
         compose.onNodeWithContentDescription("Настройки").performClick()

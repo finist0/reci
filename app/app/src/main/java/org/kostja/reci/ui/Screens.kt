@@ -322,7 +322,8 @@ private fun LevelRow(name: String, known: Int, total: Int, selected: Boolean, on
     Row(
         Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            // A check box: a screen reader says whether the level is chosen.
+            .toggleable(selected, role = Role.Checkbox) { onClick() }
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
