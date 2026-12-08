@@ -308,6 +308,7 @@ struct ReportSheet: View {
                             .overlay(Capsule().stroke(problem == k ? p.accent : p.divider))
                     }
                     .accessibilityIdentifier("problem:\(k)")
+                    .accessibilityAddTraits(problem == k ? .isSelected : [])
                 }
             }
             Field(placeholder: t("Что именно не так"), text: $text, lines: 4, limit: 2000) {

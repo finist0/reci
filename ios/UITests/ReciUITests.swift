@@ -1096,12 +1096,14 @@ final class FeedbackUITests: XCTestCase {
         _ = XCTWaiter().wait(for: [done], timeout: uiWait)
     }
 
-    // A chip of a problem tells nothing of its choice on screen but the send button.
+    // A chip of a problem says it is chosen, and lets the message go.
     private func report(problem: String) {
         reach(app.buttons["Сообщить об ошибке"].firstMatch).tap(.shows(app.navigationBars["Что не так?"]))
-        let send = app.buttons["send"]
+        let send = app.buttons["send"], chip = app.buttons["problem:\(problem)"]
         XCTAssertFalse(send.isEnabled)
-        app.buttons["problem:\(problem)"].tap(Effect(what: "\(send) to be enabled") { send.isEnabled })
+        XCTAssertFalse(chip.isSelected)
+        chip.tap(.selected(chip))
+        XCTAssertTrue(eventually { send.isEnabled }, "\(send) to be enabled")
     }
 
     func testTheNoticeTellsWhereToTurnStatisticsOffAndStaysClosed() {
@@ -1378,8 +1380,8 @@ final class ScreenshotUITests: XCTestCase {
         }
         let send = app.buttons["send"], stress = app.buttons["problem:stress"]
         flag.tap(.shows(stress))
-        // A chip of a problem tells nothing of its choice on screen but the send button.
-        stress.tap(Effect(what: "\(send) to be enabled") { send.isEnabled })
+        stress.tap(.selected(stress))
+        XCTAssertTrue(eventually { send.isEnabled }, "\(send) to be enabled")
         shot("2-report")
         app.buttons["cancel"].tap(.hides(stress))
         app.buttons["closeNotice"].tap(.hides(app.buttons["closeNotice"]))
