@@ -22,7 +22,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -40,7 +39,7 @@ import org.kostja.reci.data.Repo
 import org.kostja.reci.data.Speaker
 import org.kostja.reci.data.t
 import org.kostja.reci.ui.MainActivity
-import org.kostja.reci.ui.WORD_CARDS
+import org.kostja.reci.ui.WordCards
 import org.kostja.reci.ui.plain
 import java.util.concurrent.CopyOnWriteArrayList
 
@@ -109,7 +108,6 @@ class TapWordUiTest {
     private fun textOf(shown: String): SemanticsNodeInteraction =
         compose.onNode(SemanticsMatcher("shows «$shown»") { n -> n.config.getOrNull(SemanticsProperties.Text)?.any { it.text == shown } == true }, useUnmergedTree = true)
 
-    private fun annotated(shown: String): AnnotatedString = textOf(shown).fetchSemanticsNode().config[SemanticsProperties.Text].first()
 
     // Where [word] stands in [shown] as a word of its own.
     private fun at(shown: String, word: String): Int {
@@ -119,7 +117,7 @@ class TapWordUiTest {
     }
 
     // The words that open cards: their places and the keys of their cards.
-    private fun linksOf(shown: String) = annotated(shown).let { it.getStringAnnotations(WORD_CARDS, 0, it.length) }
+    private fun linksOf(shown: String) = textOf(shown).fetchSemanticsNode().config.getOrElse(WordCards) { emptyList() }
 
     private fun linkAt(shown: String, word: String) = at(shown, word).let { i -> linksOf(shown).firstOrNull { i >= it.start && i < it.end } }
 

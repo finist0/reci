@@ -55,6 +55,7 @@ import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.testTag
@@ -645,9 +646,7 @@ private fun LinkedText(
             }
             words += (length until length + s.length) to keys
             if (anchorAt == null && piece.text == anchor) anchorAt = length until length + s.length
-            pushStringAnnotation(WORD_CARDS, keys.joinToString(" "))
             add()
-            pop()
         }
         markFound(found, d.langsOf(if (own) d.target else d.native), p.highlight, braced = braced.toString())
     }
@@ -669,7 +668,8 @@ private fun LinkedText(
             customActions = cards.mapNotNull { k -> sh.word(k)?.let { w -> CustomAccessibilityAction(t("Открыть карточку: %s", sh.headword(w))) { onGrammar("w:$k"); true } } }
         }
     Box {
-        Text(annotated, fontFamily = fontFamily, fontSize = fontSize, lineHeight = lineHeight, color = p.text, onTextLayout = { layout = it }, modifier = opens)
+        Text(annotated, fontFamily = fontFamily, fontSize = fontSize, lineHeight = lineHeight, color = p.text, onTextLayout = { layout = it },
+            modifier = opens.semantics { this[WordCards] = words.map { (r, keys) -> AnnotatedString.Range(keys.joinToString(" "), r.first, r.last + 1) } })
         val at = anchorAt
         val l = layout
         if (at != null && l != null && at.last < l.layoutInput.text.length) {
@@ -744,8 +744,10 @@ internal fun wordAt(l: TextLayoutResult, words: List<Pair<IntRange, List<String>
     return null
 }
 
-// The annotation of a word that opens cards: their keys, space separated.
-internal const val WORD_CARDS = "cards"
+// The words of a text that open cards, each with their keys, space separated. Not annotations of
+// the text itself: the links come a moment after the text, and a text that changes drops the
+// selection in it, Select all on the whole card included.
+internal val WordCards = SemanticsPropertyKey<List<AnnotatedString.Range<String>>>("WordCards")
 
 // Each tap: a press let go before it is long and before it moves. Nothing of it is consumed, so
 // the selection and the scroll see the press as on any other text.
