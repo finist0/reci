@@ -239,8 +239,13 @@ class FavouritesListTest {
         star(b).performClick()
         compose.waitForIdle()
         InstrumentationRegistry.getInstrumentation().targetContext.startActivity(favourites().addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        compose.waitUntil(5_000) { compose.onAllNodesWithText("Избранное · 2").fetchSemanticsNodes().size == 1 &&
-            compose.onAllNodesWithTag("favStar:${b.key}").fetchSemanticsNodes().isEmpty() }
+        // While the list opens again, a moment comes with no screen of the app at all.
+        compose.waitUntil(5_000) {
+            runCatching {
+                compose.onAllNodesWithText("Избранное · 2").fetchSemanticsNodes().size == 1 &&
+                    compose.onAllNodesWithTag("favStar:${b.key}").fetchSemanticsNodes().isEmpty()
+            }.getOrDefault(false)
+        }
         star(a).assertIsOn()
         star(c).assertIsOn()
         compose.onNodeWithContentDescription("Назад").performClick()
