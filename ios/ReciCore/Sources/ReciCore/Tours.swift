@@ -54,7 +54,7 @@ public enum Tours {
     // starred word). reader: VoiceOver runs.
     public static let needs: Set<String> = [
         "reference", "topic", "compare", "forms", "word", "marks", "review", "accents", "reader",
-        "sr", "fullAccents", "accentKey", "letters", "listDone", "listWord", "favs", "favWord",
+        "sr", "fullAccents", "accentKey", "letters", "listDone", "listWord", "favs", "favWord", "otherDeck",
     ]
 
     public static let platform = "ios"

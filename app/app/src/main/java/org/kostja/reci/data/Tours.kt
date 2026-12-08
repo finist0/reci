@@ -60,7 +60,7 @@ object Tours {
     // with a word, not only articles), favs (a starred card), favWord (a starred word).
     val NEEDS = setOf(
         "reference", "topic", "compare", "forms", "word", "marks", "review", "accents", "reader",
-        "sr", "fullAccents", "accentKey", "letters", "listDone", "listWord", "favs", "favWord",
+        "sr", "fullAccents", "accentKey", "letters", "listDone", "listWord", "favs", "favWord", "otherDeck",
     )
 
     // A tip of a step: the target it points at, its text with **bold** parts, the text a screen
@@ -213,6 +213,7 @@ object Tours {
             add("letters")
         }
         if (Prefs.tours?.done?.contains(LIST) == true) add("listDone")
+        if (Lemmas.otherDeck(d, Decks.all) != null) add("otherDeck")
         if (w == null) return@buildSet
         if (Grammar.inlineLinkFor(w) != null || Grammar.linksFor(w).isNotEmpty()) add("topic")
         if (Repo.comparesFor(w).isNotEmpty()) add("compare")

@@ -132,6 +132,7 @@ final class AppModel: ObservableObject {
     func helpContext(reader: Bool) -> Tutorial.Context {
         var has: Set<String> = ["lock"]
         if repo.hasReference { has.insert("reference") }
+        if Lemmas.otherDeck(deck, Decks.all) != nil { has.insert("otherDeck") }
         if deck.target == "sr" { has.insert("forms") }
         if prefs.useMarks { has.insert("marks") }
         if prefs.reviewKnown { has.insert("review") }

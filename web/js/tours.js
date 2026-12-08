@@ -53,7 +53,7 @@ export const ANCHORS = new Set([
 // page cannot tell whether a screen reader runs.
 export const NEEDS = new Set([
     "reference", "topic", "compare", "forms", "word", "marks", "review", "accents", "reader",
-    "sr", "fullAccents", "accentKey", "letters", "listDone", "listWord", "favs", "favWord",
+    "sr", "fullAccents", "accentKey", "letters", "listDone", "listWord", "favs", "favWord", "otherDeck",
 ]);
 
 export const PLATFORM = "web";

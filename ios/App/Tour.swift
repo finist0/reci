@@ -300,6 +300,7 @@ extension AppModel {
         let dir = SearchCore.effectiveDir(prefs.searchDir, prefs.searchByMeaning, d.target, d.native)
         s.letters = !d.searchLetters(latinFirst: prefs.latinFirst).isEmpty && dir != d.native
         s.listDone = TourEngine.shared.state?.done.contains(Tours.list) == true
+        s.otherDeck = Lemmas.otherDeck(d, Decks.all) != nil
         var c: Tours.CardHas?
         if let w {
             var h = Tours.CardHas()

@@ -139,6 +139,8 @@ extension Tours {
         // in the native language only.
         public var letters = false
         public var listDone = false
+        // A word of the user's language opens a card: a deck teaches that language.
+        public var otherDeck = false
         public init() {}
     }
 
@@ -164,6 +166,7 @@ extension Tours {
         if s.accentKey { out.insert("accentKey") }
         if s.letters { out.insert("letters") }
         if s.listDone { out.insert("listDone") }
+        if s.otherDeck { out.insert("otherDeck") }
         guard let c = card else { return out }
         if c.topic { out.insert("topic") }
         if c.compare { out.insert("compare") }

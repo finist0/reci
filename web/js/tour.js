@@ -11,6 +11,7 @@
 import * as R from "./repo.js";
 import * as Decks from "./decks.js";
 import * as SC from "./search.js";
+import * as Lm from "./lemmas.js";
 import { t } from "./decks.js";
 import { prefs } from "./store.js";
 import * as Tours from "./tours.js";
@@ -121,6 +122,7 @@ function has(w, screen) {
     if (prefs.accentKey) s.add("accentKey");
     if (Decks.searchLetters().length && SC.effectiveDir(prefs.searchDir, prefs.searchByMeaning, d.target, d.native) !== d.native) s.add("letters");
     if (Tours.load()?.done.includes(Tours.LIST)) s.add("listDone");
+    if (Lm.otherDeck(d, Decks.all)) s.add("otherDeck");
     if (screen?.name === "list") listHas(screen.arg, s);
     if (!w) return s;
     if (R.inlineLinkFor(w) || R.linksFor(w).length) s.add("topic");
