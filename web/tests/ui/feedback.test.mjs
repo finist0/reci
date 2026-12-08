@@ -214,8 +214,14 @@ test("writing to the developer from the settings", async t => {
 // Hands the open form's file field a picture, as the browser's file chooser would: a PNG of noise,
 // the worst case for JPEG, made in the page, or a file that is no picture at all.
 async function choosePicture(page, { w, h, junk = false }) {
-    // The chooser itself is out of reach of a test: the button must only open it.
-    await page.eval("(() => { const i = document.querySelector('[data-input=picture]'); i.click = () => { window.chooserOpened = true; }; })()");
+    // The chooser itself is out of reach of a test: the button must only open it. Any file field
+    // of a picture: the screen may be drawn anew before the tap (once the words of the card under
+    // the form are looked up), with a new field.
+    await page.eval(`(() => {
+        window.chooserOpened = false;
+        const click = HTMLInputElement.prototype.click;
+        HTMLInputElement.prototype.click = function () { if (this.dataset.input === "picture") window.chooserOpened = true; else click.call(this); };
+    })()`);
     await page.tap('[data-act="attach"]');
     assert.ok(await page.eval("window.chooserOpened"), "the button opens the file chooser");
     await page.eval(`(async () => {
