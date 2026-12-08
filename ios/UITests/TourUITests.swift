@@ -170,9 +170,9 @@ final class TourUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["headword"].waitForExistence(timeout: 20) || app.staticTexts["articleTitle"].exists)
     }
 
-    private func gone(_ el: XCUIElement, _ message: String) {
+    private func gone(_ el: XCUIElement, _ message: String, timeout: TimeInterval = 5) {
         let e = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: el)
-        XCTAssertEqual(XCTWaiter().wait(for: [e], timeout: 5), .completed, message)
+        XCTAssertEqual(XCTWaiter().wait(for: [e], timeout: timeout), .completed, message)
     }
 
     private func union(_ screens: [Set<String>]) -> Set<String> { screens.reduce(Set<String>()) { $0.union($1) } }
@@ -516,7 +516,9 @@ final class TourUITests: XCTestCase {
         XCTAssertEqual(app.tourShown().rings, [:])
         XCTAssertTrue(app.tourMain.label.contains("Настройки → Как пользоваться → Показать туры заново"), app.tourMain.label)
         app.buttons["tour.next"].tap()
-        gone(app.tour, "the tip after a skip stayed")
+        // The field of the search takes the focus then: the first keyboard of a fresh simulator
+        // holds the screen for seconds, as in skipTour().
+        gone(app.tour, "the tip after a skip stayed", timeout: 20)
         XCTAssertTrue(app.textFields["searchField"].exists)
     }
 }
