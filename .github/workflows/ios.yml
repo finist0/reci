@@ -170,16 +170,56 @@ jobs:
           TEST_RUNNER_SCREENSHOT_LANGUAGES: ${{ (startsWith(github.ref, 'refs/tags/') || inputs.screenshots) && matrix.shots || '' }}
           TESTS: ${{ inputs.tests }}
           WORKERS: ${{ inputs.workers || '1' }}
+          NAME: ${{ matrix.device }}
+          OS: ${{ matrix.os }}
         run: |
           set -o pipefail
           only=()
           for t in $TESTS; do only+=("-only-testing:$t"); done
           if [ "$WORKERS" -gt 1 ]; then only+=(-parallel-testing-enabled YES -parallel-testing-worker-count "$WORKERS"); fi
+          # The simulator the step above made sure of, by its id: the one warmed up is the one tested.
+          RUNTIME=$(xcrun simctl list runtimes available -j | jq -r --arg v "$OS" \
+            '[.runtimes[] | select(.platform == "iOS" and ($v == "latest" or .version == $v))] | last | .identifier // empty')
+          UDID=$(xcrun simctl list devices available -j |
+            jq -r --arg r "$RUNTIME" --arg n "$NAME" '.devices[$r] // [] | map(select(.name == $n)) | first | .udid // empty')
+          if [ -n "$UDID" ]; then DEST="id=$UDID"; else DEST="platform=iOS Simulator,name=$NAME,OS=$OS"; fi
+          mkdir -p build
+          xcodebuild build-for-testing -project Reci.xcodeproj -scheme Reci -destination "$DEST" \
+            -derivedDataPath build/DerivedData CODE_SIGNING_ALLOWED=NO 2>&1 | tee build/build.log
+          # The first launch of the app on a fresh simulator took longer than XCUITest waits for a
+          # launch (seen on two commits, before the app had even been installed): the first test of
+          # the run failed to launch the app, and the second ran into that launch. The simulator is
+          # booted, and the app installed, started once and taken away again before the tests, so
+          # that its first start is not the first test's. The tests still launch the app each
+          # themselves. The app starts as the tests start it, so it stays off the real server.
+          # Whatever goes wrong here is left to the tests to show.
+          warm_up() {
+            [ -n "$UDID" ] || { echo "UI-WARMUP: no simulator named $NAME on iOS $OS"; return 0; }
+            local app=build/DerivedData/Build/Products/Debug-iphonesimulator/Reci.app t
+            t=$(date +%s)
+            xcrun simctl boot "$UDID" 2>/dev/null
+            xcrun simctl bootstatus "$UDID" -b > /dev/null || { echo "UI-WARMUP: the simulator did not boot"; return 0; }
+            echo "UI-WARMUP: boot took $(( $(date +%s) - t )) s"
+            t=$(date +%s)
+            xcrun simctl install "$UDID" "$app" || { echo "UI-WARMUP: install failed"; return 0; }
+            echo "UI-WARMUP: install took $(( $(date +%s) - t )) s"
+            t=$(date +%s)
+            if xcrun simctl launch "$UDID" rs.finist.reci -uitest-reset -AppleLanguages "(ru)"; then
+              echo "UI-WARMUP: launch took $(( $(date +%s) - t )) s"
+            else
+              echo "UI-WARMUP: launch failed after $(( $(date +%s) - t )) s"
+            fi
+            # The app does the work of its first start before it is stopped.
+            sleep 5
+            xcrun simctl terminate "$UDID" rs.finist.reci 2>/dev/null
+            xcrun simctl uninstall "$UDID" rs.finist.reci || echo "UI-WARMUP: uninstall failed"
+            return 0
+          }
+          warm_up || true
           run_tests() {
-            rm -rf build/Reci.xcresult; mkdir -p build
-            xcodebuild test -project Reci.xcodeproj -scheme Reci \
-              -destination "platform=iOS Simulator,name=${{ matrix.device }},OS=${{ matrix.os }}" \
-              -resultBundlePath build/Reci.xcresult "${only[@]}" \
+            rm -rf build/Reci.xcresult
+            xcodebuild test-without-building -project Reci.xcodeproj -scheme Reci -destination "$DEST" \
+              -derivedDataPath build/DerivedData -resultBundlePath build/Reci.xcresult "${only[@]}" \
               CODE_SIGNING_ALLOWED=NO 2>&1 | tee build/test.log
           }
           run_tests && exit 0
