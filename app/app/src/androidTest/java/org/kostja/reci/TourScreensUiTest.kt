@@ -16,6 +16,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onFirst
@@ -517,5 +518,24 @@ class TourScreensUiTest {
         awaitStep()
         assertEquals(r, Tours.running.value)
         assertEquals(shownBefore, frames())
+    }
+
+    // The table of forms tells a tap on a case, on the first one, and opens no popup itself.
+    @Test
+    fun theFormsTellATapOnACase() {
+        start(setOf(Tours.CARD, Tours.SEARCH))
+        openByDescription("Поиск")
+        compose.awaitSearch()
+        compose.onNode(hasSetTextAction()).performTextInput("кућа")
+        compose.onAllNodes(hasText("кућа") and !hasSetTextAction())[0].performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitForIdle()
+        tap("forms-link")
+        awaitStep()
+        assertEquals(Tours.FORMS, Tours.running.value!!.id)
+        assertEquals(expected(Tours.FORMS), listOf(setOf("forms.case")))
+        val seen = walk("forms")
+        assertEquals(listOf(setOf("forms.case")), seen)
+        assertFalse(has("forms-popup"))
+        once(Tours.FORMS) { tap("forms-link") }
     }
 }

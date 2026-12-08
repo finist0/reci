@@ -1,0 +1,159 @@
+package org.kostja.reci
+
+import android.content.res.Configuration
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.kostja.reci.data.Forms
+import org.kostja.reci.data.Repo
+import org.kostja.reci.ui.FormBreaks
+import org.kostja.reci.ui.FormsScreen
+import org.kostja.reci.ui.ReciTheme
+
+// How the table of forms fits a small phone, the counterpart of the 320 px test of
+// web/tests/ui/forms.test.mjs: the hint words stand above the form, so a form keeps a line of its
+// own, and a long one makes the forms smaller rather than break. The screen size and the font
+// scale are set inside the test, so it checks the same on any emulator. To run:
+// ./gradlew connectedDebugAndroidTest \
+//     -Pandroid.testInstrumentationRunnerArguments.class=org.kostja.reci.FormsLayoutTest
+@RunWith(AndroidJUnit4::class)
+class FormsLayoutTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    @Before
+    fun freshStart() {
+        FakeServer.install(closeNotice = true)
+        freshPrefs()
+        waitIo()
+        Repo.resetAll()
+        waitIo()
+        Repo.resetPosition()
+    }
+
+    @Composable
+    private fun Phone(width: Int, height: Int, scale: Float, content: @Composable () -> Unit) {
+        val conf = Configuration(LocalConfiguration.current).apply {
+            screenWidthDp = width
+            screenHeightDp = height
+            smallestScreenWidthDp = minOf(width, height)
+        }
+        CompositionLocalProvider(
+            LocalConfiguration provides conf,
+            LocalDensity provides Density(LocalDensity.current.density, scale),
+            content = content,
+        )
+    }
+
+    private fun key(word: String) = Repo.words.first { it.cyr == word && Forms.of(it) != null }.key
+
+    // What the test shows: the screen is set once, then follows these.
+    private var key by mutableStateOf("")
+    private var width by mutableIntStateOf(320)
+    private var height by mutableIntStateOf(568)
+    private var scale by mutableFloatStateOf(1f)
+    private var set = false
+
+    private fun show(word: String, width: Int = 320, height: Int = 568, scale: Float = 1f) {
+        compose.runOnIdle {
+            this.key = key(word)
+            this.width = width
+            this.height = height
+            this.scale = scale
+        }
+        if (!set) {
+            set = true
+            compose.setContent {
+                Phone(this.width, this.height, this.scale) {
+                    ReciTheme {
+                        Box(Modifier.size(this.width.dp, this.height.dp)) { FormsScreen(this@FormsLayoutTest.key, open = {}, back = {}) }
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+        compose.onNodeWithTag("forms-table").assertExists()
+    }
+
+    // The variants of the forms on screen that broke over two lines.
+    private fun breaks(): List<String> = compose.onAllNodes(SemanticsMatcher.keyIsDefined(FormBreaks), useUnmergedTree = true)
+        .fetchSemanticsNodes().flatMap { it.config[FormBreaks] }
+
+    // Every row ends inside the screen.
+    private fun inside(word: String, width: Int) {
+        for (c in Forms.CASES) {
+            val rows = compose.onAllNodesWithTag("forms-$c").fetchSemanticsNodes()
+            if (rows.isEmpty()) continue
+            val r = compose.onNodeWithTag("forms-$c").getUnclippedBoundsInRoot()
+            assertTrue("$word $c: ${r.right} > $width", r.right.value <= width + 0.5f)
+        }
+    }
+
+    // The nouns of the deck with the longest form, by letters.
+    private fun longest(n: Int): List<String> = Repo.words.mapNotNull { w ->
+        Forms.of(w)?.let { p -> w.cyr to Forms.tableOf(p).flatMap { listOfNotNull(it.sg, it.pl) }.flatMap { it.noun.split(" / ") }.maxOf { it.length } }
+    }.sortedByDescending { it.second }.take(n).map { it.first }
+
+    @Test
+    fun ordinaryWordsKeepEachFormOnOneLineOnTheSmallestPhone() {
+        for (word in listOf("кућа", "град", "лекар", "учитељица", "пријатељ", "брат", "магаре")) {
+            show(word)
+            assertEquals(word, emptyList<String>(), breaks())
+            inside(word, 320)
+        }
+    }
+
+    @Test
+    fun theLongestFormsShrinkRatherThanStickOut() {
+        val words = longest(4)
+        assertTrue(words.joinToString(), words.size == 4)
+        for (word in words) {
+            show(word)
+            inside(word, 320)
+            show(word, width = 412, height = 892)
+            assertEquals("$word on an ordinary phone", emptyList<String>(), breaks())
+            inside(word, 412)
+        }
+    }
+
+    // A large font may break a form, but never pushes the table out of the screen.
+    @Test
+    fun aLargeFontKeepsTheTableOnTheScreen() {
+        for (word in listOf("кућа", "пријатељ") + longest(1)) {
+            show(word, scale = 1.5f)
+            inside(word, 320)
+        }
+    }
+
+    // The words a screen reader gets for a row: the phrase of each number, the hint words first.
+    @Test
+    fun aRowReadsAsThePhrasesOfItsNumbers() {
+        show("кућа")
+        val texts = compose.onNodeWithTag("forms-gen").fetchSemanticsNode().config[SemanticsProperties.Text].map { it.text }
+        assertEquals(listOf("без нове куће", "без нових кућа"), texts)
+    }
+}
