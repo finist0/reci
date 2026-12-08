@@ -89,8 +89,6 @@ final class SearchBothUITests: XCTestCase {
 
     func testOneLetterMarksOnlyTheHeadword() {
         openSearch()
-        // Serbian only: both ways the Russian hits of к come first, a few hundred rows above ко.
-        app.buttons["dir:sr"].tap()
         type("к")
         open("ко")
         let m = someMarks()
