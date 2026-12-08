@@ -18,6 +18,8 @@ struct Effect {
     let holds: () -> Bool
     // Checked once uiQuiet has passed, not as soon as it holds: for a tap that must change nothing.
     var quiet = false
+    // Whether it must not hold before the tap; false for .unseen.
+    var new = true
 
     // An element comes: a screen, a popup, a toast.
     static func shows(_ el: XCUIElement) -> Effect { Effect(what: "\(el) to show") { el.exists } }
@@ -34,7 +36,7 @@ struct Effect {
 
     // The effect shows nowhere on this screen, and the test checks it later as it says: for a
     // control that tells nothing of its state.
-    static func unseen(_ what: String) -> Effect { Effect(what: what) { true } }
+    static func unseen(_ what: String) -> Effect { Effect(what: what, holds: { true }, new: false) }
 
     // An element turns selected: a chip of a choice.
     static func selected(_ el: XCUIElement) -> Effect { Effect(what: "\(el) to be selected") { el.isSelected } }
@@ -115,6 +117,11 @@ extension XCUIElement {
         guard let before = stillFrame(hittable: offset == nil, seen: &seen) else {
             XCTFail("\(self) did not stand still and hittable in \(Int(uiWait)) s: \(seen)\n\(screenRecord())", file: file, line: line)
             return
+        }
+        // An effect that holds before the tap would pass a tap the app ignored: logged, to be
+        // found in the run and given an effect of its own.
+        if effect.new && !effect.quiet && effect.holds() {
+            print("UI-NOTE: \(effect.what) holds before the tap on \(self) at \(file):\(line)")
         }
         if let offset { coordinate(withNormalizedOffset: offset).tap() } else { tap() }
         if effect.quiet { Thread.sleep(forTimeInterval: uiQuiet) }
