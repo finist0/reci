@@ -59,6 +59,7 @@ import org.kostja.reci.data.Repo
 import org.kostja.reci.data.Telemetry
 import org.kostja.reci.ui.CardScreen
 import org.kostja.reci.ui.CardText
+import org.kostja.reci.ui.KeyboardLanguage
 import org.kostja.reci.ui.ReciTheme
 import org.kostja.reci.ui.SearchScreen
 
@@ -82,6 +83,10 @@ class CardLayoutTest {
         Repo.resetAll()
         waitIo()
         Repo.resetPosition()
+        // Both rows of letters, as with a keyboard of no known language: the keyboard of the
+        // device, or the one a test before this one faked, would leave one row only.
+        KeyboardLanguage.source = { "" }
+        KeyboardLanguage.last = ""
     }
 
     // A phone screen of that size and font scale. A tablet's own configuration would make the
