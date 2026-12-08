@@ -2374,7 +2374,10 @@ root.addEventListener("pointerdown", ev => {
         window.addEventListener("pointerup", back, { once: true });
         window.addEventListener("pointercancel", back, { once: true });
     }
+    // A new press ends the one before, its timer too: a finger down elsewhere before the first
+    // lifted would else leave that hold to fire.
     pressGesture?.abort();
+    clearTimeout(pressTimer);
     const el = ev.target.closest("[data-long]");
     if (!el) return;
     const [x, y] = [ev.clientX, ev.clientY];
@@ -2399,6 +2402,8 @@ root.addEventListener("pointerdown", ev => {
     // The listeners of a press end with it, or with the next press if it ended outside the page.
     const gesture = (pressGesture = new AbortController());
     const cancel = e2 => {
+        // Only this finger moves or lifts this press.
+        if (e2.pointerId !== ev.pointerId) return;
         if (e2.type === "pointermove" && Math.hypot(e2.clientX - x, e2.clientY - y) < 10) return;
         clearTimeout(pressTimer);
         gesture.abort();
