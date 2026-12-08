@@ -273,7 +273,9 @@ class TickListTest {
         compose.waitUntil(10_000) { Grammar.topics.isNotEmpty() }
         val ticks = SemanticsMatcher("a list tick") { it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("learnedTick:") == true }
         // The tabs come first: a card of a tab may have the same word in its title.
-        fun tab(name: String) = compose.onAllNodes(hasText(name, substring = true) and hasClickAction())[0].performClick()
+        // A tab past the edge of the screen, as with the wider letters of Android 9, is scrolled to
+        // first: a tap off the screen goes nowhere.
+        fun tab(name: String) = compose.onAllNodes(hasText(name, substring = true) and hasClickAction())[0].performScrollTo().performClick()
         for (name in listOf("Похожие", "Заметки")) {
             tab(name)
             compose.waitForIdle()
