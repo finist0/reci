@@ -432,7 +432,7 @@ input { font: inherit; color: var(--text); }
 .ex-body { display: flex; flex-direction: column; min-width: 0; }
 .say-ex { width: 30px; height: 30px; border-radius: 50%; background: var(--hl); color: var(--accent); display: grid; place-items: center; flex: none; }
 .say-ex .ic { width: 16px; height: 16px; }
-.lw { cursor: pointer; }
+.lw, .fw { cursor: pointer; }
 .lw:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: 3px; }
 .card-choice {
     position: fixed;
