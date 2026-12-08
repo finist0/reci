@@ -663,6 +663,8 @@ class CardScreenTest {
                 rowToolbar.tap(rowToolbar.selectAll)
                 rowToolbar.await(false, "Select all stayed on $deck $kind ${w.key}")
                 rowToolbar.await(true, "no Copy after Select all on $deck $kind ${w.key}", rowToolbar.copy)
+                // The toolbar of Select all stays until a tap closes it, as on a card.
+                rowToolbar.staysOpen("the toolbar of Select all closed by itself on $deck $kind ${w.key}", 2_000)
                 rowToolbar.tap(rowToolbar.copy)
                 rowToolbar.await(false, "the toolbar stayed on $deck $kind ${w.key}", rowToolbar.copy)
                 val copied = copied()
