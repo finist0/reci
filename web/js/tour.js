@@ -45,6 +45,9 @@ let run = null;
 let armed = null;
 // The card tour the help asked for, done or not: it starts once the card is in front.
 let forced = null;
+// A screen opened before the tours came (tours.json, slow on a slow phone): its tour starts
+// when they come, if the screen is still in front. { id, depth }.
+let early = null;
 // The tours closed in this page without being done, as nothing of them was on screen: not
 // started again at each render, but on the next start of the app or "Show the tours again".
 const missed = new Set();
@@ -73,7 +76,10 @@ function mayStart() {
 
 export function loaded(c) {
     content = c;
-    if (mayStart()) deps.redraw();
+    const e = early;
+    early = null;
+    if (e && deps.depth() === e.depth) opened(e.id, e.depth);
+    if (!run && mayStart()) deps.redraw();
 }
 
 export function newsDone() {
@@ -164,6 +170,8 @@ export function startOnCard() {
 // due. The tour of an article of the reference only waits for a wide table.
 export function opened(id, depth) {
     armed = null;
+    early = null;
+    if (!content) early = id ? { id, depth } : null;
     if (!id || run || !content) return;
     if (Tours.opened(Tours.load(), false, id, true) === null || missed.has(id)) return;
     if (id === Tours.TOPIC) armed = depth;
@@ -173,6 +181,7 @@ export function opened(id, depth) {
 // Back or a deck switch changed the screen: the article waits no more.
 export function disarm() {
     armed = null;
+    early = null;
 }
 
 // Done: the tour does not come again.
