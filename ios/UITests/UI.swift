@@ -91,7 +91,13 @@ private func screenRecord() -> String {
         activity.add(XCTAttachment(screenshot: XCUIScreen.main.screenshot()))
         activity.add(XCTAttachment(string: tree))
     }
-    return tree.split(separator: "\n").prefix(60).joined(separator: "\n")
+    // The top of the tree, and what may cover the element below it: the keyboard with the bar of
+    // its suggestions, an alert, a sheet.
+    let lines = tree.split(separator: "\n").map(String.init)
+    let covers = lines.dropFirst(60).filter { line in
+        ["Keyboard, ", "'inputView'", "'SystemInputAssistantView'", "Alert, ", "Sheet, "].contains { line.contains($0) }
+    }
+    return (lines.prefix(60) + (covers.isEmpty ? [] : ["  ... and further down:"] + covers)).joined(separator: "\n")
 }
 
 extension XCUIElement {
