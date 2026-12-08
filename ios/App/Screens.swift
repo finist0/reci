@@ -178,25 +178,34 @@ struct CategoriesScreen: View {
         let id = "L\(level)"
         let on = sel.contains(id)
         return HStack(spacing: 14) {
-            Text(name.components(separatedBy: " ")[0]).font(.serif(17, .bold)).foregroundStyle(on ? .white : p.accent)
-                .frame(width: 44, height: 44).background(RoundedRectangle(cornerRadius: 12).fill(on ? p.accent : p.highlight))
-            VStack(alignment: .leading, spacing: 6) {
-                Text(name.components(separatedBy: "· ").last ?? name).font(.ui(16, .medium)).foregroundStyle(p.text)
-                ProgressView(value: all > 0 ? Double(known) / Double(all) : 0).tint(p.known)
-                Text(t("знаю %d из %d", known, all)).font(.ui(12)).foregroundStyle(p.secondary)
+            // The level with its name and progress is one button for VoiceOver, which says
+            // whether the level is chosen; the arrow to its list stays a button of its own, and
+            // the tick says nothing more.
+            HStack(spacing: 14) {
+                Text(name.components(separatedBy: " ")[0]).font(.serif(17, .bold)).foregroundStyle(on ? .white : p.accent)
+                    .frame(width: 44, height: 44).background(RoundedRectangle(cornerRadius: 12).fill(on ? p.accent : p.highlight))
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(name.components(separatedBy: "· ").last ?? name).font(.ui(16, .medium)).foregroundStyle(p.text)
+                    ProgressView(value: all > 0 ? Double(known) / Double(all) : 0).tint(p.known)
+                    Text(t("знаю %d из %d", known, all)).font(.ui(12)).foregroundStyle(p.secondary)
+                }
             }
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+            .accessibilityAction { toggle(id) }
+            .accessibilityIdentifier(id)
             Button { router.go(.list(id)) } label: {
                 Image(systemName: "chevron.right").foregroundStyle(p.secondary).frame(width: 32, height: 32)
             }
             .accessibilityLabel(t("Список слов"))
             .tourAnchor(first ? "cats.levelList" : nil)
             Image(systemName: on ? "checkmark.circle.fill" : "circle").foregroundStyle(on ? p.accent : p.faint)
+                .accessibilityHidden(true)
                 .tourAnchor(first ? "cats.levelCheck" : nil)
         }
         .padding(.horizontal, 16).padding(.vertical, 12)
         .contentShape(Rectangle())
         .onTapGesture { toggle(id) }
-        .accessibilityIdentifier(id)
     }
 
     // `first`: the target of the tour on the first chip; `whole`: on all of them.
@@ -225,7 +234,8 @@ struct CategoriesScreen: View {
             .background(Capsule().fill(on ? p.accent : p.card))
             .overlay(Capsule().stroke(on ? p.accent : p.divider))
             .contentShape(Capsule())
-            .accessibilityAddTraits(.isButton)
+            // VoiceOver says which are chosen, as the chips of the settings do.
+            .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
     }
 }
 

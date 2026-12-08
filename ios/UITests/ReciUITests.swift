@@ -892,6 +892,27 @@ final class ReciUITests: XCTestCase {
         XCTAssertEqual(headword, first)
     }
 
+    // VoiceOver hears what is chosen to learn: a level and a topic say whether they are, and one
+    // order of three.
+    func testWhatToLearnSaysWhatIsChosen() {
+        openSettings()
+        let level = app.descendants(matching: .any)["L2"].firstMatch
+        let topic = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'T:'")).firstMatch
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Что учим'")).firstMatch.tap(.shows(level))
+        for el in [level, topic] {
+            let before = reach(el).isSelected
+            el.tap(.turned(el))
+            el.tap(.turned(el))
+            XCTAssertEqual(el.isSelected, before, "\(el)")
+        }
+        let orders = ["По частоте", "Вперемешку", "По алфавиту"].map { app.buttons[$0].firstMatch }
+        let chosen = orders.filter { reach($0).isSelected }
+        XCTAssertEqual(chosen.count, 1, "one order chosen")
+        let other = orders.first { !$0.isSelected }!
+        other.tap(.selected(other))
+        XCTAssertFalse(chosen.first?.isSelected ?? true, "the order chosen before")
+    }
+
     // VoiceOver gets the holds as named actions; the gestures themselves must keep working.
     func testAHoldOnATopicStillOpensItsList() {
         openSettings()
