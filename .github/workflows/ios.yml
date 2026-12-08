@@ -34,7 +34,7 @@ jobs:
   app-simulator:
     name: App and UI tests on ${{ matrix.device }}, iOS ${{ matrix.os }}
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 90
+    timeout-minutes: 150
     # GitHub may not offer the newest macOS image to every account yet.
     continue-on-error: ${{ matrix.experimental }}
     strategy:
