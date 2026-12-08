@@ -224,9 +224,9 @@ final class ReciUITests: XCTestCase {
         XCTAssertEqual(app.buttons["dir:ru"].label, "Русский → Сербский")
         XCTAssertTrue(isOn(mark("kind:words")))
         XCTAssertFalse(isOn(mark("inText")))
-        app.shown(mark("inText")).tap()
+        turn(mark("inText"), on: true)
         XCTAssertTrue(isOn(mark("inText")))
-        app.shown(mark("inText")).tap()
+        turn(mark("inText"), on: false)
         XCTAssertFalse(isOn(mark("inText")))
         // Few hits, so that every section is on the screen: the list realizes only those. With
         // «Перевод» the text of both decks brings hundreds; without it «предлог» is a Serbian
@@ -259,10 +259,7 @@ final class ReciUITests: XCTestCase {
     func testTheTextFindsAWordInNotesToo() {
         let field = app.textFields["searchField"]
         XCTAssertTrue(app.buttons["Поиск"].tap(opening: field))
-        app.shown(mark("inText")).tap()
-        // The switch reads on a moment after the tap; a tap the newest simulator lost, once more.
-        let on = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value IN %@", ["Включено", "1"]), object: mark("inText"))
-        if XCTWaiter().wait(for: [on], timeout: 5) != .completed && mark("inText").isHittable { mark("inText").tap() }
+        turn(mark("inText"), on: true)
         XCTAssertTrue(isOn(mark("inText")))
         field.tap()
         field.typeText("подоконник")
@@ -276,7 +273,7 @@ final class ReciUITests: XCTestCase {
         let field = app.textFields["searchField"]
         XCTAssertTrue(app.buttons["Поиск"].tap(opening: field))
         // A Russian query finds the Serbian card by its translation, with «Перевод».
-        app.shown(mark("inText")).tap()
+        turn(mark("inText"), on: true)
         field.tap()
         field.typeText("хотеть")
         XCTAssertTrue(hit("хтети").waitForExistence(timeout: 10))
@@ -292,7 +289,7 @@ final class ReciUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Поиск"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["Поиск"].tap(opening: field))
         // By the headwords only: the Russian card is a headword of the new deck.
-        app.shown(mark("inText")).tap()
+        turn(mark("inText"), on: false)
         XCTAssertFalse(isOn(mark("inText")))
         field.tap()
         field.typeText("хотеть")
@@ -338,7 +335,7 @@ final class ReciUITests: XCTestCase {
         XCTAssertFalse(toggle.exists)
         XCTAssertFalse(app.buttons["letter:ћ"].exists)
         // The Serbian card comes by its translation, with «Перевод».
-        app.shown(mark("inText")).tap()
+        turn(mark("inText"), on: true)
         let field = app.textFields["searchField"]
         field.tap()
         field.typeText("кошка")
@@ -536,6 +533,16 @@ final class ReciUITests: XCTestCase {
     private func back() { app.buttons["Назад"].firstMatch.tap() }
 
     private func mark(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
+
+    // Turns a chip of the search on or off with a tap; it must be the other way before. The value
+    // reads the new way a moment after the tap, and the newest simulator now and then loses a tap
+    // on a control just scrolled into view: a chip that has not turned in 5 s is tapped once more.
+    private func turn(_ chip: XCUIElement, on: Bool) {
+        XCTAssertEqual(isOn(app.shown(chip)), !on, "\(chip) before the tap")
+        chip.tap()
+        let turned = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value IN %@", on ? ["Включено", "1"] : ["Выключено", "0"]), object: chip)
+        if XCTWaiter().wait(for: [turned], timeout: 5) != .completed && chip.isHittable { chip.tap() }
+    }
 
     // A chip of the search that is on: its value as VoiceOver reads it, or 1 where XCUITest takes
     // a button with the toggle trait for a switch.
