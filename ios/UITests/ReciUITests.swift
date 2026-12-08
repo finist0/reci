@@ -1045,21 +1045,13 @@ final class FeedbackUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["headword"].waitForExistence(timeout: 20) || app.staticTexts["articleTitle"].exists)
     }
 
-    // A swipe leaves the list gliding, and a tap on a list still moving only stops it (iPad): once
-    // the button is in, its place is waited for to stay put.
+    // A button with a sliver at the bottom edge is hittable, yet a tap goes to its middle, off
+    // the screen (iPad): it is swiped up until all of it is on the screen.
     private func reach(_ el: XCUIElement) -> XCUIElement {
-        var swiped = false
+        let screen = app.windows.firstMatch.frame
         for _ in 0..<15 {
-            if el.exists && el.isHittable { break }
+            if el.exists && el.isHittable && screen.contains(el.frame) { break }
             app.swipeUp()
-            swiped = true
-        }
-        var last = CGRect.null
-        var n = 0
-        while swiped && n < 20 && el.exists && el.frame != last {
-            last = el.frame
-            n += 1
-            Thread.sleep(forTimeInterval: 0.2)
         }
         return el
     }
