@@ -13,7 +13,7 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -204,7 +204,7 @@ class TapWordUiTest {
         open("велики")
         val shown = example(big.examples[0].text)
         awaitLinks(shown)
-        val toolbar = TextToolbar(activity!!)
+        val toolbar = TextToolbar(activity!!) { compose.waitForIdle() }
         val clipboard = InstrumentationRegistry.getInstrumentation().targetContext.getSystemService(android.content.ClipboardManager::class.java)
         InstrumentationRegistry.getInstrumentation().runOnMainSync { clipboard.clearPrimaryClip() }
         toolbar.awaitFocus()

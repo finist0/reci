@@ -16,7 +16,9 @@ import java.util.concurrent.CopyOnWriteArrayList
 // The floating toolbar of a text selection (Copy, Select all) in [activity]. It is a window of
 // its own: UiAutomation sees it, the compose rule does not. Its labels are the platform's, in the
 // language of the phone.
-class TextToolbar(private val activity: ActivityScenario<out Activity>) {
+// [idle] lets Compose run what it has queued: with the test rules of Compose (v2) the coroutines
+// of the app, the one that shows the toolbar among them, run only when the test waits for idle.
+class TextToolbar(private val activity: ActivityScenario<out Activity>, private val idle: () -> Unit = {}) {
     private val automation = InstrumentationRegistry.getInstrumentation().uiAutomation.also {
         it.serviceInfo = it.serviceInfo.apply { flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS }
     }
@@ -70,7 +72,7 @@ class TextToolbar(private val activity: ActivityScenario<out Activity>) {
             activity.onActivity { focused = it.hasWindowFocus() }
             if (focused) return
             assertTrue("the window of the app has no focus", SystemClock.uptimeMillis() < end)
-            SystemClock.sleep(50)
+            pause(50)
         }
     }
 
@@ -79,7 +81,7 @@ class TextToolbar(private val activity: ActivityScenario<out Activity>) {
         val end = SystemClock.uptimeMillis() + 10_000
         while ((item in items()) != shown) {
             assertTrue(why, SystemClock.uptimeMillis() < end)
-            SystemClock.sleep(50)
+            pause(50)
         }
     }
 
@@ -92,7 +94,7 @@ class TextToolbar(private val activity: ActivityScenario<out Activity>) {
         val end = SystemClock.uptimeMillis() + 5_000
         while (closedMenus.size == before) {
             assertTrue("the toolbar did not finish", SystemClock.uptimeMillis() < end)
-            SystemClock.sleep(50)
+            pause(50)
         }
         for (menu in closedMenus.drop(before)) assertTrue("the toolbar closed showing $menu", copy in menu)
     }
@@ -104,7 +106,7 @@ class TextToolbar(private val activity: ActivityScenario<out Activity>) {
         var node = nodes().firstOrNull { it.text.toString() == item }
         while (node == null) {
             assertTrue("no $item in the toolbar", SystemClock.uptimeMillis() < end)
-            SystemClock.sleep(50)
+            pause(50)
             node = nodes().firstOrNull { it.text.toString() == item }
         }
         val bounds = Rect().also { node.getBoundsInScreen(it) }
@@ -120,12 +122,17 @@ class TextToolbar(private val activity: ActivityScenario<out Activity>) {
             val node = automation.rootInActiveWindow?.let(::walk)?.firstOrNull { it.text?.toString() == text || it.contentDescription?.toString() == text }
             if (node != null) return Rect().also { node.getBoundsInScreen(it) }
             assertTrue("no «$text» on screen", SystemClock.uptimeMillis() < end)
-            SystemClock.sleep(100)
+            pause(100)
         }
     }
 
     // A real touch through the input system, as a finger gives it.
     fun input(command: String) {
         ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand("input $command")).use { it.readBytes() }
+    }
+
+    private fun pause(ms: Long) {
+        idle()
+        SystemClock.sleep(ms)
     }
 }

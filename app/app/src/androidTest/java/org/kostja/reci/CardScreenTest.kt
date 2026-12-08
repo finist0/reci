@@ -30,7 +30,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOn
-import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -473,7 +473,7 @@ class CardScreenTest {
         assertEquals(Accents.copied(shown), clipboard.primaryClip?.getItemAt(0)?.text?.toString()?.trim())
     }
 
-    private val toolbar by lazy { TextToolbar(activity) }
+    private val toolbar by lazy { TextToolbar(activity) { compose.waitForIdle() } }
 
     private val clipboard by lazy {
         InstrumentationRegistry.getInstrumentation().targetContext.getSystemService(android.content.ClipboardManager::class.java)
@@ -599,8 +599,9 @@ class CardScreenTest {
     }
 
     // Every kind of row that puts a speaker after a word, in every deck: Select all and Copy
-    // take the words, never the speaker's spoken label.
-    @Test
+    // take the words, never the speaker's spoken label. Twenty cards, each opened afresh, take
+    // longer than the 5 minutes the runner gives a test.
+    @Test(timeout = 600_000)
     fun noRowPutsItsSpeakerIntoTheSelection() {
         val seen = mutableSetOf<String>()
         for (deck in listOf("sr-ru", "sr-en", "ru-sr", "ru-en")) {
@@ -624,7 +625,7 @@ class CardScreenTest {
                 val ctx = InstrumentationRegistry.getInstrumentation().targetContext
                 activity = ActivityScenario.launch(Intent(ctx, MainActivity::class.java).putExtra(MainActivity.EXTRA_ROUTE, "grammar:w:${w.key}"))
                 compose.waitForIdle()
-                val rowToolbar = TextToolbar(activity)
+                val rowToolbar = TextToolbar(activity) { compose.waitForIdle() }
                 clearClipboard()
                 // The text that starts with the word: the word alone, or its whole row before the
                 // fix. Any word of it starts a selection for Select all.
