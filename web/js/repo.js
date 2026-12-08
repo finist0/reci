@@ -117,19 +117,21 @@ export function releaseDeck(id, holder) {
 
 // The lookup of the words of a deck held (lemmas.js), for a tap on a word of the user's language
 // on a card: made once while the deck is held, in slices as that of the deck learned, though
-// not in idle moments, as a finger waits for it; `then` gets it.
+// not in idle moments, as a finger waits for it; `then` gets it. A deck let go meanwhile stops
+// it: nothing waits for it then.
 export function heldLemmas(o, then) {
     if (o.lem) return void then(o.lem);
     if (o.lemThens) return void o.lemThens.push(then);
     o.lemThens = [then];
     const p = Lemmas.preparing(o.words, o.deck.target, o.deck.target === "sr" ? formsData : null);
     const slice = () => {
-        if (!p.step(12)) return void setTimeout(slice);
+        if (others.get(o.deck.id) !== o) return void (o.lemThens = null);
+        if (!p.step(SLICE_MS)) return void soon(slice);
         o.lem = p.result();
         for (const f of o.lemThens) f(o.lem);
         o.lemThens = null;
     };
-    setTimeout(slice);
+    soon(slice);
 }
 
 // The cards of a deck held and loaded, else null.
