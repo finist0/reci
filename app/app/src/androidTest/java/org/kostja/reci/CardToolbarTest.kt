@@ -67,6 +67,16 @@ class CardToolbarTest {
         toolbar.closesWhole("the toolbar stayed") { toolbar.input("tap ${label.left} ${flag.centerY()}") }
     }
 
+    // Select all keeps its toolbar: the links of the words, which come a moment after the card,
+    // once changed the texts and so dropped the selection and closed the toolbar.
+    @Test
+    fun selectAllKeepsTheToolbar() {
+        selectMeaning()
+        toolbar.tap(toolbar.selectAll)
+        toolbar.await(true, "no Copy after Select all", toolbar.copy)
+        toolbar.staysOpen("the toolbar closed after Select all", 5_000)
+    }
+
     @Test
     fun aTapAboveTheSelectionClosesTheToolbarAsItWas() {
         selectMeaning()

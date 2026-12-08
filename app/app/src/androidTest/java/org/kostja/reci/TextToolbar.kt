@@ -95,6 +95,20 @@ class TextToolbar(private val activity: ActivityScenario<out Activity>, private 
         }
     }
 
+    // Holds while the toolbar stays open with [item] in its menu for [ms]. The menu of the open
+    // toolbar is read, not the accessibility tree: on Android 17 the toolbar leaves the tree for
+    // a moment while it stays open.
+    fun staysOpen(why: String, ms: Long, item: String = copy) {
+        val before = closedMenus.size
+        val end = SystemClock.uptimeMillis() + ms
+        while (SystemClock.uptimeMillis() < end) {
+            var menu: List<String>? = null
+            activity.onActivity { _ -> menu = open?.menu?.let { m -> (0 until m.size()).map { m.getItem(it) }.filter { it.isVisible }.map { "${it.title}" } } }
+            assertTrue("$why (${state()})", closedMenus.size == before && menu.orEmpty().contains(item))
+            pause(100)
+        }
+    }
+
     private fun state(): String {
         var menu: List<String>? = null
         activity.onActivity { _ -> menu = open?.menu?.let { m -> (0 until m.size()).map { m.getItem(it).run { if (isVisible) "$title" else "$title (hidden)" } } } }
@@ -125,7 +139,6 @@ class TextToolbar(private val activity: ActivityScenario<out Activity>, private 
             pause(50)
             node = nodes().firstOrNull { it.text.toString() == item }
         }
-        // At once: on the card the toolbar Select all leaves closes about a second later.
         val bounds = Rect().also { node.getBoundsInScreen(it) }
         input("tap ${bounds.centerX()} ${bounds.centerY()}")
     }
