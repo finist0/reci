@@ -37,6 +37,15 @@ test("the help of the web links to the tours of its screens and keeps to the web
     assert.doesNotMatch(text, /«Скопировать»|Поверх других окон|Виджеты/);
 });
 
+// A word of the user's language opens a card only where a deck teaches that language; a screen
+// reader is told it has no action for it.
+test("the help tells of a word of the user's language only where a deck teaches it", () => {
+    const lines = (has, reader = false) => Tut.page(content.help, { platform: "web", target: "sr", has, reader }).flatMap(s => s.cards.flatMap(c => c.lines));
+    assert.ok(lines(["otherDeck"]).some(l => /^Слово на вашем языке, в примере/.test(l)));
+    assert.ok(lines(["otherDeck"], true).some(l => /в действиях текста его нет/.test(l)));
+    assert.ok(!lines([]).some(l => /на вашем языке/.test(l)));
+});
+
 // Without a starred card the favourites have nothing to show: no link to their tour.
 test("the help links to the favourites only with a starred card", () => {
     const shows = has => Tut.page(content.help, { platform: "web", target: "sr", has }).filter(s => s.show).map(s => s.show);

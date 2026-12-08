@@ -121,6 +121,16 @@ test("the card tour and the screen tours have the steps of Android", () => {
     assert.deepEqual(ids(Tours.ARTICLE, has()), []);
 });
 
+// A word of the user's language opens a card only where a deck teaches that language: not on the
+// English decks.
+test("the tip on the words of a card tells of the user's language only where a deck teaches it", () => {
+    const tip = h => Tours.steps(tour(Tours.CARD), h).flatMap(s => s.tips).filter(p => p.anchor === "card.word").map(p => p.text);
+    assert.equal(tip(has("word", "otherDeck")).length, 1);
+    assert.match(tip(has("word", "otherDeck"))[0], /на твоём языке/);
+    assert.equal(tip(has("word")).length, 1);
+    assert.doesNotMatch(tip(has("word"))[0], /на твоём языке/);
+});
+
 test("the word a tip points at opens exactly one other card, a longer one first", async () => {
     const Lm = await import("../js/lemmas.js");
     const links = new Map([["пас", ["пас"]], ["кућа", ["кућа"]], ["град", ["град", "град2"]]].map(([w, keys]) => [Lm.lookupKey(w, "sr"), keys]));
