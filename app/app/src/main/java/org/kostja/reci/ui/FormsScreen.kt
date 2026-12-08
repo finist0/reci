@@ -52,6 +52,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
@@ -150,6 +151,7 @@ private const val CASE_TOPIC = "cases"
 
 private val CASE_COLUMN = 56.dp
 private val CELL_PAD = 5.dp
+private val CASE_STYLE = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold, textDecoration = TextDecoration.Underline)
 private const val FORM_SP = 17f
 private const val FORM_MIN_SP = 12f
 
@@ -185,7 +187,14 @@ private fun FormsTable(key: String, forms: Forms.Paradigm, open: (String) -> Uni
             .padding(vertical = 8.dp, horizontal = 6.dp),
     ) {
         val numbers = listOfNotNull(forms.sg, forms.pl).size
-        val room = with(density) { ((maxWidth - CASE_COLUMN) / numbers - CELL_PAD * 2).toPx() }
+        // The column of the cases is as wide as its widest short name, at least CASE_COLUMN: the
+        // names grow with the font of the system, the column in dp does not.
+        val names = rows.map { t(CASE_SHORT.getValue(it.case)) }
+        val caseColumn = remember(names, density) {
+            val w = names.maxOfOrNull { measurer.measure(it, CASE_STYLE, softWrap = false, maxLines = 1).size.width } ?: 0
+            maxOf(CASE_COLUMN, with(density) { w.toDp() } + CELL_PAD * 2 + 1.dp)
+        }
+        val room = with(density) { ((maxWidth - caseColumn) / numbers - CELL_PAD * 2).toPx() }
         // Measured as Text draws it: over the style of the theme, whose letter spacing widens a form.
         val style = LocalTextStyle.current.merge(TextStyle(fontFamily = Serif, fontSize = FORM_SP.sp, fontWeight = FontWeight.SemiBold))
         // The letter spacing does not shrink with the font, so the size the widths suggest is
@@ -199,7 +208,7 @@ private fun FormsTable(key: String, forms: Forms.Paradigm, open: (String) -> Uni
             s
         }
         Column(Modifier.testTag("forms-table")) {
-            Row(Modifier.padding(start = CASE_COLUMN)) {
+            Row(Modifier.padding(start = caseColumn)) {
                 val plural = if (forms.pluralCollective) t("мн. ч.") + " (" + t("собир.") + ")" else t("мн. ч.")
                 if (forms.sg != null) Text(t("ед. ч."), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = p.secondary, modifier = Modifier.weight(1f).padding(horizontal = CELL_PAD))
                 if (forms.pl != null) Text(plural, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = p.secondary, modifier = Modifier.weight(1f).padding(horizontal = CELL_PAD))
@@ -215,7 +224,7 @@ private fun FormsTable(key: String, forms: Forms.Paradigm, open: (String) -> Uni
                         .semantics(mergeDescendants = true) { if (on) selected = true },
                     verticalAlignment = Alignment.Bottom,
                 ) {
-                    CaseName(r, on, first = i == 0, toggle = { shown = if (shown == r.case) null else r.case }, close = { shown = null }, open = open)
+                    CaseName(r, on, caseColumn, first = i == 0, toggle = { shown = if (shown == r.case) null else r.case }, close = { shown = null }, open = open)
                     if (forms.sg != null) Phrase(r.sg, size, Modifier.weight(1f))
                     if (forms.pl != null) Phrase(r.pl, size, Modifier.weight(1f))
                 }
@@ -227,12 +236,12 @@ private fun FormsTable(key: String, forms: Forms.Paradigm, open: (String) -> Uni
 // The short name of a case, the full one for a screen reader, and its popup when open: under the
 // name, or over it where the screen ends; a tap outside it or Back closes it.
 @Composable
-private fun CaseName(r: Forms.TableRow, on: Boolean, first: Boolean, toggle: () -> Unit, close: () -> Unit, open: (String) -> Unit) {
+private fun CaseName(r: Forms.TableRow, on: Boolean, width: Dp, first: Boolean, toggle: () -> Unit, close: () -> Unit, open: (String) -> Unit) {
     val p = LocalPalette.current
     val full = t(CASE_NAMES.getValue(r.case))
     Box(
         Modifier
-            .width(CASE_COLUMN)
+            .width(width)
             .heightIn(min = 44.dp)
             .then(if (first) Modifier.tourAnchor("forms.case") else Modifier)
             .clip(RoundedCornerShape(8.dp))
@@ -242,10 +251,7 @@ private fun CaseName(r: Forms.TableRow, on: Boolean, first: Boolean, toggle: () 
             .padding(horizontal = CELL_PAD, vertical = 6.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
-        Text(
-            t(CASE_SHORT.getValue(r.case)), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = p.secondary,
-            style = TextStyle(textDecoration = TextDecoration.Underline), maxLines = 1, softWrap = false,
-        )
+        Text(t(CASE_SHORT.getValue(r.case)), color = p.secondary, style = CASE_STYLE, maxLines = 1, softWrap = false)
         if (on) Popup(popupPositionProvider = BelowOrAbove, onDismissRequest = close, properties = PopupProperties(focusable = true)) {
             CasePopup(r, close, open)
         }
