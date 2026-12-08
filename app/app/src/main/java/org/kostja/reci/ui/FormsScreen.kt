@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
@@ -198,14 +199,16 @@ private fun FormsTable(key: String, forms: Forms.Paradigm, open: (String) -> Uni
         // Measured as Text draws it: over the style of the theme, whose letter spacing widens a form.
         val style = LocalTextStyle.current.merge(TextStyle(fontFamily = Serif, fontSize = FORM_SP.sp, fontWeight = FontWeight.SemiBold))
         // The letter spacing does not shrink with the font, so the size the widths suggest is
-        // checked, and lowered further where a form still does not fit.
-        val size = remember(rows, style, density, room) {
+        // checked, and lowered further where a form still does not fit. A form too wide even at
+        // FORM_MIN_SP has the forms drop that spacing before it breaks: the longest nouns need it
+        // on an ordinary phone with the wider letters of Android 9.
+        val (size, tight) = remember(rows, style, density, room) {
             val variants = rows.flatMap { listOfNotNull(it.sg, it.pl) }.flatMap { Prefs.primary(it.noun).split(" / ") }
             fun widest(sp: Float) = variants.maxOfOrNull { measurer.measure(it, style.copy(fontSize = sp.sp), softWrap = false, maxLines = 1).size.width } ?: 0
             val w = widest(FORM_SP)
             var s = if (w <= room) FORM_SP else maxOf(FORM_MIN_SP, kotlin.math.floor(FORM_SP * room / w * 2) / 2)
             while (s > FORM_MIN_SP && widest(s) > room) s -= 0.5f
-            s
+            s to (widest(s) > room)
         }
         Column(Modifier.testTag("forms-table")) {
             Row(Modifier.padding(start = caseColumn)) {
@@ -225,8 +228,8 @@ private fun FormsTable(key: String, forms: Forms.Paradigm, open: (String) -> Uni
                     verticalAlignment = Alignment.Bottom,
                 ) {
                     CaseName(r, on, caseColumn, first = i == 0, toggle = { shown = if (shown == r.case) null else r.case }, close = { shown = null }, open = open)
-                    if (forms.sg != null) Phrase(r.sg, size, Modifier.weight(1f))
-                    if (forms.pl != null) Phrase(r.pl, size, Modifier.weight(1f))
+                    if (forms.sg != null) Phrase(r.sg, size, tight, Modifier.weight(1f))
+                    if (forms.pl != null) Phrase(r.pl, size, tight, Modifier.weight(1f))
                 }
             }
         }
@@ -297,7 +300,7 @@ var SemanticsPropertyReceiver.formBreaks by FormBreaks
 // The hint words small above, the noun under them, as one phrase for a screen reader and the
 // tests: без нове куће.
 @Composable
-private fun Phrase(x: Forms.Phrase?, size: Float, modifier: Modifier) {
+private fun Phrase(x: Forms.Phrase?, size: Float, tight: Boolean, modifier: Modifier) {
     val p = LocalPalette.current
     val ctx = if (x == null) "" else listOf(x.before, x.adj).filter { it.isNotEmpty() }.joinToString(" ") { Prefs.primary(it) }
     val noun = if (x == null) "" else Prefs.primary(x.noun)
@@ -314,6 +317,7 @@ private fun Phrase(x: Forms.Phrase?, size: Float, modifier: Modifier) {
         if (noun.isNotEmpty()) {
             Text(
                 noun, fontFamily = Serif, fontSize = size.sp, fontWeight = FontWeight.SemiBold, color = p.text,
+                letterSpacing = if (tight) 0.sp else TextUnit.Unspecified,
                 onTextLayout = { l ->
                     var at = 0
                     breaks = noun.split(" / ").filter { v ->
