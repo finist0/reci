@@ -245,6 +245,34 @@ test("a Russian word of two cards offers both, and the one picked opens for a lo
     assert.equal(await held(page), false);
 });
 
+// Two Russian words tapped in quick succession, before the deck is in: the last one decides. A
+// second tap on the word whose cards are offered offers them again from the deck still held.
+test("of two quick taps on Russian words the last decides, and a second tap keeps the deck", async t => {
+    const page = await app(t);
+    await starredCard(page, "велики");
+    // The card is drawn again once the words of the deck learned are looked up, which takes an
+    // offered choice and its deck away: that comes first.
+    await page.waitFor("import('./js/repo.js').then(R => !!R.lemmaLookup())", 60000);
+    // Clicks on the words where they are: a scroll closes the choice, as it should. The words are
+    // brought into view once, first, and the choice comes under them on the screen.
+    const fw = w => `[...document.querySelectorAll('.useful .fw')].find(e => e.textContent === ${JSON.stringify(w)})`;
+    await page.eval(`(${fw("уже")}).scrollIntoView({ block: "center" }), new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))`);
+    const click = (...words) => page.eval(words.map(w => `(${fw(w)}).click()`).join(";"));
+    await click("форма", "уже");
+    await page.waitFor("document.querySelector('.card-choice')");
+    assert.equal(await headword(page), "велики", "the first tap opened its card");
+    await click("уже");
+    await page.waitFor("document.querySelector('.card-choice')");
+    assert.equal(await held(page), true, "the deck is let go while its cards are offered");
+    await page.tap(".card-choice [role=menuitem]:nth-child(2)");
+    await onCard(page, "узкий");
+    assert.equal(await fetches(page), 1, "the deck was fetched again");
+    await page.tap('[data-act="back"]');
+    await onCard(page, "велики");
+    assert.equal(await held(page), false);
+    assert.deepEqual(page.errors, []);
+});
+
 test("an English word of a card opens nothing: no deck teaches English", async t => {
     const page = await app(t, { deck: "sr-en" });
     await starredCard(page, "велики");
