@@ -412,6 +412,7 @@ struct SearchScreen: View {
         // the marks: one over the list made the tests take the list for the scroll view of the
         // screen.
         .overlay(alignment: .topLeading) {
+            #if DEBUG
             if FoundMarks.traced {
                 Color.clear.frame(width: 1, height: 1)
                     .accessibilityElement()
@@ -419,6 +420,7 @@ struct SearchScreen: View {
                     .accessibilityValue(sections.map(\.id).joined(separator: "|"))
                     .accessibilityIdentifier("searchSections")
             }
+            #endif
         }
         .background(p.bg.ignoresSafeArea())
         // The keyboard would cover the tips of the tour: it comes when the tour is over.

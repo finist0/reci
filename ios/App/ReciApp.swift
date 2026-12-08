@@ -77,7 +77,11 @@ struct ReciApp: App {
         .background(model.palette.bg.ignoresSafeArea())
         // A tour dims the whole window, the margins of an iPad too.
         .overlay { TourOverlay() }
-        .overlay(alignment: .topLeading) { if TourEngine.tracing { TourTraceLive() } }
+        .overlay(alignment: .topLeading) {
+            #if DEBUG
+            if TourEngine.tracing { TourTraceLive() }
+            #endif
+        }
         .modifier(LargerOnPad())
         .environmentObject(model)
         .environmentObject(router)

@@ -234,24 +234,34 @@ extension EnvironmentValues {
 }
 
 // UI tests: the stretches of text marked on a screen, each with the place it is in, read from
-// the value of an element "marks" ("headword:к|meaning:дом"). Without "-uitest…" there is none.
+// the value of an element "marks" ("headword:к|meaning:дом"). Without "-uitest…" there is none,
+// and a release build has none at all.
 struct FoundMarks: PreferenceKey {
     static var defaultValue: [String] = []
     static func reduce(value: inout [String], nextValue: () -> [String]) { value += nextValue() }
 
+    #if DEBUG
     static let traced = ProcessInfo.processInfo.arguments.contains { $0.hasPrefix("-uitest") }
+    #else
+    static let traced = false
+    #endif
 }
 
 extension View {
     // Tells the UI tests what is marked in a, a text shown in the place named where.
     func traceMarks(_ place: String, _ a: AttributedString) -> some View {
+        #if DEBUG
         let found = FoundMarks.traced ? a.runs.filter { $0.swiftUI.backgroundColor != nil }.map { "\(place):" + String(a[$0.range].characters) } : []
         return transformPreference(FoundMarks.self) { $0 += found }
+        #else
+        return self
+        #endif
     }
 
     // The element the UI tests read the marks of the screen from.
     func marksForTests() -> some View {
-        overlayPreferenceValue(FoundMarks.self) { marks in
+        #if DEBUG
+        return overlayPreferenceValue(FoundMarks.self) { marks in
             if FoundMarks.traced {
                 Color.clear.frame(width: 1, height: 1)
                     .accessibilityElement()
@@ -261,5 +271,8 @@ extension View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
         }
+        #else
+        return self
+        #endif
     }
 }

@@ -77,8 +77,13 @@ final class TourEngine: ObservableObject {
         if let s { UserDefaults.standard.set(s.json(), forKey: key) }
     }
 
-    // UI tests with the tours: what the tours did, read from the value of the overlay.
+    // UI tests with the tours: what the tours did, read from the value of the overlay. Never in
+    // a release build.
+    #if DEBUG
     static let tracing = ProcessInfo.processInfo.arguments.contains("-uitest-tours")
+    #else
+    static let tracing = false
+    #endif
     private static let born = Date()
     private(set) var trace: [String] = []
 
@@ -431,6 +436,7 @@ enum TipText {
 
 // UI tests: the trace of the tours as it is now, read again each second. The value of the layer
 // is only as fresh as its last drawing, which may be long ago when a step never comes.
+#if DEBUG
 struct TourTraceLive: View {
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { _ in
@@ -442,6 +448,7 @@ struct TourTraceLive: View {
         }
     }
 }
+#endif
 
 // The tour on screen, over the whole window, when its screen is at the top.
 struct TourOverlay: View {
@@ -457,13 +464,17 @@ struct TourOverlay: View {
             }
             .ignoresSafeArea()
             .id(engine.serial)
-        } else if TourEngine.tracing {
-            // UI tests: what the tours did when none is on screen.
-            Color.clear.frame(width: 1, height: 1)
-                .allowsHitTesting(false)
-                .accessibilityElement()
-                .accessibilityIdentifier("tour.trace")
-                .accessibilityValue((engine.trace + ["running=\(engine.running.map { "\($0.id)@\($0.depth)" } ?? "none") path=\(router.path.count) intro=\(model.intro)"]).joined(separator: " | "))
+        } else {
+            #if DEBUG
+            if TourEngine.tracing {
+                // UI tests: what the tours did when none is on screen.
+                Color.clear.frame(width: 1, height: 1)
+                    .allowsHitTesting(false)
+                    .accessibilityElement()
+                    .accessibilityIdentifier("tour.trace")
+                    .accessibilityValue((engine.trace + ["running=\(engine.running.map { "\($0.id)@\($0.depth)" } ?? "none") path=\(router.path.count) intro=\(model.intro)"]).joined(separator: " | "))
+            }
+            #endif
         }
     }
 
