@@ -6,6 +6,7 @@ import android.graphics.Rect
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
+import android.util.Log
 import android.view.ActionMode
 import android.view.MenuItem
 import android.view.Window
@@ -43,12 +44,30 @@ class TextToolbar(private val activity: ActivityScenario<out Activity>, private 
     // without the item from one the accessibility tree has not caught up with.
     @Volatile private var open: ActionMode? = null
 
+    // What happened to the toolbar, in order, for the message of a check that failed and for
+    // the log: the toolbars started and finished, the menus and the trees seen, the taps and the
+    // way each went.
+    private val events = CopyOnWriteArrayList<String>()
+    private val born = SystemClock.uptimeMillis()
+
+    private fun note(what: String) {
+        val event = "+${SystemClock.uptimeMillis() - born} ms $what"
+        events += event
+        Log.i("TextToolbar", event)
+    }
+
+    private fun titles(menu: android.view.Menu?): List<String> =
+        menu?.let { m -> (0 until m.size()).map { m.getItem(it).run { if (isVisible) "$title" else "$title (hidden)" } } }.orEmpty()
+
     init {
         activity.onActivity { a ->
             val app = a.window.callback
             a.window.callback = object : Window.Callback by app {
                 override fun onActionModeStarted(mode: ActionMode) {
-                    if (mode.type == ActionMode.TYPE_FLOATING) open = mode
+                    if (mode.type == ActionMode.TYPE_FLOATING) {
+                        open = mode
+                        note("started ${titles(mode.menu)}")
+                    }
                     app.onActionModeStarted(mode)
                 }
 
@@ -56,6 +75,7 @@ class TextToolbar(private val activity: ActivityScenario<out Activity>, private 
                     if (open === mode) open = null
                     if (mode.type == ActionMode.TYPE_FLOATING) {
                         closedMenus += (0 until mode.menu.size()).map { mode.menu.getItem(it).title.toString() }
+                        note("finished ${titles(mode.menu)}")
                     }
                     app.onActionModeFinished(mode)
                 }
@@ -78,15 +98,32 @@ class TextToolbar(private val activity: ActivityScenario<out Activity>, private 
     // (GitHub, a note card of sr-en). There the menu of the open toolbar counts as shown too.
     private val lent = Build.VERSION.SDK_INT >= 37
 
-    // The items the open toolbar offers, its hidden ones left out.
+    // The items the open toolbar offers, its hidden ones left out. A menu built again (its items
+    // new objects) or changed is noted: the app builds it again when the selection changes.
     private fun menu(): List<MenuItem> {
-        var items = emptyList<MenuItem>()
-        activity.onActivity { _ -> items = open?.menu?.let { m -> (0 until m.size()).map { m.getItem(it) } }.orEmpty().filter { it.isVisible } }
-        return items
+        var all = emptyList<MenuItem>()
+        activity.onActivity { _ -> all = open?.menu?.let { m -> (0 until m.size()).map { m.getItem(it) } }.orEmpty() }
+        val seen = all.map { "${it.title}${if (it.isVisible) "" else " (hidden)"}@${System.identityHashCode(it).toString(16)}" }
+        if (seen != lastMenu) {
+            lastMenu = seen
+            note("menu $seen")
+        }
+        return all.filter { it.isVisible }
+    }
+
+    @Volatile private var lastMenu: List<String>? = null
+    @Volatile private var lastTree: Set<String>? = null
+
+    // The items of the toolbar in the accessibility tree.
+    private fun tree(): Set<String> = nodes().map { it.text.toString() }.toSet().also {
+        if (it != lastTree) {
+            lastTree = it
+            note("tree $it")
+        }
     }
 
     fun items(): Set<String> =
-        nodes().map { it.text.toString() }.toSet() + if (lent) menu().map { "${it.title}" }.filter { it == copy || it == selectAll } else emptySet()
+        tree() + if (lent) menu().map { "${it.title}" }.filter { it == copy || it == selectAll } else emptySet()
 
     // Waits for the window of the app to take the input focus. Until then a real touch goes to
     // the window under it, and the platform hides a text toolbar: a window just opened or
@@ -129,7 +166,7 @@ class TextToolbar(private val activity: ActivityScenario<out Activity>, private 
     fun state(): String {
         var menu: List<String>? = null
         activity.onActivity { _ -> menu = open?.menu?.let { m -> (0 until m.size()).map { m.getItem(it).run { if (isVisible) "$title" else "$title (hidden)" } } } }
-        return "seen ${items()}, open menu $menu, closed ${closedMenus.takeLast(3)}"
+        return "tree ${tree()}, open menu $menu, closed ${closedMenus.takeLast(3)}, events ${events.takeLast(12)}"
     }
 
     // Runs [action] and waits for the toolbar to close; it must close with Copy still in its
@@ -157,11 +194,16 @@ class TextToolbar(private val activity: ActivityScenario<out Activity>, private 
             val node = nodes().firstOrNull { it.text.toString() == item }
             if (node != null) {
                 val bounds = Rect().also { node.getBoundsInScreen(it) }
+                val window = node.window?.let { w -> "${w.title} type ${w.type} at ${Rect().also { w.getBoundsInScreen(it) }}" }
+                note("tap $item through the tree at $bounds, in window $window")
                 input("tap ${bounds.centerX()} ${bounds.centerY()}")
                 return
             }
             val now = SystemClock.uptimeMillis()
-            if (lent && now > start + 2_000 && perform(item)) return
+            if (lent && now > start + 2_000 && perform(item)) {
+                note("tap $item through the menu")
+                return
+            }
             assertTrue("no $item in the toolbar (${state()})", now < start + 10_000)
             pause(50)
         }
