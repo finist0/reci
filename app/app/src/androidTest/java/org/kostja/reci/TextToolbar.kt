@@ -36,11 +36,21 @@ class TextToolbar(private val activity: ActivityScenario<out Activity>, private 
     // there: the menu of an empty selection, rebuilt while the toolbar was closing.
     private val closedMenus = CopyOnWriteArrayList<List<String>>()
 
+    // The toolbar open now, for the message of a wait that failed: its menu tells a toolbar
+    // without the item from one the accessibility tree has not caught up with.
+    @Volatile private var open: ActionMode? = null
+
     init {
         activity.onActivity { a ->
             val app = a.window.callback
             a.window.callback = object : Window.Callback by app {
+                override fun onActionModeStarted(mode: ActionMode) {
+                    if (mode.type == ActionMode.TYPE_FLOATING) open = mode
+                    app.onActionModeStarted(mode)
+                }
+
                 override fun onActionModeFinished(mode: ActionMode) {
+                    if (open === mode) open = null
                     if (mode.type == ActionMode.TYPE_FLOATING) {
                         closedMenus += (0 until mode.menu.size()).map { mode.menu.getItem(it).title.toString() }
                     }
@@ -80,9 +90,15 @@ class TextToolbar(private val activity: ActivityScenario<out Activity>, private 
     fun await(shown: Boolean, why: String, item: String = selectAll) {
         val end = SystemClock.uptimeMillis() + 10_000
         while ((item in items()) != shown) {
-            assertTrue(why, SystemClock.uptimeMillis() < end)
+            assertTrue("$why (${state()})", SystemClock.uptimeMillis() < end)
             pause(50)
         }
+    }
+
+    private fun state(): String {
+        var menu: List<String>? = null
+        activity.onActivity { _ -> menu = open?.menu?.let { m -> (0 until m.size()).map { m.getItem(it).run { if (isVisible) "$title" else "$title (hidden)" } } } }
+        return "seen ${items()}, open menu $menu, closed ${closedMenus.takeLast(3)}"
     }
 
     // Runs [action] and waits for the toolbar to close; it must close with Copy still in its
