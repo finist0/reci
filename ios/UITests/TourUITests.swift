@@ -117,11 +117,12 @@ extension XCUIApplication {
     }
 
     // A tap at the middle of a target, on the dimmed screen over it. The tour stays; what the
-    // tap must not change is checked by the test once the taps of a screen are done.
+    // tap must not change is checked by the test once the taps of a screen are done. The tour
+    // is there before the tap as well: the effect is asked only after it.
     func tapOverTarget(_ id: String) {
         guard let r = tourShown().rings[id] else { return }
         let main = tourMain
-        tap(atPoint: CGPoint(x: r.midX, y: r.midY), Effect(what: "the tour to stay") { main.exists })
+        tap(atPoint: CGPoint(x: r.midX, y: r.midY), Effect(what: "the tour to stay", holds: { main.exists }, new: false))
     }
 
     // A tap at a point of the screen.

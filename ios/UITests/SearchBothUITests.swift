@@ -74,7 +74,8 @@ final class SearchBothUITests: XCTestCase {
         let r = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'помощь' AND label CONTAINS 'ru → sr'")).firstMatch
         XCTAssertTrue(r.waitForExistence(timeout: uiWait))
         XCTAssertFalse(row("помоћ").exists)
-        r.tap(.shows(app.staticTexts["ru → sr"]))
+        // The row names the direction too: the effect is the search gone.
+        r.tap(.hides(field))
         XCTAssertTrue(app.staticTexts["ru → sr"].waitForExistence(timeout: uiWait), "the header names the direction")
         XCTAssertTrue(app.staticTexts["headword"].waitForExistence(timeout: uiWait))
         XCTAssertFalse(app.buttons["Знаю"].exists, "no answers on a card only looked at")
@@ -132,7 +133,9 @@ final class SearchBothUITests: XCTestCase {
         type("падеж")
         let topic = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Падежи: обзор'")).firstMatch
         XCTAssertTrue(app.inList(topic))
-        topic.tap(.shows(app.staticTexts["Падежи: обзор"]))
+        // The row bears the title too: the effect is the search gone, then the title is looked for.
+        topic.tap(.hides(field))
+        XCTAssertTrue(app.staticTexts["Падежи: обзор"].waitForExistence(timeout: uiWait))
         var m = someMarks()
         XCTAssertTrue(m.contains("title:Падеж"), "\(m)")
         app.buttons["Назад"].firstMatch.tap(.shows(field))
@@ -148,7 +151,9 @@ final class SearchBothUITests: XCTestCase {
         }
         type("ukrajin")
         XCTAssertTrue(app.inList(topic, timeout: uiWait))
-        topic.tap(.shows(app.staticTexts["Падежи: обзор"]))
+        // The row bears the title too: the effect is the search gone, then the title is looked for.
+        topic.tap(.hides(field))
+        XCTAssertTrue(app.staticTexts["Падежи: обзор"].waitForExistence(timeout: uiWait))
         m = someMarks()
         XCTAssertTrue(m.contains { plain($0) == "cell:украјин" || plain($0) == "cell:ukrajin" }, "\(m)")
         XCTAssertFalse(m.contains { $0.hasPrefix("title:") }, "\(m)")

@@ -62,7 +62,8 @@ final class IntroUITests: XCTestCase {
         app.buttons["lookBack"].tap(.hides(app.buttons["lookBack"]))
         gone(app.buttons["lookBack"])
 
-        app.buttons["lockLater"].tap(.shows(app.staticTexts["headword"]))
+        // The card stands under the screen of the lock already.
+        app.buttons["lockLater"].tap(.hides(app.buttons["lockLater"]))
         XCTAssertTrue(app.staticTexts["headword"].waitForExistence(timeout: uiWait))
         app.buttons["Настройки"].tap(.shows(app.staticTexts["Настройки"]))
         XCTAssertTrue(app.staticTexts["Настройки"].waitForExistence(timeout: uiWait))

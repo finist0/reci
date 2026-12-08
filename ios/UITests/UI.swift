@@ -46,11 +46,15 @@ struct Effect {
         Effect(what: "\(field) to take the focus") { NSPredicate(format: "hasKeyboardFocus == true").evaluate(with: field) }
     }
 
-    // «Дальше» on a card: another word comes, or an article.
+    // «Дальше» on a card: another word or another article comes.
     static func nextCard(_ app: XCUIApplication) -> Effect {
         let word = app.staticTexts["headword"], article = app.staticTexts["articleTitle"]
-        let before = word.exists ? word.label : nil
-        return Effect(what: "the next card") { article.exists || word.exists && word.label != before }
+        let card = { word.exists ? "word \(word.label)" : article.exists ? "article \(article.label)" : nil }
+        let before = card()
+        return Effect(what: "the next card after \(before ?? "none")") {
+            let now = card()
+            return now != nil && now != before
+        }
     }
 
     // The value of an element becomes one of these.
