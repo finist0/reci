@@ -125,16 +125,8 @@ class TextToolbar(private val activity: ActivityScenario<out Activity>, private 
             pause(50)
             node = nodes().firstOrNull { it.text.toString() == item }
         }
-        // The toolbar built again after Select all drops that item and narrows: a tap where Copy
-        // was a moment ago lands outside and only closes it. The item is tapped once it stands still.
+        // At once: on the card the toolbar Select all leaves closes about a second later.
         val bounds = Rect().also { node.getBoundsInScreen(it) }
-        while (true) {
-            pause(150)
-            val now = nodes().firstOrNull { it.text.toString() == item }?.let { n -> Rect().also { n.getBoundsInScreen(it) } }
-            if (now == bounds) break
-            if (now != null) bounds.set(now)
-            assertTrue("$item in the toolbar never stood still", SystemClock.uptimeMillis() < end)
-        }
         input("tap ${bounds.centerX()} ${bounds.centerY()}")
     }
 
