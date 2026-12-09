@@ -61,7 +61,7 @@ class FormsTableUiTest {
         Repo.resetPosition()
         Prefs.latinFirst = latin
         activity = ActivityScenario.launch(MainActivity::class.java)
-        compose.waitUntil(10_000) { Repo.current() != null }
+        compose.awaitCard()
     }
 
     @After

@@ -183,7 +183,7 @@ class FavouritesListTest {
         assertEquals(setOf("M:fav"), Prefs.categories)
         val shown = mutableSetOf<String>()
         repeat(6) {
-            compose.waitUntil(5_000) { Repo.current() != null }
+            compose.awaitCard()
             shown += Repo.current()!!.key
             InstrumentationRegistry.getInstrumentation().runOnMainSync { Repo.step(1) }
         }

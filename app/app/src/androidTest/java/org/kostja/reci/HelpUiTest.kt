@@ -70,7 +70,7 @@ class HelpUiTest {
         Tours.off = true
         activity = ActivityScenario.launch(MainActivity::class.java)
         compose.waitForIdle()
-        compose.waitUntil(20_000) { Repo.current() != null }
+        compose.awaitCard()
         compose.onNodeWithContentDescription("Настройки").performSemanticsAction(SemanticsActions.OnClick)
         compose.waitForIdle()
         compose.onNodeWithText("Как пользоваться").performSemanticsAction(SemanticsActions.OnClick)

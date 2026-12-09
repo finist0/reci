@@ -68,7 +68,7 @@ class ThemeUiTest {
         Repo.resetAll()
         waitIo()
         activity = ActivityScenario.launch(MainActivity::class.java)
-        compose.waitUntil(10_000) { Repo.current() != null }
+        compose.awaitCard()
     }
 
     // A test that fails halfway must not leave the next ones in the dark.
@@ -127,7 +127,7 @@ class ThemeUiTest {
         night(true)
         val ctx = inst.targetContext
         val lock = ActivityScenario.launch<LockActivity>(Intent(ctx, LockActivity::class.java))
-        compose.waitUntil(10_000) { Repo.current() != null }
+        compose.awaitCard()
         shows(Palettes[7])
         night(false)
         shows(Palettes[2])

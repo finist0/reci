@@ -43,7 +43,7 @@ class DeckMatrixUiTest {
         waitIo()
         Repo.resetPosition()
         activity = ActivityScenario.launch(MainActivity::class.java)
-        compose.waitUntil(10_000) { Repo.current() != null }
+        compose.awaitCard()
     }
 
     @After
@@ -65,7 +65,7 @@ class DeckMatrixUiTest {
 
     // The card on screen: a Russian word of the deck with its English translation.
     private fun checkCard(): Word {
-        compose.waitUntil(10_000) { Repo.current() != null }
+        compose.awaitCard()
         val w = Repo.current()
         assertNotNull(w)
         assertTrue("${w!!.key} is not a card of ru-en", Repo.word(w.key) === w)

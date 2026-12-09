@@ -89,7 +89,7 @@ class CardScreenTest {
         waitIo()
         Repo.resetPosition()
         activity = ActivityScenario.launch(MainActivity::class.java)
-        compose.waitUntil(10_000) { Repo.current() != null }
+        compose.awaitCard()
     }
 
     @After
@@ -375,7 +375,7 @@ class CardScreenTest {
         activity.close()
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
         val lock = ActivityScenario.launch<LockActivity>(Intent(ctx, LockActivity::class.java))
-        compose.waitUntil(10_000) { Repo.current() != null }
+        compose.awaitCard()
         compose.onNodeWithText(Prefs.headword(Repo.current()!!)).performClick()
         compose.waitForIdle()
         compose.onAllNodesWithText("Знаки ударения").assertCountEquals(0)

@@ -124,7 +124,7 @@ class GrammarUiTest {
     @Test
     fun theFirstDeckOpensOnItsGrammar() {
         launch()
-        compose.waitUntil(10_000) { Repo.current() != null }
+        compose.awaitCard()
         compose.onNodeWithContentDescription("Грамматика").performClick()
         compose.waitUntil(10_000) { Grammar.topics.isNotEmpty() }
         onTheGrammarTab()
@@ -136,7 +136,7 @@ class GrammarUiTest {
     fun aDeckWithoutAReferenceOpensOnTheComparisons() {
         switchTo("ru-sr")
         launch()
-        compose.waitUntil(10_000) { Repo.current() != null }
+        compose.awaitCard()
         compose.onNodeWithContentDescription("Грамматика").performClick()
         compose.waitForIdle()
         onTheComparisons()
@@ -150,7 +150,7 @@ class GrammarUiTest {
         switchTo("ru-sr")
         compose.waitUntil(30_000) { Grammar.available() && Grammar.topic("aspect") != null }
         launch()
-        compose.waitUntil(10_000) { Repo.current() != null }
+        compose.awaitCard()
         compose.onNodeWithContentDescription("Грамматика").performClick()
         compose.waitForIdle()
         onTheGrammarTab()
@@ -169,7 +169,7 @@ class GrammarUiTest {
         switchTo("ru-sr")
         compose.waitUntil(30_000) { Grammar.topic("aspect") != null }
         launch()
-        compose.waitUntil(10_000) { Repo.current() != null }
+        compose.awaitCard()
         compose.onNodeWithContentDescription("Поиск").performClick()
         compose.awaitSearch()
         compose.onNode(hasSetTextAction()).performTextInput("знать")

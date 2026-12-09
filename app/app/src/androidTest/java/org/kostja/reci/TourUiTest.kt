@@ -244,7 +244,7 @@ class TourUiTest {
     @Test
     fun theRunnerKeepsTheToursOff() {
         start(off = true)
-        compose.waitUntil(20_000) { Repo.current() != null }
+        compose.awaitCard()
         compose.waitForIdle()
         assertFalse(has("tour"))
         assertEquals(null, Tours.running.value)
@@ -292,7 +292,7 @@ class TourUiTest {
     @Test
     fun anArticleGetsItsOwnTourAfterTheCardTour() {
         start(more = { putString("tours", Tours.State(setOf(Tours.CARD)).toJson()) })
-        compose.waitUntil(20_000) { Repo.current() != null }
+        compose.awaitCard()
         assertFalse(has("tour"))
         Repo.setCategories(setOf("X:compare"))
         compose.waitUntil(20_000) { Repo.current()?.let { Repo.isArticle(it) } == true }

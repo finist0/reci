@@ -125,7 +125,7 @@ class CardLayoutTest {
                 }
             }
         }
-        compose.waitUntil(10_000) { Repo.current() != null }
+        compose.awaitCard()
     }
 
     private fun showSearch(width: Int, height: Int, scale: Float = 1f) {

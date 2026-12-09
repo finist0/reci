@@ -162,7 +162,7 @@ class StoreScreenshots {
             waitIo()
             Repo.resetPosition()
             var activity = ActivityScenario.launch(MainActivity::class.java)
-            compose.waitUntil(10_000) { Repo.current() != null }
+            compose.awaitCard()
             shot("1-card")
             if (cardOnly) cardShots() else storeShots(theme)
 

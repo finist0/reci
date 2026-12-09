@@ -41,6 +41,12 @@ fun freshPrefs(more: SharedPreferences.Editor.() -> Unit = {}) {
         .putString("ui_lang", "ru").putString("deck", "sr-ru").also { it.more() }.commit()
 }
 
+// Waits for a card on the screen. The first card of a run comes in a cold process: on the local
+// Android 17 emulator the first composition of the card held the main thread for seconds, and
+// the first test once waited in vain for the 10 s the tests used to give it. A card that never
+// comes still fails, after as long as a load of the dictionary may take.
+fun ComposeTestRule.awaitCard() = waitUntil(60_000) { Repo.current() != null }
+
 // Waits until the dictionary is loaded, after any load or deck switch started before.
 fun waitIo() {
     val done = CountDownLatch(1)

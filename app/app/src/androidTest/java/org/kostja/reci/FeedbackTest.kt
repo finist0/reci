@@ -91,7 +91,7 @@ class FeedbackTest {
         if (route != null) intent.putExtra(MainActivity.EXTRA_ROUTE, route)
         activity = ActivityScenario.launch(intent)
         // A route opens a word screen over the card, which then never picks a card.
-        if (route == null) compose.waitUntil(10_000) { Repo.current() != null } else compose.waitForIdle()
+        if (route == null) compose.awaitCard() else compose.waitForIdle()
     }
 
     private fun click(text: String, substring: Boolean = false) {
@@ -133,7 +133,7 @@ class FeedbackTest {
         FakeServer.install(closeNotice = true)
         Telemetry.enabled = false
         activity = ActivityScenario.launch(MainActivity::class.java)
-        compose.waitUntil(10_000) { Repo.current() != null }
+        compose.awaitCard()
         click("Дальше")
         Thread.sleep(500)
         assertEquals(emptyList<Any>(), FakeServer.posts.toList())
@@ -260,7 +260,7 @@ class FeedbackTest {
         click("Отмена")
         compose.onNodeWithContentDescription("Назад").performClick()
         compose.onNodeWithContentDescription("Назад").performClick()
-        compose.waitUntil(10_000) { Repo.current() != null }
+        compose.awaitCard()
     }
 
     @Test
@@ -270,7 +270,7 @@ class FeedbackTest {
             Intent(ctx, MainActivity::class.java).putExtra(MainActivity.EXTRA_ROUTE, "report:кућа")
                 .addFlags(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY)
         )
-        compose.waitUntil(10_000) { Repo.current() != null }
+        compose.awaitCard()
         assertFalse(exists("Что не так с карточкой?"))
     }
 
@@ -281,7 +281,7 @@ class FeedbackTest {
         compose.waitForIdle()
         click("Отмена")
         compose.onNodeWithContentDescription("Назад").performClick()
-        compose.waitUntil(10_000) { Repo.current() != null }
+        compose.awaitCard()
     }
 
     @Test
@@ -299,7 +299,7 @@ class FeedbackTest {
         compose.waitForIdle()
         assertTrue(exists("Куда пойти учиться?"))
         compose.onNodeWithContentDescription("Назад").performClick()
-        compose.waitUntil(10_000) { Repo.current() != null }
+        compose.awaitCard()
     }
 
     @Test

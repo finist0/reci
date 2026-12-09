@@ -70,7 +70,7 @@ class SettingsScreenTest {
         waitIo()
         Repo.resetPosition()
         activity = ActivityScenario.launch(MainActivity::class.java)
-        compose.waitUntil(10_000) { Repo.current() != null }
+        compose.awaitCard()
     }
 
     @After
@@ -159,7 +159,7 @@ class SettingsScreenTest {
             compose.onNodeWithText("Podešavanja").assertExists()
             compose.onNodeWithContentDescription("Nazad").performClick()
             compose.waitForIdle()
-            compose.waitUntil(10_000) { Repo.current() != null }
+            compose.awaitCard()
             val w = Repo.current()!!
             assertFalse("a Russian card has no Serbian-only letters", Regex("[ђјљњћџ]").containsMatchIn(w.cyr))
         } finally {

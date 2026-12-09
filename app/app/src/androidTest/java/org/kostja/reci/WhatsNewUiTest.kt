@@ -41,7 +41,7 @@ class WhatsNewUiTest {
         Repo.afterLoad { done.countDown() }
         assertTrue("dictionary did not load", done.await(60, TimeUnit.SECONDS))
         activity = ActivityScenario.launch(MainActivity::class.java)
-        compose.waitUntil(10_000) { Repo.current() != null }
+        compose.awaitCard()
         WhatsNew.close()
     }
 

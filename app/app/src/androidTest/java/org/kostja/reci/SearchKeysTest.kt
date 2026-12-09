@@ -58,7 +58,7 @@ class SearchKeysTest {
 
     private fun launch() {
         activity = ActivityScenario.launch(MainActivity::class.java)
-        compose.waitUntil(10_000) { Repo.current() != null }
+        compose.awaitCard()
     }
 
     @Before

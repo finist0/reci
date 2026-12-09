@@ -90,7 +90,7 @@ class TourScreensUiTest {
         Tours.off = false
         activity = ActivityScenario.launch(MainActivity::class.java)
         compose.waitForIdle()
-        compose.waitUntil(20_000) { Repo.current() != null }
+        compose.awaitCard()
         compose.waitForIdle()
     }
 
