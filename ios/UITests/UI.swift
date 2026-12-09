@@ -84,6 +84,11 @@ extension XCUIApplication {
     func firstScreen() -> Bool { eventually { staticTexts["headword"].exists || staticTexts["articleTitle"].exists } }
 }
 
+// How far from the top and the bottom of the window a tap may be taken by the system for a
+// gesture of its own: on an iPhone SE its gesture gate took a tap 26.5 pt above the bottom edge,
+// and the app saw the touch cancelled.
+private let edgeMargin: CGFloat = 40
+
 // The window of the app; the same for the whole run.
 private var knownWindow: CGRect?
 private var uiWindow: CGRect {
@@ -166,29 +171,50 @@ extension XCUIElement {
 
     // The frame of the element once it stands still: two snapshots in a row give the same frame.
     // Whole in the window it must be hittable too; out of it, the tap brings it in, as before.
-    // In the window but hidden in its scroll view, it is brought in first. Nil if that never
-    // came; [seen] tells what came instead.
+    // In the window but hidden in its scroll view, it is brought in first. Partly off the window,
+    // or with its middle at the top or bottom edge, where the system may take the touch, it is
+    // dragged clear first where its scroll view lets it, and tapped where it stands where not.
+    // Nil if that never came; [seen] tells what came instead.
     private func stillFrame(hittable: Bool, seen: inout String) -> CGRect? {
         let end = Date().addingTimeInterval(uiWait)
         var last: CGRect?
         var drags = 0
+        var dragged: CGRect?
         while Date() < end {
             let now = (try? snapshot())?.frame
             if let f = now, f == last, !f.isEmpty {
-                if !hittable || !uiWindow.contains(f) || isHittable { return f }
-                seen = "still at \(f), not hittable"
-                if drags < 4, let how = bringIn(f) {
+                let edge = hittable ? atEdge(f) : nil
+                let fine = !hittable || !uiWindow.contains(f) || isHittable
+                if fine && edge == nil { return f }
+                seen = "still at \(f), " + (edge ?? "not hittable")
+                // At an edge, a drag that moved nothing found its scroll view at the end.
+                if drags < 4, !(fine && f == dragged), let how = bringIn(f) {
                     drags += 1
+                    dragged = f
                     seen += "; " + how
-                    print("UI-DRAG: \(self) \(how)")
+                    print("UI-DRAG: \(self) \(edge.map { $0 + "; " } ?? "")\(how)")
                     last = nil
                     continue
                 }
+                if fine { return f }
             } else {
                 seen = now.map { "moving, at \($0)" } ?? "not there"
             }
             last = now
             if now == nil { Thread.sleep(forTimeInterval: 0.1) }
+        }
+        return nil
+    }
+
+    // Why a tap at the middle of the element, at least partly in the window, may not reach the
+    // app: the element runs off the window, or its middle lies within edgeMargin of the top or
+    // bottom of the window. Nil when neither.
+    private func atEdge(_ f: CGRect) -> String? {
+        let w = uiWindow
+        guard f.intersects(w) else { return nil }
+        if !w.contains(f) { return "partly off the window \(w)" }
+        if f.midY < w.minY + edgeMargin || f.midY > w.maxY - edgeMargin {
+            return "its middle within \(Int(edgeMargin)) pt of an edge of the window \(w)"
         }
         return nil
     }
@@ -209,9 +235,10 @@ extension XCUIElement {
     }
 
     // An element in the window that no tap reaches, when the tree tells why: it lies past the
-    // edge of the scroll view it is in, or under the keyboard with the bar of its suggestions.
-    // That scroll view is dragged by what hides it, as a user would, along its right edge, where
-    // no control catches the drag. Nil, with nothing done, when the tree shows no such cause.
+    // edge of the scroll view it is in, under the keyboard with the bar of its suggestions, or
+    // within edgeMargin of the top or bottom of the window. That scroll view is dragged by what
+    // hides it, as a user would, along its right edge, where no control catches the drag. Nil,
+    // with nothing done, when the tree shows no such cause.
     private func bringIn(_ f: CGRect) -> String? {
         guard let tree = try? XCUIApplication().snapshot(), let scroll = scrolls(around: tree)?.last else { return nil }
         var cover = uiWindow.maxY
@@ -222,7 +249,7 @@ extension XCUIElement {
             for c in s.children { walk(c) }
         }
         walk(tree)
-        let shown = scroll.intersection(uiWindow)
+        let shown = scroll.intersection(uiWindow.insetBy(dx: 0, dy: edgeMargin))
         let room = CGRect(x: shown.minX, y: shown.minY, width: shown.width, height: min(shown.maxY, cover) - shown.minY)
         guard room.height > 60 else { return nil }
         // Positive moves the content down.
