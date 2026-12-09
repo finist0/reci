@@ -1,5 +1,6 @@
 package org.kostja.reci
 
+import android.app.Activity
 import android.content.Intent
 import android.content.res.Configuration
 import android.os.ParcelFileDescriptor
@@ -18,6 +19,8 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -46,12 +49,30 @@ class ThemeUiTest {
     private val inst get() = InstrumentationRegistry.getInstrumentation()
 
     private fun night(on: Boolean) {
-        ParcelFileDescriptor.AutoCloseInputStream(inst.uiAutomation.executeShellCommand("cmd uimode night ${if (on) "yes" else "no"}"))
-            .use { it.readBytes() }
         val mask = Configuration.UI_MODE_NIGHT_MASK
         val want = if (on) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO
+        val monitor = ActivityLifecycleMonitorRegistry.getInstance()
+        // The activity on screen is made again if its mode changes.
+        var old: Activity? = null
+        inst.runOnMainSync {
+            old = monitor.getActivitiesInStage(Stage.RESUMED).firstOrNull()?.takeIf { it.resources.configuration.uiMode and mask != want }
+        }
+        ParcelFileDescriptor.AutoCloseInputStream(inst.uiAutomation.executeShellCommand("cmd uimode night ${if (on) "yes" else "no"}"))
+            .use { it.readBytes() }
         compose.waitUntil(10_000) { inst.targetContext.applicationContext.resources.configuration.uiMode and mask == want }
-        // Not compose.waitForIdle(): on Android 9 the activity made again may never draw the frame it waits for.
+        // No compose call may run until the old activity is gone: waitForIdle() takes the first
+        // compose root still attached and waits for a post on it. If that root is detached
+        // between the two, the post stays in the queue of the detached view, and the test waits
+        // until it is timed out.
+        old?.let { gone ->
+            compose.waitUntil(30_000) {
+                var done = false
+                inst.runOnMainSync {
+                    done = monitor.getLifecycleStageOf(gone) == Stage.DESTROYED && monitor.getActivitiesInStage(Stage.RESUMED).isNotEmpty()
+                }
+                done
+            }
+        }
         inst.waitForIdleSync()
     }
 
