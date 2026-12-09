@@ -159,7 +159,14 @@ final class PatchedReferenceUITests: XCTestCase {
         XCTAssertTrue(app.buttons["tab:0"].waitForExistence(timeout: uiWait), "the patch brought no reference")
     }
 
+    // A setting is changed once the patch is in. The patch replaces the cards of the model, which
+    // redraws the settings on screen: on the iPad the patch was written while the finger was on
+    // "Latinica", the segments were drawn anew right after, and nothing was selected (run
+    // 48414871041).
     private func settings(_ change: () -> Void) {
+        openReference()
+        app.back()
+        XCTAssertTrue(app.buttons["settings"].waitForExistence(timeout: uiWait))
         app.buttons["settings"].tap(.shows(app.buttons["back"]))
         XCTAssertTrue(app.buttons["back"].waitForExistence(timeout: uiWait))
         change()
