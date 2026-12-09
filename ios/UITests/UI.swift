@@ -156,15 +156,24 @@ extension XCUIElement {
 
     // The frame of the element once it stands still: two snapshots in a row give the same frame.
     // Whole in the window it must be hittable too; out of it, the tap brings it in, as before.
-    // Nil if that never came; [seen] tells what came instead.
+    // In the window but hidden in its scroll view, it is brought in first. Nil if that never
+    // came; [seen] tells what came instead.
     private func stillFrame(hittable: Bool, seen: inout String) -> CGRect? {
         let end = Date().addingTimeInterval(uiWait)
         var last: CGRect?
+        var drags = 0
         while Date() < end {
             let now = (try? snapshot())?.frame
             if let f = now, f == last, !f.isEmpty {
                 if !hittable || !uiWindow.contains(f) || isHittable { return f }
                 seen = "still at \(f), not hittable"
+                if drags < 4, let how = bringIn(f) {
+                    drags += 1
+                    seen += "; " + how
+                    print("UI-DRAG: \(self) \(how)")
+                    last = nil
+                    continue
+                }
             } else {
                 seen = now.map { "moving, at \($0)" } ?? "not there"
             }
@@ -172,5 +181,54 @@ extension XCUIElement {
             if now == nil { Thread.sleep(forTimeInterval: 0.1) }
         }
         return nil
+    }
+
+    // The frames of the scroll views the element is in, the outermost first, as [tree] has them;
+    // nil if the element is not in it.
+    func scrolls(around tree: XCUIElementSnapshot) -> [CGRect]? {
+        guard let me = try? snapshot() else { return nil }
+        func find(_ s: XCUIElementSnapshot, _ above: [CGRect]) -> [CGRect]? {
+            if s.elementType == me.elementType && s.identifier == me.identifier && s.label == me.label && s.frame == me.frame {
+                return above
+            }
+            let inner = s.elementType == .scrollView ? above + [s.frame] : above
+            for c in s.children { if let found = find(c, inner) { return found } }
+            return nil
+        }
+        return find(tree, [])
+    }
+
+    // An element in the window that no tap reaches, when the tree tells why: it lies past the
+    // edge of the scroll view it is in, or under the keyboard with the bar of its suggestions.
+    // That scroll view is dragged by what hides it, as a user would, along its right edge, where
+    // no control catches the drag. Nil, with nothing done, when the tree shows no such cause.
+    private func bringIn(_ f: CGRect) -> String? {
+        guard let tree = try? XCUIApplication().snapshot(), let scroll = scrolls(around: tree)?.last else { return nil }
+        var cover = uiWindow.maxY
+        func walk(_ s: XCUIElementSnapshot) {
+            if (s.elementType == .keyboard || s.identifier == "SystemInputAssistantView") && s.frame.intersects(uiWindow) {
+                cover = min(cover, s.frame.minY)
+            }
+            for c in s.children { walk(c) }
+        }
+        walk(tree)
+        let shown = scroll.intersection(uiWindow)
+        let room = CGRect(x: shown.minX, y: shown.minY, width: shown.width, height: min(shown.maxY, cover) - shown.minY)
+        guard room.height > 60 else { return nil }
+        // Positive moves the content down.
+        var shift: CGFloat
+        if f.maxY > room.maxY && f.minY > room.minY {
+            shift = -(f.maxY - room.maxY + 16)
+        } else if f.minY < room.minY && f.maxY < room.maxY {
+            shift = room.minY - f.minY + 16
+        } else {
+            return nil
+        }
+        shift = max(-(room.height - 20), min(room.height - 20, shift))
+        let origin = XCUIApplication().coordinate(withNormalizedOffset: .zero)
+        let from = origin.withOffset(CGVector(dx: room.maxX - 8, dy: room.midY - shift / 2))
+        // Slow and held at the end, a drag moves the content by its own length and no further.
+        from.press(forDuration: 0.1, thenDragTo: from.withOffset(CGVector(dx: 0, dy: shift)), withVelocity: .slow, thenHoldForDuration: 0.3)
+        return "hidden in the scroll view at \(scroll), clear of the keyboard down to \(cover): dragged it by \(shift)"
     }
 }
