@@ -23,7 +23,10 @@ import java.util.concurrent.TimeUnit
 // - whether the main thread runs a message posted to it, and whether a frame of the choreographer
 //   comes after that: a main thread that runs no message is blocked; one that runs it but gets
 //   no frame waits for a vsync that does not come;
+// - whether an ordinary message runs too: Espresso posts ordinary ones, and a barrier left at
+//   the head of the queue holds them while asynchronous ones pass;
 // - the frames the app rendered before and after that probe;
+// - the queue of the main thread, the head first, and the traversal state of each view root;
 // - the windows of the app as the window manager and the input dispatcher hold them.
 // The runner adds it to every run: watchdog_msec sets its delay instead, to try it.
 class Watchdog : RunListener() {
@@ -58,6 +61,31 @@ class Watchdog : RunListener() {
             .lines().firstOrNull { "Total frames rendered" in it }?.trim() ?: "no frame count"
     }.getOrElse { "gfxinfo failed: $it" }
 
+    // The messages waiting in the queue of the main thread, the head first: a barrier shows as
+    // a message with barrier= and no target.
+    private fun queue(): String {
+        val lines = mutableListOf<String>()
+        Looper.getMainLooper().dump({ lines.add(it.trim()) }, "")
+        return "${lines.size} lines: " + lines.take(40).joinToString(" | ")
+    }
+
+    // The view roots of the app with their traversal state, read by reflection: a root whose
+    // traversal is scheduled holds a barrier at the head of the queue until it runs. What
+    // reflection cannot read it says so.
+    private fun roots(): String = runCatching {
+        val global = Class.forName("android.view.WindowManagerGlobal")
+        val instance = global.getMethod("getInstance").invoke(null)
+        val roots = global.getDeclaredField("mRoots").apply { isAccessible = true }.get(instance) as List<*>
+        val vri = Class.forName("android.view.ViewRootImpl")
+        fun field(root: Any?, name: String) = runCatching { vri.getDeclaredField(name).apply { isAccessible = true }.get(root) }.getOrElse { "?" }
+        synchronized(roots) { roots.toList() }.joinToString("; ") { r ->
+            val title = runCatching { vri.getMethod("getTitle").invoke(r) }.getOrElse { "?" }
+            "$title added=${field(r, "mAdded")} removed=${field(r, "mRemoved")} stopped=${field(r, "mStopped")} " +
+                "traversalScheduled=${field(r, "mTraversalScheduled")} barrier=${field(r, "mTraversalBarrier")} " +
+                "layoutRequested=${field(r, "mLayoutRequested")} first=${field(r, "mFirst")}"
+        }
+    }.getOrElse { "roots unread: $it" }
+
     private fun report(d: Description) {
         val main = Looper.getMainLooper().thread
         log("${d.className}#${d.methodName} still runs after ${delay / 1000} s; main thread ${stack(main)}")
@@ -88,7 +116,19 @@ class Watchdog : RunListener() {
                 "the main thread ran a message after ${ranAt - asked} ms and a frame of the choreographer came ${framedAt - ranAt} ms later"
             },
         )
+        // An ordinary message waits behind a barrier that an asynchronous one passes. Espresso
+        // posts ordinary ones.
+        val plain = CountDownLatch(1)
+        var plainAt = 0L
+        val posted = SystemClock.uptimeMillis()
+        Handler(Looper.getMainLooper()).post {
+            plainAt = SystemClock.uptimeMillis()
+            plain.countDown()
+        }
+        log(if (plain.await(5, TimeUnit.SECONDS)) "an ordinary message ran after ${plainAt - posted} ms" else "an ordinary message did not run in 5 s")
         log("frames: $before before the probe, ${rendered()} after it")
+        log("main looper: ${queue()}")
+        log("view roots: ${roots()}")
         log(Focus.windowsOfApp())
     }
 }
