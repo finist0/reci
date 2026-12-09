@@ -214,6 +214,30 @@ jobs:
             return 0
           }
           warm_up || true
+          # A hung app shows only as "main thread busy for 30.0s" in the test, with no stack. So
+          # while the tests run, each time their output stops for 20 s the app's process on this
+          # Mac is sampled, at most 8 times, into build/hangs; the samples are kept as an artifact.
+          watch_hangs() {
+            local n=0 seen="" now m pid
+            mkdir -p build/hangs
+            while sleep 5; do
+              [ -f build/test.log ] || continue
+              now=$(date +%s)
+              m=$(stat -f %m build/test.log)
+              [ $((now - m)) -ge 20 ] || continue
+              pid=$(pgrep -x Reci | head -1) || true
+              [ -n "$pid" ] && [ "$pid:$m" != "$seen" ] && [ "$n" -lt 8 ] || continue
+              seen="$pid:$m"
+              n=$((n + 1))
+              echo "$(date -u +%T) no test output for $((now - m)) s, sampling Reci $pid" >> build/hangs/hangs.log
+              sudo -n sample "$pid" 3 10 -file "build/hangs/sample-$pid-$now.txt" > /dev/null 2>&1 ||
+                sample "$pid" 3 10 -file "build/hangs/sample-$pid-$now.txt" > /dev/null 2>&1 ||
+                echo "sampling $pid failed" >> build/hangs/hangs.log
+            done
+          }
+          watch_hangs &
+          WATCHER=$!
+          trap 'kill $WATCHER 2> /dev/null' EXIT
           run_tests() {
             rm -rf build/Reci.xcresult
             xcodebuild test-without-building -project Reci.xcodeproj -scheme Reci -destination "$DEST" \
@@ -248,6 +272,13 @@ jobs:
         with:
           name: ios-test-results-${{ matrix.slug }}
           path: ios/build/Reci.xcresult
+          if-no-files-found: ignore
+      - name: Keep the samples of a hung app
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: ios-hangs-${{ matrix.slug }}
+          path: ios/build/hangs
           if-no-files-found: ignore
 
   # A pushed release tag, or a run started by hand with "upload" ticked, sends a build to
