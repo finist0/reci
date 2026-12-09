@@ -161,7 +161,7 @@ jobs:
           # run with no test at all fails with what the device knows about the app and its
           # test runner.
           script: |
-            nohup adb logcat -v threadtime > app/device.log 2>&1 < /dev/null &
+            nohup adb logcat -b default -b events -v threadtime > app/device.log 2>&1 < /dev/null &
             sh ../.github/emulator-ready.sh
             { if [ -n "$TESTS" ]; then echo "-Pandroid.testInstrumentationRunnerArguments.class=$(echo $TESTS | sed -E 's/(^| )([A-Z])/\1org.kostja.reci.\2/g; s/ /,/g')"; fi; if [ "$SHARDS" -gt 1 ]; then echo "-Pandroid.testInstrumentationRunnerArguments.numShards=$SHARDS -Pandroid.testInstrumentationRunnerArguments.shardIndex=$SHARD"; fi; } > only.arg
             ./gradlew connectedDebugAndroidTest $(cat only.arg); s=$?; if ! grep -rqs '<testcase' app/build/outputs/androidTest-results/connected; then echo 'No test ran on the device, once more'; sleep 30; ./gradlew connectedDebugAndroidTest $(cat only.arg) --info; s=$?; fi; grep -rqs '<testcase' app/build/outputs/androidTest-results/connected || { echo 'No test ran on the device'; adb shell pm list packages org.kostja; adb shell pm list instrumentation; adb logcat -d | grep -E 'TestRunner|AndroidRuntime|FATAL|Abort message|Watchdog|lowmemorykiller|ActivityManager: (Start|Force)|PackageManager: [^g]|installd' | tail -150; exit 1; }; exit $s
