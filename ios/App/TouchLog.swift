@@ -8,9 +8,6 @@ import UIKit.UIGestureRecognizerSubclass
 enum TouchLog {
     #if DEBUG
     static let on = ProcessInfo.processInfo.arguments.contains { $0.hasPrefix("-uitest") }
-    #else
-    static let on = false
-    #endif
 
     private static var observer: NSObjectProtocol?
 
@@ -78,4 +75,7 @@ enum TouchLog {
             if event.allTouches?.allSatisfy({ $0.phase == .ended || $0.phase == .cancelled }) ?? true { state = .failed }
         }
     }
+    #else
+    static func start() {}
+    #endif
 }

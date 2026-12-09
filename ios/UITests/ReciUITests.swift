@@ -988,8 +988,9 @@ final class ReciUITests: XCTestCase {
             guard f.count >= 4, let t = Double(f[0]), let x = Double(f[2]), let y = Double(f[3]) else { return nil }
             return (t, f[1], CGPoint(x: x, y: y))
         }.filter { $0.0 >= sent }
-        XCTAssertEqual(touches.map { $0.1 }, ["began", "ended"], log.label)
-        for (_, _, at) in touches { XCTAssertTrue(frame.contains(at), "\(at) is outside \(frame): \(log.label)") }
+        let got = "sent at \(sent), the app got: \(log.label)"
+        XCTAssertEqual(touches.map { $0.1 }, ["began", "ended"], got)
+        for (_, _, at) in touches { XCTAssertTrue(frame.contains(at), "\(at) is outside \(frame); \(got)") }
     }
 
     private func theme(_ id: String) -> XCUIElement {
