@@ -7,13 +7,19 @@ import androidx.test.espresso.FailureHandler
 import androidx.test.espresso.base.DefaultFailureHandler
 import androidx.test.runner.AndroidJUnitRunner
 import org.hamcrest.Matcher
+import org.kostja.reci.data.DictUpdate
+import org.kostja.reci.data.Telemetry
 import org.kostja.reci.data.Tours
 
 // The tours are off before the app starts: a test of something else must not find one over its
-// screen. TourUiTest turns them on for itself.
+// screen. TourUiTest turns them on for itself. The dictionary site and the statistics server are
+// out of reach from the start too, also for a test that never puts in FakeServer, or puts it in
+// only after its activity has started and looked for a patch.
 class ReciTestRunner : AndroidJUnitRunner() {
     override fun callApplicationOnCreate(app: Application) {
         Tours.off = true
+        DictUpdate.get = { null }
+        Telemetry.post = { _, _ -> Telemetry.NO_NETWORK }
         super.callApplicationOnCreate(app)
     }
 
