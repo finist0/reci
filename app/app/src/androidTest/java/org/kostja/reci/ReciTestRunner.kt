@@ -25,15 +25,16 @@ class ReciTestRunner : AndroidJUnitRunner() {
 
     // A dialog of another process that isn't responding, left on the screen by the boot of the
     // emulator, is answered before the first test. An Espresso action that waited in vain for the
-    // window of the app to take the focus says who held the focus instead; every other failure
-    // goes as Espresso reports it.
+    // window of the app to take the focus says who held the focus instead, and how the windows of
+    // the app stood: drawn and shown or not, and why the input dispatcher held back the focus.
+    // Every other failure goes as Espresso reports it.
     override fun onStart() {
         Focus.answerForeignAnr()
         val default = DefaultFailureHandler(targetContext)
         Espresso.setFailureHandler(object : FailureHandler {
             override fun handle(error: Throwable, viewMatcher: Matcher<View>) {
                 if (error.javaClass.simpleName != "RootViewWithoutFocusException") return default.handle(error, viewMatcher)
-                throw AssertionError("${error.message.orEmpty().lineSequence().first()} (${Focus.holder()})", error)
+                throw AssertionError("${error.message.orEmpty().lineSequence().first()} (${Focus.holder()}; ${Focus.windowsOfApp()})", error)
             }
         })
         super.onStart()

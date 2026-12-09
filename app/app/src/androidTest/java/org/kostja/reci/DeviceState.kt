@@ -99,4 +99,40 @@ object Focus {
         }.getOrElse { "windows unread: $it" }
         return "focus of the device: $wm; windows on the screen: $windows"
     }
+
+    private val windowStart = Regex("""^\s+Window #\d+ (Window\{.*\}):?\s*$""")
+    private val windowKeys = Regex("""mViewVisibility=\S+|mHasSurface=\S+|isReadyForDisplay\(\)=\S+|Surface: shown=\S+|mDrawState=\S+|isOnScreen=\S+|isVisible=\S+|mSyncState=\S+|mPrepareSyncSeqId=\S+""")
+    // The name of an input window is quoted up to Android 13, bare from Android 15 on.
+    private val inputWindow = Regex("""name=(?:'([^']*)'|([^,]*)),.*?inputConfig=([^,]*),.*?frame=(\[[^\]]*\]\[[^\]]*\])""")
+
+    // The windows of the app as the window manager and the input dispatcher hold them, for a test
+    // that found a window of the app without the focus or waited in vain for its frame:
+    // - the window manager: whether each window has a surface, is drawn and shown;
+    // - the input dispatcher: which window has the focus, the focus asked for and why it waits
+    //   (NOT_VISIBLE until the window is shown), and the input windows of the app with their
+    //   flags (NOT_VISIBLE among them).
+    // It never fails: what it cannot read it says so.
+    fun windowsOfApp(): String {
+        val pid = android.os.Process.myPid()
+        val wm = runCatching {
+            val blocks = mutableListOf<MutableList<String>>()
+            shellOut("dumpsys window windows").lines().forEach { l ->
+                val start = windowStart.find(l)
+                if (start != null) blocks.add(mutableListOf(start.groupValues[1])) else blocks.lastOrNull()?.add(l)
+            }
+            blocks.filter { b -> b.any { "mSession=Session{" in it && " $pid:" in it } }
+                .joinToString("; ") { b -> b[0] + " " + b.drop(1).flatMap { l -> windowKeys.findAll(l).map { it.value } }.joinToString(" ") }
+        }.getOrElse { "dumpsys window failed: $it" }
+        val input = runCatching {
+            val lines = shellOut("dumpsys input").lines()
+            val from = lines.indexOfFirst { it.trim().startsWith("FocusedWindows:") }
+            val focus = if (from < 0) "no FocusedWindows" else lines.drop(from).take(12)
+                .takeWhile { l -> l.trim().let { it.startsWith("Focus") || it.startsWith("displayId=") } }
+                .joinToString(" ") { it.trim() }
+            val ours = lines.filter { "ownerPid=$pid," in it }.mapNotNull { inputWindow.find(it) }
+                .joinToString("; ") { m -> "${m.groupValues[1].ifEmpty { m.groupValues[2] }} ${m.groupValues[3].trim()} at ${m.groupValues[4]}" }
+            "$focus; input windows of the app: $ours"
+        }.getOrElse { "dumpsys input failed: $it" }
+        return "windows of the app: $wm; input: $input"
+    }
 }
