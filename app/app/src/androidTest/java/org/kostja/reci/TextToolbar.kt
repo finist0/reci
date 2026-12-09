@@ -9,6 +9,7 @@ import android.os.SystemClock
 import android.util.Log
 import android.view.ActionMode
 import android.view.MenuItem
+import android.view.MotionEvent
 import android.view.Window
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.core.app.ActivityScenario
@@ -56,6 +57,12 @@ class TextToolbar(private val activity: ActivityScenario<out Activity>, private 
         Log.i("TextToolbar", event)
     }
 
+    // An item of a menu, told from the same item of a menu built again.
+    private fun id(item: MenuItem) = item.run { "$title${if (isVisible) "" else " (hidden)"}@${System.identityHashCode(this).toString(16)}" }
+
+    private fun ids(menu: android.view.Menu?): List<String> =
+        menu?.let { m -> (0 until m.size()).map { id(m.getItem(it)) } }.orEmpty()
+
     private fun titles(menu: android.view.Menu?): List<String> =
         menu?.let { m -> (0 until m.size()).map { m.getItem(it).run { if (isVisible) "$title" else "$title (hidden)" } } }.orEmpty()
 
@@ -66,9 +73,18 @@ class TextToolbar(private val activity: ActivityScenario<out Activity>, private 
                 override fun onActionModeStarted(mode: ActionMode) {
                     if (mode.type == ActionMode.TYPE_FLOATING) {
                         open = mode
-                        note("started ${titles(mode.menu)}")
+                        note("started ${ids(mode.menu)}")
                     }
                     app.onActionModeStarted(mode)
+                }
+
+                // A real tap meant for the toolbar that reaches the window of the app instead
+                // missed the toolbar: it is noted.
+                override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+                    if (event.actionMasked == MotionEvent.ACTION_DOWN || event.actionMasked == MotionEvent.ACTION_UP) {
+                        note("the app window got ${MotionEvent.actionToString(event.actionMasked)} at (${event.rawX.toInt()}, ${event.rawY.toInt()})")
+                    }
+                    return app.dispatchTouchEvent(event)
                 }
 
                 override fun onActionModeFinished(mode: ActionMode) {
@@ -103,7 +119,7 @@ class TextToolbar(private val activity: ActivityScenario<out Activity>, private 
     private fun menu(): List<MenuItem> {
         var all = emptyList<MenuItem>()
         activity.onActivity { _ -> all = open?.menu?.let { m -> (0 until m.size()).map { m.getItem(it) } }.orEmpty() }
-        val seen = all.map { "${it.title}${if (it.isVisible) "" else " (hidden)"}@${System.identityHashCode(it).toString(16)}" }
+        val seen = all.map(::id)
         if (seen != lastMenu) {
             lastMenu = seen
             note("menu $seen")
@@ -112,6 +128,8 @@ class TextToolbar(private val activity: ActivityScenario<out Activity>, private 
     }
 
     @Volatile private var lastMenu: List<String>? = null
+    @Volatile private var lastTap: Pair<Int, Int>? = null
+
     @Volatile private var lastTree: Set<String>? = null
 
     // The items of the toolbar in the accessibility tree.
@@ -141,10 +159,20 @@ class TextToolbar(private val activity: ActivityScenario<out Activity>, private 
         }
     }
 
+    // What the windows over the app show when a wait failed, each text with its bounds, and
+    // where a touch at the last tap goes now: whether the item tapped is still where it was.
+    private fun onScreen() {
+        val all = automation.windows.filter { !it.isActive }.mapNotNull { w -> w.root?.let { w to it } }
+            .flatMap { (w, r) -> walk(r).filter { it.text != null || it.contentDescription != null }.map { n -> "${w.title}: ${n.text ?: n.contentDescription} at ${Rect().also { n.getBoundsInScreen(it) }}" } }
+        note("on screen $all")
+        lastTap?.let { (x, y) -> note("input windows at the last tap $x, $y: ${inputWindowsAt(x, y)}") }
+    }
+
     // Waits for [item] to show in the toolbar, or to leave it.
     fun await(shown: Boolean, why: String, item: String = selectAll) {
         val end = SystemClock.uptimeMillis() + 10_000
         while ((item in items()) != shown) {
+            if (SystemClock.uptimeMillis() >= end) runCatching { onScreen() }.onFailure { note("on screen not read: $it") }
             assertTrue("$why (${state()})", SystemClock.uptimeMillis() < end)
             pause(50)
         }
@@ -197,8 +225,14 @@ class TextToolbar(private val activity: ActivityScenario<out Activity>, private 
             if (node != null) {
                 val bounds = Rect().also { node.getBoundsInScreen(it) }
                 val window = node.window?.let { w -> "${w.title} type ${w.type} at ${Rect().also { w.getBoundsInScreen(it) }}" }
-                note("tap $item through the tree at $bounds, in window $window")
+                note("tap $item through the tree at $bounds, in window $window; input windows there: ${inputWindowsAt(bounds.centerX(), bounds.centerY())}")
                 input("tap ${bounds.centerX()} ${bounds.centerY()}")
+                // The menu right after the tap: one built again around the tap tells a toolbar
+                // replaced under it from one that got the tap and did nothing.
+                lastTap = bounds.centerX() to bounds.centerY()
+                var now = emptyList<String>()
+                activity.onActivity { _ -> now = ids(open?.menu) }
+                note("tapped; menu now $now")
                 return
             }
             val now = SystemClock.uptimeMillis()
@@ -256,6 +290,19 @@ class TextToolbar(private val activity: ActivityScenario<out Activity>, private 
             assertTrue("the screen did not stand still under «$text»", SystemClock.uptimeMillis() < end)
             last = now
         }
+    }
+
+    // The windows the input system has at a point of the screen, the top one first, as its dump
+    // lists them: where a real touch there goes. A window that takes no touch is marked.
+    private fun inputWindowsAt(x: Int, y: Int): List<String> {
+        val entry = Regex("""^\s+\d+: name=(.*?), id=\d+, displayId=0, inputConfig=([^,]*),.*? frame=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\].*? touchableRegion=(\S*), ownerPid=(\d+)""")
+        return shellOut("dumpsys input").lineSequence()
+            .dropWhile { it.trim() != "Windows:" }.drop(1)
+            .takeWhile { it.startsWith("      ") }
+            .mapNotNull { entry.find(it)?.groupValues }
+            .filter { g -> val f = g.subList(3, 7).map(String::toInt); x in f[0] until f[2] && y in f[1] until f[3] }
+            .map { g -> "${g[1]} pid ${g[8]}" + if ("NOT_TOUCHABLE" in g[2] || g[7] == "<empty>") " (no touch)" else " touch ${g[7]}" }
+            .toList()
     }
 
     // A real touch through the input system, as a finger gives it.
