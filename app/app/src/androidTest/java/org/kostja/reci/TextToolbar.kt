@@ -11,6 +11,7 @@ import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import java.util.concurrent.CopyOnWriteArrayList
 
 // The floating toolbar of a text selection (Copy, Select all) in [activity]. It is a window of
@@ -81,7 +82,7 @@ class TextToolbar(private val activity: ActivityScenario<out Activity>, private 
             var focused = false
             activity.onActivity { focused = it.hasWindowFocus() }
             if (focused) return
-            assertTrue("the window of the app has no focus", SystemClock.uptimeMillis() < end)
+            if (SystemClock.uptimeMillis() >= end) fail("the window of the app has no focus (${Focus.holder()})")
             pause(50)
         }
     }
