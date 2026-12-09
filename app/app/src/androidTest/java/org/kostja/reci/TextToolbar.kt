@@ -219,13 +219,16 @@ class TextToolbar(private val activity: ActivityScenario<out Activity>, private 
     // item of the menu is performed as a tap on it would: the toolbar answers a tap on an item
     // by performing that item of its menu.
     fun tap(item: String) {
+        awaitStill()
         val start = SystemClock.uptimeMillis()
         while (true) {
             val node = nodes().firstOrNull { it.text.toString() == item }
             if (node != null) {
                 val bounds = Rect().also { node.getBoundsInScreen(it) }
                 val window = node.window?.let { w -> "${w.title} type ${w.type} at ${Rect().also { w.getBoundsInScreen(it) }}" }
-                note("tap $item through the tree at $bounds, in window $window; input windows there: ${inputWindowsAt(bounds.centerX(), bounds.centerY())}")
+                var before = emptyList<String>()
+                activity.onActivity { _ -> before = ids(open?.menu) }
+                note("tap $item through the tree at $bounds, in window $window, menu $before; input windows there: ${inputWindowsAt(bounds.centerX(), bounds.centerY())}")
                 input("tap ${bounds.centerX()} ${bounds.centerY()}")
                 // The menu right after the tap: one built again around the tap tells a toolbar
                 // replaced under it from one that got the tap and did nothing.
@@ -242,6 +245,28 @@ class TextToolbar(private val activity: ActivityScenario<out Activity>, private 
             }
             assertTrue("no $item in the toolbar (${state()})", now < start + 10_000)
             pause(50)
+        }
+    }
+
+    // Waits until the menu of the toolbar has stood still for a second. Compose asks the text
+    // classifier about a selection as the toolbar shows, and the answer may come after it: the
+    // system server waits up to about 180 ms for a personal context first. Compose then builds
+    // the menu again, and its Translate item gets a new icon, so the platform has the toolbar
+    // drawn anew. On Android 17 a tap that lands meanwhile was most likely lost: the menu was
+    // built again within 40 ms of a tap on Copy, and Copy never ran.
+    private fun awaitStill() {
+        val end = SystemClock.uptimeMillis() + 10_000
+        menu()
+        var last = lastMenu
+        var since = SystemClock.uptimeMillis()
+        while (SystemClock.uptimeMillis() - since < 1_000) {
+            pause(50)
+            menu()
+            if (lastMenu != last) {
+                last = lastMenu
+                since = SystemClock.uptimeMillis()
+            }
+            assertTrue("the menu of the toolbar did not stand still (${state()})", SystemClock.uptimeMillis() < end)
         }
     }
 
