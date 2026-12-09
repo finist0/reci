@@ -256,23 +256,34 @@ private struct ReaderActions: ViewModifier {
     }
 }
 
-// A word that opens a card, or offers its cards to choose from under it.
+// Where the cards a word of several offers stand, by where the word was tapped: under it in the
+// upper half of the screen, over it in the lower half. The popup does not scroll: under a word
+// low on the screen it had too little room, and the screen cut its cards. The arrow edge is the
+// edge of the popup: .top puts it under the word.
+@MainActor
+private func choiceEdge(_ tap: CGPoint) -> Edge {
+    tap.y < UIScreen.main.bounds.height / 2 ? .top : .bottom
+}
+
+// A word that opens a card, or offers its cards to choose from, under it or over it.
 private struct LinkedWord: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var router: Router
     let text: Text
     let keys: [String]
     @State private var choosing = false
+    @State private var edge = Edge.top
 
     var body: some View {
         text
             .contentShape(Rectangle())
-            .onTapGesture {
+            .onTapGesture(coordinateSpace: .global) { at in
+                edge = choiceEdge(at)
                 if keys.count == 1 { router.go(.detail(keys[0])) } else { choosing = true }
             }
             .accessibilityAddTraits(.isButton)
             .accessibilityIdentifier("word")
-            .popover(isPresented: $choosing, attachmentAnchor: .rect(.bounds), arrowEdge: .top) {
+            .popover(isPresented: $choosing, attachmentAnchor: .rect(.bounds), arrowEdge: edge) {
                 CardChoice(keys: keys) { k in
                     choosing = false
                     router.go(.detail(k))
@@ -297,6 +308,7 @@ private struct ForeignWord: View {
     @State private var keys: [String] = []
     @State private var held: OtherDecks.Held?
     @State private var choosing = false
+    @State private var edge = Edge.top
     // The tap under way, and what holds the deck for it: each tap its own, so that one let go
     // does not let go the deck another still needs.
     @State private var opening: Task<Void, Never>?
@@ -305,12 +317,13 @@ private struct ForeignWord: View {
     var body: some View {
         text
             .contentShape(Rectangle())
-            .onTapGesture {
+            .onTapGesture(coordinateSpace: .global) { at in
+                edge = choiceEdge(at)
                 opening?.cancel()
                 opening = Task { await open() }
             }
             .accessibilityIdentifier("foreign-word")
-            .popover(isPresented: $choosing, attachmentAnchor: .rect(.bounds), arrowEdge: .top) {
+            .popover(isPresented: $choosing, attachmentAnchor: .rect(.bounds), arrowEdge: edge) {
                 CardChoice(keys: keys, held: held) { k in
                     choosing = false
                     router.go(.detail(k, deck: deck))
