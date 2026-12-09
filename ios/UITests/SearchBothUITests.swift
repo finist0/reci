@@ -168,9 +168,15 @@ final class SearchBothUITests: XCTestCase {
         // carries the stress mark: "до́м ›".
         let link = app.buttons.matching(NSPredicate(format: "label BEGINSWITH[d] 'дом ›'")).firstMatch
         XCTAssertTrue(link.waitForExistence(timeout: uiWait))
-        let card = app.staticTexts["headword"]
-        let before = card.label
-        app.shown(link).tap(Effect(what: "the card of дом") { card.exists && card.label != before })
+        let before = app.staticTexts["headword"].label
+        // While the card of дом is pushed over this one, both are in the tree: the label read
+        // through the plain query of the headword then fails the test, and the marks read below
+        // may be the ones of this card. The push is over once this card has left the tree.
+        func headword(_ op: String) -> XCUIElement {
+            app.staticTexts.matching(NSPredicate(format: "identifier == 'headword' AND label \(op) %@", before)).firstMatch
+        }
+        let card = headword("!="), old = headword("==")
+        app.shown(link).tap(Effect(what: "the card of дом alone") { card.exists && !old.exists })
         XCTAssertTrue(app.staticTexts["headword"].waitForExistence(timeout: uiWait))
         XCTAssertEqual(marks(), [])
     }
