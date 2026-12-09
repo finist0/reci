@@ -41,6 +41,16 @@ final class TapWordUITests: XCTestCase {
         onCard(word)
     }
 
+    // Each card offered stands whole in the window: pinned under a word low on the screen, the
+    // popover ran past the bottom of the window, where no scroll brought it clear.
+    private func wholeInTheWindow(_ choices: XCUIElementQuery) {
+        let window = app.windows.firstMatch.frame
+        for i in 0..<choices.count {
+            let f = choices.element(boundBy: i).frame
+            XCTAssertTrue(window.contains(f), "card \(i) at \(f) is not whole in the window \(window)")
+        }
+    }
+
     // A word of an example that opens cards; the words are looked up a moment after the card
     // shows.
     private func word(_ text: String) -> XCUIElement {
@@ -82,8 +92,8 @@ final class TapWordUITests: XCTestCase {
         onCard("велики", "after the speaker")
     }
 
-    // «Немам» is a form of «имати» and of «немати»: both are offered under it, the more frequent
-    // first, and the one picked opens.
+    // «Немам» is a form of «имати» and of «немати»: both are offered, the more frequent first,
+    // and the one picked opens.
     func testAWordOfSeveralCardsOffersThemTheMostFrequentFirst() {
         open("време")
         let w = word("Немам")
@@ -97,6 +107,7 @@ final class TapWordUITests: XCTestCase {
         XCTAssertTrue(first.evaluate(with: choices.element(boundBy: 0).label), choices.element(boundBy: 0).label)
         XCTAssertTrue(second.evaluate(with: choices.element(boundBy: 1).label), choices.element(boundBy: 1).label)
         onCard("време", "while the cards are offered")
+        wholeInTheWindow(choices)
         choices.element(boundBy: 1).tap(.shows(card("немати")))
         onCard("немати")
     }
@@ -157,6 +168,7 @@ final class TapWordUITests: XCTestCase {
         XCTAssertTrue(NSPredicate(format: "SELF BEGINSWITH[cd] %@", "уже").evaluate(with: choices.element(boundBy: 0).label), choices.element(boundBy: 0).label)
         XCTAssertTrue(NSPredicate(format: "SELF BEGINSWITH[cd] %@", "узкий").evaluate(with: choices.element(boundBy: 1).label), choices.element(boundBy: 1).label)
         onCard("велики", "while the cards are offered")
+        wholeInTheWindow(choices)
         choices.element(boundBy: 1).tap(.shows(app.staticTexts["ru → sr"]))
         XCTAssertTrue(app.staticTexts["ru → sr"].waitForExistence(timeout: uiWait), "the header names the direction")
         onCard("узкий")
