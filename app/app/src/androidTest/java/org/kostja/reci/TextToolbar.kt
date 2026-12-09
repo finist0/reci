@@ -130,10 +130,12 @@ class TextToolbar(private val activity: ActivityScenario<out Activity>, private 
     // relaunched may not have the focus yet, and a system dialog over it keeps it away.
     fun awaitFocus() {
         val end = SystemClock.uptimeMillis() + 10_000
+        var answered = false
         while (true) {
             var focused = false
             activity.onActivity { focused = it.hasWindowFocus() }
             if (focused) return
+            if (!answered) answered = Focus.answerForeignAnr() != null
             if (SystemClock.uptimeMillis() >= end) fail("the window of the app has no focus (${Focus.holder()})")
             pause(50)
         }

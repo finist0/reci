@@ -2,7 +2,10 @@ package org.kostja.reci
 
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.os.ParcelFileDescriptor
+import android.os.SystemClock
 import android.provider.Settings
+import android.util.Log
+import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
@@ -43,6 +46,37 @@ object Overlay {
 // screen as the accessibility service sees them, a dialog of the system among them. It never
 // fails: what it cannot read it says so.
 object Focus {
+    private val anr = Regex("""mCurrentFocus=.*Application Not Responding: ([\w.:]+)""")
+
+    private fun current(): String =
+        shellOut("dumpsys window").lines().map { it.trim() }.firstOrNull { it.startsWith("mCurrentFocus=") }.orEmpty()
+
+    // A slow emulator raises "System UI isn't responding" when SystemUI takes too long to start
+    // after the boot: the local Android 15 images did on every boot. The dialog holds the focus
+    // of the device until it is answered, and every test that needs the focus of the app fails.
+    // An "isn't responding" dialog of another process that holds the focus is answered "Wait",
+    // as a user would, which lets that process go on. One of this app is left alone, for the test
+    // to fail on: that is a bug of the app. Returns what was done, null when nothing was.
+    fun answerForeignAnr(): String? = runCatching {
+        val process = anr.find(current())?.groupValues?.get(1) ?: return null
+        val ours = InstrumentationRegistry.getInstrumentation().targetContext.packageName
+        if (process.startsWith(ours)) return null
+        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        automation.serviceInfo = automation.serviceInfo.apply { flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS }
+        val wait = automation.windows.mapNotNull { it.root }
+            .flatMap { it.findAccessibilityNodeInfosByViewId("android:id/aerr_wait") }.firstOrNull()
+        val done = if (wait == null) {
+            "found no Wait button in the dialog of $process isn't responding"
+        } else {
+            wait.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            val end = SystemClock.uptimeMillis() + 5_000
+            while (anr.containsMatchIn(current()) && SystemClock.uptimeMillis() < end) SystemClock.sleep(100)
+            "answered Wait to the dialog of $process isn't responding; the focus is now ${current()}"
+        }
+        Log.w("Focus", done)
+        done
+    }.getOrElse { "could not answer the dialog of a process that isn't responding: $it" }
+
     fun holder(): String {
         val wm = runCatching {
             shellOut("dumpsys window").lines().map { it.trim() }
