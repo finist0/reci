@@ -1,6 +1,5 @@
 package org.kostja.reci
 
-import android.os.Looper
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -15,10 +14,7 @@ import org.kostja.reci.data.Repo
 import org.kostja.reci.data.State
 import org.kostja.reci.data.WordJson
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 
 // The decks with English translations as the app carries them; the first cards of each are
 // translated in any case.
@@ -31,12 +27,7 @@ class EnglishDeckTest {
         DictUpdate.get = { null }
     }
 
-    private fun waitIo() {
-        val done = CountDownLatch(1)
-        Repo.afterLoad { done.countDown() }
-        assertTrue("dictionary did not load", done.await(60, TimeUnit.SECONDS))
-        shadowOf(Looper.getMainLooper()).idle()
-    }
+    private fun waitIo() = awaitLoad()
 
     private fun switchTo(id: String) {
         Repo.switchDeck(id)

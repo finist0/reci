@@ -1,6 +1,5 @@
 package org.kostja.reci
 
-import android.os.Looper
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -19,11 +18,8 @@ import org.kostja.reci.data.Repo
 import org.kostja.reci.data.State
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
-import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.io.File
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 
 // tests/renamed.json against Renamed (repo.js and RenamedTests.swift run it too), then the real decks.
 @RunWith(RobolectricTestRunner::class)
@@ -50,12 +46,7 @@ class RenamedTest {
             .put("due", o.due).put("step", o.step).put("phase", o.phase).put("streak", o.streak).put("showAt", o.showAt)
             .put("ivl", o.ivl).put("ease", o.ease).put("lapses", o.lapses)
 
-    private fun waitIo() {
-        val done = CountDownLatch(1)
-        Repo.afterLoad { done.countDown() }
-        assertTrue("dictionary did not load", done.await(60, TimeUnit.SECONDS))
-        shadowOf(Looper.getMainLooper()).idle()
-    }
+    private fun waitIo() = awaitLoad()
 
     private fun db() = ProgressDb(RuntimeEnvironment.getApplication())
 

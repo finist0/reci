@@ -40,8 +40,6 @@ import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowSettings
 import org.json.JSONObject
 import java.util.concurrent.CopyOnWriteArrayList
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 
 // The lock screen settings, which act when the screen goes off: the card, the pause, calls,
 // a new word each time, review words in the notification, speech on the lock card.
@@ -50,11 +48,7 @@ import java.util.concurrent.TimeUnit
 class LockSettingsTest {
     private val app = RuntimeEnvironment.getApplication()
 
-    private fun waitIo() {
-        val done = CountDownLatch(1)
-        Repo.afterLoad { done.countDown() }
-        assertTrue("dictionary did not load", done.await(60, TimeUnit.SECONDS))
-    }
+    private fun waitIo() = awaitLoad(idleMain = false)
 
     @Before
     fun freshStart() {

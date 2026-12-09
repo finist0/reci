@@ -51,11 +51,7 @@ class DictUpdateTest {
     private val realGet = DictUpdate.get
     private val realNow = DictUpdate.now
 
-    private fun waitIo() {
-        val done = CountDownLatch(1)
-        Repo.afterLoad { done.countDown() }
-        assertTrue("dictionary did not load", done.await(60, TimeUnit.SECONDS))
-    }
+    private fun waitIo() = awaitLoad(idleMain = false)
 
     // A look of an earlier test, or of another test class, ends before this test starts.
     private fun settle() = DictUpdate.settle { shadowOf(Looper.getMainLooper()).idle() }

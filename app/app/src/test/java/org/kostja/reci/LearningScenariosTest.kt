@@ -20,8 +20,6 @@ import org.robolectric.annotation.Config
 import java.io.File
 import java.text.Collator
 import java.util.Locale
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 import kotlin.math.roundToLong
 
 // Runs tests/learning-scenarios.json against Repo; web/tests/learning.test.mjs runs the same
@@ -55,11 +53,7 @@ class LearningScenariosTest(private val name: String, private val index: Int) {
     private var distance = -1
     private var collected = emptyList<Triple<Int, String, String>>()
 
-    private fun waitIo() {
-        val done = CountDownLatch(1)
-        Repo.afterLoad { done.countDown() }
-        assertTrue("dictionary did not load", done.await(60, TimeUnit.SECONDS))
-    }
+    private fun waitIo() = awaitLoad(idleMain = false)
 
     private fun current(): Word = Repo.current() ?: error("no card on screen")
 

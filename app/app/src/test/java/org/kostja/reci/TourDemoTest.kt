@@ -20,8 +20,6 @@ import org.robolectric.ParameterizedRobolectricTestRunner.Parameters
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.io.File
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 
 // The card the card tour is shown on, in each deck: it has all the tips of the tour speak of,
 // so that no tip of a step is left out on it:
@@ -36,12 +34,7 @@ class TourDemoTest(private val id: String) {
             Regex("\"id\":\\s*\"([^\"]*)\"").findAll(File("src/main/assets/decks.json").readText()).map { arrayOf<Any>(it.groupValues[1]) }.toList()
     }
 
-    private fun waitIo() {
-        val done = CountDownLatch(1)
-        Repo.afterLoad { done.countDown() }
-        assertTrue("dictionary did not load", done.await(120, TimeUnit.SECONDS))
-        shadowOf(Looper.getMainLooper()).idle()
-    }
+    private fun waitIo() = awaitLoad(120)
 
     @Before
     fun deck() {

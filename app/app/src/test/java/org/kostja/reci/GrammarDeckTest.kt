@@ -1,6 +1,5 @@
 package org.kostja.reci
 
-import android.os.Looper
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -20,21 +19,13 @@ import org.kostja.reci.data.GrammarSegment
 import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 
 // The reference of each deck: its tab, its links, its text and a route to a topic it lacks.
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class GrammarDeckTest {
-    private fun waitIo() {
-        val done = CountDownLatch(1)
-        Repo.afterLoad { done.countDown() }
-        assertTrue("dictionary did not load", done.await(60, TimeUnit.SECONDS))
-        shadowOf(Looper.getMainLooper()).idle()
-    }
+    private fun waitIo() = awaitLoad()
 
     private fun switchTo(id: String) {
         Repo.switchDeck(id)

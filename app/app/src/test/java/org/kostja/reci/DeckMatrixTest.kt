@@ -1,7 +1,6 @@
 package org.kostja.reci
 
 import android.content.Context
-import android.os.Looper
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -20,11 +19,8 @@ import org.kostja.reci.data.t
 import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.ParameterizedRobolectricTestRunner.Parameters
 import org.robolectric.RuntimeEnvironment
-import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.io.File
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 
 // Every deck the app carries learned in every interface language: the same cards, the same steps.
 @RunWith(ParameterizedRobolectricTestRunner::class)
@@ -53,12 +49,7 @@ class DeckMatrixTest(private val id: String) {
         DictUpdate.get = { null }
     }
 
-    private fun waitIo() {
-        val done = CountDownLatch(1)
-        Repo.afterLoad { done.countDown() }
-        assertTrue("dictionary did not load", done.await(60, TimeUnit.SECONDS))
-        shadowOf(Looper.getMainLooper()).idle()
-    }
+    private fun waitIo() = awaitLoad()
 
     private fun switchTo(deck: String) {
         Repo.switchDeck(deck)
