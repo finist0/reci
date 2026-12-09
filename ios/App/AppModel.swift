@@ -176,15 +176,18 @@ final class AppModel: ObservableObject {
         guard intro == .none, introState.offerLeft > 0 else { return }
         held = held || busy
         Task { @MainActor in
+            TouchLog.note("intro asks the widgets")
             let works = await Stats.widgets()?.lock.contains("card") == true || LockDeck.wallpaperDrawn != nil
             guard intro == .none else { return }
             let (show, s) = Intro.next(introState, now: Date(), works: works, news: held)
             introState = s
             intro = show
+            TouchLog.note("intro shows \(show)")
         }
     }
 
     func leftScreen() {
+        TouchLog.note("left for the background")
         held = busy
     }
 
@@ -214,6 +217,7 @@ final class AppModel: ObservableObject {
     }
 
     func answerCrash(send: Bool) {
+        TouchLog.note("crash report answered")
         if send, let text = crashOffer { sendFeedback(kind: "crash", text: text, card: nil, email: "") }
         crash.clear()
         crashOffer = nil
@@ -261,6 +265,7 @@ final class AppModel: ObservableObject {
             let fresh = Repo(store: repo.store, words: words, topics: topics)
             fresh.takePlace(of: repo)
             repo = fresh
+            TouchLog.note("patch in for \(d.id)")
             syncShowing()
             changed()
             WidgetCenter.shared.reloadTimelines(ofKind: "card")
@@ -310,6 +315,7 @@ final class AppModel: ObservableObject {
             await Stats.send(telemetry, prefs: prefs, learned: learned)
             await telemetry.flush()
             version += 1
+            TouchLog.note("stats sent, version \(version)")
         }
     }
 
@@ -375,6 +381,7 @@ final class AppModel: ObservableObject {
             await Task.detached { LockDeck.writeDeck(words, deck: d) }.value
             repo.store.switchDeck(d.id)
             repo = Repo(store: repo.store, words: words, topics: topics)
+            TouchLog.note("deck switched to \(d.id)")
             speech.deck = d
             showing = nil
             switching = false
@@ -397,26 +404,31 @@ final class AppModel: ObservableObject {
 
     func changed() {
         version += 1
+        TouchLog.note("changed to version \(version)")
         // Reloads asked for while the app is in front do not count against the widgets' budget.
         if UIApplication.shared.applicationState == .active { WidgetCenter.shared.reloadTimelines(ofKind: "card") }
     }
 
     func set(_ f: (inout Prefs) -> Void) {
         var p = repo.prefs
+        let before = p
         f(&p)
         repo.prefs = p
+        TouchLog.noteSet(before, repo.prefs)
         syncShowing()
         changed()
     }
 
     // The widgets may have answered cards while the app was in the background.
     func reload() {
+        TouchLog.note("reload on return")
         repo.reloadFromStore()
         syncShowing()
         changed()
         sendStats()
         checkDictionary()
         checkIntro()
+        TouchLog.note("reload done")
     }
 
     // MARK: The card screen

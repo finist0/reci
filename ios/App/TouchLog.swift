@@ -1,15 +1,23 @@
+import ReciCore
 import UIKit
 import UIKit.UIGestureRecognizerSubclass
 
 // UI tests: the last touches the app got, so that a tap with no effect tells a touch lost on the
 // way to the app from a touch the app dropped. They are kept in the label of an element of the
 // window, "uitest-touches", which a failed tap reads. Only in a debug build started by a UI test.
+//
+// What the app did meanwhile is kept among them, as "app:" lines: the changes of the model that
+// redraw the screens and the choices the controls passed on. Each also goes to the log of the
+// app, which the result of the run keeps even when the app hangs and its tree cannot be read.
 @MainActor
 enum TouchLog {
     #if DEBUG
     static let on = ProcessInfo.processInfo.arguments.contains { $0.hasPrefix("-uitest") }
 
     private static var observer: NSObjectProtocol?
+    // The labels, one in each window that became key.
+    private static let labels = NSHashTable<UIView>.weakObjects()
+    private static var lines: [String] = []
 
     static func start() {
         guard on, observer == nil else { return }
@@ -18,25 +26,50 @@ enum TouchLog {
         }
     }
 
+    // What the app did: its time, then "app:" and a word, never a number, so that the line
+    // does not read as a touch with its place.
+    static func note(_ what: @autoclosure () -> String) {
+        guard on else { return }
+        let text = what()
+        NSLog("UI-EVENT %@", text)
+        add(String(format: "%.2f app: %@", ProcessInfo.processInfo.systemUptime, text))
+    }
+
+    // The settings a change of them changed, by name.
+    static func noteSet(_ before: Prefs, _ after: Prefs) {
+        guard on else { return }
+        func fields(_ p: Prefs) -> [String: String] {
+            guard let data = try? JSONEncoder().encode(p),
+                  let dict = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return [:] }
+            return dict.mapValues { "\($0)" }
+        }
+        let a = fields(before), b = fields(after)
+        let changed = Set(a.keys).union(b.keys).filter { a[$0] != b[$0] }.sorted()
+        note("set " + (changed.isEmpty ? "nothing" : changed.map { "\($0) \(a[$0] ?? "-") to \(b[$0] ?? "-")" }.joined(separator: ", ")))
+    }
+
+    private static func add(_ line: String) {
+        lines.append(line)
+        lines = Array(lines.suffix(24))
+        for label in labels.allObjects { label.accessibilityLabel = lines.joined(separator: "; ") }
+    }
+
     private static func install(_ window: UIWindow?) {
         guard let window, !(window.gestureRecognizers ?? []).contains(where: { $0 is Recorder }) else { return }
-        let label = UIView(frame: CGRect(x: 0, y: 0, width: 1, height: 1))
-        label.isUserInteractionEnabled = false
-        label.isAccessibilityElement = true
-        label.accessibilityIdentifier = "uitest-touches"
-        label.accessibilityLabel = "none"
-        window.addSubview(label)
-        window.addGestureRecognizer(Recorder(label))
+        let view = UIView(frame: CGRect(x: 0, y: 0, width: 1, height: 1))
+        view.isUserInteractionEnabled = false
+        view.isAccessibilityElement = true
+        view.accessibilityIdentifier = "uitest-touches"
+        view.accessibilityLabel = lines.isEmpty ? "none" : lines.joined(separator: "; ")
+        window.addSubview(view)
+        labels.add(view)
+        window.addGestureRecognizer(Recorder())
     }
 
     // Sees every touch of the window and never takes one: it recognizes nothing, delays nothing
     // and is never stopped by the recognizers of the views.
     private final class Recorder: UIGestureRecognizer {
-        private weak var label: UIView?
-        private var lines: [String] = []
-
-        init(_ label: UIView) {
-            self.label = label
+        init() {
             super.init(target: nil, action: nil)
             cancelsTouchesInView = false
             delaysTouchesBegan = false
@@ -49,19 +82,45 @@ enum TouchLog {
         override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) { note("began", touches) }
 
         // The time is the uptime of the system, as the test reads it too; the view is the one the
-        // touch hit, its class without the generic arguments, which run long in SwiftUI.
+        // touch hit, its class without the generic arguments, which run long in SwiftUI. Then how
+        // late the app got the touch, and on a segmented control the segment selected: here, before
+        // the control has seen the touch, and once the app has handled it.
         private func note(_ phase: String, _ touches: Set<UITouch>) {
+            let now = ProcessInfo.processInfo.systemUptime
             for t in touches {
                 let p = t.location(in: view)
                 let hit = t.view.map { String(String(describing: type(of: $0)).prefix { $0 != "<" }) } ?? "-"
-                add(String(format: "%.2f %@ (%.1f, %.1f) %@", t.timestamp, phase, p.x, p.y, hit))
+                var line = String(format: "%.2f %@ (%.1f, %.1f) %@, %.2f s late", t.timestamp, phase, p.x, p.y, hit, now - t.timestamp)
+                if let seg = t.view as? UISegmentedControl {
+                    line += ", segment \(seg.selectedSegmentIndex)"
+                    if phase != "began" {
+                        DispatchQueue.main.async { [weak seg] in
+                            MainActor.assumeIsolated {
+                                TouchLog.note("segment then \(seg.map { "\($0.selectedSegmentIndex)" } ?? "gone")")
+                            }
+                        }
+                    }
+                }
+                if phase == "ended" {
+                    let took = recognizers(of: t)
+                    if !took.isEmpty { line += ", taken by " + took }
+                }
+                TouchLog.add(line)
             }
         }
 
-        private func add(_ line: String) {
-            lines.append(line)
-            lines = Array(lines.suffix(8))
-            label?.accessibilityLabel = lines.joined(separator: "; ")
+        // The recognizers of the app that have begun or ended with the touch: one of them took it.
+        private func recognizers(of t: UITouch) -> String {
+            (t.gestureRecognizers ?? []).filter { $0 !== self }.compactMap { g -> String? in
+                let name = String(String(describing: type(of: g)).prefix { $0 != "<" })
+                switch g.state {
+                case .began: return name + " began"
+                case .changed: return name + " changed"
+                case .ended: return name + " ended"
+                case .cancelled: return name + " cancelled"
+                default: return nil
+                }
+            }.joined(separator: ", ")
         }
 
         // A touch cancelled: what the app and its window were then, how late the cancel came to
@@ -109,7 +168,7 @@ enum TouchLog {
 
         override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) {
             note("cancelled", touches)
-            add(why(touches))
+            TouchLog.add(why(touches))
             finish(event)
         }
 
@@ -119,5 +178,7 @@ enum TouchLog {
     }
     #else
     static func start() {}
+    static func note(_ what: @autoclosure () -> String) {}
+    static func noteSet(_ before: Prefs, _ after: Prefs) {}
     #endif
 }

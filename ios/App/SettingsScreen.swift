@@ -428,7 +428,11 @@ struct SettingsScreen: View {
         let p = model.palette
         return VStack(alignment: .leading, spacing: 8) {
             Text(title).font(.ui(16)).foregroundStyle(p.text)
-            Picker(title, selection: Binding(get: { selected }, set: onSelect)) {
+            // The UI tests see the choice passed on next to the touches (TouchLog).
+            Picker(title, selection: Binding(get: { selected }, set: { i in
+                TouchLog.note("picked \(title) \(i)")
+                onSelect(i)
+            })) {
                 ForEach(options.indices, id: \.self) { i in Text(options[i]).tag(i) }
             }
             .pickerStyle(.segmented)
