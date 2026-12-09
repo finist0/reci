@@ -18,7 +18,7 @@ import org.kostja.reci.data.Tutorial
 import org.kostja.reci.lock.LockService
 import org.kostja.reci.data.t
 
-class App : Application() {
+open class App : Application() {
     override fun onCreate() {
         super.onCreate()
         Crash.init(this)
