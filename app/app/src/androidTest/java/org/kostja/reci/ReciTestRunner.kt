@@ -1,6 +1,7 @@
 package org.kostja.reci
 
 import android.app.Application
+import android.os.Bundle
 import android.view.View
 import androidx.test.espresso.Espresso
 import androidx.test.espresso.FailureHandler
@@ -16,6 +17,13 @@ import org.kostja.reci.data.Tours
 // out of reach from the start too, also for a test that never puts in FakeServer, or puts it in
 // only after its activity has started and looked for a patch.
 class ReciTestRunner : AndroidJUnitRunner() {
+    // The watchdog joins whatever listeners the run asks for.
+    override fun onCreate(arguments: Bundle) {
+        val listeners = listOfNotNull(arguments.getString("listener")?.takeIf { it.isNotBlank() }, Watchdog::class.java.name)
+        arguments.putString("listener", listeners.joinToString(","))
+        super.onCreate(arguments)
+    }
+
     override fun callApplicationOnCreate(app: Application) {
         Tours.off = true
         DictUpdate.get = { null }
