@@ -10,6 +10,10 @@ struct ReciApp: App {
     @State private var openLockSetup = false
     @State private var openedAtStart = false
 
+    init() {
+        TouchLog.start()
+    }
+
     var body: some Scene {
         WindowGroup {
             Group {

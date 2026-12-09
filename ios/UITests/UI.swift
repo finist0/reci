@@ -93,6 +93,15 @@ private var uiWindow: CGRect {
     return w
 }
 
+// What the app got of the touches (TouchLog in the app), against the time the tap was sent: no
+// touch after it means the tap never reached the app; a touch that began and ended on the control
+// means the app dropped it.
+private func touchesSeen(since sent: TimeInterval) -> String {
+    let log = XCUIApplication().descendants(matching: .any)["uitest-touches"].firstMatch
+    let seen = log.exists ? log.label : "no touch log"
+    return String(format: "the tap was sent at %.2f, the touches the app got: ", sent) + seen
+}
+
 // What is on the screen, for a failure: the top of the tree of the app in the message, the
 // whole tree and a screenshot attached to the result.
 private func screenRecord() -> String {
@@ -146,12 +155,13 @@ extension XCUIElement {
         if effect.new && !effect.quiet && effect.holds() {
             print("UI-NOTE: \(effect.what) holds before the tap on \(self) at \(file):\(line)")
         }
+        let sent = ProcessInfo.processInfo.systemUptime
         if let offset { coordinate(withNormalizedOffset: offset).tap() } else { tap() }
         if effect.quiet { Thread.sleep(forTimeInterval: uiQuiet) }
         if eventually(effect.quiet ? 0 : uiWait, effect.holds) { return }
         let after = (try? snapshot())?.frame
         let hittable = after.map { uiWindow.contains($0) ? "\(isHittable)" : "off the window" } ?? "gone"
-        XCTFail("no \(effect.what) in \(Int(effect.quiet ? uiQuiet : uiWait)) s after a tap on \(self) at \(before); after it the element is at \(after.map { "\($0)" } ?? "-"), hittable: \(hittable)\n\(screenRecord())", file: file, line: line)
+        XCTFail("no \(effect.what) in \(Int(effect.quiet ? uiQuiet : uiWait)) s after a tap on \(self) at \(before); after it the element is at \(after.map { "\($0)" } ?? "-"), hittable: \(hittable)\n\(touchesSeen(since: sent))\n\(screenRecord())", file: file, line: line)
     }
 
     // The frame of the element once it stands still: two snapshots in a row give the same frame.

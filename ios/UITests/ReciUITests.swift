@@ -974,6 +974,24 @@ final class ReciUITests: XCTestCase {
         XCTAssertNil(headword.range(of: "[\\u0400-\\u04FF]", options: .regularExpression))
     }
 
+    // A tap with no effect says whether the app got the touch: the app keeps its last touches
+    // for the failure message (TouchLog), with where they began and ended.
+    func testTheAppKeepsTheTouchesItGotForAFailedTap() {
+        let log = app.descendants(matching: .any)["uitest-touches"].firstMatch
+        XCTAssertTrue(log.waitForExistence(timeout: uiWait))
+        let settings = app.buttons["Настройки"]
+        let frame = settings.frame
+        let sent = ProcessInfo.processInfo.systemUptime
+        openSettings()
+        let touches = log.label.components(separatedBy: "; ").compactMap { entry -> (Double, String, CGPoint)? in
+            let f = entry.components(separatedBy: CharacterSet(charactersIn: " (),")).filter { !$0.isEmpty }
+            guard f.count >= 4, let t = Double(f[0]), let x = Double(f[2]), let y = Double(f[3]) else { return nil }
+            return (t, f[1], CGPoint(x: x, y: y))
+        }.filter { $0.0 >= sent }
+        XCTAssertEqual(touches.map { $0.1 }, ["began", "ended"], log.label)
+        for (_, _, at) in touches { XCTAssertTrue(frame.contains(at), "\(at) is outside \(frame): \(log.label)") }
+    }
+
     private func theme(_ id: String) -> XCUIElement {
         app.shown(app.buttons["theme-\(id)"])
     }
