@@ -49,15 +49,56 @@ enum TouchLog {
         override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) { note("began", touches) }
 
         // The time is the uptime of the system, as the test reads it too; the view is the one the
-        // touch hit.
+        // touch hit, its class without the generic arguments, which run long in SwiftUI.
         private func note(_ phase: String, _ touches: Set<UITouch>) {
             for t in touches {
                 let p = t.location(in: view)
-                let hit = t.view.map { String(describing: type(of: $0)) } ?? "-"
-                lines.append(String(format: "%.2f %@ (%.1f, %.1f) %@", t.timestamp, phase, p.x, p.y, hit))
+                let hit = t.view.map { String(String(describing: type(of: $0)).prefix { $0 != "<" }) } ?? "-"
+                add(String(format: "%.2f %@ (%.1f, %.1f) %@", t.timestamp, phase, p.x, p.y, hit))
             }
+        }
+
+        private func add(_ line: String) {
+            lines.append(line)
             lines = Array(lines.suffix(8))
             label?.accessibilityLabel = lines.joined(separator: "; ")
+        }
+
+        // A touch cancelled: what the app and its window were then, how late the cancel came to
+        // the app, and the recognizers of the touch that took it, if one of the app did. A cancel
+        // with none of them comes from outside the app.
+        private func why(_ touches: Set<UITouch>) -> String {
+            let now = ProcessInfo.processInfo.systemUptime
+            let late = touches.map { now - $0.timestamp }.max() ?? 0
+            let took = Set(touches.flatMap { $0.gestureRecognizers ?? [] }).filter { $0 !== self }.compactMap { g -> String? in
+                let name = String(String(describing: type(of: g)).prefix { $0 != "<" })
+                switch g.state {
+                case .began: return name + " began"
+                case .changed: return name + " changed"
+                case .ended: return name + " ended"
+                case .cancelled: return name + " cancelled"
+                default: return nil
+                }
+            }
+            let app: String
+            switch UIApplication.shared.applicationState {
+            case .active: app = "active"
+            case .inactive: app = "inactive"
+            case .background: app = "background"
+            @unknown default: app = "?"
+            }
+            let scene: String
+            switch view?.window?.windowScene?.activationState {
+            case .foregroundActive?: scene = "active"
+            case .foregroundInactive?: scene = "inactive"
+            case .background?: scene = "background"
+            case .unattached?: scene = "unattached"
+            default: scene = "-"
+            }
+            let windows = view?.window?.windowScene?.windows.filter { !$0.isHidden }.count ?? 0
+            let key = view?.window?.isKeyWindow == true ? "key" : "not key"
+            return String(format: "%.2f why: app %@, scene %@, %ld windows, %@, %.2f s late, taken by %@",
+                          now, app, scene, windows, key, late, took.isEmpty ? "none of the app" : took.joined(separator: ", "))
         }
 
         // Once no finger is left the look at this gesture ends, and the next touch starts anew.
@@ -68,6 +109,7 @@ enum TouchLog {
 
         override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) {
             note("cancelled", touches)
+            add(why(touches))
             finish(event)
         }
 
