@@ -1,17 +1,22 @@
 package org.kostja.reci
 
+import android.app.Activity
 import android.content.Context
 import android.content.SharedPreferences
 import android.os.SystemClock
+import android.view.inputmethod.EditorInfo
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.onRoot
+import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertTrue
 import org.kostja.reci.data.Decks
@@ -85,4 +90,27 @@ fun ComposeTestRule.cursorTo(at: Int) {
         waitForIdle()
         where() == TextRange(at)
     }
+}
+
+// Taps a button that sets the text of the focused field and, in the same turn of the main thread,
+// with no frame between them, makes an edit of the keyboard: the composing region from start to
+// end. Gboard takes the word at the cursor back for composing that way after a change of the
+// text, and its edit can come just after such a tap, made on the text the field had before it.
+// The edit goes in through an input connection of the field, as the keyboard's does.
+fun <A : Activity> ComposeTestRule.tapUnderAKeyboardsEdit(activity: ActivityScenario<A>, button: SemanticsNodeInteraction, start: Int, end: Int) {
+    val tap = checkNotNull(button.fetchSemanticsNode().config[SemanticsActions.OnClick].action)
+    // Checked back on the test thread: a failure on the main thread would take the app down.
+    var connected = false
+    var tapped = false
+    var edited = false
+    activity.onActivity { a ->
+        val ic = a.window.decorView.findFocus()?.onCreateInputConnection(EditorInfo()) ?: return@onActivity
+        connected = true
+        tapped = tap()
+        edited = ic.setComposingRegion(start, end)
+    }
+    assertTrue("an input connection: a field has the focus", connected)
+    assertTrue("the button ran", tapped)
+    assertTrue("the input connection took the edit", edited)
+    waitForIdle()
 }
