@@ -20,8 +20,7 @@ final class IntroUITests: XCTestCase {
 
     // The app is left and opened again: a next start for the offer.
     private func comeBack() {
-        XCUIDevice.shared.press(.home)
-        app.activate()
+        app.comeBack()
     }
 
     // The languages are chosen: the cards of the pair come, the offer waits for the next start.
@@ -119,8 +118,7 @@ final class IntroUITests: XCTestCase {
         app.alerts.buttons["Не отправлять"].tap(.hides(app.alerts["Приложение закрылось с ошибкой"]))
         XCTAssertTrue(app.staticTexts["headword"].waitForExistence(timeout: uiWait))
         XCTAssertFalse(app.buttons["lockLater"].waitForExistence(timeout: uiQuiet), "not on the start that showed the report")
-        XCUIDevice.shared.press(.home)
-        app.activate()
+        app.comeBack()
         XCTAssertTrue(app.buttons["lockLater"].waitForExistence(timeout: uiWait))
     }
 

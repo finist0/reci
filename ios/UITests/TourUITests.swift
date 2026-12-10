@@ -336,8 +336,7 @@ final class TourUITests: XCTestCase {
         XCTAssertFalse(app.buttons["lockLater"].exists, "the offer over the tour")
         app.skipTour()
         XCTAssertFalse(app.buttons["lockLater"].waitForExistence(timeout: uiQuiet), "the offer on the start of the tour")
-        XCUIDevice.shared.press(.home)
-        app.activate()
+        app.comeBack()
         XCTAssertTrue(app.buttons["lockLater"].waitForExistence(timeout: uiWait), "no offer on the next start")
         XCTAssertFalse(app.tour.exists)
     }

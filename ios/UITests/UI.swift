@@ -82,6 +82,18 @@ func eventually(_ timeout: TimeInterval = uiWait, _ holds: () -> Bool) -> Bool {
 extension XCUIApplication {
     // The first screen after a launch: a card, or an article where the deck starts with one.
     func firstScreen() -> Bool { eventually { staticTexts["headword"].exists || staticTexts["articleTitle"].exists } }
+
+    // The app left for the home screen and opened again, as a user does: a next start for what
+    // waits for one. Each step waits for the app to be where the step put it. On a slow
+    // simulator the press of Home may reach the app seconds after it returns: on an iPhone 17 Pro
+    // of the CI the app left 13 s after the press, once activate() had found it still in front
+    // and done nothing, and it stayed in the background.
+    func comeBack(file: StaticString = #filePath, line: UInt = #line) {
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(eventually { state != .runningForeground }, "\(self) did not leave for the home screen", file: file, line: line)
+        activate()
+        XCTAssertTrue(wait(for: .runningForeground, timeout: uiWait), "\(self) did not come back", file: file, line: line)
+    }
 }
 
 // How far from the top and the bottom of the window a tap may be taken by the system for a
