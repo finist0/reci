@@ -43,6 +43,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
+import org.kostja.reci.ui.KeyboardLanguage
 import org.kostja.reci.ui.MainActivity
 
 // The button that empties a search field: in the search, in a word list and in the reference.
@@ -65,6 +66,11 @@ class SearchClearTest {
         Repo.resetAll()
         waitIo()
         Repo.resetPosition()
+        // A keyboard of no known language, and no row kept from a test before: an emptied field
+        // then shows the row of the last letter typed. The keyboard of the device would decide
+        // the row instead, the Latin one with the English Gboard of Android 17 on GitHub.
+        KeyboardLanguage.source = { "" }
+        KeyboardLanguage.last = ""
         activity = ActivityScenario.launch(MainActivity::class.java)
         compose.awaitCard()
     }
