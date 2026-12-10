@@ -90,7 +90,9 @@ extension XCUIApplication {
     // and done nothing, and it stayed in the background.
     func comeBack(file: StaticString = #filePath, line: UInt = #line) {
         XCUIDevice.shared.press(.home)
-        XCTAssertTrue(eventually { state != .runningForeground }, "\(self) did not leave for the home screen", file: file, line: line)
+        // A sleeping poll saw the app in front for the whole wait; XCTWaiter turns the run loop.
+        let left = XCTNSPredicateExpectation(predicate: NSPredicate(format: "state != %lu", XCUIApplication.State.runningForeground.rawValue), object: self)
+        XCTAssertEqual(XCTWaiter().wait(for: [left], timeout: uiWait), .completed, "\(self) did not leave for the home screen", file: file, line: line)
         activate()
         XCTAssertTrue(wait(for: .runningForeground, timeout: uiWait), "\(self) did not come back", file: file, line: line)
     }
