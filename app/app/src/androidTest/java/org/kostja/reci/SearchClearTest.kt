@@ -1,5 +1,10 @@
 package org.kostja.reci
 
+import android.os.SystemClock
+import android.util.Log
+import androidx.compose.runtime.snapshots.ObserverHandle
+import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.runtime.snapshots.SnapshotMutableState
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.Role
@@ -27,6 +32,7 @@ import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ActivityScenario
@@ -44,6 +50,7 @@ import org.junit.runner.RunWith
 import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
 import org.kostja.reci.ui.MainActivity
+import java.util.Collections
 
 // The button that empties a search field: in the search, in a word list and in the reference.
 // It is there only while the field has text; a tap empties the field, brings back what the screen
@@ -52,6 +59,10 @@ import org.kostja.reci.ui.MainActivity
 // -Pandroid.testInstrumentationRunnerArguments.class=org.kostja.reci.SearchClearTest
 @RunWith(AndroidJUnit4::class)
 class SearchClearTest {
+    private companion object {
+        const val TAG = "SearchClearTest"
+    }
+
     @get:Rule
     val compose = createEmptyComposeRule()
 
@@ -71,6 +82,40 @@ class SearchClearTest {
 
     @After
     fun close() = activity.close()
+
+    // The texts written into the states of the app around a tap on the clear button, with the
+    // time, in the log too: the text of a field, given by the tap or by the keyboard, and other
+    // strings. If the tap leaves the text again, they tell why. No empty text: the tap never
+    // reached the button's handler. An empty one and then the old text again: an edit of the
+    // keyboard made on the old text brought it back.
+    private val written = Collections.synchronizedList(mutableListOf<String>())
+
+    private fun watchTexts(): ObserverHandle = Snapshot.registerGlobalWriteObserver { state ->
+        val line = when (val v = (state as? SnapshotMutableState<*>)?.value) {
+            is TextFieldValue -> "'${v.text}' ${v.selection} composing ${v.composition}"
+            is String -> "'$v'"
+            else -> return@registerGlobalWriteObserver
+        }
+        written += "${SystemClock.uptimeMillis()} $line"
+        Log.i(TAG, "text written: $line")
+    }
+
+    // Taps the clear button: the field is empty and keeps the focus.
+    private fun tapClear() {
+        written.clear()
+        val texts = watchTexts()
+        try {
+            Log.i(TAG, "tapping the clear button at ${SystemClock.uptimeMillis()}")
+            clear.performClick()
+            Log.i(TAG, "tapped the clear button at ${SystemClock.uptimeMillis()}")
+            compose.waitForIdle()
+            field.assertIsFocused().assert(empty)
+        } catch (e: AssertionError) {
+            throw AssertionError("${e.message}\nThe texts written since the tap: ${written.toList()}", e)
+        } finally {
+            texts.dispose()
+        }
+    }
 
     private val field get() = compose.onNode(hasSetTextAction())
     private val clear get() = compose.onNodeWithContentDescription("Очистить")
@@ -113,9 +158,7 @@ class SearchClearTest {
         assertFalse("the button does not cover the letters icon", box(clear).rect().overlaps(toggle.rect()))
         assertTrue(Prefs.searchKeys)
 
-        clear.performClick()
-        compose.waitForIdle()
-        field.assertIsFocused().assert(empty)
+        tapClear()
         noClear()
         assertEquals("no results, as before typing", emptyList<String>(), rows())
         // The letters stay out, and a letter still goes in.
@@ -138,11 +181,34 @@ class SearchClearTest {
         compose.waitForIdle()
         checkButton()
         assertTrue(rows().isNotEmpty())
-        clear.performClick()
+        tapClear()
+        noClear()
+        assertEquals(emptyList<String>(), rows())
+    }
+
+    // Gboard takes the word at the cursor back for composing after a change of the text, and
+    // that edit can come just after a tap on the clear button, before the field has the empty
+    // text. Made on the old text, taken it would bring the word back. Here it comes in the same
+    // turn of the main thread as the tap. The region is not the whole word: Gboard may have
+    // set that one already, and the same region again would change nothing.
+    @Test
+    fun aKeyboardsEditOnTheTextBeforeTheTapLeavesTheFieldEmpty() {
+        compose.onNodeWithContentDescription("Поиск").performClick()
+        compose.awaitSearch()
+        compose.onNodeWithContentDescription("Русский → Сербский").performClick()
         compose.waitForIdle()
+        field.performTextInput("дом")
+        compose.waitForIdle()
+        assertTrue(rows().isNotEmpty())
+        compose.tapUnderAKeyboardsEdit(activity, clear, 0, 2)
         field.assertIsFocused().assert(empty)
         noClear()
         assertEquals(emptyList<String>(), rows())
+        // Typed text goes in again.
+        field.performTextInput("кот")
+        compose.waitForIdle()
+        field.assert(text("кот"))
+        clear.assertIsDisplayed()
     }
 
     @Test
@@ -163,9 +229,7 @@ class SearchClearTest {
         checkButton()
         assertNotEquals("the query filters the list", all, rows().take(3))
 
-        clear.performClick()
-        compose.waitForIdle()
-        field.assertIsFocused().assert(empty)
+        tapClear()
         noClear()
         assertEquals("the whole list is back", all, rows().take(3))
     }
@@ -188,9 +252,7 @@ class SearchClearTest {
         checkButton()
         assertEquals(1, rows().size)
 
-        clear.performClick()
-        compose.waitForIdle()
-        field.assertIsFocused().assert(empty)
+        tapClear()
         noClear()
         assertEquals("every phrase is back", all, rows().take(3))
 
