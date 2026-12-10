@@ -99,11 +99,14 @@ extension XCUIApplication {
     }
 
     // Through the tour with «Дальше» to its end: the targets of each screen of it, each screen
-    // checked. `each`: what to do on each screen before going on.
+    // checked. `each`: what to do on each screen before going on. The walk stops once the tour
+    // is gone: a `where` on the loop only skipped the rest of the 30 rounds, each still asking
+    // for the tour with a query of the whole tree, up to 18 s each on a slow CI simulator.
     @discardableResult
     func walkTour(_ what: String, each: () -> Void = {}) -> [Set<String>] {
         var screens: [Set<String>] = []
-        for _ in 0..<30 where tour.exists {
+        for _ in 0..<30 {
+            guard tour.exists else { break }
             awaitTourStep(what)
             let s = tourShown()
             XCTAssertEqual(tourProblems(s), [], "\(what), screen \(screens.count + 1)")
