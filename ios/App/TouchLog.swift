@@ -14,15 +14,33 @@ enum TouchLog {
     #if DEBUG
     static let on = ProcessInfo.processInfo.arguments.contains { $0.hasPrefix("-uitest") }
 
-    private static var observer: NSObjectProtocol?
+    private static var observers: [NSObjectProtocol] = []
     // The labels, one in each window that became key.
     private static let labels = NSHashTable<UIView>.weakObjects()
     private static var lines: [String] = []
 
     static func start() {
-        guard on, observer == nil else { return }
-        observer = NotificationCenter.default.addObserver(forName: UIWindow.didBecomeKeyNotification, object: nil, queue: .main) { note in
-            MainActor.assumeIsolated { install(note.object as? UIWindow) }
+        guard on, observers.isEmpty else { return }
+        let center = NotificationCenter.default
+        observers.append(center.addObserver(forName: UIWindow.didBecomeKeyNotification, object: nil, queue: .main) { note in
+            MainActor.assumeIsolated {
+                install(note.object as? UIWindow)
+                TouchLog.note("window key")
+            }
+        })
+        // A touch the system cancels may come with the scene or the window let go for a moment:
+        // each such change is a note, so that a lost tap shows it next to its touches.
+        let changes: [(Notification.Name, String)] = [
+            (UIWindow.didResignKeyNotification, "window not key"),
+            (UIScene.willDeactivateNotification, "scene inactive"),
+            (UIScene.didActivateNotification, "scene active"),
+            (UIScene.didEnterBackgroundNotification, "scene in the background"),
+            (UIScene.didDisconnectNotification, "scene disconnected"),
+        ]
+        for (name, what) in changes {
+            observers.append(center.addObserver(forName: name, object: nil, queue: .main) { _ in
+                MainActor.assumeIsolated { TouchLog.note(what) }
+            })
         }
     }
 
@@ -125,17 +143,26 @@ enum TouchLog {
 
         // A touch cancelled: what the app and its window were then, how late the cancel came to
         // the app, and the recognizers of the touch that took it, if one of the app did. A cancel
-        // with none of them comes from outside the app.
+        // with none of them comes from outside the app. Then the recognizers that took nothing,
+        // the system gesture gate of UIKit among them where it saw the touch.
         private func why(_ touches: Set<UITouch>) -> String {
             let now = ProcessInfo.processInfo.systemUptime
             let late = touches.map { now - $0.timestamp }.max() ?? 0
-            let took = Set(touches.flatMap { $0.gestureRecognizers ?? [] }).filter { $0 !== self }.compactMap { g -> String? in
-                let name = String(String(describing: type(of: g)).prefix { $0 != "<" })
+            let all = Set(touches.flatMap { $0.gestureRecognizers ?? [] }).filter { $0 !== self }
+            func named(_ g: UIGestureRecognizer) -> String { String(String(describing: type(of: g)).prefix { $0 != "<" }) }
+            let took = all.compactMap { g -> String? in
                 switch g.state {
-                case .began: return name + " began"
-                case .changed: return name + " changed"
-                case .ended: return name + " ended"
-                case .cancelled: return name + " cancelled"
+                case .began: return named(g) + " began"
+                case .changed: return named(g) + " changed"
+                case .ended: return named(g) + " ended"
+                case .cancelled: return named(g) + " cancelled"
+                default: return nil
+                }
+            }
+            let idle = all.compactMap { g -> String? in
+                switch g.state {
+                case .possible: return named(g) + " possible"
+                case .failed: return named(g) + " failed"
                 default: return nil
                 }
             }
@@ -146,18 +173,22 @@ enum TouchLog {
             case .background: app = "background"
             @unknown default: app = "?"
             }
+            // The recognizer is on the window itself, whose own window is nil: read through it,
+            // every cancel told "scene -, 0 windows, not key", the long press of a context menu too.
+            let window = (view as? UIWindow) ?? view?.window
             let scene: String
-            switch view?.window?.windowScene?.activationState {
+            switch window?.windowScene?.activationState {
             case .foregroundActive?: scene = "active"
             case .foregroundInactive?: scene = "inactive"
             case .background?: scene = "background"
             case .unattached?: scene = "unattached"
             default: scene = "-"
             }
-            let windows = view?.window?.windowScene?.windows.filter { !$0.isHidden }.count ?? 0
-            let key = view?.window?.isKeyWindow == true ? "key" : "not key"
-            return String(format: "%.2f why: app %@, scene %@, %ld windows, %@, %.2f s late, taken by %@",
-                          now, app, scene, windows, key, late, took.isEmpty ? "none of the app" : took.joined(separator: ", "))
+            let windows = window?.windowScene?.windows.filter { !$0.isHidden }.count ?? 0
+            let key = window?.isKeyWindow == true ? "key" : "not key"
+            return String(format: "%.2f why: app %@, scene %@, %ld windows, %@, %.2f s late, taken by %@, idle %@",
+                          now, app, scene, windows, key, late, took.isEmpty ? "none of the app" : took.joined(separator: ", "),
+                          idle.isEmpty ? "none" : idle.joined(separator: ", "))
         }
 
         // Once no finger is left the look at this gesture ends, and the next touch starts anew.
