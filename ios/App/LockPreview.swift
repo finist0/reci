@@ -33,7 +33,7 @@ struct LockPreview: View {
                             .background(RoundedRectangle(cornerRadius: 18).fill(.white.opacity(0.18)))
                     }
                     ForEach([false, true], id: \.self) { know in
-                        AnswerButtonView(know: know)
+                        AnswerButtonFace(know: know)
                             .frame(width: 72, height: 72)
                             .background(Circle().fill(.white.opacity(0.18)))
                     }

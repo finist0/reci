@@ -66,15 +66,25 @@ struct AnswerButtonView: View {
     let know: Bool
     var body: some View {
         Button(intent: AnswerIntent(know: know)) {
-            ZStack {
-                AccessoryWidgetBackground()
-                VStack(spacing: 0) {
-                    Image(systemName: know ? "checkmark" : "xmark").font(.system(size: 18, weight: .bold))
-                    Text(know ? t("Знаю") : t("Не знаю")).font(.system(size: 9, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
-                }
-            }
+            AnswerButtonFace(know: know)
         }
         .buttonStyle(.plain)
+        .widgetAccentable()
+    }
+}
+
+// The look of the answer button without its intent, for the app to draw: in the app, a button with
+// an intent makes a synchronous call to a system service on the main thread as its body is built.
+struct AnswerButtonFace: View {
+    let know: Bool
+    var body: some View {
+        ZStack {
+            AccessoryWidgetBackground()
+            VStack(spacing: 0) {
+                Image(systemName: know ? "checkmark" : "xmark").font(.system(size: 18, weight: .bold))
+                Text(know ? t("Знаю") : t("Не знаю")).font(.system(size: 9, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
+            }
+        }
         .widgetAccentable()
     }
 }
