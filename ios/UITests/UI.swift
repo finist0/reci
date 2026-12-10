@@ -126,26 +126,30 @@ private func touchesSeen(since sent: TimeInterval) -> String {
 }
 
 // Whether the system took the touch of a tap sent at [sent], by the touch log of the app: the
-// touch began and was cancelled, with the system gesture gate of UIKit ended, and the cancel came
-// before the app had even got the began of the touch (its time plus how late the app got it).
-// The system decided on the touch alone, the app had no part in it, and since no touch ended
-// the control never saw the lift of the finger and did nothing.
+// touch began and was cancelled before its lift, and the one recognizer that ended on it is the
+// system gesture gate of UIKit, which ends when a gesture of the system takes the touch and then
+// cancels it in the app. No recognizer of the app ended, and no touch ended, so the control never
+// saw the lift of the finger and did nothing.
 func systemTook(_ log: String, since sent: TimeInterval) -> Bool {
-    let lines = log.components(separatedBy: "; ").compactMap { entry -> (TimeInterval, String)? in
+    let lines = log.components(separatedBy: "; ").compactMap { entry -> String? in
         let parts = entry.split(separator: " ", maxSplits: 1).map(String.init)
         guard parts.count == 2, let t = Double(parts[0]), t >= sent else { return nil }
-        return (t, parts[1])
+        return parts[1]
     }
-    // "..., 1.34 s late": how late the app got the touch.
-    func late(_ text: String) -> TimeInterval? {
-        guard let r = text.range(of: "[0-9.]+ s late", options: .regularExpression) else { return nil }
-        return Double(String(text[r].prefix { $0 != " " }))
+    let gate = "_UISystemGestureGateGestureRecognizer ended"
+    // "why: ..., taken by A ended, B began, idle C failed": the recognizers that took the touch.
+    func takers(_ why: String) -> [String] {
+        guard let from = why.range(of: "taken by ") else { return [] }
+        let rest = why[from.upperBound...]
+        let upTo = rest.range(of: ", idle ").map { rest[..<$0.lowerBound] } ?? rest
+        return upTo.components(separatedBy: ", ")
     }
-    guard !lines.contains(where: { $0.1.hasPrefix("ended (") }),
-          lines.contains(where: { $0.1.hasPrefix("why: ") && $0.1.contains("_UISystemGestureGateGestureRecognizer ended") }),
-          let began = lines.first(where: { $0.1.hasPrefix("began (") }), let got = late(began.1),
-          let cancelled = lines.first(where: { $0.1.hasPrefix("cancelled (") }) else { return false }
-    return cancelled.0 < began.0 + got
+    guard lines.contains(where: { $0.hasPrefix("began (") }),
+          lines.contains(where: { $0.hasPrefix("cancelled (") }),
+          !lines.contains(where: { $0.hasPrefix("ended (") }),
+          let why = lines.first(where: { $0.hasPrefix("why: ") }) else { return false }
+    let took = takers(why)
+    return took.contains(gate) && !took.contains { $0 != gate && $0.hasSuffix(" ended") }
 }
 
 // What is on the screen, for a failure: the top of the tree of the app in the message, the
@@ -172,8 +176,9 @@ extension XCUIElement {
     // ignores a tap on a still, hittable control has a bug, and a second tap would hide it.
     // A second tap is allowed only for a case proven to be the test environment, each named
     // here in one line:
-    // - the system took the touch (systemTook): on a slow iPhone 17 Pro Max simulator the gate
-    //   of the system gestures cancelled a tap on the search button before the app got it.
+    // - the system took the touch (systemTook): the gate of the system gestures cancelled a tap
+    //   on the search button of a slow iPhone 17 Pro Max before the app got it, and a tap on the
+    //   star of a card of an iPad Pro 13 that the app had on time.
     func tap(_ effect: Effect, file: StaticString = #filePath, line: UInt = #line) {
         tapAndWait(nil, effect, file: file, line: line)
     }

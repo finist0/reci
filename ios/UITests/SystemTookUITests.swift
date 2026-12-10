@@ -19,14 +19,30 @@ final class SystemTookUITests: XCTestCase {
         + "2372.41 cancelled (214.3, 585.7) -, 0.00 s late; "
         + "2372.41 why: app active, scene -, 0 windows, not key, 0.00 s late, taken by UIKitResponderGestureRecognizer cancelled"
 
-    // The gate ended, but the app had the touch on time, 0.18 s before the cancel: the app may
-    // have had a part in it, so no second tap. The touches of a lost tap of
     // TapWordUITests#testARussianWordOfTwoCardsOffersBoth in a run on 0ac4bb69 (job
-    // 148305110576), with how late the app got them, which the log did not tell then.
+    // 148305110576): the gate ended on a touch the app had on time. The touches as the log tells
+    // them now, with how late the app got them.
     private let gateOnTime: String = "3352.72 began (224.0, 640.5) _UIHostingView, 0.00 s late; "
         + "3352.90 cancelled (224.0, 640.5) -, 0.00 s late; "
         + "3352.90 why: app active, scene -, 0 windows, not key, 0.00 s late, taken by "
         + "_UISystemGestureGateGestureRecognizer ended, UIKitResponderGestureRecognizer began"
+
+    // iPad Pro 13, run 48543898950: the gate ended on a tap on the star the app had on time, with
+    // the scene active, the window key and both recognizers of the app failed.
+    private let gateOnIPad: String = "2941.10 app: stats sent, version 6; "
+        + "2943.05 began (863.0, 106.0) PlatformGroupContainer, 0.01 s late; "
+        + "2943.24 cancelled (863.0, 106.0) PlatformGroupContainer, 0.01 s late; "
+        + "2943.25 why: app active, scene active, 1 windows, key, 0.01 s late, taken by "
+        + "_UISystemGestureGateGestureRecognizer ended, idle UIScrollViewPanGestureRecognizer failed, "
+        + "UIKitResponderGestureRecognizer failed"
+
+    // A long press that opened a context menu, iPhone 17 Pro of run 48471587784: a recognizer of
+    // the app took it, no gate.
+    private let contextMenu: String = "1086.86 began (218.7, 495.0) PlatformGroupContainer, 0.04 s late; "
+        + "1088.06 cancelled (218.7, 495.0) _UIContextMenuContainerView, 0.07 s late; "
+        + "1088.13 why: app active, scene active, 2 windows, key, 0.07 s late, taken by "
+        + "_UITouchDurationObservingGestureRecognizer changed, idle _UIContextMenuActionScrubbingHandoffGestureRecognizer "
+        + "possible, _UIFlexInteractionPanGestureRecognizer failed, UIPanGestureRecognizer possible"
 
     // A tap the app got whole, iPhone 17 Pro of run 48454851340.
     private let whole: String = "2361.72 began (201.0, 795.0) _UIHostingView, 0.01 s late; "
@@ -36,12 +52,21 @@ final class SystemTookUITests: XCTestCase {
         XCTAssertTrue(systemTook(gate, since: 714.66))
     }
 
-    func testACancelWithNoGateIsNotTheSystems() {
-        XCTAssertFalse(systemTook(noGate, since: 2371.90))
+    func testATouchTheSystemGateCancelledOnceTheAppHadItIsTheSystems() {
+        XCTAssertTrue(systemTook(gateOnTime, since: 3352.60))
+        XCTAssertTrue(systemTook(gateOnIPad, since: 2942.93))
     }
 
-    func testAGateCancelOfATouchTheAppHadIsNotTheSystems() {
-        XCTAssertFalse(systemTook(gateOnTime, since: 3352.60))
+    func testACancelARecognizerOfTheAppTookIsNotTheSystems() {
+        XCTAssertFalse(systemTook(contextMenu, since: 1086.50))
+        // The gate and a recognizer of the app both ended: the app may have acted on the touch.
+        let both: String = gateOnIPad.replacingOccurrences(
+            of: "GateGestureRecognizer ended,", with: "GateGestureRecognizer ended, UILongPressGestureRecognizer ended,")
+        XCTAssertFalse(systemTook(both, since: 2942.93))
+    }
+
+    func testACancelWithNoGateIsNotTheSystems() {
+        XCTAssertFalse(systemTook(noGate, since: 2371.90))
     }
 
     func testATouchThatEndedIsNotTheSystems() {
