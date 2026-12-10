@@ -422,6 +422,7 @@ private val TYPE_NAMES = mapOf("words" to "Слова и выражения", "c
 fun SearchScreen(open: (key: String, deck: String?, query: String) -> Unit, openTopic: (id: String, query: String) -> Unit, back: () -> Unit) {
     val p = LocalPalette.current
     var query by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue()) }
+    val edits = remember { FieldEdits(query) }
     val d = Decks.current
     val dir = SearchCore.effectiveDir(Prefs.searchDir, Prefs.searchByMeaning, d.target, d.native)
     val off = SearchCore.offTypes(Prefs.searchOff)
@@ -499,12 +500,14 @@ fun SearchScreen(open: (key: String, deck: String?, query: String) -> Unit, open
                     }
                     BasicTextField(
                         value = query,
-                        onValueChange = { query = it },
+                        onValueChange = { if (edits.take(query, it)) query = it },
                         singleLine = true,
                         textStyle = TextStyle(fontSize = 16.sp, color = p.text),
                         cursorBrush = SolidColor(p.accent),
                         modifier = Modifier.fillMaxWidth().focusRequester(focus),
                     )
+                    val composed = query
+                    SideEffect { edits.composed(composed) }
                 }
                 if (query.text.isNotEmpty()) {
                     ClearButton {
@@ -879,6 +882,25 @@ internal fun rememberFocusLater(focus: FocusRequester): () -> Unit {
     var asked by remember { mutableIntStateOf(0) }
     LaunchedEffect(asked) { if (asked > 0) focus.requestFocus() }
     return { asked++ }
+}
+
+// A value the app gives a field, as the clear button and the letters of the search do, reaches
+// the field only when the field next composes. Until then the field, and the keyboard with it,
+// still hold the text before it, and an edit of the keyboard that comes in between is made on
+// that text: taken, it undoes the app's change. Gboard takes the word at the cursor back for
+// composing after a change of the text; coming just after a tap on the clear button, that edit
+// would bring the cleared word back. Such an edit is dropped; once the field has the new text,
+// it starts the keyboard again on it. The field's own edits follow one another, each made on the
+// one before, and are all taken. A field of a String does not need this: it passes on only an
+// edit that changes the text, and the keyboard's taking the word back does not.
+internal class FieldEdits(private var held: TextFieldValue) {
+    // Whether to take an edit of the field: not while a value the app set is on its way to it.
+    fun take(now: TextFieldValue, edit: TextFieldValue): Boolean = (now == held).also { if (it) held = edit }
+
+    // The field has composed with this value.
+    fun composed(value: TextFieldValue) {
+        held = value
+    }
 }
 
 // Empties a search field at once; shown only while the field has text. It takes no focus, so the
