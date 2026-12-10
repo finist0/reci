@@ -230,8 +230,8 @@ jobs:
               seen="$pid:$m"
               n=$((n + 1))
               echo "$(date -u +%T) no test output for $((now - m)) s, sampling Reci $pid" >> build/hangs/hangs.log
-              sudo -n sample "$pid" 3 10 -file "build/hangs/sample-$pid-$now.txt" > /dev/null 2>&1 ||
-                sample "$pid" 3 10 -file "build/hangs/sample-$pid-$now.txt" > /dev/null 2>&1 ||
+              sudo -n sample "$pid" 3 10 -file "build/hangs/sample-$pid-$now.txt" > /dev/null 2>> build/hangs/hangs.log ||
+                sample "$pid" 3 10 -file "build/hangs/sample-$pid-$now.txt" > /dev/null 2>> build/hangs/hangs.log ||
                 echo "sampling $pid failed" >> build/hangs/hangs.log
             done
           }
