@@ -98,13 +98,40 @@ private var uiWindow: CGRect {
     return w
 }
 
-// What the app got of the touches (TouchLog in the app), against the time the tap was sent: no
-// touch after it means the tap never reached the app; a touch that began and ended on the control
-// means the app dropped it.
-private func touchesSeen(since sent: TimeInterval) -> String {
+// The touch log of the app (TouchLog), or nil where the app shows none.
+private func touchLog() -> String? {
     let log = XCUIApplication().descendants(matching: .any)["uitest-touches"].firstMatch
-    let seen = log.exists ? log.label : "no touch log"
-    return String(format: "the tap was sent at %.2f, the touches the app got: ", sent) + seen
+    return log.exists ? log.label : nil
+}
+
+// What the app got of the touches, against the time the tap was sent: no touch after it means
+// the tap never reached the app; a touch that began and ended on the control means the app
+// dropped it.
+private func touchesSeen(since sent: TimeInterval) -> String {
+    String(format: "the tap was sent at %.2f, the touches the app got: ", sent) + (touchLog() ?? "no touch log")
+}
+
+// Whether the system took the touch of a tap sent at [sent], by the touch log of the app: the
+// touch began and was cancelled, with the system gesture gate of UIKit ended, and the cancel came
+// before the app had even got the began of the touch (its time plus how late the app got it).
+// The system decided on the touch alone, the app had no part in it, and since no touch ended
+// the control never saw the lift of the finger and did nothing.
+func systemTook(_ log: String, since sent: TimeInterval) -> Bool {
+    let lines = log.components(separatedBy: "; ").compactMap { entry -> (TimeInterval, String)? in
+        let parts = entry.split(separator: " ", maxSplits: 1).map(String.init)
+        guard parts.count == 2, let t = Double(parts[0]), t >= sent else { return nil }
+        return (t, parts[1])
+    }
+    // "..., 1.34 s late": how late the app got the touch.
+    func late(_ text: String) -> TimeInterval? {
+        guard let r = text.range(of: "[0-9.]+ s late", options: .regularExpression) else { return nil }
+        return Double(String(text[r].prefix { $0 != " " }))
+    }
+    guard !lines.contains(where: { $0.1.hasPrefix("ended (") }),
+          lines.contains(where: { $0.1.hasPrefix("why: ") && $0.1.contains("_UISystemGestureGateGestureRecognizer ended") }),
+          let began = lines.first(where: { $0.1.hasPrefix("began (") }), let got = late(began.1),
+          let cancelled = lines.first(where: { $0.1.hasPrefix("cancelled (") }) else { return false }
+    return cancelled.0 < began.0 + got
 }
 
 // What is on the screen, for a failure: the top of the tree of the app in the message, the
@@ -130,7 +157,9 @@ extension XCUIElement {
     // waits for [effect]. A tap with no effect fails with what the screen showed: an app that
     // ignores a tap on a still, hittable control has a bug, and a second tap would hide it.
     // A second tap is allowed only for a case proven to be the test environment, each named
-    // here in one line; there is none yet.
+    // here in one line:
+    // - the system took the touch (systemTook): on a slow iPhone 17 Pro Max simulator the gate
+    //   of the system gestures cancelled a tap on the search button before the app got it.
     func tap(_ effect: Effect, file: StaticString = #filePath, line: UInt = #line) {
         tapAndWait(nil, effect, file: file, line: line)
     }
@@ -160,10 +189,16 @@ extension XCUIElement {
         if effect.new && !effect.quiet && effect.holds() {
             print("UI-NOTE: \(effect.what) holds before the tap on \(self) at \(file):\(line)")
         }
-        let sent = ProcessInfo.processInfo.systemUptime
+        var sent = ProcessInfo.processInfo.systemUptime
         if let offset { coordinate(withNormalizedOffset: offset).tap() } else { tap() }
         if effect.quiet { Thread.sleep(forTimeInterval: uiQuiet) }
         if eventually(effect.quiet ? 0 : uiWait, effect.holds) { return }
+        if !effect.quiet, let log = touchLog(), systemTook(log, since: sent) {
+            print("UI-RETRY: the system took the tap on \(self) at \(file):\(line), sent at \(String(format: "%.2f", sent)): \(log)")
+            sent = ProcessInfo.processInfo.systemUptime
+            if let offset { coordinate(withNormalizedOffset: offset).tap() } else { tap() }
+            if eventually(uiWait, effect.holds) { return }
+        }
         let after = (try? snapshot())?.frame
         let hittable = after.map { uiWindow.contains($0) ? "\(isHittable)" : "off the window" } ?? "gone"
         XCTFail("no \(effect.what) in \(Int(effect.quiet ? uiQuiet : uiWait)) s after a tap on \(self) at \(before); after it the element is at \(after.map { "\($0)" } ?? "-"), hittable: \(hittable)\n\(touchesSeen(since: sent))\n\(screenRecord())", file: file, line: line)
