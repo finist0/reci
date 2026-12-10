@@ -204,6 +204,22 @@ class SearchKeysTest {
         field.assert(hasText("кућа")).assertIsFocused()
     }
 
+    // An edit of the keyboard made on the text before a tap on a letter, coming in before the
+    // field has the letter, as Gboard's taking the word at the cursor back for composing can:
+    // taken, it would take the letter away again. The region is not the whole word, which
+    // Gboard may have set already.
+    @Test
+    fun aKeyboardsEditOnTheTextBeforeTheTapKeepsTheLetter() {
+        openSearch()
+        field.performTextInput("ку")
+        compose.waitForIdle()
+        compose.tapUnderAKeyboardsEdit(activity, compose.onNodeWithTag("letter:ћ"), 0, 1)
+        field.assert(hasText("кућ")).assertIsFocused()
+        // Typed text goes in after it.
+        field.performTextInput("а")
+        field.assert(hasText("кућа"))
+    }
+
     @Test
     fun theSearchIsAsLeftAfterARestart() {
         openSearch()
