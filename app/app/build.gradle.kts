@@ -111,4 +111,6 @@ tasks.withType<Test>().configureEach {
     dependsOn(copyRobolectricJars)
     systemProperty("robolectric.offline", "true")
     systemProperty("robolectric.dependency.dir", robolectricJars.get().asFile.absolutePath)
+    // The tests load the real dictionary, and the default heap of 512 MB of a test JVM runs out.
+    maxHeapSize = "2g"
 }
