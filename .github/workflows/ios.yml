@@ -164,6 +164,8 @@ jobs:
           TYPE=$(xcrun simctl list devicetypes -j | jq -r --arg n "$NAME" '.devicetypes[] | select(.name == $n) | .identifier')
           xcrun simctl create "$NAME" "$TYPE" "$RUNTIME"
       - name: Build the app with its widgets and run the UI tests
+        # Below the job's limit: a hung run then still keeps its log, results and samples.
+        timeout-minutes: 130
         working-directory: ios
         # xcodebuild hands TEST_RUNNER_ variables to the tests without the prefix.
         env:
