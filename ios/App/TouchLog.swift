@@ -25,6 +25,14 @@ enum TouchLog {
 
     static func start() {
         guard on, observers.isEmpty else { return }
+        // XCTest logs each attribute it reads in the app, and the launch copies every log line to
+        // stderr: a runner slow to drain that pipe held the main thread in its writes for whole
+        // queries. The lines still reach the unified log.
+        let null = open("/dev/null", O_WRONLY)
+        if null >= 0 {
+            dup2(null, STDERR_FILENO)
+            close(null)
+        }
         let center = NotificationCenter.default
         observers.append(center.addObserver(forName: UIWindow.didBecomeKeyNotification, object: nil, queue: .main) { note in
             MainActor.assumeIsolated {
