@@ -234,7 +234,14 @@ extension XCUIElement {
         var last: CGRect?
         var drags = 0
         var dragged: CGRect?
-        while Date() < end {
+        var late = false
+        while true {
+            // A slow simulator may answer one query in most of the wait: one more look past the
+            // end lets a frame seen in time be compared.
+            if Date() >= end {
+                guard last != nil, !late else { break }
+                late = true
+            }
             let now = (try? snapshot())?.frame
             if let f = now, f == last, !f.isEmpty {
                 let edge = hittable ? atEdge(f) : nil
