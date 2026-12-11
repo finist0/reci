@@ -44,6 +44,16 @@ final class SystemTookUITests: XCTestCase {
         + "_UITouchDurationObservingGestureRecognizer changed, idle _UIContextMenuActionScrubbingHandoffGestureRecognizer "
         + "possible, _UIFlexInteractionPanGestureRecognizer failed, UIPanGestureRecognizer possible"
 
+    // iPhone 17 Pro, run 48762877633: a tap on a hit of the search cancelled 0.18 s after its
+    // touch went down, taken by no recognizer of the app; the cancel woke an idle main thread.
+    private let fromOutside: String = "4816.09 ended (366.0, 145.0) -, 0.01 s late, taken by UIKitResponderGestureRecognizer ended; "
+        + "4822.52 began (201.0, 419.3) CellHostingView, 0.00 s late; "
+        + "4822.70 cancelled (201.0, 419.3) CellHostingView, 0.00 s late; "
+        + "4822.70 why: app active, scene active, 2 windows, key, 0.00 s late, taken by none of the app, "
+        + "idle _UIDragLiftGestureRecognizer failed, UIScrollViewPanGestureRecognizer failed, "
+        + "UILongPressGestureRecognizer failed | event 4822.70, views in a window, main busy since 4822.70, "
+        + "held 4820.93+0.36 4821.32+0.19 4821.53+0.27 4822.02+0.38"
+
     // A tap the app got whole, iPhone 17 Pro of run 48454851340.
     private let whole: String = "2361.72 began (201.0, 795.0) _UIHostingView, 0.01 s late; "
         + "2361.79 ended (201.0, 795.0) -, 0.01 s late, taken by UIKitResponderGestureRecognizer began"
@@ -67,6 +77,18 @@ final class SystemTookUITests: XCTestCase {
 
     func testACancelWithNoGateIsNotTheSystems() {
         XCTAssertFalse(systemTook(noGate, since: 2371.90))
+    }
+
+    func testACancelFromOutsideThatWokeAnIdleAppIsTheSystems() {
+        XCTAssertTrue(systemTook(fromOutside, since: 4821.98))
+    }
+
+    func testACancelOnABusyMainThreadIsNotTheSystems() {
+        // The main thread was busy when the cancel came, as on the iPhone SE of run 48623329224.
+        let busy: String = fromOutside.replacingOccurrences(of: "main busy since 4822.70", with: "main busy since 4822.56")
+        XCTAssertFalse(systemTook(busy, since: 4821.98))
+        let gone: String = fromOutside.replacingOccurrences(of: "views in a window", with: "views not all in a window")
+        XCTAssertFalse(systemTook(gone, since: 4821.98))
     }
 
     func testATouchThatEndedIsNotTheSystems() {
