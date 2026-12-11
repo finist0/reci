@@ -18,6 +18,10 @@ enum TouchLog {
     // The labels, one in each window that became key.
     private static let labels = NSHashTable<UIView>.weakObjects()
     private static var lines: [String] = []
+    // When the current pass of the main run loop began, and the newest passes that held the main
+    // thread for a tenth of a second or more: a cancelled touch tells them.
+    private static var passBegan = 0.0
+    private static var held: [String] = []
 
     static func start() {
         guard on, observers.isEmpty else { return }
@@ -42,6 +46,23 @@ enum TouchLog {
                 MainActor.assumeIsolated { TouchLog.note(what) }
             })
         }
+        let activities = CFRunLoopActivity.afterWaiting.rawValue | CFRunLoopActivity.beforeWaiting.rawValue
+        let pass = CFRunLoopObserverCreateWithHandler(nil, activities, true, 0) { _, activity in
+            MainActor.assumeIsolated { TouchLog.pass(activity) }
+        }
+        CFRunLoopAddObserver(CFRunLoopGetMain(), pass, .commonModes)
+    }
+
+    private static func pass(_ activity: CFRunLoopActivity) {
+        let now = ProcessInfo.processInfo.systemUptime
+        if activity == .afterWaiting {
+            passBegan = now
+            return
+        }
+        guard passBegan > 0, now - passBegan >= 0.1 else { return }
+        let line = String(format: "%.2f+%.2f", passBegan, now - passBegan)
+        NSLog("UI-HELD main thread %@", line)
+        held = Array((held + [line]).suffix(4))
     }
 
     // What the app did: its time, then "app:" and a word, never a number, so that the line
@@ -144,8 +165,10 @@ enum TouchLog {
         // A touch cancelled: what the app and its window were then, how late the cancel came to
         // the app, and the recognizers of the touch that took it, if one of the app did. A cancel
         // with none of them comes from outside the app. Then the recognizers that took nothing,
-        // the system gesture gate of UIKit among them where it saw the touch.
-        private func why(_ touches: Set<UITouch>) -> String {
+        // the system gesture gate of UIKit among them where it saw the touch. Last, the time of the
+        // event, whether the views of the touches were still in a window, and how the main thread
+        // was busy: a cancel UIKit made in the app from one that came from outside.
+        private func why(_ touches: Set<UITouch>, _ event: UIEvent) -> String {
             let now = ProcessInfo.processInfo.systemUptime
             let late = touches.map { now - $0.timestamp }.max() ?? 0
             let all = Set(touches.flatMap { $0.gestureRecognizers ?? [] }).filter { $0 !== self }
@@ -186,9 +209,11 @@ enum TouchLog {
             }
             let windows = window?.windowScene?.windows.filter { !$0.isHidden }.count ?? 0
             let key = window?.isKeyWindow == true ? "key" : "not key"
-            return String(format: "%.2f why: app %@, scene %@, %ld windows, %@, %.2f s late, taken by %@, idle %@",
+            let inWindow = touches.allSatisfy { $0.view?.window != nil } ? "in a window" : "not all in a window"
+            return String(format: "%.2f why: app %@, scene %@, %ld windows, %@, %.2f s late, taken by %@, idle %@ | event %.2f, views %@, main busy since %.2f, held %@",
                           now, app, scene, windows, key, late, took.isEmpty ? "none of the app" : took.joined(separator: ", "),
-                          idle.isEmpty ? "none" : idle.joined(separator: ", "))
+                          idle.isEmpty ? "none" : idle.joined(separator: ", "), event.timestamp, inWindow, TouchLog.passBegan,
+                          TouchLog.held.isEmpty ? "none" : TouchLog.held.joined(separator: " "))
         }
 
         // Once no finger is left the look at this gesture ends, and the next touch starts anew.
@@ -199,7 +224,7 @@ enum TouchLog {
 
         override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) {
             note("cancelled", touches)
-            TouchLog.add(why(touches))
+            TouchLog.add(why(touches, event))
             finish(event)
         }
 
