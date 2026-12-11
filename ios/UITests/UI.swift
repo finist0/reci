@@ -118,6 +118,16 @@ private func touchLog() -> String? {
     return log.exists ? log.label : nil
 }
 
+// Whether the app noted [what] in its touch log (TouchLog.note) at or after [since]: a sign that
+// stays after a short one, like a toast, is gone.
+func appNoted(_ what: String, since: TimeInterval) -> Bool {
+    (touchLog() ?? "").components(separatedBy: "; ").contains { entry in
+        let parts = entry.split(separator: " ", maxSplits: 1).map(String.init)
+        guard parts.count == 2, let t = Double(parts[0]) else { return false }
+        return t >= since && parts[1] == "app: " + what
+    }
+}
+
 // What the app got of the touches, against the time the tap was sent: no touch after it means
 // the tap never reached the app; a touch that began and ended on the control means the app
 // dropped it.

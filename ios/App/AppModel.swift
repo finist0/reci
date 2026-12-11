@@ -512,6 +512,7 @@ final class AppModel: ObservableObject {
             showing = s
             checkToast = check
             learnedToast = true
+            TouchLog.note("learned toast")
             Task { @MainActor in
                 try? await Task.sleep(nanoseconds: 2_500_000_000)
                 self.learnedToast = false
