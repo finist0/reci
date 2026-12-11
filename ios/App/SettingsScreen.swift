@@ -414,7 +414,10 @@ struct SettingsScreen: View {
         return HStack {
             Text(title).font(.ui(16)).foregroundStyle(p.text)
             Spacer()
-            Picker(title, selection: Binding(get: { selected }, set: onSelect)) {
+            Picker(title, selection: Binding(get: { selected }, set: { i in
+                TouchLog.note("picked \(title) \(i)")
+                onSelect(i)
+            })) {
                 ForEach(options.indices, id: \.self) { i in Text(options[i]).tag(i) }
             }
             .pickerStyle(.menu)
