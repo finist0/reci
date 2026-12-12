@@ -519,6 +519,30 @@ test("a tap the page sees late is still a tap", async t => {
     assert.deepEqual(page.errors, []);
 });
 
+// A tap whose press the page sees just after the hold was due: the lift waits behind the press,
+// and the timer of the hold, due at once, must not run before it.
+test("a tap the page sees just after its hold was due is still a tap", async t => {
+    const page = await app(t);
+    const first = await currentKey(page);
+    await page.eval(`(() => {
+        const el = document.querySelector('.mark[data-long]');
+        const r = el.getBoundingClientRect();
+        const o = { bubbles: true, clientX: r.x + 5, clientY: r.y + 5, pointerId: 7, pointerType: "touch" };
+        const down = new PointerEvent("pointerdown", o);
+        const up = new PointerEvent("pointerup", o);
+        while (performance.now() < down.timeStamp + 560);
+        el.dispatchEvent(down);
+        return new Promise(ok => setTimeout(() => {
+            (el.isConnected ? el : document.querySelector('.mark[data-long]')).dispatchEvent(up);
+            document.querySelector('.mark[data-long]').click();
+            ok();
+        }, 0));
+    })()`);
+    assert.equal(await currentKey(page), first, "a tap does not move on as a hold on Know does");
+    assert.equal(await page.eval("document.querySelector('.mark.on')?.textContent.trim()"), "Знаю");
+    assert.deepEqual(page.errors, []);
+});
+
 // Two fingers: one on the star, then another down elsewhere before the first lifts. The first
 // press ends there, its timer too, and the star does not open the favourites.
 test("a press elsewhere before the finger on the star lifts is no hold", async t => {
