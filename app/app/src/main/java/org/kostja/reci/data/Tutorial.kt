@@ -5,8 +5,8 @@ import org.json.JSONObject
 
 // The help, Settings → How to use: questions with their answers, the tricks that are easy to
 // miss, in sections, from the "help" part of assets/tutorial.json, shared with the iPhone app and
-// the web. Its tour, hints and invitation are those of 2.8, which the iPhone app and the web still
-// show; this app has the tours of assets/tours.json instead (Tours).
+// the web. Its tour, hints and invitation of 2.8 are read by no app: the tours are those of
+// assets/tours.json (Tours).
 object Tutorial {
     // A line of an answer, or what a card or a link needs to be shown; see visible().
     data class Item(
