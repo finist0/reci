@@ -310,9 +310,9 @@ object Prefs {
         if (!earlier) latinFirst = Decks.guessLatin()
     }
 
-    // The tours done (Tours), kept on this device only, as the tutorial of 2.8 was: a progress
-    // file does not bring them back. Without the key no tour comes, so tests that clear the
-    // settings see none.
+    // The tours done (Tours), kept out of the progress file, as the tutorial of 2.8 was: an
+    // import does not bring them back (Auto Backup does, with the other settings). Without the
+    // key no tour comes, so tests that clear the settings see none.
     var tours: Tours.State?
         get() {
             version.intValue
