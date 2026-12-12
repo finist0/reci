@@ -564,6 +564,30 @@ class DictUpdateTest {
         assertTrue(Grammar.topics.isEmpty())
     }
 
+    // The card tour waits for the reference to be parsed. A kept patch whose file no longer reads
+    // brings the tab but no topics: that must not hold the tour back for good.
+    @Test
+    fun aKeptReferenceThatNoLongerReadsLetsNothingWait() {
+        Decks.allOverride = Decks.all.map { if (it.id == "ru-sr") it.copy(grammar = "") else it }
+        DictUpdate.get = { null }
+        switchTo("ru-sr")
+        DictUpdate.get = { url -> gets += url.substringAfterLast('/'); site[url.substringAfterLast('/')] }
+        clock += 2 * HOUR
+        val g = fixture.getJSONObject("otherDeck").getJSONObject("patch").getJSONArray("grammar").toString()
+        publishFor("ru-sr", emptyList(), grammar = g)
+        assertTrue(check())
+
+        // The next start: the file is damaged, and nothing of it is in memory.
+        File(app.filesDir, "dict/ru-sr.patch.json").writeBytes(ByteArray(0))
+        prefs.edit().putString("ru-sr.patch_sha", "another start").commit()
+        Grammar.reset()
+        assertTrue(Grammar.available())
+        assertFalse("not parsed yet", Grammar.settled())
+        Grammar.preload()
+        assertTrue(Grammar.topics.isEmpty())
+        assertTrue(Grammar.settled())
+    }
+
     @Test
     fun aPatchWithoutAReferenceKeepsTheBuiltInOne() {
         publish(listOf(fixed("без справочника")))

@@ -508,7 +508,7 @@ fun TourTrigger(onCard: Boolean, current: Word?, busy: Boolean) {
             crash = Crash.waiting,
             news = WhatsNew.told || WhatsNew.pending.value.isNotEmpty(),
             onCard = onCard,
-            ready = Repo.isLoaded && (!Grammar.available() || Grammar.topics.isNotEmpty()),
+            ready = Repo.isLoaded && Grammar.settled(),
             article = article,
             shown = shown,
         ),

@@ -65,6 +65,13 @@ object Grammar {
 
     fun topic(id: String) = topics.firstOrNull { it.id == id }
 
+    // Whether the reference of the deck is parsed, or the deck has none. An empty one counts: a
+    // kept patch whose file no longer reads brings the tab but no topics.
+    fun settled(): Boolean {
+        version.intValue
+        return loaded != null || !available()
+    }
+
     // Whether the deck has a reference: one built in, or one a patch of that deck brought. Known
     // before the reference is parsed, so that the index does not open on another tab and jump.
     fun available(d: Deck = Decks.current): Boolean {
