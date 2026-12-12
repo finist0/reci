@@ -419,13 +419,16 @@ function openAway(word, el) {
     if (!id) return;
     const from = top(), tap = ++taps, holder = "tap:" + tap;
     const still = () => top() === from && tap === taps;
+    // The word may be on the card more than once (an example and a note): the copy tapped.
+    const copies = () => root.querySelectorAll(`[data-act="away"][data-arg="${CSS.escape(word)}"]`);
+    const copy = [...copies()].indexOf(el);
     R.holdDeck(id, holder, () => {
         const o = R.heldDeck(id);
         if (!o || !still()) return void R.releaseDeck(id, holder);
         R.heldLemmas(o, lem => {
             const keys = still() ? Lm.resolve(lem, [word]).get(Lm.lookupKey(word, o.deck.target)) : null;
             // The card may have been drawn anew meanwhile: the word is found on it again.
-            const at = el.isConnected ? el : root.querySelector(`[data-act="away"][data-arg="${CSS.escape(word)}"]`);
+            const at = el.isConnected ? el : copies()[copy];
             if (keys?.length === 1) go("detail", keys[0], null, id);
             else if (keys && at) {
                 showChoice(at, keys, o);
