@@ -364,8 +364,10 @@ function tourWord(w, links) {
     return Tours.wordToOpen(w.examples.map(e => e.text), d.target, d.native, links);
 }
 
-// The cards a word of several opens, under it: each with its headword, its part of speech and its
-// first meaning, the most frequent first. It goes with the next drawing of the screen.
+// The cards a word of several opens, under it, or over it where they do not fit under it and
+// there is more room over it; a list too long for the room scrolls. Each with its headword, its
+// part of speech and its first meaning, the most frequent first. It goes with the next drawing
+// of the screen.
 // o: the deck of the cards held, when it is not the one learned.
 function showChoice(el, keys, o = null) {
     closeChoice();
@@ -374,12 +376,15 @@ function showChoice(el, keys, o = null) {
     menu.className = "card-choice";
     menu.setAttribute("role", "menu");
     menu.style.left = `${Math.max(8, Math.min(r.left, innerWidth - 280))}px`;
-    menu.style.top = `${r.bottom + 4}px`;
     const items = () => keys.map(R.word).filter(Boolean).map(c => `
         <button role="menuitem" ${o ? act("other", `${o.deck.id}:${c.key}`) : act("detail", c.key)}><b>${esc(headword(c))}</b><span>${esc([D.pos(c.pos), native(c.meanings[0] ?? "")].filter(Boolean).join(" · "))}</span></button>`).join("");
     menu.innerHTML = o ? R.viewAs(o, items) : items();
     menu.dataset.from = el.dataset.arg;
     root.append(menu);
+    const below = innerHeight - r.bottom - 12, above = r.top - 12;
+    const over = menu.offsetHeight > below && above > below;
+    menu.style.maxHeight = `${over ? above : below}px`;
+    menu.style.top = `${over ? r.top - 4 - menu.offsetHeight : r.bottom + 4}px`;
     if (el.matches(":focus-visible")) menu.querySelector("button")?.focus();
 }
 
@@ -1866,8 +1871,9 @@ const fade = el => el.parentElement.classList.toggle("more", el.scrollTop + el.c
 addEventListener("resize", fit);
 document.fonts?.ready.then(fit);
 root.addEventListener("scroll", ev => ev.target.classList?.contains("card-scroll") && fade(ev.target), true);
-// The cards a word offers stand under it: they go when the card under them moves.
-root.addEventListener("scroll", closeChoice, true);
+// The cards a word offers stand by it: they go when the card under them moves, not when their
+// own list scrolls.
+root.addEventListener("scroll", ev => ev.target.closest?.(".card-choice") || closeChoice(), true);
 
 let pending = false;
 

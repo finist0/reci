@@ -51,7 +51,8 @@ async function onCard(page, word) {
 
 // A real touch on `word` inside the first element matching `sel` that has it, as a finger gives it:
 // the word need not be an element of its own.
-async function tapWord(page, sel, word, hold = 0) {
+// `block`: where the word is scrolled to on the screen, as scrollIntoView takes it.
+async function tapWord(page, sel, word, hold = 0, block = "center") {
     // Text scrolled into view may take a font of its own only then, and move: it is measured once
     // the fonts are in.
     const p = await page.eval(`(async () => {
@@ -60,7 +61,7 @@ async function tapWord(page, sel, word, hold = 0) {
             for (let n; (n = walk.nextNode());) {
                 const i = n.data.search(new RegExp("(?<![\\\\p{L}\\\\p{M}])" + ${JSON.stringify(word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))} + "(?![\\\\p{L}\\\\p{M}])", "u"));
                 if (i < 0) continue;
-                n.parentElement.scrollIntoView({ block: "center" });
+                n.parentElement.scrollIntoView({ block: ${JSON.stringify(block)} });
                 await new Promise(f => requestAnimationFrame(() => requestAnimationFrame(f)));
                 await document.fonts.ready;
                 const r = document.createRange();
@@ -128,6 +129,43 @@ test("a word with several cards offers them under it, the most frequent first", 
     assert.equal(await headword(page), "време");
     await page.tap(".card-choice [role=menuitem]:nth-child(2)");
     await onCard(page, "немати");
+});
+
+// A word low on the screen offers its cards over it: under it the screen cut them off. A list
+// too long for the room scrolls, and its scroll does not close it.
+test("a word low on the screen offers its cards whole in the window", async t => {
+    const page = await app(t);
+    await card(page, "време");
+    // A short window, for the card to scroll the word down to its bottom.
+    await page.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 480, deviceScaleFactor: 2, mobile: true });
+    await page.waitFor("innerHeight === 480");
+    await tapWord(page, ".example .sr-text", "Немам", 0, "end");
+    await page.waitFor("document.querySelector('.card-choice')");
+    const at = await page.eval(`(() => {
+        const word = [...document.querySelectorAll('.lw')].find(e => e.textContent.includes("Немам")).getBoundingClientRect();
+        const menu = document.querySelector('.card-choice').getBoundingClientRect();
+        const items = [...document.querySelectorAll('.card-choice [role=menuitem]')].map(e => e.getBoundingClientRect());
+        return { word: word.top, menu: menu.bottom, h: innerHeight, whole: items.every(r => r.top >= 0 && r.bottom <= innerHeight) };
+    })()`);
+    assert.ok(at.word > at.h * 0.7, `the word is not low on the screen: ${JSON.stringify(at)}`);
+    assert.ok(at.whole, `a card offered is cut off: ${JSON.stringify(at)}`);
+    assert.ok(at.menu <= at.word, `the cards are not over the word: ${JSON.stringify(at)}`);
+    // Too little room on either side: the list fits the room and scrolls.
+    await page.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 120, deviceScaleFactor: 2, mobile: true });
+    await page.waitFor("innerHeight === 120");
+    await tapWord(page, ".example .sr-text", "Немам", 0, "end");
+    await page.waitFor("document.querySelector('.card-choice')");
+    const box = await page.eval(`(() => {
+        const m = document.querySelector('.card-choice');
+        const r = m.getBoundingClientRect();
+        return { top: r.top, bottom: r.bottom, h: innerHeight, scrolls: m.scrollHeight > m.clientHeight };
+    })()`);
+    assert.ok(box.top >= 0 && box.bottom <= box.h, `the list runs past the window: ${JSON.stringify(box)}`);
+    assert.ok(box.scrolls, `the list does not scroll: ${JSON.stringify(box)}`);
+    await page.eval("(m => { m.scrollTop = m.scrollHeight; m.dispatchEvent(new Event('scroll')); })(document.querySelector('.card-choice'))");
+    await page.sleep(100);
+    assert.ok(await page.eval("!!document.querySelector('.card-choice')"), "a scroll of the list closed it");
+    assert.equal(await page.eval("document.querySelector('.card-choice').scrollTop > 0"), true);
 });
 
 test("a tap elsewhere closes the cards a word offers", async t => {
