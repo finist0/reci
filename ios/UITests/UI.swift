@@ -274,7 +274,7 @@ extension XCUIElement {
             if let f = now, f == last, !f.isEmpty {
                 let edge = hittable ? atEdge(f) : nil
                 let fine = !hittable || !uiWindow.contains(f) || isHittable
-                if fine && edge == nil && !hittable { return f }
+                if fine && edge == nil && (!hittable || !f.intersects(uiWindow)) { return f }
                 seen = "still at \(f), " + (edge ?? (fine ? "hittable" : "not hittable"))
                 // XCTest calls an element hittable when a sliver of it shows past the edge of its
                 // scroll view, and touches that sliver, where its control may not catch the touch.
@@ -345,9 +345,10 @@ extension XCUIElement {
         guard room.height > 60 else { return nil }
         // Positive moves the content down.
         var shift: CGFloat
-        if f.maxY > room.maxY && f.minY > room.minY {
+        // Frames that only differ in rounding, as a chip and the row it fills, are no cut.
+        if f.maxY > room.maxY + 1 && f.minY > room.minY {
             shift = -(f.maxY - room.maxY + 16)
-        } else if f.minY < room.minY && f.maxY < room.maxY {
+        } else if f.minY < room.minY - 1 && f.maxY < room.maxY {
             shift = room.minY - f.minY + 16
         } else {
             return nil
