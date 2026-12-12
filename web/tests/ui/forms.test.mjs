@@ -240,7 +240,8 @@ test("the widest forms of the deck fit a phone and never stick out of the smalle
         assert.deepEqual([phone.broken, phone.out, phone.wide], [[], [], false], `${word} at 390 px`);
         assert.ok(phone.size >= 12, `${word}: ${phone.size}`);
         await size(page, 320, 568);
-        await page.sleep(300);
+        // The table is fitted again on the resize event, which comes with the next frame.
+        await page.waitFor("innerWidth === 320 && new Promise(ok => requestAnimationFrame(() => ok(true)))");
         const small = await page.eval(LAYOUT);
         assert.deepEqual([small.out, small.wide, small.sizes], [[], false, 1], `${word} at 320 px`);
         assert.equal(small.size, 12, `${word} at the smallest size`);
@@ -297,8 +298,7 @@ test("the popup closes on a tap elsewhere and on Escape, and keeps the screen", 
     assert.match(await popup(page), /^Винительный падеж/);
     await page.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
     await page.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
-    await page.sleep(100);
-    assert.equal(await popup(page), null);
+    await page.waitFor("!document.querySelector('.case-pop')");
     assert.ok(await page.eval("!!document.querySelector('.forms-table')"), "Escape closes the popup, not the screen");
 });
 
@@ -312,8 +312,7 @@ test("the keyboard opens a case, stays on it and closes it with Escape", async t
     // The popup follows its case: a screen reader reads it next.
     assert.equal(await page.eval("document.activeElement.nextElementSibling?.className"), "case-pop");
     await page.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
-    await page.sleep(100);
-    assert.equal(await popup(page), null);
+    await page.waitFor("!document.querySelector('.case-pop')");
     assert.equal(await page.eval("document.activeElement?.dataset.arg"), "loc");
 });
 
@@ -335,7 +334,7 @@ test("the popup of the last case is whole on a small screen", async t => {
     await size(page, 320, 568);
     await forms(page, "брат");
     await openCase(page, "местн.");
-    await page.sleep(200);
+    await page.waitFor("document.querySelector('.case-pop')");
     const p = await box(page, ".case-pop");
     assert.ok(p.t >= 0 && p.b <= 568 && p.l >= 0 && p.r <= 320, JSON.stringify(p));
     const s = await box(page, ".forms-screen .scroll");
