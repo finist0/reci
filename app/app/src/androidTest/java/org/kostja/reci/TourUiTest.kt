@@ -247,6 +247,28 @@ class TourUiTest {
         compose.onNodeWithContentDescription("Настройки").assertExists()
     }
 
+    // A tour none of whose targets came goes, not done, as the overlay sends it (Tours.miss). The
+    // card tour is still due, and the card started it again at once, and so on forever; now it
+    // waits for the help, or for the next start of the process.
+    @Test
+    fun aTourThatFoundNoTargetIsNotStartedAgainAtOnce() {
+        start()
+        awaitStep()
+        try {
+            compose.runOnIdle { Tours.miss() }
+            compose.waitForIdle()
+            assertEquals(null, Tours.running.value)
+            assertFalse(has("tour"))
+            assertFalse(Tours.CARD in Prefs.tours!!.done)
+            compose.runOnIdle { Tours.start(Tours.CARD) }
+            awaitStep()
+            assertEquals(Tours.CARD, Tours.running.value?.id)
+        } finally {
+            // The tours missed are kept for the process, which the next tests share.
+            Tours.start(Tours.CARD)
+        }
+    }
+
     @Test
     fun theRunnerKeepsTheToursOff() {
         start(off = true)
