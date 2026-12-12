@@ -468,8 +468,9 @@ final class TourUITests: XCTestCase {
         XCTAssertEqual(app.walkTour("of the forms"), [["forms.case"]])
         XCTAssertFalse(app.element("forms-popup").exists, "the tour opens no popup")
         XCTAssertTrue(app.buttons["forms-case-nom"].exists)
+        // Started again with what the tour stored, not with the tour marked done here.
         app.terminate()
-        app.launchArguments = fresh + ["-uitest-tours", "-uitest-tours-done", "card,forms", "-uitest-open", "forms:кућа"]
+        app.launchArguments = ["-uitest", "-uitest-tours", "-AppleLanguages", "(ru)", "-uitest-open", "forms:кућа"]
         app.launch()
         XCTAssertTrue(app.buttons["forms-case-nom"].waitForExistence(timeout: uiWait))
         XCTAssertFalse(app.tourMain.waitForExistence(timeout: uiQuiet), "the tour of the forms comes once")
