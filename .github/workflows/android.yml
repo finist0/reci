@@ -21,7 +21,7 @@ on:
         type: string
         default: ""
       shards:
-        description: Split the tests of each device into this many jobs that run side by side
+        description: Split the tests of each device into this many jobs that run side by side; a run of some tests is not split
         type: string
         default: "2"
 
@@ -68,9 +68,11 @@ jobs:
       include: ${{ steps.pick.outputs.include }}
     steps:
       - id: pick
+        # A run of some tests is not split: the runner splits the tests by a hash, so a shard of
+        # a few tests may get none and fail with "No test ran on the device".
         env:
           DEVICES: ${{ inputs.devices }}
-          SHARDS: ${{ inputs.shards || '2' }}
+          SHARDS: ${{ inputs.tests != '' && '1' || inputs.shards || '2' }}
         run: |
           yq -o=json -I=0 . > all.json <<'EOF'
           # The oldest Android the app supports, on a smaller screen.
@@ -140,7 +142,7 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         env:
           TESTS: ${{ inputs.tests }}
-          SHARDS: ${{ inputs.shards || '2' }}
+          SHARDS: ${{ inputs.tests != '' && '1' || inputs.shards || '2' }}
           SHARD: ${{ matrix.shard }}
         with:
           api-level: ${{ matrix.api }}
