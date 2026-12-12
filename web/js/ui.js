@@ -2397,15 +2397,16 @@ root.addEventListener("pointerdown", ev => {
     // that takes a second on a slow phone) handles a press late, and its timer later still. A
     // finger lifted meanwhile waits behind the timer, so a late timer does not decide: it waits a
     // moment more, for the lift to come first if there is one. The lift decides by the times of
-    // the events, which are those of the finger.
-    let due = performance.now() + HOLD_MS;
+    // the events, which are those of the finger. A finger still down holds from its touch, not
+    // from the moment the page saw it.
+    let due = ev.timeStamp + HOLD_MS;
     const timer = () => {
         if (performance.now() - due > LATE_MS) {
             due = performance.now() + LATE_MS;
             pressTimer = setTimeout(timer, LATE_MS);
         } else fire();
     };
-    pressTimer = setTimeout(timer, HOLD_MS);
+    pressTimer = setTimeout(timer, Math.max(0, due - performance.now()));
     // The listeners of a press end with it, or with the next press if it ended outside the page.
     const gesture = (pressGesture = new AbortController());
     const cancel = e2 => {

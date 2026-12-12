@@ -448,8 +448,8 @@ test("a hold on any star opens the favourites, to be learnt on their own", async
 });
 
 // The page is busy for a while once after the start, when it looks up the words of the cards:
-// a press is handled late then, and the lift goes before the timer of the hold, as a browser
-// handles input before timers.
+// a press is handled late then, and a finger lifted meanwhile comes right after it, before the
+// timer of the hold, as a browser handles input before timers.
 test("a hold handled late by a busy page is still a hold", async t => {
     const page = await app(t);
     await page.eval(`(() => {
@@ -457,14 +457,37 @@ test("a hold handled late by a busy page is still a hold", async t => {
         const r = el.getBoundingClientRect();
         const o = { bubbles: true, clientX: r.x + 5, clientY: r.y + 5, pointerId: 7, pointerType: "touch" };
         const down = new PointerEvent("pointerdown", o);
+        const end = performance.now() + 600;
+        while (performance.now() < end);
+        const up = new PointerEvent("pointerup", o);
+        el.dispatchEvent(down);
+        el.dispatchEvent(up);
+    })()`);
+    await page.waitFor("/Избранное · 0/.test(document.body.innerText)", 3000);
+    assert.deepEqual(page.errors, []);
+});
+
+// A finger that touched while the page was busy, and is still down: the hold comes when the
+// finger has been down long enough, not that long after the page saw the touch.
+test("a hold handled late by a busy page comes from the touch", async t => {
+    const page = await app(t);
+    const held = await page.eval(`(() => {
+        const el = document.querySelector('.star[data-long]');
+        const r = el.getBoundingClientRect();
+        const o = { bubbles: true, clientX: r.x + 5, clientY: r.y + 5, pointerId: 7, pointerType: "touch" };
+        const down = new PointerEvent("pointerdown", o);
         const end = performance.now() + 400;
         while (performance.now() < end);
         el.dispatchEvent(down);
-        // The card may be drawn anew meanwhile, as the words of its text get looked up.
-        const up = () => (el.isConnected ? el : document.querySelector('.star')).dispatchEvent(new PointerEvent("pointerup", o));
-        return new Promise(ok => setTimeout(() => { up(); ok(); }, 400));
+        // The favourites, open by then, have no star: the finger lifts over them.
+        const up = () => (el.isConnected ? el : document.getElementById("app")).dispatchEvent(new PointerEvent("pointerup", o));
+        return new Promise(ok => setTimeout(() => {
+            const shown = /Избранное · 0/.test(document.body.innerText);
+            up();
+            ok(shown);
+        }, 350));
     })()`);
-    await page.waitFor("/Избранное · 0/.test(document.body.innerText)", 3000);
+    assert.ok(held, "the favourites open while the finger is still down");
     assert.deepEqual(page.errors, []);
 });
 
