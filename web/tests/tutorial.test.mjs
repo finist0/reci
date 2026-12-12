@@ -24,8 +24,8 @@ for (const c of fixture.help.pages) {
 const content = json("app/app/src/main/assets/tutorial.json");
 
 // The help of the web: each section with a tour links to it, as on Android, and no line of
-// another platform. The tour of 2.8, its hints and its invitation stay in the shared file for the
-// iPhone app; the web shows none of them.
+// another platform. The tour of 2.8, its hints and its invitation are still in the shared file;
+// no app shows them.
 test("the help of the web links to the tours of its screens and keeps to the web", () => {
     const page = Tut.page(content.help, { platform: "web", target: "sr", has: ["marks", "review", "reference", "forms", "favs"] });
     assert.ok(page.length > 5);
