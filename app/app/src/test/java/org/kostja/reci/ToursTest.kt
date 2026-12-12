@@ -274,6 +274,35 @@ class ToursTest {
         assertEquals(Tours.Run(Tours.SEARCH, depth = 2), Tours.running.value)
     }
 
+    // A tour none of whose targets came goes, not done, and does not come again by itself while
+    // the process lives: the card tour, still due, would else close and start again at once,
+    // forever. The help brings it, and so does "Show the tours again". A tour that only gave way
+    // to a route of the lock card comes again.
+    @Test
+    fun aTourThatFoundNoTargetDoesNotComeAgainByItself() {
+        Prefs.tours = Tours.State(setOf(Tours.CARD))
+        Tours.open(Tours.SEARCH, 2)
+        Tours.close()
+        Tours.open(Tours.SEARCH, 2)
+        Tours.miss()
+        assertNull(Tours.running.value)
+        assertFalse(Tours.SEARCH in Prefs.tours!!.done)
+        Tours.open(Tours.SEARCH, 2)
+        assertNull(Tours.running.value)
+        Tours.start(Tours.SEARCH, 2)
+        assertEquals(Tours.Run(Tours.SEARCH, depth = 2), Tours.running.value)
+        Tours.close()
+        Tours.open(Tours.SEARCH, 2)
+        assertEquals(Tours.Run(Tours.SEARCH, depth = 2), Tours.running.value)
+        Tours.close()
+        Prefs.tours = Tours.State(emptySet())
+        Tours.start(Tours.CARD)
+        Tours.miss()
+        assertTrue(Tours.isMissed(Tours.CARD))
+        Tours.showAgain()
+        assertFalse(Tours.isMissed(Tours.CARD))
+    }
+
     // Show the tours again: every tour waits again, the screens' too.
     @Test
     fun showAgainMakesEveryTourWait() {

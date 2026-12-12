@@ -231,13 +231,13 @@ fun TourOverlay(word: Word?, extra: Set<String> = emptySet()) {
     // Targets left for another turn of this step.
     val more = inView?.let { v -> ids.any { it !in before && it !in v && it !in gone } } == true
     // None of the targets of the step came, and it has no text of its own: on to the next step,
-    // or the tour goes, not done, if it showed nothing at all.
+    // or the tour goes, not done, if it showed nothing at all (Tours.miss).
     if (settled && step != null && inView!!.isEmpty() && step.main.isNullOrBlank()) {
         LaunchedEffect(run) {
             when {
                 more -> Tours.next(1, steps.size, more = true)
                 stepAt < steps.lastIndex -> Tours.next(1, steps.size)
-                stepAt == 0 && run.group == 0 -> Tours.close()
+                stepAt == 0 && run.group == 0 -> Tours.miss()
                 else -> Tours.end()
             }
         }
@@ -498,8 +498,8 @@ fun TourTrigger(onCard: Boolean, current: Word?, busy: Boolean) {
     val reader = screenReader()
     val article = current != null && Repo.isArticle(current)
     val shown = buildSet {
-        if (Tours.CARD !in state.done && Tours.tour(Tours.CARD)?.let { Tours.steps(it, Tours.has(Tours.demoWord() ?: current, reader)) }?.isNotEmpty() == true) add(Tours.CARD)
-        if (article && Tours.ARTICLE !in state.done && Tours.tour(Tours.ARTICLE)?.let { Tours.steps(it, Tours.has(current, reader)) }?.isNotEmpty() == true) add(Tours.ARTICLE)
+        if (Tours.CARD !in state.done && !Tours.isMissed(Tours.CARD) && Tours.tour(Tours.CARD)?.let { Tours.steps(it, Tours.has(Tours.demoWord() ?: current, reader)) }?.isNotEmpty() == true) add(Tours.CARD)
+        if (article && Tours.ARTICLE !in state.done && !Tours.isMissed(Tours.ARTICLE) && Tours.tour(Tours.ARTICLE)?.let { Tours.steps(it, Tours.has(current, reader)) }?.isNotEmpty() == true) add(Tours.ARTICLE)
     }
     val due = Tours.due(
         state, Tours.off,

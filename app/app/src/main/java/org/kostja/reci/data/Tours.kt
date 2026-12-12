@@ -242,14 +242,22 @@ object Tours {
     // `depth`: of the screen it runs over in the stack.
     fun start(id: String, depth: Int = 1) {
         armed = null
+        missed -= id
         running.value = Run(id, depth = depth)
     }
+
+    // The tours left without being done, as none of their targets came on screen: not started
+    // again while the process lives, or a card tour still due would close and start at once,
+    // forever. The help and "Show the tours again" bring them.
+    private val missed = mutableSetOf<String>()
+
+    fun isMissed(id: String) = id in missed
 
     // The user opened a screen in the app, at that depth of the stack: its tour starts if it is
     // due. The tour of an article of the reference only waits for a wide table (wideTable).
     fun open(id: String?, depth: Int) {
         armed = null
-        if (id == null || running.value != null) return
+        if (id == null || running.value != null || id in missed) return
         if (opened(Prefs.tours, off, id, own = true) == null) return
         if (id == TOPIC) armed = depth else start(id, depth)
     }
@@ -307,9 +315,18 @@ object Tours {
         running.value = null
     }
 
+    // The tour is left without being done, as none of its targets came: it does not come again
+    // by itself while the process lives.
+    fun miss() {
+        val r = running.value ?: return
+        missed += r.id
+        running.value = null
+    }
+
     fun showAgain() {
         Prefs.tours = again()
         armed = null
+        missed.clear()
         running.value = null
     }
 }
