@@ -38,12 +38,17 @@ extension Tours {
         public private(set) var running: Run?
         // The depth of the article of the reference opened, whose tour waits for a wide table.
         public private(set) var armed: Int?
+        // The tours left without being done, as none of their targets came on screen: not
+        // started again in this run of the app, or a card tour still due would close and start
+        // at once, forever. The help and "Show the tours again" bring them.
+        public private(set) var missed: Set<String> = []
 
         public init(state: State?) { self.state = state }
 
         // A tour starts, done or not: one that is due, or one the help asks for.
         public mutating func start(_ id: String, depth: Int = 0) {
             armed = nil
+            missed.remove(id)
             running = Run(id, depth: depth)
         }
 
@@ -51,7 +56,7 @@ extension Tours {
         // tour of an article of the reference only waits for a wide table.
         public mutating func open(_ id: String?, depth: Int) {
             armed = nil
-            guard let id, running == nil, opened(state, off: false, id, own: true) != nil else { return }
+            guard let id, running == nil, !missed.contains(id), opened(state, off: false, id, own: true) != nil else { return }
             if id == topic { armed = depth } else { start(id, depth: depth) }
         }
 
@@ -118,10 +123,19 @@ extension Tours {
         // is on this screen. It comes again.
         public mutating func close() { running = nil }
 
+        // The tour is left without being done, as none of its targets came: it does not come
+        // again by itself in this run of the app.
+        public mutating func miss() {
+            guard let r = running else { return }
+            missed.insert(r.id)
+            running = nil
+        }
+
         // Settings → How to use → Show the tours again.
         public mutating func showAgain() {
             state = again()
             armed = nil
+            missed = []
             running = nil
         }
     }

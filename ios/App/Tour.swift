@@ -119,6 +119,7 @@ final class TourEngine: ObservableObject {
     func end() { update { $0.end() } }
     func skip() { update { $0.skip() } }
     func close() { update { $0.close() } }
+    func miss() { update { $0.miss() } }
     func showAgain() { update { $0.showAgain() } }
 
     // The layer of a start came on screen.
@@ -535,7 +536,7 @@ private struct TourLayer: View {
                 Color.clear.onAppear { engine.close() }
             } else if let s, let step, s.inView.isEmpty, (step.main ?? "").trimmingCharacters(in: .whitespaces).isEmpty {
                 // None of the targets of the step came, and it has no text of its own: on to the
-                // next step, or the tour goes, not done, if it showed nothing at all.
+                // next step, or the tour goes, not done, if it showed nothing at all (miss).
                 Color.clear.onAppear { skipEmpty(more: more(s)) }
             } else {
                 content(s)
@@ -606,7 +607,7 @@ private struct TourLayer: View {
         } else if stepAt < steps.count - 1 {
             engine.next(parts: 1, steps: steps.count)
         } else if stepAt == 0 && run.group == 0 {
-            engine.close()
+            engine.miss()
         } else {
             engine.end()
         }
