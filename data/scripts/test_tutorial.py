@@ -175,7 +175,7 @@ class TutorialTest(unittest.TestCase):
             for line in card["lines"]:
                 self.assertNotIn("only", line, line["text"])
 
-    # The help only: the tour of 2.8 the iPhone app still shows goes with its tours.
+    # The help only: the tour of 2.8 left in the file is shown by no app.
     def test_nothing_obvious_in_the_help(self):
         help_texts = [s["title"] for s in self.data["help"]]
         for card in cards(self.data):
