@@ -639,13 +639,15 @@ private struct TourLayer: View {
             ForEach(Array(shown.targets.enumerated()), id: \.offset) { n, target in
                 let id = ids[found[target]]
                 let ring = shown.rings[n]
+                // Where the UI tests find the ring; only for them, or Voice Control and Switch
+                // Control would offer its id as the name of an element.
                 Rectangle().fill(Color.white.opacity(0.001))
                     .frame(width: ring.w, height: ring.h)
                     .position(x: ring.cx, y: ring.cy)
                     .accessibilityElement()
                     .accessibilityLabel(id)
                     .accessibilityIdentifier("tour.frame:" + id)
-                    .accessibilityHidden(reader)
+                    .accessibilityHidden(reader || !TourEngine.tracing)
                 if let tip = shown.tips[n] {
                     Text(TipText.styled(tips[target], accent: accent))
                         .fixedSize(horizontal: false, vertical: true)
