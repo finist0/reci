@@ -108,6 +108,33 @@ final class TourRunTests: XCTestCase {
         XCTAssertEqual(m.state?.done, [Tours.card, Tours.categories])
     }
 
+    // A tour none of whose targets came goes, not done, and does not come again by itself in
+    // this run of the app: the card tour, still due, would else close and start again at once,
+    // forever. The help brings it, and so does "Show the tours again". A tour closed for another
+    // reason comes again. ToursTest.kt has the same.
+    func testATourThatFoundNoTargetDoesNotComeAgainByItself() {
+        var m = machine([Tours.card])
+        m.open(Tours.search, depth: 1)
+        m.close()
+        m.open(Tours.search, depth: 1)
+        m.miss()
+        XCTAssertNil(m.running)
+        XCTAssertEqual(m.state?.done, [Tours.card])
+        m.open(Tours.search, depth: 1)
+        XCTAssertNil(m.running)
+        m.start(Tours.search, depth: 1)
+        XCTAssertEqual(m.running, Tours.Run(Tours.search, depth: 1))
+        m.close()
+        m.open(Tours.search, depth: 1)
+        XCTAssertEqual(m.running, Tours.Run(Tours.search, depth: 1))
+        m.close()
+        m.start(Tours.card)
+        m.miss()
+        XCTAssertEqual(m.missed, [Tours.card])
+        m.showAgain()
+        XCTAssertEqual(m.missed, [])
+    }
+
     // Show the tours again: every tour waits again, the screens' too.
     func testShowAgainMakesEveryTourWait() {
         var m = machine(Set([Tours.card, Tours.article]).union(Tours.screens))

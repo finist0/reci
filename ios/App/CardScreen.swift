@@ -98,11 +98,11 @@ struct CardScreen: View {
         scene.ready = phase == .active
         scene.article = current?.isArticle == true
         var shown: Set<String> = []
-        if !state.done.contains(Tours.card),
+        if !state.done.contains(Tours.card), !engine.machine.missed.contains(Tours.card),
            !Tours.steps(TourEngine.content.tour(Tours.card), model.tourHas(model.tourDemo ?? current, reader: voiceOver)).isEmpty {
             shown.insert(Tours.card)
         }
-        if let current, current.isArticle, !state.done.contains(Tours.article),
+        if let current, current.isArticle, !state.done.contains(Tours.article), !engine.machine.missed.contains(Tours.article),
            !Tours.steps(TourEngine.content.tour(Tours.article), model.tourHas(current, reader: voiceOver)).isEmpty {
             shown.insert(Tours.article)
         }
