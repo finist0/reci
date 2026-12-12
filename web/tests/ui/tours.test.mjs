@@ -148,7 +148,7 @@ const back = async (page, to) => {
 const contextMenu = (page, sel) => page.eval(`document.querySelector(${JSON.stringify(sel)}).dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }))`);
 
 // Every tour of the web in the order a user meets them, from a first start.
-async function everyTour(page, tag) {
+async function everyTour(page, tag, phone = true) {
     const card = await walk(page, "card", tag);
     assert.ok(card.ringed.has("card.deck") && card.ringed.has("card.know") && card.ringed.has("card.word"), [...card.ringed].join());
     await click(page, '[data-act="categories"]');
@@ -168,10 +168,12 @@ async function everyTour(page, tag) {
     await click(page, '[data-act="ref"]');
     await walk(page, "reference", tag);
     await click(page, `.screen.grammar [data-act="ref"][data-arg="${WIDE_TOPIC}"]`);
-    await page.waitFor("document.querySelector('#app .screen.topic')");
-    // A table wider than the screen brings the tour of an article; a wide screen may have none.
-    await page.sleep(900);
-    if (await running(page)) await walk(page, "topic", tag);
+    await page.waitFor("document.querySelector('#app .screen.topic .g-table')");
+    // A table wider than the screen brings the tour of an article. On a phone the table of
+    // WIDE_TOPIC is wider than the screen, so the tour must come; a wide screen may have none.
+    const wide = await page.eval("!![...document.querySelectorAll('.topic .g-table')].find(e => e.scrollWidth - e.clientWidth > 7)");
+    if (phone) assert.ok(wide, `${tag}: no table of ${WIDE_TOPIC} is wider than the screen`);
+    if (wide) await walk(page, "topic", tag);
     await back(page, "grammar");
     await back(page, "card");
     await click(page, '[data-act="settings"]');
@@ -202,7 +204,7 @@ for (const [name, size] of SIZES) {
 
 test("every tour points at its targets and nothing overlaps on a computer screen", async t => {
     const page = await app(t, { size: [1280, 800], mobile: false });
-    await everyTour(page, "1280x800-");
+    await everyTour(page, "1280x800-", false);
     assert.deepEqual(page.errors, []);
 });
 
