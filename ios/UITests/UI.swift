@@ -274,8 +274,10 @@ extension XCUIElement {
             if let f = now, f == last, !f.isEmpty {
                 let edge = hittable ? atEdge(f) : nil
                 let fine = !hittable || !uiWindow.contains(f) || isHittable
-                if fine && edge == nil { return f }
-                seen = "still at \(f), " + (edge ?? "not hittable")
+                if fine && edge == nil && !hittable { return f }
+                seen = "still at \(f), " + (edge ?? (fine ? "hittable" : "not hittable"))
+                // XCTest calls an element hittable when a sliver of it shows past the edge of its
+                // scroll view, and touches that sliver, where its control may not catch the touch.
                 // At an edge, a drag that moved nothing found its scroll view at the end.
                 if drags < 4, !(fine && f == dragged), let how = bringIn(f) {
                     drags += 1
