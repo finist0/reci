@@ -480,14 +480,14 @@ final class ReciUITests: XCTestCase {
         let title = app.staticTexts["articleTitle"]
         tile.tap(.shows(title))
         XCTAssertTrue(title.waitForExistence(timeout: uiWait))
-        title.press(forDuration: 1.2)
         // The system's own Copy: a menu item or a button, depending on the iOS version.
         let systemCopy = app.descendants(matching: .any).matching(NSPredicate(format: "label IN %@", ["Скопировать", "Copy"])).firstMatch
+        title.press(forDuration: 1.2, .shows(systemCopy))
         XCTAssertTrue(systemCopy.waitForExistence(timeout: uiWait), "the text cannot be selected")
         systemCopy.tap(.hides(systemCopy))
         let link = app.buttons.matching(NSPredicate(format: "label CONTAINS ' ›'")).firstMatch
-        link.press(forDuration: 1.2)
         let copy = app.buttons["copy"]
+        link.press(forDuration: 1.2, .shows(copy))
         XCTAssertTrue(copy.waitForExistence(timeout: uiWait))
         copy.tap(.hides(copy))
         XCTAssertTrue(title.waitForExistence(timeout: uiWait), "a long press opened the word")
@@ -670,7 +670,7 @@ final class ReciUITests: XCTestCase {
         let star = app.descendants(matching: .any)["favStar"]
         star.tap(.turned(star))
         XCTAssertTrue(star.isSelected, "the star says the card is starred")
-        star.press(forDuration: 1.0)
+        star.press(forDuration: 1.0, .shows(app.staticTexts["Избранное · 1"]))
         XCTAssertTrue(app.staticTexts["Избранное · 1"].waitForExistence(timeout: uiWait))
         let learn = app.buttons["learnFav"]
         XCTAssertTrue(learn.exists)
@@ -678,7 +678,7 @@ final class ReciUITests: XCTestCase {
         XCTAssertTrue(star.waitForExistence(timeout: uiWait))
         star.tap(.turned(star))
         XCTAssertFalse(star.isSelected, "the star says the card is not starred")
-        star.press(forDuration: 1.0)
+        star.press(forDuration: 1.0, .shows(app.staticTexts["Избранное · 0"]))
         XCTAssertTrue(app.staticTexts["Избранное · 0"].waitForExistence(timeout: uiWait))
         XCTAssertFalse(app.buttons["learnFav"].exists, "nothing to learn in an empty list")
     }
@@ -699,7 +699,7 @@ final class ReciUITests: XCTestCase {
     }
 
     private func openFavourites(_ count: Int) {
-        app.descendants(matching: .any)["favStar"].press(forDuration: 1.0)
+        app.descendants(matching: .any)["favStar"].press(forDuration: 1.0, .shows(app.staticTexts["Избранное · \(count)"]))
         XCTAssertTrue(app.staticTexts["Избранное · \(count)"].waitForExistence(timeout: uiWait))
     }
 
@@ -888,10 +888,9 @@ final class ReciUITests: XCTestCase {
     func testLongPressOnKnowShowsToastAndMovesOn() {
         let first = headword
         let sent = ProcessInfo.processInfo.systemUptime
-        mark("markKnow").press(forDuration: 1.0)
         // The toast lasts 2.5 s, less than a slow simulator may take to look.
         let toast = app.descendants(matching: .any)["learnedToast"].firstMatch
-        XCTAssertTrue(eventually { toast.exists || appNoted("learned toast", since: sent) })
+        mark("markKnow").press(forDuration: 1.0, Effect(what: "the learned toast") { toast.exists || appNoted("learned toast", since: sent) })
         XCTAssertNotEqual(headword, first)
         let word = app.staticTexts["headword"]
         app.buttons["Предыдущее слово"].tap(Effect(what: "the card before") { word.exists && word.label == first })
@@ -925,7 +924,7 @@ final class ReciUITests: XCTestCase {
         let topic = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'T:'")).firstMatch
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Что учим'")).firstMatch.tap(.shows(topic))
         XCTAssertTrue(topic.waitForExistence(timeout: uiWait))
-        reach(topic).press(forDuration: 1.0)
+        reach(topic).press(forDuration: 1.0, .shows(app.textFields["найти в списке"]))
         XCTAssertTrue(app.textFields["найти в списке"].waitForExistence(timeout: uiWait))
     }
 
