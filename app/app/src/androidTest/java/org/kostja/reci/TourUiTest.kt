@@ -115,10 +115,14 @@ class TourUiTest {
     }
 
     // A tap on the dimmed screen at the middle of a target, in the coordinates of the root.
+    // The targets tapped through the dimmed screen: a test checks that it reached each.
+    private val tapped = mutableSetOf<String>()
+
     private fun tapOver(anchor: String) {
         val r = TourAnchors.rects[anchor] ?: return
         compose.onNodeWithTag("tour", useUnmergedTree = true).performTouchInput { click(Offset(r.center.x, r.center.y)) }
         compose.waitForIdle()
+        tapped += anchor
     }
 
     @Test
@@ -180,8 +184,9 @@ class TourUiTest {
         val before = Repo.progress(demo)
         val favourites = Repo.words.count { Repo.progress(it).fav }
         // Taps on the dimmed targets: the star, «Знаю», the deck, the settings.
+        val targets = listOf("card.star", "card.know", "card.deck", "card.settings", "card.flag", "card.word")
         for (step in 0 until 5) {
-            for (a in listOf("card.star", "card.know", "card.deck", "card.settings", "card.flag", "card.word")) tapOver(a)
+            for (a in targets) tapOver(a)
             if (Tours.running.value == null) break
             awaitStep()
             tap("tour.next")
@@ -190,6 +195,7 @@ class TourUiTest {
             awaitStep()
             tap("tour.next")
         }
+        assertEquals(targets.toSet(), tapped)
         assertEquals(key, Prefs.currentKey)
         assertEquals(count, Prefs.cardCount)
         assertEquals(before, Repo.progress(demo))

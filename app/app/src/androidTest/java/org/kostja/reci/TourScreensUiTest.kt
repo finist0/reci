@@ -148,6 +148,9 @@ class TourScreensUiTest {
 
     // A tap on the dimmed screen at the middle of a target, unless a tip or the card of the tour
     // lies over that point: a tap there could hit its buttons and skip the tour.
+    // The targets tapped through the dimmed screen: a test checks that it reached each.
+    private val tapped = mutableSetOf<String>()
+
     private fun tapOver(anchor: String) {
         val r = TourAnchors.rects[anchor] ?: return
         val tour = SemanticsMatcher("a tip or the card of the tour") { n ->
@@ -156,6 +159,7 @@ class TourScreensUiTest {
         if (compose.onAllNodes(tour, useUnmergedTree = true).fetchSemanticsNodes().any { r.center in it.boundsInRoot }) return
         compose.onNodeWithTag("tour", useUnmergedTree = true).performTouchInput { click(Offset(r.center.x, r.center.y)) }
         compose.waitForIdle()
+        tapped += anchor
     }
 
     // Goes through the tour on screen with "Next" and returns the targets each step showed; at
@@ -231,10 +235,10 @@ class TourScreensUiTest {
         assertEquals(2, Tours.running.value!!.depth)
         compose.onNodeWithTag("tour.count", useUnmergedTree = true).assertExists()
         // Taps on the dimmed level, its list, a section, the marks and the button.
-        val seen = walk("categories") {
-            for (a in listOf("cats.levelCheck", "cats.levelList", "cats.section", "cats.marks", "cats.learn")) tapOver(a)
-        }
+        val targets = listOf("cats.levelCheck", "cats.levelList", "cats.section", "cats.marks", "cats.learn")
+        val seen = walk("categories") { for (a in targets) tapOver(a) }
         assertEquals(expected(Tours.CATEGORIES), seen)
+        assertEquals(targets.toSet(), tapped)
         assertEquals(chosen, Prefs.categories)
         compose.onNodeWithText("Что учим").assertExists()
         once(Tours.CATEGORIES, ::openCategories)
@@ -254,6 +258,7 @@ class TourScreensUiTest {
         val seen = walk("list") { tapOver("list.tick") }
         assertEquals(expected(Tours.LIST, listHas("L1")), seen)
         assertEquals(listOf(setOf("list.tick")), seen)
+        assertEquals(setOf("list.tick"), tapped)
         // The tick of the first word: tapped under the tour, it did not learn the word.
         assertEquals(before, Repo.progress(word))
         once(Tours.LIST) { compose.onAllNodesWithContentDescription("Список слов")[0].performSemanticsAction(SemanticsActions.OnClick) }
@@ -281,8 +286,10 @@ class TourScreensUiTest {
         assertEquals(Tours.FAVOURITES, Tours.running.value!!.id)
         // What the tour shows is known before it ends: the tick it tells covers the list then.
         val want = expected(Tours.FAVOURITES, listHas("M:fav"))
-        val seen = walk("favourites") { for (a in listOf("fav.star", "list.tick", "fav.learn")) tapOver(a) }
+        val targets = listOf("fav.star", "list.tick", "fav.learn")
+        val seen = walk("favourites") { for (a in targets) tapOver(a) }
         assertEquals(want, seen)
+        assertEquals(targets.toSet(), tapped)
         assertEquals(listOf(setOf("fav.star", "list.tick"), setOf("fav.learn")), seen)
         // Still starred, not learned, and the choice of what to learn is the same.
         for (w in starred) assertTrue(Repo.progress(w).fav)
@@ -379,8 +386,10 @@ class TourScreensUiTest {
         openByDescription("Настройки")
         awaitStep()
         assertEquals(Tours.SETTINGS, Tours.running.value!!.id)
-        val seen = walk("settings") { for (a in listOf("settings.help", "settings.activeSize", "settings.lock", "settings.accents")) tapOver(a) }
+        val targets = listOf("settings.help", "settings.activeSize", "settings.lock", "settings.accents")
+        val seen = walk("settings") { for (a in targets) tapOver(a) }
         assertEquals(expected(Tours.SETTINGS), seen)
+        assertEquals(targets.toSet(), tapped)
         assertEquals(4, seen.size)
         assertEquals(lock, Prefs.lockEnabled)
         assertEquals(accents, Prefs.accentMode)
