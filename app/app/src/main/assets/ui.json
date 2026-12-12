@@ -3182,5 +3182,21 @@
  "Выключить статистику можно там же: «Анонимная статистика».": {
   "en": "The statistics can be turned off there too: “Anonymous statistics”.",
   "sr": "Статистика може да се искључи на истом месту: „Анонимна статистика”."
+ },
+ "Нажмите на любое слово в примере, заметке или статье — откроется его карточка, даже если это форма слова. Русское слово в сербской колоде открывает свою карточку из русской, и наоборот.": {
+  "en": "Tap any word of an example, a note or an article to open its card, even when it is a form of the word. In the Serbian-Russian decks, a word of your language opens its card in the other deck.",
+  "sr": "Додирните било коју реч у примеру, белешци или чланку и отвориће се њена картица, и кад је то облик речи. Српска реч у руском шпилу отвара своју картицу из српског, и обрнуто."
+ },
+ "Галочка в списке слов отмечает слово выученным или возвращает его в учёбу. Второе нажатие, пока список открыт, отменяет ошибку.": {
+  "en": "The tick of a word in a list marks it learned or sends it back to be learned. A second tap while the list is open undoes a slip.",
+  "sr": "Квачица у списку речи означава реч као научену или је враћа у учење. Други додир, док је списак отворен, поништава грешку."
+ },
+ "Вместо подсказок — короткий тур по каждому экрану, когда вы впервые его открываете. Справка «Как пользоваться» теперь — вопросы на карточках по разделам.": {
+  "en": "Instead of hints, a short tour of each screen the first time you open it. The “How to use” guide is now questions on cards, in sections.",
+  "sr": "Уместо савета, кратак обилазак сваког екрана кад га први пут отворите. Упутство „Како се користи” сада су питања на картицама, по одељцима."
+ },
+ "Поиск смотрит и во второй колоде, а найденное подсвечено на открытой карточке. В таблице форм падежи названы коротко, нажатие на падеж показывает его вопросы.": {
+  "en": "The search also looks in the second deck, and what you searched for is highlighted on the card it opens. The table of forms names the cases short; a tap on a case shows its questions.",
+  "sr": "Претрага гледа и у други шпил, а пронађено је истакнуто на отвореној картици. У табели облика падежи су названи кратко, а додир на падеж показује његова питања."
  }
 }
