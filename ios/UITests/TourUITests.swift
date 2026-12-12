@@ -246,7 +246,7 @@ final class TourUITests: XCTestCase {
         }
         onCard()
         XCTAssertFalse(app.descendants(matching: .any)["markKnow"].firstMatch.isSelected, "the tour answered the card")
-        app.descendants(matching: .any)["favStar"].press(forDuration: 1.0)
+        app.descendants(matching: .any)["favStar"].press(forDuration: 1.0, .shows(app.staticTexts["Избранное · 0"]))
         XCTAssertTrue(app.staticTexts["Избранное · 0"].waitForExistence(timeout: uiWait), "the tour starred a card")
     }
 
@@ -397,7 +397,7 @@ final class TourUITests: XCTestCase {
     func testTheFavouritesTellTheStarTheTickAndTheButton() {
         app.launchTours(done: ["card"], ["-uitest-favs", "3"])
         onCard()
-        app.descendants(matching: .any)["favStar"].press(forDuration: 1.0)
+        app.descendants(matching: .any)["favStar"].press(forDuration: 1.0, .shows(app.staticTexts["Избранное · 3"]))
         XCTAssertTrue(app.staticTexts["Избранное · 3"].waitForExistence(timeout: uiWait))
         app.awaitTourStep("of the favourites")
         let seen = app.walkTour("of the favourites") { for a in ["fav.star", "list.tick", "fav.learn"] { self.app.tapOverTarget(a) } }
@@ -423,13 +423,13 @@ final class TourUITests: XCTestCase {
         app.launchTours(done: ["card"])
         onCard()
         let star = app.descendants(matching: .any)["favStar"]
-        star.press(forDuration: 1.0)
+        star.press(forDuration: 1.0, .shows(app.staticTexts["Избранное · 0"]))
         XCTAssertTrue(app.staticTexts["Избранное · 0"].waitForExistence(timeout: uiWait))
         XCTAssertFalse(app.tour.waitForExistence(timeout: uiQuiet))
         app.buttons["back"].tap(.shows(star))
         XCTAssertTrue(star.waitForExistence(timeout: uiWait))
         star.tap(.selected(star))
-        star.press(forDuration: 1.0)
+        star.press(forDuration: 1.0, .shows(app.staticTexts["Избранное · 1"]))
         XCTAssertTrue(app.staticTexts["Избранное · 1"].waitForExistence(timeout: uiWait))
         app.awaitTourStep("of the favourites after a star")
     }

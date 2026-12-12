@@ -210,6 +210,11 @@ extension XCUIElement {
         if !focus.holds() { tap(focus, file: file, line: line) }
     }
 
+    // A hold, waited for as a tap.
+    func press(forDuration hold: TimeInterval, _ effect: Effect, file: StaticString = #filePath, line: UInt = #line) {
+        tapAndWait(nil, effect, hold: hold, file: file, line: line)
+    }
+
     // The same, at a point of the element in fractions of its size: a control the element holds,
     // or a place beside the others. Only the element is waited for to stand still: the place
     // may be on a scrim or a region no query calls hittable.
@@ -217,7 +222,10 @@ extension XCUIElement {
         tapAndWait(offset, effect, file: file, line: line)
     }
 
-    private func tapAndWait(_ offset: CGVector?, _ effect: Effect, file: StaticString, line: UInt) {
+    private func tapAndWait(_ offset: CGVector?, _ effect: Effect, hold: TimeInterval = 0, file: StaticString, line: UInt) {
+        func send() {
+            if let offset { coordinate(withNormalizedOffset: offset).tap() } else if hold > 0 { press(forDuration: hold) } else { tap() }
+        }
         var seen = "not there"
         guard let before = stillFrame(hittable: offset == nil, seen: &seen) else {
             XCTFail("\(self) did not stand still and hittable in \(Int(uiWait)) s: \(seen)\n\(screenRecord())", file: file, line: line)
@@ -229,18 +237,18 @@ extension XCUIElement {
             print("UI-NOTE: \(effect.what) holds before the tap on \(self) at \(file):\(line)")
         }
         var sent = ProcessInfo.processInfo.systemUptime
-        if let offset { coordinate(withNormalizedOffset: offset).tap() } else { tap() }
+        send()
         if effect.quiet { Thread.sleep(forTimeInterval: uiQuiet) }
         if eventually(effect.quiet ? 0 : uiWait, effect.holds) { return }
         if !effect.quiet, let log = touchLog(), systemTook(log, since: sent) {
-            print("UI-RETRY: the system took the tap on \(self) at \(file):\(line), sent at \(String(format: "%.2f", sent)): \(log)")
+            print("UI-RETRY: the system took the \(hold > 0 ? "hold" : "tap") on \(self) at \(file):\(line), sent at \(String(format: "%.2f", sent)): \(log)")
             sent = ProcessInfo.processInfo.systemUptime
-            if let offset { coordinate(withNormalizedOffset: offset).tap() } else { tap() }
+            send()
             if eventually(uiWait, effect.holds) { return }
         }
         let after = (try? snapshot())?.frame
         let hittable = after.map { uiWindow.contains($0) ? "\(isHittable)" : "off the window" } ?? "gone"
-        XCTFail("no \(effect.what) in \(Int(effect.quiet ? uiQuiet : uiWait)) s after a tap on \(self) at \(before); after it the element is at \(after.map { "\($0)" } ?? "-"), hittable: \(hittable)\n\(touchesSeen(since: sent))\n\(screenRecord())", file: file, line: line)
+        XCTFail("no \(effect.what) in \(Int(effect.quiet ? uiQuiet : uiWait)) s after a \(hold > 0 ? "hold" : "tap") on \(self) at \(before); after it the element is at \(after.map { "\($0)" } ?? "-"), hittable: \(hittable)\n\(touchesSeen(since: sent))\n\(screenRecord())", file: file, line: line)
     }
 
     // The frame of the element once it stands still: two snapshots in a row give the same frame.

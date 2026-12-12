@@ -117,8 +117,8 @@ final class TapWordUITests: XCTestCase {
         open("велики")
         let w = word("кућу")
         XCTAssertTrue(w.waitForExistence(timeout: uiWait))
-        app.shown(w).press(forDuration: 1.2)
         let copy = app.buttons["copy"]
+        app.shown(w).press(forDuration: 1.2, .shows(copy))
         XCTAssertTrue(copy.waitForExistence(timeout: uiWait), "no «Скопировать» on a hold")
         copy.tap(.hides(copy))
         onCard("велики", "after a hold")
