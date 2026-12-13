@@ -494,6 +494,8 @@ mark.found { background: var(--hl); color: inherit; border-radius: 3px; box-shad
 .item b { font: 600 19px var(--serif); color: var(--word); }
 .item span { font-size: 14px; line-height: 19px; }
 .article-text { font-size: 16px; line-height: 23px; margin: 14px 0 0; white-space: pre-line; }
+/* The words of a note under its text, as Android spaces them. */
+.article-text + .label { margin-top: 16px; }
 
 /* --- Lists and screens --- */
 

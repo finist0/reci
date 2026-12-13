@@ -353,6 +353,20 @@ test("a note that only lists words goes from its title straight to the words", a
     assert.equal(await page.eval("document.querySelectorAll('.related .rel').length"), 16);
 });
 
+test("the heading of a note's words keeps clear of its text, as on Android", async t => {
+    const page = await app(t);
+    await page.tap('[data-act="ref"]');
+    await page.tap('[data-act="tab"]', "Заметки");
+    await page.tap('[data-input="grammar"]');
+    await page.type("кошек");
+    await page.tap(".tile", "Как называют кошек");
+    await page.waitFor("document.querySelector('.related')");
+    const gap = await page.eval(`(() => { const text = document.querySelector('.article-text'), label = text.nextElementSibling;
+        return [label.textContent, label.getBoundingClientRect().top - text.getBoundingClientRect().bottom]; })()`);
+    assert.equal(gap[0], "Слова");
+    assert.ok(Math.abs(gap[1] - 16) < 1, `the heading is ${gap[1]} px under the text`);
+});
+
 test("a word's own card does not link to itself", async t => {
     const page = await app(t);
     await page.tap('[data-act="search"]');
