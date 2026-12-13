@@ -254,6 +254,8 @@ private fun Grammar(w: Word, onGrammar: ((String) -> Unit)?) {
                 t(FORMS_LINK.getValue(w.pos)) + " ›",
                 fontSize = 12.sp,
                 color = p.accent,
+                maxLines = 1,
+                softWrap = false,
                 modifier = Modifier
                     .minimumInteractiveComponentSize()
                     .then(if (w.pos == "noun") Modifier.tourAnchor("card.forms") else Modifier)
