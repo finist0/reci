@@ -8,6 +8,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -312,6 +314,36 @@ class CardLayoutTest {
             assertTrue("no speaker at $scale: $speaker", speaker.width > 8.dp && speaker.right <= row.right)
             assertTrue("a squeezed translation at $scale: $tr", tr.width > 80.dp && tr.height > 0.dp && tr.right <= row.right)
             assertTrue("a row too tall at $scale: $row", row.height < 360.dp)
+        }
+    }
+
+    // A plain Row squeezed this chip into a column of letters on a 411 dp phone.
+    @Test
+    fun theFormsChipGoesBelowALongGenderMarkWhole() {
+        var key by mutableStateOf("хлад")
+        var width by mutableIntStateOf(411)
+        var height by mutableIntStateOf(891)
+        compose.setContent {
+            Phone(width, height, fontScale) {
+                ReciTheme {
+                    Box(Modifier.size(width.dp, height.dp)) {
+                        CardText(top = 16.dp, onReport = {}, onSchools = null) { WordBody(Repo.word(key)!!, slide = false, onGrammar = {}) }
+                    }
+                }
+            }
+        }
+        for ((w, h) in listOf(411 to 891, 277 to 492)) for (scale in listOf(1f, 2f)) for (k in listOf("хлад", "злоупотреба")) {
+            width = w
+            height = h
+            key = k
+            fontScale = scale
+            compose.waitForIdle()
+            val chip = compose.onNodeWithTag("forms-link", useUnmergedTree = true)
+            val b = chip.getUnclippedBoundsInRoot()
+            val layout = mutableListOf<TextLayoutResult>()
+            chip.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layout) }
+            assertTrue("a squeezed chip of $k at $w dp, $scale: $b", b.width > b.height && b.right <= w.dp)
+            assertTrue("the chip of $k at $w dp, $scale is cut", layout.single().lineCount == 1 && !layout.single().hasVisualOverflow)
         }
     }
 
