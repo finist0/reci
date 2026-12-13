@@ -7,6 +7,7 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -65,15 +66,31 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawscope.ContentDrawScope
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.node.DrawModifierNode
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.ObserverModifierNode
+import androidx.compose.ui.node.SemanticsModifierNode
+import androidx.compose.ui.node.invalidateDraw
+import androidx.compose.ui.node.invalidateSemantics
+import androidx.compose.ui.node.observeReads
+import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsPropertyKey
+import androidx.compose.ui.semantics.SemanticsPropertyReceiver
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -95,6 +112,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -530,10 +548,12 @@ fun SearchScreen(open: (key: String, deck: String?, query: String) -> Unit, open
         ) {
             // With a large font the chips scroll: the icon keeps its size, or hidden letters
             // could not come back. A screen reader hears them as one choice of three.
+            val dirs = rememberScrollState()
             Row(
                 Modifier
                     .weight(1f)
-                    .horizontalScroll(rememberScrollState())
+                    .edgeFade(dirs)
+                    .horizontalScroll(dirs)
                     .selectableGroup()
                     .semantics { contentDescription = t("Направление поиска") },
             ) {
@@ -556,7 +576,8 @@ fun SearchScreen(open: (key: String, deck: String?, query: String) -> Unit, open
                 }
             }
         }
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 14.dp, end = 14.dp, bottom = 6.dp)) {
+        val types = rememberScrollState()
+        Row(Modifier.fillMaxWidth().edgeFade(types).horizontalScroll(types).padding(start = 14.dp, end = 14.dp, bottom = 6.dp).testTag("searchTypes")) {
             Row(Modifier.tourAnchor("search.types", bring = false), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (type in SearchCore.TYPES) {
                     ToggleChip(t(TYPE_NAMES.getValue(type)), null, type !in off) {
@@ -716,6 +737,80 @@ internal fun ToggleChip(text: String, label: String?, on: Boolean, onClick: () -
     }
 }
 
+// A row that scrolls sideways fades out at an edge with more of it beyond, or a chip cut off by
+// the screen edge would not tell that the row scrolls. It masks the row rather than paint over
+// it, so it fades into whatever the row stands on in any theme, and takes no taps, no room and
+// no place with TalkBack. It goes before horizontalScroll with the same state: after it, it would
+// mask the content, which moves, not the edges of the row. The fade grows over the first FADE of
+// the scroll, so it comes and goes with the row instead of popping up.
+fun Modifier.edgeFade(scroll: ScrollState): Modifier = this then EdgeFadeElement(scroll)
+
+// The edges an edgeFade row fades at, for the tests: "start", "end", "start end" or "".
+val EdgeFade = SemanticsPropertyKey<String>("EdgeFade")
+
+private val FADE = 24.dp
+
+private fun edgesOf(scroll: ScrollState) =
+    listOfNotNull("start".takeIf { scroll.value > 0 }, "end".takeIf { scroll.value < scroll.maxValue }).joinToString(" ")
+
+private data class EdgeFadeElement(val scroll: ScrollState) : ModifierNodeElement<EdgeFadeNode>() {
+    override fun create() = EdgeFadeNode(scroll)
+
+    override fun update(node: EdgeFadeNode) {
+        node.scroll = scroll
+        node.watch()
+        node.invalidateDraw()
+    }
+
+    override fun InspectorInfo.inspectableProperties() {
+        name = "edgeFade"
+    }
+}
+
+private class EdgeFadeNode(var scroll: ScrollState) : Modifier.Node(), DrawModifierNode, SemanticsModifierNode, ObserverModifierNode {
+    private var edges = ""
+
+    override fun onAttach() = watch()
+
+    override fun onObservedReadsChanged() = watch()
+
+    fun watch() = observeReads {
+        val now = edgesOf(scroll)
+        if (now != edges) {
+            edges = now
+            invalidateSemantics()
+        }
+    }
+
+    override fun SemanticsPropertyReceiver.applySemantics() {
+        this[EdgeFade] = edges
+    }
+
+    override fun ContentDrawScope.draw() {
+        val fade = FADE.toPx()
+        val before = minOf(fade, scroll.value.toFloat())
+        val after = minOf(fade, (scroll.maxValue - scroll.value).toFloat().coerceAtLeast(0f))
+        if (before <= 0f && after <= 0f) return drawContent()
+        // The start of the row is on its right in a right-to-left layout.
+        val (left, right) = if (layoutDirection == LayoutDirection.Rtl) after to before else before to after
+        drawIntoCanvas { it.saveLayer(Rect(Offset.Zero, size), Paint()) }
+        drawContent()
+        if (left > 0f) {
+            drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Color.Black), 0f, left), size = Size(left, size.height), blendMode = BlendMode.DstIn)
+        }
+        if (right > 0f) {
+            val x = size.width - right
+            drawRect(
+                Brush.horizontalGradient(listOf(Color.Black, Color.Transparent), x, size.width),
+                topLeft = Offset(x, 0f),
+                size = Size(right, size.height),
+                blendMode = BlendMode.DstIn,
+            )
+        }
+        drawIntoCanvas { it.restore() }
+    }
+}
+
 // A hit of the search: a word with its translations, a comparison or a note by its title, a
 // section of the reference with its group. The start of a headword typed as it is shown comes in
 // the accent colour.
@@ -821,8 +916,9 @@ private fun SearchKeys(visible: Boolean, shown: String, type: (String) -> Unit) 
             for ((alphabet, letters) in Decks.searchLetters) {
                 if (shown.isNotEmpty() && ROW_ALPHABET[alphabet] != shown) continue
                 // The Cyrillic row is wider than a 360dp phone: it scrolls there.
+                val scroll = rememberScrollState()
                 Row(
-                    Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 3.dp).testTag("letters:$alphabet"),
+                    Modifier.edgeFade(scroll).horizontalScroll(scroll).padding(horizontal = 10.dp, vertical = 3.dp).testTag("letters:$alphabet"),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {

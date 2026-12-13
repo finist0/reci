@@ -842,8 +842,9 @@ private fun Themes(openEditor: () -> Unit) {
     Column(Modifier.padding(vertical = 12.dp)) {
         Text(t("Тема"), fontSize = 16.sp, color = p.text, modifier = Modifier.padding(horizontal = 18.dp))
         Spacer(Modifier.height(10.dp))
+        val scroll = rememberScrollState()
         Row(
-            Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp),
+            Modifier.edgeFade(scroll).horizontalScroll(scroll).padding(horizontal = 14.dp).testTag("themes"),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             val auto = listOf(Palettes[2], Palettes[7])
