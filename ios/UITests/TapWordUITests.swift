@@ -184,4 +184,92 @@ final class TapWordUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["ru → sr"].exists)
         XCTAssertFalse(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'choice:'")).firstMatch.exists)
     }
+
+    // --- The translation of a word under «Ещё по теме»: its words are those of a note ---
+
+    // A new install whose phone speaks `language`: (sr) gets ru-sr, (en) sr-en.
+    private func relaunch(_ language: String) {
+        app.terminate()
+        app.launchArguments = ["-uitest-reset", "-AppleLanguages", "(\(language))"]
+        app.launch()
+        XCTAssertTrue(app.firstScreen())
+    }
+
+    // The word of a related row: the button that opens its card, its label the word with a "›".
+    private func relatedWord(_ word: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH[cd] %@", word)).firstMatch
+    }
+
+    // прљав: «прља́вштина › — грязь». «грязь» opens the Russian card for a look, not the Serbian
+    // прљавштина, and back is прљав; the Serbian word still opens its own card.
+    func testTheTranslationOfARelatedWordOpensItsCardInTheRussianDeck() {
+        open("прљав")
+        let w = foreign("грязь")
+        XCTAssertTrue(w.waitForExistence(timeout: uiWait), "«грязь» of the related row is no word of its own")
+        app.shown(w).tap(.shows(app.staticTexts["ru → sr"]))
+        XCTAssertTrue(app.staticTexts["ru → sr"].waitForExistence(timeout: uiWait), "the header names the direction")
+        onCard("грязь")
+        app.buttons["back"].firstMatch.tap(.shows(card("прљав")))
+        onCard("прљав", "after back")
+        let word = relatedWord("прљавштина")
+        XCTAssertTrue(word.waitForExistence(timeout: uiWait), "no button of «прљавштина»")
+        app.shown(word).tap(.shows(card("прљавштина")))
+        onCard("прљавштина")
+        XCTAssertFalse(app.staticTexts["ru → sr"].exists, "the word opened a card of ru-sr")
+    }
+
+    // «испачкать» of упрљати has no card of ru-sr, and упрљати none of sr-ru: the tap leaves the
+    // card where it is.
+    func testAWordOfATranslationWithoutACardOpensNothing() {
+        open("прљав")
+        let w = foreign("испачкать")
+        XCTAssertTrue(w.waitForExistence(timeout: uiWait), "«испачкать» of the related row is no word of its own")
+        app.shown(w).tap(.stays(headword))
+        onCard("прљав", "after a tap on a Russian word without a card")
+        XCTAssertFalse(app.staticTexts["ru → sr"].exists)
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'choice:'")).firstMatch.exists)
+    }
+
+    // The mirror: on грязный of ru-sr the translation «блато, прљавштина» is Serbian, and each of
+    // its words opens its card of sr-ru for a look.
+    func testOnARussianCardEachSerbianWordOfATranslationOpensItsSerbianCard() {
+        relaunch("sr")
+        open("грязный")
+        for word in ["прљавштина", "блато"] {
+            let w = foreign(word)
+            XCTAssertTrue(w.waitForExistence(timeout: uiWait), "«\(word)» of the related row is no word of its own")
+            app.shown(w).tap(.shows(app.staticTexts["sr → ru"]))
+            XCTAssertTrue(app.staticTexts["sr → ru"].waitForExistence(timeout: uiWait), "the header names the direction")
+            onCard(word)
+            app.buttons["back"].firstMatch.tap(.shows(card("грязный")))
+            onCard("грязный", "after back")
+        }
+    }
+
+    // No deck teaches English: the words of an English translation wait for no tap.
+    func testAnEnglishTranslationOfARelatedWordOpensNothing() {
+        relaunch("en")
+        open("прљав")
+        let w = app.staticTexts.matching(same("dirt")).firstMatch
+        XCTAssertTrue(w.waitForExistence(timeout: uiWait), "«dirt» of the related row is no word of its own")
+        XCTAssertFalse(foreign("dirt").exists, "an English word waits for a tap")
+        app.shown(w).tap(.stays(headword))
+        onCard("прљав", "after a tap on an English word")
+    }
+
+    // On a card only looked at, its notes open nothing, and so does a translation of a related
+    // word: «прљав» on the Russian card «грязь» leaves it where it is.
+    func testOnACardOnlyLookedAtATranslationOpensNothing() {
+        open("прљав")
+        let w = foreign("грязь")
+        XCTAssertTrue(w.waitForExistence(timeout: uiWait))
+        app.shown(w).tap(.shows(app.staticTexts["ru → sr"]))
+        onCard("грязь")
+        let gloss = app.staticTexts.matching(same("прљав")).firstMatch
+        XCTAssertTrue(gloss.waitForExistence(timeout: uiWait), "«прљав» of the related row is no word of its own")
+        XCTAssertFalse(foreign("прљав").exists, "a word of a card only looked at waits for a tap")
+        app.shown(gloss).tap(.stays(headword))
+        onCard("грязь", "after a tap on a translation of a card only looked at")
+        XCTAssertTrue(app.staticTexts["ru → sr"].exists)
+    }
 }
