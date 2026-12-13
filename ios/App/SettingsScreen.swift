@@ -313,7 +313,7 @@ struct SettingsScreen: View {
         let own = custom.map { Palette($0.palette) } ?? p
         return VStack(alignment: .leading, spacing: 10) {
             Text(t("Тема")).font(.ui(16)).foregroundStyle(p.text).padding(.horizontal, 18)
-            ScrollView(.horizontal, showsIndicators: false) {
+            SideScroll(id: "themes") {
                 HStack(spacing: 12) {
                     themeButton(t("Авто"), mode == "auto", [palettes[2].bg, palettes[7].bg], [palettes[2].accent, palettes[7].accent], id: "auto") {
                         model.set { $0.pickTheme("auto", 2) }

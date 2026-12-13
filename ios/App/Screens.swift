@@ -352,7 +352,7 @@ struct SearchScreen: View {
             // without the icon too, so what is below does not move on ru → sr.
             let inset: CGFloat = rows.isEmpty ? 0 : 4
             HStack(spacing: 10 - inset) {
-                ScrollView(.horizontal, showsIndicators: false) {
+                SideScroll(id: "dirs") {
                     // The tour rings the chips, not the empty end of the row on a wide screen.
                     HStack(spacing: 8) {
                         dirChip("", "\(d.target) ⇄ \(d.native)", t("Оба направления"))
@@ -367,7 +367,7 @@ struct SearchScreen: View {
             }
             .frame(minHeight: 44)
             .padding(.vertical, 6).padding(.leading, 14).padding(.trailing, 14 - inset)
-            ScrollView(.horizontal, showsIndicators: false) {
+            SideScroll(id: "types") {
                 HStack(spacing: 8) {
                     ForEach(SearchCore.types, id: \.self) { type in
                         toggleChip(t(typeNames[type] ?? type), nil, on: !off.contains(type), id: "kind:\(type)") {
@@ -614,7 +614,7 @@ struct SearchScreen: View {
             // SwiftUI gives no cursor position, so a letter goes at the end, where the typing is.
             // The Cyrillic row takes 368pt: it scrolls on a phone with Display Zoom.
             ForEach(rows, id: \.alphabet) { row in
-                ScrollView(.horizontal, showsIndicators: false) {
+                SideScroll(id: "letters:\(row.alphabet)") {
                     HStack(spacing: 6) {
                         Text(row.alphabet).font(.ui(12)).foregroundStyle(p.secondary).frame(width: 64, alignment: .leading)
                         ForEach(row.letters, id: \.self) { letter in
@@ -818,6 +818,69 @@ struct SearchField: ViewModifier {
 extension View {
     func searchField(_ text: Binding<String>, refocus: @escaping () -> Void) -> some View {
         modifier(SearchField(text: text, refocus: refocus))
+    }
+}
+
+// A row that scrolls sideways and fades out at an edge with more of it beyond, or a chip cut off
+// by the screen edge would not tell that the row scrolls. It masks the row rather than paint
+// over it, so it fades into whatever the row stands on in any theme, and takes no taps, no room
+// and no place with VoiceOver. The fade grows over the first sideFade points of the scroll, so it
+// comes and goes with the row instead of popping up.
+// UI tests: the edges faded, "start", "end", "start end" or "", read from the value of an
+// element "fade:<id>". Without "-uitest…" there is none, and a release build has none at all.
+struct SideScroll<Content: View>: View {
+    let id: String
+    var indicators = false
+    @ViewBuilder let content: () -> Content
+    // The frames on the screen of the content and of the row. Read as the tour reads its
+    // targets, not through a preference: read that way, no row faded on any phone.
+    @State private var inner: CGRect = .zero
+    @State private var outer: CGRect = .zero
+
+    var body: some View {
+        let before = max(0, outer.minX - inner.minX)
+        let after = max(0, inner.maxX - outer.maxX)
+        let edges = [before > 0.5 ? "start" : nil, after > 0.5 ? "end" : nil].compactMap { $0 }.joined(separator: " ")
+        ScrollView(.horizontal, showsIndicators: indicators) {
+            content().background(SideFrame(frame: $inner))
+        }
+        .background(SideFrame(frame: $outer))
+        .mask {
+            HStack(spacing: 0) {
+                LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing).frame(width: min(sideFade, before))
+                Color.black
+                LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing).frame(width: min(sideFade, after))
+            }
+        }
+        .overlay(alignment: .topLeading) {
+            // Gated as the marks are. The label carries both frames, for a failed test to show.
+            if FoundMarks.traced {
+                Color.clear.frame(width: 1, height: 1)
+                    .accessibilityElement()
+                    .accessibilityLabel("fade:\(id) content \(sideSpan(inner)) row \(sideSpan(outer))")
+                    .accessibilityValue(edges)
+                    .accessibilityIdentifier("fade:\(id)")
+                    .allowsHitTesting(false)
+            }
+        }
+    }
+}
+
+private let sideFade: CGFloat = 24
+
+private func sideSpan(_ f: CGRect) -> String { "\(Int(f.minX.rounded()))..\(Int(f.maxX.rounded()))" }
+
+// Keeps frame at the frame on the screen of the view it is the background of.
+private struct SideFrame: View {
+    @Binding var frame: CGRect
+
+    var body: some View {
+        GeometryReader { g in
+            let f = g.frame(in: .global)
+            Color.clear
+                .onAppear { frame = f }
+                .onChange(of: f) { _, now in frame = now }
+        }
     }
 }
 

@@ -76,7 +76,7 @@ struct GrammarScreen: View {
             Header(title: t("Справочник"))
             // Chips that scroll, as on Android: four segments with their counts do not fit a
             // narrow iPhone.
-            ScrollView(.horizontal, showsIndicators: false) {
+            SideScroll(id: "refTabs") {
                 HStack(spacing: 8) {
                     if withGrammar { tabChip(t("Грамматика"), 0) }
                     tabChip(t("Похожие") + " · \(n("compare"))", 1)

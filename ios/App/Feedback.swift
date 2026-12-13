@@ -406,7 +406,7 @@ struct WhatSentSheet: View {
                         .foregroundStyle(p.secondary)
                     Text(last.map { t("Последний пакет, %s", $0.day) } ?? t("Пока ничего не отправлялось")).foregroundStyle(p.text)
                     if let last {
-                        ScrollView(.horizontal) {
+                        SideScroll(id: "packet", indicators: true) {
                             Text(packetText(last)).font(.ui(12, design: .monospaced)).fixedSize()
                                 .padding(10)
                                 .accessibilityIdentifier("packet")
