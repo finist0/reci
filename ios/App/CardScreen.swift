@@ -157,27 +157,37 @@ struct CardText<Content: View>: View {
                     .padding(8)
                 }
                 .frame(minHeight: box.size.height)
+                // The frames on the screen, read as the tour reads its targets: sent up as a
+                // preference, the end of the text may never reach the card. Only a flip of more
+                // redraws the card, not each step of a scroll.
                 .background(GeometryReader { text in
-                    Color.clear.preference(key: TextBottom.self, value: text.frame(in: .named("cardText")).maxY)
+                    let over = text.frame(in: .global).maxY > box.frame(in: .global).maxY + 1
+                    Color.clear
+                        .onAppear { more = over }
+                        .onChange(of: over) { _, now in more = now }
                 })
             }
             .tourScroll()
-            .coordinateSpace(.named("cardText"))
-            .onPreferenceChange(TextBottom.self) { more = $0 > box.size.height + 1 }
             .overlay(alignment: .bottom) {
                 if more {
                     LinearGradient(colors: [p.card.opacity(0), p.card], startPoint: .top, endPoint: .bottom)
                         .frame(height: 16).allowsHitTesting(false)
                 }
             }
+            .overlay(alignment: .topLeading) {
+                // UI tests: "end" while more text lies below, "" when none; the label names the
+                // card, for a test to tell it from the card under it. Gated as the marks are.
+                if FoundMarks.traced {
+                    Color.clear.frame(width: 1, height: 1)
+                        .accessibilityElement()
+                        .accessibilityLabel("fade:card \(w.key)")
+                        .accessibilityValue(more ? "end" : "")
+                        .accessibilityIdentifier("fade:card")
+                        .allowsHitTesting(false)
+                }
+            }
         }
     }
-}
-
-// Where the bottom of a card's text is, in the coordinates of its scroll view.
-private struct TextBottom: PreferenceKey {
-    static var defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
 }
 
 struct TopBar: View {
