@@ -239,7 +239,46 @@ jobs:
           }
           watch_hangs &
           WATCHER=$!
-          trap 'kill $WATCHER 2> /dev/null' EXIT
+          # A tap lost on its way shows in the app only as a touch cancelled, and nothing there
+          # names who cancelled it. The unified log of the simulator may: backboardd, SpringBoard,
+          # XCTest and the app, whose cancels go there too. As a test fails, the last 5 minutes of
+          # that log are written out as text into build/simlog: read then, the window needs no
+          # time from the test output, which has none. The error line comes as the failure does,
+          # and a test may go on for minutes after it. A failure line within 30 s of the last read
+          # adds nothing to it: a tap with no effect fails the test 30 s or more after it (uiWait),
+          # so before that read. Every booted simulator is read, as the clones of a parallel run
+          # have ids of their own; at most 10 files are written. The last pass runs as the step
+          # ends, for a failure in its final seconds.
+          SIMLOG='process IN {"backboardd", "SpringBoard", "Reci", "ReciUITests-Runner", "testmanagerd"}'
+          save_simlogs() {
+            local new u
+            new=$(grep -iE ": error: -\[|^Test case '.*' failed" build/test.log 2> /dev/null | tail -n +$((seen + 1)))
+            [ -n "$new" ] || return 0
+            seen=$((seen + $(printf '%s\n' "$new" | wc -l)))
+            [ $(($(date +%s) - last)) -ge 30 ] && [ "$files" -lt 10 ] || return 0
+            last=$(date +%s)
+            files=$((files + 1))
+            {
+              printf '%s\n' "$new"
+              for u in $(xcrun simctl list devices booted -j | jq -r '.devices[][].udid'); do
+                echo "== simulator $u, $(date -u +%T)"
+                xcrun simctl spawn "$u" log show --style compact --info --debug --last 5m --predicate "$SIMLOG" 2>&1
+                echo "== log show exit $?, $(date -u +%T)"
+              done
+            } > "build/simlog/failure-$files.txt"
+          }
+          watch_failures() {
+            local seen=0 files=0 last=0
+            until [ -e build/simlog/.stop ]; do
+              save_simlogs || true
+              sleep 5
+            done
+            save_simlogs || true
+          }
+          mkdir -p build/simlog
+          watch_failures &
+          SIMLOGS=$!
+          trap 'kill $WATCHER 2> /dev/null || true; touch build/simlog/.stop; wait $SIMLOGS || true' EXIT
           run_tests() {
             rm -rf build/Reci.xcresult
             xcodebuild test-without-building -project Reci.xcodeproj -scheme Reci -destination "$DEST" \
@@ -281,6 +320,13 @@ jobs:
         with:
           name: ios-hangs-${{ matrix.slug }}
           path: ios/build/hangs
+          if-no-files-found: ignore
+      - name: Keep the simulator's log at the failed tests
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: ios-simlog-${{ matrix.slug }}
+          path: ios/build/simlog
           if-no-files-found: ignore
 
   # A pushed release tag, or a full run started by hand with "upload" ticked, sends a build
