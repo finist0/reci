@@ -203,7 +203,10 @@ enum TouchLog {
                     let took = recognizers(of: t)
                     if !took.isEmpty { line += ", taken by " + took }
                 }
-                if phase == "cancelled" { line += ", " + origin(of: t) }
+                if phase == "cancelled" {
+                    line += ", " + origin(of: t)
+                    NSLog("UI-TOUCH %@", line)
+                }
                 TouchLog.add(line)
             }
         }
@@ -282,9 +285,14 @@ enum TouchLog {
             finish(event)
         }
 
+        // The cancel also goes to the log of the app, so the unified log of the simulator holds
+        // it next to what backboardd and SpringBoard did then: its lines carry the uptime of the
+        // touch log and the wall time of the unified log both.
         override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) {
             note("cancelled", touches)
-            TouchLog.add(why(touches, event))
+            let reason = why(touches, event)
+            NSLog("UI-TOUCH %@", reason)
+            TouchLog.add(reason)
             finish(event)
         }
 
