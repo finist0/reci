@@ -65,6 +65,11 @@ Russian context (`трупе`, `на челу`) it cannot tell: the card then gi
 meaning with only words turned into `…` (`"recall":["войска (мн. …)","труппа"]`). The build stops
 when a given `recall` no longer matches the meanings.
 
+The app shows the translations of the examples there too, so they must not spell the word: the
+build stops on a translation with a form of it that `recall` hides (`гибаницу`, `кец-тройка`,
+`gibanica`). Say what the thing is instead (`слоёный пирог с сыром`). A form `recall` shows anyway
+(`тофу`, `принц`) may stay.
+
 The labels (`ген.`, `сов.`) and Russian glosses in the forms are wrapped in braces by the build, so
 the app keeps them in Cyrillic when it shows Serbian in Latin. A Serbian word in a Russian text
 (a note, a translation) may be wrapped in braces by hand, `«{јесте}»`: the app then shows it in

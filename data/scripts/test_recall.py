@@ -141,5 +141,44 @@ class RecallTest(unittest.TestCase):
                 recall(meanings, "трупа", recall=given)
 
 
+def examples(meanings, word, translations, deck="sr-ru", **card):
+    """mark_recall() on a card with examples translated so; SystemExit names those that give the word away."""
+    build_json.DECK = build_json.DECKS[deck]
+    try:
+        e = {"key": word, "cyr": word, "pos": "noun", "meanings": meanings,
+             "examples": [{"x": "", build_json.DECK["native"]: t} for t in translations], **card}
+        build_json.mark_recall([e])
+    finally:
+        build_json.DECK = build_json.DECKS["sr-ru"]
+
+
+class ExampleRecallTest(unittest.TestCase):
+    def assertGivesAway(self, word, *args, **card):
+        with self.assertRaises(SystemExit) as c:
+            examples(*args, **card)
+        self.assertIn(word, str(c.exception))
+
+    def test_an_example_that_spells_a_word_the_meanings_hide_stops_the_build(self):
+        self.assertGivesAway("гибаницу", ["гибаница (слоёный пирог с сыром)"], "гибаница", ["Бабушка готовит гибаницу к славе."])
+        self.assertGivesAway("gibanica", ["gibanica (layered cheese pie)"], "гибаница", ["Grandma makes gibanica."], "sr-en")
+        self.assertGivesAway("hajduks", ["hajduk (outlaw rebel)"], "хајдук", ["Folk songs sing about hajduks."], "sr-en")
+
+    def test_the_russian_spellings_of_j_lj_nj_are_the_word(self):
+        self.assertGivesAway("кец-тройка", ["мужская стрижка под машинку"], "кец-тројка",
+                             ["Парикмахер сделал мне стрижку «кец-тройка»."], pos="phrase")
+        self.assertGivesAway("положайником", ["первый гость на Рождество"], "положајник", ["Его назвали положайником."])
+        self.assertGivesAway("лютеницу", ["острая овощная паста"], "љутеница", ["Я намазал на хлеб лютеницу."])
+
+    def test_each_part_of_a_compound_counts(self):
+        self.assertGivesAway("прангии", ["самодельная хлопушка"], "прангија", ["На Рождество взрывают хлопушки-прангии."])
+
+    def test_a_word_the_meanings_show_anyway_gives_nothing_away(self):
+        examples(["тофу"], "тофу", ["Вегетарианцы часто едят тофу."])
+        examples(["судьба"], "судбина", ["От судьбы не убежишь."])
+        examples(["йети", "снежный человек"], "јети", ["Он утверждает, что видел йети."])
+        examples(["океан"], "океан", ["Тихий океан - самый большой в мире."])
+        examples(["гибаница (слоёный пирог с сыром)"], "гибаница", ["Бабушка готовит слоёный пирог к славе."])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -344,6 +344,9 @@ SR_LATIN = re.compile(r"[čćšđžČĆŠĐŽ]")
 # Where a translation quotes the language learned: brackets, quotes, the words before a dash at
 # its start ("жалити се - жаловаться").
 GROUP = re.compile(r"\([^()]*\)|«[^«»]*»|^[^-()«»]+? - ")
+# A sentence quotes in brackets and quotes only: the words before its dash are its subject
+# ("Тихий океан - самый большой").
+SENTENCE_GROUP = re.compile(r"\([^()]*\)|«[^«»]*»")
 # English words the English side of the Russian decks happens not to use, though a gloss of a
 # Serbian word is the word itself: added here when a build hides one.
 EN_EXTRA = {"adapter", "bermuda", "charter", "chili", "dinar", "enigma", "idol", "lira", "pion", "polo", "pore", "salsa",
@@ -425,8 +428,9 @@ def name(text, m):
     return m.group()[0].isupper() and not re.search(r"(^|[.!?]\s+|[«(\"„]\s*)$", text[:m.start()])
 
 
-def form_flags(e, marker):
-    """For a meaning: whether each of its words (mixed_text.WORD) is a form of the card's word."""
+def form_flags(e, marker, sentence=False):
+    """For a meaning, or the translation of an example (sentence): whether each of its words
+    (mixed_text.WORD) is a form of the card's word."""
     own = own_words(e)
     stem = stems(own)
     related = lambda w: w.lower() == "се" or any(plain_latin(w).startswith(s) for s in stem)
@@ -447,7 +451,9 @@ def form_flags(e, marker):
             if target != "sr" or w.lower() in english_words() or name(text, m):
                 return False
             s = en_spelled(w)
-            return s in own_en or s != plain_latin(w) and any(s.startswith(x) for x in stem_en)
+            # An English plural of the word: hajduks, tulumbas.
+            return s in own_en or s[-1:] == "s" and s[:-1] in own_en or s != plain_latin(w) and any(
+                s.startswith(x) for x in stem_en)
         return lambda text: [form(text, m) for m in mixed_text.WORD.finditer(text)]
     if native == "sr":
         # In Serbian text a Russian form shows by its letters or stress marks, or by the braces
@@ -467,7 +473,7 @@ def form_flags(e, marker):
         own = set()
 
     def flags(text):
-        groups = [range(g.start(), g.end()) for g in GROUP.finditer(text)]
+        groups = [range(g.start(), g.end()) for g in (SENTENCE_GROUP if sentence else GROUP).finditer(text)]
         out = []
         for m, lang in marker.langs(text, "ru"):
             w = m.group()
@@ -498,25 +504,52 @@ def given_recall_fits(meanings, recall):
         re.fullmatch(run.join(map(re.escape, r.split("…"))), m) for m, r in zip(meanings, recall))
 
 
+def alike(a, b):
+    """Whether two words in plain Latin are forms of one: one starts with the stem of the other."""
+    return b.startswith(a[:max(3, len(a) - 2)]) or a.startswith(b[:max(3, len(b) - 2)])
+
+
+def given_away(text, flags, shown):
+    """The forms of the card's word in the translation of an example that the meanings shown
+    beside it (shown) do not show: a loanword the translation itself is (тофу, принц) is no hint
+    there, the name of a dish the meanings hide (гибаница) is."""
+    seen = [plain_latin(w) for m in shown for w in words_of(m)]
+    found = []
+    # Also each part of a compound on its own: хлопушки-прангии.
+    for t in dict.fromkeys((text, re.sub(r"(?<=\w)-(?=\w)", " ", text))):
+        found += [m.group() for m, f in zip(mixed_text.WORD.finditer(t), flags(t))
+                  if f and m.group() not in found and not any(alike(plain_latin(m.group()), s) for s in seen)]
+    return found
+
+
 def mark_recall(words):
     """The apps show "recall" while a card hides its word: the meanings with each form of the
-    word turned into "…". A card in the sources may give its own, which then stands."""
+    word turned into "…". A card in the sources may give its own, which then stands. They show
+    the translations of the examples too, which must not give the word away either: the build
+    stops on one that does, as each needs a translation of its own."""
     marker = mixed_text.Marker(mixed_text.Lexicon.load(), stress="ru" if DECK["native"] == "sr" else None)
+    leaks = []
     for e in words:
         if "recall" in e:
             # A meaning edited since would leave its own recall behind.
             if not given_recall_fits(e["meanings"], e["recall"]):
                 sys.exit(f"{e['key']}: \"recall\" is not the meanings with words turned into \"…\": {e['recall']}")
-            continue
         if e["pos"] in ("compare", "note"):
             continue
-        flags = form_flags(e, marker)
-        recall = [recall_text(m, flags) for m in e["meanings"]]
-        # A meaning that would be nothing but "…" is a loanword the word itself is (тофу, зум):
-        # it is the only translation there is, and it stays.
-        recall = [r if re.search(r"[^\W\d_]", r) else m for m, r in zip(e["meanings"], recall)]
-        if recall != e["meanings"]:
-            e["recall"] = recall
+        if "recall" not in e:
+            flags = form_flags(e, marker)
+            recall = [recall_text(m, flags) for m in e["meanings"]]
+            # A meaning that would be nothing but "…" is a loanword the word itself is (тофу, зум):
+            # it is the only translation there is, and it stays.
+            recall = [r if re.search(r"[^\W\d_]", r) else m for m, r in zip(e["meanings"], recall)]
+            if recall != e["meanings"]:
+                e["recall"] = recall
+        flags = form_flags(e, marker, sentence=True)
+        for x in e.get("examples", []):
+            if found := given_away(x[DECK["native"]], flags, e.get("recall", e["meanings"])):
+                leaks.append(f"{e['key']}: {', '.join(found)}: {x[DECK['native']]}")
+    if leaks:
+        sys.exit("The translations of these examples give away the word their card hides:\n" + "\n".join(leaks))
 
 
 # The grammar labels of both source decks in English.
