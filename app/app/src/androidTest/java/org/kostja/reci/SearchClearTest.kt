@@ -2,9 +2,6 @@ package org.kostja.reci
 
 import android.os.SystemClock
 import android.util.Log
-import androidx.compose.runtime.snapshots.ObserverHandle
-import androidx.compose.runtime.snapshots.Snapshot
-import androidx.compose.runtime.snapshots.SnapshotMutableState
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.Role
@@ -32,7 +29,6 @@ import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ActivityScenario
@@ -96,27 +92,10 @@ class SearchClearTest {
     // keyboard made on the old text brought it back.
     private val written = Collections.synchronizedList(mutableListOf<String>())
 
-    // The observer is called for writes made during a composition or a measure too, and
-    // there a plain read of the state would count as a read of that pass: a measure that
-    // writes a state, as a lazy list does each time, would then depend on its own write and
-    // run again and again, and Compose would never go idle. So the value is read unobserved.
-    private fun watchTexts(): ObserverHandle = Snapshot.registerGlobalWriteObserver { state ->
-        val value = runCatching {
-            Snapshot.withoutReadObservation { (state as? SnapshotMutableState<*>)?.value }
-        }.getOrNull()
-        val line = when (value) {
-            is TextFieldValue -> "'${value.text}' ${value.selection} composing ${value.composition}"
-            is String -> "'$value'"
-            else -> return@registerGlobalWriteObserver
-        }
-        written += "${SystemClock.uptimeMillis()} $line"
-        Log.i(TAG, "text written: $line")
-    }
-
     // Taps the clear button: the field is empty and keeps the focus.
     private fun tapClear() {
         written.clear()
-        val texts = watchTexts()
+        val texts = watchTexts(written, TAG)
         try {
             Log.i(TAG, "tapping the clear button at ${SystemClock.uptimeMillis()}")
             clear.performClick()

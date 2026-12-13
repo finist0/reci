@@ -312,7 +312,7 @@ class CardScreenTest {
         compose.awaitSearch()
         compose.onNode(hasSetTextAction()).performTextInput("куа")
         // The letter goes where the cursor is, and the field keeps the focus and the keyboard.
-        compose.cursorTo(2)
+        compose.cursorTo(activity, 2)
         compose.onNodeWithTag("letter:ћ").performClick()
         compose.onNode(hasSetTextAction()).assert(hasText("кућа")).assertIsFocused()
         compose.onAllNodesWithText("кућа")[1].assertIsDisplayed()

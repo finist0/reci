@@ -1,5 +1,6 @@
 package org.kostja.reci
 
+import android.view.inputmethod.EditorInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -24,6 +25,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import androidx.test.core.app.ActivityScenario
@@ -199,7 +201,27 @@ class SearchKeysTest {
         field.performTextInput("куа")
         hide.performClick()
         show.performClick()
-        compose.cursorTo(2)
+        compose.cursorTo(activity, 2)
+        compose.onNodeWithTag("letter:ћ").performClick()
+        field.assert(hasText("кућа")).assertIsFocused()
+    }
+
+    // The cursor moved by the keyboard, and in the same turn of the main thread, before the field
+    // composes again, an edit of the keyboard: a region of the word taken for composing, not the
+    // whole word, which Gboard may have taken already. The cursor stays, and a letter goes in at it.
+    @Test
+    fun aKeyboardsEditJustAfterTheCursorMovedKeepsTheCursor() {
+        openSearch()
+        field.performTextInput("куа")
+        compose.waitForIdle()
+        var edited = false
+        activity.onActivity { a ->
+            val ic = a.window.decorView.findFocus()?.onCreateInputConnection(EditorInfo()) ?: return@onActivity
+            edited = ic.setSelection(2, 2) && ic.setComposingRegion(0, 2)
+        }
+        assertTrue("an input connection of the focused field took both edits", edited)
+        compose.waitForIdle()
+        assertEquals(TextRange(2), field.fetchSemanticsNode().config[SemanticsProperties.TextSelectionRange])
         compose.onNodeWithTag("letter:ћ").performClick()
         field.assert(hasText("кућа")).assertIsFocused()
     }
