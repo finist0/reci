@@ -40,6 +40,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -54,6 +57,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
@@ -61,6 +65,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
@@ -72,6 +77,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
+import kotlin.math.roundToInt
 import org.kostja.reci.data.Forms
 import org.kostja.reci.data.Grammar
 import org.kostja.reci.data.Labels
@@ -462,6 +468,7 @@ private fun FormsTable(key: String, forms: Forms.Paradigm, open: (String) -> Uni
             while (s > FORM_MIN_SP && widest(s) > room) s -= 0.5f
             s to (widest(s) > room)
         }
+        val cuts = remember(style, size, density) { hintCuts(measurer, style, size, density) }
         Column(Modifier.testTag("forms-table")) {
             Row(Modifier.padding(start = caseColumn, bottom = 6.dp)) {
                 val plural = if (forms.pluralCollective) t("мн. ч.") + " (" + t("собир.") + ")" else t("мн. ч.")
@@ -482,8 +489,8 @@ private fun FormsTable(key: String, forms: Forms.Paradigm, open: (String) -> Uni
                     verticalAlignment = Alignment.Bottom,
                 ) {
                     CaseName(r, on, caseColumn, first = i == 0, toggle = { shown = if (shown == r.case) null else r.case }, close = { shown = null }, open = open)
-                    if (forms.sg != null) Phrase(r.sg, size, tight, Modifier.weight(1f))
-                    if (forms.pl != null) Phrase(r.pl, size, tight, Modifier.weight(1f))
+                    if (forms.sg != null) Phrase(r.sg, size, tight, cuts, Modifier.weight(1f))
+                    if (forms.pl != null) Phrase(r.pl, size, tight, cuts, Modifier.weight(1f))
                 }
             }
         }
@@ -551,28 +558,73 @@ private object BelowOrAbove : PopupPositionProvider {
 val FormBreaks = SemanticsPropertyKey<List<String>>("FormBreaks")
 var SemanticsPropertyReceiver.formBreaks by FormBreaks
 
+// What the tests get of a phrase: from the baseline of the hint words to that of the form, over
+// the size of the form; null without hint words.
+val HintGap = SemanticsPropertyKey<Float?>("HintGap")
+var SemanticsPropertyReceiver.hintGap by HintGap
+
+// The hint words and the form in Literata's own lines, which are far taller than its letters:
+// left so, the hint words stand a good way above their form. A line height below the font's own
+// changes nothing in Compose, trimmed or not, so the lines are cut instead, the hint words' under
+// their baseline and the form's over it, to what lines of 1.1 and 1.2 of their sizes would leave,
+// each shared above and below the baseline as the font shares its height. The letters stay whole:
+// a cut only lets the next line come closer.
+private val HINT_STYLE = TextStyle(fontFamily = Serif, fontSize = 12.sp, lineHeight = TextUnit.Unspecified)
+
+private fun hintCuts(measurer: TextMeasurer, form: TextStyle, size: Float, density: Density): Pair<Int, Int> {
+    val h = measurer.measure("Ај", HINT_STYLE, maxLines = 1)
+    val f = measurer.measure("Ај", form.copy(fontSize = size.sp, lineHeight = TextUnit.Unspecified), maxLines = 1)
+    val (hLine, fLine) = with(density) { (12.sp * 1.1f).toPx() to (size.sp * 1.2f).toPx() }
+    val under = h.size.height - h.lastBaseline
+    return maxOf(0f, under - hLine * under / h.size.height).roundToInt() to maxOf(0f, f.firstBaseline - fLine * f.firstBaseline / f.size.height).roundToInt()
+}
+
+// Lays the content out `top` pixels higher and `bottom` pixels shorter than it is.
+private fun Modifier.cut(top: Int = 0, bottom: Int = 0) = layout { m, c ->
+    val p = m.measure(c)
+    layout(p.width, maxOf(0, p.height - top - bottom)) { p.place(0, -top) }
+}
+
 // The hint words small above, the noun under them, as one phrase for a screen reader and the
 // tests: без нове куће.
 @Composable
-private fun Phrase(x: Forms.Phrase?, size: Float, tight: Boolean, modifier: Modifier) {
+private fun Phrase(x: Forms.Phrase?, size: Float, tight: Boolean, cuts: Pair<Int, Int>, modifier: Modifier) {
     val p = LocalPalette.current
     val ctx = if (x == null) "" else listOf(x.before, x.adj).filter { it.isNotEmpty() }.joinToString(" ") { Prefs.primary(it) }
     val noun = if (x == null) "" else Prefs.primary(x.noun)
     var breaks by remember(noun) { mutableStateOf(emptyList<String>()) }
+    // Where in the phrase the hint words and the form are, and their baselines, for the tests.
+    var hintTop by remember { mutableStateOf<Float?>(null) }
+    var hintBase by remember(ctx) { mutableStateOf<Float?>(null) }
+    var formTop by remember { mutableStateOf<Float?>(null) }
+    var formBase by remember(noun) { mutableStateOf<Float?>(null) }
+    val px = with(LocalDensity.current) { size.sp.toPx() }
     Column(
         modifier
-            .padding(horizontal = CELL_PAD, vertical = 4.dp)
+            .padding(horizontal = CELL_PAD, vertical = 6.dp)
             .clearAndSetSemantics {
                 if (x != null) text = AnnotatedString(listOf(ctx, noun).filter { it.isNotEmpty() }.joinToString(" "))
                 formBreaks = breaks
+                val h = hintTop?.let { t -> hintBase?.let { t + it } }
+                val f = formTop?.let { t -> formBase?.let { t + it } }
+                hintGap = if (ctx.isEmpty() || h == null || f == null) null else (f - h) / px
             },
     ) {
-        if (ctx.isNotEmpty()) Text(ctx, fontFamily = Serif, fontSize = 12.sp, lineHeight = 15.sp, color = p.secondary)
+        if (ctx.isNotEmpty()) {
+            Text(
+                ctx, color = p.secondary, style = LocalTextStyle.current.merge(HINT_STYLE).copy(lineHeight = TextUnit.Unspecified),
+                onTextLayout = { l -> hintBase = l.getLineBaseline(l.lineCount - 1) },
+                modifier = Modifier.cut(bottom = cuts.first).onGloballyPositioned { hintTop = it.positionInParent().y },
+            )
+        }
         if (noun.isNotEmpty()) {
             Text(
                 noun, fontFamily = Serif, fontSize = size.sp, fontWeight = FontWeight.SemiBold, color = p.text,
                 letterSpacing = if (tight) 0.sp else TextUnit.Unspecified,
+                style = LocalTextStyle.current.copy(lineHeight = TextUnit.Unspecified),
+                modifier = Modifier.cut(top = if (ctx.isEmpty()) 0 else cuts.second).onGloballyPositioned { formTop = it.positionInParent().y },
                 onTextLayout = { l ->
+                    formBase = l.getLineBaseline(0)
                     var at = 0
                     breaks = noun.split(" / ").filter { v ->
                         val split = l.getLineForOffset(at) != l.getLineForOffset(at + v.length - 1)
