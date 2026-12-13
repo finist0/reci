@@ -106,6 +106,16 @@ test("a long card shows the flag only at its end, and the star scrolls away", as
     assert.ok(await shown(page, ".dialog.form"));
 });
 
+test("a long card is not styled as the More button of the search", async t => {
+    const page = await app(t, 320, 568);
+    const style = () => page.eval(`(s => [s.display, s.color, s.fontWeight, s.margin, s.padding])(getComputedStyle(document.querySelector('.card-wrap')))`);
+    assert.ok(await page.eval("document.querySelector('.card-wrap').classList.contains('more')"));
+    const long = await style();
+    await page.eval("(e => { e.scrollTop = e.scrollHeight; })(document.querySelector('.card-scroll'))");
+    await page.waitFor("!document.querySelector('.card-wrap').classList.contains('more')");
+    assert.deepEqual(long, await style());
+});
+
 test("a short card keeps the flag and the school button in its bottom corner", async t => {
     const page = await app(t, 390, 1600);
     const [card, flag] = [await rect(page, ".card-wrap"), await rect(page, '[data-act="report"]')];

@@ -733,7 +733,7 @@ mark.found { background: var(--hl); color: inherit; border-radius: 3px; box-shad
 .row-deck { flex: none; font-size: 11px; color: var(--secondary); }
 /* The sections of the hits: a heading for a screen reader too, and a button for more rows. */
 .hits h2.group { margin: 0; }
-.more { display: block; margin: 4px 26px 8px; padding: 12px 0; color: var(--accent); font-weight: 600; }
+.hits .more { display: block; margin: 4px 26px 8px; padding: 12px 0; color: var(--accent); font-weight: 600; }
 /* Said by a screen reader, not shown. */
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* A 44px target around the 36px circle; the margin keeps the row height and the circle at the edge. */

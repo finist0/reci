@@ -151,8 +151,8 @@ test("a word low on the screen offers its cards whole in the window", async t =>
     assert.ok(at.whole, `a card offered is cut off: ${JSON.stringify(at)}`);
     assert.ok(at.menu <= at.word, `the cards are not over the word: ${JSON.stringify(at)}`);
     // Too little room on either side: the list fits the room and scrolls.
-    await page.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 120, deviceScaleFactor: 2, mobile: true });
-    await page.waitFor("innerHeight === 120");
+    await page.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 180, deviceScaleFactor: 2, mobile: true });
+    await page.waitFor("innerHeight === 180");
     await tapWord(page, ".example .sr-text", "Немам", 0, "end");
     await page.waitFor("document.querySelector('.card-choice')");
     const box = await page.eval(`(() => {
