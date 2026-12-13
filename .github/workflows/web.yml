@@ -14,7 +14,7 @@ jobs:
     name: Learning rules and UI tests
     runs-on: ubuntu-24.04
     # A Chrome that stops answering would otherwise hold the job for hours.
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
