@@ -453,7 +453,7 @@ struct Details: View {
             if !w.related.isEmpty {
                 Divider().overlay(p.divider).padding(.vertical, 16)
                 SectionLabel(text: t("Ещё по теме"))
-                RelatedList(items: w.related, from: w.key)
+                RelatedList(items: w.related, from: w.key, glosses: true, links: links)
             }
             let notes = ([w.note] + w.tips).filter { !$0.isEmpty }
             if !notes.isEmpty {
@@ -482,31 +482,61 @@ struct Details: View {
     }
 }
 
+// The words a card lists, each with a dash and its translation. The word opens its card or says
+// itself. With glosses, the translation is a text of the user's language whose words open cards
+// as those of a note do (LinkedText), and a tap on it never opens the word. Without them (a
+// comparison) or with VoiceOver, where a note's words of the user's language have no action
+// either, the whole row is one button.
 struct RelatedList: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var router: Router
     @Environment(\.shown) private var sh
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     let items: [Related]
     var from = ""
+    var glosses = false
+    // The cards the words of the card open (Details), for the words of the translations.
+    var links: [String: [String]]?
     var body: some View {
         let p = model.palette
         VStack(alignment: .leading, spacing: 8) {
             ForEach(Array(items.enumerated()), id: \.offset) { _, r in
                 let tr = sh.native(model, r.tr)
-                Button {
-                    openWord(model, sh, router, r.word, from: from)
-                } label: {
-                    (wordLabel(model, sh, r.word, acc: r.acc, from: from).fontWeight(.semibold)
-                        + Text("  —  ").foregroundColor(p.faint) + Text(tr).foregroundColor(p.text))
-                        .font(.ui(16))
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .multilineTextAlignment(.leading)
+                if glosses && !voiceOver {
+                    let word = sh.prefs(model).linked(r.word, acc: r.acc, sh.wordByCyr(model, r.word))
+                    LinkedText(text: r.tr, own: false, links: links, size: 16, lead: AnyView(
+                        HStack(alignment: .firstTextBaseline, spacing: 0) {
+                            Button {
+                                openWord(model, sh, router, r.word, from: from)
+                            } label: {
+                                wordLabel(model, sh, r.word, acc: r.acc, from: from).fontWeight(.semibold).font(.ui(16))
+                            }
+                            .traceMarks("word", wordShown(model, sh, r.word, acc: r.acc, from: from))
+                            Text("  —  ").font(.ui(16)).foregroundColor(p.faint)
+                        }
+                        .fixedSize()
+                    ), leadCopied: word + " — ", place: "related")
+                } else {
+                    row(r, tr)
                 }
-                .copyable(sh.prefs(model).linked(r.word, acc: r.acc, sh.wordByCyr(model, r.word)) + " — " + sh.prefs(model).native(r.tr))
-                .traceMarks("word", wordShown(model, sh, r.word, acc: r.acc, from: from))
-                .traceMarks("related", tr)
             }
         }
+    }
+
+    private func row(_ r: Related, _ tr: AttributedString) -> some View {
+        let p = model.palette
+        return Button {
+            openWord(model, sh, router, r.word, from: from)
+        } label: {
+            (wordLabel(model, sh, r.word, acc: r.acc, from: from).fontWeight(.semibold)
+                + Text("  —  ").foregroundColor(p.faint) + Text(tr).foregroundColor(p.text))
+                .font(.ui(16))
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .multilineTextAlignment(.leading)
+        }
+        .copyable(sh.prefs(model).linked(r.word, acc: r.acc, sh.wordByCyr(model, r.word)) + " — " + sh.prefs(model).native(r.tr))
+        .traceMarks("word", wordShown(model, sh, r.word, acc: r.acc, from: from))
+        .traceMarks("related", tr)
     }
 }
 
@@ -564,7 +594,7 @@ struct ArticleBody: View {
                 if !w.note.isEmpty { LinkedText(text: w.note, own: false, links: links, size: 16) }
                 if !w.related.isEmpty {
                     SectionLabel(text: t("Слова"))
-                    RelatedList(items: w.related, from: w.key)
+                    RelatedList(items: w.related, from: w.key, glosses: true, links: links)
                 }
             }
             if !w.examples.isEmpty {

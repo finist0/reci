@@ -15,9 +15,12 @@ enum LemmaCache {
 }
 
 // The texts of a card whose words may open cards: its examples, in the language learned, and its
-// notes, in the user's.
+// notes and the translations of the words it lists (RelatedList), in the user's. The words a
+// comparison lists are panels of their own, which open them.
 func linkTexts(_ w: Word) -> [(text: String, own: Bool)] {
-    w.examples.map { ($0.text, true) } + ([w.note] + w.tips).filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }.map { ($0, false) }
+    let glosses = w.pos == "compare" ? [] : w.related.map(\.tr)
+    return w.examples.map { ($0.text, true) }
+        + ([w.note] + w.tips + glosses).filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }.map { ($0, false) }
 }
 
 extension AppModel {
@@ -76,6 +79,12 @@ struct LinkedText: View {
     var underShown: AttributedString?
     // The word of the text the tour points at.
     var anchor: String?
+    // Before the text on its first line, and no part of its words: the word of a related row and
+    // the dash before its translation (RelatedList). leadCopied: what a copy takes of it.
+    var lead: AnyView?
+    var leadCopied = ""
+    // Where the marks of the search are, for the UI tests.
+    var place: String?
 
     // A run of the text a line does not break inside: up to and with the spaces after it. other:
     // the piece is in the other language of the deck than the text.
@@ -138,7 +147,7 @@ struct LinkedText: View {
     // The whole text as it is copied: without the marks of [ ] and with its translation.
     private var copied: String {
         let d = sh.deck(model)
-        let text = Lemmas.pieces(self.text, own: own, target: d.target, native: d.native).map { shownPiece($0, own: own, sh.prefs(model)) }.joined()
+        let text = leadCopied + Lemmas.pieces(self.text, own: own, target: d.target, native: d.native).map { shownPiece($0, own: own, sh.prefs(model)) }.joined()
         return under.map { text + "\n" + $0 } ?? text
     }
 
@@ -176,6 +185,7 @@ struct LinkedText: View {
         let starts = all.reduce(into: [0]) { $0.append($0.last! + $1.pieces.count) }
         VStack(alignment: .leading, spacing: 2) {
             WordFlow {
+                if let lead { lead }
                 ForEach(Array(all.enumerated()), id: \.offset) { c, chunk in
                     HStack(alignment: .firstTextBaseline, spacing: 0) {
                         ForEach(Array(chunk.pieces.enumerated()), id: \.offset) { i, piece in
@@ -203,7 +213,7 @@ struct LinkedText: View {
                     .traceMarks("translation", underShown ?? AttributedString(under))
             }
         }
-        .traceMarks(own ? "example" : "note", found?.whole ?? AttributedString())
+        .traceMarks(place ?? (own ? "example" : "note"), found?.whole ?? AttributedString())
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
         .textSelection(.disabled)
