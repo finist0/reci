@@ -18,7 +18,8 @@ final class FormsUITests: XCTestCase {
         field.takeFocus()
         field.typeText(word)
         let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", word)).firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: uiWait))
+        // At the largest text size the first row stands under the keyboard.
+        XCTAssertTrue(app.inList(row), "no row \(word)")
         row.tap(.shows(app.staticTexts["headword"]))
     }
 
@@ -62,6 +63,23 @@ final class FormsUITests: XCTestCase {
         let title = String(link.label.dropFirst(2))
         app.shown(link).tap(.shows(app.staticTexts[title]))
         XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: uiWait), "the article \(title) opens")
+    }
+
+    // After a long gender mark the chip goes to the next line whole, at the default text size and the
+    // largest one, as in CardLayoutTest.kt.
+    func testTheChipGoesBelowALongGenderMarkWhole() {
+        for size in ["", "UICTContentSizeCategoryAccessibilityXXXL"] {
+            for word in ["хлад", "злоупотреба"] {
+                app.terminate()
+                app.launchArguments = fresh + (size.isEmpty ? [] : ["-UIPreferredContentSizeCategoryName", size])
+                app.launch()
+                XCTAssertTrue(app.firstScreen())
+                card(word)
+                let chip = app.shown(app.buttons["forms-link"]).frame
+                XCTAssertGreaterThan(chip.width, chip.height, "a squeezed chip of \(word) \(size): \(chip)")
+                XCTAssertLessThanOrEqual(chip.maxX, app.windows.firstMatch.frame.maxX, "\(word) \(size)")
+            }
+        }
     }
 
     func testANounWithoutATableKeepsItsTopicLinks() {
