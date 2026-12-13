@@ -85,7 +85,7 @@ How the next card is chosen, in detail (in Russian): [docs/learning.md](docs/lea
 
 <table>
 <tr>
-<td align="center"><a href="#install-google-play"><img src="art/badges/google-play-en.png" alt="Google Play" height="44"></a><br><sub>Google Play: testing</sub></td>
+<td align="center"><a href="https://play.google.com/store/apps/details?id=org.kostja.reci"><img src="art/badges/google-play-en.png" alt="Google Play" height="44"></a><br><sub>Android: Google Play</sub></td>
 <td align="center"><a href="https://apps.apple.com/app/id6831608708"><img src="art/badges/app-store-en.svg" alt="App Store" height="44"></a><br><sub>iPhone and iPad: App Store</sub></td>
 <td align="center"><a href="#install-apk"><img src="art/badges/apk-en.svg" alt="Android APK" height="44"></a><br><sub>APK from the Releases page</sub></td>
 <td align="center"><a href="#install-web"><img src="art/badges/web-en.svg" alt="Web version" height="44"></a><br><sub>Web version in a browser</sub></td>
@@ -93,17 +93,10 @@ How the next card is chosen, in detail (in Russian): [docs/learning.md](docs/lea
 </table>
 
 <a id="install-google-play"></a>
-### Google Play: testing
+### Android: Google Play
 
-The app is in closed testing on Google Play. To install it from there:
-
-1. Join the testers group: <https://groups.google.com/g/reci-testing>.
-2. Open <https://play.google.com/apps/testing/org.kostja.reci> and tap "Become a tester".
-3. Install the app: <https://play.google.com/store/apps/details?id=org.kostja.reci>.
-
-Use the same Google account as in Google Play on the phone. Updates then come from Google
-Play by themselves. Please stay in the group and in the test for at least two weeks: Google
-requires that much testing before the app can be released to everyone.
+Install Nerodnaya Rech from Google Play: <https://play.google.com/store/apps/details?id=org.kostja.reci>.
+Updates then come from Google Play by themselves.
 
 Then [set it up on Android](#android-setup).
 

@@ -87,7 +87,7 @@
 
 <table>
 <tr>
-<td align="center"><a href="#install-google-play"><img src="art/badges/google-play-en.png" alt="Google Play" height="44"></a><br><sub>Google Play: тестирање</sub></td>
+<td align="center"><a href="https://play.google.com/store/apps/details?id=org.kostja.reci"><img src="art/badges/google-play-en.png" alt="Google Play" height="44"></a><br><sub>Android: Google Play</sub></td>
 <td align="center"><a href="https://apps.apple.com/app/id6831608708"><img src="art/badges/app-store-en.svg" alt="App Store" height="44"></a><br><sub>iPhone и iPad: App Store</sub></td>
 <td align="center"><a href="#install-apk"><img src="art/badges/apk-en.svg" alt="Android APK" height="44"></a><br><sub>APK са странице Releases</sub></td>
 <td align="center"><a href="#install-web"><img src="art/badges/web-en.svg" alt="Web version" height="44"></a><br><sub>Веб-верзија у прегледачу</sub></td>
@@ -95,18 +95,10 @@
 </table>
 
 <a id="install-google-play"></a>
-### Google Play: тестирање
+### Android: Google Play
 
-Апликација је у затвореном тестирању на Google Play-у. Да бисте је инсталирали одатле:
-
-1. Придружите се групи тестера: <https://groups.google.com/g/reci-testing>.
-2. Отворите <https://play.google.com/apps/testing/org.kostja.reci> и пријавите се као
-   тестер.
-3. Инсталирајте апликацију: <https://play.google.com/store/apps/details?id=org.kostja.reci>.
-
-Свуда треба исти Google налог као у Google Play-у на телефону. Ажурирања ће после стизати
-сама из Google Play-а. Молимо вас, не излазите из групе и из теста бар две недеље: толико
-тестирања Google тражи да би апликација изашла за све.
+Инсталирајте апликацију „НЕРодная речь“ из Google Play-а: <https://play.google.com/store/apps/details?id=org.kostja.reci>.
+Ажурирања после стижу сама из Google Play-а.
 
 Затим: [подешавање на Android-у](#android-setup).
 

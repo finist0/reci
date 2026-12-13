@@ -89,7 +89,7 @@
 
 <table>
 <tr>
-<td align="center"><a href="#install-google-play"><img src="art/badges/google-play-en.png" alt="Google Play" height="44"></a><br><sub>Google Play: тестирование</sub></td>
+<td align="center"><a href="https://play.google.com/store/apps/details?id=org.kostja.reci"><img src="art/badges/google-play-en.png" alt="Google Play" height="44"></a><br><sub>Android: Google Play</sub></td>
 <td align="center"><a href="https://apps.apple.com/app/id6831608708"><img src="art/badges/app-store-en.svg" alt="App Store" height="44"></a><br><sub>iPhone и iPad: App Store</sub></td>
 <td align="center"><a href="#install-apk"><img src="art/badges/apk-en.svg" alt="Android APK" height="44"></a><br><sub>APK со страницы Releases</sub></td>
 <td align="center"><a href="#install-web"><img src="art/badges/web-en.svg" alt="Web version" height="44"></a><br><sub>Веб-версия в браузере</sub></td>
@@ -97,18 +97,10 @@
 </table>
 
 <a id="install-google-play"></a>
-### Google Play: тестирование
+### Android: Google Play
 
-Идёт закрытое тестирование в Google Play. Чтобы поставить приложение оттуда:
-
-1. Вступите в группу тестировщиков: <https://groups.google.com/g/reci-testing>.
-2. Откройте <https://play.google.com/apps/testing/org.kostja.reci> и нажмите
-   «Стать тестировщиком».
-3. Установите приложение: <https://play.google.com/store/apps/details?id=org.kostja.reci>.
-
-Везде нужен тот же аккаунт Google, что и в Google Play на телефоне. Обновления будут
-приходить из Google Play сами. Пожалуйста, не выходите из группы и из теста хотя бы две
-недели: столько тестирования Google требует, чтобы выпустить приложение для всех.
+Установите НЕРодную речь из Google Play: <https://play.google.com/store/apps/details?id=org.kostja.reci>.
+Обновления приходят из Google Play сами.
 
 Дальше — [настройка на Android](#android-setup).
 
