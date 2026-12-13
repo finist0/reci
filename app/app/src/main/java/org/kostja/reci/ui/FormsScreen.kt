@@ -231,7 +231,8 @@ private fun FormsLine(text: String, tag: String) {
 // One number of an adjective: the names of the cases of a row on a line of their own, so the forms
 // below them have the width of the table; a cell spans the genders that share it, and the
 // masculine accusative has its form for a thing and for a living being (нови (град), новог
-// (брата)). Each row is read whole by TalkBack.
+// (брата)). Each row is read whole by TalkBack; a line over it, never between its names and its
+// forms, keeps a row together.
 @Composable
 private fun AdjNumber(num: String, title: String, rows: List<Forms.AdjRow>, nouns: Pair<String, String>) {
     val p = LocalPalette.current
@@ -249,7 +250,9 @@ private fun AdjNumber(num: String, title: String, rows: List<Forms.AdjRow>, noun
             }
         }
         for (r in rows) {
-            Column(Modifier.testTag("forms-$num-" + r.cases.joinToString("-")).semantics(mergeDescendants = true) {}) {
+            val id = r.cases.joinToString("-")
+            RowLine("forms-$num-line-$id")
+            Column(Modifier.testTag("forms-$num-$id").semantics(mergeDescendants = true) {}) {
                 Text(r.cases.joinToString(" · ") { t(CASE_NAMES.getValue(it)) }, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = p.secondary)
                 Spacer(Modifier.height(4.dp))
                 Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -322,7 +325,7 @@ private fun VerbForms(w: Word, v: Forms.Verb, open: (String) -> Unit) {
 
 // The rows of a section: a grid pairs a person of the singular with the same of the plural (ја
 // радим | ми радимо), a list has a row a person; a row the verb has no person in is left out. Each
-// row is read whole by TalkBack, and the line under them follows.
+// row is read whole by TalkBack, a line between the rows, and the note under them follows.
 @Composable
 private fun VerbRows(s: Forms.VerbSection) {
     val p = LocalPalette.current
@@ -335,8 +338,11 @@ private fun VerbRows(s: Forms.VerbSection) {
             .testTag("forms-${s.id}"),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
+        var first = true
         pairs.forEachIndexed { i, pair ->
             if (pair.all { it == null }) return@forEachIndexed
+            if (!first) RowLine("forms-${s.id}-line-$i")
+            first = false
             Row(Modifier.testTag("forms-${s.id}-$i").semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 for (r in pair) {
                     Text(
@@ -396,6 +402,17 @@ private const val FORM_MIN_SP = 12f
 @Composable
 private fun caseLit() = lerp(LocalPalette.current.card, MarkUnsure, 0.3f)
 
+// The line between the rows of a table: the secondary text faint over whatever is under it, so it
+// reads alike on the tint of the table in the light themes, the dark ones and a custom one; the
+// divider of the theme hardly shows on that tint.
+@Composable
+private fun rowLine() = LocalPalette.current.secondary.copy(alpha = 0.18f)
+
+@Composable
+private fun RowLine(tag: String) {
+    Box(Modifier.fillMaxWidth().height(1.dp).background(rowLine()).testTag(tag))
+}
+
 // The questions line of a case: the Serbian one, then the user's, once where they are the same
 // (a Serbian interface).
 fun caseQuestions(q: String): String {
@@ -446,18 +463,20 @@ private fun FormsTable(key: String, forms: Forms.Paradigm, open: (String) -> Uni
             s to (widest(s) > room)
         }
         Column(Modifier.testTag("forms-table")) {
-            Row(Modifier.padding(start = caseColumn)) {
+            Row(Modifier.padding(start = caseColumn, bottom = 6.dp)) {
                 val plural = if (forms.pluralCollective) t("мн. ч.") + " (" + t("собир.") + ")" else t("мн. ч.")
                 if (forms.sg != null) Text(t("ед. ч."), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = p.secondary, modifier = Modifier.weight(1f).padding(horizontal = CELL_PAD))
                 if (forms.pl != null) Text(plural, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = p.secondary, modifier = Modifier.weight(1f).padding(horizontal = CELL_PAD))
             }
+            // A line over each row, the first one under the names of the numbers, so the eye
+            // follows a case across.
             for ((i, r) in rows.withIndex()) {
                 val on = shown == r.case
+                RowLine("forms-line-" + r.case)
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .padding(top = 4.dp)
-                        .background(if (on) caseLit() else Color.Transparent, RoundedCornerShape(8.dp))
+                        .background(if (on) caseLit() else Color.Transparent)
                         .testTag("forms-" + r.case)
                         .semantics(mergeDescendants = true) { if (on) selected = true },
                     verticalAlignment = Alignment.Bottom,
