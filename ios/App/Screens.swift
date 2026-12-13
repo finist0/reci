@@ -871,7 +871,7 @@ private let sideFade: CGFloat = 24
 private func sideSpan(_ f: CGRect) -> String { "\(Int(f.minX.rounded()))..\(Int(f.maxX.rounded()))" }
 
 // Keeps frame at the frame on the screen of the view it is the background of.
-private struct SideFrame: View {
+struct SideFrame: View {
     @Binding var frame: CGRect
 
     var body: some View {

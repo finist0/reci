@@ -13,6 +13,8 @@ struct FormsScreen: View {
     // The case whose popup is open, and the width of the table, which sets the size of the forms.
     @State private var open: String?
     @State private var tableWidth: CGFloat = 0
+    // UI tests: the hint gaps of the phrases on screen (HintGaps).
+    @State private var hintGaps: [CGFloat] = []
 
     static let caseNames = ["nom": "именительный", "gen": "родительный", "dat": "дательный", "acc": "винительный",
                             "voc": "звательный", "ins": "творительный", "loc": "местный"]
@@ -28,7 +30,7 @@ struct FormsScreen: View {
                                 "кога? шта?": "кого? что?", "чиме?": "чем?", "с ким?": "с кем?", "о коме? о чему?": "о ком? о чём?"]
     static let caseTopic = "cases"
     private static let caseColumn: CGFloat = 56
-    private static let cellPad: CGFloat = 5
+    fileprivate static let cellPad: CGFloat = 5
     private static let formPoints: CGFloat = 17
     private static let formMinPoints: CGFloat = 12
 
@@ -138,8 +140,8 @@ struct FormsScreen: View {
                     // iOS 26 a probe under the popover's source never appeared.
                     caseName(r).tourAnchor(i == 0 ? "forms.case" : nil)
                     HStack(alignment: .bottom, spacing: 0) {
-                        if forms.sg != nil { phrase(r.sg, size) }
-                        if forms.pl != nil { phrase(r.pl, size) }
+                        if forms.sg != nil { Phrase(x: r.sg, size: size) }
+                        if forms.pl != nil { Phrase(x: r.pl, size: size) }
                     }
                     .accessibilityElement(children: .combine)
                     .accessibilityAddTraits(open == r.caseName ? .isSelected : [])
@@ -150,6 +152,18 @@ struct FormsScreen: View {
         }
         .padding(8)
         .background(RoundedRectangle(cornerRadius: 14).fill(p.card))
+        .onPreferenceChange(HintGaps.self) { hintGaps = $0 }
+        .overlay(alignment: .topLeading) {
+            // Gated as the marks are, and outside the rows, which read as one element each.
+            if FoundMarks.traced {
+                Color.clear.frame(width: 1, height: 1)
+                    .accessibilityElement()
+                    .accessibilityLabel("forms-hint-gaps")
+                    .accessibilityValue(hintGaps.map { String(format: "%.3f", $0) }.joined(separator: " "))
+                    .accessibilityIdentifier("forms-hint-gaps")
+                    .allowsHitTesting(false)
+            }
+        }
         .background(GeometryReader { g in
             Color.clear
                 .onAppear { tableWidth = g.size.width }
@@ -196,22 +210,6 @@ struct FormsScreen: View {
         .accessibilityIdentifier("forms-popup")
     }
 
-    // The hint words small above, the noun under them; VoiceOver reads them as one phrase, the
-    // hint words first: без нове куће.
-    private func phrase(_ x: Forms.Phrase?, _ size: CGFloat) -> some View {
-        let p = model.palette, prefs = model.prefs
-        let ctx = x.map { [$0.before, $0.adj].filter { !$0.isEmpty }.map(prefs.primary).joined(separator: " ") } ?? ""
-        let noun = x.map { prefs.primary($0.noun) } ?? ""
-        return VStack(alignment: .leading, spacing: 0) {
-            if !ctx.isEmpty { Text(ctx).font(.serif(12)).foregroundStyle(p.secondary) }
-            if !noun.isEmpty { Text(noun).font(.serif(size, .semibold)).foregroundStyle(p.text).fixedSize(horizontal: false, vertical: true) }
-        }
-        .padding(.horizontal, Self.cellPad).padding(.vertical, 4)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel([ctx, noun].filter { !$0.isEmpty }.joined(separator: " "))
-    }
-
     // A colour t of the way from a to b.
     private func blend(_ a: Color, _ b: Color, _ t: CGFloat) -> Color {
         var (r1, g1, b1, a1, r2, g2, b2, a2): (CGFloat, CGFloat, CGFloat, CGFloat, CGFloat, CGFloat, CGFloat, CGFloat) = (0, 0, 0, 0, 0, 0, 0, 0)
@@ -252,6 +250,63 @@ private struct RowLine: View {
         } else {
             line.accessibilityHidden(true)
         }
+    }
+}
+
+// UI tests: from the baseline of the hint words to that of the form, over the size of the form,
+// for each phrase with hint words.
+private struct HintGaps: PreferenceKey {
+    static var defaultValue: [CGFloat] = []
+    static func reduce(value: inout [CGFloat], nextValue: () -> [CGFloat]) { value += nextValue() }
+}
+
+// The hint words small above, the noun under them; VoiceOver reads them as one phrase, the hint
+// words first: без нове куће. The natural lines of Literata are much taller than its letters, so
+// the hint words would stand a good way above the form: the lines are drawn together until the
+// baselines are as far apart as lines of 1.1 and 1.2 of the sizes would set them, each shared
+// above and below its baseline as the font shares its height, as FormsScreen.kt and
+// web/style.css set them.
+private struct Phrase: View {
+    @EnvironmentObject var model: AppModel
+    let x: Forms.Phrase?
+    let size: CGFloat
+    // The frames of the hint words and of the form, for the UI tests.
+    @State private var hint: CGRect = .zero
+    @State private var form: CGRect = .zero
+
+    var body: some View {
+        let p = model.palette, prefs = model.prefs
+        let ctx = x.map { [$0.before, $0.adj].filter { !$0.isEmpty }.map(prefs.primary).joined(separator: " ") } ?? ""
+        let noun = x.map { prefs.primary($0.noun) } ?? ""
+        let fonts = (UIFont.serif(12), UIFont.serif(size, .semibold))
+        return VStack(alignment: .leading, spacing: spacing(fonts.0, fonts.1)) {
+            if !ctx.isEmpty { Text(ctx).font(.serif(12)).foregroundStyle(p.secondary).background(frameOf($hint)) }
+            if !noun.isEmpty {
+                Text(noun).font(.serif(size, .semibold)).foregroundStyle(p.text).fixedSize(horizontal: false, vertical: true)
+                    .background(frameOf($form))
+            }
+        }
+        .padding(.horizontal, FormsScreen.cellPad).padding(.vertical, 6)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel([ctx, noun].filter { !$0.isEmpty }.joined(separator: " "))
+        .preference(key: HintGaps.self, value: gap(fonts.0, fonts.1, ctx.isEmpty || noun.isEmpty))
+    }
+
+    private func spacing(_ h: UIFont?, _ f: UIFont?) -> CGFloat {
+        guard let h, let f else { return 0 }
+        let share = f.ascender / (f.ascender - f.descender)
+        let tight = (1 - share) * h.pointSize * 1.1 + share * f.pointSize * 1.2
+        return tight - (-h.descender + h.leading + f.ascender)
+    }
+
+    private func gap(_ h: UIFont?, _ f: UIFont?, _ none: Bool) -> [CGFloat] {
+        guard FoundMarks.traced, !none, let h, let f, hint != .zero, form != .zero else { return [] }
+        return [((form.minY + f.ascender) - (hint.minY + h.ascender)) / f.pointSize]
+    }
+
+    @ViewBuilder private func frameOf(_ frame: Binding<CGRect>) -> some View {
+        if FoundMarks.traced { SideFrame(frame: frame) }
     }
 }
 
