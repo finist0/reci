@@ -66,6 +66,8 @@ class RecallTest(unittest.TestCase):
     def test_spellings_of_one_sound_are_one(self):
         self.assertEqual(recall(["бадняк (дубовая ветка)"], "бадњак", pos="noun"), ["… (дубовая ветка)"])
         self.assertEqual(recall(["pinđur (vegetable spread)"], "пинџур", "sr-en", pos="noun"), ["… (vegetable spread)"])
+        self.assertEqual(recall(["шайкача (мужская шапка)"], "шајкача", pos="noun"), ["… (мужская шапка)"])
+        self.assertEqual(recall(["пльескавица (котлета)"], "пљескавица", pos="noun"), ["… (котлета)"])
 
     def test_a_phrase_keeps_the_russian_words_for_it(self):
         self.assertEqual(recall(["«мудрый как сова»"], "мудар као сова", pos="phrase"), ["«мудрый как сова»"])

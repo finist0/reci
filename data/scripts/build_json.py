@@ -352,8 +352,10 @@ EN_EXTRA = {"adapter", "bermuda", "charter", "chili", "dinar", "enigma", "idol",
 
 def plain_latin(word):
     """A Serbian word in plain Latin letters, so Cyrillic and Latin spellings compare. đ and dž
-    are one (pinđur, пинџур, Russian пинджур), and Russian я, ю are ja, ju (бадняк)."""
-    w = mixed_text.bare(to_lat(word.replace("я", "ја").replace("ю", "ју")))
+    are one (pinđur, пинџур, Russian пинджур), and the Russian spellings of ј, љ, њ are those
+    letters: я, ю, й (бадняк, тройка), ль, нь (лютеница, чокань)."""
+    w = unicodedata.normalize("NFC", word.lower()).replace("я", "ја").replace("ю", "ју").replace("й", "ј")
+    w = mixed_text.bare(to_lat(re.sub("[ьъ]", "", w.replace("ль", "љ").replace("нь", "њ"))))
     return w.replace("đ", "dj").replace("dz", "dj")
 
 
@@ -370,11 +372,17 @@ def en_spelled(word):
     return w
 
 
+def words_of(text):
+    """The words of a text as written: mixed_text.words_of() would make й и, which plain_latin()
+    keeps apart."""
+    return [m.group() for m in mixed_text.WORD.finditer(text.replace("[", "").replace("]", ""))]
+
+
 def own_words(e):
     """The card's word and the forms its "forms" give, in plain Latin. Not their labels and
     glosses: braced in the decks of Serbian and Russian, the only Latin in the English ones."""
-    forms = [w for w in mixed_text.words_of(re.sub(r"\{[^}]*\}", " ", e.get("forms", ""))) if CYR.search(w)]
-    return {plain_latin(w) for w in mixed_text.words_of(e["cyr"]) + forms}
+    forms = [w for w in words_of(re.sub(r"\{[^}]*\}", " ", e.get("forms", ""))) if CYR.search(w)]
+    return {plain_latin(w) for w in words_of(e["cyr"]) + forms}
 
 
 def stems(words):
