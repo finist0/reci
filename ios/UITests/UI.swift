@@ -239,11 +239,11 @@ extension XCUIElement {
     }
 
     // The frame of the element once it stands still: two snapshots in a row give the same frame.
-    // Whole in the window it must be hittable too; out of it, the tap brings it in, as before.
-    // In the window but hidden in its scroll view, it is brought in first. Partly off the window,
-    // or with its middle at the top or bottom edge, where the system may take the touch, it is
-    // dragged clear first where its scroll view lets it, and tapped where it stands where not.
-    // Nil if that never came; [seen] tells what came instead.
+    // Whole in the window it must be hittable too; wholly out of it, XCTest's tap scrolls it in.
+    // Whole in the window but cut by the edge of its own scroll view, it is brought in first.
+    // Partly off the window, or with its middle at the top or bottom edge, where the system may
+    // take the touch, it is dragged clear first where its scroll view lets it, and tapped where
+    // it stands where not. Nil if that never came; [seen] tells what came instead.
     private func stillFrame(hittable: Bool, seen: inout String) -> CGRect? {
         let end = Date().addingTimeInterval(uiWait)
         var last: CGRect?
@@ -266,7 +266,7 @@ extension XCUIElement {
                 // XCTest calls an element hittable when a sliver of it shows past the edge of its
                 // scroll view, and touches that sliver, where its control may not catch the touch.
                 // At an edge, a drag that moved nothing found its scroll view at the end.
-                if drags < 4, !(fine && f == dragged), let how = bringIn(f) {
+                if drags < 4, !(fine && f == dragged), let how = bringIn(f, cutOnly: fine && edge == nil) {
                     drags += 1
                     dragged = f
                     seen += "; " + how
@@ -316,8 +316,9 @@ extension XCUIElement {
     // edge of the scroll view it is in, under the keyboard with the bar of its suggestions, or
     // within edgeMargin of the top or bottom of the window. That scroll view is dragged by what
     // hides it, as a user would, along its right edge, where no control catches the drag. Nil,
-    // with nothing done, when the tree shows no such cause.
-    private func bringIn(_ f: CGRect) -> String? {
+    // with nothing done, when the tree shows no such cause. [cutOnly]: the element is hittable
+    // and clear of the window edges, and only a cut by its own scroll view counts.
+    private func bringIn(_ f: CGRect, cutOnly: Bool) -> String? {
         guard let tree = try? XCUIApplication().snapshot(), let scroll = scrolls(around: tree)?.last else { return nil }
         var cover = uiWindow.maxY
         func walk(_ s: XCUIElementSnapshot) {
@@ -330,12 +331,15 @@ extension XCUIElement {
         let shown = scroll.intersection(uiWindow.insetBy(dx: 0, dy: edgeMargin))
         let room = CGRect(x: shown.minX, y: shown.minY, width: shown.width, height: min(shown.maxY, cover) - shown.minY)
         guard room.height > 60 else { return nil }
+        // A margin of the window or the keyboard keeps no tap from the middle of a hittable
+        // element; a sliver past its scroll view draws XCTest's tap to that sliver.
+        let cut = cutOnly ? scroll.intersection(uiWindow) : room
         // Positive moves the content down.
         var shift: CGFloat
         // Frames that only differ in rounding, as a chip and the row it fills, are no cut.
-        if f.maxY > room.maxY + 1 && f.minY > room.minY {
+        if f.maxY > cut.maxY + 1 && f.minY > cut.minY {
             shift = -(f.maxY - room.maxY + 16)
-        } else if f.minY < room.minY - 1 && f.maxY < room.maxY {
+        } else if f.minY < cut.minY - 1 && f.maxY < cut.maxY {
             shift = room.minY - f.minY + 16
         } else {
             return nil
