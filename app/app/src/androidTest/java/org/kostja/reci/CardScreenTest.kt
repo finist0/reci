@@ -675,7 +675,10 @@ class CardScreenTest {
                 rowToolbar.tap(rowToolbar.copy)
                 rowToolbar.await(false, "the toolbar stayed on $deck $kind ${w.key}", rowToolbar.copy)
                 val copied = copied(rowToolbar)
-                assertTrue("nothing copied on $deck $kind ${w.key}", Accents.copied(find(w)!!) in copied)
+                val expected = Accents.copied(find(w)!!)
+                // The label tells the app's own copy ("text") from a clip someone else put there.
+                val label = clipboard.primaryClipDescription?.label
+                assertTrue("«$expected» not copied on $deck $kind ${w.key}: «$copied» (label «$label»)", expected in copied)
                 assertFalse("the speaker copied on $deck $kind ${w.key}: $copied", t("Произнести") in copied)
             }
         }
