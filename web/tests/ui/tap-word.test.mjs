@@ -338,3 +338,84 @@ test("an article opens the cards of the words it compares", async t => {
     await tapWord(page, ".example .hl", word);
     await onCard(page, "уговор");
 });
+
+// --- The translation of a word under «Ещё по теме»: its words are those of a note ---
+
+const header = page => page.eval("document.querySelector('.screen.detail .head h1')?.textContent ?? null");
+
+// прљав: «прља́вштина › — грязь». The translation opens the Russian card «грязь» for a look, not
+// the Serbian прљавштина, and back is прљав; the Serbian word still opens its own card.
+test("the translation of a related word opens its card in the Russian deck, the word its own", async t => {
+    const page = await app(t);
+    await starredCard(page, "прљав");
+    assert.equal(await held(page), false, "the Russian deck is loaded before the tap");
+    await tapWord(page, ".related", "грязь");
+    await onCard(page, "грязь");
+    assert.equal(await header(page), "ru → sr");
+    assert.equal(await page.eval("!!document.querySelector('.marks, .star')"), false, "answers or a star on a card only looked at");
+    await page.tap('[data-act="back"]');
+    await onCard(page, "прљав");
+    assert.equal(await held(page), false, "the Russian deck is kept after its card");
+    await page.tap(".related .linkword");
+    await onCard(page, "прљавштина");
+    assert.notEqual(await header(page), "ru → sr");
+    assert.deepEqual(await spoken(page), []);
+    assert.deepEqual(page.errors, []);
+});
+
+// «испачкать» of упрљати has no card in ru-sr, and упрљати none in sr-ru: a tap on the
+// translation neither opens nor says anything, as a Russian word of a note without a card.
+test("a word of a translation without a card does nothing, and the deck goes", async t => {
+    const page = await app(t);
+    await starredCard(page, "прљав");
+    await tapWord(page, ".related", "испачкать");
+    await page.waitFor("1 === performance.getEntriesByType('resource').filter(r => r.name.endsWith('/words-ru-sr.json')).length");
+    await page.waitFor("import('./js/repo.js').then(R => !R.heldDeck('ru-sr') && !R.loadingDeck('ru-sr'))");
+    assert.equal(await headword(page), "прљав");
+    assert.deepEqual(await spoken(page), [], "the tap went to the word of the row");
+    assert.equal(await page.eval("document.querySelector('.card-choice')"), null);
+    // The dash between them is no part of the word either.
+    await page.tap(".related .dash");
+    await page.sleep(300);
+    assert.equal(await headword(page), "прљав");
+    assert.deepEqual(await spoken(page), []);
+});
+
+// The mirror: on грязный of ru-sr the translation «блато, прљавштина» is Serbian, and each of its
+// words opens its card of sr-ru.
+test("on a Russian card each Serbian word of a translation opens its Serbian card", async t => {
+    const page = await app(t, { deck: "ru-sr" });
+    await starredCard(page, "грязный");
+    await tapWord(page, ".related", "прљавштина");
+    await onCard(page, "прљавштина");
+    assert.equal(await header(page), "sr → ru");
+    await page.tap('[data-act="back"]');
+    await onCard(page, "грязный");
+    await tapWord(page, ".related", "блато");
+    await onCard(page, "блато");
+    assert.equal(await header(page), "sr → ru");
+});
+
+test("an English translation of a related word opens nothing: no deck teaches English", async t => {
+    const page = await app(t, { deck: "sr-en" });
+    await starredCard(page, "прљав");
+    assert.equal(await page.eval("document.querySelector('.related .fw')"), null, "an English word waits for a tap");
+    await tapWord(page, ".related", "dirt");
+    await page.sleep(500);
+    assert.equal(await headword(page), "прљав");
+    assert.equal(await page.eval("performance.getEntriesByType('resource').filter(r => /words-ru-/.test(r.name)).length"), 0);
+});
+
+// On a card only looked at, its notes open nothing, and so does a translation of a related word.
+test("on a card only looked at a translation opens nothing", async t => {
+    const page = await app(t);
+    await starredCard(page, "прљав");
+    await tapWord(page, ".related", "грязь");
+    await onCard(page, "грязь");
+    await page.waitFor("document.querySelector('.related')");
+    assert.equal(await page.eval("document.querySelector('.related .fw, .related .lw')"), null, "a word of the translation is a link");
+    await tapWord(page, ".related", "прљав");
+    await page.sleep(500);
+    assert.equal(await headword(page), "грязь");
+    assert.equal(await header(page), "ru → sr");
+});
