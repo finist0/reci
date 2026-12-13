@@ -569,6 +569,13 @@ mark.found { background: var(--hl); color: inherit; border-radius: 3px; box-shad
 .flow { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 14px; }
 .flow.tabs { padding: 12px 14px 8px; flex: none; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
 .flow.tabs .chip { flex: none; white-space: nowrap; }
+/* A row that scrolls sideways fades out at an edge with more of it beyond (edges() in ui.js sets
+   the widths). A mask, not a colour: it fades into whatever the row stands on, in any theme, and
+   takes no taps. */
+.fade-start, .fade-end {
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--fade-l, 0px), #000 calc(100% - var(--fade-r, 0px)), transparent);
+    mask-image: linear-gradient(to right, transparent, #000 var(--fade-l, 0px), #000 calc(100% - var(--fade-r, 0px)), transparent);
+}
 
 .chip {
     display: flex;

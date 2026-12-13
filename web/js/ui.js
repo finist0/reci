@@ -1185,6 +1185,7 @@ function showKeyRows(e) {
         for (const row of keys.querySelectorAll(".letters")) if (row !== kept) row.remove();
     } else {
         keys.innerHTML = keyRows(Decks.searchLetters(), e.q);
+        for (const row of keys.querySelectorAll(".letters")) edges(row);
     }
 }
 
@@ -1849,7 +1850,7 @@ function drawScreen(e) {
 
 // What CSS cannot do: the deck chip drops its count, its "+N" and its arrow before it cuts the
 // title; a row of answer buttons too narrow for its labels takes the short ones, then drops the
-// dots; a card with more text below fades out at its edge.
+// dots; a card with more text below fades out at its edge, a row with more beyond at its side.
 function fit() {
     for (const deck of root.querySelectorAll(".deck")) {
         const steps = ["no-count", "no-more", "no-arrow"];
@@ -1866,14 +1867,31 @@ function fit() {
         if (cut()) row.classList.add("nodot");
     }
     for (const el of root.querySelectorAll(".card-scroll")) fade(el);
+    for (const el of root.querySelectorAll(SIDE_ROWS)) edges(el);
     fitForms();
 }
 
 const fade = el => el.parentElement.classList.toggle("more", el.scrollTop + el.clientHeight < el.scrollHeight - 1);
 
+// The rows that scroll sideways. Each fades out at an edge with more of it beyond, or a chip cut
+// off by the screen edge would not tell that the row scrolls. The fade grows over the first
+// SIDE_FADE pixels of the scroll, so it comes and goes with the row instead of popping up.
+const SIDE_ROWS = ".flow.tabs, .letters, .themes";
+const SIDE_FADE = 24;
+
+function edges(el) {
+    const left = Math.max(0, el.scrollLeft);
+    const right = Math.max(0, el.scrollWidth - el.clientWidth - el.scrollLeft);
+    el.classList.toggle("fade-start", left > 1);
+    el.classList.toggle("fade-end", right > 1);
+    el.style.setProperty("--fade-l", `${Math.min(SIDE_FADE, left)}px`);
+    el.style.setProperty("--fade-r", `${Math.min(SIDE_FADE, right)}px`);
+}
+
 addEventListener("resize", fit);
 document.fonts?.ready.then(fit);
 root.addEventListener("scroll", ev => ev.target.classList?.contains("card-scroll") && fade(ev.target), true);
+root.addEventListener("scroll", ev => ev.target.matches?.(SIDE_ROWS) && edges(ev.target), true);
 // The cards a word offers stand by it: they go when the card under them moves, not when their
 // own list scrolls.
 root.addEventListener("scroll", ev => ev.target.closest?.(".card-choice") || closeChoice(), true);
