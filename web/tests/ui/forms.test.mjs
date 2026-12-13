@@ -171,7 +171,10 @@ test("the hint words stand small above the form and the form keeps a line of its
         const td = document.querySelector('tr[data-case="gen"] td');
         const ctx = td.querySelector('.form-ctx'), noun = td.querySelector('.form-noun');
         const a = ctx.getBoundingClientRect(), b = noun.getBoundingClientRect();
-        return { ctx: ctx.textContent, noun: noun.textContent, above: a.bottom <= b.top + 1, left: Math.abs(a.left - b.left) < 1,
+        // The box of the form takes the height of its letters, more than its tight line, and
+        // stands over that line by half the difference.
+        const line = b.top + (b.height - parseFloat(getComputedStyle(noun).lineHeight)) / 2;
+        return { ctx: ctx.textContent, noun: noun.textContent, above: a.bottom <= line + 1, left: Math.abs(a.left - b.left) < 1,
             small: parseFloat(getComputedStyle(ctx).fontSize) < parseFloat(getComputedStyle(noun).fontSize), lines: noun.getClientRects().length };
     })()`);
     assert.deepEqual(cell, { ctx: "без нове", noun: "куће", above: true, left: true, small: true, lines: 1 });

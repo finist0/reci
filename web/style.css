@@ -371,8 +371,11 @@ input { font: inherit; color: var(--text); }
 .g-table.forms-table tbody tr > * { border-top: 1px solid var(--row-line); }
 .forms-table tbody th { position: relative; padding: 0; vertical-align: middle; }
 .forms-table td { font-family: var(--serif); }
-.forms-table .form-ctx { display: block; color: var(--secondary); font-size: 12px; line-height: 15px; }
-.forms-table .form-noun { color: var(--text); font-weight: 600; font-size: var(--form-size, 17px); }
+/* The hint words sit right on their form: lines as tight as the letters allow, the cell's own
+   line too, which would hold the form a whole line of the text below them. */
+.forms-table .noun-cell { line-height: 1.2; }
+.forms-table .form-ctx { display: block; color: var(--secondary); font-size: 12px; line-height: 1.1; }
+.forms-table .form-noun { color: var(--text); font-weight: 600; font-size: var(--form-size, 17px); line-height: 1.2; }
 .forms-table .nw { white-space: nowrap; }
 .forms-table.squeeze .nw { white-space: normal; overflow-wrap: anywhere; }
 .case-name {

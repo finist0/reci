@@ -1455,7 +1455,7 @@ function formsScreen(e) {
     // The noun stands out on a line of its own, each of its variants unbroken (fitForms); the
     // word before it and нов, small above it, are there to show the case and the agreement.
     const ctx = x => [x.before, x.adj].filter(Boolean).join(" ");
-    const cell = x => `<td class="sr-text">${x ? (ctx(x) ? `<span class="form-ctx">${esc(primary(ctx(x)))}</span> ` : "")
+    const cell = x => `<td class="sr-text noun-cell">${x ? (ctx(x) ? `<span class="form-ctx">${esc(primary(ctx(x)))}</span> ` : "")
         + `<b class="form-noun">${x.noun.split(" / ").map(f => `<span class="nw">${esc(primary(f))}</span>`).join(" / ")}</b>` : ""}</td>`;
     const c = p.count;
     const special = p.irregular ? `<span class="special">${esc(t("особое склонение"))}${specialOf(p)}</span>` : "";
