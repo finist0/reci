@@ -246,6 +246,7 @@ python3 -m venv /path/to/venv
 | `ios/ReciCore/Tests/…/DictUpdateTests.swift` | поправки словаря на iPhone: те же случаи, SHA-256; поправка каждой колоды отдельно, со своим днём проверки |
 | `ios/ReciCore/Tests/…/GrammarTextTests.swift`, `GrammarLinksTests.swift` | сценарии `tests/grammar-text.json` и `tests/grammar-links.json` |
 | `ios/UITests/ReferenceUITests.swift` | справочник колоды в симуляторе: вкладка, текст на языках колоды, справочник из поправки, колода без справочника |
+| `ios/UITests/CardFadeUITests.swift` | затухание низа длинной карточки, как в `layout.test.mjs`: есть, пока ниже ещё текст, и нет в конце текста и у короткой карточки |
 | `data/scripts/test_build_patches.py` | сборка поправок: общие случаи, выбор выпусков, поправки каждой колоды, `--check` |
 | `data/scripts/test_build_grammar.py` | сборка справочников: буквы в скобках и вне их по языкам, ударения в русском, поля примеров, темы, сверка перевода с оригиналом, `--check` |
 | `data/scripts/test_mixed_text.py` | русские слова в сербском тексте и подписи форм: что сборка берёт в фигурные скобки |
