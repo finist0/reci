@@ -10,6 +10,7 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -42,6 +43,8 @@ import org.kostja.reci.ui.MainActivity
 import org.kostja.reci.ui.WordCards
 import org.kostja.reci.ui.plain
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 // A tap on a word of the language learned on a card opens the card of its base form, one of the
 // user's language its card in the deck of that language, for a look; a speaker
@@ -359,5 +362,97 @@ class TapWordUiTest {
                 assertTrue("a link to the card itself", key != "велики")
             }
         }
+    }
+
+    // --- The translation of a word under «Ещё по теме»: its words are those of a note ---
+
+    // The translation of a related word as its row shows it, after the dash.
+    private fun gloss(tr: String) = "  —  " + Prefs.native(tr)
+
+    // The word of a related row: the button that opens its card.
+    private fun relatedWord(card: String, word: String): SemanticsNodeInteraction {
+        val r = word(card).related.first { it.word == word }
+        return compose.onNode(hasText(Prefs.linked(r.word, r.acc), substring = true) and hasClickAction()).performScrollTo()
+    }
+
+    private fun switchTo(deck: String) {
+        val switched = CountDownLatch(1)
+        Repo.switchDeck(deck) { switched.countDown() }
+        assertTrue("deck did not switch", switched.await(60, TimeUnit.SECONDS))
+    }
+
+    // прљав: «прља́вштина › — грязь». «грязь» opens the Russian card for a look, not the Serbian
+    // прљавштина, and back is прљав; the Serbian word still opens its own card.
+    @Test
+    fun theTranslationOfARelatedWordOpensItsCardInTheRussianDeck() {
+        open("прљав")
+        assertTrue("the Russian deck is loaded before the tap", !ruSrHeld())
+        touch(gloss("грязь"), "грязь")
+        compose.waitUntil(20_000) { exists("ru → sr") && shownPlain("грязь") }
+        assertTrue("no answers on a card only looked at", !exists("Знаю"))
+        activity!!.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        awaitCard("прљав")
+        compose.waitUntil(10_000) { !ruSrHeld() }
+        relatedWord("прљав", "прљавштина").performClick()
+        awaitCard("прљавштина")
+        assertTrue("the word opened a card of ru-sr", !exists("ru → sr"))
+        assertEquals("a tap said something", emptyList<String>(), spoken.toList())
+    }
+
+    // «испачкать» of упрљати has no card of ru-sr, and упрљати none of sr-ru: a tap on the
+    // translation neither opens nor says anything, nor does one on the dash before it.
+    @Test
+    fun aWordOfATranslationWithoutACardDoesNothing() {
+        open("прљав")
+        val shown = gloss("испачкать")
+        touch(shown, "испачкать")
+        compose.waitUntil(10_000) { ruSrHeld() }
+        compose.waitUntil(20_000) { !ruSrHeld() }
+        assertStays("прљав", "a Russian word without a card left the card")
+        assertEquals("the tap went to the word of the row", emptyList<String>(), spoken.toList())
+        compose.onAllNodesWithTag("card-choice").assertCountEquals(0)
+        touch(shown, "—")
+        settle()
+        assertStays("прљав", "a tap on the dash left the card")
+        assertEquals("a tap on the dash said the word", emptyList<String>(), spoken.toList())
+    }
+
+    // The mirror: on грязный of ru-sr the translation «блато, прљавштина» is Serbian, and each of
+    // its words opens its card of sr-ru for a look.
+    @Test
+    fun onARussianCardEachSerbianWordOfATranslationOpensItsSerbianCard() {
+        switchTo("ru-sr")
+        open("грязный")
+        val shown = gloss(word("грязный").related.first { it.word == "грязь" }.tr)
+        touch(shown, Prefs.native("прљавштина"))
+        compose.waitUntil(20_000) { exists("sr → ru") && shownPlain("прљавштина") }
+        activity!!.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        awaitCard("грязный")
+        touch(shown, Prefs.native("блато"))
+        compose.waitUntil(20_000) { exists("sr → ru") && shownPlain("блато") }
+    }
+
+    @Test
+    fun anEnglishTranslationOfARelatedWordOpensNothing() {
+        switchTo("sr-en")
+        open("прљав")
+        touch(gloss("dirt"), "dirt")
+        settle()
+        assertStays("прљав", "an English word left the card")
+        assertTrue("a deck of the user's language was loaded", OtherDecks.held("ru-sr") == null && OtherDecks.held("ru-en") == null)
+        assertEquals(emptyList<String>(), spoken.toList())
+    }
+
+    // On a card only looked at, its notes open nothing, and so does a translation of a related
+    // word: «прљав» on the Russian card «грязь» leaves it where it is.
+    @Test
+    fun onACardOnlyLookedAtATranslationOpensNothing() {
+        open("прљав")
+        touch(gloss("грязь"), "грязь")
+        compose.waitUntil(20_000) { exists("ru → sr") && shownPlain("грязь") }
+        touch(gloss("прљав"), "прљав")
+        settle()
+        assertTrue("a tap on «прљав» left the card; the screen shows: ${screen()}", exists("ru → sr") && shownPlain("грязь"))
+        assertEquals(emptyList<String>(), spoken.toList())
     }
 }
