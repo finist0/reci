@@ -136,3 +136,21 @@ for (const [width, height] of [[320, 568], [280, 600]]) {
         assert.ok(await page.eval("document.documentElement.scrollWidth <= innerWidth"), "the page does not scroll sideways");
     });
 }
+
+// After a long gender mark the chip of the forms goes to the next line whole, on the phone of the
+// report and on a narrow screen with large text, as in CardLayoutTest.kt.
+for (const [width, height] of [[411, 891], [277, 492]]) {
+    for (const word of ["хлад", "злоупотреба"]) {
+        test(`at ${width}px the chip of the forms after the gender mark of ${word} keeps to one line`, async t => {
+            const page = await app(t, width, height);
+            await page.tap('[data-act="search"]');
+            await page.type(word);
+            await page.eval(`[...document.querySelectorAll(".row-word")].find(e => e.textContent.replace(/\\p{M}/gu, "") === ${JSON.stringify(word)}).click()`);
+            await page.waitFor("document.querySelector('.forms-link')");
+            const [chip, gram] = [await rect(page, ".forms-link"), await rect(page, ".gram")];
+            assert.ok(chip.right - chip.left > chip.bottom - chip.top && chip.right <= gram.right + 1, `a squeezed chip: ${JSON.stringify(chip)}`);
+            const lines = await page.eval(`(r => (r.selectNodeContents(document.querySelector(".forms-link")), new Set([...r.getClientRects()].map(b => Math.round(b.top))).size))(document.createRange())`);
+            assert.equal(lines, 1, "the chip breaks");
+        });
+    }
+}
