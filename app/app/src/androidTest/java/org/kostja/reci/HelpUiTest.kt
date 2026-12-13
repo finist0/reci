@@ -56,8 +56,7 @@ class HelpUiTest {
         FakeServer.install(closeNotice = true)
         WhatsNew.close()
         Intro.leftScreen()
-        Tours.running.value = null
-        Tours.disarm()
+        Tours.resetForTest()
         TourAnchors.shown = null
         val all = Tours.SCREENS + Tours.CARD + Tours.ARTICLE
         freshPrefs { putString("tours", Tours.State(all).toJson()) }

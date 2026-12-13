@@ -92,8 +92,7 @@ class TourScreensFitTest(private val width: Int, private val height: Int, privat
         Repo.resetAll()
         waitIo()
         Tours.off = false
-        Tours.running.value = null
-        Tours.disarm()
+        Tours.resetForTest()
         TourAnchors.shown = null
     }
 

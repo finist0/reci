@@ -177,8 +177,7 @@ class ToursTest {
     fun prefs() {
         Prefs.init(RuntimeEnvironment.getApplication())
         Tours.off = false
-        Tours.running.value = null
-        Tours.disarm()
+        Tours.resetForTest()
     }
 
     @After
@@ -301,6 +300,18 @@ class ToursTest {
         assertTrue(Tours.isMissed(Tours.CARD))
         Tours.showAgain()
         assertFalse(Tours.isMissed(Tours.CARD))
+    }
+
+    // The setup of the next test forgets a tour this one left missed.
+    @Test
+    fun theResetForTheNextTestForgetsAMissedTour() {
+        Prefs.tours = Tours.State(setOf(Tours.CARD))
+        Tours.open(Tours.SEARCH, 2)
+        Tours.miss()
+        Tours.resetForTest()
+        assertFalse(Tours.isMissed(Tours.SEARCH))
+        Tours.open(Tours.SEARCH, 2)
+        assertEquals(Tours.Run(Tours.SEARCH, depth = 2), Tours.running.value)
     }
 
     // Show the tours again: every tour waits again, the screens' too.

@@ -63,7 +63,7 @@ class TourFitTest {
         freshPrefs()
         waitIo()
         Tours.off = false
-        Tours.running.value = null
+        Tours.resetForTest()
         TourAnchors.shown = null
     }
 

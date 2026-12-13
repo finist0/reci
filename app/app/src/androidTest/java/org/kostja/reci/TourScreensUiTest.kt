@@ -77,8 +77,7 @@ class TourScreensUiTest {
         FakeServer.install(closeNotice = true)
         WhatsNew.close()
         Intro.leftScreen()
-        Tours.running.value = null
-        Tours.disarm()
+        Tours.resetForTest()
         TourAnchors.shown = null
         freshPrefs { putString("tours", Tours.State(done).toJson()) }
         Intro.showing.value = Intro.Show.NONE

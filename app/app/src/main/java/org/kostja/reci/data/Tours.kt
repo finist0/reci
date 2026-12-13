@@ -1,5 +1,6 @@
 package org.kostja.reci.data
 
+import androidx.annotation.VisibleForTesting
 import androidx.compose.runtime.mutableStateOf
 import org.json.JSONArray
 import org.json.JSONObject
@@ -325,6 +326,14 @@ object Tours {
 
     fun showAgain() {
         Prefs.tours = again()
+        armed = null
+        missed.clear()
+        running.value = null
+    }
+
+    // The tests share the process: a tour one of them left missed would not come in the next.
+    @VisibleForTesting
+    fun resetForTest() {
         armed = null
         missed.clear()
         running.value = null
