@@ -364,6 +364,11 @@ input { font: inherit; color: var(--text); }
 .forms-table tbody tr:last-child th { border-bottom-left-radius: 7px; }
 .forms-table tbody tr:last-child td:last-child { border-bottom-right-radius: 7px; }
 .forms-table th, .forms-table td { padding: 6px 5px; vertical-align: bottom; }
+/* A line over each row, the case column included, so the eye follows a case across: the
+   secondary text faint over whatever is under it, which reads alike in the light themes, the dark
+   ones and a custom one; the line of the theme hardly shows on the light ones. */
+.forms-table { --row-line: color-mix(in srgb, var(--secondary) 18%, transparent); }
+.g-table.forms-table tbody tr > * { border-top: 1px solid var(--row-line); }
 .forms-table tbody th { position: relative; padding: 0; vertical-align: middle; }
 .forms-table td { font-family: var(--serif); }
 .forms-table .form-ctx { display: block; color: var(--secondary); font-size: 12px; line-height: 15px; }
@@ -398,12 +403,14 @@ input { font: inherit; color: var(--text); }
    their padding and its nouns in brackets their line. */
 .adj-table .case-row th { background: transparent; padding: 6px 8px 0; font-weight: 600; font-size: 13px; }
 .adj-table .form-ctx { display: inline; font-size: inherit; line-height: inherit; }
-.adj-table .case-row + tr td { border-top: 0; }
+.g-table.adj-table .case-row + tr td { border-top: 0; }
 .adj-table td { background: color-mix(in srgb, var(--hl) 55%, transparent); }
 .forms-screen .agreement { display: grid; gap: 4px; }
 .forms-screen .agree b, .verb-table b { font-weight: 600; }
 .forms-screen .forms-line { margin-bottom: 4px; }
 .verb-table td { width: 50%; }
+/* The table's own border is over the first person. */
+.verb-table tbody tr:first-child > * { border-top: 0; }
 .verb-table .pron { color: var(--secondary); font: 13px var(--sans); }
 .forms-note { margin-top: 6px; color: var(--secondary); font-size: 15px; }
 .forms-more { margin-top: 16px; }
