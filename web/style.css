@@ -448,7 +448,7 @@ input { font: inherit; color: var(--text); }
 
 .examples { display: flex; flex-direction: column; gap: 14px; }
 /* A card's text can be selected and copied, also where a tap speaks it or opens a word. */
-.card-body :is(.headword, .example, .rel, .item, .wchip) { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+.card-body :is(.headword, .example, .rel, .relword, .item, .wchip) { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
 /* The speaker before an example says it; the words of the example open their cards. They are
    not marked: only the keyboard focus shows where a link is. */
 .example { display: flex; align-items: flex-start; gap: 10px; }

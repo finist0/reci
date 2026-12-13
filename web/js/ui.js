@@ -322,12 +322,16 @@ function linksOf(w) {
     drawnWithoutLinks ||= !lem && !R.viewing;
     if (!lem) return null;
     const d = Decks.current(), article = R.isArticle(w);
-    const texts = [...w.examples.map(e => [e.text, true]), ...[w.note, ...w.tips].filter(Boolean).map(s => [s, false])];
+    const texts = [...w.examples.map(e => [e.text, true]), ...[w.note, ...w.tips, ...glosses(w)].filter(Boolean).map(s => [s, false])];
     const asked = new Set(texts.flatMap(([text, own]) =>
         Lm.pieces(text, own, d.target, d.native).filter(p => p.learned && (article || !p.head)).map(p => p.text)));
     cardLinks = { key: w.key, words: R.words, links: Lm.resolve(lem, asked, w.key) };
     return cardLinks.links;
 }
+
+// The translations of the words a card lists after a dash (relatedRow): their words open cards
+// as those of a note do. The words a comparison lists are panels of their own, which open them.
+const glosses = w => (w.pos === "compare" ? [] : w.related.map(r => r.tr));
 
 // A text of a card as the settings show it: in the language learned (own, an example) or in the
 // user's (a note), the words of the other language in their own script.
@@ -356,6 +360,12 @@ function linkedText(text, own, links, heads = true, tour = null) {
         return p.other ? `<span ${langAttr(own ? d.native : d.target)}>${s}</span>` : s;
     }).join("");
 }
+
+// A word a card lists, a dash and its translation. The word opens its card or says itself; the
+// translation is a text of the user's language, whose words open cards as those of a note do:
+// a tap on the translation never opens the word.
+const relatedRow = (r, links, self = "") => `
+            <div class="rel"><button class="relword" ${act("word", r.word)}>${wordLink(r.word, r.acc, self)}</button><span class="dash">—</span><span ${langAttr(Decks.current().native)}>${linkedText(r.tr, false, links)}</span></div>`;
 
 // An example with the speaker before it, which says it; a tap on the example itself opens the
 // cards of its words, and says nothing.
@@ -462,8 +472,7 @@ function details(w) {
         if (w.ant.length) out += sectionLabel(t("Антонимы")) + chips(w.ant, w.antAcc, "ant");
     }
     if (w.related.length) {
-        out += divider + sectionLabel(t("Ещё по теме")) + '<div class="related">' + w.related.map(r => `
-            <button class="rel" ${act("word", r.word)}>${wordLink(r.word, r.acc, w.key)}<span class="dash">—</span><span ${langAttr(Decks.current().native)}>${nativeHtml(r.tr)}</span></button>`).join("") + "</div>";
+        out += divider + sectionLabel(t("Ещё по теме")) + '<div class="related">' + w.related.map(r => relatedRow(r, links, w.key)).join("") + "</div>";
     }
     const notes = [w.note, ...w.tips].filter(Boolean);
     if (notes.length) {
@@ -524,8 +533,7 @@ function articleBody(w) {
     } else {
         out += text;
         if (w.related.length) {
-            out += sectionLabel(t("Слова")) + '<div class="related">' + w.related.map(r => `
-                <button class="rel" ${act("word", r.word)}>${wordLink(r.word, r.acc)}<span class="dash">—</span><span ${langAttr(d.native)}>${nativeHtml(r.tr)}</span></button>`).join("") + "</div>";
+            out += sectionLabel(t("Слова")) + '<div class="related">' + w.related.map(r => relatedRow(r, links)).join("") + "</div>";
         }
     }
     // The words in [ ] are those the article compares: links to their cards.

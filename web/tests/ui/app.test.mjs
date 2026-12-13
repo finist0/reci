@@ -296,21 +296,34 @@ test("the text of a link or an example can be selected without acting on it", as
     await page.tap(".tile", "Как называют кошек");
     await page.waitFor("document.querySelector('.related')");
     assert.equal(await selectable(".rel"), "text");
-    // A drag with the mouse over the translation of a linked word, as a desktop user selects.
-    const box = await page.eval(`(() => { const range = document.createRange();
-        range.selectNodeContents([...document.querySelectorAll('.rel')].find(e => e.querySelector('.linkword')).lastChild);
+    assert.equal(await selectable(".relword"), "text");
+    // The card is drawn again once the words of the deck are looked up, which takes a selection
+    // away: that comes first.
+    await page.waitFor("import('./js/repo.js').then(R => !!R.lemmaLookup())", 60000);
+    await page.sleep(300);
+    // A drag with the mouse over a text of the row, as a desktop user selects: the word, which is
+    // a button, and its translation, whose words are links of their own.
+    const row = "[...document.querySelectorAll('.rel')].find(e => e.querySelector('.linkword'))";
+    const boxOf = node => page.eval(`(() => { const range = document.createRange();
+        range.selectNodeContents(${node});
         const r = range.getClientRects()[0]; return { x: r.right - 2, y: r.top + r.height / 2, from: r.left + 2 }; })()`);
-    const mouse = (type, x) => page.send("Input.dispatchMouseEvent", { type, x, y: box.y, button: "left", clickCount: 1 });
-    await mouse("mousePressed", box.from);
-    await mouse("mouseMoved", box.x);
-    await mouse("mouseReleased", box.x);
-    await page.sleep(200);
-    assert.ok((await page.eval("getSelection().toString()")).length > 0, "nothing selected");
-    assert.ok(await page.eval("!!document.querySelector('.article-title')"), "the selection opened the word");
-    // A click on what is selected still acts.
-    const mid = (box.from + box.x) / 2;
-    await mouse("mousePressed", mid);
-    await mouse("mouseReleased", mid);
+    const mouse = (type, x, y) => page.send("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons: type === "mouseReleased" ? 0 : 1, clickCount: 1 });
+    for (const node of [`${row}.querySelector('.linkword')`, `${row}.lastChild`]) {
+        const box = await boxOf(node);
+        await page.eval("getSelection().removeAllRanges()");
+        await mouse("mousePressed", box.from, box.y);
+        await mouse("mouseMoved", (box.from + box.x) / 2, box.y);
+        await mouse("mouseMoved", box.x, box.y);
+        await mouse("mouseReleased", box.x, box.y);
+        await page.sleep(300);
+        assert.ok((await page.eval("getSelection().toString()")).length > 0, `nothing selected in ${node}`);
+        assert.ok(await page.eval("!!document.querySelector('.article-title')"), `the selection in ${node} opened a card`);
+    }
+    // A click on the word, selected, still acts.
+    const word = await boxOf(`${row}.querySelector('.linkword')`);
+    await page.eval(`(r => getSelection().selectAllChildren(r))(${row}.querySelector('.linkword'))`);
+    await mouse("mousePressed", (word.from + word.x) / 2, word.y);
+    await mouse("mouseReleased", (word.from + word.x) / 2, word.y);
     await page.waitFor("!document.querySelector('.article-title') && !!document.querySelector('.headword')");
 });
 
