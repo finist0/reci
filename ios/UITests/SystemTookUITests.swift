@@ -46,6 +46,7 @@ final class SystemTookUITests: XCTestCase {
 
     // iPhone 17 Pro, run 48762877633: a tap on a hit of the search cancelled 0.18 s after its
     // touch went down, taken by no recognizer of the app; the cancel woke an idle main thread.
+    // Nothing in it names the system, so no second tap.
     private let fromOutside: String = "4816.09 ended (366.0, 145.0) -, 0.01 s late, taken by UIKitResponderGestureRecognizer ended; "
         + "4822.52 began (201.0, 419.3) CellHostingView, 0.00 s late; "
         + "4822.70 cancelled (201.0, 419.3) CellHostingView, 0.00 s late; "
@@ -79,11 +80,8 @@ final class SystemTookUITests: XCTestCase {
         XCTAssertFalse(systemTook(noGate, since: 2371.90))
     }
 
-    func testACancelFromOutsideThatWokeAnIdleAppIsTheSystems() {
-        XCTAssertTrue(systemTook(fromOutside, since: 4821.98))
-    }
-
-    func testACancelOnABusyMainThreadIsNotTheSystems() {
+    func testACancelThatNoRecognizerOfTheAppTookIsNotTheSystems() {
+        XCTAssertFalse(systemTook(fromOutside, since: 4821.98))
         // The main thread was busy when the cancel came, as on the iPhone SE of run 48623329224.
         let busy: String = fromOutside.replacingOccurrences(of: "main busy since 4822.70", with: "main busy since 4822.56")
         XCTAssertFalse(systemTook(busy, since: 4821.98))

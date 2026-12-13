@@ -129,8 +129,11 @@ private func touchesSeen(since sent: TimeInterval) -> String {
 // touch began and was cancelled before its lift, and the one recognizer that ended on it is the
 // system gesture gate of UIKit, which ends when a gesture of the system takes the touch and then
 // cancels it in the app. No recognizer of the app ended, and no touch ended, so the control never
-// saw the lift of the finger and did nothing. A cancel with no recognizer of the app at all counts
-// too when the app handled it at once, idle, as an event of its own.
+// saw the lift of the finger and did nothing. A cancel with no gate in it is not counted, even one
+// that no recognizer of the app took and that woke an idle main thread (a row of the hits of the
+// search, on an iPhone 17 Pro in run 48762877633 and an iPhone 17 Pro Max in run 48846596805): the
+// same cancel, 0.18 s after the touch went down and with no lift, came on a busy main thread too
+// and with a recognizer of the app in it, and nothing in the log names who made it.
 func systemTook(_ log: String, since sent: TimeInterval) -> Bool {
     let lines = log.components(separatedBy: "; ").compactMap { entry -> String? in
         let parts = entry.split(separator: " ", maxSplits: 1).map(String.init)
@@ -150,16 +153,7 @@ func systemTook(_ log: String, since sent: TimeInterval) -> Bool {
           !lines.contains(where: { $0.hasPrefix("ended (") }),
           let why = lines.first(where: { $0.hasPrefix("why: ") }) else { return false }
     let took = takers(why)
-    if took.contains(gate) { return !took.contains { $0 != gate && $0.hasSuffix(" ended") } }
-    // Or no recognizer of the app took the touch, its views stayed in a window, and the cancel
-    // woke an idle main thread: it came from outside the app.
-    func number(after key: String) -> Double? {
-        guard let from = why.range(of: key) else { return nil }
-        return Double(why[from.upperBound...].prefix { $0 == "." || $0.isNumber })
-    }
-    guard took == ["none of the app"], why.contains(", views in a window,"),
-          let event = number(after: "| event "), let woke = number(after: "main busy since ") else { return false }
-    return woke >= event - 0.01
+    return took.contains(gate) && !took.contains { $0 != gate && $0.hasSuffix(" ended") }
 }
 
 // What is on the screen, for a failure: the top of the tree of the app in the message, the
