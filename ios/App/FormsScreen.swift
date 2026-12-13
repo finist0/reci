@@ -108,15 +108,16 @@ struct FormsScreen: View {
     }
 
     // A row per case: the short name of the case, a button of its own, then the phrases of the
-    // numbers the noun has as one accessibility element, which the UI tests read whole. The row
-    // of the case open is yellow: the colour of «не уверен» mixed into the card, so that the
-    // words keep their contrast in a dark theme too.
+    // numbers the noun has as one accessibility element, which the UI tests read whole. A line
+    // over each row, the first one under the names of the numbers, lets the eye follow a case
+    // across. The row of the case open is yellow: the colour of «не уверен» mixed into the card,
+    // so that the words keep their contrast in a dark theme too.
     private func table(_ forms: Forms.Paradigm) -> some View {
         let p = model.palette
         let rows = model.repo.formsTable(forms)
         let numbers = [forms.sg, forms.pl].compactMap { $0 }.count
         let size = formSize(rows, numbers: numbers)
-        return VStack(alignment: .leading, spacing: 4) {
+        return VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline, spacing: 0) {
                 Color.clear.frame(width: Self.caseColumn, height: 1)
                 if forms.sg != nil {
@@ -129,7 +130,9 @@ struct FormsScreen: View {
                         .padding(.horizontal, Self.cellPad).frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
+            .padding(.bottom, 6)
             ForEach(Array(rows.enumerated()), id: \.element.caseName) { i, r in
+                RowLine(id: "forms-line-" + r.caseName)
                 HStack(alignment: .center, spacing: 0) {
                     // The target of the tour marks the name with its popover, not inside it: on
                     // iOS 26 a probe under the popover's source never appeared.
@@ -142,7 +145,7 @@ struct FormsScreen: View {
                     .accessibilityAddTraits(open == r.caseName ? .isSelected : [])
                     .accessibilityIdentifier("forms-" + r.caseName)
                 }
-                .background(RoundedRectangle(cornerRadius: 8).fill(open == r.caseName ? blend(p.card, markUnsure, 0.3) : .clear))
+                .background(Rectangle().fill(open == r.caseName ? blend(p.card, markUnsure, 0.3) : .clear))
             }
         }
         .padding(8)
@@ -230,6 +233,24 @@ struct FormsScreen: View {
         HStack(spacing: 10) {
             Text(n).font(.ui(14, .semibold)).foregroundStyle(model.palette.secondary).frame(minWidth: 40, alignment: .leading)
             Text(model.prefs.primary(form)).font(.serif(16)).foregroundStyle(model.palette.text)
+        }
+    }
+}
+
+// The line between the rows of a table: the secondary text faint over whatever is under it, so it
+// reads alike on the tables of the light themes, the dark ones and a custom one; the divider of
+// the theme hardly shows on the tint of a table. VoiceOver skips it; the UI tests find it by its
+// id, which it has only under "-uitest...".
+private struct RowLine: View {
+    @EnvironmentObject var model: AppModel
+    let id: String
+
+    var body: some View {
+        let line = Rectangle().fill(model.palette.secondary.opacity(0.18)).frame(maxWidth: .infinity).frame(height: 1)
+        if FoundMarks.traced {
+            line.accessibilityElement().accessibilityIdentifier(id)
+        } else {
+            line.accessibilityHidden(true)
         }
     }
 }
@@ -327,7 +348,7 @@ private struct AdjForms: View {
     // One number: the names of the cases of a row on a line of their own, so the forms below them
     // have the width of the table; a cell spans the genders that share it, and the masculine
     // accusative has its form for a thing and for a living being (нови (град), новог (брата)). Each
-    // row is one accessibility element.
+    // row is one accessibility element, with a line over it.
     private func number(_ num: String, _ title: String, _ rows: [Forms.AdjRow], _ nouns: (String, String)) -> some View {
         let p = model.palette
         return VStack(alignment: .leading, spacing: 6) {
@@ -340,6 +361,8 @@ private struct AdjForms: View {
                     }
                 }
                 ForEach(rows, id: \.cases) { r in
+                    // A line over each row, never between its names and its forms.
+                    RowLine(id: "forms-\(num)-line-" + r.cases.joined(separator: "-"))
                     VStack(alignment: .leading, spacing: 4) {
                         Text(r.cases.map { t(FormsScreen.caseNames[$0] ?? $0) }.joined(separator: " · "))
                             .font(.ui(13, .semibold)).foregroundStyle(p.secondary)
@@ -430,14 +453,16 @@ private struct VerbForms: View {
 
     // A grid pairs a person of the singular with the same of the plural (ја радим | ми радимо), a
     // list has a row a person; a row the verb has no person in is left out. Each row is one
-    // accessibility element, and the line under them follows.
+    // accessibility element, a line between the rows, and the note under them follows.
     private func rows(_ s: Forms.VerbSection) -> some View {
         let p = model.palette, prefs = model.prefs
         let pairs: [[Forms.VerbRow?]] = s.grid ? (0..<3).map { [s.rows[$0], s.rows[$0 + 3]] } : s.rows.map { [$0] }
+        let first = pairs.firstIndex { $0.contains { $0 != nil } }
         return VStack(alignment: .leading, spacing: 4) {
             VStack(alignment: .leading, spacing: 6) {
                 ForEach(Array(pairs.enumerated()), id: \.offset) { i, pair in
                     if pair.contains(where: { $0 != nil }) {
+                        if i != first { RowLine(id: "forms-\(s.id)-line-\(i)") }
                         HStack(alignment: .firstTextBaseline, spacing: 12) {
                             ForEach(Array(pair.enumerated()), id: \.offset) { _, r in
                                 person(r).frame(maxWidth: .infinity, alignment: .leading)
