@@ -1,5 +1,5 @@
 {
- "comment": "A tap on a word of a card opens the card of its base form (web/js/lemmas.js, data/Lemmas.kt, ReciCore Lemmas.swift): a word of the language learned in the deck learned, one of the user's language in the other deck. listed: a card's forms field and part of speech, and the forms of the word itself it lists. pieces: a text of a card in a deck, in the language learned (own, an example) or in the user's (a note), and its words: learned, the words of the language learned in order; head, the words in [ ]; foreign, the words of the user's language, which a tap looks up in the other deck. otherDeck: the deck a word of the user's language on a card of a deck opens a card of, among the decks listed (the ids of decks.json), null for none. lookup: words looked up on a card (self, empty for none) of a real deck the app carries, and the cards each opens: one opens at once, several are offered to choose from, none is a word that opens nothing. A word that is a headword and a form of another card offers both; the card's own word, as a headword or a form, opens nothing.",
+ "comment": "A tap on a word of a card opens the card of its base form (web/js/lemmas.js, data/Lemmas.kt, ReciCore Lemmas.swift): a word of the language learned in the deck learned, one of the user's language in the other deck. listed: a card's forms field and part of speech, and the forms of the word itself it lists. pieces: a text of a card in a deck, in the language learned (own, an example) or in the user's (a note, the translation of a word a card lists), and its words: learned, the words of the language learned in order; head, the words in [ ]; foreign, the words of the user's language, which a tap looks up in the other deck. otherDeck: the deck a word of the user's language on a card of a deck opens a card of, among the decks listed (the ids of decks.json), null for none. lookup: words looked up on a card (self, empty for none) of a real deck the app carries, and the cards each opens: one opens at once, several are offered to choose from, none is a word that opens nothing. A word that is a headword and a form of another card offers both; the card's own word, as a headword or a form, opens nothing.",
  "listed": [
   ["сам, си, је, смо, сте, су; нисам; {буд}. бићу", "verb", ["сам", "си", "је", "смо", "сте", "су", "нисам", "бићу"]],
   ["хоћу, хоћеш; кратко ћу, ћеш; нећу", "verb", ["хоћу", "хоћеш", "ћу", "ћеш", "нећу"]],
@@ -43,7 +43,11 @@
   {"deck": "ru-sr", "own": false, "text": "у разговору значи и «али»", "learned": [], "head": [], "foreign": ["у", "разговору", "значи", "и", "али"]},
   {"deck": "ru-en", "own": false, "text": "after a preposition it takes н-: у неё, к ней, с ней", "learned": ["н", "у", "неё", "к", "ней", "с", "ней"], "head": [], "foreign": ["after", "a", "preposition", "it", "takes"]},
   {"deck": "ru-sr", "own": true, "text": "Ты [представля́ешь], что случилось?", "learned": ["Ты", "представля́ешь", "что", "случилось"], "head": ["представля́ешь"], "foreign": []},
-  {"deck": "sr-ru", "own": true, "text": "Пише {по-русски}.", "learned": ["Пише"], "head": [], "foreign": ["по-русски"]}
+  {"deck": "sr-ru", "own": true, "text": "Пише {по-русски}.", "learned": ["Пише"], "head": [], "foreign": ["по-русски"]},
+  {"deck": "sr-ru", "own": false, "text": "грязь", "learned": [], "head": [], "foreign": ["грязь"]},
+  {"deck": "sr-ru", "own": false, "text": "видеть сны; мечтать о цели — ночные сны только {сањати}", "learned": ["сањати"], "head": [], "foreign": ["видеть", "сны", "мечтать", "о", "цели", "ночные", "сны", "только"]},
+  {"deck": "ru-sr", "own": false, "text": "блато, прљавштина", "learned": [], "head": [], "foreign": ["блато", "прљавштина"]},
+  {"deck": "sr-en", "own": false, "text": "to dirty, to stain", "learned": [], "head": [], "foreign": ["to", "dirty", "to", "stain"]}
  ],
  "otherDeck": [
   {"decks": ["sr-ru", "ru-sr", "sr-en", "ru-en"], "deck": "sr-ru", "other": "ru-sr"},
@@ -73,6 +77,8 @@
   {"name": "Russian: headwords, forms from the forms field and from examples, ё as е", "deck": "ru-sr", "self": "", "words": {"представля́ешь": ["представлять"], "представляешь": ["представлять"], "могу": ["мочь"], "всё": ["всё", "весь"], "все": ["всё", "весь"], "дома": ["дом"]}},
   {"name": "Russian with English translations", "deck": "ru-en", "self": "", "words": {"дома": ["дом"], "всё": ["всё", "весь"]}},
   {"name": "the Russian words of the notes of Serbian cards, in the Russian deck", "deck": "ru-sr", "self": "", "words": {"форма": ["форма"], "дома": ["дом"], "был": ["быть"], "мёртв": ["мёртвый"], "уже": ["уже", "узкий"], "гомила": [], "велики": []}},
-  {"name": "the Serbian words of the notes of Russian cards, in the Serbian deck", "deck": "sr-ru", "self": "", "words": {"кући": ["кућа"], "предлога": ["предлог"], "је": ["бити"], "што": ["шта", "што"], "дубровачки": []}}
+  {"name": "the Serbian words of the notes of Russian cards, in the Serbian deck", "deck": "sr-ru", "self": "", "words": {"кући": ["кућа"], "предлога": ["предлог"], "је": ["бити"], "што": ["шта", "што"], "дубровачки": []}},
+  {"name": "the translations of the words a Serbian card lists, in the Russian deck", "deck": "ru-sr", "self": "", "words": {"грязь": ["грязь"], "испачкать": []}},
+  {"name": "the translations of the words a Russian card lists, in the Serbian deck", "deck": "sr-ru", "self": "", "words": {"блато": ["блато"], "прљавштина": ["прљавштина"]}}
  ]
 }
