@@ -126,17 +126,68 @@ enum TouchLog {
         override func canPrevent(_ preventedGestureRecognizer: UIGestureRecognizer) -> Bool { false }
         override func canBePrevented(by preventingGestureRecognizer: UIGestureRecognizer) -> Bool { false }
 
-        override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) { note("began", touches) }
+        // Where a touch began: the view it hit then, that view's window, and what a hit test of
+        // the window at the point gave then, done as the one at the cancel is. A cancelled touch
+        // has often lost its view by the time the cancel comes, and its line said "-".
+        private final class Start {
+            let kind: String, hitKind: String
+            weak var view: UIView?
+            weak var window: UIWindow?
+            weak var hit: UIView?
+            init(_ kind: String, _ view: UIView?, _ window: UIWindow?, _ hitKind: String, _ hit: UIView?) {
+                self.kind = kind
+                self.view = view
+                self.window = window
+                self.hitKind = hitKind
+                self.hit = hit
+            }
+        }
+
+        private let starts = NSMapTable<UITouch, Start>.weakToStrongObjects()
+
+        override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+            for t in touches {
+                let h = hit(t, in: t.window)
+                starts.setObject(Start(kind(t.view), t.view, t.window, kind(h), h), forKey: t)
+            }
+            note("began", touches)
+        }
+
+        private func hit(_ t: UITouch, in window: UIWindow?) -> UIView? {
+            window.flatMap { $0.hitTest(t.location(in: $0), with: nil) }
+        }
+
+        // A class without its generic arguments, which run long in SwiftUI.
+        private func kind(_ object: AnyObject?) -> String {
+            object.map { String(String(describing: type(of: $0)).prefix { $0 != "<" }) } ?? "-"
+        }
+
+        // Where a cancelled touch began, read at the cancel: the view it hit, whether that view is
+        // still in the window the touch began in, and whether the point of the touch hits the
+        // view it hit at began. A view gone, out of its window or no longer at the point tells
+        // the views changed under the touch; the same view still in place tells they did not,
+        // and the cancel came for another reason: a recognizer, or the system outside the app.
+        private func origin(of t: UITouch) -> String {
+            guard let start = starts.object(forKey: t) else { return "began unseen" }
+            let window = kind(start.window)
+            guard let began = start.view else { return "began on \(start.kind) now gone, in \(window)" }
+            let place = began.window == nil ? "now out of a window"
+                : began.window === start.window ? "still in its window" : "now in another window"
+            let now = hit(t, in: start.window)
+            let same = now != nil && now === start.hit
+            return "began on \(start.kind) \(place) \(window), the point now hits "
+                + (same ? "the same view" : "\(kind(now)), at began \(start.hitKind)")
+        }
 
         // The time is the uptime of the system, as the test reads it too; the view is the one the
-        // touch hit, its class without the generic arguments, which run long in SwiftUI. Then how
-        // late the app got the touch, and on a segmented control the segment selected: here, before
-        // the control has seen the touch, and once the app has handled it.
+        // touch hit. Then how late the app got the touch, and on a segmented control the segment
+        // selected: here, before the control has seen the touch, and once the app has handled it.
+        // A cancelled touch ends with where it began.
         private func note(_ phase: String, _ touches: Set<UITouch>) {
             let now = ProcessInfo.processInfo.systemUptime
             for t in touches {
                 let p = t.location(in: view)
-                let hit = t.view.map { String(String(describing: type(of: $0)).prefix { $0 != "<" }) } ?? "-"
+                let hit = kind(t.view)
                 var line = String(format: "%.2f %@ (%.1f, %.1f) %@, %.2f s late", t.timestamp, phase, p.x, p.y, hit, now - t.timestamp)
                 if let seg = t.view as? UISegmentedControl {
                     line += ", segment \(seg.selectedSegmentIndex)"
@@ -152,6 +203,7 @@ enum TouchLog {
                     let took = recognizers(of: t)
                     if !took.isEmpty { line += ", taken by " + took }
                 }
+                if phase == "cancelled" { line += ", " + origin(of: t) }
                 TouchLog.add(line)
             }
         }
@@ -237,7 +289,10 @@ enum TouchLog {
         }
 
         private func finish(_ event: UIEvent) {
-            if event.allTouches?.allSatisfy({ $0.phase == .ended || $0.phase == .cancelled }) ?? true { state = .failed }
+            if event.allTouches?.allSatisfy({ $0.phase == .ended || $0.phase == .cancelled }) ?? true {
+                state = .failed
+                starts.removeAllObjects()
+            }
         }
     }
     #else

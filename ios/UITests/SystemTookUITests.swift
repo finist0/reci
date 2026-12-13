@@ -61,6 +61,11 @@ final class SystemTookUITests: XCTestCase {
 
     func testATouchTheSystemGateCancelledBeforeTheAppGotItIsTheSystems() {
         XCTAssertTrue(systemTook(gate, since: 714.66))
+        // Where the touch began, at the end of the cancelled line, changes nothing.
+        let told: String = gate.replacingOccurrences(
+            of: "-, 1.26 s late; ",
+            with: "-, 1.26 s late, began on HostingView still in its window UIWindow, the point now hits the same view; ")
+        XCTAssertTrue(systemTook(told, since: 714.66))
     }
 
     func testATouchTheSystemGateCancelledOnceTheAppHadItIsTheSystems() {
