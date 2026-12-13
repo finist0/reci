@@ -75,15 +75,15 @@
    "release": "v2.8",
    "deck": "sr-en",
    "file": "patch-ebaffb1e25899def18b60577061ab464.json",
-   "sha256": "3dafd99c3b656bc1225c6ef0271476f4b071a1b41637ea6aea447687dae2a966",
-   "size": 260396
+   "sha256": "45d68f561849066892ce0fd183a586cd6547b3277f64cfd9d56fd547f687f5ee",
+   "size": 291672
   },
   "0a269e803ce3df780128ac7a41cfd6c1": {
    "release": "v2.7",
    "deck": "sr-en",
    "file": "patch-0a269e803ce3df780128ac7a41cfd6c1.json",
-   "sha256": "c00175ccd5aac9e22f05bdd671d8c0a6ecf5e84abe4d2c77c252cb8b9f9200bd",
-   "size": 268720
+   "sha256": "d82f674dd38f5015f49ca3bb7d5a481937da472bcc80ddb7eaedab6887e9b5eb",
+   "size": 299996
   },
   "3a63183aab2101e0672c8d0947f2da6f": {
    "release": "v2.7",
