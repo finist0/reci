@@ -303,6 +303,11 @@ final class AppModel: ObservableObject {
     private static let toastTime: UInt64 =
         ProcessInfo.processInfo.arguments.contains { $0.hasPrefix("-uitest") } ? 15_000_000_000 : 3_000_000_000
 
+    // The same for the toast of a word learned at once: after the long press a slow simulator
+    // waits for the app to go idle and then takes a second or more to look.
+    private static let learnedToastTime: UInt64 =
+        ProcessInfo.processInfo.arguments.contains { $0.hasPrefix("-uitest") } ? 15_000_000_000 : 2_500_000_000
+
     private var appVersion: String { Stats.appVersion }
     private var osName: String { Stats.osName }
 
@@ -514,7 +519,7 @@ final class AppModel: ObservableObject {
             learnedToast = true
             TouchLog.note("learned toast")
             Task { @MainActor in
-                try? await Task.sleep(nanoseconds: 2_500_000_000)
+                try? await Task.sleep(nanoseconds: Self.learnedToastTime)
                 self.learnedToast = false
             }
             step(1)

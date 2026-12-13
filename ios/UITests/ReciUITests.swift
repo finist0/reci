@@ -887,10 +887,10 @@ final class ReciUITests: XCTestCase {
 
     func testLongPressOnKnowShowsToastAndMovesOn() {
         let first = headword
-        let sent = ProcessInfo.processInfo.systemUptime
-        // The toast lasts 2.5 s, less than a slow simulator may take to look.
+        // The toast stays longer in the UI tests than the 2.5 s a slow simulator may take to look.
         let toast = app.descendants(matching: .any)["learnedToast"].firstMatch
-        mark("markKnow").press(forDuration: 1.0, Effect(what: "the learned toast") { toast.exists || appNoted("learned toast", since: sent) })
+        mark("markKnow").press(forDuration: 1.0, .shows(toast))
+        XCTAssertTrue(app.windows.firstMatch.frame.contains(toast.frame), "\(toast) at \(toast.frame) is not all in the window")
         XCTAssertNotEqual(headword, first)
         let word = app.staticTexts["headword"]
         app.buttons["Предыдущее слово"].tap(Effect(what: "the card before") { word.exists && word.label == first })
