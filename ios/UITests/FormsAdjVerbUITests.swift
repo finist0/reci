@@ -30,34 +30,11 @@ final class FormsAdjVerbUITests: XCTestCase {
 
     private func el(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
 
-    // An element brought whole into the scroll view of the table. On a phone a table runs
-    // several screens, and there the slow drags of shown(_:), along the right edge where the
-    // scroll indicator is, run it up and down by turns: a drag that starts on the indicator
-    // left by the drag before scrubs the table back to its top. Slow swipes through the middle,
-    // towards the element, bring it in.
-    private func reach(_ id: String) -> XCUIElement {
-        let e = el(id)
-        func scroll() -> CGRect? {
-            guard e.exists, let tree = try? app.snapshot() else { return nil }
-            return e.scrolls(around: tree)?.last
-        }
-        // An element not in the tree yet lies further down. One whose scroll view is not found
-        // moved between the two snapshots, still carried by the swipe before: look again.
-        for _ in 0..<15 {
-            if !e.exists {
-                app.swipeUp(velocity: .slow)
-                continue
-            }
-            guard let s = scroll() else { continue }
-            if s.insetBy(dx: -1, dy: -1).contains(e.frame) { return e }
-            if e.frame.midY > s.midY { app.swipeUp(velocity: .slow) } else { app.swipeDown(velocity: .slow) }
-        }
-        XCTAssertTrue(scroll().map { $0.insetBy(dx: -1, dy: -1).contains(e.frame) } ?? false, "\(e) is not on the screen")
-        return e
-    }
+    // An element of the table, brought whole into view.
+    private func shown(_ id: String) -> XCUIElement { app.shown(el(id)) }
 
     // The label of an element, brought into view.
-    private func label(_ id: String) -> String { reach(id).label }
+    private func label(_ id: String) -> String { shown(id).label }
 
     func testAnAdjectiveLeadsToItsOwnTableInsteadOfTheTopicLinks() {
         card("нов")
@@ -82,7 +59,7 @@ final class FormsAdjVerbUITests: XCTestCase {
         XCTAssertTrue(label("forms-agree-sg").contains("нови град · ново село · нова кућа"), label("forms-agree-sg"))
         XCTAssertEqual(label("forms-comp"), "новији — најновији")
         XCTAssertEqual(label("forms-adverb"), "ново — новије — најновије")
-        let link = reach("forms-topic-comparison")
+        let link = shown("forms-topic-comparison")
         let title = String(link.label.dropFirst(2))
         link.tap(.shows(app.staticTexts[title]))
     }
@@ -102,14 +79,14 @@ final class FormsAdjVerbUITests: XCTestCase {
         // Top down: each section, then the topic under it.
         XCTAssertTrue(label("forms-present-0").contains("радим"), label("forms-present-0"))
         XCTAssertTrue(label("forms-present-0").contains("радимо"), label("forms-present-0"))
-        XCTAssertTrue(reach("forms-topic-present").exists)
+        XCTAssertTrue(shown("forms-topic-present").exists)
         XCTAssertTrue(label("forms-perfect-0").contains("сам радио / радила"), label("forms-perfect-0"))
-        XCTAssertTrue(reach("forms-topic-perfect").exists)
+        XCTAssertTrue(shown("forms-topic-perfect").exists)
         XCTAssertEqual(label("forms-future-note"), "ја ћу радити = радићу")
-        XCTAssertTrue(reach("forms-topic-future").exists)
-        XCTAssertTrue(reach("forms-topic-conditional").exists)
+        XCTAssertTrue(shown("forms-topic-future").exists)
+        XCTAssertTrue(shown("forms-topic-conditional").exists)
         XCTAssertEqual(label("forms-imperative-note"), "не ради, немој радити")
-        XCTAssertTrue(reach("forms-topic-imperative").exists)
+        XCTAssertTrue(shown("forms-topic-imperative").exists)
         XCTAssertFalse(el("forms-aorist-toggle").exists, "no aorist of an imperfective")
     }
 
@@ -117,7 +94,7 @@ final class FormsAdjVerbUITests: XCTestCase {
         forms("урадити", first: "forms-present-0")
         XCTAssertEqual(label("forms-present-note"), "да урадим, ако урадим")
         XCTAssertFalse(el("forms-aorist-0").exists, "folded")
-        reach("forms-aorist-toggle").tap(.shows(el("forms-aorist-0")))
+        shown("forms-aorist-toggle").tap(.shows(el("forms-aorist-0")))
         XCTAssertTrue(label("forms-aorist-0").contains("урадих"), label("forms-aorist-0"))
     }
 
@@ -135,7 +112,7 @@ final class FormsAdjVerbUITests: XCTestCase {
         app.shown(app.buttons["forms-link"]).tap(.shows(el("forms-present-0")))
         XCTAssertEqual(app.staticTexts["forms-irregular"].label, "неправильный глагол")
         XCTAssertTrue(label("forms-presPf-0").contains("будем"), label("forms-presPf-0"))
-        XCTAssertTrue(reach("forms-topic-biti").exists)
+        XCTAssertTrue(shown("forms-topic-biti").exists)
         XCTAssertTrue(label("forms-neg-0").contains("нисам"), label("forms-neg-0"))
         XCTAssertFalse(el("forms-topic-present").exists)
     }

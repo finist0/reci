@@ -72,6 +72,14 @@ extension XCUIApplication {
     // whether such a button is hittable fails the test: bring it in by its frame instead.
     func shown(_ el: XCUIElement) -> XCUIElement {
         let screen = windows.firstMatch.frame
+        // Not in the tree, moved between the two snapshots, or at a frame inside these scroll views.
+        enum Seen { case gone, moving, at(CGRect, [CGRect]) }
+        func look() -> (seen: Seen, tree: XCUIElementSnapshot?) {
+            guard let tree = try? snapshot() else { return (.moving, nil) }
+            guard let me = try? el.snapshot() else { return (.gone, tree) }
+            guard let scrolls = me.scrolls(in: tree) else { return (.moving, tree) }
+            return (.at(me.frame, scrolls.filter { !$0.isEmpty }), tree)
+        }
         // On an iPad the screens stand in a column down the middle: drags outside it scroll nothing.
         // The widest scroll view the element is in spans it: the nearest one may be a narrower row
         // of the screen, and a scroll view of a screen pushed away may still be in the tree. With
@@ -80,8 +88,10 @@ extension XCUIApplication {
         func all(_ s: XCUIElementSnapshot) -> [CGRect] {
             (s.elementType == .scrollView ? [s.frame] : []) + s.children.flatMap(all)
         }
-        let tree = try? snapshot()
-        let around = tree.flatMap { el.scrolls(around: $0) } ?? tree.map(all) ?? []
+        let first = look()
+        var seen = first.seen
+        var around = first.tree.map(all) ?? []
+        if case let .at(_, scrolls) = seen { around = scrolls }
         let widest = around.filter { !$0.isEmpty }.max { $0.width < $1.width }
         let column = widest.map { screen.intersection($0) } ?? screen
         let origin = coordinate(withNormalizedOffset: .zero)
@@ -90,17 +100,46 @@ extension XCUIApplication {
             let from = origin.withOffset(CGVector(dx: point.dx - shift.dx / 2, dy: point.dy - shift.dy / 2))
             from.press(forDuration: 0.1, thenDragTo: from.withOffset(shift), withVelocity: .slow, thenHoldForDuration: 0.3)
         }
-        // Clear of the bottom edge; along the column's right edge no control catches the drag.
+        // Through the middle: a drag at the right edge grabs the scroll indicator the drag before left.
+        var swipedAt: CGRect?
         for _ in 0..<15 {
-            if el.exists && el.frame.maxY <= screen.maxY - 100 { break }
-            drag(at: CGVector(dx: column.maxX - 8, dy: screen.midY), by: CGVector(dx: 0, dy: -screen.height / 3))
+            if case .moving = seen {
+                seen = look().seen
+                continue
+            }
+            var up = true
+            if case let .at(f, scrolls) = seen {
+                // Clear of the edges, or the tap drags it along the indicator; unmoved by a swipe, the page ended.
+                let room = scrolls + [screen.insetBy(dx: 0, dy: edgeMargin)]
+                let top = room.map(\.minY).max() ?? screen.minY, bottom = room.map(\.maxY).min() ?? screen.maxY
+                if (f.minY >= top - 1 && f.maxY <= bottom + 1) || f == swipedAt { break }
+                up = f.maxY > bottom + 1
+                swipedAt = f
+            } else {
+                swipedAt = nil
+            }
+            if up { swipeUp(velocity: .slow) } else { swipeDown(velocity: .slow) }
+            seen = look().seen
         }
         for _ in 0..<6 {
-            let f = el.frame
-            if f.minX >= column.minX && f.maxX <= column.maxX { break }
+            if case .moving = seen {
+                seen = look().seen
+                continue
+            }
+            guard case let .at(f, scrolls) = seen else { break }
+            let room = scrolls + [screen]
+            let left = room.map(\.minX).max() ?? screen.minX, right = room.map(\.maxX).min() ?? screen.maxX
+            if f.minX >= max(left - 1, column.minX) && f.maxX <= min(right + 1, column.maxX) { break }
             drag(at: CGVector(dx: column.midX, dy: f.midY), by: CGVector(dx: (f.midX > column.midX ? -1 : 1) * column.width / 3, dy: 0))
+            seen = look().seen
         }
-        XCTAssertTrue(el.exists && screen.contains(el.frame) && column.minX <= el.frame.minX && el.frame.maxX <= column.maxX, "\(el) is not on the screen")
+        if case .moving = seen { seen = look().seen }
+        var whole = false
+        if case let .at(f, scrolls) = seen {
+            whole = (scrolls + [screen]).allSatisfy { $0.insetBy(dx: -1, dy: -1).contains(f) }
+                && screen.contains(f) && column.minX <= f.minX && f.maxX <= column.maxX
+        }
+        XCTAssertTrue(whole, "\(el) is not on the screen")
         return el
     }
 }

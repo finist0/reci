@@ -101,7 +101,7 @@ extension XCUIApplication {
 // How far from the top and the bottom of the window a tap may be taken by the system for a
 // gesture of its own: on an iPhone SE its gesture gate took a tap 26.5 pt above the bottom edge,
 // and the app saw the touch cancelled.
-private let edgeMargin: CGFloat = 40
+let edgeMargin: CGFloat = 40
 
 // The window of the app; the same for the whole run.
 private var knownWindow: CGRect?
@@ -171,6 +171,21 @@ private func screenRecord() -> String {
         ["Keyboard, ", "'inputView'", "'SystemInputAssistantView'", "Alert, ", "Sheet, "].contains { line.contains($0) }
     }
     return (lines.prefix(60) + (covers.isEmpty ? [] : ["  ... and further down:"] + covers)).joined(separator: "\n")
+}
+
+extension XCUIElementSnapshot {
+    // The frames of the scroll views this element is in, the outermost first; nil if not in [tree].
+    func scrolls(in tree: XCUIElementSnapshot) -> [CGRect]? {
+        func find(_ s: XCUIElementSnapshot, _ above: [CGRect]) -> [CGRect]? {
+            if s.elementType == elementType && s.identifier == identifier && s.label == label && s.frame == frame {
+                return above
+            }
+            let inner = s.elementType == .scrollView ? above + [s.frame] : above
+            for c in s.children { if let found = find(c, inner) { return found } }
+            return nil
+        }
+        return find(tree, [])
+    }
 }
 
 extension XCUIElement {
@@ -300,16 +315,7 @@ extension XCUIElement {
     // The frames of the scroll views the element is in, the outermost first, as [tree] has them;
     // nil if the element is not in it.
     func scrolls(around tree: XCUIElementSnapshot) -> [CGRect]? {
-        guard let me = try? snapshot() else { return nil }
-        func find(_ s: XCUIElementSnapshot, _ above: [CGRect]) -> [CGRect]? {
-            if s.elementType == me.elementType && s.identifier == me.identifier && s.label == me.label && s.frame == me.frame {
-                return above
-            }
-            let inner = s.elementType == .scrollView ? above + [s.frame] : above
-            for c in s.children { if let found = find(c, inner) { return found } }
-            return nil
-        }
-        return find(tree, [])
+        (try? snapshot())?.scrolls(in: tree)
     }
 
     // An element in the window that no tap reaches, when the tree tells why: it lies past the
