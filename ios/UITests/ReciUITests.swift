@@ -1379,28 +1379,32 @@ final class ScreenshotUITests: XCTestCase {
         screens(.sr)
     }
 
-    func testLockScreen() throws {
-        try skipUnlessAsked(.ru)
-        lockScreen(.ru)
+    // The only test of the lock screen preview: it runs in every run, and keeps its screens
+    // only when asked.
+    func testLockScreen() {
+        lockScreen(.ru, keep: asked(.ru))
     }
 
     func testLockScreenInEnglish() throws {
         try skipUnlessAsked(.en)
-        lockScreen(.en)
+        lockScreen(.en, keep: true)
     }
 
     func testLockScreenInSerbian() throws {
         try skipUnlessAsked(.sr)
-        lockScreen(.sr)
+        lockScreen(.sr, keep: true)
     }
 
     // The screens are taken only when asked, before a release: CI sets
     // TEST_RUNNER_SCREENSHOT_LANGUAGES for a tag or a run with "screenshots", Russian on every
     // device and the other languages on those that feed the App Store; xcodebuild passes it on
     // without the prefix. By hand: TEST_RUNNER_SCREENSHOT_LANGUAGES="ru en sr" xcodebuild test.
+    private func asked(_ lang: ShotLanguage) -> Bool {
+        (ProcessInfo.processInfo.environment["SCREENSHOT_LANGUAGES"] ?? "").split(separator: " ").map(String.init).contains(lang.code)
+    }
+
     private func skipUnlessAsked(_ lang: ShotLanguage) throws {
-        let asked = (ProcessInfo.processInfo.environment["SCREENSHOT_LANGUAGES"] ?? "").split(separator: " ").map(String.init)
-        try XCTSkipUnless(asked.contains(lang.code), "SCREENSHOT_LANGUAGES has no \(lang.code)")
+        try XCTSkipUnless(asked(lang), "SCREENSHOT_LANGUAGES has no \(lang.code)")
     }
 
     private func screens(_ lang: ShotLanguage) {
@@ -1462,18 +1466,21 @@ final class ScreenshotUITests: XCTestCase {
         shot("9-help-the-author")
     }
 
-    // The real widgets and wallpaper on a stand-in lock screen, see LockPreview.swift.
-    private func lockScreen(_ lang: ShotLanguage) {
+    // The real widgets and wallpaper on a stand-in lock screen, see LockPreview.swift; their
+    // screens kept if [keep].
+    private func lockScreen(_ lang: ShotLanguage, keep: Bool) {
         continueAfterFailure = false
         for mode in ["widgets", "wallpaper"] {
             let app = XCUIApplication()
             app.launchArguments = lang.args + ["-uitest-lockpreview", mode]
             app.launch()
-            XCTAssertTrue(app.descendants(matching: .any)["lockPreview"].firstMatch.waitForExistence(timeout: uiWait))
-            let a = XCTAttachment(screenshot: app.screenshot())
-            a.name = "\(lang.prefix)10-lock-\(mode)"
-            a.lifetime = .keepAlways
-            add(a)
+            XCTAssertTrue(app.descendants(matching: .any)["lockPreview"].firstMatch.waitForExistence(timeout: uiWait), "no lock screen preview with the \(mode)")
+            if keep {
+                let a = XCTAttachment(screenshot: app.screenshot())
+                a.name = "\(lang.prefix)10-lock-\(mode)"
+                a.lifetime = .keepAlways
+                add(a)
+            }
             app.terminate()
         }
     }
