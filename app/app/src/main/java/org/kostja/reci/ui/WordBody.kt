@@ -405,7 +405,8 @@ private fun tapLabel(sh: Shown, word: String, self: String = "") = if (cardOf(sh
 // reads as a link, in the link colour with a "›", and a tap opens that card; any other only says
 // itself aloud, and a speaker says so. The speaker is an icon beside the text, not a character in
 // it: a selection of the text never takes it in, nor copies a label of it. The word and its speaker
-// keep together, and the rest of the row follows them, on the next line if it does not fit.
+// keep together, and the rest of the row (after) follows them, on the next line if it does not
+// fit. A row with more after its word is no button as a whole: only the word and its speaker are.
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MentionedWord(
@@ -417,14 +418,14 @@ private fun MentionedWord(
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(),
     fontFamily: FontFamily? = null,
-    after: AnnotatedString? = null,
+    after: (@Composable () -> Unit)? = null,
 ) {
     val sh = LocalShown.current
     val p = LocalPalette.current
     val linked = cardOf(sh, word, self) != null
     val tap = if (onClick != null) Modifier.clickable(onClickLabel = tapLabel(sh, word, self), onClick = onClick) else Modifier
-    FlowRow(modifier.then(tap).padding(contentPadding)) {
-        Row {
+    FlowRow((if (after == null) modifier.then(tap) else modifier).padding(contentPadding)) {
+        Row(if (after == null) Modifier else tap) {
             Text(
                 found(sh.linked(word, acc) + if (linked) " ›" else "", sh.deck.target),
                 fontFamily = fontFamily,
@@ -446,16 +447,16 @@ private fun MentionedWord(
                 )
             }
         }
-        if (after != null) Text(after, fontSize = fontSize, color = p.text)
+        after?.invoke()
     }
 }
 
-// The translation after a word on its row, set off by a dash.
+// The translation after a word on its row, set off by a dash: a text of the user's language,
+// whose words open cards as those of a note do (LinkedText). A tap on it never opens the word.
 @Composable
-private fun dashed(tr: String) = buildAnnotatedString {
-    val sh = LocalShown.current
-    withStyle(SpanStyle(color = LocalPalette.current.faint)) { append("  —  ") }
-    append(foundNative(tr))
+private fun Gloss(tr: String, links: Map<String, List<String>>?, onGrammar: ((String) -> Unit)?) {
+    val dash = buildAnnotatedString { withStyle(SpanStyle(color = LocalPalette.current.faint)) { append("  —  ") } }
+    LinkedText(tr, false, links, onGrammar, fontSize = 15.sp, lead = dash)
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -521,7 +522,7 @@ private fun Details(w: Word, onGrammar: ((String) -> Unit)?, links: Map<String, 
         SectionLabel(t("Ещё по теме"))
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             for (r in w.related) {
-                MentionedWord(r.word, r.acc, w.key, 15.sp, { open(r.word) }, after = dashed(r.tr))
+                MentionedWord(r.word, r.acc, w.key, 15.sp, { open(r.word) }) { Gloss(r.tr, links, onGrammar) }
             }
         }
     }
@@ -568,9 +569,11 @@ private fun Chips(items: List<String>, accs: List<String>, bg: Color, self: Stri
 // --- Words of the language learned that open their cards ---
 
 // The texts of a card whose words may open cards: its examples, in the language learned, and its
-// notes, in the user's.
+// notes and the translations of the words it lists (Gloss), in the user's. The words a
+// comparison lists are panels of their own, which open them.
 private fun linkTexts(w: Word): List<Pair<String, Boolean>> =
-    w.examples.map { it.text to true } + (listOf(w.note) + w.tips).filter { it.isNotBlank() }.map { it to false }
+    w.examples.map { it.text to true } +
+        (listOf(w.note) + w.tips + if (w.pos == "compare") emptyList() else w.related.map { it.tr }).filter { it.isNotBlank() }.map { it to false }
 
 // The cards the words of a card open, by Lemmas.lookupKey; null until they are found, off the main
 // thread, and where words open nothing. A word card's own headword in its examples opens none.
@@ -623,6 +626,8 @@ private fun LinkedText(
     lineHeight: TextUnit = TextUnit.Unspecified,
     // The word of the text a tour points at.
     anchor: String? = null,
+    // Before the text, and no part of its words: the dash before a translation.
+    lead: AnnotatedString? = null,
 ) {
     val sh = LocalShown.current
     val p = LocalPalette.current
@@ -642,6 +647,10 @@ private fun LinkedText(
     // The text with its parts in the other language in { }, for the marks.
     val braced = StringBuilder()
     val annotated = buildAnnotatedString {
+        if (lead != null) {
+            append(lead)
+            braced.append(lead.text)
+        }
         for (piece in Lemmas.pieces(text, own, d.target, d.native)) {
             val s = shown(sh, piece, own)
             braced.append(if (piece.other) "{$s}" else s)
@@ -869,7 +878,7 @@ private fun ArticleBody(w: Word, onGrammar: ((String) -> Unit)?, links: Map<Stri
                 SectionLabel(t("Слова"))
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     for (r in w.related) {
-                        MentionedWord(r.word, r.acc, "", 15.sp, { open(r.word) }, after = dashed(r.tr))
+                        MentionedWord(r.word, r.acc, "", 15.sp, { open(r.word) }) { Gloss(r.tr, links, onGrammar) }
                     }
                 }
             }
