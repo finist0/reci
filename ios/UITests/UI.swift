@@ -274,7 +274,8 @@ extension XCUIElement {
             }
             let now = (try? snapshot())?.frame
             if let f = now, f == last, !f.isEmpty {
-                let edge = hittable ? atEdge(f) : nil
+                // A tap at a point of the element lands near the edge as well as one at its middle.
+                let edge = atEdge(f)
                 let fine = !hittable || !uiWindow.contains(f) || isHittable
                 if fine && edge == nil && (!hittable || !f.intersects(uiWindow)) { return f }
                 seen = "still at \(f), " + (edge ?? (fine ? "hittable" : "not hittable"))
