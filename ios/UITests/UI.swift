@@ -187,11 +187,11 @@ extension XCUIElement {
         tapAndWait(nil, effect, file: file, line: line)
     }
 
-    // A text field made ready for typing: tapped for the focus unless it has it already, as a
-    // field that its screen focuses when it opens.
+    // A text field made ready for typing: tapped for the focus unless it has it once it stands
+    // still. A screen may focus its field as it opens, while the field still moves in.
     func takeFocus(file: StaticString = #filePath, line: UInt = #line) {
         let focus = Effect.focus(self)
-        if !focus.holds() { tap(focus, file: file, line: line) }
+        if !focus.holds() { tapAndWait(nil, focus, unlessHolds: true, file: file, line: line) }
     }
 
     // A hold, waited for as a tap.
@@ -206,7 +206,8 @@ extension XCUIElement {
         tapAndWait(offset, effect, file: file, line: line)
     }
 
-    private func tapAndWait(_ offset: CGVector?, _ effect: Effect, hold: TimeInterval = 0, file: StaticString, line: UInt) {
+    // [unlessHolds]: no tap at all when the effect holds once the element stands still.
+    private func tapAndWait(_ offset: CGVector?, _ effect: Effect, hold: TimeInterval = 0, unlessHolds: Bool = false, file: StaticString, line: UInt) {
         func send() {
             if let offset { coordinate(withNormalizedOffset: offset).tap() } else if hold > 0 { press(forDuration: hold) } else { tap() }
         }
@@ -215,10 +216,12 @@ extension XCUIElement {
             XCTFail("\(self) did not stand still and hittable in \(Int(uiWait)) s: \(seen)\n\(screenRecord())", file: file, line: line)
             return
         }
-        // An effect that holds before the tap would pass a tap the app ignored: logged, to be
-        // found in the run and given an effect of its own.
+        // An effect that holds before the tap would pass a tap the app ignored. The effects that
+        // may hold before by design are .unseen and the quiet ones.
         if effect.new && !effect.quiet && effect.holds() {
-            print("UI-NOTE: \(effect.what) holds before the tap on \(self) at \(file):\(line)")
+            if unlessHolds { return }
+            XCTFail("\(effect.what) holds before the \(hold > 0 ? "hold" : "tap") on \(self), so it cannot show that the app took it: give the tap an effect only the tap brings\n\(screenRecord())", file: file, line: line)
+            return
         }
         var sent = ProcessInfo.processInfo.systemUptime
         send()
