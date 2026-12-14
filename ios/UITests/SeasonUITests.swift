@@ -126,7 +126,10 @@ final class SeasonUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(drift.minY, bar.maxY, "drift \(drift) under the top bar \(bar)")
         XCTAssertLessThan(drift.maxY, word.minY, "drift \(drift) over the word \(word)")
         XCTAssertGreaterThan(drift.width, app.windows.firstMatch.frame.width / 2, "drift \(drift) along the card")
-        XCTAssertTrue(drift.intersects(garland), "garland \(garland) on the drift \(drift)")
+        // The garland hangs under the drift, its wire from the lumps on the drift's lower edge;
+        // each frame may round to a pixel.
+        XCTAssertGreaterThanOrEqual(garland.minY, drift.maxY - 1, "garland \(garland) under the drift \(drift)")
+        XCTAssertLessThan(garland.minY, drift.maxY + 1, "garland \(garland) hung from the drift \(drift)")
         XCTAssertGreaterThan(hill.minY, word.maxY, "hill \(hill) under the word \(word)")
         XCTAssertLessThan(hill.maxY, next.minY, "hill \(hill) over the buttons \(next)")
         XCTAssertEqual(flakes.count, 3)
