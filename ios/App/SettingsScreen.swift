@@ -138,6 +138,11 @@ struct SettingsScreen: View {
                                     choice(t("Ударения"), deck.accentSamples, prefs.accentMode == 2 ? 1 : 0) { i in model.set { $0.accentMode = i + 1 } }
                                 }
                                 Line()
+                                toggle(t("Сезонное оформление"), t("Зимой снег на карточке и на значке, под Новый год гирлянда"), prefs.seasonal) { v in
+                                    model.set { $0.seasonal = v }
+                                    SeasonDay.showIcon(model.season)
+                                }
+                                Line()
                                 fontSize
                             }
                         }
