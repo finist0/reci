@@ -46,7 +46,7 @@ import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
 import org.kostja.reci.data.State
 import org.kostja.reci.data.Word
-import org.kostja.reci.ui.MainActivity
+import org.kostja.reci.ui.AppActivity
 
 // The tick of a word in a list, which learns the word or sends it back: ./gradlew connectedDebugAndroidTest
 //   -Pandroid.testInstrumentationRunnerArguments.class=org.kostja.reci.TickListTest
@@ -55,7 +55,7 @@ class TickListTest {
     @get:Rule
     val compose = createEmptyComposeRule()
 
-    private lateinit var activity: ActivityScenario<MainActivity>
+    private lateinit var activity: ActivityScenario<AppActivity>
 
     // Two words with a translation line, from the end of the dictionary, far from the first card.
     private lateinit var a: Word
@@ -81,7 +81,7 @@ class TickListTest {
     private fun onMain(f: () -> Unit) = InstrumentationRegistry.getInstrumentation().runOnMainSync(f)
 
     private fun launch() {
-        activity = ActivityScenario.launch(MainActivity::class.java)
+        activity = ActivityScenario.launch(AppActivity::class.java)
         compose.awaitCard()
     }
 

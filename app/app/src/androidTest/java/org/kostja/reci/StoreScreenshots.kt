@@ -26,7 +26,7 @@ import org.kostja.reci.data.Repo
 import org.kostja.reci.data.t
 import org.kostja.reci.lock.LockActivity
 import org.kostja.reci.lock.LockService
-import org.kostja.reci.ui.MainActivity
+import org.kostja.reci.ui.AppActivity
 import java.io.File
 
 // The screenshots for Google Play and the README, at 1080x2160: Google Play takes no phone
@@ -161,7 +161,7 @@ class StoreScreenshots {
             Repo.resetAll()
             waitIo()
             Repo.resetPosition()
-            var activity = ActivityScenario.launch(MainActivity::class.java)
+            var activity = ActivityScenario.launch(AppActivity::class.java)
             compose.awaitCard()
             shot("1-card")
             if (cardOnly) cardShots() else storeShots(theme)

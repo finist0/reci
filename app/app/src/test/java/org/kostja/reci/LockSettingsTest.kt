@@ -29,7 +29,7 @@ import org.kostja.reci.data.State
 import org.kostja.reci.data.Telemetry
 import org.kostja.reci.lock.LockActivity
 import org.kostja.reci.lock.LockService
-import org.kostja.reci.ui.MainActivity
+import org.kostja.reci.ui.AppActivity
 import org.kostja.reci.ui.afterCallsRequest
 import org.kostja.reci.ui.countAnswer
 import org.robolectric.Robolectric
@@ -79,7 +79,7 @@ class LockSettingsTest {
     // The manifest, not the code, makes a phone start upright: no relaunch when it is held sideways.
     @Test
     fun theAppAndTheLockCardStartUpright() {
-        for (activity in listOf(LockActivity::class.java, MainActivity::class.java)) {
+        for (activity in listOf(LockActivity::class.java, AppActivity::class.java)) {
             val info = app.packageManager.getActivityInfo(ComponentName(app, activity), 0)
             assertEquals(activity.simpleName, ActivityInfo.SCREEN_ORIENTATION_PORTRAIT, info.screenOrientation)
         }
@@ -89,20 +89,20 @@ class LockSettingsTest {
     @Config(qualifiers = "+sw411dp-w411dp-h891dp-port")
     fun aPhoneStaysUpright() {
         assertEquals(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT, Robolectric.buildActivity(LockActivity::class.java).setup().get().requestedOrientation)
-        assertEquals(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT, Robolectric.buildActivity(MainActivity::class.java).setup().get().requestedOrientation)
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT, Robolectric.buildActivity(AppActivity::class.java).setup().get().requestedOrientation)
     }
 
     @Test
     @Config(qualifiers = "+sw800dp-w1280dp-h800dp-land")
     fun aTabletTurnsFreely() {
         assertEquals(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED, Robolectric.buildActivity(LockActivity::class.java).setup().get().requestedOrientation)
-        assertEquals(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED, Robolectric.buildActivity(MainActivity::class.java).setup().get().requestedOrientation)
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED, Robolectric.buildActivity(AppActivity::class.java).setup().get().requestedOrientation)
     }
 
     @Test
     @Config(qualifiers = "+sw411dp-w411dp-h891dp-port")
     fun aFoldingPhoneTurnsOpenedAndStaysUprightFolded() {
-        val main = Robolectric.buildActivity(MainActivity::class.java).setup()
+        val main = Robolectric.buildActivity(AppActivity::class.java).setup()
         RuntimeEnvironment.setQualifiers("+sw673dp-w841dp-h673dp-land")
         main.recreate()
         assertEquals(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED, main.get().requestedOrientation)
@@ -257,7 +257,7 @@ class LockSettingsTest {
         Robolectric.buildActivity(LockActivity::class.java).setup()
         val w = Repo.current()!!
         assertEquals(1, Repo.progress(w).seen)
-        Robolectric.buildActivity(MainActivity::class.java).setup()
+        Robolectric.buildActivity(AppActivity::class.java).setup()
         assertEquals(w.key, Repo.current()!!.key)
         assertEquals(1, Repo.progress(w).seen)
         assertEquals(1, Prefs.todayCount)

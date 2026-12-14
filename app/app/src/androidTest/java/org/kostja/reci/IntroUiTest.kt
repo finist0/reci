@@ -24,7 +24,7 @@ import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
 import org.kostja.reci.data.WhatsNew
 import org.kostja.reci.lock.LockService
-import org.kostja.reci.ui.MainActivity
+import org.kostja.reci.ui.AppActivity
 import java.io.File
 
 // The first start screens: the language pair, the lock screen offer and the steps it shows in
@@ -34,7 +34,7 @@ class IntroUiTest {
     @get:Rule
     val compose = createEmptyComposeRule()
 
-    private var activity: ActivityScenario<MainActivity>? = null
+    private var activity: ActivityScenario<AppActivity>? = null
     private val inst = InstrumentationRegistry.getInstrumentation()
     private val ctx = inst.targetContext
 
@@ -52,7 +52,7 @@ class IntroUiTest {
         if (crash) File(ctx.filesDir, "crash.txt").writeText("java.lang.IllegalStateException: boom")
         Intro.showing.value = Intro.Show.NONE
         waitIo()
-        activity = ActivityScenario.launch(MainActivity::class.java)
+        activity = ActivityScenario.launch(AppActivity::class.java)
         compose.waitForIdle()
     }
 

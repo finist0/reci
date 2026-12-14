@@ -12,13 +12,13 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
-import org.kostja.reci.ui.MainActivity
+import org.kostja.reci.ui.AppActivity
 
 // The text toolbar of a card under real touches. No compose rule here: it runs the coroutines
 // of the app its own way, and under it the toolbar always closes before its menu changes.
 @RunWith(AndroidJUnit4::class)
 class CardToolbarTest {
-    private lateinit var activity: ActivityScenario<MainActivity>
+    private lateinit var activity: ActivityScenario<AppActivity>
     private lateinit var toolbar: TextToolbar
 
     @Before
@@ -29,7 +29,7 @@ class CardToolbarTest {
         Repo.resetAll()
         waitIo()
         Repo.resetPosition()
-        activity = ActivityScenario.launch(MainActivity::class.java)
+        activity = ActivityScenario.launch(AppActivity::class.java)
         val end = SystemClock.uptimeMillis() + 10_000
         while (Repo.current() == null) {
             assertTrue("no card", SystemClock.uptimeMillis() < end)

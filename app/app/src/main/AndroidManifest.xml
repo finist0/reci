@@ -28,16 +28,24 @@
         android:theme="@style/Theme.Reci">
 
         <activity
-            android:name=".ui.MainActivity"
+            android:name=".ui.AppActivity"
             android:exported="true"
             android:label="@string/app_name_short"
             android:launchMode="singleTask"
-            android:screenOrientation="portrait">
+            android:screenOrientation="portrait" />
+
+        <!-- The launcher entry keeps the name the activity had: an icon on the home screen
+             points at it. -->
+        <activity-alias
+            android:name=".ui.MainActivity"
+            android:exported="true"
+            android:label="@string/app_name_short"
+            android:targetActivity=".ui.AppActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-        </activity>
+        </activity-alias>
 
         <activity
             android:name=".lock.LockActivity"

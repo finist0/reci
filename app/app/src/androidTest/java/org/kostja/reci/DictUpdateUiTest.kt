@@ -16,7 +16,7 @@ import org.junit.runner.RunWith
 import org.kostja.reci.data.DictUpdate
 import org.kostja.reci.data.Repo
 import org.kostja.reci.data.WordJson
-import org.kostja.reci.ui.MainActivity
+import org.kostja.reci.ui.AppActivity
 import java.io.File
 import java.security.MessageDigest
 
@@ -28,7 +28,7 @@ class DictUpdateUiTest {
     val compose = createEmptyComposeRule()
 
     private val ctx = InstrumentationRegistry.getInstrumentation().targetContext
-    private var activity: ActivityScenario<MainActivity>? = null
+    private var activity: ActivityScenario<AppActivity>? = null
 
     @Before
     fun freshStart() {
@@ -66,7 +66,7 @@ class DictUpdateUiTest {
         val manifest = JSONObject().put("format", 1).put("patches", JSONObject().put(base, JSONObject()
             .put("file", "patch-$base.json").put("sha256", sha))).toString().toByteArray()
         DictUpdate.get = { url -> mapOf("manifest.json" to manifest, "patch-$base.json" to patch)[url.substringAfterLast('/')] }
-        activity = ActivityScenario.launch(MainActivity::class.java)
+        activity = ActivityScenario.launch(AppActivity::class.java)
         compose.waitUntil(10_000) { Repo.current()?.key == first.key }
         compose.waitUntil(20_000) {
             runCatching { compose.onNodeWithText("исправлено на сайте").assertExists() }.isSuccess

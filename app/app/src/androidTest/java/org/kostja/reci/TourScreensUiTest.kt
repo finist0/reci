@@ -51,7 +51,7 @@ import org.kostja.reci.data.TourLayout
 import org.kostja.reci.data.Tours
 import org.kostja.reci.data.WhatsNew
 import org.kostja.reci.data.Word
-import org.kostja.reci.ui.MainActivity
+import org.kostja.reci.ui.AppActivity
 import org.kostja.reci.ui.TourAnchors
 import org.kostja.reci.ui.WIDE_SETTLED_MS
 import org.kostja.reci.ui.listHas
@@ -69,7 +69,7 @@ class TourScreensUiTest {
     @get:Rule
     val compose = createEmptyComposeRule()
 
-    private var activity: ActivityScenario<MainActivity>? = null
+    private var activity: ActivityScenario<AppActivity>? = null
     private val inst = InstrumentationRegistry.getInstrumentation()
 
     // The card tour is done: the tours of the screens may come.
@@ -87,7 +87,7 @@ class TourScreensUiTest {
         Repo.resetPosition()
         before()
         Tours.off = false
-        activity = ActivityScenario.launch(MainActivity::class.java)
+        activity = ActivityScenario.launch(AppActivity::class.java)
         compose.waitForIdle()
         compose.awaitCard()
         compose.waitForIdle()
@@ -183,7 +183,7 @@ class TourScreensUiTest {
     // The lock card sends a route to the app in front: it comes to onNewIntent.
     private fun route(r: String) {
         inst.targetContext.startActivity(
-            Intent(inst.targetContext, MainActivity::class.java).putExtra(MainActivity.EXTRA_ROUTE, r).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            Intent(inst.targetContext, AppActivity::class.java).putExtra(AppActivity.EXTRA_ROUTE, r).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         )
         compose.waitForIdle()
     }

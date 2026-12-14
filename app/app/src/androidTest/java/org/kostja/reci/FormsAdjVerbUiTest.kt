@@ -25,7 +25,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
-import org.kostja.reci.ui.MainActivity
+import org.kostja.reci.ui.AppActivity
 
 // The tables of forms of an adjective and a verb on a device or emulator:
 // ./gradlew connectedDebugAndroidTest. The rows themselves are checked by FormsTest; these check
@@ -35,7 +35,7 @@ class FormsAdjVerbUiTest {
     @get:Rule
     val compose = createEmptyComposeRule()
 
-    private lateinit var activity: ActivityScenario<MainActivity>
+    private lateinit var activity: ActivityScenario<AppActivity>
 
     @Before
     fun freshStart() {
@@ -45,7 +45,7 @@ class FormsAdjVerbUiTest {
         Repo.resetAll()
         waitIo()
         Repo.resetPosition()
-        activity = ActivityScenario.launch(MainActivity::class.java)
+        activity = ActivityScenario.launch(AppActivity::class.java)
         compose.awaitCard()
     }
 

@@ -35,7 +35,7 @@ import org.kostja.reci.data.TourLayout
 import org.kostja.reci.data.Tours
 import org.kostja.reci.data.WhatsNew
 import org.kostja.reci.data.t
-import org.kostja.reci.ui.MainActivity
+import org.kostja.reci.ui.AppActivity
 import org.kostja.reci.ui.TourAnchors
 
 // The tour of the card over the real app: every step with its targets, nothing changed by it,
@@ -48,7 +48,7 @@ class TourUiTest {
     @get:Rule
     val compose = createEmptyComposeRule()
 
-    private var activity: ActivityScenario<MainActivity>? = null
+    private var activity: ActivityScenario<AppActivity>? = null
     private val ctx = InstrumentationRegistry.getInstrumentation().targetContext
 
     private val waiting: SharedPreferences.Editor.() -> Unit = { putString("tours", Tours.State(emptySet()).toJson()) }
@@ -65,7 +65,7 @@ class TourUiTest {
         before()
         Tours.off = off
         waitIo()
-        activity = ActivityScenario.launch(MainActivity::class.java)
+        activity = ActivityScenario.launch(AppActivity::class.java)
         compose.waitForIdle()
     }
 

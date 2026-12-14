@@ -25,7 +25,7 @@ import org.junit.runner.RunWith
 import org.kostja.reci.data.Decks
 import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
-import org.kostja.reci.ui.MainActivity
+import org.kostja.reci.ui.AppActivity
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
@@ -36,7 +36,7 @@ class FormsUiTest {
     @get:Rule
     val compose = createEmptyComposeRule()
 
-    private lateinit var activity: ActivityScenario<MainActivity>
+    private lateinit var activity: ActivityScenario<AppActivity>
 
     @Before
     fun freshStart() {
@@ -46,7 +46,7 @@ class FormsUiTest {
         Repo.resetAll()
         waitIo()
         Repo.resetPosition()
-        activity = ActivityScenario.launch(MainActivity::class.java)
+        activity = ActivityScenario.launch(AppActivity::class.java)
         compose.awaitCard()
     }
 

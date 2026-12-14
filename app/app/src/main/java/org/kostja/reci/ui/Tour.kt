@@ -104,7 +104,7 @@ import kotlin.math.min
 // target, a white arrow to it from its tip, and the main tip with the buttons. The screen under
 // it takes no touch and is hidden from TalkBack; Back skips the tour.
 
-// Set by the screens a tour may run over (MainActivity): the lock card, drawn by the same
+// Set by the screens a tour may run over (AppActivity): the lock card, drawn by the same
 // composables, marks nothing.
 val LocalTour = staticCompositionLocalOf { false }
 

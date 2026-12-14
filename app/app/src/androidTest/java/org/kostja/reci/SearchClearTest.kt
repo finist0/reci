@@ -46,7 +46,7 @@ import org.junit.runner.RunWith
 import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
 import org.kostja.reci.ui.KeyboardLanguage
-import org.kostja.reci.ui.MainActivity
+import org.kostja.reci.ui.AppActivity
 import java.util.Collections
 
 // The button that empties a search field: in the search, in a word list and in the reference.
@@ -63,7 +63,7 @@ class SearchClearTest {
     @get:Rule
     val compose = createEmptyComposeRule()
 
-    private lateinit var activity: ActivityScenario<MainActivity>
+    private lateinit var activity: ActivityScenario<AppActivity>
 
     @Before
     fun freshStart() {
@@ -78,7 +78,7 @@ class SearchClearTest {
         // the row instead, the Latin one with the English Gboard of Android 17 on GitHub.
         KeyboardLanguage.source = { "" }
         KeyboardLanguage.last = ""
-        activity = ActivityScenario.launch(MainActivity::class.java)
+        activity = ActivityScenario.launch(AppActivity::class.java)
         compose.awaitCard()
     }
 

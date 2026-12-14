@@ -34,7 +34,7 @@ import org.kostja.reci.data.Grammar
 import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
 import org.kostja.reci.data.Speaker
-import org.kostja.reci.ui.MainActivity
+import org.kostja.reci.ui.AppActivity
 import java.io.File
 import java.security.MessageDigest
 import java.util.concurrent.CountDownLatch
@@ -47,7 +47,7 @@ class GrammarUiTest {
     val compose = createEmptyComposeRule()
 
     private val ctx = InstrumentationRegistry.getInstrumentation().targetContext
-    private var activity: ActivityScenario<MainActivity>? = null
+    private var activity: ActivityScenario<AppActivity>? = null
 
     private fun clearPatches() {
         ctx.getSharedPreferences("dict", Context.MODE_PRIVATE).edit().clear().commit()
@@ -87,8 +87,8 @@ class GrammarUiTest {
     }
 
     private fun launch(route: String? = null) {
-        val intent = Intent(ctx, MainActivity::class.java)
-        if (route != null) intent.putExtra(MainActivity.EXTRA_ROUTE, route)
+        val intent = Intent(ctx, AppActivity::class.java)
+        if (route != null) intent.putExtra(AppActivity.EXTRA_ROUTE, route)
         activity = ActivityScenario.launch(intent)
         compose.waitForIdle()
     }

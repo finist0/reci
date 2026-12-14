@@ -146,7 +146,7 @@ sealed interface Screen {
     }
 }
 
-class MainActivity : ComponentActivity() {
+class AppActivity : ComponentActivity() {
     private val stack = mutableStateListOf<Screen>(Screen.Card)
 
     // Counts the times the lock card opened the starred cards over themselves: each time the

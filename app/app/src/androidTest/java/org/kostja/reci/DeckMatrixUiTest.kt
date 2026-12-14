@@ -24,7 +24,7 @@ import org.kostja.reci.data.Decks
 import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
 import org.kostja.reci.data.Word
-import org.kostja.reci.ui.MainActivity
+import org.kostja.reci.ui.AppActivity
 
 // A deck and an interface language picked from the settings menus, then seen on the card.
 @RunWith(AndroidJUnit4::class)
@@ -32,7 +32,7 @@ class DeckMatrixUiTest {
     @get:Rule
     val compose = createEmptyComposeRule()
 
-    private lateinit var activity: ActivityScenario<MainActivity>
+    private lateinit var activity: ActivityScenario<AppActivity>
 
     @Before
     fun freshStart() {
@@ -42,7 +42,7 @@ class DeckMatrixUiTest {
         Repo.resetAll()
         waitIo()
         Repo.resetPosition()
-        activity = ActivityScenario.launch(MainActivity::class.java)
+        activity = ActivityScenario.launch(AppActivity::class.java)
         compose.awaitCard()
     }
 

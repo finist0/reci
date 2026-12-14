@@ -37,7 +37,7 @@ import org.junit.runner.RunWith
 import org.kostja.reci.data.Decks
 import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
-import org.kostja.reci.ui.MainActivity
+import org.kostja.reci.ui.AppActivity
 
 // The search on the deck learned: direction, types, the text, sections, More, TalkBack, settings kept.
 @RunWith(AndroidJUnit4::class)
@@ -45,10 +45,10 @@ class SearchScreenTest {
     @get:Rule
     val compose = createEmptyComposeRule()
 
-    private lateinit var activity: ActivityScenario<MainActivity>
+    private lateinit var activity: ActivityScenario<AppActivity>
 
     private fun launch() {
-        activity = ActivityScenario.launch(MainActivity::class.java)
+        activity = ActivityScenario.launch(AppActivity::class.java)
         compose.awaitCard()
     }
 

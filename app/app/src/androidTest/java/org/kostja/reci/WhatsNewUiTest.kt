@@ -16,7 +16,7 @@ import org.junit.runner.RunWith
 import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
 import org.kostja.reci.data.WhatsNew
-import org.kostja.reci.ui.MainActivity
+import org.kostja.reci.ui.AppActivity
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
@@ -26,7 +26,7 @@ class WhatsNewUiTest {
     @get:Rule
     val compose = createEmptyComposeRule()
 
-    private var activity: ActivityScenario<MainActivity>? = null
+    private var activity: ActivityScenario<AppActivity>? = null
 
     private val two = """[
         {"version": "9.9", "items": [{"text": "Новое в 9.9"}, {"text": "Только для iPhone", "only": ["ios"]}]},
@@ -40,7 +40,7 @@ class WhatsNewUiTest {
         val done = CountDownLatch(1)
         Repo.afterLoad { done.countDown() }
         assertTrue("dictionary did not load", done.await(60, TimeUnit.SECONDS))
-        activity = ActivityScenario.launch(MainActivity::class.java)
+        activity = ActivityScenario.launch(AppActivity::class.java)
         compose.awaitCard()
         WhatsNew.close()
     }

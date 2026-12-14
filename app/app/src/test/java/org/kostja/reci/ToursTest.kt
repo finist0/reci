@@ -15,7 +15,7 @@ import org.kostja.reci.data.Intro
 import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Telemetry
 import org.kostja.reci.data.Tours
-import org.kostja.reci.ui.MainActivity
+import org.kostja.reci.ui.AppActivity
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
@@ -264,7 +264,7 @@ class ToursTest {
         Intro.showing.value = Intro.Show.NONE
         Prefs.tours = Tours.State(setOf(Tours.CARD, Tours.ARTICLE))
         Tours.running.value = Tours.Run(Tours.SETTINGS, step = 1, depth = 2)
-        val main = Robolectric.buildActivity(MainActivity::class.java).setup()
+        val main = Robolectric.buildActivity(AppActivity::class.java).setup()
         assertNull("the tour of the old activity", Tours.running.value)
         assertFalse(Tours.SETTINGS in Prefs.tours!!.done)
         Tours.open(Tours.SEARCH, 2)

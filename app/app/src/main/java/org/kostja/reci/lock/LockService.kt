@@ -17,7 +17,7 @@ import org.kostja.reci.R
 import org.kostja.reci.data.Labels
 import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
-import org.kostja.reci.ui.MainActivity
+import org.kostja.reci.ui.AppActivity
 import org.kostja.reci.data.t
 
 class LockService : Service() {
@@ -64,7 +64,7 @@ class LockService : Service() {
 
     private fun notification(): Notification {
         val open = PendingIntent.getActivity(
-            this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE
+            this, 0, Intent(this, AppActivity::class.java), PendingIntent.FLAG_IMMUTABLE
         )
         val b = NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_notify)

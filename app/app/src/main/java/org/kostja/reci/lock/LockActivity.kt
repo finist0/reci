@@ -21,7 +21,7 @@ import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
 import org.kostja.reci.data.Speaker
 import org.kostja.reci.ui.CardScreen
-import org.kostja.reci.ui.MainActivity
+import org.kostja.reci.ui.AppActivity
 import org.kostja.reci.ui.ReciTheme
 import org.kostja.reci.ui.sendStats
 import org.kostja.reci.ui.uprightOnPhonesOnly
@@ -97,8 +97,8 @@ class LockActivity : ComponentActivity() {
     private fun openApp(route: String) {
         val go = {
             startActivity(
-                Intent(this, MainActivity::class.java)
-                    .putExtra(MainActivity.EXTRA_ROUTE, route)
+                Intent(this, AppActivity::class.java)
+                    .putExtra(AppActivity.EXTRA_ROUTE, route)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             )
             finish()

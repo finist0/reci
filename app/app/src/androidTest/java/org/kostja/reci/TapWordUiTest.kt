@@ -39,7 +39,7 @@ import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
 import org.kostja.reci.data.Speaker
 import org.kostja.reci.data.t
-import org.kostja.reci.ui.MainActivity
+import org.kostja.reci.ui.AppActivity
 import org.kostja.reci.ui.WordCards
 import org.kostja.reci.ui.plain
 import java.util.concurrent.CopyOnWriteArrayList
@@ -55,7 +55,7 @@ class TapWordUiTest {
     @get:Rule
     val compose = createEmptyComposeRule()
 
-    private var activity: ActivityScenario<MainActivity>? = null
+    private var activity: ActivityScenario<AppActivity>? = null
     private val spoken = CopyOnWriteArrayList<String>()
 
     @Before
@@ -77,7 +77,7 @@ class TapWordUiTest {
     // The card of [key] on its own screen, as a link from another card opens it.
     private fun open(key: String) {
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
-        activity = ActivityScenario.launch(Intent(ctx, MainActivity::class.java).putExtra(MainActivity.EXTRA_ROUTE, "grammar:w:$key"))
+        activity = ActivityScenario.launch(Intent(ctx, AppActivity::class.java).putExtra(AppActivity.EXTRA_ROUTE, "grammar:w:$key"))
         compose.waitForIdle()
         awaitCard(key)
     }

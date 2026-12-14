@@ -67,7 +67,7 @@ import org.kostja.reci.data.Word
 import org.kostja.reci.data.WordJson
 import org.kostja.reci.data.t
 import org.kostja.reci.lock.LockActivity
-import org.kostja.reci.ui.MainActivity
+import org.kostja.reci.ui.AppActivity
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
@@ -78,7 +78,7 @@ class CardScreenTest {
     @get:Rule
     val compose = createEmptyComposeRule()
 
-    private lateinit var activity: ActivityScenario<MainActivity>
+    private lateinit var activity: ActivityScenario<AppActivity>
 
     @Before
     fun freshStart() {
@@ -88,7 +88,7 @@ class CardScreenTest {
         Repo.resetAll()
         waitIo()
         Repo.resetPosition()
-        activity = ActivityScenario.launch(MainActivity::class.java)
+        activity = ActivityScenario.launch(AppActivity::class.java)
         compose.awaitCard()
     }
 
@@ -398,7 +398,7 @@ class CardScreenTest {
     fun wordsWithACardReadAsLinksTheOthersAsSounds() {
         activity.close()
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
-        activity = ActivityScenario.launch(Intent(ctx, MainActivity::class.java).putExtra(MainActivity.EXTRA_ROUTE, "grammar:w:note:macka-mace"))
+        activity = ActivityScenario.launch(Intent(ctx, AppActivity::class.java).putExtra(AppActivity.EXTRA_ROUTE, "grammar:w:note:macka-mace"))
         compose.waitForIdle()
         // Seven words: five with a card of their own, two only to hear.
         compose.onAllNodesWithText(" ›", substring = true).assertCountEquals(5)
@@ -428,7 +428,7 @@ class CardScreenTest {
         val w = Repo.word("пробудити")!!
         Prefs.cardMode = 1
         Prefs.setCurrent(Prefs.position, w.key, WordJson.write(w))
-        activity = ActivityScenario.launch(MainActivity::class.java)
+        activity = ActivityScenario.launch(AppActivity::class.java)
         compose.waitUntil(10_000) { Repo.current()?.key == w.key }
         compose.onNodeWithText("проснуться (…)").assertIsDisplayed()
         compose.onAllNodesWithText("пробудити", substring = true).assertCountEquals(0)
@@ -581,7 +581,7 @@ class CardScreenTest {
     private fun openNicknames(): Word {
         activity.close()
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
-        activity = ActivityScenario.launch(Intent(ctx, MainActivity::class.java).putExtra(MainActivity.EXTRA_ROUTE, "grammar:w:note:nadimci-izgled"))
+        activity = ActivityScenario.launch(Intent(ctx, AppActivity::class.java).putExtra(AppActivity.EXTRA_ROUTE, "grammar:w:note:nadimci-izgled"))
         compose.waitForIdle()
         return Repo.words.first { it.key == "note:nadimci-izgled" }
     }
@@ -655,7 +655,7 @@ class CardScreenTest {
                 seen += kind
                 activity.close()
                 val ctx = InstrumentationRegistry.getInstrumentation().targetContext
-                activity = ActivityScenario.launch(Intent(ctx, MainActivity::class.java).putExtra(MainActivity.EXTRA_ROUTE, "grammar:w:${w.key}"))
+                activity = ActivityScenario.launch(Intent(ctx, AppActivity::class.java).putExtra(AppActivity.EXTRA_ROUTE, "grammar:w:${w.key}"))
                 compose.waitForIdle()
                 val rowToolbar = TextToolbar(activity) { compose.waitForIdle() }
                 clearClipboard()

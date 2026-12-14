@@ -458,7 +458,7 @@ fun SearchScreen(open: (key: String, deck: String?, query: String) -> Unit, open
     val ix by produceState(SearchCache.peek(d, words, topics), d, words, topics) {
         value = withContext(Dispatchers.Default) { SearchCache.of(d, words, topics) }
     }
-    // The deck searched along (MainActivity holds it): searched once its cards and its index
+    // The deck searched along (AppActivity holds it): searched once its cards and its index
     // are in, the deck learned first. Its index, of its cards only, goes with its cards.
     val paired = SearchCore.pairedDeck(d, Decks.all)
     val other = paired?.let { OtherDecks.held(it.id) }

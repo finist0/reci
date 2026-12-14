@@ -41,7 +41,7 @@ import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
 import org.kostja.reci.ui.FOUND
 import org.kostja.reci.ui.KeyboardLanguage
-import org.kostja.reci.ui.MainActivity
+import org.kostja.reci.ui.AppActivity
 
 // The search over the deck learned and the deck of the two languages the other way round, the
 // marks of what was searched on the card it opens, and the look of the search screen: no tick on
@@ -53,7 +53,7 @@ class SearchBothTest {
     @get:Rule
     val compose = createEmptyComposeRule()
 
-    private lateinit var activity: ActivityScenario<MainActivity>
+    private lateinit var activity: ActivityScenario<AppActivity>
 
     @Before
     fun fresh() {
@@ -66,7 +66,7 @@ class SearchBothTest {
         // The keyboard of the emulator is of no known language unless a test says.
         KeyboardLanguage.source = { "" }
         KeyboardLanguage.last = ""
-        activity = ActivityScenario.launch(MainActivity::class.java)
+        activity = ActivityScenario.launch(AppActivity::class.java)
         compose.awaitCard()
     }
 

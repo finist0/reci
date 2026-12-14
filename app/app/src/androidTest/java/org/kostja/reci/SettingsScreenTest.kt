@@ -43,7 +43,7 @@ import org.kostja.reci.data.State
 import org.kostja.reci.data.Translit
 import org.kostja.reci.lock.LockActivity
 import org.kostja.reci.lock.LockService
-import org.kostja.reci.ui.MainActivity
+import org.kostja.reci.ui.AppActivity
 import org.kostja.reci.ui.Palettes
 import java.text.Collator
 import java.util.Locale
@@ -54,7 +54,7 @@ class SettingsScreenTest {
     @get:Rule
     val compose = createEmptyComposeRule()
 
-    private lateinit var activity: ActivityScenario<MainActivity>
+    private lateinit var activity: ActivityScenario<AppActivity>
 
     // The mode of drawing over other apps this test found: the tests of the lock card set the
     // one they need, and it is put back after each.
@@ -69,7 +69,7 @@ class SettingsScreenTest {
         Repo.resetAll()
         waitIo()
         Repo.resetPosition()
-        activity = ActivityScenario.launch(MainActivity::class.java)
+        activity = ActivityScenario.launch(AppActivity::class.java)
         compose.awaitCard()
     }
 

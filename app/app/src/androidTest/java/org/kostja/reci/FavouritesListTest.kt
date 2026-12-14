@@ -40,7 +40,7 @@ import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
 import org.kostja.reci.data.Translit
 import org.kostja.reci.data.Word
-import org.kostja.reci.ui.MainActivity
+import org.kostja.reci.ui.AppActivity
 
 // The stars of the list of starred cards: ./gradlew connectedDebugAndroidTest
 //   -Pandroid.testInstrumentationRunnerArguments.class=org.kostja.reci.FavouritesListTest
@@ -49,7 +49,7 @@ class FavouritesListTest {
     @get:Rule
     val compose = createEmptyComposeRule()
 
-    private lateinit var activity: ActivityScenario<MainActivity>
+    private lateinit var activity: ActivityScenario<AppActivity>
 
     // Three starred words with a translation line.
     private lateinit var a: Word
@@ -79,8 +79,8 @@ class FavouritesListTest {
     @After
     fun close() = activity.close()
 
-    private fun favourites() = Intent(InstrumentationRegistry.getInstrumentation().targetContext, MainActivity::class.java)
-        .putExtra(MainActivity.EXTRA_ROUTE, "favorites")
+    private fun favourites() = Intent(InstrumentationRegistry.getInstrumentation().targetContext, AppActivity::class.java)
+        .putExtra(AppActivity.EXTRA_ROUTE, "favorites")
 
     private fun star(w: Word) = compose.onNodeWithTag("favStar:${w.key}")
 

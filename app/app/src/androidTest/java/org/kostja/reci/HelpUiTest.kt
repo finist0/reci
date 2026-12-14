@@ -33,7 +33,7 @@ import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
 import org.kostja.reci.data.Tours
 import org.kostja.reci.data.WhatsNew
-import org.kostja.reci.ui.MainActivity
+import org.kostja.reci.ui.AppActivity
 import org.kostja.reci.ui.TourAnchors
 import java.io.File
 
@@ -47,7 +47,7 @@ class HelpUiTest {
     @get:Rule
     val compose = createEmptyComposeRule()
 
-    private var activity: ActivityScenario<MainActivity>? = null
+    private var activity: ActivityScenario<AppActivity>? = null
     private val inst = InstrumentationRegistry.getInstrumentation()
 
     // Every tour seen: none comes by itself, only by a link of the help. `before`: after the
@@ -67,7 +67,7 @@ class HelpUiTest {
         Repo.resetPosition()
         before()
         Tours.off = true
-        activity = ActivityScenario.launch(MainActivity::class.java)
+        activity = ActivityScenario.launch(AppActivity::class.java)
         compose.waitForIdle()
         compose.awaitCard()
         compose.onNodeWithContentDescription("Настройки").performSemanticsAction(SemanticsActions.OnClick)

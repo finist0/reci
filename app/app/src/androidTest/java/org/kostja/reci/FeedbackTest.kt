@@ -57,7 +57,7 @@ import org.junit.runner.RunWith
 import org.kostja.reci.data.Picture
 import org.kostja.reci.data.Repo
 import org.kostja.reci.data.Telemetry
-import org.kostja.reci.ui.MainActivity
+import org.kostja.reci.ui.AppActivity
 import java.io.File
 
 // The statistics notice and switch, reporting a card and writing to the developer, on a device
@@ -67,7 +67,7 @@ class FeedbackTest {
     @get:Rule
     val compose = createEmptyComposeRule()
 
-    private var activity: ActivityScenario<MainActivity>? = null
+    private var activity: ActivityScenario<AppActivity>? = null
     private val ctx = InstrumentationRegistry.getInstrumentation().targetContext
 
     @Before
@@ -87,8 +87,8 @@ class FeedbackTest {
 
     private fun launch(closeNotice: Boolean = true, route: String? = null) {
         FakeServer.install(closeNotice)
-        val intent = Intent(ctx, MainActivity::class.java)
-        if (route != null) intent.putExtra(MainActivity.EXTRA_ROUTE, route)
+        val intent = Intent(ctx, AppActivity::class.java)
+        if (route != null) intent.putExtra(AppActivity.EXTRA_ROUTE, route)
         activity = ActivityScenario.launch(intent)
         // A route opens a word screen over the card, which then never picks a card.
         if (route == null) compose.awaitCard() else compose.waitForIdle()
@@ -132,7 +132,7 @@ class FeedbackTest {
     fun withStatisticsOffNothingIsSent() {
         FakeServer.install(closeNotice = true)
         Telemetry.enabled = false
-        activity = ActivityScenario.launch(MainActivity::class.java)
+        activity = ActivityScenario.launch(AppActivity::class.java)
         compose.awaitCard()
         click("Дальше")
         Thread.sleep(500)
@@ -253,7 +253,7 @@ class FeedbackTest {
         click("Отмена")
         // The flag on the lock card tapped again for the same word.
         ctx.startActivity(
-            Intent(ctx, MainActivity::class.java).putExtra(MainActivity.EXTRA_ROUTE, "report:кућа")
+            Intent(ctx, AppActivity::class.java).putExtra(AppActivity.EXTRA_ROUTE, "report:кућа")
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         )
         compose.waitUntil(10_000) { exists("Что не так с карточкой?") }
@@ -267,7 +267,7 @@ class FeedbackTest {
     fun theRecentAppsOpenTheCardNotTheFormTheLockCardOpenedBefore() {
         FakeServer.install(closeNotice = true)
         activity = ActivityScenario.launch(
-            Intent(ctx, MainActivity::class.java).putExtra(MainActivity.EXTRA_ROUTE, "report:кућа")
+            Intent(ctx, AppActivity::class.java).putExtra(AppActivity.EXTRA_ROUTE, "report:кућа")
                 .addFlags(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY)
         )
         compose.awaitCard()
@@ -288,7 +288,7 @@ class FeedbackTest {
     fun aTurnedScreenKeepsTheFormFromTheLockCardOverTheScreenUnderIt() {
         launch(route = "schools")
         ctx.startActivity(
-            Intent(ctx, MainActivity::class.java).putExtra(MainActivity.EXTRA_ROUTE, "report:кућа")
+            Intent(ctx, AppActivity::class.java).putExtra(AppActivity.EXTRA_ROUTE, "report:кућа")
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         )
         compose.waitUntil(10_000) { exists("Что не так с карточкой?") }

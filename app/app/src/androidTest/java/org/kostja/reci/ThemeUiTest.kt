@@ -33,7 +33,7 @@ import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
 import org.kostja.reci.lock.LockActivity
 import org.kostja.reci.ui.CustomTheme
-import org.kostja.reci.ui.MainActivity
+import org.kostja.reci.ui.AppActivity
 import org.kostja.reci.ui.Palette
 import org.kostja.reci.ui.Palettes
 
@@ -45,7 +45,7 @@ class ThemeUiTest {
     @get:Rule
     val compose = createEmptyComposeRule()
 
-    private lateinit var activity: ActivityScenario<MainActivity>
+    private lateinit var activity: ActivityScenario<AppActivity>
     private val inst get() = InstrumentationRegistry.getInstrumentation()
 
     private fun night(on: Boolean) {
@@ -88,7 +88,7 @@ class ThemeUiTest {
         waitIo()
         Repo.resetAll()
         waitIo()
-        activity = ActivityScenario.launch(MainActivity::class.java)
+        activity = ActivityScenario.launch(AppActivity::class.java)
         compose.awaitCard()
     }
 

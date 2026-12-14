@@ -34,7 +34,7 @@ import org.junit.runner.RunWith
 import org.kostja.reci.data.Decks
 import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
-import org.kostja.reci.ui.MainActivity
+import org.kostja.reci.ui.AppActivity
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
@@ -49,7 +49,7 @@ class FormsTableUiTest {
     @get:Rule
     val compose = createEmptyComposeRule()
 
-    private var activity: ActivityScenario<MainActivity>? = null
+    private var activity: ActivityScenario<AppActivity>? = null
 
     // `ui`: the language of the interface; `latin`: the Latin setting.
     private fun start(ui: String = "ru", latin: Boolean = false) {
@@ -60,7 +60,7 @@ class FormsTableUiTest {
         waitIo()
         Repo.resetPosition()
         Prefs.latinFirst = latin
-        activity = ActivityScenario.launch(MainActivity::class.java)
+        activity = ActivityScenario.launch(AppActivity::class.java)
         compose.awaitCard()
     }
 
