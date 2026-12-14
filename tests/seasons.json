@@ -1,0 +1,24 @@
+{
+  "comment": "The seasonal look by the date of the device, on all three apps (data/Season.kt, web/js/season.js, ios/ReciCore/Sources/ReciCore/Season.swift). season: \"\" for none, \"snow\" from 1 December to the end of February, \"garland\" on top of the snow from 15 December to 15 January, both days counted. The icon is the one art/izba.py draws for the season, \"\" the usual one. With the setting «Сезонное оформление» off every date gets \"\".",
+  "dates": [
+    ["2026-01-01", "garland"],
+    ["2026-06-15", ""],
+    ["2026-11-01", ""],
+    ["2026-11-30", ""],
+    ["2026-12-01", "snow"],
+    ["2026-12-14", "snow"],
+    ["2026-12-15", "garland"],
+    ["2026-12-31", "garland"],
+    ["2027-01-01", "garland"],
+    ["2027-01-15", "garland"],
+    ["2027-01-16", "snow"],
+    ["2027-02-01", "snow"],
+    ["2027-02-28", "snow"],
+    ["2027-03-01", ""],
+    ["2028-02-28", "snow"],
+    ["2028-02-29", "snow"],
+    ["2028-03-01", ""],
+    ["2100-02-28", "snow"],
+    ["2100-03-01", ""]
+  ]
+}
