@@ -51,8 +51,12 @@ const fmt = n => n.toFixed(1);
 // The drift lying on the top edge of a card w wide: `above` over the edge, the lower edge 3.5px
 // under it with drips of at most 9px onto the card, whose text starts 16px or more below and
 // whose star 10px below. The ends lie on the rounded corners. Coordinates from the top of the
-// drift.
-export function driftPath(w, above) {
+// drift. With a garland the drips give way to small lumps at the points where its wire hangs
+// (`pins`, from the left of the card): there and at its ends the drift comes down to PINNED
+// under the edge, and no lower.
+export const PINNED = 5;
+
+export function driftPath(w, above, pins = null) {
     const rnd = random(11);
     const E = above;
     const t = x => 2.5 + (above - 3) * Math.pow(Math.sin((Math.PI * x) / w), 0.6);
@@ -64,6 +68,21 @@ export function driftPath(w, above) {
         x = nx;
     }
     d += ` Q ${w - 12} ${fmt(E - 2)} ${w - 12} ${fmt(E + 5)}`;
+    if (pins) {
+        // Shallow scallops, at most 24px wide, between the lumps that hold the wire.
+        const edge = (from, to) => {
+            const k = Math.max(1, Math.ceil((from - to) / 24)), s = (from - to) / k;
+            for (let i = 1; i <= k; i++) d += ` Q ${fmt(from - (i - 0.5) * s)} ${fmt(E + 5)} ${fmt(from - i * s)} ${fmt(E + 3.5)}`;
+        };
+        let bx = w - 16;
+        for (const p of [...pins].reverse()) {
+            edge(bx, p + 4);
+            d += ` Q ${fmt(p)} ${fmt(E + 2 * PINNED - 3.5)} ${fmt(p - 4)} ${fmt(E + 3.5)}`;
+            bx = p - 4;
+        }
+        edge(bx, 16);
+        return d + " Z";
+    }
     for (let bx = w - 16; bx > 18;) {
         const drip = rnd() < 0.3, nx = Math.max(bx - (drip ? 8 : 14 + rnd() * 10), 16);
         d += ` Q ${fmt((bx + nx) / 2)} ${fmt(E + (drip ? 7 + rnd() * 2 : 5))} ${fmt(nx)} ${fmt(E + 3.5)}`;
@@ -78,6 +97,13 @@ export function hillPath(w, h) {
     let d = "M 0 0";
     for (let x = 0; x < w - 30; x += 26) d += ` Q ${x + 13} ${fmt(h - (x % 52 ? 1.5 : 0))} ${x + 26} ${fmt(h - 2.5)}`;
     return d + ` Q ${w - 8} ${fmt(h - 2.5)} ${w} 0 Z`;
+}
+
+// The garland from the left corner of a card w wide to short of its star: the points where its
+// wire hangs, from the left of the card. A light hangs in the middle of each span.
+export function garlandPins(w) {
+    const x0 = 24, x1 = w - 62, n = Math.max(3, Math.round((x1 - x0) / 38)), step = (x1 - x0) / n;
+    return Array.from({ length: n + 1 }, (_, i) => x0 + i * step);
 }
 
 // A small six-armed snowflake of size s centred at x, y.
@@ -125,24 +151,27 @@ export function decorate(root, dark) {
     const barBottom = bar ? Math.max(...[...bar.querySelectorAll(".clock, .deck, .icons")].map(e => e.getBoundingClientRect().bottom)) : r.top - 10;
     const above = Math.max(3, Math.min(12, r.top - barBottom - 1));
     const h = above + 10;
+    const pins = top.dataset.season === "garland" ? garlandPins(w) : null;
     let html = svg(w, h, `<defs><linearGradient id="season-snow" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0" stop-color="${c.top}"/><stop offset="1" stop-color="${c.low}"/></linearGradient></defs>
-        <path class="season-drift" d="${driftPath(w, above)}" fill="url(#season-snow)" stroke="${c.edge}" stroke-width="1.5"
+        <path class="season-drift" d="${driftPath(w, above, pins)}" fill="url(#season-snow)" stroke="${c.edge}" stroke-width="1.5"
             style="filter:drop-shadow(0 1px 1.5px ${c.shadow})"/>`,
         `left:0;top:${fmt(r.top - base.top - above)}px`);
-    if (top.dataset.season === "garland") {
-        // From the left corner to short of the star: the wire on the edge, the lights on the
-        // top padding of the card, no lower than 13px.
-        const x0 = 24, x1 = w - 62, n = Math.max(3, Math.round((x1 - x0) / 38)), step = (x1 - x0) / n;
-        let wire = `M ${x0} 2`, lights = "";
-        for (let i = 0; i < n; i++) {
-            const a = x0 + i * step, mx = a + step / 2, color = c.lights[i % 4];
-            wire += ` Q ${fmt(mx)} 9 ${fmt(a + step)} 2`;
-            lights += `<rect x="${fmt(mx - 1.6)}" y="4.6" width="3.2" height="2.4" fill="${c.wire}"/>`
-                + `<ellipse cx="${fmt(mx)}" cy="10" rx="2.9" ry="3.6" fill="${color}" style="filter:drop-shadow(0 0 2.5px ${color})"/>`;
+    if (pins) {
+        // The wire hangs from the lumps of the drift, its top on their outline; the lights hang
+        // below it over the top padding of the card, a quarter larger where that is 20px or more:
+        // their bottom is 0.5 + 7.9k under the wire's top.
+        const pad = parseFloat(getComputedStyle(card.querySelector(".card-scroll") ?? card).paddingTop) || 0;
+        const k = pad >= 20 ? 1.25 : 1, y = v => fmt(0.5 + v * k);
+        let wire = `M ${fmt(pins[0])} 0.5`, lights = "";
+        for (let i = 0; i + 1 < pins.length; i++) {
+            const mx = (pins[i] + pins[i + 1]) / 2, color = c.lights[i % 4];
+            wire += ` Q ${fmt(mx)} ${y(3.5)} ${fmt(pins[i + 1])} 0.5`;
+            lights += `<rect x="${fmt(mx - 1.4 * k)}" y="${y(1.2)}" width="${fmt(2.8 * k)}" height="${fmt(1.8 * k)}" fill="${c.wire}"/>`
+                + `<ellipse cx="${fmt(mx)}" cy="${y(5.2)}" rx="${fmt(2.3 * k)}" ry="${fmt(2.7 * k)}" fill="${color}" style="filter:drop-shadow(0 0 2px ${color})"/>`;
         }
-        html += svg(w, 16, `<path class="season-garland" d="${wire}" fill="none" stroke="${c.wire}" stroke-width="1"/>${lights}`,
-            `left:0;top:${fmt(r.top - base.top - 3)}px`);
+        html += svg(w, 12, `<path class="season-garland" d="${wire}" fill="none" stroke="${c.wire}" stroke-width="1"/>${lights}`,
+            `left:0;top:${fmt(r.top - base.top + PINNED + 0.75)}px`);
     }
     top.innerHTML = html;
     if (!bottom) return;
