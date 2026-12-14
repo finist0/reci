@@ -1,5 +1,5 @@
-// The seasonal look: snow on the card in winter, a garland over it at New Year, and the icon of
-// the season in the tab. The counterpart of data/Season.kt and ReciCore's Season.swift; the
+// The seasonal look: snow on the card and on the surfaces of the card screen that face up in
+// winter, a garland on the card at New Year, and the icon of the season in the tab. The counterpart of data/Season.kt and ReciCore's Season.swift; the
 // dates are checked against tests/seasons.json on all three.
 
 // The season of a date (month 1..12): "" for none, "snow" from 1 December to the end of
@@ -91,13 +91,37 @@ export function driftPath(w, above, pins = null) {
     return d + " Z";
 }
 
-// The low hill under the left part of a card, h high, from its bottom edge: the text of a long card
-// runs on under that edge.
-export function hillPath(w, h) {
-    let d = "M 0 0";
-    for (let x = 0; x < w - 30; x += 26) d += ` Q ${x + 13} ${fmt(h - (x % 52 ? 1.5 : 0))} ${x + 26} ${fmt(h - 2.5)}`;
-    return d + ` Q ${w - 8} ${fmt(h - 2.5)} ${w} 0 Z`;
+// A pile of snow w wide and at most h high lying on a flat top edge, from the left end of the
+// pile: thicker to the left and tapering to the right, with a lump here and there, unlike from
+// pile to pile (`seed`). The bottom lies on the edge at y = h; `fill` is the whole pile, `edge`
+// its top outline only, so no line runs along the surface it lies on.
+export function capPath(w, h, seed) {
+    const rnd = random(seed);
+    const n = Math.max(4, Math.round(w / 9));
+    const p = [[0, h]];
+    for (let i = 1; i < n; i++) {
+        const u = i / n;
+        const f = Math.pow(Math.sin(Math.PI * Math.pow(u, 0.6)), 0.6);
+        const t = Math.min(h, h * f * (0.75 + 0.12 * rnd() + (rnd() < 0.3 ? 0.2 : 0)));
+        p.push([w * u, h - t]);
+    }
+    p.push([w, h]);
+    let d = `M 0 ${fmt(h)}`;
+    for (let i = 1; i < n; i++) {
+        const [x, y] = p[i], [nx, ny] = p[i + 1];
+        d += i + 1 < n ? ` Q ${fmt(x)} ${fmt(y)} ${fmt((x + nx) / 2)} ${fmt((y + ny) / 2)}` : ` Q ${fmt(x)} ${fmt(y)} ${fmt(w)} ${fmt(h)}`;
+    }
+    return { edge: d, fill: d + " Z" };
 }
+
+// Where snow lies on the card screen besides the card: [what it lies on, start and length as
+// parts of the straight top edge, the most height, seed]. Each pile is unlike the others.
+const CAPS = [
+    [".topbar .deck", 0.06, 0.62, 8, 3],
+    [".topbar .icons", 0, 0.45, 7, 5],
+    [".topbar .icons", 0.66, 0.25, 4.5, 9],
+    [".controls .marks", 0, 0.45, 9, 13],
+];
 
 // The garland from the left corner of a card w wide to short of its star: the points where its
 // wire hangs, from the left of the card. A light hangs in the middle of each span.
@@ -133,8 +157,8 @@ function colors(dark) {
         : { top: "#FFFFFF", low: "#C9DCEB", edge: "#7E9CB6", shadow: "rgba(40,70,100,.35)", flake: "#5F8DB8", wire: "#6E7780", lights: LIGHTS.light };
 }
 
-const svg = (w, h, body, style = "") =>
-    `<svg width="${fmt(w)}" height="${fmt(h)}" viewBox="0 0 ${fmt(w)} ${fmt(h)}" style="${style}">${body}</svg>`;
+const svg = (w, h, body, style = "", attrs = "") =>
+    `<svg width="${fmt(w)}" height="${fmt(h)}" viewBox="0 0 ${fmt(w)} ${fmt(h)}" style="${style}" ${attrs}>${body}</svg>`;
 
 // Draws the season into its places around the card once the screen is laid out: .season-top
 // before the card and .season-bottom after it, both of no height. Nothing of it takes a tap,
@@ -173,19 +197,41 @@ export function decorate(root, dark) {
         html += svg(w, 12, `<path class="season-garland" d="${wire}" fill="none" stroke="${c.wire}" stroke-width="1"/>${lights}`,
             `left:0;top:${fmt(r.top - base.top + PINNED + 0.75)}px`);
     }
-    top.innerHTML = html;
-    if (!bottom) return;
-    // The hill and the snowflakes fill the gap under the card, short of what comes next.
-    // What comes next may start with padding: the gap runs to the first thing drawn in it.
-    const next = bottom.nextElementSibling;
+    // The snowflakes lie in the gap under the card, short of what comes next. What comes next
+    // may start with padding: the gap runs to the first thing drawn in it.
+    const next = bottom?.nextElementSibling;
     const drawn = next ? [...next.querySelectorAll("*")] : [];
     const tops = (drawn.length ? drawn : next ? [next] : []).map(e => e.getBoundingClientRect()).filter(b => b.height > 0).map(b => b.top);
     const gap = Math.max(0, (tops.length ? Math.min(...tops) : r.bottom + 10) - r.bottom);
-    const hh = Math.min(10, gap - 2), hw = Math.round(w * 0.55);
-    let below = hh < 3 ? "" : svg(hw, hh, `<path class="season-hill" d="${hillPath(hw, hh)}" fill="url(#season-snow)" stroke="${c.edge}" stroke-width="1.3"/>`,
-        `left:18px;top:${fmt(r.bottom - bottom.getBoundingClientRect().top + 1)}px`);
-    // Three snowflakes to the right of the hill, in the middle of the gap, 4px at least.
-    const s = Math.min(10, gap - 4);
+    const s = bottom ? Math.min(10, gap - 4) : 0;
+    // Snow on the top edges of the chip of the words, of the buttons beside it and of the
+    // answers: on the straight part of each edge, within the room over it, left of the
+    // snowflakes.
+    const over = b => Math.max(-Infinity, ...[...root.querySelectorAll(".card-wrap, .tip")].map(o => o.getBoundingClientRect())
+        .filter(o => o.height > 0 && o.bottom <= b.top + 0.5).map(o => o.bottom));
+    for (const [sel, from, len, most, seed] of CAPS) {
+        const host = root.querySelector(sel);
+        if (!host) continue;
+        const b = host.getBoundingClientRect();
+        if (b.height <= 0) continue;
+        const rad = Math.min(parseFloat(getComputedStyle(host).borderTopLeftRadius) || 0, b.height / 2);
+        const straight = b.width - 2 * rad;
+        const x0 = b.left + rad + from * straight;
+        let x1 = x0 + len * straight;
+        if (sel.includes("marks") && s >= 4) x1 = Math.min(x1, r.left + w * 0.68 - s / 2 - 8);
+        // Over the top bar the room runs from its top, elsewhere from what lies above, 1px off.
+        const room = b.top - (sel.includes("topbar") ? host.closest(".topbar").getBoundingClientRect().top : over(b));
+        const ch = Math.min(most, room - (sel.includes("topbar") ? 1 : 3));
+        if (x1 - x0 < 8 || ch < 2.5) continue;
+        const { fill, edge } = capPath(x1 - x0, ch, seed);
+        html += svg(x1 - x0, ch, `<path class="season-cap" d="${fill}" fill="url(#season-snow)"/>`
+            + `<path class="season-cap-edge" d="${edge}" fill="none" stroke="${c.edge}" stroke-width="1.3" stroke-linecap="round"/>`,
+            `left:${fmt(x0 - base.left)}px;top:${fmt(b.top - base.top - ch)}px`, `data-on="${sel.split(" ")[1].slice(1)}"`);
+    }
+    top.innerHTML = html;
+    if (!bottom) return;
+    // Three snowflakes in the right part of the gap under the card, in its middle, 4px at least.
+    let below = "";
     if (s >= 4) {
         const y = gap / 2;
         const body = [[0.68, s], [0.79, Math.max(4, s - 2)], [0.9, Math.max(4, s - 1)]]
