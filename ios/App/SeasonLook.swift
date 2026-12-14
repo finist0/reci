@@ -27,6 +27,14 @@ enum SeasonDay {
     // The parts are hidden from VoiceOver; the UI tests see them, to find where they lie.
     static let exposed = ProcessInfo.processInfo.arguments.contains { $0.hasPrefix("-uitest") }
 
+    // The alternate icons of the built app, as its Info.plist lists them: what the UI tests check
+    // the build against.
+    static var alternateIcons: [String] {
+        let icons = Bundle.main.object(forInfoDictionaryKey: "CFBundleIcons") as? [String: Any]
+        let names = (icons?["CFBundleAlternateIcons"] as? [String: Any])?.keys
+        return names.map { $0.sorted() } ?? []
+    }
+
     @MainActor private static var switching = false
 
     // Puts up the icon of the season, if the phone shows another. The system says so in an alert
@@ -156,6 +164,13 @@ struct SeasonLook: View {
     let below: CGFloat
 
     var body: some View {
+        // For the UI tests only: the alternate icons of the build.
+        if SeasonDay.exposed {
+            Color.clear.frame(width: 1, height: 1)
+                .accessibilityElement()
+                .accessibilityLabel(SeasonDay.alternateIcons.joined(separator: ","))
+                .accessibilityIdentifier("season.icons")
+        }
         if season != Season.none {
             GeometryReader { g in
                 let c = SeasonColors(dark: dark)

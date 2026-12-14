@@ -79,6 +79,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: rs.finist.reci
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        # The icons of the seasons (ReciCore Season.swift), which the app sets by the day.
+        ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: AppIconSnow AppIconGarland
         TARGETED_DEVICE_FAMILY: "1,2"
   ReciWidgets:
     type: app-extension

@@ -39,7 +39,12 @@ struct ReciApp: App {
         }
         .environment(\.locale, model.locale)
         .onChange(of: phase) { _, now in
-            if now == .active { model.reload() }
+            if now == .active {
+                model.reload()
+                // The icon of the season goes up as the app comes up, as the system lets an app
+                // change its icon only in the foreground.
+                SeasonDay.showIcon(model.season)
+            }
             if now == .background { model.leftScreen() }
         }
     }
