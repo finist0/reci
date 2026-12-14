@@ -18,13 +18,13 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.captureToImage
-import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.toSize
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -65,6 +65,8 @@ class FormsLinesTest {
     // The density of the screen, the device's own where 0.
     private var density by mutableFloatStateOf(0f)
     private var set = false
+    // The density the screen is drawn at: on a tablet a size larger than the device's.
+    private var dp = 0f
 
     private fun show(word: String, theme: Int = 2, density: Float = 0f) {
         compose.runOnIdle {
@@ -79,7 +81,12 @@ class FormsLinesTest {
                 // Read here, so that a change of the theme draws the screen again.
                 val d = LocalDensity.current
                 CompositionLocalProvider(LocalDensity provides if (this.density > 0) Density(this.density, d.fontScale) else d) {
-                    this.theme.let { ReciTheme { FormsScreen(key, open = {}, back = {}) } }
+                    this.theme.let {
+                        ReciTheme {
+                            dp = LocalDensity.current.density
+                            FormsScreen(key, open = {}, back = {})
+                        }
+                    }
                 }
             }
         }
@@ -87,11 +94,9 @@ class FormsLinesTest {
     }
 
     private fun has(tag: String) = compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
+    private fun node(tag: String) = compose.onNodeWithTag(tag).fetchSemanticsNode()
     // In pixels, whole where the screen cuts the node.
-    private fun bounds(tag: String): Rect = compose.onNodeWithTag(tag).getUnclippedBoundsInRoot().let { r ->
-        Rect(r.left.value * dp, r.top.value * dp, r.right.value * dp, r.bottom.value * dp)
-    }
-    private val dp get() = compose.density.density
+    private fun bounds(tag: String): Rect = node(tag).let { Rect(it.positionInRoot, it.size.toSize()) }
 
     private fun pixels(): PixelMap {
         val end = SystemClock.uptimeMillis() + 60_000
@@ -112,17 +117,19 @@ class FormsLinesTest {
 
     // A line one dp high across `across`, and its colour against what is just above it on the
     // screen: as faint as the one of the chosen design and no heavier than a light rule. The
-    // divider of the theme, under 1.15 on the tint of the table, hardly shows.
-    private fun line(tag: String, across: Rect, image: PixelMap?, what: String) {
+    // divider of the theme, under 1.15 on the tint of the table, hardly shows. The colour is
+    // checked on a line the screen shows whole; tells whether it was.
+    private fun line(tag: String, across: Rect, image: PixelMap, what: String): Boolean {
         val b = bounds(tag)
         assertEquals("$what: height", 1f, b.height / dp, 0.5f)
         assertTrue("$what: ${b.left}..${b.right} across ${across.left}..${across.right}", b.left <= across.left + dp && b.right >= across.right - dp)
-        if (image == null || b.bottom >= image.height - 1 || b.top < 4 * dp) return
+        if (node(tag).boundsInRoot.height < b.height - 0.5f || b.top < 4 * dp) return false
         val x = (b.left + 3 * dp).toInt()
         val on = image[x, ((b.top + b.bottom) / 2).toInt()]
         val off = image[x, (b.top - 3 * dp).toInt()]
         val c = contrast(on, off)
         assertTrue("$what: contrast $c of $on on $off", c in 1.15f..2f)
+        return true
     }
 
     private fun rows(): List<String> = Forms.CASES.filter { has("forms-$it") }
@@ -138,14 +145,16 @@ class FormsLinesTest {
             val cases = rows()
             assertEquals(name, 7, cases.size)
             var above = Float.NEGATIVE_INFINITY
+            var seen = 0
             for (c in cases) {
-                line("forms-line-$c", table, image, "$name $c")
+                if (line("forms-line-$c", table, image, "$name $c")) seen++
                 // The line stands between the row before, or the names of the numbers, and its row.
                 val l = bounds("forms-line-$c")
                 val row = bounds("forms-$c")
                 assertTrue("$name $c: the line ${l.top}..${l.bottom}, the row from ${row.top}", l.bottom <= row.top + 0.5f && l.top >= above - 0.5f)
                 above = row.bottom
             }
+            assertTrue("$name: $seen lines on the screen", seen >= 3)
             // Those are all the lines: none after the last row, where the table ends.
             assertEquals(name, cases.size, compose.onAllNodes(lineOfTable).fetchSemanticsNodes().size)
         }
@@ -162,8 +171,8 @@ class FormsLinesTest {
             val image = pixels()
             val row = compose.onNodeWithTag("forms-dat").fetchSemanticsNode()
             assertEquals(true, row.config.getOrNull(SemanticsProperties.Selected))
-            line("forms-line-dat", table, image, "dat in theme $t")
-            line("forms-line-acc", table, image, "acc in theme $t")
+            assertTrue("dat in theme $t: off the screen", line("forms-line-dat", table, image, "dat in theme $t"))
+            assertTrue("acc in theme $t: off the screen", line("forms-line-acc", table, image, "acc in theme $t"))
             assertEquals(bounds("forms-line-dat").bottom, bounds("forms-dat").top, 0.5f)
             assertEquals(bounds("forms-dat").bottom, bounds("forms-line-acc").top, 0.5f)
             // The row is yellow from line to line.
@@ -181,12 +190,13 @@ class FormsLinesTest {
         for (t in listOf(2, 5)) {
             show("нов", t)
             val image = pixels()
+            var seen = 0
             for (num in listOf("sg", "pl")) {
                 val groups = Forms.adjTableOf(Forms.adjOf(Repo.word(key)!!)!!).let { if (num == "sg") it.sg else it.pl }.map { it.cases.joinToString("-") }
                 assertTrue(groups.joinToString(), groups.size >= 3)
                 for (id in groups) {
                     val row = bounds("forms-$num-$id")
-                    line("forms-$num-line-$id", row, image, "theme $t $num $id")
+                    if (line("forms-$num-line-$id", row, image, "theme $t $num $id")) seen++
                     val l = bounds("forms-$num-line-$id")
                     assertTrue("theme $t $num $id: the line ${l.bottom} over the row ${row.top}", l.bottom <= row.top + 0.5f && row.top - l.bottom < 16 * dp)
                     // No line inside the row, between the names of its cases and its forms.
@@ -196,6 +206,7 @@ class FormsLinesTest {
                     }
                 }
             }
+            assertTrue("theme $t: $seen lines on the screen", seen >= 3)
         }
     }
 
@@ -204,15 +215,17 @@ class FormsLinesTest {
         for (t in listOf(2, 5)) {
             show("радити", t)
             val image = pixels()
+            var seen = 0
             for ((id, n) in listOf("present" to 3, "perfect" to 6)) {
                 assertTrue("$id: a line over the first person", !has("forms-$id-line-0"))
                 for (i in 1 until n) {
                     val row = bounds("forms-$id-$i")
-                    line("forms-$id-line-$i", row, image, "theme $t $id $i")
+                    if (line("forms-$id-line-$i", row, image, "theme $t $id $i")) seen++
                     val l = bounds("forms-$id-line-$i")
                     assertTrue("theme $t $id $i", l.bottom <= row.top + 0.5f && l.top >= bounds("forms-$id-${i - 1}").bottom - 0.5f)
                 }
             }
+            assertTrue("theme $t: $seen lines on the screen", seen >= 3)
         }
     }
 
