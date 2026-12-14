@@ -59,6 +59,9 @@ public struct Prefs: Codable, Equatable {
     public var searchOff = ""
     public var searchInText = false
     public var searchByMeaning = false
+    // The seasonal look (Season.swift): snow on the card and the icon in winter, the garland at
+    // New Year. On unless turned off.
+    public var seasonal = true
 
     public init() {}
 
@@ -73,6 +76,7 @@ public struct Prefs: Codable, Equatable {
         case lockMode, lastShown, pendingAnswer
         case themeMode, customDark, customBg, customCard, customAccent, customWord
         case searchKeys, searchByMeaning, searchDir, searchOff, searchInText
+        case seasonal
     }
 
     public init(from decoder: Decoder) throws {
@@ -112,5 +116,6 @@ public struct Prefs: Codable, Equatable {
         searchDir = try c.decodeIfPresent(String.self, forKey: .searchDir)
         searchOff = try c.decodeIfPresent(String.self, forKey: .searchOff) ?? d.searchOff
         searchInText = try c.decodeIfPresent(Bool.self, forKey: .searchInText) ?? d.searchInText
+        seasonal = try c.decodeIfPresent(Bool.self, forKey: .seasonal) ?? d.seasonal
     }
 }
