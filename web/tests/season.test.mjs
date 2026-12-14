@@ -1,0 +1,63 @@
+// The seasonal look by tests/seasons.json, which SeasonTest.kt and ReciCore's SeasonTests run
+// too, and the shapes it draws.
+// Usage: node --test web/tests/season.test.mjs
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import * as S from "../js/season.js";
+
+const WEB = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const fixture = JSON.parse(readFileSync(resolve(WEB, "../tests/seasons.json"), "utf-8"));
+
+test("each date of the fixture gets its season", () => {
+    for (const [date, season] of fixture.dates) {
+        const [y, m, d] = date.split("-").map(Number);
+        assert.equal(S.seasonOf(y, m, d), season, date);
+    }
+});
+
+test("today is the fake date when one is set, and the setting off shows no season", t => {
+    t.after(() => delete globalThis.reciToday);
+    for (const [date, season] of fixture.dates) {
+        globalThis.reciToday = date;
+        const [year, month, day] = date.split("-").map(Number);
+        assert.deepEqual(S.today(), { year, month, day });
+        assert.equal(S.current(true), season, date);
+        assert.equal(S.current(false), "", date);
+    }
+});
+
+test("the tab shows the icon of the season", () => {
+    assert.equal(S.iconFile(""), "icon-192.png");
+    assert.equal(S.iconFile("snow"), "icon-192-snow.png");
+    assert.equal(S.iconFile("garland"), "icon-192-garland.png");
+    for (const f of ["icon-192.png", "icon-192-snow.png", "icon-192-garland.png"]) readFileSync(resolve(WEB, f));
+});
+
+const numbers = d => d.match(/-?\d+(\.\d+)?/g).map(Number);
+const points = d => {
+    const n = numbers(d);
+    return n.flatMap((v, i) => (i % 2 ? [] : [[v, n[i + 1]]]));
+};
+
+// The drift keeps to its band: from its top down to 9px onto the card, and within the card.
+test("the drift stays over the edge and no deeper than 9px on the card", () => {
+    for (const w of [292, 332, 384, 532]) {
+        for (const above of [3, 6, 9, 12]) {
+            for (const [x, y] of points(S.driftPath(w, above))) {
+                assert.ok(x >= 0 && x <= w, `x ${x} of ${w}`);
+                assert.ok(y >= 0 && y <= above + 9, `y ${y} with ${above} above`);
+            }
+        }
+    }
+});
+
+test("the hill and the snowflakes keep to their size", () => {
+    for (const [x, y] of points(S.hillPath(180, 8))) assert.ok(x >= 0 && x <= 180 && y >= 0 && y <= 8, `${x},${y}`);
+    for (const s of [4, 6, 9]) {
+        for (const [x, y] of points(S.flakePath(50, 6, s))) assert.ok(Math.abs(x - 50) <= s / 2 + 0.05 && Math.abs(y - 6) <= s / 2 + 0.05, `${x},${y}`);
+    }
+});
