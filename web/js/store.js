@@ -32,6 +32,8 @@ const defaults = {
     customAccent: null,
     customWord: null,
     wordSize: 42,
+    // Snow on the card in winter, a garland at New Year, the icon of the season (season.js).
+    seasonal: true,
     order: 0,
     shuffleSeed: 1,
     currentKey: null,
