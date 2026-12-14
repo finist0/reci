@@ -213,9 +213,10 @@ fun CardScreen(
                 }
                 if (learnedToast > 0) LearnedToast(checkToast, Modifier.align(Alignment.BottomCenter))
             }
-            // Over the card and around it: the gap over it runs from the 2dp under the top bar, the
-            // one under it to the buttons of the row that comes next, 3dp under its top.
-            SeasonLook(Season.current(), pad, above = pad + 1.dp, below = pad + 3.dp)
+            // Over the card and around it: the drift rises to 1dp under the top of this box, 3dp
+            // under the date in the top bar; the gap under the card runs to the buttons of the row
+            // that comes next, 3dp under its top.
+            SeasonLook(Season.current(), pad, above = pad - 1.dp, below = pad + 3.dp)
         }
         if (onDone == null && w != null && !quiet && !Telemetry.noticeClosed) StatsNotice()
         if (short() && Prefs.useMarks && w != null) {
