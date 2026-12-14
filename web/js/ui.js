@@ -1878,6 +1878,7 @@ function render() {
     const toggle = document.activeElement?.matches?.("[aria-pressed][data-act], [aria-checked][data-act]") ? document.activeElement.dataset : null;
     drawnWithoutLinks = false;
     applyTheme();
+    Season.showIcon(Season.current(prefs.seasonal));
     document.documentElement.lang = Decks.lang();
     root.innerHTML = `<div class="screen ${e.name}">${drawScreen(e)}</div>${crashDialog()}${newsDialog()}`;
     // The cards a word offered went with the drawing; a card of them opened holds its deck now.
