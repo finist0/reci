@@ -55,6 +55,29 @@ test("the drift stays over the edge and no deeper than 9px on the card", () => {
     }
 });
 
+// With a garland the drift has no drips: it comes down to PINNED at its ends and at the points
+// where the wire hangs, and stays above that everywhere else.
+test("the drift of the garland days holds the wire at its pins", () => {
+    for (const w of [292, 332, 384, 532]) {
+        const pins = S.garlandPins(w);
+        assert.equal(pins[0], 24);
+        assert.ok(Math.abs(pins.at(-1) - (w - 62)) < 1e-9, `${pins.at(-1)} of ${w}`);
+        for (const above of [3, 6, 9, 12]) {
+            const d = S.driftPath(w, above, pins);
+            for (const [x, y] of points(d)) {
+                assert.ok(x >= 0 && x <= w, `x ${x} of ${w}`);
+                assert.ok(y >= 0 && y <= above + 2 * S.PINNED - 3.5, `y ${y} with ${above} above`);
+            }
+            // Each pin is the middle of a lump whose lowest point is PINNED under the edge.
+            for (const p of pins) {
+                const m = d.match(new RegExp(`Q ${p.toFixed(1)} ([\\d.]+) ${(p - 4).toFixed(1)} ([\\d.]+)`));
+                assert.ok(m, `no lump at ${p} of ${w}`);
+                assert.equal((Number(m[2]) + Number(m[1])) / 2 - above, S.PINNED);
+            }
+        }
+    }
+});
+
 test("the hill and the snowflakes keep to their size", () => {
     for (const [x, y] of points(S.hillPath(180, 8))) assert.ok(x >= 0 && x <= 180 && y >= 0 && y <= 8, `${x},${y}`);
     for (const s of [4, 6, 9]) {

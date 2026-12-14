@@ -138,6 +138,13 @@ test("the look lies over no text and no control", async t => {
                     const where = `${card} card, ${width}x${height}, ${theme}, word ${wordSize}, marks ${useMarks}`;
                     assert.ok(r.shapes >= 10 && r.things > 10, `${where}: ${JSON.stringify(r)}`);
                     assert.deepEqual(r.hits, [], where);
+                    // The garland hangs under the drift, not in it.
+                    const g = await page.eval(`(() => {
+                        const drift = document.querySelector('.season-drift').getBoundingClientRect();
+                        const parts = [...document.querySelector('.season-garland').parentElement.children].map(e => e.getBoundingClientRect());
+                        return { drift: drift.bottom, garland: Math.min(...parts.map(b => b.top)) };
+                    })()`);
+                    assert.ok(g.garland >= g.drift - 0.01, `${where}: garland from ${g.garland}, drift down to ${g.drift}`);
                     // The smallest phone leaves too little room under the card for snowflakes.
                     const flakes = await page.eval("document.querySelectorAll('.season-flake').length");
                     assert.ok(flakes === 3 || (height < 600 && flakes === 0), `${where}: ${flakes} snowflakes`);
