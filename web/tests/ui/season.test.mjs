@@ -24,14 +24,16 @@ async function app(t, today, storage = {}) {
 const look = page => page.eval(`(() => ({
     season: document.querySelector(".season-top")?.dataset.season ?? "",
     drift: !!document.querySelector(".season-drift"),
-    hill: !!document.querySelector(".season-hill"),
+    caps: [...document.querySelectorAll(".season-top svg[data-on]")].map(e => e.dataset.on).join(),
     flakes: document.querySelectorAll(".season-flake").length,
     garland: !!document.querySelector(".season-garland"),
     icon: document.querySelector('link[rel="icon"]').getAttribute("href"),
 }))()`);
 
-const NONE = { season: "", drift: false, hill: false, flakes: 0, garland: false, icon: "icon-192.png" };
-const SNOW = { season: "snow", drift: true, hill: true, flakes: 3, garland: false, icon: "icon-192-snow.png" };
+// Snow lies on the chip of the words, twice on the buttons beside it and on the answers.
+const CAPS = "deck,icons,icons,marks";
+const NONE = { season: "", drift: false, caps: "", flakes: 0, garland: false, icon: "icon-192.png" };
+const SNOW = { season: "snow", drift: true, caps: CAPS, flakes: 3, garland: false, icon: "icon-192-snow.png" };
 const GARLAND = { ...SNOW, season: "garland", garland: true, icon: "icon-192-garland.png" };
 
 test("the look follows the date of the device", async t => {
@@ -79,7 +81,7 @@ test("the label of the setting is in the language of the interface", async t => 
 // it is seen: a long card cuts its text at its edges.
 const CHECK = `(() => {
     const shapes = [...document.querySelectorAll(".season-top svg :is(path, ellipse, rect), .season-bottom svg :is(path, ellipse, rect)")]
-        .map(e => ({ what: e.getAttribute("class") ?? e.tagName, r: e.getBoundingClientRect() }));
+        .map(e => ({ what: e.getAttribute("class") ?? e.tagName, r: e.getBoundingClientRect(), on: e.closest("svg").dataset.on }));
     const clip = (r, el) => {
         let a = { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
         for (let p = el; p && p !== document.body; p = p.parentElement) {
@@ -102,12 +104,20 @@ const CHECK = `(() => {
     }
     for (const e of document.querySelectorAll("#app svg.ic, #app button, #app [data-act], #app input")) {
         const seen = clip(e.getBoundingClientRect(), e.parentElement);
-        if (seen) things.push({ what: (e.dataset.act ?? e.getAttribute("class") ?? e.tagName), r: seen });
+        if (seen) things.push({ what: (e.dataset.act ?? e.getAttribute("class") ?? e.tagName), r: seen, button: e.tagName === "BUTTON" ? e : null });
     }
-    // A shape's box does not hold its outline: a pixel more on each side.
+    // A shape's box does not hold its outline: a pixel more on each side. The one exception: snow
+    // lying on a surface may touch its top edge, so it keeps off the buttons that are or lie in
+    // that surface by lying wholly above the edge. Texts and icons keep the pixel.
     const meet = (s, r) => s.left - 1 < r.right && s.right + 1 > r.left && s.top - 1 < r.bottom && s.bottom + 1 > r.top;
     const hits = [];
-    for (const s of shapes) for (const t of things) if (meet(s.r, t.r)) hits.push(s.what + " over " + t.what);
+    for (const s of shapes) {
+        const host = s.on && document.querySelector((s.on === "marks" ? ".controls ." : ".topbar .") + s.on);
+        for (const t of things) {
+            const lies = host && t.button && host.contains(t.button);
+            if (lies ? s.r.bottom > host.getBoundingClientRect().top + 0.05 : meet(s.r, t.r)) hits.push(s.what + " over " + t.what);
+        }
+    }
     return { shapes: shapes.length, things: things.length, hits: [...new Set(hits)] };
 })()`;
 
@@ -138,6 +148,17 @@ test("the look lies over no text and no control", async t => {
                     const where = `${card} card, ${width}x${height}, ${theme}, word ${wordSize}, marks ${useMarks}`;
                     assert.ok(r.shapes >= 10 && r.things > 10, `${where}: ${JSON.stringify(r)}`);
                     assert.deepEqual(r.hits, [], where);
+                    // Each pile of snow lies on the straight part of the top edge of its surface.
+                    const caps = await page.eval(`[...document.querySelectorAll(".season-top svg[data-on]")].map(svg => {
+                        const host = document.querySelector((svg.dataset.on === "marks" ? ".controls ." : ".topbar .") + svg.dataset.on);
+                        const h = host.getBoundingClientRect(), b = svg.querySelector(".season-cap").getBoundingClientRect();
+                        const rad = Math.min(parseFloat(getComputedStyle(host).borderTopLeftRadius), h.height / 2);
+                        return { on: svg.dataset.on, bottom: b.bottom - h.top, left: b.left - h.left - rad, right: h.right - rad - b.right, height: b.height };
+                    })`);
+                    assert.equal(caps.map(c => c.on).join(), useMarks ? CAPS : CAPS.replace(",marks", ""), where);
+                    for (const c of caps) {
+                        assert.ok(Math.abs(c.bottom) < 0.05 && c.left > -0.05 && c.right > -0.05 && c.height >= 2.5, `${where}: ${JSON.stringify(c)}`);
+                    }
                     // The garland hangs under the drift, not in it.
                     const g = await page.eval(`(() => {
                         const drift = document.querySelector('.season-drift').getBoundingClientRect();

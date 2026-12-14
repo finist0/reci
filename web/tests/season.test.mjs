@@ -78,8 +78,25 @@ test("the drift of the garland days holds the wire at its pins", () => {
     }
 });
 
-test("the hill and the snowflakes keep to their size", () => {
-    for (const [x, y] of points(S.hillPath(180, 8))) assert.ok(x >= 0 && x <= 180 && y >= 0 && y <= 8, `${x},${y}`);
+// A pile of snow lies on its surface from end to end, keeps to its box, is thicker to the left
+// and differs from pile to pile.
+test("a pile of snow lies on its edge, thicker to the left", () => {
+    for (const [w, h] of [[30, 4], [70, 6], [120, 8], [200, 9]]) {
+        for (const seed of [3, 5, 9, 13]) {
+            const { edge, fill } = S.capPath(w, h, seed);
+            const pts = points(edge);
+            assert.deepEqual(pts[0], [0, h]);
+            assert.deepEqual(pts.at(-1), [w, h]);
+            assert.ok(fill.startsWith(edge) && fill.endsWith(" Z"));
+            for (const [x, y] of pts) assert.ok(x >= 0 && x <= w && y >= 0 && y <= h, `${x},${y} in ${w}x${h}`);
+            const deep = (from, to) => pts.filter(([x]) => x >= from && x <= to).reduce((a, [, y]) => a + h - y, 0);
+            assert.ok(deep(0, w / 2) > deep(w / 2, w), `${w}x${h} seed ${seed}: ${edge}`);
+        }
+    }
+    assert.notEqual(S.capPath(120, 8, 3).edge, S.capPath(120, 8, 5).edge);
+});
+
+test("the snowflakes keep to their size", () => {
     for (const s of [4, 6, 9]) {
         for (const [x, y] of points(S.flakePath(50, 6, s))) assert.ok(Math.abs(x - 50) <= s / 2 + 0.05 && Math.abs(y - 6) <= s / 2 + 0.05, `${x},${y}`);
     }
