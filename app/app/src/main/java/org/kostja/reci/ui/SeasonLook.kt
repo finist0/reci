@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import org.kostja.reci.data.Season
 import kotlin.math.PI
+import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
@@ -33,14 +34,18 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 // The seasonal look around the card (data/Season.kt), drawn as web/js/season.js draws it: a
-// drift of snow on the top edge of the card, a garland over it at New Year, a low hill of snow
+// drift of snow on the top edge of the card, a garland under it at New Year, a low hill of snow
 // under the left half and three small snowflakes beside it. It lies only in the gaps around the
 // card and in the top padding of the card, takes no taps and is hidden from screen readers.
 
 // The drift on the top edge of a card w wide: `above` over the edge, the lower edge 3.5 under it
 // with drips of at most 8 onto the card, whose text starts 16 or more below and whose star 10
-// below. The ends lie on the rounded corners. In dp, from the top of the drift.
-internal fun driftPath(w: Float, above: Float): Path {
+// below. The ends lie on the rounded corners. In dp, from the top of the drift. With a garland the
+// drips give way to small lumps at the points where its wire hangs (`pins`, from the left of the
+// card): there and at its ends the drift comes down to PINNED under the edge, and no lower.
+internal const val PINNED = 5f
+
+internal fun driftPath(w: Float, above: Float, pins: List<Float>? = null): Path {
     var seed = 11L
     val rnd = { seed = seed * 16807 % 2147483647; seed / 2147483647f }
     val e = above
@@ -56,6 +61,23 @@ internal fun driftPath(w: Float, above: Float): Path {
         x = nx
     }
     p.quadraticTo(w - 12, e - 2, w - 12, e + 5)
+    if (pins != null) {
+        // Shallow scallops, at most 24 wide, between the lumps that hold the wire.
+        fun edge(from: Float, to: Float) {
+            val k = max(1, ceil((from - to) / 24).toInt())
+            val s = (from - to) / k
+            for (i in 1..k) p.quadraticTo(from - (i - 0.5f) * s, e + 5, from - i * s, e + 3.5f)
+        }
+        var at = w - 16
+        for (pin in pins.reversed()) {
+            edge(at, pin + 4)
+            p.quadraticTo(pin, e + 2 * PINNED - 3.5f, pin - 4, e + 3.5f)
+            at = pin - 4
+        }
+        edge(at, 16f)
+        p.close()
+        return p
+    }
     var bx = w - 16
     while (bx > 18) {
         val drip = rnd() < 0.3f
@@ -79,6 +101,15 @@ internal fun hillPath(w: Float, h: Float): Path {
     p.quadraticTo(w - 8, h - 2.5f, w, 0f)
     p.close()
     return p
+}
+
+// The garland from the left corner of a card w wide to short of its star: the points where its
+// wire hangs, from the left of the card. A light hangs in the middle of each span.
+internal fun garlandPins(w: Float): List<Float> {
+    val x0 = 24f
+    val x1 = w - 62
+    val n = max(3, ((x1 - x0) / 38).roundToInt())
+    return (0..n).map { x0 + it * (x1 - x0) / n }
 }
 
 // A six-armed snowflake of size s in a box of that size.
@@ -140,33 +171,37 @@ fun BoxScope.SeasonLook(season: String, pad: Dp, above: Dp, below: Dp) {
         val w = cardW.value
         val up = above.value.coerceIn(3f, 12f)
         val cardBottom = maxHeight - pad
-        Canvas(Modifier.offset(14.dp, pad - up.dp).size(cardW, (up + 8.75f).dp).part("season.drift")) {
+        val pins = if (season == Season.GARLAND) garlandPins(w) else null
+        // Down to the drips, or to the lumps that hold the garland, and the half of the outline.
+        val deep = (if (pins != null) PINNED else 8f) + 0.75f
+        Canvas(Modifier.offset(14.dp, pad - up.dp).size(cardW, (up + deep).dp).part("season.drift")) {
             inDp {
-                val drift = driftPath(w, up)
+                val drift = driftPath(w, up, pins)
                 translate(0f, 1f) { drawPath(drift, c.shadow) }
-                drawPath(drift, Brush.verticalGradient(listOf(c.top, c.low), 0f, up + 8.75f))
+                drawPath(drift, Brush.verticalGradient(listOf(c.top, c.low), 0f, up + deep))
                 drawPath(drift, c.edge, style = Stroke(1.5f))
             }
         }
-        if (season == Season.GARLAND) {
-            // From the left corner to short of the star: the wire on the edge, the lights on the
-            // top padding of the card, no lower than 13.
-            val gw = w - 86
-            Canvas(Modifier.offset(38.dp, pad - 3.dp).size(gw.dp, 16.dp).part("season.garland")) {
+        if (pins != null) {
+            // The wire hangs from the lumps of the drift, its top on their outline; the lights
+            // hang below it over the top padding of the card, a quarter larger where that is 22:
+            // their bottom is 0.5 + 7.9k under the wire's top, and so is the box of the garland.
+            val k = if (pad >= 8.dp) 1.25f else 1f
+            val y = { v: Float -> 0.5f + v * k }
+            val x0 = pins.first()
+            Canvas(Modifier.offset((14 + x0).dp, pad + deep.dp).size((pins.last() - x0).dp, y(7.9f).dp).part("season.garland")) {
                 inDp {
-                    val n = max(3, (gw / 38).roundToInt())
-                    val step = gw / n
                     val wire = Path().apply {
-                        moveTo(0f, 2f)
-                        for (i in 0 until n) quadraticTo(i * step + step / 2, 9f, (i + 1) * step, 2f)
+                        moveTo(0f, 0.5f)
+                        for (i in 0 until pins.size - 1) quadraticTo((pins[i] + pins[i + 1]) / 2 - x0, y(3.5f), pins[i + 1] - x0, 0.5f)
                     }
                     drawPath(wire, c.wire, style = Stroke(1f))
-                    for (i in 0 until n) {
-                        val mx = i * step + step / 2
+                    for (i in 0 until pins.size - 1) {
+                        val mx = (pins[i] + pins[i + 1]) / 2 - x0
                         val color = c.lights[i % 4]
-                        drawRect(c.wire, Offset(mx - 1.6f, 4.6f), Size(3.2f, 2.4f))
-                        drawOval(color.copy(alpha = 0.35f), Offset(mx - 4.4f, 4.9f), Size(8.8f, 10.2f))
-                        drawOval(color, Offset(mx - 2.9f, 6.4f), Size(5.8f, 7.2f))
+                        drawRect(c.wire, Offset(mx - 1.4f * k, y(1.2f)), Size(2.8f * k, 1.8f * k))
+                        drawOval(color.copy(alpha = 0.35f), Offset(mx - 3.3f * k, y(5.2f) - 3.6f * k), Size(6.6f * k, 7.2f * k))
+                        drawOval(color, Offset(mx - 2.3f * k, y(5.2f) - 2.7f * k), Size(4.6f * k, 5.4f * k))
                     }
                 }
             }
