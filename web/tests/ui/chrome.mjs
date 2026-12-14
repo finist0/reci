@@ -64,8 +64,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 // `storage` holds more local storage entries, set for the first page load only. `lang` is the
 // language the browser asks pages in; a first start takes the interface language from it. A
 // first start asks for the languages only with `intro`, so that other tests start on the cards.
-// The tours over the screens come only with `tours`, for the same reason.
-export async function launch({ telemetry = { noticeShown: true, noticeClosed: true }, storage = {}, lang = "ru-RU", intro = false, tours = false } = {}) {
+// The tours over the screens come only with `tours`, for the same reason. `today` is the date the
+// app takes for the device's ("YYYY-MM-DD", js/season.js): a summer day unless a test asks for
+// another, so that no test sees snow just because it runs in winter.
+export async function launch({ telemetry = { noticeShown: true, noticeClosed: true }, storage = {}, lang = "ru-RU", intro = false, tours = false, today = "2026-07-01" } = {}) {
     if (!intro) storage = { "reci.intro": "done", ...storage };
     if (!tours) storage = { "reci.tours": "off", ...storage };
     const profile = mkdtempSync(join(tmpdir(), "reci-ui-"));
@@ -117,6 +119,7 @@ export async function launch({ telemetry = { noticeShown: true, noticeClosed: tr
     if (lang) await send("Emulation.setUserAgentOverride", { userAgent: (await send("Browser.getVersion")).userAgent, acceptLanguage: lang });
     await send("Page.addScriptToEvaluateOnNewDocument", { source: `
         window.reciServer = location.origin + "/srv";
+        window.reciToday = ${JSON.stringify(today)};
         try {
             if (!localStorage.getItem("reci.telemetry")) localStorage.setItem("reci.telemetry", ${JSON.stringify(JSON.stringify(telemetry))});
             if (!sessionStorage.getItem("reci.preset")) {
