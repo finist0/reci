@@ -404,6 +404,9 @@ final class AppModel: ObservableObject {
 
     var palette: Palette { Palette(prefs.palette(systemDark: systemDark)) }
 
+    // The seasonal look of the day (SeasonLook.swift), none with it turned off.
+    var season: Season { Season.current(prefs, on: SeasonDay.today) }
+
     // Авто forces no scheme, so that the views see the system's; the others force their own.
     var colorScheme: ColorScheme? { prefs.currentThemeMode == "auto" ? nil : (palette.dark ? .dark : .light) }
 

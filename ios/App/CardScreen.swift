@@ -50,6 +50,12 @@ struct CardScreen: View {
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 28))
                 .padding(.horizontal, 14).padding(.vertical, short ? 5 : 8)
+                // Over the card and around it: the gap over it runs from the top bar, the one
+                // under it to the buttons of the row that comes next, 3pt under its top.
+                .overlay {
+                    let pad: CGFloat = short ? 5 : 8
+                    SeasonLook(season: model.season, dark: p.dark, pad: pad, above: pad - 1, below: pad + 3)
+                }
                 // The strip on the statistics moves the card: it waits until the card tour is over.
                 if model.showing != nil && !model.telemetry.state.noticeClosed && !engine.holdsCard && engine.running == nil { StatsNotice() }
                 if model.prefs.useMarks, let w = shown {
