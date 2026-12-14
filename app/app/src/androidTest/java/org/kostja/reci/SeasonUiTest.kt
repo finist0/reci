@@ -19,6 +19,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -122,6 +123,8 @@ class SeasonUiTest {
 
     private fun count(tag: String) = compose.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().size
 
+    private fun bounds(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+
     private fun look() = listOf("season.drift", "season.garland", "season.hill", "season.flake").map(::count)
 
     @Test
@@ -215,6 +218,11 @@ class SeasonUiTest {
                     val where = "${width}x$height, font ×$scale, ${if (dark) "dark" else "light"}, marks $marks, lock $lock"
                     assertEquals(where, listOf(1, 1, 1, 3), look())
                     assertEquals(where, emptyList<String>(), overlaps())
+                    // The garland hangs under the drift, not in it: each box is laid out in whole
+                    // pixels, which may cost a pixel.
+                    val drift = bounds("season.drift")
+                    val garland = bounds("season.garland")
+                    assertTrue("$where: garland $garland in the drift $drift", garland.top >= drift.bottom - 1f)
                 }
             }
         }
