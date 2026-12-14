@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Izbushka on chicken legs saying "Ђ": the launcher icon of «НЕРодная речь».
 
-Writes the adaptive-icon layers into the app resources and web/icon.svg for the web app.
-Usage: python3 art/izba.py [--preview DIR]  (DIR gets SVG previews of both layers)
+Writes the adaptive-icon layers into the app resources and web/icon.svg for the web app, and
+the same for the seasonal icons: snow in winter, snow with a garland at New Year.
+Usage: python3 art/izba.py [--preview DIR]  (DIR gets SVG previews of the layers)
 """
+import math
 import os
 import sys
 
@@ -105,6 +107,97 @@ def izba(p, detail=True, smoke=True, bubble=False, sw=2.2):
     return "".join(g)
 
 
+SNOW = "#f4f9ff"      # a cool white: tells the snow from the cream bubble and feathers
+SNOW_SHADE = "#c9dbe8"
+BULBS = ("#ff5a4f", "#ffd34d", "#5ab4ff", "#7be07b")
+
+
+def snow_cap(ink):
+    """A snow band on top of the roof with a scalloped lower edge, icicles, and snow on the
+    chimney and the window sill."""
+    apex, left, right = (100, 34), (40, 86), (160, 86)
+    top, bot = [], []
+    for a, b in ((left, apex), (apex, right)):
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        ln = math.hypot(dx, dy)
+        ux, uy = dx / ln, dy / ln
+        nx, ny = uy, -ux
+        if ny > 0:
+            nx, ny = -nx, -ny
+        for i in range(10):
+            t = i / 9
+            cx, cy = a[0] + ux * ln * t, a[1] + uy * ln * t
+            top.append((cx + nx * 15, cy + ny * 15))
+            wave = -2.0 + 4.5 * abs(math.sin(t * math.pi * 3))
+            bot.append((cx + nx * wave, cy + ny * wave))
+    d = ("M" + " L".join(f"{x:.1f} {y:.1f}" for x, y in top) + " L"
+         + " L".join(f"{x:.1f} {y:.1f}" for x, y in reversed(bot)) + " Z")
+    g = [f'<path d="{d}" fill="{SNOW}" stroke="{ink}" stroke-width="3.2" stroke-linejoin="round"/>']
+    for x, y, h in ((58, 75, 11), (142, 75, 11), (80, 57, 8), (120, 57, 8)):
+        g.append(f'<path d="M{x - 3.5} {y} L{x} {y + h} L{x + 3.5} {y}" fill="{SNOW}" stroke="{ink}" '
+                 f'stroke-width="2.4" stroke-linejoin="round"/>')
+    g.append(f'<rect x="120" y="29" width="21" height="9" rx="4.5" fill="{SNOW}" stroke="{ink}" stroke-width="3"/>')
+    g.append(f'<rect x="79" y="117" width="42" height="7" rx="3.5" fill="{SNOW}" stroke="{ink}" stroke-width="2.6"/>')
+    return "".join(g)
+
+
+def ground(ink):
+    # A snow bank from edge to edge: every mask cuts it, on purpose.
+    return (f'<path d="M-120 300 L-120 186 C-40 176 20 172 72 178 C88 166 114 166 128 178 C170 172 230 176 300 186 '
+            f'L300 300 Z" fill="{SNOW}" stroke="{ink}" stroke-width="3.2" stroke-linejoin="round"/>'
+            f'<path d="M44 190 C56 182 68 182 78 186" fill="none" stroke="{SNOW_SHADE}" stroke-width="3" '
+            f'stroke-linecap="round"/>')
+
+
+def garland(ink, r=6.5):
+    """Lights on a sagging wire along the eaves of both roof slopes, and two baubles hanging
+    from the ends of the roof."""
+    wire, bulbs = [], []
+    for a, b in (((46, 94), (98, 50)), ((102, 50), (154, 94))):
+        for i in range(3):
+            x0, y0 = a[0] + (b[0] - a[0]) * i / 3, a[1] + (b[1] - a[1]) * i / 3
+            x1, y1 = a[0] + (b[0] - a[0]) * (i + 1) / 3, a[1] + (b[1] - a[1]) * (i + 1) / 3
+            mx, my = (x0 + x1) / 2, (y0 + y1) / 2 + 9
+            wire.append(f"M{x0:.1f} {y0:.1f} Q{mx:.1f} {my + 5:.1f} {x1:.1f} {y1:.1f}")
+            bulbs.append((mx, my + 2))
+    g = [f'<path d="{" ".join(wire)}" fill="none" stroke="{ink}" stroke-width="2.2"/>']
+    for i, (x, y) in enumerate(bulbs):
+        g.append(f'<circle cx="{x:.1f}" cy="{y + r - 2:.1f}" r="{r}" fill="{BULBS[i % 4]}" stroke="{ink}" stroke-width="2.4"/>')
+    for x, color in ((40, "#3c8fe0"), (160, "#ffd34d")):
+        y, string, br = 88, 12, 10
+        g.append(f'<path d="M{x} {y} V{y + string}" stroke="{ink}" stroke-width="2.2"/>'
+                 f'<rect x="{x - 3.5}" y="{y + string - 2}" width="7" height="5" fill="#ffd34d" stroke="{ink}" stroke-width="2"/>'
+                 f'<circle cx="{x}" cy="{y + string + br + 2}" r="{br}" fill="{color}" stroke="{ink}" stroke-width="2.8"/>'
+                 f'<circle cx="{x - br * 0.35:.1f}" cy="{y + string + br * 0.65 + 2:.1f}" r="{br * 0.28:.1f}" '
+                 f'fill="#ffffff" opacity="0.8"/>')
+    return "".join(g)
+
+
+def flake(x, y, r, w):
+    s = []
+    for k in range(6):
+        a = math.pi / 3 * k + math.pi / 2
+        s.append(f"M{x} {y} L{x + r * math.cos(a):.1f} {y - r * math.sin(a):.1f}")
+        bx, by = x + r * 0.55 * math.cos(a), y - r * 0.55 * math.sin(a)
+        for d in (-1, 1):
+            ba = a + d * math.pi / 4
+            s.append(f"M{bx:.1f} {by:.1f} L{bx + r * 0.38 * math.cos(ba):.1f} {by - r * 0.38 * math.sin(ba):.1f}")
+    return f'<path d="{" ".join(s)}" fill="none" stroke="#ffffff" stroke-width="{w}" stroke-linecap="round"/>'
+
+
+def flakes():
+    # Three, large enough to read as snowflakes at 48 px, in the green corners and within the
+    # safe zone of the adaptive icon (about 106 units around the centre of the drawing, 87,97).
+    return flake(158, 40, 17, 5.5) + flake(2, 116, 16, 5.5) + flake(22, 160, 12, 4.8)
+
+
+def winter(p, garland_too=False, **kw):
+    ink = p["outline"]
+    q = dict(p, shadow="none")
+    d = flakes() + ground(ink) + izba(q, **kw) + snow_cap(ink)
+    return d + garland(ink) if garland_too else d
+
+
 def layer(drawing, bg=None, s=0.31):
     # 108x108 adaptive canvas; the drawing's centre (87,97) goes to the canvas centre
     back = f'<rect width="108" height="108" fill="{bg}"/>' if bg else ""
@@ -117,19 +210,33 @@ def write(path, text):
         f.write(text)
 
 
+ART = dict(detail=False, bubble=True, sw=3.2)
+
+
+# The drawings by season: "" is the usual icon, the others the seasonal ones (Season.kt,
+# web/js/season.js, ReciCore Season.swift).
+def drawings():
+    p = pal(outline="#1b2a12")
+    return {"": izba(p, **ART), "snow": winter(p, **ART), "garland": winter(p, garland_too=True, **ART)}
+
+
 def main():
-    fg = izba(pal(outline="#1b2a12"), detail=False, bubble=True, sw=3.2)
-    mono = izba(line("#000000"), detail=False, bubble=True, sw=3.2)
+    mono = izba(line("#000000"), **ART)
+    for name, fg in drawings().items():
+        suffix = f"_{name}" if name else ""
+        dash = f"-{name}" if name else ""
+        if "--preview" in sys.argv:
+            out = sys.argv[sys.argv.index("--preview") + 1]
+            os.makedirs(out, exist_ok=True)
+            write(os.path.join(out, f"icon{dash}.svg"), layer(fg, ICON_BG))
+        write(os.path.join(RES, f"ic_launcher_fg{suffix}.xml"), svg2vd(layer(fg)))
+        # iOS only rounds the corners instead of cutting a circle, so the drawing can be larger.
+        write(os.path.join(ROOT, f"web/icon{dash}.svg"), layer(fg, ICON_BG, s=0.42))
     if "--preview" in sys.argv:
-        out = sys.argv[sys.argv.index("--preview") + 1]
-        os.makedirs(out, exist_ok=True)
-        write(os.path.join(out, "icon.svg"), layer(fg, ICON_BG))
         write(os.path.join(out, "icon-mono.svg"), layer(mono, "#ffffff"))
-    write(os.path.join(RES, "ic_launcher_fg.xml"), svg2vd(layer(fg)))
+    # The seasonal icons keep the usual outline in the monochrome (themed) icon.
     write(os.path.join(RES, "ic_launcher_mono.xml"), svg2vd(layer(mono)))
-    # iOS only rounds the corners instead of cutting a circle, so the drawing can be larger.
-    write(os.path.join(ROOT, "web/icon.svg"), layer(fg, ICON_BG, s=0.42))
-    write(os.path.join(ROOT, "web/icon-maskable.svg"), layer(fg, ICON_BG))
+    write(os.path.join(ROOT, "web/icon-maskable.svg"), layer(drawings()[""], ICON_BG))
 
 
 if __name__ == "__main__":
