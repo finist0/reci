@@ -8,14 +8,18 @@ import androidx.test.espresso.FailureHandler
 import androidx.test.espresso.base.DefaultFailureHandler
 import androidx.test.runner.AndroidJUnitRunner
 import org.hamcrest.Matcher
+import java.time.LocalDate
 import org.kostja.reci.data.DictUpdate
+import org.kostja.reci.data.Season
 import org.kostja.reci.data.Telemetry
 import org.kostja.reci.data.Tours
 
 // The tours are off before the app starts: a test of something else must not find one over its
 // screen. TourUiTest turns them on for itself. The dictionary site and the statistics server are
 // out of reach from the start too, also for a test that never puts in FakeServer, or puts it in
-// only after its activity has started and looked for a patch.
+// only after its activity has started and looked for a patch. The day is a summer one, with no
+// seasonal look, whenever the tests run: SeasonUiTest sets the day it needs, and puts this one
+// back.
 class ReciTestRunner : AndroidJUnitRunner() {
     // The watchdog joins whatever listeners the run asks for.
     override fun onCreate(arguments: Bundle) {
@@ -28,7 +32,12 @@ class ReciTestRunner : AndroidJUnitRunner() {
         Tours.off = true
         DictUpdate.get = { null }
         Telemetry.post = { _, _ -> Telemetry.NO_NETWORK }
+        Season.today = { SUMMER }
         super.callApplicationOnCreate(app)
+    }
+
+    companion object {
+        val SUMMER: LocalDate = LocalDate.of(2026, 7, 1)
     }
 
     // A dialog of another process that isn't responding, left on the screen by the boot of the

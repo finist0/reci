@@ -234,6 +234,12 @@ object Prefs {
         get() = int("word_size", 42)
         set(v) = setInt("word_size", v)
 
+    // The seasonal look (Season.kt): snow on the card and the icon in winter, the garland at New
+    // Year. On unless turned off.
+    var seasonal: Boolean
+        get() = bool("seasonal", true)
+        set(v) = setBool("seasonal", v)
+
     var order: Order
         get() = Order.entries.getOrElse(int("order", 0)) { Order.SEQ }
         set(v) = setInt("order", v.ordinal)
@@ -361,7 +367,7 @@ object Prefs {
         "themeMode" to "theme_mode", "customDark" to "custom_dark", "customBg" to "custom_bg", "customCard" to "custom_card",
         "customAccent" to "custom_accent", "customWord" to "custom_word",
         "searchKeys" to "search_keys", "searchByMeaning" to "search_by_meaning", "searchDir" to "search_dir",
-        "searchOff" to "search_off", "searchInText" to "search_in_text",
+        "searchOff" to "search_off", "searchInText" to "search_in_text", "seasonal" to "seasonal",
     )
 
     fun exportJson(): JSONObject {

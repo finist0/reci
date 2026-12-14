@@ -85,6 +85,7 @@ import org.kostja.reci.data.Labels
 import org.kostja.reci.data.Decks
 import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
+import org.kostja.reci.data.Season
 import org.kostja.reci.data.State
 import org.kostja.reci.data.Telemetry
 import org.kostja.reci.data.Word
@@ -159,57 +160,62 @@ fun CardScreen(
             .systemBarsPadding()
     ) {
         TopBar(onSearch, { onGrammar(null) }, onSettings, onCategories)
-        Box(
-            Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = if (short()) 5.dp else 8.dp)
-                .shadow(3.dp, RoundedCornerShape(28.dp), clip = false)
-                .clip(RoundedCornerShape(28.dp))
-                .background(p.card)
-        ) {
-            if (w == null) {
-                if (Repo.isLoaded) {
-                    if (Repo.exhausted.value) Empty(onCategories) else LaunchedEffect(Unit) { Repo.step(1) }
-                }
-                return@Box
-            }
-            // The lock card is created and resumed while the screen is off; count the word
-            // once the screen is actually on, and once only across activity recreation.
-            val ctx = LocalContext.current
-            var counted by rememberSaveable(w.key, showId) { mutableStateOf(false) }
-            LifecycleResumeEffect(w.key, showId) {
-                if (demo == null && !counted && ctx.getSystemService(PowerManager::class.java).isInteractive) {
-                    counted = true
-                    if (Repo.markShown(w)) Telemetry.count("cards")
-                }
-                onPauseOrDispose {}
-            }
-            key(w.key, showId) {
-                CardText(
-                    top = if (short()) 16.dp else 22.dp,
-                    onReport = { if (onReport != null) onReport(w.key) else reporting = w },
-                    onSchools = onSchools,
-                    star = {
-                        Star(w, Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 10.dp).tourAnchor("card.star"), onList = onFavorites)
-                    },
-                    selectable = onDone == null,
-                ) {
-                    if (stage != null) {
-                        Text(stage, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = p.accent, modifier = Modifier.tourAnchor("card.stage"))
-                        Spacer(Modifier.height(6.dp))
+        val pad = if (short()) 5.dp else 8.dp
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 14.dp, vertical = pad)
+                    .shadow(3.dp, RoundedCornerShape(28.dp), clip = false)
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(p.card)
+            ) {
+                if (w == null) {
+                    if (Repo.isLoaded) {
+                        if (Repo.exhausted.value) Empty(onCategories) else LaunchedEffect(Unit) { Repo.step(1) }
                     }
-                    WordBody(
-                        w,
-                        slide = demo == null && Prefs.cardMode == 2 && !Repo.isArticle(w),
-                        onGrammar = onGrammar,
-                        hideWord = recall && !revealed,
-                        onReveal = { revealed = true },
-                        explainMarks = onDone == null,
-                    )
+                    return@Box
                 }
+                // The lock card is created and resumed while the screen is off; count the word
+                // once the screen is actually on, and once only across activity recreation.
+                val ctx = LocalContext.current
+                var counted by rememberSaveable(w.key, showId) { mutableStateOf(false) }
+                LifecycleResumeEffect(w.key, showId) {
+                    if (demo == null && !counted && ctx.getSystemService(PowerManager::class.java).isInteractive) {
+                        counted = true
+                        if (Repo.markShown(w)) Telemetry.count("cards")
+                    }
+                    onPauseOrDispose {}
+                }
+                key(w.key, showId) {
+                    CardText(
+                        top = if (short()) 16.dp else 22.dp,
+                        onReport = { if (onReport != null) onReport(w.key) else reporting = w },
+                        onSchools = onSchools,
+                        star = {
+                            Star(w, Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 10.dp).tourAnchor("card.star"), onList = onFavorites)
+                        },
+                        selectable = onDone == null,
+                    ) {
+                        if (stage != null) {
+                            Text(stage, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = p.accent, modifier = Modifier.tourAnchor("card.stage"))
+                            Spacer(Modifier.height(6.dp))
+                        }
+                        WordBody(
+                            w,
+                            slide = demo == null && Prefs.cardMode == 2 && !Repo.isArticle(w),
+                            onGrammar = onGrammar,
+                            hideWord = recall && !revealed,
+                            onReveal = { revealed = true },
+                            explainMarks = onDone == null,
+                        )
+                    }
+                }
+                if (learnedToast > 0) LearnedToast(checkToast, Modifier.align(Alignment.BottomCenter))
             }
-            if (learnedToast > 0) LearnedToast(checkToast, Modifier.align(Alignment.BottomCenter))
+            // Over the card and around it: the gap over it runs from the 2dp under the top bar, the
+            // one under it to the buttons of the row that comes next, 3dp under its top.
+            SeasonLook(Season.current(), pad, above = pad + 1.dp, below = pad + 3.dp)
         }
         if (onDone == null && w != null && !quiet && !Telemetry.noticeClosed) StatsNotice()
         if (short() && Prefs.useMarks && w != null) {
