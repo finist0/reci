@@ -4,7 +4,7 @@ import UIKit
 
 // The seasonal look around the card (ReciCore Season.swift), drawn as web/js/season.js and
 // ui/SeasonLook.kt of Android draw it: a drift of snow on the top edge of the card, a garland
-// over it at New Year, a low hill of snow under the left half and three small snowflakes beside
+// under it at New Year, a low hill of snow under the left half and three small snowflakes beside
 // it. It lies only in the gaps around the card and in the top padding of the card, takes no taps
 // and is hidden from VoiceOver.
 enum SeasonDay {
@@ -61,8 +61,12 @@ private struct Seeded {
 
 // The drift on the top edge of a card w wide: `above` over the edge, the lower edge 3.5 under it
 // with drips of at most 8 onto the card, whose text starts 16 or more below and whose star 10
-// below. The ends lie on the rounded corners. From the top of the drift.
-func seasonDrift(_ w: CGFloat, _ above: CGFloat) -> Path {
+// below. The ends lie on the rounded corners. From the top of the drift. With a garland the drips
+// give way to small lumps at the points where its wire hangs (`pins`, from the left of the card):
+// there and at its ends the drift comes down to seasonPinned under the edge, and no lower.
+let seasonPinned: CGFloat = 5
+
+func seasonDrift(_ w: CGFloat, _ above: CGFloat, pins: [CGFloat]? = nil) -> Path {
     var r = Seeded()
     let e = above
     let t = { (x: CGFloat) in 2.5 + (above - 3) * pow(sin(.pi * x / w), 0.6) }
@@ -78,6 +82,25 @@ func seasonDrift(_ w: CGFloat, _ above: CGFloat) -> Path {
         x = nx
     }
     p.addQuadCurve(to: CGPoint(x: w - 12, y: e + 5), control: CGPoint(x: w - 12, y: e - 2))
+    if let pins {
+        // Shallow scallops, at most 24 wide, between the lumps that hold the wire.
+        func edge(_ from: CGFloat, _ to: CGFloat) {
+            let k = max(1, Int(((from - to) / 24).rounded(.up)))
+            let s = (from - to) / CGFloat(k)
+            for i in 1...k {
+                p.addQuadCurve(to: CGPoint(x: from - CGFloat(i) * s, y: e + 3.5), control: CGPoint(x: from - (CGFloat(i) - 0.5) * s, y: e + 5))
+            }
+        }
+        var at = w - 16
+        for pin in pins.reversed() {
+            edge(at, pin + 4)
+            p.addQuadCurve(to: CGPoint(x: pin - 4, y: e + 3.5), control: CGPoint(x: pin, y: e + 2 * seasonPinned - 3.5))
+            at = pin - 4
+        }
+        edge(at, 16)
+        p.closeSubpath()
+        return p
+    }
     var bx = w - 16
     while bx > 18 {
         let drip = r.next() < 0.3
@@ -104,6 +127,14 @@ func seasonHill(_ w: CGFloat, _ h: CGFloat) -> Path {
     p.addQuadCurve(to: CGPoint(x: w, y: 0), control: CGPoint(x: w - 8, y: h - 2.5))
     p.closeSubpath()
     return p
+}
+
+// The garland from the left corner of a card w wide to short of its star: the points where its
+// wire hangs, from the left of the card. A light hangs in the middle of each span.
+func seasonGarlandPins(_ w: CGFloat) -> [CGFloat] {
+    let x0: CGFloat = 24, x1 = w - 62
+    let n = max(3, Int(((x1 - x0) / 38).rounded()))
+    return (0...n).map { x0 + CGFloat($0) * (x1 - x0) / CGFloat(n) }
 }
 
 // A six-armed snowflake of size s in a box of that size.
@@ -178,15 +209,20 @@ struct SeasonLook: View {
                 let up = min(max(above, 3), 12)
                 let cardBottom = g.size.height - pad
                 ZStack(alignment: .topLeading) {
-                    let drift = seasonDrift(w, up)
+                    let pins = season == .garland ? seasonGarlandPins(w) : nil
+                    // Down to the drips, or to the lumps that hold the garland, and the half of the outline.
+                    let deep = (pins != nil ? seasonPinned : 8) + 0.75
+                    let drift = seasonDrift(w, up, pins: pins)
                     ZStack {
                         drift.offsetBy(dx: 0, dy: 1).fill(c.shadow)
                         drift.fill(LinearGradient(colors: [c.top, c.low], startPoint: .top, endPoint: .bottom))
                         drift.stroke(c.edge, lineWidth: 1.5)
                     }
-                    .seasonPart("season.drift", at: 14, pad - up, w, up + 8.75)
-                    if season == .garland {
-                        garland(w - 86, c).seasonPart("season.garland", at: 38, pad - 3, w - 86, 16)
+                    .seasonPart("season.drift", at: 14, pad - up, w, up + deep)
+                    if let pins, let x0 = pins.first, let x1 = pins.last {
+                        // A quarter larger where the top padding of the card is 22.
+                        let k: CGFloat = pad >= 8 ? 1.25 : 1
+                        garland(pins.map { $0 - x0 }, k, c).seasonPart("season.garland", at: 14 + x0, pad + deep, x1 - x0, 0.5 + 7.9 * k)
                     }
                     let hh = min(10, below - 2)
                     if hh >= 3 {
@@ -214,25 +250,27 @@ struct SeasonLook: View {
         }
     }
 
-    // From the left corner to short of the star: the wire on the edge, the lights on the top
-    // padding of the card, no lower than 13.
-    private func garland(_ gw: CGFloat, _ c: SeasonColors) -> some View {
-        let n = max(3, Int((gw / 38).rounded()))
-        let step = gw / CGFloat(n)
+    // The wire hangs from the lumps of the drift, its top on their outline; the lights hang below
+    // it over the top padding of the card: their bottom is 0.5 + 7.9k under the wire's top, their
+    // glow 0.9k lower, past the box of the part.
+    private func garland(_ pins: [CGFloat], _ k: CGFloat, _ c: SeasonColors) -> some View {
+        let y = { (v: CGFloat) in 0.5 + v * k }
         return Canvas { ctx, _ in
             var wire = Path()
-            wire.move(to: CGPoint(x: 0, y: 2))
-            for i in 0..<n {
-                wire.addQuadCurve(to: CGPoint(x: CGFloat(i + 1) * step, y: 2), control: CGPoint(x: CGFloat(i) * step + step / 2, y: 9))
+            wire.move(to: CGPoint(x: pins[0], y: 0.5))
+            for i in 0..<(pins.count - 1) {
+                wire.addQuadCurve(to: CGPoint(x: pins[i + 1], y: 0.5), control: CGPoint(x: (pins[i] + pins[i + 1]) / 2, y: y(3.5)))
             }
             ctx.stroke(wire, with: .color(c.wire), lineWidth: 1)
-            for i in 0..<n {
-                let mx = CGFloat(i) * step + step / 2
+            for i in 0..<(pins.count - 1) {
+                let mx = (pins[i] + pins[i + 1]) / 2
                 let color = c.lights[i % 4]
-                ctx.fill(Path(CGRect(x: mx - 1.6, y: 4.6, width: 3.2, height: 2.4)), with: .color(c.wire))
-                ctx.fill(Path(ellipseIn: CGRect(x: mx - 4.4, y: 4.9, width: 8.8, height: 10.2)), with: .color(color.opacity(0.35)))
-                ctx.fill(Path(ellipseIn: CGRect(x: mx - 2.9, y: 6.4, width: 5.8, height: 7.2)), with: .color(color))
+                ctx.fill(Path(CGRect(x: mx - 1.4 * k, y: y(1.2), width: 2.8 * k, height: 1.8 * k)), with: .color(c.wire))
+                ctx.fill(Path(ellipseIn: CGRect(x: mx - 3.3 * k, y: y(5.2) - 3.6 * k, width: 6.6 * k, height: 7.2 * k)), with: .color(color.opacity(0.35)))
+                ctx.fill(Path(ellipseIn: CGRect(x: mx - 2.3 * k, y: y(5.2) - 2.7 * k, width: 4.6 * k, height: 5.4 * k)), with: .color(color))
             }
         }
+        .frame(width: pins[pins.count - 1], height: y(8.8))
+        .frame(width: pins[pins.count - 1], height: y(7.9), alignment: .top)
     }
 }
