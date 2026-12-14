@@ -165,6 +165,16 @@ export async function launch({ telemetry = { noticeShown: true, noticeClosed: tr
             const state = await page.eval("document.readyState + ' ' + location.href").catch(e => e.message);
             throw new Error(`timed out after ${ms} ms waiting for ${expr} (page: ${state}; errors: ${JSON.stringify(errors)})`);
         },
+        // The opposite wait, for what must not change: whether `expr` holds at every look through
+        // `ms`; false at the first look it does not.
+        async stays(expr, ms) {
+            const end = Date.now() + ms;
+            do {
+                if (!await page.eval(`(async () => !!(await (${expr})))()`).catch(() => false)) return false;
+                await sleep(50);
+            } while (Date.now() < end);
+            return true;
+        },
         // Centre of the first element matching the selector whose text includes `text`.
         async point(sel, text = "") {
             const p = await page.eval(`(() => { const el = [...document.querySelectorAll(${JSON.stringify(sel)})]

@@ -376,7 +376,7 @@ test("a word of a translation without a card does nothing, and the deck goes", a
     assert.equal(await page.eval("document.querySelector('.card-choice')"), null);
     // The dash between them is no part of the word either.
     await page.tap(".related .dash");
-    await page.sleep(300);
+    await page.stays(`${HEADWORD}.then(h => h === "прљав") && !window.spoken?.length`, 300);
     assert.equal(await headword(page), "прљав");
     assert.deepEqual(await spoken(page), []);
 });
@@ -401,7 +401,7 @@ test("an English translation of a related word opens nothing: no deck teaches En
     await starredCard(page, "прљав");
     assert.equal(await page.eval("document.querySelector('.related .fw')"), null, "an English word waits for a tap");
     await tapWord(page, ".related", "dirt");
-    await page.sleep(500);
+    await page.stays(`${HEADWORD}.then(h => h === "прљав")`, 500);
     assert.equal(await headword(page), "прљав");
     assert.equal(await page.eval("performance.getEntriesByType('resource').filter(r => /words-ru-/.test(r.name)).length"), 0);
 });
@@ -415,7 +415,7 @@ test("on a card only looked at a translation opens nothing", async t => {
     await page.waitFor("document.querySelector('.related')");
     assert.equal(await page.eval("document.querySelector('.related .fw, .related .lw')"), null, "a word of the translation is a link");
     await tapWord(page, ".related", "прљав");
-    await page.sleep(500);
+    await page.stays(`${HEADWORD}.then(h => h === "грязь")`, 500);
     assert.equal(await headword(page), "грязь");
     assert.equal(await header(page), "ru → sr");
 });

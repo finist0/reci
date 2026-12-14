@@ -299,8 +299,7 @@ test("the text of a link or an example can be selected without acting on it", as
     assert.equal(await selectable(".relword"), "text");
     // The card is drawn again once the words of the deck are looked up, which takes a selection
     // away: that comes first.
-    await page.waitFor("import('./js/repo.js').then(R => !!R.lemmaLookup())", 60000);
-    await page.sleep(300);
+    await page.waitFor("document.querySelector('.card-body .lw')", 60000);
     // A drag with the mouse over a text of the row, as a desktop user selects: the word, which is
     // a button, and its translation, whose words are links of their own.
     const row = "[...document.querySelectorAll('.rel')].find(e => e.querySelector('.linkword'))";
@@ -315,7 +314,7 @@ test("the text of a link or an example can be selected without acting on it", as
         await mouse("mouseMoved", (box.from + box.x) / 2, box.y);
         await mouse("mouseMoved", box.x, box.y);
         await mouse("mouseReleased", box.x, box.y);
-        await page.sleep(300);
+        await page.waitFor("getSelection().toString().length > 0", 2000).catch(() => {});
         assert.ok((await page.eval("getSelection().toString()")).length > 0, `nothing selected in ${node}`);
         assert.ok(await page.eval("!!document.querySelector('.article-title')"), `the selection in ${node} opened a card`);
     }

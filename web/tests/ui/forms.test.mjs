@@ -479,7 +479,7 @@ test("the table of an adjective or a verb leaves the tour of the forms to the fi
         await page.tap(".forms-link");
         await page.waitFor(`document.querySelector('${table}')`);
         assert.equal(await tourOn(page), null, word);
-        await page.sleep(800);
+        await page.stays("!document.querySelector('.tour-layer:not([hidden])')", 800);
         assert.equal(await page.eval("!!document.querySelector('.tour-layer:not([hidden])')"), false, word);
         await home(page);
     }
