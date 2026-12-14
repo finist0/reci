@@ -18,8 +18,8 @@ import org.kostja.reci.data.Tours
 // screen. TourUiTest turns them on for itself. The dictionary site and the statistics server are
 // out of reach from the start too, also for a test that never puts in FakeServer, or puts it in
 // only after its activity has started and looked for a patch. The day is a summer one, with no
-// seasonal look, whenever the tests run: SeasonUiTest sets the day it needs, and puts this one
-// back.
+// seasonal look, whenever the tests run, and the icon stays as it is: changing it might close the
+// app under a test. SeasonUiTest sets the day it needs, and puts this one back.
 class ReciTestRunner : AndroidJUnitRunner() {
     // The watchdog joins whatever listeners the run asks for.
     override fun onCreate(arguments: Bundle) {
@@ -33,6 +33,7 @@ class ReciTestRunner : AndroidJUnitRunner() {
         DictUpdate.get = { null }
         Telemetry.post = { _, _ -> Telemetry.NO_NETWORK }
         Season.today = { SUMMER }
+        Season.switchIcon = false
         super.callApplicationOnCreate(app)
     }
 

@@ -1,6 +1,7 @@
 package org.kostja.reci.ui
 
 import android.app.ActivityManager
+import android.content.ComponentName
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -36,6 +37,7 @@ import org.kostja.reci.data.OtherDecks
 import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
 import org.kostja.reci.data.SearchCore
+import org.kostja.reci.data.Season
 import org.kostja.reci.data.Speaker
 import org.kostja.reci.data.Telemetry
 import org.kostja.reci.data.Tours
@@ -155,6 +157,12 @@ class AppActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Opened through the launcher entry that the icon of the season turns off (onStart): the
+        // screen opens again at once, before it shows or counts anything.
+        if (Season.closes(this, componentName)) {
+            reopen()
+            return
+        }
         uprightOnPhonesOnly()
         enableEdgeToEdge()
         // The activity label is the short one for the launcher; recents get the full name.
@@ -387,9 +395,31 @@ class AppActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        // The icon of the season goes up each time the app comes on the screen: the process,
+        // which the lock card keeps, may hold the activity for weeks. A screen opened through the
+        // launcher entry that goes off would close: it opens again through AppActivity itself,
+        // as it was asked for, and that one puts up the icon.
+        if (Season.closes(this, componentName)) {
+            reopen()
+            return
+        }
+        Season.showIcon(this)
         Intro.check(this)
         sendStats()
         DictUpdate.check()
+    }
+
+    // The same screen again, through AppActivity in place of a launcher entry, with no
+    // animation: the user sees no change. Its task goes first: a task an earlier version
+    // started, when .ui.MainActivity was the activity itself, goes with that entry, and the
+    // screen would go with it.
+    private fun reopen() {
+        val again = Intent(intent).setComponent(ComponentName(this, AppActivity::class.java))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+        finishAndRemoveTask()
+        startActivity(again)
+        @Suppress("DEPRECATION")
+        overridePendingTransition(0, 0)
     }
 
     override fun onStop() {
