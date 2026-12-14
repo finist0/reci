@@ -68,8 +68,9 @@ final class CardFadeUITests: XCTestCase {
         let marker = open(short)
         let seen = flagAndCard()
         XCTAssertLessThanOrEqual(seen.flag.maxY + underFlag, seen.card.maxY + 1, "\(short) does not fit: flag \(seen.flag), card \(seen.card)")
-        // "" is also what the card reads before it measures, so it must hold once settled.
-        Thread.sleep(forTimeInterval: uiQuiet)
+        // "" is also what the card reads before it measures, so it must hold all through uiQuiet.
+        let end = Date().addingTimeInterval(uiQuiet)
+        while Date() < end, fade(marker) == "" { Thread.sleep(forTimeInterval: 0.2) }
         XCTAssertEqual(fade(marker), "", "flag \(seen.flag), card \(seen.card)")
     }
 }
