@@ -17,8 +17,10 @@ final class FormsUITests: XCTestCase {
         app.buttons["Поиск"].tap(.shows(field))
         field.takeFocus()
         field.typeText(word)
+        // At the largest text size a row is taller than the room above the keyboard of a small
+        // phone: the return key puts the keyboard away.
+        field.typeText("\n")
         let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", word)).firstMatch
-        // At the largest text size the first row stands under the keyboard.
         XCTAssertTrue(app.inList(row), "no row \(word)")
         row.tap(.shows(app.staticTexts["headword"]))
     }
