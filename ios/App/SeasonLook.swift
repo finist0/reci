@@ -2,11 +2,12 @@ import ReciCore
 import SwiftUI
 import UIKit
 
-// The seasonal look around the card (ReciCore Season.swift), drawn as web/js/season.js and
+// The seasonal look of the card screen (ReciCore Season.swift), drawn as web/js/season.js and
 // ui/SeasonLook.kt of Android draw it: a drift of snow on the top edge of the card, a garland
-// under it at New Year, a low hill of snow under the left half and three small snowflakes beside
-// it. It lies only in the gaps around the card and in the top padding of the card, takes no taps
-// and is hidden from VoiceOver.
+// under it at New Year, three small snowflakes under the card and small piles of snow on the top
+// edges of the chip of the words and of the answers (the buttons beside the chip have no surface
+// here to lie on). It lies only in the gaps between them and in the top padding of the card,
+// takes no taps and is hidden from VoiceOver.
 enum SeasonDay {
     // UI tests run on a summer day, whatever the day: none meets the snow in winter unless it asks
     // for a day with "-uitest-today YYYY-MM-DD".
@@ -53,6 +54,7 @@ enum SeasonDay {
 // A seeded random of the same numbers on every platform, for the same drift.
 private struct Seeded {
     var seed: Int64 = 11
+    init(_ seed: Int64 = 11) { self.seed = seed }
     mutating func next() -> CGFloat {
         seed = seed * 16807 % 2147483647
         return CGFloat(seed) / 2147483647
@@ -113,20 +115,32 @@ func seasonDrift(_ w: CGFloat, _ above: CGFloat, pins: [CGFloat]? = nil) -> Path
     return p
 }
 
-// The hill under a card, w wide and h high, from the bottom edge of the card.
-func seasonHill(_ w: CGFloat, _ h: CGFloat) -> Path {
-    var p = Path()
-    p.move(to: .zero)
-    var x: CGFloat = 0
-    var i = 0
-    while x < w - 30 {
-        p.addQuadCurve(to: CGPoint(x: x + 26, y: h - 2.5), control: CGPoint(x: x + 13, y: h - (i % 2 == 1 ? 1.5 : 0)))
-        x += 26
-        i += 1
+// A pile of snow w wide and at most h high lying on a flat top edge, from the left end of the
+// pile: thicker to the left and tapering to the right, with a lump here and there, unlike from
+// pile to pile (`seed`). The bottom lies on the edge at y = h. `fill` is the whole pile, `edge`
+// its top outline only, so no line runs along the surface it lies on.
+func seasonCap(_ w: CGFloat, _ h: CGFloat, seed: Int64) -> (fill: Path, edge: Path) {
+    var r = Seeded(seed)
+    let n = max(4, Int((w / 9).rounded()))
+    var xs = [CGFloat](repeating: 0, count: n + 1), ys = [CGFloat](repeating: h, count: n + 1)
+    for i in 1..<n {
+        let u = CGFloat(i) / CGFloat(n)
+        let f = pow(sin(.pi * pow(u, 0.6)), 0.6)
+        let a = 0.12 * r.next()
+        let lump: CGFloat = r.next() < 0.3 ? 0.2 : 0
+        xs[i] = w * u
+        ys[i] = h - min(h, h * f * (0.75 + a + lump))
     }
-    p.addQuadCurve(to: CGPoint(x: w, y: 0), control: CGPoint(x: w - 8, y: h - 2.5))
-    p.closeSubpath()
-    return p
+    xs[n] = w
+    var edge = Path()
+    edge.move(to: CGPoint(x: 0, y: h))
+    for i in 1..<n {
+        let to = i + 1 < n ? CGPoint(x: (xs[i] + xs[i + 1]) / 2, y: (ys[i] + ys[i + 1]) / 2) : CGPoint(x: w, y: h)
+        edge.addQuadCurve(to: to, control: CGPoint(x: xs[i], y: ys[i]))
+    }
+    var fill = edge
+    fill.closeSubpath()
+    return (fill, edge)
 }
 
 // The garland from the left corner of a card w wide to short of its star: the points where its
@@ -224,16 +238,7 @@ struct SeasonLook: View {
                         let k: CGFloat = pad >= 8 ? 1.25 : 1
                         garland(pins.map { $0 - x0 }, k, c).seasonPart("season.garland", at: 14 + x0, pad + deep, x1 - x0, 0.5 + 7.9 * k)
                     }
-                    let hh = min(10, below - 2)
-                    if hh >= 3 {
-                        let hw = (w * 0.55).rounded()
-                        ZStack {
-                            seasonHill(hw, hh).fill(LinearGradient(colors: [c.top, c.low], startPoint: .top, endPoint: .bottom))
-                            seasonHill(hw, hh).stroke(c.edge, lineWidth: 1.3)
-                        }
-                        .seasonPart("season.hill", at: 32, cardBottom + 1, hw, hh)
-                    }
-                    // Three snowflakes to the right of the hill, in the middle of the gap, 4pt at least.
+                    // Three snowflakes in the right part of the gap under the card, in its middle, 4pt at least.
                     let s = min(10, below - 4)
                     if s >= 4 {
                         let flakes: [(CGFloat, CGFloat)] = [(0.68, s), (0.79, max(4, s - 2)), (0.9, max(4, s - 1))]
@@ -272,5 +277,78 @@ struct SeasonLook: View {
         }
         .frame(width: pins[pins.count - 1], height: y(8.8))
         .frame(width: pins[pins.count - 1], height: y(7.9), alignment: .top)
+    }
+}
+
+// Where the surfaces of the card screen lie that snow may lie on, and what lies over them, in
+// the space of the card screen ("season").
+struct SeasonHosts: PreferenceKey {
+    static let defaultValue: [String: CGRect] = [:]
+    static func reduce(value: inout [String: CGRect], nextValue: () -> [String: CGRect]) {
+        value.merge(nextValue()) { $1 }
+    }
+}
+
+extension View {
+    // Marks a surface for the snow of the season.
+    func seasonHost(_ id: String) -> some View {
+        background(GeometryReader { g in Color.clear.preference(key: SeasonHosts.self, value: [id: g.frame(in: .named("season"))]) })
+    }
+}
+
+// The piles of snow on the top edges of the chip of the words and of the answers: on the
+// straight part of each edge (the ends of both are round), within the room over it (to the top
+// of the top bar, or 3pt short of the card or the notice over the answers), left of the
+// snowflakes. Laid over the whole card screen; each pile's bottom lies on its edge.
+struct SeasonCaps: View {
+    let season: Season
+    let dark: Bool
+    let hosts: [String: CGRect]
+
+    // On what, from where and how far along the straight part of its top edge, how high at
+    // most, and the seed that makes each pile unlike the others.
+    private static let caps: [(on: String, from: CGFloat, len: CGFloat, most: CGFloat, seed: Int64)] = [
+        ("deck", 0.06, 0.62, 8, 3),
+        ("marks", 0, 0.45, 9, 13),
+    ]
+
+    var body: some View {
+        if season != Season.none {
+            let c = SeasonColors(dark: dark)
+            ZStack(alignment: .topLeading) {
+                ForEach(Self.caps.indices, id: \.self) { i in
+                    if let p = place(Self.caps[i]) {
+                        let shape = seasonCap(p.width, p.height, seed: Self.caps[i].seed)
+                        ZStack {
+                            shape.fill.fill(LinearGradient(colors: [c.top, c.low], startPoint: .top, endPoint: .bottom))
+                            shape.edge.stroke(c.edge, style: StrokeStyle(lineWidth: 1.3, lineCap: .round))
+                        }
+                        .seasonPart("season.cap", at: p.minX, p.minY, p.width, p.height)
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .allowsHitTesting(false)
+        }
+    }
+
+    private func place(_ cap: (on: String, from: CGFloat, len: CGFloat, most: CGFloat, seed: Int64)) -> CGRect? {
+        guard let b = hosts[cap.on] else { return nil }
+        let rad = b.height / 2
+        let straight = b.width - 2 * rad
+        let x0 = b.minX + rad + cap.from * straight
+        var x1 = x0 + cap.len * straight
+        let card = hosts["card"]
+        if cap.on == "marks", let card { x1 = min(x1, card.minX + card.width * 0.68 - 13) }
+        let over: CGFloat?
+        if cap.on == "marks" {
+            over = [card, hosts["notice"]].compactMap { $0 }.filter { $0.maxY <= b.minY + 0.5 }.map(\.maxY).max()
+        } else {
+            over = hosts["bar"]?.minY
+        }
+        guard let over else { return nil }
+        let h = min(cap.most, b.minY - over - (cap.on == "marks" ? 3 : 1))
+        guard x1 - x0 >= 8, h >= 2.5 else { return nil }
+        return CGRect(x: x0, y: b.minY - h, width: x1 - x0, height: h)
     }
 }
