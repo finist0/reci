@@ -5,7 +5,7 @@ import * as D from "./data.js";
 import * as R from "./repo.js";
 import * as Decks from "./decks.js";
 import { t, plural, primary, native } from "./decks.js";
-import { prefs, setPref, setPrefs, keepPref, onChange, exportData, hasProgress, unsaved, DONT_KNOW, UNSURE, KNOWN } from "./store.js";
+import { prefs, setPref, setPrefs, keepPref, onChange, exportData, hasProgress, unsaved, cardScale, WORD_SIZE, DONT_KNOW, UNSURE, KNOWN } from "./store.js";
 import { speak, voiceName, onVoices, canSpeak } from "./speech.js";
 import * as T from "./telemetry.js";
 import * as W from "./whatsnew.js";
@@ -26,7 +26,8 @@ const systemDark = matchMedia("(prefers-color-scheme: dark)");
 
 function applyTheme() {
     const p = Th.currentPalette(prefs, systemDark.matches);
-    const vars = { ...Th.colors(p), "word-size": prefs.wordSize + "px" };
+    // The headword of a card is --word-size, the rest of its text times --card-scale (style.css).
+    const vars = { ...Th.colors(p), "word-size": prefs.wordSize + "px", "card-scale": String(cardScale(prefs.wordSize)) };
     const s = document.documentElement.style;
     for (const [k, v] of Object.entries(vars)) s.setProperty("--" + k, v);
     s.colorScheme = p[6] ? "dark" : "light";
@@ -507,7 +508,7 @@ function wordBody(w, { slide = false, covered = slide, hideWord = false } = {}) 
     if (hideWord) return recallBody(w);
     const sec = secondary(w.cyr);
     // Phrases are several words long and would wrap badly at the headword size.
-    const size = w.pos === "phrase" ? "calc(var(--word-size) * 0.72)" : "var(--word-size)";
+    const size = w.pos === "phrase" ? `calc(var(--word-size) * ${WORD_SIZE.phrase})` : "var(--word-size)";
     return `
         ${sec !== null ? `<div class="secondary">${esc(sec)}</div>` : ""}
         ${withLegend(w) ? `<button class="headword" ${act("legend")} data-tour="card.headword" ${langAttr(Decks.current().target)} data-head style="font-size:${size}">${esc(headword(w))}</button>`
@@ -1739,7 +1740,7 @@ function settingsScreen(e) {
                 toggle(t("Сезонное оформление"), t("Зимой снег на карточке и на значке, под Новый год гирлянда"), prefs.seasonal, "seasonal"),
                 `<div class="choice"><div class="size-row"><span class="setting-title" data-size-label>${t("Размер шрифта: %d", prefs.wordSize)}</span>
                     <span class="size-sample" style="font-size:${prefs.wordSize * 0.6}px">${esc(Decks.sample())}</span></div>
-                    <input type="range" min="28" max="72" value="${prefs.wordSize}" data-input="wordsize"></div>`].filter(Boolean).join(line))}
+                    <input type="range" min="${WORD_SIZE.min}" max="${WORD_SIZE.max}" value="${prefs.wordSize}" data-input="wordsize"></div>`].filter(Boolean).join(line))}
             ${groupTitle(t("Звук"))}
             ${panel(toggle(t("Произносить слово сразу"), null, prefs.autoSpeak, "autospeak") + line +
                 navRow(t("Голос"), !canSpeak() ? t("Браузер не умеет озвучивать")
@@ -2711,6 +2712,7 @@ root.addEventListener("input", ev => {
         // Only the label follows the slider; the setting is stored when it is released.
         const v = Number(ev.target.value);
         document.documentElement.style.setProperty("--word-size", v + "px");
+        document.documentElement.style.setProperty("--card-scale", String(cardScale(v)));
         const label = root.querySelector("[data-size-label]");
         if (label) label.textContent = t("Размер шрифта: %d", v);
         const sample = root.querySelector(".size-sample");

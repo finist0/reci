@@ -311,7 +311,14 @@ input { font: inherit; color: var(--text); }
 
 /* --- Word body --- */
 
-.secondary { font-size: 15px; color: var(--secondary); padding-right: 40px; }
+/* Размер шрифта scales the whole text of a card by --card-scale (ui.js, tests/font-size.json),
+   the headword aside: that is --word-size itself. The sizes below are times --k, which only the
+   body of a card sets: the same classes elsewhere (the reference, the forms) keep their sizes.
+   A word longer than its line at a large size breaks rather than sticks out of the card; a word
+   that fits is never broken. */
+.card-body { --k: var(--card-scale, 1); overflow-wrap: anywhere; }
+
+.secondary { font-size: calc(15px * var(--k, 1)); color: var(--secondary); padding-right: 40px; }
 
 .headword {
     font-family: var(--serif);
@@ -325,8 +332,8 @@ input { font: inherit; color: var(--text); }
 .gramrow { display: flex; align-items: flex-start; gap: 12px; margin-top: 10px; }
 
 .speak {
-    width: 38px;
-    height: 38px;
+    width: calc(38px * var(--k, 1));
+    height: calc(38px * var(--k, 1));
     border-radius: 50%;
     background: var(--hl);
     color: var(--accent);
@@ -335,19 +342,19 @@ input { font: inherit; color: var(--text); }
     flex: none;
 }
 
-.speak .ic { width: 20px; height: 20px; }
+.speak .ic { width: calc(20px * var(--k, 1)); height: calc(20px * var(--k, 1)); }
 
-.gram { font-size: 14px; color: var(--secondary); display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.gram { font-size: calc(14px * var(--k, 1)); color: var(--secondary); display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .gram b { font-weight: 600; }
 .gram .noun-gram { color: var(--word); }
-.gender { font-size: 13px; color: var(--red); background: color-mix(in srgb, var(--red) 12%, transparent); border-radius: 8px; padding: 2px 8px; white-space: pre-wrap; }
+.gender { font-size: calc(13px * var(--k, 1)); color: var(--red); background: color-mix(in srgb, var(--red) 12%, transparent); border-radius: 8px; padding: 2px 8px; white-space: pre-wrap; }
 .gender.strong { color: #fff; background: var(--red); }
-.forms { font-size: 14px; color: var(--secondary); margin-top: 2px; }
+.forms { font-size: calc(14px * var(--k, 1)); color: var(--secondary); margin-top: 2px; }
 
 .links { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
 
 .link {
-    font-size: 12px;
+    font-size: calc(12px * var(--k, 1));
     color: var(--accent);
     border-radius: 999px;
     padding: 4px 10px;
@@ -429,17 +436,17 @@ input { font: inherit; color: var(--text); }
 
 .meanings-box { position: relative; margin-top: 18px; }
 .meanings { display: flex; flex-direction: column; gap: 8px; }
-.meaning { display: flex; gap: 12px; align-items: flex-start; font-size: 19px; line-height: 25px; }
+.meaning { display: flex; gap: 12px; align-items: flex-start; font-size: calc(19px * var(--k, 1)); line-height: calc(25px * var(--k, 1)); }
 
 .num {
     flex: none;
-    width: 22px;
-    height: 22px;
-    margin-top: 2px;
+    width: calc(22px * var(--k, 1));
+    height: calc(22px * var(--k, 1));
+    margin-top: calc(2px * var(--k, 1));
     border-radius: 50%;
     background: var(--hl);
     color: var(--accent);
-    font-size: 12px;
+    font-size: calc(12px * var(--k, 1));
     font-weight: 700;
     display: grid;
     place-items: center;
@@ -452,13 +459,13 @@ input { font: inherit; color: var(--text); }
     border-radius: 14px;
     background: var(--hl);
     color: var(--accent);
-    font-size: 15px;
+    font-size: calc(15px * var(--k, 1));
     font-weight: 600;
     text-align: center;
 }
 
 .divider { height: 1px; background: var(--divider); margin: 20px 0; }
-.label { font-size: 11px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; color: var(--accent); margin-bottom: 8px; }
+.label { font-size: calc(11px * var(--k, 1)); font-weight: 700; letter-spacing: calc(1.2px * var(--k, 1)); text-transform: uppercase; color: var(--accent); margin-bottom: 8px; }
 .gap { height: 14px; }
 
 .examples { display: flex; flex-direction: column; gap: 14px; }
@@ -468,8 +475,8 @@ input { font: inherit; color: var(--text); }
    not marked: only the keyboard focus shows where a link is. */
 .example { display: flex; align-items: flex-start; gap: 10px; }
 .ex-body { display: flex; flex-direction: column; min-width: 0; }
-.say-ex { width: 30px; height: 30px; border-radius: 50%; background: var(--hl); color: var(--accent); display: grid; place-items: center; flex: none; }
-.say-ex .ic { width: 16px; height: 16px; }
+.say-ex { width: calc(30px * var(--k, 1)); height: calc(30px * var(--k, 1)); border-radius: 50%; background: var(--hl); color: var(--accent); display: grid; place-items: center; flex: none; }
+.say-ex .ic { width: calc(16px * var(--k, 1)); height: calc(16px * var(--k, 1)); }
 .lw, .fw { cursor: pointer; }
 .lw:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: 3px; }
 .card-choice {
@@ -489,14 +496,14 @@ input { font: inherit; color: var(--text); }
 .card-choice button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .card-choice b { color: var(--word); font-weight: 600; font-size: 16px; }
 .card-choice span { color: var(--secondary); font-size: 13px; }
-.sr-text { font: 17px/24px var(--serif); color: var(--text); }
-.ru { font-size: 14px; line-height: 19px; color: var(--secondary); }
+.sr-text { font: calc(17px * var(--k, 1))/calc(24px * var(--k, 1)) var(--serif); color: var(--text); }
+.ru { font-size: calc(14px * var(--k, 1)); line-height: calc(19px * var(--k, 1)); color: var(--secondary); }
 .hl { color: var(--accent); font-weight: 600; }
 /* What was searched, on the card or the topic the search opened. */
 mark.found { background: var(--hl); color: inherit; border-radius: 3px; box-shadow: 0 0 0 1px var(--hl); }
 
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.wchip { font-size: 15px; font-weight: 600; border-radius: 999px; padding: 6px 14px; }
+.wchip { font-size: calc(15px * var(--k, 1)); font-weight: 600; border-radius: 999px; padding: 6px 14px; }
 .wchip.syn { color: var(--word); background: var(--panel); }
 .wchip.ant { color: var(--accent); background: var(--hl); }
 .rel b.linkword, .item b.linkword, .wchip .linkword { color: var(--link); }
@@ -504,21 +511,22 @@ mark.found { background: var(--hl); color: inherit; border-radius: 3px; box-shad
 .ic.say-icon { width: .9em; height: .9em; vertical-align: -.1em; fill: var(--secondary); }
 
 .related { display: flex; flex-direction: column; gap: 6px; }
-.rel { font-size: 15px; color: var(--text); }
+.rel { font-size: calc(15px * var(--k, 1)); color: var(--text); }
 .rel b { color: var(--word); font-weight: 600; }
 .dash { color: var(--faint); padding: 0 8px; }
 
 .useful { margin-top: 20px; padding: 14px; border-radius: 14px; background: var(--panel); display: flex; flex-direction: column; gap: 8px; }
-.useful-title { font-size: 12px; font-weight: 700; color: var(--secondary); }
-.bullet { display: flex; font-size: 15px; line-height: 21px; white-space: pre-line; }
-.bullet > span:first-child { color: var(--accent); width: 14px; flex: none; }
+.useful-title { font-size: calc(12px * var(--k, 1)); font-weight: 700; color: var(--secondary); }
+.bullet { display: flex; font-size: calc(15px * var(--k, 1)); line-height: calc(21px * var(--k, 1)); white-space: pre-line; }
+.bullet > span:first-child { color: var(--accent); width: calc(14px * var(--k, 1)); flex: none; }
 
-.hidden-word { font: 600 26px var(--serif); color: var(--faint); margin-bottom: 8px; }
+.hidden-word { font: 600 calc(26px * var(--k, 1)) var(--serif); color: var(--faint); margin-bottom: 8px; }
 .hidden-word + .gram { margin-bottom: 18px; }
-.hints { display: flex; flex-direction: column; gap: 10px; font-size: 16px; line-height: 22px; }
+.hints { display: flex; flex-direction: column; gap: 10px; font-size: calc(16px * var(--k, 1)); line-height: calc(22px * var(--k, 1)); }
 
 .reveal {
     margin-top: 24px;
+    font-size: calc(16px * var(--k, 1));
     border-radius: 999px;
     background: var(--hl);
     color: var(--accent);
@@ -526,12 +534,12 @@ mark.found { background: var(--hl); color: inherit; border-radius: 3px; box-shad
     padding: 10px 20px;
 }
 
-.article-title { font: 600 26px/32px var(--serif); color: var(--word); padding-right: 40px; margin-bottom: 16px; }
+.article-title { font: 600 calc(26px * var(--k, 1))/calc(32px * var(--k, 1)) var(--serif); color: var(--word); padding-right: 40px; margin-bottom: 16px; }
 .items { display: flex; flex-direction: column; gap: 10px; }
 .item { display: flex; flex-direction: column; padding: 10px 14px; border-radius: 14px; background: var(--panel); }
-.item b { font: 600 19px var(--serif); color: var(--word); }
-.item span { font-size: 14px; line-height: 19px; }
-.article-text { font-size: 16px; line-height: 23px; margin: 14px 0 0; white-space: pre-line; }
+.item b { font: 600 calc(19px * var(--k, 1)) var(--serif); color: var(--word); }
+.item span { font-size: calc(14px * var(--k, 1)); line-height: calc(19px * var(--k, 1)); }
+.article-text { font-size: calc(16px * var(--k, 1)); line-height: calc(23px * var(--k, 1)); margin: 14px 0 0; white-space: pre-line; }
 /* The words of a note under its text, as Android spaces them. */
 .article-text + .label { margin-top: 16px; }
 
