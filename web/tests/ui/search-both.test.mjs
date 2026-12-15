@@ -195,6 +195,43 @@ test("a card marks what was searched only in the language and the direction sear
     assert.deepEqual(page.errors, []);
 });
 
+// The marks of each row: [word, those of its headword with their language, those of its
+// translation with theirs].
+const rowMarks = page => page.eval(`[...document.querySelectorAll('.hits .row')].map(r => [r.querySelector('.row-word').textContent,
+    [...r.querySelectorAll('.row-word mark.found')].map(m => m.textContent + ":" + m.closest('[data-l]')?.dataset.l),
+    [...r.querySelectorAll('.row-sub mark.found')].map(m => m.textContent + ":" + m.closest('[data-l]')?.dataset.l)])`);
+
+test("the rows found mark what is typed, as the cards do, in the language and the direction searched", async t => {
+    const page = await app(t);
+    await openSearch(page);
+    // Both ways: the Serbian дом and the Russian дом of ru-sr by their headwords; a headword is
+    // marked by its start only.
+    await type(page, "дом");
+    await page.waitFor(`[...document.querySelectorAll('.row-deck')].some(d => d.textContent === 'ru → sr')`);
+    let rows = await rowMarks(page);
+    const sr = rows.find(([w]) => w === "дом");
+    assert.deepEqual(sr?.[1], ["дом:sr"], JSON.stringify(rows));
+    const ru = await page.eval(`[...document.querySelectorAll('.hits .row')].filter(r => r.querySelector('.row-deck')?.textContent === 'ru → sr')
+        .map(r => [...r.querySelectorAll('.row-word mark.found')].map(m => m.textContent + ":" + m.closest('[data-l]')?.dataset.l))`);
+    assert.ok(ru.length > 0 && ru.every(m => m.length === 1 && /^дом:ru$/.test(m[0].normalize("NFD").replace(/\p{M}/gu, ""))), JSON.stringify(ru));
+    // Russian only, with «Перевод»: the Serbian кућа, found by its translation, is marked there,
+    // not in its headword.
+    await page.tap('[data-act="dir"][data-arg="ru"]');
+    await page.tap('[data-act="intext"]');
+    await page.tap('[data-act="clear"]', "");
+    await page.tap('[data-input="search"]');
+    await type(page, "дом");
+    await page.waitFor(`[...document.querySelectorAll('.row-word')].some(w => w.textContent === 'кућа')`);
+    rows = await rowMarks(page);
+    const house = rows.find(([w]) => w === "кућа");
+    assert.deepEqual(house?.[1], [], JSON.stringify(house));
+    assert.ok(house[2].length > 0 && house[2].every(m => m === "дом:ru"), JSON.stringify(house));
+    // The marks stay as the rows are drawn again: one letter more.
+    await page.type("а");
+    await page.waitFor(`[...document.querySelectorAll('.hits .row-word mark.found, .hits .row-sub mark.found')].every(m => /^дома/i.test(m.textContent))`);
+    assert.deepEqual(page.errors, []);
+});
+
 test("a topic opened from the search marks its title and the cells of its tables", async t => {
     const page = await app(t);
     await openSearch(page);

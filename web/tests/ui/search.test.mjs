@@ -64,16 +64,13 @@ test("a fresh install looks both ways, in every type, in the headwords", async t
     await page.tap('[data-act="intext"]');
     words = await titles(page);
     assert.ok(words.includes("кућа"), "and the cards translated as дом");
-    // The start typed comes in colour in the headwords of the language learned only: домаћи is
-    // found by домашний, not by its own start.
-    // A card of the Russian deck has Russian headwords: they come in colour there.
-    const marks = await page.eval(`[...document.querySelectorAll('.hits')].map(s => [s.querySelector('h2').textContent,
-        [...s.querySelectorAll('.row-word')].filter(w => w.textContent.startsWith('дом')).length,
-        [...s.querySelectorAll('.row:not(:has(.row-deck)) .match')].filter(m => m.textContent).length])`);
-    const [srWords, ruWords] = ["Сербский · Слова", "Русский · Слова"].map(h => marks.find(m => m[0].startsWith(h)));
-    assert.ok(srWords[2] > 0, "the Serbian start in colour");
-    assert.ok(ruWords[1] > 0, "a Serbian headword that starts with дом among the Russian hits");
-    assert.equal(ruWords[2], 0, "nothing in colour among the Serbian cards of the Russian hits");
+    // What is typed is marked in the rows as on the cards: in a headword by its start, and кућа,
+    // found by its translation, there and not in its headword.
+    const marks = await page.eval(`[...document.querySelectorAll('.hits .row')].map(r => [r.querySelector('.row-word').textContent,
+        r.querySelectorAll('.row-word mark.found').length, r.querySelectorAll('.row-sub mark.found').length])`);
+    assert.deepEqual(marks.find(([w]) => w === "дом")?.[1], 1, "the start of дом marked");
+    assert.deepEqual(marks.find(([w]) => w === "кућа")?.slice(1, 2), [0], "nothing marked in the headword кућа");
+    assert.ok(marks.find(([w]) => w === "кућа")[2] > 0, "its translation marked");
     assert.deepEqual(page.errors, []);
 });
 
