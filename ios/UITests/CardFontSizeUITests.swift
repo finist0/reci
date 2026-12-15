@@ -37,9 +37,13 @@ final class CardFontSizeUITests: XCTestCase {
         }
     }
 
-    // The first text of the card whose label starts with [start].
+    // The first text of the card whose label starts with [start]: a plain text, or a word that
+    // opens a card, which is a button "word" (LinkedText.swift), as «близу» of the example is.
     private func text(_ start: String) -> XCUIElement {
-        app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", start)).firstMatch
+        let starts = NSPredicate(format: "label BEGINSWITH %@", start)
+        let plain = app.staticTexts.matching(starts).firstMatch
+        if plain.exists { return plain }
+        return app.descendants(matching: .any).matching(identifier: "word").matching(starts).firstMatch
     }
 
     // The parts measured: the headword, the meaning «дом», a word of the first example and of its
@@ -54,6 +58,9 @@ final class CardFontSizeUITests: XCTestCase {
 
     private func measure() -> Sizes {
         var s = Sizes()
+        // The words that open cards are looked up a moment after the card shows, and each turns
+        // from a text into a button then: the parts are measured once they have.
+        _ = app.descendants(matching: .any).matching(identifier: "word").firstMatch.waitForExistence(timeout: uiWait)
         s.parts["headword"] = app.staticTexts["headword"].firstMatch.frame.height
         for (part, start) in Self.parts {
             let el = text(start)
@@ -102,8 +109,8 @@ final class CardFontSizeUITests: XCTestCase {
     }
 
     // The texts of the card as the snapshot has them, each with its frame: those of the innermost
-    // scroll view with the headword in it. The texts under the card, the answers, stay on the
-    // screen while the card scrolls under them.
+    // scroll view with the headword in it, the words that open cards included. The texts under
+    // the card, the answers, stay on the screen while the card scrolls under them.
     private func texts() -> [(String, CGRect)] {
         guard let tree = try? app.snapshot() else { return [] }
         func hasHead(_ s: XCUIElementSnapshot) -> Bool {
@@ -118,7 +125,10 @@ final class CardFontSizeUITests: XCTestCase {
         guard let root = card(tree) else { return [] }
         var out: [(String, CGRect)] = []
         func walk(_ s: XCUIElementSnapshot) {
-            if s.elementType == .staticText && !s.label.isEmpty && s.frame.width > 0 { out.append((s.label, s.frame)) }
+            // A word that opens a card is one element: its text is not counted twice.
+            let word = s.identifier == "word"
+            if (s.elementType == .staticText || word) && !s.label.isEmpty && s.frame.width > 0 { out.append((s.label, s.frame)) }
+            if word { return }
             for c in s.children { walk(c) }
         }
         walk(root)
