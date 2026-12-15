@@ -3,6 +3,7 @@
 import { lists, strip } from "./data.js";
 import { nounForms, nounTable, adjForms, adjTable, verbForms, verbTable } from "./forms.js";
 import * as Lemmas from "./lemmas.js";
+import * as WordIndex from "./word-index.js";
 import * as G from "./grammar.js";
 import * as Decks from "./decks.js";
 import * as Schedule from "./schedule.js";
@@ -30,7 +31,12 @@ export async function load() {
     adjData = forms?.adjectives ?? null;
     verbData = forms?.verbs ?? null;
     Decks.init(decks, ui);
+    // The word index of the deck learned comes with its cards, that of the deck a tap on a word of
+    // the user's language opens a card of in an idle moment after.
+    wordIndex(Decks.current());
     install(...await fetchDeck(Decks.current()));
+    const other = Lemmas.otherDeck(Decks.current(), Decks.all);
+    if (other) idle(() => wordIndex(other));
 }
 
 // Examples and related words are keyed by language: the learned text, its translation and, for
@@ -120,19 +126,52 @@ export function releaseDeck(id, holder) {
     if (!o.holders.size) others.delete(id);
 }
 
+// The word index of each deck by id (word-index.js), fetched once: the deck learned at the start,
+// the deck a word of the user's language opens on the first tap. Each word of a card is looked up
+// in it, with no lookup made of the cards: { look, thens }, look null until it is in, false if it
+// failed, which leaves the lookup made of the cards.
+const indexes = new Map();
+
+function indexLookup(ix) {
+    const by = WordIndex.lookup(ix);
+    return { resolve: (words, self = "") => WordIndex.resolve(ix, by, words, self) };
+}
+
+// Gives `then` the lookup of the words of deck d in its index, or null if there is none.
+export function wordIndex(d, then) {
+    let e = indexes.get(d.id);
+    if (!e) {
+        e = { look: null, thens: [] };
+        indexes.set(d.id, e);
+        fetch(ASSETS + `index-${d.target}.txt`).then(r => (r.ok ? r.text() : null)).catch(() => null).then(text => {
+            const ix = text && WordIndex.read(text, d);
+            e.look = ix ? indexLookup(ix) : false;
+            for (const f of e.thens) f(e.look || null);
+            e.thens = [];
+        });
+    }
+    if (e.look !== null) then?.(e.look || null);
+    else if (then) e.thens.push(then);
+    return e.look || null;
+}
+
 // The lookup of the words of a deck held (lemmas.js), for a tap on a word of the user's language
 // on a card: made once while the deck is held, in slices as that of the deck learned, though
 // not in idle moments, as a finger waits for it; `then` gets it. A deck let go meanwhile stops
 // it: nothing waits for it then.
 export function heldLemmas(o, then) {
     if (o.lem) return void then(o.lem);
+    // Its index, if it has one: no lookup made of its cards.
+    const ix = indexes.get(o.deck.id);
+    if (ix?.look) return void then(ix.look);
     if (o.lemThens) return void o.lemThens.push(then);
     o.lemThens = [then];
     const p = Lemmas.preparing(o.words, o.deck.target, o.deck.target === "sr" ? formsData : null);
     const slice = () => {
         if (others.get(o.deck.id) !== o) return void (o.lemThens = null);
         if (!p.step(SLICE_MS)) return void soon(slice);
-        o.lem = p.result();
+        const lem = p.result();
+        o.lem = { resolve: (asked, self = "") => Lemmas.resolve(lem, asked, self) };
         for (const f of o.lemThens) f(o.lem);
         o.lemThens = null;
     };
@@ -236,10 +275,18 @@ const soon = (() => {
 })();
 
 export function lemmaLookup(then) {
-    if (lookup?.words === words) return lookup.lem;
     // The words of a card of another deck open nothing: its lookup would replace the one of the
     // deck learned.
     if (viewing) return null;
+    const d = Decks.current();
+    // Its index, once in; until it is, null, and `then` runs once it is there.
+    const ix = indexes.get(d.id);
+    if (!ix || ix.look === null) {
+        wordIndex(d, look => (look ? then?.() : lemmaLookup(then)));
+        return null;
+    }
+    if (ix.look) return ix.look;
+    if (lookup?.words === words) return lookup.lem;
     if (looking !== words) {
         const ws = words, target = Decks.current().target;
         const p = Lemmas.preparing(ws, target, target === "sr" ? formsData : null);
@@ -247,7 +294,8 @@ export function lemmaLookup(then) {
         const slice = () => {
             if (looking !== ws) return;
             if (!p.step(SLICE_MS)) return void soon(slice);
-            lookup = { words: ws, lem: p.result() };
+            const lem = p.result();
+            lookup = { words: ws, lem: { resolve: (asked, self = "") => Lemmas.resolve(lem, asked, self) } };
             looking = null;
             if (ws === words) then?.();
         };

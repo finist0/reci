@@ -329,7 +329,7 @@ function linksOf(w) {
         ...[...w.meanings, ...w.examples.map(e => e.tr), w.note, ...w.tips, ...glosses(w)].filter(Boolean).map(s => [s, false])];
     const asked = new Set(texts.flatMap(([text, own]) =>
         Lm.pieces(text, own, d.target, d.native).filter(p => p.learned && (heads || !p.head)).map(p => p.text)));
-    cardLinks = { key: w.key, words: R.words, links: Lm.resolve(lem, asked, w.key) };
+    cardLinks = { key: w.key, words: R.words, links: lem.resolve(asked, w.key) };
     return cardLinks.links;
 }
 
@@ -427,35 +427,42 @@ function openLemma(arg, el) {
     else showChoice(el, keys);
 }
 
-// A word of the user's language: the deck of that language (Lm.otherDeck) is held for the tap and
-// loaded unless held already, and the word looked up in it as a word of the language learned is
-// looked up in the deck learned. One card opens for a look, several are offered under the word,
-// none: nothing happens. The card opened holds the deck while it is on the stack (holdPaired), so
-// that the deck goes once the user leaves it. Each tap holds the deck for itself, so that one let
-// go does not take the deck from another, and of quick taps the last one decides.
+// A word of the user's language: looked up as a word of the language learned is in the deck
+// learned, in the word index of the deck of that language (Lm.otherDeck), which needs none of its
+// cards: a word of none opens nothing, and its deck is not loaded. Else the deck is held for the
+// tap and loaded unless held already. One card opens for a look, several are offered under the
+// word. The card opened holds the deck while it is on the stack (holdPaired), so that the deck goes
+// once the user leaves it. Each tap holds the deck for itself, so that one let go does not take
+// the deck from another, and of quick taps the last one decides. Without an index the word is
+// looked up in the cards of the deck once they are in.
 let taps = 0;
 function openAway(word, el) {
-    const id = Lm.otherDeck(Decks.current(), Decks.all)?.id;
-    if (!id) return;
-    const from = top(), tap = ++taps, holder = "tap:" + tap;
+    const d = Lm.otherDeck(Decks.current(), Decks.all);
+    if (!d) return;
+    const id = d.id, from = top(), tap = ++taps, holder = "tap:" + tap;
     const still = () => top() === from && tap === taps;
     // The word may be on the card more than once (an example and a note): the copy tapped.
     const copies = () => root.querySelectorAll(`[data-act="away"][data-arg="${CSS.escape(word)}"]`);
     const copy = [...copies()].indexOf(el);
-    R.holdDeck(id, holder, () => {
-        const o = R.heldDeck(id);
-        if (!o || !still()) return void R.releaseDeck(id, holder);
-        R.heldLemmas(o, lem => {
-            const keys = still() ? Lm.resolve(lem, [word]).get(Lm.lookupKey(word, o.deck.target)) : null;
-            // The card may have been drawn anew meanwhile: the word is found on it again.
-            const at = el.isConnected ? el : copies()[copy];
-            if (keys?.length === 1) go("detail", keys[0], null, id);
-            else if (keys && at) {
-                showChoice(at, keys, o);
-                choiceHeld = [id, holder];
-                return;
-            }
-            R.releaseDeck(id, holder);
+    const key = Lm.lookupKey(word, d.target);
+    R.wordIndex(d, look => {
+        const found = look?.resolve([word]).get(key);
+        if (!still() || (look && !found)) return;
+        R.holdDeck(id, holder, () => {
+            const o = R.heldDeck(id);
+            if (!o || !still()) return void R.releaseDeck(id, holder);
+            R.heldLemmas(o, lem => {
+                const keys = still() ? found ?? lem.resolve([word]).get(key) : null;
+                // The card may have been drawn anew meanwhile: the word is found on it again.
+                const at = el.isConnected ? el : copies()[copy];
+                if (keys?.length === 1) go("detail", keys[0], null, id);
+                else if (keys && at) {
+                    showChoice(at, keys, o);
+                    choiceHeld = [id, holder];
+                    return;
+                }
+                R.releaseDeck(id, holder);
+            });
         });
     });
 }

@@ -8,6 +8,7 @@ const CORE = [
     "js/app.js", "js/data.js", "js/decks.js", "js/repo.js", "js/schedule.js", "js/search.js", "js/speech.js", "js/store.js", "js/telemetry.js", "js/ui.js", "js/whatsnew.js", "js/picture.js", "js/theme.js", "js/forms.js", "js/grammar.js", "js/tutorial.js", "js/lemmas.js", "js/word-index.js", "js/tours.js", "js/tour.js", "js/tour-layout.js", "js/season.js",
     ASSETS + "assets/decks.json", ASSETS + "assets/ui.json", ASSETS + "assets/words.json", ASSETS + "assets/grammar.json", ASSETS + "assets/grammar-sr-en.json",
     ASSETS + "assets/whatsnew.json", ASSETS + "assets/forms.json", ASSETS + "assets/tutorial.json", ASSETS + "assets/tours.json",
+    ASSETS + "assets/index-sr.txt", ASSETS + "assets/index-ru.txt",
     ASSETS + "res/font/literata.ttf", ASSETS + "res/font/ruslan_display.ttf",
     "../app/app/build.gradle.kts",
 ];
