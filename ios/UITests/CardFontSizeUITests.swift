@@ -47,7 +47,8 @@ final class CardFontSizeUITests: XCTestCase {
     }
 
     // The parts measured: the headword, the meaning «дом», a word of the first example and of its
-    // translation, a word of the first tip, the grammar beside the speaker, the speakers.
+    // translation, a word of the first tip, the line of the grammar beside the speaker and the
+    // forms under it, the speakers.
     private struct Sizes {
         var parts: [String: CGFloat] = [:]
         var speaker: CGSize = .zero
@@ -67,7 +68,13 @@ final class CardFontSizeUITests: XCTestCase {
             XCTAssertTrue(el.exists, "no \(part) «\(start)»")
             s.parts[part] = el.frame.height
         }
-        s.parts["grammar"] = app.otherElements["word-grammar"].firstMatch.frame.height
+        // The texts of the line and of the forms, the first and the last of "word-grammar", not
+        // the whole of it: the chips beside the line keep their padding at any size, and in the
+        // wide column of an iPad they stay on the line at 72 too.
+        let grammar = app.otherElements["word-grammar"].firstMatch.staticTexts
+        XCTAssertGreaterThan(grammar.count, 1, "no grammar and forms")
+        s.parts["grammar"] = grammar.firstMatch.frame.height
+        s.parts["forms"] = grammar.element(boundBy: grammar.count - 1).frame.height
         s.speaker = app.buttons["word-speaker"].firstMatch.frame.size
         s.exampleSpeaker = app.buttons["example-speaker"].firstMatch.frame.size
         return s
@@ -99,8 +106,10 @@ final class CardFontSizeUITests: XCTestCase {
             let (a, b) = (base.parts[part]!, big.parts[part]!)
             XCTAssertEqual(b / a, k, accuracy: k * 0.1, "\(part): \(a) to \(b)")
         }
-        let (g1, g2) = (base.parts["grammar"]!, big.parts["grammar"]!)
-        XCTAssertGreaterThanOrEqual(g2, g1 * k * 0.9, "the grammar: \(g1) to \(g2)")
+        for part in ["grammar", "forms"] {
+            let (g1, g2) = (base.parts[part]!, big.parts[part]!)
+            XCTAssertGreaterThanOrEqual(g2, g1 * k * 0.9, "the \(part): \(g1) to \(g2)")
+        }
         let (h1, h2) = (base.parts["headword"]!, big.parts["headword"]!)
         XCTAssertEqual(h2 / h1, CGFloat(largest) / 42, accuracy: 0.15, "the headword: \(h1) to \(h2)")
         XCTAssertLessThan(h2 / h1, k * k * 0.9, "the headword took the factor twice: \(h1) to \(h2)")
@@ -108,21 +117,21 @@ final class CardFontSizeUITests: XCTestCase {
         XCTAssertEqual(big.exampleSpeaker.width, 40 * k, accuracy: 1)
     }
 
-    // The texts of the card as the snapshot has them, each with its frame: those of the innermost
-    // scroll view with the headword in it, the words that open cards included. The texts under
-    // the card, the answers, stay on the screen while the card scrolls under them.
-    private func texts() -> [(String, CGRect)] {
-        guard let tree = try? app.snapshot() else { return [] }
+    // The frame of the card, the innermost scroll view with the headword in it, and its texts as
+    // the snapshot has them, each with its frame, the words that open cards included. The texts
+    // under the card, the answers, stay on the screen while the card scrolls under them.
+    private func card() -> (frame: CGRect, texts: [(String, CGRect)]) {
+        guard let tree = try? app.snapshot() else { return (.null, []) }
         func hasHead(_ s: XCUIElementSnapshot) -> Bool {
             s.identifier == "headword" || s.children.contains { hasHead($0) }
         }
-        func card(_ s: XCUIElementSnapshot) -> XCUIElementSnapshot? {
+        func scroll(_ s: XCUIElementSnapshot) -> XCUIElementSnapshot? {
             for c in s.children {
-                if let found = card(c) { return found }
+                if let found = scroll(c) { return found }
             }
             return s.elementType == .scrollView && hasHead(s) ? s : nil
         }
-        guard let root = card(tree) else { return [] }
+        guard let root = scroll(tree) else { return (.null, []) }
         var out: [(String, CGRect)] = []
         func walk(_ s: XCUIElementSnapshot) {
             // A word that opens a card is one element: its text is not counted twice.
@@ -132,7 +141,7 @@ final class CardFontSizeUITests: XCTestCase {
             for c in s.children { walk(c) }
         }
         walk(root)
-        return out
+        return (root.frame, out)
     }
 
     // Each pair of texts that run over each other by more than a third of a line: the letters of
@@ -150,22 +159,28 @@ final class CardFontSizeUITests: XCTestCase {
     }
 
     // The largest size over the largest text size of the system on the device of the run: no
-    // text sticks out of the window or runs over another, and the card scrolls to its end.
+    // text sticks out of the card or runs over another, and the card scrolls to its end. On an
+    // iPad the card is a column down the middle of the window (ReciApp.swift), and the window is
+    // tall enough for a shorter card to fit whole: the scroll to the end is tried on the cards
+    // longer than their view, and at least one is.
     func testTheLargestSizeOverTheLargestTextSizeLaysTheCardOut() {
+        var longer: [String] = []
         for key in ["кућа", "захваљивати", "човек"] {
             open(key, size: largest, ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
             let window = app.windows.firstMatch.frame
-            let all = texts()
+            let (view, all) = card()
             XCTAssertGreaterThan(all.count, 15, "\(key): the texts of the card")
+            let column = view.intersection(window)
             for (label, f) in all {
-                XCTAssertTrue(f.minX >= window.minX - 1 && f.maxX <= window.maxX + 1, "\(key): «\(label)» \(f) sticks out of \(window)")
+                XCTAssertTrue(f.minX >= column.minX - 1 && f.maxX <= column.maxX + 1, "\(key): «\(label)» \(f) sticks out of \(column)")
             }
             XCTAssertEqual(overlaps(all), [], key)
-            XCTAssertGreaterThan(all.map { $0.1.maxY }.max() ?? 0, window.maxY, "\(key): the card fits the window")
+            if (all.map { $0.1.maxY }.max() ?? 0) > column.maxY { longer.append(key) }
             let report = app.buttons["report"].firstMatch
             for _ in 0..<20 where !(report.exists && report.isHittable && window.contains(report.frame)) { app.swipeUp(velocity: .slow) }
             XCTAssertTrue(report.isHittable, "\(key): the end of the card does not scroll into view")
         }
+        XCTAssertFalse(longer.isEmpty, "no card is longer than its view: the scroll to its end was not tried")
     }
 
     // A card found by the search follows the size as one opened by a link does.
