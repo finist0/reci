@@ -275,9 +275,11 @@ function gramMark(w) {
 // `anchor`: the target of a tour this link is.
 const topicLink = (id, anchor = "") => `<button class="link" ${act("ref", id)}${anchor ? ` data-tour="${anchor}"` : ""}>§ ${esc(topicTitle(R.topic(id).title))}</button>`;
 
-// The meanings shown while the word is hidden quote no Serbian that would give it away (recall).
-const meanings = (w, hidden = false) => `<div class="meanings">${(hidden && w.recall?.length ? w.recall : w.meanings).map((m, i) =>
-    `<div class="meaning"><span class="num">${i + 1}</span><span ${langAttr(Decks.current().native)}>${nativeHtml(m)}</span></div>`).join("")}</div>`;
+// The meanings shown while the word is hidden quote no Serbian that would give it away (recall),
+// and their words open nothing, as a card of them would give it away too. Otherwise their words
+// open cards as those of a note do.
+const meanings = (w, hidden = false, links = null) => `<div class="meanings">${(hidden && w.recall?.length ? w.recall : w.meanings).map((m, i) =>
+    `<div class="meaning"><span class="num">${i + 1}</span><span ${langAttr(Decks.current().native)}>${hidden ? nativeHtml(m) : linkedText(m, false, links)}</span></div>`).join("")}</div>`;
 
 // The first comparison and the first topic are the targets of the tour of the card, the topic
 // unless the grammar line has one.
@@ -307,7 +309,7 @@ const wordLink = (word, acc, self = "", head = false) => {
 
 // The cards the words of a card open, by Lm.lookupKey: looked up when the card is first drawn,
 // once the lookup of the dictionary is there, and kept for that card. A word card's own headword
-// in its examples opens none.
+// in its examples opens none; the words of a phrase in its examples are its parts and open theirs.
 let cardLinks = null;
 // The screen on top drew a card whose words wait for the lookup: only such a screen is drawn
 // again once it is there. Any other is left alone, as a new drawing of it would take the
@@ -322,10 +324,11 @@ function linksOf(w) {
     // A card of another deck gets no links at all: it waits for no lookup.
     drawnWithoutLinks ||= !lem && !R.viewing;
     if (!lem) return null;
-    const d = Decks.current(), article = R.isArticle(w);
-    const texts = [...w.examples.map(e => [e.text, true]), ...[w.note, ...w.tips, ...glosses(w)].filter(Boolean).map(s => [s, false])];
+    const d = Decks.current(), heads = R.isArticle(w) || w.pos === "phrase";
+    const texts = [...w.examples.map(e => [e.text, true]),
+        ...[...w.meanings, ...w.examples.map(e => e.tr), w.note, ...w.tips, ...glosses(w)].filter(Boolean).map(s => [s, false])];
     const asked = new Set(texts.flatMap(([text, own]) =>
-        Lm.pieces(text, own, d.target, d.native).filter(p => p.learned && (article || !p.head)).map(p => p.text)));
+        Lm.pieces(text, own, d.target, d.native).filter(p => p.learned && (heads || !p.head)).map(p => p.text)));
     cardLinks = { key: w.key, words: R.words, links: Lm.resolve(lem, asked, w.key) };
     return cardLinks.links;
 }
@@ -369,9 +372,10 @@ const relatedRow = (r, links, self = "") => `
             <div class="rel"><button class="relword" ${act("word", r.word)}>${wordLink(r.word, r.acc, self)}</button><span class="dash">—</span><span ${langAttr(Decks.current().native)}>${linkedText(r.tr, false, links)}</span></div>`;
 
 // An example with the speaker before it, which says it; a tap on the example itself opens the
-// cards of its words, and says nothing.
+// cards of its words, and says nothing. The words of its translation open cards as those of a
+// note do.
 const exampleRow = (e, links, heads, cls = "", tour = null) => `
-            <div class="example ${cls}"><button class="say-ex" ${act("say", plain(e.text))} aria-label="${t("Произнести пример")}">${icon("volume")}</button><div class="ex-body"><span class="sr-text" ${langAttr(Decks.current().target)}>${linkedText(e.text, true, links, heads, tour)}</span><span class="ru" ${langAttr(Decks.current().native)}>${nativeHtml(e.tr)}</span></div></div>`;
+            <div class="example ${cls}"><button class="say-ex" ${act("say", plain(e.text))} aria-label="${t("Произнести пример")}">${icon("volume")}</button><div class="ex-body"><span class="sr-text" ${langAttr(Decks.current().target)}>${linkedText(e.text, true, links, heads, tour)}</span><span class="ru" ${langAttr(Decks.current().native)}>${linkedText(e.tr, false, links)}</span></div></div>`;
 
 // The word of an example the card tour points at, on its demo card: [the example, the word].
 function tourWord(w, links) {
@@ -462,7 +466,7 @@ function details(w) {
     const word = tourWord(w, links);
     if (w.examples.length) {
         out += divider + sectionLabel(t("Примеры")) + '<div class="examples">' +
-            w.examples.map((e, i) => exampleRow(e, links, false, "", word?.[0] === i ? word[1] : null)).join("") + "</div>";
+            w.examples.map((e, i) => exampleRow(e, links, w.pos === "phrase", "", word?.[0] === i ? word[1] : null)).join("") + "</div>";
     }
     if (w.syn.length || w.ant.length) {
         out += divider;
@@ -498,7 +502,7 @@ function wordBody(w, { slide = false, covered = slide, hideWord = false } = {}) 
             <div><div class="gram">${gramLine(w, true)}</div>${w.forms ? `<div class="forms">${esc(primary(w.forms))}</div>` : ""}</div>
         </div>
         ${grammarLinks(w)}
-        <div class="meanings-box">${meanings(w)}${covered ? `<button class="cover" ${act("uncover")}>${t("Показать перевод")}</button>` : ""}</div>
+        <div class="meanings-box">${meanings(w, false, linksOf(w))}${covered ? `<button class="cover" ${act("uncover")}>${t("Показать перевод")}</button>` : ""}</div>
         ${details(w)}`;
 }
 
