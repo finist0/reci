@@ -1078,7 +1078,12 @@ fun DetailScreen(
 ) {
     Repo.version.intValue
     Prefs.version.intValue
-    val other = deck?.let { OtherDecks.held(it) }
+    // Until the deck is in, its card read alone: a tap opens it at once.
+    val held = deck?.let { OtherDecks.held(it) }
+    val alone by produceState<OtherDecks.Held?>(null, deck, key) {
+        if (deck != null && OtherDecks.held(deck) == null) value = withContext(Dispatchers.IO) { OtherDecks.peek(deck, listOf(key)) }
+    }
+    val other = held ?: alone
     val shown = remember(deck, other) { if (deck == null) Shown() else Shown(other?.deck, other) }
     CompositionLocalProvider(LocalShown provides shown, LocalFound provides found) {
         if (deck == null) DetailBody(key, back, report, onSchools, onGrammar) else LookBody(key, other, back, onSchools, onGrammar)

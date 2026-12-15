@@ -738,12 +738,11 @@ private const val TAP_HOLDER = "tap"
 
 // The card a word of the user's language opens in the deck of that language (id), the word looked
 // up as a word of the language learned is in the deck learned (LemmaCache). The index the app
-// carries finds the cards without the cards of the deck: one card opens at once, and its screen
-// holds the deck and shows the card once it is in. Several cards are offered (choose, which holds
-// the deck till a choice is made: the choice shows their words); none: nothing happens, and the
-// deck is not loaded. A deck with a patch of the dictionary is held for the tap and looked up once
-// its cards are in, as before there was an index. The card opened holds the deck while it is on
-// screen.
+// carries finds the cards without the cards of the deck: one card opens at once, its screen showing
+// it read alone until the deck it holds is in. Several cards are offered, read alone too (choose,
+// which holds the deck till a choice is made); none: nothing happens, and the deck is not loaded.
+// A deck with a patch of the dictionary is held for the tap and looked up once its cards are in,
+// as before there was an index. The card opened holds the deck while it is on screen.
 private suspend fun openOther(id: String, word: String, onGrammar: (String) -> Unit, choose: (List<String>, OtherDecks.Held) -> Unit) {
     val d = Decks.all.firstOrNull { it.id == id } ?: return
     val key = Lemmas.lookupKey(word, d.target)
@@ -756,8 +755,15 @@ private suspend fun openOther(id: String, word: String, onGrammar: (String) -> U
     OtherDecks.hold(id, TAP_HOLDER)
     var chosen = false
     try {
+        // The cards offered, read alone: the deck, loaded meanwhile, is for the card picked.
+        if (found != null) {
+            val alone = OtherDecks.held(id) ?: withContext(Dispatchers.IO) { OtherDecks.peek(id, found) } ?: return
+            choose(found, alone)
+            chosen = true
+            return
+        }
         val held = snapshotFlow { OtherDecks.held(id) to OtherDecks.loading(id) }.first { it.first != null || !it.second }.first ?: return
-        val keys = found ?: withContext(Dispatchers.Default) { LemmaCache.of(d, held.words).resolve(listOf(word))[key] } ?: return
+        val keys = withContext(Dispatchers.Default) { LemmaCache.of(d, held.words).resolve(listOf(word))[key] } ?: return
         if (keys.size == 1) {
             onGrammar("o:$id:${keys[0]}")
         } else {

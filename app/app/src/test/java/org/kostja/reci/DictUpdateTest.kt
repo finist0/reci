@@ -18,6 +18,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.kostja.reci.data.Decks
 import org.kostja.reci.data.DictUpdate
+import org.kostja.reci.data.LemmaCache
+import org.kostja.reci.data.OtherDecks
 import org.kostja.reci.data.Grammar
 import org.kostja.reci.data.Example
 import org.kostja.reci.data.Prefs
@@ -614,5 +616,24 @@ class DictUpdateTest {
 
     companion object {
         const val HOUR = 60 * 60 * 1000L
+    }
+
+    // A card of another deck read alone, as a tap opens it before its deck is in, carries the patch
+    // of that deck: a card it fixes is the fixed one, one it removes is not there, the others are
+    // as shipped. The index of a patched deck, made of other cards, is not used.
+    @Test
+    fun aCardOfAnotherDeckReadAloneCarriesThePatchOfItsDeck() {
+        val ru = deck("ru-sr")
+        val shipped = Repo.builtIn(ru).filter { it.level > 0 }
+        val (fixedOne, gone, kept) = Triple(shipped[0], shipped[1], shipped[2])
+        publishFor("ru-sr", listOf(JSONObject(WordJsonIn("ru-sr", fixedOne.copy(meanings = listOf("русский")))).toString()), removed = listOf(gone.key))
+        switchTo("ru-sr")
+        switchTo("sr-ru")
+        assertNotNull(DictUpdate.stored(ru))
+        val alone = OtherDecks.peek("ru-sr", listOf(fixedOne.key, gone.key, kept.key))!!
+        assertEquals(listOf(fixedOne.key, kept.key), alone.words.map { it.key })
+        assertEquals(listOf("русский"), alone.byKey[fixedOne.key]!!.meanings)
+        assertEquals(kept, alone.byKey[kept.key])
+        assertNull("the index of a patched deck was used", LemmaCache.shipped(ru))
     }
 }

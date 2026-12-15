@@ -115,6 +115,17 @@ object Repo {
     // A text file the app carries in its assets, or null.
     fun asset(name: String): String? = runCatching { ctx.assets.open(name).bufferedReader().use { it.readText() } }.getOrNull()
 
+    // Some cards of a deck built into the app, as it was shipped, by key, without the others: the
+    // file is read through once at most, and the JSON of only those cards is parsed. A tap on a
+    // word opens a card of another deck so, without the second or so its whole file takes.
+    fun builtInCards(d: Deck, keys: Collection<String>): Map<String, Word> {
+        val wanted = keys.toHashSet()
+        val out = HashMap<String, Word>()
+        if (wanted.isEmpty()) return out
+        ctx.assets.open(d.words).use { input -> CardScan(wanted) { k, json -> WordJson.parse(json, d)?.let { out[k] = it } }.run(input) }
+        return out
+    }
+
     // The dictionary of a deck built into the app, as it was shipped.
     fun builtIn(d: Deck = Decks.current): List<Word> {
         val list = ArrayList<Word>(4096)

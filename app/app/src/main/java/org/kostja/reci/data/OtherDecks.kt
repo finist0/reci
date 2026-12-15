@@ -90,6 +90,27 @@ object OtherDecks {
         main.postDelayed({ release(id, holder) }, 1000)
     }
 
+    // How long the cards last read alone took, for the timing test.
+    @Volatile
+    var peekMs = -1L
+
+    // Some cards of deck id by key, for the screen of a card a tap opened and the cards a tap
+    // offers, before the whole deck is in: read alone (Repo.builtInCards), with the patch of that
+    // deck on top. Held as a deck of those cards only, which is enough to show them; null if none
+    // is found. Off the main thread.
+    fun peek(id: String, keys: List<String>): Held? {
+        val d = Decks.all.firstOrNull { it.id == id } ?: return null
+        val patch = DictUpdate.stored(d)
+        val patched = patch?.words?.associateBy { it.key }.orEmpty()
+        val gone = patch?.removed?.toHashSet().orEmpty()
+        val rest = keys.filter { it !in patched && it !in gone }
+        val t = System.nanoTime()
+        val read = runCatching { Repo.builtInCards(d, rest) }.getOrDefault(emptyMap())
+        peekMs = (System.nanoTime() - t) / 1_000_000
+        val words = keys.mapNotNull { k -> if (k in gone) null else patched[k] ?: read[k] }
+        return Held(d, words).takeIf { it.words.isNotEmpty() }
+    }
+
     // The cards of a deck held and loaded, else null.
     fun held(id: String): Held? {
         version.intValue

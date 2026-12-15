@@ -12,6 +12,7 @@ import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.kostja.reci.data.Decks
 import org.kostja.reci.data.DictUpdate
 import org.kostja.reci.data.OtherDecks
 import org.kostja.reci.data.Prefs
@@ -158,5 +159,21 @@ class OtherDecksTest {
         Shown(h.deck, h).speak("помощь")
         Speaker.reset()
         assertEquals(sr, Speaker.voice.value)
+    }
+
+    // The cards a tap opens or offers, read alone before their deck is in, are the cards of the
+    // deck: the first and the last of its file, ones between, in the order asked; a key it lacks is
+    // left out, and none found gives none.
+    @Test
+    fun cardsReadAloneAreThoseOfTheDeck() {
+        val ru = Decks.all.first { it.id == "ru-sr" }
+        val all = Repo.builtIn(ru)
+        val keys = listOf(all.last().key, all[all.size / 2].key, "нет такой карточки", all.first().key, all[1].key)
+        val alone = OtherDecks.peek("ru-sr", keys)!!
+        assertEquals(ru, alone.deck)
+        assertEquals(keys.filter { k -> all.any { it.key == k } }, alone.words.map { it.key })
+        for (w in alone.words) assertEquals(all.first { it.key == w.key }, w)
+        assertNull(OtherDecks.peek("ru-sr", listOf("нет такой карточки")))
+        assertNull(OtherDecks.peek("xx-yy", keys))
     }
 }
