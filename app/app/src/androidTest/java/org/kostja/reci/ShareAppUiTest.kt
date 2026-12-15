@@ -186,8 +186,9 @@ class ShareAppUiTest {
         assertTrue(b.toString(), b.getValue("apk").top >= b.getValue("play").bottom)
         assertEquals(b.getValue("appstore").left, b.getValue("web").left)
         assertEquals(b.getValue("apk").top, b.getValue("web").top)
-        // The tiles are of one width, and those of a row of one height.
-        assertEquals(1, b.values.map { it.width }.distinct().size)
+        // One width, but for the pixel a row of odd width gives one tile more; one height in a row.
+        val widths = b.values.map { it.width }
+        assertTrue(b.toString(), widths.max() - widths.min() <= 1f)
         assertEquals(b.getValue("play").height, b.getValue("appstore").height)
         assertEquals(b.getValue("apk").height, b.getValue("web").height)
         for (label in listOf("Google Play", "App Store", "APK-файл", "Веб-версия", "iPhone и iPad", "Android без Google Play", "В браузере")) {
