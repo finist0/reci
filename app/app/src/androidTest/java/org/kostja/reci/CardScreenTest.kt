@@ -569,13 +569,19 @@ class CardScreenTest {
         assertEquals(null, copyWithKeys(meaning()))
     }
 
+    // A word of a meaning that opens a card does so even under a selection: "проволока" opens none.
     @Test
     fun aTapOnTheSelectedWordItselfDropsTheSelection() {
+        activity.close()
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        activity = ActivityScenario.launch(Intent(ctx, AppActivity::class.java).putExtra(AppActivity.EXTRA_ROUTE, "grammar:w:жица"))
+        compose.waitForIdle()
+        val wire = Repo.words.first { it.key == "жица" }
         clearClipboard()
-        selectWithToolbar(meaning())
-        meaning().performClick()
+        selectWithToolbar(meaning(wire))
+        meaning(wire).performClick()
         toolbar.await(false, "the toolbar stayed")
-        assertEquals(null, copyWithKeys(meaning()))
+        assertEquals(null, copyWithKeys(meaning(wire)))
     }
 
     // The note on nicknames (feedback #42): seven of its nine words have no card of their own and
