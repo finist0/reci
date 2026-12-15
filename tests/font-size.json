@@ -1,0 +1,21 @@
+{
+ "_comment": "Settings → «Размер шрифта: %d»: the slider sets the size of the headword of a card, and the rest of the text of the card (grammar, forms, meanings, examples, notes, related words, chips, the speakers beside the text) grows or shrinks with it by scale = size / default, the size first kept within min..max. At the default the card is as before. A phrase's headword is phrase times the size. The Android, iPhone and web apps keep the same rule; FontSizeTest.kt, ReciCore's FontSizeTests and web/tests/font-size.test.mjs check them against this file. scale: [size, factor], the factor to 4 decimals.",
+ "default": 42,
+ "min": 28,
+ "max": 72,
+ "phrase": 0.72,
+ "scale": [
+  [42, 1],
+  [28, 0.6667],
+  [35, 0.8333],
+  [50, 1.1905],
+  [56, 1.3333],
+  [63, 1.5],
+  [72, 1.7143],
+  [0, 0.6667],
+  [-5, 0.6667],
+  [27, 0.6667],
+  [73, 1.7143],
+  [200, 1.7143]
+ ]
+}
