@@ -185,11 +185,12 @@ final class TapWordUITests: XCTestCase {
         XCTAssertFalse(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'choice:'")).firstMatch.exists)
     }
 
-    // A Russian word without a card of ru-sr: the tap leaves the card where it is.
+    // A Russian word without a card of ru-sr: the tap leaves the card where it is. «выделенном»
+    // is a participle, which the forms leave out («конкретном» opens конкретный by its forms).
     func testARussianWordWithoutACardOpensNothing() {
         open("велики")
-        let w = foreign("конкретном")
-        XCTAssertTrue(w.waitForExistence(timeout: uiWait), "«конкретном» of the note is not there")
+        let w = foreign("выделенном")
+        XCTAssertTrue(w.waitForExistence(timeout: uiWait), "«выделенном» of the note is not there")
         app.shown(w).tap(.stays(headword))
         onCard("велики", "after a tap on a Russian word without a card")
         XCTAssertFalse(app.staticTexts["ru → sr"].exists)
