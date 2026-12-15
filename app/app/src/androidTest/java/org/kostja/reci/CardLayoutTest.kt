@@ -317,6 +317,31 @@ class CardLayoutTest {
         }
     }
 
+    // The speaker of the word keeps to the top of the grammar beside it, right under the word:
+    // centred on the grammar and the forms of захваљивати, several lines at a large font, it stood
+    // far below the word it says.
+    @Test
+    fun theSpeakerOfTheWordKeepsToTheTopOfItsGrammar() {
+        val w = Repo.word("захваљивати")!!
+        compose.setContent {
+            Phone(411, 891, fontScale) {
+                ReciTheme {
+                    Box(Modifier.size(411.dp, 891.dp)) {
+                        CardText(top = 16.dp, onReport = {}, onSchools = null) { WordBody(w, slide = false, onGrammar = {}) }
+                    }
+                }
+            }
+        }
+        for (scale in listOf(1f, 2f)) {
+            fontScale = scale
+            compose.waitForIdle()
+            val speaker = compose.onNodeWithTag("word-speaker", useUnmergedTree = true).getBoundsInRoot()
+            val grammar = compose.onNodeWithTag("word-grammar", useUnmergedTree = true).getBoundsInRoot()
+            assertTrue("the grammar at $scale is no taller than the speaker: $grammar", grammar.height > speaker.height + 8.dp)
+            assertEquals("the speaker at $scale: $speaker, the grammar: $grammar", grammar.top.value, speaker.top.value, 1f)
+        }
+    }
+
     // A plain Row squeezed this chip into a column of letters on a 411 dp phone.
     @Test
     fun theFormsChipGoesBelowALongGenderMarkWhole() {
