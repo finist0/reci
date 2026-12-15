@@ -93,6 +93,7 @@ import androidx.compose.ui.node.invalidateSemantics
 import androidx.compose.ui.node.observeReads
 import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -170,6 +171,9 @@ fun Header(
         Spacer(Modifier.width(12.dp))
         val modifier = if (action != null) Modifier.weight(1f) else Modifier
         if (wrap) {
+            // No smaller than 12 sp at the default font scale: 12 sp at a font scale of 2 is still
+            // too large for a long word on a narrow phone, and the title lost its last letter.
+            val smallest = with(LocalDensity.current) { 12.dp.toSp() }
             BasicText(
                 title,
                 modifier.testTag("headerTitle"),
@@ -177,7 +181,7 @@ fun Header(
                     TextStyle(fontFamily = fontFamily, fontSize = 24.sp, fontWeight = FontWeight.SemiBold, color = p.word),
                 ),
                 maxLines = 2,
-                autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = 24.sp),
+                autoSize = TextAutoSize.StepBased(minFontSize = smallest, maxFontSize = 24.sp),
             )
         } else {
             Text(
