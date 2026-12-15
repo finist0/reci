@@ -249,4 +249,206 @@ public enum WordIndex {
         }
         return out
     }
+
+    // The cards of a deck by form, read from its file in one pass and with no string per form:
+    // the text in UTF-16 units and, per form, its card, how many units it takes from the start of
+    // the headword and where the rest of it is in the text, found by a hash. It finds what
+    // lookup and resolve find for an Index read from the same file, in a fraction of the time;
+    // WordIndex.Finder on Android.
+    public final class Finder: @unchecked Sendable {
+        let target: String
+        let text: [UInt16]
+        // The keys and the folded headwords of the cards, in the order of the deck.
+        public let keys: [String]
+        let heads: [[UInt16]]
+        let card: [Int32]
+        let fromHead: [Int32]
+        let start: [Int32]
+        let end: [Int32]
+        // Places of the forms + 1 by their hash, open addressing; 0 is free.
+        let table: [Int32]
+
+        init(target: String, text: [UInt16], keys: [String], heads: [[UInt16]], card: [Int32], fromHead: [Int32],
+             start: [Int32], end: [Int32], table: [Int32]) {
+            self.target = target
+            self.text = text
+            self.keys = keys
+            self.heads = heads
+            self.card = card
+            self.fromHead = fromHead
+            self.start = start
+            self.end = end
+            self.table = table
+        }
+
+        public var count: Int { keys.count }
+
+        private func matches(_ e: Int, _ k: [UInt16]) -> Bool {
+            let n = Int(fromHead[e])
+            let s = Int(start[e])
+            let t = Int(end[e])
+            let h = heads[Int(card[e])]
+            if n + t - s != k.count || n > h.count { return false }
+            for j in 0..<n where h[j] != k[j] { return false }
+            for j in s..<t where text[j] != k[n + j - s] { return false }
+            return true
+        }
+
+        // The places of the cards a folded word is the headword or a form of, in order.
+        public func cards(_ k: String) -> [Int] {
+            let k16 = Array(k.utf16)
+            let mask = table.count - 1
+            var slot = WordIndex.slot(WordIndex.hash(k16, 0, k16.count, 0), mask)
+            var found: [Int] = []
+            while true {
+                let e = Int(table[slot]) - 1
+                if e < 0 { break }
+                if matches(e, k16) { found.append(Int(card[e])) }
+                slot = (slot + 1) & mask
+            }
+            return Array(Set(found)).sorted()
+        }
+
+        // The cards each of the words opens, as resolve gives them for an Index.
+        public func resolve(_ words: some Collection<String>, self own: String = "") -> [String: [String]] {
+            var out: [String: [String]] = [:]
+            for s in words {
+                let k = SearchCore.fold(s, target)
+                if k.isEmpty || out[k] != nil { continue }
+                let all = cards(k)
+                if all.isEmpty || all.contains(where: { keys[$0] == own }) { continue }
+                let k16 = Array(k.utf16)
+                let heads = all.filter { self.heads[$0] == k16 }
+                out[k] = (heads.isEmpty ? all : heads).map { keys[$0] }
+            }
+            return out
+        }
+    }
+
+    static func hash<C: RandomAccessCollection>(_ s: C, _ from: Int, _ to: Int, _ h0: Int32) -> Int32 where C.Element == UInt16, C.Index == Int {
+        var h = h0
+        var j = from
+        while j < to {
+            h = 31 &* h &+ Int32(s[j])
+            j += 1
+        }
+        return h
+    }
+
+    static func slot(_ h: Int32, _ mask: Int) -> Int {
+        let x = h &* -0x61c8_8647
+        let m = x ^ Int32(bitPattern: UInt32(bitPattern: x) >> 16)
+        return Int(UInt32(bitPattern: m)) & mask
+    }
+
+    // The Finder of deck from the file, nil for a file of another version or language, or without
+    // that deck.
+    public static func finder(_ text: String, deck: Deck) -> Finder? {
+        let t: [UInt16] = Array(text.utf16)
+        let n = t.count
+        let nl: UInt16 = 10, tab: UInt16 = 9, at: UInt16 = 64, comma: UInt16 = 44
+        func find(_ c: UInt16, _ from: Int) -> Int {
+            var i = from
+            while i < n && t[i] != c { i += 1 }
+            return i
+        }
+        func startsWith(_ s: [UInt16], _ i: Int) -> Bool { i + s.count <= n && t[i..<(i + s.count)].elementsEqual(s) }
+        let firstEnd = find(nl, 0)
+        let head = String(decoding: t[0..<firstEnd], as: UTF16.self).split(separator: " ", omittingEmptySubsequences: false)
+        guard head.count == 4, head[0] == header, head[1] == "\(version)", head[2] == deck.target else { return nil }
+        // The lines of the cards: where each starts in the text.
+        var lines: [Int] = []
+        lines.reserveCapacity(16384)
+        var p = firstEnd + 1
+        while p < n && t[p] != at {
+            let e = find(nl, p)
+            if e > p { lines.append(p) }
+            p = e + 1
+        }
+        if head[3] != deck.id {
+            let mark: [UInt16] = Array(("@" + deck.id + "\n").utf16)
+            var m = -1
+            while p < n {
+                if startsWith(mark, p) {
+                    m = p
+                    break
+                }
+                p = find(nl, p) + 1
+            }
+            guard m >= 0 else { return nil }
+            p = m + mark.count
+            // The few changes of a deck: its cards found by key, the lines compared in place.
+            func place(_ key: ArraySlice<UInt16>) -> Int? {
+                let tabbed: [UInt16] = Array(key) + [tab]
+                return lines.firstIndex { startsWith(tabbed, $0) }
+            }
+            while p < n && t[p] != at {
+                let e = find(nl, p)
+                if e > p {
+                    if t[p] == 45 {
+                        if let i = place(t[(p + 1)..<e]) { lines.remove(at: i) }
+                    } else if t[p] == 61 {
+                        if let i = place(t[(p + 1)..<find(tab, p + 1)]) { lines[i] = p + 1 }
+                    } else {
+                        let tb = find(tab, p)
+                        let i: Int = tb == p + 1 ? 0 : (place(t[(p + 1)..<tb]) ?? -1) + 1
+                        lines.insert(tb + 1, at: i)
+                    }
+                }
+                p = e + 1
+            }
+        }
+        let cards = lines.count
+        var keys: [String] = []
+        var heads: [[UInt16]] = []
+        var card: [Int32] = [], fromHead: [Int32] = [], start: [Int32] = [], end: [Int32] = [], hs: [Int32] = []
+        keys.reserveCapacity(cards)
+        heads.reserveCapacity(cards)
+        card.reserveCapacity(cards * 16)
+        fromHead.reserveCapacity(cards * 16)
+        start.reserveCapacity(cards * 16)
+        end.reserveCapacity(cards * 16)
+        hs.reserveCapacity(cards * 16)
+        func add(_ c: Int, _ take: Int, _ s: Int, _ e: Int, _ h: Int32) {
+            card.append(Int32(c))
+            fromHead.append(Int32(take))
+            start.append(Int32(s))
+            end.append(Int32(e))
+            hs.append(h)
+        }
+        for c in 0..<cards {
+            let l = lines[c]
+            let lineEnd = find(nl, l)
+            let t1 = find(tab, l)
+            let t2 = min(find(tab, t1 + 1), lineEnd)
+            let key = String(decoding: t[l..<t1], as: UTF16.self)
+            let h: [UInt16] = t2 > t1 + 1 ? Array(t[(t1 + 1)..<t2]) : Array(SearchCore.fold(key, deck.target).utf16)
+            keys.append(key)
+            heads.append(h)
+            add(c, h.count, 0, 0, hash(h, 0, h.count, 0))
+            var q0 = t2 + 1
+            while q0 < lineEnd {
+                var q = q0
+                var take = 0
+                while q < lineEnd && t[q] >= 48 && t[q] <= 57 {
+                    take = take * 10 + Int(t[q] - 48)
+                    q += 1
+                }
+                var e = q
+                while e < lineEnd && t[e] != comma { e += 1 }
+                add(c, take, q, e, hash(t, q, e, hash(h, 0, min(take, h.count), 0)))
+                q0 = e + 1
+            }
+        }
+        var size = 1
+        while size < card.count * 2 { size <<= 1 }
+        var table = [Int32](repeating: 0, count: size)
+        let mask = size - 1
+        for e in 0..<card.count {
+            var sl = slot(hs[e], mask)
+            while table[sl] != 0 { sl = (sl + 1) & mask }
+            table[sl] = Int32(e + 1)
+        }
+        return Finder(target: deck.target, text: t, keys: keys, heads: heads, card: card, fromHead: fromHead, start: start, end: end, table: table)
+    }
 }
