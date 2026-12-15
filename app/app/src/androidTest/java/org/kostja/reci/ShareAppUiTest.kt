@@ -41,6 +41,7 @@ import org.kostja.reci.data.Telemetry
 import org.kostja.reci.ui.AppActivity
 import org.kostja.reci.ui.Palettes
 import org.kostja.reci.ui.QR_QUIET
+import kotlin.math.abs
 import kotlin.math.floor
 
 // Settings → Помочь автору → Поделиться с другом: the four tiles in their places, the QR code of
@@ -109,9 +110,10 @@ class ShareAppUiTest {
         return QRCodeReader().decode(BinaryBitmap(HybridBinarizer(source)), mapOf(DecodeHintType.TRY_HARDER to true)).text
     }
 
-    // Inside the white square, past its rounded corners, every pixel is pure black or pure white:
-    // no smoothing at the edges of the modules, and no colour of the theme. The modules are at
-    // least 3 pixels, enough for a camera across a table.
+    // Inside the white square, past its rounded corners, every pixel is black or white, within the
+    // few levels the capture of the screen moves a colour by: no smoothing at the edges of the
+    // modules, and no colour of the theme. The modules are at least 3 pixels, enough for a camera
+    // across a table.
     private fun assertSharp(b: Bitmap, url: String) {
         val n = Qr.encode(url).size + 2 * QR_QUIET
         val side = minOf(b.width, b.height)
@@ -121,8 +123,13 @@ class ShareAppUiTest {
         val to = side - from
         for (y in from until to) for (x in from until to) {
             val c = b.getPixel(x, y)
-            assertTrue("pixel $x,$y of $url is ${Integer.toHexString(c)}", c == 0xFF000000.toInt() || c == 0xFFFFFFFF.toInt())
+            assertTrue("pixel $x,$y of $url is ${Integer.toHexString(c)}", blackOrWhite(c))
         }
+    }
+
+    private fun blackOrWhite(c: Int): Boolean {
+        val rgb = listOf(c shr 16 and 0xFF, c shr 8 and 0xFF, c and 0xFF)
+        return c ushr 24 == 0xFF && (rgb.all { it <= 8 } || rgb.all { it >= 247 })
     }
 
     // Catches the activity a tap would start, without starting it.
@@ -159,6 +166,8 @@ class ShareAppUiTest {
     @Test
     fun theFourTilesStandInTheirPlaces() {
         launch()
+        // The screens counted by an earlier test go out with the ping of the start; then this one counts alone.
+        compose.waitUntil(10_000) { Telemetry.counts().optJSONObject("opened")?.has("shareapp") != true }
         openShareApp()
         compose.onNodeWithText("Поделиться приложением").assertIsDisplayed()
         compose.onNodeWithText("Покажите QR-код другу: камера его телефона откроет ссылку.").assertIsDisplayed()
@@ -249,10 +258,13 @@ class ShareAppUiTest {
         assertEquals(ShareApp.APK, read(b))
         assertSharp(b, ShareApp.APK)
         // The quiet zone above the code is white.
-        assertEquals(0xFFFFFFFF.toInt(), b.getPixel(b.width / 2, b.height / 40))
+        val quiet = b.getPixel(b.width / 2, b.height / 40)
+        assertTrue(Integer.toHexString(quiet), blackOrWhite(quiet) && quiet and 0xFF > 0x80)
         // Beside the code, at the left edge of the screen, the background of the theme.
         val screen = compose.onRoot().captureToImage().asAndroidBitmap()
-        assertEquals("the screen keeps the dark theme", Palettes[dark].bg, Color(screen.getPixel(2, screen.height / 2)))
+        val bg = Color(screen.getPixel(2, screen.height / 2))
+        val want = Palettes[dark].bg
+        assertTrue("the screen keeps the dark theme: $bg", listOf(bg.red - want.red, bg.green - want.green, bg.blue - want.blue).all { abs(it) <= 8 / 255f })
     }
 
     @Test
