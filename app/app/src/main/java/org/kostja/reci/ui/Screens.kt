@@ -40,6 +40,10 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -49,6 +53,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -106,7 +111,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.BaselineShift
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -439,8 +443,11 @@ private val TYPE_NAMES = mapOf("words" to "Слова и выражения", "c
 @Composable
 fun SearchScreen(open: (key: String, deck: String?, query: String) -> Unit, openTopic: (id: String, query: String) -> Unit, back: () -> Unit) {
     val p = LocalPalette.current
-    var query by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue()) }
-    val edits = remember { FieldEdits(query) }
+    // The keyboard, a tap in the field, the clear button and the letters all edit this one state;
+    // see SearchInput. Kept over a turn of the screen.
+    val query = rememberTextFieldState()
+    // The text alone: a move of the cursor changes nothing below.
+    val text by remember { derivedStateOf { query.text.toString() } }
     val d = Decks.current
     val dir = SearchCore.effectiveDir(Prefs.searchDir, Prefs.searchByMeaning, d.target, d.native)
     val off = SearchCore.offTypes(Prefs.searchOff)
@@ -450,7 +457,7 @@ fun SearchScreen(open: (key: String, deck: String?, query: String) -> Unit, open
     val touring = touring()
     LaunchedEffect(touring) { if (!touring) focus.requestFocus() }
     val refocus = rememberFocusLater(focus)
-    val typed = query.text.trim()
+    val typed = text.trim()
 
     val words = Repo.words
     val topics = Grammar.topics
@@ -496,13 +503,13 @@ fun SearchScreen(open: (key: String, deck: String?, query: String) -> Unit, open
             RoundIcon(R.drawable.ic_back, t("Назад"), back)
             Spacer(Modifier.width(10.dp))
             Row(
-                Modifier.weight(1f).searchPill(p.card, 48.dp, query.text.isEmpty()),
+                Modifier.weight(1f).searchPill(p.card, 48.dp, text.isEmpty()),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(painterResource(R.drawable.ic_search), null, tint = p.faint, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(10.dp))
                 Box(Modifier.weight(1f)) {
-                    if (query.text.isEmpty()) {
+                    if (text.isEmpty()) {
                         Text(
                             when (dir) {
                                 d.target -> Decks.wordHint
@@ -515,20 +522,11 @@ fun SearchScreen(open: (key: String, deck: String?, query: String) -> Unit, open
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
-                    BasicTextField(
-                        value = query,
-                        onValueChange = { if (edits.take(query, it)) query = it },
-                        singleLine = true,
-                        textStyle = TextStyle(fontSize = 16.sp, color = p.text),
-                        cursorBrush = SolidColor(p.accent),
-                        modifier = Modifier.fillMaxWidth().focusRequester(focus),
-                    )
-                    val composed = query
-                    SideEffect { edits.composed(composed) }
+                    SearchInput(query, Modifier.fillMaxWidth().focusRequester(focus))
                 }
-                if (query.text.isNotEmpty()) {
+                if (text.isNotEmpty()) {
                     ClearButton {
-                        query = TextFieldValue()
+                        query.clearText()
                         refocus()
                     }
                 }
@@ -594,12 +592,11 @@ fun SearchScreen(open: (key: String, deck: String?, query: String) -> Unit, open
         // again at each change of the text; with a keyboard of unknown language, the row shown
         // last.
         val context = LocalContext.current
-        val layout = remember(query.text) { KeyboardLanguage.of(context) }
-        val alphabet = SearchCore.keyAlphabet(layout, query.text, KeyboardLanguage.last)
+        val layout = remember(text) { KeyboardLanguage.of(context) }
+        val alphabet = SearchCore.keyAlphabet(layout, text, KeyboardLanguage.last)
         SideEffect { KeyboardLanguage.last = alphabet }
         SearchKeys(letters && Prefs.searchKeys, alphabet) { letter ->
-            val sel = query.selection
-            query = TextFieldValue(query.text.replaceRange(sel.min, sel.max, letter), TextRange(sel.min + letter.length))
+            query.typeAtCursor(letter)
             focus.requestFocus()
         }
         // How many were found, shown and told by TalkBack once typing has paused, not at each
@@ -993,23 +990,32 @@ internal fun rememberFocusLater(focus: FocusRequester): () -> Unit {
     return { asked++ }
 }
 
-// A value the app gives a field, as the clear button and the letters of the search do, reaches
-// the field only when the field next composes. Until then the field, and the keyboard with it,
-// still hold the text before it, and an edit of the keyboard that comes in between is made on
-// that text: taken, it undoes the app's change. Gboard takes the word at the cursor back for
-// composing after a change of the text; coming just after a tap on the clear button, that edit
-// would bring the cleared word back. Such an edit is dropped; once the field has the new text,
-// it starts the keyboard again on it. The field's own edits follow one another, each made on the
-// one before, and are all taken. A field of a String does not need this: it passes on only an
-// edit that changes the text, and the keyboard's taking the word back does not.
-internal class FieldEdits(private var held: TextFieldValue) {
-    // Whether to take an edit of the field: not while a value the app set is on its way to it.
-    fun take(now: TextFieldValue, edit: TextFieldValue): Boolean = (now == held).also { if (it) held = edit }
+// The field of the search. It holds a TextFieldState, and every edit is made on that one state:
+// the keyboard's, a tap that moves the cursor, the clear button and the letters. A field of a
+// TextFieldValue kept a buffer of its own for the keyboard and took a value the app gave it, a
+// tap's new cursor too, into that buffer only when it next composed. An edit of the keyboard that
+// came in before that frame was made on the buffer, with the old text and cursor: Gboard takes the
+// word at the cursor back for composing after a change of the text, and coming just after a tap
+// into the word it put the cursor back at the end, just after the clear button it brought the
+// cleared word back. Here such an edit is made on the state as it is, and only marks the word.
+@Composable
+internal fun SearchInput(query: TextFieldState, modifier: Modifier = Modifier) {
+    val p = LocalPalette.current
+    BasicTextField(
+        state = query,
+        lineLimits = TextFieldLineLimits.SingleLine,
+        textStyle = TextStyle(fontSize = 16.sp, color = p.text),
+        cursorBrush = SolidColor(p.accent),
+        modifier = modifier,
+    )
+}
 
-    // The field has composed with this value.
-    fun composed(value: TextFieldValue) {
-        held = value
-    }
+// A letter tapped in the search goes in at the cursor, in place of the text selected, and the
+// cursor stands after it.
+internal fun TextFieldState.typeAtCursor(letter: String) = edit {
+    val at = selection.min
+    replace(at, selection.max, letter)
+    selection = TextRange(at + letter.length)
 }
 
 // Empties a search field at once; shown only while the field has text. It takes no focus, so the
