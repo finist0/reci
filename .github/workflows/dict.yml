@@ -30,3 +30,12 @@ jobs:
         run: .venv/bin/python -m unittest discover -s data/scripts -p 'test_*.py'
       - name: dict/ matches the dictionary and the releases
         run: .venv/bin/python data/scripts/build_patches.py --check
+      # The word index of each deck is made from the cards and the Russian forms: both must be
+      # made again after a change of the cards.
+      - name: The Russian forms match the decks
+        run: .venv/bin/python data/scripts/build_ru_forms.py --check
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: The word indexes match the decks
+        run: node data/scripts/build_index.mjs --check
