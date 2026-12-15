@@ -322,7 +322,7 @@ input { font: inherit; color: var(--text); }
     overflow-wrap: anywhere;
 }
 
-.gramrow { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
+.gramrow { display: flex; align-items: flex-start; gap: 12px; margin-top: 10px; }
 
 .speak {
     width: 38px;
