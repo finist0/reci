@@ -120,7 +120,7 @@ object Lemmas {
     )
     private val GENDER_TAGS = setOf("ж", "f", "м", "m", "ср", "с", "n", "жен", "муж")
     private val TAG = Regex("""^(?:\d+\.?\s*)?(?:\{([^}]+)\}|([a-z]+)\.)\.?:?\s*(?:/\s*)?""")
-    private val ONE_WORD = Regex("""^[\p{L}\p{M}]+(?:-[\p{L}\p{M}]+)*$""")
+    internal val ONE_WORD = Regex("""^[\p{L}\p{M}]+(?:-[\p{L}\p{M}]+)*$""")
     private val OWN_BRACKET = Regex("""(^|\s)\([^)]*\)""")
     private val ENDING = Regex("""([\p{L}\p{M}]+)\(([\p{L}\p{M}]+)\)""")
     private val HEAD = Regex("""\[([^\]]*)]""")
@@ -160,11 +160,11 @@ object Lemmas {
     // --- Looking words up ---
 
     // The cards a tap may open: those a card mentions open (Repo.wordByCyr), not the articles.
-    private fun opens(w: Word) = w.level > 0 || w.pos == "phrase"
+    internal fun opens(w: Word) = w.level > 0 || w.pos == "phrase"
 
     // All the forms by which a card is found besides its headword, folded. A phrase has none: the
     // words in [ ] in its examples are its parts, not its forms.
-    private fun formsOf(w: Word, target: String, data: Forms.Data?): Set<String> {
+    internal fun formsOf(w: Word, target: String, data: Forms.Data?): Set<String> {
         val out = HashSet<String>()
         if (w.pos == "phrase") return out
         fun add(s: String) {
