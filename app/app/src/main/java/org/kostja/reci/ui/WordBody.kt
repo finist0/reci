@@ -276,15 +276,14 @@ private fun Grammar(w: Word, onGrammar: ((String) -> Unit)?) {
         }
         // The way to the table of forms of a word: a button with a touch target of 48dp, as small as
         // the chip looks. The tour points at it on a noun only, as its tip names the declension,
-        // the same as on the web and the iPhone.
+        // the same as on the web and the iPhone. The row puts it on a line of its own whole; only
+        // where even that line is too narrow, at the largest sizes, does its text wrap, not get cut.
         if (onGrammar != null && sh.hasTable(w)) {
             Spacer(Modifier.width(8.dp))
             Text(
                 t(FORMS_LINK.getValue(w.pos)) + " ›",
                 fontSize = 12.sp,
                 color = p.accent,
-                maxLines = 1,
-                softWrap = false,
                 modifier = Modifier
                     .minimumInteractiveComponentSize()
                     .then(if (w.pos == "noun") Modifier.tourAnchor("card.forms") else Modifier)
@@ -570,7 +569,7 @@ private fun Details(w: Word, onGrammar: ((String) -> Unit)?, links: Map<String, 
             Text(t("Полезно знать"), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = p.secondary)
             for (t in listOfNotNull(w.note.takeIf { it.isNotBlank() }) + w.tips) {
                 Row {
-                    Text("•", fontSize = 15.sp, color = p.accent, modifier = Modifier.width(14.dp))
+                    Text("•", fontSize = 15.sp, color = p.accent, modifier = Modifier.width(14.dp * LocalCardScale.current))
                     LinkedText(t, false, links, onGrammar, fontSize = 15.sp, lineHeight = 21.sp)
                 }
             }
