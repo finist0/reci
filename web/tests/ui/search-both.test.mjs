@@ -226,6 +226,16 @@ test("the rows found mark what is typed, as the cards do, in the language and th
     const house = rows.find(([w]) => w === "кућа");
     assert.deepEqual(house?.[1], [], JSON.stringify(house));
     assert.ok(house[2].length > 0 && house[2].every(m => m === "дом:ru"), JSON.stringify(house));
+    // A section of the reference by its title, as the topic marks it once opened.
+    await page.tap('[data-act="clear"]', "");
+    await page.tap('[data-input="search"]');
+    await type(page, "падеж");
+    await page.waitFor(`[...document.querySelectorAll('.row-word')].some(w => w.textContent === 'Падежи: обзор')`);
+    assert.deepEqual((await rowMarks(page)).find(([w]) => w === "Падежи: обзор")?.[1], ["Падеж:ru"]);
+    await page.tap('[data-act="clear"]', "");
+    await page.tap('[data-input="search"]');
+    await type(page, "дом");
+    await page.waitFor(`[...document.querySelectorAll('.row-word')].some(w => w.textContent === 'кућа')`);
     // The marks stay as the rows are drawn again: one letter more.
     await page.type("а");
     await page.waitFor(`[...document.querySelectorAll('.hits .row-word mark.found, .hits .row-sub mark.found')].every(m => /^дома/i.test(m.textContent))`);
