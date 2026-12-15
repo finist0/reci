@@ -260,28 +260,40 @@ test("a Russian word without a card does nothing, and the deck goes", async t =>
     assert.deepEqual(page.errors, []);
 });
 
-test("a Russian word of two cards offers both, and the one picked opens for a look", async t => {
+// «стоит» is a form of стоить and of стоять, the headword of neither.
+test("a Russian form of two cards offers both, and the one picked opens for a look", async t => {
     const page = await app(t);
     await starredCard(page, "велики");
-    await tapWord(page, ".useful", "уже");
+    await tapWord(page, ".useful", "стоит");
     await page.waitFor("document.querySelector('.card-choice')");
     const offered = await page.eval("import('./js/data.js').then(D => [...document.querySelectorAll('.card-choice [role=menuitem] b')].map(b => D.copied(b.textContent)))");
-    assert.deepEqual(offered, ["уже", "узкий"]);
+    assert.deepEqual(offered, ["стоить", "стоять"]);
     assert.equal(await headword(page), "велики");
     assert.equal(await held(page), true, "the deck is let go while its cards are offered");
     // Closed by a tap elsewhere, the choice lets the deck go; offered again, it holds it again.
     await tapWord(page, ".label", "Примеры");
     assert.equal(await page.eval("document.querySelector('.card-choice')"), null);
     await page.waitFor("import('./js/repo.js').then(R => !R.heldDeck('ru-sr') && !R.loadingDeck('ru-sr'))");
-    await tapWord(page, ".useful", "уже");
+    await tapWord(page, ".useful", "стоит");
     await page.waitFor("document.querySelector('.card-choice')");
     await page.tap(".card-choice [role=menuitem]:nth-child(2)");
-    await onCard(page, "узкий");
+    await onCard(page, "стоять");
     assert.equal(await page.eval("document.querySelector('.screen.detail .head h1')?.textContent"), "ru → sr");
     assert.equal(await fetches(page), 2, "the deck let go is fetched again");
     await page.tap('[data-act="back"]');
     await onCard(page, "велики");
     assert.equal(await held(page), false);
+});
+
+// «уже» is a card of ru-sr and a form of узкий: the card of the headword opens, nothing is offered.
+test("a Russian headword opens its card, not the cards it is a form of", async t => {
+    const page = await app(t);
+    await starredCard(page, "велики");
+    await tapWord(page, ".useful", "уже");
+    await onCard(page, "уже");
+    assert.equal(await page.eval("document.querySelector('.screen.detail .head h1')?.textContent"), "ru → sr");
+    assert.equal(await page.eval("document.querySelector('.card-choice')"), null);
+    assert.deepEqual(page.errors, []);
 });
 
 // Two Russian words tapped in quick succession, before the deck is in: the last one decides. A
@@ -295,16 +307,16 @@ test("of two quick taps on Russian words the last decides, and a second tap keep
     // Clicks on the words where they are: a scroll closes the choice, as it should. The words are
     // brought into view once, first, and the choice comes under them on the screen.
     const fw = w => `[...document.querySelectorAll('.useful .fw')].find(e => e.textContent === ${JSON.stringify(w)})`;
-    await page.eval(`(${fw("уже")}).scrollIntoView({ block: "center" }), new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))`);
+    await page.eval(`(${fw("стоит")}).scrollIntoView({ block: "center" }), new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))`);
     const click = (...words) => page.eval(words.map(w => `(${fw(w)}).click()`).join(";"));
-    await click("форма", "уже");
+    await click("форма", "стоит");
     await page.waitFor("document.querySelector('.card-choice')");
     assert.equal(await headword(page), "велики", "the first tap opened its card");
-    await click("уже");
+    await click("стоит");
     await page.waitFor("document.querySelector('.card-choice')");
     assert.equal(await held(page), true, "the deck is let go while its cards are offered");
     await page.tap(".card-choice [role=menuitem]:nth-child(2)");
-    await onCard(page, "узкий");
+    await onCard(page, "стоять");
     assert.equal(await fetches(page), 1, "the deck was fetched again");
     await page.tap('[data-act="back"]');
     await onCard(page, "велики");

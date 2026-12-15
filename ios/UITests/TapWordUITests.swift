@@ -154,23 +154,35 @@ final class TapWordUITests: XCTestCase {
         onCard("велики", "after back")
     }
 
-    // «уже» is a card of ru-sr and a form of «узкий»: both are offered, and the one picked opens
-    // for a look.
-    func testARussianWordOfTwoCardsOffersBoth() {
+    // «стоит» is a form of стоить and of стоять, the headword of neither: both are offered, and the
+    // one picked opens for a look.
+    func testARussianFormOfTwoCardsOffersBoth() {
         open("велики")
-        let w = foreign("уже")
-        XCTAssertTrue(w.waitForExistence(timeout: uiWait), "«уже» of the note is not there")
+        let w = foreign("стоит")
+        XCTAssertTrue(w.waitForExistence(timeout: uiWait), "«стоит» of the note is not there")
         let choices = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'choice:'"))
         app.shown(w).tap(.shows(choices.firstMatch))
         XCTAssertTrue(choices.firstMatch.waitForExistence(timeout: uiWait), "no cards offered")
         XCTAssertEqual(choices.count, 2)
-        XCTAssertTrue(NSPredicate(format: "SELF BEGINSWITH[cd] %@", "уже").evaluate(with: choices.element(boundBy: 0).label), choices.element(boundBy: 0).label)
-        XCTAssertTrue(NSPredicate(format: "SELF BEGINSWITH[cd] %@", "узкий").evaluate(with: choices.element(boundBy: 1).label), choices.element(boundBy: 1).label)
+        XCTAssertTrue(NSPredicate(format: "SELF BEGINSWITH[cd] %@", "стоить").evaluate(with: choices.element(boundBy: 0).label), choices.element(boundBy: 0).label)
+        XCTAssertTrue(NSPredicate(format: "SELF BEGINSWITH[cd] %@", "стоять").evaluate(with: choices.element(boundBy: 1).label), choices.element(boundBy: 1).label)
         onCard("велики", "while the cards are offered")
         wholeInTheWindow(choices)
         choices.element(boundBy: 1).tap(.shows(app.staticTexts["ru → sr"]))
         XCTAssertTrue(app.staticTexts["ru → sr"].waitForExistence(timeout: uiWait), "the header names the direction")
-        onCard("узкий")
+        onCard("стоять")
+    }
+
+    // «уже» is a card of ru-sr and a form of узкий: the card of the headword opens, nothing is
+    // offered.
+    func testARussianHeadwordOpensItsCardNotTheCardsItIsAFormOf() {
+        open("велики")
+        let w = foreign("уже")
+        XCTAssertTrue(w.waitForExistence(timeout: uiWait), "«уже» of the note is not there")
+        app.shown(w).tap(.shows(app.staticTexts["ru → sr"]))
+        XCTAssertTrue(app.staticTexts["ru → sr"].waitForExistence(timeout: uiWait), "the header names the direction")
+        onCard("уже")
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'choice:'")).firstMatch.exists)
     }
 
     // A Russian word without a card of ru-sr: the tap leaves the card where it is.

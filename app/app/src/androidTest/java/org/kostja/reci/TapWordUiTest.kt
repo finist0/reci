@@ -326,22 +326,36 @@ class TapWordUiTest {
         assertNothingComes("велики", "a Russian word without a card")
     }
 
+    // «стоит» is a form of стоить and of стоять, the headword of neither: both are offered, and the
+    // one picked opens for a look.
     @Test
-    fun aRussianWordOfTwoCardsOffersBothAndThePickedOneOpensForALook() {
+    fun aRussianFormOfTwoCardsOffersBothAndThePickedOneOpensForALook() {
+        open("велики")
+        val shown = note(bigTip)
+        awaitLinks(shown)
+        touch(shown, "стоит")
+        compose.waitUntil(20_000) { compose.onAllNodesWithTag("card-choice").fetchSemanticsNodes().isNotEmpty() }
+        val offered = compose.onAllNodes(SemanticsMatcher("a text") { SemanticsProperties.Text in it.config } and hasAnyAncestor(hasTestTag("card-choice")), useUnmergedTree = true)
+            .fetchSemanticsNodes().flatMap { n -> n.config[SemanticsProperties.Text].map { bare(it.text) } }
+        assertTrue("$offered", "стоить" in offered && "стоять" in offered)
+        assertStays("велики", "the choice left the card")
+        compose.onNode(SemanticsMatcher("is «стоять»") { n -> n.config.getOrNull(SemanticsProperties.Text)?.any { bare(it.text) == "стоять" } == true } and hasAnyAncestor(hasTestTag("card-choice")), useUnmergedTree = true).performClick()
+        compose.waitUntil(20_000) { exists("ru → sr") && shownPlain("стоять") }
+        activity!!.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        awaitCard("велики")
+        compose.waitUntil(10_000) { !ruSrHeld() }
+    }
+
+    // «уже» is a card of ru-sr and a form of узкий: the card of the headword opens, nothing is
+    // offered.
+    @Test
+    fun aRussianHeadwordOpensItsCardNotTheCardsItIsAFormOf() {
         open("велики")
         val shown = note(bigTip)
         awaitLinks(shown)
         touch(shown, "уже")
-        compose.waitUntil(20_000) { compose.onAllNodesWithTag("card-choice").fetchSemanticsNodes().isNotEmpty() }
-        val offered = compose.onAllNodes(SemanticsMatcher("a text") { SemanticsProperties.Text in it.config } and hasAnyAncestor(hasTestTag("card-choice")), useUnmergedTree = true)
-            .fetchSemanticsNodes().flatMap { n -> n.config[SemanticsProperties.Text].map { bare(it.text) } }
-        assertTrue("$offered", "уже" in offered && "узкий" in offered)
-        assertStays("велики", "the choice left the card")
-        compose.onNode(SemanticsMatcher("is «узкий»") { n -> n.config.getOrNull(SemanticsProperties.Text)?.any { bare(it.text) == "узкий" } == true } and hasAnyAncestor(hasTestTag("card-choice")), useUnmergedTree = true).performClick()
-        compose.waitUntil(20_000) { exists("ru → sr") && shownPlain("узкий") }
-        activity!!.onActivity { it.onBackPressedDispatcher.onBackPressed() }
-        awaitCard("велики")
-        compose.waitUntil(10_000) { !ruSrHeld() }
+        compose.waitUntil(20_000) { exists("ru → sr") && shownPlain("уже") }
+        compose.onAllNodesWithTag("card-choice").assertCountEquals(0)
     }
 
     @Test
