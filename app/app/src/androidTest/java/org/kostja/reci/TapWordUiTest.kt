@@ -47,8 +47,9 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 // A tap on a word of the language learned on a card opens the card of its base form, one of the
-// user's language its card in the deck of that language, for a look; a speaker
-// before each example says it, and a tap on the example itself says nothing. On a device or an
+// user's language (a meaning, the translation of an example, a note) its card in the deck of
+// that language, for a look; a speaker before each example says it, and a tap on the example
+// itself says nothing. On a device or an
 // emulator: ./gradlew connectedDebugAndroidTest. The lookup itself is LemmasTest's.
 @RunWith(AndroidJUnit4::class)
 class TapWordUiTest {
@@ -190,14 +191,36 @@ class TapWordUiTest {
         assertStays("велики", "a speaker left the card")
     }
 
+    // The words of a phrase in its examples are its parts: each opens its own card.
     @Test
-    fun aTapOnTheTranslationOfAnExampleDoesNothing() {
-        open("велики")
-        awaitLinks(example(big.examples[0].text))
-        compose.onNode(hasText(Prefs.native(big.examples[0].tr)), useUnmergedTree = true).performScrollTo().performClick()
-        settle()
-        assertStays("велики", "the translation left the card")
-        assertEquals(emptyList<String>(), spoken.toList())
+    fun theWordsOfAPhraseOpenTheirCards() {
+        val key = "phr:слабо те чујем"
+        open(key)
+        val shown = example(word(key).examples[0].text)
+        awaitLinks(shown)
+        assertEquals("ти", linkAt(shown, "те")?.item)
+        touch(shown, "те")
+        awaitCard("ти")
+    }
+
+    // The translations of the examples and the meanings are in Russian: a word of them opens its
+    // card in the Russian deck, for a look, and says nothing.
+    @Test
+    fun aRussianWordOfTheTranslationOfAnExampleOpensItsCardForALook() {
+        open("захваљивати")
+        val shown = note(word("захваљивати").examples[0].tr)
+        assertTrue("the Russian deck is loaded before the tap", !ruSrHeld())
+        touch(shown, "Благодарю")
+        compose.waitUntil(20_000) { exists("ru → sr") && shownPlain("благодарить") }
+        assertEquals("a tap on a word said something", emptyList<String>(), spoken.toList())
+    }
+
+    @Test
+    fun aRussianWordOfAMeaningOpensItsCardForALook() {
+        val key = "phr:слабо те чујем"
+        open(key)
+        touch(note(word(key).meanings[0]), "плохо")
+        compose.waitUntil(20_000) { exists("ru → sr") && shownPlain("плохо") }
     }
 
     @Test
