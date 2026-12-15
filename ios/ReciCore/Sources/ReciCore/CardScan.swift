@@ -90,3 +90,30 @@ extension DeckFiles {
         return keys.compactMap { k in gone.contains(k) ? nil : patched[k] ?? read[k] }
     }
 }
+
+extension DeckFiles {
+    // The words of the language learned the rows of a card name, its synonyms, antonyms and words
+    // under «Ещё по теме», which link to their cards (Repo.wordByCyr).
+    public static func named(_ w: Word) -> [String] { w.syn + w.ant + w.related.map(\.word) }
+
+    // The cards read alone (alone) with those the rows of the card key name, so that they link at
+    // once as they do once the deck is in: headed gives the keys of the cards whose headword is
+    // one of the words, in the order of the deck, from its word index; read, the cards of keys.
+    // Those keys go last, in the order of the deck, the card itself among them in its place, so
+    // that of two cards of one headword the first in the deck is the one a row opens, as with
+    // the whole deck. nil when the rows name no card that is not there yet. OtherDecks.withNamed
+    // on Android.
+    public static func withNamed(_ alone: [Word], key: String, headed: ([String]) -> [String], read: ([String]) -> [Word]) -> [Word]? {
+        guard let w = alone.first(where: { $0.key == key }) else { return nil }
+        let names = named(w)
+        if names.isEmpty { return nil }
+        let keys = headed(names + [w.cyr])
+        var had: [String: Word] = [:]
+        for c in alone where had[c.key] == nil { had[c.key] = c }
+        var more: [String: Word] = [:]
+        for c in read(keys.filter { had[$0] == nil }) where more[c.key] == nil { more[c.key] = c }
+        if more.isEmpty { return nil }
+        let inKeys = Set(keys)
+        return alone.filter { !inKeys.contains($0.key) } + keys.compactMap { had[$0] ?? more[$0] }
+    }
+}

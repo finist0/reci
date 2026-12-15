@@ -309,6 +309,20 @@ public enum WordIndex {
             return Array(Set(found)).sorted()
         }
 
+        // The keys of the cards whose headword is one of the words, folded, in the order of the
+        // index, which is that of the deck: every card Repo.wordByCyr may give for them, whose
+        // headword is the word as written, is among them.
+        public func headed(_ words: some Collection<String>) -> [String] {
+            var at = Set<Int>()
+            for s in words {
+                let k = SearchCore.fold(s, target)
+                if k.isEmpty { continue }
+                let k16 = Array(k.utf16)
+                for c in cards(k) where heads[c] == k16 { at.insert(c) }
+            }
+            return at.sorted().map { keys[$0] }
+        }
+
         // The cards each of the words opens, as resolve gives them for an Index.
         public func resolve(_ words: some Collection<String>, self own: String = "") -> [String: [String]] {
             var out: [String: [String]] = [:]
