@@ -258,6 +258,19 @@ extension View {
         #endif
     }
 
+    // UI tests: the marks of a row of the search hits, in its accessibility value, as the marks
+    // element has them ("hit:дом|hitmeaning:дом"): the rows of a list pass no preference out.
+    func traceRowMarks(_ marks: [(place: String, text: AttributedString)]) -> some View {
+        #if DEBUG
+        let found = FoundMarks.traced ? marks.flatMap { m in
+            m.text.runs.filter { $0.swiftUI.backgroundColor != nil }.map { "\(m.place):" + String(m.text[$0.range].characters) }
+        } : []
+        return accessibilityValue(found.joined(separator: "|"))
+        #else
+        return self
+        #endif
+    }
+
     // The element the UI tests read the marks of the screen from.
     func marksForTests() -> some View {
         #if DEBUG

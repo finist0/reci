@@ -530,7 +530,9 @@ struct SearchScreen: View {
 
     // A hit, "deck:key": a word with its translations, a comparison or a note by its title, a
     // section of the reference with its group. A hit of the deck searched along has its direction
-    // beside it and opens its card only to look at, in its own languages.
+    // beside it and opens its card only to look at, in its own languages. What is typed is marked
+    // in it as on the card it opens (Shown.marked): in the language and the direction searched, a
+    // headword or a title by any number of letters.
     @ViewBuilder
     private func hitRow(_ hit: String) -> some View {
         let p = model.palette
@@ -538,7 +540,8 @@ struct SearchScreen: View {
         let deck = String(hit[..<colon]), key = String(hit[hit.index(after: colon)...])
         let foreign = deck != model.deck.id
         let held = foreign ? others.held(deck) : nil
-        let prefs = Shown(other: held).prefs(model)
+        let sh = Shown(other: held, found: typed)
+        let prefs = sh.prefs(model)
         let w = foreign ? held?.byKey[key] : model.repo.word(key)
         if !foreign, key.hasPrefix("topic:"), let tp = model.repo.topic(String(key.dropFirst(6))) {
             Button { router.go(.topic(tp.id, found: typed)) } label: {
@@ -550,30 +553,39 @@ struct SearchScreen: View {
             }
             .listRowBackground(p.card)
         } else if let w {
-            Button { router.go(.detail(w.key, deck: foreign ? deck : nil, found: typed)) } label: {
-                if w.pos == "compare" || w.pos == "note" {
-                    let title = w.pos == "compare" ? prefs.native(w.meanings.first ?? "") : prefs.native(w.cyr)
+            if w.pos == "compare" || w.pos == "note" {
+                let meaning = w.meanings.first ?? ""
+                let title = w.pos == "note" ? sh.native(model, w.cyr, head: true)
+                    : prefs.native(meaning).isEmpty ? sh.primary(model, w.cyr, head: true) : sh.native(model, meaning, head: true)
+                Button { router.go(.detail(w.key, deck: foreign ? deck : nil, found: typed)) } label: {
                     HStack {
-                        Text(title.isEmpty ? prefs.primary(w.cyr) : title).font(.serif(18, .semibold)).foregroundStyle(p.word)
+                        Text(title).font(.serif(18, .semibold)).foregroundStyle(p.word)
                             .multilineTextAlignment(.leading)
                             .accessibilityIdentifier("hitWord")
                         if let held { deckTag(held.deck) }
                     }
-                } else {
+                }
+                .traceRowMarks([("hit", title)])
+                .listRowBackground(p.card)
+            } else {
+                let head = sh.primary(model, w.cyr, head: true)
+                let meanings = sh.native(model, w.meanings.joined(separator: " · "))
+                Button { router.go(.detail(w.key, deck: foreign ? deck : nil, found: typed)) } label: {
                     VStack(alignment: .leading, spacing: 2) {
                         HStack {
-                            Text(prefs.primary(w.cyr)).font(.serif(18, .semibold)).foregroundStyle(p.word)
+                            Text(head).font(.serif(18, .semibold)).foregroundStyle(p.word)
                                 .accessibilityIdentifier("hitWord")
                             if let held { deckTag(held.deck) }
                             Spacer()
                             Text(Labels.levelShort(w.level)).font(.ui(12)).foregroundStyle(p.secondary)
                         }
-                        Text(prefs.native(w.meanings.joined(separator: " · "))).font(.ui(14)).foregroundStyle(p.secondary)
+                        Text(meanings).font(.ui(14)).foregroundStyle(p.secondary)
                     }
                     .multilineTextAlignment(.leading)
                 }
+                .traceRowMarks([("hit", head), ("hitmeaning", meanings)])
+                .listRowBackground(p.card)
             }
-            .listRowBackground(p.card)
         }
     }
 
