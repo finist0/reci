@@ -1,0 +1,14 @@
+{
+ "_comment": "Settings → Помочь автору → Поделиться с другом: where a friend gets the app, the tiles row by row (Google Play top left, App Store top right, the APK bottom left, the web app bottom right). The Android, iPhone and web apps keep the same links; ShareAppTest.kt, ReciCore's ShareAppTests and web/tests/share.test.mjs check them against this file. shareTail: how the text with all the links ends, after the line about the deck, by the interface language.",
+ "links": [
+  {"id": "play", "url": "https://play.google.com/store/apps/details?id=org.kostja.reci"},
+  {"id": "appstore", "url": "https://apps.apple.com/app/id6831608708"},
+  {"id": "apk", "url": "https://github.com/finist0/reci/releases/latest/download/reci-release.apk"},
+  {"id": "web", "url": "https://finist0.github.io/reci/web/"}
+ ],
+ "shareTail": {
+  "ru": "\nAndroid: https://play.google.com/store/apps/details?id=org.kostja.reci\niPhone: https://apps.apple.com/app/id6831608708\nКомпьютер: https://finist0.github.io/reci/web/",
+  "en": "\nAndroid: https://play.google.com/store/apps/details?id=org.kostja.reci\niPhone: https://apps.apple.com/app/id6831608708\nComputer: https://finist0.github.io/reci/web/",
+  "sr": "\nAndroid: https://play.google.com/store/apps/details?id=org.kostja.reci\niPhone: https://apps.apple.com/app/id6831608708\nРачунар: https://finist0.github.io/reci/web/"
+ }
+}
