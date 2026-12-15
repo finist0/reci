@@ -262,9 +262,15 @@ extension View {
     // element has them ("hit:дом|hitmeaning:дом"): the rows of a list pass no preference out.
     func traceRowMarks(_ marks: [(place: String, text: AttributedString)]) -> some View {
         #if DEBUG
-        let found = FoundMarks.traced ? marks.flatMap { m in
-            m.text.runs.filter { $0.swiftUI.backgroundColor != nil }.map { "\(m.place):" + String(m.text[$0.range].characters) }
-        } : []
+        var found: [String] = []
+        if FoundMarks.traced {
+            for m in marks {
+                for run in m.text.runs where run.swiftUI.backgroundColor != nil {
+                    let text: String = String(m.text[run.range].characters)
+                    found.append(m.place + ":" + text)
+                }
+            }
+        }
         return accessibilityValue(found.joined(separator: "|"))
         #else
         return self

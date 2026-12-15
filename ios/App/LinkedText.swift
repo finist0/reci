@@ -19,10 +19,18 @@ enum LemmaCache {
 // lists (RelatedList), in the user's. The words a comparison lists are panels of their own, which
 // open them.
 func linkTexts(_ w: Word) -> [(text: String, own: Bool)] {
-    let glosses = w.pos == "compare" ? [] : w.related.map(\.tr)
-    return w.examples.map { ($0.text, true) }
-        + (w.meanings + w.examples.map(\.tr) + [w.note] + w.tips + glosses)
-            .filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }.map { ($0, false) }
+    // In steps with their types: as one expression it took the compiler of Xcode 16 too long.
+    let examples: [String] = w.examples.map(\.text)
+    let translations: [String] = w.examples.map(\.tr)
+    let glosses: [String] = w.pos == "compare" ? [] : w.related.map(\.tr)
+    var users: [String] = w.meanings
+    users += translations
+    users.append(w.note)
+    users += w.tips
+    users += glosses
+    let own: [(text: String, own: Bool)] = examples.map { (text: $0, own: true) }
+    let theirs: [(text: String, own: Bool)] = users.filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }.map { (text: $0, own: false) }
+    return own + theirs
 }
 
 extension AppModel {
@@ -149,9 +157,14 @@ struct LinkedText: View {
     // The whole text as it is copied: without the marks of [ ] and with its translation.
     private var copied: String {
         let d = sh.deck(model)
-        let shown = { (s: String, own: Bool) in Lemmas.pieces(s, own: own, target: d.target, native: d.native).map { shownPiece($0, own: own, sh.prefs(model)) }.joined() }
-        let text = leadCopied + shown(self.text, own)
-        return under.map { text + "\n" + shown($0, false) } ?? text
+        let prefs: Prefs = sh.prefs(model)
+        func shown(_ s: String, _ own: Bool) -> String {
+            let parts: [String] = Lemmas.pieces(s, own: own, target: d.target, native: d.native).map { shownPiece($0, own: own, prefs) }
+            return parts.joined()
+        }
+        let text: String = leadCopied + shown(self.text, own)
+        guard let under else { return text }
+        return text + "\n" + shown(under, false)
     }
 
     // Where what the search looked for is in the text, by its pieces: the spans of each in its

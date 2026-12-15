@@ -557,8 +557,14 @@ struct SearchScreen: View {
         } else if let w {
             if w.pos == "compare" || w.pos == "note" {
                 let meaning = w.meanings.first ?? ""
-                let title = w.pos == "note" ? sh.native(model, w.cyr, head: true)
-                    : prefs.native(meaning).isEmpty ? sh.primary(model, w.cyr, head: true) : sh.native(model, meaning, head: true)
+                let title: AttributedString
+                if w.pos == "note" {
+                    title = sh.native(model, w.cyr, head: true)
+                } else if prefs.native(meaning).isEmpty {
+                    title = sh.primary(model, w.cyr, head: true)
+                } else {
+                    title = sh.native(model, meaning, head: true)
+                }
                 Button { router.go(.detail(w.key, deck: foreign ? deck : nil, found: typed)) } label: {
                     HStack {
                         Text(title).font(.serif(18, .semibold)).foregroundStyle(p.word)
