@@ -105,7 +105,7 @@ fun countAnswer(w: Word, a: State, learnedNow: Boolean, onLockScreen: Boolean = 
 }
 
 @Composable
-fun StatsNotice() {
+fun StatsNotice(modifier: Modifier = Modifier) {
     val p = LocalPalette.current
     LaunchedEffect(Unit) {
         Telemetry.markNoticeShown()
@@ -114,6 +114,7 @@ fun StatsNotice() {
     Row(
         Modifier
             .padding(horizontal = 14.dp, vertical = 4.dp)
+            .then(modifier)
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
             .background(p.highlight)

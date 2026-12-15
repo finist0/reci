@@ -153,89 +153,97 @@ fun CardScreen(
         }
     }
 
-    Column(
-        Modifier
-            .fillMaxSize()
-            .background(p.bg)
-            .systemBarsPadding()
-    ) {
-        TopBar(onSearch, { onGrammar(null) }, onSettings, onCategories)
-        val pad = if (short()) 5.dp else 8.dp
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            Box(
+    // The snow of the season lies on what faces up on this screen: the hosts tell it where.
+    val hosts = remember { SeasonHosts() }
+    Box(Modifier.fillMaxSize()) {
+        CompositionLocalProvider(LocalSeasonHosts provides hosts) {
+            Column(
                 Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 14.dp, vertical = pad)
-                    .shadow(3.dp, RoundedCornerShape(28.dp), clip = false)
-                    .clip(RoundedCornerShape(28.dp))
-                    .background(p.card)
+                    .background(p.bg)
+                    .systemBarsPadding()
             ) {
-                if (w == null) {
-                    if (Repo.isLoaded) {
-                        if (Repo.exhausted.value) Empty(onCategories) else LaunchedEffect(Unit) { Repo.step(1) }
-                    }
-                    return@Box
-                }
-                // The lock card is created and resumed while the screen is off; count the word
-                // once the screen is actually on, and once only across activity recreation.
-                val ctx = LocalContext.current
-                var counted by rememberSaveable(w.key, showId) { mutableStateOf(false) }
-                LifecycleResumeEffect(w.key, showId) {
-                    if (demo == null && !counted && ctx.getSystemService(PowerManager::class.java).isInteractive) {
-                        counted = true
-                        if (Repo.markShown(w)) Telemetry.count("cards")
-                    }
-                    onPauseOrDispose {}
-                }
-                key(w.key, showId) {
-                    CardText(
-                        top = if (short()) 16.dp else 22.dp,
-                        onReport = { if (onReport != null) onReport(w.key) else reporting = w },
-                        onSchools = onSchools,
-                        star = {
-                            Star(w, Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 10.dp).tourAnchor("card.star"), onList = onFavorites)
-                        },
-                        selectable = onDone == null,
+                TopBar(onSearch, { onGrammar(null) }, onSettings, onCategories)
+                val pad = if (short()) 5.dp else 8.dp
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 14.dp, vertical = pad)
+                            .seasonHost("card")
+                            .shadow(3.dp, RoundedCornerShape(28.dp), clip = false)
+                            .clip(RoundedCornerShape(28.dp))
+                            .background(p.card)
                     ) {
-                        if (stage != null) {
-                            Text(stage, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = p.accent, modifier = Modifier.tourAnchor("card.stage"))
-                            Spacer(Modifier.height(6.dp))
+                        if (w == null) {
+                            if (Repo.isLoaded) {
+                                if (Repo.exhausted.value) Empty(onCategories) else LaunchedEffect(Unit) { Repo.step(1) }
+                            }
+                            return@Box
                         }
-                        WordBody(
-                            w,
-                            slide = demo == null && Prefs.cardMode == 2 && !Repo.isArticle(w),
-                            onGrammar = onGrammar,
-                            hideWord = recall && !revealed,
-                            onReveal = { revealed = true },
-                            explainMarks = onDone == null,
-                        )
+                        // The lock card is created and resumed while the screen is off; count the word
+                        // once the screen is actually on, and once only across activity recreation.
+                        val ctx = LocalContext.current
+                        var counted by rememberSaveable(w.key, showId) { mutableStateOf(false) }
+                        LifecycleResumeEffect(w.key, showId) {
+                            if (demo == null && !counted && ctx.getSystemService(PowerManager::class.java).isInteractive) {
+                                counted = true
+                                if (Repo.markShown(w)) Telemetry.count("cards")
+                            }
+                            onPauseOrDispose {}
+                        }
+                        key(w.key, showId) {
+                            CardText(
+                                top = if (short()) 16.dp else 22.dp,
+                                onReport = { if (onReport != null) onReport(w.key) else reporting = w },
+                                onSchools = onSchools,
+                                star = {
+                                    Star(w, Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 10.dp).tourAnchor("card.star"), onList = onFavorites)
+                                },
+                                selectable = onDone == null,
+                            ) {
+                                if (stage != null) {
+                                    Text(stage, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = p.accent, modifier = Modifier.tourAnchor("card.stage"))
+                                    Spacer(Modifier.height(6.dp))
+                                }
+                                WordBody(
+                                    w,
+                                    slide = demo == null && Prefs.cardMode == 2 && !Repo.isArticle(w),
+                                    onGrammar = onGrammar,
+                                    hideWord = recall && !revealed,
+                                    onReveal = { revealed = true },
+                                    explainMarks = onDone == null,
+                                )
+                            }
+                        }
+                        if (learnedToast > 0) LearnedToast(checkToast, Modifier.align(Alignment.BottomCenter))
                     }
+                    // Over the card and around it: the drift rises to 1dp under the top of this box, 3dp
+                    // under the date in the top bar; the gap under the card runs to the buttons of the row
+                    // that comes next, 3dp under its top.
+                    SeasonLook(Season.current(), pad, above = pad - 1.dp, below = pad + 3.dp)
                 }
-                if (learnedToast > 0) LearnedToast(checkToast, Modifier.align(Alignment.BottomCenter))
+                if (onDone == null && w != null && !quiet && !Telemetry.noticeClosed) StatsNotice(Modifier.seasonHost("notice"))
+                if (short() && Prefs.useMarks && w != null) {
+                    // The lock card drops «›» here: «✓» shows the next word and closes the card.
+                    OneRow(
+                        answered,
+                        Repo.isArticle(w),
+                        due,
+                        onAnswer,
+                        onPrev = { Repo.step(-1) },
+                        onNext = onDone ?: onNext,
+                        done = onDone != null,
+                    )
+                } else {
+                    if (Prefs.useMarks && w != null) {
+                        MarksRow(answered, Repo.isArticle(w), Modifier.padding(horizontal = 14.dp, vertical = 4.dp).seasonHost("marks"), check = due, onAnswer = onAnswer)
+                    }
+                    BottomNav(onPrev = { Repo.step(-1) }, onNext = onNext, onDone = onDone)
+                }
             }
-            // Over the card and around it: the drift rises to 1dp under the top of this box, 3dp
-            // under the date in the top bar; the gap under the card runs to the buttons of the row
-            // that comes next, 3dp under its top.
-            SeasonLook(Season.current(), pad, above = pad - 1.dp, below = pad + 3.dp)
         }
-        if (onDone == null && w != null && !quiet && !Telemetry.noticeClosed) StatsNotice()
-        if (short() && Prefs.useMarks && w != null) {
-            // The lock card drops «›» here: «✓» shows the next word and closes the card.
-            OneRow(
-                answered,
-                Repo.isArticle(w),
-                due,
-                onAnswer,
-                onPrev = { Repo.step(-1) },
-                onNext = onDone ?: onNext,
-                done = onDone != null,
-            )
-        } else {
-            if (Prefs.useMarks && w != null) {
-                MarksRow(answered, Repo.isArticle(w), Modifier.padding(horizontal = 14.dp, vertical = 4.dp), check = due, onAnswer = onAnswer)
-            }
-            BottomNav(onPrev = { Repo.step(-1) }, onNext = onNext, onDone = onDone)
-        }
+        SeasonCaps(Season.current(), hosts)
     }
     reporting?.let { ReportDialog(it) { reporting = null } }
 }
@@ -370,6 +378,7 @@ private fun TopBar(onSearch: () -> Unit, onGrammar: () -> Unit, onSettings: () -
     Row(
         Modifier
             .fillMaxWidth()
+            .seasonHost("bar")
             .padding(start = if (narrow) 16.dp else 20.dp, end = 12.dp, top = if (short()) 2.dp else 6.dp, bottom = 2.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.Top,
@@ -393,11 +402,12 @@ private fun TopBar(onSearch: () -> Unit, onGrammar: () -> Unit, onSettings: () -
             Modifier.weight(1f, fill = false).padding(start = 8.dp, top = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            DeckChip(onCategories, Modifier.weight(1f, fill = false).height(BAR_HEIGHT).widthIn(max = 150.dp).tourAnchor("card.deck"))
+            DeckChip(onCategories, Modifier.weight(1f, fill = false).height(BAR_HEIGHT).widthIn(max = 150.dp).tourAnchor("card.deck").seasonHost("deck"))
             Spacer(Modifier.width(8.dp))
             Row(
                 Modifier
                     .height(BAR_HEIGHT)
+                    .seasonHost("icons")
                     .clip(RoundedCornerShape(50))
                     .background(p.card)
                     .padding(horizontal = 2.dp),
@@ -686,7 +696,7 @@ private fun OneRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         NavCircle(R.drawable.ic_chevron_left, t("Предыдущее слово"), 46.dp, onPrev)
-        MarksRow(answered, article, Modifier.weight(1f), fixedText = true, check = check, onAnswer = onAnswer)
+        MarksRow(answered, article, Modifier.weight(1f).seasonHost("marks"), fixedText = true, check = check, onAnswer = onAnswer)
         Box(
             Modifier.size(46.dp).clip(CircleShape).background(p.accent).clickable(onClick = onNext),
             contentAlignment = Alignment.Center,

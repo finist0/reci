@@ -1,6 +1,23 @@
 package org.kostja.reci.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.composed
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.offset
@@ -33,10 +50,11 @@ import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
-// The seasonal look around the card (data/Season.kt), drawn as web/js/season.js draws it: a
-// drift of snow on the top edge of the card, a garland under it at New Year, a low hill of snow
-// under the left half and three small snowflakes beside it. It lies only in the gaps around the
-// card and in the top padding of the card, takes no taps and is hidden from screen readers.
+// The seasonal look of the card screen (data/Season.kt), drawn as web/js/season.js draws it: a
+// drift of snow on the top edge of the card, a garland under it at New Year, three small
+// snowflakes under the card and small piles of snow on the top edges of the chip of the words,
+// of the buttons beside it and of the answers. It lies only in the gaps between them and in the
+// top padding of the card, takes no taps and is hidden from screen readers.
 
 // The drift on the top edge of a card w wide: `above` over the edge, the lower edge 3.5 under it
 // with drips of at most 8 onto the card, whose text starts 16 or more below and whose star 10
@@ -89,18 +107,31 @@ internal fun driftPath(w: Float, above: Float, pins: List<Float>? = null): Path 
     return p
 }
 
-// The hill under a card, w wide and h high, from the bottom edge of the card.
-internal fun hillPath(w: Float, h: Float): Path {
-    val p = Path()
-    p.moveTo(0f, 0f)
-    var x = 0
-    while (x < w - 30) {
-        p.quadraticTo(x + 13f, h - (if (x % 52 != 0) 1.5f else 0f), x + 26f, h - 2.5f)
-        x += 26
+// A pile of snow w wide and at most h high lying on a flat top edge, from the left end of the
+// pile: thicker to the left and tapering to the right, with a lump here and there, unlike from
+// pile to pile (`seed`). The bottom lies on the edge at y = h. The first path is the whole pile,
+// the second its top outline only, so no line runs along the surface it lies on.
+internal fun capPath(w: Float, h: Float, seed: Long): Pair<Path, Path> {
+    var r = seed
+    val rnd = { r = r * 16807 % 2147483647; r / 2147483647f }
+    val n = max(4, (w / 9).roundToInt())
+    val xs = FloatArray(n + 1)
+    val ys = FloatArray(n + 1) { h }
+    for (i in 1 until n) {
+        val u = i.toFloat() / n
+        val f = sin(PI * u.pow(0.6f)).toFloat().pow(0.6f)
+        xs[i] = w * u
+        ys[i] = h - min(h, h * f * (0.75f + 0.12f * rnd() + (if (rnd() < 0.3f) 0.2f else 0f)))
     }
-    p.quadraticTo(w - 8, h - 2.5f, w, 0f)
-    p.close()
-    return p
+    xs[n] = w
+    fun build(close: Boolean) = Path().apply {
+        moveTo(0f, h)
+        for (i in 1 until n) {
+            if (i + 1 < n) quadraticTo(xs[i], ys[i], (xs[i] + xs[i + 1]) / 2, (ys[i] + ys[i + 1]) / 2) else quadraticTo(xs[i], ys[i], w, h)
+        }
+        if (close) close()
+    }
+    return build(true) to build(false)
 }
 
 // The garland from the left corner of a card w wide to short of its star: the points where its
@@ -207,23 +238,92 @@ fun BoxScope.SeasonLook(season: String, pad: Dp, above: Dp, below: Dp) {
             }
         }
         val gap = below.value
-        val hh = min(10f, gap - 2)
-        if (hh >= 3) {
-            val hw = (w * 0.55f).roundToInt().toFloat()
-            Canvas(Modifier.offset(32.dp, cardBottom + 1.dp).size(hw.dp, hh.dp).part("season.hill")) {
-                inDp {
-                    val hill = hillPath(hw, hh)
-                    drawPath(hill, Brush.verticalGradient(listOf(c.top, c.low), 0f, hh))
-                    drawPath(hill, c.edge, style = Stroke(1.3f))
-                }
-            }
-        }
-        // Three snowflakes to the right of the hill, in the middle of the gap, 4dp at least.
+        // Three snowflakes in the right part of the gap under the card, in its middle, 4dp at least.
         val s = min(10f, gap - 4)
         if (s >= 4) {
             for ((f, z) in listOf(0.68f to s, 0.79f to max(4f, s - 2), 0.9f to max(4f, s - 1))) {
                 Canvas(Modifier.offset((14 + w * f - z / 2).dp, cardBottom + (gap / 2 - z / 2).dp).size(z.dp).part("season.flake")) {
                     inDp { drawPath(flakePath(z), c.flake, style = Stroke(1.3f, cap = StrokeCap.Round)) }
+                }
+            }
+        }
+    }
+}
+
+// Where the surfaces of the card screen lie that snow may lie on, and what lies over them: set
+// by Modifier.seasonHost as they are laid out, in pixels from the root.
+class SeasonHosts {
+    val rects = mutableStateMapOf<String, Rect>()
+}
+
+val LocalSeasonHosts = staticCompositionLocalOf<SeasonHosts?> { null }
+
+// Marks a surface for the snow of the season, and names it to the UI tests.
+fun Modifier.seasonHost(id: String): Modifier = composed {
+    val hosts = LocalSeasonHosts.current ?: return@composed this
+    DisposableEffect(hosts, id) { onDispose { hosts.rects.remove(id) } }
+    onGloballyPositioned { hosts.rects[id] = it.boundsInRoot() }.semantics { testTag = "season.host.$id" }
+}
+
+// Where snow lies besides the card: on what, from where and how far along the straight part of
+// its top edge, how high at most, and the seed that makes each pile unlike the others.
+private data class Cap(val on: String, val from: Float, val len: Float, val most: Float, val seed: Long)
+
+private val CAPS = listOf(
+    Cap("deck", 0.06f, 0.62f, 8f, 3),
+    Cap("icons", 0f, 0.45f, 7f, 5),
+    Cap("icons", 0.66f, 0.25f, 4.5f, 9),
+    Cap("marks", 0f, 0.45f, 9f, 13),
+)
+
+// The piles of snow on the top edges of the chip of the words, of the buttons beside it and of
+// the answers: on the straight part of each edge, within the room over it (to the top of the
+// top bar, or 3dp short of the card or the notice over the answers), left of the snowflakes.
+// Laid over the whole card screen; each pile's bottom lies on its edge to the pixel.
+@Composable
+fun BoxScope.SeasonCaps(season: String, hosts: SeasonHosts) {
+    if (season == Season.NONE) return
+    val c = SeasonColors(LocalPalette.current.dark)
+    val density = LocalDensity.current.density
+    var origin by remember { mutableStateOf(Offset.Zero) }
+    Box(
+        Modifier.matchParentSize().onGloballyPositioned { origin = it.positionInRoot() }.graphicsLayer {
+            shadowElevation = 4.dp.toPx()
+            ambientShadowColor = Color.Transparent
+            spotShadowColor = Color.Transparent
+        },
+    ) {
+        val r = hosts.rects
+        val card = r["card"]
+        for (cap in CAPS) {
+            val b = r[cap.on] ?: continue
+            val rad = min(if (cap.on == "marks") 18 * density else b.height / 2, b.height / 2)
+            val straight = b.width - 2 * rad
+            val x0 = b.left + rad + cap.from * straight
+            var x1 = x0 + cap.len * straight
+            if (cap.on == "marks" && card != null) x1 = min(x1, card.left + card.width * 0.68f - 13 * density)
+            val over = if (cap.on == "marks") {
+                listOfNotNull(card, r["notice"]).filter { it.bottom <= b.top + 0.5f }.maxOfOrNull { it.bottom }
+            } else {
+                r["bar"]?.top
+            } ?: continue
+            val h = min(cap.most, (b.top - over) / density - if (cap.on == "marks") 3 else 1)
+            if ((x1 - x0) / density < 8 || h < 2.5f) continue
+            val wPx = (x1 - x0).roundToInt()
+            val hPx = (h * density).roundToInt()
+            Canvas(
+                Modifier
+                    .offset { IntOffset((x0 - origin.x).roundToInt(), (b.top - origin.y).roundToInt() - hPx) }
+                    .layout { m, _ ->
+                        val pl = m.measure(Constraints.fixed(wPx, hPx))
+                        layout(wPx, hPx) { pl.place(0, 0) }
+                    }
+                    .part("season.cap"),
+            ) {
+                inDp {
+                    val (fill, edge) = capPath(wPx / density, hPx / density, cap.seed)
+                    drawPath(fill, Brush.verticalGradient(listOf(c.top, c.low), 0f, hPx / density))
+                    drawPath(edge, c.edge, style = Stroke(1.3f, cap = StrokeCap.Round))
                 }
             }
         }
