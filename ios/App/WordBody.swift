@@ -177,16 +177,22 @@ struct WordBody: View {
                 } message: {
                     Text(Translit.legend.map { "\($0.mark)  \(t($0.name))" }.joined(separator: "\n"))
                 }
-            HStack(spacing: 12) {
+            // The speaker keeps to the top of the grammar beside it, right under the word: with a
+            // large font the grammar and the forms take several lines, and in their middle it was
+            // far from the word it says.
+            HStack(alignment: .top, spacing: 12) {
                 Button { sh.speak(model, w.cyr) } label: {
                     Image(systemName: "speaker.wave.2.fill").foregroundStyle(p.accent).frame(width: 38, height: 38)
                         .background(Circle().fill(p.highlight))
                 }
                 .accessibilityLabel(t("Произнести"))
+                .accessibilityIdentifier("word-speaker")
                 VStack(alignment: .leading, spacing: 2) {
                     GramLine(w: w, links: true)
                     if !w.forms.isEmpty { Text(prefs.primary(w.forms)).font(.ui(14)).foregroundStyle(p.secondary) }
                 }
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("word-grammar")
             }
             .padding(.top, 10)
             GrammarLinks(w: w)
