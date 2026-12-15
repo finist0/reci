@@ -38,7 +38,7 @@ public struct Prefs: Codable, Equatable {
     public var customCard: String? = nil
     public var customAccent: String? = nil
     public var customWord: String? = nil
-    public var wordSize = 42
+    public var wordSize = FontSize.defaultSize
     public var order = 0
     public var shuffleSeed = 1
     public var currentKey: String? = nil
