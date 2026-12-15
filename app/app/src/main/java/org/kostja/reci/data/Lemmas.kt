@@ -277,4 +277,7 @@ object LemmaCache {
         }
         return Lemmas.resolve(p, texts, self)
     }
+
+    // Forgets what was made, as a start of the app would: for the timing test.
+    fun forget() = synchronized(this) { last = null }
 }
