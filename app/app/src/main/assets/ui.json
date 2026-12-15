@@ -3318,5 +3318,61 @@
  "Поиск подсвечивает набранное в найденных строках и в темах справочника.": {
   "en": "The search highlights what you typed in the rows it found and in the topics of the reference.",
   "sr": "Претрага истиче укуцано у пронађеним редовима и у темама приручника."
+ },
+ "Поделиться приложением": {
+  "en": "Share the app",
+  "sr": "Подели апликацију"
+ },
+ "QR-код и ссылки на Android, iPhone и компьютер": {
+  "en": "QR codes and links for Android, iPhone and computer",
+  "sr": "QR кодови и везе за Android, iPhone и рачунар"
+ },
+ "Покажите QR-код другу: камера его телефона откроет ссылку.": {
+  "en": "Show the QR code to a friend: their phone's camera opens the link.",
+  "sr": "Покажите QR код пријатељу: камера његовог телефона отвориће везу."
+ },
+ "iPhone и iPad": {
+  "en": "iPhone and iPad",
+  "sr": "iPhone и iPad"
+ },
+ "APK-файл": {
+  "en": "APK file",
+  "sr": "APK датотека"
+ },
+ "Android без Google Play": {
+  "en": "Android without Google Play",
+  "sr": "Android без Google Play"
+ },
+ "Веб-версия": {
+  "en": "Web app",
+  "sr": "Веб верзија"
+ },
+ "В браузере": {
+  "en": "In a browser",
+  "sr": "У прегледачу"
+ },
+ "Страница приложения в Google Play, для Android": {
+  "en": "The app's page on Google Play, for Android",
+  "sr": "Страница апликације на Google Play, за Android"
+ },
+ "Страница приложения в App Store, для iPhone и iPad": {
+  "en": "The app's page on the App Store, for iPhone and iPad",
+  "sr": "Страница апликације у App Store, за iPhone и iPad"
+ },
+ "Файл для установки на Android без Google Play": {
+  "en": "A file to install on Android without Google Play",
+  "sr": "Датотека за инсталирање на Android без Google Play"
+ },
+ "Приложение в браузере, на телефоне или компьютере": {
+  "en": "The app in a browser, on a phone or a computer",
+  "sr": "Апликација у прегледачу, на телефону или рачунару"
+ },
+ "QR-код: %s": {
+  "en": "QR code: %s",
+  "sr": "QR код: %s"
+ },
+ "Ссылка скопирована": {
+  "en": "Link copied",
+  "sr": "Веза је копирана"
  }
 }
