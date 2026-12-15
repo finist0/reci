@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
@@ -77,7 +78,12 @@ class ShareAppLayoutTest {
             LocalConfiguration provides conf,
             LocalDensity provides Density(LocalDensity.current.density, fontScale),
         ) {
-            ReciTheme { Box(Modifier.size(width.dp, height.dp)) { content() } }
+            // A new screen for each size and scale, as a phone makes it on a change of its
+            // configuration: a text with autoSize keeps the one it was made with when only that
+            // changes (Compose 1.12: TextAnnotatedStringElement.equals leaves autoSize out).
+            key(width, height, fontScale) {
+                ReciTheme { Box(Modifier.size(width.dp, height.dp)) { content() } }
+            }
         }
     }
 
@@ -97,10 +103,18 @@ class ShareAppLayoutTest {
         return got.single()
     }
 
-    // The text is whole: no line ellipsized, nothing drawn past its box.
+    // The text is whole: no line ellipsized, none lost past the last line or below its box, none
+    // wider than its box. Not by hasVisualOverflow: for a Text of a plain string the action lays
+    // the text out again as wide as its box could be (ParagraphLayoutCache.
+    // slowCreateTextLayoutResultOrNull), and a text narrower than that counted as overflowing.
     private fun assertWhole(node: SemanticsNodeInteraction, what: String) {
         val l = layout(node)
-        assertTrue("$what is cut", !l.hasVisualOverflow && (0 until l.lineCount).none { l.isLineEllipsized(it) })
+        val lines = 0 until l.lineCount
+        val wide = lines.filter { l.getLineRight(it) - l.getLineLeft(it) > l.size.width }
+        assertTrue(
+            "$what is cut: ${l.lineCount} lines in ${l.size}, over the last ${l.didOverflowHeight}, wider $wide",
+            !l.didOverflowHeight && lines.none { l.isLineEllipsized(it) } && wide.isEmpty(),
+        )
     }
 
     // Within the width of the screen.
