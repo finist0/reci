@@ -188,6 +188,9 @@ extension XCUIElementSnapshot {
     }
 }
 
+// When the last tap of tapAndWait was sent, by the system uptime: the timing test measures from it.
+private(set) var lastTapSent: TimeInterval = 0
+
 extension XCUIElement {
     // The one tap of the UI tests. It waits for the element to stand still, out of a scroll, an
     // animation or the keyboard coming in, and to be hittable where it stands, taps it, and
@@ -224,6 +227,7 @@ extension XCUIElement {
     // [unlessHolds]: no tap at all when the effect holds once the element stands still.
     private func tapAndWait(_ offset: CGVector?, _ effect: Effect, hold: TimeInterval = 0, unlessHolds: Bool = false, file: StaticString, line: UInt) {
         func send() {
+            lastTapSent = ProcessInfo.processInfo.systemUptime
             if let offset { coordinate(withNormalizedOffset: offset).tap() } else if hold > 0 { press(forDuration: hold) } else { tap() }
         }
         var seen = "not there"
