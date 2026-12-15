@@ -5,6 +5,12 @@ import XCTest
 // A card read alone from the file of its deck (CardScan, DeckFiles.cards) is the card of the deck
 // read whole, with the patch of the deck on top.
 final class CardScanTests: XCTestCase {
+    // The decks as the app carries them: without, an id of a deck past the first two is the first.
+    override class func setUp() {
+        super.setUp()
+        Fixtures.loadTables()
+    }
+
     private func decks() throws -> [(Deck, Data)] {
         let list = try JSONSerialization.jsonObject(with: Data(contentsOf: Fixtures.assets.appendingPathComponent("decks.json"))) as! [[String: Any]]
         return try list.map { o in
@@ -56,5 +62,38 @@ final class CardScanTests: XCTestCase {
         let data = Data(json.utf8)
         let all = try! Word.decode(data, deck: d)
         XCTAssertEqual(DeckFiles.cards(d, keys: ["b", "a"], patch: nil, resource: { _ in data }), [all[1], all[0]])
+    }
+
+    // The cards a card read alone takes along for its rows, found in the word index of its deck by
+    // their headwords: for every card of every deck, each synonym, antonym and word under «Ещё по
+    // теме» links to the card it links to once the whole deck is in (Repo.wordByCyr), or to none
+    // as then. OtherDecksTest.theRowsOfACardReadAloneLinkAsWithTheWholeDeck on Android.
+    func testTheRowsOfACardReadAloneLinkAsWithTheWholeDeck() throws {
+        func byCyr(_ words: [Word]) -> [String: Word] {
+            var m: [String: Word] = [:]
+            for w in words where (w.level > 0 || w.pos == "phrase") && m[w.cyr] == nil { m[w.cyr] = w }
+            return m
+        }
+        for (d, data) in try decks() {
+            let all = try Word.decode(data, deck: d)
+            var byKey: [String: Word] = [:]
+            for w in all where byKey[w.key] == nil { byKey[w.key] = w }
+            let whole = byCyr(all)
+            let text = try String(contentsOf: Fixtures.assets.appendingPathComponent("index-\(d.target).txt"), encoding: .utf8)
+            let finder = try XCTUnwrap(WordIndex.finder(text, deck: d), d.id)
+            XCTAssertEqual(finder.count, all.filter { $0.level > 0 || $0.pos == "phrase" }.count, "\(d.id): the index is of another deck")
+            var linked = 0
+            for w in all {
+                let got = DeckFiles.withNamed([w], key: w.key, headed: { finder.headed($0) }) { $0.compactMap { byKey[$0] } } ?? [w]
+                XCTAssertTrue(got.contains(w), "\(d.id): \(w.key) is not among its cards")
+                let alone = byCyr(got)
+                for name in DeckFiles.named(w) {
+                    let want = whole[name].flatMap { $0.key == w.key ? nil : $0 }
+                    XCTAssertEqual(alone[name].flatMap { $0.key == w.key ? nil : $0 }, want, "\(d.id): «\(name)» on \(w.key)")
+                    if want != nil { linked += 1 }
+                }
+            }
+            XCTAssertGreaterThan(linked, 0, "\(d.id): no row links")
+        }
     }
 }
