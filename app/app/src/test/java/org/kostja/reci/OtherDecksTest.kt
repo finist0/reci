@@ -18,6 +18,7 @@ import org.kostja.reci.data.OtherDecks
 import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
 import org.kostja.reci.data.Speaker
+import org.kostja.reci.data.WordIndex
 import org.kostja.reci.ui.Shown
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
@@ -175,5 +176,43 @@ class OtherDecksTest {
         for (w in alone.words) assertEquals(all.first { it.key == w.key }, w)
         assertNull(OtherDecks.peek("ru-sr", listOf("нет такой карточки")))
         assertNull(OtherDecks.peek("xx-yy", keys))
+    }
+
+    // A card read alone takes the cards its rows name along, found in the word index of its deck
+    // by their headwords: for every card of every deck, each synonym, antonym and word under «Ещё
+    // по теме» links to the card it links to once the whole deck is in, or to none as then.
+    @Test
+    fun theRowsOfACardReadAloneLinkAsWithTheWholeDeck() {
+        for (d in Decks.all) {
+            val all = Repo.builtIn(d)
+            val whole = OtherDecks.Held(d, all)
+            val finder = WordIndex.finder(Repo.asset("index-${d.target}.txt")!!, d)!!
+            val read = { keys: List<String> -> keys.map { whole.byKey.getValue(it) } }
+            var linked = 0
+            for (w in all) {
+                val alone = OtherDecks.Held(d, listOf(w))
+                val got = OtherDecks.withNamed(alone, w.key, finder::headed, read)
+                assertEquals("${d.id}: ${w.key} is not among its cards", w, got.byKey[w.key])
+                for (name in OtherDecks.named(w)) {
+                    val want = whole.byCyr[name]?.takeIf { it.key != w.key }
+                    assertEquals("${d.id}: «$name» on ${w.key}", want, got.byCyr[name]?.takeIf { it.key != w.key })
+                    if (want != null) linked++
+                }
+            }
+            assertTrue("${d.id}: no row links", linked > 0)
+        }
+    }
+
+    // On the Russian card грязь, read alone from the file of its deck, the antonym чистота and the
+    // related грязный link to their cards, read alone too; the card itself stays as it was.
+    @Test
+    fun aCardReadAloneTakesTheCardsItsRowsNameFromItsFile() {
+        val alone = OtherDecks.peek("ru-sr", listOf("грязь"))!!
+        assertNull(alone.byCyr["чистота"])
+        val got = OtherDecks.peekNamed("ru-sr", alone, "грязь")
+        assertEquals(alone.byKey["грязь"], got.byKey["грязь"])
+        val all = Repo.builtIn(Decks.all.first { it.id == "ru-sr" }).associateBy { it.key }
+        for (k in listOf("чистота", "грязный")) assertEquals(k, all[k], got.byCyr[k])
+        assertNull("the deck was loaded", OtherDecks.held("ru-sr"))
     }
 }

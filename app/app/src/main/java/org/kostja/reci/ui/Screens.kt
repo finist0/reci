@@ -1084,10 +1084,15 @@ fun DetailScreen(
 ) {
     Repo.version.intValue
     Prefs.version.intValue
-    // Until the deck is in, its card read alone: a tap opens it at once.
+    // Until the deck is in, its card read alone: a tap opens it at once. Then the cards its rows
+    // name, read alone too, found in the word index: the rows link at once, not once the deck is
+    // in, and a link opens its card read alone.
     val held = deck?.let { OtherDecks.held(it) }
     val alone by produceState<OtherDecks.Held?>(null, deck, key) {
-        if (deck != null && OtherDecks.held(deck) == null) value = withContext(Dispatchers.IO) { OtherDecks.peek(deck, listOf(key)) }
+        if (deck == null || OtherDecks.held(deck) != null) return@produceState
+        val card = withContext(Dispatchers.IO) { OtherDecks.peek(deck, listOf(key)) } ?: return@produceState
+        value = card
+        if (OtherDecks.held(deck) == null) value = withContext(Dispatchers.IO) { OtherDecks.peekNamed(deck, card, key) }
     }
     val other = held ?: alone
     val shown = remember(deck, other) { if (deck == null) Shown() else Shown(other?.deck, other) }

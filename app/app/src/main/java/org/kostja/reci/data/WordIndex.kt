@@ -253,6 +253,18 @@ object WordIndex {
             return found.distinct().toIntArray()
         }
 
+        // The keys of the cards whose headword is one of the words, folded, in the order of the
+        // index, which is that of the deck: every card Repo.wordByCyr may give for them, whose
+        // headword is the word as written, is among them.
+        fun headed(words: Collection<String>): List<String> {
+            val at = java.util.TreeSet<Int>()
+            for (s in words) {
+                val k = SearchCore.fold(s, target)
+                if (k.isNotEmpty()) for (c in cards(k)) if (heads[c] == k) at += c
+            }
+            return at.map { keys[it] }
+        }
+
         // The cards each of the words opens, as resolve gives them for an Index.
         fun resolve(words: Collection<String>, self: String = ""): Map<String, List<String>> {
             val out = LinkedHashMap<String, List<String>>()

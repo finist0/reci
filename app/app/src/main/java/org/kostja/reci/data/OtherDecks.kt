@@ -100,15 +100,50 @@ object OtherDecks {
     // is found. Off the main thread.
     fun peek(id: String, keys: List<String>): Held? {
         val d = Decks.all.firstOrNull { it.id == id } ?: return null
+        val t = System.nanoTime()
+        val words = cards(d, keys)
+        peekMs = (System.nanoTime() - t) / 1_000_000
+        return Held(d, words).takeIf { it.words.isNotEmpty() }
+    }
+
+    // The cards of deck d by key, in the order of the keys, read alone with the patch of the deck
+    // on top; a key of no card is left out.
+    private fun cards(d: Deck, keys: List<String>): List<Word> {
         val patch = DictUpdate.stored(d)
         val patched = patch?.words?.associateBy { it.key }.orEmpty()
         val gone = patch?.removed?.toHashSet().orEmpty()
         val rest = keys.filter { it !in patched && it !in gone }
-        val t = System.nanoTime()
         val read = runCatching { Repo.builtInCards(d, rest) }.getOrDefault(emptyMap())
-        peekMs = (System.nanoTime() - t) / 1_000_000
-        val words = keys.mapNotNull { k -> if (k in gone) null else patched[k] ?: read[k] }
-        return Held(d, words).takeIf { it.words.isNotEmpty() }
+        return keys.mapNotNull { k -> if (k in gone) null else patched[k] ?: read[k] }
+    }
+
+    // The words of the language learned the rows of a card name, its synonyms, antonyms and words
+    // under «Ещё по теме», which link to their cards (Repo.wordByCyr).
+    fun named(w: Word): List<String> = w.syn + w.ant + w.related.map { it.word }
+
+    // The card key of alone, a card read alone (peek), held with the cards its rows name, so that
+    // they link at once as they do once the deck is in: headed gives the keys of the cards whose
+    // headword is one of the words, in the order of the deck, from its word index; read, the
+    // cards of keys. The card itself goes among them in its place, so that of two cards of one
+    // headword the first in the deck is the one a row opens, as with the whole deck. alone as it
+    // is when the rows name no card.
+    fun withNamed(alone: Held, key: String, headed: (List<String>) -> List<String>, read: (List<String>) -> List<Word>): Held {
+        val w = alone.byKey[key] ?: return alone
+        val names = named(w)
+        if (names.isEmpty()) return alone
+        val keys = headed(names + w.cyr)
+        val more = read(keys.filter { it !in alone.byKey }).associateBy { it.key }
+        if (more.isEmpty()) return alone
+        val words = alone.words.filter { it.key !in keys } + keys.mapNotNull { alone.byKey[it] ?: more[it] }
+        return Held(alone.deck, words)
+    }
+
+    // withNamed for deck id, its word index the one LemmaCache looks words up in; alone as it is
+    // without an index. Off the main thread.
+    fun peekNamed(id: String, alone: Held, key: String): Held {
+        val d = alone.deck.takeIf { it.id == id } ?: return alone
+        val look = LemmaCache.shipped(d) ?: return alone
+        return withNamed(alone, key, { look.headed(it).orEmpty() }) { cards(d, it) }
     }
 
     // The cards of a deck held and loaded, else null.

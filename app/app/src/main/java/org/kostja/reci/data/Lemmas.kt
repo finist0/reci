@@ -276,6 +276,10 @@ object LemmaCache {
         // The cards each of the words opens, by Lemmas.lookupKey; a word of the card self opens none.
         fun resolve(texts: Collection<String>, self: String = ""): Map<String, List<String>> =
             if (finder != null) finder.resolve(texts, self) else Lemmas.resolve(prepared!!, texts, self)
+
+        // The cards whose headword is one of the words (WordIndex.Finder.headed); null without an
+        // index.
+        fun headed(words: Collection<String>): List<String>? = finder?.headed(words)
     }
 
     // How long the index of each deck took to read, for the timing test.
