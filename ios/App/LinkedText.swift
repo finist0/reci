@@ -373,6 +373,7 @@ private struct LinkedWord: View {
         text
             .contentShape(Rectangle())
             .onTapGesture(coordinateSpace: .global) { at in
+                TouchLog.note("tap on the word of \(keys.joined(separator: ", "))")
                 edge = choiceEdge(at)
                 if keys.count == 1 { router.go(.detail(keys[0])) } else { choosing = true }
             }
@@ -413,6 +414,7 @@ private struct ForeignWord: View {
         text
             .contentShape(Rectangle())
             .onTapGesture(coordinateSpace: .global) { at in
+                TouchLog.note("tap on «\(word)» of \(deck)")
                 edge = choiceEdge(at)
                 opening?.cancel()
                 opening = Task { await open() }
