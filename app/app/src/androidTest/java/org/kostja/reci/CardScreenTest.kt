@@ -44,8 +44,10 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextRange
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -312,7 +314,7 @@ class CardScreenTest {
         compose.awaitSearch()
         compose.onNode(hasSetTextAction()).performTextInput("куа")
         // The letter goes where the cursor is, and the field keeps the focus and the keyboard.
-        compose.cursorTo(activity, 2)
+        compose.onNode(hasSetTextAction()).performTextInputSelection(TextRange(2))
         compose.onNodeWithTag("letter:ћ").performClick()
         compose.onNode(hasSetTextAction()).assert(hasText("кућа")).assertIsFocused()
         compose.onAllNodesWithText("кућа")[1].assertIsDisplayed()

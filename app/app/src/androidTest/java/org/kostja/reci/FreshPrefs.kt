@@ -16,9 +16,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsNodeInteraction
-import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
@@ -27,7 +25,6 @@ import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.onRoot
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.kostja.reci.data.Decks
 import org.kostja.reci.data.Grammar
@@ -35,7 +32,6 @@ import org.kostja.reci.data.Intro
 import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
 import org.kostja.reci.ui.SearchCache
-import java.util.Collections
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
@@ -87,36 +83,6 @@ fun ComposeTestRule.screenColour(): Color {
 fun ComposeTestRule.awaitSearch() {
     waitUntil(30_000) { SearchCache.peek(Decks.current, Repo.words, Grammar.topics) != null }
     waitForIdle()
-}
-
-// Puts the cursor of the focused text field at `at`, through an input connection of the field,
-// as a keyboard moves it. A field of a TextFieldValue, as the search field was, hands an edit of
-// the keyboard to its edit buffer first and keeps the cursor of the buffer up to date with it.
-// The SetSelection action of the field's node (performTextInputSelection) went past that buffer:
-// the app got the new cursor at once, the buffer only when the field next composed. An edit of
-// the keyboard that came in before that frame was made on the buffer, with the cursor where it
-// was, and put the cursor back there. Gboard sends one after text it did not type, as
-// performTextInput gives: it takes the word at the cursor back for composing, a fraction of a
-// second later. A letter tapped after it went in at the end of the word (Android 13 on GitHub).
-// The search field now holds a TextFieldState, which the action and the keyboard both edit; a
-// cursor set as a keyboard sets it is right for a field of either kind. The cursor set here
-// stays, or the test fails with the texts the field was given.
-fun <A : Activity> ComposeTestRule.cursorTo(activity: ActivityScenario<A>, at: Int) {
-    val written = Collections.synchronizedList(mutableListOf<String>())
-    val texts = watchTexts(written, "cursorTo")
-    try {
-        var moved = false
-        activity.onActivity { a ->
-            val ic = a.window.decorView.findFocus()?.onCreateInputConnection(EditorInfo()) ?: return@onActivity
-            moved = ic.setSelection(at, at)
-        }
-        assertTrue("an input connection of the focused field took the cursor", moved)
-        waitForIdle()
-        val now = onNode(hasSetTextAction()).fetchSemanticsNode().config[SemanticsProperties.TextSelectionRange]
-        assertEquals("the cursor of the field; the texts written since it was set: ${written.toList()}", TextRange(at), now)
-    } finally {
-        texts.dispose()
-    }
 }
 
 // Notes into [written], with the time, and in the log under [tag], each text written into a
