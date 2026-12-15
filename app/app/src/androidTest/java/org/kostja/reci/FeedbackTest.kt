@@ -539,12 +539,19 @@ class FeedbackTest {
         compose.onNodeWithContentDescription("Настройки").performClick()
         compose.waitForIdle()
         click("Помочь автору")
-        val chooser = catchStart { click("Поделиться с другом") }
+        // The row opens the tiles of sharing the app, whose share icon sends all the links.
+        click("Поделиться с другом")
+        compose.onNodeWithText("Поделиться приложением").assertIsDisplayed()
+        val chooser = catchStart { compose.onNodeWithContentDescription("Поделиться").performClick() }
         assertEquals(Intent.ACTION_CHOOSER, chooser.action)
         @Suppress("DEPRECATION")
         val text = (chooser.getParcelableExtra<Intent>(Intent.EXTRA_INTENT))!!.getStringExtra(Intent.EXTRA_TEXT)!!
-        assertTrue(text.contains("play.google.com/store/apps/details?id=org.kostja.reci"))
-        assertTrue(text.contains("finist0.github.io/reci/web/"))
+        assertTrue(text.contains("Android: https://play.google.com/store/apps/details?id=org.kostja.reci"))
+        assertTrue(text.contains("iPhone: https://apps.apple.com/app/id6831608708"))
+        assertTrue(text.contains("Компьютер: https://finist0.github.io/reci/web/"))
+        compose.onNodeWithContentDescription("Назад").performClick()
+        compose.waitForIdle()
+        click("Помочь автору")
         val rate = catchStart { click("Оценить приложение") }
         assertTrue(rate.dataString!!.endsWith("details?id=org.kostja.reci"))
         assertEquals("https://github.com/finist0/reci", catchStart { click("Поставить звезду на GitHub") }.dataString)

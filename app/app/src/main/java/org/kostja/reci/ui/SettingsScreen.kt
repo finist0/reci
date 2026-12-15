@@ -123,6 +123,7 @@ fun SettingsScreen(
     lockGuide: Boolean = false,
     openHelp: () -> Unit = {},
     showTours: () -> Unit = {},
+    openShare: () -> Unit = {},
 ) {
     Prefs.version.intValue
     Repo.version.intValue
@@ -487,7 +488,15 @@ fun SettingsScreen(
 
     if (writing) WriteDialog { writing = false }
     if (whatSent) WhatSentDialog { whatSent = false }
-    if (helping) HelpDialog { helping = false }
+    if (helping) {
+        HelpDialog(
+            onDismiss = { helping = false },
+            openShare = {
+                helping = false
+                openShare()
+            },
+        )
+    }
 
     if (confirmReset) {
         AlertDialog(

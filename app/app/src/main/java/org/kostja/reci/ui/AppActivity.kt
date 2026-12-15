@@ -65,6 +65,9 @@ sealed interface Screen {
     data object ThemeEditor : Screen
     // Settings → How to use: every trick that is easy to miss.
     data object Help : Screen
+    // Settings → Помочь автору → Поделиться с другом: the tiles, then the QR code of one of them.
+    data object ShareApp : Screen
+    data class ShareQr(val id: String) : Screen
 
     // The screen's name in the statistics of opened screens; none for the help, which the
     // statistics do not count.
@@ -82,6 +85,8 @@ sealed interface Screen {
             is Forms -> "forms"
             ThemeEditor -> "theme"
             Help -> null
+            ShareApp -> "shareapp"
+            is ShareQr -> "qr"
         }
 
     // The route back to this screen, which fromSaved reads: a recreated activity keeps the stack.
@@ -103,6 +108,8 @@ sealed interface Screen {
             is Forms -> "grammar:forms:$key"
             ThemeEditor -> "theme"
             Help -> "help"
+            ShareApp -> "share"
+            is ShareQr -> "share:$id"
         }
 
     companion object {
@@ -138,6 +145,8 @@ sealed interface Screen {
             route == "settings:guide" -> Settings(lockGuide = true)
             route == "theme" -> ThemeEditor
             route == "help" -> Help
+            route == "share" -> ShareApp
+            route.startsWith("share:") -> ShareQr(route.removePrefix("share:"))
             route.startsWith("list:") -> Words(route.removePrefix("list:"))
             route.startsWith("detail:") -> JSONObject(route.removePrefix("detail:")).let {
                 Detail(it.getString("key"), deck = it.optString("deck").ifEmpty { null }, found = it.optString("found").ifEmpty { null })
@@ -287,6 +296,7 @@ class AppActivity : ComponentActivity() {
                         openSchools = { go(Screen.Schools) },
                         openThemeEditor = { go(Screen.ThemeEditor) },
                         openHelp = { go(Screen.Help) },
+                        openShare = { go(Screen.ShareApp) },
                         showTours = {
                             Tours.showAgain()
                             home()
@@ -314,6 +324,8 @@ class AppActivity : ComponentActivity() {
                         back = back,
                     )
                     Screen.ThemeEditor -> ThemeEditorScreen(back)
+                    Screen.ShareApp -> ShareAppScreen(open = { go(Screen.ShareQr(it)) }, back = back)
+                    is Screen.ShareQr -> ShareQrScreen(s.id, back)
                     Screen.Schools -> SchoolsScreen(back)
                     // A card of another deck links to cards of that deck only.
                     is Screen.Detail -> DetailScreen(s.key, back, s.report, onSchools = { go(Screen.Schools) }, deck = s.deck, found = s.found) {

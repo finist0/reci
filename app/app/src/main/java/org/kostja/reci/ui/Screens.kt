@@ -39,7 +39,9 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
@@ -47,6 +49,7 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
@@ -142,10 +145,20 @@ import org.kostja.reci.data.plural
 import org.kostja.reci.data.t
 
 @Composable
-fun Header(title: String, onBack: () -> Unit) = Header(AnnotatedString(title), onBack)
+fun Header(title: String, onBack: () -> Unit, wrap: Boolean = false, action: (@Composable () -> Unit)? = null) =
+    Header(AnnotatedString(title), onBack, wrap = wrap, action = action)
 
+// `action`, if any, sits at the right end: a round icon like the one of the way back. A title
+// that may `wrap` takes a second line, and shrinks where even two lines are too narrow for it
+// (a narrow phone with a large font), rather than lose its end.
 @Composable
-fun Header(title: AnnotatedString, onBack: () -> Unit, fontFamily: FontFamily? = Serif) {
+fun Header(
+    title: AnnotatedString,
+    onBack: () -> Unit,
+    fontFamily: FontFamily? = Serif,
+    wrap: Boolean = false,
+    action: (@Composable () -> Unit)? = null,
+) {
     val p = LocalPalette.current
     Row(
         Modifier
@@ -155,15 +168,33 @@ fun Header(title: AnnotatedString, onBack: () -> Unit, fontFamily: FontFamily? =
     ) {
         RoundIcon(R.drawable.ic_back, t("Назад"), onBack)
         Spacer(Modifier.width(12.dp))
-        Text(
-            title,
-            fontFamily = fontFamily,
-            fontSize = 24.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = p.word,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        val modifier = if (action != null) Modifier.weight(1f) else Modifier
+        if (wrap) {
+            BasicText(
+                title,
+                modifier.testTag("headerTitle"),
+                style = LocalTextStyle.current.merge(
+                    TextStyle(fontFamily = fontFamily, fontSize = 24.sp, fontWeight = FontWeight.SemiBold, color = p.word),
+                ),
+                maxLines = 2,
+                autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = 24.sp),
+            )
+        } else {
+            Text(
+                title,
+                modifier,
+                fontFamily = fontFamily,
+                fontSize = 24.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = p.word,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (action != null) {
+            Spacer(Modifier.width(12.dp))
+            action()
+        }
     }
 }
 

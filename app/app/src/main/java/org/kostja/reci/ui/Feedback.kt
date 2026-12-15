@@ -73,6 +73,7 @@ import org.kostja.reci.data.Picture
 import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Translit
 import org.kostja.reci.data.Repo
+import org.kostja.reci.data.ShareApp
 import org.kostja.reci.data.State
 import org.kostja.reci.data.Telemetry
 import org.kostja.reci.data.Word
@@ -504,14 +505,11 @@ private fun ForgetDialog(onDismiss: () -> Unit) {
     )
 }
 
-private const val PLAY = "https://play.google.com/store/apps/details?id=org.kostja.reci"
 private const val GITHUB = "https://github.com/finist0/reci"
-val SHARE_TEXT: String
-    get() = Decks.shareText +
-        "\nAndroid: $PLAY\n" + t("iPhone и компьютер:") + " https://finist0.github.io/reci/web/"
 
+// openShare: the screen of sharing the app, with the dialog closed.
 @Composable
-fun HelpDialog(onDismiss: () -> Unit) {
+fun HelpDialog(onDismiss: () -> Unit, openShare: () -> Unit) {
     val p = LocalPalette.current
     val ctx = LocalContext.current
     @Composable
@@ -527,18 +525,14 @@ fun HelpDialog(onDismiss: () -> Unit) {
         text = {
             Column {
                 Text(t("Приложение бесплатное. Вот чем можно помочь:"), color = p.secondary)
-                HelpRow(t("Поделиться с другом"), t("Ссылки на Android, iPhone и компьютер")) {
-                    Telemetry.count("opened", "share")
-                    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, SHARE_TEXT)
-                    ctx.startActivity(Intent.createChooser(send, t("Поделиться")))
-                }
+                HelpRow(t("Поделиться с другом"), t("QR-код и ссылки на Android, iPhone и компьютер"), openShare)
                 HelpRow(t("Оценить приложение"), t("В Google Play")) {
                     Telemetry.count("opened", "rate")
                     // The Play Store app where it is installed, the web page elsewhere.
                     try {
                         ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=org.kostja.reci")))
                     } catch (e: ActivityNotFoundException) {
-                        openLink(ctx, PLAY)
+                        openLink(ctx, ShareApp.PLAY)
                     }
                 }
                 HelpRow(t("Поставить звезду на GitHub"), t("Там лежит код приложения")) {
