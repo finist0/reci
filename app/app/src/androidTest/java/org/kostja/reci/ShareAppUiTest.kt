@@ -166,9 +166,16 @@ class ShareAppUiTest {
     @Test
     fun theFourTilesStandInTheirPlaces() {
         launch()
-        // The screens counted by an earlier test go out with the ping of the start; then this one counts alone.
-        compose.waitUntil(10_000) { Telemetry.counts().optJSONObject("opened")?.has("shareapp") != true }
-        openShareApp()
+        // Counts left by an earlier test leave with the ping of the start; the open itself counts once.
+        compose.waitUntil(10_000) { FakeServer.of("ping").isNotEmpty() }
+        compose.waitForIdle()
+        val shareapp = { Telemetry.counts().optJSONObject("opened")?.optInt("shareapp") ?: 0 }
+        compose.onNodeWithContentDescription("Настройки").performClick()
+        compose.waitForIdle()
+        click("Помочь автору")
+        val before = shareapp()
+        click("Поделиться с другом")
+        assertEquals("the tiles screen counted once", before + 1, shareapp())
         compose.onNodeWithText("Поделиться приложением").assertIsDisplayed()
         compose.onNodeWithText("Покажите QR-код другу: камера его телефона откроет ссылку.").assertIsDisplayed()
         val b = ShareApp.targets.associate { it.id to tile(it.id).assertIsDisplayed().fetchSemanticsNode().boundsInRoot }
@@ -186,7 +193,6 @@ class ShareAppUiTest {
         for (label in listOf("Google Play", "App Store", "APK-файл", "Веб-версия", "iPhone и iPad", "Android без Google Play", "В браузере")) {
             compose.onNodeWithText(label).assertIsDisplayed()
         }
-        assertEquals(1, Telemetry.counts().getJSONObject("opened").getInt("shareapp"))
     }
 
     @Test
