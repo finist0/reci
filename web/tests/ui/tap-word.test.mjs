@@ -1,5 +1,7 @@
-// A tap on a word of the language learned on a card opens the card of its base form; a speaker
-// before each example says it, and a tap on the example itself says nothing. The lookup itself is
+// A tap on a word of the language learned on a card opens the card of its base form, one of the
+// user's language (a meaning, the translation of an example, a note) its card in the deck of
+// that language; a speaker before each example says it, and a tap on the example itself says
+// nothing. The lookup itself is
 // web/tests/lemmas.test.mjs's.
 // Usage: node --test web/tests/ui/tap-word.test.mjs   (CHROME=/path/to/chrome if it is not google-chrome)
 
@@ -93,7 +95,7 @@ test("a tap on a word of an example opens the card of its base form, and says no
     assert.deepEqual(await spoken(page), []);
 });
 
-test("a tap on the headword of the card, on a word without a card or on a translation does nothing", async t => {
+test("a tap on the headword of the card or on a word without a card does nothing", async t => {
     const page = await app(t);
     await card(page, "велики");
     const words = await links(page, ".example");
@@ -101,7 +103,6 @@ test("a tap on the headword of the card, on a word without a card or on a transl
     assert.ok(!(await page.eval("[...document.querySelectorAll('.example .hl')].some(e => e.closest('.lw'))")), "the headword is a link");
     await tapWord(page, ".example .sr-text", "твог");
     await tapWord(page, ".example .hl", await page.eval("document.querySelector('.example .hl').textContent"));
-    await tapWord(page, ".example .ru", "большой");
     assert.equal(await headword(page), "велики");
     assert.deepEqual(await spoken(page), []);
     assert.equal(await page.eval("document.querySelector('.card-choice')"), null);
@@ -173,7 +174,7 @@ test("a tap elsewhere closes the cards a word offers", async t => {
     await card(page, "време");
     await tapWord(page, ".example .sr-text", "Немам");
     await page.waitFor("document.querySelector('.card-choice')");
-    await tapWord(page, ".meanings", await page.eval("document.querySelector('.meaning span:last-child').textContent.split(/[ ,]/)[0]"));
+    await tapWord(page, ".label", "Примеры");
     assert.equal(await page.eval("document.querySelector('.card-choice')"), null);
     assert.equal(await headword(page), "време");
 });
@@ -269,7 +270,7 @@ test("a Russian word of two cards offers both, and the one picked opens for a lo
     assert.equal(await headword(page), "велики");
     assert.equal(await held(page), true, "the deck is let go while its cards are offered");
     // Closed by a tap elsewhere, the choice lets the deck go; offered again, it holds it again.
-    await tapWord(page, ".meanings", await page.eval("document.querySelector('.meaning span:last-child').textContent.split(/[ ,]/)[0]"));
+    await tapWord(page, ".label", "Примеры");
     assert.equal(await page.eval("document.querySelector('.card-choice')"), null);
     await page.waitFor("import('./js/repo.js').then(R => !R.heldDeck('ru-sr') && !R.loadingDeck('ru-sr'))");
     await tapWord(page, ".useful", "уже");
@@ -342,6 +343,38 @@ test("an article opens the cards of the words it compares", async t => {
 // --- The translation of a word under «Ещё по теме»: its words are those of a note ---
 
 const header = page => page.eval("document.querySelector('.screen.detail .head h1')?.textContent ?? null");
+
+// The words of a phrase in its examples are its parts: each opens its own card.
+test("the words of a phrase open their cards", async t => {
+    const page = await app(t);
+    await starredCard(page, "phr:слабо те чујем");
+    assert.ok((await links(page, ".example")).includes("те"), "«те» is no link");
+    await tapWord(page, ".example .sr-text", "те");
+    await onCard(page, "ти");
+});
+
+// The translations of the examples and the meanings are in Russian: their words open their cards
+// in the Russian deck, for a look, as those of a note do, and say nothing.
+test("a Russian word of the translation of an example opens its card in the Russian deck", async t => {
+    const page = await app(t);
+    await starredCard(page, "захваљивати");
+    await tapWord(page, ".example .ru", "Благодарю");
+    await onCard(page, "благодарить");
+    assert.equal(await header(page), "ru → sr");
+    assert.deepEqual(await spoken(page), []);
+    assert.deepEqual(page.errors, []);
+});
+
+test("a Russian word of a meaning opens its card in the Russian deck", async t => {
+    const page = await app(t);
+    await starredCard(page, "phr:слабо те чујем");
+    await tapWord(page, ".meaning", "плохо");
+    await onCard(page, "плохо");
+    assert.equal(await header(page), "ru → sr");
+    assert.deepEqual(page.errors, []);
+});
+
+
 
 // прљав: «прља́вштина › — грязь». The translation opens the Russian card «грязь» for a look, not
 // the Serbian прљавштина, and back is прљав; the Serbian word still opens its own card.
