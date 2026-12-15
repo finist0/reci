@@ -18,7 +18,7 @@ class ScreenRouteTest {
             Screen.Card, Screen.Categories, Screen.Search, Screen.Settings(), Screen.Settings(lockGuide = true),
             Screen.Schools, Screen.Detail("кућа"), Screen.Detail("cmp:pa-a"), Screen.Detail("кућа", report = true),
             Screen.Words("L3"), Screen.Words("M:моја: листа"), Screen.GrammarIndex, Screen.GrammarTopic("padezi"),
-            Screen.Forms("кућа"), Screen.ThemeEditor, Screen.Help,
+            Screen.Forms("кућа"), Screen.ThemeEditor, Screen.Help, Screen.ShareApp, Screen.ShareQr("apk"),
             // Opened from the search: a card of the deck searched along, what was searched.
             Screen.Detail("cmp:куча-дом", deck = "ru-sr", found = "дом: \"{a}\""), Screen.Detail("кућа", found = "kuc"),
             Screen.GrammarTopic("padezi", found = "падеж"),
@@ -43,6 +43,8 @@ class ScreenRouteTest {
         assertEquals(null, Screen.fromRoute("list:L3"))
         assertEquals(null, Screen.fromRoute("theme"))
         assertEquals(null, Screen.fromRoute("help"))
+        assertEquals(null, Screen.fromRoute("share"))
+        assertEquals(null, Screen.fromRoute("share:apk"))
         assertEquals(null, Screen.fromRoute("tour:1"))
     }
 }
