@@ -24,6 +24,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.kostja.reci.data.DictUpdate
 import org.kostja.reci.data.LemmaCache
 import org.kostja.reci.data.OtherDecks
 import org.kostja.reci.data.Prefs
@@ -62,7 +63,7 @@ class TapTimingTest {
     }
 
     private fun log(what: String, ms: Long) {
-        val line = "$what: $ms ms (${Build.MODEL}, API ${Build.VERSION.SDK_INT})"
+        val line = "$what: $ms ms (${Build.MODEL}, API ${Build.VERSION.SDK_INT}, ${DictUpdate.describe()})"
         Log.i(TAG, line)
         InstrumentationRegistry.getInstrumentation().sendStatus(0, android.os.Bundle().apply { putString("stream", "$TAG $line\n") })
     }
