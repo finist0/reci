@@ -286,7 +286,7 @@ struct LinkedText: View {
                         } else if let word = piece.foreign, let deck = otherDeck {
                             ForeignWord(text: text, word: word, deck: deck)
                         } else {
-                            text
+                            PlainPiece(text: text)
                         }
                     }
                 }
@@ -309,6 +309,17 @@ struct LinkedText: View {
         var out: [String] = []
         for k in all.flatMap({ $0.pieces.flatMap { $0.keys ?? [] } }) where !out.contains(k) { out.append(k) }
         return out
+    }
+}
+
+// A piece of a text that opens nothing. It takes a tap itself, which does nothing: as a Text with
+// no gesture, «твог» of an example on an iPad Pro 13 let the tap on it open the card of «твоей»,
+// the word of the translation under it.
+private struct PlainPiece: View {
+    let text: Text
+
+    var body: some View {
+        text.contentShape(Rectangle()).onTapGesture {}
     }
 }
 
