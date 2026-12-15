@@ -27,7 +27,8 @@ struct DetailScreen: View {
     // Until its cards are in, the header alone.
     private func look(_ id: String) -> some View {
         let p = model.palette
-        let held = others.held(id)
+        // Read alone until its deck is in, then from the deck.
+        let held = others.shown(id)
         let d = held?.deck ?? Decks.deck(id)
         let w = held?.byKey[key]
         return VStack(spacing: 0) {

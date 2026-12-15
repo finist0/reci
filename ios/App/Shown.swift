@@ -55,6 +55,10 @@ final class OtherDecks: ObservableObject {
     }
 
     private var entries: [String: Entry] = [:]
+    // Cards of decks held, read alone (peek) until the whole deck is in, by deck id.
+    private var alone: [String: Held] = [:]
+    // How long the last read of cards alone took, for the timing test; -1 before any.
+    static var peekMs = -1
     // Bumped when the cards of a deck come in or go, so that the screens are drawn again.
     @Published private(set) var version = 0
 
@@ -85,6 +89,7 @@ final class OtherDecks: ObservableObject {
         e.holders.remove(holder)
         if e.holders.isEmpty {
             entries[id] = nil
+            alone[id] = nil
             version += 1
         }
     }
@@ -100,6 +105,37 @@ final class OtherDecks: ObservableObject {
 
     // The cards of a deck held and loaded, else nil.
     func held(_ id: String) -> Held? { entries[id]?.held }
+
+    // The cards of a deck held, or those of it read alone until it is in.
+    func shown(_ id: String) -> Held? { held(id) ?? alone[id] }
+
+    // Some cards of deck id by key, for the screen of a card a tap opened and the cards a tap
+    // offers, before the whole deck is in: read alone from its file (DeckFiles.cards) with the
+    // patch of that deck on top, and kept with the others read alone while the deck is held,
+    // which is enough to show them. The whole deck once it is in; nil if none is found.
+    func peek(_ id: String, _ keys: [String], patch: @escaping (Deck) -> DictPatch?) async -> Held? {
+        if let h = held(id) { return h }
+        guard let d = Decks.all.first(where: { $0.id == id }) else { return nil }
+        let want: [String] = keys.filter { alone[id]?.byKey[$0] == nil }
+        if !want.isEmpty {
+            let kept = patch(d)
+            let (words, ms) = await Task.detached(priority: .userInitiated) { () -> ([Word], Int) in
+                let t0 = Date()
+                let words = Dict.cards(deck: d, keys: want, patch: kept)
+                return (words, Int(Date().timeIntervalSince(t0) * 1000))
+            }.value
+            Self.peekMs = ms
+            if let h = held(id) { return h }
+            let had: [Word] = alone[id]?.words ?? []
+            let new: [Word] = words.filter { w in !had.contains { $0.key == w.key } }
+            if !new.isEmpty && entries[id] != nil {
+                alone[id] = Held(deck: d, words: had + new)
+                version += 1
+            }
+        }
+        let h: Held? = held(id) ?? alone[id]
+        return keys.contains { h?.byKey[$0] != nil } ? h : nil
+    }
 
     // Whether the cards of a deck held are still on their way.
     func loading(_ id: String) -> Bool { entries[id].map { $0.held == nil } ?? false }

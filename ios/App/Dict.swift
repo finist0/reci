@@ -24,6 +24,14 @@ enum Dict {
         file.isEmpty ? nil : Bundle.main.url(forResource: file, withExtension: nil).flatMap { try? Data(contentsOf: $0) }
     }
 
+    // Some cards of a deck read alone from its file, mapped rather than read, with its patch on top
+    // (DeckFiles.cards). Off the main actor.
+    static func cards(deck: Deck, keys: [String], patch: DictPatch?) -> [Word] {
+        DeckFiles.cards(deck, keys: keys, patch: patch) { file in
+            file.isEmpty ? nil : Bundle.main.url(forResource: file, withExtension: nil).flatMap { try? Data(contentsOf: $0, options: .alwaysMapped) }
+        }
+    }
+
     // The id build_patches.py gives the built-in dictionary of a deck. Hashing it takes a while, so
     // it is never called on the main actor.
     static func baseId(_ deck: Deck) -> String { DeckFiles.baseId(deck, resource: resource) }

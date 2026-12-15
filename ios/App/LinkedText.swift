@@ -438,8 +438,9 @@ private struct ForeignWord: View {
     }
 
     // Looked up in the word index of the deck, which needs none of its cards: a word of none opens
-    // nothing, and the deck is not loaded. Else the deck is held for the card and loaded unless
-    // held already. Without an index the word is looked up in the cards once they are in.
+    // nothing, and the deck is not loaded. Else the cards found are read alone and shown at once,
+    // while the deck is held and loaded unless held already. Without an index the word is looked
+    // up in the cards once they are in.
     private func open() async {
         guard let d = Decks.all.first(where: { $0.id == deck }) else { return }
         let others = OtherDecks.shared
@@ -452,9 +453,14 @@ private struct ForeignWord: View {
         guard still(), known?.isEmpty != true else { return }
         let mine = "tap:" + UUID().uuidString
         var kept = false
-        others.hold(deck, mine) { [dict = model.dict] in dict.stored($0) }
+        let stored: (Deck) -> DictPatch? = { [dict = model.dict] in dict.stored($0) }
+        others.hold(deck, mine, patch: stored)
         defer { if !kept { others.releaseSoon(deck, mine) } }
-        guard let h = await others.loaded(deck), still() else { return }
+        // The cards found are read alone, and the deck comes after them; without an index, the
+        // deck first.
+        var shown: OtherDecks.Held?
+        if let known { shown = await others.peek(deck, known, patch: stored) } else { shown = await others.loaded(deck) }
+        guard let h = shown, still() else { return }
         var found = known ?? []
         if known == nil { found = Lemmas.resolve(await others.lemmas(h, forms: model.repo.forms), [word])[key] ?? [] }
         guard still() else { return }
