@@ -173,9 +173,13 @@ final class ReciUITests: XCTestCase {
         let tile = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'мачка ти је појела језик'")).firstMatch
         XCTAssertTrue(tile.waitForExistence(timeout: uiWait))
         XCTAssertTrue(tile.label.contains("Кошка язык съела"))
-        let example = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'кошка язык съела?'")).firstMatch
-        tile.tap(.shows(example))
-        XCTAssertTrue(example.waitForExistence(timeout: uiWait))
+        // The card of the phrase, with its meaning; each Russian word of it is a link of its own.
+        let head = app.staticTexts.matching(identifier: "headword").matching(NSPredicate(format: "label == 'ма́чка ти је по́јела је́зик'")).firstMatch
+        tile.tap(.shows(head))
+        for word in ["Кошка", "язык", "съела"] {
+            let w = app.descendants(matching: .any).matching(identifier: "foreign-word").matching(NSPredicate(format: "label == %@", word)).firstMatch
+            XCTAssertTrue(w.waitForExistence(timeout: uiWait), "no «\(word)» of the meaning on the card")
+        }
     }
 
     func testSearchOffersTheSerbianLettersAKeyboardLacks() {
