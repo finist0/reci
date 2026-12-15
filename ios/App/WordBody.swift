@@ -191,7 +191,7 @@ struct WordBody: View {
             .padding(.top, 10)
             GrammarLinks(w: w)
             ZStack {
-                Meanings(w: w)
+                Meanings(w: w, links: links)
                 if covered {
                     Button(action: onUncover) {
                         Text(t("Показать перевод")).font(.ui(15, .semibold)).foregroundStyle(p.accent)
@@ -273,8 +273,11 @@ struct Meanings: View {
     @EnvironmentObject var model: AppModel
     @Environment(\.shown) private var sh
     let w: Word
-    // While the word is hidden: the meanings that would give it away have "…" (Word.recall).
+    // While the word is hidden: the meanings that would give it away have "…" (Word.recall), and
+    // their words open nothing, as a card of them would give it away too. Otherwise their words
+    // open cards as those of a note do.
     var hidden = false
+    var links: [String: [String]]?
     var body: some View {
         let p = model.palette
         VStack(alignment: .leading, spacing: 8) {
@@ -282,8 +285,12 @@ struct Meanings: View {
                 HStack(alignment: .top, spacing: 10) {
                     Text("\(i + 1)").font(.ui(12, .bold)).foregroundStyle(p.accent)
                         .frame(width: 22, height: 22).background(Circle().fill(p.highlight))
-                    let shown = sh.native(model, m)
-                    Text(shown).font(.serif(19)).foregroundStyle(p.text).traceMarks("meaning", shown)
+                    if hidden {
+                        let shown = sh.native(model, m)
+                        Text(shown).font(.serif(19)).foregroundStyle(p.text).traceMarks("meaning", shown)
+                    } else {
+                        LinkedText(text: m, own: false, links: links, serif: true, size: 19, place: "meaning")
+                    }
                 }
             }
         }
@@ -430,9 +437,10 @@ struct Details: View {
             if !w.examples.isEmpty {
                 Divider().overlay(p.divider).padding(.vertical, 16)
                 SectionLabel(text: t("Примеры"))
-                // The headword in an example is this card's own: no link.
+                // The headword in an example is this card's own: no link. The words of a phrase
+                // are its parts, and open their cards.
                 ForEach(Array(w.examples.enumerated()), id: \.offset) { i, e in
-                    ExampleRow(e: e, links: links, heads: false, anchor: pick?.0 == i ? pick?.1 : nil).padding(.bottom, 10)
+                    ExampleRow(e: e, links: links, heads: w.pos == "phrase", anchor: pick?.0 == i ? pick?.1 : nil).padding(.bottom, 10)
                 }
             }
             if !w.syn.isEmpty || !w.ant.isEmpty {

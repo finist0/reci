@@ -15,23 +15,26 @@ enum LemmaCache {
 }
 
 // The texts of a card whose words may open cards: its examples, in the language learned, and its
-// notes and the translations of the words it lists (RelatedList), in the user's. The words a
-// comparison lists are panels of their own, which open them.
+// meanings, the translations of its examples, its notes and the translations of the words it
+// lists (RelatedList), in the user's. The words a comparison lists are panels of their own, which
+// open them.
 func linkTexts(_ w: Word) -> [(text: String, own: Bool)] {
     let glosses = w.pos == "compare" ? [] : w.related.map(\.tr)
     return w.examples.map { ($0.text, true) }
-        + ([w.note] + w.tips + glosses).filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }.map { ($0, false) }
+        + (w.meanings + w.examples.map(\.tr) + [w.note] + w.tips + glosses)
+            .filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }.map { ($0, false) }
 }
 
 extension AppModel {
     // The cards the words of a card open, by Lemmas.lookupKey; a word card's own headword in its
-    // examples opens none, nor the card itself.
+    // examples opens none, nor the card itself. The words of a phrase in its examples are its
+    // parts, and open theirs.
     func wordLinks(_ w: Word) async -> [String: [String]] {
         let repo = self.repo
         let d = deck
-        let article = w.isArticle
+        let heads = w.isArticle || w.pos == "phrase"
         let asked = Set(linkTexts(w).flatMap { text, own in
-            Lemmas.pieces(text, own: own, target: d.target, native: d.native).filter { $0.learned && (article || !$0.head) }.map(\.text)
+            Lemmas.pieces(text, own: own, target: d.target, native: d.native).filter { $0.learned && (heads || !$0.head) }.map(\.text)
         })
         if asked.isEmpty { return [:] }
         let cached = LemmaCache.last.flatMap { $0.repo === repo ? $0.prepared : nil }
@@ -73,10 +76,9 @@ struct LinkedText: View {
     var heads = true
     var serif = false
     var size: CGFloat = 17
-    // Under the text, read with it and copied with it: the translation of an example; shown with
-    // what the search looked for marked (underShown).
+    // Under the text, read with it and copied with it: the translation of an example, as the
+    // card has it. It is a text of the user's language: its words open cards as those of a note do.
     var under: String?
-    var underShown: AttributedString?
     // The word of the text the tour points at.
     var anchor: String?
     // Before the text on its first line, and no part of its words: the word of a related row and
@@ -95,7 +97,7 @@ struct LinkedText: View {
     // The deck a word of the user's language opens a card of; none on a card only looked at.
     private var otherDeck: String? { sh.looking ? nil : Lemmas.otherDeck(sh.deck(model), Decks.all)?.id }
 
-    private func chunks() -> [Chunk] {
+    private func chunks(_ text: String, own: Bool) -> [Chunk] {
         let d = sh.deck(model)
         let prefs = sh.prefs(model)
         var out: [Chunk] = []
@@ -147,13 +149,14 @@ struct LinkedText: View {
     // The whole text as it is copied: without the marks of [ ] and with its translation.
     private var copied: String {
         let d = sh.deck(model)
-        let text = leadCopied + Lemmas.pieces(self.text, own: own, target: d.target, native: d.native).map { shownPiece($0, own: own, sh.prefs(model)) }.joined()
-        return under.map { text + "\n" + $0 } ?? text
+        let shown = { (s: String, own: Bool) in Lemmas.pieces(s, own: own, target: d.target, native: d.native).map { shownPiece($0, own: own, sh.prefs(model)) }.joined() }
+        let text = leadCopied + shown(self.text, own)
+        return under.map { text + "\n" + shown($0, false) } ?? text
     }
 
     // Where what the search looked for is in the text, by its pieces: the spans of each in its
     // own UTF-16 offsets; and the whole text with them marked, for the UI tests.
-    private func marks(_ all: [Chunk]) -> (pieces: [[Range<Int>]], whole: AttributedString)? {
+    private func marks(_ all: [Chunk], own: Bool) -> (pieces: [[Range<Int>]], whole: AttributedString)? {
         guard let q = sh.found, !q.isEmpty else { return nil }
         let d = sh.deck(model)
         let pieces = all.flatMap(\.pieces)
@@ -177,40 +180,16 @@ struct LinkedText: View {
     }
 
     var body: some View {
-        let p = model.palette
-        let all = chunks()
+        let all = chunks(text, own: own)
         let target = anchored(all)
-        let found = marks(all)
-        // The first piece of each run, in the pieces of the whole text.
-        let starts = all.reduce(into: [0]) { $0.append($0.last! + $1.pieces.count) }
+        let found = marks(all, own: own)
+        let below = under.map { chunks($0, own: false) }
+        let belowFound = below.flatMap { marks($0, own: false) }
         VStack(alignment: .leading, spacing: 2) {
-            WordFlow {
-                if let lead { lead }
-                ForEach(Array(all.enumerated()), id: \.offset) { c, chunk in
-                    HStack(alignment: .firstTextBaseline, spacing: 0) {
-                        ForEach(Array(chunk.pieces.enumerated()), id: \.offset) { i, piece in
-                            let shown: AttributedString = {
-                                var a = AttributedString(piece.text)
-                                if let found { markSpans(&a, piece.text, found.pieces[starts[c] + i], p.highlight) }
-                                return a
-                            }()
-                            let text: Text = Text(shown).font(piece.head ? headFont : font).foregroundColor(piece.head ? p.accent : p.text)
-                            if let keys = piece.keys {
-                                LinkedWord(text: text, keys: keys)
-                                    .tourAnchor(target?.0 == c && target?.1 == i ? "card.word" : nil)
-                            } else if let word = piece.foreign, let deck = otherDeck {
-                                ForeignWord(text: text, word: word, deck: deck)
-                            } else {
-                                text
-                            }
-                        }
-                    }
-                    .fixedSize()
-                }
-            }
-            if let under {
-                Text(underShown ?? AttributedString(under)).font(.ui(14)).foregroundStyle(p.secondary)
-                    .traceMarks("translation", underShown ?? AttributedString(under))
+            flow(all, found, font: font, headFont: headFont, color: model.palette.text, lead: lead, target: target)
+            if let below {
+                flow(below, belowFound, font: .ui(14), headFont: .ui(14, .semibold), color: model.palette.secondary, lead: nil, target: nil)
+                    .traceMarks("translation", belowFound?.whole ?? AttributedString())
             }
         }
         .traceMarks(place ?? (own ? "example" : "note"), found?.whole ?? AttributedString())
@@ -218,7 +197,39 @@ struct LinkedText: View {
         .contentShape(Rectangle())
         .textSelection(.disabled)
         .copyable(copied)
-        .modifier(ReaderActions(on: voiceOver, label: copied, cards: cards(all), copied: copied))
+        .modifier(ReaderActions(on: voiceOver, label: copied, cards: cards(all + (below ?? [])), copied: copied))
+    }
+
+    // The runs of a text laid out as a paragraph, each word that opens cards a word of its own.
+    private func flow(_ all: [Chunk], _ found: (pieces: [[Range<Int>]], whole: AttributedString)?, font: Font, headFont: Font, color: Color,
+                      lead: AnyView?, target: (Int, Int)?) -> some View {
+        let p = model.palette
+        // The first piece of each run, in the pieces of the whole text.
+        let starts = all.reduce(into: [0]) { $0.append($0.last! + $1.pieces.count) }
+        return WordFlow {
+            if let lead { lead }
+            ForEach(Array(all.enumerated()), id: \.offset) { c, chunk in
+                HStack(alignment: .firstTextBaseline, spacing: 0) {
+                    ForEach(Array(chunk.pieces.enumerated()), id: \.offset) { i, piece in
+                        let shown: AttributedString = {
+                            var a = AttributedString(piece.text)
+                            if let found { markSpans(&a, piece.text, found.pieces[starts[c] + i], p.highlight) }
+                            return a
+                        }()
+                        let text: Text = Text(shown).font(piece.head ? headFont : font).foregroundColor(piece.head ? p.accent : color)
+                        if let keys = piece.keys {
+                            LinkedWord(text: text, keys: keys)
+                                .tourAnchor(target?.0 == c && target?.1 == i ? "card.word" : nil)
+                        } else if let word = piece.foreign, let deck = otherDeck {
+                            ForeignWord(text: text, word: word, deck: deck)
+                        } else {
+                            text
+                        }
+                    }
+                }
+                .fixedSize()
+            }
+        }
     }
 
     // The first word that opens cards and is the word the tour points at: its run and its place.
@@ -458,8 +469,7 @@ struct ExampleRow: View {
     var body: some View {
         HStack(alignment: .top, spacing: 0) {
             ExampleSpeaker(text: plain(e.text))
-            LinkedText(text: e.text, own: true, links: links, heads: heads, serif: true, size: 17,
-                       under: sh.prefs(model).native(e.tr), underShown: sh.native(model, e.tr), anchor: anchor)
+            LinkedText(text: e.text, own: true, links: links, heads: heads, serif: true, size: 17, under: e.tr, anchor: anchor)
                 .padding(.top, 3)
         }
     }
