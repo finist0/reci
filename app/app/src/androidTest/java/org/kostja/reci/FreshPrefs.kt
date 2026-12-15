@@ -5,16 +5,21 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.os.SystemClock
 import android.util.Log
+import android.view.InputDevice
+import android.view.MotionEvent
+import android.view.View
 import android.view.inputmethod.EditorInfo
 import androidx.compose.runtime.snapshots.ObserverHandle
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.snapshots.SnapshotMutableState
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.test.captureToImage
@@ -85,15 +90,17 @@ fun ComposeTestRule.awaitSearch() {
 }
 
 // Puts the cursor of the focused text field at `at`, through an input connection of the field,
-// as a keyboard moves it. The field hands an edit of the keyboard to its edit buffer first and
-// keeps the cursor of the buffer up to date with it. The SetSelection action of the field's node
-// (performTextInputSelection) goes past that buffer instead: the app gets the new cursor at once,
-// the buffer only when the field next composes. An edit of the keyboard that comes in before that
-// frame is made on the buffer, with the cursor where it was, and puts the cursor back there.
-// Gboard sends one after text it did not type, as performTextInput gives: it takes the word at
-// the cursor back for composing, a fraction of a second later. A letter tapped after it went in at
-// the end of the word (Android 13 on GitHub). The cursor set here stays, or the test fails with
-// the texts the field was given.
+// as a keyboard moves it. A field of a TextFieldValue, as the search field was, hands an edit of
+// the keyboard to its edit buffer first and keeps the cursor of the buffer up to date with it.
+// The SetSelection action of the field's node (performTextInputSelection) went past that buffer:
+// the app got the new cursor at once, the buffer only when the field next composed. An edit of
+// the keyboard that came in before that frame was made on the buffer, with the cursor where it
+// was, and put the cursor back there. Gboard sends one after text it did not type, as
+// performTextInput gives: it takes the word at the cursor back for composing, a fraction of a
+// second later. A letter tapped after it went in at the end of the word (Android 13 on GitHub).
+// The search field now holds a TextFieldState, which the action and the keyboard both edit; a
+// cursor set as a keyboard sets it is right for a field of either kind. The cursor set here
+// stays, or the test fails with the texts the field was given.
 fun <A : Activity> ComposeTestRule.cursorTo(activity: ActivityScenario<A>, at: Int) {
     val written = Collections.synchronizedList(mutableListOf<String>())
     val texts = watchTexts(written, "cursorTo")
@@ -125,10 +132,21 @@ fun watchTexts(written: MutableList<String>, tag: String): ObserverHandle = Snap
     val line = when (value) {
         is TextFieldValue -> "'${value.text}' ${value.selection} composing ${value.composition}"
         is String -> "'$value'"
-        else -> return@registerGlobalWriteObserver
+        else -> fieldText(value) ?: return@registerGlobalWriteObserver
     }
     written += "${SystemClock.uptimeMillis()} $line"
     Log.i(tag, "text written: $line")
+}
+
+// The text, cursor and composition of a TextFieldState, as the search field holds them: in a
+// TextFieldCharSequence, a class internal to Compose, so its getters are found by name. Null for
+// any other value.
+private fun fieldText(value: Any?): String? {
+    if (value?.javaClass?.name != "androidx.compose.foundation.text.input.TextFieldCharSequence") return null
+    val packed = runCatching { value.javaClass.getMethod("getSelection-d9O1mEE").invoke(value) as Long }.getOrNull()
+    val selection = packed?.let { TextRange(it.ushr(32).toInt(), it.toInt()) }
+    val composition = runCatching { value.javaClass.getMethod("getComposition-MzsxiRA").invoke(value) }.getOrNull()
+    return "'$value' $selection composing $composition"
 }
 
 // Taps a button that sets the text of the focused field and, in the same turn of the main thread,
@@ -152,4 +170,34 @@ fun <A : Activity> ComposeTestRule.tapUnderAKeyboardsEdit(activity: ActivityScen
     assertTrue("the button ran", tapped)
     assertTrue("the input connection took the edit", edited)
     waitForIdle()
+}
+
+// The point of the cursor at `at` in the text of a field's node, in the coordinates of the node.
+fun SemanticsNodeInteraction.cursorPoint(at: Int): Offset {
+    val layouts = mutableListOf<TextLayoutResult>()
+    assertTrue("the field gives its layout", checkNotNull(fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action)(layouts))
+    return layouts.single().getCursorRect(at).center
+}
+
+// A finger's tap at `point` of `view`, the compose root, as the screen sends it: down and up, the
+// point on the screen, which the view takes in its own coordinates. Called on the main thread, it
+// is handled before it returns, so a test can follow it with an edit of the keyboard in the same
+// turn. Whether the view took both the down and the up: a tap that missed is told apart from a
+// cursor that moved back.
+fun tapView(view: View, point: Offset): Boolean {
+    val at = IntArray(2).also { view.getLocationOnScreen(it) }
+    val down = SystemClock.uptimeMillis()
+    var handled = true
+    for ((action, time) in listOf(MotionEvent.ACTION_DOWN to down, MotionEvent.ACTION_UP to down + 50)) {
+        val props = MotionEvent.PointerProperties().apply { id = 0; toolType = MotionEvent.TOOL_TYPE_FINGER }
+        val coords = MotionEvent.PointerCoords().apply { x = point.x + at[0]; y = point.y + at[1]; pressure = 1f; size = 1f }
+        val e = MotionEvent.obtain(down, time, action, 1, arrayOf(props), arrayOf(coords), 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0)
+        e.offsetLocation(-at[0].toFloat(), -at[1].toFloat())
+        try {
+            handled = view.dispatchTouchEvent(e) && handled
+        } finally {
+            e.recycle()
+        }
+    }
+    return handled
 }

@@ -83,6 +83,14 @@ dependencies {
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.16.1")
+    // The search field is tried on the JVM too: a tap and an edit of the keyboard in one turn.
+    testImplementation(composeBom)
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    // The versions the instrumented tests use, not the older ones Compose testing names.
+    testImplementation("androidx.test.ext:junit:1.3.0")
+    testImplementation("androidx.test:runner:1.7.0")
+    testImplementation("androidx.test:core:1.7.0")
+    testImplementation("androidx.test.espresso:espresso-core:3.7.0")
 
     androidTestImplementation(composeBom)
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")

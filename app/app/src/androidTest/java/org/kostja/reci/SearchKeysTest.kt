@@ -2,12 +2,14 @@ package org.kostja.reci
 
 import android.view.inputmethod.EditorInfo
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
@@ -25,6 +27,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
@@ -220,6 +223,95 @@ class SearchKeysTest {
             edited = ic.setSelection(2, 2) && ic.setComposingRegion(0, 2)
         }
         assertTrue("an input connection of the focused field took both edits", edited)
+        compose.waitForIdle()
+        assertEquals(TextRange(2), field.fetchSemanticsNode().config[SemanticsProperties.TextSelectionRange])
+        compose.onNodeWithTag("letter:ћ").performClick()
+        field.assert(hasText("кућа")).assertIsFocused()
+    }
+
+    // The text before the cursor an input connection of the focused field gives: what the
+    // keyboard sees of it.
+    private fun beforeTheCursor(): String {
+        var before: CharSequence? = null
+        activity.onActivity { a -> before = a.window.decorView.findFocus()?.onCreateInputConnection(EditorInfo())?.getTextBeforeCursor(10, 0) }
+        return checkNotNull(before) { "an input connection of the focused field" }.toString()
+    }
+
+    // A tap into the word puts the cursor where it came down, and typed text goes in there: a
+    // real tap on the screen, not the SetSelection action, and the text through an input
+    // connection of the field, as a keyboard types it.
+    @Test
+    fun aTapIntoTheWordPutsTheCursorThereAndTypingGoesInAtIt() {
+        openSearch()
+        field.performTextInput("куа")
+        compose.waitForIdle()
+        field.performTouchInput { click(field.cursorPoint(2)) }
+        compose.waitForIdle()
+        assertEquals(TextRange(2), field.fetchSemanticsNode().config[SemanticsProperties.TextSelectionRange])
+        assertEquals("the keyboard sees the cursor the tap put", "ку", beforeTheCursor())
+        var typed = false
+        activity.onActivity { a ->
+            val ic = a.window.decorView.findFocus()?.onCreateInputConnection(EditorInfo()) ?: return@onActivity
+            // A keyboard lets go of the word it composed and types the letter.
+            typed = ic.finishComposingText() && ic.commitText("ћ", 1)
+        }
+        assertTrue("an input connection of the focused field took the letter", typed)
+        compose.waitForIdle()
+        field.assert(hasText("кућа")).assertIsFocused()
+        assertEquals(TextRange(3), field.fetchSemanticsNode().config[SemanticsProperties.TextSelectionRange])
+    }
+
+    // A tap into the word and, in the same turn of the main thread, before the field composes
+    // again, an edit of the keyboard: a region of the word taken for composing, as Gboard does
+    // after a change. The field held its own buffer for the keyboard before and took a tap's
+    // cursor into it only at the next frame; the edit then put the cursor back at the end. The
+    // cursor stays where the tap put it, and a letter goes in at it.
+    @Test
+    fun aKeyboardsEditJustAfterATapKeepsTheCursorTheTapPut() {
+        openSearch()
+        field.performTextInput("куа")
+        compose.waitForIdle()
+        val node = field.fetchSemanticsNode()
+        val point = node.positionInRoot + field.cursorPoint(2)
+        var tapped = false
+        var seen: CharSequence? = null
+        var edited = false
+        activity.onActivity { a ->
+            val view = a.window.decorView.findFocus() ?: return@onActivity
+            val ic = view.onCreateInputConnection(EditorInfo()) ?: return@onActivity
+            tapped = tapView(view, point)
+            seen = ic.getTextBeforeCursor(10, 0)
+            edited = ic.setComposingRegion(0, 2)
+        }
+        assertTrue("the field took the tap", tapped)
+        assertTrue("an input connection of the focused field took the edit", edited)
+        assertEquals("the keyboard sees the cursor the tap put, in the same turn", "ку", seen.toString())
+        compose.waitForIdle()
+        assertEquals(TextRange(2), field.fetchSemanticsNode().config[SemanticsProperties.TextSelectionRange])
+        compose.onNodeWithTag("letter:ћ").performClick()
+        field.assert(hasText("кућа")).assertIsFocused()
+    }
+
+    // The same with the SetSelection action, as TalkBack moves the cursor: on the field of a
+    // TextFieldValue these steps put the letter at the end of the word.
+    @Test
+    fun aKeyboardsEditJustAfterTheSetSelectionActionKeepsTheCursor() {
+        openSearch()
+        field.performTextInput("куа")
+        compose.waitForIdle()
+        val select = checkNotNull(field.fetchSemanticsNode().config[SemanticsActions.SetSelection].action)
+        var selected = false
+        var seen: CharSequence? = null
+        var edited = false
+        activity.onActivity { a ->
+            val ic = a.window.decorView.findFocus()?.onCreateInputConnection(EditorInfo()) ?: return@onActivity
+            selected = select(2, 2, false)
+            seen = ic.getTextBeforeCursor(10, 0)
+            edited = ic.setComposingRegion(0, 2)
+        }
+        assertTrue("the field took the cursor", selected)
+        assertTrue("an input connection of the focused field took the edit", edited)
+        assertEquals("the keyboard sees the cursor the action put, in the same turn", "ку", seen.toString())
         compose.waitForIdle()
         assertEquals(TextRange(2), field.fetchSemanticsNode().config[SemanticsProperties.TextSelectionRange])
         compose.onNodeWithTag("letter:ћ").performClick()
