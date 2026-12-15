@@ -6,6 +6,21 @@ const PROGRESS = "reci.progress";
 // The deck learned before there were others (decks.js).
 export const FIRST = "sr-ru";
 
+// The setting «Размер шрифта»: the size of the headword of a card, in CSS pixels, which the rest of
+// the text of the card follows (cardScale). tests/font-size.json holds the same rule, which the
+// Android and iPhone apps keep too. A phrase's headword is the size times phrase: it is several
+// words long and would wrap badly at the headword size.
+export const WORD_SIZE = Object.freeze({ default: 42, min: 28, max: 72, phrase: 0.72 });
+
+// The factor of every other text of a card: 1 at the default size, so the card stays as it was
+// drawn before the setting reached past the headword. A size from an old backup is kept within
+// the range of the slider.
+export function cardScale(size) {
+    const n = Number(size);
+    const s = Number.isFinite(n) ? Math.min(Math.max(n, WORD_SIZE.min), WORD_SIZE.max) : WORD_SIZE.default;
+    return s / WORD_SIZE.default;
+}
+
 // States in the same order as the Android enum, so exported progress means the same there.
 export const NEW = 0, DONT_KNOW = 1, UNSURE = 2, KNOWN = 3;
 
@@ -31,7 +46,7 @@ const defaults = {
     customCard: null,
     customAccent: null,
     customWord: null,
-    wordSize: 42,
+    wordSize: WORD_SIZE.default,
     // Snow on the card in winter, a garland at New Year, the icon of the season (season.js).
     seasonal: true,
     order: 0,
