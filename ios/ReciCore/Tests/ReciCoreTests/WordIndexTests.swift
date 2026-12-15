@@ -109,4 +109,48 @@ final class WordIndexTests: XCTestCase {
             for ((d, _), ix) in zip(ds, ixs) { XCTAssertEqual(WordIndex.read(shipped, deck: d), ix, d.id) }
         }
     }
+
+    // The Finder, read in one pass, finds what the index read from the same file finds: for every
+    // headword and form of every deck the app carries, with what it is a word of, and for the
+    // cases and the shared file.
+    func testTheFinderFindsWhatTheIndexFinds() throws {
+        func same(_ text: String, _ d: Deck, _ more: [String] = []) {
+            guard let ix = WordIndex.read(text, deck: d), let f = WordIndex.finder(text, deck: d) else { return XCTFail("\(d.id) not read") }
+            XCTAssertEqual(f.keys, ix.cards.map(\.key), d.id)
+            let by = WordIndex.lookup(ix)
+            var words = Array(by.keys) + more
+            words += ix.cards.map(\.key)
+            for k in by.keys where f.cards(k) != Array(Set(by[k]!)).sorted() { return XCTFail("\(d.id): \(k)") }
+            for w in words {
+                XCTAssertEqual(f.resolve([w]), WordIndex.resolve(ix, by, [w]), "\(d.id): \(w)")
+            }
+            // A word of a card opens nothing on that card.
+            for c in ix.cards.prefix(200) {
+                XCTAssertEqual(f.resolve(c.forms + [c.head], self: c.key), WordIndex.resolve(ix, by, c.forms + [c.head], self: c.key), "\(d.id): \(c.key)")
+            }
+        }
+        let decks = try JSONSerialization.jsonObject(with: Data(contentsOf: Fixtures.assets.appendingPathComponent("decks.json"))) as! [[String: Any]]
+        for o in decks {
+            let d = Decks.deck(o["id"] as! String)
+            same(try String(contentsOf: Fixtures.assets.appendingPathComponent("index-\(d.target).txt"), encoding: .utf8), d, ["", "нема", "xyz"])
+        }
+        for c in cases() {
+            same(c.index, c.deck)
+            for l in c.lookups {
+                let words = l[0] as! [String], own = l[1] as! String
+                XCTAssertEqual(WordIndex.finder(c.index, deck: c.deck)!.resolve(words, self: own), l[2] as! [String: [String]], "\(c.deck.id): \(words)")
+            }
+        }
+        let shared = Self.fixture["shared"] as! [String: Any]
+        for o in shared["decks"] as! [[String: String]] {
+            same(shared["file"] as! String, Deck(id: o["id"]!, target: o["target"]!, native: o["native"]!, words: "", grammar: ""))
+        }
+        // Not read: another version, language or deck.
+        let c = cases()[0]
+        XCTAssertNil(WordIndex.finder(c.index.replacingOccurrences(of: "reci-index 2", with: "reci-index 0"), deck: c.deck))
+        var other = c.deck
+        other.id = "xx-yy"
+        XCTAssertNil(WordIndex.finder(c.index, deck: other))
+        XCTAssertNil(WordIndex.finder(c.index, deck: cases()[1].deck))
+    }
 }
