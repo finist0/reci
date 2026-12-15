@@ -160,7 +160,7 @@ private fun WordText(
     }
     Column(Modifier.fillMaxWidth()) {
         sh.secondary(w.cyr)?.let {
-            Text(it, fontSize = 15.sp, color = p.secondary, modifier = Modifier.padding(end = 40.dp))
+            Text(it, fontSize = 15.sp.card(), color = p.secondary, modifier = Modifier.padding(end = 40.dp))
         }
         // With full accentuation the marks need a key: a tap on the word opens the article on them,
         // or a short key in the decks without the reference.
@@ -203,7 +203,7 @@ private fun WordText(
             Column(Modifier.testTag("word-grammar")) {
                 Grammar(w, onGrammar)
                 if (w.forms.isNotBlank()) {
-                    Text(sh.primary(w.forms), fontSize = 14.sp, color = p.secondary, modifier = Modifier.padding(top = 2.dp))
+                    Text(sh.primary(w.forms), fontSize = 14.sp.card(), color = p.secondary, modifier = Modifier.padding(top = 2.dp))
                 }
             }
         }
@@ -223,7 +223,7 @@ private fun WordText(
                         .clickable { covered = false },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(t("Показать перевод"), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = p.accent)
+                    Text(t("Показать перевод"), fontSize = 15.sp.card(), fontWeight = FontWeight.SemiBold, color = p.accent)
                 }
             }
         }
@@ -236,9 +236,10 @@ private fun WordText(
 @Composable
 private fun Meaning(n: Int, text: String, links: Map<String, List<String>>? = null, onGrammar: ((String) -> Unit)? = null) {
     val p = LocalPalette.current
-    // The circle is sized in sp so it grows with the system font and stays centred on the first line.
-    val circle = with(LocalDensity.current) { 22.sp.toDp() }
-    val top = with(LocalDensity.current) { 1.5.sp.toDp() }
+    // The circle is sized in sp so it grows with the system font and the card text and stays
+    // centred on the first line.
+    val circle = with(LocalDensity.current) { 22.sp.card().toDp() }
+    val top = with(LocalDensity.current) { 1.5.sp.card().toDp() }
     Row(verticalAlignment = Alignment.Top) {
         Box(
             Modifier
@@ -249,7 +250,7 @@ private fun Meaning(n: Int, text: String, links: Map<String, List<String>>? = nu
             contentAlignment = Alignment.Center,
         ) {
             // The theme's taller line would push the digit below the centre of the circle.
-            Text("$n", fontSize = 12.sp, lineHeight = 12.sp, fontWeight = FontWeight.Bold, color = p.accent)
+            Text("$n", fontSize = 12.sp.card(), lineHeight = 12.sp.card(), fontWeight = FontWeight.Bold, color = p.accent)
         }
         Spacer(Modifier.width(12.dp))
         LinkedText(text, false, links, onGrammar, fontSize = 19.sp, lineHeight = 25.sp, color = p.meaning)
@@ -267,7 +268,7 @@ private fun Grammar(w: Word, onGrammar: ((String) -> Unit)?) {
     val sh = LocalShown.current
     val p = LocalPalette.current
     FlowRow(itemVerticalAlignment = Alignment.CenterVertically) {
-        Text(Labels.pos(w.pos), fontSize = 14.sp, color = p.secondary)
+        Text(Labels.pos(w.pos), fontSize = 14.sp.card(), color = p.secondary)
         GramMark(w)
         val link = sh.inlineLinkFor(w)
         if (onGrammar != null && link != null) {
@@ -282,7 +283,7 @@ private fun Grammar(w: Word, onGrammar: ((String) -> Unit)?) {
             Spacer(Modifier.width(8.dp))
             Text(
                 t(FORMS_LINK.getValue(w.pos)) + " ›",
-                fontSize = 12.sp,
+                fontSize = 12.sp.card(),
                 color = p.accent,
                 modifier = Modifier
                     .minimumInteractiveComponentSize()
@@ -307,7 +308,7 @@ private fun GramMark(w: Word) {
     if (w.ruGram.isBlank() || sh.deck.native != "ru") {
         Text(
             sh.native(w.gram),
-            fontSize = 14.sp,
+            fontSize = 14.sp.card(),
             fontWeight = FontWeight.SemiBold,
             color = if (w.pos == "noun") p.word else p.secondary,
         )
@@ -318,7 +319,7 @@ private fun GramMark(w: Word) {
                 withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(w.gram) }
                 if (strong) append(t("  ≠ рус. «%s» %s", w.ruNoun, w.ruGram)) else append(t("  · в рус. %s", w.ruGram))
             },
-            fontSize = 13.sp,
+            fontSize = 13.sp.card(),
             color = if (strong) Color.White else MarkDontKnow,
             modifier = Modifier
                 .clip(RoundedCornerShape(8.dp))
@@ -366,7 +367,7 @@ fun TopicChip(id: String, onGrammar: (String) -> Unit, anchor: String? = null) {
     val topic = sh.topic(id) ?: return
     Text(
         "§ " + Grammar.shownTitle(topic),
-        fontSize = 12.sp,
+        fontSize = 12.sp.card(),
         color = p.accent,
         modifier = Modifier
             .then(if (anchor != null) Modifier.tourAnchor(anchor) else Modifier)
@@ -393,7 +394,7 @@ private fun GrammarLinks(w: Word, onGrammar: (String) -> Unit) {
         for ((i, c) in compares.withIndex()) {
             Text(
                 "≈ " + sh.native(c.meanings.firstOrNull().orEmpty()).ifBlank { sh.primary(c.cyr) },
-                fontSize = 12.sp,
+                fontSize = 12.sp.card(),
                 color = p.accent,
                 modifier = Modifier
                     .then(if (i == 0) Modifier.tourAnchor("card.compare") else Modifier)
@@ -413,9 +414,9 @@ private fun GrammarLinks(w: Word, onGrammar: (String) -> Unit) {
 fun SectionLabel(text: String) {
     Text(
         text.uppercase(),
-        fontSize = 11.sp,
+        fontSize = 11.sp.card(),
         fontWeight = FontWeight.Bold,
-        letterSpacing = 1.2.sp,
+        letterSpacing = 1.2.sp.card(),
         color = LocalPalette.current.accent,
         modifier = Modifier.padding(bottom = 8.dp),
     )
@@ -451,13 +452,14 @@ private fun MentionedWord(
     val sh = LocalShown.current
     val p = LocalPalette.current
     val linked = cardOf(sh, word, self) != null
+    val size = fontSize.card()
     val tap = if (onClick != null) Modifier.clickable(onClickLabel = tapLabel(sh, word, self), onClick = onClick) else Modifier
     FlowRow((if (after == null) modifier.then(tap) else modifier).padding(contentPadding)) {
         Row(if (after == null) Modifier else tap) {
             Text(
                 found(sh.linked(word, acc) + if (linked) " ›" else "", sh.deck.target),
                 fontFamily = fontFamily,
-                fontSize = fontSize,
+                fontSize = size,
                 fontWeight = FontWeight.SemiBold,
                 color = if (linked) p.link else p.word,
                 modifier = Modifier.weight(1f, fill = false).alignBy(LastBaseline),
@@ -469,7 +471,7 @@ private fun MentionedWord(
                     tint = p.secondary,
                     modifier = Modifier
                         .padding(start = 4.dp)
-                        .size(with(LocalDensity.current) { fontSize.toDp() })
+                        .size(with(LocalDensity.current) { size.toDp() })
                         .alignBy { it.measuredHeight * 9 / 10 }
                         .testTag("speaker"),
                 )
@@ -566,10 +568,10 @@ private fun Details(w: Word, onGrammar: ((String) -> Unit)?, links: Map<String, 
                 .padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(t("Полезно знать"), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = p.secondary)
+            Text(t("Полезно знать"), fontSize = 12.sp.card(), fontWeight = FontWeight.Bold, color = p.secondary)
             for (t in listOfNotNull(w.note.takeIf { it.isNotBlank() }) + w.tips) {
                 Row {
-                    Text("•", fontSize = 15.sp, color = p.accent, modifier = Modifier.width(14.dp * LocalCardScale.current))
+                    Text("•", fontSize = 15.sp.card(), color = p.accent, modifier = Modifier.width(14.dp * LocalCardScale.current))
                     LinkedText(t, false, links, onGrammar, fontSize = 15.sp, lineHeight = 21.sp)
                 }
             }
@@ -722,7 +724,7 @@ private fun LinkedText(
             customActions = cards.mapNotNull { k -> sh.word(k)?.let { w -> CustomAccessibilityAction(t("Открыть карточку: %s", sh.headword(w))) { onGrammar("w:$k"); true } } }
         }
     Box {
-        Text(annotated, fontFamily = fontFamily, fontSize = fontSize, lineHeight = lineHeight, color = color.takeOrElse { p.text }, onTextLayout = { layout = it },
+        Text(annotated, fontFamily = fontFamily, fontSize = fontSize.card(), lineHeight = lineHeight.card(), color = color.takeOrElse { p.text }, onTextLayout = { layout = it },
             modifier = opens.semantics { this[WordCards] = words.map { (r, keys) -> AnnotatedString.Range(keys.joinToString(" "), r.first, r.last + 1) } })
         val at = anchorAt
         val l = layout
@@ -899,8 +901,8 @@ private fun ArticleBody(w: Word, onGrammar: ((String) -> Unit)?, links: Map<Stri
                 if (!compare) foundNative(w.cyr, head = true) else if (sh.native(m).isNotBlank()) foundNative(m, head = true) else foundPrimary(w.cyr, head = true)
             },
             fontFamily = Serif,
-            fontSize = 26.sp,
-            lineHeight = 32.sp,
+            fontSize = 26.sp.card(),
+            lineHeight = 32.sp.card(),
             fontWeight = FontWeight.SemiBold,
             color = p.word,
             modifier = Modifier.padding(end = 40.dp),
@@ -919,7 +921,7 @@ private fun ArticleBody(w: Word, onGrammar: ((String) -> Unit)?, links: Map<Stri
                     ) {
                         Column {
                             MentionedWord(r.word, r.acc, "", 19.sp, null, fontFamily = Serif)
-                            Text(foundNative(r.tr), fontSize = 14.sp, color = p.text, lineHeight = 19.sp)
+                            Text(foundNative(r.tr), fontSize = 14.sp.card(), color = p.text, lineHeight = 19.sp.card())
                         }
                     }
                 }
@@ -969,7 +971,7 @@ private fun RecallBody(w: Word, onReveal: () -> Unit) {
         Text(
             "· · ·",
             fontFamily = Serif,
-            fontSize = 26.sp,
+            fontSize = 26.sp.card(),
             fontWeight = FontWeight.SemiBold,
             color = p.faint,
             modifier = Modifier.padding(end = 40.dp),
@@ -985,13 +987,13 @@ private fun RecallBody(w: Word, onReveal: () -> Unit) {
             HorizontalDivider(Modifier.padding(vertical = 20.dp), color = p.divider)
             SectionLabel(Decks.howToSay())
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                for (e in w.examples) Text("«${sh.native(e.tr)}»", fontSize = 16.sp, color = p.text, lineHeight = 22.sp)
+                for (e in w.examples) Text("«${sh.native(e.tr)}»", fontSize = 16.sp.card(), color = p.text, lineHeight = 22.sp.card())
             }
         }
         Spacer(Modifier.height(24.dp))
         Text(
             t("Показать слово"),
-            fontSize = 16.sp,
+            fontSize = 16.sp.card(),
             fontWeight = FontWeight.SemiBold,
             color = p.accent,
             modifier = Modifier
