@@ -128,6 +128,8 @@ struct LinkedText: View {
     @EnvironmentObject var router: Router
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @Environment(\.shown) private var sh
+    // On a card the text follows the font size of the settings (CardScale.swift).
+    @Environment(\.cardScale) private var k
     let text: String
     let own: Bool
     let links: [String: [String]]?
@@ -201,8 +203,10 @@ struct LinkedText: View {
         return out
     }
 
-    private var font: Font { serif ? .serif(size) : .ui(size) }
-    private var headFont: Font { serif ? .serif(size, .semibold) : .ui(size, .semibold) }
+    private var font: Font { serif ? .serif(size * k) : .ui(size * k) }
+    private var headFont: Font { serif ? .serif(size * k, .semibold) : .ui(size * k, .semibold) }
+    private var underFont: Font { .ui(14 * k) }
+    private var underHeadFont: Font { .ui(14 * k, .semibold) }
 
     // The whole text as it is copied: without the marks of [ ] and with its translation.
     private var copied: String {
@@ -251,7 +255,7 @@ struct LinkedText: View {
         VStack(alignment: .leading, spacing: 2) {
             flow(all, found, font: font, headFont: headFont, color: model.palette.text, lead: lead, target: target)
             if let below {
-                flow(below, belowFound, font: .ui(14), headFont: .ui(14, .semibold), color: model.palette.secondary, lead: nil, target: nil)
+                flow(below, belowFound, font: underFont, headFont: underHeadFont, color: model.palette.secondary, lead: nil, target: nil)
                     .traceMarks("translation", belowFound?.whole ?? AttributedString())
             }
         }
@@ -536,15 +540,19 @@ private struct CardChoice: View {
 struct ExampleSpeaker: View {
     @EnvironmentObject var model: AppModel
     @Environment(\.shown) private var sh
+    @Environment(\.cardScale) private var k
     let text: String
 
     var body: some View {
         let p = model.palette
+        // A target of 40pt, the circle of 30pt in its corner, 10pt before the text; on a card they
+        // grow with its text.
+        let circle: CGFloat = 30 * k, target: CGFloat = 40 * k
+        let icon: Font = .ui(13 * k)
         Button { sh.speak(model, text) } label: {
-            // A target of 40pt, the circle of 30pt in its corner, 10pt before the text.
-            Image(systemName: "speaker.wave.2.fill").font(.ui(13)).foregroundStyle(p.accent)
-                .frame(width: 30, height: 30).background(Circle().fill(p.highlight))
-                .frame(width: 40, height: 40, alignment: .topLeading)
+            Image(systemName: "speaker.wave.2.fill").font(icon).foregroundStyle(p.accent)
+                .frame(width: circle, height: circle).background(Circle().fill(p.highlight))
+                .frame(width: target, height: target, alignment: .topLeading)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

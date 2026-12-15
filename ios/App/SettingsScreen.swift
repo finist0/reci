@@ -371,13 +371,14 @@ struct SettingsScreen: View {
 
     private var fontSize: some View {
         let p = model.palette
+        let range: ClosedRange<Double> = Double(FontSize.min)...Double(FontSize.max)
         return VStack(alignment: .leading) {
             HStack(alignment: .lastTextBaseline) {
                 Text(t("Размер шрифта: %d", model.prefs.wordSize)).font(.ui(16)).foregroundStyle(p.text)
                 Spacer()
                 Text(model.deck.sample).font(.serif(CGFloat(model.prefs.wordSize) * 0.6)).foregroundStyle(p.word)
             }
-            Slider(value: Binding(get: { Double(model.prefs.wordSize) }, set: { v in model.set { $0.wordSize = Int(v) } }), in: 28...72, step: 1)
+            Slider(value: Binding(get: { Double(model.prefs.wordSize) }, set: { v in model.set { $0.wordSize = Int(v) } }), in: range, step: 1)
                 .tint(p.accent)
                 .accessibilityIdentifier("wordSize")
         }

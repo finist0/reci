@@ -111,9 +111,10 @@ func plain(_ text: String) -> String {
 
 struct SectionLabel: View {
     @EnvironmentObject var model: AppModel
+    @Environment(\.cardScale) private var k
     let text: String
     var body: some View {
-        Text(text.uppercased()).font(.ui(12, .semibold)).tracking(1).foregroundStyle(model.palette.secondary)
+        Text(text.uppercased()).font(.ui(12 * k, .semibold)).tracking(k).foregroundStyle(model.palette.secondary)
             .padding(.bottom, 6)
     }
 }
@@ -133,6 +134,9 @@ struct WordBody: View {
 
     private var withLegend: Bool { sh.deck(model).target == "sr" && prefs.accentMode == 0 && prefs.accentKey && !w.acc.isEmpty }
 
+    // The whole text of the card follows the font size of the settings (CardScale.swift).
+    private var k: CGFloat { CGFloat(FontSize.scale(prefs.wordSize)) }
+
     var body: some View {
         Group {
             if w.isArticle {
@@ -143,6 +147,7 @@ struct WordBody: View {
                 wordView
             }
         }
+        .environment(\.cardScale, k)
         // Looked up again for another card, a newer dictionary or another deck. The words of a
         // card of another deck open nothing: the lookup is of the deck learned.
         .task(id: "\(w.key)|\(ObjectIdentifier(model.repo).hashValue)|\(model.deck.id)|\(sh.looking)") {
@@ -158,10 +163,11 @@ struct WordBody: View {
 
     private var wordView: some View {
         // Phrases are several words long and would wrap badly at the headword size.
-        let size = CGFloat(w.pos == "phrase" ? Double(prefs.wordSize) * 0.72 : Double(prefs.wordSize))
+        let size = CGFloat(w.pos == "phrase" ? Double(prefs.wordSize) * FontSize.phrase : Double(prefs.wordSize))
+        let speaker: CGFloat = 38 * k
         return VStack(alignment: .leading, spacing: 0) {
             if let sec = prefs.secondary(w.cyr) {
-                Text(sec).font(.ui(15)).foregroundStyle(p.secondary).padding(.trailing, 40)
+                Text(sec).font(.ui(15 * k)).foregroundStyle(p.secondary).padding(.trailing, 40)
             }
             // As Prefs.headword: a note's title is in the user's language.
             let head = w.pos == "note" ? sh.native(model, w.cyr, head: true)
@@ -184,17 +190,18 @@ struct WordBody: View {
                 }
             // The speaker keeps to the top of the grammar beside it, right under the word: with a
             // large font the grammar and the forms take several lines, and in their middle it was
-            // far from the word it says.
+            // far from the word it says. It grows with the text.
             HStack(alignment: .top, spacing: 12) {
                 Button { sh.speak(model, w.cyr) } label: {
-                    Image(systemName: "speaker.wave.2.fill").foregroundStyle(p.accent).frame(width: 38, height: 38)
+                    Image(systemName: "speaker.wave.2.fill").modifier(CardSymbol()).foregroundStyle(p.accent)
+                        .frame(width: speaker, height: speaker)
                         .background(Circle().fill(p.highlight))
                 }
                 .accessibilityLabel(t("Произнести"))
                 .accessibilityIdentifier("word-speaker")
                 VStack(alignment: .leading, spacing: 2) {
                     GramLine(w: w, links: true)
-                    if !w.forms.isEmpty { Text(prefs.primary(w.forms)).font(.ui(14)).foregroundStyle(p.secondary) }
+                    if !w.forms.isEmpty { Text(prefs.primary(w.forms)).font(.ui(14 * k)).foregroundStyle(p.secondary) }
                 }
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("word-grammar")
@@ -205,7 +212,7 @@ struct WordBody: View {
                 Meanings(w: w, links: links)
                 if covered {
                     Button(action: onUncover) {
-                        Text(t("Показать перевод")).font(.ui(15, .semibold)).foregroundStyle(p.accent)
+                        Text(t("Показать перевод")).font(.ui(15 * k, .semibold)).foregroundStyle(p.accent)
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                             .background(RoundedRectangle(cornerRadius: 14).fill(p.highlight))
                     }
@@ -221,6 +228,7 @@ struct GramLine: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var router: Router
     @Environment(\.shown) private var sh
+    @Environment(\.cardScale) private var k
     let w: Word
     // With links, the line also carries the topic that belongs on it (Repo.inlineLinkFor) and the
     // way to the forms of a word with a table.
@@ -230,7 +238,7 @@ struct GramLine: View {
     static let formsLink = ["noun": "склонение", "adj": "формы", "verb": "спряжение"]
 
     var body: some View {
-        let text = Text(line()).font(.ui(14)).foregroundStyle(model.palette.secondary)
+        let text = Text(line()).font(.ui(14 * k)).foregroundStyle(model.palette.secondary)
         // A card of another deck has no reference and no table of forms.
         let inline = links && !sh.looking ? model.repo.inlineLinkFor(w) : nil
         let forms = links && !sh.looking && model.repo.hasTable(w)
@@ -266,7 +274,7 @@ struct GramLine: View {
         var out = AttributedString(Labels.pos(w.pos))
         guard !w.gram.isEmpty else { return out }
         var g = AttributedString("  " + prefs.native(w.gram))
-        g.font = .ui(14, .semibold)
+        g.font = .ui(14 * k, .semibold)
         // The gender in Russian is a hint for those who read Russian translations only.
         if w.ruGram.isEmpty || sh.deck(model).native != "ru" {
             g.foregroundColor = w.pos == "noun" ? model.palette.accent : model.palette.text
@@ -283,6 +291,7 @@ struct GramLine: View {
 struct Meanings: View {
     @EnvironmentObject var model: AppModel
     @Environment(\.shown) private var sh
+    @Environment(\.cardScale) private var k
     let w: Word
     // While the word is hidden: the meanings that would give it away have "…" (Word.recall), and
     // their words open nothing, as a card of them would give it away too. Otherwise their words
@@ -291,14 +300,18 @@ struct Meanings: View {
     var links: [String: [String]]?
     var body: some View {
         let p = model.palette
+        // The circle of the number grows with the text.
+        let circle: CGFloat = 22 * k
+        let number: Font = .ui(12 * k, .bold)
+        let meaning: Font = .serif(19 * k)
         VStack(alignment: .leading, spacing: 8) {
             ForEach(Array((hidden ? w.hiddenMeanings : w.meanings).enumerated()), id: \.offset) { i, m in
                 HStack(alignment: .top, spacing: 10) {
-                    Text("\(i + 1)").font(.ui(12, .bold)).foregroundStyle(p.accent)
-                        .frame(width: 22, height: 22).background(Circle().fill(p.highlight))
+                    Text("\(i + 1)").font(number).foregroundStyle(p.accent)
+                        .frame(width: circle, height: circle).background(Circle().fill(p.highlight))
                     if hidden {
                         let shown = sh.native(model, m)
-                        Text(shown).font(.serif(19)).foregroundStyle(p.text).traceMarks("meaning", shown)
+                        Text(shown).font(meaning).foregroundStyle(p.text).traceMarks("meaning", shown)
                     } else {
                         LinkedText(text: m, own: false, links: links, serif: true, size: 19, place: "meaning")
                     }
@@ -354,11 +367,12 @@ struct TopicLink: View {
 
 struct LinkChip: View {
     @EnvironmentObject var model: AppModel
+    @Environment(\.cardScale) private var k
     let title: String
     let action: () -> Void
     var body: some View {
         Button(action: action) {
-            Text(title).font(.ui(13)).foregroundStyle(model.palette.accent)
+            Text(title).font(.ui(13 * k)).foregroundStyle(model.palette.accent)
                 .multilineTextAlignment(.leading)
                 .padding(.horizontal, 10).padding(.vertical, 5)
                 .background(Capsule().stroke(model.palette.divider))
@@ -400,6 +414,7 @@ struct WordChip: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var router: Router
     @Environment(\.shown) private var sh
+    @Environment(\.cardScale) private var k
     let word: String
     var acc: String = ""
     var from: String = ""
@@ -407,7 +422,7 @@ struct WordChip: View {
         Button {
             openWord(model, sh, router, word, from: from)
         } label: {
-            wordLabel(model, sh, word, acc: acc, from: from).font(.ui(15))
+            wordLabel(model, sh, word, acc: acc, from: from).font(.ui(15 * k))
                 .multilineTextAlignment(.leading)
                 .padding(.horizontal, 12).padding(.vertical, 6)
                 .background(Capsule().fill(model.palette.panel))
@@ -432,6 +447,7 @@ struct Details: View {
     @EnvironmentObject var router: Router
     @Environment(\.shown) private var sh
     @ObservedObject private var engine = TourEngine.shared
+    @Environment(\.cardScale) private var k
     let w: Word
     let links: [String: [String]]?
 
@@ -477,10 +493,10 @@ struct Details: View {
             let notes = ([w.note] + w.tips).filter { !$0.isEmpty }
             if !notes.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(t("Полезно знать")).font(.ui(13, .semibold)).foregroundStyle(p.accent)
+                    Text(t("Полезно знать")).font(.ui(13 * k, .semibold)).foregroundStyle(p.accent)
                     ForEach(notes, id: \.self) { tip in
                         HStack(alignment: .top, spacing: 6) {
-                            Text("•").font(.ui(15)).foregroundStyle(p.text)
+                            Text("•").font(.ui(15 * k)).foregroundStyle(p.text)
                             LinkedText(text: tip, own: false, links: links, size: 15)
                         }
                     }
@@ -511,6 +527,7 @@ struct RelatedList: View {
     @EnvironmentObject var router: Router
     @Environment(\.shown) private var sh
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    @Environment(\.cardScale) private var k
     let items: [Related]
     var from = ""
     var glosses = false
@@ -528,10 +545,10 @@ struct RelatedList: View {
                             Button {
                                 openWord(model, sh, router, r.word, from: from)
                             } label: {
-                                wordLabel(model, sh, r.word, acc: r.acc, from: from).fontWeight(.semibold).font(.ui(16))
+                                wordLabel(model, sh, r.word, acc: r.acc, from: from).fontWeight(.semibold).font(.ui(16 * k))
                             }
                             .traceMarks("word", wordShown(model, sh, r.word, acc: r.acc, from: from))
-                            Text("  —  ").font(.ui(16)).foregroundColor(p.faint)
+                            Text("  —  ").font(.ui(16 * k)).foregroundColor(p.faint)
                         }
                         .fixedSize()
                     ), leadCopied: word + " — ", place: "related")
@@ -549,7 +566,7 @@ struct RelatedList: View {
         } label: {
             (wordLabel(model, sh, r.word, acc: r.acc, from: from).fontWeight(.semibold)
                 + Text("  —  ").foregroundColor(p.faint) + Text(tr).foregroundColor(p.text))
-                .font(.ui(16))
+                .font(.ui(16 * k))
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .multilineTextAlignment(.leading)
         }
@@ -562,6 +579,7 @@ struct RelatedList: View {
 // The translation side only: meanings and grammar, with a button that shows the word.
 struct RecallBody: View {
     @EnvironmentObject var model: AppModel
+    @Environment(\.cardScale) private var k
     let w: Word
     let onReveal: () -> Void
     var body: some View {
@@ -575,11 +593,11 @@ struct RecallBody: View {
                 Divider().overlay(p.divider)
                 SectionLabel(text: model.deck.howToSay)
                 ForEach(Array(w.examples.enumerated()), id: \.offset) { _, e in
-                    Text("«\(model.prefs.native(e.tr))»").font(.ui(16)).foregroundStyle(p.text)
+                    Text("«\(model.prefs.native(e.tr))»").font(.ui(16 * k)).foregroundStyle(p.text)
                 }
             }
             Button(action: onReveal) {
-                Text(t("Показать слово")).font(.ui(16, .semibold)).foregroundStyle(p.accent)
+                Text(t("Показать слово")).font(.ui(16 * k, .semibold)).foregroundStyle(p.accent)
                     .frame(maxWidth: .infinity).padding(.vertical, 14)
                     .background(RoundedRectangle(cornerRadius: 14).fill(p.highlight))
             }
@@ -593,6 +611,7 @@ struct ArticleBody: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var router: Router
     @Environment(\.shown) private var sh
+    @Environment(\.cardScale) private var k
     let w: Word
     let links: [String: [String]]?
     var body: some View {
@@ -603,7 +622,7 @@ struct ArticleBody: View {
             let title = compare ? (w.meanings.first.map { sh.native(model, $0, head: true) } ?? sh.primary(model, w.cyr, head: true))
                 : sh.native(model, w.cyr, head: true)
             Text(title)
-                .font(.serif(26, .semibold)).foregroundStyle(p.word)
+                .font(.serif(26 * k, .semibold)).foregroundStyle(p.word)
                 .traceMarks("title", title)
                 .accessibilityIdentifier("articleTitle")
             if compare {
