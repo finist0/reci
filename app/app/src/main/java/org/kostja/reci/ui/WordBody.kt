@@ -162,19 +162,23 @@ fun WordBody(
         )
         if (legend) AccentLegend { legend = false }
         Spacer(Modifier.height(10.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        // The speaker keeps to the top of the grammar beside it, right under the word: with a large
+        // font the grammar and the forms take several lines, and in their middle it was far from
+        // the word it says.
+        Row(verticalAlignment = Alignment.Top) {
             Box(
                 Modifier
                     .size(38.dp)
                     .clip(CircleShape)
                     .background(p.highlight)
-                    .clickable { sh.speak(w.cyr) },
+                    .clickable { sh.speak(w.cyr) }
+                    .testTag("word-speaker"),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(painterResource(R.drawable.ic_volume), t("Произнести"), tint = p.accent, modifier = Modifier.size(20.dp))
             }
             Spacer(Modifier.width(12.dp))
-            Column {
+            Column(Modifier.testTag("word-grammar")) {
                 Grammar(w, onGrammar)
                 if (w.forms.isNotBlank()) {
                     Text(sh.primary(w.forms), fontSize = 14.sp, color = p.secondary, modifier = Modifier.padding(top = 2.dp))
