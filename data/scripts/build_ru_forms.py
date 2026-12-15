@@ -81,14 +81,19 @@ def table():
     return HEADER + "".join(lines)
 
 
+def write(text=None):
+    text = text or table()
+    OUT.write_text(text, encoding="utf-8")
+    print(f"{OUT}: {text.count(chr(10)) - 2} headwords")
+
+
 def main():
     text = table()
     if "--check" in sys.argv[1:]:
         if OUT.read_text(encoding="utf-8") != text:
             sys.exit(f"{OUT} is not what build_ru_forms.py makes: run it")
         return
-    OUT.write_text(text, encoding="utf-8")
-    print(f"{OUT}: {text.count(chr(10)) - 2} headwords")
+    write(text)
 
 
 if __name__ == "__main__":

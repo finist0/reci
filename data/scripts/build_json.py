@@ -12,6 +12,7 @@ import difflib
 import functools
 import json
 import re
+import subprocess
 import sys
 import unicodedata
 from pathlib import Path
@@ -722,6 +723,12 @@ def main():
         print(f"left out: {n} cards: {why}", file=sys.stderr)
     if "--check" not in sys.argv and DECK["target"] == "sr" and DECK["native"] == "ru":
         build_patches.write()
+    # The word indexes are made of the cards, a deck teaching Russian with the forms of its words.
+    if "--check" not in sys.argv:
+        if DECK["target"] == "ru":
+            import build_ru_forms  # needs pymorphy3, which a check of the cards does without
+            build_ru_forms.write()
+        subprocess.run(["node", str(ROOT / "data/scripts/build_index.mjs")], check=True)
 
 
 if __name__ == "__main__":
