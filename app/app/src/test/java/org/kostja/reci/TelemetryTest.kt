@@ -90,6 +90,27 @@ class TelemetryTest {
 
     private fun forget(): Boolean = await { done -> Telemetry.forget(done) }
 
+    // A flush and a ping whose answers the main thread never ran, as when a Robolectric test
+    // ends with them on their way: the app started again sends both as usual, not holding them
+    // up behind the lost ones.
+    @Test
+    fun aSendCutShortHoldsNothingUpAfterTheAppStartsAgain() {
+        reply = { -1 }
+        feedback("app", "ждёт сети")
+        Telemetry.flush()
+        Telemetry.sendPing({ 0 })
+        // The network thread answers, but the answers never run on the main thread.
+        val io = Telemetry::class.java.getDeclaredField("io").apply { isAccessible = true }.get(Telemetry) as java.util.concurrent.ExecutorService
+        io.submit {}.get()
+        (Telemetry::class.java.getDeclaredField("main").apply { isAccessible = true }.get(Telemetry) as android.os.Handler).removeCallbacksAndMessages(null)
+        Telemetry.init(app)
+        reply = { 204 }
+        // Past the hour a failed ping waits before the next try.
+        clock += 2 * 60 * 60 * 1000L
+        assertEquals(0, flush())
+        assertTrue(ping())
+    }
+
     @Test
     fun forgetSendsBothIdsThenStartsAfreshWithNewOnes() {
         reply = { -1 }

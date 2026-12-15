@@ -62,6 +62,12 @@ object Telemetry {
     val version = mutableIntStateOf(0)
 
     fun init(ctx: Context) {
+        // The app starts with nothing on its way to the server. The Robolectric tests start it
+        // afresh for each test in the same process and drop what the main thread had not run
+        // yet: a flush or a ping cut short so would hold up every later one.
+        sending = false
+        flushing = false
+        flushWaiters.clear()
         sp = ctx.getSharedPreferences("telemetry", Context.MODE_PRIVATE)
         pictures = ctx.getSharedPreferences("telemetry_picture", Context.MODE_PRIVATE)
         appVersion = clean(ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName)
