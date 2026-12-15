@@ -499,4 +499,35 @@ class TapWordUiTest {
         assertTrue("a tap on «прљав» left the card; the screen shows: ${screen()}", exists("ru → sr") && shownPlain("грязь"))
         assertEquals(emptyList<String>(), spoken.toList())
     }
+
+    // The word of a row of a card shown as a link: «чистота́ ›».
+    private fun linkedRow(word: String) = compose.onAllNodes(SemanticsMatcher("links «$word»") { n ->
+        n.config.getOrNull(SemanticsProperties.Text)?.any { bare(it.text) == "$word ›" } == true
+    }, useUnmergedTree = true)
+
+    private fun linked(word: String) = linkedRow(word).fetchSemanticsNodes().isNotEmpty()
+
+    // A card of ru-sr a tap opens before its deck is in, read alone, links its rows at once: on
+    // грязь the antonym чистота and the related грязный, and грязный opens its card, read alone
+    // too, whose rows link as well. Before, they read as words to say aloud until the deck came.
+    // The cards of ru-sr come only when the test lets them, after it.
+    @Test
+    fun theRowsOfACardOpenedBeforeItsDeckIsInLinkAtOnce() {
+        val gate = CountDownLatch(1)
+        OtherDecks.io.execute { gate.await() }
+        try {
+            open("прљав")
+            touch(gloss("грязь"), "грязь")
+            compose.waitUntil(20_000) { exists("ru → sr") && shownPlain("грязь") }
+            for (w in listOf("чистота", "грязный")) compose.waitUntil(20_000) { linked(w) }
+            assertTrue("the deck of ru-sr came in", OtherDecks.held("ru-sr") == null)
+            linkedRow("грязный")[0].performScrollTo().performTouchInput { click() }
+            compose.waitUntil(20_000) { shownPlain("грязный") }
+            for (w in listOf("грязь", "чистый")) compose.waitUntil(20_000) { linked(w) }
+            assertTrue("the deck of ru-sr came in", OtherDecks.held("ru-sr") == null)
+            assertEquals("a tap said something", emptyList<String>(), spoken.toList())
+        } finally {
+            gate.countDown()
+        }
+    }
 }
