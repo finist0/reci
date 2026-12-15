@@ -116,6 +116,44 @@ class SearchBothTest {
         .flatMap { n -> n.config.getOrNull(SemanticsProperties.Text).orEmpty() }
         .flatMap { a -> a.getStringAnnotations(FOUND, 0, a.length).map { a.text.substring(it.start, it.end) } }
 
+    // The card or the topic opened from the search, once marked: the rows of the search have
+    // marks of their own, and are gone first.
+    private fun awaitMarks() = compose.waitUntil(10_000) { words().isEmpty() && marked().isNotEmpty() }
+
+    // The marks of the row of a word: those of its headword, those of its translation.
+    private fun rowMarks(word: String): Pair<List<String>, List<String>> {
+        val head = compose.onAllNodes(hasTestTag("hitWord") and hasText(word), useUnmergedTree = true)[0].fetchSemanticsNode()
+        // The row is the node that opens the card; its other texts are the translation and the level.
+        var row = head
+        while (row.config.getOrNull(SemanticsActions.OnClick) == null) row = row.parent!!
+        fun all(n: androidx.compose.ui.semantics.SemanticsNode): List<androidx.compose.ui.semantics.SemanticsNode> = listOf(n) + n.children.flatMap { all(it) }
+        fun marks(n: androidx.compose.ui.semantics.SemanticsNode) = n.config.getOrNull(SemanticsProperties.Text).orEmpty()
+            .flatMap { a -> a.getStringAnnotations(FOUND, 0, a.length).map { a.text.substring(it.start, it.end) } }
+        return marks(head) to all(row).filter { it.id != head.id }.flatMap { marks(it) }
+    }
+
+    // What is typed is marked in the rows found as on the cards they open: a headword by its
+    // start, a translation in its language, only in the direction searched.
+    @Test
+    fun theRowsFoundMarkWhatIsTypedAsTheCardsDo() {
+        openSearch()
+        type("дом")
+        compose.waitUntil(20_000) { exists("ru → sr") }
+        assertEquals(listOf("дом"), rowMarks("дом").first)
+        // Russian only, with «Перевод»: кућа, found by its translation, is marked there, not in
+        // its headword.
+        compose.onNodeWithContentDescription("Русский → Сербский").performClick()
+        chip.performScrollTo().performClick()
+        field.performTextClearance()
+        field.performTextInput("дом")
+        compose.waitUntil(30_000) {
+            runCatching { compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("кућа")) }.isSuccess
+        }
+        val (head, sub) = rowMarks("кућа")
+        assertEquals(emptyList<String>(), head)
+        assertTrue(sub.toString(), sub.isNotEmpty() && sub.all { plain(it) == "дом" })
+    }
+
     @Test
     fun aRussianWordFindsTheCardOfTheRussianDeckWhichOpensForALookOnly() {
         openSearch()
@@ -124,8 +162,7 @@ class SearchBothTest {
         // The row of ru-sr shows помоћ as its translation; no row has it as its word.
         assertTrue("no Serbian card by its translation without «Перевод»", "помоћ" !in words())
         openRow("помощь")
-        // The rows of the search say помощь and ru → sr too: the card is in once it is marked.
-        compose.waitUntil(10_000) { marked().isNotEmpty() }
+        awaitMarks()
         assertTrue(exists("ru → sr"))
         assertTrue("no answers on a card only looked at", !exists("Знаю"))
         assertTrue("no star on a card only looked at", compose.onAllNodesWithContentDescription("Избранное").fetchSemanticsNodes().isEmpty())
@@ -165,7 +202,7 @@ class SearchBothTest {
         compose.onNodeWithContentDescription("Перевод: искать и в переводах, примерах и тексте статей").performScrollTo().performClick()
         compose.waitUntil(30_000) { exists("кућа") }
         openRow("кућа")
-        compose.waitUntil(10_000) { marked().isNotEmpty() }
+        awaitMarks()
         val marks = marked()
         assertTrue(marks.toString(), marks.size >= 2)
         for (m in marks) {
@@ -180,7 +217,7 @@ class SearchBothTest {
         type("к")
         compose.waitUntil(10_000) { exists("ко") }
         openRow("ко")
-        compose.waitUntil(10_000) { marked().isNotEmpty() }
+        awaitMarks()
         assertEquals(listOf("к"), marked().map { it.lowercase() }.distinct())
         // In the headword, and in no other text of the card, which has many a word with к.
         assertEquals(listOf("ко"), markedTexts().map { plain(it) }.distinct())
@@ -196,7 +233,7 @@ class SearchBothTest {
         field.performTextInput("doma")
         compose.waitUntil(30_000) { "домаћи" in words() }
         openRow("домаћи")
-        compose.waitUntil(10_000) { marked().isNotEmpty() }
+        awaitMarks()
         assertTrue(markedTexts().toString(), markedTexts().any { plain(it).startsWith("домаћи") })
         assertTrue(markedTexts().toString(), markedTexts().none { "домашн" in plain(it) })
         activity.onActivity { it.onBackPressedDispatcher.onBackPressed() }
@@ -210,7 +247,7 @@ class SearchBothTest {
             runCatching { compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("кућа")) }.isSuccess
         }
         openRow("кућа")
-        compose.waitUntil(10_000) { marked().isNotEmpty() }
+        awaitMarks()
         assertTrue(marked().toString(), marked().all { plain(it) == "дом" })
         assertTrue(markedTexts().toString(), markedTexts().none { plain(it) == "кућа" })
     }
@@ -221,7 +258,7 @@ class SearchBothTest {
         type("падеж")
         compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Падежи: обзор"))
         compose.onAllNodesWithText("Падежи: обзор", useUnmergedTree = true)[0].performClick()
-        compose.waitUntil(10_000) { marked().isNotEmpty() }
+        awaitMarks()
         assertTrue("the title: ${markedTexts()}", "Падежи: обзор" in markedTexts())
         activity.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         compose.awaitSearch()
@@ -233,7 +270,7 @@ class SearchBothTest {
             runCatching { compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Падежи: обзор")) }.isSuccess
         }
         compose.onAllNodesWithText("Падежи: обзор", useUnmergedTree = true)[0].performClick()
-        compose.waitUntil(10_000) { marked().isNotEmpty() }
+        awaitMarks()
         assertTrue(marked().toString(), marked().all { it.matches(Regex("Србиј|Srbij")) })
         assertTrue("the title is not marked: ${markedTexts()}", "Падежи: обзор" !in markedTexts())
     }
@@ -270,7 +307,7 @@ class SearchBothTest {
             runCatching { compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("кућа")) }.isSuccess
         }
         openRow("кућа")
-        compose.waitUntil(10_000) { marked().isNotEmpty() }
+        awaitMarks()
         assertTrue(marked().toString(), marked().any { plain(it) == "дом" })
     }
 
@@ -280,7 +317,7 @@ class SearchBothTest {
         type("кућ")
         compose.waitUntil(10_000) { "кућа" in words() }
         openRow("кућа")
-        compose.waitUntil(10_000) { marked().isNotEmpty() }
+        awaitMarks()
         // Its synonym дом opens its own card, which is no longer the one searched.
         val link = compose.onAllNodes(SemanticsMatcher("дом ›") { n ->
             n.config.getOrNull(SemanticsProperties.Text).orEmpty().any { plain(it.text) == "дом ›" }
@@ -301,7 +338,7 @@ class SearchBothTest {
         // The Russian article of sr-ru on cases; the field holds падеж in small letters.
         compose.waitUntil(10_000) { exists("Падеж", substring = true) }
         compose.onAllNodesWithText("Падеж", substring = true, useUnmergedTree = true)[0].performClick()
-        compose.waitUntil(10_000) { marked().isNotEmpty() }
+        awaitMarks()
         assertTrue(marked().toString(), marked().all { plain(it) == "падеж" })
     }
 
