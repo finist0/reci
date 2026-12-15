@@ -136,11 +136,11 @@ export function listed(forms, pos = "") {
 // --- Looking words up ---
 
 // The cards a tap may open: those a card mentions open (Repo.wordByCyr), not the articles.
-const opens = w => w.level > 0 || w.pos === "phrase";
+export const opens = w => w.level > 0 || w.pos === "phrase";
 
 // All the forms by which a card is found besides its headword, folded. A phrase has none: the
 // words in [ ] in its examples are its parts, not its forms.
-function formsOf(w, target, data) {
+export function formsOf(w, target, data) {
     const out = new Set();
     if (w.pos === "phrase") return out;
     const add = s => out.add(fold(s, target));
