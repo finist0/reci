@@ -161,7 +161,7 @@ final class ShareAppUITests: XCTestCase {
     func testInADarkThemeTheCodeStaysBlackOnWhite() {
         launch()
         openSettings()
-        let night = reach(app.buttons["theme-Ноћ"])
+        let night = app.shown(app.buttons["theme-Ноћ"])
         night.tap(.selected(night))
         back(.shows(app.buttons["next"]))
         openShare()
