@@ -2,6 +2,7 @@ package org.kostja.reci
 
 import android.app.Application
 import android.os.Bundle
+import android.util.Log
 import android.view.View
 import androidx.test.espresso.Espresso
 import androidx.test.espresso.FailureHandler
@@ -21,8 +22,14 @@ import org.kostja.reci.data.Tours
 // seasonal look, whenever the tests run, and the icon stays as it is: changing it might close the
 // app under a test. SeasonUiTest sets the day it needs, and puts this one back.
 class ReciTestRunner : AndroidJUnitRunner() {
-    // The watchdog joins whatever listeners the run asks for.
+    // The watchdog joins whatever listeners the run asks for. "only" names the classes or the tests
+    // of a run, apart by ":"; a "class" of several, apart by commas, ran only its first one on CI.
     override fun onCreate(arguments: Bundle) {
+        arguments.getString("only")?.takeIf { it.isNotBlank() }?.let { only ->
+            arguments.putString("class", only.split(':').joinToString(",") { "org.kostja.reci.$it" })
+        }
+        // The device log tells what the run was asked for.
+        Log.i("ReciTestRunner", "class=${arguments.getString("class")} only=${arguments.getString("only")}")
         val listeners = listOfNotNull(arguments.getString("listener")?.takeIf { it.isNotBlank() }, Watchdog::class.java.name)
         arguments.putString("listener", listeners.joinToString(","))
         super.onCreate(arguments)
