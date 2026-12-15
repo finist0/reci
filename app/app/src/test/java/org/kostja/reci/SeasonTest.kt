@@ -15,8 +15,11 @@ import org.kostja.reci.data.Season
 import org.kostja.reci.ui.AppActivity
 import android.content.ComponentName
 import android.content.Intent
+import android.media.AudioManager
+import android.os.PowerManager
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.RobolectricTestRunner
@@ -144,29 +147,79 @@ class SeasonTest {
         org.kostja.reci.data.Intro.showing.value = org.kostja.reci.data.Intro.Show.NONE
     }
 
-    // A first start in winter through the usual entry: the screen opens again through AppActivity
-    // before it switches anything, and that one puts up the icon and stays.
+    private val winter get() = dates.first { it.second == Season.GARLAND }.first
+
+    private fun through(season: String?) = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        .setComponent(if (season == null) ComponentName(app, AppActivity::class.java) else Season.launcher(app, season))
+
+    // A first start in winter through the usual entry: turning that entry off would close the
+    // screen, so the icon waits while the app is on the screen, also through a screen going off,
+    // and goes up as the user leaves the app.
     @Test
-    fun aFirstStartInWinterOpensTheScreenAgainBeforeTheSwitch() {
+    fun theIconThatClosesTheScreenGoesUpAsTheUserLeavesTheApp() {
         prepared()
         Season.switchIcon = true
-        Season.today = { LocalDate.of(2026, 12, 20) }
-        val launch = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setComponent(Season.launcher(app, Season.NONE))
-        val first = Robolectric.buildActivity(AppActivity::class.java, launch).setup().get()
-        assertTrue("the screen of the usual entry goes", first.isFinishing)
-        assertEquals("nothing switched yet", Season.NONE, Season.icon(app))
-        val again = shadowOf(first).nextStartedActivity
-        assertNotNull(again)
-        assertEquals(AppActivity::class.java.name, again.component!!.className)
-        assertTrue(again.hasCategory(Intent.CATEGORY_LAUNCHER))
-        val flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION
-        assertEquals(flags, again.flags and flags)
-        val second = Robolectric.buildActivity(AppActivity::class.java, again).setup().get()
-        assertFalse("the screen opened through AppActivity stays", second.isFinishing)
+        Season.today = { winter }
+        val screen = Robolectric.buildActivity(AppActivity::class.java, through(Season.NONE)).setup()
+        assertFalse("the screen stays", screen.get().isFinishing)
+        assertNull("nothing opens again", shadowOf(screen.get()).nextStartedActivity)
+        assertShows(Season.NONE)
+        // The screen of the phone goes off, or a call rings over the app: the user has not left.
+        val power = shadowOf(app.getSystemService(PowerManager::class.java))
+        power.setIsInteractive(false)
+        screen.pause().stop()
+        assertShows(Season.NONE)
+        power.setIsInteractive(true)
+        screen.restart().resume()
+        val audio = app.getSystemService(AudioManager::class.java)
+        audio.mode = AudioManager.MODE_RINGTONE
+        screen.pause().stop()
+        assertShows(Season.NONE)
+        audio.mode = AudioManager.MODE_NORMAL
+        screen.restart().resume()
+        assertShows(Season.NONE)
+        // The home screen, the recent apps, another app.
+        screen.userLeaving().pause().stop()
         assertShows(Season.GARLAND)
-        // Started again through the entry of the season, it stays: that entry does not go off.
-        val third = Robolectric.buildActivity(AppActivity::class.java, Intent(launch).setComponent(Season.launcher(app, Season.GARLAND))).setup().get()
-        assertFalse(third.isFinishing)
+    }
+
+    // An activity the app starts itself over the screen (here the share sheet) leaves the icon
+    // as it is: switching it would take the task, that activity with it, and Back would not come
+    // back to the app. The icon goes up as the user leaves the app afterwards.
+    @Test
+    fun anActivityTheAppStartsLeavesTheIconAsItIs() {
+        prepared()
+        Season.switchIcon = true
+        Season.today = { winter }
+        val screen = Robolectric.buildActivity(AppActivity::class.java, through(Season.NONE)).setup()
+        val share = Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "kuća"), "share")
+        screen.get().startActivity(share)
+        assertNotNull(shadowOf(screen.get()).nextStartedActivity)
+        screen.userLeaving().pause().stop()
+        assertShows(Season.NONE)
+        // Back from the share sheet: the same screen again.
+        screen.restart().resume()
+        assertFalse(screen.get().isFinishing)
+        assertShows(Season.NONE)
+        screen.userLeaving().pause().stop()
+        assertShows(Season.GARLAND)
+    }
+
+    // A switch that closes no screen goes up as the app comes on the screen, as before: a screen
+    // the lock card opened through AppActivity itself, and the entry of the snow giving way to
+    // the one of the garland.
+    @Test
+    fun aSwitchThatClosesNothingGoesUpAtOnce() {
+        prepared()
+        Season.switchIcon = true
+        Season.today = { dates.first { it.second == Season.SNOW }.first }
+        val lock = Robolectric.buildActivity(AppActivity::class.java, through(null)).setup()
+        assertFalse(lock.get().isFinishing)
+        assertShows(Season.SNOW)
+        Season.today = { winter }
+        val snow = Robolectric.buildActivity(AppActivity::class.java, through(Season.SNOW)).setup()
+        assertFalse(snow.get().isFinishing)
+        assertShows(Season.GARLAND)
     }
 
     @Test

@@ -1,9 +1,11 @@
 package org.kostja.reci.ui
 
 import android.app.ActivityManager
-import android.content.ComponentName
 import android.content.Intent
+import android.media.AudioManager
+import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -157,12 +159,6 @@ class AppActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Opened through the launcher entry that the icon of the season turns off (onStart): the
-        // screen opens again at once, before it shows or counts anything.
-        if (Season.closes(this, componentName)) {
-            reopen()
-            return
-        }
         uprightOnPhonesOnly()
         enableEdgeToEdge()
         // The activity label is the short one for the launcher; recents get the full name.
@@ -396,30 +392,51 @@ class AppActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         // The icon of the season goes up each time the app comes on the screen: the process,
-        // which the lock card keeps, may hold the activity for weeks. A screen opened through the
-        // launcher entry that goes off would close: it opens again through AppActivity itself,
-        // as it was asked for, and that one puts up the icon.
-        if (Season.closes(this, componentName)) {
-            reopen()
-            return
-        }
-        Season.showIcon(this)
+        // which the lock card keeps, may hold the activity for weeks. A switch that would close
+        // this screen, opened through the launcher entry that goes off, waits till the user
+        // leaves the app (onStop).
+        if (!Season.closes(this, componentName)) Season.showIcon(this)
         Intro.check(this)
         sendStats()
         DictUpdate.check()
     }
 
-    // The same screen again, through AppActivity in place of a launcher entry, with no
-    // animation: the user sees no change. Its task goes first: a task an earlier version
-    // started, when .ui.MainActivity was the activity itself, goes with that entry, and the
-    // screen would go with it.
-    private fun reopen() {
-        val again = Intent(intent).setComponent(ComponentName(this, AppActivity::class.java))
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
-        finishAndRemoveTask()
-        startActivity(again)
+    // Whether the app has started an activity since it came on the screen: a share sheet, a
+    // browser, a picker of files, the settings of the phone. The user leaves the app for it, but
+    // comes back to this screen.
+    private var startedOwn = false
+
+    @Deprecated("Deprecated in ComponentActivity")
+    @Suppress("DEPRECATION")
+    override fun startActivityForResult(intent: Intent, requestCode: Int, options: Bundle?) {
+        // Each start goes through here: startActivity, the launchers of activity results.
+        startedOwn = true
+        try {
+            super.startActivityForResult(intent, requestCode, options)
+        } catch (e: RuntimeException) {
+            startedOwn = false
+            throw e
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        startedOwn = false
+    }
+
+    // Whether the user has left the app as the screen stops: for the home screen (also by Back
+    // on the card, of which the app hears nothing), the recent apps or another app. Not as the
+    // screen of the phone goes off, as a call comes over the app, or under an activity the app
+    // started (startActivityForResult) or one of another app in the same task, as the system
+    // asks for a permission there.
+    private fun userLeft(): Boolean {
+        if (isChangingConfigurations || startedOwn) return false
+        if (!getSystemService(PowerManager::class.java).isInteractive) return false
+        if (getSystemService(AudioManager::class.java).mode > AudioManager.MODE_NORMAL) return false
+        val tasks = getSystemService(ActivityManager::class.java).appTasks.mapNotNull { runCatching { it.taskInfo }.getOrNull() }
         @Suppress("DEPRECATION")
-        overridePendingTransition(0, 0)
+        val task = tasks.firstOrNull { (if (Build.VERSION.SDK_INT >= 29) it.taskId else it.id) == taskId } ?: return true
+        return task.topActivity?.packageName.let { it == null || it == packageName }
     }
 
     override fun onStop() {
@@ -427,6 +444,11 @@ class AppActivity : ComponentActivity() {
         if (!isChangingConfigurations) {
             Intro.leftScreen()
         }
+        // The user has left the app: now the icon of the season goes up also where that closes
+        // this screen. Its task goes from the recent apps, and the app opens on the card next
+        // time. Never while an activity the app started is over the screen: it would go with the
+        // task, and Back would no longer come back to the app.
+        if (userLeft()) Season.showIcon(this)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

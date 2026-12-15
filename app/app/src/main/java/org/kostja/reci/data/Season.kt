@@ -72,8 +72,8 @@ object Season {
     // Android closes a screen as the entry it was opened through is turned off, not as an entry
     // goes back to the default of the manifest: on the emulator (Android 17, Pixel Launcher) the
     // usual entry going off at the start of winter closed it, also at the first start of a fresh
-    // install, and no other switch did. Such a screen opens again through AppActivity itself first
-    // (AppActivity.onStart), which no entry going off closes.
+    // install, and no other switch did. Such a switch waits till the user leaves the app
+    // (AppActivity.onStop); a screen opened through AppActivity itself no entry going off closes.
     fun closes(ctx: Context, opened: ComponentName?, season: String = current()): Boolean {
         if (opened == null || !due(ctx, season)) return false
         val entry = ALL.firstOrNull { launcher(ctx, it).className == opened.className } ?: return false
@@ -81,8 +81,8 @@ object Season {
     }
 
     // Puts up the icon of the season, if the launcher shows another: the new entry first, so
-    // that the launcher always has one, then the others. A screen that this would close is opened
-    // again first (closes).
+    // that the launcher always has one, then the others. A screen that this would close goes with
+    // it (closes).
     fun showIcon(ctx: Context, season: String = current()) {
         if (!due(ctx, season)) return
         val pm = ctx.packageManager
