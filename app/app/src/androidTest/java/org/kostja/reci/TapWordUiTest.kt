@@ -1,6 +1,7 @@
 package org.kostja.reci
 
 import android.content.Intent
+import android.os.SystemClock
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -284,6 +285,18 @@ class TapWordUiTest {
 
     private fun ruSrHeld() = OtherDecks.held("ru-sr") != null || OtherDecks.loading("ru-sr")
 
+    // A tap that opens nothing: for a while after it, the card stays, nothing is offered, and the
+    // deck of ru-sr, whose index found no card, is not loaded. Watched all along, not waited out.
+    private fun assertNothingComes(key: String, why: String) {
+        val until = SystemClock.elapsedRealtime() + 3_000
+        while (SystemClock.elapsedRealtime() < until) {
+            assertTrue("$why: the deck of ru-sr was loaded", !ruSrHeld())
+            assertEquals("$why: cards were offered", 0, compose.onAllNodesWithTag("card-choice").fetchSemanticsNodes().size)
+            assertStays(key, why)
+            compose.waitForIdle()
+        }
+    }
+
     // The deck of ru-sr is loaded only on the tap and goes with the card it opened.
     @Test
     fun aRussianWordOfANoteOpensItsCardInTheRussianDeckForALook() {
@@ -305,15 +318,12 @@ class TapWordUiTest {
     }
 
     @Test
-    fun aRussianWordWithoutACardDoesNothingAndTheDeckGoes() {
+    fun aRussianWordWithoutACardDoesNothingAndLoadsNoDeck() {
         open("велики")
         val shown = note(bigTip)
         awaitLinks(shown)
-        touch(shown, "конкретном")
-        compose.waitUntil(10_000) { ruSrHeld() }
-        compose.waitUntil(20_000) { !ruSrHeld() }
-        assertStays("велики", "a Russian word without a card left the card")
-        compose.onAllNodesWithTag("card-choice").assertCountEquals(0)
+        touch(shown, "выделенном")
+        assertNothingComes("велики", "a Russian word without a card")
     }
 
     @Test
@@ -429,11 +439,8 @@ class TapWordUiTest {
         open("прљав")
         val shown = gloss("испачкать")
         touch(shown, "испачкать")
-        compose.waitUntil(10_000) { ruSrHeld() }
-        compose.waitUntil(20_000) { !ruSrHeld() }
-        assertStays("прљав", "a Russian word without a card left the card")
+        assertNothingComes("прљав", "a Russian word without a card")
         assertEquals("the tap went to the word of the row", emptyList<String>(), spoken.toList())
-        compose.onAllNodesWithTag("card-choice").assertCountEquals(0)
         touch(shown, "—")
         settle()
         assertStays("прљав", "a tap on the dash left the card")
