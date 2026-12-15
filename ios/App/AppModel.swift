@@ -85,6 +85,12 @@ final class AppModel: ObservableObject {
         checkIntro()
         // UI tests: "-uitest-favs N" stars the last N words of the dictionary of a fresh install.
         let args = ProcessInfo.processInfo.arguments
+        // UI tests: "-uitest-wordsize N" sets "Размер шрифта" to N, as the slider of the settings would.
+        if let i = args.firstIndex(of: "-uitest-wordsize"), i + 1 < args.count, let n = Int(args[i + 1]) {
+            var p = repo.prefs
+            p.wordSize = n
+            repo.prefs = p
+        }
         if args.contains("-uitest-reset"), let i = args.firstIndex(of: "-uitest-favs"), i + 1 < args.count,
            let n = Int(args[i + 1]) {
             for w in repo.words.filter({ !$0.isArticle }).suffix(n) where !repo.progress(w).fav { repo.toggleFav(w) }
