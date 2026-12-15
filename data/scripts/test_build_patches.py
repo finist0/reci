@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Tests of build_patches.py. Run: python3 -m unittest discover -s data/scripts -p 'test_*.py'"""
+import hashlib
 import json
 import os
 import subprocess
@@ -61,6 +62,10 @@ class Patch(unittest.TestCase):
         updater = Path(__file__).resolve().parents[2] / bp.UPDATER
         self.assertIn(bp.EVERY_DECK, updater.read_text(encoding="utf-8"))
 
+    def test_the_updater_says_it_takes_the_word_index(self):
+        updater = Path(__file__).resolve().parents[2] / bp.UPDATER
+        self.assertIn(bp.INDEX, updater.read_text(encoding="utf-8"))
+
     def test_the_base_id_covers_both_files(self):
         self.assertNotEqual(bp.base_id(b"[1]", b"[]"), bp.base_id(b"[1]", b"[2]"))
         self.assertEqual(len(bp.base_id(b"", b"")), 32)
@@ -89,7 +94,7 @@ class Releases(unittest.TestCase):
         subprocess.run(["git", "-C", str(self.root), *args], check=True, capture_output=True, env=env)
 
     def commit(self, words, date, updater=True, grammar=None, strip=None, braces=None, recall=False, anim=False,
-               decks=None, every=False, was=False):
+               decks=None, every=False, was=False, index=False):
         """decks: {id: (cards, reference or None)} of decks after sr-ru, listed in decks.json; every:
         the updater looks for the patch of every deck, and the app hides marks and reads braces
         unless told otherwise."""
@@ -115,7 +120,8 @@ class Releases(unittest.TestCase):
         upd = self.root / bp.UPDATER
         if updater:
             upd.parent.mkdir(parents=True, exist_ok=True)
-            upd.write_text("// updater" + (f"\n// {bp.EVERY_DECK}: build_patches.py\n" if every else ""))
+            upd.write_text("// updater" + (f"\n// {bp.EVERY_DECK}: build_patches.py\n" if every else "")
+                           + (f"\n// {bp.INDEX}: build_patches.py\n" if index else ""))
         elif upd.exists():
             upd.unlink()
         acc = self.root / bp.ACCENTS
@@ -127,6 +133,10 @@ class Releases(unittest.TestCase):
         wj.write_text(('"recall" -> recall = strings(r)\n' if recall else '"tips" -> tips = strings(r)\n')
                       + ('"anim" -> anim = r.nextBoolean()\n' if anim else "")
                       + ('"was" -> was = strings(r)\n' if was else ""))
+        # The word index of the decks of each language, as build_index.mjs writes it: here the keys.
+        for target in ("sr", "ru"):
+            listed = [w["key"] for w in words] if target == "sr" else [w["key"] for cards, _ in (decks or {}).values() for w in cards]
+            (assets / f"index-{target}.txt").write_text("reci-index 2 " + target + "\n" + "\n".join(listed) + "\n")
         self.git("add", "-A")
         self.git("commit", "-q", "-m", "c", date=date)
 
@@ -385,6 +395,45 @@ class Releases(unittest.TestCase):
         with self.assertRaises(SystemExit) as e:
             bp.build()
         self.assertEqual(str(e.exception.code).split(": ", 1)[1], "в")
+
+    def test_a_release_that_reads_the_word_index_gets_it_with_its_patch(self):
+        self.commit([card("а", 1, ["a"])], "2026-10-01T20:00:00+01:00", every=True, recall=True, anim=True, was=True, index=True)
+        self.tag("v1.0", "2026-10-01T20:00:00+01:00")
+        self.commit([card("а", 1, ["a2"]), card("б", 2, ["b"])], "2026-10-02T20:00:00+01:00", every=True, recall=True, anim=True,
+                    was=True, index=True)
+        files = bp.build()
+        entry = next(iter(json.loads(files["manifest.json"])["patches"].values()))
+        index = (self.root / bp.ASSETS / "index-sr.txt").read_bytes()
+        self.assertEqual(entry["index"], {"file": f"index-sr-{hashlib.sha256(index).hexdigest()[:16]}.txt",
+                                          "sha256": hashlib.sha256(index).hexdigest(), "size": len(index)})
+        self.assertEqual(files[entry["index"]["file"]], index)
+        # A new index replaces the old one in dict/.
+        bp.write()
+        old = entry["index"]["file"]
+        self.commit([card("а", 1, ["a3"]), card("б", 2, ["b"]), card("в", 3, ["c"])], "2026-10-03T20:00:00+01:00", every=True,
+                    recall=True, anim=True, was=True, index=True)
+        bp.write()
+        names = sorted(f.name for f in bp.OUT.iterdir())
+        self.assertNotIn(old, names)
+        self.assertEqual(len([n for n in names if n.startswith("index-")]), 1)
+        self.assertEqual(bp.build(), bp.current())
+
+    def test_a_release_that_does_not_read_the_word_index_gets_none(self):
+        self.commit([card("а", 1, ["a"])], "2026-10-01T20:00:00+01:00", every=True)
+        self.tag("v1.0", "2026-10-01T20:00:00+01:00")
+        self.commit([card("а", 1, ["a2"])], "2026-10-02T20:00:00+01:00", every=True)
+        files = bp.build()
+        self.assertNotIn("index", next(iter(json.loads(files["manifest.json"])["patches"].values())))
+        self.assertEqual([n for n in files if n.startswith("index-")], [])
+
+    def test_a_release_that_reads_the_word_index_but_gets_its_cards_changed_stops_the_build(self):
+        # It reads no "recall", so its cards would come without it, unlike those the index is of.
+        self.commit([card("а", 1, ["a"])], "2026-10-01T20:00:00+01:00", every=True, index=True)
+        self.tag("v1.0", "2026-10-01T20:00:00+01:00")
+        self.commit([{**card("а", 1, ["a2"]), "recall": ["x"]}], "2026-10-02T20:00:00+01:00", every=True, index=True)
+        with self.assertRaises(SystemExit) as e:
+            bp.build()
+        self.assertIn("reads the word index", str(e.exception))
 
     def test_latin_letters_keep_their_marks(self):
         self.assertEqual(bp.bare("ćevapi, с́, ку̏ћа, ср̏це"), "ćevapi, с́, кућа, срце")

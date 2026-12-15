@@ -10,6 +10,11 @@ when its "grammar" is empty). Releases before the updater of every deck (EVERY_D
 patch of the first deck, sr-ru, only, so only those get one; the others get the patches of every
 deck they carry. A patch may bring a reference to a deck released without one.
 
+Releases whose updater reads the word index (INDEX) get with a patch the word index of the current
+cards, assets/index-<language>.txt as data/scripts/build_index.mjs made it, named by its hash, so
+that a tap looks the patched cards up as quickly as the shipped ones; the manifest names it with
+the patch, and the app takes the two together.
+
 Releases are the v* tags whose tree has the apps' updater; of them, those tagged in the last six
 months and always the newest one. Six months count back from the date of HEAD, so the output does
 not change from one day to the next. A release that carries the current dictionary needs no patch,
@@ -52,6 +57,8 @@ WORDJSON = "app/app/src/main/java/org/kostja/reci/data/WordJson.kt"
 OPTIONAL = ("recall", "anim", "was")
 # Releases whose updater has this line look for the patch of whatever deck is in use.
 EVERY_DECK = "Patches for every deck"
+# Releases whose updater has this line take the word index of the cards with a patch.
+INDEX = "Patches bring the word index"
 FIRST = "sr-ru"
 # The decks of a checkout without decks.json.
 DECKS = [{"id": FIRST, "words": "words.json", "grammar": "grammar.json"}]
@@ -244,6 +251,16 @@ def dropped():
     return sorted(lost)
 
 
+def reads_index(tag):
+    return INDEX in git("show", f"{tag}:{UPDATER}")
+
+
+def index_file(target):
+    """The name and bytes of the word index of the decks teaching target, as dict/ holds it."""
+    data = (ROOT / ASSETS / f"index-{target}.txt").read_bytes()
+    return f"index-{target}-{hashlib.sha256(data).hexdigest()[:16]}.txt", data
+
+
 def build():
     """{file name: bytes} of everything dict/ should hold."""
     if lost := dropped():
@@ -271,6 +288,7 @@ def build():
         shown = {bid: all(marks_shown(t) for t in bases if bases[t] == bid) for bid in bases.values()}
         braces = {bid: all(reads_braces(t) for t in bases if bases[t] == bid) for bid in bases.values()}
         read = {f: {bid: all(reads(t, f) for t in bases if bases[t] == bid) for bid in bases.values()} for f in OPTIONAL}
+        index = {bid: all(reads_index(t) for t in bases if bases[t] == bid) for bid in bases.values()}
         for tag, _ in tags:
             if tag not in at:
                 continue
@@ -297,12 +315,21 @@ def build():
             files[name] = data
             entries[bid] = {"release": tag, "deck": deck["id"], "file": name,
                             "sha256": hashlib.sha256(data).hexdigest(), "size": len(data)}
+            if index[bid]:
+                # The index is made of the current cards: the patched ones must be those.
+                if target != words:
+                    sys.exit(f"{tag} reads the word index of {deck['id']} but gets its cards changed")
+                iname, idata = index_file(deck.get("target", deck["id"][:2]))
+                files[iname] = idata
+                entries[bid]["index"] = {"file": iname, "sha256": hashlib.sha256(idata).hexdigest(), "size": len(idata)}
     files["manifest.json"] = json.dumps({"format": 1, "patches": entries}, ensure_ascii=False, indent=1).encode() + b"\n"
     return files
 
 
 def current():
-    return {p.name: p.read_bytes() for p in OUT.glob("*.json")} if OUT.exists() else {}
+    if not OUT.exists():
+        return {}
+    return {p.name: p.read_bytes() for p in [*OUT.glob("*.json"), *OUT.glob("index-*.txt")]}
 
 
 def write():
@@ -312,7 +339,7 @@ def write():
         (OUT / name).unlink()
     for name, data in files.items():
         (OUT / name).write_bytes(data)
-    print(f"dict/: {len(files) - 1} patches")
+    print(f"dict/: {sum(n.startswith('patch-') for n in files)} patches")
 
 
 def main():
@@ -323,7 +350,7 @@ def main():
     if old != files:
         stale = sorted(set(old) ^ set(files) | {n for n in files if old.get(n) != files[n]})
         sys.exit("dict/ is out of date, run data/scripts/build_patches.py: " + ", ".join(stale))
-    print(f"dict/ is up to date: {len(files) - 1} patches")
+    print(f"dict/ is up to date: {sum(n.startswith('patch-') for n in files)} patches")
 
 
 if __name__ == "__main__":
