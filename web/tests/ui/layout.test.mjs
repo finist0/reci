@@ -154,3 +154,17 @@ for (const [width, height] of [[411, 891], [277, 492]]) {
         });
     }
 }
+
+// The speaker of the word keeps to the top of the grammar beside it, right under the word:
+// centred on the grammar and the forms of захваљивати, several lines on a narrow screen, it
+// stood far below the word it says.
+test("the speaker of the word keeps to the top of its grammar", async t => {
+    const page = await app(t, 277, 600);
+    await page.tap('[data-act="search"]');
+    await page.type("захваљивати");
+    await page.tap(".row-word", "захваљивати");
+    await page.waitFor("document.querySelector('.gramrow .speak')");
+    const [speaker, grammar] = [await rect(page, ".gramrow .speak"), await rect(page, ".gramrow > div")];
+    assert.ok(grammar.bottom - grammar.top > speaker.bottom - speaker.top + 8, `the grammar is no taller than the speaker: ${JSON.stringify(grammar)}`);
+    assert.ok(Math.abs(speaker.top - grammar.top) <= 1, `the speaker ${JSON.stringify(speaker)}, the grammar ${JSON.stringify(grammar)}`);
+});
