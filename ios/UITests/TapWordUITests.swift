@@ -67,7 +67,7 @@ final class TapWordUITests: XCTestCase {
     }
 
     // The headword of the card in its own example and a word without a card are no links, and a
-    // tap on them or on a translation leaves the card where it is.
+    // tap on them leaves the card where it is.
     func testTheHeadwordAndAWordWithoutACardOpenNothing() {
         open("велики")
         XCTAssertTrue(word("кућу").waitForExistence(timeout: uiWait))
@@ -76,7 +76,6 @@ final class TapWordUITests: XCTestCase {
         let plain = app.staticTexts.matching(same("твог")).firstMatch
         XCTAssertTrue(plain.exists)
         app.shown(plain).tap(.stays(headword))
-        app.shown(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Это большая проблема")).firstMatch).tap(.stays(headword))
         onCard("велики", "after a tap on a word without a card")
         XCTAssertFalse(app.otherElements["card-choice"].exists)
     }
@@ -183,6 +182,33 @@ final class TapWordUITests: XCTestCase {
         onCard("велики", "after a tap on a Russian word without a card")
         XCTAssertFalse(app.staticTexts["ru → sr"].exists)
         XCTAssertFalse(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'choice:'")).firstMatch.exists)
+    }
+
+    // The words of a phrase in its examples are its parts: each opens its own card.
+    func testTheWordsOfAPhraseOpenTheirCards() {
+        open("слабо те чујем")
+        let w = word("те")
+        XCTAssertTrue(w.waitForExistence(timeout: uiWait), "«те» of the phrase opens no card")
+        app.shown(w).tap(.shows(card("ти")))
+        onCard("ти")
+    }
+
+    // The translations of the examples and the meanings are in Russian: their words open their
+    // cards in the Russian deck, for a look, as those of a note do.
+    func testARussianWordOfTheTranslationOfAnExampleOpensItsCardForALook() {
+        open("захваљивати")
+        let w = foreign("Благодарю")
+        XCTAssertTrue(w.waitForExistence(timeout: uiWait), "«Благодарю» of the translation is not there")
+        app.shown(w).tap(.shows(app.staticTexts["ru → sr"]))
+        onCard("благодарить")
+    }
+
+    func testARussianWordOfAMeaningOpensItsCardForALook() {
+        open("слабо те чујем")
+        let w = foreign("плохо")
+        XCTAssertTrue(w.waitForExistence(timeout: uiWait), "«плохо» of the meaning is not there")
+        app.shown(w).tap(.shows(app.staticTexts["ru → sr"]))
+        onCard("плохо")
     }
 
     // --- The translation of a word under «Ещё по теме»: its words are those of a note ---
