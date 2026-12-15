@@ -148,4 +148,32 @@ class WordIndexTest {
             for ((d, ix) in ds.zip(ixs)) assertEquals(d.id, WordIndex.write(ix), WordIndex.write(WordIndex.read(shipped, d)!!))
         }
     }
+
+    // The finder the app looks words up in, made from the file without a string per form, finds
+    // what the index read from the file finds: for each headword and form of every card of every
+    // deck the app carries, and of the cases.
+    @Test
+    fun theFinderFindsWhatTheIndexFinds() {
+        fun same(file: String, d: Deck) {
+            val ix = WordIndex.read(file, d)!!
+            val finder = WordIndex.finder(file, d)!!
+            assertEquals(d.id, ix.cards.size, finder.size)
+            val words = ix.cards.flatMap { it.forms + it.head + it.key }.toSet() + listOf("нет такого слова", "")
+            assertEquals(d.id, WordIndex.resolve(ix, WordIndex.lookup(ix), words), finder.resolve(words))
+            for (c in ix.cards.filterIndexed { i, _ -> i % 97 == 0 }) {
+                assertEquals("${d.id}: ${c.key}", WordIndex.resolve(ix, WordIndex.lookup(ix), c.forms, c.key), finder.resolve(c.forms, c.key))
+            }
+        }
+        for (c in cases()) same(c.index, c.deck)
+        val shared = fixture.getJSONObject("shared")
+        val decks = shared.getJSONArray("decks")
+        for (i in 0 until decks.length()) same(shared.getString("file"), deckOf(decks.getJSONObject(i)))
+        val a = JSONArray(File("src/main/assets/decks.json").readText())
+        for (i in 0 until a.length()) {
+            val d = deckOf(a.getJSONObject(i))
+            same(File("src/main/assets/index-${d.target}.txt").readText(), d)
+        }
+        assertNull(WordIndex.finder(cases()[0].index, cases()[1].deck))
+        assertNull(WordIndex.finder(cases()[0].index, cases()[0].deck.copy(id = "xx-yy")))
+    }
 }

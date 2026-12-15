@@ -271,11 +271,14 @@ object Lemmas {
 // new list of cards, and a new lookup. The nouns' forms come from assets/forms.json in a deck that
 // teaches Serbian.
 object LemmaCache {
-    class Lookup(private val ix: WordIndex.Index?, private val by: Map<String, List<Int>>, private val prepared: Lemmas.Prepared?) {
+    class Lookup(private val finder: WordIndex.Finder?, private val prepared: Lemmas.Prepared?) {
         // The cards each of the words opens, by Lemmas.lookupKey; a word of the card self opens none.
         fun resolve(texts: Collection<String>, self: String = ""): Map<String, List<String>> =
-            if (ix != null) WordIndex.resolve(ix, by, texts, self) else Lemmas.resolve(prepared!!, texts, self)
+            if (finder != null) finder.resolve(texts, self) else Lemmas.resolve(prepared!!, texts, self)
     }
+
+    // How long the index of each deck took to read, for the timing test.
+    val readMs = java.util.concurrent.ConcurrentHashMap<String, Long>()
 
     // By deck: the cards a lookup was made of (none for an index) and the lookup. The current deck
     // and the one last looked into are kept.
@@ -291,19 +294,37 @@ object LemmaCache {
     fun shipped(d: Deck): Lookup? = synchronized(this) {
         if (DictUpdate.patched(d)) return null
         kept[d.id]?.takeIf { it.first == null }?.let { return it.second }
-        val ix = Repo.asset("index-${d.target}.txt")?.let { WordIndex.read(it, d) } ?: return null
-        keep(d, null, Lookup(ix, WordIndex.lookup(ix), null))
+        val t = System.nanoTime()
+        val finder = Repo.asset("index-${d.target}.txt")?.let { WordIndex.finder(it, d) } ?: return null
+        readMs[d.id] = (System.nanoTime() - t) / 1_000_000
+        keep(d, null, Lookup(finder, null))
+    }
+
+    // Reads the index of the deck learned and of the deck a word of the user's language opens a
+    // card of (Lemmas.otherDeck) at the start, beside the load of the cards, so that the words of
+    // the first card and a first tap find it read.
+    fun preload() {
+        val now = Decks.current
+        Thread({
+            runCatching {
+                shipped(now)
+                Lemmas.otherDeck(now, Decks.all)?.let { shipped(it) }
+            }
+        }, "index-preload").apply { priority = Thread.MIN_PRIORITY }.start()
     }
 
     // The lookup of deck d, whose cards are words.
     fun of(d: Deck, words: List<Word>): Lookup = shipped(d) ?: synchronized(this) {
         kept[d.id]?.takeIf { it.first === words }?.second
-            ?: keep(d, words, Lookup(null, emptyMap(), Lemmas.prepare(words, d.target, if (d.target == "sr") Forms.data else null)))
+            ?: keep(d, words, Lookup(null, Lemmas.prepare(words, d.target, if (d.target == "sr") Forms.data else null)))
     }
 
     // The cards each word of a card opens, off the main thread.
     fun resolve(words: List<Word>, d: Deck, texts: Collection<String>, self: String): Map<String, List<String>> = of(d, words).resolve(texts, self)
 
     // Forgets what was made, as a start of the app would: for the timing test.
-    fun forget() = synchronized(this) { kept.clear() }
+    fun forget() = synchronized(this) {
+        kept.clear()
+        readMs.clear()
+    }
 }

@@ -206,4 +206,171 @@ object WordIndex {
         }
         return out
     }
+
+    // The index of a deck as the app looks words up in it, made from its file without a string
+    // for each form: the file's text, and for each form the card it belongs to and where it is in
+    // the text, in a hash table. Reading the file into Index and a map of forms took a second and
+    // more on a phone; this takes a pass over the text.
+    class Finder internal constructor(
+        private val target: String,
+        private val text: String,
+        private val keys: Array<String>,
+        private val heads: Array<String>,
+        // Per form: its card, how many letters it takes from the start of the headword, and the
+        // rest in the text (a headword itself: all its letters, no rest).
+        private val card: IntArray,
+        private val fromHead: IntArray,
+        private val start: IntArray,
+        private val end: IntArray,
+        // Places of the forms + 1 by their hash, open addressing; 0 is free.
+        private val table: IntArray,
+    ) {
+        val size get() = keys.size
+
+        private fun matches(e: Int, k: String): Boolean {
+            val n = fromHead[e]
+            val s = start[e]
+            if (n + end[e] - s != k.length) return false
+            val h = heads[card[e]]
+            for (j in 0 until n) if (h[j] != k[j]) return false
+            for (j in s until end[e]) if (text[j] != k[n + j - s]) return false
+            return true
+        }
+
+        // The places of the cards a folded word is the headword or a form of, in order.
+        fun cards(k: String): IntArray {
+            val mask = table.size - 1
+            var slot = mix(hash(k, 0, k.length, 0)) and mask
+            var found = IntArray(0)
+            while (true) {
+                val e = table[slot] - 1
+                if (e < 0) break
+                if (matches(e, k)) found += card[e]
+                slot = (slot + 1) and mask
+            }
+            found.sort()
+            return found.distinct().toIntArray()
+        }
+
+        // The cards each of the words opens, as resolve gives them for an Index.
+        fun resolve(words: Collection<String>, self: String = ""): Map<String, List<String>> {
+            val out = LinkedHashMap<String, List<String>>()
+            for (s in words) {
+                val k = SearchCore.fold(s, target)
+                if (k.isEmpty() || k in out) continue
+                val all = cards(k)
+                if (all.isEmpty() || all.any { keys[it] == self }) continue
+                out[k] = all.map { keys[it] }
+            }
+            return out
+        }
+    }
+
+    private fun hash(s: CharSequence, from: Int, to: Int, h0: Int): Int {
+        var h = h0
+        for (j in from until to) h = 31 * h + s[j].code
+        return h
+    }
+
+    private fun mix(h: Int): Int {
+        val x = h * -0x61c88647
+        return x xor (x ushr 16)
+    }
+
+    // The Finder of deck from the file, null for a file of another version or language, or without
+    // that deck.
+    fun finder(text: String, deck: Deck): Finder? {
+        val firstEnd = text.indexOf('\n').let { if (it < 0) text.length else it }
+        val head = text.substring(0, firstEnd).split(" ")
+        if (head.size != 4 || head[0] != HEADER || head[1] != VERSION.toString() || head[2] != deck.target) return null
+        // The lines of the cards: where each starts in the text, the ends found at the newline.
+        val lines = ArrayList<Int>(16384)
+        var at = firstEnd + 1
+        while (at < text.length && text[at] != '@') {
+            val e = text.indexOf('\n', at).let { if (it < 0) text.length else it }
+            if (e > at) lines += at
+            at = e + 1
+        }
+        fun keyAt(line: Int) = text.substring(line, text.indexOf('\t', line))
+        if (head[3] != deck.id) {
+            val mark = "@" + deck.id + "\n"
+            var m = -1
+            while (at < text.length) {
+                if (text.startsWith(mark, at)) {
+                    m = at
+                    break
+                }
+                at = text.indexOf('\n', at).let { if (it < 0) text.length else it } + 1
+            }
+            if (m < 0) return null
+            at = m + mark.length
+            // The few changes of a deck: its cards found by key, the lines compared in place.
+            fun place(key: String): Int {
+                val tabbed = key + "\t"
+                return lines.indexOfFirst { text.startsWith(tabbed, it) }
+            }
+            while (at < text.length && text[at] != '@') {
+                val e = text.indexOf('\n', at).let { if (it < 0) text.length else it }
+                if (e > at) when (text[at]) {
+                    '-' -> lines.removeAt(place(text.substring(at + 1, e)))
+                    '=' -> lines[place(keyAt(at + 1))] = at + 1
+                    else -> {
+                        val tab = text.indexOf('\t', at)
+                        val after = text.substring(at + 1, tab)
+                        lines.add(if (after.isEmpty()) 0 else place(after) + 1, tab + 1)
+                    }
+                }
+                at = e + 1
+            }
+        }
+        val n = lines.size
+        val keys = arrayOfNulls<String>(n)
+        val heads = arrayOfNulls<String>(n)
+        var cap = n * 16
+        var card = IntArray(cap)
+        var fromHead = IntArray(cap)
+        var start = IntArray(cap)
+        var end = IntArray(cap)
+        var hs = IntArray(cap)
+        var count = 0
+        fun add(c: Int, take: Int, s: Int, e: Int, h: Int) {
+            if (count == cap) {
+                cap *= 2
+                card = card.copyOf(cap); fromHead = fromHead.copyOf(cap); start = start.copyOf(cap); end = end.copyOf(cap); hs = hs.copyOf(cap)
+            }
+            card[count] = c; fromHead[count] = take; start[count] = s; end[count] = e; hs[count] = h
+            count++
+        }
+        for (c in 0 until n) {
+            val l = lines[c]
+            val lineEnd = text.indexOf('\n', l).let { if (it < 0) text.length else it }
+            val t1 = text.indexOf('\t', l)
+            val t2 = text.indexOf('\t', t1 + 1)
+            val key = text.substring(l, t1)
+            val h = if (t2 > t1 + 1) text.substring(t1 + 1, t2) else SearchCore.fold(key, deck.target)
+            keys[c] = key
+            heads[c] = h
+            add(c, h.length, 0, 0, hash(h, 0, h.length, 0))
+            var p = t2 + 1
+            while (p < lineEnd) {
+                var q = p
+                var take = 0
+                while (text[q] in '0'..'9') { take = take * 10 + (text[q] - '0'); q++ }
+                val e = text.indexOf(',', q).let { if (it < 0 || it > lineEnd) lineEnd else it }
+                add(c, take, q, e, hash(text, q, e, hash(h, 0, take, 0)))
+                p = e + 1
+            }
+        }
+        var size = 1
+        while (size < count * 2) size = size shl 1
+        val table = IntArray(size)
+        val mask = size - 1
+        for (e in 0 until count) {
+            var slot = mix(hs[e]) and mask
+            while (table[slot] != 0) slot = (slot + 1) and mask
+            table[slot] = e + 1
+        }
+        @Suppress("UNCHECKED_CAST")
+        return Finder(deck.target, text, keys as Array<String>, heads as Array<String>, card.copyOf(count), fromHead.copyOf(count), start.copyOf(count), end.copyOf(count), table)
+    }
 }
