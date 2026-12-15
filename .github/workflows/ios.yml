@@ -289,6 +289,13 @@ jobs:
           if grep -q "^Test Case '" build/test.log || ! grep -q 'failed to initialize for UI testing' build/test.log; then exit 1; fi
           echo 'The UI test runner did not start, once more'
           run_tests
+      # The timings TapTimingUITests prints, in the summary of the run, by device.
+      - name: Timings
+        if: always()
+        working-directory: ios
+        run: |
+          grep -h 'ReciTiming: ' build/test.log 2> /dev/null | sed -E 's/.*ReciTiming: */- /' | sort -u > build/timings.md || true
+          if [ -s build/timings.md ]; then { echo "### Timings, ${{ matrix.device }}, iOS ${{ matrix.os }}"; cat build/timings.md; } >> "$GITHUB_STEP_SUMMARY"; cat build/timings.md; fi
       # The screens ScreenshotUITests took, as PNG files named after the shots.
       - name: Export the screenshots
         if: always()
