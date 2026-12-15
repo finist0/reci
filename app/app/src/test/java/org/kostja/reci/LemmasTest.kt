@@ -152,7 +152,8 @@ class LemmasTest {
             for (s in ws) {
                 val k = Lemmas.lookupKey(s, l.d.target)
                 val keys = exact[k].orEmpty() + derived[k].orEmpty()
-                val want = if (w.key in keys) emptyList() else keys.sortedWith(compareBy({ rank.getValue(it).rank }, { it }))
+                val shown = exact[k].orEmpty().ifEmpty { keys }
+                val want = if (w.key in keys) emptyList() else shown.sortedWith(compareBy({ rank.getValue(it).rank }, { it }))
                 assertEquals("${w.key}: $s", want, found[k].orEmpty())
             }
         }

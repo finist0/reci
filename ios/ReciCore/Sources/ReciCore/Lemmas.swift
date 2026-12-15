@@ -313,9 +313,10 @@ public enum Lemmas {
     }
 
     // The cards each of the words opens, by the word folded (lookupKey): those it is the headword
-    // of and those it is a form of, as «сам» is a card of its own and a form of бити. Several cards
-    // are offered to choose from, the most frequent first; the card the words are on opens none of
-    // them, as a word of its own. Words without a card are left out.
+    // of, else those it is a form of. «сам» opens its own card, not бити, which it is a form of
+    // too; a form of several cards offers them to choose from, the most frequent first. The card the
+    // words are on opens none of them, as a word of its own, when the word is its headword or a form
+    // of it. Words without a card are left out.
     public static func resolve(_ p: Prepared, _ words: some Collection<String>, self own: String = "") -> [String: [String]] {
         let keys = Set(words.map { SearchCore.fold($0, p.target) }.filter { !$0.isEmpty })
         var exact: [String: Set<String>] = [:]
@@ -334,7 +335,8 @@ public enum Lemmas {
         for k in keys {
             let found = (exact[k] ?? []).union(derived[k] ?? []).union(p.far[k] ?? [])
             if found.isEmpty || found.contains(own) { continue }
-            out[k] = found.sorted { a, b in
+            let heads = exact[k] ?? []
+            out[k] = (heads.isEmpty ? found : heads).sorted { a, b in
                 let ra = p.byKey[a]?.rank ?? 0, rb = p.byKey[b]?.rank ?? 0
                 return ra != rb ? ra < rb : before(a, b)
             }

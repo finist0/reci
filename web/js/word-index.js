@@ -207,7 +207,8 @@ export function lookup(ix) {
 }
 
 // The cards each of the words opens, as Lemmas.resolve gives them: by the word folded
-// (Lemmas.lookupKey), in the order they are offered in; a word of the card self opens none.
+// (Lemmas.lookupKey), in the order they are offered in, the cards it is the headword of if any,
+// else those it is a form of; a word of the card self opens none.
 export function resolve(ix, by, words, self = "") {
     const out = new Map();
     for (const s of words) {
@@ -215,9 +216,10 @@ export function resolve(ix, by, words, self = "") {
         if (!k || out.has(k)) continue;
         const found = by.get(k);
         if (!found) continue;
-        const keys = [...new Set(found)].sort((a, b) => a - b).map(i => ix.cards[i].key);
-        if (keys.includes(self)) continue;
-        out.set(k, keys);
+        const all = [...new Set(found)].sort((a, b) => a - b);
+        if (all.some(i => ix.cards[i].key === self)) continue;
+        const heads = all.filter(i => ix.cards[i].head === k);
+        out.set(k, (heads.length ? heads : all).map(i => ix.cards[i].key));
     }
     return out;
 }

@@ -234,16 +234,18 @@ public enum WordIndex {
     }
 
     // The cards each of the words opens, as Lemmas.resolve gives them: by the word folded
-    // (Lemmas.lookupKey), in the order they are offered in; a word of the card self opens none.
+    // (Lemmas.lookupKey), in the order they are offered in, the cards it is the headword of if any,
+    // else those it is a form of; a word of the card self opens none.
     public static func resolve(_ ix: Index, _ by: [String: [Int]], _ words: some Collection<String>, self own: String = "") -> [String: [String]] {
         var out: [String: [String]] = [:]
         for s in words {
             let k = SearchCore.fold(s, ix.target)
             if k.isEmpty || out[k] != nil { continue }
             guard let found = by[k] else { continue }
-            let keys = Array(Set(found)).sorted().map { ix.cards[$0].key }
-            if keys.contains(own) { continue }
-            out[k] = keys
+            let all = Array(Set(found)).sorted()
+            if all.contains(where: { ix.cards[$0].key == own }) { continue }
+            let heads = all.filter { same(ix.cards[$0].head, k) }
+            out[k] = (heads.isEmpty ? all : heads).map { ix.cards[$0].key }
         }
         return out
     }

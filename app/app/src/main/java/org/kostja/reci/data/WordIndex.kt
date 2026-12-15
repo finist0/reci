@@ -193,16 +193,17 @@ object WordIndex {
     }
 
     // The cards each of the words opens, as Lemmas.resolve gives them: by the word folded
-    // (Lemmas.lookupKey), in the order they are offered in; a word of the card self opens none.
+    // (Lemmas.lookupKey), in the order they are offered in, the cards it is the headword of if any,
+    // else those it is a form of; a word of the card self opens none.
     fun resolve(ix: Index, by: Map<String, List<Int>>, words: Collection<String>, self: String = ""): Map<String, List<String>> {
         val out = LinkedHashMap<String, List<String>>()
         for (s in words) {
             val k = SearchCore.fold(s, ix.target)
             if (k.isEmpty() || k in out) continue
             val found = by[k] ?: continue
-            val keys = found.distinct().sorted().map { ix.cards[it].key }
-            if (self in keys) continue
-            out[k] = keys
+            val all = found.distinct().sorted()
+            if (all.any { ix.cards[it].key == self }) continue
+            out[k] = all.filter { ix.cards[it].head == k }.ifEmpty { all }.map { ix.cards[it].key }
         }
         return out
     }
@@ -260,7 +261,7 @@ object WordIndex {
                 if (k.isEmpty() || k in out) continue
                 val all = cards(k)
                 if (all.isEmpty() || all.any { keys[it] == self }) continue
-                out[k] = all.map { keys[it] }
+                out[k] = all.filter { heads[it] == k }.ifEmpty { all.toList() }.map { keys[it] }
             }
             return out
         }
