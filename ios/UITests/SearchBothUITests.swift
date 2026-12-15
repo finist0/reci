@@ -94,6 +94,33 @@ final class SearchBothUITests: XCTestCase {
         XCTAssertEqual(Set(m.map { plain($0) }), ["headword:к"], "the card has many a word with к")
     }
 
+    // What is typed is marked in the rows found as on the cards they open: a headword by its
+    // start, a translation in its language, only in the direction searched. A row tells its
+    // marks in its value: "hit:дом|hitmeaning:дом".
+    private func rowMarks(_ r: XCUIElement) -> [String] {
+        let value = r.value as? String ?? ""
+        return value.isEmpty ? [] : value.components(separatedBy: "|")
+    }
+
+    func testTheRowsFoundMarkWhatIsTypedAsTheCardsDo() {
+        openSearch()
+        type("дом")
+        let home = row("дом")
+        XCTAssertTrue(home.waitForExistence(timeout: uiWait), "no row дом")
+        XCTAssertTrue(eventually { rowMarks(home).contains("hit:дом") }, "\(rowMarks(home))")
+        // Russian only, with «Перевод»: кућа, found by its translation, is marked there, not in
+        // its headword.
+        app.buttons["dir:ru"].tap(.selected(app.buttons["dir:ru"]))
+        app.shown(inText).tap(.value(inText, in: ["Включено", "1"]))
+        clear()
+        type("дом")
+        let house = row("кућа")
+        XCTAssertTrue(app.inList(house), "no row кућа")
+        let m = rowMarks(house)
+        XCTAssertFalse(m.isEmpty, "nothing marked in the row кућа")
+        XCTAssertTrue(m.allSatisfy { plain($0) == "hitmeaning:дом" }, "\(m)")
+    }
+
     func testATranslationFoundIsMarkedInTheTranslations() {
         openSearch()
         // Russian only: both ways the Serbian hits of дом come first, a hundred rows above кућа.
