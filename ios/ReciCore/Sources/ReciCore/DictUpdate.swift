@@ -75,6 +75,9 @@ struct DictState: Codable {
     var patchOf = ""
     var checkedDay = ""
     var triedAt: Double = 0
+    // The hash of the word index kept with the patch; nil in a state kept before there were
+    // indexes.
+    var indexSha: String?
 }
 
 // Card fixes without a new release: once a day the app fetches the patch made for the dictionary
@@ -82,6 +85,12 @@ struct DictState: Codable {
 // patch and its own day; the first deck keeps the file names it had before there were others
 // (Deck.ownScoped). Requests are awaited, never waited for: until a patch is complete and
 // checked, the cards come from what the app has.
+//
+// Patches bring the word index: the index of the patched cards (WordIndex), which the manifest
+// names with the patch, is fetched and kept with it, so that a tap looks the patched cards up as
+// quickly as the built-in ones. It is taken with its patch or not at all: a patch whose index did
+// not come is looked up in its cards, as before there were indexes, and a new patch without one
+// drops the old one.
 @MainActor
 public final class DictUpdate {
     public static let site = "https://finist0.github.io/reci/dict/"
@@ -101,8 +110,12 @@ public final class DictUpdate {
         public let file: URL
         public let base: String
         public let deck: Deck
+        // The word index kept with the patch and its hash, nil when it came without one.
+        public var index: URL? = nil
+        public var indexId: String? = nil
 
         public func read() -> DictPatch? { DictPatch.read(file, base: base, deck: deck) }
+        public func readIndex() -> String? { index.flatMap { try? String(contentsOf: $0, encoding: .utf8) } }
     }
 
     // The state of one deck. A check of one deck neither waits for nor blocks that of another.
@@ -129,6 +142,8 @@ public final class DictUpdate {
 
     private func stateFile(_ deck: Deck) -> URL { dir.appendingPathComponent(deck.ownScoped("state.json")) }
     private func patchFile(_ deck: Deck) -> URL { dir.appendingPathComponent(deck.ownScoped("patch.json")) }
+    // By its hash: a new index never overwrites the one the kept patch goes with.
+    private func indexFile(_ deck: Deck, _ sha: String) -> URL { dir.appendingPathComponent(deck.ownScoped("index-" + String(sha.prefix(16)) + ".txt")) }
 
     private func slot(_ deck: Deck) -> Slot {
         if let s = slots[deck.id] { return s }
@@ -145,7 +160,9 @@ public final class DictUpdate {
 
     public func kept(_ deck: Deck) -> Kept? {
         let state = slot(deck).state
-        return state.patchOf == install && !state.patchSha.isEmpty ? Kept(file: patchFile(deck), base: state.base, deck: deck) : nil
+        guard state.patchOf == install, !state.patchSha.isEmpty else { return nil }
+        let sha = state.indexSha.flatMap { $0.isEmpty ? nil : $0 }
+        return Kept(file: patchFile(deck), base: state.base, deck: deck, index: sha.map { indexFile(deck, $0) }, indexId: sha)
     }
 
     // Which dictionary the cards of the deck come from, for reports.
@@ -181,6 +198,30 @@ public final class DictUpdate {
         return result
     }
 
+    // Fetches the word index a manifest entry names with a patch: its hash if it came whole and is
+    // an index of the deck, kept in its file, else nil.
+    private func fetchIndex(_ entry: [String: Any]?, _ deck: Deck) async -> String? {
+        guard let entry, let sha = entry["sha256"] as? String, sha.count == 64, let name = entry["file"] as? String,
+              name.range(of: #"\Aindex-[A-Za-z0-9._-]+\.txt\z"#, options: .regularExpression) != nil else { return nil }
+        let file = indexFile(deck, sha)
+        if await Task.detached(operation: { (try? Data(contentsOf: file)).map(SHA256.hex) }).value == sha { return sha }
+        guard let data = await get(Self.site + name), data.count <= Self.maxSize,
+              await Task.detached(operation: {
+                  SHA256.hex(data) == sha && String(data: data, encoding: .utf8).flatMap { WordIndex.read($0, deck: deck) } != nil
+              }).value else { return nil }
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return (try? data.write(to: file, options: .atomic)) != nil ? sha : nil
+    }
+
+    // Deletes the index files of the deck but the one kept.
+    private func dropIndexes(_ deck: Deck, keep: String?) {
+        let prefix = deck.ownScoped("index-")
+        let kept = keep.map { indexFile(deck, $0).lastPathComponent }
+        for name in (try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? [] where name.hasPrefix(prefix) && name != kept {
+            try? FileManager.default.removeItem(at: dir.appendingPathComponent(name))
+        }
+    }
+
     private func fetch(_ deck: Deck, _ s: Slot) async -> Result? {
         let base = s.state.base
         let file = patchFile(deck)
@@ -192,20 +233,35 @@ public final class DictUpdate {
             try? FileManager.default.removeItem(at: file)
             s.state.patchSha = ""
             s.state.patchOf = ""
+            s.state.indexSha = nil
+            dropIndexes(deck, keep: nil)
             return .builtIn
         }
         let sha = entry["sha256"] as? String ?? ""
+        let indexEntry = entry["index"] as? [String: Any]
         if sha == s.state.patchSha, s.state.patchOf == install,
-           await Task.detached(operation: { (try? Data(contentsOf: file)).map(SHA256.hex) }).value == sha { return Result.none }
+           await Task.detached(operation: { (try? Data(contentsOf: file)).map(SHA256.hex) }).value == sha {
+            // The same patch: its index, if the manifest names one the deck has not got yet.
+            if let want = indexEntry?["sha256"] as? String, want != s.state.indexSha, let got = await fetchIndex(indexEntry, deck) {
+                s.state.indexSha = got
+                save(deck)
+                dropIndexes(deck, keep: got)
+            }
+            return Result.none
+        }
         guard let name = entry["file"] as? String, name.range(of: #"\A[A-Za-z0-9._-]+\.json\z"#, options: .regularExpression) != nil,
               let data = await get(Self.site + name), data.count <= Self.maxSize,
               await Task.detached(operation: { SHA256.hex(data) == sha && DictPatch.parse(data, base: base, deck: deck) != nil }).value
         else { return nil }
+        // Fetched before the patch is kept, and named in one write with it.
+        let index = await fetchIndex(indexEntry, deck)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         guard (try? data.write(to: file, options: .atomic)) != nil else { return nil }
         s.state.patchSha = sha
         s.state.patchOf = install
+        s.state.indexSha = index
         save(deck)
+        dropIndexes(deck, keep: index)
         return .patch
     }
 }
