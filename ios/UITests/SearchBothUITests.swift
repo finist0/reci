@@ -119,6 +119,12 @@ final class SearchBothUITests: XCTestCase {
         let m = rowMarks(house)
         XCTAssertFalse(m.isEmpty, "nothing marked in the row кућа")
         XCTAssertTrue(m.allSatisfy { plain($0) == "hitmeaning:дом" }, "\(m)")
+        // A section of the reference by its title, as the topic marks it once opened.
+        clear()
+        type("падеж")
+        let topic = row("Падежи: обзор")
+        XCTAssertTrue(app.inList(topic), "no row of the topic")
+        XCTAssertEqual(rowMarks(topic), ["hit:Падеж"])
     }
 
     func testATranslationFoundIsMarkedInTheTranslations() {
