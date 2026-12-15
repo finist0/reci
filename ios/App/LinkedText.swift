@@ -7,11 +7,60 @@ import UIKit
 // (Lemmas), off the main thread. A word of several cards offers them under it; a speaker before
 // an example says it.
 
-// The index of the words of the deck in use, made once for its cards: a deck has thousands.
+// The word index of a deck (WordIndex) and its cards by form, read once.
+final class IndexLookup: @unchecked Sendable {
+    let ix: WordIndex.Index
+    let by: [String: [Int]]
+
+    init(_ ix: WordIndex.Index) {
+        self.ix = ix
+        by = WordIndex.lookup(ix)
+    }
+
+    func resolve(_ words: some Collection<String>, self own: String = "") -> [String: [String]] {
+        WordIndex.resolve(ix, by, words, self: own)
+    }
+}
+
+// The lookups of the words of the decks. A deck's word index, which the build writes, is read
+// once per source, off the main thread: the one the app carries, or the one that came with the
+// patch kept for the deck. A patch that came without one leaves the lookup made of the cards of
+// the deck in use, once: a deck has thousands.
 @MainActor
 enum LemmaCache {
     // The repo itself, not its address: a freed one's address may be taken by the next.
     static var last: (repo: Repo, prepared: Lemmas.Prepared)?
+    private static var indexes: [String: (from: String, read: Task<IndexLookup?, Never>)] = [:]
+    private static var readingAhead = false
+
+    // The word index of deck d, whose patch kept is `kept`; nil for a patch without one.
+    static func index(_ d: Deck, kept: DictUpdate.Kept?, priority: TaskPriority = .userInitiated) async -> IndexLookup? {
+        let from: String
+        if let kept {
+            guard let id = kept.indexId else { return nil }
+            from = "patch " + id
+        } else {
+            from = "built-in"
+        }
+        if let e = indexes[d.id], e.from == from { return await e.read.value }
+        let read = Task.detached(priority: priority) { () -> IndexLookup? in
+            let text = kept != nil ? kept?.readIndex()
+                : Bundle.main.url(forResource: "index-" + d.target, withExtension: "txt").flatMap { try? String(contentsOf: $0, encoding: .utf8) }
+            return text.flatMap { WordIndex.read($0, deck: d) }.map(IndexLookup.init)
+        }
+        indexes[d.id] = (from, read)
+        return await read.value
+    }
+
+    // Reads the index of the deck a word of the user's language opens a card of
+    // (Lemmas.otherDeck) once the first card has its links, at a low priority, so that a first
+    // tap finds it read and the first card is not held up by it. Once per start.
+    static func readAhead(_ d: Deck, dict: DictUpdate) {
+        guard !readingAhead, let other = Lemmas.otherDeck(d, Decks.all) else { return }
+        readingAhead = true
+        let kept = dict.kept(other)
+        Task { _ = await index(other, kept: kept, priority: .utility) }
+    }
 }
 
 // The texts of a card whose words may open cards: its examples, in the language learned, and its
@@ -45,6 +94,8 @@ extension AppModel {
             Lemmas.pieces(text, own: own, target: d.target, native: d.native).filter { $0.learned && (heads || !$0.head) }.map(\.text)
         })
         if asked.isEmpty { return [:] }
+        defer { LemmaCache.readAhead(d, dict: dict) }
+        if let look = await LemmaCache.index(d, kept: dict.kept(d)) { return look.resolve(asked, self: w.key) }
         let cached = LemmaCache.last.flatMap { $0.repo === repo ? $0.prepared : nil }
         let (words, forms, key) = (repo.words, repo.forms, w.key)
         let (prepared, found) = await Task.detached(priority: .userInitiated) { () -> (Lemmas.Prepared, [String: [String]]) in
@@ -384,17 +435,26 @@ private struct ForeignWord: View {
         OtherDecks.shared.releaseSoon(deck, holder)
     }
 
+    // Looked up in the word index of the deck, which needs none of its cards: a word of none opens
+    // nothing, and the deck is not loaded. Else the deck is held for the card and loaded unless
+    // held already. Without an index the word is looked up in the cards once they are in.
     private func open() async {
+        guard let d = Decks.all.first(where: { $0.id == deck }) else { return }
         let others = OtherDecks.shared
-        let mine = "tap:" + UUID().uuidString
         let at = router.path
+        // The index and the deck take a while on the first tap: the user may have gone on.
+        let still = { !Task.isCancelled && router.path == at }
+        let key = Lemmas.lookupKey(word, target: d.target)
+        let look = await LemmaCache.index(d, kept: model.dict.kept(d))
+        let known = look.map { $0.resolve([word])[key] ?? [] }
+        guard still(), known?.isEmpty != true else { return }
+        let mine = "tap:" + UUID().uuidString
         var kept = false
         others.hold(deck, mine) { [dict = model.dict] in dict.stored($0) }
         defer { if !kept { others.releaseSoon(deck, mine) } }
-        // The deck and its lookup take a while on the first tap: the user may have gone on.
-        let still = { !Task.isCancelled && router.path == at }
         guard let h = await others.loaded(deck), still() else { return }
-        let found = Lemmas.resolve(await others.lemmas(h, forms: model.repo.forms), [word])[Lemmas.lookupKey(word, target: h.deck.target)] ?? []
+        var found = known ?? []
+        if known == nil { found = Lemmas.resolve(await others.lemmas(h, forms: model.repo.forms), [word])[key] ?? [] }
         guard still() else { return }
         if found.count > 1 {
             letGo()
