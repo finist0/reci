@@ -90,7 +90,7 @@ private fun bracedGrammar(s: String, keep: Boolean) =
     Grammar.shown(s, keep).joinToString("") { if (it.kind == 'p') it.text else "{${it.text}}" }
 
 // A text of the reference shown with what the search looked for marked; head for a title.
-private fun markedGrammar(a: AnnotatedString, s: String, keep: Boolean, q: String?, color: Color, head: Boolean = false) =
+internal fun markedGrammar(a: AnnotatedString, s: String, keep: Boolean, q: String?, color: Color, head: Boolean = false) =
     if (q.isNullOrEmpty()) a
     else buildAnnotatedString { append(a); markFound(q, Decks.current.langsOf(Decks.current.native), color, head, bracedGrammar(s, keep)) }
 

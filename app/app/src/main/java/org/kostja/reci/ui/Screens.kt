@@ -860,7 +860,10 @@ private fun HitRow(
     ) {
         when {
             tp != null -> {
-                Text(tp.title, fontSize = 17.sp, color = p.word, fontWeight = FontWeight.SemiBold)
+                val title = remember(tp.id, typed, highlight, dir) {
+                    markedGrammar(AnnotatedString(Grammar.shownTitle(tp)), tp.title, false, typed, highlight, head = true)
+                }
+                Text(title, fontSize = 17.sp, color = p.word, fontWeight = FontWeight.SemiBold)
                 Text(tp.group, fontSize = 14.sp, color = p.secondary)
             }
             w!!.pos == "compare" || w.pos == "note" -> {
