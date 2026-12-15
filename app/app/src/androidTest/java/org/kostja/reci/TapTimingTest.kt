@@ -52,8 +52,11 @@ class TapTimingTest {
         FakeServer.install(closeNotice = true)
         freshPrefs()
         waitIo()
-        // As after a start of the app: nothing of the lookups made, the Russian deck not held.
+        // As after a start of the app: nothing of the lookups made, the Russian deck not held, the
+        // indexes read anew beside the start (App.onCreate).
         LemmaCache.forget()
+        OtherDecks.peekMs = -1
+        LemmaCache.preload()
         compose.waitUntil(LIMIT) { OtherDecks.held("ru-sr") == null && !OtherDecks.loading("ru-sr") }
     }
 
@@ -104,6 +107,7 @@ class TapTimingTest {
         val linked = SystemClock.elapsedRealtime() - start
         log("first card shown", shown)
         log("first card links", linked)
+        LemmaCache.readMs["sr-ru"]?.let { log("index of sr-ru read", it) }
         assertTrue("the links came before the card: $linked < $shown", linked >= shown)
     }
 
@@ -126,6 +130,11 @@ class TapTimingTest {
             compose.onAllNodesWithText("ru → sr", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() && shownPlain("благодарить")
         }
         log("Russian word tapped to its card", SystemClock.elapsedRealtime() - start)
+        LemmaCache.readMs["ru-sr"]?.let { log("index of ru-sr read", it) }
+        if (OtherDecks.peekMs >= 0) log("its card read alone", OtherDecks.peekMs)
+        // The deck of the card, which its screen holds, comes in after it.
+        compose.waitUntil(LIMIT) { OtherDecks.held("ru-sr") != null }
+        log("Russian word tapped to its deck in", SystemClock.elapsedRealtime() - start)
     }
 
     private companion object {
