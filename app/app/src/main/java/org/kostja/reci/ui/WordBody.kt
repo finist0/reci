@@ -77,6 +77,7 @@ import androidx.compose.ui.unit.sp
 import org.kostja.reci.R
 import org.kostja.reci.data.Accents
 import org.kostja.reci.data.Decks
+import org.kostja.reci.data.FontSize
 import org.kostja.reci.data.Tours
 import org.kostja.reci.data.Forms
 import org.kostja.reci.data.Grammar
@@ -113,6 +114,9 @@ fun highlighted(text: String, color: Color): AnnotatedString = buildAnnotatedStr
 
 fun plain(text: String) = Accents.strip(text.replace("[", "").replace("]", ""))
 
+// The text of a card, in the size the settings ask for (CardTextScale): wherever a card is shown,
+// on the card screen, on the lock card and on a card opened from the search, a link or the
+// reference.
 @Composable
 fun WordBody(
     w: Word,
@@ -123,6 +127,18 @@ fun WordBody(
     onReveal: () -> Unit = {},
     // Off on the lock screen card: a dialog over the keyguard would lead into the locked app.
     explainMarks: Boolean = true,
+) {
+    CardTextScale { WordText(w, slide, onGrammar, hideWord, onReveal, explainMarks) }
+}
+
+@Composable
+private fun WordText(
+    w: Word,
+    slide: Boolean,
+    onGrammar: ((String) -> Unit)?,
+    hideWord: Boolean,
+    onReveal: () -> Unit,
+    explainMarks: Boolean,
 ) {
     val sh = LocalShown.current
     // Words of the language learned open their cards; not on the lock card, which has no way in.
@@ -136,7 +152,7 @@ fun WordBody(
     // names both, as a state restored on the way back would otherwise outlive a change of the mode.
     var covered by rememberSaveable(w.key, slide, key = "covered:${w.key}:$slide") { mutableStateOf(slide) }
     // Phrases are several words long and would wrap badly at the headword size.
-    val size = if (w.pos == "phrase") (Prefs.wordSize * 0.72f).toInt() else Prefs.wordSize
+    val size = if (w.pos == "phrase") (Prefs.wordSize * FontSize.PHRASE).toInt() else Prefs.wordSize
 
     if (hideWord) {
         RecallBody(w, onReveal)
@@ -151,32 +167,37 @@ fun WordBody(
         var legend by remember { mutableStateOf(false) }
         val withLegend = explainMarks && onGrammar != null && sh.deck.target == "sr" && Prefs.accentMode == 0 && Prefs.accentKey && w.acc.isNotEmpty()
         val toArticle = onGrammar?.takeIf { sh.topic("stress") != null }
-        Text(
-            found(sh.headword(w), if (w.pos == "note") sh.deck.native else sh.deck.target, head = true) { sh.headword(w, true) },
-            fontFamily = Serif,
-            fontSize = size.sp,
-            lineHeight = (size * 1.2f).sp,
-            fontWeight = FontWeight.SemiBold,
-            color = p.word,
-            modifier = Modifier.padding(end = 40.dp).tourAnchor("card.headword")
-                .then(if (withLegend) Modifier.clickable { if (toArticle != null) toArticle("stress") else legend = true } else Modifier),
-        )
-        if (legend) AccentLegend { legend = false }
+        // The headword is in the size of the setting itself, whatever the rest of the card.
+        Unscaled {
+            Text(
+                found(sh.headword(w), if (w.pos == "note") sh.deck.native else sh.deck.target, head = true) { sh.headword(w, true) },
+                fontFamily = Serif,
+                fontSize = size.sp,
+                lineHeight = (size * 1.2f).sp,
+                fontWeight = FontWeight.SemiBold,
+                color = p.word,
+                modifier = Modifier.padding(end = 40.dp).tourAnchor("card.headword")
+                    .then(if (withLegend) Modifier.clickable { if (toArticle != null) toArticle("stress") else legend = true } else Modifier),
+            )
+            if (legend) AccentLegend { legend = false }
+        }
         Spacer(Modifier.height(10.dp))
         // The speaker keeps to the top of the grammar beside it, right under the word: with a large
         // font the grammar and the forms take several lines, and in their middle it was far from
         // the word it says.
+        // The speaker grows with the text beside it.
+        val k = LocalCardScale.current
         Row(verticalAlignment = Alignment.Top) {
             Box(
                 Modifier
-                    .size(38.dp)
+                    .size(38.dp * k)
                     .clip(CircleShape)
                     .background(p.highlight)
                     .clickable { sh.speak(w.cyr) }
                     .testTag("word-speaker"),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(painterResource(R.drawable.ic_volume), t("Произнести"), tint = p.accent, modifier = Modifier.size(20.dp))
+                Icon(painterResource(R.drawable.ic_volume), t("Произнести"), tint = p.accent, modifier = Modifier.size(20.dp * k))
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.testTag("word-grammar")) {
@@ -716,10 +737,13 @@ private fun LinkedText(
                     .tourAnchor("card.word"),
             )
         }
+        // The menus over a card are in the sizes of the rest of the app.
         choice?.let { (at, keys) ->
-            CardChoice(at, keys, { choice = null }) {
-                choice = null
-                onGrammar?.invoke("w:$it")
+            Unscaled {
+                CardChoice(at, keys, { choice = null }) {
+                    choice = null
+                    onGrammar?.invoke("w:$it")
+                }
             }
         }
         otherChoice?.let { (at, keys, held) ->
@@ -728,9 +752,11 @@ private fun LinkedText(
                 OtherDecks.releaseSoon(held.deck.id, TAP_HOLDER)
             }
             CompositionLocalProvider(LocalShown provides Shown(held.deck, held)) {
-                CardChoice(at, keys, close) {
-                    close()
-                    onGrammar?.invoke("o:${held.deck.id}:$it")
+                Unscaled {
+                    CardChoice(at, keys, close) {
+                        close()
+                        onGrammar?.invoke("o:${held.deck.id}:$it")
+                    }
                 }
             }
         }
@@ -838,21 +864,22 @@ private fun CardChoice(at: Rect, keys: List<String>, onDismiss: () -> Unit, onPi
 }
 
 // The speaker before an example, which says it: a tap on the example itself opens the cards of
-// its words. The examples of the reference have it too.
+// its words. The examples of the reference have it too. On a card it grows with the text.
 @Composable
 fun ExampleSpeaker(text: String) {
     val sh = LocalShown.current
     val p = LocalPalette.current
+    val k = LocalCardScale.current
     Box(
         Modifier
-            .size(30.dp)
+            .size(30.dp * k)
             .clip(CircleShape)
             .background(p.highlight)
             .clickable(role = Role.Button) { sh.speak(plain(text)) }
             .testTag("example-speaker"),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(painterResource(R.drawable.ic_volume), t("Произнести пример"), tint = p.accent, modifier = Modifier.size(16.dp))
+        Icon(painterResource(R.drawable.ic_volume), t("Произнести пример"), tint = p.accent, modifier = Modifier.size(16.dp * k))
     }
 }
 
