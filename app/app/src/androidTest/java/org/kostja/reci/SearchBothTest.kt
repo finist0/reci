@@ -257,6 +257,8 @@ class SearchBothTest {
         openSearch()
         type("падеж")
         compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Падежи: обзор"))
+        // The row is marked as the topic is once opened.
+        assertTrue("the row: ${markedTexts()}", "Падежи: обзор" in markedTexts())
         compose.onAllNodesWithText("Падежи: обзор", useUnmergedTree = true)[0].performClick()
         awaitMarks()
         assertTrue("the title: ${markedTexts()}", "Падежи: обзор" in markedTexts())
