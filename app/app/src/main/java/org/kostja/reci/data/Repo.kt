@@ -103,10 +103,7 @@ object Repo {
     }
 
     fun loadAsync() {
-        if (loaded == null) {
-            LemmaCache.preload()
-            io.execute { load(); Grammar.preload() }
-        }
+        if (loaded == null) io.execute { load(); Grammar.preload() }
     }
 
     // Runs f on the io thread once the dictionary is loaded.

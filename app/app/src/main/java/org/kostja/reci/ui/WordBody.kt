@@ -38,6 +38,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -597,6 +598,8 @@ private fun wordLinks(w: Word, on: Boolean): Map<String, List<String>>? {
         value = null
         // The words of a card of another deck open nothing: the lookup is of the current deck.
         if (!on || words.isEmpty() || sh.looking) return@produceState
+        // The card first: its words are looked up once it is drawn.
+        withFrameNanos { }
         value = withContext(Dispatchers.Default) {
             val heads = Repo.isArticle(w) || w.pos == "phrase"
             val asked = linkTexts(w).flatMap { (text, own) ->
@@ -604,6 +607,7 @@ private fun wordLinks(w: Word, on: Boolean): Map<String, List<String>>? {
             }.toSet()
             LemmaCache.resolve(words, d, asked, w.key)
         }
+        LemmaCache.readAhead()
     }
     return found
 }

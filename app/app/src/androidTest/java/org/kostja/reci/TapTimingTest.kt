@@ -52,11 +52,10 @@ class TapTimingTest {
         FakeServer.install(closeNotice = true)
         freshPrefs()
         waitIo()
-        // As after a start of the app: nothing of the lookups made, the Russian deck not held, the
-        // indexes read anew beside the start (App.onCreate).
+        // As after a start of the app: nothing of the lookups made, the Russian deck not held, its
+        // index to be read ahead once the first card has its links.
         LemmaCache.forget()
         OtherDecks.peekMs = -1
-        LemmaCache.preload()
         compose.waitUntil(LIMIT) { OtherDecks.held("ru-sr") == null && !OtherDecks.loading("ru-sr") }
     }
 

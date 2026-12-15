@@ -293,27 +293,32 @@ object LemmaCache {
 
     // The index of deck d: the one the app carries, or the one that came with its patch; null for
     // a patch that came without one, or a deck without an index.
-    fun shipped(d: Deck): Lookup? = synchronized(this) {
+    // Read outside the lock: a lookup does not wait for a read of another deck, nor for the read
+    // ahead of the other deck (readAhead), which it reads itself if it is not done.
+    fun shipped(d: Deck): Lookup? {
         val from = if (DictUpdate.patched(d)) "patch " + (DictUpdate.indexId(d) ?: return null) else "shipped"
-        kept[d.id]?.takeIf { it.first == from }?.let { return it.second }
+        synchronized(this) { kept[d.id]?.takeIf { it.first == from }?.let { return it.second } }
         val t = System.nanoTime()
         val text = if (from == "shipped") Repo.asset("index-${d.target}.txt") else DictUpdate.index(d)
         val finder = text?.let { WordIndex.finder(it, d) } ?: return null
-        readMs[d.id] = (System.nanoTime() - t) / 1_000_000
-        keep(d, from, Lookup(finder, null))
+        synchronized(this) {
+            kept[d.id]?.takeIf { it.first == from }?.let { return it.second }
+            readMs[d.id] = (System.nanoTime() - t) / 1_000_000
+            return keep(d, from, Lookup(finder, null))
+        }
     }
 
-    // Reads the index of the deck learned and of the deck a word of the user's language opens a
-    // card of (Lemmas.otherDeck) at the start, beside the load of the cards, so that the words of
-    // the first card and a first tap find it read.
-    fun preload() {
-        val now = Decks.current
-        Thread({
-            runCatching {
-                shipped(now)
-                Lemmas.otherDeck(now, Decks.all)?.let { shipped(it) }
-            }
-        }, "index-preload").apply { priority = Thread.MIN_PRIORITY }.start()
+    @Volatile
+    private var readingAhead = false
+
+    // Reads the index of the deck a word of the user's language opens a card of (Lemmas.otherDeck)
+    // once the first card shows its links, at a low priority, so that a first tap finds it read and
+    // the first card is not held up by it. Once per start.
+    fun readAhead() {
+        if (readingAhead) return
+        readingAhead = true
+        val other = Lemmas.otherDeck(Decks.current, Decks.all) ?: return
+        Thread({ runCatching { shipped(other) } }, "index-ahead").apply { priority = Thread.MIN_PRIORITY }.start()
     }
 
     // The lookup of deck d, whose cards are words.
@@ -329,5 +334,6 @@ object LemmaCache {
     fun forget() = synchronized(this) {
         kept.clear()
         readMs.clear()
+        readingAhead = false
     }
 }
