@@ -114,12 +114,12 @@ fun StatsNotice(modifier: Modifier = Modifier) {
     Row(
         Modifier
             .padding(horizontal = 14.dp, vertical = 4.dp)
+            .testTag("statsNotice")
             .then(modifier)
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
             .background(p.highlight)
-            .padding(start = 14.dp, top = 8.dp, bottom = 8.dp)
-            .testTag("statsNotice"),
+            .padding(start = 14.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
