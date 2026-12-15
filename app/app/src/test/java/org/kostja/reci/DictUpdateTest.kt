@@ -25,6 +25,7 @@ import org.kostja.reci.data.Example
 import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
 import org.kostja.reci.data.Word
+import org.kostja.reci.data.WordIndex
 import org.kostja.reci.data.WordJson
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
@@ -111,14 +112,21 @@ class DictUpdateTest {
     // Puts a patch of a deck on the fake site next to those of the other decks.
     private fun publish(
         words: List<String>, removed: List<String> = emptyList(), grammar: String? = null,
-        forBase: String = base, under: String = base,
+        forBase: String = base, under: String = base, index: ByteArray? = null,
     ): ByteArray {
         val p = JSONObject().put("format", 1).put("base", forBase)
             .put("words", JSONArray(words.map { JSONObject(it) })).put("removed", JSONArray(removed))
             .put("grammar", grammar?.let { JSONArray(it) } ?: JSONObject.NULL)
         val data = p.toString().toByteArray()
         site["patch-$forBase.json"] = data
-        entries.put(under, JSONObject().put("file", "patch-$forBase.json").put("sha256", sha(data)).put("size", data.size))
+        val entry = JSONObject().put("file", "patch-$forBase.json").put("sha256", sha(data)).put("size", data.size)
+        // The word index named with the patch, as build_patches.py names it.
+        if (index != null) {
+            val name = "index-sr-${sha(index).take(16)}.txt"
+            site[name] = index
+            entry.put("index", JSONObject().put("file", name).put("sha256", sha(index)).put("size", index.size))
+        }
+        entries.put(under, entry)
         site["manifest.json"] = JSONObject().put("format", 1).put("patches", entries).toString().toByteArray()
         return data
     }
@@ -635,5 +643,100 @@ class DictUpdateTest {
         assertEquals(listOf("русский"), alone.byKey[fixedOne.key]!!.meanings)
         assertEquals(kept, alone.byKey[kept.key])
         assertNull("the index of a patched deck was used", LemmaCache.shipped(ru))
+    }
+
+    // A card of its own for a patch to add, and the word index of the cards with it, as the build
+    // makes it from the patched cards.
+    private fun added() = first().copy(key = "пробна", cyr = "пробна", acc = "", rank = first().rank)
+
+    private fun indexWith(vararg cards: Word): ByteArray {
+        val d = deck("sr-ru")
+        val patched = DictUpdate.apply(Repo.builtIn(d), DictUpdate.Patch(base, cards.toList(), emptyList(), null))
+        val forms = WordIndex.FormData.parse(File("src/main/assets/forms.json").readText())
+        return WordIndex.write(WordIndex.build(d, patched, forms, null)).toByteArray()
+    }
+
+    // The word index named with a patch comes and is kept with it: the patched cards are looked up
+    // in it, a card the patch adds too, which the index the app carries has not got.
+    @Test
+    fun theWordIndexComesWithItsPatch() {
+        val index = indexWith(added())
+        publish(listOf(WordJson.write(added())), index = index)
+        assertTrue(check())
+        val d = deck("sr-ru")
+        assertEquals(sha(index), DictUpdate.indexId(d))
+        assertEquals(String(index), DictUpdate.index(d))
+        assertEquals(listOf("пробна"), LemmaCache.shipped(d)!!.resolve(listOf("пробна"))["probna"])
+        assertTrue("patch-$base.json" in gets && gets.any { it.startsWith("index-sr-") })
+    }
+
+    // An index that does not come whole, or is not one of the deck, is not kept: the patch is, and
+    // its cards are looked up in themselves, as before there were indexes.
+    @Test
+    fun aPatchWhoseIndexFailsIsKeptWithoutOne() {
+        val d = deck("sr-ru")
+        for (broken in listOf<(ByteArray) -> Unit>(
+            { site.remove("index-sr-${sha(it).take(16)}.txt") },
+            { site["index-sr-${sha(it).take(16)}.txt"] = it + "x".toByteArray() },
+        )) {
+            fresh()
+            val index = indexWith(added())
+            publish(listOf(WordJson.write(added())), index = index)
+            broken(index)
+            assertTrue(check())
+            assertNotNull(DictUpdate.stored(d))
+            assertNull(DictUpdate.indexId(d))
+            assertNull(LemmaCache.shipped(d))
+            assertEquals(listOf("пробна"), LemmaCache.resolve(Repo.words, d, listOf("пробна"), "")["probna"])
+        }
+        // Whole, with its hash, but the index of another language.
+        fresh()
+        val other = "reci-index 2 ru ru-sr\nдом\t\t\n".toByteArray()
+        publish(listOf(WordJson.write(added())), index = other)
+        assertTrue(check())
+        assertNotNull(DictUpdate.stored(d))
+        assertNull(DictUpdate.indexId(d))
+    }
+
+    // A new patch without an index drops the index of the old one: an index goes with its patch
+    // only. A patch taken back takes its index along.
+    @Test
+    fun anIndexNeverOutlivesItsPatch() {
+        val d = deck("sr-ru")
+        publish(listOf(WordJson.write(added())), index = indexWith(added()))
+        assertTrue(check())
+        assertNotNull(DictUpdate.indexId(d))
+        clock += 24 * 3600 * 1000L
+        publish(listOf(WordJson.write(added().copy(meanings = listOf("друго")))))
+        assertTrue(check())
+        assertNull(DictUpdate.indexId(d))
+        assertTrue(File(app.filesDir, "dict").listFiles()!!.none { it.name.startsWith("index-") })
+        clock += 24 * 3600 * 1000L
+        publish(listOf(WordJson.write(added())), index = indexWith(added()))
+        assertTrue(check())
+        assertNotNull(DictUpdate.indexId(d))
+        clock += 24 * 3600 * 1000L
+        entries.remove(base)
+        site["manifest.json"] = JSONObject().put("format", 1).put("patches", entries).toString().toByteArray()
+        assertTrue(check())
+        assertNull(DictUpdate.indexId(d))
+        assertTrue(File(app.filesDir, "dict").listFiles().orEmpty().none { it.name.startsWith("index-") })
+    }
+
+    // The same patch, which the manifest now names with an index: the index is fetched, the patch
+    // not again.
+    @Test
+    fun anIndexNamedLaterWithTheSamePatchIsFetched() {
+        val d = deck("sr-ru")
+        publish(listOf(WordJson.write(added())))
+        assertTrue(check())
+        assertNull(DictUpdate.indexId(d))
+        clock += 24 * 3600 * 1000L
+        val index = indexWith(added())
+        publish(listOf(WordJson.write(added())), index = index)
+        gets.clear()
+        check()
+        assertEquals(sha(index), DictUpdate.indexId(d))
+        assertFalse("the same patch was fetched again", "patch-$base.json" in gets)
     }
 }
