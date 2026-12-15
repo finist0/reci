@@ -46,13 +46,6 @@ enum LemmaCache {
         return await task.value
     }
 
-    // Forgets the indexes read, as after a start of the app: for the timing test.
-    static func forget() {
-        indexes = [:]
-        readMs = [:]
-        readingAhead = false
-        last = nil
-    }
 
     // Reads the index of the deck a word of the user's language opens a card of
     // (Lemmas.otherDeck) once the first card has its links, at a low priority, so that a first
@@ -96,7 +89,11 @@ extension AppModel {
             Lemmas.pieces(text, own: own, target: d.target, native: d.native).filter { $0.learned && (heads || !$0.head) }.map(\.text)
         })
         if asked.isEmpty { return [:] }
-        defer { LemmaCache.readAhead(d, dict: dict) }
+        Timing.card()
+        defer {
+            Timing.links()
+            LemmaCache.readAhead(d, dict: dict)
+        }
         if let look = await LemmaCache.index(d, kept: dict.kept(d)) { return look.resolve(asked, self: w.key) }
         let cached = LemmaCache.last.flatMap { $0.repo === repo ? $0.prepared : nil }
         let (words, forms, key) = (repo.words, repo.forms, w.key)
@@ -442,6 +439,7 @@ private struct ForeignWord: View {
     // while the deck is held and loaded unless held already. Without an index the word is looked
     // up in the cards once they are in.
     private func open() async {
+        Timing.tapped()
         guard let d = Decks.all.first(where: { $0.id == deck }) else { return }
         let others = OtherDecks.shared
         let at = router.path
@@ -471,9 +469,13 @@ private struct ForeignWord: View {
             holder = mine
             kept = true
             choosing = true
+            Timing.opened()
             return
         }
-        if let k = found.first { router.go(.detail(k, deck: deck)) }
+        if let k = found.first {
+            router.go(.detail(k, deck: deck))
+            Timing.opened()
+        }
     }
 }
 

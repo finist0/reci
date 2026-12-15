@@ -11,6 +11,7 @@ struct ReciApp: App {
     @State private var openedAtStart = false
 
     init() {
+        Timing.start = ProcessInfo.processInfo.systemUptime
         TouchLog.start()
     }
 
@@ -86,6 +87,9 @@ struct ReciApp: App {
         .background(model.palette.bg.ignoresSafeArea())
         // A tour dims the whole window, the margins of an iPad too.
         .overlay { TourOverlay() }
+        .overlay(alignment: .bottomTrailing) {
+            if TimingProbe.on { TimingProbe() }
+        }
         .overlay(alignment: .topLeading) {
             #if DEBUG
             if TourEngine.tracing { TourTraceLive() }
