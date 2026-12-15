@@ -50,6 +50,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.layout.LastBaseline
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
@@ -185,7 +186,7 @@ fun WordBody(
         Spacer(Modifier.height(18.dp))
         Box(Modifier.fillMaxWidth()) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                w.meanings.forEachIndexed { i, m -> Meaning(i + 1, m) }
+                w.meanings.forEachIndexed { i, m -> Meaning(i + 1, m, links, onGrammar) }
             }
             if (covered) {
                 Box(
@@ -204,8 +205,10 @@ fun WordBody(
     }
 }
 
+// A meaning, in the user's language: its words open cards of the deck of that language, as those
+// of a note do (LinkedText); none on the side that hides the word.
 @Composable
-private fun Meaning(n: Int, text: String) {
+private fun Meaning(n: Int, text: String, links: Map<String, List<String>>? = null, onGrammar: ((String) -> Unit)? = null) {
     val p = LocalPalette.current
     // The circle is sized in sp so it grows with the system font and stays centred on the first line.
     val circle = with(LocalDensity.current) { 22.sp.toDp() }
@@ -223,7 +226,7 @@ private fun Meaning(n: Int, text: String) {
             Text("$n", fontSize = 12.sp, lineHeight = 12.sp, fontWeight = FontWeight.Bold, color = p.accent)
         }
         Spacer(Modifier.width(12.dp))
-        Text(foundNative(text), fontSize = 19.sp, color = p.meaning, lineHeight = 25.sp)
+        LinkedText(text, false, links, onGrammar, fontSize = 19.sp, lineHeight = 25.sp, color = p.meaning)
     }
 }
 
@@ -492,12 +495,13 @@ private fun Details(w: Word, onGrammar: ((String) -> Unit)?, links: Map<String, 
                     ExampleSpeaker(e.text)
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
-                        // The headword in it is this card's own: no link.
+                        // The headword in it is this card's own: no link. The words of a phrase
+                        // are its parts, and open their cards.
                         LinkedText(
-                            e.text, true, links, onGrammar, heads = false, fontFamily = Serif, fontSize = 17.sp, lineHeight = 24.sp,
+                            e.text, true, links, onGrammar, heads = w.pos == "phrase", fontFamily = Serif, fontSize = 17.sp, lineHeight = 24.sp,
                             anchor = tourWord?.takeIf { it.first == i }?.second,
                         )
-                        Text(foundNative(e.tr), fontSize = 14.sp, color = p.secondary, lineHeight = 19.sp)
+                        LinkedText(e.tr, false, links, onGrammar, fontSize = 14.sp, lineHeight = 19.sp, color = p.secondary)
                     }
                 }
             }
@@ -569,14 +573,17 @@ private fun Chips(items: List<String>, accs: List<String>, bg: Color, self: Stri
 // --- Words of the language learned that open their cards ---
 
 // The texts of a card whose words may open cards: its examples, in the language learned, and its
-// notes and the translations of the words it lists (Gloss), in the user's. The words a
-// comparison lists are panels of their own, which open them.
+// meanings, the translations of its examples, its notes and the translations of the words it
+// lists (Gloss), in the user's. The words a comparison lists are panels of their own, which open
+// them.
 private fun linkTexts(w: Word): List<Pair<String, Boolean>> =
     w.examples.map { it.text to true } +
-        (listOf(w.note) + w.tips + if (w.pos == "compare") emptyList() else w.related.map { it.tr }).filter { it.isNotBlank() }.map { it to false }
+        (w.meanings + w.examples.map { it.tr } + listOf(w.note) + w.tips + if (w.pos == "compare") emptyList() else w.related.map { it.tr })
+            .filter { it.isNotBlank() }.map { it to false }
 
 // The cards the words of a card open, by Lemmas.lookupKey; null until they are found, off the main
-// thread, and where words open nothing. A word card's own headword in its examples opens none.
+// thread, and where words open nothing. A word card's own headword in its examples opens none; the
+// words of a phrase in its examples are its parts and open theirs.
 @Composable
 private fun wordLinks(w: Word, on: Boolean): Map<String, List<String>>? {
     val sh = LocalShown.current
@@ -587,9 +594,9 @@ private fun wordLinks(w: Word, on: Boolean): Map<String, List<String>>? {
         // The words of a card of another deck open nothing: the lookup is of the current deck.
         if (!on || words.isEmpty() || sh.looking) return@produceState
         value = withContext(Dispatchers.Default) {
-            val article = Repo.isArticle(w)
+            val heads = Repo.isArticle(w) || w.pos == "phrase"
             val asked = linkTexts(w).flatMap { (text, own) ->
-                Lemmas.pieces(text, own, d.target, d.native).filter { it.learned && (article || !it.head) }.map { it.text }
+                Lemmas.pieces(text, own, d.target, d.native).filter { it.learned && (heads || !it.head) }.map { it.text }
             }.toSet()
             LemmaCache.resolve(words, d.target, asked, w.key)
         }
@@ -628,6 +635,7 @@ private fun LinkedText(
     anchor: String? = null,
     // Before the text, and no part of its words: the dash before a translation.
     lead: AnnotatedString? = null,
+    color: Color = Color.Unspecified,
 ) {
     val sh = LocalShown.current
     val p = LocalPalette.current
@@ -686,7 +694,7 @@ private fun LinkedText(
             customActions = cards.mapNotNull { k -> sh.word(k)?.let { w -> CustomAccessibilityAction(t("Открыть карточку: %s", sh.headword(w))) { onGrammar("w:$k"); true } } }
         }
     Box {
-        Text(annotated, fontFamily = fontFamily, fontSize = fontSize, lineHeight = lineHeight, color = p.text, onTextLayout = { layout = it },
+        Text(annotated, fontFamily = fontFamily, fontSize = fontSize, lineHeight = lineHeight, color = color.takeOrElse { p.text }, onTextLayout = { layout = it },
             modifier = opens.semantics { this[WordCards] = words.map { (r, keys) -> AnnotatedString.Range(keys.joinToString(" "), r.first, r.last + 1) } })
         val at = anchorAt
         val l = layout
@@ -894,7 +902,7 @@ private fun ArticleBody(w: Word, onGrammar: ((String) -> Unit)?, links: Map<Stri
                         // The words in [ ] are those the article compares: links to their cards.
                         Column(Modifier.weight(1f)) {
                             LinkedText(e.text, true, links, onGrammar, fontFamily = Serif, fontSize = 17.sp)
-                            Text(foundNative(e.tr), fontSize = 14.sp, color = p.secondary)
+                            LinkedText(e.tr, false, links, onGrammar, fontSize = 14.sp, color = p.secondary)
                         }
                     }
                 }
