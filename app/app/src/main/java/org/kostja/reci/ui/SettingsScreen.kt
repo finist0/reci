@@ -83,6 +83,7 @@ import kotlinx.coroutines.withContext
 import org.kostja.reci.R
 import org.kostja.reci.data.Backup
 import org.kostja.reci.data.Decks
+import org.kostja.reci.data.FontSize
 import org.kostja.reci.data.I18n
 import org.kostja.reci.data.Labels
 import org.kostja.reci.data.Prefs
@@ -372,7 +373,7 @@ fun SettingsScreen(
                     Slider(
                         value = Prefs.wordSize.toFloat(),
                         onValueChange = { Prefs.wordSize = it.toInt() },
-                        valueRange = 28f..72f,
+                        valueRange = FontSize.MIN.toFloat()..FontSize.MAX.toFloat(),
                         colors = SliderDefaults.colors(thumbColor = p.accent, activeTrackColor = p.accent, inactiveTrackColor = p.panel),
                     )
                 }

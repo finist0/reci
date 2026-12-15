@@ -231,7 +231,7 @@ object Prefs {
     }
 
     var wordSize: Int
-        get() = int("word_size", 42)
+        get() = int("word_size", FontSize.DEFAULT)
         set(v) = setInt("word_size", v)
 
     // The seasonal look (Season.kt): snow on the card and the icon in winter, the garland at New
