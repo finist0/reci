@@ -44,6 +44,15 @@ struct DetailScreen: View {
         .environment(\.shown, Shown(other: held, found: found))
         .marksForTests()
         .background(p.bg.ignoresSafeArea())
+        // Until its deck is in: the card read alone, if no tap read it, then the cards its rows
+        // name, found in the word index, so that they link at once.
+        .task(id: key) {
+            guard others.loading(id), let d = Decks.all.first(where: { $0.id == id }) else { return }
+            let stored: (Deck) -> DictPatch? = { [dict = model.dict] in dict.stored($0) }
+            guard await others.peek(id, [key], patch: stored) != nil, others.loading(id) else { return }
+            let index = await LemmaCache.index(d, kept: model.dict.kept(d))
+            await others.peekNamed(id, key, index: index, patch: stored)
+        }
         .sheet(isPresented: $reporting) {
             if let w { ReportSheet(w: w, deck: d.id).environmentObject(model) }
         }

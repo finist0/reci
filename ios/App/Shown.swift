@@ -137,6 +137,27 @@ final class OtherDecks: ObservableObject {
         return keys.contains { h?.byKey[$0] != nil } ? h : nil
     }
 
+    // The cards the rows of the card key name, its synonyms, antonyms and words under «Ещё по
+    // теме», found by their headwords in the word index of deck id (index) and read alone too
+    // (DeckFiles.withNamed): kept with the others read alone while the deck is held, so that the
+    // rows link at once, not once the deck is in, and a link opens its card at once. Nothing
+    // without an index, or once the deck is in.
+    func peekNamed(_ id: String, _ key: String, index: WordIndex.Finder?, patch: @escaping (Deck) -> DictPatch?) async {
+        guard held(id) == nil, let finder = index, let h = alone[id], h.byKey[key] != nil else { return }
+        let d = h.deck
+        let had = h.words
+        let kept = patch(d)
+        let words = await Task.detached(priority: .userInitiated) { () -> [Word]? in
+            DeckFiles.withNamed(had, key: key, headed: { finder.headed($0) }) { Dict.cards(deck: d, keys: $0, patch: kept) }
+        }.value
+        guard let words, held(id) == nil, entries[id] != nil else { return }
+        // Cards read alone meanwhile, as those a tap offers, stay.
+        let mine = Set(words.map(\.key))
+        let others: [Word] = (alone[id]?.words ?? []).filter { !mine.contains($0.key) }
+        alone[id] = Held(deck: d, words: others + words)
+        version += 1
+    }
+
     // Whether the cards of a deck held are still on their way.
     func loading(_ id: String) -> Bool { entries[id].map { $0.held == nil } ?? false }
 
