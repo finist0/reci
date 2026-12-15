@@ -67,10 +67,6 @@
   "en": "iOS does not see on the lock screen yet: %s.",
   "sr": "iOS још не види на закључаном екрану: %s."
  },
- "iPhone и компьютер:": {
-  "en": "iPhone and computer:",
-  "sr": "iPhone и рачунар:"
- },
  "«Знаю»": {
   "en": "“Know”",
   "sr": "„Знам”"
@@ -1130,10 +1126,6 @@
  "Справочник": {
   "en": "Reference",
   "sr": "Приручник"
- },
- "Ссылки на Android, iPhone и компьютер": {
-  "en": "Links for Android, iPhone and computer",
-  "sr": "Везе за Android, iPhone и рачунар"
  },
  "Счёт": {
   "en": "Counting",

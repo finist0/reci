@@ -460,15 +460,13 @@ struct WhatSentSheet: View {
     }
 }
 
-func shareText(_ deck: Deck) -> String {
-    deck.shareText + "\nAndroid: https://play.google.com/store/apps/details?id=org.kostja.reci\n" + t("iPhone и компьютер:") + " https://finist0.github.io/reci/web/"
-}
-
-// No App Store page yet, so there is nothing to rate on the iPhone.
+// Sharing the app and a star on GitHub. onShare: the screen of sharing the app, which the
+// settings open once the sheet is gone.
 struct HelpSheet: View {
     @EnvironmentObject var model: AppModel
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
+    var onShare: () -> Void = {}
 
     var body: some View {
         let p = model.palette
@@ -476,10 +474,9 @@ struct HelpSheet: View {
             VStack(alignment: .leading, spacing: 14) {
                 Text(t("Приложение бесплатное. Вот чем можно помочь:")).foregroundStyle(p.secondary)
                 VStack(alignment: .leading, spacing: 0) {
-                    ShareLink(item: shareText(model.deck)) {
-                        row(t("Поделиться с другом"), t("Ссылки на Android, iPhone и компьютер"))
+                    Button { onShare() } label: {
+                        row(t("Поделиться с другом"), t("QR-код и ссылки на Android, iPhone и компьютер"))
                     }
-                    .simultaneousGesture(TapGesture().onEnded { model.telemetry.count("opened", "share") })
                     .accessibilityIdentifier("share")
                     Line()
                     Button {

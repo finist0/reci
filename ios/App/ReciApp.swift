@@ -74,6 +74,8 @@ struct ReciApp: App {
                         case .list(let id): ListScreen(id: id)
                         case .theme: ThemeEditor()
                         case .help: HelpScreen()
+                        case .shareApp: ShareAppScreen()
+                        case .shareQr(let id): ShareQrScreen(id: id)
                         }
                     }
                     .toolbar(.hidden, for: .navigationBar)
@@ -203,6 +205,11 @@ struct Header: View {
     // A title with marks or arrows of its own: the direction of a deck in the system font.
     var styled: AttributedString?
     var sans = false
+    // A title that may wrap takes a second line, and shrinks where even two lines are too narrow
+    // for it, rather than lose its end.
+    var wrap = false
+    // At the right end: a round button like the one of the way back.
+    var trailing: AnyView?
 
     var body: some View {
         HStack(spacing: 12) {
@@ -212,11 +219,21 @@ struct Header: View {
             }
             .accessibilityLabel(t("Назад"))
             .accessibilityIdentifier("back")
-            Text(styled ?? AttributedString(title)).font(sans ? .ui(24, .semibold) : .serif(24, .semibold))
-                .foregroundStyle(model.palette.word).lineLimit(1)
+            titleText
             Spacer()
+            if let trailing { trailing }
         }
         .padding(.horizontal, 14).padding(.vertical, 8)
+    }
+
+    @ViewBuilder private var titleText: some View {
+        let text = Text(styled ?? AttributedString(title)).font(sans ? .ui(24, .semibold) : .serif(24, .semibold))
+            .foregroundStyle(model.palette.word)
+        if wrap {
+            text.lineLimit(2).minimumScaleFactor(0.5).accessibilityIdentifier("headerTitle")
+        } else {
+            text.lineLimit(1)
+        }
     }
 }
 

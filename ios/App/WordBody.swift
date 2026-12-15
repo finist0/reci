@@ -20,6 +20,9 @@ enum Route: Hashable {
     case theme
     // Settings → How to use: every trick that is easy to miss.
     case help
+    // Settings → Помочь автору → Поделиться с другом: the tiles, then the QR code of one of them.
+    case shareApp
+    case shareQr(String)
 }
 
 // The screen's name in the statistics of opened screens; none for the help, which the
@@ -38,6 +41,8 @@ extension Route {
         case .list: "list"
         case .theme: "theme"
         case .help: nil
+        case .shareApp: "shareapp"
+        case .shareQr: "qr"
         }
     }
 }

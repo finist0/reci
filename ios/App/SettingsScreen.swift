@@ -31,6 +31,23 @@ struct SettingsScreen: View {
     @State private var writing = false
     @State private var whatSent = false
     @State private var helping = false
+    // The screen of sharing the app opens once the sheet of helping the author is gone: a push
+    // under a sheet that is going away may be lost.
+    @State private var sharing = false
+
+    private var helpSheet: some View {
+        HelpSheet {
+            sharing = true
+            helping = false
+        }
+        .environmentObject(model)
+    }
+
+    private func helpClosed() {
+        guard sharing else { return }
+        sharing = false
+        router.go(.shareApp)
+    }
 
     private let sizes = [10, 15, 20, 30]
     // The values of Prefs.uiLang in the order of the interface language choice.
@@ -219,7 +236,7 @@ struct SettingsScreen: View {
         .background(p.bg.ignoresSafeArea())
         .sheet(isPresented: $writing) { WriteSheet().environmentObject(model) }
         .sheet(isPresented: $whatSent) { WhatSentSheet().environmentObject(model) }
-        .sheet(isPresented: $helping) { HelpSheet().environmentObject(model) }
+        .sheet(isPresented: $helping, onDismiss: helpClosed) { helpSheet }
         .fileExporter(isPresented: $exporting, document: exportFile, contentType: .json, defaultFilename: "reci-progress-\(today()).json") { _ in }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.json, .data, .plainText]) { result in
             guard case .success(let url) = result else { return }

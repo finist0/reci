@@ -1346,9 +1346,14 @@ final class FeedbackUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Помочь автору"].waitForExistence(timeout: uiWait))
         XCTAssertTrue(app.buttons["share"].exists)
         XCTAssertTrue(app.buttons["star"].exists)
-        // The system share sheet comes up over the app.
+        // The row opens the tiles of sharing the app, whose share icon brings the system share
+        // sheet over the app with all the links.
+        app.buttons["share"].tap(.shows(app.buttons["share:play"]))
+        XCTAssertTrue(app.buttons["share:play"].waitForExistence(timeout: uiWait))
+        XCTAssertFalse(app.navigationBars["Помочь автору"].exists)
         let sheet = app.otherElements["ActivityListView"], list = app.collectionViews.firstMatch
-        app.buttons["share"].tap(Effect(what: "the share sheet") { sheet.exists || list.exists })
+        XCTAssertFalse(sheet.exists || list.exists, "no share sheet before the tap")
+        app.buttons["shareAll"].tap(Effect(what: "the share sheet") { sheet.exists || list.exists })
         XCTAssertTrue(sheet.exists || list.exists)
     }
 
