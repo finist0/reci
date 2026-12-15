@@ -556,15 +556,7 @@ struct SearchScreen: View {
             .listRowBackground(p.card)
         } else if let w {
             if w.pos == "compare" || w.pos == "note" {
-                let meaning = w.meanings.first ?? ""
-                let title: AttributedString
-                if w.pos == "note" {
-                    title = sh.native(model, w.cyr, head: true)
-                } else if prefs.native(meaning).isEmpty {
-                    title = sh.primary(model, w.cyr, head: true)
-                } else {
-                    title = sh.native(model, meaning, head: true)
-                }
+                let title: AttributedString = hitTitle(w, sh, prefs)
                 Button { router.go(.detail(w.key, deck: foreign ? deck : nil, found: typed)) } label: {
                     HStack {
                         Text(title).font(.serif(18, .semibold)).foregroundStyle(p.word)
@@ -595,6 +587,15 @@ struct SearchScreen: View {
                 .listRowBackground(p.card)
             }
         }
+    }
+
+    // The title of a hit of a comparison or a note: a note by its title, a comparison by its meaning
+    // in the user's language, else by its words. Out of hitRow: a view builder takes no assignments.
+    private func hitTitle(_ w: Word, _ sh: Shown, _ prefs: Prefs) -> AttributedString {
+        let meaning = w.meanings.first ?? ""
+        if w.pos == "note" { return sh.native(model, w.cyr, head: true) }
+        if prefs.native(meaning).isEmpty { return sh.primary(model, w.cyr, head: true) }
+        return sh.native(model, meaning, head: true)
     }
 
     // The direction of the deck of a hit of the deck searched along.
