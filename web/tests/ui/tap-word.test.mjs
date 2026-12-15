@@ -230,6 +230,9 @@ test("a Serbian word of a note opens its card, a Russian one its card in the Rus
 
 // The cards of ru-sr: whether it is held, and how many times they were fetched.
 const held = page => page.eval("import('./js/repo.js').then(R => !!R.heldDeck('ru-sr') || R.loadingDeck('ru-sr'))");
+// Nothing a tap that opens nothing could bring: the deck of ru-sr held or on its way, a choice.
+const NOTHING_COMES = "import('./js/repo.js').then(R => !R.heldDeck('ru-sr') && !R.loadingDeck('ru-sr') && !document.querySelector('.card-choice'))";
+
 const fetches = (page, file = "words-ru-sr.json") => page.eval(`performance.getEntriesByType('resource').filter(r => r.name.endsWith('/${file}')).length`);
 
 test("a Russian word of a note opens its card in the Russian deck for a look, and the deck goes with the card", async t => {
@@ -249,14 +252,15 @@ test("a Russian word of a note opens its card in the Russian deck for a look, an
     assert.deepEqual(page.errors, []);
 });
 
-test("a Russian word without a card does nothing, and the deck goes", async t => {
+// «выделенном», a participle, is the form of no card: the index of ru-sr has it not, and the deck
+// is not even fetched.
+test("a Russian word without a card does nothing, and no deck is loaded", async t => {
     const page = await app(t);
     await starredCard(page, "велики");
-    await tapWord(page, ".useful", "конкретном");
-    await page.waitFor(`${JSON.stringify(1)} === performance.getEntriesByType('resource').filter(r => r.name.endsWith('/words-ru-sr.json')).length`);
-    await page.waitFor("import('./js/repo.js').then(R => !R.heldDeck('ru-sr') && !R.loadingDeck('ru-sr'))");
-    assert.equal(await headword(page), "велики");
-    assert.equal(await page.eval("document.querySelector('.card-choice')"), null);
+    await page.waitFor("import('./js/repo.js').then(R => !!R.wordIndex({ id: 'ru-sr', target: 'ru' }))", 60000);
+    await tapWord(page, ".useful", "выделенном");
+    assert.ok(await page.stays(`Promise.all([${NOTHING_COMES}, ${HEADWORD}]).then(([none, h]) => none && h === "велики")`, 1000), "something came of the tap");
+    assert.equal(await fetches(page), 0, "the deck was fetched");
     assert.deepEqual(page.errors, []);
 });
 
@@ -410,12 +414,13 @@ test("the translation of a related word opens its card in the Russian deck, the 
 
 // «испачкать» of упрљати has no card in ru-sr, and упрљати none in sr-ru: a tap on the
 // translation neither opens nor says anything, as a Russian word of a note without a card.
-test("a word of a translation without a card does nothing, and the deck goes", async t => {
+test("a word of a translation without a card does nothing, and no deck is loaded", async t => {
     const page = await app(t);
     await starredCard(page, "прљав");
+    await page.waitFor("import('./js/repo.js').then(R => !!R.wordIndex({ id: 'ru-sr', target: 'ru' }))", 60000);
     await tapWord(page, ".related", "испачкать");
-    await page.waitFor("1 === performance.getEntriesByType('resource').filter(r => r.name.endsWith('/words-ru-sr.json')).length");
-    await page.waitFor("import('./js/repo.js').then(R => !R.heldDeck('ru-sr') && !R.loadingDeck('ru-sr'))");
+    assert.ok(await page.stays(`Promise.all([${NOTHING_COMES}, ${HEADWORD}]).then(([none, h]) => none && h === "прљав")`, 1000), "something came of the tap");
+    assert.equal(await fetches(page), 0, "the deck was fetched");
     assert.equal(await headword(page), "прљав");
     assert.deepEqual(await spoken(page), [], "the tap went to the word of the row");
     assert.equal(await page.eval("document.querySelector('.card-choice')"), null);
