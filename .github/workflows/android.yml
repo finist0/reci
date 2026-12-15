@@ -167,6 +167,12 @@ jobs:
             sh ../.github/emulator-ready.sh
             { if [ -n "$TESTS" ]; then echo "-Pandroid.testInstrumentationRunnerArguments.class=$(echo $TESTS | sed -E 's/(^| )([A-Z])/\1org.kostja.reci.\2/g; s/ /,/g')"; fi; if [ "$SHARDS" -gt 1 ]; then echo "-Pandroid.testInstrumentationRunnerArguments.numShards=$SHARDS -Pandroid.testInstrumentationRunnerArguments.shardIndex=$SHARD"; fi; } > only.arg
             ./gradlew connectedDebugAndroidTest $(cat only.arg); s=$?; if ! grep -rqs '<testcase' app/build/outputs/androidTest-results/connected; then echo 'No test ran on the device, once more'; sleep 30; ./gradlew connectedDebugAndroidTest $(cat only.arg) --info; s=$?; fi; grep -rqs '<testcase' app/build/outputs/androidTest-results/connected || { echo 'No test ran on the device'; adb shell pm list packages org.kostja; adb shell pm list instrumentation; adb logcat -d | grep -E 'TestRunner|AndroidRuntime|FATAL|Abort message|Watchdog|lowmemorykiller|ActivityManager: (Start|Force)|PackageManager: [^g]|installd' | tail -150; exit 1; }; exit $s
+      # The timings TapTimingTest logs, in the summary of the run, by device.
+      - name: Timings
+        if: always()
+        run: |
+          grep -h 'ReciTiming' app/app/device.log | sed -E 's/.*ReciTiming *: */- /' > timings.md || true
+          if [ -s timings.md ]; then { echo "### Timings, ${{ matrix.android }}${{ matrix.shard && format(' shard {0}', matrix.shard) || '' }}"; cat timings.md; } >> "$GITHUB_STEP_SUMMARY"; cat timings.md; fi
       - name: Keep the test report
         if: failure() || cancelled()
         uses: actions/upload-artifact@v6
