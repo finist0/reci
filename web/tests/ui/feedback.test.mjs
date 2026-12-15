@@ -338,11 +338,16 @@ test("help the author: share, rate and star", async t => {
     assert.match(await page.text(), /Помочь автору[\s\S]*Поделиться с другом[\s\S]*Оценить приложение[\s\S]*Поставить звезду на GitHub/);
     assert.equal(await page.eval("document.querySelector('a[data-act=rate]').href"), "https://play.google.com/store/apps/details?id=org.kostja.reci");
     assert.equal(await page.eval("document.querySelector('a[data-act=star]').href"), "https://github.com/finist0/reci");
+    // The row opens the tiles of sharing the app, whose share button sends all the links.
     await page.eval("navigator.share = d => { window.shared = d; return Promise.resolve(); }");
+    await page.tap('[data-act="shareapp"]');
+    assert.ok(await has(page, ".screen.shareapp"));
+    assert.ok(!(await has(page, ".modal")));
     await page.tap('[data-act="share"]');
     const text = await page.eval("window.shared.text");
-    assert.match(text, /play\.google\.com\/store\/apps\/details\?id=org\.kostja\.reci/);
-    assert.match(text, /finist0\.github\.io\/reci\/web\//);
+    assert.match(text, /\nAndroid: https:\/\/play\.google\.com\/store\/apps\/details\?id=org\.kostja\.reci\n/);
+    assert.match(text, /\niPhone: https:\/\/apps\.apple\.com\/app\/id6831608708\n/);
+    assert.match(text, /\nКомпьютер: https:\/\/finist0\.github\.io\/reci\/web\/$/);
     assert.deepEqual((await telemetry(page)).counts.opened.share, 1);
 });
 
@@ -352,6 +357,7 @@ test("help the author: without a share sheet the text is copied", async t => {
     await page.tap('[data-act="settings"]');
     await page.tap('[data-act="help"]');
     await page.eval("delete navigator.share; Navigator.prototype.share = undefined");
+    await page.tap('[data-act="shareapp"]');
     await page.tap('[data-act="share"]');
     await page.waitFor("document.querySelector('.toast')?.textContent.includes('скопирован')");
     assert.match(await page.eval("navigator.clipboard.readText()"), /НЕРодная речь/);

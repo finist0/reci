@@ -17,6 +17,7 @@ import * as Lm from "./lemmas.js";
 import * as Tours from "./tours.js";
 import * as Tour from "./tour.js";
 import * as Season from "./season.js";
+import * as S from "./share.js";
 
 const esc = D.esc;
 
@@ -45,6 +46,11 @@ const ICONS = {
     keyboard: "M20,5H4c-1.1,0 -1.99,0.9 -1.99,2L2,17c0,1.1 0.9,2 2,2h16c1.1,0 2,-0.9 2,-2V7c0,-1.1 -0.9,-2 -2,-2zM11,8h2v2h-2zM11,11h2v2h-2zM8,8h2v2H8zM8,11h2v2H8zM7,13H5v-2h2v2zM7,10H5V8h2v2zM16,17H8v-2h8v2zM16,13h-2v-2h2v2zM16,10h-2V8h2v2zM19,13h-2v-2h2v2zM19,10h-2V8h2v2z",
     flag: "M14,6l-1,-2H5v17h2v-7h5l1,2h7V6h-6zM18,14h-4l-1,-2H7V6h5l1,2h5v6z",
     school: "M2,7h20v3H2zM4,10h2v10H4zM18,10h2v10h-2zM8,10h8v4H8zM9,3h6v3H9z",
+    share: "M18,16.08c-0.76,0 -1.44,0.3 -1.96,0.77L8.91,12.7c0.05,-0.23 0.09,-0.46 0.09,-0.7s-0.04,-0.47 -0.09,-0.7l7.05,-4.11c0.54,0.5 1.25,0.81 2.04,0.81 1.66,0 3,-1.34 3,-3s-1.34,-3 -3,-3 -3,1.34 -3,3c0,0.24 0.04,0.47 0.09,0.7L8.04,9.81C7.5,9.31 6.79,9 6,9c-1.66,0 -3,1.34 -3,3s1.34,3 3,3c0.79,0 1.5,-0.31 2.04,-0.81l7.12,4.16c-0.05,0.21 -0.08,0.43 -0.08,0.65 0,1.61 1.31,2.92 2.92,2.92 1.61,0 2.92,-1.31 2.92,-2.92s-1.31,-2.92 -2.92,-2.92z",
+    phone_android: "M16,1L8,1C6.34,1 5,2.34 5,4v16c0,1.66 1.34,3 3,3h8c1.66,0 3,-1.34 3,-3L19,4c0,-1.66 -1.34,-3 -3,-3zM14,21h-4v-1h4v1zM17.25,18L6.75,18L6.75,4h10.5v14z",
+    phone_iphone: "M15.5,1h-8C6.12,1 5,2.12 5,3.5v17C5,21.88 6.12,23 7.5,23h8c1.38,0 2.5,-1.12 2.5,-2.5v-17C18,2.12 16.88,1 15.5,1zM11.5,22c-0.83,0 -1.5,-0.67 -1.5,-1.5s0.67,-1.5 1.5,-1.5 1.5,0.67 1.5,1.5 -0.67,1.5 -1.5,1.5zM16,18L7,18L7,4h9v14z",
+    download: "M19,9h-4V3H9v6H5l7,7 7,-7zM5,18v2h14v-2H5z",
+    language: "M11.99,2C6.47,2 2,6.48 2,12s4.47,10 9.99,10C17.52,22 22,17.52 22,12S17.52,2 11.99,2zM18.92,8h-2.95c-0.32,-1.25 -0.78,-2.45 -1.38,-3.56 1.84,0.63 3.37,1.91 4.33,3.56zM12,4.04c0.83,1.2 1.48,2.53 1.91,3.96h-3.82c0.43,-1.43 1.08,-2.76 1.91,-3.96zM4.26,14C4.1,13.36 4,12.69 4,12s0.1,-1.36 0.26,-2h3.38c-0.08,0.66 -0.14,1.32 -0.14,2 0,0.68 0.06,1.34 0.14,2L4.26,14zM5.08,16h2.95c0.32,1.25 0.78,2.45 1.38,3.56 -1.84,-0.63 -3.37,-1.9 -4.33,-3.56zM8.03,8L5.08,8c0.96,-1.66 2.49,-2.93 4.33,-3.56C8.81,5.55 8.35,6.75 8.03,8zM12,19.96c-0.83,-1.2 -1.48,-2.53 -1.91,-3.96h3.82c-0.43,1.43 -1.08,2.76 -1.91,3.96zM14.34,14L9.66,14c-0.09,-0.66 -0.16,-1.32 -0.16,-2 0,-0.68 0.07,-1.35 0.16,-2h4.68c0.09,0.65 0.16,1.32 0.16,2 0,0.68 -0.07,1.34 -0.16,2zM14.59,19.56c0.6,-1.11 1.06,-2.31 1.38,-3.56h2.95c-0.96,1.65 -2.49,2.93 -4.33,3.56zM16.36,14c0.08,-0.66 0.14,-1.32 0.14,-2 0,-0.68 -0.06,-1.34 -0.14,-2h3.38c0.16,0.64 0.26,1.31 0.26,2s-0.1,1.36 -0.26,2h-3.38z",
     search: "M15.5,14h-0.79l-0.28,-0.27C15.41,12.59 16,11.11 16,9.5 16,5.91 13.09,3 9.5,3S3,5.91 3,9.5 5.91,16 9.5,16c1.61,0 3.09,-0.59 4.23,-1.57l0.27,0.28v0.79l5,4.99L20.49,19l-4.99,-5zM9.5,14C7.01,14 5,11.99 5,9.5S7.01,5 9.5,5 14,7.01 14,9.5 11.99,14 9.5,14z",
     settings: "M19.14,12.94c0.04,-0.3 0.06,-0.61 0.06,-0.94c0,-0.32 -0.02,-0.64 -0.07,-0.94l2.03,-1.58c0.18,-0.14 0.23,-0.41 0.12,-0.61l-1.92,-3.32c-0.12,-0.22 -0.37,-0.29 -0.59,-0.22l-2.39,0.96c-0.5,-0.38 -1.03,-0.7 -1.62,-0.94L14.4,2.81c-0.04,-0.24 -0.24,-0.41 -0.48,-0.41h-3.84c-0.24,0 -0.43,0.17 -0.47,0.41L9.25,5.35C8.66,5.59 8.12,5.92 7.63,6.29L5.24,5.33c-0.22,-0.08 -0.47,0 -0.59,0.22L2.74,8.87C2.62,9.08 2.66,9.34 2.86,9.48l2.03,1.58C4.84,11.36 4.8,11.69 4.8,12s0.02,0.64 0.07,0.94l-2.03,1.58c-0.18,0.14 -0.23,0.41 -0.12,0.61l1.92,3.32c0.12,0.22 0.37,0.29 0.59,0.22l2.39,-0.96c0.5,0.38 1.03,0.7 1.62,0.94l0.36,2.54c0.05,0.24 0.24,0.41 0.48,0.41h3.84c0.24,0 0.44,-0.17 0.47,-0.41l0.36,-2.54c0.59,-0.24 1.13,-0.56 1.62,-0.94l2.39,0.96c0.22,0.08 0.47,0 0.59,-0.22l1.92,-3.32c0.12,-0.22 0.07,-0.47 -0.12,-0.61L19.14,12.94zM12,15.6c-1.98,0 -3.6,-1.62 -3.6,-3.6s1.62,-3.6 3.6,-3.6s3.6,1.62 3.6,3.6S13.98,15.6 12,15.6z",
     star: "M12,17.27L18.18,21l-1.64,-7.03L22,9.24l-7.19,-0.61L12,2 9.19,8.63 2,9.24l5.46,4.73L5.82,21z",
@@ -204,10 +210,12 @@ function openWord(sr, from) {
 // --- Shared pieces ---
 
 // html: a title with markup, such as the arrow of a direction, instead of the plain one.
-const header = (title, html = "") => `
+// `action`, if any, sits at the right end: a round button like the one of the way back. A title
+// that may `wrap` takes more lines rather than lose its end on a narrow screen.
+const header = (title, html = "", { action = "", wrap = false } = {}) => `
     <header class="head">
         <button class="round" ${act("back")} aria-label="${t("Назад")}">${icon("back")}</button>
-        <h1>${html || esc(title)}</h1>
+        <h1${wrap ? ' class="wrap"' : ""}>${html || esc(title)}</h1>${action}
     </header>`;
 
 const groupTitle = t => `<div class="group">${esc(t)}</div>`;
@@ -788,9 +796,7 @@ function writeDialog(e) {
     </div></div>`;
 }
 
-const PLAY = "https://play.google.com/store/apps/details?id=org.kostja.reci";
 const GITHUB = "https://github.com/finist0/reci";
-const shareText = () => Decks.shareText() + `\nAndroid: ${PLAY}\n` + t("iPhone и компьютер:") + " https://finist0.github.io/reci/web/";
 
 const linkRow = (title, summary, a, href) => `
     <a class="setting" href="${href}" target="_blank" rel="noopener" ${act(a)}>
@@ -803,8 +809,8 @@ function helpDialog(e) {
     return `<div class="modal"><div class="dialog form">
         <div class="dialog-title">${t("Помочь автору")}</div>
         <div class="dialog-text">${t("Приложение бесплатное. Вот чем можно помочь:")}</div>
-        ${panel(navRow(t("Поделиться с другом"), t("Ссылки на Android, iPhone и компьютер"), "share") + line +
-            linkRow(t("Оценить приложение"), t("В Google Play, для Android"), "rate", PLAY) + line +
+        ${panel(navRow(t("Поделиться с другом"), t("QR-код и ссылки на Android, iPhone и компьютер"), "shareapp") + line +
+            linkRow(t("Оценить приложение"), t("В Google Play, для Android"), "rate", S.PLAY) + line +
             linkRow(t("Поставить звезду на GitHub"), t("Там лежит код приложения"), "star", GITHUB))}
         <div class="dialog-buttons"><button ${act("closeform")}>${t("Закрыть")}</button></div>
     </div></div>`;
@@ -1856,9 +1862,39 @@ function themeScreen(e) {
     </div>`;
 }
 
+// Settings → Помочь автору → Поделиться с другом (ui/ShareApp.kt): four tiles, one for each place
+// to get the app, each opening its link as a QR code for a friend nearby. The share button in the
+// corner sends the text with all the links, as the row did before the tiles.
+const shareButton = a => `<button class="round head-action" ${act(a)} aria-label="${t("Поделиться")}">${icon("share")}</button>`;
+
+const shareAppScreen = () => `<div class="screen-col">${header(t("Поделиться приложением"), "", { action: shareButton("share"), wrap: true })}
+    <div class="scroll" data-scroll="shareapp"><div class="share-app">
+        <p class="share-hint">${esc(t("Покажите QR-код другу: камера его телефона откроет ссылку."))}</p>
+        <div class="share-grid">${S.targets().map(x => `<button class="share-tile" data-tile="${x.id}" ${act("shareqr", x.id)}>
+            ${icon(x.icon)}<span class="share-title">${esc(x.title)}</span><span class="share-sub">${esc(x.summary)}</span></button>`).join("")}</div>
+    </div></div>
+    ${sentToast ? toast(sentToast) : ""}
+    </div>`;
+
+// The link of one tile as a QR code, the link itself and what it opens under it, and the share
+// button in the corner for the link alone.
+function qrScreen(e) {
+    const x = S.target(e.arg);
+    return `<div class="screen-col">${header(x.title, "", { action: shareButton("shareurl"), wrap: true })}
+        <div class="scroll" data-scroll="qr"><div class="qr-page">
+            ${S.qrSvg(x.url, t("QR-код: %s", x.url))}
+            <div class="qr-url">${esc(x.url)}</div>
+            <div class="qr-about">${esc(x.about)}</div>
+        </div></div>
+        ${sentToast ? toast(sentToast) : ""}
+    </div>`;
+}
+
 const screens = {
     pair: pairScreen,
     schools: schoolsScreen,
+    shareapp: shareAppScreen,
+    qr: qrScreen,
     card: cardScreen, categories: categoriesScreen, search: searchScreen, detail: detailScreen, list: listScreen,
     grammar: grammarScreen, topic: topicScreen, forms: formsScreen, settings: settingsScreen, theme: themeScreen, howto: helpScreen,
 };
@@ -1869,8 +1905,12 @@ const root = document.getElementById("app");
 let rendered = null;
 
 // A topic the deck's reference does not have (one left on the way back after a deck switch)
-// opens the index of the reference instead of an empty screen.
+// opens the index of the reference instead of an empty screen; a code of no tile, the tiles.
 function reachable(e) {
+    if (e.name === "qr" && !S.target(e.arg)) {
+        e.name = "shareapp";
+        e.arg = undefined;
+    }
     if (e.name === "topic" && !R.topic(e.arg)) {
         e.name = "grammar";
         e.arg = undefined;
@@ -2116,6 +2156,12 @@ const actions = {
     search: () => go("search"),
     settings: () => go("settings"),
     schools: () => go("schools"),
+    // The tiles of sharing the app, with the dialog of helping the author closed.
+    shareapp: () => {
+        top().help = false;
+        go("shareapp");
+    },
+    shareqr: id => go("qr", id),
     ref: arg => openRef(arg),
     topic: arg => {
         stack[stack.length - 1] = { name: "topic", arg };
@@ -2428,12 +2474,28 @@ const actions = {
     share: async () => {
         T.count("opened", "share");
         if (navigator.share) {
-            navigator.share({ title: "НЕРодная речь", text: shareText() }).catch(() => {});
+            navigator.share({ title: "НЕРодная речь", text: S.shareText() }).catch(() => {});
             return;
         }
         try {
-            await navigator.clipboard.writeText(shareText());
+            await navigator.clipboard.writeText(S.shareText());
             showSentToast(t("Текст со ссылками скопирован"));
+        } catch {
+            showSentToast(t("Не получилось скопировать"));
+        }
+    },
+    // The link of the code on the screen alone, the same way.
+    shareurl: async () => {
+        const x = S.target(top().arg);
+        if (!x) return;
+        T.count("opened", "share");
+        if (navigator.share) {
+            navigator.share({ url: x.url }).catch(() => {});
+            return;
+        }
+        try {
+            await navigator.clipboard.writeText(x.url);
+            showSentToast(t("Ссылка скопирована"));
         } catch {
             showSentToast(t("Не получилось скопировать"));
         }

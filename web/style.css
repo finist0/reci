@@ -1068,3 +1068,38 @@ a.setting { color: inherit; text-decoration: none; }
 .pair-chip.on, .pair-ui.on { border-color: var(--accent); color: var(--accent); font-weight: 600; }
 .pair-option[disabled], .pair-chip[disabled], .pair-ui[disabled] { opacity: .6; }
 .pair-note { margin-top: 24px; padding: 16px; border-radius: 18px; background: var(--card); font-size: 14px; line-height: 19px; color: var(--secondary); }
+
+/* Share the app: the tiles and the QR code of one of them (ui/ShareApp.kt). */
+.head-action { margin-left: auto; }
+.head h1.wrap { white-space: normal; overflow: visible; overflow-wrap: anywhere; line-height: 1.15; flex: 1 1 auto; min-width: 0; }
+.share-app { padding: 0 14px 24px; }
+.share-hint { max-width: 496px; margin: 8px auto 16px; font-size: 15px; line-height: 21px; color: var(--secondary); }
+.share-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; max-width: 520px; margin: 0 auto; }
+.share-tile {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    min-height: 140px;
+    padding: 18px 10px;
+    border-radius: 20px;
+    background: var(--card);
+    text-align: center;
+    color: var(--text);
+}
+.share-tile .ic { width: 40px; height: 40px; color: var(--accent); }
+.share-title { font-size: 17px; font-weight: 600; margin-top: 10px; overflow-wrap: anywhere; }
+.share-sub { font-size: 13px; line-height: 17px; color: var(--secondary); overflow-wrap: anywhere; }
+.qr-page { display: flex; flex-direction: column; align-items: center; padding: 12px 24px 24px; text-align: center; }
+/* As large as the screen allows, also on a phone turned sideways or a tablet. Black on white in a
+   dark theme too, which is what scanners read; the edges of the modules stay sharp. */
+.qr-code {
+    display: block;
+    width: max(160px, min(420px, 100%, calc(100dvh - 220px)));
+    height: auto;
+    aspect-ratio: 1;
+    border-radius: 12px;
+}
+.qr-url { margin-top: 16px; font-size: 14px; line-height: 19px; color: var(--text); overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
+.qr-about { margin-top: 8px; font-size: 15px; line-height: 21px; color: var(--secondary); }
