@@ -1096,19 +1096,19 @@ function sectionTitle(s, many) {
 
 // A hit is "deck:key". A card of the deck searched along is drawn in its languages, with the
 // direction of its deck after it, and opens for a look (act "other").
-function hitRow(e, id, lang) {
+function hitRow(id) {
     const at = id.indexOf(":");
     const deck = id.slice(0, at), key = id.slice(at + 1);
-    if (deck === Decks.current().id) return ownHitRow(e, key, lang);
+    if (deck === Decks.current().id) return ownHitRow(key);
     const o = R.heldDeck(deck);
     if (!o) return "";
     const w = o.byKey.get(key);
     if (!w) return "";
     const tag = `<span class="row-deck">${arrows(esc(`${o.deck.target} → ${o.deck.native}`))}</span>`;
-    return R.viewAs(o, () => ownHitRow(e, key, lang, id, tag));
+    return R.viewAs(o, () => ownHitRow(key, id, tag));
 }
 
-function ownHitRow(e, key, lang, other = "", tag = "") {
+function ownHitRow(key, other = "", tag = "") {
     const d = Decks.current();
     const open = other ? act("other", other) : act("detail", key);
     if (key.startsWith("topic:")) {
@@ -1118,18 +1118,19 @@ function ownHitRow(e, key, lang, other = "", tag = "") {
     }
     const w = R.word(key);
     if (!w) return "";
+    // What was typed is marked in the row as on the card it opens (markFound): the texts carry
+    // their languages, a headword or a title is marked by any number of letters.
     if (w.pos === "compare" || w.pos === "note") {
-        const title = w.pos === "compare" ? native(w.meanings[0] ?? "") || primary(w.cyr) : native(w.cyr);
-        return `<button class="row" ${open}><span class="row-top"><span class="row-word">${esc(title)}</span>${tag}</span></button>`;
+        const title = w.pos === "compare" && w.meanings[0]
+            ? `<span class="row-word" ${langAttr(d.native)} data-head>${nativeHtml(w.meanings[0])}</span>`
+            : w.pos === "compare" ? `<span class="row-word" ${langAttr(d.target)} data-head>${esc(primary(w.cyr))}</span>`
+            : `<span class="row-word" ${langAttr(d.native)} data-head>${nativeHtml(w.cyr)}</span>`;
+        return `<button class="row" ${open}><span class="row-top">${title}${tag}</span></button>`;
     }
-    // The start of a headword typed as it is shown comes in the accent colour.
-    const shown = primary(w.cyr);
-    const q = D.norm((e.q ?? "").trim());
-    const n = lang === d.target && D.norm(shown).startsWith(q) ? q.length : 0;
     return `<button class="row" ${open}>
-        <span class="row-top"><span class="row-word"><span class="match">${esc(shown.slice(0, n))}</span>${esc(shown.slice(n))}</span>
+        <span class="row-top"><span class="row-word" ${langAttr(d.target)} data-head>${esc(primary(w.cyr))}</span>
         ${tag}<span class="row-level">${esc(D.levelShort(w.level))}</span></span>
-        <span class="row-sub">${esc(native(w.meanings.join(" · ")))}</span></button>`;
+        <span class="row-sub" ${langAttr(d.native)}>${nativeHtml(w.meanings.join(" · "))}</span></button>`;
 }
 
 function searchResults(e) {
@@ -1141,7 +1142,7 @@ function searchResults(e) {
         const shown = SECTION_ROWS + (e.more[id] ?? 0);
         const rest = s.total - shown;
         return `<section class="hits" aria-labelledby="sec-${i}"><h2 class="group" id="sec-${i}">${esc(sectionTitle(s, many))} · ${s.total}</h2>
-            ${s.hits.slice(0, shown).map(h => hitRow(e, h, s.lang)).join("")}
+            ${s.hits.slice(0, shown).map(h => hitRow(h)).join("")}
             ${rest > 0 ? `<button class="more" ${act("more", id)}>${t("Ещё %d", rest)}</button>` : ""}</section>`;
     }).join("");
 }
@@ -1171,6 +1172,7 @@ function showResults(e) {
     if (top() !== e) return;
     const results = root.querySelector("[data-results]");
     if (results) results.innerHTML = searchResults(e);
+    markFound(e);
     tellResults(e);
 }
 
@@ -1906,16 +1908,19 @@ function render() {
     Tour.afterRender();
 }
 
-// What was searched, marked on the card or the topic the search opened: in every text of it
-// where the search would find it (SC.marks), in the language of each part of the text (langAttr)
-// and only in the direction searched, a headword or a title by any number of letters. Labels,
-// the grammar line and the links carry no language: the search does not look there. The texts
-// are marked once drawn, a block of text at a time, across the links and the bold of its words.
+// What was searched, marked on the card or the topic the search opened, and what is typed, in
+// the rows the search found: in every text of it where the search would find it (SC.marks), in
+// the language of each part of the text (langAttr) and only in the direction searched, a
+// headword or a title by any number of letters. Labels, the grammar line and the links carry no
+// language: the search does not look there. The texts are marked once drawn, a block of text at
+// a time, across the links and the bold of its words.
 function markFound(e) {
-    if (!e.found) return;
+    const found = e.name === "search" ? (e.q ?? "").trim() : e.found;
+    if (!found) return;
     const d = Decks.learned();
     const dir = SC.effectiveDir(prefs.searchDir, prefs.searchByMeaning, d.target, d.native);
     const areas = e.name === "detail" ? root.querySelectorAll(".card-body")
+        : e.name === "search" ? root.querySelectorAll("[data-results] .row")
         : root.querySelectorAll(".screen.topic h1, [data-scroll=topic]");
     const blocks = new Map();
     for (const area of areas) {
@@ -1939,7 +1944,7 @@ function markFound(e) {
             return l === langs[0] ? n.nodeValue : `{${n.nodeValue}}`;
         }).join("");
         if (!langs.length) continue;
-        const spans = SC.marks(text, e.found, langs, !!b.closest("[data-head], h1"), dir);
+        const spans = SC.marks(text, found, langs, !!b.closest("[data-head], h1"), dir);
         if (!spans.length) continue;
         let at = 0;
         for (const n of nodes) {

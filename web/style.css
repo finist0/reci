@@ -756,7 +756,6 @@ mark.found { background: var(--hl); color: inherit; border-radius: 3px; box-shad
 
 .row-top { display: flex; align-items: center; gap: 10px; }
 .row-word { flex: 1; font: 600 18px var(--serif); color: var(--word); }
-.match { color: var(--accent); }
 .row-level { font-size: 11px; color: var(--faint); }
 .row-sub { font-size: 14px; color: var(--secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
