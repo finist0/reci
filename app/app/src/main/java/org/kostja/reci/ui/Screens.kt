@@ -451,7 +451,6 @@ fun SearchScreen(open: (key: String, deck: String?, query: String) -> Unit, open
     LaunchedEffect(touring) { if (!touring) focus.requestFocus() }
     val refocus = rememberFocusLater(focus)
     val typed = query.text.trim()
-    val q = typed.lowercase()
 
     val words = Repo.words
     val topics = Grammar.topics
@@ -651,7 +650,7 @@ fun SearchScreen(open: (key: String, deck: String?, query: String) -> Unit, open
                 }
                 val shown = SECTION_ROWS + (more[id] ?: 0)
                 // A card can be in two sections, one per language: the key names the section too.
-                items(s.hits.take(shown), key = { "$id|$it" }) { hit -> HitRow(hit, s.lang, q, typed, other, open, openTopic) }
+                items(s.hits.take(shown), key = { "$id|$it" }) { hit -> HitRow(hit, typed, other, open, openTopic) }
                 if (s.total > shown) {
                     item(key = "m:$id") {
                         Text(
@@ -812,15 +811,14 @@ private class EdgeFadeNode(var scroll: ScrollState) : Modifier.Node(), DrawModif
 }
 
 // A hit of the search: a word with its translations, a comparison or a note by its title, a
-// section of the reference with its group. The start of a headword typed as it is shown comes in
-// the accent colour.
+// section of the reference with its group. What is typed is marked in it as on the card it opens
+// (markFound): in the language and the direction searched, a headword or a title by any number of
+// letters.
 // A hit is "deck:key": a card of the deck searched along (other) is put in its languages, with
 // the direction of its deck after it, and opens for a look.
 @Composable
 private fun HitRow(
     hit: String,
-    lang: String,
-    q: String,
     typed: String,
     other: OtherDecks.Held?,
     open: (key: String, deck: String?, query: String) -> Unit,
@@ -832,7 +830,19 @@ private fun HitRow(
     val foreign = deckId != Decks.current.id
     if (foreign && other?.deck?.id != deckId) return
     val sh = if (foreign) Shown(other!!.deck, other) else Shown()
-    val target = lang == sh.deck.target
+    val highlight = p.highlight
+    val dir = foundDir()
+    // A text of the row in the language own, from the card's text raw with its parts in { }.
+    val mark = @Composable { raw: String, own: String, head: Boolean ->
+        val native = own != sh.deck.target
+        remember(raw, own, head, typed, highlight, dir, sh.deck.id) {
+            val text = if (native) sh.native(raw) else sh.primary(raw)
+            buildAnnotatedString {
+                append(text)
+                markFound(typed, sh.deck.langsOf(own), highlight, head, if (native) sh.native(raw, true) else sh.primary(raw, true))
+            }
+        }
+    }
     val tp = if (key.startsWith("topic:") && !foreign) Grammar.topic(key.removePrefix("topic:")) else null
     val w = if (tp == null) sh.word(key) else null
     if (tp == null && w == null) return
@@ -854,7 +864,12 @@ private fun HitRow(
                 Text(tp.group, fontSize = 14.sp, color = p.secondary)
             }
             w!!.pos == "compare" || w.pos == "note" -> {
-                val title = if (w.pos == "compare") sh.native(w.meanings.firstOrNull().orEmpty()).ifBlank { sh.primary(w.cyr) } else sh.native(w.cyr)
+                val meaning = w.meanings.firstOrNull().orEmpty()
+                val title = when {
+                    w.pos == "note" -> mark(w.cyr, sh.deck.native, true)
+                    sh.native(meaning).isNotBlank() -> mark(meaning, sh.deck.native, true)
+                    else -> mark(w.cyr, sh.deck.target, true)
+                }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(title, fontFamily = Serif, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = p.word, modifier = Modifier.weight(1f, fill = false).testTag("hitWord"))
                     tag()
@@ -862,13 +877,8 @@ private fun HitRow(
             }
             else -> {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    val shown = sh.primary(w.cyr)
                     Text(
-                        buildAnnotatedString {
-                            val n = if (target && q.isNotEmpty() && shown.lowercase().startsWith(q)) q.length else 0
-                            withStyle(SpanStyle(color = p.accent)) { append(shown.take(n)) }
-                            append(shown.drop(n))
-                        },
+                        mark(w.cyr, sh.deck.target, true),
                         fontFamily = Serif,
                         fontSize = 19.sp,
                         fontWeight = FontWeight.SemiBold,
@@ -880,7 +890,7 @@ private fun HitRow(
                     Text(Labels.levels[w.level]?.substringBefore(' ') ?: "", fontSize = 11.sp, color = p.faint)
                 }
                 Text(
-                    sh.native(w.meanings.joinToString(" · ")),
+                    mark(w.meanings.joinToString(" · "), sh.deck.native, false),
                     fontSize = 14.sp,
                     color = p.secondary,
                     maxLines = 1,
