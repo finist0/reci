@@ -109,6 +109,9 @@ object Repo {
     // Runs f on the io thread once the dictionary is loaded.
     fun afterLoad(f: () -> Unit) = io.execute { load(); f() }
 
+    // A text file the app carries in its assets, or null.
+    fun asset(name: String): String? = runCatching { ctx.assets.open(name).bufferedReader().use { it.readText() } }.getOrNull()
+
     // The dictionary of a deck built into the app, as it was shipped.
     fun builtIn(d: Deck = Decks.current): List<Word> {
         val list = ArrayList<Word>(4096)

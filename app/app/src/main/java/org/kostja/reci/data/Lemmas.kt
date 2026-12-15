@@ -263,21 +263,47 @@ object Lemmas {
     fun lookupKey(word: String, target: String) = SearchCore.fold(word, target)
 }
 
-// What the lookups of the dictionary on screen keep, made once per dictionary, off the main
-// thread: a switch of the deck or a patch of the dictionary brings a new list of cards.
+// What the lookups of the words of the cards keep, made once per deck, off the main thread. A deck
+// whose cards are as the app carries them is looked up in its word index (WordIndex), read from
+// assets/index-<language>.txt; that needs no card of it. A deck with a patch of the dictionary, whose
+// cards the index no longer matches, is looked up in the lookup made of its cards
+// (Lemmas.prepare), as before there was an index; a switch of the deck or a new patch brings a
+// new list of cards, and a new lookup. The nouns' forms come from assets/forms.json in a deck that
+// teaches Serbian.
 object LemmaCache {
-    private var last: Pair<List<Word>, Lemmas.Prepared>? = null
-
-    // The cards each word of a card opens, off the main thread. The forms of nouns come from
-    // assets/forms.json in a deck that teaches Serbian.
-    fun resolve(words: List<Word>, target: String, texts: Collection<String>, self: String): Map<String, List<String>> {
-        val p = synchronized(this) {
-            last?.takeIf { it.first === words && it.second.target == target }?.second
-                ?: Lemmas.prepare(words, target, if (target == "sr") Forms.data else null).also { last = words to it }
-        }
-        return Lemmas.resolve(p, texts, self)
+    class Lookup(private val ix: WordIndex.Index?, private val by: Map<String, List<Int>>, private val prepared: Lemmas.Prepared?) {
+        // The cards each of the words opens, by Lemmas.lookupKey; a word of the card self opens none.
+        fun resolve(texts: Collection<String>, self: String = ""): Map<String, List<String>> =
+            if (ix != null) WordIndex.resolve(ix, by, texts, self) else Lemmas.resolve(prepared!!, texts, self)
     }
 
+    // By deck: the cards a lookup was made of (none for an index) and the lookup. The current deck
+    // and the one last looked into are kept.
+    private val kept = HashMap<String, Pair<List<Word>?, Lookup>>()
+
+    private fun keep(d: Deck, words: List<Word>?, l: Lookup): Lookup {
+        kept.keys.retainAll(setOf(Decks.current.id, d.id))
+        kept[d.id] = words to l
+        return l
+    }
+
+    // The index the app carries for deck d, or null for a deck with a patch or without an index.
+    fun shipped(d: Deck): Lookup? = synchronized(this) {
+        if (DictUpdate.patched(d)) return null
+        kept[d.id]?.takeIf { it.first == null }?.let { return it.second }
+        val ix = Repo.asset("index-${d.target}.txt")?.let { WordIndex.read(it, d) } ?: return null
+        keep(d, null, Lookup(ix, WordIndex.lookup(ix), null))
+    }
+
+    // The lookup of deck d, whose cards are words.
+    fun of(d: Deck, words: List<Word>): Lookup = shipped(d) ?: synchronized(this) {
+        kept[d.id]?.takeIf { it.first === words }?.second
+            ?: keep(d, words, Lookup(null, emptyMap(), Lemmas.prepare(words, d.target, if (d.target == "sr") Forms.data else null)))
+    }
+
+    // The cards each word of a card opens, off the main thread.
+    fun resolve(words: List<Word>, d: Deck, texts: Collection<String>, self: String): Map<String, List<String>> = of(d, words).resolve(texts, self)
+
     // Forgets what was made, as a start of the app would: for the timing test.
-    fun forget() = synchronized(this) { last = null }
+    fun forget() = synchronized(this) { kept.clear() }
 }

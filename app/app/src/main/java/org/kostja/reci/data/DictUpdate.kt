@@ -90,6 +90,10 @@ object DictUpdate {
 
     private fun hasPatch(d: Deck) = sp.contains(key("patch_of", d)) && sp.getLong(key("patch_of", d), 0) == installed
 
+    // Whether a patch is kept for this build of the deck, without reading it: its cards may differ
+    // from those the app carries.
+    fun patched(d: Deck): Boolean = hasPatch(d)
+
     // Whether the patch kept for the deck brings a reference: the tab and the links of a deck
     // released without one are decided by it before anything is parsed.
     fun bringsGrammar(d: Deck): Boolean = hasPatch(d) && sp.getBoolean(key("patch_grammar", d), false)

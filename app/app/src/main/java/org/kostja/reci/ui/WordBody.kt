@@ -602,7 +602,7 @@ private fun wordLinks(w: Word, on: Boolean): Map<String, List<String>>? {
             val asked = linkTexts(w).flatMap { (text, own) ->
                 Lemmas.pieces(text, own, d.target, d.native).filter { it.learned && (heads || !it.head) }.map { it.text }
             }.toSet()
-            LemmaCache.resolve(words, d.target, asked, w.key)
+            LemmaCache.resolve(words, d, asked, w.key)
         }
     }
     return found
@@ -736,19 +736,28 @@ private fun LinkedText(
 // What holds the deck of the user's language for a tap on a word of it.
 private const val TAP_HOLDER = "tap"
 
-// The card a word of the user's language opens in the deck of that language (id): the deck is
-// held for the tap and loaded unless held already, the word looked up in it as a word of the
-// language learned is in the deck learned (Lemmas). One card opens, several are offered (choose,
-// which holds the deck till a choice is made), none: nothing happens. The card opened holds the
-// deck while it is on screen.
+// The card a word of the user's language opens in the deck of that language (id), the word looked
+// up as a word of the language learned is in the deck learned (LemmaCache). The index the app
+// carries finds the cards without the cards of the deck: one card opens at once, and its screen
+// holds the deck and shows the card once it is in. Several cards are offered (choose, which holds
+// the deck till a choice is made: the choice shows their words); none: nothing happens, and the
+// deck is not loaded. A deck with a patch of the dictionary is held for the tap and looked up once
+// its cards are in, as before there was an index. The card opened holds the deck while it is on
+// screen.
 private suspend fun openOther(id: String, word: String, onGrammar: (String) -> Unit, choose: (List<String>, OtherDecks.Held) -> Unit) {
+    val d = Decks.all.firstOrNull { it.id == id } ?: return
+    val key = Lemmas.lookupKey(word, d.target)
+    val shipped = withContext(Dispatchers.Default) { LemmaCache.shipped(d) }
+    val found = if (shipped == null) null else withContext(Dispatchers.Default) { shipped.resolve(listOf(word))[key] } ?: return
+    if (found?.size == 1) {
+        onGrammar("o:$id:${found[0]}")
+        return
+    }
     OtherDecks.hold(id, TAP_HOLDER)
     var chosen = false
     try {
         val held = snapshotFlow { OtherDecks.held(id) to OtherDecks.loading(id) }.first { it.first != null || !it.second }.first ?: return
-        val keys = withContext(Dispatchers.Default) {
-            Lemmas.resolve(held.lemmas(), listOf(word))[Lemmas.lookupKey(word, held.deck.target)]
-        } ?: return
+        val keys = found ?: withContext(Dispatchers.Default) { LemmaCache.of(d, held.words).resolve(listOf(word))[key] } ?: return
         if (keys.size == 1) {
             onGrammar("o:$id:${keys[0]}")
         } else {

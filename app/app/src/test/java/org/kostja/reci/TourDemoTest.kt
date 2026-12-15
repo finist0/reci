@@ -65,7 +65,7 @@ class TourDemoTest(private val id: String) {
         if (d.target == "sr") assertTrue("$id: no stress marks", w.acc.isNotEmpty())
         val texts = w.examples.map { it.text }
         val asked = texts.flatMap { t -> Lemmas.pieces(t, true, d.target, d.native).filter { it.learned && !it.head }.map { it.text } }.toSet()
-        val links = LemmaCache.resolve(Repo.words, d.target, asked, w.key)
+        val links = LemmaCache.resolve(Repo.words, d, asked, w.key)
         val word = Tours.wordToOpen(texts, d.target, d.native, links)
         assertNotNull("$id: no word of an example opens one other card", word)
         val keys = links.getValue(Lemmas.lookupKey(word!!.second, d.target))

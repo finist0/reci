@@ -24,14 +24,6 @@ object OtherDecks {
 
         fun index(): SearchCore.Index = searchIndex ?: SearchCore.index(deck, words).also { searchIndex = it }
 
-        // The lookup of the words of its cards (Lemmas.prepare), made once, off the main thread,
-        // by a tap on a word of the user's language on a card of the current deck.
-        @Volatile
-        private var lemmaLookup: Lemmas.Prepared? = null
-
-        fun lemmas(): Lemmas.Prepared =
-            lemmaLookup ?: Lemmas.prepare(words, deck.target, if (deck.target == "sr") Forms.data else null).also { lemmaLookup = it }
-
         // The comparisons that discuss a word, as Repo.comparesFor.
         val compares: Map<String, List<Word>> by lazy {
             HashMap<String, MutableList<Word>>().also { m ->
