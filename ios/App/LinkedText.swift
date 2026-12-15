@@ -7,34 +7,21 @@ import UIKit
 // (Lemmas), off the main thread. A word of several cards offers them under it; a speaker before
 // an example says it.
 
-// The word index of a deck (WordIndex) and its cards by form, read once.
-final class IndexLookup: @unchecked Sendable {
-    let ix: WordIndex.Index
-    let by: [String: [Int]]
-
-    init(_ ix: WordIndex.Index) {
-        self.ix = ix
-        by = WordIndex.lookup(ix)
-    }
-
-    func resolve(_ words: some Collection<String>, self own: String = "") -> [String: [String]] {
-        WordIndex.resolve(ix, by, words, self: own)
-    }
-}
-
 // The lookups of the words of the decks. A deck's word index, which the build writes, is read
-// once per source, off the main thread: the one the app carries, or the one that came with the
+// once per source, off the main thread, in one pass (WordIndex.Finder): the one the app carries, or the one that came with the
 // patch kept for the deck. A patch that came without one leaves the lookup made of the cards of
 // the deck in use, once: a deck has thousands.
 @MainActor
 enum LemmaCache {
     // The repo itself, not its address: a freed one's address may be taken by the next.
     static var last: (repo: Repo, prepared: Lemmas.Prepared)?
-    private static var indexes: [String: (from: String, read: Task<IndexLookup?, Never>)] = [:]
+    private static var indexes: [String: (from: String, read: Task<WordIndex.Finder?, Never>)] = [:]
+    // How long the last read of the index of each deck took, for the timing test.
+    static var readMs: [String: Int] = [:]
     private static var readingAhead = false
 
     // The word index of deck d, whose patch kept is `kept`; nil for a patch without one.
-    static func index(_ d: Deck, kept: DictUpdate.Kept?, priority: TaskPriority = .userInitiated) async -> IndexLookup? {
+    static func index(_ d: Deck, kept: DictUpdate.Kept?, priority: TaskPriority = .userInitiated) async -> WordIndex.Finder? {
         let from: String
         if let kept {
             guard let id = kept.indexId else { return nil }
@@ -43,13 +30,28 @@ enum LemmaCache {
             from = "built-in"
         }
         if let e = indexes[d.id], e.from == from { return await e.read.value }
-        let read = Task.detached(priority: priority) { () -> IndexLookup? in
-            let text = kept != nil ? kept?.readIndex()
+        let read = Task.detached(priority: priority) { () -> (WordIndex.Finder?, Int) in
+            let t0 = Date()
+            let text: String? = kept != nil ? kept?.readIndex()
                 : Bundle.main.url(forResource: "index-" + d.target, withExtension: "txt").flatMap { try? String(contentsOf: $0, encoding: .utf8) }
-            return text.flatMap { WordIndex.read($0, deck: d) }.map(IndexLookup.init)
+            let f: WordIndex.Finder? = text.flatMap { WordIndex.finder($0, deck: d) }
+            return (f, Int(Date().timeIntervalSince(t0) * 1000))
         }
-        indexes[d.id] = (from, read)
-        return await read.value
+        let task = Task<WordIndex.Finder?, Never> { @MainActor in
+            let (f, ms) = await read.value
+            if f != nil { readMs[d.id] = ms }
+            return f
+        }
+        indexes[d.id] = (from, task)
+        return await task.value
+    }
+
+    // Forgets the indexes read, as after a start of the app: for the timing test.
+    static func forget() {
+        indexes = [:]
+        readMs = [:]
+        readingAhead = false
+        last = nil
     }
 
     // Reads the index of the deck a word of the user's language opens a card of
