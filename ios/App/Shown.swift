@@ -59,6 +59,9 @@ final class OtherDecks: ObservableObject {
     private var alone: [String: Held] = [:]
     // How long the last read of cards alone took, for the timing test; -1 before any.
     static var peekMs = -1
+    // UI tests: "-uitest-decks-wait" keeps the cards of a deck held from coming in, so that a test
+    // sees what shows of it before them: the cards read alone.
+    static let decksWait = ProcessInfo.processInfo.arguments.contains("-uitest-decks-wait")
     // Bumped when the cards of a deck come in or go, so that the screens are drawn again.
     @Published private(set) var version = 0
 
@@ -75,6 +78,7 @@ final class OtherDecks: ObservableObject {
         e.holders.insert(holder)
         entries[id] = e
         version += 1
+        if Self.decksWait { return }
         let kept = patch(d)
         Task {
             let words = await Task.detached(priority: .userInitiated) { Dict.load(deck: d, patch: kept).words }.value

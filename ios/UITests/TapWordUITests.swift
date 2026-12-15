@@ -311,4 +311,35 @@ final class TapWordUITests: XCTestCase {
         onCard("грязь", "after a tap on a translation of a card only looked at")
         XCTAssertTrue(app.staticTexts["ru → sr"].exists)
     }
+
+    // A word of a row of a card shown as a link: its button, labelled with the word and a "›".
+    private func linkedRow(_ word: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH[cd] %@", word + " ›")).firstMatch
+    }
+
+    // A card of ru-sr a tap opens before its deck is in, read alone, links its rows at once: on
+    // грязь the antonym чистота and the related грязный, and грязный opens its card, read alone
+    // too, whose rows link as well. Before, they read as words to say aloud until the deck came.
+    // The cards of ru-sr never come in ("-uitest-decks-wait"), and the card is opened with no
+    // search, which would hold the deck before the tap. TapWordUiTest.kt
+    // theRowsOfACardOpenedBeforeItsDeckIsInLinkAtOnce on Android.
+    func testTheRowsOfACardOpenedBeforeItsDeckIsInLinkAtOnce() {
+        app.terminate()
+        app.launchArguments = fresh + ["-uitest-decks-wait", "-uitest-open", "w:прљав"]
+        app.launch()
+        onCard("прљав")
+        let w = foreign("грязь")
+        XCTAssertTrue(w.waitForExistence(timeout: uiWait), "«грязь» of the related row is no word of its own")
+        app.shown(w).tap(.shows(app.staticTexts["ru → sr"]))
+        onCard("грязь")
+        for word in ["чистота", "грязный"] {
+            XCTAssertTrue(linkedRow(word).waitForExistence(timeout: uiWait), "«\(word)» is no link on the card read alone")
+        }
+        app.shown(linkedRow("грязный")).tap(.shows(card("грязный")))
+        onCard("грязный")
+        XCTAssertTrue(app.staticTexts["ru → sr"].exists, "the link left the deck of the card")
+        for word in ["грязь", "чистый"] {
+            XCTAssertTrue(linkedRow(word).waitForExistence(timeout: uiWait), "«\(word)» is no link on the card read alone")
+        }
+    }
 }
