@@ -199,7 +199,7 @@ public enum Lemmas {
     // --- Looking words up ---
 
     // The cards a tap may open: those a card mentions open (Repo.wordByCyr), not the articles.
-    private static func opens(_ w: Word) -> Bool { w.level > 0 || w.pos == "phrase" }
+    static func opens(_ w: Word) -> Bool { w.level > 0 || w.pos == "phrase" }
 
     // The words in [ ] of a text.
     static func bracketed(_ text: String) -> [String] {
