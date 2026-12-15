@@ -233,7 +233,7 @@ possible; corrections are welcome, most easily through the flag on the card.
 | What | License |
 |---|---|
 | App and script code | GNU GPL v3 or later, `LICENSE` |
-| Dictionary (`data/`, `assets/words*.json`, `assets/grammar.json`) | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
+| Dictionary (`data/`, `assets/words*.json`, `assets/grammar.json`, `assets/index-*.txt`) | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
 | Literata and Ruslan Display fonts | SIL Open Font License 1.1, `licenses/OFL.txt` |
 | Interface icons after Material Icons | Apache 2.0, `licenses/Apache-2.0.txt` |
 
@@ -245,6 +245,8 @@ Dictionary sources:
   [kaikki.org](https://kaikki.org/) dumps, CC BY-SA; where they have none, a model set it;
 - false friends of the Russian deck: [False Friends of the Slavist](https://en.wikibooks.org/wiki/False_Friends_of_the_Slavist)
   on Wikibooks, CC BY-SA;
+- the forms of Russian words by which a tap on a word finds its card: the morphological
+  dictionary of [OpenCorpora](https://opencorpora.org/) from the pymorphy3 package, CC BY-SA 3.0;
 - some cards and tips draw on openly available materials.
 
 © 2026 Konstantin Khorenko

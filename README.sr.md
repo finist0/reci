@@ -234,7 +234,7 @@
 | Шта | Лиценца |
 |---|---|
 | Код апликације и скрипти | GNU GPL v3 или новија, `LICENSE` |
-| Речник (`data/`, `assets/words*.json`, `assets/grammar.json`) | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
+| Речник (`data/`, `assets/words*.json`, `assets/grammar.json`, `assets/index-*.txt`) | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
 | Фонтови Literata и Ruslan Display | SIL Open Font License 1.1, `licenses/OFL.txt` |
 | Иконице интерфејса према Material Icons | Apache 2.0, `licenses/Apache-2.0.txt` |
 
@@ -246,6 +246,8 @@
   [kaikki.org](https://kaikki.org/), CC BY-SA; где их нема, акценат је поставио модел;
 - лажни пријатељи у руском делу: [False Friends of the Slavist](https://en.wikibooks.org/wiki/False_Friends_of_the_Slavist)
   на Викикњигама, CC BY-SA;
+- облици руских речи по којима додир на реч налази њену картицу: морфолошки речник
+  [OpenCorpora](https://opencorpora.org/) из пакета pymorphy3, CC BY-SA 3.0;
 - део картица и савета састављен је према материјалима из отворених извора.
 
 © 2026 Константин Хоренко

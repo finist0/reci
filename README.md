@@ -235,7 +235,7 @@
 | Что | Лицензия |
 |---|---|
 | Код приложения и скриптов | GNU GPL v3 или новее, `LICENSE` |
-| Словарь (`data/`, `assets/words*.json`, `assets/grammar.json`) | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
+| Словарь (`data/`, `assets/words*.json`, `assets/grammar.json`, `assets/index-*.txt`) | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
 | Шрифты Literata и Ruslan Display | SIL Open Font License 1.1, `licenses/OFL.txt` |
 | Значки интерфейса по мотивам Material Icons | Apache 2.0, `licenses/Apache-2.0.txt` |
 
@@ -247,6 +247,8 @@
   [kaikki.org](https://kaikki.org/), CC BY-SA; где их нет, ударение поставлено моделью;
 - ложные друзья в русской колоде: [False Friends of the Slavist](https://en.wikibooks.org/wiki/False_Friends_of_the_Slavist)
   в Викиучебнике, CC BY-SA;
+- формы русских слов, по которым тап по слову находит карточку: морфологический словарь
+  [OpenCorpora](https://opencorpora.org/) из пакета pymorphy3, CC BY-SA 3.0;
 - часть карточек и подсказок составлена по материалам из открытых источников.
 
 © 2026 Константин Хоренко
