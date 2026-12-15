@@ -36,7 +36,8 @@ final class DictUpdateTests: XCTestCase {
         return await u.check(first) { b }
     }
 
-    private func json(_ o: Any) -> Data { try! JSONSerialization.data(withJSONObject: o) }
+    // Sorted keys: the same cards give the same patch, and the same hash.
+    private func json(_ o: Any) -> Data { try! JSONSerialization.data(withJSONObject: o, options: .sortedKeys) }
 
     private func card(_ key: String, _ rank: Int, _ meanings: [String]) -> [String: Any] {
         ["key": key, "cyr": key, "pos": "noun", "meanings": meanings, "level": 1, "topic": "basic", "rank": rank]
@@ -44,11 +45,122 @@ final class DictUpdateTests: XCTestCase {
 
     // Puts a patch on the fake site, as build_patches.py would.
     @discardableResult
-    private func publish(words: [[String: Any]] = [], removed: [String] = [], grammar: Any = NSNull(), forBase: String? = nil) -> Data {
+    private func publish(words: [[String: Any]] = [], removed: [String] = [], grammar: Any = NSNull(), forBase: String? = nil, index: Data? = nil) -> Data {
         let data = json(["format": 1, "base": forBase ?? base, "words": words, "removed": removed, "grammar": grammar])
         site["patch-x.json"] = data
-        site["manifest.json"] = json(["format": 1, "patches": [base: ["file": "patch-x.json", "sha256": SHA256.hex(data)]]])
+        var entry: [String: Any] = ["file": "patch-x.json", "sha256": SHA256.hex(data)]
+        // The word index named with the patch, as build_patches.py names it.
+        if let index {
+            let name = "index-sr-" + SHA256.hex(index).prefix(16) + ".txt"
+            site[name] = index
+            entry["index"] = ["file": name, "sha256": SHA256.hex(index), "size": index.count]
+        }
+        site["manifest.json"] = json(["format": 1, "patches": [base: entry]])
         return data
+    }
+
+    // The word index of cards of the first deck, as the build writes it.
+    private func indexOf(_ cards: [[String: Any]]) -> Data {
+        let words = try! Word.decode(json(cards), deck: first)
+        return Data(WordIndex.write(WordIndex.build(first, words, forms: nil, table: nil)).utf8)
+    }
+
+    private func indexFiles() -> [String] {
+        ((try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []).filter { $0.hasPrefix("index-") }
+    }
+
+    // The index named with a patch comes and is kept with it, and finds the card the patch adds.
+    func testTheWordIndexComesWithItsPatch() async {
+        let cards = [card("пробна", 1, ["проба"])]
+        let index = indexOf(cards)
+        publish(words: cards, index: index)
+        let r = await check()
+        XCTAssertEqual(r, .patch)
+        fresh()
+        let kept = u.kept(first)
+        XCTAssertEqual(kept?.indexId, SHA256.hex(index))
+        let ix = kept?.readIndex().flatMap { WordIndex.read($0, deck: first) }
+        XCTAssertNotNil(ix)
+        XCTAssertEqual(ix.map { WordIndex.resolve($0, WordIndex.lookup($0), ["пробна"])["probna"] } ?? nil, ["пробна"])
+    }
+
+    // An index that does not come, does not come whole, or is not one of the deck is not kept:
+    // the patch is, and its cards are looked up in themselves.
+    func testAPatchWhoseIndexFailsIsKeptWithoutOne() async {
+        let cards = [card("пробна", 1, ["проба"])]
+        let breaks: [(Data) -> Void] = [
+            { [unowned self] i in site.removeValue(forKey: "index-sr-" + SHA256.hex(i).prefix(16) + ".txt") },
+            { [unowned self] i in site["index-sr-" + SHA256.hex(i).prefix(16) + ".txt"] = i + Data("x".utf8) },
+        ]
+        for broken in breaks {
+            dir = nil
+            fresh()
+            let index = indexOf(cards)
+            publish(words: cards, index: index)
+            broken(index)
+            let r = await check()
+            XCTAssertEqual(r, .patch)
+            XCTAssertNotNil(u.stored(first))
+            XCTAssertNil(u.kept(first)?.indexId)
+            XCTAssertEqual(indexFiles(), [])
+        }
+        // Whole, with its hash, but the index of another language.
+        dir = nil
+        fresh()
+        publish(words: cards, index: Data("reci-index 2 ru ru-sr\nдом\t\t\n".utf8))
+        let r = await check()
+        XCTAssertEqual(r, .patch)
+        XCTAssertNil(u.kept(first)?.indexId)
+    }
+
+    // A new patch without an index drops the index of the old one; a patch taken back takes its
+    // index along.
+    func testAnIndexNeverOutlivesItsPatch() async {
+        let cards = [card("пробна", 1, ["проба"])]
+        publish(words: cards, index: indexOf(cards))
+        _ = await check()
+        XCTAssertNotNil(u.kept(first)?.indexId)
+        clock += 24 * 3600
+        publish(words: [card("пробна", 1, ["друго"])])
+        _ = await check()
+        XCTAssertNotNil(u.stored(first))
+        XCTAssertNil(u.kept(first)?.indexId)
+        XCTAssertEqual(indexFiles(), [])
+        clock += 24 * 3600
+        publish(words: cards, index: indexOf(cards))
+        _ = await check()
+        XCTAssertNotNil(u.kept(first)?.indexId)
+        clock += 24 * 3600
+        site["manifest.json"] = json(["format": 1, "patches": [:] as [String: Any]])
+        let r = await check()
+        XCTAssertEqual(r, .builtIn)
+        XCTAssertNil(u.kept(first))
+        XCTAssertEqual(indexFiles(), [])
+    }
+
+    // The same patch, which the manifest now names with an index: the index is fetched, the patch
+    // not again.
+    func testAnIndexNamedLaterWithTheSamePatchIsFetched() async {
+        let cards = [card("пробна", 1, ["проба"])]
+        publish(words: cards)
+        _ = await check()
+        XCTAssertNil(u.kept(first)?.indexId)
+        clock += 24 * 3600
+        let index = indexOf(cards)
+        publish(words: cards, index: index)
+        gets = []
+        _ = await check()
+        XCTAssertEqual(u.kept(first)?.indexId, SHA256.hex(index))
+        XCTAssertFalse(gets.contains("patch-x.json"), "the same patch was fetched again")
+        XCTAssertEqual(indexFiles().count, 1)
+    }
+
+    // A state kept before there were indexes is read, with no index.
+    func testAStateKeptBeforeThereWereIndexesIsRead() throws {
+        let old = #"{"base":"b","baseOf":"1.0-12","patchSha":"s","patchOf":"1.0-12","checkedDay":"","triedAt":0}"#
+        let state = try JSONDecoder().decode(DictState.self, from: Data(old.utf8))
+        XCTAssertEqual(state.patchSha, "s")
+        XCTAssertNil(state.indexSha)
     }
 
     func testSHA256() {
