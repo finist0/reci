@@ -544,13 +544,15 @@ struct SearchScreen: View {
         let prefs = sh.prefs(model)
         let w = foreign ? held?.byKey[key] : model.repo.word(key)
         if !foreign, key.hasPrefix("topic:"), let tp = model.repo.topic(String(key.dropFirst(6))) {
+            let title = grammarMarked(AttributedString(model.prefs.refTitle(tp.title)), tp.title, model, sh, keep: false, head: true)
             Button { router.go(.topic(tp.id, found: typed)) } label: {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(tp.title).font(.ui(17, .semibold)).foregroundStyle(p.word)
+                    Text(title).font(.ui(17, .semibold)).foregroundStyle(p.word)
                     Text(tp.group).font(.ui(14)).foregroundStyle(p.secondary)
                 }
                 .multilineTextAlignment(.leading)
             }
+            .traceRowMarks([("hit", title)])
             .listRowBackground(p.card)
         } else if let w {
             if w.pos == "compare" || w.pos == "note" {
