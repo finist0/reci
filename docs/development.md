@@ -216,6 +216,8 @@ python3 -m venv /path/to/venv
 | `app/app/src/androidTest/…/GrammarUiTest.kt` | вкладка, заголовки, текст и примеры на языках колоды, латиница, тема, которой нет, открывает оглавление |
 | `app/app/src/androidTest/…/DictUpdateUiTest.kt` | исправление с сайта появляется на открытой карточке |
 | `app/app/src/androidTest/…/FeedbackTest.kt` | уведомление о статистике, флажок, сообщения, «Помочь автору»; форма с карточки на экране блокировки после поворота экрана |
+| `app/app/src/test/…/QrTest.kt`, `ShareAppTest.kt` | ссылки `tests/share-app.json` в порядке плиток, текст со всеми ссылками; QR-код каждой ссылки читается обратно декодером ZXing, коды `tests/qr.json` совпадают с кодами ZXing |
+| `app/app/src/androidTest/…/ShareAppUiTest.kt`, `ShareAppLayoutTest.kt` | «Поделиться приложением»: четыре плитки на своих местах, QR-код каждой ссылки со снимка экрана читается обратно, «Поделиться» отправляет одну ссылку или все, «Назад», тёмная тема (код чёрный на белом), английский; плитки и код на экранах 320, 360 и 411 dp со шрифтом x1, x1.5 и x2 |
 | `app/app/src/test/…/WhatsNewTest.kt` | окно «Что нового»: какие версии и пункты показать, формат `whatsnew.json` |
 | `app/app/src/androidTest/…/WhatsNewUiTest.kt` | окно «Что нового» показывается один раз и не пропадает при повороте экрана |
 | `app/app/src/test/…/IntroTest.kt` | сценарии `tests/intro.json`: пара языков, предложение карточки, «Позже» на три дня |
@@ -253,6 +255,8 @@ python3 -m venv /path/to/venv
 | `web/tests/ui/edge-fade.test.mjs` | то же, что `EdgeFadeTest.kt`: затухание края у рядов, которые прокручиваются вбок, на узком и обычном экране; плашка под затуханием нажимается |
 | `web/tests/telemetry.test.mjs` | статистика и очередь сообщений: поля, раз в день, без сети |
 | `web/tests/ui/feedback.test.mjs` | уведомление о статистике, флажок, сообщения, «Помочь автору» |
+| `web/tests/share.test.mjs` | ссылки `tests/share-app.json`, текст со всеми ссылками; QR-код каждой ссылки читается обратно, с маской ZXing он совпадает с кодом `tests/qr.json` модуль в модуль |
+| `web/tests/ui/share-app.test.mjs` | «Поделиться приложением» в браузере: плитки на своих местах, QR-код читается со страницы, `navigator.share` или копирование ссылки, «Назад», тёмная тема, узкий экран с крупным шрифтом, английский |
 | `web/tests/whatsnew.test.mjs` | окно «Что нового»: какие версии и пункты показать |
 | `web/tests/ui/whatsnew.test.mjs` | окно «Что нового» один раз после обновления, не при первом заходе |
 | `web/tests/ui/intro.test.mjs` | первый заход спрашивает пару языков, прежние пользователи — нет |
@@ -266,6 +270,8 @@ python3 -m venv /path/to/venv
 | `ios/ReciCore/Tests/…/BackupTests.swift` | файл прогресса |
 | `ios/ReciCore/Tests/…/FormsTests.swift` | сценарии `tests/forms.json`, `tests/forms-adj.json` и `tests/forms-verbs.json`; каждое существительное, прилагательное и глагол колоды как в `tests/forms-deck.json`; в английской колоде те же формы; таблица каждого прилагательного и глагола обеих колод строится, каждый падеж каждого рода в ней один раз, у глагола есть настоящее, перфект, будущее и условное |
 | `ios/ReciCore/Tests/…/ThemeTests.swift` | сценарии `tests/themes.json`; любой выбор образцов читается; тема после перезапуска и в файле прогресса для старых версий |
+| `ios/ReciCore/Tests/…/ShareAppTests.swift` | ссылки `tests/share-app.json`, тексты плиток на всех языках; на macOS QR-код CoreImage каждой ссылки читается обратно CIDetector, его размер тот же, что у ZXing |
+| `ios/UITests/ShareAppUITests.swift` | «Поделиться приложением» в симуляторе: плитки, QR-код со снимка экрана читается CIDetector, окно «Поделиться», «Назад», тёмная тема, самый крупный шрифт, английский |
 | `ios/ReciCore/Tests/…/SharedStoreTests.swift` | приложение и виджеты над общими файлами: подсчёт показов, история |
 | `ios/ReciCore/Tests/…/LockCardTests.swift` | что показывает карточка на экране блокировки |
 | `ios/ReciCore/Tests/…/DictUpdateTests.swift` | поправки словаря на iPhone: те же случаи, SHA-256; поправка каждой колоды отдельно, со своим днём проверки |

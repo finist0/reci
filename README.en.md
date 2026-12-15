@@ -217,6 +217,10 @@ screen settings stay on the phone.
 - **Anything else:** Settings, "Write to the developer". Leave an email if you want a reply.
 - **Help the author:** Settings, "Help the author": share the app, rate it, star it on
   GitHub.
+- **Share with a friend nearby:** Settings, "Help the author", "Share with a friend":
+  1. pick Google Play, App Store, the APK file or the web app;
+  2. show your friend the QR code: their phone's camera opens the link;
+  3. or send the link with the Share icon at the top right.
 
 <a id="for-developers"></a>
 ## For developers
@@ -236,6 +240,8 @@ possible; corrections are welcome, most easily through the flag on the card.
 | Dictionary (`data/`, `assets/words*.json`, `assets/grammar.json`, `assets/index-*.txt`) | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
 | Literata and Ruslan Display fonts | SIL Open Font License 1.1, `licenses/OFL.txt` |
 | Interface icons after Material Icons | Apache 2.0, `licenses/Apache-2.0.txt` |
+| QR code library [ZXing](https://github.com/zxing/zxing) (`com.google.zxing:core`, Android) | Apache 2.0, `licenses/Apache-2.0.txt` |
+| [QR Code generator library](https://www.nayuki.io/page/qr-code-generator-library) by Project Nayuki (`web/js/qrcodegen.js`, web version) | MIT, the notice in the file header |
 
 Dictionary sources:
 

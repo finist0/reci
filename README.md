@@ -220,6 +220,10 @@
   нужен ответ.
 - **Помочь автору:** Настройки → «Помочь автору» — поделиться приложением, оценить его,
   поставить звезду на GitHub.
+- **Поделиться с другом рядом:** Настройки → «Помочь автору» → «Поделиться с другом»:
+  1. выберите Google Play, App Store, APK-файл или веб-версию;
+  2. покажите другу QR-код: камера его телефона откроет ссылку;
+  3. или отправьте ссылку значком «Поделиться» вверху справа.
 
 <a id="for-developers"></a>
 ## Для разработчиков
@@ -238,6 +242,8 @@
 | Словарь (`data/`, `assets/words*.json`, `assets/grammar.json`, `assets/index-*.txt`) | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
 | Шрифты Literata и Ruslan Display | SIL Open Font License 1.1, `licenses/OFL.txt` |
 | Значки интерфейса по мотивам Material Icons | Apache 2.0, `licenses/Apache-2.0.txt` |
+| Библиотека QR-кодов [ZXing](https://github.com/zxing/zxing) (`com.google.zxing:core`, Android) | Apache 2.0, `licenses/Apache-2.0.txt` |
+| [QR Code generator library](https://www.nayuki.io/page/qr-code-generator-library) Project Nayuki (`web/js/qrcodegen.js`, веб-версия) | MIT, текст в заголовке файла |
 
 Источники словаря:
 

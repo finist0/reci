@@ -218,6 +218,10 @@
 - **Све остало:** Подешавања → „Пиши програмеру“. Оставите имејл ако желите одговор.
 - **Помозите аутору:** Подешавања → „Помозите аутору“: поделите апликацију, оцените је,
   дајте звездицу на GitHub-у.
+- **Поделите са пријатељем у близини:** Подешавања → „Помозите аутору“ → „Подели са пријатељем“:
+  1. изаберите Google Play, App Store, APK датотеку или веб верзију;
+  2. покажите пријатељу QR код: камера његовог телефона отвориће везу;
+  3. или пошаљите везу иконицом „Подели“ горе десно.
 
 <a id="for-developers"></a>
 ## За програмере
@@ -237,6 +241,8 @@
 | Речник (`data/`, `assets/words*.json`, `assets/grammar.json`, `assets/index-*.txt`) | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
 | Фонтови Literata и Ruslan Display | SIL Open Font License 1.1, `licenses/OFL.txt` |
 | Иконице интерфејса према Material Icons | Apache 2.0, `licenses/Apache-2.0.txt` |
+| Библиотека QR кодова [ZXing](https://github.com/zxing/zxing) (`com.google.zxing:core`, Android) | Apache 2.0, `licenses/Apache-2.0.txt` |
+| [QR Code generator library](https://www.nayuki.io/page/qr-code-generator-library), Project Nayuki (`web/js/qrcodegen.js`, веб верзија) | MIT, текст у заглављу датотеке |
 
 Извори речника:
 
