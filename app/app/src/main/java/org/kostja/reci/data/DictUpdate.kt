@@ -28,6 +28,12 @@ import java.util.concurrent.TimeUnit
 // for its own patch and keeps it apart (build_patches.py writes the patches of the other decks
 // only for releases whose updater has the words of this line). The first deck keeps the names
 // it had before there were others, so nothing is moved on an update.
+//
+// Patches bring the word index: the index of the patched cards (WordIndex), which the manifest
+// names with the patch, is fetched and kept with it, so that a tap looks the patched cards up as
+// quickly as the shipped ones. It is taken with its patch or not at all: a patch whose index did
+// not come is looked up in its cards, as before there were indexes, and a new patch without one
+// drops the old one.
 object DictUpdate {
     const val SITE = "https://finist0.github.io/reci/dict/"
     private const val MAX_SIZE = 16 * 1024 * 1024
@@ -58,6 +64,10 @@ object DictUpdate {
     private fun key(name: String, d: Deck) = Decks.ownScoped(name, d)
 
     private fun file(d: Deck) = File(ctx.filesDir, "dict/" + key("patch.json", d))
+
+    // The word index kept with the patch of a deck, by its hash: a new one never overwrites the
+    // one the kept patch goes with.
+    private fun indexFile(d: Deck, sha: String) = File(ctx.filesDir, "dict/" + key("index-" + sha.take(16) + ".txt", d))
 
     // Changes with every install and update, so a patch kept for one build is not applied to another.
     private val installed get() = ctx.packageManager.getPackageInfo(ctx.packageName, 0).lastUpdateTime
@@ -119,6 +129,37 @@ object DictUpdate {
     }
 
     private fun forget() = synchronized(this) { cached = null }
+
+    // The hash of the word index kept with the patch of the deck, null when it has none.
+    fun indexId(d: Deck): String? = if (hasPatch(d)) sp.getString(key("index_sha", d), null) else null
+
+    // The word index kept with the patch of the deck, null when it has none.
+    fun index(d: Deck): String? = indexId(d)?.let { sha -> runCatching { indexFile(d, sha).readText() }.getOrNull() }
+
+    // Fetches the word index a manifest entry names with a patch: its text if it came whole and is
+    // an index of the deck, kept in its file, else null.
+    private fun fetchIndex(entry: JSONObject?, d: Deck): String? {
+        entry ?: return null
+        val sha = entry.optString("sha256")
+        val name = entry.optString("file")
+        if (sha.length != 64 || !Regex("""index-[\w.-]+\.txt""").matches(name)) return null
+        val f = indexFile(d, sha)
+        if (f.exists() && runCatching { sha(f.readBytes()) }.getOrNull() == sha) return f.readText()
+        val data = get(SITE + name) ?: return null
+        if (data.size > MAX_SIZE || sha(data) != sha) return null
+        val text = String(data)
+        if (WordIndex.finder(text, d) == null) return null
+        f.parentFile?.mkdirs()
+        val tmp = File(f.path + ".tmp")
+        tmp.writeBytes(data)
+        return if (tmp.renameTo(f)) text else null
+    }
+
+    // Deletes the index files of the deck but the one kept.
+    private fun dropIndexes(d: Deck, keep: String?) {
+        val prefix = key("index-", d)
+        File(ctx.filesDir, "dict").listFiles()?.filter { it.name.startsWith(prefix) && (keep == null || it != indexFile(d, keep)) }?.forEach { it.delete() }
+    }
 
     // Which dictionary the cards of the current deck come from, for reports.
     fun describe(): String {
@@ -201,12 +242,23 @@ object DictUpdate {
         val entry = manifest.optJSONObject("patches")?.optJSONObject(base) ?: return dropIfAny(d)
         val sha = entry.optString("sha256")
         val file = file(d)
-        if (sha == sp.getString(key("patch_sha", d), null) && hasPatch(d) && runCatching { sha(file.readBytes()) }.getOrNull() == sha) return Unit
+        val indexEntry = entry.optJSONObject("index")
+        if (sha == sp.getString(key("patch_sha", d), null) && hasPatch(d) && runCatching { sha(file.readBytes()) }.getOrNull() == sha) {
+            // The same patch: its index, if the manifest names one the deck has not got yet.
+            val indexSha = indexEntry?.optString("sha256")
+            if (indexSha != null && indexSha != indexId(d) && fetchIndex(indexEntry, d) != null) {
+                sp.edit(commit = true) { putString(key("index_sha", d), indexSha) }
+                dropIndexes(d, indexSha)
+            }
+            return Unit
+        }
         val name = entry.optString("file")
         if (!Regex("""[\w.-]+\.json""").matches(name)) return null
         val data = get(SITE + name) ?: return null
         if (data.size > MAX_SIZE || sha(data) != sha) return null
         val p = parse(data, base, d) ?: return null
+        // Fetched before the patch is kept, and named in one write with it.
+        val indexSha = indexEntry?.let { e -> fetchIndex(e, d)?.let { e.optString("sha256") } }
         file.parentFile?.mkdirs()
         val tmp = File(file.path + ".tmp")
         tmp.writeBytes(data)
@@ -214,7 +266,9 @@ object DictUpdate {
         sp.edit(commit = true) {
             putString(key("patch_sha", d), sha).putString(key("patch_base", d), base).putLong(key("patch_of", d), installed)
                 .putBoolean(key("patch_grammar", d), !p.grammar.isNullOrEmpty())
+            if (indexSha != null) putString(key("index_sha", d), indexSha) else remove(key("index_sha", d))
         }
+        dropIndexes(d, indexSha)
         return p
     }
 
@@ -222,7 +276,8 @@ object DictUpdate {
     private fun dropIfAny(d: Deck): Any {
         if (!hasPatch(d)) return Unit
         file(d).delete()
-        sp.edit(commit = true) { remove(key("patch_sha", d)).remove(key("patch_of", d)).remove(key("patch_grammar", d)) }
+        sp.edit(commit = true) { remove(key("patch_sha", d)).remove(key("patch_of", d)).remove(key("patch_grammar", d)).remove(key("index_sha", d)) }
+        dropIndexes(d, null)
         return Patch(sp.getString(key("base", d), "") ?: "", emptyList(), emptyList(), null)
     }
 

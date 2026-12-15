@@ -265,11 +265,11 @@ object Lemmas {
 }
 
 // What the lookups of the words of the cards keep, made once per deck, off the main thread. A deck
-// whose cards are as the app carries them is looked up in its word index (WordIndex), read from
-// assets/index-<language>.txt; that needs no card of it. A deck with a patch of the dictionary, whose
-// cards the index no longer matches, is looked up in the lookup made of its cards
-// (Lemmas.prepare), as before there was an index; a switch of the deck or a new patch brings a
-// new list of cards, and a new lookup. The nouns' forms come from assets/forms.json in a deck that
+// is looked up in its word index (WordIndex), which needs no card of it: the one the app carries,
+// assets/index-<language>.txt, or for a deck with a patch of the dictionary the one that came with
+// the patch (DictUpdate.index). A patch that came without one is looked up in the lookup made of
+// its cards (Lemmas.prepare), as before there were indexes; a switch of the deck or a new patch
+// brings a new list of cards, and a new lookup. The nouns' forms come from assets/forms.json in a deck that
 // teaches Serbian.
 object LemmaCache {
     class Lookup(private val finder: WordIndex.Finder?, private val prepared: Lemmas.Prepared?) {
@@ -281,24 +281,26 @@ object LemmaCache {
     // How long the index of each deck took to read, for the timing test.
     val readMs = java.util.concurrent.ConcurrentHashMap<String, Long>()
 
-    // By deck: the cards a lookup was made of (none for an index) and the lookup. The current deck
-    // and the one last looked into are kept.
-    private val kept = HashMap<String, Pair<List<Word>?, Lookup>>()
+    // By deck: what a lookup was made of (the cards, or which index) and the lookup. The current
+    // deck and the one last looked into are kept.
+    private val kept = HashMap<String, Pair<Any, Lookup>>()
 
-    private fun keep(d: Deck, words: List<Word>?, l: Lookup): Lookup {
+    private fun keep(d: Deck, from: Any, l: Lookup): Lookup {
         kept.keys.retainAll(setOf(Decks.current.id, d.id))
-        kept[d.id] = words to l
+        kept[d.id] = from to l
         return l
     }
 
-    // The index the app carries for deck d, or null for a deck with a patch or without an index.
+    // The index of deck d: the one the app carries, or the one that came with its patch; null for
+    // a patch that came without one, or a deck without an index.
     fun shipped(d: Deck): Lookup? = synchronized(this) {
-        if (DictUpdate.patched(d)) return null
-        kept[d.id]?.takeIf { it.first == null }?.let { return it.second }
+        val from = if (DictUpdate.patched(d)) "patch " + (DictUpdate.indexId(d) ?: return null) else "shipped"
+        kept[d.id]?.takeIf { it.first == from }?.let { return it.second }
         val t = System.nanoTime()
-        val finder = Repo.asset("index-${d.target}.txt")?.let { WordIndex.finder(it, d) } ?: return null
+        val text = if (from == "shipped") Repo.asset("index-${d.target}.txt") else DictUpdate.index(d)
+        val finder = text?.let { WordIndex.finder(it, d) } ?: return null
         readMs[d.id] = (System.nanoTime() - t) / 1_000_000
-        keep(d, null, Lookup(finder, null))
+        keep(d, from, Lookup(finder, null))
     }
 
     // Reads the index of the deck learned and of the deck a word of the user's language opens a

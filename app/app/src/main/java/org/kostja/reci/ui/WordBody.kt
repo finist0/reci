@@ -741,8 +741,8 @@ private const val TAP_HOLDER = "tap"
 // carries finds the cards without the cards of the deck: one card opens at once, its screen showing
 // it read alone until the deck it holds is in. Several cards are offered, read alone too (choose,
 // which holds the deck till a choice is made); none: nothing happens, and the deck is not loaded.
-// A deck with a patch of the dictionary is held for the tap and looked up once its cards are in,
-// as before there was an index. The card opened holds the deck while it is on screen.
+// A deck whose patch of the dictionary came without its index is held for the tap and looked up
+// once its cards are in, as before there were indexes. The card opened holds the deck while it is on screen.
 private suspend fun openOther(id: String, word: String, onGrammar: (String) -> Unit, choose: (List<String>, OtherDecks.Held) -> Unit) {
     val d = Decks.all.firstOrNull { it.id == id } ?: return
     val key = Lemmas.lookupKey(word, d.target)
