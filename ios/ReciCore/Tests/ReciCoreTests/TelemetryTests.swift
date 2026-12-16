@@ -531,6 +531,8 @@ final class TelemetryTests: XCTestCase {
             prefs.pickTheme(mode, WinterTheme.fallback)
             XCTAssertEqual(prefs.statTheme, base + i, mode)
             XCTAssertEqual(Env.of(prefs)["theme"], "\(base + i)", mode)
+            // A ping goes once a day.
+            fresh()
             posts.removeAll()
             let sent = await ping(prefs: prefs)
             XCTAssertTrue(sent)
