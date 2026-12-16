@@ -25,6 +25,7 @@ class GlassBlurTest {
         assertEquals(fixture.getInt("min"), Glass.MIN)
         assertEquals(fixture.getInt("max"), Glass.MAX)
         assertEquals(fixture.getInt("maxRadius"), Glass.MAX_RADIUS)
+        assertEquals(fixture.getInt("curve"), Glass.CURVE)
     }
 
     @Test
@@ -33,13 +34,22 @@ class GlassBlurTest {
     }
 
     @Test
-    fun theRadiusIsTheShareOfTheLargestOne() {
+    fun theRadiusIsTheCurvedShareOfTheLargestOne() {
         val max = fixture.getInt("maxRadius")
+        val curve = fixture.getDouble("curve")
         for (v in listOf(0, 1, 25, 50, 73, 100)) {
-            assertEquals("value $v", v / 100f * max, Glass.radius(v), 0.0001f)
+            assertEquals("value $v", max * Math.pow(v / 100.0, curve).toFloat(), Glass.radius(v), 0.0001f)
         }
         assertEquals(0f, Glass.radius(0), 0f)
-        assertEquals(max / 2f, Glass.radius(fixture.getInt("default")), 0f)
+        assertEquals(max.toFloat(), Glass.radius(fixture.getInt("max")), 0f)
+        assertEquals(6f, Glass.radius(fixture.getInt("default")), 0.0001f)
+    }
+
+    // The middle of the slider must never look more frosted than the end.
+    @Test
+    fun noValueIsMoreFrostedThanAHigherOne() {
+        for (v in Glass.MIN until Glass.MAX) assertTrue("value $v", Glass.radius(v) < Glass.radius(v + 1))
+        assertTrue(Glass.radius(Glass.DEFAULT) < Glass.radius(Glass.MAX) / 2)
     }
 
     @Test
