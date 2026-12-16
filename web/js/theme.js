@@ -34,6 +34,11 @@ export const statTheme = prefs => {
     return mode ? 8 + Object.keys(winterThemes).indexOf(mode) : prefs.theme;
 };
 
+// Where the picture of each winter theme is busiest on the right, in percent from the top: the
+// vertical object-position of the preview of the glass frosting in the settings, where the small
+// card sits at the right, so there is detail under it to blur.
+export const winterGlassFocus = { "winter-snow": 0, "winter-flurries": 0, "winter-fir": 0, "winter-frost": 0, "winter-drifts": 100, "winter-aurora": 8 };
+
 export const winterArtwork = mode => `../app/app/src/main/assets/winter/${mode}.webp`;
 
 // The colours Своя тема offers on each base, the same as ui/CustomTheme.kt.

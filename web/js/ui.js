@@ -5,7 +5,7 @@ import * as D from "./data.js";
 import * as R from "./repo.js";
 import * as Decks from "./decks.js";
 import { t, plural, primary, native } from "./decks.js";
-import { prefs, setPref, setPrefs, keepPref, onChange, exportData, hasProgress, unsaved, cardScale, WORD_SIZE, DONT_KNOW, UNSURE, KNOWN } from "./store.js";
+import { prefs, setPref, setPrefs, keepPref, onChange, exportData, hasProgress, unsaved, cardScale, glassFilter, WORD_SIZE, GLASS, DONT_KNOW, UNSURE, KNOWN } from "./store.js";
 import { speak, voiceName, onVoices, canSpeak } from "./speech.js";
 import * as T from "./telemetry.js";
 import * as W from "./whatsnew.js";
@@ -27,7 +27,8 @@ const systemDark = matchMedia("(prefers-color-scheme: dark)");
 function applyTheme() {
     const p = Th.currentPalette(prefs, systemDark.matches);
     // The headword of a card is --word-size, the rest of its text times --card-scale (style.css).
-    const vars = { ...Th.colors(p), "word-size": prefs.wordSize + "px", "card-scale": String(cardScale(prefs.wordSize)) };
+    const vars = { ...Th.colors(p), "word-size": prefs.wordSize + "px", "card-scale": String(cardScale(prefs.wordSize)),
+        "glass-blur": glassFilter(prefs.glassBlur) };
     const s = document.documentElement.style;
     for (const [k, v] of Object.entries(vars)) s.setProperty("--" + k, v);
     s.colorScheme = p[6] ? "dark" : "light";
@@ -1698,6 +1699,12 @@ function settingsScreen(e) {
         Th.palettes.map(([name, bg, , accent], i) =>
             themeButton(name, !winter && mode !== "auto" && (mode !== "custom" || !custom) && prefs.theme === i, bg, accent, "theme", i)).join("") +
         themeButton(t("Своя"), mode === "custom" && custom !== null, own[1], own[3], "customtheme");
+    // The strength of the frosting with a preview: the card and a pill over the picture of the theme.
+    const glassRow = key => `<div class="choice glass-row"><div class="size-row"><span class="setting-title">${t("Матовость стекла")}</span>
+            <span class="setting-title" data-glass-value>${prefs.glassBlur}</span></div>
+            <div class="glass-preview" data-glass-preview><img src="${Th.winterArtwork(key)}" style="object-position:50% ${Th.winterGlassFocus[key]}%" alt="" aria-hidden="true" draggable="false">
+                <div class="glass-mock"><span class="glass-word">${esc(Decks.sample())}</span><span class="glass-pill">${t("Не знаю")}</span></div></div>
+            <input type="range" min="${GLASS.min}" max="${GLASS.max}" value="${prefs.glassBlur}" data-input="glassblur" aria-label="${esc(t("Матовость стекла"))}"></div>`;
     const winterOptions = Object.entries(Th.winterThemes).map(([key, name]) => `
         <button class="theme ${winter === key ? "on" : ""}" ${act("wintertheme", key)} aria-pressed="${winter === key}" data-theme="${esc(t(name))}">
             <img class="winter-swatch" src="${Th.winterArtwork(key)}" alt="" decoding="async"><span>${esc(t(name))}</span>
@@ -1740,6 +1747,7 @@ function settingsScreen(e) {
             ${groupTitle(t("Оформление"))}
             ${panel([`<div class="choice"><div class="setting-title">${t("Тема")}</div><div class="themes">${themes}</div></div>`,
                 `<div class="choice"><div class="setting-title">${t("Зимняя ночь")}</div><div class="themes winter-themes">${winterOptions}</div></div>`,
+                winter ? glassRow(winter) : "",
                 Decks.hasSerbian() ? choice(t("Алфавит"), [t("Кириллица"), "Latinica"], prefs.latinFirst ? 1 : 0, "alphabet") : "",
                 serbian ? toggle(t("Подпись другим алфавитом"), null, prefs.showBothScripts, "bothscripts") : "",
                 accents,
@@ -2732,6 +2740,14 @@ root.addEventListener("input", ev => {
         if (sample) sample.style.fontSize = v * 0.6 + "px";
         return;
     }
+    if (name === "glassblur") {
+        // The preview follows the slider at once; the setting is stored when it is released.
+        const v = Number(ev.target.value);
+        document.documentElement.style.setProperty("--glass-blur", glassFilter(v));
+        const label = root.querySelector("[data-glass-value]");
+        if (label) label.textContent = String(v);
+        return;
+    }
     if (!inputs[name]) return;
     inputs[name](ev.target.value);
     ev.target.closest(".field")?.querySelector(".field-clear")?.toggleAttribute("hidden", !ev.target.value);
@@ -2771,6 +2787,7 @@ root.addEventListener("change", async ev => {
     menus[ev.target.dataset.menu]?.(ev.target.value);
     const name = ev.target.dataset.input;
     if (name === "wordsize") setPref("wordSize", Number(ev.target.value));
+    if (name === "glassblur") setPref("glassBlur", Number(ev.target.value));
     if (name === "picture") {
         const file = ev.target.files?.[0];
         const f = top()[ev.target.dataset.form];
