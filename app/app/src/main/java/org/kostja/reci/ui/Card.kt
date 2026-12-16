@@ -157,9 +157,10 @@ fun CardScreen(
 
     // The snow of the season lies on what faces up on this screen: the hosts tell it where.
     val hosts = remember { SeasonHosts() }
+    val backdrop = remember { WinterBackdrop() }
     Box(Modifier.fillMaxSize().background(p.bg)) {
-        if (winter != null) WinterArtwork(winter, Modifier.matchParentSize())
-        CompositionLocalProvider(LocalSeasonHosts provides hosts) {
+        if (winter != null) WinterArtwork(winter, Modifier.matchParentSize(), backdrop = backdrop)
+        CompositionLocalProvider(LocalSeasonHosts provides hosts, LocalWinterBackdrop provides backdrop) {
             Column(
                 Modifier
                     .fillMaxSize()

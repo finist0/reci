@@ -2,6 +2,7 @@ package org.kostja.reci.ui
 
 import android.content.res.AssetManager
 import android.graphics.BitmapFactory
+import android.os.Build
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -18,26 +19,44 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
+import androidx.annotation.RequiresApi
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
@@ -45,6 +64,8 @@ import kotlinx.coroutines.withContext
 import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.t
 import java.io.IOException
+import kotlin.math.max
+import kotlin.math.roundToInt
 
 // The same mode strings are carried in a backup on Android, iPhone and the web.
 enum class WinterTheme(val mode: String, val title: String) {
@@ -75,8 +96,19 @@ val WinterPalette = Palette(
 // at once instead of blinking while it is decoded.
 private val bitmaps = java.util.concurrent.ConcurrentHashMap<Pair<WinterTheme, Boolean>, ImageBitmap>()
 
+// Where the picture lies on the screen and the picture itself, for the glass under the surfaces
+// (winterGlass) to draw the same part of it, blurred. Filled by the WinterArtwork given it.
+@Stable
+class WinterBackdrop {
+    var image by mutableStateOf<ImageBitmap?>(null)
+    var origin by mutableStateOf(Offset.Zero)
+    var size by mutableStateOf(IntSize.Zero)
+}
+
+val LocalWinterBackdrop = compositionLocalOf<WinterBackdrop?> { null }
+
 @Composable
-fun WinterArtwork(theme: WinterTheme, modifier: Modifier, preview: Boolean = false) {
+fun WinterArtwork(theme: WinterTheme, modifier: Modifier, preview: Boolean = false, backdrop: WinterBackdrop? = null) {
     val assets = LocalContext.current.assets
     key(theme, preview) {
         val image by produceState(bitmaps[theme to preview], assets) {
@@ -85,8 +117,13 @@ fun WinterArtwork(theme: WinterTheme, modifier: Modifier, preview: Boolean = fal
                     ?.also { bitmaps[theme to preview] = it }
             }
         }
+        if (backdrop != null) SideEffect { backdrop.image = image }
+        val placed = if (backdrop == null) modifier else modifier.onGloballyPositioned {
+            backdrop.origin = it.positionInRoot()
+            backdrop.size = it.size
+        }
         // Crop keeps the proportions of the picture on a screen of any shape.
-        image?.let { Image(it, null, if (preview) modifier else modifier.testTag("winterArtwork"), contentScale = ContentScale.Crop) }
+        image?.let { Image(it, null, if (preview) placed else placed.testTag("winterArtwork"), contentScale = ContentScale.Crop) }
     }
 }
 
@@ -111,7 +148,46 @@ private val winterCard = Brush.verticalGradient(listOf(Color(0xAD122C44), Color(
 private val winterPill = Brush.verticalGradient(listOf(Color(0xBF14304B), Color(0xDB0B1B2E)))
 private val winterNext = Brush.verticalGradient(listOf(Color(0xCC2876AC), Color(0xE6174776)))
 
+// Frosted glass: the radius of the blur of the picture under the card and the pills (Android 12
+// and later), and the tint over it, the gradients above. The one place for both.
+private val GlassBlur = 14.dp
+
+// The picture again inside the surface, aligned to the screen and blurred, under the tint. It is
+// the bitmap the screen shows already, not decoded a second time. Before Android 12 there is no
+// blur, and the surface is the tint alone.
+@Composable
+private fun Modifier.winterGlass(shape: Shape): Modifier {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return this
+    val backdrop = LocalWinterBackdrop.current ?: return this
+    var origin by remember { mutableStateOf(Offset.Zero) }
+    return onGloballyPositioned { origin = it.positionInRoot() }.drawWithCache {
+        val layer = obtainGraphicsLayer()
+        onDrawBehind {
+            val image = backdrop.image ?: return@onDrawBehind
+            val box = backdrop.size
+            if (box.width == 0 || box.height == 0) return@onDrawBehind
+            // What ContentScale.Crop makes of the picture in the box of the artwork.
+            val scale = max(box.width.toFloat() / image.width, box.height.toFloat() / image.height)
+            val dst = IntSize((image.width * scale).roundToInt(), (image.height * scale).roundToInt())
+            val at = backdrop.origin - origin
+            val dstAt = IntOffset((at.x + (box.width - dst.width) / 2f).roundToInt(), (at.y + (box.height - dst.height) / 2f).roundToInt())
+            layer.renderEffect = blur(GlassBlur.toPx())
+            layer.record(IntSize(size.width.roundToInt(), size.height.roundToInt())) {
+                drawImage(image, dstOffset = dstAt, dstSize = dst)
+            }
+            clipPath(Path().apply { addOutline(shape.createOutline(size, layoutDirection, this@onDrawBehind)) }) {
+                drawLayer(layer)
+            }
+        }
+    }
+}
+
+// Clamp spreads the edge of the layer, so the rim of a surface is not faded by the blur.
+@RequiresApi(Build.VERSION_CODES.S)
+private fun blur(radius: Float) = BlurEffect(radius, radius, TileMode.Clamp)
+
 // The artwork lies beneath the live content. The card is denser than the other surfaces.
+@Composable
 fun Modifier.winterSurface(p: Palette, shape: Shape, large: Boolean = false, next: Boolean = false,
                            normal: Color = p.card): Modifier {
     if (!p.winter) return background(normal)
@@ -120,7 +196,7 @@ fun Modifier.winterSurface(p: Palette, shape: Shape, large: Boolean = false, nex
         large -> winterCard
         else -> winterPill
     }
-    return background(brush).border(1.dp, Color(0x4096CFF6), shape)
+    return winterGlass(shape).background(brush).border(1.dp, Color(0x4096CFF6), shape)
 }
 
 @Composable
