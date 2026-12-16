@@ -2,6 +2,7 @@
 // Kept apart from the settings, so that a progress file never carries the install id.
 
 import { prefs } from "./store.js";
+import { statTheme } from "./theme.js";
 import { learned as learnedDeck } from "./decks.js";
 
 const KEY = "reci.telemetry";
@@ -163,7 +164,7 @@ export function environment() {
         dark: media("(prefers-color-scheme: dark)"),
         locale: String(navigator.language).slice(0, 120),
         deck: learnedDeck().id, ui: prefs.uiLang,
-        mode: prefs.cardMode, theme: prefs.theme, latin: prefs.latinFirst, both: prefs.showBothScripts,
+        mode: prefs.cardMode, theme: statTheme(prefs), latin: prefs.latinFirst, both: prefs.showBothScripts,
         stress: prefs.accentMode, size: prefs.wordSize, marks: prefs.useMarks, review: prefs.reviewKnown,
         speak: prefs.autoSpeak, active: prefs.activeSize, order: prefs.order,
     };
@@ -212,7 +213,7 @@ export async function ping(app, learned, day = localDay(), c = state.counts) {
         id: state.id, day, platform: platform(), app, os: await osName(),
         locale: /^[\w-]{1,40}$/.test(navigator.language) ? navigator.language : "other",
         cats: prefs.categories.filter(c => /^[\w:.-]{1,32}$/.test(c)).slice(0, 100),
-        mode: prefs.cardMode, theme: prefs.theme, latin: prefs.latinFirst, learned, deck: learnedDeck().id,
+        mode: prefs.cardMode, theme: statTheme(prefs), latin: prefs.latinFirst, learned, deck: learnedDeck().id,
         ui: prefs.uiLang,
     };
     if (c.cards) p.cards = c.cards;

@@ -27,6 +27,13 @@ export function winterTheme(prefs) {
     return Object.hasOwn(winterThemes, mode) ? mode : null;
 }
 
+// The theme as the statistics count it: the palettes 0..7 by their number, each winter theme as
+// 8 plus its place in the list (tests/winter-themes.json, statBase).
+export const statTheme = prefs => {
+    const mode = winterTheme(prefs);
+    return mode ? 8 + Object.keys(winterThemes).indexOf(mode) : prefs.theme;
+};
+
 export const winterArtwork = mode => `../app/app/src/main/assets/winter/${mode}.webp`;
 
 // The colours Своя тема offers on each base, the same as ui/CustomTheme.kt.
