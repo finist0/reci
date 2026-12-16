@@ -300,6 +300,26 @@ test("a message goes out with its own id and only the accepted fields", async ()
     assert.deepEqual(T.state.queue, []);
 });
 
+// The statistics count each winter theme of tests/winter-themes.json as statBase plus its place.
+test("each winter theme is counted on its own", async () => {
+    const winter = JSON.parse(readFileSync(resolve(WEB, "../tests/winter-themes.json"), "utf-8"));
+    const Th = await import("../js/theme.js");
+    for (const [i, mode] of winter.modes.entries()) {
+        S.setPrefs({ theme: winter.fallback, themeMode: mode });
+        assert.equal(Th.statTheme(S.prefs), winter.statBase + i, mode);
+        assert.equal((await T.ping("0.12", 0)).theme, winter.statBase + i, mode);
+    }
+    for (const palette of [0, 5, 7]) {
+        S.setPrefs({ theme: palette, themeMode: "palette" });
+        assert.equal(Th.statTheme(S.prefs), palette);
+        assert.equal((await T.ping("0.12", 0)).theme, palette);
+    }
+    S.setPrefs({ theme: 2, themeMode: "auto" });
+    assert.equal(Th.statTheme(S.prefs), 2);
+    S.setPrefs({ theme: winter.fallback, themeMode: "winter-future" });
+    assert.equal(Th.statTheme(S.prefs), winter.fallback);
+});
+
 test("a message tells where the app runs within the server's limits", async () => {
     await T.sendFeedback({ kind: "app", text: "Карточка не помещается" }, "", "1.2");
     const env = requests[0].body.env;
