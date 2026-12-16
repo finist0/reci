@@ -11,6 +11,12 @@ const fixture = JSON.parse(readFileSync(new URL("../../../tests/glass.json", imp
 const px = v => (v / fixture.max) * fixture.maxRadius;
 const filter = v => (v === 0 ? "none" : `blur(${+px(v).toFixed(2)}px) saturate(1.1)`);
 
+const dim = JSON.parse(readFileSync(new URL("../../../tests/glass-dim.json", import.meta.url), "utf-8"));
+const mid = (dim.min + dim.max) / 2;
+const shade = (a, v) => (v <= mid ? a * (dim.floor + ((1 - dim.floor) * v) / mid) : a + ((1 - a) * (v - mid)) / (dim.max - mid));
+// The first alpha of the gradient of the card, as the browser computes it.
+const cardAlpha = page => page.eval(`+(getComputedStyle(document.querySelector('.card-wrap')).backgroundImage.match(/rgba?\\([^)]*\\)/)[0].match(/[\\d.]+/g)[3] ?? 1)`);
+
 let server;
 before(async () => (server = await serve()));
 after(() => server.close());
@@ -26,11 +32,18 @@ async function app(t, prefs = { theme: 6, themeMode: "winter-fir" }) {
 const rootFilter = page => page.eval("document.documentElement.style.getPropertyValue('--glass-blur')");
 const cardFilter = page => page.eval("getComputedStyle(document.querySelector('.card-wrap')).backdropFilter");
 const mockFilter = page => page.eval("getComputedStyle(document.querySelector('.glass-mock')).backdropFilter");
-const stored = page => page.eval("JSON.parse(localStorage.getItem('reci.prefs')).glassBlur");
+const stored = (page, key = "glassBlur") => page.eval(`JSON.parse(localStorage.getItem('reci.prefs')).${key}`);
 
 // The slider moved to v: the input events of the drag, then the release.
 const drag = (page, v, release = true) => page.eval(`(() => {
     const s = document.querySelector('[data-input="glassblur"]');
+    s.value = ${v};
+    s.dispatchEvent(new Event("input", { bubbles: true }));
+    ${release ? 's.dispatchEvent(new Event("change", { bubbles: true }));' : ""}
+})()`);
+
+const dragDim = (page, v, release = true) => page.eval(`(() => {
+    const s = document.querySelector('[data-input="glassdim"]');
     s.value = ${v};
     s.dispatchEvent(new Event("input", { bubbles: true }));
     ${release ? 's.dispatchEvent(new Event("change", { bubbles: true }));' : ""}
@@ -105,5 +118,56 @@ test("the setting is kept over a reload", async t => {
     await page.reload();
     await page.waitFor("document.querySelector('.card-wrap')");
     assert.equal(await cardFilter(page), filter(64));
+    assert.deepEqual(page.errors, []);
+});
+
+test("the shading slider sits under the frosting one and moves the preview as it moves", async t => {
+    const page = await app(t);
+    await page.tap('[data-act="settings"]');
+    assert.equal(await page.eval("document.querySelector('[data-input=glassdim]').value"), String(dim.default));
+    assert.equal(await page.eval("document.querySelector('[data-glass-dim-value]').textContent"), String(dim.default));
+    assert.match(await page.text(), new RegExp(dim.label));
+    // One preview for both sliders: the shading slider is right after the frosting one.
+    assert.equal(await page.eval("document.querySelector('[data-input=glassblur]').nextElementSibling.nextElementSibling.dataset.input"), "glassdim");
+    const mockAlpha = () => page.eval(`+(getComputedStyle(document.querySelector('.glass-mock')).backgroundImage.match(/rgba?\\([^)]*\\)/)[0].match(/[\\d.]+/g)[3] ?? 1)`);
+    const base = await mockAlpha();
+    assert.ok(Math.abs(base - 0.4) < 0.01, `the mock at the default: ${base}`);
+    await dragDim(page, 100, false);
+    assert.ok((await mockAlpha()) > 0.99, "full at 100");
+    assert.equal(await page.eval("document.querySelector('[data-glass-dim-value]').textContent"), "100");
+    assert.equal(await stored(page, "glassDim") ?? null, null, "stored before the release");
+    await dragDim(page, 0, false);
+    assert.ok(Math.abs((await mockAlpha()) - 0.4 * dim.floor) < 0.01, "the floor at 0");
+    // The frosting slider still acts on the same preview.
+    await drag(page, 0, false);
+    assert.equal(await mockFilter(page), "none");
+});
+
+test("the card follows the shading setting: as drawn at 50, thinner below, full at 100", async t => {
+    const page = await app(t);
+    await page.waitFor("document.querySelector('.card-wrap')");
+    assert.ok(Math.abs((await cardAlpha(page)) - 0.68) < 0.005, "as drawn at the default");
+    await page.tap('[data-act="settings"]');
+    for (const v of [0, 25, 75, 100]) {
+        await dragDim(page, v);
+        await page.waitFor(`JSON.parse(localStorage.getItem('reci.prefs')).glassDim === ${v}`);
+        await page.tap('[data-act="back"]');
+        await page.waitFor("document.querySelector('.card-wrap')");
+        const a = await cardAlpha(page);
+        assert.ok(Math.abs(a - shade(0.68, v)) < 0.01, `the card at ${v}: ${a}, not ${shade(0.68, v)}`);
+        await page.tap('[data-act="settings"]');
+    }
+});
+
+test("the shading is kept over a reload", async t => {
+    const page = await app(t, { theme: 6, themeMode: "winter-snow", glassDim: 0 });
+    assert.ok(Math.abs((await cardAlpha(page)) - shade(0.68, 0)) < 0.01);
+    await page.tap('[data-act="settings"]');
+    assert.equal(await page.eval("document.querySelector('[data-input=glassdim]').value"), "0");
+    await dragDim(page, 90);
+    await page.waitFor(`JSON.parse(localStorage.getItem('reci.prefs')).glassDim === 90`);
+    await page.reload();
+    await page.waitFor("document.querySelector('.card-wrap')");
+    assert.ok(Math.abs((await cardAlpha(page)) - shade(0.68, 90)) < 0.01);
     assert.deepEqual(page.errors, []);
 });
