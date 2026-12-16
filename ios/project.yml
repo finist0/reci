@@ -32,6 +32,9 @@ targets:
         buildPhase: resources
       - path: ../app/app/src/main/assets/decks.json
         buildPhase: resources
+      # The winter themes: modes and titles shared with the other platforms.
+      - path: ../tests/winter-themes.json
+        buildPhase: resources
       - path: ../app/app/src/main/assets/ui.json
         buildPhase: resources
       - path: ../app/app/src/main/assets/grammar.json

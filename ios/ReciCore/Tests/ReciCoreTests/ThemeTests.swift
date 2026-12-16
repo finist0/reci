@@ -130,6 +130,27 @@ final class ThemeTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(contrast(p.accent, p.card), 4.5)
     }
 
+    // The faint text (a mark that is off, a hint) on the dark card of the winter themes.
+    func testWinterFaintTextReadsOnTheCard() {
+        let p = WinterTheme.palette
+        XCTAssertGreaterThanOrEqual(contrast(p.faint, p.card), 3.0)
+    }
+
+    func testWinterPaletteAndTitlesAreTheSharedOnes() {
+        let winter = Fixtures.json("tests/winter-themes.json") as! [String: Any]
+        XCTAssertEqual(WinterTheme.allCases.map(\.title), winter["titles"] as? [String])
+        let o = winter["palette"] as! [String: Any]
+        let p = WinterTheme.palette
+        XCTAssertEqual(p.name, o["name"] as? String)
+        XCTAssertEqual(hex(p.bg), o["bg"] as? String)
+        XCTAssertEqual(hex(p.card), o["card"] as? String)
+        XCTAssertEqual(hex(p.accent), o["accent"] as? String)
+        XCTAssertEqual(hex(p.word), o["word"] as? String)
+        XCTAssertEqual(hex(p.highlight), o["highlight"] as? String)
+        XCTAssertEqual(p.dark, o["dark"] as? Bool)
+        XCTAssertEqual(hex(p.buttonFill), o["button"] as? String)
+    }
+
     func testWinterChoiceTravelsWithTheProgressFile() throws {
         let winter = Fixtures.json("tests/winter-themes.json") as! [String: Any]
         XCTAssertEqual(WinterTheme.allCases.map(\.rawValue), winter["modes"] as? [String])

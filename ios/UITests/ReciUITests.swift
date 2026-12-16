@@ -1068,6 +1068,31 @@ final class ReciUITests: XCTestCase {
         XCTAssertTrue(theme("auto").isSelected)
     }
 
+    // A winter tile picked is marked and the card shows its picture; both stay after a restart.
+    // The picture comes from the app bundle by the app's own lookup, so a theme whose file is
+    // missing from the bundle shows no picture and fails here: all six are tried.
+    func testAWinterThemeIsPickedAndItsPictureIsInTheBundle() throws {
+        // tests/winter-themes.json is shared with the other platforms (a resource of this target).
+        let url = try XCTUnwrap(Bundle(for: ReciUITests.self).url(forResource: "winter-themes", withExtension: "json"))
+        let winter = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        let modes = try XCTUnwrap(winter["modes"] as? [String])
+        XCTAssertEqual(modes.count, 6)
+        for mode in modes {
+            openSettings()
+            let tile = app.buttons["theme-\(mode)"]
+            theme(mode).tap(.selected(tile))
+            XCTAssertTrue(theme(mode).isSelected, mode)
+            XCTAssertFalse(theme("auto").isSelected, mode)
+            back(toTheCard)
+            XCTAssertTrue(app.images["winterArtwork"].waitForExistence(timeout: uiWait), "no picture on the card of \(mode)")
+        }
+        relaunch()
+        XCTAssertTrue(theme(modes[5]).isSelected)
+        theme("Ноћ").tap(.selected(app.buttons["theme-Ноћ"]))
+        back(toTheCard)
+        XCTAssertFalse(app.images["winterArtwork"].exists)
+    }
+
     // The editor slides in over the settings: the tap waits for the segment to stand still.
     private func darkBase() {
         let dark = app.segmentedControls.buttons["Тёмная"]
