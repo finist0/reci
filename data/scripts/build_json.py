@@ -50,7 +50,7 @@ CYR_RU_ONLY = re.compile(r"[ыэъёщЫЭЪЁЩ]")
 # Also not Serbian, but the forms of a Serbian word note things in Russian ("не склоняется").
 CYR_RU_ONLY_WORD = re.compile(r"[ыэъёщяюйьЫЭЪЁЩЯЮЙЬ]")
 FIELDS = ("tips", "cyr", "acc", "pos", "gram", "ruGram", "ruNoun", "forms", "anim", "meanings", "level", "topic", "rank",
-          "examples", "syn", "synAcc", "ant", "antAcc", "related", "note", "recall", "was")
+          "examples", "syn", "synAcc", "ant", "antAcc", "related", "note", "recall", "was", "formsAcc")
 SR_GENDER = {"м. р.": "masc", "ж. р.": "femn", "ср. р.": "neut"}
 RU_GENDER = {"masc": "м. р.", "femn": "ж. р.", "neut": "ср. р."}
 WORD = re.compile(r"[а-яё-]+", re.I)
@@ -145,6 +145,11 @@ def check(e):
     for t in sr_fields + ru_fields + [e.get("gram", "")]:
         if bad := stray(t, cyr):
             errs.append(f"foreign letters {bad} in {t!r}")
+    # formsAcc are the words of forms with their stress marks: nothing else.
+    shown = set(re.findall(r"[^\W\d_]+", re.sub(r"\{[^}]*\}", " ", e.get("forms", ""))))
+    for a in e.get("formsAcc", []):
+        if unstressed(a) not in shown or unstressed(a) == a:
+            errs.append(f"formsAcc {a!r} is not a stressed word of forms {e.get('forms')!r}")
     note = unstressed(e.get("note", ""))
     if bad := stray(note, cyr | set("abcdefghijklmnopqrstuvwxyz")):
         errs.append(f"foreign letters {bad} in note {e.get('note')!r}")

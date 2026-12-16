@@ -49,6 +49,17 @@ object Accents {
         return if (sb.length == s.length) text else Normalizer.normalize(sb, Normalizer.Form.NFC)
     }
 
+    // The line of forms of a card ("{ген}. човека; {мн}. људи") with the stress marks its formsAcc
+    // gives: each word of the line that is an entry of formsAcc without its marks takes them. The
+    // {...} parts are another language and stay as they are.
+    fun withForms(forms: String, formsAcc: List<String>): String {
+        if (formsAcc.isEmpty()) return forms
+        val by = formsAcc.associateBy { strip(it) }
+        return WORD_OR_BRACE.replace(forms) { m -> if (m.value[0] == '{') m.value else by[m.value] ?: m.value }
+    }
+
+    private val WORD_OR_BRACE = Regex("""\{[^}]*\}|[\p{L}\p{M}]+""")
+
     // Text with stress marks as the accent setting wants it: 0 as is, 1 the place only, 2 none.
     fun show(text: String, mode: Int) = when (mode) {
         0 -> text

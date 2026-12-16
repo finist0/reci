@@ -80,6 +80,39 @@ public enum Translit {
         mode == 0 ? text : mode == 1 ? placeOnly(text) : strip(text)
     }
 
+    // The line of forms of a card ("{ген}. човека; {мн}. људи") with the stress marks its formsAcc
+    // gives: each word of the line that is an entry of formsAcc without its marks takes them. The
+    // {...} parts are another language and stay as they are.
+    public static func withForms(_ forms: String, _ formsAcc: [String]) -> String {
+        if formsAcc.isEmpty { return forms }
+        var by: [String: String] = [:]
+        for a in formsAcc { by[strip(a)] = a }
+        var out = ""
+        var word = ""
+        var brace = false
+        func flush() {
+            out += by[word] ?? word
+            word = ""
+        }
+        for ch in forms {
+            if brace {
+                out.append(ch)
+                if ch == "}" { brace = false }
+            } else if ch == "{" {
+                flush()
+                brace = true
+                out.append(ch)
+            } else if ch.isLetter || ch.unicodeScalars.contains(where: { $0.properties.generalCategory == .nonspacingMark }) {
+                word.append(ch)
+            } else {
+                flush()
+                out.append(ch)
+            }
+        }
+        flush()
+        return out
+    }
+
     // {...} in a card's text holds words of the deck's other language: Russian quoted in a
     // Serbian note, a Russian gloss in the forms of a Serbian word. Each part keeps the script of
     // its own language.

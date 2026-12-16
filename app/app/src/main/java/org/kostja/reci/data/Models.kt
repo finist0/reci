@@ -39,6 +39,8 @@ data class Word(
     val anim: Boolean = false,
     // Keys of cards merged into this one, whose progress it takes over (Renamed).
     val was: List<String> = emptyList(),
+    // The words of forms with stress marks, when the dictionary has them (Accents.withForms).
+    val formsAcc: List<String> = emptyList(),
 )
 
 enum class State { NEW, DONT_KNOW, UNSURE, KNOWN }

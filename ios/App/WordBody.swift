@@ -201,7 +201,7 @@ struct WordBody: View {
                 .accessibilityIdentifier("word-speaker")
                 VStack(alignment: .leading, spacing: 2) {
                     GramLine(w: w, links: true)
-                    if !w.forms.isEmpty { Text(prefs.primary(w.forms)).font(.ui(14 * k)).foregroundStyle(p.secondary) }
+                    if !w.forms.isEmpty { Text(prefs.primary(prefs.marked(Translit.withForms(w.forms, w.formsAcc)))).font(.ui(14 * k)).foregroundStyle(p.secondary) }
                 }
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("word-grammar")

@@ -26,6 +26,15 @@ final class TextTests: XCTestCase {
         for c in cases { XCTAssertEqual(Translit.copied(c[0]), c[1], c[0]) }
     }
 
+    func testFormsOfACardTakeTheirMarksAndFollowTheAccentSetting() {
+        let cases = (Fixtures.json("tests/forms-acc.json") as! [String: Any])["cases"] as! [[String]]
+        XCTAssertFalse(cases.isEmpty)
+        for c in cases {
+            let acc = c[1].split(separator: " ").map(String.init)
+            XCTAssertEqual(Translit.showAccents(Translit.withForms(c[0], acc), Int(c[2])!), c[3], c[0])
+        }
+    }
+
     func testStripLeavesOtherMarksAlone() {
         XCTAssertEqual(Translit.strip("йё ку̏ћа̄"), "йё кућа")
         XCTAssertEqual(Translit.strip("кућа"), "кућа")

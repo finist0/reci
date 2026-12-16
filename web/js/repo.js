@@ -44,7 +44,7 @@ export async function load() {
 export function parse(x, d = Decks.current()) {
     return {
         acc: "", gram: "", ruGram: "", ruNoun: "", forms: "", meanings: [], level: 1, topic: "basic", rank: 0,
-        syn: [], ant: [], synAcc: [], antAcc: [], note: "", tips: [], ...x,
+        syn: [], ant: [], synAcc: [], antAcc: [], formsAcc: [], note: "", tips: [], ...x,
         examples: (x.examples ?? []).map(e => ({ text: e[d.target] ?? "", tr: e[d.native] ?? "" })),
         related: (x.related ?? []).map(r => ({ word: r[d.target] ?? "", tr: r[d.native] ?? "", acc: r.acc ?? "" })),
     };

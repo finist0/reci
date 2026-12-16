@@ -52,9 +52,10 @@ TRANSLIT = "app/app/src/main/java/org/kostja/reci/data/Translit.kt"
 # get the cards without them, which would only make them longer:
 # - "recall": the meanings to show while a card hides its word;
 # - "anim": whether a noun names a living being, for its forms;
-# - "was": the keys of cards merged into this one, whose progress the release moves.
+# - "was": the keys of cards merged into this one, whose progress the release moves;
+# - "formsAcc": the words of "forms" with stress marks.
 WORDJSON = "app/app/src/main/java/org/kostja/reci/data/WordJson.kt"
-OPTIONAL = ("recall", "anim", "was")
+OPTIONAL = ("recall", "anim", "was", "formsAcc")
 # Releases whose updater has this line look for the patch of whatever deck is in use.
 EVERY_DECK = "Patches for every deck"
 # Releases whose updater has this line take the word index of the cards with a patch.

@@ -66,7 +66,13 @@ function problemsOf({ id, target: t, native: n }, cards) {
         if (c.pos === "note") translated(c, "title", c.cyr, true);
         else learned(c, "cyr", c.cyr);
         if (c.acc) learned(c, "acc", c.acc);
-        for (const f of ["syn", "ant", "synAcc", "antAcc"]) for (const s of c[f] ?? []) learned(c, f, s);
+        for (const f of ["syn", "ant", "synAcc", "antAcc", "formsAcc"]) for (const s of c[f] ?? []) learned(c, f, s);
+        // The words of forms with marks: each is a word of the line, stressed, bare there.
+        for (const s of c.formsAcc ?? []) {
+            const words = c.forms.replace(/\{[^}]*\}/g, " ").match(/[\p{L}]+/gu) ?? [];
+            const bareForm = s.normalize("NFD").replace(/[\u0300\u0301\u0304\u030f\u0311]/g, "").normalize("NFC");
+            if (bareForm === s || !words.includes(bareForm)) report(c, "formsAcc", s, "not a stressed word of forms");
+        }
         if (c.pos !== "note" && !c.meanings.length) report(c, "meanings", c.meanings, "none");
         for (const m of c.meanings) translated(c, "meanings", m, article);
         for (const e of c.examples) {

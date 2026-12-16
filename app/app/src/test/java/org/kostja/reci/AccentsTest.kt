@@ -26,6 +26,16 @@ class AccentsTest {
     }
 
     @Test
+    fun formsOfACardTakeTheirMarksAndFollowTheAccentSetting() {
+        val cases = Regex("""\["([^"]*)", "([^"]*)", "([^"]*)", "([^"]*)"]""").findAll(java.io.File("../../tests/forms-acc.json").readText()).toList()
+        assertTrue(cases.isNotEmpty())
+        for (c in cases) {
+            val acc = c.groupValues[2].split(" ").filter { it.isNotEmpty() }
+            assertEquals(c.value, c.groupValues[4], Accents.show(Accents.withForms(c.groupValues[1], acc), c.groupValues[3].toInt()))
+        }
+    }
+
+    @Test
     fun stripLeavesOtherMarksAlone() {
         assertEquals("йё кућа", Accents.strip("йё ку̏ћа̄"))
         assertEquals("кућа", Accents.strip("кућа"))

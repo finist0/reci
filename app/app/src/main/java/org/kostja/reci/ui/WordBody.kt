@@ -203,7 +203,7 @@ private fun WordText(
             Column(Modifier.testTag("word-grammar")) {
                 Grammar(w, onGrammar)
                 if (w.forms.isNotBlank()) {
-                    Text(sh.primary(w.forms), fontSize = 14.sp.card(), color = p.secondary, modifier = Modifier.padding(top = 2.dp))
+                    Text(sh.primary(Prefs.marked(Accents.withForms(w.forms, w.formsAcc))), fontSize = 14.sp.card(), color = p.secondary, modifier = Modifier.padding(top = 2.dp))
                 }
             }
         }

@@ -145,6 +145,15 @@ function stripAfter(text, vowels) {
 // Text with stress marks as the accent setting wants it: 0 as is, 1 the place only, 2 none.
 export const showAccents = (text, mode) => (mode === 0 ? text : mode === 1 ? placeOnly(text) : strip(text));
 
+// The line of forms on a card ("{ген}. човека; {мн}. људи") with the stress marks its formsAcc
+// gives: each word of the line that is a formsAcc entry without its marks takes them. The
+// {...} parts are another language and stay as they are.
+export function formsWithAccents(forms, formsAcc) {
+    if (!formsAcc?.length) return forms;
+    const by = new Map(formsAcc.map(a => [strip(a), a]));
+    return forms.replace(/\{[^}]*\}|[\p{L}\p{M}]+/gu, m => (m[0] === "{" ? m : by.get(m) ?? m));
+}
+
 // Serbian may be typed in either script, Russian without ё. The braces that mark the words of
 // the other language are not typed.
 export const norm = s => s.toLowerCase().replaceAll("ё", "е").replace(/[{}]/g, "");

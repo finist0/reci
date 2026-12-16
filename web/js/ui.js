@@ -516,7 +516,7 @@ function wordBody(w, { slide = false, covered = slide, hideWord = false } = {}) 
             : `<div class="headword" ${langAttr(Decks.current().target)} data-head style="font-size:${size}">${esc(headword(w))}</div>`}
         <div class="gramrow">
             <button class="speak" ${act("say", w.cyr)} aria-label="${t("Произнести")}">${icon("volume")}</button>
-            <div><div class="gram">${gramLine(w, true)}</div>${w.forms ? `<div class="forms">${esc(primary(w.forms))}</div>` : ""}</div>
+            <div><div class="gram">${gramLine(w, true)}</div>${w.forms ? `<div class="forms">${esc(primary(marked(D.formsWithAccents(w.forms, w.formsAcc))))}</div>` : ""}</div>
         </div>
         ${grammarLinks(w)}
         <div class="meanings-box">${meanings(w, false, linksOf(w))}${covered ? `<button class="cover" ${act("uncover")}>${t("Показать перевод")}</button>` : ""}</div>

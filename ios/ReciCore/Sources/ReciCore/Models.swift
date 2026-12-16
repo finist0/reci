@@ -91,6 +91,8 @@ public struct Word: Codable, Hashable, Identifiable {
     public var anim: Bool
     // Keys of cards merged into this one, whose progress it takes over (Renamed).
     public var was: [String]
+    // The words of forms with stress marks, when the dictionary has them (Translit.withForms).
+    public var formsAcc: [String]
 
     public var id: String { key }
 
@@ -99,7 +101,7 @@ public struct Word: Codable, Hashable, Identifiable {
 
     enum CodingKeys: String, CodingKey {
         case key, cyr, acc, pos, gram, ruGram, ruNoun, forms, meanings, level, topic, rank, examples, syn, ant, related, note, tips
-        case synAcc, antAcc, recall, anim, was
+        case synAcc, antAcc, recall, anim, was, formsAcc
     }
 
     public init(from decoder: Decoder) throws {
@@ -127,6 +129,7 @@ public struct Word: Codable, Hashable, Identifiable {
         recall = try c.decodeIfPresent([String].self, forKey: .recall) ?? []
         anim = try c.decodeIfPresent(Bool.self, forKey: .anim) ?? false
         was = try c.decodeIfPresent([String].self, forKey: .was) ?? []
+        formsAcc = try c.decodeIfPresent([String].self, forKey: .formsAcc) ?? []
     }
 
     // The widgets have little memory, so they read a short copy of the dictionary: only the

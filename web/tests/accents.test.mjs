@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
 globalThis.document = { addEventListener() {}, visibilityState: "visible" };
 
-const { showAccents, strip, copied, toLatin } = await import("../js/data.js");
+const { showAccents, strip, copied, toLatin, formsWithAccents } = await import("../js/data.js");
 const { readFileSync } = await import("node:fs");
 
 const ex = "Имамо малу [ку̏ћу] на [сѐлу].";
@@ -20,6 +20,14 @@ test("an example follows the accent setting", () => {
 test("copied text loses the marks of both scripts", () => {
     const { cases } = JSON.parse(readFileSync(new URL("../../tests/copied.json", import.meta.url), "utf-8"));
     for (const [text, plain] of cases) assert.equal(copied(text), plain, text);
+});
+
+test("the forms of a card take their marks and follow the accent setting", () => {
+    const { cases } = JSON.parse(readFileSync(new URL("../../tests/forms-acc.json", import.meta.url), "utf-8"));
+    assert.ok(cases.length > 0);
+    for (const [forms, acc, mode, shown] of cases) {
+        assert.equal(showAccents(formsWithAccents(forms, acc.split(" ").filter(Boolean)), Number(mode)), shown, `${forms} ${mode}`);
+    }
 });
 
 test("strip leaves other marks alone", () => {
