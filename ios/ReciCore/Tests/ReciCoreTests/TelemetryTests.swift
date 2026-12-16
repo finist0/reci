@@ -532,7 +532,8 @@ final class TelemetryTests: XCTestCase {
             XCTAssertEqual(prefs.statTheme, base + i, mode)
             XCTAssertEqual(Env.of(prefs)["theme"], "\(base + i)", mode)
             posts.removeAll()
-            XCTAssertTrue(await ping(prefs: prefs))
+            let sent = await ping(prefs: prefs)
+            XCTAssertTrue(sent)
             XCTAssertEqual(posts[0].body["theme"] as? Int, base + i, mode)
         }
         var prefs = Prefs()
