@@ -65,6 +65,8 @@ public struct Prefs: Codable, Equatable {
     // "Матовость стекла" (Glass.swift): how much the picture of a winter theme is blurred under
     // the card and the pills; 0..100, kept as it was read and clamped where it is used.
     public var glassBlur = Glass.defaultBlur
+    // "Затемнение карточки" (Glass.swift): how dark the tint of the card and the pills is; 0..100.
+    public var glassDim = Glass.defaultDim
 
     public init() {}
 
@@ -79,7 +81,7 @@ public struct Prefs: Codable, Equatable {
         case lockMode, lastShown, pendingAnswer
         case themeMode, customDark, customBg, customCard, customAccent, customWord
         case searchKeys, searchByMeaning, searchDir, searchOff, searchInText
-        case seasonal, glassBlur
+        case seasonal, glassBlur, glassDim
     }
 
     public init(from decoder: Decoder) throws {
@@ -121,5 +123,6 @@ public struct Prefs: Codable, Equatable {
         searchInText = try c.decodeIfPresent(Bool.self, forKey: .searchInText) ?? d.searchInText
         seasonal = try c.decodeIfPresent(Bool.self, forKey: .seasonal) ?? d.seasonal
         glassBlur = try c.decodeIfPresent(Int.self, forKey: .glassBlur) ?? d.glassBlur
+        glassDim = try c.decodeIfPresent(Int.self, forKey: .glassDim) ?? d.glassDim
     }
 }

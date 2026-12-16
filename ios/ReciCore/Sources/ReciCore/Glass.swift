@@ -19,4 +19,24 @@ public enum Glass {
     public static func radius(_ blur: Int) -> Double {
         Double(clamp(blur)) / Double(max) * maxRadius
     }
+
+    // The setting "Затемнение карточки": how dark the tint of the card and the pills is, the
+    // second slider; tests/glass-dim.json holds its range, default and floor.
+    public static let minDim = 0
+    public static let maxDim = 100
+    public static let defaultDim = 50
+    // The share of its opacity a tint stop keeps at the lowest value.
+    public static let dimFloor = 0.35
+
+    public static func clampDim(_ dim: Int) -> Int {
+        Swift.min(Swift.max(dim, minDim), maxDim)
+    }
+
+    // The opacity of a tint stop of opacity [alpha] at the setting [dim]: the default 50 leaves it
+    // as it is, the lowest value keeps dimFloor of it, the highest makes it opaque.
+    public static func dimmed(_ alpha: Double, _ dim: Int) -> Double {
+        let v = Double(clampDim(dim))
+        if v <= 50 { return alpha * (dimFloor + (1 - dimFloor) * v / 50) }
+        return alpha + (1 - alpha) * (v - 50) / 50
+    }
 }
