@@ -58,6 +58,8 @@ struct WinterBackdrop: Equatable {
     var theme: WinterTheme
     var frame: CGRect
     var radius: CGFloat
+    // "Затемнение карточки" (Glass.dimmed): how dark the tint of the surfaces is.
+    var dim: Int = Glass.defaultDim
 
     static let space = "winterScreen"
 }
@@ -107,13 +109,18 @@ private struct GlassLayer<S: Shape>: View {
 
 // The card and the pills of the winter themes: the blurred picture, a dark veil, and the tint
 // gradient over them. The veil keeps the text at least as readable as the system material did,
-// also with no blur at all.
+// also with no blur at all. The opacity of the veil and of every stop of the gradient follows the
+// setting "Затемнение карточки" (Glass.dimmed), which leaves them as they are at its default.
 private struct WinterSurface<S: Shape>: View {
     let shape: S
-    let colors: [Color]
+    // The colour and the opacity of each stop of the tint.
+    let stops: [(UInt32, Double)]
+    @Environment(\.winterBackdrop) private var backdrop
 
     var body: some View {
-        shape.fill(Color(hex: 0x061122).opacity(0.2))
+        let dim = backdrop?.dim ?? Glass.defaultDim
+        let colors = stops.map { Color(hex: $0.0).opacity(Glass.dimmed($0.1, dim)) }
+        shape.fill(Color(hex: 0x061122).opacity(Glass.dimmed(0.2, dim)))
             .background { GlassLayer(shape: shape) }
             .overlay(shape.fill(LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing)))
             .overlay(shape.stroke(Color(hex: 0x96CFF6).opacity(0.25)))
@@ -123,10 +130,10 @@ private struct WinterSurface<S: Shape>: View {
 extension Palette {
     @ViewBuilder func surface<S: Shape>(_ shape: S, large: Bool = false, next: Bool = false, normal: Color? = nil) -> some View {
         if winter {
-            let colors = next ? [Color(hex: 0x2876AC).opacity(0.80), Color(hex: 0x174776).opacity(0.90)] :
-                large ? [Color(hex: 0x122C44).opacity(0.68), Color(hex: 0x09192C).opacity(0.88), Color(hex: 0x0D2237).opacity(0.84)] :
-                [Color(hex: 0x14304B).opacity(0.75), Color(hex: 0x0B1B2E).opacity(0.86)]
-            WinterSurface(shape: shape, colors: colors)
+            let stops: [(UInt32, Double)] = next ? [(0x2876AC, 0.80), (0x174776, 0.90)] :
+                large ? [(0x122C44, 0.68), (0x09192C, 0.88), (0x0D2237, 0.84)] :
+                [(0x14304B, 0.75), (0x0B1B2E, 0.86)]
+            WinterSurface(shape: shape, stops: stops)
         } else {
             shape.fill(normal ?? card)
         }

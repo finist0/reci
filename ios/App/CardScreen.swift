@@ -90,7 +90,7 @@ struct CardScreen: View {
                     theme: theme,
                     frame: CGRect(x: -inset.leading, y: -inset.top, width: screen.size.width + inset.leading + inset.trailing,
                                   height: screen.size.height + inset.top + inset.bottom),
-                    radius: CGFloat(Glass.radius(model.prefs.glassBlur)))
+                    radius: CGFloat(Glass.radius(model.prefs.glassBlur)), dim: model.prefs.glassDim)
             })
             .overlayPreferenceValue(SeasonHosts.self) { SeasonCaps(season: season, dark: p.dark, hosts: $0) }
         }
