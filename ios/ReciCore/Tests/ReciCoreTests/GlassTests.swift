@@ -35,7 +35,8 @@ final class GlassTests: XCTestCase {
     func testTheRadiusGrowsFromNoBlurToTheLargest() {
         XCTAssertEqual(Glass.radius(Glass.min), 0)
         XCTAssertEqual(Glass.radius(Glass.max), Glass.maxRadius)
-        XCTAssertEqual(Glass.radius(Glass.defaultBlur), Glass.maxRadius * Double(Glass.defaultBlur) / Double(Glass.max), accuracy: 1e-9)
+        XCTAssertEqual(Glass.curve, (fixture["curve"] as! NSNumber).doubleValue)
+        XCTAssertEqual(Glass.radius(Glass.defaultBlur), Glass.maxRadius * pow(Double(Glass.defaultBlur) / Double(Glass.max), Glass.curve), accuracy: 1e-9)
         let all = (Glass.min...Glass.max).map(Glass.radius)
         XCTAssertEqual(all, all.sorted())
         XCTAssertEqual(Set(all).count, all.count)

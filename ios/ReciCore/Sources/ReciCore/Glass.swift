@@ -8,7 +8,9 @@ public enum Glass {
     public static let max = 100
     public static let defaultBlur = 50
     // The blur radius, in points, at the largest value of the slider.
-    public static let maxRadius = 28.0
+    public static let maxRadius = 24.0
+    // A wide blur stops looking more frosted under a small card: the fine steps go to the lower half.
+    public static let curve = 2.0
 
     // A value from an old backup or a hand-edited file is kept within the range of the slider.
     public static func clamp(_ blur: Int) -> Int {
@@ -17,7 +19,7 @@ public enum Glass {
 
     // The radius in points: 0 is no blur at all, and the picture is not drawn a second time.
     public static func radius(_ blur: Int) -> Double {
-        Double(clamp(blur)) / Double(max) * maxRadius
+        pow(Double(clamp(blur)) / Double(max), curve) * maxRadius
     }
 
     // The setting "Затемнение карточки": how dark the tint of the card and the pills is, the
