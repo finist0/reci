@@ -404,27 +404,40 @@ struct SettingsScreen: View {
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 
-    // "Матовость стекла": a small card over the picture of the chosen theme, frosted by the slider
-    // at once and by the same surfaces as the real card; the real card takes the value too.
+    // "Матовость стекла" and "Затемнение карточки": a small card over the picture of the chosen
+    // theme, frosted and shaded by the two sliders at once and by the same surfaces as the real
+    // card; the real card takes the values too.
     private var glassBlur: some View {
-        let p = model.palette
-        let value = Glass.clamp(model.prefs.glassBlur)
-        let range: ClosedRange<Double> = Double(Glass.min)...Double(Glass.max)
+        let blur = Glass.clamp(model.prefs.glassBlur)
+        let dim = Glass.clampDim(model.prefs.glassDim)
         return VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text(t("Матовость стекла")).font(.ui(16)).foregroundStyle(p.text)
-                Spacer()
-                Text("\(value)%").font(.ui(16)).foregroundStyle(p.secondary)
+            if let theme = model.prefs.winterTheme { glassPreview(theme, blur, dim) }
+            glassSlider(t("Матовость стекла"), blur, Double(Glass.min)...Double(Glass.max), id: "glassBlur") { v in
+                model.set { $0.glassBlur = v }
             }
-            if let theme = model.prefs.winterTheme { glassPreview(theme, value) }
-            Slider(value: Binding(get: { Double(value) }, set: { v in model.set { $0.glassBlur = Int(v.rounded()) } }), in: range, step: 1)
-                .tint(p.accent)
-                .accessibilityIdentifier("glassBlur")
+            glassSlider(t("Затемнение карточки"), dim, Double(Glass.minDim)...Double(Glass.maxDim), id: "glassDim") { v in
+                model.set { $0.glassDim = v }
+            }
         }
         .padding(.horizontal, 18).padding(.vertical, 12)
     }
 
-    private func glassPreview(_ theme: WinterTheme, _ value: Int) -> some View {
+    // A title with the value, and a smooth slider under it.
+    private func glassSlider(_ title: String, _ value: Int, _ range: ClosedRange<Double>, id: String, set: @escaping (Int) -> Void) -> some View {
+        let p = model.palette
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text(title).font(.ui(16)).foregroundStyle(p.text)
+                Spacer()
+                Text("\(value)%").font(.ui(16)).foregroundStyle(p.secondary)
+            }
+            Slider(value: Binding(get: { Double(value) }, set: { v in set(Int(v.rounded())) }), in: range, step: 1)
+                .tint(p.accent)
+                .accessibilityIdentifier(id)
+        }
+    }
+
+    private func glassPreview(_ theme: WinterTheme, _ value: Int, _ dim: Int) -> some View {
         let p = model.palette
         let radius = CGFloat(Glass.radius(value))
         return GeometryReader { g in
@@ -440,15 +453,16 @@ struct SettingsScreen: View {
                 }
                 .padding(.horizontal, 24)
             }
-            .environment(\.winterBackdrop, WinterBackdrop(theme: theme, frame: CGRect(origin: .zero, size: g.size), radius: radius))
+            .environment(\.winterBackdrop, WinterBackdrop(theme: theme, frame: CGRect(origin: .zero, size: g.size), radius: radius, dim: dim))
             .coordinateSpace(name: WinterBackdrop.space)
         }
         .frame(height: 170)
         .clipShape(RoundedRectangle(cornerRadius: 16))
-        // One element for the tests: its value is the strength the preview shows.
+        // One element for the tests: its value is the frosting and the shading the preview shows,
+        // "50/50".
         .accessibilityElement(children: .ignore)
         .accessibilityIdentifier("glassPreview")
-        .accessibilityValue("\(value)")
+        .accessibilityValue("\(value)/\(dim)")
     }
 
     private var fontSize: some View {
