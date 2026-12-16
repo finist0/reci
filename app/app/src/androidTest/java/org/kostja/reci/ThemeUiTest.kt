@@ -21,6 +21,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
+import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -36,6 +37,8 @@ import org.kostja.reci.ui.CustomTheme
 import org.kostja.reci.ui.AppActivity
 import org.kostja.reci.ui.Palette
 import org.kostja.reci.ui.Palettes
+import org.kostja.reci.ui.WinterPalette
+import org.kostja.reci.ui.WinterTheme
 
 // Авто, the palettes and Своя тема picked in the settings and seen on the screen as the system
 // goes dark and light: `cmd uimode night` switches it for the whole emulator, as the quick
@@ -295,5 +298,66 @@ class ThemeUiTest {
         shows(Palettes[5])
         night(true)
         shows(Palettes[5])
+    }
+
+    // tests/winter-themes.json is shared with the JVM, iPhone and web tests (copied into the test
+    // APK by the copyFixtures task of the build).
+    private val winter by lazy {
+        JSONObject(inst.context.assets.open("winter-themes.json").use { it.readBytes().decodeToString() })
+    }
+
+    @Test
+    fun theWinterTilesAreTheSharedOnes() {
+        val modes = (0 until winter.getJSONArray("modes").length()).map { winter.getJSONArray("modes").getString(it) }
+        val titles = (0 until winter.getJSONArray("titles").length()).map { winter.getJSONArray("titles").getString(it) }
+        assertEquals(modes, WinterTheme.entries.map { it.mode })
+        assertEquals(titles, WinterTheme.entries.map { it.title })
+        assertEquals(winter.getJSONObject("palette").getString("name"), WinterPalette.name)
+        openSettings()
+        for (mode in modes) compose.onNodeWithTag("theme:$mode").assertExists()
+        for (title in titles) compose.onNodeWithText(title).assertExists()
+    }
+
+    // A winter tile picked is marked, the picture lies under the card, and both stay when the
+    // activity is made again.
+    @Test
+    fun aWinterThemeIsPickedAndStays() {
+        openSettings()
+        compose.onNodeWithTag("theme:winter-fir").assertIsNotSelected()
+        tap("theme:winter-fir")
+        assertEquals("winter-fir", Prefs.themeMode)
+        compose.onNodeWithTag("theme:winter-fir").assertIsSelected()
+        compose.onNodeWithTag("theme:winter-snow").assertIsNotSelected()
+        tap("theme:winter-aurora")
+        compose.onNodeWithTag("theme:winter-aurora").assertIsSelected()
+        compose.onNodeWithTag("theme:winter-fir").assertIsNotSelected()
+        activity.recreate()
+        compose.waitForIdle()
+        assertEquals("winter-aurora", Prefs.themeMode)
+        compose.waitUntil(30_000) { runCatching { compose.onNodeWithTag("theme:winter-aurora").assertIsSelected() }.isSuccess }
+        back()
+        compose.waitUntil(30_000) { runCatching { compose.onNodeWithTag("winterArtwork").assertExists() }.isSuccess }
+    }
+
+    @Test
+    fun aPaletteTakesTheArtworkAway() {
+        Prefs.pickTheme("winter-snow", WinterTheme.FALLBACK)
+        activity.recreate()
+        compose.waitUntil(30_000) { runCatching { compose.onNodeWithTag("winterArtwork").assertExists() }.isSuccess }
+        openSettings()
+        tap("theme:Ноћ")
+        back()
+        compose.waitForIdle()
+        compose.onNodeWithTag("winterArtwork").assertDoesNotExist()
+        shows(Palettes[5])
+    }
+
+    // A mode of a later version is no winter tile: the card shows Мастило, as it did before.
+    @Test
+    fun anUnknownModeShowsMastilo() {
+        Prefs.pickTheme("winter-future", winter.getInt("fallback"))
+        activity.recreate()
+        shows(Palettes[winter.getInt("fallback")])
+        compose.onNodeWithTag("winterArtwork").assertDoesNotExist()
     }
 }

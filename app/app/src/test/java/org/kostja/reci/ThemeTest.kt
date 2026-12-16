@@ -160,6 +160,27 @@ class ThemeTest {
         assertTrue(contrast(WinterPalette.accent.rgb, WinterPalette.card.rgb) >= 4.5)
     }
 
+    // The faint text (a mark that is off, a hint) on the dark card of the winter themes.
+    @Test
+    fun winterFaintTextReadsOnTheCard() {
+        assertTrue(contrast(WinterPalette.faint.rgb, WinterPalette.card.rgb) >= 3.0)
+    }
+
+    @Test
+    fun winterPaletteAndTitlesAreTheSharedOnes() {
+        val winter = JSONObject(File("../../tests/winter-themes.json").readText())
+        assertEquals(list(winter.getJSONArray("titles")), WinterTheme.entries.map { it.title })
+        val o = winter.getJSONObject("palette")
+        assertEquals(o.getString("name"), WinterPalette.name)
+        assertEquals(o.getString("bg"), hex(WinterPalette.bg.rgb))
+        assertEquals(o.getString("card"), hex(WinterPalette.card.rgb))
+        assertEquals(o.getString("accent"), hex(WinterPalette.accent.rgb))
+        assertEquals(o.getString("word"), hex(WinterPalette.word.rgb))
+        assertEquals(o.getString("highlight"), hex(WinterPalette.highlight.rgb))
+        assertEquals(o.getBoolean("dark"), WinterPalette.dark)
+        assertEquals(o.getString("button"), hex(WinterPalette.buttonFill.rgb))
+    }
+
     @Test
     fun winterChoicesTravelWithTheProgressFile() {
         val winter = JSONObject(File("../../tests/winter-themes.json").readText())
@@ -173,7 +194,7 @@ class ThemeTest {
             assertEquals(theme, WinterTheme.from(Prefs.themeMode))
             assertEquals(WinterPalette, themePalette(false))
             assertEquals(WinterPalette, themePalette(true))
-            assertTrue(File("src/main/assets/winter/${theme.mode}.png").isFile)
+            assertTrue(File("src/main/assets/winter/${theme.mode}.webp").isFile)
         }
         Prefs.pickTheme("winter-future", WinterTheme.FALLBACK)
         assertEquals(Palettes[WinterTheme.FALLBACK], themePalette(false))

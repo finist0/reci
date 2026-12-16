@@ -63,6 +63,17 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+
+    // The test APK carries the shared fixture of the winter themes (tests/winter-themes.json).
+    sourceSets.getByName("androidTest").assets.srcDir(layout.buildDirectory.get().dir("fixtures").asFile)
+}
+
+val copyFixtures = tasks.register<Copy>("copyFixtures") {
+    from("../../tests/winter-themes.json")
+    into(layout.buildDirectory.dir("fixtures"))
+}
+tasks.configureEach {
+    if (name.startsWith("merge") && name.endsWith("AndroidTestAssets")) dependsOn(copyFixtures)
 }
 
 // The APK is named reci-release.apk / reci-debug.apk instead of app-*.apk.
