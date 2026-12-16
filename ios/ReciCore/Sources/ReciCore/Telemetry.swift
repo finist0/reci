@@ -140,7 +140,7 @@ public enum Env {
     // The app settings that change how a card looks, under the names the other apps send them.
     public static func of(_ p: Prefs) -> [String: String] {
         [
-            "mode": "\(p.cardMode)", "theme": "\(p.theme)", "latin": "\(p.latinFirst)", "both": "\(p.showBothScripts)",
+            "mode": "\(p.cardMode)", "theme": "\(p.statTheme)", "latin": "\(p.latinFirst)", "both": "\(p.showBothScripts)",
             "stress": "\(p.accentMode)", "size": "\(p.wordSize)", "marks": "\(p.useMarks)", "review": "\(p.reviewKnown)",
             "speak": "\(p.autoSpeak)", "active": "\(p.activeSize)", "order": "\(p.order)",
             "lock": p.lockMode == 1 ? "wallpaper" : "widget", "deck": p.deckId,
@@ -339,7 +339,7 @@ public final class Telemetry {
             id: state.id, day: day, platform: "ios", app: app, os: os,
             locale: Self.matches(locale, #"^[\w-]{1,40}$"#) ? locale : "other",
             cats: Array(prefs.categories.filter { Self.matches($0, #"^[\w:.-]{1,32}$"#) }.sorted().prefix(100)),
-            mode: prefs.cardMode, theme: prefs.theme, latin: prefs.latinFirst,
+            mode: prefs.cardMode, theme: prefs.statTheme, latin: prefs.latinFirst,
             lock: prefs.lockMode == 1 ? "wallpaper" : "widget", learned: learned,
             cards: c.cards > 0 ? c.cards : nil, answers: c.answers.isEmpty ? nil : c.answers,
             opened: c.opened.isEmpty ? nil : c.opened, deck: prefs.deckId, ui: prefs.uiLang,

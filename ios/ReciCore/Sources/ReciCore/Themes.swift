@@ -63,6 +63,9 @@ public enum WinterTheme: String, CaseIterable {
 
     public static let palette = ThemeColors("Зимняя ночь", 0x061122, 0x0D233B, 0x80C8F8, 0xF0F7FF, 0x1E3A53, true, winter: true)
     public static let fallback = 6 // Мастило for apps that predate the winter modes.
+    // The statistics count the palettes 0..7 by their number and each winter theme as
+    // statBase plus its place in the list.
+    public static let statBase = 8
 }
 
 // The colours Своя тема offers on a base, the same as ui/CustomTheme.kt.
@@ -193,6 +196,10 @@ extension Prefs {
     // them, Липа, the default then, stands for Авто.
     public var currentThemeMode: String { themeMode ?? (theme == 2 ? "auto" : "palette") }
     public var winterTheme: WinterTheme? { WinterTheme(rawValue: currentThemeMode) }
+    // The theme as the statistics count it.
+    public var statTheme: Int {
+        winterTheme.flatMap { WinterTheme.allCases.firstIndex(of: $0) }.map { WinterTheme.statBase + $0 } ?? theme
+    }
 
     // Своя тема as last applied; nil until then, or with a colour missing or broken.
     public var customTheme: CustomTheme? { CustomTheme(dark: customDark, hex: [customBg, customCard, customAccent, customWord]) }
