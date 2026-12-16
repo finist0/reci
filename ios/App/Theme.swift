@@ -14,6 +14,7 @@ struct Palette {
     let name: String
     let bg, card, accent, word, highlight: Color
     let dark: Bool
+    let winter: Bool
     let known: Color
     // The accent of a word that is a link (Theme.kt).
     let link: Color
@@ -30,6 +31,7 @@ struct Palette {
         word = Color(hex: c.word)
         highlight = Color(hex: c.highlight)
         dark = c.dark
+        winter = c.winter
         link = Color(hex: c.link)
         panel = Color(hex: c.panel)
         keysCard = mix(c.bg, c.card, 0.45)

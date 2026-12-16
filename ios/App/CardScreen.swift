@@ -11,6 +11,8 @@ struct CardScreen: View {
 
     var body: some View {
         let p = model.palette
+        let winter = model.prefs.winterTheme
+        let season = winter == nil ? model.season : Season.none
         // The card tour shows its own card, as a new word, and leaves the user's where it was:
         // not counted, not answered.
         let demo = engine.running?.id == Tours.card ? model.tourDemo : nil
@@ -21,7 +23,7 @@ struct CardScreen: View {
             VStack(spacing: 0) {
                 TopBar().seasonHost("bar")
                 ZStack(alignment: .topTrailing) {
-                    RoundedRectangle(cornerRadius: 28).fill(p.card).shadow(color: .black.opacity(0.08), radius: 4, y: 2)
+                    p.surface(RoundedRectangle(cornerRadius: 28), large: true).shadow(color: .black.opacity(0.08), radius: 4, y: 2)
                     if let demo {
                         CardText(w: demo, top: short ? 16 : 22, onReport: {}) {
                             VStack(alignment: .leading, spacing: 6) {
@@ -56,7 +58,7 @@ struct CardScreen: View {
                 // the row that comes next, 3pt under its top.
                 .overlay {
                     let pad: CGFloat = short ? 5 : 8
-                    SeasonLook(season: model.season, dark: p.dark, pad: pad, above: pad - 2, below: pad + 3)
+                    SeasonLook(season: season, dark: p.dark, pad: pad, above: pad - 2, below: pad + 3)
                 }
                 // The strip on the statistics moves the card: it waits until the card tour is over.
                 if model.showing != nil && !model.telemetry.state.noticeClosed && !engine.holdsCard && engine.running == nil { StatsNotice().seasonHost("notice") }
@@ -79,9 +81,15 @@ struct CardScreen: View {
             }
             // The snow of the season lies on what faces up on this screen: the hosts tell it where.
             .coordinateSpace(name: "season")
-            .overlayPreferenceValue(SeasonHosts.self) { SeasonCaps(season: model.season, dark: p.dark, hosts: $0) }
+            .overlayPreferenceValue(SeasonHosts.self) { SeasonCaps(season: season, dark: p.dark, hosts: $0) }
         }
-        .background(p.bg.ignoresSafeArea())
+        .background {
+            ZStack {
+                p.bg
+                if let winter { WinterArtwork(theme: winter) }
+            }
+            .ignoresSafeArea()
+        }
         .onAppear { model.syncShowing() }
         // The card under the card tour counts once the tour is over.
         .onChange(of: engine.holdsCard) { _, now in if !now { model.syncShowing() } }
@@ -211,15 +219,20 @@ struct TopBar: View {
         HStack {
             DeckChip().tourAnchor("card.deck").seasonHost("deck").layoutPriority(1)
             Spacer()
-            ForEach([("magnifyingglass", t("Поиск"), Route.search, "card.search"), ("book", t("Грамматика"), Route.grammar, "card.reference"),
-                     ("gearshape", t("Настройки"), Route.settings, "card.settings")],
-                    id: \.1) { item in
-                Button { router.go(item.2) } label: {
-                    Image(systemName: item.0).font(.ui(19)).foregroundStyle(p.text).frame(width: 40, height: 40)
+            HStack {
+                ForEach([("magnifyingglass", t("Поиск"), Route.search, "card.search"), ("book", t("Грамматика"), Route.grammar, "card.reference"),
+                         ("gearshape", t("Настройки"), Route.settings, "card.settings")],
+                        id: \.1) { item in
+                    Button { router.go(item.2) } label: {
+                        Image(systemName: item.0).font(.ui(19)).foregroundStyle(p.text).frame(width: 40, height: 40)
+                    }
+                    .accessibilityLabel(item.1)
+                    .accessibilityIdentifier(item.2.statName ?? "")
+                    .tourAnchor(item.3)
                 }
-                .accessibilityLabel(item.1)
-                .accessibilityIdentifier(item.2.statName ?? "")
-                .tourAnchor(item.3)
+            }
+            .background {
+                if p.winter { p.surface(Capsule()) }
             }
         }
         .padding(.horizontal, 14).padding(.top, 4)
@@ -247,7 +260,7 @@ struct DeckChip: View {
                 chip(title, count: nil, arrow: false)
             }
             .padding(.horizontal, 14).padding(.vertical, 8)
-            .background(Capsule().fill(p.card))
+            .background(p.surface(Capsule()))
         }
         .accessibilityIdentifier("deckChip")
     }
@@ -341,7 +354,7 @@ struct MarksRow: View {
         // target of the tours, which a row kept from the word did not always mark.
         .id(article)
         .padding(4)
-        .background(Capsule().fill(model.palette.panel))
+        .background(model.palette.surface(Capsule(), normal: model.palette.panel))
     }
 
     private func row(brief: Bool, dots: Bool) -> some View {
@@ -390,7 +403,7 @@ struct BottomNav: View {
         HStack(spacing: 10) {
             Button { model.step(-1) } label: {
                 Image(systemName: "chevron.left").font(.ui(20, .semibold)).foregroundStyle(p.text)
-                    .frame(width: 54, height: 54).background(Circle().fill(p.card))
+                    .frame(width: 54, height: 54).background(p.surface(Circle()))
             }
             .accessibilityLabel(t("Предыдущее слово"))
             Button { model.step(1) } label: {
@@ -399,7 +412,7 @@ struct BottomNav: View {
                     Image(systemName: "arrow.right")
                 }
                 .foregroundStyle(.white).frame(maxWidth: .infinity).frame(height: 54)
-                .background(Capsule().fill(p.accent))
+                .background(p.surface(Capsule(), next: true, normal: p.accent))
             }
             .accessibilityIdentifier("next")
         }
@@ -419,14 +432,14 @@ struct OneRow: View {
         HStack(spacing: 8) {
             Button { model.step(-1) } label: {
                 Image(systemName: "chevron.left").font(.ui(18, .semibold)).foregroundStyle(p.text)
-                    .frame(width: 46, height: 46).background(Circle().fill(p.card))
+                    .frame(width: 46, height: 46).background(p.surface(Circle()))
             }
             .accessibilityLabel(t("Предыдущее слово"))
             MarksRow(answered: answered, article: article, compact: true, check: check) { a, learned in model.answer(a, learned: learned) }
                 .seasonHost("marks")
             Button { model.step(1) } label: {
                 Image(systemName: "arrow.right").font(.ui(18, .semibold)).foregroundStyle(.white)
-                    .frame(width: 46, height: 46).background(Circle().fill(p.accent))
+                    .frame(width: 46, height: 46).background(p.surface(Circle(), next: true, normal: p.accent))
             }
             .accessibilityLabel(t("Дальше"))
             .accessibilityIdentifier("next")

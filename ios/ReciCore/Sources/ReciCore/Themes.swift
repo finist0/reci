@@ -6,11 +6,12 @@ public struct ThemeColors: Equatable {
     public let name: String
     public let bg, card, accent, word, highlight: UInt32
     public let dark: Bool
+    public let winter: Bool
     // The accent of a word that is a link (Theme.kt).
     public let link: UInt32
 
     init(_ name: String, _ bg: UInt32, _ card: UInt32, _ accent: UInt32, _ word: UInt32, _ highlight: UInt32, _ dark: Bool,
-         link: UInt32? = nil) {
+         link: UInt32? = nil, winter: Bool = false) {
         self.name = name
         self.bg = bg
         self.card = card
@@ -18,6 +19,7 @@ public struct ThemeColors: Equatable {
         self.word = word
         self.highlight = highlight
         self.dark = dark
+        self.winter = winter
         self.link = link ?? accent
     }
 
@@ -35,6 +37,30 @@ public let themePalettes = [
     ThemeColors("Мастило", 0x0E1626, 0x172238, 0x66AAC9, 0xE2EEF7, 0x1E3A4D, true),
     ThemeColors("Шума", 0x111612, 0x1A211B, 0x7EAF63, 0xE6F0E0, 0x26382A, true),
 ]
+
+// The same mode strings are carried in a backup on Android, iPhone and the web.
+public enum WinterTheme: String, CaseIterable {
+    case snow = "winter-snow"
+    case flurries = "winter-flurries"
+    case fir = "winter-fir"
+    case frost = "winter-frost"
+    case drifts = "winter-drifts"
+    case aurora = "winter-aurora"
+
+    public var title: String {
+        switch self {
+        case .snow: "Снегопад"
+        case .flurries: "Крупные снежинки"
+        case .fir: "Еловая ветка"
+        case .frost: "Замёрзшее стекло"
+        case .drifts: "Сугробы"
+        case .aurora: "Северное сияние"
+        }
+    }
+
+    public static let palette = ThemeColors("Зимняя ночь", 0x061122, 0x0D233B, 0x80C8F8, 0xF0F7FF, 0x1E3A53, true, winter: true)
+    public static let fallback = 6 // Мастило for apps that predate the winter modes.
+}
 
 // The colours Своя тема offers on a base, the same as ui/CustomTheme.kt.
 public struct Swatches {
@@ -163,6 +189,7 @@ extension Prefs {
     // mode of a later version too, the palette of theme. Without a mode, from a version before
     // them, Липа, the default then, stands for Авто.
     public var currentThemeMode: String { themeMode ?? (theme == 2 ? "auto" : "palette") }
+    public var winterTheme: WinterTheme? { WinterTheme(rawValue: currentThemeMode) }
 
     // Своя тема as last applied; nil until then, or with a colour missing or broken.
     public var customTheme: CustomTheme? { CustomTheme(dark: customDark, hex: [customBg, customCard, customAccent, customWord]) }
@@ -170,6 +197,7 @@ extension Prefs {
     // The palette on screen; with the colours of Своя broken the palette stored for older
     // versions stands in.
     public func palette(systemDark: Bool) -> ThemeColors {
+        if winterTheme != nil { return WinterTheme.palette }
         let picked = themePalettes.indices.contains(theme) ? themePalettes[theme] : themePalettes[2]
         switch currentThemeMode {
         case "auto": return themePalettes[systemDark ? 7 : 2]

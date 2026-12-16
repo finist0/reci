@@ -124,6 +124,23 @@ final class ThemeTests: XCTestCase {
         XCTAssertEqual(p.palette(systemDark: true), themePalettes[7])
     }
 
+    func testWinterChoiceTravelsWithTheProgressFile() throws {
+        let winter = Fixtures.json("tests/winter-themes.json") as! [String: Any]
+        XCTAssertEqual(WinterTheme.allCases.map(\.rawValue), winter["modes"] as? [String])
+        XCTAssertEqual(WinterTheme.fallback, winter["fallback"] as? Int)
+        let r = repo()
+        for theme in WinterTheme.allCases {
+            try Backup.import(file(["theme": WinterTheme.fallback, "themeMode": theme.rawValue]), into: r)
+            XCTAssertEqual(r.prefs.winterTheme, theme)
+            XCTAssertEqual(r.prefs.palette(systemDark: false), WinterTheme.palette)
+            XCTAssertEqual(r.prefs.palette(systemDark: true), WinterTheme.palette)
+            let saved = try JSONEncoder().encode(r.prefs)
+            XCTAssertEqual(try JSONDecoder().decode(Prefs.self, from: saved).winterTheme, theme)
+        }
+        try Backup.import(file(["theme": WinterTheme.fallback, "themeMode": "winter-future"]), into: r)
+        XCTAssertEqual(r.prefs.palette(systemDark: false), themePalettes[WinterTheme.fallback])
+    }
+
     func testCustomThemeIsSavedWithTheNearestPalette() {
         let c = CustomTheme(dark: true, bg: 0x000000, card: 0x1E1E1E, accent: 0xF2B84B, word: 0xFFFFFF)
         var p = Prefs()

@@ -136,6 +136,8 @@ struct SettingsScreen: View {
                             Panel {
                                 themes
                                 Line()
+                                winterThemes
+                                Line()
                                 if deck.hasSerbian {
                                     choice(t("Алфавит"), [t("Кириллица"), "Latinica"], prefs.latinFirst ? 1 : 0) { i in model.set { $0.latinFirst = i == 1 } }
                                     Line()
@@ -342,12 +344,41 @@ struct SettingsScreen: View {
                     }
                     ForEach(palettes.indices, id: \.self) { i in
                         let pal = palettes[i]
-                        themeButton(pal.name, mode != "auto" && (mode != "custom" || custom == nil) && model.prefs.theme == i, [pal.bg], [pal.accent],
+                        themeButton(pal.name, model.prefs.winterTheme == nil && mode != "auto" && (mode != "custom" || custom == nil) && model.prefs.theme == i, [pal.bg], [pal.accent],
                                     id: pal.name) {
                             model.set { $0.pickTheme("palette", i) }
                         }
                     }
                     themeButton(t("Своя"), mode == "custom" && custom != nil, [own.bg], [own.accent], id: "custom") { router.go(.theme) }
+                }
+                .padding(.horizontal, 14)
+            }
+        }
+        .padding(.vertical, 12)
+    }
+
+    private var winterThemes: some View {
+        let p = model.palette
+        return VStack(alignment: .leading, spacing: 10) {
+            Text(t("Зимняя ночь")).font(.ui(16)).foregroundStyle(p.text).padding(.horizontal, 18)
+            SideScroll(id: "winterThemes") {
+                HStack(spacing: 12) {
+                    ForEach(WinterTheme.allCases, id: \.rawValue) { theme in
+                        let on = model.prefs.winterTheme == theme
+                        let shape = RoundedRectangle(cornerRadius: 8)
+                        Button {
+                            model.set { $0.pickTheme(theme.rawValue, WinterTheme.fallback) }
+                        } label: {
+                            VStack(spacing: 4) {
+                                WinterArtwork(theme: theme, preview: true).frame(width: 42, height: 66)
+                                    .background(Color(hex: WinterTheme.palette.bg)).clipShape(shape)
+                                    .overlay(shape.stroke(on ? p.accent : p.divider, lineWidth: on ? 2 : 1))
+                                Text(t(theme.title)).font(.ui(12)).foregroundStyle(on ? p.accent : p.secondary)
+                            }
+                        }
+                        .accessibilityIdentifier(theme.rawValue)
+                        .accessibilityAddTraits(on ? .isSelected : [])
+                    }
                 }
                 .padding(.horizontal, 14)
             }
@@ -484,7 +515,8 @@ struct ThemeEditor: View {
 
     var body: some View {
         let p = model.palette
-        let c = custom ?? model.prefs.customTheme ?? CustomTheme(model.prefs.palette(systemDark: model.systemDark))
+        let start = p.winter ? themePalettes[WinterTheme.fallback] : model.prefs.palette(systemDark: model.systemDark)
+        let c = custom ?? model.prefs.customTheme ?? CustomTheme(start)
         let sw = c.offers(kept: model.prefs.customTheme)
         VStack(spacing: 0) {
             Header(title: t("Своя тема"))

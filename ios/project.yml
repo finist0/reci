@@ -46,6 +46,9 @@ targets:
         buildPhase: resources
       - path: ../app/app/src/main/assets/tours.json
         buildPhase: resources
+      - path: ../app/app/src/main/assets/winter
+        type: folder
+        buildPhase: resources
       # The word indexes (data/scripts/build_index.mjs): a tap on a word finds its cards in them.
       - path: ../app/app/src/main/assets/index-sr.txt
         buildPhase: resources
