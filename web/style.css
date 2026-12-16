@@ -89,6 +89,7 @@ input { font: inherit; color: var(--text); }
     inset: 0;
     width: 100%;
     height: 100%;
+    object-fit: cover;
     z-index: -1;
     pointer-events: none;
 }

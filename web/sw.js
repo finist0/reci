@@ -1,5 +1,6 @@
 // Offline copy of the app and its data. Every request is answered from the cache at once and
 // refreshed in the background, so an update shows up on the next start.
+// The winter pictures are not listed in CORE: the handler below caches the one in use on its first fetch.
 
 const CACHE = "reci";
 const ASSETS = "../app/app/src/main/";
@@ -9,7 +10,6 @@ const CORE = [
     ASSETS + "assets/decks.json", ASSETS + "assets/ui.json", ASSETS + "assets/words.json", ASSETS + "assets/grammar.json", ASSETS + "assets/grammar-sr-en.json",
     ASSETS + "assets/whatsnew.json", ASSETS + "assets/forms.json", ASSETS + "assets/tutorial.json", ASSETS + "assets/tours.json",
     ASSETS + "assets/index-sr.txt", ASSETS + "assets/index-ru.txt",
-    ...["snow", "flurries", "fir", "frost", "drifts", "aurora"].map(name => ASSETS + "assets/winter/winter-" + name + ".png"),
     ASSETS + "res/font/literata.ttf", ASSETS + "res/font/ruslan_display.ttf",
     "../app/app/build.gradle.kts",
 ];

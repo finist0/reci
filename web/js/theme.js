@@ -27,7 +27,7 @@ export function winterTheme(prefs) {
     return Object.hasOwn(winterThemes, mode) ? mode : null;
 }
 
-export const winterArtwork = mode => `../app/app/src/main/assets/winter/${mode}.png`;
+export const winterArtwork = mode => `../app/app/src/main/assets/winter/${mode}.webp`;
 
 // The colours Своя тема offers on each base, the same as ui/CustomTheme.kt.
 const lightSurfaces = ["#F5EFE6", "#FFFCF7", "#EAF1F2", "#FFFFFF", "#EEF2E6", "#FFFFFB", "#F3EDF2", "#FFFCFE", "#FAF4E3", "#FFFDF6",
