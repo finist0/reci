@@ -1,6 +1,13 @@
 {
  "format": 1,
  "patches": {
+  "85d75dc30fb0352cf6b0642dd66a330f": {
+   "release": "v2.10",
+   "deck": "sr-ru",
+   "file": "patch-85d75dc30fb0352cf6b0642dd66a330f.json",
+   "sha256": "61181634edb09f4acabecc7d285046ac2f09473761c8491fcaed4d52ad084c3d",
+   "size": 93
+  },
   "fb627716c7bb4ca6e4a74e811bbeaf39": {
    "release": "v2.8",
    "deck": "sr-ru",
@@ -70,6 +77,13 @@
    "file": "patch-c6976ea9681a0b36c330c36854d9a6f5.json",
    "sha256": "eb5c8552fa948d5a37180feb3009967797215d03dec677d162bf83d6cba28eed",
    "size": 3664
+  },
+  "700ebb510eb4ca437d3bfd08c57c70dc": {
+   "release": "v2.10",
+   "deck": "sr-en",
+   "file": "patch-700ebb510eb4ca437d3bfd08c57c70dc.json",
+   "sha256": "36c5beaa4fd52cf6296b14de9687494af392b752859ef15c9c3b8bf027449416",
+   "size": 93
   },
   "ebaffb1e25899def18b60577061ab464": {
    "release": "v2.8",
