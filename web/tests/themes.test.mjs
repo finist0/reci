@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 
 const WEB = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const fixture = JSON.parse(readFileSync(resolve(WEB, "../tests/themes.json"), "utf-8"));
+const winter = JSON.parse(readFileSync(resolve(WEB, "../tests/winter-themes.json"), "utf-8"));
 
 const storage = new Map();
 globalThis.localStorage = {
@@ -90,6 +91,42 @@ test("winter accents read on the card and white labels on buttons", () => {
     assert.ok(Th.contrast(v.accent, v.card) >= 4.5);
     assert.ok(Th.contrast("#FFFFFF", v.button) >= 4.5);
     for (const p of Th.palettes) assert.equal(Th.colors(p).button, p[3]);
+});
+
+// The faint text (a mark that is off, a hint) on the dark card of the winter themes.
+test("winter faint text reads on the card", () => {
+    const v = Th.colors(Th.currentPalette({ themeMode: "winter-snow" }, false));
+    assert.ok(Th.contrast(v.faint, v.card) >= 3);
+});
+
+test("the winter themes are the shared ones", () => {
+    assert.deepEqual(Object.keys(Th.winterThemes), winter.modes);
+    assert.deepEqual(Object.values(Th.winterThemes), winter.titles);
+    const p = winter.palette;
+    const v = Th.colors(Th.currentPalette({ themeMode: "winter-snow" }, false));
+    assert.equal(Th.currentPalette({ themeMode: "winter-snow" }, false)[0], p.name);
+    assert.deepEqual([v.bg, v.card, v.accent, v.word, v.hl, v.button], [p.bg, p.card, p.accent, p.word, p.highlight, p.button]);
+    assert.equal(p.dark, true);
+    for (const mode of winter.modes) assert.equal(Th.winterArtwork(mode).replace(/^.*assets\//, ""), winter.artwork.replace("<mode>", mode));
+});
+
+test("a winter mode travels with a progress file and an unknown one is Мастило", () => {
+    for (const mode of winter.modes) {
+        S.setPrefs({ theme: winter.fallback, themeMode: mode });
+        const saved = JSON.parse(JSON.stringify(S.exportData()));
+        S.setPrefs({ theme: 2, themeMode: "auto" });
+        S.importData(saved);
+        assert.equal(Th.themeMode(S.prefs), mode);
+        assert.equal(Th.winterTheme(S.prefs), mode);
+        assert.equal(S.prefs.theme, winter.fallback);
+        assert.equal(shown(false)[0], winter.palette.name);
+        assert.equal(shown(true)[0], winter.palette.name);
+    }
+    // A file of a later version names a mode this one does not know.
+    S.importData(file({ theme: winter.fallback, themeMode: "winter-future" }));
+    assert.equal(Th.winterTheme(S.prefs), null);
+    assert.equal(shown(false), Th.palettes[winter.fallback]);
+    assert.equal(shown(true), Th.palettes[winter.fallback]);
 });
 
 test("the choice a progress file carries", () => {

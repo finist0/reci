@@ -59,12 +59,15 @@ test("the reference of every deck that has one is cached", () => {
     }
 });
 
-test("every winter theme includes its artwork in the offline copy", () => {
+test("winter artwork is WebP and is cached on first use, not at install", () => {
     const fixture = JSON.parse(readFileSync(resolve(WEB, "../tests/winter-themes.json"), "utf-8"));
     assert.deepEqual(Object.keys(winterThemes), fixture.modes);
     for (const mode of fixture.modes) {
         const path = winterArtwork(mode);
-        assert.ok(core.has(path), path);
-        assert.ok(readFileSync(resolve(WEB, path)).subarray(1, 4).equals(Buffer.from("PNG")), path);
+        assert.ok(path.endsWith(".webp"), path);
+        assert.ok(!core.has(path), `${path} must not be in CORE of sw.js`);
+        const head = readFileSync(resolve(WEB, path)).subarray(0, 12);
+        assert.equal(head.subarray(0, 4).toString("latin1"), "RIFF", path);
+        assert.equal(head.subarray(8, 12).toString("latin1"), "WEBP", path);
     }
 });

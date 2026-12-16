@@ -98,7 +98,7 @@ test("all six winter themes are selectable and the choice survives a reload", as
     }
     await page.reload();
     await page.waitFor("document.querySelector('.winter-artwork')?.naturalWidth > 0");
-    assert.equal(await page.eval("document.querySelector('.winter-artwork').src.split('/').at(-1)"), "winter-aurora.png");
+    assert.equal(await page.eval("document.querySelector('.winter-artwork').src.split('/').at(-1)"), "winter-aurora.webp");
     await page.tap('[data-act="settings"]');
     await page.tap('[data-act="autotheme"]');
     assert.equal((await stored(page)).themeMode, "auto");
