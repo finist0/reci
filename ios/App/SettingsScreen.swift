@@ -376,7 +376,7 @@ struct SettingsScreen: View {
                                 Text(t(theme.title)).font(.ui(12)).foregroundStyle(on ? p.accent : p.secondary)
                             }
                         }
-                        .accessibilityIdentifier(theme.rawValue)
+                        .accessibilityIdentifier("theme-\(theme.rawValue)")
                         .accessibilityAddTraits(on ? .isSelected : [])
                     }
                 }

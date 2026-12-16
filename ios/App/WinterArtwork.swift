@@ -7,13 +7,36 @@ struct WinterArtwork: View {
     let theme: WinterTheme
     var preview = false
 
+    // UI tests look for the picture of the card as an element of its own.
+    private static let exposed = ProcessInfo.processInfo.arguments.contains { $0.hasPrefix("-uitest") }
+
     var body: some View {
-        if let path = Bundle.main.url(forResource: theme.rawValue, withExtension: "png", subdirectory: "winter") {
-            let image = preview ? Self.thumbnail(path) : UIImage(contentsOfFile: path.path)
-            if let image {
-                Image(uiImage: image).resizable().accessibilityHidden(true).allowsHitTesting(false)
+        if let image = Self.image(theme, preview: preview) {
+            // The picture fills the space and keeps its proportions; what does not fit is cut off.
+            Color.clear.overlay {
+                Image(uiImage: image).resizable().scaledToFill()
+                    .accessibilityHidden(preview || !Self.exposed)
+                    .accessibilityIdentifier(preview ? "winterPreview" : "winterArtwork")
             }
+            .clipped().allowsHitTesting(false)
         }
+    }
+
+    // The file of a theme in the app bundle; nil where the bundle lacks it.
+    static func url(_ theme: WinterTheme) -> URL? {
+        Bundle.main.url(forResource: theme.rawValue, withExtension: "webp", subdirectory: "winter")
+    }
+
+    // Decoded once: the card is drawn again at every word and at every change of the screen.
+    private static let cache = NSCache<NSString, UIImage>()
+
+    private static func image(_ theme: WinterTheme, preview: Bool) -> UIImage? {
+        let key = "\(theme.rawValue)\(preview ? "#preview" : "")" as NSString
+        if let hit = cache.object(forKey: key) { return hit }
+        guard let url = url(theme) else { return nil }
+        let image = preview ? thumbnail(url) : UIImage(contentsOfFile: url.path)
+        if let image { cache.setObject(image, forKey: key) }
+        return image
     }
 
     private static func thumbnail(_ url: URL) -> UIImage? {
