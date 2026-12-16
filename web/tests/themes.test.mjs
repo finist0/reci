@@ -99,6 +99,14 @@ test("winter faint text reads on the card", () => {
     assert.ok(Th.contrast(v.faint, v.card) >= 3);
 });
 
+// The panel of "Полезно знать", the tables and the examples is blue in winter, not the grey of the dark base.
+test("winter panels are blue and their text reads", () => {
+    const v = Th.colors(Th.currentPalette({ themeMode: "winter-snow" }, false));
+    assert.notEqual(v.panel, Th.colors(Th.palettes[7]).panel);
+    for (const fg of [v.text, v.link]) assert.ok(Th.contrast(fg, v.panel) >= 4.5, fg);
+    assert.ok(Th.contrast(v.secondary, v.panel) >= 3);
+});
+
 test("the winter themes are the shared ones", () => {
     assert.deepEqual(Object.keys(Th.winterThemes), winter.modes);
     assert.deepEqual(Object.values(Th.winterThemes), winter.titles);
