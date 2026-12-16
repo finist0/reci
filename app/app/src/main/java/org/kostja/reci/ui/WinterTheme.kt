@@ -66,20 +66,28 @@ val WinterPalette = Palette(
     Color(0xFFF0F7FF), Color(0xFF1E3A53), true, winter = true,
 )
 
+// The decoded pictures stay for the life of the process: a card opened again shows its picture
+// at once instead of blinking while it is decoded.
+private val bitmaps = java.util.concurrent.ConcurrentHashMap<Pair<WinterTheme, Boolean>, ImageBitmap>()
+
 @Composable
 fun WinterArtwork(theme: WinterTheme, modifier: Modifier, preview: Boolean = false) {
     val assets = LocalContext.current.assets
     key(theme, preview) {
-        val image by produceState<ImageBitmap?>(null, assets) {
-            value = withContext(Dispatchers.IO) { winterBitmap(assets, theme, preview) }
+        val image by produceState(bitmaps[theme to preview], assets) {
+            if (value == null) {
+                value = withContext(Dispatchers.IO) { winterBitmap(assets, theme, preview) }
+                    ?.also { bitmaps[theme to preview] = it }
+            }
         }
-        image?.let { Image(it, null, modifier, contentScale = ContentScale.FillBounds) }
+        // Crop keeps the proportions of the picture on a screen of any shape.
+        image?.let { Image(it, null, if (preview) modifier else modifier.testTag("winterArtwork"), contentScale = ContentScale.Crop) }
     }
 }
 
 private fun winterBitmap(assets: AssetManager, theme: WinterTheme, preview: Boolean): ImageBitmap? = try {
     val options = BitmapFactory.Options().apply { inSampleSize = if (preview) 4 else 1 }
-    assets.open("winter/${theme.mode}.png").use { BitmapFactory.decodeStream(it, null, options)?.asImageBitmap() }
+    assets.open("winter/${theme.mode}.webp").use { BitmapFactory.decodeStream(it, null, options)?.asImageBitmap() }
 } catch (_: IOException) {
     null
 }
@@ -125,7 +133,7 @@ fun WinterThemesRow() {
                 val on = theme == selected
                 val shape = RoundedCornerShape(8.dp)
                 Column(
-                    Modifier.testTag(theme.mode).selectable(on, role = Role.RadioButton) {
+                    Modifier.testTag("theme:${theme.mode}").selectable(on, role = Role.RadioButton) {
                         Prefs.pickTheme(theme.mode, WinterTheme.FALLBACK)
                     }.padding(4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
