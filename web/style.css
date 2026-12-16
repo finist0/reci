@@ -16,7 +16,7 @@
 :root {
     --bg: #EEF2E6; --card: #FFFFFB; --accent: #4F7F34; --word: #263D1A; --hl: #DCE9CF; --known: #4F7F34;
     --text: #1E1F24; --secondary: #6E6A64; --faint: #A8A29A; --divider: #EAE3D8; --panel: #F3EDE3; --title: #B8322A;
-    --red: #D64545; --unsure: #E0A526; --word-size: 42px;
+    --button: var(--accent); --red: #D64545; --unsure: #E0A526; --word-size: 42px;
     --serif: "Literata", Georgia, serif;
     --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
@@ -91,6 +91,17 @@ input { font: inherit; color: var(--text); }
     height: 100%;
     z-index: -1;
     pointer-events: none;
+}
+
+/* A bright flake can land right under the weekday. Leave the clock its natural width. */
+.winter .clock { position: relative; }
+.winter .clock::before {
+    content: "";
+    position: absolute;
+    inset: 0 -5px;
+    z-index: -1;
+    border-radius: 10px;
+    background: rgb(6 17 34 / .86);
 }
 
 .winter .card-wrap {
@@ -212,7 +223,7 @@ input { font: inherit; color: var(--text); }
 .empty-text { font-size: 15px; color: var(--secondary); margin: 8px 0 20px; }
 
 .primary {
-    background: var(--accent);
+    background: var(--button);
     color: #fff;
     border-radius: 16px;
     padding: 12px 24px;
@@ -322,7 +333,7 @@ input { font: inherit; color: var(--text); }
     flex: 1;
     height: 54px;
     border-radius: 27px;
-    background: var(--accent);
+    background: var(--button);
     color: #fff;
     font-size: 17px;
     font-weight: 600;
@@ -662,7 +673,7 @@ mark.found { background: var(--hl); color: inherit; border-radius: 3px; box-shad
     font-weight: 500;
 }
 
-.chip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.chip.on { background: var(--button); border-color: var(--button); color: #fff; }
 
 .level { display: flex; align-items: center; gap: 14px; padding: 12px 16px; cursor: pointer; }
 
@@ -678,7 +689,7 @@ mark.found { background: var(--hl); color: inherit; border-radius: 3px; box-shad
     flex: none;
 }
 
-.level-badge.on { background: var(--accent); color: #fff; }
+.level-badge.on { background: var(--button); color: #fff; }
 .level-main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 .level-name { font-size: 16px; font-weight: 500; }
 .level-count { font-size: 12px; color: var(--secondary); margin-top: 4px; }
@@ -697,7 +708,7 @@ mark.found { background: var(--hl); color: inherit; border-radius: 3px; box-shad
     flex: none;
 }
 
-.check.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.check.on { background: var(--button); border-color: var(--button); color: #fff; }
 .check .ic { width: 16px; height: 16px; }
 
 .searchbar { display: flex; align-items: center; gap: 10px; padding: 8px 14px 0 12px; flex: none; }
@@ -810,7 +821,7 @@ mark.found { background: var(--hl); color: inherit; border-radius: 3px; box-shad
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* A 44px target around the 36px circle; the margin keeps the row height and the circle at the edge. */
 .keys-toggle { width: 44px; height: 44px; margin: -4px; padding: 4px; background-clip: content-box; color: var(--secondary); }
-.keys-toggle.on { background-color: var(--accent); color: #fff; }
+.keys-toggle.on { background-color: var(--button); color: #fff; }
 /* The letters slide in from the right while the results make room below them; hidden, nothing
    in them takes the focus. */
 .keys-wrap {
@@ -921,7 +932,7 @@ mark.found { background: var(--hl); color: inherit; border-radius: 3px; box-shad
     transition: all .15s;
 }
 
-.switch.on { background: var(--accent); }
+.switch.on { background: var(--button); }
 .switch.on::after { left: 24px; top: 4px; width: 24px; height: 24px; background: #fff; }
 
 .choice { padding: 12px 18px; }

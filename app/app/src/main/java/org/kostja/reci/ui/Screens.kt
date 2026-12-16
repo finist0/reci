@@ -254,8 +254,8 @@ fun SelectChip(
     Row(
         modifier
             .clip(RoundedCornerShape(50))
-            .background(if (selected) p.accent else p.card)
-            .border(1.dp, if (selected) p.accent else p.divider, RoundedCornerShape(50))
+            .background(if (selected) p.buttonFill else p.card)
+            .border(1.dp, if (selected) p.buttonFill else p.divider, RoundedCornerShape(50))
             .combinedClickable(role = role, onLongClickLabel = onLongClick?.let { t("Список слов") }, onLongClick = onLongClick, onClick = onClick)
             .semantics {
                 when (role) {
@@ -355,7 +355,7 @@ fun CategoriesScreen(openList: (String) -> Unit, back: () -> Unit) {
                 .fillMaxWidth()
                 .height(54.dp)
                 .clip(RoundedCornerShape(27.dp))
-                .background(if (sel.isNotEmpty()) p.accent else p.faint)
+                .background(if (sel.isNotEmpty()) p.buttonFill else p.faint)
                 .clickable(enabled = sel.isNotEmpty()) {
                     Prefs.order = order
                     Repo.setCategories(sel)
@@ -384,7 +384,7 @@ private fun LevelRow(name: String, known: Int, total: Int, selected: Boolean, on
             Modifier
                 .size(44.dp)
                 .clip(RoundedCornerShape(12.dp))
-                .background(if (selected) p.accent else p.highlight),
+                .background(if (selected) p.buttonFill else p.highlight),
             contentAlignment = Alignment.Center,
         ) {
             Text(
@@ -424,8 +424,8 @@ private fun LevelRow(name: String, known: Int, total: Int, selected: Boolean, on
                 .then(if (first) Modifier.tourAnchor("cats.levelCheck") else Modifier)
                 .size(24.dp)
                 .clip(CircleShape)
-                .background(if (selected) p.accent else Color.Transparent)
-                .border(2.dp, if (selected) p.accent else p.divider, CircleShape),
+                .background(if (selected) p.buttonFill else Color.Transparent)
+                .border(2.dp, if (selected) p.buttonFill else p.divider, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             if (selected) Icon(painterResource(R.drawable.ic_check), null, tint = Color.White, modifier = Modifier.size(16.dp))
@@ -735,8 +735,8 @@ internal fun DirChip(text: String, label: String, selected: Boolean, onClick: ()
     Box(
         Modifier
             .clip(RoundedCornerShape(50))
-            .background(if (selected) p.accent else p.card)
-            .border(1.dp, if (selected) p.accent else p.divider, RoundedCornerShape(50))
+            .background(if (selected) p.buttonFill else p.card)
+            .border(1.dp, if (selected) p.buttonFill else p.divider, RoundedCornerShape(50))
             .selectable(selected, role = Role.RadioButton, onClick = onClick)
             .semantics { contentDescription = label }
             .padding(horizontal = 14.dp, vertical = 8.dp),
@@ -753,8 +753,8 @@ internal fun ToggleChip(text: String, label: String?, on: Boolean, onClick: () -
     Row(
         Modifier
             .clip(RoundedCornerShape(50))
-            .background(if (on) p.accent else p.card)
-            .border(1.dp, if (on) p.accent else p.divider, RoundedCornerShape(50))
+            .background(if (on) p.buttonFill else p.card)
+            .border(1.dp, if (on) p.buttonFill else p.divider, RoundedCornerShape(50))
             .toggleable(on, role = Role.Checkbox) { onClick() }
             .semantics { if (label != null) contentDescription = label }
             .padding(horizontal = 14.dp, vertical = 8.dp),
@@ -1088,7 +1088,7 @@ private fun KeysToggle(open: Boolean, modifier: Modifier = Modifier, onClick: ()
         contentAlignment = Alignment.Center,
     ) {
         Box(
-            Modifier.size(36.dp).clip(CircleShape).background(if (open) p.accent else p.card),
+            Modifier.size(36.dp).clip(CircleShape).background(if (open) p.buttonFill else p.card),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
@@ -1336,7 +1336,7 @@ fun WordListScreen(category: String, open: (String) -> Unit, back: () -> Unit, l
                     .fillMaxWidth()
                     .height(54.dp)
                     .clip(RoundedCornerShape(27.dp))
-                    .background(p.accent)
+                    .background(p.buttonFill)
                     .clickable(onClick = learn),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,

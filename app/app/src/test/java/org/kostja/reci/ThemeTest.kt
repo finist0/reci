@@ -155,6 +155,12 @@ class ThemeTest {
     }
 
     @Test
+    fun winterAccentsReadOnCardsAndWhiteLabelsOnButtons() {
+        assertTrue(contrast(0xFFFFFF, WinterPalette.buttonFill.rgb) >= 4.5)
+        assertTrue(contrast(WinterPalette.accent.rgb, WinterPalette.card.rgb) >= 4.5)
+    }
+
+    @Test
     fun winterChoicesTravelWithTheProgressFile() {
         val winter = JSONObject(File("../../tests/winter-themes.json").readText())
         assertEquals(list(winter.getJSONArray("modes")), WinterTheme.entries.map { it.mode })

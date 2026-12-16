@@ -1032,7 +1032,7 @@ private fun Permission(title: String, hint: String, granted: Boolean, highlight:
             modifier = Modifier
                 .testTag("permission:$title")
                 .clip(RoundedCornerShape(50))
-                .background(if (granted) p.known.copy(alpha = 0.12f) else p.accent)
+                .background(if (granted) p.known.copy(alpha = 0.12f) else p.buttonFill)
                 .padding(horizontal = 12.dp, vertical = 5.dp),
         )
     }

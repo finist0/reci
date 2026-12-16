@@ -24,6 +24,7 @@ public struct ThemeColors: Equatable {
     }
 
     // What a palette takes from its base alone, as in Theme.kt.
+    public var buttonFill: UInt32 { winter ? 0x2879AF : accent }
     public var panel: UInt32 { dark ? 0x262A32 : 0xF3EDE3 }
 }
 

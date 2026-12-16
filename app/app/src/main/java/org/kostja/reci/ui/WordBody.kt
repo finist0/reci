@@ -350,7 +350,7 @@ private fun AccentLegend(onDismiss: () -> Unit) {
                 Button(
                     onClick = onDismiss,
                     shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = p.accent, contentColor = Color.White),
+                    colors = ButtonDefaults.buttonColors(containerColor = p.buttonFill, contentColor = Color.White),
                 ) { Text(t("Понятно")) }
             }
         },

@@ -289,8 +289,9 @@ fun TourOverlay(word: Word?, extra: Set<String> = emptySet()) {
         }
         val skipText = t(Tours.content.skip)
         val tips = if (step == null) (if (onCard) listOf(skipText) else emptyList()) else found.map { tipText(step.tips[it], reader) }
-        val tipTexts = tips.map { tourText(it, p.link) }
-        val mainText = if (step == null && !onCard) tourText(skipText, p.link) else step?.main?.takeIf { it.isNotBlank() }?.let { tourText(t(it), p.link) }
+        val tipAccent = if (p.winter) p.buttonFill else p.link
+        val tipTexts = tips.map { tourText(it, tipAccent) }
+        val mainText = if (step == null && !onCard) tourText(skipText, tipAccent) else step?.main?.takeIf { it.isNotBlank() }?.let { tourText(t(it), tipAccent) }
 
         // `whole`: a tip of a target, which must not break a word; the main tip takes any width.
         fun size(text: AnnotatedString, maxW: Float, whole: Boolean = false): TourLayout.Size {
@@ -388,7 +389,7 @@ fun TourOverlay(word: Word?, extra: Set<String> = emptySet()) {
                             }
                         },
                         shape = RoundedCornerShape(50),
-                        colors = ButtonDefaults.buttonColors(containerColor = p.accent, contentColor = Color.White),
+                        colors = ButtonDefaults.buttonColors(containerColor = p.buttonFill, contentColor = Color.White),
                         modifier = Modifier.testTag("tour.next"),
                     ) {
                         Text(if (run.skipped) t("Понятно") else if (last) t("Готово") else t("Дальше"), style = buttonStyle, maxLines = 1)

@@ -124,6 +124,12 @@ final class ThemeTests: XCTestCase {
         XCTAssertEqual(p.palette(systemDark: true), themePalettes[7])
     }
 
+    func testWinterAccentsReadOnCardsAndWhiteLabelsOnButtons() {
+        let p = WinterTheme.palette
+        XCTAssertGreaterThanOrEqual(contrast(0xFFFFFF, p.buttonFill), 4.5)
+        XCTAssertGreaterThanOrEqual(contrast(p.accent, p.card), 4.5)
+    }
+
     func testWinterChoiceTravelsWithTheProgressFile() throws {
         let winter = Fixtures.json("tests/winter-themes.json") as! [String: Any]
         XCTAssertEqual(WinterTheme.allCases.map(\.rawValue), winter["modes"] as? [String])

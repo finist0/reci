@@ -457,7 +457,7 @@ struct SettingsScreen: View {
                 if let summary { Text(summary).font(.ui(13)).foregroundStyle(p.secondary) }
             }
         }
-        .tint(p.accent)
+        .tint(p.buttonFill)
         .padding(.horizontal, 18).padding(.vertical, 10)
         .accessibilityIdentifier(title)
     }

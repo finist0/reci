@@ -43,6 +43,8 @@ data class Palette(
     val link: Color = accent,
     val winter: Boolean = false,
 ) {
+    // The pale winter accent reads on the card, but white labels need a deeper blue.
+    val buttonFill get() = if (winter) Color(0xFF2879AF) else accent
     val band get() = bg
     val content get() = bg
     val text get() = if (dark) Color(0xFFF1EFEC) else Color(0xFF1E1F24)
@@ -114,7 +116,7 @@ fun ReciTheme(overlay: @Composable () -> Unit = {}, content: @Composable () -> U
     val scheme = if (p.dark) {
         darkColorScheme(
             primary = p.accent,
-            onPrimary = Color.White,
+            onPrimary = if (p.winter) p.bg else Color.White,
             background = p.bg,
             surface = p.card,
             onSurface = p.text,

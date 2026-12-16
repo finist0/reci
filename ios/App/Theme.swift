@@ -13,6 +13,7 @@ extension Color {
 struct Palette {
     let name: String
     let bg, card, accent, word, highlight: Color
+    let buttonFill: Color
     let dark: Bool
     let winter: Bool
     let known: Color
@@ -30,6 +31,7 @@ struct Palette {
         accent = Color(hex: c.accent)
         word = Color(hex: c.word)
         highlight = Color(hex: c.highlight)
+        buttonFill = Color(hex: c.buttonFill)
         dark = c.dark
         winter = c.winter
         link = Color(hex: c.link)

@@ -138,8 +138,8 @@ struct GrammarScreen: View {
         return Button { chosen = index; q = "" } label: {
             Text(title).font(.ui(14, .medium)).foregroundStyle(on ? .white : p.text)
                 .padding(.horizontal, 14).padding(.vertical, 8)
-                .background(Capsule().fill(on ? p.accent : p.card))
-                .overlay(Capsule().stroke(on ? p.accent : p.divider))
+                .background(Capsule().fill(on ? p.buttonFill : p.card))
+                .overlay(Capsule().stroke(on ? p.buttonFill : p.divider))
         }
         .accessibilityIdentifier("tab:\(index)")
         .accessibilityAddTraits(on ? .isSelected : [])

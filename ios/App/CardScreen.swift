@@ -456,7 +456,7 @@ struct Empty: View {
         VStack(spacing: 10) {
             Text(t("Здесь пока пусто")).font(.serif(22, .semibold)).foregroundStyle(p.word)
             Text(t("В выбранных разделах не осталось слов")).foregroundStyle(p.secondary)
-            Button(t("Выбрать слова")) { router.go(.categories) }.buttonStyle(.borderedProminent).tint(p.accent)
+            Button(t("Выбрать слова")) { router.go(.categories) }.buttonStyle(.borderedProminent).tint(p.buttonFill)
         }
     }
 }

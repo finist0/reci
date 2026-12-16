@@ -85,6 +85,13 @@ test("every choice of swatches reads", () => {
     }
 });
 
+test("winter accents read on the card and white labels on buttons", () => {
+    const v = Th.colors(Th.currentPalette({ themeMode: "winter-snow" }, false));
+    assert.ok(Th.contrast(v.accent, v.card) >= 4.5);
+    assert.ok(Th.contrast("#FFFFFF", v.button) >= 4.5);
+    for (const p of Th.palettes) assert.equal(Th.colors(p).button, p[3]);
+});
+
 test("the choice a progress file carries", () => {
     for (const o of fixture.choice) {
         S.importData(file(structuredClone(o.prefs)));

@@ -174,7 +174,7 @@ fun PrimaryButton(text: String, modifier: Modifier = Modifier, enabled: Boolean 
             .fillMaxWidth()
             .height(54.dp)
             .clip(RoundedCornerShape(50))
-            .background(p.accent)
+            .background(p.buttonFill)
             .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -272,7 +272,7 @@ private fun StepsText() {
             t("Без этого Android не покажет карточку. Потом вернитесь в приложение кнопкой «Назад»."),
     ).forEachIndexed { i, (step, note) ->
         Row(Modifier.padding(top = 14.dp)) {
-            Box(Modifier.size(28.dp).clip(CircleShape).background(p.accent), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(28.dp).clip(CircleShape).background(p.buttonFill), contentAlignment = Alignment.Center) {
                 Text("${i + 1}", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
             }
             Spacer(Modifier.width(12.dp))

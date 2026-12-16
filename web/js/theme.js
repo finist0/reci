@@ -156,6 +156,8 @@ export function currentPalette(prefs, systemDark) {
 }
 
 // The CSS colours of a palette.
-export function colors([, bg, card, accent, word, hl, dark, link = accent]) {
-    return { bg, card, accent, word, hl, link, known: known(accent, dark), ...base(dark) };
+export function colors(palette) {
+    const [, bg, card, accent, word, hl, dark, link = accent] = palette;
+    const button = palette === winterPalette ? "#2879AF" : accent;
+    return { bg, card, accent, button, word, hl, link, known: known(accent, dark), ...base(dark) };
 }

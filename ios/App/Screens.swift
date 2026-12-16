@@ -162,7 +162,7 @@ struct CategoriesScreen: View {
                 Text(t("Учить %d %s", total, plural(total, "карточку", "карточки", "карточек")))
                     .font(.ui(17, .semibold)).foregroundStyle(.white)
                     .frame(maxWidth: .infinity).frame(height: 54)
-                    .background(Capsule().fill(sel.isEmpty ? p.faint : p.accent))
+                    .background(Capsule().fill(sel.isEmpty ? p.faint : p.buttonFill))
             }
             .accessibilityIdentifier("learn")
             .tourAnchor("cats.learn")
@@ -193,7 +193,7 @@ struct CategoriesScreen: View {
             // the tick says nothing more.
             HStack(spacing: 14) {
                 Text(name.components(separatedBy: " ")[0]).font(.serif(17, .bold)).foregroundStyle(on ? .white : p.accent)
-                    .frame(width: 44, height: 44).background(RoundedRectangle(cornerRadius: 12).fill(on ? p.accent : p.highlight))
+                    .frame(width: 44, height: 44).background(RoundedRectangle(cornerRadius: 12).fill(on ? p.buttonFill : p.highlight))
                 VStack(alignment: .leading, spacing: 6) {
                     Text(name.components(separatedBy: "· ").last ?? name).font(.ui(16, .medium)).foregroundStyle(p.text)
                     ProgressView(value: all > 0 ? Double(known) / Double(all) : 0).tint(p.known)
@@ -241,8 +241,8 @@ struct CategoriesScreen: View {
         let p = model.palette
         return Text(title).font(.ui(14, .medium)).foregroundStyle(on ? .white : p.text)
             .padding(.horizontal, 14).padding(.vertical, 8)
-            .background(Capsule().fill(on ? p.accent : p.card))
-            .overlay(Capsule().stroke(on ? p.accent : p.divider))
+            .background(Capsule().fill(on ? p.buttonFill : p.card))
+            .overlay(Capsule().stroke(on ? p.buttonFill : p.divider))
             .contentShape(Capsule())
             // VoiceOver says which are chosen, as the chips of the settings do.
             .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
@@ -513,8 +513,8 @@ struct SearchScreen: View {
         return Button { model.set { $0.searchDir = value } } label: {
             Text(arrowed(text, size: 14, weight: .medium)).font(.ui(14, .medium)).foregroundStyle(on ? .white : p.text)
                 .padding(.horizontal, 14).padding(.vertical, 8)
-                .background(Capsule().fill(on ? p.accent : p.card))
-                .overlay(Capsule().stroke(on ? p.accent : p.divider))
+                .background(Capsule().fill(on ? p.buttonFill : p.card))
+                .overlay(Capsule().stroke(on ? p.buttonFill : p.divider))
         }
         .accessibilityLabel(label)
         .accessibilityAddTraits(on ? .isSelected : [])
@@ -529,8 +529,8 @@ struct SearchScreen: View {
             Text(text).font(.ui(14, .medium))
                 .foregroundStyle(on ? .white : p.text)
                 .padding(.horizontal, 14).padding(.vertical, 8)
-                .background(Capsule().fill(on ? p.accent : p.card))
-                .overlay(Capsule().stroke(on ? p.accent : p.divider))
+                .background(Capsule().fill(on ? p.buttonFill : p.card))
+                .overlay(Capsule().stroke(on ? p.buttonFill : p.divider))
         }
         .accessibilityLabel(label ?? text)
         .accessibilityValue(on ? t("Включено") : t("Выключено"))
@@ -628,7 +628,7 @@ struct SearchScreen: View {
             // A 44pt target around the 36pt circle.
             Image(systemName: "keyboard").font(.system(size: 17)).foregroundStyle(open ? .white : p.secondary)
                 .frame(width: 36, height: 36)
-                .background(Circle().fill(open ? p.accent : p.card))
+                .background(Circle().fill(open ? p.buttonFill : p.card))
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
         }
@@ -774,7 +774,7 @@ struct ListScreen: View {
                     Text(t("Учить только их"))
                         .font(.ui(17, .semibold)).foregroundStyle(.white)
                         .frame(maxWidth: .infinity).frame(height: 54)
-                        .background(Capsule().fill(p.accent))
+                        .background(Capsule().fill(p.buttonFill))
                 }
                 .accessibilityIdentifier("learnFav")
                 .tourAnchor("fav.learn")

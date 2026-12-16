@@ -342,7 +342,7 @@ private fun Empty(onCategories: () -> Unit) {
         Button(
             onClick = onCategories,
             shape = RoundedCornerShape(16.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = p.accent, contentColor = Color.White),
+            colors = ButtonDefaults.buttonColors(containerColor = p.buttonFill, contentColor = Color.White),
         ) { Text(t("Выбрать слова")) }
     }
 }
@@ -387,7 +387,7 @@ private fun TopBar(onSearch: () -> Unit, onGrammar: () -> Unit, onSettings: () -
     ) {
         // The clock and the date keep their size with a larger system font: the bar has no room
         // for them to grow.
-        Column {
+        Column(Modifier.winterClock(p)) {
             Text(
                 formats[0].format(date),
                 fontSize = with(density) { (if (narrow) 26.dp else 32.dp).toSp() },

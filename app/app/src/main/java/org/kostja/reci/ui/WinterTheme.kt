@@ -25,6 +25,10 @@ import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -78,6 +82,16 @@ private fun winterBitmap(assets: AssetManager, theme: WinterTheme, preview: Bool
     assets.open("winter/${theme.mode}.png").use { BitmapFactory.decodeStream(it, null, options)?.asImageBitmap() }
 } catch (_: IOException) {
     null
+}
+
+// Shade the clock and date without taking any space from the deck chip.
+fun Modifier.winterClock(p: Palette): Modifier {
+    if (!p.winter) return this
+    return drawBehind {
+        val pad = 5.dp.toPx()
+        drawRoundRect(p.bg.copy(alpha = 0.86f), Offset(-pad, 0f),
+            Size(size.width + 2 * pad, size.height), CornerRadius(10.dp.toPx()))
+    }
 }
 
 private val winterCard = Brush.verticalGradient(listOf(Color(0xAD122C44), Color(0xE009192C), Color(0xD60D2237)))

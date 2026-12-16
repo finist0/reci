@@ -304,8 +304,8 @@ struct ReportSheet: View {
                     Button { problem = k } label: {
                         Text(title).font(.ui(14, .medium)).foregroundStyle(problem == k ? .white : p.text)
                             .padding(.horizontal, 14).padding(.vertical, 8)
-                            .background(Capsule().fill(problem == k ? p.accent : p.card))
-                            .overlay(Capsule().stroke(problem == k ? p.accent : p.divider))
+                            .background(Capsule().fill(problem == k ? p.buttonFill : p.card))
+                            .overlay(Capsule().stroke(problem == k ? p.buttonFill : p.divider))
                     }
                     .accessibilityIdentifier("problem:\(k)")
                     .accessibilityAddTraits(problem == k ? .isSelected : [])

@@ -109,7 +109,7 @@ struct PrimaryButton: View {
         Button(action: action) {
             Text(title).font(.ui(17, .semibold)).foregroundStyle(.white)
                 .frame(maxWidth: .infinity).frame(height: 54)
-                .background(Capsule().fill(model.palette.accent))
+                .background(Capsule().fill(model.palette.buttonFill))
         }
     }
 }
@@ -252,7 +252,7 @@ private struct LookScreen: View {
                     .accessibilityIdentifier("lookBack")
                     Button(action: onSetUp) {
                         Text(t("Настроить так")).font(.ui(16, .semibold)).foregroundStyle(.white)
-                            .frame(maxWidth: .infinity).frame(height: 46).background(Capsule().fill(p.accent))
+                            .frame(maxWidth: .infinity).frame(height: 46).background(Capsule().fill(p.buttonFill))
                     }
                     .accessibilityIdentifier("lookSetUp")
                 }

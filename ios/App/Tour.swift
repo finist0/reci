@@ -623,7 +623,7 @@ private struct TourLayer: View {
     @ViewBuilder
     private func content(_ s: (key: String, inView: [String], gone: [String])?) -> some View {
         let _ = engine.moved
-        let accent = model.palette.link
+        let accent = model.palette.winter ? model.palette.buttonFill : model.palette.link
         let found = s.map { s in ids.indices.filter { s.inView.contains(ids[$0]) && engine.anchors.seen(ids[$0], within: screen)?.shown != nil } } ?? []
         let boxes = found.map { box(engine.anchors.seen(ids[$0], within: screen)!.shown!) }
         let skipText = t(TourEngine.content.skip)
@@ -769,7 +769,7 @@ private struct TourLayer: View {
                 Text(run.skipped ? t("Понятно") : last ? t("Готово") : t("Дальше")).font(font).foregroundStyle(.white).lineLimit(1)
                     .fixedSize()
                     .padding(.horizontal, 18).padding(.vertical, 10)
-                    .background(Capsule().fill(model.palette.accent))
+                    .background(Capsule().fill(model.palette.buttonFill))
             }
             .accessibilityIdentifier("tour.next")
         }
