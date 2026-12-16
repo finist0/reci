@@ -30,7 +30,8 @@ struct WinterArtwork: View {
     // Decoded once: the card is drawn again at every word and at every change of the screen.
     private static let cache = NSCache<NSString, UIImage>()
 
-    private static func image(_ theme: WinterTheme, preview: Bool) -> UIImage? {
+    // The decoded picture, from the cache: what the frosted glass draws once more under the card.
+    static func image(_ theme: WinterTheme, preview: Bool) -> UIImage? {
         let key = "\(theme.rawValue)\(preview ? "#preview" : "")" as NSString
         if let hit = cache.object(forKey: key) { return hit }
         guard let url = url(theme) else { return nil }
@@ -50,20 +51,82 @@ struct WinterArtwork: View {
     }
 }
 
-extension Palette {
-    // Frosted glass: the picture blurred under the card and the pills. The system material blurs
-    // what lies behind the view, the artwork of the screen, and the gradient over it is the tint.
-    // The strength of the blur is the thickness of the material: the one place to change it.
-    private static var glass: Material { .ultraThinMaterial }
+// Where the picture of the screen lies, so that a surface can draw the part of it behind itself:
+// the frame of the picture in the coordinate space "winterScreen", and the blur radius in points
+// (Glass.radius of the setting "Матовость стекла"). Nil outside a screen with a winter picture.
+struct WinterBackdrop: Equatable {
+    var theme: WinterTheme
+    var frame: CGRect
+    var radius: CGFloat
 
+    static let space = "winterScreen"
+}
+
+private struct WinterBackdropKey: EnvironmentKey {
+    static let defaultValue: WinterBackdrop? = nil
+}
+
+extension EnvironmentValues {
+    var winterBackdrop: WinterBackdrop? {
+        get { self[WinterBackdropKey.self] }
+        set { self[WinterBackdropKey.self] = newValue }
+    }
+}
+
+// The picture of the screen once more, blurred, in the shape of a surface. It is laid out as the
+// picture of the screen is (scaledToFill in the frame of the backdrop) and moved so that the part
+// behind the surface shows, so the surface looks as if frosted. The image is the cached one.
+// Only a margin of two radii round the surface is drawn and blurred, not the whole screen.
+private struct GlassLayer<S: Shape>: View {
+    let shape: S
+    @Environment(\.winterBackdrop) private var backdrop
+
+    var body: some View {
+        if let b = backdrop, b.radius > 0, let image = WinterArtwork.image(b.theme, preview: false) {
+            GeometryReader { g in
+                let mine = g.frame(in: .named(WinterBackdrop.space))
+                let margin = b.radius * 2
+                Color.clear.frame(width: g.size.width + 2 * margin, height: g.size.height + 2 * margin)
+                    .overlay(alignment: .topLeading) {
+                        Image(uiImage: image).resizable().scaledToFill()
+                            .frame(width: b.frame.width, height: b.frame.height)
+                            .clipped()
+                            .offset(x: b.frame.minX - mine.minX + margin, y: b.frame.minY - mine.minY + margin)
+                    }
+                    .clipped()
+                    // opaque: the edge of the picture is not faded into the picture under it.
+                    .blur(radius: b.radius, opaque: true)
+                    .frame(width: g.size.width, height: g.size.height)
+                    .clipShape(shape)
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
+    }
+}
+
+// The card and the pills of the winter themes: the blurred picture, a dark veil, and the tint
+// gradient over them. The veil keeps the text at least as readable as the system material did,
+// also with no blur at all.
+private struct WinterSurface<S: Shape>: View {
+    let shape: S
+    let colors: [Color]
+
+    var body: some View {
+        shape.fill(Color(hex: 0x061122).opacity(0.2))
+            .background { GlassLayer(shape: shape) }
+            .overlay(shape.fill(LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing)))
+            .overlay(shape.stroke(Color(hex: 0x96CFF6).opacity(0.25)))
+    }
+}
+
+extension Palette {
     @ViewBuilder func surface<S: Shape>(_ shape: S, large: Bool = false, next: Bool = false, normal: Color? = nil) -> some View {
         if winter {
             let colors = next ? [Color(hex: 0x2876AC).opacity(0.80), Color(hex: 0x174776).opacity(0.90)] :
                 large ? [Color(hex: 0x122C44).opacity(0.68), Color(hex: 0x09192C).opacity(0.88), Color(hex: 0x0D2237).opacity(0.84)] :
                 [Color(hex: 0x14304B).opacity(0.75), Color(hex: 0x0B1B2E).opacity(0.86)]
-            shape.fill(Self.glass).environment(\.colorScheme, .dark)
-                .overlay(shape.fill(LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing)))
-                .overlay(shape.stroke(Color(hex: 0x96CFF6).opacity(0.25)))
+            WinterSurface(shape: shape, colors: colors)
         } else {
             shape.fill(normal ?? card)
         }

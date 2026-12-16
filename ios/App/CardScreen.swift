@@ -81,6 +81,17 @@ struct CardScreen: View {
             }
             // The snow of the season lies on what faces up on this screen: the hosts tell it where.
             .coordinateSpace(name: "season")
+            // The frosted glass of the winter themes draws the picture of the screen, which fills
+            // the screen to its edges, behind each surface: it needs where that picture lies.
+            .coordinateSpace(name: WinterBackdrop.space)
+            .environment(\.winterBackdrop, winter.map { theme -> WinterBackdrop in
+                let inset = screen.safeAreaInsets
+                return WinterBackdrop(
+                    theme: theme,
+                    frame: CGRect(x: -inset.leading, y: -inset.top, width: screen.size.width + inset.leading + inset.trailing,
+                                  height: screen.size.height + inset.top + inset.bottom),
+                    radius: CGFloat(Glass.radius(model.prefs.glassBlur)))
+            })
             .overlayPreferenceValue(SeasonHosts.self) { SeasonCaps(season: season, dark: p.dark, hosts: $0) }
         }
         .background {
