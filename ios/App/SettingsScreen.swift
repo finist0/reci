@@ -138,6 +138,10 @@ struct SettingsScreen: View {
                                 Line()
                                 winterThemes
                                 Line()
+                                if model.prefs.winterTheme != nil {
+                                    glassBlur
+                                    Line()
+                                }
                                 if deck.hasSerbian {
                                     choice(t("Алфавит"), [t("Кириллица"), "Latinica"], prefs.latinFirst ? 1 : 0) { i in model.set { $0.latinFirst = i == 1 } }
                                     Line()
@@ -398,6 +402,53 @@ struct SettingsScreen: View {
         }
         .accessibilityIdentifier("theme-\(id)")
         .accessibilityAddTraits(on ? .isSelected : [])
+    }
+
+    // "Матовость стекла": a small card over the picture of the chosen theme, frosted by the slider
+    // at once and by the same surfaces as the real card; the real card takes the value too.
+    private var glassBlur: some View {
+        let p = model.palette
+        let value = Glass.clamp(model.prefs.glassBlur)
+        let range: ClosedRange<Double> = Double(Glass.min)...Double(Glass.max)
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text(t("Матовость стекла")).font(.ui(16)).foregroundStyle(p.text)
+                Spacer()
+                Text("\(value)%").font(.ui(16)).foregroundStyle(p.secondary)
+            }
+            if let theme = model.prefs.winterTheme { glassPreview(theme, value) }
+            Slider(value: Binding(get: { Double(value) }, set: { v in model.set { $0.glassBlur = Int(v.rounded()) } }), in: range, step: 1)
+                .tint(p.accent)
+                .accessibilityIdentifier("glassBlur")
+        }
+        .padding(.horizontal, 18).padding(.vertical, 12)
+    }
+
+    private func glassPreview(_ theme: WinterTheme, _ value: Int) -> some View {
+        let p = model.palette
+        let radius = CGFloat(Glass.radius(value))
+        return GeometryReader { g in
+            ZStack {
+                WinterArtwork(theme: theme)
+                VStack(spacing: 10) {
+                    Text(model.deck.sample).font(.serif(30)).foregroundStyle(p.word)
+                        .frame(maxWidth: .infinity).padding(.vertical, 14)
+                        .background(p.surface(RoundedRectangle(cornerRadius: 20), large: true))
+                    Text("\(value)%").font(.ui(14)).foregroundStyle(p.text)
+                        .padding(.horizontal, 16).padding(.vertical, 6)
+                        .background(p.surface(Capsule()))
+                }
+                .padding(.horizontal, 24)
+            }
+            .environment(\.winterBackdrop, WinterBackdrop(theme: theme, frame: CGRect(origin: .zero, size: g.size), radius: radius))
+            .coordinateSpace(name: WinterBackdrop.space)
+        }
+        .frame(height: 170)
+        .clipShape(RoundedRectangle(cornerRadius: 16))
+        // One element for the tests: its value is the strength the preview shows.
+        .accessibilityElement(children: .ignore)
+        .accessibilityIdentifier("glassPreview")
+        .accessibilityValue("\(value)")
     }
 
     private var fontSize: some View {
