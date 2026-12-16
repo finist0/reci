@@ -21,6 +21,25 @@ export function cardScale(size) {
     return s / WORD_SIZE.default;
 }
 
+// The setting «Матовость стекла»: how strongly the winter themes blur the picture under the card and
+// the pills, from 0 to 100. The radius is the setting over 100 times maxRadius, in CSS pixels; 0
+// means no blur at all. tests/glass.json holds the same rule, which the Android and iPhone apps
+// keep too. A value from an old backup is kept within the range of the slider.
+export const GLASS = Object.freeze({ default: 50, min: 0, max: 100, maxRadius: 28 });
+
+export function glassRadius(value) {
+    const n = typeof value === "number" || (typeof value === "string" && value.trim() !== "") ? Number(value) : NaN;
+    const v = Number.isFinite(n) ? Math.min(Math.max(Math.round(n), GLASS.min), GLASS.max) : GLASS.default;
+    return (v / GLASS.max) * GLASS.maxRadius;
+}
+
+// The value of backdrop-filter: none at 0, so the browser does not even make the layer. The
+// saturation stays with the blur, as the glass was drawn before the setting.
+export function glassFilter(value) {
+    const r = glassRadius(value);
+    return r > 0 ? `blur(${+r.toFixed(2)}px) saturate(1.1)` : "none";
+}
+
 // States in the same order as the Android enum, so exported progress means the same there.
 export const NEW = 0, DONT_KNOW = 1, UNSURE = 2, KNOWN = 3;
 
@@ -47,6 +66,7 @@ const defaults = {
     customAccent: null,
     customWord: null,
     wordSize: WORD_SIZE.default,
+    glassBlur: GLASS.default,
     // Snow on the card in winter, a garland at New Year, the icon of the season (season.js).
     seasonal: true,
     order: 0,
