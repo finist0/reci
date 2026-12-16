@@ -40,6 +40,29 @@ export function glassFilter(value) {
     return r > 0 ? `blur(${+r.toFixed(2)}px) saturate(1.1)` : "none";
 }
 
+// The setting «Затемнение карточки»: how dark the tint of the winter card and pills is, from 0 to
+// 100. At 50 every alpha a of a tint is as drawn; below it the tint grows thinner, down to the
+// floor times a at 0; above it a grows towards 1, which is full at 100. tests/glass-dim.json holds
+// the same rule, which the Android and iPhone apps keep too.
+export const GLASS_DIM = Object.freeze({ default: 50, min: 0, max: 100, floor: 0.35 });
+
+// The alpha of a tint is a * mul + add (style.css): the one form of both halves of the rule.
+export function glassDim(value) {
+    const n = typeof value === "number" || (typeof value === "string" && value.trim() !== "") ? Number(value) : NaN;
+    const v = Number.isFinite(n) ? Math.min(Math.max(Math.round(n), GLASS_DIM.min), GLASS_DIM.max) : GLASS_DIM.default;
+    const mid = (GLASS_DIM.min + GLASS_DIM.max) / 2;
+    const r = x => Math.round(x * 1e6) / 1e6;
+    if (v <= mid) return { mul: r(GLASS_DIM.floor + ((1 - GLASS_DIM.floor) * v) / mid), add: 0 };
+    const t = (v - mid) / (GLASS_DIM.max - mid);
+    return { mul: r(1 - t), add: r(t) };
+}
+
+// The alpha a tint drawn with alpha a has under the setting.
+export function dimmed(a, value) {
+    const { mul, add } = glassDim(value);
+    return Math.min(1, a * mul + add);
+}
+
 // States in the same order as the Android enum, so exported progress means the same there.
 export const NEW = 0, DONT_KNOW = 1, UNSURE = 2, KNOWN = 3;
 
@@ -67,6 +90,7 @@ const defaults = {
     customWord: null,
     wordSize: WORD_SIZE.default,
     glassBlur: GLASS.default,
+    glassDim: GLASS_DIM.default,
     // Snow on the card in winter, a garland at New Year, the icon of the season (season.js).
     seasonal: true,
     order: 0,
