@@ -520,6 +520,32 @@ final class TelemetryTests: XCTestCase {
         XCTAssertTrue(Picture.fit(40000, 10) == (1600, 1))
     }
 
+    // The statistics count each winter theme of tests/winter-themes.json as statBase plus its place.
+    func testEachWinterThemeIsCountedOnItsOwn() async throws {
+        let winter = Fixtures.json("tests/winter-themes.json") as! [String: Any]
+        let modes = winter["modes"] as! [String]
+        let base = winter["statBase"] as! Int
+        XCTAssertEqual(WinterTheme.statBase, base)
+        for (i, mode) in modes.enumerated() {
+            var prefs = Prefs()
+            prefs.pickTheme(mode, WinterTheme.fallback)
+            XCTAssertEqual(prefs.statTheme, base + i, mode)
+            XCTAssertEqual(Env.of(prefs)["theme"], "\(base + i)", mode)
+            posts.removeAll()
+            XCTAssertTrue(await ping(prefs: prefs))
+            XCTAssertEqual(posts[0].body["theme"] as? Int, base + i, mode)
+        }
+        var prefs = Prefs()
+        for palette in [0, 5, 7] {
+            prefs.pickTheme("palette", palette)
+            XCTAssertEqual(prefs.statTheme, palette)
+        }
+        prefs.pickTheme("auto", 2)
+        XCTAssertEqual(prefs.statTheme, 2)
+        prefs.pickTheme("winter-future", WinterTheme.fallback)
+        XCTAssertEqual(prefs.statTheme, WinterTheme.fallback)
+    }
+
     func testAMessageTellsWhereTheAppRunsWithinTheServerLimits() async throws {
         var prefs = Prefs()
         prefs.latinFirst = true
