@@ -53,7 +53,8 @@ data class Palette(
     val faint get() = if (dark) Color(0xFF6F737B) else Color(0xFFA8A29A)
     val clock get() = text
     val divider get() = if (dark) Color(0xFF2B2E35) else Color(0xFFEAE3D8)
-    val panel get() = if (dark) Color(0xFF262A32) else Color(0xFFF3EDE3)
+    // The grey panel of the dark base stands out in the blue of the winter card.
+    val panel get() = if (winter) Color(0xFF142B44) else if (dark) Color(0xFF262A32) else Color(0xFFF3EDE3)
     val track get() = panel
     val chipText get() = secondary
     val markOff get() = faint

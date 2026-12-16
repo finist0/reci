@@ -166,5 +166,6 @@ export function currentPalette(prefs, systemDark) {
 export function colors(palette) {
     const [, bg, card, accent, word, hl, dark, link = accent] = palette;
     const button = palette === winterPalette ? "#2879AF" : accent;
-    return { bg, card, accent, button, word, hl, link, known: known(accent, dark), ...base(dark) };
+    const panel = palette === winterPalette ? { panel: "#142B44" } : {};
+    return { bg, card, accent, button, word, hl, link, known: known(accent, dark), ...base(dark), ...panel };
 }
