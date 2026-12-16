@@ -5,7 +5,7 @@ import * as D from "./data.js";
 import * as R from "./repo.js";
 import * as Decks from "./decks.js";
 import { t, plural, primary, native } from "./decks.js";
-import { prefs, setPref, setPrefs, keepPref, onChange, exportData, hasProgress, unsaved, cardScale, glassFilter, WORD_SIZE, GLASS, DONT_KNOW, UNSURE, KNOWN } from "./store.js";
+import { prefs, setPref, setPrefs, keepPref, onChange, exportData, hasProgress, unsaved, cardScale, glassFilter, glassDim, WORD_SIZE, GLASS, GLASS_DIM, DONT_KNOW, UNSURE, KNOWN } from "./store.js";
 import { speak, voiceName, onVoices, canSpeak } from "./speech.js";
 import * as T from "./telemetry.js";
 import * as W from "./whatsnew.js";
@@ -24,11 +24,17 @@ const esc = D.esc;
 // The system's light or dark, which Авто follows as it changes.
 const systemDark = matchMedia("(prefers-color-scheme: dark)");
 
+// The tint of the winter card and pills, as the two variables style.css reads.
+const dimVars = v => {
+    const { mul, add } = glassDim(v);
+    return { "glass-dim-mul": String(mul), "glass-dim-add": String(add) };
+};
+
 function applyTheme() {
     const p = Th.currentPalette(prefs, systemDark.matches);
     // The headword of a card is --word-size, the rest of its text times --card-scale (style.css).
     const vars = { ...Th.colors(p), "word-size": prefs.wordSize + "px", "card-scale": String(cardScale(prefs.wordSize)),
-        "glass-blur": glassFilter(prefs.glassBlur) };
+        "glass-blur": glassFilter(prefs.glassBlur), ...dimVars(prefs.glassDim) };
     const s = document.documentElement.style;
     for (const [k, v] of Object.entries(vars)) s.setProperty("--" + k, v);
     s.colorScheme = p[6] ? "dark" : "light";
@@ -1704,7 +1710,10 @@ function settingsScreen(e) {
             <span class="setting-title" data-glass-value>${prefs.glassBlur}</span></div>
             <div class="glass-preview" data-glass-preview><img src="${Th.winterArtwork(key)}" style="object-position:50% ${Th.winterGlassFocus[key]}%" alt="" aria-hidden="true" draggable="false">
                 <div class="glass-mock"><span class="glass-word">${esc(Decks.sample())}</span><span class="glass-pill">${t("Не знаю")}</span></div></div>
-            <input type="range" min="${GLASS.min}" max="${GLASS.max}" value="${prefs.glassBlur}" data-input="glassblur" aria-label="${esc(t("Матовость стекла"))}"></div>`;
+            <input type="range" min="${GLASS.min}" max="${GLASS.max}" value="${prefs.glassBlur}" data-input="glassblur" aria-label="${esc(t("Матовость стекла"))}">
+            <div class="size-row glass-dim-title"><span class="setting-title">${t("Затемнение карточки")}</span>
+                <span class="setting-title" data-glass-dim-value>${prefs.glassDim}</span></div>
+            <input type="range" min="${GLASS_DIM.min}" max="${GLASS_DIM.max}" value="${prefs.glassDim}" data-input="glassdim" aria-label="${esc(t("Затемнение карточки"))}"></div>`;
     const winterOptions = Object.entries(Th.winterThemes).map(([key, name]) => `
         <button class="theme ${winter === key ? "on" : ""}" ${act("wintertheme", key)} aria-pressed="${winter === key}" data-theme="${esc(t(name))}">
             <img class="winter-swatch" src="${Th.winterArtwork(key)}" alt="" decoding="async"><span>${esc(t(name))}</span>
@@ -2748,6 +2757,13 @@ root.addEventListener("input", ev => {
         if (label) label.textContent = String(v);
         return;
     }
+    if (name === "glassdim") {
+        const v = Number(ev.target.value);
+        for (const [k, x] of Object.entries(dimVars(v))) document.documentElement.style.setProperty("--" + k, x);
+        const label = root.querySelector("[data-glass-dim-value]");
+        if (label) label.textContent = String(v);
+        return;
+    }
     if (!inputs[name]) return;
     inputs[name](ev.target.value);
     ev.target.closest(".field")?.querySelector(".field-clear")?.toggleAttribute("hidden", !ev.target.value);
@@ -2788,6 +2804,7 @@ root.addEventListener("change", async ev => {
     const name = ev.target.dataset.input;
     if (name === "wordsize") setPref("wordSize", Number(ev.target.value));
     if (name === "glassblur") setPref("glassBlur", Number(ev.target.value));
+    if (name === "glassdim") setPref("glassDim", Number(ev.target.value));
     if (name === "picture") {
         const file = ev.target.files?.[0];
         const f = top()[ev.target.dataset.form];
