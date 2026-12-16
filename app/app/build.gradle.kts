@@ -69,7 +69,7 @@ android {
 }
 
 val copyFixtures = tasks.register<Copy>("copyFixtures") {
-    from("../../tests/winter-themes.json", "../../tests/glass.json")
+    from("../../tests/winter-themes.json", "../../tests/glass.json", "../../tests/glass-dim.json")
     into(layout.buildDirectory.dir("fixtures"))
 }
 tasks.configureEach {

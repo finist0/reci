@@ -6,6 +6,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -28,14 +29,15 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.kostja.reci.data.Glass
+import org.kostja.reci.data.GlassDim
 import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
 import org.kostja.reci.ui.AppActivity
 import org.kostja.reci.ui.WinterTheme
 
-// "Матовость стекла" in the settings: the slider under the winter tiles, shown while a winter
-// theme is picked, which sets the stored value and the blur of the mock card over the picture.
-// tests/glass.json is shared with the JVM, iPhone and web tests (copied into the test APK by the
+// "Матовость стекла" and "Затемнение карточки" in the settings: the two sliders under the winter
+// tiles, shown while a winter theme is picked, which set the stored values and the blur and the
+// tint of the mock card over the picture. tests/glass.json and tests/glass-dim.json are shared with the JVM, iPhone and web tests (copied into the test APK by the
 // copyFixtures task of the build). The blur itself is drawn from Android 12 on; before that the
 // slider is off and says so. Run it by hand on an emulator or a phone:
 //   cd app && ./gradlew connectedDebugAndroidTest \
@@ -86,6 +88,18 @@ class GlassBlurUiTest {
 
     private fun shownValue(): Float =
         compose.onNodeWithTag("glassBlurSlider").fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo].current
+
+    private val dimFixture by lazy {
+        JSONObject(inst.context.assets.open("glass-dim.json").use { it.readBytes().decodeToString() })
+    }
+
+    private fun slideDim(to: Int) {
+        compose.onNodeWithTag("glassDimSlider").performSemanticsAction(SemanticsActions.SetProgress) { it(to.toFloat()) }
+        compose.waitForIdle()
+    }
+
+    private fun dimShown(): Float =
+        compose.onNodeWithTag("glassDimSlider").fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo].current
 
     private fun preview(): IntArray {
         compose.onNodeWithTag("glassBlurPreview").performScrollTo()
@@ -185,5 +199,72 @@ class GlassBlurUiTest {
             compose.onNodeWithTag("glassBlurNote").assertExists()
             compose.onNodeWithText(note).assertExists()
         }
+    }
+
+    @Test
+    fun theDimRangeIsTheSharedOne() {
+        assertEquals("glassDim", dimFixture.getString("key"))
+        assertEquals(dimFixture.getInt("default"), GlassDim.DEFAULT)
+        assertEquals(dimFixture.getInt("min"), GlassDim.MIN)
+        assertEquals(dimFixture.getInt("max"), GlassDim.MAX)
+        openSettings()
+        tap("theme:winter-snow")
+        compose.onNodeWithText(dimFixture.getString("label")).assertExists()
+        assertEquals(dimFixture.getInt("min").toFloat()..dimFixture.getInt("max").toFloat(),
+            compose.onNodeWithTag("glassDimSlider").fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo].range)
+    }
+
+    // The shading is only the tint: it works before Android 12 too.
+    @Test
+    fun theDimSliderSetsTheStoredValue() {
+        openSettings()
+        tap("theme:winter-fir")
+        compose.onNodeWithTag("glassDimSlider").performScrollTo()
+        compose.onNodeWithTag("glassDimSlider").assertIsEnabled()
+        assertEquals(GlassDim.DEFAULT, Prefs.glassDim)
+        assertEquals(GlassDim.DEFAULT.toFloat(), dimShown(), 0f)
+        for (v in listOf(0, 100, 30)) {
+            slideDim(v)
+            assertEquals(v, Prefs.glassDim)
+            assertEquals(v.toFloat(), dimShown(), 0.5f)
+            compose.onNodeWithTag("glassDimValue").assertTextEquals("$v")
+        }
+        assertEquals("the other slider is not moved", Glass.DEFAULT, Prefs.glassBlur)
+    }
+
+    @Test
+    fun theDimIsShownOnlyForWinterThemes() {
+        openSettings()
+        compose.onNodeWithTag("glassDimSlider").assertDoesNotExist()
+        tap("theme:winter-snow")
+        compose.onNodeWithTag("glassDimSlider").assertExists()
+        tap("theme:Ноћ")
+        compose.onNodeWithTag("glassDimSlider").assertDoesNotExist()
+    }
+
+    @Test
+    fun theValuesAreShownBesideTheSliders() {
+        openSettings()
+        tap("theme:winter-frost")
+        compose.onNodeWithTag("glassBlurSlider").performScrollTo()
+        compose.onNodeWithTag("glassBlurValue").assertTextEquals("${Glass.DEFAULT}")
+        compose.onNodeWithTag("glassDimValue").assertTextEquals("${GlassDim.DEFAULT}")
+    }
+
+    // The mock card follows the shading on every Android: the darkest and the lightest tint
+    // differ over the same picture.
+    @Test
+    fun thePreviewFollowsTheDim() {
+        openSettings()
+        tap("theme:winter-snow")
+        compose.onNodeWithTag("glassDimSlider").performScrollTo()
+        slideDim(GlassDim.MIN)
+        val light = preview()
+        slideDim(GlassDim.MAX)
+        compose.waitUntil(30_000) { !preview().contentEquals(light) }
+        val dark = preview()
+        slideDim(GlassDim.MIN)
+        compose.waitUntil(10_000) { preview().contentEquals(light) }
+        assertTrue("the preview must change with the shading", !dark.contentEquals(light))
     }
 }
