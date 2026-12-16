@@ -3291,6 +3291,34 @@
   "en": "Adjectives and verbs now have a table of forms too: tap “forms” or “conjugation” on the card. An adjective is shown by cases and genders, with its comparison, a verb by tenses and persons.",
   "sr": "Придеви и глаголи сада такође имају табелу облика: додирните „облици” или „конјугација” на картици. Придев је приказан по падежима и родовима, са поређењем, а глагол по временима и лицима."
  },
+ "Зимняя ночь": {
+  "en": "Winter night",
+  "sr": "Зимска ноћ"
+ },
+ "Снегопад": {
+  "en": "Snowfall",
+  "sr": "Снегопад"
+ },
+ "Крупные снежинки": {
+  "en": "Large snowflakes",
+  "sr": "Крупне пахуље"
+ },
+ "Еловая ветка": {
+  "en": "Fir branch",
+  "sr": "Јелова грана"
+ },
+ "Замёрзшее стекло": {
+  "en": "Frozen glass",
+  "sr": "Залеђено стакло"
+ },
+ "Сугробы": {
+  "en": "Snowdrifts",
+  "sr": "Снежни наноси"
+ },
+ "Северное сияние": {
+  "en": "Northern lights",
+  "sr": "Северна светлост"
+ },
  "Сезонное оформление": {
   "en": "Seasonal look",
   "sr": "Сезонски изглед"

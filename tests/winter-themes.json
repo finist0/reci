@@ -1,0 +1,4 @@
+{
+  "fallback": 6,
+  "modes": ["winter-snow", "winter-flurries", "winter-fir", "winter-frost", "winter-drifts", "winter-aurora"]
+}
