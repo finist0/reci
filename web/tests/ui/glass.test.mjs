@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import { serve, launch } from "./chrome.mjs";
 
 const fixture = JSON.parse(readFileSync(new URL("../../../tests/glass.json", import.meta.url), "utf-8"));
-const px = v => (v / fixture.max) * fixture.maxRadius;
+const px = v => (v / fixture.max) ** fixture.curve * fixture.maxRadius;
 const filter = v => (v === 0 ? "none" : `blur(${+px(v).toFixed(2)}px) saturate(1.1)`);
 
 const dim = JSON.parse(readFileSync(new URL("../../../tests/glass-dim.json", import.meta.url), "utf-8"));

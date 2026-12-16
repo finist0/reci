@@ -23,7 +23,7 @@ const S = await import("../js/store.js");
 const fixture = JSON.parse(readFileSync(resolve(WEB, "../tests/glass.json"), "utf-8"));
 const sample = JSON.parse(readFileSync(resolve(WEB, "../tests/progress-sample.json"), "utf-8"));
 
-const px = v => (v / fixture.max) * fixture.maxRadius;
+const px = v => (v / fixture.max) ** fixture.curve * fixture.maxRadius;
 
 test("the range and the default are the shared ones", () => {
     assert.equal(fixture.key, "glassBlur");
