@@ -68,6 +68,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.kostja.reci.data.Decks
 import org.kostja.reci.data.Glass
+import org.kostja.reci.data.GlassDim
 import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.t
 import java.io.IOException
@@ -157,9 +158,14 @@ fun Modifier.winterClock(p: Palette): Modifier {
     }
 }
 
-private val winterCard = Brush.verticalGradient(listOf(Color(0xAD122C44), Color(0xE009192C), Color(0xD60D2237)))
-private val winterPill = Brush.verticalGradient(listOf(Color(0xBF14304B), Color(0xDB0B1B2E)))
-private val winterNext = Brush.verticalGradient(listOf(Color(0xCC2876AC), Color(0xE6174776)))
+private val winterCard = listOf(Color(0xAD122C44), Color(0xE009192C), Color(0xD60D2237))
+private val winterPill = listOf(Color(0xBF14304B), Color(0xDB0B1B2E))
+private val winterNext = listOf(Color(0xCC2876AC), Color(0xE6174776))
+
+// The tint over the glass: the stops above, each with its alpha set by "Затемнение карточки"
+// (GlassDim). At the default the stops are as they are.
+private fun tint(stops: List<Color>, dim: Int) =
+    Brush.verticalGradient(stops.map { it.copy(alpha = GlassDim.alpha(it.alpha, dim)) })
 
 // Frosted glass: the blur of the picture under the card and the pills (Android 12 and later),
 // set by "Матовость стекла" (Glass), and the tint over it, the gradients above.
@@ -205,11 +211,15 @@ private fun blur(radius: Float) = BlurEffect(radius, radius, TileMode.Clamp)
 fun Modifier.winterSurface(p: Palette, shape: Shape, large: Boolean = false, next: Boolean = false,
                            normal: Color = p.card): Modifier {
     if (!p.winter) return background(normal)
-    val brush = when {
-        next -> winterNext
-        large -> winterCard
-        else -> winterPill
-    }
+    val dim = Prefs.glassDim
+    val brush = tint(
+        when {
+            next -> winterNext
+            large -> winterCard
+            else -> winterPill
+        },
+        dim,
+    )
     return winterGlass(shape).background(brush).border(1.dp, Color(0x4096CFF6), shape)
 }
 
@@ -245,10 +255,11 @@ fun WinterThemesRow() {
     }
 }
 
-// "Матовость стекла" under the winter tiles, while a winter theme is picked: the slider and a
-// small mock of the card over the picture of the theme, which follows the slider at once. The
-// mock draws its glass as the real card does (winterSurface), so it shows what the card gets.
-// Before Android 12 there is no blur: the slider is off and says why.
+// "Матовость стекла" and "Затемнение карточки" under the winter tiles, while a winter theme is
+// picked: a small mock of the card over the picture of the theme and the two sliders, which it
+// follows at once. The mock draws its glass as the real card does (winterSurface), so it shows
+// what the card gets. Before Android 12 there is no blur: the first slider is off and says why;
+// the shading is only the tint and works everywhere.
 @Composable
 fun GlassBlurRow(theme: WinterTheme) {
     val p = LocalPalette.current
@@ -256,7 +267,6 @@ fun GlassBlurRow(theme: WinterTheme) {
     val backdrop = remember { WinterBackdrop() }
     val shape = RoundedCornerShape(14.dp)
     Column(Modifier.padding(horizontal = 18.dp, vertical = 12.dp).testTag("glassBlurRow"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(t("Матовость стекла"), fontSize = 16.sp, color = p.text)
         Box(Modifier.fillMaxWidth().height(110.dp).clip(RoundedCornerShape(10.dp)).background(WinterPalette.bg).testTag("glassBlurPreview")) {
             WinterArtwork(theme, Modifier.matchParentSize(), backdrop = backdrop, tagged = false)
             CompositionLocalProvider(LocalWinterBackdrop provides backdrop) {
@@ -270,16 +280,30 @@ fun GlassBlurRow(theme: WinterTheme) {
                 }
             }
         }
-        Slider(
-            value = Prefs.glassBlur.toFloat(),
-            onValueChange = { Prefs.glassBlur = it.roundToInt() },
-            valueRange = Glass.MIN.toFloat()..Glass.MAX.toFloat(),
-            enabled = supported,
-            colors = SliderDefaults.colors(thumbColor = p.accent, activeTrackColor = p.accent, inactiveTrackColor = p.panel),
-            modifier = Modifier.testTag("glassBlurSlider"),
-        )
+        GlassSlider(t("Матовость стекла"), Prefs.glassBlur, Glass.MIN, Glass.MAX, supported, "glassBlur") { Prefs.glassBlur = it }
         if (!supported) {
             Text(t("Размытие картинки под карточкой работает с Android 12"), fontSize = 13.sp, color = p.secondary, modifier = Modifier.testTag("glassBlurNote"))
         }
+        GlassSlider(t("Затемнение карточки"), Prefs.glassDim, GlassDim.MIN, GlassDim.MAX, true, "glassDim") { Prefs.glassDim = it }
+    }
+}
+
+// A label with its value and the slider; the tags are <tag>Slider and <tag>Value.
+@Composable
+private fun GlassSlider(label: String, value: Int, min: Int, max: Int, enabled: Boolean, tag: String, set: (Int) -> Unit) {
+    val p = LocalPalette.current
+    Column {
+        Row {
+            Text(label, fontSize = 16.sp, color = p.text, modifier = Modifier.weight(1f))
+            Text("$value", fontSize = 16.sp, color = p.secondary, modifier = Modifier.testTag("${tag}Value"))
+        }
+        Slider(
+            value = value.toFloat(),
+            onValueChange = { set(it.roundToInt()) },
+            valueRange = min.toFloat()..max.toFloat(),
+            enabled = enabled,
+            colors = SliderDefaults.colors(thumbColor = p.accent, activeTrackColor = p.accent, inactiveTrackColor = p.panel),
+            modifier = Modifier.testTag("${tag}Slider"),
+        )
     }
 }
