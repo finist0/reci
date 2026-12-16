@@ -9,6 +9,7 @@ import android.os.PowerManager
 import android.provider.Settings
 import androidx.core.content.ContextCompat
 import org.json.JSONObject
+import org.kostja.reci.ui.WinterTheme
 import java.util.Locale
 
 // Where the app runs, sent with every message and crash report so that a card can be seen as
@@ -29,7 +30,7 @@ object Env {
             .put("deck", Decks.current.id)
             .put("ui", Prefs.uiLang)
             .put("mode", Prefs.cardMode)
-            .put("theme", Prefs.theme)
+            .put("theme", WinterTheme.stat(Prefs.themeMode, Prefs.theme))
             .put("latin", Prefs.latinFirst)
             .put("both", Prefs.showBothScripts)
             .put("stress", Prefs.accentMode)

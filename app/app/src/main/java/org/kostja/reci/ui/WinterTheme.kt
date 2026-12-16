@@ -58,6 +58,11 @@ enum class WinterTheme(val mode: String, val title: String) {
     companion object {
         const val FALLBACK = 6 // Мастило for apps that predate the winter modes.
         fun from(mode: String) = entries.firstOrNull { it.mode == mode }
+
+        // The statistics count the palettes 0..7 by their number and each winter theme as
+        // STAT_BASE plus its place in the list.
+        const val STAT_BASE = 8
+        fun stat(mode: String, theme: Int) = from(mode)?.let { STAT_BASE + it.ordinal } ?: theme
     }
 }
 
