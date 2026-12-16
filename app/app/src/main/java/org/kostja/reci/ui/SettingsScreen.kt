@@ -328,6 +328,8 @@ fun SettingsScreen(
             Panel {
                 Themes(openThemeEditor)
                 Line()
+                WinterThemesRow()
+                Line()
                 if (Decks.hasSerbian) {
                     Choice(t("Алфавит"), listOf(t("Кириллица"), "Latinica"), if (Prefs.latinFirst) 1 else 0) { Prefs.latinFirst = it == 1 }
                     Line()
@@ -864,7 +866,7 @@ private fun Themes(openEditor: () -> Unit) {
             val auto = listOf(Palettes[2], Palettes[7])
             ThemeSwatch(t("Авто"), mode == "auto", auto.map { it.bg }, auto.map { it.accent }) { Prefs.pickTheme("auto", 2) }
             Palettes.forEachIndexed { i, pal ->
-                val on = mode != "auto" && (mode != "custom" || custom == null) && Prefs.theme == i
+                val on = WinterTheme.from(mode) == null && mode != "auto" && (mode != "custom" || custom == null) && Prefs.theme == i
                 ThemeSwatch(pal.name, on, listOf(pal.bg), listOf(pal.accent)) { Prefs.pickTheme("palette", i) }
             }
             val shown = (custom ?: CustomTheme.from(p)).palette
@@ -908,7 +910,9 @@ private val CustomSaver = listSaver<CustomTheme, Any>(
 @Composable
 fun ThemeEditorScreen(back: () -> Unit) {
     val p = LocalPalette.current
-    var c by rememberSaveable(stateSaver = CustomSaver) { mutableStateOf(CustomTheme.stored ?: CustomTheme.from(p)) }
+    var c by rememberSaveable(stateSaver = CustomSaver) {
+        mutableStateOf(CustomTheme.stored ?: CustomTheme.from(if (p.winter) Palettes[WinterTheme.FALLBACK] else p))
+    }
     val (bg, card, accent, word) = c.offers(CustomTheme.stored)
     Column(Modifier.fillMaxSize().background(p.bg).systemBarsPadding()) {
         Header(t("Своя тема"), back)

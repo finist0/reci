@@ -41,6 +41,7 @@ data class Palette(
     // The accent of a word that is a link: in some light themes the accent itself reads too faint
     // as text on their light backgrounds, so those darken it to 4.5:1 at least on every one.
     val link: Color = accent,
+    val winter: Boolean = false,
 ) {
     val band get() = bg
     val content get() = bg
@@ -93,6 +94,7 @@ val LocalPalette =staticCompositionLocalOf { Palettes[2] }
 // The palette on screen: Авто is Липа or Шума as the system is light or dark, Своя is built from
 // its colours, and with those broken the palette stored for older versions stands in.
 fun themePalette(systemDark: Boolean): Palette {
+    if (WinterTheme.from(Prefs.themeMode) != null) return WinterPalette
     val picked = Palettes.getOrElse(Prefs.theme) { Palettes[2] }
     return when (Prefs.themeMode) {
         "auto" -> Palettes[if (systemDark) 7 else 2]

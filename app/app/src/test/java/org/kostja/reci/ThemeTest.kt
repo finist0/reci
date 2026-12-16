@@ -15,6 +15,8 @@ import org.kostja.reci.ui.CustomTheme
 import org.kostja.reci.ui.DarkSwatches
 import org.kostja.reci.ui.LightSwatches
 import org.kostja.reci.ui.Palettes
+import org.kostja.reci.ui.WinterPalette
+import org.kostja.reci.ui.WinterTheme
 import org.kostja.reci.ui.contrast
 import org.kostja.reci.ui.luminance
 import org.kostja.reci.ui.rgb
@@ -150,6 +152,25 @@ class ThemeTest {
         assertEquals("auto", Prefs.themeMode)
         assertEquals(Palettes[2], themePalette(false))
         assertEquals(Palettes[7], themePalette(true))
+    }
+
+    @Test
+    fun winterChoicesTravelWithTheProgressFile() {
+        val winter = JSONObject(File("../../tests/winter-themes.json").readText())
+        assertEquals(list(winter.getJSONArray("modes")), WinterTheme.entries.map { it.mode })
+        assertEquals(winter.getInt("fallback"), WinterTheme.FALLBACK)
+        for (theme in WinterTheme.entries) {
+            Prefs.pickTheme(theme.mode, WinterTheme.FALLBACK)
+            val saved = Prefs.exportJson()
+            Prefs.pickTheme("auto", 2)
+            Prefs.importJson(saved)
+            assertEquals(theme, WinterTheme.from(Prefs.themeMode))
+            assertEquals(WinterPalette, themePalette(false))
+            assertEquals(WinterPalette, themePalette(true))
+            assertTrue(File("src/main/assets/winter/${theme.mode}.png").isFile)
+        }
+        Prefs.pickTheme("winter-future", WinterTheme.FALLBACK)
+        assertEquals(Palettes[WinterTheme.FALLBACK], themePalette(false))
     }
 
     // On the phone itself a stored theme tells a pick from the default: Липа picked stays.

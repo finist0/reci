@@ -115,6 +115,8 @@ fun CardScreen(
     Repo.version.intValue
     Prefs.version.intValue
     val p = LocalPalette.current
+    val winter = WinterTheme.from(Prefs.themeMode)
+    val season = if (winter == null) Season.current() else ""
     val w = demo ?: Repo.current()
 
     // Fixed for one showing of a card: answering moves the word to its next stage, but the
@@ -155,12 +157,12 @@ fun CardScreen(
 
     // The snow of the season lies on what faces up on this screen: the hosts tell it where.
     val hosts = remember { SeasonHosts() }
-    Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().background(p.bg)) {
+        if (winter != null) WinterArtwork(winter, Modifier.matchParentSize())
         CompositionLocalProvider(LocalSeasonHosts provides hosts) {
             Column(
                 Modifier
                     .fillMaxSize()
-                    .background(p.bg)
                     .systemBarsPadding()
             ) {
                 TopBar(onSearch, { onGrammar(null) }, onSettings, onCategories)
@@ -173,7 +175,7 @@ fun CardScreen(
                             .seasonHost("card")
                             .shadow(3.dp, RoundedCornerShape(28.dp), clip = false)
                             .clip(RoundedCornerShape(28.dp))
-                            .background(p.card)
+                            .winterSurface(p, RoundedCornerShape(28.dp), large = true)
                     ) {
                         if (w == null) {
                             if (Repo.isLoaded) {
@@ -221,7 +223,7 @@ fun CardScreen(
                     // Over the card and around it: the drift rises to 1dp under the top of this box, 3dp
                     // under the date in the top bar; the gap under the card runs to the buttons of the row
                     // that comes next, 3dp under its top.
-                    SeasonLook(Season.current(), pad, above = pad - 1.dp, below = pad + 3.dp)
+                    SeasonLook(season, pad, above = pad - 1.dp, below = pad + 3.dp)
                 }
                 if (onDone == null && w != null && !quiet && !Telemetry.noticeClosed) StatsNotice(Modifier.seasonHost("notice"))
                 if (short() && Prefs.useMarks && w != null) {
@@ -243,7 +245,7 @@ fun CardScreen(
                 }
             }
         }
-        SeasonCaps(Season.current(), hosts)
+        SeasonCaps(season, hosts)
     }
     reporting?.let { ReportDialog(it) { reporting = null } }
 }
@@ -409,7 +411,7 @@ private fun TopBar(onSearch: () -> Unit, onGrammar: () -> Unit, onSettings: () -
                     .height(BAR_HEIGHT)
                     .seasonHost("icons")
                     .clip(RoundedCornerShape(50))
-                    .background(p.card)
+                    .winterSurface(p, RoundedCornerShape(50))
                     .padding(horizontal = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -475,7 +477,7 @@ private fun DeckChip(onCategories: () -> Unit, modifier: Modifier) {
         },
         modifier = modifier
             .clip(RoundedCornerShape(50))
-            .background(p.card)
+            .winterSurface(p, RoundedCornerShape(50))
             .clickable(onClick = onCategories)
             .padding(start = 14.dp, end = 8.dp),
     ) { items, c ->
@@ -578,7 +580,7 @@ fun MarksRow(
             Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(18.dp))
-                .background(p.card)
+                .winterSurface(p, RoundedCornerShape(18.dp))
                 .padding(4.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
@@ -660,7 +662,7 @@ private fun BottomNav(onPrev: () -> Unit, onNext: () -> Unit, onDone: (() -> Uni
                 .weight(1f)
                 .height(height)
                 .clip(RoundedCornerShape(height / 2))
-                .background(p.accent)
+                .winterSurface(p, RoundedCornerShape(height / 2), next = true, normal = p.accent)
                 .clickable(onClick = onDone ?: onNext),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
@@ -698,7 +700,7 @@ private fun OneRow(
         NavCircle(R.drawable.ic_chevron_left, t("Предыдущее слово"), 46.dp, onPrev)
         MarksRow(answered, article, Modifier.weight(1f).seasonHost("marks"), fixedText = true, check = check, onAnswer = onAnswer)
         Box(
-            Modifier.size(46.dp).clip(CircleShape).background(p.accent).clickable(onClick = onNext),
+            Modifier.size(46.dp).clip(CircleShape).winterSurface(p, CircleShape, next = true, normal = p.accent).clickable(onClick = onNext),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
@@ -718,7 +720,7 @@ internal fun NavCircle(icon: Int, description: String, size: Dp, onClick: () -> 
         Modifier
             .size(size)
             .clip(CircleShape)
-            .background(p.card)
+            .winterSurface(p, CircleShape)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
