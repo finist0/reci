@@ -3,6 +3,7 @@
  "min": 0,
  "max": 100,
  "default": 50,
- "maxRadius": 28,
- "label": "Матовость стекла"
+ "maxRadius": 24,
+ "label": "Матовость стекла",
+ "curve": 2
 }
