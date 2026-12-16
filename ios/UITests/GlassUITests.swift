@@ -1,7 +1,7 @@
 import XCTest
 
-// "Матовость стекла": the row of the settings is there for a winter theme only; the slider moves
-// the preview at once and the value stays after a restart. The range and the default are checked
+// "Матовость стекла" and "Затемнение карточки": the rows of the settings are there for a winter
+// theme only; the sliders move the preview at once and the values stay after a restart. The range and the default are checked
 // in ReciCore's GlassTests against tests/glass.json; here the values are read off the slider. The
 // counterpart of the checks on the glass in the Android and the web tests.
 final class GlassUITests: XCTestCase {
@@ -26,11 +26,18 @@ final class GlassUITests: XCTestCase {
     }
 
     private var slider: XCUIElement { app.sliders["glassBlur"] }
+    private var dimmer: XCUIElement { app.sliders["glassDim"] }
     private var preview: XCUIElement { app.descendants(matching: .any)["glassPreview"].firstMatch }
 
     // The slider reads "37%": the share of its range.
     private func percent(_ el: XCUIElement) -> Int? {
         (el.value as? String).flatMap { Int($0.replacingOccurrences(of: "%", with: "")) }
+    }
+
+    // What the preview reads for a frosting and a shading: "50/50".
+    private func reads(_ blur: Int?, _ dim: Int?) -> Bool {
+        guard let blur, let dim else { return false }
+        return preview.value as? String == "\(blur)/\(dim)"
     }
 
     func testTheSliderIsForAWinterThemeAndMovesThePreview() {
@@ -45,23 +52,34 @@ final class GlassUITests: XCTestCase {
         XCTAssertTrue(preview.waitForExistence(timeout: uiWait), "no preview")
         let before = percent(bar)
         XCTAssertNotNil(before)
-        XCTAssertEqual(preview.value as? String, before.map { "\($0)" })
+        let dimBefore = percent(app.shown(dimmer))
+        XCTAssertNotNil(dimBefore)
+        XCTAssertTrue(reads(before, dimBefore), "the preview shows \(String(describing: preview.value))")
 
         bar.adjust(toNormalizedSliderPosition: 0.9)
         XCTAssertTrue(eventually { (self.percent(bar) ?? 0) > 80 }, "the slider stays at \(String(describing: percent(bar)))")
         let high = percent(bar)
-        XCTAssertTrue(eventually { self.preview.value as? String == high.map { "\($0)" } }, "the preview shows \(String(describing: preview.value)), not \(String(describing: high))")
+        XCTAssertTrue(eventually { self.reads(high, dimBefore) }, "the preview shows \(String(describing: preview.value)), not \(String(describing: high))")
 
         bar.adjust(toNormalizedSliderPosition: 0)
         XCTAssertTrue(eventually { self.percent(bar) == 0 }, "no blur is not reached: \(String(describing: percent(bar)))")
-        XCTAssertTrue(eventually { self.preview.value as? String == "0" }, "the preview shows \(String(describing: preview.value))")
+        XCTAssertTrue(eventually { (self.preview.value as? String)?.hasPrefix("0/") == true }, "the preview shows \(String(describing: preview.value))")
+
+        // The shading is a slider of its own under the frosting, and the preview follows it.
+        let shade = app.shown(dimmer)
+        shade.adjust(toNormalizedSliderPosition: 0.2)
+        XCTAssertTrue(eventually { (self.percent(shade) ?? 100) < 30 }, "the shading stays at \(String(describing: percent(shade)))")
+        let low = percent(shade)
+        XCTAssertNotEqual(low, dimBefore)
+        XCTAssertTrue(eventually { self.reads(0, low) }, "the preview shows \(String(describing: preview.value)), not 0/\(String(describing: low))")
 
         // Another theme has no picture: the row goes, the winter ones bring it back.
         pick("Ноћ")
-        XCTAssertTrue(eventually { !self.slider.exists }, "the slider stays with a theme without a picture")
+        XCTAssertTrue(eventually { !self.slider.exists && !self.dimmer.exists }, "the sliders stay with a theme without a picture")
         pick("winter-fir")
         XCTAssertTrue(app.shown(slider).exists)
         XCTAssertEqual(percent(slider), 0, "the value belongs to the setting, not to the theme")
+        XCTAssertEqual(percent(dimmer), low)
     }
 
     func testTheValueStaysAfterARestart() {
@@ -69,12 +87,16 @@ final class GlassUITests: XCTestCase {
         pick("winter-frost")
         app.shown(slider).adjust(toNormalizedSliderPosition: 0.2)
         XCTAssertTrue(eventually { (self.percent(self.slider) ?? 100) < 30 })
+        app.shown(dimmer).adjust(toNormalizedSliderPosition: 0.8)
+        XCTAssertTrue(eventually { (self.percent(self.dimmer) ?? 0) > 70 })
         let set = percent(slider)
+        let shade = percent(dimmer)
         app.terminate()
         app.launchArguments = ["-uitest", "-AppleLanguages", "(ru)"]
         app.launch()
         XCTAssertTrue(app.firstScreen())
         openSettings()
         XCTAssertEqual(percent(app.shown(slider)), set)
+        XCTAssertEqual(percent(app.shown(dimmer)), shade)
     }
 }
