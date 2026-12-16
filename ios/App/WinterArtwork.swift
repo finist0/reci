@@ -51,12 +51,18 @@ struct WinterArtwork: View {
 }
 
 extension Palette {
+    // Frosted glass: the picture blurred under the card and the pills. The system material blurs
+    // what lies behind the view, the artwork of the screen, and the gradient over it is the tint.
+    // The strength of the blur is the thickness of the material: the one place to change it.
+    private static var glass: Material { .ultraThinMaterial }
+
     @ViewBuilder func surface<S: Shape>(_ shape: S, large: Bool = false, next: Bool = false, normal: Color? = nil) -> some View {
         if winter {
             let colors = next ? [Color(hex: 0x2876AC).opacity(0.80), Color(hex: 0x174776).opacity(0.90)] :
                 large ? [Color(hex: 0x122C44).opacity(0.68), Color(hex: 0x09192C).opacity(0.88), Color(hex: 0x0D2237).opacity(0.84)] :
                 [Color(hex: 0x14304B).opacity(0.75), Color(hex: 0x0B1B2E).opacity(0.86)]
-            shape.fill(LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing))
+            shape.fill(Self.glass).environment(\.colorScheme, .dark)
+                .overlay(shape.fill(LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing)))
                 .overlay(shape.stroke(Color(hex: 0x96CFF6).opacity(0.25)))
         } else {
             shape.fill(normal ?? card)
