@@ -15,6 +15,7 @@ import org.kostja.reci.data.Env
 import org.kostja.reci.data.Picture
 import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Telemetry
+import org.kostja.reci.ui.WinterTheme
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
@@ -419,6 +420,27 @@ class TelemetryTest {
         assertEquals(1600 to 900, Picture.fit(3200, 1800))
         assertEquals(800 to 600, Picture.fit(800, 600))
         assertEquals(1600 to 1, Picture.fit(40000, 10))
+    }
+
+    // The statistics count each winter theme of tests/winter-themes.json as statBase plus its place.
+    @Test
+    fun eachWinterThemeIsCountedOnItsOwn() {
+        val winter = JSONObject(File("../../tests/winter-themes.json").readText())
+        val modes = winter.getJSONArray("modes")
+        assertEquals(winter.getInt("statBase"), WinterTheme.STAT_BASE)
+        for (i in 0 until modes.length()) {
+            Prefs.pickTheme(modes.getString(i), winter.getInt("fallback"))
+            assertEquals(modes.getString(i), winter.getInt("statBase") + i, Telemetry.ping("2026-12-16", 0).getInt("theme"))
+            assertEquals(modes.getString(i), (winter.getInt("statBase") + i).toString(), Env.of(app).get("theme").toString())
+        }
+        for (palette in listOf(0, 5, 7)) {
+            Prefs.pickTheme("palette", palette)
+            assertEquals(palette, Telemetry.ping("2026-12-16", 0).getInt("theme"))
+        }
+        Prefs.pickTheme("auto", 2)
+        assertEquals(2, Telemetry.ping("2026-12-16", 0).getInt("theme"))
+        Prefs.pickTheme("winter-future", winter.getInt("fallback"))
+        assertEquals(winter.getInt("fallback"), Telemetry.ping("2026-12-16", 0).getInt("theme"))
     }
 
     @Test
