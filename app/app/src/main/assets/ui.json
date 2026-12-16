@@ -3406,5 +3406,13 @@
  "Поделитесь приложением с другом: Настройки → «Помочь автору» → «Поделиться с другом». Там QR-код и ссылки для Android, iPhone и компьютера.": {
   "en": "Share the app with a friend: Settings, “Help the author”, “Share with a friend”. There are QR codes and links for Android, iPhone and a computer.",
   "sr": "Поделите апликацију са пријатељем: Подешавања, „Помозите аутору”, „Подели са пријатељем”. Ту су QR кодови и везе за Android, iPhone и рачунар."
+ },
+ "Матовость стекла": {
+  "en": "Glass frosting",
+  "sr": "Матираност стакла"
+ },
+ "Размытие картинки под карточкой работает с Android 12": {
+  "en": "The picture under the card is blurred from Android 12 on",
+  "sr": "Слика испод картице се замућује од Android 12"
  }
 }
