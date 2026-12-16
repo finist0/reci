@@ -83,6 +83,31 @@ input { font: inherit; color: var(--text); }
 
 /* --- Card screen --- */
 
+.screen.winter { position: relative; isolation: isolate; }
+.winter-artwork {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: -1;
+    pointer-events: none;
+}
+
+.winter .card-wrap {
+    background: linear-gradient(152deg, rgb(18 44 68 / .68), rgb(9 25 44 / .88) 52%, rgb(13 34 55 / .84));
+    box-shadow: inset 0 0 0 1px rgb(150 207 246 / .24), 0 3px 12px rgb(0 10 24 / .32);
+}
+
+.winter :is(.deck, .icons, .marks, .circle) {
+    background: linear-gradient(145deg, rgb(20 48 75 / .75), rgb(11 27 46 / .86));
+    box-shadow: inset 0 0 0 1px rgb(141 204 244 / .23);
+}
+
+.winter .next {
+    background: linear-gradient(rgb(40 118 172 / .80), rgb(23 71 118 / .90));
+    box-shadow: inset 0 0 0 1px rgb(166 222 255 / .42);
+}
+
 .topbar {
     display: flex;
     justify-content: space-between;
@@ -928,6 +953,9 @@ mark.found { background: var(--hl); color: inherit; border-radius: 3px; box-shad
 }
 
 .theme.on .swatch { border: 3px solid var(--accent); }
+
+.winter-swatch { width: 42px; height: 66px; border-radius: 8px; border: 1px solid var(--divider); background: #061122; }
+.theme.on .winter-swatch { border: 2px solid var(--accent); }
 .swatch span { width: 26px; height: 26px; border-radius: 50%; }
 
 .swatches { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }

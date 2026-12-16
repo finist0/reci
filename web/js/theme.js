@@ -12,6 +12,23 @@ export const palettes = [
     ["Шума", "#111612", "#1A211B", "#7EAF63", "#E6F0E0", "#26382A", true],
 ];
 
+export const winterThemes = {
+    "winter-snow": "Снегопад",
+    "winter-flurries": "Крупные снежинки",
+    "winter-fir": "Еловая ветка",
+    "winter-frost": "Замёрзшее стекло",
+    "winter-drifts": "Сугробы",
+    "winter-aurora": "Северное сияние",
+};
+const winterPalette = ["Зимняя ночь", "#061122", "#0D233B", "#80C8F8", "#F0F7FF", "#1E3A53", true];
+
+export function winterTheme(prefs) {
+    const mode = themeMode(prefs);
+    return Object.hasOwn(winterThemes, mode) ? mode : null;
+}
+
+export const winterArtwork = mode => `../app/app/src/main/assets/winter/${mode}.png`;
+
 // The colours Своя тема offers on each base, the same as ui/CustomTheme.kt.
 const lightSurfaces = ["#F5EFE6", "#FFFCF7", "#EAF1F2", "#FFFFFF", "#EEF2E6", "#FFFFFB", "#F3EDF2", "#FFFCFE", "#FAF4E3", "#FFFDF6",
     "#F2F2EF", "#E9EEF6", "#F7ECEB", "#EFEAF6", "#E6F2EC", "#F4EEDD", "#FCF3EA", "#EBEBE4", "#F0F5F9", "#FAF0F4"];
@@ -129,6 +146,7 @@ export const themeMode = prefs => prefs.themeMode ?? (prefs.theme === 2 ? "auto"
 // The palette on screen; with the colours of Своя broken the palette stored for older versions
 // stands in.
 export function currentPalette(prefs, systemDark) {
+    if (winterTheme(prefs)) return winterPalette;
     const picked = palettes[prefs.theme] ?? palettes[2];
     switch (themeMode(prefs)) {
         case "auto": return palettes[systemDark ? 7 : 2];

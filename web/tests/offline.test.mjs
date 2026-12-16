@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { dirname, resolve, relative } from "node:path";
 import { fileURLToPath } from "node:url";
+import { winterArtwork, winterThemes } from "../js/theme.js";
 
 const WEB = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const sw = readFileSync(resolve(WEB, "sw.js"), "utf-8");
@@ -55,5 +56,15 @@ test("the reference of every deck that has one is cached", () => {
     for (const d of decks.filter(x => x.grammar)) {
         const path = "../app/app/src/main/assets/" + d.grammar;
         assert.ok(core.has(path), `${d.grammar} of ${d.id} is not in CORE of sw.js`);
+    }
+});
+
+test("every winter theme includes its artwork in the offline copy", () => {
+    const fixture = JSON.parse(readFileSync(resolve(WEB, "../tests/winter-themes.json"), "utf-8"));
+    assert.deepEqual(Object.keys(winterThemes), fixture.modes);
+    for (const mode of fixture.modes) {
+        const path = winterArtwork(mode);
+        assert.ok(core.has(path), path);
+        assert.ok(readFileSync(resolve(WEB, path)).subarray(1, 4).equals(Buffer.from("PNG")), path);
     }
 });

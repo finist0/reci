@@ -121,6 +121,7 @@ const top = () => stack[stack.length - 1];
 function saveScroll(entry) {
     entry.scroll = {};
     for (const el of document.querySelectorAll("[data-scroll]")) entry.scroll[el.dataset.scroll] = el.scrollTop;
+    entry.winterScroll = document.querySelector(".winter-themes")?.scrollLeft;
 }
 
 // The help is not counted in the statistics.
@@ -655,7 +656,7 @@ function cardScreen() {
             </div>
         </header>`;
     // The seasonal look lies around the card: drawn by Season.decorate once laid out.
-    const season = Season.current(prefs.seasonal);
+    const season = Th.winterTheme(prefs) ? "" : Season.current(prefs.seasonal);
     const above = season ? `<div class="season-top" data-season="${season}" aria-hidden="true"></div>` : "";
     const below = season ? '<div class="season-bottom" aria-hidden="true"></div>' : "";
     if (!w) {
@@ -1686,7 +1687,7 @@ function settingsScreen(e) {
     const serbian = Decks.current().target === "sr";
     // Авто first, showing its two palettes side by side, the palettes, then Своя, which opens its
     // editor.
-    const mode = Th.themeMode(prefs), custom = Th.storedCustom(prefs);
+    const mode = Th.themeMode(prefs), custom = Th.storedCustom(prefs), winter = Th.winterTheme(prefs);
     const themeButton = (name, on, bg, accent, a, arg = "") => `
         <button class="theme ${on ? "on" : ""}" ${act(a, arg)} data-theme="${esc(name)}">
             <span class="swatch" style="background:${bg}"><span style="background:${accent}"></span></span><span>${esc(name)}</span>
@@ -1695,8 +1696,12 @@ function settingsScreen(e) {
     const own = custom ? Th.customPalette(custom) : Th.currentPalette(prefs, systemDark.matches);
     const themes = themeButton(t("Авто"), mode === "auto", halves(1), halves(3), "autotheme") +
         Th.palettes.map(([name, bg, , accent], i) =>
-            themeButton(name, mode !== "auto" && (mode !== "custom" || !custom) && prefs.theme === i, bg, accent, "theme", i)).join("") +
+            themeButton(name, !winter && mode !== "auto" && (mode !== "custom" || !custom) && prefs.theme === i, bg, accent, "theme", i)).join("") +
         themeButton(t("Своя"), mode === "custom" && custom !== null, own[1], own[3], "customtheme");
+    const winterOptions = Object.entries(Th.winterThemes).map(([key, name]) => `
+        <button class="theme ${winter === key ? "on" : ""}" ${act("wintertheme", key)} aria-pressed="${winter === key}" data-theme="${esc(t(name))}">
+            <img class="winter-swatch" src="${Th.winterArtwork(key)}" alt="" decoding="async"><span>${esc(t(name))}</span>
+        </button>`).join("");
 
     const install = standalone() ? "" : groupTitle(t("Как приложение")) + panel(`<div class="note">
         <b>iPhone:</b> ${t("откройте эту страницу в Safari, нажмите «Поделиться» и «На экран „Домой“».")}<br>
@@ -1734,6 +1739,7 @@ function settingsScreen(e) {
                 (serbian ? line + navRow(t("Куда пойти учиться?"), t("Школы сербского языка"), "schools") : ""))}
             ${groupTitle(t("Оформление"))}
             ${panel([`<div class="choice"><div class="setting-title">${t("Тема")}</div><div class="themes">${themes}</div></div>`,
+                `<div class="choice"><div class="setting-title">${t("Зимняя ночь")}</div><div class="themes winter-themes">${winterOptions}</div></div>`,
                 Decks.hasSerbian() ? choice(t("Алфавит"), [t("Кириллица"), "Latinica"], prefs.latinFirst ? 1 : 0, "alphabet") : "",
                 serbian ? toggle(t("Подпись другим алфавитом"), null, prefs.showBothScripts, "bothscripts") : "",
                 accents,
@@ -1834,7 +1840,7 @@ function pairScreen(e) {
 // Своя тема: the base and four colours from its swatches, seen at once on a sample card, and
 // applied only by the button, so that trying colours leaves the app as it was.
 function themeScreen(e) {
-    e.custom ??= Th.storedCustom(prefs) ?? Th.customOf(Th.currentPalette(prefs, systemDark.matches));
+    e.custom ??= Th.storedCustom(prefs) ?? Th.customOf(Th.winterTheme(prefs) ? Th.palettes[6] : Th.currentPalette(prefs, systemDark.matches));
     const c = e.custom, sw = Th.offers(c, Th.storedCustom(prefs));
     const v = Th.colors(Th.customPalette(c));
     const row = (title, role, colors, value) => `
@@ -1934,11 +1940,15 @@ function render() {
     applyTheme();
     Season.showIcon(Season.current(prefs.seasonal));
     document.documentElement.lang = Decks.lang();
-    root.innerHTML = `<div class="screen ${e.name}">${drawScreen(e)}</div>${crashDialog()}${newsDialog()}`;
+    const winter = e.name === "card" ? Th.winterTheme(prefs) : null;
+    const artwork = winter ? `<img class="winter-artwork" src="${Th.winterArtwork(winter)}" alt="" aria-hidden="true" draggable="false">` : "";
+    root.innerHTML = `<div class="screen ${e.name}${winter ? " winter" : ""}">${artwork}${drawScreen(e)}</div>${crashDialog()}${newsDialog()}`;
     // The cards a word offered went with the drawing; a card of them opened holds its deck now.
     letGoOfChoice();
     markFound(e);
     for (const el of root.querySelectorAll("[data-scroll]")) el.scrollTop = e.scroll?.[el.dataset.scroll] ?? 0;
+    const winterThemes = root.querySelector(".winter-themes");
+    if (winterThemes) winterThemes.scrollLeft = e.winterScroll ?? 0;
     // The search does not take the focus from a tour; it takes it when the tour is gone.
     if (Tour.running()) {
         // Nothing: the main tip of the tour has the focus.
@@ -2299,6 +2309,9 @@ const actions = {
     usemarks: () => setPref("useMarks", !prefs.useMarks),
     reviewknown: () => setPref("reviewKnown", !prefs.reviewKnown),
     theme: arg => setPrefs({ theme: Number(arg), themeMode: "palette" }),
+    wintertheme: arg => {
+        if (Object.hasOwn(Th.winterThemes, arg)) setPrefs({ theme: 6, themeMode: arg });
+    },
     autotheme: () => setPrefs({ theme: 2, themeMode: "auto" }),
     customtheme: () => go("theme"),
     themebase: arg => {

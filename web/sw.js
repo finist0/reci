@@ -9,6 +9,7 @@ const CORE = [
     ASSETS + "assets/decks.json", ASSETS + "assets/ui.json", ASSETS + "assets/words.json", ASSETS + "assets/grammar.json", ASSETS + "assets/grammar-sr-en.json",
     ASSETS + "assets/whatsnew.json", ASSETS + "assets/forms.json", ASSETS + "assets/tutorial.json", ASSETS + "assets/tours.json",
     ASSETS + "assets/index-sr.txt", ASSETS + "assets/index-ru.txt",
+    ...["snow", "flurries", "fir", "frost", "drifts", "aurora"].map(name => ASSETS + "assets/winter/winter-" + name + ".png"),
     ASSETS + "res/font/literata.ttf", ASSETS + "res/font/ruslan_display.ttf",
     "../app/app/build.gradle.kts",
 ];

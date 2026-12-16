@@ -85,6 +85,25 @@ test("a picked palette stays whatever the system", async t => {
     assert.equal(await bg(page), SUMA);
 });
 
+test("all six winter themes are selectable and the choice survives a reload", async t => {
+    const page = await app(t);
+    await settings(page);
+    const modes = await page.eval("[...document.querySelectorAll('[data-act=wintertheme]')].map(el => el.dataset.arg)");
+    assert.equal(modes.length, 6);
+    for (const mode of modes) {
+        await page.tap(`[data-arg="${mode}"]`);
+        assert.deepEqual([(await stored(page)).themeMode, (await stored(page)).theme], [mode, 6]);
+        assert.equal(await bg(page), "#061122");
+        assert.equal(await page.eval("document.querySelector('.theme.on').dataset.arg"), mode);
+    }
+    await page.reload();
+    await page.waitFor("document.querySelector('.winter-artwork')?.naturalWidth > 0");
+    assert.equal(await page.eval("document.querySelector('.winter-artwork').src.split('/').at(-1)"), "winter-aurora.png");
+    await page.tap('[data-act="settings"]');
+    await page.tap('[data-act="autotheme"]');
+    assert.equal((await stored(page)).themeMode, "auto");
+});
+
 test("the editor applies the colours picked, and only them", async t => {
     const page = await app(t);
     await settings(page);
