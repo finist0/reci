@@ -18,7 +18,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.annotation.RequiresApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
@@ -61,6 +66,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.kostja.reci.data.Decks
+import org.kostja.reci.data.Glass
 import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.t
 import java.io.IOException
@@ -108,7 +115,13 @@ class WinterBackdrop {
 val LocalWinterBackdrop = compositionLocalOf<WinterBackdrop?> { null }
 
 @Composable
-fun WinterArtwork(theme: WinterTheme, modifier: Modifier, preview: Boolean = false, backdrop: WinterBackdrop? = null) {
+fun WinterArtwork(
+    theme: WinterTheme,
+    modifier: Modifier,
+    preview: Boolean = false,
+    backdrop: WinterBackdrop? = null,
+    tagged: Boolean = !preview,
+) {
     val assets = LocalContext.current.assets
     key(theme, preview) {
         val image by produceState(bitmaps[theme to preview], assets) {
@@ -123,7 +136,7 @@ fun WinterArtwork(theme: WinterTheme, modifier: Modifier, preview: Boolean = fal
             backdrop.size = it.size
         }
         // Crop keeps the proportions of the picture on a screen of any shape.
-        image?.let { Image(it, null, if (preview) placed else placed.testTag("winterArtwork"), contentScale = ContentScale.Crop) }
+        image?.let { Image(it, null, if (tagged) placed.testTag("winterArtwork") else placed, contentScale = ContentScale.Crop) }
     }
 }
 
@@ -148,10 +161,8 @@ private val winterCard = Brush.verticalGradient(listOf(Color(0xAD122C44), Color(
 private val winterPill = Brush.verticalGradient(listOf(Color(0xBF14304B), Color(0xDB0B1B2E)))
 private val winterNext = Brush.verticalGradient(listOf(Color(0xCC2876AC), Color(0xE6174776)))
 
-// Frosted glass: the radius of the blur of the picture under the card and the pills (Android 12
-// and later), and the tint over it, the gradients above. The one place for both.
-private val GlassBlur = 14.dp
-
+// Frosted glass: the blur of the picture under the card and the pills (Android 12 and later),
+// set by "Матовость стекла" (Glass), and the tint over it, the gradients above.
 // The picture again inside the surface, aligned to the screen and blurred, under the tint. It is
 // the bitmap the screen shows already, not decoded a second time. Before Android 12 there is no
 // blur, and the surface is the tint alone.
@@ -159,6 +170,9 @@ private val GlassBlur = 14.dp
 private fun Modifier.winterGlass(shape: Shape): Modifier {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return this
     val backdrop = LocalWinterBackdrop.current ?: return this
+    // 0 is no blur: not even the extra layer is drawn.
+    val radius = Glass.radius(Prefs.glassBlur)
+    if (radius <= 0f) return this
     var origin by remember { mutableStateOf(Offset.Zero) }
     return onGloballyPositioned { origin = it.positionInRoot() }.drawWithCache {
         val layer = obtainGraphicsLayer()
@@ -171,7 +185,7 @@ private fun Modifier.winterGlass(shape: Shape): Modifier {
             val dst = IntSize((image.width * scale).roundToInt(), (image.height * scale).roundToInt())
             val at = backdrop.origin - origin
             val dstAt = IntOffset((at.x + (box.width - dst.width) / 2f).roundToInt(), (at.y + (box.height - dst.height) / 2f).roundToInt())
-            layer.renderEffect = blur(GlassBlur.toPx())
+            layer.renderEffect = blur(radius.dp.toPx())
             layer.record(IntSize(size.width.roundToInt(), size.height.roundToInt())) {
                 drawImage(image, dstOffset = dstAt, dstSize = dst)
             }
@@ -227,6 +241,45 @@ fun WinterThemesRow() {
                     Text(t(theme.title), fontSize = 12.sp, color = if (on) p.accent else p.secondary)
                 }
             }
+        }
+    }
+}
+
+// "Матовость стекла" under the winter tiles, while a winter theme is picked: the slider and a
+// small mock of the card over the picture of the theme, which follows the slider at once. The
+// mock draws its glass as the real card does (winterSurface), so it shows what the card gets.
+// Before Android 12 there is no blur: the slider is off and says why.
+@Composable
+fun GlassBlurRow(theme: WinterTheme) {
+    val p = LocalPalette.current
+    val supported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val backdrop = remember { WinterBackdrop() }
+    val shape = RoundedCornerShape(14.dp)
+    Column(Modifier.padding(horizontal = 18.dp, vertical = 12.dp).testTag("glassBlurRow"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(t("Матовость стекла"), fontSize = 16.sp, color = p.text)
+        Box(Modifier.fillMaxWidth().height(110.dp).clip(RoundedCornerShape(10.dp)).background(WinterPalette.bg).testTag("glassBlurPreview")) {
+            WinterArtwork(theme, Modifier.matchParentSize(), backdrop = backdrop, tagged = false)
+            CompositionLocalProvider(LocalWinterBackdrop provides backdrop) {
+                Column(
+                    Modifier.padding(horizontal = 36.dp, vertical = 16.dp).fillMaxSize().clip(shape).winterSurface(WinterPalette, shape, large = true)
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Text(Decks.sample, fontFamily = Serif, fontSize = 24.sp, color = WinterPalette.word)
+                    Text(t("Зимняя ночь"), fontSize = 14.sp, color = WinterPalette.secondary)
+                }
+            }
+        }
+        Slider(
+            value = Prefs.glassBlur.toFloat(),
+            onValueChange = { Prefs.glassBlur = it.roundToInt() },
+            valueRange = Glass.MIN.toFloat()..Glass.MAX.toFloat(),
+            enabled = supported,
+            colors = SliderDefaults.colors(thumbColor = p.accent, activeTrackColor = p.accent, inactiveTrackColor = p.panel),
+            modifier = Modifier.testTag("glassBlurSlider"),
+        )
+        if (!supported) {
+            Text(t("Размытие картинки под карточкой работает с Android 12"), fontSize = 13.sp, color = p.secondary, modifier = Modifier.testTag("glassBlurNote"))
         }
     }
 }

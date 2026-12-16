@@ -330,6 +330,8 @@ fun SettingsScreen(
                 Line()
                 WinterThemesRow()
                 Line()
+                WinterTheme.from(Prefs.themeMode)?.let { GlassBlurRow(it) }
+                if (WinterTheme.from(Prefs.themeMode) != null) Line()
                 if (Decks.hasSerbian) {
                     Choice(t("Алфавит"), listOf(t("Кириллица"), "Latinica"), if (Prefs.latinFirst) 1 else 0) { Prefs.latinFirst = it == 1 }
                     Line()
