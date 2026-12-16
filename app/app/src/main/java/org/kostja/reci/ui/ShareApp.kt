@@ -8,12 +8,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -31,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -43,6 +40,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.kostja.reci.R
@@ -96,21 +94,32 @@ fun ShareAppScreen(open: (String) -> Unit, back: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 for (row in ShareApp.targets.chunked(2)) {
-                    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        for (target in row) ShareTile(target, Modifier.weight(1f)) { open(target.id) }
-                    }
+                    TileRow { for (target in row) ShareTile(target) { open(target.id) } }
                 }
             }
         }
     }
 }
 
+// Tiles side by side, as tall as the tallest. Each is asked its height at the very width it is laid
+// out at: Row(Modifier.height(IntrinsicSize.Min)) with weights asks at a width it rounds otherwise,
+// and a title that just fits there wrapped in the tile and was cut.
 @Composable
-private fun ShareTile(target: ShareApp.Target, modifier: Modifier, onClick: () -> Unit) {
+private fun TileRow(content: @Composable () -> Unit) {
+    Layout(content, Modifier.fillMaxWidth()) { tiles, c ->
+        val gap = 12.dp.roundToPx()
+        val w = (c.maxWidth - gap * (tiles.size - 1)) / tiles.size
+        val h = tiles.maxOf { it.minIntrinsicHeight(w) }
+        val placed = tiles.map { it.measure(Constraints.fixed(w, h)) }
+        layout(c.maxWidth, h) { placed.forEachIndexed { i, t -> t.place(i * (w + gap), 0) } }
+    }
+}
+
+@Composable
+private fun ShareTile(target: ShareApp.Target, onClick: () -> Unit) {
     val p = LocalPalette.current
     Column(
-        modifier
-            .fillMaxHeight()
+        Modifier
             .heightIn(min = 140.dp)
             .clip(RoundedCornerShape(20.dp))
             .background(p.card)
