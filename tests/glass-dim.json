@@ -1,0 +1,8 @@
+{
+ "key": "glassDim",
+ "min": 0,
+ "max": 100,
+ "default": 50,
+ "floor": 0.35,
+ "label": "Затемнение карточки"
+}
