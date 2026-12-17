@@ -444,6 +444,7 @@ struct SettingsScreen: View {
             }
             Slider(value: Binding(get: { Double(value) }, set: { v in set(Int(v.rounded())) }), in: range, step: 1)
                 .tint(p.accent)
+                .accessibilityLabel(title)
                 .accessibilityIdentifier(id)
         }
     }

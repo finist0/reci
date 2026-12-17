@@ -65,6 +65,8 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -348,7 +350,7 @@ private fun GlassSlider(label: String, value: Int, min: Int, max: Int, enabled: 
             valueRange = min.toFloat()..max.toFloat(),
             enabled = enabled,
             colors = SliderDefaults.colors(thumbColor = p.accent, activeTrackColor = p.accent, inactiveTrackColor = p.panel),
-            modifier = Modifier.testTag("${tag}Slider"),
+            modifier = Modifier.testTag("${tag}Slider").semantics { contentDescription = label },
         )
     }
 }

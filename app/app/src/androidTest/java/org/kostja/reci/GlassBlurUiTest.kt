@@ -4,10 +4,12 @@ import android.os.Build
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -117,6 +119,7 @@ class GlassBlurUiTest {
         openSettings()
         tap("theme:winter-snow")
         compose.onNodeWithText(glass.getString("label")).assertExists()
+        compose.onNodeWithTag("glassBlurSlider").assert(hasContentDescription(glass.getString("label")))
         assertEquals(glass.getInt("min").toFloat()..glass.getInt("max").toFloat(),
             compose.onNodeWithTag("glassBlurSlider").fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo].range)
     }
@@ -210,6 +213,7 @@ class GlassBlurUiTest {
         openSettings()
         tap("theme:winter-snow")
         compose.onNodeWithText(dimFixture.getString("label")).assertExists()
+        compose.onNodeWithTag("glassDimSlider").assert(hasContentDescription(dimFixture.getString("label")))
         assertEquals(dimFixture.getInt("min").toFloat()..dimFixture.getInt("max").toFloat(),
             compose.onNodeWithTag("glassDimSlider").fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo].range)
     }
