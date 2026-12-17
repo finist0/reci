@@ -34,6 +34,19 @@ final class GlassUITests: XCTestCase {
         (el.value as? String).flatMap { Int($0.filter(\.isWholeNumber)) }
     }
 
+    // Drags the thumb to a share of the slider's width and lets go there; past an end for 0 and 1.
+    // XCUITest's adjust(toNormalizedSliderPosition:) stops a SwiftUI slider short of the share.
+    private func drag(_ el: XCUIElement, to share: CGFloat) {
+        let w = el.frame.width
+        let thumb = (thumbWidth / 2 + el.normalizedSliderPosition * (w - thumbWidth)) / w
+        let to = share <= 0 ? -0.2 : share >= 1 ? 1.2 : share
+        el.coordinate(withNormalizedOffset: CGVector(dx: thumb, dy: 0.5))
+            .press(forDuration: 0.2, thenDragTo: el.coordinate(withNormalizedOffset: CGVector(dx: to, dy: 0.5)))
+    }
+
+    // The thumb of a system slider, in points: it travels between the two halves of itself.
+    private let thumbWidth: CGFloat = 28
+
     // What the preview reads for a frosting and a shading: "50/50".
     private func reads(_ blur: Int?, _ dim: Int?) -> Bool {
         guard let blur, let dim else { return false }
@@ -61,18 +74,18 @@ final class GlassUITests: XCTestCase {
         XCTAssertNotNil(dimBefore)
         XCTAssertTrue(reads(before, dimBefore), "the preview shows \(String(describing: preview.value))")
 
-        bar.adjust(toNormalizedSliderPosition: 0.9)
+        drag(bar, to: 0.95)
         XCTAssertTrue(eventually { (self.percent(bar) ?? 0) > 80 }, "the slider stays at \(String(describing: bar.value)), \(bar.normalizedSliderPosition)")
         let high = percent(bar)
         XCTAssertTrue(eventually { self.reads(high, dimBefore) }, "the preview shows \(String(describing: preview.value)), not \(String(describing: high))")
 
-        bar.adjust(toNormalizedSliderPosition: 0)
+        drag(bar, to: 0)
         XCTAssertTrue(eventually { self.percent(bar) == 0 }, "no blur is not reached: \(String(describing: bar.value)), \(bar.normalizedSliderPosition)")
         XCTAssertTrue(eventually { (self.preview.value as? String)?.hasPrefix("0/") == true }, "the preview shows \(String(describing: preview.value))")
 
         // The shading is a slider of its own under the frosting, and the preview follows it.
         let shade = app.shown(dimmer)
-        shade.adjust(toNormalizedSliderPosition: 0.2)
+        drag(shade, to: 0.1)
         XCTAssertTrue(eventually { (self.percent(shade) ?? 100) < 30 }, "the shading stays at \(String(describing: percent(shade)))")
         let low = percent(shade)
         XCTAssertNotEqual(low, dimBefore)
@@ -90,10 +103,10 @@ final class GlassUITests: XCTestCase {
     func testTheValueStaysAfterARestart() {
         openSettings()
         pick("winter-frost")
-        app.shown(slider).adjust(toNormalizedSliderPosition: 0.2)
+        drag(app.shown(slider), to: 0.1)
         XCTAssertTrue(eventually { (self.percent(self.slider) ?? 100) < 30 }, "the slider stays at \(String(describing: slider.value)), \(slider.normalizedSliderPosition)")
-        app.shown(dimmer).adjust(toNormalizedSliderPosition: 0.8)
-        XCTAssertTrue(eventually { (self.percent(self.dimmer) ?? 0) > 70 })
+        drag(app.shown(dimmer), to: 0.9)
+        XCTAssertTrue(eventually { (self.percent(self.dimmer) ?? 0) > 70 }, "the shading stays at \(String(describing: dimmer.value))")
         let set = percent(slider)
         let shade = percent(dimmer)
         app.terminate()
