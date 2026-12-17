@@ -1631,7 +1631,7 @@ function person(r) {
 // of every section start on one line; null where there is nothing to measure with.
 let pronounRuler;
 function pronounWidth(names) {
-    if (!names.length || typeof document === "undefined") return null;
+    if (!names.length) return null;
     pronounRuler ??= document.createElement("canvas").getContext("2d");
     if (!pronounRuler) return null;
     pronounRuler.font = `13px ${getComputedStyle(document.documentElement).getPropertyValue("--sans").trim()}`;
