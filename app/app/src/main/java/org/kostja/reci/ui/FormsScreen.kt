@@ -300,6 +300,15 @@ private val VERB_SECTIONS = mapOf(
 private fun VerbForms(w: Word, v: Forms.Verb, open: (String) -> Unit) {
     val p = LocalPalette.current
     val sections = Forms.verbTableOf(v, w)
+    // One column of pronouns for all the sections, as wide as the widest of them, so the forms of
+    // every section start on one line.
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val pronouns = remember(sections, density) {
+        val w = sections.flatMap { s -> s.rows.filterNotNull().flatMap { pronounsOf(it) } }
+            .maxOfOrNull { measurer.measure(it, PRONOUN_STYLE, softWrap = false, maxLines = 1).size.width } ?: 0
+        with(density) { w.toDp() }
+    }
     Text(Labels.pos(w.pos) + "  " + Prefs.native(w.gram), fontSize = 14.sp, color = p.secondary)
     if (v.irregular) {
         Text(t("неправильный глагол"), fontSize = 14.sp, color = p.secondary, modifier = Modifier.padding(top = 4.dp).testTag("forms-irregular"))
@@ -320,12 +329,65 @@ private fun VerbForms(w: Word, v: Forms.Verb, open: (String) -> Unit) {
                     .wrapContentHeight(Alignment.CenterVertically)
                     .testTag("forms-aorist-toggle"),
             )
-            if (shown) VerbRows(s)
+            if (shown) VerbRows(s, pronouns)
         } else {
             SectionLabel(t(VERB_SECTIONS.getValue(s.id)))
-            VerbRows(s)
+            VerbRows(s, pronouns)
         }
         if (s.topic != sections.getOrNull(i + 1)?.topic) TableLink(s.topic, open)
+    }
+}
+
+private val PRONOUN_STYLE = TextStyle(fontSize = 13.sp)
+private val PRONOUN_GAP = 8.dp
+
+// The pronouns of a row, one a line: он, она, оно stand one under the other.
+private fun pronounsOf(r: Forms.VerbRow): List<String> =
+    if (r.label.isEmpty()) emptyList() else Prefs.primary(r.label).split(" / ")
+
+// One person: its pronouns in a column of their own and its forms beside them, on the line of the
+// pronoun. Where the forms are one for each pronoun (је радио / радила / радило after он / она /
+// оно) each stands on the line of its pronoun, the auxiliary once before the first and its room
+// kept before the others; one form for three pronouns stands across their middle.
+@Composable
+private fun VerbCell(r: Forms.VerbRow, pronouns: Dp, modifier: Modifier) {
+    val p = LocalPalette.current
+    val names = pronounsOf(r)
+    val text = Prefs.primary(r.text)
+    val parts = text.split(" / ")
+    val formStyle = TextStyle(fontFamily = Serif, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = p.text)
+    @Composable
+    fun name(s: String, m: Modifier = Modifier) = Text(s, style = PRONOUN_STYLE, color = p.secondary, modifier = m.width(pronouns))
+    val gap = if (names.isEmpty()) 0.dp else PRONOUN_GAP
+    if (names.size > 1 && parts.size == names.size && parts.drop(1).none { " " in it }) {
+        val lead = if (" " in parts[0]) parts[0].substringBeforeLast(" ") + " " else ""
+        Column(modifier) {
+            names.forEachIndexed { i, n ->
+                Row {
+                    name(n, Modifier.alignByBaseline())
+                    Spacer(Modifier.width(gap))
+                    Text(
+                        buildAnnotatedString {
+                            withStyle(SpanStyle(color = if (i == 0) Color.Unspecified else Color.Transparent)) { append(lead) }
+                            append(parts[i].removePrefix(lead))
+                        },
+                        style = formStyle, modifier = Modifier.alignByBaseline(),
+                    )
+                }
+            }
+        }
+    } else if (names.size > 1) {
+        Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+            Column { for (n in names) name(n) }
+            Spacer(Modifier.width(gap))
+            Text(text, style = formStyle)
+        }
+    } else {
+        Row(modifier) {
+            if (names.isNotEmpty()) name(names[0], Modifier.alignByBaseline())
+            Spacer(Modifier.width(gap))
+            Text(text, style = formStyle, modifier = Modifier.alignByBaseline())
+        }
     }
 }
 
@@ -333,7 +395,7 @@ private fun VerbForms(w: Word, v: Forms.Verb, open: (String) -> Unit) {
 // радим | ми радимо), a list has a row a person; a row the verb has no person in is left out. Each
 // row is read whole by TalkBack, a line between the rows, and the note under them follows.
 @Composable
-private fun VerbRows(s: Forms.VerbSection) {
+private fun VerbRows(s: Forms.VerbSection, pronouns: Dp) {
     val p = LocalPalette.current
     val pairs = if (s.grid) (0..2).map { listOf(s.rows[it], s.rows[it + 3]) } else s.rows.map { listOf(it) }
     Column(
@@ -351,17 +413,7 @@ private fun VerbRows(s: Forms.VerbSection) {
             first = false
             Row(Modifier.testTag("forms-${s.id}-$i").semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 for (r in pair) {
-                    Text(
-                        buildAnnotatedString {
-                            if (r != null) {
-                                if (r.label.isNotEmpty()) {
-                                    withStyle(SpanStyle(color = p.secondary, fontFamily = FontFamily.Default, fontSize = 13.sp)) { append(Prefs.primary(r.label) + "  ") }
-                                }
-                                withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(Prefs.primary(r.text)) }
-                            }
-                        },
-                        fontFamily = Serif, fontSize = 16.sp, color = p.text, modifier = Modifier.weight(1f),
-                    )
+                    if (r != null) VerbCell(r, pronouns, Modifier.weight(1f)) else Spacer(Modifier.weight(1f))
                 }
             }
         }

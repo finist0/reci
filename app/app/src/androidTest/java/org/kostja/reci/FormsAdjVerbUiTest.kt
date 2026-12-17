@@ -18,6 +18,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -125,13 +126,29 @@ class FormsAdjVerbUiTest {
         compose.onNodeWithText("спряжение ›").assertIsDisplayed()
         compose.onNodeWithTag("forms-link").performClick()
         compose.waitForIdle()
-        tag("forms-present-0").assert(hasText("ја  радим", substring = true)).assert(hasText("ми  радимо", substring = true))
-        tag("forms-perfect-0").assert(hasText("ја  сам радио / радила", substring = true))
+        tag("forms-present-0").assert(hasText("ја")).assert(hasText("радим")).assert(hasText("ми")).assert(hasText("радимо"))
+        tag("forms-perfect-0").assert(hasText("ја")).assert(hasText("сам радио / радила"))
         tag("forms-future-note").assert(hasText("ја ћу радити = радићу"))
         tag("forms-imperative-note").assert(hasText("не ради, немој радити"))
         tag("forms-adverb-0").assert(hasText("радећи"))
         compose.onAllNodesWithTag("forms-aorist-toggle").assertCountEquals(0)
         for (id in listOf("present", "perfect", "future", "conditional", "imperative")) tag("forms-topic-$id")
+    }
+
+    // The forms of every section start on one line, after one column of pronouns; он, она, оно
+    // each have their own line and their own form of the perfect.
+    @Test
+    fun theFormsOfAVerbStandUnderOneAnother() {
+        card("радити")
+        compose.onNodeWithTag("forms-link").performClick()
+        compose.waitForIdle()
+        tag("forms-perfect-2").assert(hasText("он")).assert(hasText("она")).assert(hasText("оно"))
+            .assert(hasText("је радио")).assert(hasText("радила", substring = true)).assert(hasText("радило", substring = true))
+        fun left(text: String) = compose.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.left
+        val start = left("радим")
+        for (form in listOf("радиш", "сам радио / радила", "је радио", "смо радили / радиле")) {
+            assertEquals(form, start, left(form), 1f)
+        }
     }
 
     @Test
@@ -148,8 +165,8 @@ class FormsAdjVerbUiTest {
     @Test
     fun aReflexiveVerbHasSeAfterThePronounAndAfterTheFormWithoutOne() {
         forms("смејати се")
-        tag("forms-present-0").assert(hasText("ја  се смејем", substring = true))
-        tag("forms-perfect-0").assert(hasText("ја  сам се смејао / смејала", substring = true))
+        tag("forms-present-0").assert(hasText("ја")).assert(hasText("се смејем"))
+        tag("forms-perfect-0").assert(hasText("ја")).assert(hasText("сам се смејао / смејала"))
         tag("forms-future-0").assert(hasText("смејаћу се", substring = true))
         tag("forms-future-note").assert(hasText("ја ћу се смејати = смејаћу се"))
         tag("forms-imperative-0").assert(hasText("смеј се", substring = true))
@@ -181,7 +198,7 @@ class FormsAdjVerbUiTest {
         Prefs.latinFirst = true
         try {
             forms("радити", "raditi")
-            tag("forms-present-0").assert(hasText("ja  radim", substring = true))
+            tag("forms-present-0").assert(hasText("ja")).assert(hasText("radim"))
         } finally {
             Prefs.latinFirst = false
         }
