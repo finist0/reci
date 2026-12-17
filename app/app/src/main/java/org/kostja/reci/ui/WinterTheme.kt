@@ -177,14 +177,12 @@ private const val ARTWORK_HEIGHT = 2340
 private const val PREVIEW_HEIGHT = 150
 private const val PREVIEW_ZOOM = 1.6f
 
-// Shade the clock and date without taking any space from the deck chip.
+// The clock and the date lie on one glass plate, as the pills and the card do.
+@Composable
 fun Modifier.winterClock(p: Palette): Modifier {
     if (!p.winter) return this
-    return drawBehind {
-        val pad = 5.dp.toPx()
-        drawRoundRect(p.bg.copy(alpha = 0.86f), Offset(-pad, 0f),
-            Size(size.width + 2 * pad, size.height), CornerRadius(10.dp.toPx()))
-    }
+    val shape = RoundedCornerShape(18.dp)
+    return clip(shape).winterSurface(p, shape).padding(horizontal = 14.dp, vertical = 8.dp)
 }
 
 private val winterCard = listOf(Color(0xAD122C44), Color(0xE009192C), Color(0xD60D2237))
