@@ -91,7 +91,7 @@ final class GlassUITests: XCTestCase {
         openSettings()
         pick("winter-frost")
         app.shown(slider).adjust(toNormalizedSliderPosition: 0.2)
-        XCTAssertTrue(eventually { (self.percent(self.slider) ?? 100) < 30 })
+        XCTAssertTrue(eventually { (self.percent(self.slider) ?? 100) < 30 }, "the slider stays at \(String(describing: percent(slider)))")
         app.shown(dimmer).adjust(toNormalizedSliderPosition: 0.8)
         XCTAssertTrue(eventually { (self.percent(self.dimmer) ?? 0) > 70 })
         let set = percent(slider)
