@@ -12,6 +12,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -68,7 +72,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.kostja.reci.data.Decks
 import org.kostja.reci.data.Glass
 import org.kostja.reci.data.GlassDim
 import org.kostja.reci.data.Prefs
@@ -80,13 +83,15 @@ import kotlin.math.roundToInt
 // The same mode strings are carried in a backup on Android, iPhone and the web.
 // The tile of a theme shows a corner of its picture, the right top one or, with tileBottom, the right
 // bottom one: the whole screen shrunk to a tile shows nothing.
-enum class WinterTheme(val mode: String, val title: String, val tileBottom: Boolean = false) {
-    SNOW("winter-snow", "Снегопад"),
-    FLURRIES("winter-flurries", "Крупные снежинки"),
-    FIR("winter-fir", "Еловая ветка"),
-    FROST("winter-frost", "Замёрзшее стекло"),
-    DRIFTS("winter-drifts", "Сугробы", tileBottom = true),
-    AURORA("winter-aurora", "Северное сияние");
+// glassFocus: where the right of the picture is busiest, in percent from the top; the preview of the
+// glass in the settings shows that part, so the mock card lies over something to blur.
+enum class WinterTheme(val mode: String, val title: String, val glassFocus: Int, val tileBottom: Boolean = false) {
+    SNOW("winter-snow", "Снегопад", 0),
+    FLURRIES("winter-flurries", "Крупные снежинки", 0),
+    FIR("winter-fir", "Еловая ветка", 0),
+    FROST("winter-frost", "Замёрзшее стекло", 0),
+    DRIFTS("winter-drifts", "Сугробы", 100, tileBottom = true),
+    AURORA("winter-aurora", "Северное сияние", 8);
 
     companion object {
         // The share of the width of the picture a tile shows.
@@ -165,6 +170,12 @@ private fun tileCorner(b: Bitmap, theme: WinterTheme): Bitmap {
 
 private const val TILE_WIDTH = 42
 private const val TILE_HEIGHT = 66
+
+// The pictures are drawn for a phone screen of these proportions.
+private const val ARTWORK_WIDTH = 1080
+private const val ARTWORK_HEIGHT = 2340
+private const val PREVIEW_HEIGHT = 150
+private const val PREVIEW_ZOOM = 1.6f
 
 // Shade the clock and date without taking any space from the deck chip.
 fun Modifier.winterClock(p: Palette): Modifier {
@@ -287,16 +298,28 @@ fun GlassBlurRow(theme: WinterTheme) {
     val backdrop = remember { WinterBackdrop() }
     val shape = RoundedCornerShape(14.dp)
     Column(Modifier.padding(horizontal = 18.dp, vertical = 12.dp).testTag("glassBlurRow"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Box(Modifier.fillMaxWidth().height(110.dp).clip(RoundedCornerShape(10.dp)).background(WinterPalette.bg).testTag("glassBlurPreview")) {
-            WinterArtwork(theme, Modifier.matchParentSize(), backdrop = backdrop, tagged = false)
+        BoxWithConstraints(Modifier.fillMaxWidth().height(PREVIEW_HEIGHT.dp).clip(RoundedCornerShape(10.dp)).background(WinterPalette.bg).testTag("glassBlurPreview")) {
+            // The picture, PREVIEW_ZOOM times as wide as the box and in its own proportions, so the
+            // box shows a part of its right side at the focus of the theme.
+            val w = maxWidth * PREVIEW_ZOOM
+            val h = w * ARTWORK_HEIGHT / ARTWORK_WIDTH
+            WinterArtwork(
+                theme,
+                Modifier.wrapContentSize(Alignment.TopStart, unbounded = true).requiredSize(w, h)
+                    .offset(maxWidth - w, (PREVIEW_HEIGHT.dp - h) * theme.glassFocus / 100f),
+                backdrop = backdrop, tagged = false,
+            )
             CompositionLocalProvider(LocalWinterBackdrop provides backdrop) {
-                Column(
-                    Modifier.padding(horizontal = 36.dp, vertical = 16.dp).fillMaxSize().clip(shape).winterSurface(WinterPalette, shape, large = true)
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
-                    verticalArrangement = Arrangement.Center,
+                Row(
+                    Modifier.padding(horizontal = 36.dp, vertical = 36.dp).fillMaxSize().clip(shape).winterSurface(WinterPalette, shape, large = true)
+                        .padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(Decks.sample, fontFamily = Serif, fontSize = 24.sp, color = WinterPalette.word)
-                    Text(t("Зимняя ночь"), fontSize = 14.sp, color = WinterPalette.secondary)
+                    Text("пријатељи", fontFamily = Serif, fontSize = 24.sp, color = WinterPalette.word, maxLines = 1, modifier = Modifier.weight(1f))
+                    val pill = RoundedCornerShape(50)
+                    Text(t("Не знаю"), fontSize = 14.sp, color = WinterPalette.word, maxLines = 1,
+                        modifier = Modifier.clip(pill).background(WinterPalette.bg.copy(alpha = 0.6f))
+                            .border(1.dp, WinterPalette.secondary.copy(alpha = 0.5f), pill).padding(horizontal = 12.dp, vertical = 6.dp))
                 }
             }
         }

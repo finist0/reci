@@ -170,6 +170,8 @@ class ThemeTest {
     fun winterPaletteAndTitlesAreTheSharedOnes() {
         val winter = JSONObject(File("../../tests/winter-themes.json").readText())
         assertEquals(list(winter.getJSONArray("titles")), WinterTheme.entries.map { it.title })
+        val focus = winter.getJSONArray("glassFocus")
+        assertEquals((0 until focus.length()).map { focus.getInt(it) }, WinterTheme.entries.map { it.glassFocus })
         val tile = winter.getJSONObject("tile")
         assertEquals(tile.getDouble("share").toFloat(), WinterTheme.TILE_SHARE, 0f)
         assertEquals(list(tile.getJSONArray("bottom")), WinterTheme.entries.filter { it.tileBottom }.map { it.mode })
