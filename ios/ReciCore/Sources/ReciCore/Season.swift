@@ -1,7 +1,6 @@
 import Foundation
 
-// The seasonal look: snow on the card in winter, a garland over it at New Year, and the icon of
-// the season. The counterpart of web/js/season.js and data/Season.kt of Android; the dates are
+// The seasons and the icon of each. The counterpart of web/js/season.js and data/Season.kt of Android; the dates are
 // checked against tests/seasons.json on all three.
 public enum Season: String, CaseIterable, Sendable {
     case none = ""

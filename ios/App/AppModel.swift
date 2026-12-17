@@ -410,7 +410,7 @@ final class AppModel: ObservableObject {
 
     var palette: Palette { Palette(prefs.palette(systemDark: systemDark)) }
 
-    // The seasonal look of the day (SeasonLook.swift), none with it turned off.
+    // The season of the day (SeasonDay.swift), none with the seasonal look turned off.
     var season: Season { Season.current(prefs, on: SeasonDay.today) }
 
     // Авто forces no scheme, so that the views see the system's; the others force their own.

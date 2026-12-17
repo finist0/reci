@@ -12,7 +12,6 @@ struct CardScreen: View {
     var body: some View {
         let p = model.palette
         let winter = model.prefs.winterTheme
-        let season = winter == nil ? model.season : Season.none
         // The card tour shows its own card, as a new word, and leaves the user's where it was:
         // not counted, not answered.
         let demo = engine.running?.id == Tours.card ? model.tourDemo : nil
@@ -21,7 +20,7 @@ struct CardScreen: View {
         GeometryReader { screen in
             let short = screen.size.height < 700
             VStack(spacing: 0) {
-                TopBar().seasonHost("bar")
+                TopBar()
                 ZStack(alignment: .topTrailing) {
                     p.surface(RoundedRectangle(cornerRadius: 28), large: true).shadow(color: .black.opacity(0.08), radius: 4, y: 2)
                     if let demo {
@@ -51,17 +50,10 @@ struct CardScreen: View {
                     }
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 28))
-                .seasonHost("card")
                 .padding(.horizontal, 14).padding(.vertical, short ? 5 : 8)
-                // Over the card and around it: the gap over it stops 2pt short of the top bar, whose
-                // buttons reach down to its very bottom; the one under it runs to the buttons of
-                // the row that comes next, 3pt under its top.
-                .overlay {
-                    let pad: CGFloat = short ? 5 : 8
-                    SeasonLook(season: season, dark: p.dark, pad: pad, above: pad - 2, below: pad + 3)
-                }
+                .overlay { SeasonIcons() }
                 // The strip on the statistics moves the card: it waits until the card tour is over.
-                if model.showing != nil && !model.telemetry.state.noticeClosed && !engine.holdsCard && engine.running == nil { StatsNotice().seasonHost("notice") }
+                if model.showing != nil && !model.telemetry.state.noticeClosed && !engine.holdsCard && engine.running == nil { StatsNotice() }
                 if model.prefs.useMarks, let w = shown {
                     let answered = demo == nil ? model.showing?.answered : nil
                     let check = demo == nil && model.repo.isDue(model.repo.shownProgress(w))
@@ -71,7 +63,6 @@ struct CardScreen: View {
                         MarksRow(answered: answered, article: w.isArticle, check: check) { a, learned in
                             if demo == nil { model.answer(a, learned: learned) }
                         }
-                            .seasonHost("marks")
                             .padding(.horizontal, 14).padding(.vertical, 4)
                         BottomNav()
                     }
@@ -79,8 +70,6 @@ struct CardScreen: View {
                     BottomNav()
                 }
             }
-            // The snow of the season lies on what faces up on this screen: the hosts tell it where.
-            .coordinateSpace(name: "season")
             // The frosted glass of the winter themes draws the picture of the screen, which fills
             // the screen to its edges, behind each surface: it needs where that picture lies.
             .coordinateSpace(name: WinterBackdrop.space)
@@ -92,7 +81,6 @@ struct CardScreen: View {
                                   height: screen.size.height + inset.top + inset.bottom),
                     radius: CGFloat(Glass.radius(model.prefs.glassBlur)), dim: model.prefs.glassDim)
             })
-            .overlayPreferenceValue(SeasonHosts.self) { SeasonCaps(season: season, dark: p.dark, hosts: $0) }
         }
         .background {
             ZStack {
@@ -228,7 +216,7 @@ struct TopBar: View {
     var body: some View {
         let p = model.palette
         HStack {
-            DeckChip().tourAnchor("card.deck").seasonHost("deck").layoutPriority(1)
+            DeckChip().tourAnchor("card.deck").layoutPriority(1)
             Spacer()
             HStack {
                 ForEach([("magnifyingglass", t("Поиск"), Route.search, "card.search"), ("book", t("Грамматика"), Route.grammar, "card.reference"),
@@ -447,7 +435,6 @@ struct OneRow: View {
             }
             .accessibilityLabel(t("Предыдущее слово"))
             MarksRow(answered: answered, article: article, compact: true, check: check) { a, learned in model.answer(a, learned: learned) }
-                .seasonHost("marks")
             Button { model.step(1) } label: {
                 Image(systemName: "arrow.right").font(.ui(18, .semibold)).foregroundStyle(.white)
                     .frame(width: 46, height: 46).background(p.surface(Circle(), next: true, normal: p.accent))
