@@ -1,6 +1,7 @@
 package org.kostja.reci.ui
 
 import android.content.res.AssetManager
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.os.Build
 import androidx.compose.foundation.Image
@@ -60,6 +61,7 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -76,15 +78,20 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 
 // The same mode strings are carried in a backup on Android, iPhone and the web.
-enum class WinterTheme(val mode: String, val title: String) {
+// The tile of a theme shows a corner of its picture, the right top one or, with tileBottom, the right
+// bottom one: the whole screen shrunk to a tile shows nothing.
+enum class WinterTheme(val mode: String, val title: String, val tileBottom: Boolean = false) {
     SNOW("winter-snow", "Снегопад"),
     FLURRIES("winter-flurries", "Крупные снежинки"),
     FIR("winter-fir", "Еловая ветка"),
     FROST("winter-frost", "Замёрзшее стекло"),
-    DRIFTS("winter-drifts", "Сугробы"),
+    DRIFTS("winter-drifts", "Сугробы", tileBottom = true),
     AURORA("winter-aurora", "Северное сияние");
 
     companion object {
+        // The share of the width of the picture a tile shows.
+        const val TILE_SHARE = 0.5f
+
         const val FALLBACK = 6 // Мастило for apps that predate the winter modes.
         fun from(mode: String) = entries.firstOrNull { it.mode == mode }
 
@@ -142,11 +149,22 @@ fun WinterArtwork(
 }
 
 private fun winterBitmap(assets: AssetManager, theme: WinterTheme, preview: Boolean): ImageBitmap? = try {
-    val options = BitmapFactory.Options().apply { inSampleSize = if (preview) 4 else 1 }
-    assets.open("winter/${theme.mode}.webp").use { BitmapFactory.decodeStream(it, null, options)?.asImageBitmap() }
+    val options = BitmapFactory.Options().apply { inSampleSize = if (preview) 2 else 1 }
+    assets.open("winter/${theme.mode}.webp").use { BitmapFactory.decodeStream(it, null, options) }
+        ?.let { if (preview) tileCorner(it, theme) else it }?.asImageBitmap()
 } catch (_: IOException) {
     null
 }
+
+// The corner of the picture a tile shows, in the proportions of the tile.
+private fun tileCorner(b: Bitmap, theme: WinterTheme): Bitmap {
+    val w = (b.width * WinterTheme.TILE_SHARE).toInt()
+    val h = minOf(b.height, w * TILE_HEIGHT / TILE_WIDTH)
+    return Bitmap.createBitmap(b, b.width - w, if (theme.tileBottom) b.height - h else 0, w, h)
+}
+
+private const val TILE_WIDTH = 42
+private const val TILE_HEIGHT = 66
 
 // Shade the clock and date without taking any space from the deck chip.
 fun Modifier.winterClock(p: Palette): Modifier {
@@ -245,10 +263,12 @@ fun WinterThemesRow() {
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Box(
-                        Modifier.size(42.dp, 66.dp).clip(shape).background(WinterPalette.bg)
+                        Modifier.size(TILE_WIDTH.dp, TILE_HEIGHT.dp).clip(shape).background(WinterPalette.bg)
                             .border(if (on) 2.dp else 1.dp, if (on) p.accent else p.divider, shape),
                     ) { WinterArtwork(theme, Modifier.fillMaxSize(), preview = true) }
-                    Text(t(theme.title), fontSize = 12.sp, color = if (on) p.accent else p.secondary)
+                    // A title of two words takes two lines, so the tiles stand close.
+                    Text(t(theme.title).replaceFirst(' ', '\n'), fontSize = 12.sp, lineHeight = 14.sp,
+                        textAlign = TextAlign.Center, color = if (on) p.accent else p.secondary)
                 }
             }
         }

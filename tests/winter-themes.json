@@ -4,5 +4,6 @@
   "modes": ["winter-snow", "winter-flurries", "winter-fir", "winter-frost", "winter-drifts", "winter-aurora"],
   "titles": ["Снегопад", "Крупные снежинки", "Еловая ветка", "Замёрзшее стекло", "Сугробы", "Северное сияние"],
   "palette": {"name": "Зимняя ночь", "bg": "#061122", "card": "#0D233B", "accent": "#80C8F8", "word": "#F0F7FF", "highlight": "#1E3A53", "dark": true, "button": "#2879AF"},
-  "artwork": "winter/<mode>.webp"
+  "artwork": "winter/<mode>.webp",
+  "tile": {"share": 0.5, "bottom": ["winter-drifts"]}
 }
