@@ -5,8 +5,8 @@ import android.content.Context
 import android.content.pm.PackageManager
 import java.time.LocalDate
 
-// The seasonal look: snow on the card in winter, a garland over it at New Year, and the icon of
-// the season. The counterpart of web/js/season.js and ReciCore's Season.swift; the dates are
+// The seasons: the icon of each, and the winter theme a phone that never picked a theme gets in
+// winter. The counterpart of web/js/season.js and ReciCore's Season.swift; the dates are
 // checked against tests/seasons.json on all three.
 object Season {
     const val NONE = ""
@@ -28,7 +28,7 @@ object Season {
     }
 
     // The date of the device. The tests put a summer day here (ReciTestRunner, TestApp), and a
-    // test of the seasonal look the day it needs, so that none depends on the day it runs.
+    // test of the season the day it needs, so that none depends on the day it runs.
     @Volatile
     var today: () -> LocalDate = { LocalDate.now() }
 

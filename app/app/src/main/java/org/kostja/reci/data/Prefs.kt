@@ -252,8 +252,8 @@ object Prefs {
         get() = int("glass_dim", GlassDim.DEFAULT)
         set(v) = setInt("glass_dim", v)
 
-    // The seasonal look (Season.kt): snow on the card and the icon in winter, the garland at New
-    // Year. On unless turned off.
+    // The seasonal look (Season.kt): the icon of the season, and the fir branch in winter for a
+    // phone that never picked a theme. On unless turned off.
     var seasonal: Boolean
         get() = bool("seasonal", true)
         set(v) = setBool("seasonal", v)

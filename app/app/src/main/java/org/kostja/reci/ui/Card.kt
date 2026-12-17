@@ -85,7 +85,6 @@ import org.kostja.reci.data.Labels
 import org.kostja.reci.data.Decks
 import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
-import org.kostja.reci.data.Season
 import org.kostja.reci.data.State
 import org.kostja.reci.data.Telemetry
 import org.kostja.reci.data.Word
@@ -116,7 +115,6 @@ fun CardScreen(
     Prefs.version.intValue
     val p = LocalPalette.current
     val winter = WinterTheme.from(Prefs.themeMode)
-    val season = if (winter == null) Season.current() else ""
     val w = demo ?: Repo.current()
 
     // Fixed for one showing of a card: answering moves the word to its next stage, but the
@@ -155,12 +153,10 @@ fun CardScreen(
         }
     }
 
-    // The snow of the season lies on what faces up on this screen: the hosts tell it where.
-    val hosts = remember { SeasonHosts() }
     val backdrop = remember { WinterBackdrop() }
     Box(Modifier.fillMaxSize().background(p.bg)) {
         if (winter != null) WinterArtwork(winter, Modifier.matchParentSize(), backdrop = backdrop)
-        CompositionLocalProvider(LocalSeasonHosts provides hosts, LocalWinterBackdrop provides backdrop) {
+        CompositionLocalProvider(LocalWinterBackdrop provides backdrop) {
             Column(
                 Modifier
                     .fillMaxSize()
@@ -173,7 +169,6 @@ fun CardScreen(
                         Modifier
                             .fillMaxSize()
                             .padding(horizontal = 14.dp, vertical = pad)
-                            .seasonHost("card")
                             .shadow(3.dp, RoundedCornerShape(28.dp), clip = false)
                             .clip(RoundedCornerShape(28.dp))
                             .winterSurface(p, RoundedCornerShape(28.dp), large = true)
@@ -221,12 +216,8 @@ fun CardScreen(
                         }
                         if (learnedToast > 0) LearnedToast(checkToast, Modifier.align(Alignment.BottomCenter))
                     }
-                    // Over the card and around it: the drift rises to 1dp under the top of this box, 3dp
-                    // under the date in the top bar; the gap under the card runs to the buttons of the row
-                    // that comes next, 3dp under its top.
-                    SeasonLook(season, pad, above = pad - 1.dp, below = pad + 3.dp)
                 }
-                if (onDone == null && w != null && !quiet && !Telemetry.noticeClosed) StatsNotice(Modifier.seasonHost("notice"))
+                if (onDone == null && w != null && !quiet && !Telemetry.noticeClosed) StatsNotice()
                 if (short() && Prefs.useMarks && w != null) {
                     // The lock card drops «›» here: «✓» shows the next word and closes the card.
                     OneRow(
@@ -240,13 +231,12 @@ fun CardScreen(
                     )
                 } else {
                     if (Prefs.useMarks && w != null) {
-                        MarksRow(answered, Repo.isArticle(w), Modifier.padding(horizontal = 14.dp, vertical = 4.dp).seasonHost("marks"), check = due, onAnswer = onAnswer)
+                        MarksRow(answered, Repo.isArticle(w), Modifier.padding(horizontal = 14.dp, vertical = 4.dp), check = due, onAnswer = onAnswer)
                     }
                     BottomNav(onPrev = { Repo.step(-1) }, onNext = onNext, onDone = onDone)
                 }
             }
         }
-        SeasonCaps(season, hosts)
     }
     reporting?.let { ReportDialog(it) { reporting = null } }
 }
@@ -381,7 +371,6 @@ private fun TopBar(onSearch: () -> Unit, onGrammar: () -> Unit, onSettings: () -
     Row(
         Modifier
             .fillMaxWidth()
-            .seasonHost("bar")
             .padding(start = if (narrow) 16.dp else 20.dp, end = 12.dp, top = if (short()) 2.dp else 6.dp, bottom = 2.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.Top,
@@ -405,12 +394,11 @@ private fun TopBar(onSearch: () -> Unit, onGrammar: () -> Unit, onSettings: () -
             Modifier.weight(1f, fill = false).padding(start = 8.dp, top = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            DeckChip(onCategories, Modifier.weight(1f, fill = false).height(BAR_HEIGHT).widthIn(max = 150.dp).tourAnchor("card.deck").seasonHost("deck"))
+            DeckChip(onCategories, Modifier.weight(1f, fill = false).height(BAR_HEIGHT).widthIn(max = 150.dp).tourAnchor("card.deck"))
             Spacer(Modifier.width(8.dp))
             Row(
                 Modifier
                     .height(BAR_HEIGHT)
-                    .seasonHost("icons")
                     .clip(RoundedCornerShape(50))
                     .winterSurface(p, RoundedCornerShape(50))
                     .padding(horizontal = 2.dp),
@@ -699,7 +687,7 @@ private fun OneRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         NavCircle(R.drawable.ic_chevron_left, t("Предыдущее слово"), 46.dp, onPrev)
-        MarksRow(answered, article, Modifier.weight(1f).seasonHost("marks"), fixedText = true, check = check, onAnswer = onAnswer)
+        MarksRow(answered, article, Modifier.weight(1f), fixedText = true, check = check, onAnswer = onAnswer)
         Box(
             Modifier.size(46.dp).clip(CircleShape).winterSurface(p, CircleShape, next = true, normal = p.accent).clickable(onClick = onNext),
             contentAlignment = Alignment.Center,
