@@ -18,7 +18,7 @@ import java.io.File
 @Config(sdk = [35])
 class GlassDimTest {
     private val fixture = JSONObject(File("../../tests/glass-dim.json").readText())
-    private val floor = fixture.getDouble("floor").toFloat()
+    private val middle = fixture.getDouble("middle").toFloat()
     private val alphas = listOf(0.1f, 0.35f, 0.68f, 0.8f, 0.9f)
 
     @Test
@@ -26,7 +26,7 @@ class GlassDimTest {
         assertEquals(fixture.getInt("default"), GlassDim.DEFAULT)
         assertEquals(fixture.getInt("min"), GlassDim.MIN)
         assertEquals(fixture.getInt("max"), GlassDim.MAX)
-        assertEquals(floor, GlassDim.FLOOR, 0f)
+        assertEquals(middle, GlassDim.MIDDLE, 0f)
     }
 
     @Test
@@ -34,25 +34,25 @@ class GlassDimTest {
         assertEquals(GlassDim.DEFAULT, Prefs.glassDim)
     }
 
-    // Not merely close: at the middle the tint must be drawn exactly as before.
     @Test
-    fun theMiddleLeavesTheTintAsItWas() {
-        for (a in alphas) assertEquals(a, GlassDim.alpha(a, 50), 0f)
+    fun theMiddleKeepsItsShareOfTheTint() {
+        for (a in alphas) assertEquals(a * middle, GlassDim.alpha(a, 50), 0.0001f)
+        assertEquals(50, GlassDim.DEFAULT)
     }
 
     @Test
-    fun theEndsAreTheFloorAndOpaque() {
+    fun theEndsAreClearAndOpaque() {
         for (a in alphas) {
-            assertEquals(a * floor, GlassDim.alpha(a, GlassDim.MIN), 0.0001f)
+            assertEquals(0f, GlassDim.alpha(a, GlassDim.MIN), 0f)
             assertEquals(1f, GlassDim.alpha(a, GlassDim.MAX), 0.0001f)
         }
     }
 
     @Test
-    fun theMiddlesFollowTheFormula() {
+    fun theHalvesFollowTheFormula() {
         for (a in alphas) {
-            assertEquals(a * (floor + (1 - floor) * 0.5f), GlassDim.alpha(a, 25), 0.0001f)
-            assertEquals(a + (1 - a) * 0.5f, GlassDim.alpha(a, 75), 0.0001f)
+            assertEquals(a * middle * 0.5f, GlassDim.alpha(a, 25), 0.0001f)
+            assertEquals(a * middle * 0.5f + 0.5f, GlassDim.alpha(a, 75), 0.0001f)
         }
     }
 

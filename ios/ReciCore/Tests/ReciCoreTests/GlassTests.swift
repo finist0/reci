@@ -17,6 +17,7 @@ final class GlassTests: XCTestCase {
         XCTAssertEqual(Glass.max, fixture["max"] as? Int)
         XCTAssertEqual(Glass.defaultBlur, fixture["default"] as? Int)
         XCTAssertEqual(Glass.maxRadius, (fixture["maxRadius"] as! NSNumber).doubleValue)
+        XCTAssertEqual(Glass.middleRadius, (fixture["middleRadius"] as! NSNumber).doubleValue)
     }
 
     func testTheKeyIsTheSharedOne() throws {
@@ -36,7 +37,9 @@ final class GlassTests: XCTestCase {
         XCTAssertEqual(Glass.radius(Glass.min), 0)
         XCTAssertEqual(Glass.radius(Glass.max), Glass.maxRadius)
         XCTAssertEqual(Glass.curve, (fixture["curve"] as! NSNumber).doubleValue)
-        XCTAssertEqual(Glass.radius(Glass.defaultBlur), Glass.maxRadius * pow(Double(Glass.defaultBlur) / Double(Glass.max), Glass.curve), accuracy: 1e-9)
+        XCTAssertEqual(Glass.radius(Glass.defaultBlur), Glass.middleRadius, accuracy: 1e-12)
+        XCTAssertEqual(Glass.radius(25), Glass.middleRadius * pow(0.5, Glass.curve), accuracy: 1e-12)
+        XCTAssertEqual(Glass.radius(75), Glass.middleRadius + (Glass.maxRadius - Glass.middleRadius) * pow(0.5, Glass.curve), accuracy: 1e-12)
         let all = (Glass.min...Glass.max).map(Glass.radius)
         XCTAssertEqual(all, all.sorted())
         XCTAssertEqual(Set(all).count, all.count)

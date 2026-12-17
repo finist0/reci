@@ -23,7 +23,10 @@ const S = await import("../js/store.js");
 const fixture = JSON.parse(readFileSync(resolve(WEB, "../tests/glass.json"), "utf-8"));
 const sample = JSON.parse(readFileSync(resolve(WEB, "../tests/progress-sample.json"), "utf-8"));
 
-const px = v => (v / fixture.max) ** fixture.curve * fixture.maxRadius;
+// The rule as the fixture words it, written out apart from the code.
+const mid = (fixture.min + fixture.max) / 2;
+const px = v => (v <= mid ? (v / mid) ** fixture.curve * fixture.middleRadius
+    : fixture.middleRadius + ((v - mid) / (fixture.max - mid)) ** fixture.curve * (fixture.maxRadius - fixture.middleRadius));
 
 test("the range and the default are the shared ones", () => {
     assert.equal(fixture.key, "glassBlur");
@@ -31,6 +34,8 @@ test("the range and the default are the shared ones", () => {
     assert.equal(S.GLASS.min, fixture.min);
     assert.equal(S.GLASS.max, fixture.max);
     assert.equal(S.GLASS.maxRadius, fixture.maxRadius);
+    assert.equal(S.GLASS.middleRadius, fixture.middleRadius);
+    assert.equal(S.GLASS.curve, fixture.curve);
 });
 
 test("a fresh install has the default and its radius", () => {
@@ -39,8 +44,9 @@ test("a fresh install has the default and its radius", () => {
     assert.equal(S.glassFilter(fixture.default), `blur(${+px(fixture.default).toFixed(2)}px) saturate(1.1)`);
 });
 
-test("the radius grows with the setting from 0 to the largest radius", () => {
+test("the radius grows with the setting from 0 through the middle one to the largest", () => {
     assert.equal(S.glassRadius(fixture.min), 0);
+    assert.equal(S.glassRadius(mid), fixture.middleRadius);
     assert.equal(S.glassRadius(fixture.max), fixture.maxRadius);
     for (let v = fixture.min + 1; v <= fixture.max; v++) {
         assert.ok(S.glassRadius(v) > S.glassRadius(v - 1), `the radius of ${v} is no larger`);

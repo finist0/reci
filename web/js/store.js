@@ -22,16 +22,19 @@ export function cardScale(size) {
 }
 
 // The setting «Матовость стекла»: how strongly the winter themes blur the picture under the card and
-// the pills, from 0 to 100. The radius is maxRadius times the square (curve) of the setting over 100, in CSS pixels: a
-// wide blur stops looking more frosted under a small card, so the fine steps go to the lower half; 0
-// means no blur at all. tests/glass.json holds the same rule, which the Android and iPhone apps
-// keep too. A value from an old backup is kept within the range of the slider.
-export const GLASS = Object.freeze({ default: 20, min: 0, max: 100, maxRadius: 24, curve: 2 });
+// the pills, from 0 to 100, in CSS pixels. The middle is a light frost, middleRadius; each half grows
+// from its start as the square (curve) of its share, to middleRadius and on to maxRadius, so the
+// steps next to the middle and to 0 are fine; 0 means no blur at all. tests/glass.json holds the
+// same rule, which the Android and iPhone apps keep too. A value from an old backup is kept within
+// the range of the slider.
+export const GLASS = Object.freeze({ default: 50, min: 0, max: 100, maxRadius: 24, middleRadius: 0.96, curve: 2 });
 
 export function glassRadius(value) {
     const n = typeof value === "number" || (typeof value === "string" && value.trim() !== "") ? Number(value) : NaN;
     const v = Number.isFinite(n) ? Math.min(Math.max(Math.round(n), GLASS.min), GLASS.max) : GLASS.default;
-    return (v / GLASS.max) ** GLASS.curve * GLASS.maxRadius;
+    const mid = (GLASS.min + GLASS.max) / 2;
+    if (v <= mid) return (v / mid) ** GLASS.curve * GLASS.middleRadius;
+    return GLASS.middleRadius + ((v - mid) / (GLASS.max - mid)) ** GLASS.curve * (GLASS.maxRadius - GLASS.middleRadius);
 }
 
 // The value of backdrop-filter: none at 0, so the browser does not even make the layer. The
@@ -42,10 +45,10 @@ export function glassFilter(value) {
 }
 
 // The setting «Затемнение карточки»: how dark the tint of the winter card and pills is, from 0 to
-// 100. At 50 every alpha a of a tint is as drawn; below it the tint grows thinner, down to the
-// floor times a at 0; above it a grows towards 1, which is full at 100. tests/glass-dim.json holds
-// the same rule, which the Android and iPhone apps keep too.
-export const GLASS_DIM = Object.freeze({ default: 30, min: 0, max: 100, floor: 0.35 });
+// 100. At 0 the card is clear glass; at 50 every alpha a of a tint is middle times a; above it the
+// alpha grows straight to 1, which is full at 100. tests/glass-dim.json holds the same rule, which
+// the Android and iPhone apps keep too.
+export const GLASS_DIM = Object.freeze({ default: 50, min: 0, max: 100, middle: 0.61 });
 
 // The alpha of a tint is a * mul + add (style.css): the one form of both halves of the rule.
 export function glassDim(value) {
@@ -53,9 +56,9 @@ export function glassDim(value) {
     const v = Number.isFinite(n) ? Math.min(Math.max(Math.round(n), GLASS_DIM.min), GLASS_DIM.max) : GLASS_DIM.default;
     const mid = (GLASS_DIM.min + GLASS_DIM.max) / 2;
     const r = x => Math.round(x * 1e6) / 1e6;
-    if (v <= mid) return { mul: r(GLASS_DIM.floor + ((1 - GLASS_DIM.floor) * v) / mid), add: 0 };
+    if (v <= mid) return { mul: r((GLASS_DIM.middle * v) / mid), add: 0 };
     const t = (v - mid) / (GLASS_DIM.max - mid);
-    return { mul: r(1 - t), add: r(t) };
+    return { mul: r(GLASS_DIM.middle * (1 - t)), add: r(t) };
 }
 
 // The alpha a tint drawn with alpha a has under the setting.

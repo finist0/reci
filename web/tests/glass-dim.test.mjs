@@ -1,5 +1,5 @@
 // The rule of "Затемнение карточки" against tests/glass-dim.json, which the tests of the Android
-// and iPhone apps read too: the range, the default and the floor of the shading of the winter card,
+// and iPhone apps read too: the range, the default and the middle of the shading of the winter card,
 // the alpha of a tint at each value, and how the setting is kept and saved to a progress file.
 // Usage: node --test web/tests/glass-dim.test.mjs
 
@@ -25,22 +25,22 @@ const sample = JSON.parse(readFileSync(resolve(WEB, "../tests/progress-sample.js
 
 // The rule as the fixture words it, written out apart from the code.
 const mid = (fixture.min + fixture.max) / 2;
-const rule = (a, v) => (v <= mid ? a * (fixture.floor + ((1 - fixture.floor) * v) / mid) : a + ((1 - a) * (v - mid)) / (fixture.max - mid));
+const rule = (a, v) => (v <= mid ? (a * fixture.middle * v) / mid : a * fixture.middle * (1 - (v - mid) / (fixture.max - mid)) + (v - mid) / (fixture.max - mid));
 // The alphas of the tints in style.css.
 const TINTS = [0.4, 0.56, 0.68, 0.75, 0.8, 0.84, 0.86, 0.88, 0.9];
 
-test("the range, the default and the floor are the shared ones", () => {
+test("the range, the default and the middle are the shared ones", () => {
     assert.equal(fixture.key, "glassDim");
     assert.equal(S.GLASS_DIM.default, fixture.default);
     assert.equal(S.GLASS_DIM.min, fixture.min);
     assert.equal(S.GLASS_DIM.max, fixture.max);
-    assert.equal(S.GLASS_DIM.floor, fixture.floor);
+    assert.equal(S.GLASS_DIM.middle, fixture.middle);
 });
 
-test("a fresh install has the default, and the middle leaves every tint as drawn", () => {
+test("a fresh install has the default, and the middle keeps its share of every tint", () => {
     assert.equal(S.prefs[fixture.key], fixture.default);
-    assert.deepEqual(S.glassDim(50), { mul: 1, add: 0 });
-    for (const a of TINTS) assert.equal(S.dimmed(a, 50), a);
+    assert.deepEqual(S.glassDim(mid), { mul: fixture.middle, add: 0 });
+    for (const a of TINTS) assert.ok(Math.abs(S.dimmed(a, mid) - a * fixture.middle) < 1e-5);
 });
 
 test("the alpha of a tint follows the rule at every value", () => {
@@ -51,18 +51,14 @@ test("the alpha of a tint follows the rule at every value", () => {
     }
 });
 
-test("the ends are the floor and full, and the tint never gets thinner than the floor", () => {
+test("the ends are clear and full, and the tint grows at every step", () => {
     for (const a of TINTS) {
-        assert.ok(Math.abs(S.dimmed(a, fixture.min) - a * fixture.floor) < 1e-5);
+        assert.equal(S.dimmed(a, fixture.min), 0);
         assert.equal(S.dimmed(a, fixture.max), 1);
     }
     for (let v = fixture.min + 1; v <= fixture.max; v++) {
         for (const a of TINTS) assert.ok(S.dimmed(a, v) > S.dimmed(a, v - 1), `a ${a}: ${v} is no darker`);
     }
-});
-
-test("the text keeps its contrast: no value draws a tint thinner than before above the middle", () => {
-    for (let v = 50; v <= fixture.max; v++) for (const a of TINTS) assert.ok(S.dimmed(a, v) >= a);
 });
 
 test("a value outside the range is clamped, and one that is no number is the default", () => {
@@ -77,7 +73,7 @@ test("the setting is stored with the others, and 0 is a setting", () => {
     assert.equal(JSON.parse(storage.get("reci.prefs"))[fixture.key], 80);
     S.setPref(fixture.key, 0);
     assert.equal(S.prefs[fixture.key], 0);
-    assert.equal(S.glassDim(S.prefs[fixture.key]).mul, fixture.floor);
+    assert.equal(S.glassDim(S.prefs[fixture.key]).mul, 0);
 });
 
 test("the setting survives the progress file, also at 0 and at the top", () => {

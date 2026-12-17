@@ -2,7 +2,7 @@ import Foundation
 import XCTest
 @testable import ReciCore
 
-// "Затемнение карточки": the key, the range, the default and the floor against
+// "Затемнение карточки": the key, the range, the default and the middle against
 // tests/glass-dim.json, which the tests of the Android app and the web version read too; the
 // opacity of a tint stop; and that the value goes with the progress file.
 final class GlassDimTests: XCTestCase {
@@ -12,11 +12,11 @@ final class GlassDimTests: XCTestCase {
 
     private var key: String { fixture["key"] as! String }
 
-    func testTheRangeTheDefaultAndTheFloorAreTheSharedOnes() {
+    func testTheRangeTheDefaultAndTheMiddleAreTheSharedOnes() {
         XCTAssertEqual(Glass.minDim, fixture["min"] as? Int)
         XCTAssertEqual(Glass.maxDim, fixture["max"] as? Int)
         XCTAssertEqual(Glass.defaultDim, fixture["default"] as? Int)
-        XCTAssertEqual(Glass.dimFloor, (fixture["floor"] as! NSNumber).doubleValue)
+        XCTAssertEqual(Glass.dimMiddle, (fixture["middle"] as! NSNumber).doubleValue)
     }
 
     func testTheKeyIsTheSharedOneAndTheDefaultIsKept() throws {
@@ -28,10 +28,11 @@ final class GlassDimTests: XCTestCase {
         XCTAssertEqual(saved[key] as? Int, 21)
     }
 
-    func testTheMiddleLeavesTheTintAsItWasAndTheEndsAreTheFloorAndOpaque() {
+    func testTheMiddleKeepsItsShareOfTheTintAndTheEndsAreClearAndOpaque() {
         for a in [0.2, 0.68, 0.75, 0.88, 0.9] {
-            XCTAssertEqual(Glass.dimmed(a, 50), a, accuracy: 1e-12)
-            XCTAssertEqual(Glass.dimmed(a, Glass.minDim), a * Glass.dimFloor, accuracy: 1e-12)
+            XCTAssertEqual(Glass.dimmed(a, 50), a * Glass.dimMiddle, accuracy: 1e-12)
+            XCTAssertEqual(Glass.dimmed(a, 75), a * Glass.dimMiddle / 2 + 0.5, accuracy: 1e-12)
+            XCTAssertEqual(Glass.dimmed(a, Glass.minDim), 0, accuracy: 1e-12)
             XCTAssertEqual(Glass.dimmed(a, Glass.maxDim), 1, accuracy: 1e-12)
         }
     }

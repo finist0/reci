@@ -2,7 +2,7 @@
  "key": "glassDim",
  "min": 0,
  "max": 100,
- "default": 30,
- "floor": 0.35,
+ "default": 50,
+ "middle": 0.61,
  "label": "Затемнение карточки"
 }
