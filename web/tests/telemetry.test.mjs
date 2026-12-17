@@ -23,6 +23,8 @@ globalThis.sessionStorage = {
     removeItem: k => session.delete(k),
 };
 globalThis.document = { addEventListener() {}, visibilityState: "visible" };
+// A summer day (js/season.js), so the theme of the default settings is not the winter one.
+globalThis.reciToday = "2026-07-01";
 const ANDROID_UA = "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0 Mobile Safari/537.36";
 Object.defineProperty(globalThis, "navigator", {
     configurable: true,

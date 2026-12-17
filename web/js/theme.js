@@ -1,5 +1,7 @@
 // The palettes, Авто and Своя тема: ui/Theme.kt and ui/CustomTheme.kt. Colours are "#RRGGBB".
 
+import { current as season } from "./season.js";
+
 // name, bg, card, accent, word, highlight, dark, link: the palettes of ui/Theme.kt.
 export const palettes = [
     ["Кајмак", "#F5EFE6", "#FFFCF7", "#C2502D", "#2B2D42", "#F6DDD2", false, "#A54426"],
@@ -156,10 +158,18 @@ export function storedCustom(prefs) {
 // Opening the editor on a palette starts from its colours: each one is among the swatches.
 export const customOf = ([, bg, card, accent, word, , dark]) => ({ dark, bg, card, accent, word });
 
+// The winter theme a browser that never picked one gets in winter: Еловая ветка.
+export const WINTER_DEFAULT = "winter-fir";
+
 // "auto" follows the system between Липа and Шума, "custom" is Своя тема, anything else, a mode
 // of a later version too, the palette of theme. Without a mode, from a version before them,
-// Липа, the default then, stands for Авто.
-export const themeMode = prefs => prefs.themeMode ?? (prefs.theme === 2 ? "auto" : "palette");
+// Липа, the default then, stands for Авто, and so does a browser that never picked a theme; in
+// the season of snow (with «Сезонное оформление» on) both get the fir branch instead.
+export function themeMode(prefs) {
+    if (prefs.themeMode != null) return prefs.themeMode;
+    if (prefs.theme !== 2) return "palette";
+    return season(prefs.seasonal) ? WINTER_DEFAULT : "auto";
+}
 
 // The palette on screen; with the colours of Своя broken the palette stored for older versions
 // stands in.

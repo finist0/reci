@@ -18,6 +18,10 @@ globalThis.localStorage = {
     removeItem: k => storage.delete(k),
 };
 globalThis.document = { addEventListener() {}, visibilityState: "visible" };
+// A summer day (js/season.js): in the season of snow a browser that never picked a theme gets a
+// winter one, and the tests that ask for the default would follow the day they run on.
+const SUMMER = "2026-07-01";
+globalThis.reciToday = SUMMER;
 
 const S = await import("../js/store.js");
 const Th = await import("../js/theme.js");
@@ -137,6 +141,33 @@ test("a winter mode travels with a progress file and an unknown one is Маст�
     assert.equal(Th.winterTheme(S.prefs), null);
     assert.equal(shown(false), Th.palettes[winter.fallback]);
     assert.equal(shown(true), Th.palettes[winter.fallback]);
+});
+
+// In the season of snow a browser that never picked a theme gets the fir branch; a theme picked
+// is kept, and with «Сезонное оформление» off or the snow gone it follows the system again.
+test("a browser that never picked gets the fir branch in winter", t => {
+    t.after(() => {
+        globalThis.reciToday = SUMMER;
+        S.setPrefs({ theme: 2, themeMode: "auto", seasonal: true });
+    });
+    S.setPrefs({ theme: 2, themeMode: null, seasonal: true });
+    globalThis.reciToday = "2026-12-20";
+    assert.equal(Th.themeMode(S.prefs), Th.WINTER_DEFAULT);
+    assert.equal(Th.WINTER_DEFAULT, "winter-fir");
+    assert.equal(Th.winterTheme(S.prefs), "winter-fir");
+    assert.equal(shown(false)[0], winter.palette.name);
+    assert.equal(Th.statTheme(S.prefs), winter.statBase + winter.modes.indexOf("winter-fir"));
+    S.setPrefs({ seasonal: false });
+    assert.equal(Th.themeMode(S.prefs), "auto");
+    S.setPrefs({ seasonal: true });
+    globalThis.reciToday = "2027-03-01";
+    assert.equal(Th.themeMode(S.prefs), "auto");
+    globalThis.reciToday = "2027-02-01";
+    // A palette picked before there were modes stays.
+    S.setPrefs({ theme: 5, themeMode: null });
+    assert.equal(Th.themeMode(S.prefs), "palette");
+    S.setPrefs({ theme: 2, themeMode: "auto" });
+    assert.equal(Th.themeMode(S.prefs), "auto");
 });
 
 test("the choice a progress file carries", () => {

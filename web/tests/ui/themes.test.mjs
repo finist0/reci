@@ -105,6 +105,31 @@ test("all six winter themes are selectable and the choice survives a reload", as
     assert.equal((await stored(page)).themeMode, "auto");
 });
 
+// In the season of snow a browser that never picked a theme opens on the fir branch; with
+// «Сезонное оформление» off, or a theme picked, it keeps what it had.
+test("a browser that never picked a theme gets the fir branch in winter", async t => {
+    const winterDay = async storage => {
+        const page = await launch({ today: "2026-12-20", storage });
+        t.after(() => page.close());
+        await page.open(server.url);
+        await page.waitFor("document.querySelector('.screen.card')");
+        return page;
+    };
+    const artwork = page => page.eval("document.querySelector('.winter-artwork')?.src.split('/').at(-1) ?? null");
+    const page = await winterDay();
+    assert.equal(await artwork(page), "winter-fir.webp");
+    assert.equal(await bg(page), "#061122");
+    await settings(page);
+    assert.deepEqual(await on(page), ["Еловая ветка"]);
+    assert.equal((await stored(page))?.themeMode ?? null, null, "nothing is stored until a pick");
+    const off = await winterDay({ "reci.prefs": JSON.stringify({ seasonal: false }) });
+    assert.equal(await artwork(off), null);
+    assert.equal(await bg(off), LIPA);
+    const picked = await winterDay({ "reci.prefs": JSON.stringify({ theme: 2, themeMode: "auto" }) });
+    assert.equal(await artwork(picked), null);
+    assert.equal(await bg(picked), LIPA);
+});
+
 // A tile shows the right top corner of its picture, half its width, the drifts the right bottom
 // one (tests/winter-themes.json, tile); a title of two words takes two lines.
 test("a winter tile shows a corner of its picture and its title on two lines", async t => {
