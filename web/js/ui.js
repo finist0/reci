@@ -1701,11 +1701,13 @@ function settingsScreen(e) {
         Th.palettes.map(([name, bg, , accent], i) =>
             themeButton(name, !winter && mode !== "auto" && (mode !== "custom" || !custom) && prefs.theme === i, bg, accent, "theme", i)).join("") +
         themeButton(t("Своя"), mode === "custom" && custom !== null, own[1], own[3], "customtheme");
-    // The strength of the frosting with a preview: the card and a pill over the picture of the theme.
+    // The strength of the frosting with a preview: a card with a word and its button over the
+    // picture of the theme, enlarged, its right side at the height where the theme draws its
+    // subject (Th.winterGlassFocus), so the card lies over something to blur.
     const glassRow = key => `<div class="choice glass-row"><div class="size-row"><span class="setting-title">${t("Матовость стекла")}</span>
             <span class="setting-title" data-glass-value>${prefs.glassBlur}</span></div>
             <div class="glass-preview" data-glass-preview><img src="${Th.winterArtwork(key)}" style="object-position:50% ${Th.winterGlassFocus[key]}%" alt="" aria-hidden="true" draggable="false">
-                <div class="glass-mock"><span class="glass-word">${esc(Decks.sample())}</span><span class="glass-pill">${t("Не знаю")}</span></div></div>
+                <div class="glass-mock"><span class="glass-word">пријатељи</span><span class="glass-pill">${t("Не знаю")}</span></div></div>
             <input type="range" min="${GLASS.min}" max="${GLASS.max}" value="${prefs.glassBlur}" data-input="glassblur" aria-label="${esc(t("Матовость стекла"))}">
             <div class="size-row glass-dim-title"><span class="setting-title">${t("Затемнение карточки")}</span>
                 <span class="setting-title" data-glass-dim-value>${prefs.glassDim}</span></div>

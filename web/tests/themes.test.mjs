@@ -117,6 +117,7 @@ test("the winter themes are the shared ones", () => {
     assert.equal(p.dark, true);
     for (const mode of winter.modes) assert.equal(Th.winterArtwork(mode).replace(/^.*assets\//, ""), winter.artwork.replace("<mode>", mode));
     assert.deepEqual(Th.winterTile, winter.tile);
+    assert.deepEqual(winter.modes.map(mode => Th.winterGlassFocus[mode]), winter.glassFocus);
 });
 
 test("a winter mode travels with a progress file and an unknown one is Мастило", () => {

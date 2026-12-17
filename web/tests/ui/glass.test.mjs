@@ -75,6 +75,35 @@ test("the slider is there under a winter theme only", async t => {
     assert.equal(await page.eval("document.querySelector('.glass-preview img').src.split('/').at(-1)"), "winter-aurora.webp");
 });
 
+// The preview shows the right side of the picture, enlarged 1.6 times, at the height where each
+// theme draws its subject (glassFocus of tests/winter-themes.json); the mock card lies 36px in
+// from every edge, with a word and the button of a card.
+test("the mock card lies over the busy part of the picture", async t => {
+    const winter = JSON.parse(readFileSync(new URL("../../../tests/winter-themes.json", import.meta.url), "utf-8"));
+    for (const [i, mode] of winter.modes.entries()) {
+        const page = await app(t, { theme: 6, themeMode: mode });
+        await page.tap('[data-act="settings"]');
+        const o = await page.eval(`(() => {
+            const box = document.querySelector('.glass-preview'), b = box.getBoundingClientRect();
+            const img = box.querySelector('img'), r = img.getBoundingClientRect();
+            const m = box.querySelector('.glass-mock').getBoundingClientRect();
+            const word = box.querySelector('.glass-word');
+            return { zoom: r.width / b.width, right: r.right - b.right, height: r.height - b.height, fit: getComputedStyle(img).objectFit,
+                y: getComputedStyle(img).objectPosition.split(" ")[1], box: b.height,
+                inset: [m.left - b.left, m.top - b.top, b.right - m.right, b.bottom - m.bottom],
+                word: word.textContent, size: getComputedStyle(word).fontSize, serif: getComputedStyle(word).fontFamily.includes("Literata"),
+                pill: box.querySelector('.glass-pill').textContent };
+        })()`);
+        assert.ok(Math.abs(o.zoom - 1.6) < 0.01, `${mode}: ${o.zoom}`);
+        assert.ok(Math.abs(o.right) < 1 && Math.abs(o.height) < 1, mode);
+        assert.equal(o.fit, "cover");
+        assert.equal(o.y, `${winter.glassFocus[i]}%`, mode);
+        assert.equal(o.box, 150);
+        for (const v of o.inset) assert.ok(Math.abs(v - 36) < 1, `${mode}: ${o.inset}`);
+        assert.deepEqual([o.word, o.size, o.serif, o.pill], ["пријатељи", "24px", true, "Не знаю"]);
+    }
+});
+
 test("the preview follows the slider as it moves, the setting is stored on release", async t => {
     const page = await app(t);
     await page.tap('[data-act="settings"]');
