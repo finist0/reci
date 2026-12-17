@@ -308,16 +308,20 @@ fun GlassBlurRow(theme: WinterTheme) {
                 backdrop = backdrop, tagged = false,
             )
             CompositionLocalProvider(LocalWinterBackdrop provides backdrop) {
-                Row(
+                Box(
                     Modifier.padding(horizontal = 36.dp, vertical = 36.dp).fillMaxSize().clip(shape).winterSurface(WinterPalette, shape, large = true)
                         .padding(horizontal = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                    contentAlignment = Alignment.CenterStart,
                 ) {
-                    Text("пријатељи", fontFamily = Serif, fontSize = 24.sp, color = WinterPalette.word, maxLines = 1, modifier = Modifier.weight(1f))
-                    val pill = RoundedCornerShape(50)
-                    Text(t("Не знаю"), fontSize = 14.sp, color = WinterPalette.word, maxLines = 1,
-                        modifier = Modifier.clip(pill).background(WinterPalette.bg.copy(alpha = 0.6f))
-                            .border(1.dp, WinterPalette.secondary.copy(alpha = 0.5f), pill).padding(horizontal = 12.dp, vertical = 6.dp))
+                    // The word and the label of the button stand on one line.
+                    Row(Modifier.fillMaxWidth()) {
+                        Text("пријатељи", fontFamily = Serif, fontSize = 24.sp, color = WinterPalette.word, maxLines = 1,
+                            modifier = Modifier.weight(1f).alignByBaseline())
+                        val pill = RoundedCornerShape(50)
+                        Text(t("Не знаю"), fontSize = 14.sp, color = WinterPalette.word, maxLines = 1,
+                            modifier = Modifier.alignByBaseline().clip(pill).background(WinterPalette.bg.copy(alpha = 0.6f))
+                                .border(1.dp, WinterPalette.secondary.copy(alpha = 0.5f), pill).padding(horizontal = 12.dp, vertical = 6.dp))
+                    }
                 }
             }
         }
