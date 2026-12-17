@@ -122,10 +122,9 @@ private struct GlassLayer<S: Shape>: View {
     }
 }
 
-// The card and the pills of the winter themes: the blurred picture, a dark veil, and the tint
-// gradient over them. The veil keeps the text at least as readable as the system material did,
-// also with no blur at all. The opacity of the veil and of every stop of the gradient follows the
-// setting "Затемнение карточки" (Glass.dimmed), which leaves them as they are at its default.
+// The card and the pills of the winter themes: the blurred picture and the tint gradient over it,
+// as on Android and the web. The opacity of every stop of the gradient follows the setting
+// "Затемнение карточки" (Glass.dimmed).
 private struct WinterSurface<S: Shape>: View {
     let shape: S
     // The colour and the opacity of each stop of the tint.
@@ -135,9 +134,8 @@ private struct WinterSurface<S: Shape>: View {
     var body: some View {
         let dim = backdrop?.dim ?? Glass.defaultDim
         let colors = stops.map { Color(hex: $0.0).opacity(Glass.dimmed($0.1, dim)) }
-        shape.fill(Color(hex: 0x061122).opacity(Glass.dimmed(0.2, dim)))
+        shape.fill(LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing))
             .background { GlassLayer(shape: shape) }
-            .overlay(shape.fill(LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing)))
             .overlay(shape.stroke(Color(hex: 0x96CFF6).opacity(0.25)))
     }
 }
