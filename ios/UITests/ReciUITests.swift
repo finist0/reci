@@ -1093,6 +1093,26 @@ final class ReciUITests: XCTestCase {
         XCTAssertFalse(app.images["winterArtwork"].exists)
     }
 
+    // A winter tile shows a corner of its picture; a title of two words takes two lines, so its tile
+    // stands taller than one of a word, and VoiceOver reads the title whole.
+    func testATwoWordWinterTitleTakesTwoLines() throws {
+        let url = try XCTUnwrap(Bundle(for: ReciUITests.self).url(forResource: "winter-themes", withExtension: "json"))
+        let winter = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        let modes = try XCTUnwrap(winter["modes"] as? [String])
+        let titles = try XCTUnwrap(winter["titles"] as? [String])
+        openSettings()
+        let one = try XCTUnwrap(zip(modes, titles).first { !$0.1.contains(" ") }).0
+        let short = theme(one).frame.height
+        let top = theme(one).frame.minY
+        for (mode, title) in zip(modes, titles) {
+            let tile = theme(mode)
+            XCTAssertEqual(tile.label, title, mode)
+            if title.contains(" ") { XCTAssertGreaterThan(tile.frame.height, short + 8, mode) }
+            // The tiles stand in one line, whatever their titles.
+            XCTAssertEqual(tile.frame.minY, top, accuracy: 1, mode)
+        }
+    }
+
     // The editor slides in over the settings: the tap waits for the segment to stand still.
     private func darkBase() {
         let dark = app.segmentedControls.buttons["Тёмная"]

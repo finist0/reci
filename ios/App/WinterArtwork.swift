@@ -22,6 +22,10 @@ struct WinterArtwork: View {
         }
     }
 
+    // The size of the tile of a theme in the settings, which shows a corner of its picture.
+    static let tileWidth: CGFloat = 42
+    static let tileHeight: CGFloat = 66
+
     // The file of a theme in the app bundle; nil where the bundle lacks it.
     static func url(_ theme: WinterTheme) -> URL? {
         Bundle.main.url(forResource: theme.rawValue, withExtension: "webp", subdirectory: "winter")
@@ -35,19 +39,30 @@ struct WinterArtwork: View {
         let key = "\(theme.rawValue)\(preview ? "#preview" : "")" as NSString
         if let hit = cache.object(forKey: key) { return hit }
         guard let url = url(theme) else { return nil }
-        let image = preview ? thumbnail(url) : UIImage(contentsOfFile: url.path)
+        let image = preview ? thumbnail(url, theme) : UIImage(contentsOfFile: url.path)
         if let image { cache.setObject(image, forKey: key) }
         return image
     }
 
-    private static func thumbnail(_ url: URL) -> UIImage? {
+    // The picture of a tile: the corner of the picture it shows, decoded large enough that the
+    // corner is still sharp on the tile.
+    private static func thumbnail(_ url: URL, _ theme: WinterTheme) -> UIImage? {
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
-            kCGImageSourceThumbnailMaxPixelSize: 216,
+            kCGImageSourceThumbnailMaxPixelSize: 600,
         ]
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
               let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
-        return UIImage(cgImage: image)
+        return UIImage(cgImage: tileCorner(image, theme))
+    }
+
+    // The corner of the picture a tile shows, in the proportions of the tile: tileShare of its
+    // width at the right, at the top or, for a theme of the bottom, at the bottom.
+    private static func tileCorner(_ image: CGImage, _ theme: WinterTheme) -> CGImage {
+        let w = Int((Double(image.width) * WinterTheme.tileShare).rounded(.down))
+        let h = min(image.height, Int((CGFloat(w) * tileHeight / tileWidth).rounded(.down)))
+        let rect = CGRect(x: image.width - w, y: theme.tileBottom ? image.height - h : 0, width: w, height: h)
+        return image.cropping(to: rect) ?? image
     }
 }
 

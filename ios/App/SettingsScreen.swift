@@ -366,20 +366,25 @@ struct SettingsScreen: View {
         return VStack(alignment: .leading, spacing: 10) {
             Text(t("Зимняя ночь")).font(.ui(16)).foregroundStyle(p.text).padding(.horizontal, 18)
             SideScroll(id: "winterThemes") {
-                HStack(spacing: 12) {
+                // At the top: a title of two lines makes its tile taller than the others.
+                HStack(alignment: .top, spacing: 12) {
                     ForEach(WinterTheme.allCases, id: \.rawValue) { theme in
                         let on = model.prefs.winterTheme == theme
                         let shape = RoundedRectangle(cornerRadius: 8)
                         Button {
                             model.set { $0.pickTheme(theme.rawValue, WinterTheme.fallback) }
                         } label: {
+                            // The tile shows a corner of the picture (WinterArtwork); a title of
+                            // two words takes two lines, so the tiles stand close.
                             VStack(spacing: 4) {
-                                WinterArtwork(theme: theme, preview: true).frame(width: 42, height: 66)
+                                WinterArtwork(theme: theme, preview: true).frame(width: WinterArtwork.tileWidth, height: WinterArtwork.tileHeight)
                                     .background(Color(hex: WinterTheme.palette.bg)).clipShape(shape)
                                     .overlay(shape.stroke(on ? p.accent : p.divider, lineWidth: on ? 2 : 1))
-                                Text(t(theme.title)).font(.ui(12)).foregroundStyle(on ? p.accent : p.secondary)
+                                Text(twoLines(t(theme.title))).font(.ui(12)).foregroundStyle(on ? p.accent : p.secondary)
+                                    .multilineTextAlignment(.center)
                             }
                         }
+                        .accessibilityLabel(t(theme.title))
                         .accessibilityIdentifier("theme-\(theme.rawValue)")
                         .accessibilityAddTraits(on ? .isSelected : [])
                     }
@@ -388,6 +393,12 @@ struct SettingsScreen: View {
             }
         }
         .padding(.vertical, 12)
+    }
+
+    // The first space of a title made a line break.
+    private func twoLines(_ title: String) -> String {
+        guard let space = title.range(of: " ") else { return title }
+        return title.replacingCharacters(in: space, with: "\n")
     }
 
     private func themeButton(_ name: String, _ on: Bool, _ bg: [Color], _ accent: [Color], id: String, action: @escaping () -> Void) -> some View {

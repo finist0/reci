@@ -61,6 +61,12 @@ public enum WinterTheme: String, CaseIterable {
         }
     }
 
+    // The tile of a theme in the settings shows a corner of its picture, tileShare of its width,
+    // in the proportions of the tile: the right top one, where the themes draw their subject, or,
+    // with tileBottom, the right bottom one. The whole screen shrunk to a tile shows nothing.
+    public static let tileShare = 0.5
+    public var tileBottom: Bool { self == .drifts }
+
     public static let palette = ThemeColors("Зимняя ночь", 0x061122, 0x0D233B, 0x80C8F8, 0xF0F7FF, 0x1E3A53, true, winter: true)
     public static let fallback = 6 // Мастило for apps that predate the winter modes.
     // The statistics count the palettes 0..7 by their number and each winter theme as
