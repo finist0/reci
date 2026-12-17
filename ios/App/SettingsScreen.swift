@@ -485,9 +485,10 @@ struct SettingsScreen: View {
         .accessibilityValue("\(value)/\(dim)")
     }
 
-    // The mock card of the preview: a word and the button of a card on the glass of the card.
+    // The mock card of the preview: a word and the button of a card on the glass of the card, the
+    // word and the label of the button on one baseline.
     private func mockCard(_ p: Palette) -> some View {
-        HStack(alignment: .center, spacing: 12) {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
             Text(verbatim: "пријатељи").font(.serif(24)).foregroundStyle(p.word).lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
             Text(t("Не знаю")).font(.ui(14)).foregroundStyle(p.word).lineLimit(1)
