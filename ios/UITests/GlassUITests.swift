@@ -34,14 +34,16 @@ final class GlassUITests: XCTestCase {
         (el.value as? String).flatMap { Int($0.filter(\.isWholeNumber)) }
     }
 
-    // Drags the thumb to a share of the slider's width and lets go there; past an end for 0 and 1.
-    // XCUITest's adjust(toNormalizedSliderPosition:) stops a SwiftUI slider short of the share.
+    // Drags the thumb to a share of the slider's width and holds it there before letting go; past
+    // an end for 0 and 1. XCUITest's adjust(toNormalizedSliderPosition:) stops a SwiftUI slider
+    // short of the share, and on the newest iOS a quick drag ended with the thumb behind the finger.
     private func drag(_ el: XCUIElement, to share: CGFloat) {
         let w = el.frame.width
         let thumb = (thumbWidth / 2 + el.normalizedSliderPosition * (w - thumbWidth)) / w
         let to = share <= 0 ? -0.2 : share >= 1 ? 1.2 : share
         el.coordinate(withNormalizedOffset: CGVector(dx: thumb, dy: 0.5))
-            .press(forDuration: 0.2, thenDragTo: el.coordinate(withNormalizedOffset: CGVector(dx: to, dy: 0.5)))
+            .press(forDuration: 0.2, thenDragTo: el.coordinate(withNormalizedOffset: CGVector(dx: to, dy: 0.5)),
+                   withVelocity: .slow, thenHoldForDuration: 0.5)
     }
 
     // The thumb of a system slider, in points: it travels between the two halves of itself.
