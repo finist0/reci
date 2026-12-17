@@ -315,7 +315,7 @@ class ThemeUiTest {
         assertEquals(winter.getJSONObject("palette").getString("name"), WinterPalette.name)
         openSettings()
         for (mode in modes) compose.onNodeWithTag("theme:$mode").assertExists()
-        for (title in titles) compose.onNodeWithText(title).assertExists()
+        for (title in titles) compose.onNodeWithText(title.replaceFirst(' ', '\n')).assertExists()
     }
 
     // A winter tile picked is marked, the picture lies under the card, and both stay when the
