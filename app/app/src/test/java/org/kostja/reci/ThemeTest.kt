@@ -1,6 +1,7 @@
 package org.kostja.reci
 
 import android.content.Context
+import java.time.LocalDate
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -11,6 +12,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.kostja.reci.data.Backup
 import org.kostja.reci.data.Prefs
+import org.kostja.reci.data.Season
 import org.kostja.reci.ui.CustomTheme
 import org.kostja.reci.ui.DarkSwatches
 import org.kostja.reci.ui.LightSwatches
@@ -144,6 +146,29 @@ class ThemeTest {
                 else -> Palettes[p as Int]
             }
             assertEquals(o.getString("why"), want, shown)
+        }
+    }
+
+    // In the season of snow a phone that never picked a theme gets the fir branch; a theme picked
+    // is kept, and with «Сезонное оформление» off or the snow gone it follows the system again.
+    @Test
+    fun aPhoneThatNeverPickedGetsTheFirBranchInWinter() {
+        val today = Season.today
+        try {
+            Season.today = { LocalDate.of(2026, 12, 20) }
+            assertEquals("winter-fir", Prefs.themeMode)
+            assertEquals(WinterTheme.FIR, WinterTheme.from(Prefs.themeMode))
+            assertEquals(WinterPalette, themePalette(false))
+            Prefs.seasonal = false
+            assertEquals("auto", Prefs.themeMode)
+            Prefs.seasonal = true
+            Season.today = { LocalDate.of(2027, 3, 1) }
+            assertEquals("auto", Prefs.themeMode)
+            Season.today = { LocalDate.of(2027, 2, 1) }
+            Prefs.pickTheme("auto", 2)
+            assertEquals("auto", Prefs.themeMode)
+        } finally {
+            Season.today = today
         }
     }
 

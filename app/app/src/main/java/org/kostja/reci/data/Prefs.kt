@@ -198,12 +198,20 @@ object Prefs {
 
     // "auto" follows the system between Липа and Шума, "custom" is Своя тема, anything else, a
     // mode of a later version too, the palette of theme. A phone that never picked a theme gets
-    // auto; one that picked a palette before there were modes keeps it.
+    // the fir branch in the season of snow (with «Сезонное оформление» on) and auto the rest of
+    // the year; one that picked a palette before there were modes keeps it.
     val themeMode: String
         get() {
             version.intValue
-            return sp.getString("theme_mode", null) ?: if (sp.contains("theme")) "palette" else "auto"
+            return sp.getString("theme_mode", null) ?: when {
+                sp.contains("theme") -> "palette"
+                Season.current() != Season.NONE -> WINTER_DEFAULT
+                else -> "auto"
+            }
         }
+
+    // The winter theme a phone that never picked one gets in winter: Еловая ветка.
+    const val WINTER_DEFAULT = "winter-fir"
 
     // Своя тема as last applied: its base and its colours, "#RRGGBB", which are null before.
     val customDark: Boolean
