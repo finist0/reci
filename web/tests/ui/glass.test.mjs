@@ -8,12 +8,15 @@ import { readFileSync } from "node:fs";
 import { serve, launch } from "./chrome.mjs";
 
 const fixture = JSON.parse(readFileSync(new URL("../../../tests/glass.json", import.meta.url), "utf-8"));
-const px = v => (v / fixture.max) ** fixture.curve * fixture.maxRadius;
+const mid = (fixture.min + fixture.max) / 2;
+const px = v => (v <= mid ? (v / mid) ** fixture.curve * fixture.middleRadius
+    : fixture.middleRadius + ((v - mid) / (fixture.max - mid)) ** fixture.curve * (fixture.maxRadius - fixture.middleRadius));
 const filter = v => (v === 0 ? "none" : `blur(${+px(v).toFixed(2)}px) saturate(1.1)`);
 
 const dim = JSON.parse(readFileSync(new URL("../../../tests/glass-dim.json", import.meta.url), "utf-8"));
-const mid = (dim.min + dim.max) / 2;
-const shade = (a, v) => (v <= mid ? a * (dim.floor + ((1 - dim.floor) * v) / mid) : a + ((1 - a) * (v - mid)) / (dim.max - mid));
+const dimMid = (dim.min + dim.max) / 2;
+const shade = (a, v) => (v <= dimMid ? (a * dim.middle * v) / dimMid
+    : a * dim.middle * (1 - (v - dimMid) / (dim.max - dimMid)) + (v - dimMid) / (dim.max - dimMid));
 // The first alpha of the gradient of the card, as the browser computes it.
 const cardAlpha = page => page.eval(`+(getComputedStyle(document.querySelector('.card-wrap')).backgroundImage.match(/rgba?\\([^)]*\\)/)[0].match(/[\\d.]+/g)[3] ?? 1)`);
 
@@ -184,13 +187,13 @@ test("the shading slider sits under the frosting one and moves the preview as it
     assert.equal(await page.eval("document.querySelector('[data-input=glassblur]').nextElementSibling.nextElementSibling.dataset.input"), "glassdim");
     const mockAlpha = () => page.eval(`+(getComputedStyle(document.querySelector('.glass-mock')).backgroundImage.match(/rgba?\\([^)]*\\)/)[0].match(/[\\d.]+/g)[3] ?? 1)`);
     const base = await mockAlpha();
-    assert.ok(Math.abs(base - 0.4) < 0.01, `the mock at the default: ${base}`);
+    assert.ok(Math.abs(base - shade(0.4, dim.default)) < 0.01, `the mock at the default: ${base}`);
     await dragDim(page, 100, false);
     assert.ok((await mockAlpha()) > 0.99, "full at 100");
     assert.equal(await page.eval("document.querySelector('[data-glass-dim-value]').textContent"), "100");
     assert.equal(await stored(page, "glassDim") ?? null, null, "stored before the release");
     await dragDim(page, 0, false);
-    assert.ok(Math.abs((await mockAlpha()) - 0.4 * dim.floor) < 0.01, "the floor at 0");
+    assert.ok((await mockAlpha()) < 0.01, "clear at 0");
     // The frosting slider still acts on the same preview.
     await drag(page, 0, false);
     assert.equal(await mockFilter(page), "none");
