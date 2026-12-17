@@ -15,7 +15,7 @@ object Glass {
 
     // The radius, in dp, at the middle of the slider: a light frost, which most like; the halves
     // on either side of it each have the whole travel of their half of the slider.
-    const val MIDDLE_RADIUS = 0.96f
+    const val MIDDLE_RADIUS = 1.88f
 
     // Each half grows as the share of its travel to this power: the steps next to the middle and
     // to 0 are fine, and no value looks more frosted than a higher one.

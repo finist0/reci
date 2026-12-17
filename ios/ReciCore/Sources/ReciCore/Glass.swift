@@ -10,7 +10,7 @@ public enum Glass {
     // The blur radius, in points, at the largest value of the slider, and at its middle: a light
     // frost, which most like.
     public static let maxRadius = 24.0
-    public static let middleRadius = 0.96
+    public static let middleRadius = 1.88
     // Each half grows as the share of its travel to this power: the steps next to the middle and
     // to 0 are fine.
     public static let curve = 2.0

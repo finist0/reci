@@ -27,7 +27,7 @@ export function cardScale(size) {
 // steps next to the middle and to 0 are fine; 0 means no blur at all. tests/glass.json holds the
 // same rule, which the Android and iPhone apps keep too. A value from an old backup is kept within
 // the range of the slider.
-export const GLASS = Object.freeze({ default: 50, min: 0, max: 100, maxRadius: 24, middleRadius: 0.96, curve: 2 });
+export const GLASS = Object.freeze({ default: 50, min: 0, max: 100, maxRadius: 24, middleRadius: 1.88, curve: 2 });
 
 export function glassRadius(value) {
     const n = typeof value === "number" || (typeof value === "string" && value.trim() !== "") ? Number(value) : NaN;
