@@ -26,6 +26,10 @@ struct SettingsScreen: View {
     @State private var exporting = false
     @State private var importing = false
     @State private var message: String?
+    // A glass slider under the finger: its value, shown by the slider and the preview at once and
+    // set when the finger lets go. Setting it at every step redraws the whole app.
+    @State private var glassDraft: [String: Int] = [:]
+    @State private var glassDragging = false
     @State private var confirmReset = false
     @State private var confirmArticles: String?
     @State private var writing = false
@@ -419,8 +423,8 @@ struct SettingsScreen: View {
     // theme, frosted and shaded by the two sliders at once and by the same surfaces as the real
     // card; the real card takes the values too.
     private var glassBlur: some View {
-        let blur = Glass.clamp(model.prefs.glassBlur)
-        let dim = Glass.clampDim(model.prefs.glassDim)
+        let blur = glassDraft["glassBlur"] ?? Glass.clamp(model.prefs.glassBlur)
+        let dim = glassDraft["glassDim"] ?? Glass.clampDim(model.prefs.glassDim)
         return VStack(alignment: .leading, spacing: 10) {
             if let theme = model.prefs.winterTheme { glassPreview(theme, blur, dim) }
             glassSlider(t("Матовость стекла"), blur, Double(Glass.min)...Double(Glass.max), id: "glassBlur") { v in
@@ -442,7 +446,13 @@ struct SettingsScreen: View {
                 Spacer()
                 Text("\(value)%").font(.ui(16)).foregroundStyle(p.secondary)
             }
-            Slider(value: Binding(get: { Double(value) }, set: { v in set(Int(v.rounded())) }), in: range, step: 1)
+            // VoiceOver moves the slider with no drag: then the value is set at once.
+            Slider(value: Binding(get: { Double(value) }, set: { v in
+                if glassDragging { glassDraft[id] = Int(v.rounded()) } else { set(Int(v.rounded())) }
+            }), in: range, step: 1) { editing in
+                glassDragging = editing
+                if !editing, let v = glassDraft.removeValue(forKey: id) { set(v) }
+            }
                 .tint(p.accent)
                 .accessibilityLabel(title)
                 .accessibilityIdentifier(id)
