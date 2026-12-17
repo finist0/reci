@@ -41,6 +41,12 @@ export const winterGlassFocus = { "winter-snow": 0, "winter-flurries": 0, "winte
 
 export const winterArtwork = mode => `../app/app/src/main/assets/winter/${mode}.webp`;
 
+// The tile of a theme in the settings shows a corner of its picture, share of its width, in the
+// proportions of the tile: the right top one, where the themes draw their subject, or the right
+// bottom one for the themes of bottom, whose subject lies at the foot of the screen. The whole
+// screen shrunk to a tile shows nothing.
+export const winterTile = { share: 0.5, bottom: ["winter-drifts"] };
+
 // The colours Своя тема offers on each base, the same as ui/CustomTheme.kt.
 const lightSurfaces = ["#F5EFE6", "#FFFCF7", "#EAF1F2", "#FFFFFF", "#EEF2E6", "#FFFFFB", "#F3EDF2", "#FFFCFE", "#FAF4E3", "#FFFDF6",
     "#F2F2EF", "#E9EEF6", "#F7ECEB", "#EFEAF6", "#E6F2EC", "#F4EEDD", "#FCF3EA", "#EBEBE4", "#F0F5F9", "#FAF0F4"];

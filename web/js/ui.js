@@ -1710,9 +1710,12 @@ function settingsScreen(e) {
             <div class="size-row glass-dim-title"><span class="setting-title">${t("Затемнение карточки")}</span>
                 <span class="setting-title" data-glass-dim-value>${prefs.glassDim}</span></div>
             <input type="range" min="${GLASS_DIM.min}" max="${GLASS_DIM.max}" value="${prefs.glassDim}" data-input="glassdim" aria-label="${esc(t("Затемнение карточки"))}"></div>`;
+    // A tile shows a corner of the picture (Th.winterTile); a title of two words takes two lines,
+    // so the tiles stand close.
     const winterOptions = Object.entries(Th.winterThemes).map(([key, name]) => `
         <button class="theme ${winter === key ? "on" : ""}" ${act("wintertheme", key)} aria-pressed="${winter === key}" data-theme="${esc(t(name))}">
-            <img class="winter-swatch" src="${Th.winterArtwork(key)}" alt="" decoding="async"><span>${esc(t(name))}</span>
+            <span class="winter-swatch"><img class="${Th.winterTile.bottom.includes(key) ? "tile-bottom" : ""}" src="${Th.winterArtwork(key)}"
+                style="width:${100 / Th.winterTile.share}%" alt="" decoding="async"></span><span class="winter-title">${esc(t(name)).replace(" ", "<br>")}</span>
         </button>`).join("");
 
     const install = standalone() ? "" : groupTitle(t("Как приложение")) + panel(`<div class="note">

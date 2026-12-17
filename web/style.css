@@ -974,8 +974,14 @@ mark.found { background: var(--hl); color: inherit; border-radius: 3px; box-shad
 
 .theme.on .swatch { border: 3px solid var(--accent); }
 
-.winter-swatch { width: 42px; height: 66px; border-radius: 8px; border: 1px solid var(--divider); background: #061122; }
+/* A corner of the picture of the theme: the image, wider than the tile, at its right top, or at its
+   right bottom for a theme of the bottom (theme.js, winterTile). */
+.winter-swatch { position: relative; overflow: hidden; box-sizing: border-box; width: 42px; height: 66px; border-radius: 8px;
+    border: 1px solid var(--divider); background: #061122; }
+.winter-swatch img { position: absolute; top: 0; right: 0; height: auto; }
+.winter-swatch img.tile-bottom { top: auto; bottom: 0; }
 .theme.on .winter-swatch { border: 2px solid var(--accent); }
+.winter-title { text-align: center; line-height: 14px; }
 .swatch span { width: 26px; height: 26px; border-radius: 50%; }
 
 .swatches { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }

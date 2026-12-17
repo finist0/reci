@@ -4,6 +4,7 @@
 
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { serve, launch } from "./chrome.mjs";
 
 let server;
@@ -102,6 +103,39 @@ test("all six winter themes are selectable and the choice survives a reload", as
     await page.tap('[data-act="settings"]');
     await page.tap('[data-act="autotheme"]');
     assert.equal((await stored(page)).themeMode, "auto");
+});
+
+// A tile shows the right top corner of its picture, half its width, the drifts the right bottom
+// one (tests/winter-themes.json, tile); a title of two words takes two lines.
+test("a winter tile shows a corner of its picture and its title on two lines", async t => {
+    const winter = JSON.parse(readFileSync(new URL("../../../tests/winter-themes.json", import.meta.url), "utf-8"));
+    const page = await app(t);
+    await settings(page);
+    await page.waitFor("[...document.querySelectorAll('.winter-swatch img')].every(i => i.complete && i.naturalWidth > 0)");
+    const tiles = await page.eval(`[...document.querySelectorAll('[data-act=wintertheme]')].map(b => {
+        const s = b.querySelector('.winter-swatch'), i = s.querySelector('img');
+        const box = s.getBoundingClientRect(), img = i.getBoundingClientRect();
+        const inner = { left: box.left + s.clientLeft, top: box.top + s.clientTop, width: s.clientWidth, height: s.clientHeight };
+        const title = b.querySelector('.winter-title');
+        return { mode: b.dataset.arg, name: b.dataset.theme, share: inner.width / img.width, tileTop: box.top,
+            right: Math.abs(img.right - (inner.left + inner.width)), top: Math.abs(img.top - inner.top),
+            bottom: Math.abs(img.bottom - (inner.top + inner.height)), taller: img.height > inner.height,
+            lines: Math.round(title.getBoundingClientRect().height / parseFloat(getComputedStyle(title).lineHeight)),
+            text: title.innerText, align: getComputedStyle(title).textAlign };
+    })`);
+    assert.equal(tiles.length, winter.modes.length);
+    for (const tile of tiles) {
+        assert.ok(Math.abs(tile.share - winter.tile.share) < 0.02, `${tile.mode}: ${tile.share}`);
+        assert.ok(tile.right < 1, `${tile.mode} at the right`);
+        assert.ok(tile.taller, `${tile.mode} shows a part of the height`);
+        assert.ok((winter.tile.bottom.includes(tile.mode) ? tile.bottom : tile.top) < 1, `${tile.mode} at its corner`);
+        assert.equal(tile.lines, tile.name.includes(" ") ? 2 : 1, tile.name);
+        assert.equal(tile.text, tile.name.replace(" ", "\n"));
+        assert.equal(tile.align, "center");
+    }
+    assert.deepEqual(tiles.map(x => x.name), winter.titles);
+    // The tiles stand in one line, whatever their titles.
+    for (const tile of tiles) assert.ok(Math.abs(tile.tileTop - tiles[0].tileTop) < 1, tile.mode);
 });
 
 test("the editor applies the colours picked, and only them", async t => {
