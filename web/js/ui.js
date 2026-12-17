@@ -1707,7 +1707,7 @@ function settingsScreen(e) {
     const glassRow = key => `<div class="choice glass-row"><div class="size-row"><span class="setting-title">${t("Матовость стекла")}</span>
             <span class="setting-title" data-glass-value>${prefs.glassBlur}</span></div>
             <div class="glass-preview" data-glass-preview><img src="${Th.winterArtwork(key)}" style="object-position:50% ${Th.winterGlassFocus[key]}%" alt="" aria-hidden="true" draggable="false">
-                <div class="glass-mock"><span class="glass-word">пријатељи</span><span class="glass-pill">${t("Не знаю")}</span></div></div>
+                <div class="glass-mock"><div class="glass-line"><span class="glass-word">пријатељи</span><span class="glass-pill">${t("Не знаю")}</span></div></div></div>
             <input type="range" min="${GLASS.min}" max="${GLASS.max}" value="${prefs.glassBlur}" data-input="glassblur" aria-label="${esc(t("Матовость стекла"))}">
             <div class="size-row glass-dim-title"><span class="setting-title">${t("Затемнение карточки")}</span>
                 <span class="setting-title" data-glass-dim-value>${prefs.glassDim}</span></div>

@@ -104,6 +104,30 @@ test("the mock card lies over the busy part of the picture", async t => {
     }
 });
 
+// The word and the label of the button share the baseline of their text, the two together in the
+// middle of the card.
+test("the word and the button of the mock card stand on one line", async t => {
+    const page = await app(t);
+    await page.tap('[data-act="settings"]');
+    const o = await page.eval(`(() => {
+        // The baseline of an element's first line: a zero-height inline-block at the end of its text.
+        const base = el => {
+            const probe = document.createElement("span");
+            probe.style.cssText = "display:inline-block;width:0;height:0;vertical-align:baseline";
+            el.append(probe);
+            const y = probe.getBoundingClientRect().top;
+            probe.remove();
+            return y;
+        };
+        const mock = document.querySelector('.glass-mock'), line = mock.querySelector('.glass-line');
+        const m = mock.getBoundingClientRect(), l = line.getBoundingClientRect();
+        return { word: base(mock.querySelector('.glass-word')), pill: base(mock.querySelector('.glass-pill')),
+            above: l.top - m.top, below: m.bottom - l.bottom };
+    })()`);
+    assert.ok(Math.abs(o.word - o.pill) < 1, JSON.stringify(o));
+    assert.ok(Math.abs(o.above - o.below) < 1.5, JSON.stringify(o));
+});
+
 test("the preview follows the slider as it moves, the setting is stored on release", async t => {
     const page = await app(t);
     await page.tap('[data-act="settings"]');
