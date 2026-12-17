@@ -67,6 +67,16 @@ public enum WinterTheme: String, CaseIterable {
     public static let tileShare = 0.5
     public var tileBottom: Bool { self == .drifts }
 
+    // Where the right of the picture is busiest, in percent from the top: the preview of the
+    // glass in the settings shows that part, so the mock card lies over something to blur.
+    public var glassFocus: Int {
+        switch self {
+        case .drifts: 100
+        case .aurora: 8
+        default: 0
+        }
+    }
+
     public static let palette = ThemeColors("Зимняя ночь", 0x061122, 0x0D233B, 0x80C8F8, 0xF0F7FF, 0x1E3A53, true, winter: true)
     public static let fallback = 6 // Мастило for apps that predate the winter modes.
     // The statistics count the palettes 0..7 by their number and each winter theme as

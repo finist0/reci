@@ -50,6 +50,8 @@ final class GlassUITests: XCTestCase {
         pick("winter-snow")
         let bar = app.shown(slider)
         XCTAssertTrue(preview.waitForExistence(timeout: uiWait), "no preview")
+        // Tall enough for the picture to show round the mock card.
+        XCTAssertEqual(preview.frame.height, 150, accuracy: 1)
         let before = percent(bar)
         XCTAssertNotNil(before)
         let dimBefore = percent(app.shown(dimmer))

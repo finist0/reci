@@ -448,32 +448,56 @@ struct SettingsScreen: View {
         }
     }
 
+    // The pictures are drawn for a phone screen of these proportions.
+    private static let artworkAspect: CGFloat = 2340.0 / 1080.0
+    private static let previewHeight: CGFloat = 150
+    private static let previewZoom: CGFloat = 1.6
+
+    // The preview shows the picture previewZoom times as wide as its box and in its own
+    // proportions, its right side at the height where the theme draws its subject
+    // (WinterTheme.glassFocus), so the mock card lies over something to blur. The frosted glass
+    // of the card draws the same part of the picture: the backdrop is where the picture lies.
     private func glassPreview(_ theme: WinterTheme, _ value: Int, _ dim: Int) -> some View {
         let p = model.palette
         let radius = CGFloat(Glass.radius(value))
+        let height = Self.previewHeight
         return GeometryReader { g in
-            ZStack {
-                WinterArtwork(theme: theme)
-                VStack(spacing: 10) {
-                    Text(model.deck.sample).font(.serif(30)).foregroundStyle(p.word)
-                        .frame(maxWidth: .infinity).padding(.vertical, 14)
-                        .background(p.surface(RoundedRectangle(cornerRadius: 20), large: true))
-                    Text("\(value)%").font(.ui(14)).foregroundStyle(p.text)
-                        .padding(.horizontal, 16).padding(.vertical, 6)
-                        .background(p.surface(Capsule()))
+            let w = g.size.width * Self.previewZoom
+            let h = w * Self.artworkAspect
+            let picture = CGRect(x: g.size.width - w, y: (height - h) * CGFloat(theme.glassFocus) / 100, width: w, height: h)
+            mockCard(p)
+                .padding(36)
+                .frame(width: g.size.width, height: height)
+                .background(alignment: .topLeading) {
+                    WinterArtwork(theme: theme)
+                        .frame(width: picture.width, height: picture.height)
+                        .offset(x: picture.minX, y: picture.minY)
                 }
-                .padding(.horizontal, 24)
-            }
-            .environment(\.winterBackdrop, WinterBackdrop(theme: theme, frame: CGRect(origin: .zero, size: g.size), radius: radius, dim: dim))
-            .coordinateSpace(name: WinterBackdrop.space)
+                .environment(\.winterBackdrop, WinterBackdrop(theme: theme, frame: picture, radius: radius, dim: dim))
+                .coordinateSpace(name: WinterBackdrop.space)
         }
-        .frame(height: 170)
+        .frame(height: height)
         .clipShape(RoundedRectangle(cornerRadius: 16))
         // One element for the tests: its value is the frosting and the shading the preview shows,
         // "50/50".
         .accessibilityElement(children: .ignore)
         .accessibilityIdentifier("glassPreview")
         .accessibilityValue("\(value)/\(dim)")
+    }
+
+    // The mock card of the preview: a word and the button of a card on the glass of the card.
+    private func mockCard(_ p: Palette) -> some View {
+        HStack(alignment: .center, spacing: 12) {
+            Text(verbatim: "пријатељи").font(.serif(24)).foregroundStyle(p.word).lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Text(t("Не знаю")).font(.ui(14)).foregroundStyle(p.word).lineLimit(1)
+                .padding(.horizontal, 12).padding(.vertical, 6)
+                .background(Capsule().fill(p.bg.opacity(0.6)))
+                .overlay(Capsule().stroke(p.secondary.opacity(0.5), lineWidth: 1))
+        }
+        .padding(.horizontal, 16)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(p.surface(RoundedRectangle(cornerRadius: 14), large: true))
     }
 
     private var fontSize: some View {
