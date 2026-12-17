@@ -90,6 +90,23 @@ final class FormsAdjVerbUITests: XCTestCase {
         XCTAssertFalse(el("forms-aorist-toggle").exists, "no aorist of an imperfective")
     }
 
+    // The forms of every section start on one line, after one column of pronouns; он, она, оно
+    // each have their own line and their own form of the perfect, which VoiceOver reads as one
+    // line.
+    func testTheFormsOfAVerbStandUnderOneAnother() {
+        forms("радити", first: "forms-present-0")
+        let third = label("forms-perfect-2")
+        XCTAssertTrue(third.contains("он / она / оно је радио / радила / радило"), third)
+        // The left column of the present, the perfect and the conditional.
+        let probe = el("forms-verb-starts")
+        var starts: [Double] = []
+        XCTAssertTrue(eventually {
+            starts = (probe.value as? String ?? "").split(separator: " ").compactMap { Double($0) }
+            return starts.count >= 15
+        }, probe.exists ? probe.value as? String ?? "" : "no element")
+        XCTAssertLessThan((starts.max() ?? 0) - (starts.min() ?? 0), 1, "\(starts)")
+    }
+
     func testAPerfectiveVerbIsSaidAfterDaAndFoldsItsAorist() {
         forms("урадити", first: "forms-present-0")
         XCTAssertEqual(label("forms-present-note"), "да урадим, ако урадим")

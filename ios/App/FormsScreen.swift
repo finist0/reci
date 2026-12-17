@@ -474,10 +474,13 @@ private struct VerbForms: View {
     let w: Word
     let v: Forms.Verb
     @State private var aorist = false
+    // UI tests: where the forms of the left column start (VerbStarts).
+    @State private var starts: [CGFloat] = []
 
     var body: some View {
         let p = model.palette
         let sections = model.repo.verbTable(v, w)
+        let column = pronounColumn(sections)
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 4) {
                 GramLine(w: w)
@@ -494,22 +497,43 @@ private struct VerbForms: View {
                         }
                         .accessibilityValue(aorist ? t("развёрнуто") : t("свёрнуто"))
                         .accessibilityIdentifier("forms-aorist-toggle")
-                        if aorist { rows(s) }
+                        if aorist { rows(s, column) }
                     } else {
                         SectionLabel(text: t(verbSections[s.id]!))
-                        rows(s)
+                        rows(s, column)
                     }
                     if s.topic != (i + 1 < sections.count ? sections[i + 1].topic : nil) { TableLink(id: s.topic) }
                 }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .onPreferenceChange(VerbStarts.self) { starts = $0 }
+        .overlay(alignment: .topLeading) {
+            // Gated as the marks are, and outside the rows, which read as one element each.
+            if FoundMarks.traced {
+                Color.clear.frame(width: 1, height: 1)
+                    .accessibilityElement()
+                    .accessibilityLabel("forms-verb-starts")
+                    .accessibilityValue(starts.map { String(format: "%.1f", $0) }.joined(separator: " "))
+                    .accessibilityIdentifier("forms-verb-starts")
+                    .allowsHitTesting(false)
+            }
+        }
+    }
+
+    // One column of pronouns for all the sections, as wide as the widest of them in the font of
+    // the pronouns (.ui(13)), so the forms of every section start on one line; a point more, so
+    // no rounding of the drawing cuts the widest one short.
+    private func pronounColumn(_ sections: [Forms.VerbSection]) -> CGFloat {
+        let font = UIFont.systemFont(ofSize: 13 * uiScale)
+        let names = sections.flatMap { $0.rows.compactMap { $0 }.flatMap { VerbCell.pronouns($0, model.prefs) } }
+        return ceil(names.map { ($0 as NSString).size(withAttributes: [.font: font]).width }.max() ?? 0) + 1
     }
 
     // A grid pairs a person of the singular with the same of the plural (ја радим | ми радимо), a
     // list has a row a person; a row the verb has no person in is left out. Each row is one
     // accessibility element, a line between the rows, and the note under them follows.
-    private func rows(_ s: Forms.VerbSection) -> some View {
+    private func rows(_ s: Forms.VerbSection, _ column: CGFloat) -> some View {
         let p = model.palette, prefs = model.prefs
         let pairs: [[Forms.VerbRow?]] = s.grid ? (0..<3).map { [s.rows[$0], s.rows[$0 + 3]] } : s.rows.map { [$0] }
         let first = pairs.firstIndex { $0.contains { $0 != nil } }
@@ -518,9 +542,13 @@ private struct VerbForms: View {
                 ForEach(Array(pairs.enumerated()), id: \.offset) { i, pair in
                     if pair.contains(where: { $0 != nil }) {
                         if i != first { RowLine(id: "forms-\(s.id)-line-\(i)") }
-                        HStack(alignment: .firstTextBaseline, spacing: 12) {
-                            ForEach(Array(pair.enumerated()), id: \.offset) { _, r in
-                                person(r).frame(maxWidth: .infinity, alignment: .leading)
+                        HStack(alignment: .top, spacing: 12) {
+                            ForEach(Array(pair.enumerated()), id: \.offset) { k, r in
+                                if let r {
+                                    VerbCell(r: r, column: column, traced: k == 0).frame(maxWidth: .infinity, alignment: .leading)
+                                } else {
+                                    Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
+                                }
                             }
                         }
                         .accessibilityElement(children: .combine)
@@ -536,11 +564,88 @@ private struct VerbForms: View {
             }
         }
     }
+}
 
-    private func person(_ r: Forms.VerbRow?) -> Text {
-        guard let r else { return Text("") }
-        let p = model.palette, prefs = model.prefs
-        let label = r.label.isEmpty ? Text("") : Text(prefs.primary(r.label) + "  ").font(.ui(13)).foregroundColor(p.secondary)
-        return label + Text(prefs.primary(r.text)).font(.serif(16, .semibold)).foregroundColor(p.text)
+// One person: its pronouns in a column of their own, as wide as the widest pronoun of the table,
+// and its forms beside them, on the line of the pronoun. Where the forms are one for each pronoun
+// (је радио / радила / радило after он / она / оно) each stands on the line of its pronoun, the
+// auxiliary once before the first and its room kept, unseen, before the others; one form for
+// three pronouns stands across their middle. VoiceOver reads the person as one line.
+private struct VerbCell: View {
+    @EnvironmentObject var model: AppModel
+    let r: Forms.VerbRow
+    let column: CGFloat
+    // The cell of the left column: the UI tests see where its forms start.
+    let traced: Bool
+
+    // The pronouns of a row, one a line: он, она, оно stand one under the other.
+    static func pronouns(_ r: Forms.VerbRow, _ prefs: Prefs) -> [String] {
+        r.label.isEmpty ? [] : prefs.primary(r.label).components(separatedBy: " / ")
     }
+
+    var body: some View {
+        let p = model.palette
+        let names = Self.pronouns(r, model.prefs)
+        let text = model.prefs.primary(r.text)
+        let parts = text.components(separatedBy: " / ")
+        let gap: CGFloat = names.isEmpty ? 0 : 8
+        let each = names.count > 1 && parts.count == names.count && !parts.dropFirst().contains { $0.contains(" ") }
+        let lead = each ? Self.lead(parts[0]) : ""
+        Group {
+            if each {
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(Array(names.enumerated()), id: \.offset) { i, n in
+                        HStack(alignment: .firstTextBaseline, spacing: gap) {
+                            pronoun(n, p)
+                            (Text(lead).foregroundColor(i == 0 ? p.text : .clear)
+                                + Text(i == 0 ? String(parts[0].dropFirst(lead.count)) : parts[i]).foregroundColor(p.text))
+                                .font(.serif(16, .semibold))
+                                .fixedSize(horizontal: false, vertical: true)
+                                .background(start(i == 0))
+                        }
+                    }
+                }
+            } else if names.count > 1 {
+                HStack(alignment: .center, spacing: gap) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        ForEach(names, id: \.self) { pronoun($0, p) }
+                    }
+                    form(text, p).background(start(true))
+                }
+            } else {
+                HStack(alignment: .firstTextBaseline, spacing: gap) {
+                    if let n = names.first { pronoun(n, p) }
+                    form(text, p).background(start(!names.isEmpty))
+                }
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(names.isEmpty ? text : names.joined(separator: " / ") + " " + text)
+    }
+
+    // The auxiliary (and се) before the last word of the first form, with its space: "је ".
+    private static func lead(_ first: String) -> String {
+        guard let space = first.lastIndex(of: " ") else { return "" }
+        return String(first[...space])
+    }
+
+    private func pronoun(_ n: String, _ p: Palette) -> some View {
+        Text(n).font(.ui(13)).foregroundStyle(p.secondary).lineLimit(1).frame(width: column, alignment: .leading)
+    }
+
+    private func form(_ text: String, _ p: Palette) -> some View {
+        Text(text).font(.serif(16, .semibold)).foregroundStyle(p.text).fixedSize(horizontal: false, vertical: true)
+    }
+
+    // Where a form of a person with a pronoun starts, for the UI tests.
+    @ViewBuilder private func start(_ on: Bool) -> some View {
+        if FoundMarks.traced && traced && on {
+            GeometryReader { g in Color.clear.preference(key: VerbStarts.self, value: [g.frame(in: .global).minX]) }
+        }
+    }
+}
+
+private struct VerbStarts: PreferenceKey {
+    static var defaultValue: [CGFloat] = []
+    static func reduce(value: inout [CGFloat], nextValue: () -> [CGFloat]) { value += nextValue() }
 }
