@@ -26,10 +26,10 @@ struct SettingsScreen: View {
     @State private var exporting = false
     @State private var importing = false
     @State private var message: String?
-    // A glass slider under the finger: its value, shown by the slider and the preview at once and
-    // set when the finger lets go. Setting it at every step redraws the whole app.
+    // The glass slider under the finger and its value, shown by the slider and the preview at once
+    // and set when the finger lets go. Setting it at every step redraws the whole app.
     @State private var glassDraft: [String: Int] = [:]
-    @State private var glassDragging = false
+    @State private var glassDragged: String?
     @State private var confirmReset = false
     @State private var confirmArticles: String?
     @State private var writing = false
@@ -448,9 +448,9 @@ struct SettingsScreen: View {
             }
             // VoiceOver moves the slider with no drag: then the value is set at once.
             Slider(value: Binding(get: { Double(value) }, set: { v in
-                if glassDragging { glassDraft[id] = Int(v.rounded()) } else { set(Int(v.rounded())) }
+                if glassDragged == id { glassDraft[id] = Int(v.rounded()) } else { set(Int(v.rounded())) }
             }), in: range, step: 1) { editing in
-                glassDragging = editing
+                if editing { glassDragged = id } else if glassDragged == id { glassDragged = nil }
                 if !editing, let v = glassDraft.removeValue(forKey: id) { set(v) }
             }
                 .tint(p.accent)
