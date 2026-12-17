@@ -181,11 +181,6 @@ input { font: inherit; color: var(--text); }
 
 .card-wrap.detail { margin-top: 0; }
 
-/* The seasonal look (season.js): no height and no taps, the drawing hangs out of them over the
-   gaps around the card, above the card's shadow. */
-.season-top, .season-bottom { position: relative; height: 0; margin: 0 14px; z-index: 2; pointer-events: none; flex: none; }
-.season-top svg, .season-bottom svg { position: absolute; overflow: visible; pointer-events: none; }
-
 .card-scroll {
     height: 100%;
     overflow-y: auto;

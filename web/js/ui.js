@@ -662,28 +662,24 @@ function cardScreen() {
                 </div>
             </div>
         </header>`;
-    // The seasonal look lies around the card: drawn by Season.decorate once laid out.
-    const season = Th.winterTheme(prefs) ? "" : Season.current(prefs.seasonal);
-    const above = season ? `<div class="season-top" data-season="${season}" aria-hidden="true"></div>` : "";
-    const below = season ? '<div class="season-bottom" aria-hidden="true"></div>' : "";
     if (!w) {
-        return head + above + `
+        return head + `
             <div class="card-wrap"><div class="empty">
                 <div class="empty-title">${t("Здесь пока пусто")}</div>
                 <div class="empty-text">${t("В выбранных разделах не осталось слов")}</div>
                 <button class="primary" ${act("categories")}>${t("Выбрать слова")}</button>
-            </div></div>` + below + bottomNav();
+            </div></div>` + bottomNav();
     }
     const s = demo ? demoShow(w) : cardShow(w);
     const fav = R.progress(w).fav;
-    return head + above + `
+    return head + `
         <div class="card-wrap">
             ${cardScroll(`card-${esc(s.id)}`, w, `
                 ${s.stage ? `<div class="stage" data-tour="card.stage">${esc(s.stage)}</div>` : ""}
                 ${wordBody(w, { slide: !demo && prefs.cardMode === 2 && !R.isArticle(w), covered: s.covered, hideWord: s.recall && !s.revealed })}`,
                 `<button class="star ${fav ? "on" : ""}" ${act("fav", w.key)} data-long="favorites" aria-label="${t("Избранное")}" data-tour="card.star">${icon(fav ? "star" : "star_border")}</button>`)}
             ${learnedToast ? toast(learnedToast) : sentToast ? toast(sentToast) : ""}
-        </div>${below}
+        </div>
         ${unsaved() ? unsavedNotice() : Tour.holds() ? "" : statsNotice()}
         <div class="controls">
             ${prefs.useMarks ? marksRow(s.answered, R.isArticle(w)) : ""}
@@ -2070,7 +2066,6 @@ function fit() {
         if (cut()) row.classList.add("nodot");
     }
     for (const el of root.querySelectorAll(".card-scroll")) fade(el);
-    Season.decorate(root, document.documentElement.style.colorScheme === "dark");
     for (const el of root.querySelectorAll(SIDE_ROWS)) edges(el);
     fitForms();
 }

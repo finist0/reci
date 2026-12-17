@@ -95,7 +95,7 @@ const defaults = {
     wordSize: WORD_SIZE.default,
     glassBlur: GLASS.default,
     glassDim: GLASS_DIM.default,
-    // Snow on the card in winter, a garland at New Year, the icon of the season (season.js).
+    // The icon of the season (season.js).
     seasonal: true,
     order: 0,
     shuffleSeed: 1,

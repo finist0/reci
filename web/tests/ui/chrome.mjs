@@ -66,7 +66,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 // first start asks for the languages only with `intro`, so that other tests start on the cards.
 // The tours over the screens come only with `tours`, for the same reason. `today` is the date the
 // app takes for the device's ("YYYY-MM-DD", js/season.js): a summer day unless a test asks for
-// another, so that no test sees snow just because it runs in winter.
+// another, so that no test sees the winter icon just because it runs in winter.
 export async function launch({ telemetry = { noticeShown: true, noticeClosed: true }, storage = {}, lang = "ru-RU", intro = false, tours = false, today = "2026-07-01" } = {}) {
     if (!intro) storage = { "reci.intro": "done", ...storage };
     if (!tours) storage = { "reci.tours": "off", ...storage };
