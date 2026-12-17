@@ -473,6 +473,9 @@ struct SettingsScreen: View {
                     WinterArtwork(theme: theme)
                         .frame(width: picture.width, height: picture.height)
                         .offset(x: picture.minX, y: picture.minY)
+                        .frame(width: g.size.width, height: height, alignment: .topLeading)
+                        .clipped()
+                        .accessibilityHidden(true)
                 }
                 .environment(\.winterBackdrop, WinterBackdrop(theme: theme, frame: picture, radius: radius, dim: dim))
                 .coordinateSpace(name: WinterBackdrop.space)
