@@ -199,10 +199,10 @@ test("the shading slider sits under the frosting one and moves the preview as it
     assert.equal(await mockFilter(page), "none");
 });
 
-test("the card follows the shading setting: as drawn at 50, thinner below, full at 100", async t => {
+test("the card follows the shading setting: its share at 50, thinner below, full at 100", async t => {
     const page = await app(t);
     await page.waitFor("document.querySelector('.card-wrap')");
-    assert.ok(Math.abs((await cardAlpha(page)) - 0.68) < 0.005, "as drawn at the default");
+    assert.ok(Math.abs((await cardAlpha(page)) - shade(0.68, dim.default)) < 0.005, "the share of the default");
     await page.tap('[data-act="settings"]');
     for (const v of [0, 25, 75, 100]) {
         await dragDim(page, v);
