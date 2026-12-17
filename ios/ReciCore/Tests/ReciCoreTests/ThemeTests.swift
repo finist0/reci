@@ -15,6 +15,21 @@ final class ThemeTests: XCTestCase {
         try JSONSerialization.data(withJSONObject: ["app": "reci", "format": 1, "prefs": prefs, "progress": [String: Any]()])
     }
 
+    // A summer day: in the season of snow a phone that never picked a theme gets a winter one, and
+    // the tests that ask for the default would follow the day they run on.
+    private var today: (() -> Date)!
+
+    override func setUp() {
+        super.setUp()
+        today = Season.today
+        Season.today = { Season.day("2026-07-01")! }
+    }
+
+    override func tearDown() {
+        Season.today = today
+        super.tearDown()
+    }
+
     func testSwatchesAreTheSharedOnes() {
         let all = fixture["swatches"] as! [String: [String: [String]]]
         for (base, sw) in [("light", Swatches.light), ("dark", Swatches.dark)] {
@@ -112,6 +127,28 @@ final class ThemeTests: XCTestCase {
         XCTAssertEqual(r.prefs.currentThemeMode, "auto")
         XCTAssertEqual(r.prefs.palette(systemDark: false), themePalettes[2])
         XCTAssertEqual(r.prefs.palette(systemDark: true), themePalettes[7])
+    }
+
+    // In the season of snow a phone that never picked a theme gets the fir branch; a theme picked
+    // is kept, and with «Сезонное оформление» off or the snow gone it follows the system again.
+    func testAPhoneThatNeverPickedGetsTheFirBranchInWinter() {
+        var p = Prefs()
+        Season.today = { Season.day("2026-12-20")! }
+        XCTAssertEqual(p.currentThemeMode, "winter-fir")
+        XCTAssertEqual(p.winterTheme, .fir)
+        XCTAssertEqual(p.palette(systemDark: false), WinterTheme.palette)
+        XCTAssertEqual(p.statTheme, WinterTheme.statBase + WinterTheme.allCases.firstIndex(of: .fir)!)
+        p.seasonal = false
+        XCTAssertEqual(p.currentThemeMode, "auto")
+        p.seasonal = true
+        Season.today = { Season.day("2027-03-01")! }
+        XCTAssertEqual(p.currentThemeMode, "auto")
+        Season.today = { Season.day("2027-02-01")! }
+        // A palette picked before there were modes stays.
+        p.theme = 5
+        XCTAssertEqual(p.currentThemeMode, "palette")
+        p.pickTheme("auto", 2)
+        XCTAssertEqual(p.currentThemeMode, "auto")
     }
 
     func testAPickedPaletteStaysWhateverTheSystem() {

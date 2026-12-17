@@ -11,6 +11,8 @@ struct ReciApp: App {
     @State private var openedAtStart = false
 
     init() {
+        // The day of the theme of a phone that never picked one: the UI tests give theirs.
+        Season.today = { SeasonDay.today }
         Timing.start = ProcessInfo.processInfo.systemUptime
         TouchLog.start()
     }

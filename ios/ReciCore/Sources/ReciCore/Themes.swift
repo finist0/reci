@@ -79,6 +79,8 @@ public enum WinterTheme: String, CaseIterable {
 
     public static let palette = ThemeColors("Зимняя ночь", 0x061122, 0x0D233B, 0x80C8F8, 0xF0F7FF, 0x1E3A53, true, winter: true)
     public static let fallback = 6 // Мастило for apps that predate the winter modes.
+    // The winter theme a phone that never picked one gets in winter: Еловая ветка.
+    public static let winterDefault = WinterTheme.fir.rawValue
     // The statistics count the palettes 0..7 by their number and each winter theme as
     // statBase plus its place in the list.
     public static let statBase = 8
@@ -209,8 +211,13 @@ public struct CustomTheme: Equatable {
 extension Prefs {
     // "auto" follows the system between Липа and Шума, "custom" is Своя тема, anything else, a
     // mode of a later version too, the palette of theme. Without a mode, from a version before
-    // them, Липа, the default then, stands for Авто.
-    public var currentThemeMode: String { themeMode ?? (theme == 2 ? "auto" : "palette") }
+    // them, Липа, the default then, stands for Авто, and so does a phone that never picked a
+    // theme; in the season of snow (with «Сезонное оформление» on) both get the fir branch.
+    public var currentThemeMode: String {
+        if let themeMode { return themeMode }
+        if theme != 2 { return "palette" }
+        return Season.current(self, on: Season.today()) != Season.none ? WinterTheme.winterDefault : "auto"
+    }
     public var winterTheme: WinterTheme? { WinterTheme(rawValue: currentThemeMode) }
     // The theme as the statistics count it.
     public var statTheme: Int {

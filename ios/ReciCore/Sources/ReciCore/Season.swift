@@ -22,6 +22,11 @@ public enum Season: String, CaseIterable, Sendable {
         return of(year: d.year!, month: d.month!, day: d.day!)
     }
 
+    // The day of the phone, as the theme a phone that never picked one takes it
+    // (Prefs.currentThemeMode). The app gives its own (SeasonDay.today), which the UI tests set;
+    // the unit tests set the day they need.
+    public static var today: () -> Date = { Date() }
+
     // The season shown: none with «Сезонное оформление» off.
     public static func current(_ prefs: Prefs, on date: Date, calendar: Calendar = .current) -> Season {
         prefs.seasonal ? of(date, calendar: calendar) : .none

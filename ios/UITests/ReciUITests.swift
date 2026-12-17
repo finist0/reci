@@ -1093,6 +1093,19 @@ final class ReciUITests: XCTestCase {
         XCTAssertFalse(app.images["winterArtwork"].exists)
     }
 
+    // In the season of snow a phone that never picked a theme opens on the fir branch, its tile
+    // marked; ReciCore's ThemeTests check the rest of the year and the seasonal setting.
+    func testAFreshInstallGetsTheFirBranchInWinter() {
+        app.terminate()
+        app.launchArguments = fresh + ["-uitest-today", "2026-12-20"]
+        app.launch()
+        XCTAssertTrue(app.firstScreen())
+        XCTAssertTrue(app.images["winterArtwork"].waitForExistence(timeout: uiWait), "no picture on the card")
+        openSettings()
+        XCTAssertTrue(theme("winter-fir").isSelected)
+        XCTAssertFalse(theme("auto").isSelected)
+    }
+
     // A winter tile shows a corner of its picture; a title of two words takes two lines, so its tile
     // stands taller than one of a word, and VoiceOver reads the title whole.
     func testATwoWordWinterTitleTakesTwoLines() throws {
