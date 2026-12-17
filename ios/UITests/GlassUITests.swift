@@ -62,12 +62,12 @@ final class GlassUITests: XCTestCase {
         XCTAssertTrue(reads(before, dimBefore), "the preview shows \(String(describing: preview.value))")
 
         bar.adjust(toNormalizedSliderPosition: 0.9)
-        XCTAssertTrue(eventually { (self.percent(bar) ?? 0) > 80 }, "the slider stays at \(String(describing: percent(bar)))")
+        XCTAssertTrue(eventually { (self.percent(bar) ?? 0) > 80 }, "the slider stays at \(String(describing: bar.value)), \(bar.normalizedSliderPosition)")
         let high = percent(bar)
         XCTAssertTrue(eventually { self.reads(high, dimBefore) }, "the preview shows \(String(describing: preview.value)), not \(String(describing: high))")
 
         bar.adjust(toNormalizedSliderPosition: 0)
-        XCTAssertTrue(eventually { self.percent(bar) == 0 }, "no blur is not reached: \(String(describing: percent(bar)))")
+        XCTAssertTrue(eventually { self.percent(bar) == 0 }, "no blur is not reached: \(String(describing: bar.value)), \(bar.normalizedSliderPosition)")
         XCTAssertTrue(eventually { (self.preview.value as? String)?.hasPrefix("0/") == true }, "the preview shows \(String(describing: preview.value))")
 
         // The shading is a slider of its own under the frosting, and the preview follows it.
@@ -91,7 +91,7 @@ final class GlassUITests: XCTestCase {
         openSettings()
         pick("winter-frost")
         app.shown(slider).adjust(toNormalizedSliderPosition: 0.2)
-        XCTAssertTrue(eventually { (self.percent(self.slider) ?? 100) < 30 }, "the slider stays at \(String(describing: percent(slider)))")
+        XCTAssertTrue(eventually { (self.percent(self.slider) ?? 100) < 30 }, "the slider stays at \(String(describing: slider.value)), \(slider.normalizedSliderPosition)")
         app.shown(dimmer).adjust(toNormalizedSliderPosition: 0.8)
         XCTAssertTrue(eventually { (self.percent(self.dimmer) ?? 0) > 70 })
         let set = percent(slider)
