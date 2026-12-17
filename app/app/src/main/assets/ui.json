@@ -3323,9 +3323,9 @@
   "en": "Seasonal look",
   "sr": "Сезонски изглед"
  },
- "Зимой снег на карточке и на значке, под Новый год гирлянда": {
-  "en": "Snow on the card and the icon in winter, a garland at New Year",
-  "sr": "Зими снег на картици и на иконици, за Нову годину гирланда"
+ "Зимой значок приложения зимний, а если вы не выбирали тему — еловая ветка": {
+  "en": "In winter the app icon turns wintry, and the fir branch is the theme unless you picked one",
+  "sr": "Зими је иконица апликације зимска, а ако нисте бирали тему — јелова грана"
  },
  "Зимой на карточке лежит снег, а под Новый год висит гирлянда, и значок приложения тоже зимний. Выключить это можно в настройках: «Сезонное оформление».": {
   "en": "In winter there is snow on the card and a garland at New Year, and the app icon turns wintry too. To turn it off: Settings, “Seasonal look”.",

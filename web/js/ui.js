@@ -1760,7 +1760,7 @@ function settingsScreen(e) {
                 Decks.hasSerbian() ? choice(t("Алфавит"), [t("Кириллица"), "Latinica"], prefs.latinFirst ? 1 : 0, "alphabet") : "",
                 serbian ? toggle(t("Подпись другим алфавитом"), null, prefs.showBothScripts, "bothscripts") : "",
                 accents,
-                toggle(t("Сезонное оформление"), t("Зимой снег на карточке и на значке, под Новый год гирлянда"), prefs.seasonal, "seasonal"),
+                toggle(t("Сезонное оформление"), t("Зимой значок приложения зимний, а если вы не выбирали тему — еловая ветка"), prefs.seasonal, "seasonal"),
                 `<div class="choice"><div class="size-row"><span class="setting-title" data-size-label>${t("Размер шрифта: %d", prefs.wordSize)}</span>
                     <span class="size-sample" style="font-size:${prefs.wordSize * 0.6}px">${esc(Decks.sample())}</span></div>
                     <input type="range" min="${WORD_SIZE.min}" max="${WORD_SIZE.max}" value="${prefs.wordSize}" data-input="wordsize"></div>`].filter(Boolean).join(line))}
