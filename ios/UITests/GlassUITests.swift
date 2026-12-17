@@ -29,9 +29,9 @@ final class GlassUITests: XCTestCase {
     private var dimmer: XCUIElement { app.sliders["glassDim"] }
     private var preview: XCUIElement { app.descendants(matching: .any)["glassPreview"].firstMatch }
 
-    // The slider reads "37%": the share of its range.
+    // The slider reads the share of its range as the locale writes a percentage: "37 %" in Russian.
     private func percent(_ el: XCUIElement) -> Int? {
-        (el.value as? String).flatMap { Int($0.replacingOccurrences(of: "%", with: "")) }
+        (el.value as? String).flatMap { Int($0.filter(\.isWholeNumber)) }
     }
 
     // What the preview reads for a frosting and a shading: "50/50".
@@ -56,7 +56,7 @@ final class GlassUITests: XCTestCase {
         // Tall enough for the picture to show round the mock card.
         XCTAssertEqual(preview.frame.height, 150, accuracy: 1)
         let before = percent(bar)
-        XCTAssertNotNil(before)
+        XCTAssertNotNil(before, "the slider reads \(String(describing: bar.value))")
         let dimBefore = percent(app.shown(dimmer))
         XCTAssertNotNil(dimBefore)
         XCTAssertTrue(reads(before, dimBefore), "the preview shows \(String(describing: preview.value))")
