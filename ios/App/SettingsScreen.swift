@@ -479,11 +479,16 @@ struct SettingsScreen: View {
         }
         .frame(height: height)
         .clipShape(RoundedRectangle(cornerRadius: 16))
-        // One element for the tests: its value is the frosting and the shading the preview shows,
-        // "50/50".
-        .accessibilityElement(children: .ignore)
-        .accessibilityIdentifier("glassPreview")
-        .accessibilityValue("\(value)/\(dim)")
+        // One element for the tests, the size of the box: its value is the frosting and the
+        // shading the preview shows, "50/50". An element made of the preview itself would span
+        // the whole picture, which reaches far beyond the box.
+        .accessibilityHidden(true)
+        .overlay {
+            Color.clear
+                .accessibilityElement()
+                .accessibilityIdentifier("glassPreview")
+                .accessibilityValue("\(value)/\(dim)")
+        }
     }
 
     // The mock card of the preview: a word and the button of a card on the glass of the card, the
