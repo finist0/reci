@@ -34,10 +34,10 @@ class GlassDimTest {
         assertEquals(GlassDim.DEFAULT, Prefs.glassDim)
     }
 
-    // Not merely close: at the default the tint must be drawn exactly as before.
+    // Not merely close: at the middle the tint must be drawn exactly as before.
     @Test
-    fun theDefaultLeavesTheTintAsItWas() {
-        for (a in alphas) assertEquals(a, GlassDim.alpha(a, fixture.getInt("default")), 0f)
+    fun theMiddleLeavesTheTintAsItWas() {
+        for (a in alphas) assertEquals(a, GlassDim.alpha(a, 50), 0f)
     }
 
     @Test

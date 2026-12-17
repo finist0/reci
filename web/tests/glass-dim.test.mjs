@@ -37,10 +37,10 @@ test("the range, the default and the floor are the shared ones", () => {
     assert.equal(S.GLASS_DIM.floor, fixture.floor);
 });
 
-test("a fresh install has the default, which leaves every tint as drawn", () => {
+test("a fresh install has the default, and the middle leaves every tint as drawn", () => {
     assert.equal(S.prefs[fixture.key], fixture.default);
-    assert.deepEqual(S.glassDim(fixture.default), { mul: 1, add: 0 });
-    for (const a of TINTS) assert.equal(S.dimmed(a, fixture.default), a);
+    assert.deepEqual(S.glassDim(50), { mul: 1, add: 0 });
+    for (const a of TINTS) assert.equal(S.dimmed(a, 50), a);
 });
 
 test("the alpha of a tint follows the rule at every value", () => {
@@ -61,15 +61,15 @@ test("the ends are the floor and full, and the tint never gets thinner than the 
     }
 });
 
-test("the text keeps its contrast: no value draws a tint thinner than before above the default", () => {
-    for (let v = fixture.default; v <= fixture.max; v++) for (const a of TINTS) assert.ok(S.dimmed(a, v) >= a);
+test("the text keeps its contrast: no value draws a tint thinner than before above the middle", () => {
+    for (let v = 50; v <= fixture.max; v++) for (const a of TINTS) assert.ok(S.dimmed(a, v) >= a);
 });
 
 test("a value outside the range is clamped, and one that is no number is the default", () => {
     assert.deepEqual(S.glassDim(fixture.min - 30), S.glassDim(fixture.min));
     assert.deepEqual(S.glassDim(fixture.max + 30), S.glassDim(fixture.max));
     assert.deepEqual(S.glassDim("20"), S.glassDim(20));
-    for (const v of [undefined, null, "", " ", "dark", NaN, Infinity, {}]) assert.deepEqual(S.glassDim(v), { mul: 1, add: 0 }, String(v));
+    for (const v of [undefined, null, "", " ", "dark", NaN, Infinity, {}]) assert.deepEqual(S.glassDim(v), S.glassDim(fixture.default), String(v));
 });
 
 test("the setting is stored with the others, and 0 is a setting", () => {
@@ -102,5 +102,5 @@ test("a file without the setting gives the default, one with a broken value is c
     assert.equal(S.glassDim(S.prefs[fixture.key]).add, 1);
     broken.prefs[fixture.key] = "dark";
     S.importData(broken);
-    assert.deepEqual(S.glassDim(S.prefs[fixture.key]), { mul: 1, add: 0 });
+    assert.deepEqual(S.glassDim(S.prefs[fixture.key]), S.glassDim(fixture.default));
 });

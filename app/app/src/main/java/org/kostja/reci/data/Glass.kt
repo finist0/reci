@@ -6,7 +6,7 @@ import kotlin.math.pow
 // and the pills, 0..100. tests/glass.json holds the same rule, which the iPhone app and the web
 // version keep too.
 object Glass {
-    const val DEFAULT = 50
+    const val DEFAULT = 20
     const val MIN = 0
     const val MAX = 100
 

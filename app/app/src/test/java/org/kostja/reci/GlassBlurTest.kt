@@ -42,7 +42,7 @@ class GlassBlurTest {
         }
         assertEquals(0f, Glass.radius(0), 0f)
         assertEquals(max.toFloat(), Glass.radius(fixture.getInt("max")), 0f)
-        assertEquals(6f, Glass.radius(fixture.getInt("default")), 0.0001f)
+        assertEquals(6f, Glass.radius(50), 0.0001f)
     }
 
     // The middle of the slider must never look more frosted than the end.

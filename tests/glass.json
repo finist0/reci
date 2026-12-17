@@ -2,7 +2,7 @@
  "key": "glassBlur",
  "min": 0,
  "max": 100,
- "default": 50,
+ "default": 20,
  "maxRadius": 24,
  "label": "Матовость стекла",
  "curve": 2

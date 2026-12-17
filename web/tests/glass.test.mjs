@@ -36,7 +36,7 @@ test("the range and the default are the shared ones", () => {
 test("a fresh install has the default and its radius", () => {
     assert.equal(S.prefs[fixture.key], fixture.default);
     assert.equal(S.glassRadius(S.prefs[fixture.key]), px(fixture.default));
-    assert.equal(S.glassFilter(fixture.default), `blur(${px(fixture.default)}px) saturate(1.1)`);
+    assert.equal(S.glassFilter(fixture.default), `blur(${+px(fixture.default).toFixed(2)}px) saturate(1.1)`);
 });
 
 test("the radius grows with the setting from 0 to the largest radius", () => {

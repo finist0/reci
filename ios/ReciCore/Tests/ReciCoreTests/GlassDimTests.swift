@@ -28,9 +28,9 @@ final class GlassDimTests: XCTestCase {
         XCTAssertEqual(saved[key] as? Int, 21)
     }
 
-    func testTheDefaultLeavesTheTintAsItWasAndTheEndsAreTheFloorAndOpaque() {
+    func testTheMiddleLeavesTheTintAsItWasAndTheEndsAreTheFloorAndOpaque() {
         for a in [0.2, 0.68, 0.75, 0.88, 0.9] {
-            XCTAssertEqual(Glass.dimmed(a, Glass.defaultDim), a, accuracy: 1e-12)
+            XCTAssertEqual(Glass.dimmed(a, 50), a, accuracy: 1e-12)
             XCTAssertEqual(Glass.dimmed(a, Glass.minDim), a * Glass.dimFloor, accuracy: 1e-12)
             XCTAssertEqual(Glass.dimmed(a, Glass.maxDim), 1, accuracy: 1e-12)
         }

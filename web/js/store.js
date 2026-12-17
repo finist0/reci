@@ -26,7 +26,7 @@ export function cardScale(size) {
 // wide blur stops looking more frosted under a small card, so the fine steps go to the lower half; 0
 // means no blur at all. tests/glass.json holds the same rule, which the Android and iPhone apps
 // keep too. A value from an old backup is kept within the range of the slider.
-export const GLASS = Object.freeze({ default: 50, min: 0, max: 100, maxRadius: 24, curve: 2 });
+export const GLASS = Object.freeze({ default: 20, min: 0, max: 100, maxRadius: 24, curve: 2 });
 
 export function glassRadius(value) {
     const n = typeof value === "number" || (typeof value === "string" && value.trim() !== "") ? Number(value) : NaN;
@@ -45,7 +45,7 @@ export function glassFilter(value) {
 // 100. At 50 every alpha a of a tint is as drawn; below it the tint grows thinner, down to the
 // floor times a at 0; above it a grows towards 1, which is full at 100. tests/glass-dim.json holds
 // the same rule, which the Android and iPhone apps keep too.
-export const GLASS_DIM = Object.freeze({ default: 50, min: 0, max: 100, floor: 0.35 });
+export const GLASS_DIM = Object.freeze({ default: 30, min: 0, max: 100, floor: 0.35 });
 
 // The alpha of a tint is a * mul + add (style.css): the one form of both halves of the rule.
 export function glassDim(value) {

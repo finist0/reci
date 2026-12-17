@@ -6,7 +6,7 @@ import Foundation
 public enum Glass {
     public static let min = 0
     public static let max = 100
-    public static let defaultBlur = 50
+    public static let defaultBlur = 20
     // The blur radius, in points, at the largest value of the slider.
     public static let maxRadius = 24.0
     // A wide blur stops looking more frosted under a small card: the fine steps go to the lower half.
@@ -26,7 +26,7 @@ public enum Glass {
     // second slider; tests/glass-dim.json holds its range, default and floor.
     public static let minDim = 0
     public static let maxDim = 100
-    public static let defaultDim = 50
+    public static let defaultDim = 30
     // The share of its opacity a tint stop keeps at the lowest value.
     public static let dimFloor = 0.35
 
@@ -34,7 +34,7 @@ public enum Glass {
         Swift.min(Swift.max(dim, minDim), maxDim)
     }
 
-    // The opacity of a tint stop of opacity [alpha] at the setting [dim]: the default 50 leaves it
+    // The opacity of a tint stop of opacity [alpha] at the setting [dim]: the middle, 50, leaves it
     // as it is, the lowest value keeps dimFloor of it, the highest makes it opaque.
     public static func dimmed(_ alpha: Double, _ dim: Int) -> Double {
         let v = Double(clampDim(dim))
