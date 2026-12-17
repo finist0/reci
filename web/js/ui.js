@@ -1599,8 +1599,44 @@ const VERB_SECTIONS = {
     adverb: "Деепричастие", aorist: "Аорист (книжная форма)",
 };
 
-// A person: its pronoun, then its forms.
-const person = r => (r ? `<td class="sr-text">${r.label ? `<span class="pron">${esc(primary(r.label))}</span> ` : ""}<b>${esc(primary(r.text))}</b></td>` : "<td></td>");
+// The pronouns of a row, one a line: он, она, оно stand one under the other.
+const pronounsOf = r => (r.label ? primary(r.label).split(" / ") : []);
+
+// One person: its pronouns in a column of their own, as wide as the widest pronoun of the table
+// (--pron-w, verbScreen), and its forms beside them, on the line of the pronoun. Where the forms
+// are one for each pronoun (је радио / радила / радило after он / она / оно) each stands on the
+// line of its pronoun, the auxiliary once before the first and its room kept, unseen, before the
+// others; one form for three pronouns stands across their middle. A screen reader reads the
+// person as one line, as it was written before.
+function person(r) {
+    if (!r) return "<td></td>";
+    const names = pronounsOf(r), text = primary(r.text), parts = text.split(" / ");
+    const pron = n => `<span class="pron">${esc(n)}</span>`;
+    let cell;
+    if (names.length > 1 && parts.length === names.length && parts.slice(1).every(f => !f.includes(" "))) {
+        const lead = parts[0].includes(" ") ? parts[0].slice(0, parts[0].lastIndexOf(" ") + 1) : "";
+        cell = `<div class="verb-cell">${names.map((n, i) => pron(n) +
+            `<b>${lead ? `<span class="lead${i ? " ghost" : ""}">${esc(lead)}</span>` : ""}${esc(i ? parts[i] : parts[0].slice(lead.length))}</b>`).join("")}</div>`;
+    } else if (names.length > 1) {
+        cell = `<div class="verb-cell across"><span class="prons">${names.map(pron).join("")}</span><b>${esc(text)}</b></div>`;
+    } else if (names.length) {
+        cell = `<div class="verb-cell">${pron(names[0])}<b>${esc(text)}</b></div>`;
+    } else {
+        return `<td class="sr-text"><b>${esc(text)}</b></td>`;
+    }
+    return `<td class="sr-text" aria-label="${esc(names.join(" / ") + " " + text)}">${cell}</td>`;
+}
+
+// The width of the widest pronoun of a verb's table in the font of .verb-table .pron, so the forms
+// of every section start on one line; null where there is nothing to measure with.
+let pronounRuler;
+function pronounWidth(names) {
+    if (!names.length || typeof document === "undefined") return null;
+    pronounRuler ??= document.createElement("canvas").getContext("2d");
+    if (!pronounRuler) return null;
+    pronounRuler.font = `13px ${getComputedStyle(document.documentElement).getPropertyValue("--sans").trim()}`;
+    return Math.ceil(Math.max(...names.map(n => pronounRuler.measureText(n).width)));
+}
 
 // The rows of a section: a grid pairs a person of the singular with the same of the plural (ја
 // радим | ми радимо), a list has a row a person; a row the verb has no person in is left out.
@@ -1623,7 +1659,8 @@ function verbScreen(w, v) {
         return `<section data-section="${s.id}">${sectionLabel(t(VERB_SECTIONS[s.id]))}${verbRows(s)}</section>${link}`;
     }).join("");
     const special = v.irregular ? `<span class="special">${esc(t("неправильный глагол"))}</span>` : "";
-    return `<div class="screen-col forms-screen">${header(primary(w.cyr))}
+    const width = pronounWidth(sections.flatMap(s => s.rows.filter(Boolean).flatMap(pronounsOf)));
+    return `<div class="screen-col forms-screen"${width ? ` style="--pron-w:${width}px"` : ""}>${header(primary(w.cyr))}
         <div class="scroll" data-scroll="forms">
             <div class="gram">${gramLine(w)}${special}</div>
             ${out}

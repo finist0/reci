@@ -463,7 +463,16 @@ input { font: inherit; color: var(--text); }
 .verb-table td { width: 50%; }
 /* The table's own border is over the first person. */
 .verb-table tbody tr:first-child > * { border-top: 0; }
+.verb-table td { vertical-align: top; }
 .verb-table .pron { color: var(--secondary); font: 13px var(--sans); }
+/* The pronouns in a column as wide as the widest of the table (--pron-w), each form on the line of
+   its pronoun; one form for several pronouns stands across their middle. The auxiliary kept only
+   for its room is not seen. */
+.verb-cell { display: grid; grid-template-columns: var(--pron-w, max-content) minmax(0, 1fr); column-gap: 8px; align-items: baseline; }
+.verb-cell.across { display: flex; align-items: center; gap: 8px; }
+.verb-cell.across b { min-width: 0; }
+.verb-cell .prons { display: flex; flex-direction: column; flex: none; width: var(--pron-w, auto); }
+.verb-cell .lead.ghost { visibility: hidden; }
 .forms-note { margin-top: 6px; color: var(--secondary); font-size: 15px; }
 .forms-more { margin-top: 16px; }
 .forms-more summary { cursor: pointer; color: var(--accent); font-weight: 600; min-height: 44px; display: flex; align-items: center; }
