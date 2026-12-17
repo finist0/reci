@@ -131,6 +131,8 @@ targets:
       # The tests tell the decks with a reference of their own by the list the app carries.
       - path: ../app/app/src/main/assets/decks.json
         buildPhase: resources
+      - path: ../tests/winter-themes.json
+        buildPhase: resources
     dependencies:
       - target: Reci
     info:
