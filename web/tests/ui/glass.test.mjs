@@ -212,6 +212,28 @@ test("the card follows the shading setting: as drawn at 50, thinner below, full 
     }
 });
 
+// Under a winter picture the clock and the date lie on one plate of the glass of the pills, which
+// follows both sliders; the other themes leave them on the background.
+test("the clock of a winter theme lies on a glass plate", async t => {
+    const plate = page => page.eval(`(() => {
+        const c = getComputedStyle(document.querySelector('.clock')), d = getComputedStyle(document.querySelector('.deck'));
+        return { filter: c.backdropFilter, card: getComputedStyle(document.querySelector('.card-wrap')).backdropFilter,
+            image: c.backgroundImage, deck: d.backgroundImage, radius: c.borderRadius,
+            padding: c.padding, patch: getComputedStyle(document.querySelector('.clock'), '::before').content };
+    })()`);
+    const page = await app(t, { theme: 6, themeMode: "winter-frost", glassBlur: 60, glassDim: 30 });
+    await page.waitFor("document.querySelector('.clock')");
+    const o = await plate(page);
+    assert.equal(o.filter, o.card, "the frost of the card");
+    assert.notEqual(o.filter, "none");
+    assert.equal(o.image, o.deck, "the tint of the pills");
+    assert.deepEqual([o.radius, o.padding, o.patch], ["18px", "8px 14px", "none"]);
+    const plain = await app(t, { theme: 6, themeMode: "palette" });
+    await plain.waitFor("document.querySelector('.clock')");
+    const p = await plate(plain);
+    assert.deepEqual([p.filter, p.image], ["none", "none"]);
+});
+
 test("the shading is kept over a reload", async t => {
     const page = await app(t, { theme: 6, themeMode: "winter-snow", glassDim: 0 });
     assert.ok(Math.abs((await cardAlpha(page)) - shade(0.68, 0)) < 0.01);
