@@ -23,6 +23,9 @@ struct ProgressFile: FileDocument {
 // and may then report one more step: kept as a draft, that step stayed on the slider while the
 // setting kept the step before. So a step is set too once the slider has rested a moment, held
 // or not.
+//
+// The rest timer goes with the screen: so the screen sets the step it shows as it goes away or the
+// app leaves the front, which may come before iOS reports the slider let go.
 @MainActor
 final class GlassHold {
     private(set) var id: String?
@@ -55,7 +58,7 @@ final class GlassHold {
         set = nil
     }
 
-    private func flush(_ why: String) {
+    func flush(_ why: String) {
         rest?.cancel()
         rest = nil
         guard let v = value, let set, let id else { return }
@@ -68,6 +71,7 @@ final class GlassHold {
 struct SettingsScreen: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var router: Router
+    @Environment(\.scenePhase) private var phase
     var lockGuide = false
     // The guide scrolls to the lock screen section once, not on the way back from a screen
     // opened from the settings.
@@ -294,6 +298,10 @@ struct SettingsScreen: View {
             }
         }
         .background(p.bg.ignoresSafeArea())
+        .onDisappear { glassHold.flush("left") }
+        .onChange(of: phase) { _, now in
+            if now != .active { glassHold.flush("app not active") }
+        }
         .sheet(isPresented: $writing) { WriteSheet().environmentObject(model) }
         .sheet(isPresented: $whatSent) { WhatSentSheet().environmentObject(model) }
         .sheet(isPresented: $helping, onDismiss: helpClosed) { helpSheet }
