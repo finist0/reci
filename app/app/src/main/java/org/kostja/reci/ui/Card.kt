@@ -83,6 +83,7 @@ import kotlinx.coroutines.delay
 import org.kostja.reci.R
 import org.kostja.reci.data.Labels
 import org.kostja.reci.data.Decks
+import org.kostja.reci.data.I18n
 import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
 import org.kostja.reci.data.State
@@ -90,7 +91,6 @@ import org.kostja.reci.data.Telemetry
 import org.kostja.reci.data.Word
 import java.text.SimpleDateFormat
 import java.util.Date
-import java.util.Locale
 import org.kostja.reci.data.t
 
 @Composable
@@ -361,9 +361,11 @@ private fun TopBar(onSearch: () -> Unit, onGrammar: () -> Unit, onSettings: () -
             }
         }
     }
-    val formats = remember {
-        val ru = Locale.forLanguageTag("ru")
-        listOf("HH:mm", "EEE, d MMM").map { SimpleDateFormat(it, ru) }
+    val lang = I18n.lang
+    val latin = Prefs.latinFirst
+    val formats = remember(lang, latin) {
+        val locale = I18n.localeOf(lang, latin)
+        listOf("HH:mm", I18n.shortDatePattern(lang)).map { SimpleDateFormat(it, locale) }
     }
     val date = Date(now)
     val narrow = narrow()

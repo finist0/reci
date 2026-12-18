@@ -1055,7 +1055,7 @@ private fun Pause() {
     Column(Modifier.padding(horizontal = 18.dp, vertical = 12.dp)) {
         Text(t("Пауза"), fontSize = 16.sp, color = p.text)
         Text(
-            if (paused) t("Карточки не показываются до ") + SimpleDateFormat("HH:mm", Locale.forLanguageTag("ru")).format(Date(until))
+            if (paused) t("Карточки не показываются до ") + SimpleDateFormat("HH:mm", I18n.locale).format(Date(until))
             else t("Не показывать карточки:"),
             fontSize = 13.sp,
             color = p.secondary,

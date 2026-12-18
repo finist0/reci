@@ -213,6 +213,26 @@ object I18n {
 
     fun t(ru: String): String = tIn(lang, ru)
 
+    // Dates in the language of the interface, as the iPhone app and the web version write them.
+    val locale: Locale
+        get() = localeOf(lang, Prefs.latinFirst)
+
+    fun localeOf(l: String, latin: Boolean): Locale = Locale.forLanguageTag(
+        when (l) {
+            "sr" -> if (latin) "sr-Latn-RS" else "sr-RS"
+            "en" -> "en-US"
+            else -> "ru-RU"
+        },
+    )
+
+    // The date under the clock of the card: the weekday, the day and the month in the order
+    // the language puts them.
+    fun shortDatePattern(l: String) = when (l) {
+        "en" -> "EEE, MMM d"
+        "sr" -> "EEE, d. MMM"
+        else -> "EEE, d MMM"
+    }
+
     fun tIn(l: String, ru: String): String {
         if (l == "ru") return ru
         val s = table[ru]?.get(l) ?: ru
