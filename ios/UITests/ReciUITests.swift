@@ -1679,7 +1679,7 @@ final class ScreenshotUITests: XCTestCase {
             wait(for: [expectation(for: NSPredicate(format: "label ENDSWITH %@", "Russian"), evaluatedWith: row)], timeout: uiLoad)
             back.tap(.shows(next))
         }
-        // The headword without its stress marks, as the key of the word spells it.
+        // The headword without its stress marks and capitals, as the key of the word spells it.
         let plain = { (s: String) in String(String.UnicodeScalarView(s.unicodeScalars.filter { !(0x300...0x36F).contains($0.value) })) }
         let heads = app.staticTexts.matching(identifier: "headword")
         let report = app.buttons["report"].firstMatch
@@ -1687,7 +1687,7 @@ final class ScreenshotUITests: XCTestCase {
         let show = { (key: String) -> Bool in
             start(["-uitest-current", key])
             XCTAssertTrue(eventually(uiLoad) { heads.count == 1 }, "no single card on the screen for \(key)")
-            XCTAssertEqual(plain(heads.firstMatch.label), key.replacingOccurrences(of: "phr:", with: ""), "\(key) is not the card on the screen")
+            XCTAssertEqual(plain(heads.firstMatch.label).lowercased(), key.replacingOccurrences(of: "phr:", with: ""), "\(key) is not the card on the screen")
             return report.exists && report.isHittable && app.windows.firstMatch.frame.contains(report.frame)
         }
         for ((name, theme), choice) in zip(Self.themes, russian ? Self.russianCards : Self.serbianCards) {
