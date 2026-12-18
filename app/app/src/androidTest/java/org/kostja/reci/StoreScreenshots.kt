@@ -5,6 +5,8 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.os.Build
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -22,6 +24,7 @@ import androidx.test.runner.lifecycle.Stage
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.kostja.reci.data.FontSize
 import org.kostja.reci.data.Grammar
 import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
@@ -34,7 +37,9 @@ import org.kostja.reci.ui.WinterTheme
 import java.io.File
 
 // The screenshots for Google Play and the README, at 1080x2160: Google Play takes no phone
-// screenshot longer than twice its width. Skipped unless asked for, see docs/development.md.
+// screenshot longer than twice its width. The density gives the width of a large phone, as the
+// iPhone shots have, so a card with much to read fits. Skipped unless asked for, see
+// docs/development.md.
 // By hand the lang argument picks the store page: ru, en or sr, each with its own deck and
 // interface. On CI a run of only this class ("tests: StoreScreenshots") takes every deck, the
 // Russian one with English translations too, and the workflow keeps the files.
@@ -68,6 +73,8 @@ class StoreScreenshots {
     private var deck = deckOf(lang)
     // The Russian shots keep the names they had before there were others.
     private var prefix = if (lang == "ru") "" else "$lang-"
+    private var size = InstrumentationRegistry.getArguments().getString("size") ?: "1080x2160"
+    private var density = InstrumentationRegistry.getArguments().getString("density") ?: "360"
 
     private fun deckOf(lang: String) = when (lang) {
         "en" -> "sr-en"
@@ -133,11 +140,35 @@ class StoreScreenshots {
                 compose.onAllNodesWithText(Prefs.headword(w)).fetchSemanticsNodes().isNotEmpty() &&
                     compose.onAllNodesWithTag("winterArtwork").fetchSemanticsNodes().isNotEmpty() == winter
             }
+            fit(w)
             shot("card-${theme.first}")
+            Prefs.wordSize = FontSize.DEFAULT
         }
         Prefs.pickTheme("palette", 2)
         Repo.resetPosition()
         compose.awaitCard()
+    }
+
+    // How far the card scrolls: above 0 its end is below the buttons.
+    private fun overflow(): Float {
+        compose.waitForIdle()
+        return compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
+            .fetchSemanticsNodes().maxOfOrNull { it.config[SemanticsProperties.VerticalScrollAxisRange].maxValue() } ?: 0f
+    }
+
+    // A card that does not fit takes a smaller font, as "Размер шрифта" in the settings would
+    // give it, so the shot cuts no block in half. What it took goes into fit.txt.
+    private fun fit(w: org.kostja.reci.data.Word) {
+        var size = FontSize.DEFAULT
+        while (overflow() > 0f && size > FontSize.DEFAULT - 10) {
+            size -= 2
+            Prefs.wordSize = size
+            compose.waitUntil(10_000) { compose.onAllNodesWithText(Prefs.headword(w)).fetchSemanticsNodes().isNotEmpty() }
+        }
+        val log = File(out, "fit.txt")
+        log.appendText("$prefix${w.key} size=$size overflow=${overflow()}\n")
+        shell("mkdir -p $PULL")
+        shell("cp ${log.absolutePath} $PULL/")
     }
 
     private fun storeShots(theme: Pair<String, Int>) {
@@ -184,12 +215,18 @@ class StoreScreenshots {
         take()
     }
 
-    // Only a run that names this class takes these: a full run passes them empty.
-    private fun onCi(lang: String, deck: String, prefix: String) {
+    // Only a run that names this class takes these: a full run passes them empty. A tablet is
+    // the same device with the screen of one: 9:16 as Google Play wants, 720 dp wide for a
+    // 10-inch tablet and 640 dp for a 7-inch one.
+    private fun onCi(lang: String, deck: String, prefix: String, tablet: String? = null) {
         if (InstrumentationRegistry.getArguments().getString("only")?.contains("StoreScreenshots") != true) return
         this.lang = lang
         this.deck = deck
-        this.prefix = prefix
+        this.prefix = (tablet?.let { "$it-" } ?: "") + prefix
+        when (tablet) {
+            "tab10" -> { size = "1440x2560"; density = "320" }
+            "tab7" -> { size = "1080x1920"; density = "270" }
+        }
         take()
     }
 
@@ -206,6 +243,24 @@ class StoreScreenshots {
     @Test
     fun russianWithEnglish() = onCi("en", "ru-en", "enru-")
 
+    @Test
+    fun serbianWithRussianTablet() {
+        onCi("ru", "sr-ru", "", "tab10")
+        onCi("ru", "sr-ru", "", "tab7")
+    }
+
+    @Test
+    fun serbianWithEnglishTablet() {
+        onCi("en", "sr-en", "en-", "tab10")
+        onCi("en", "sr-en", "en-", "tab7")
+    }
+
+    @Test
+    fun russianWithSerbianTablet() {
+        onCi("sr", "ru-sr", "sr-", "tab10")
+        onCi("sr", "ru-sr", "sr-", "tab7")
+    }
+
     private fun take() {
         out.mkdirs()
         val args = InstrumentationRegistry.getArguments()
@@ -213,8 +268,8 @@ class StoreScreenshots {
         val overlayFound = Overlay.mode()
         val demoFound = shellOut("settings get global sysui_demo_allowed").trim()
         val fontFound = shellOut("settings get system font_scale").trim()
-        shell("wm size ${args.getString("size") ?: "1080x2160"}")
-        shell("wm density ${args.getString("density") ?: "420"}")
+        shell("wm size $size")
+        shell("wm density $density")
         shell("settings put system font_scale ${args.getString("fontScale") ?: "1.0"}")
         val cardOnly = args.getString("cardOnly") == "true"
         demoStatusBar()
