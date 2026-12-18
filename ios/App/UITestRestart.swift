@@ -105,15 +105,10 @@ enum UITestRestart {
                 // The defaults of the App Group lie in its directory too.
                 if path.hasPrefix("/Library/Preferences/") { continue }
                 let item = "file:\(name)\(path)"
-                // A JSON file by its keys, whatever their order: the order of the keys of a
-                // dictionary differs from one dictionary to the next.
+                // A JSON file by its keys, three deep, whatever their order: the order of the keys
+                // of a dictionary differs from one dictionary to the next.
                 if url.pathExtension == "json", let json = try? JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed]) {
-                    if let d = json as? [String: Any] {
-                        items[item] = "{\(d.count)}"
-                        for (k, v) in d { items[item + "#" + k] = hash(canonical(v)) }
-                    } else {
-                        items[item] = hash(canonical(json))
-                    }
+                    flatten(json, item + "#", depth: 3, into: &items)
                 } else {
                     items[item] = hash(data)
                 }
@@ -125,6 +120,17 @@ enum UITestRestart {
         // The arguments of the start: the test makes the app anew only for the same arguments.
         items["args"] = hash(Data(ProcessInfo.processInfo.arguments.dropFirst().joined(separator: "\u{1}").utf8))
         return items
+    }
+
+    // A dictionary by its keys, each value by its own keys down to `depth`, the rest hashed.
+    private static func flatten(_ v: Any, _ path: String, depth: Int, into items: inout [String: String]) {
+        guard depth > 0, let d = v as? [String: Any] else {
+            items[path] = hash(canonical(v))
+            return
+        }
+        items[path] = "{\(d.count)}"
+        let sep = path.hasSuffix("#") ? "" : "."
+        for (k, x) in d { flatten(x, path + sep + k, depth: depth - 1, into: &items) }
     }
 
     // A value of the defaults written the same whatever the order of its keys.

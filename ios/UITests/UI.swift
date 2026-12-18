@@ -391,9 +391,21 @@ enum Reuse {
     fileprivate static var lastTest = ""
     // What the app kept right after a new start, by its arguments.
     fileprivate static var cold: [[String]: [String: String]] = [:]
-    // The items two new starts with the same arguments kept different, such as a time or a
-    // random id: they say nothing of what a test left behind.
+    // The items two new starts with the same arguments keep different, such as a time or a
+    // random id: they say nothing of what a test left behind. Those seen so far are known
+    // (the ids and times of the statistics, the time of the last check for a dictionary
+    // update, the time a card was last shown); others are learned when two new starts differ.
     fileprivate static var volatile: Set<String> = []
+
+    fileprivate static func isVolatile(_ item: String) -> Bool {
+        if volatile.contains(item) { return true }
+        guard let mark = item.firstIndex(of: "#") else { return false }
+        let file = item[..<mark], last = item[item.index(after: mark)...].split(separator: ".").last ?? ""
+        if file.hasSuffix("/telemetry.json") { return ["id", "feedbackId", "last", "triedAt"].contains(last) }
+        if file.hasSuffix("state.json") { return last == "triedAt" }
+        if file.hasSuffix("progress.json") { return last == "last" }
+        return false
+    }
     private static var observer: Observer?
 
     private final class Observer: NSObject, XCTestObservation {
@@ -456,8 +468,9 @@ enum Reuse {
         Set(a.keys).union(b.keys).sorted().filter { a[$0] != b[$0] }
     }
 
-    fileprivate static func differences(_ a: [String: String], _ b: [String: String], leaving out: Set<String> = []) -> [String] {
-        changed(a, b).filter { !out.contains($0) }.map { "\($0): \(a[$0] ?? "none") -> \(b[$0] ?? "none")" }
+    // How the items that differ and are not volatile differ.
+    fileprivate static func differences(_ a: [String: String], _ b: [String: String]) -> [String] {
+        changed(a, b).filter { !isVolatile($0) }.map { "\($0): \(a[$0] ?? "none") -> \(b[$0] ?? "none")" }
     }
 }
 
@@ -482,10 +495,10 @@ extension XCUIApplication {
             let first = made && firstScreen()
             let after = first ? Reuse.state(self, within: uiWait) : nil
             let all = after.map { Reuse.changed(cold, $0.items) } ?? []
-            let diff = after.map { Reuse.differences(cold, $0.items, leaving: Reuse.volatile) } ?? ["no state"]
+            let diff = after.map { Reuse.differences(cold, $0.items) } ?? ["no state"]
             print(String(format: "UI-REUSE: made anew in %.2f s after %@, %@ (%d items that differ between new starts too)",
                          Date().timeIntervalSince(t), Reuse.lastTest,
-                         diff.isEmpty ? "same as a new start" : "differs: " + diff.joined(separator: "; "), all.filter { Reuse.volatile.contains($0) }.count))
+                         diff.isEmpty ? "same as a new start" : "differs: " + diff.joined(separator: "; "), all.filter { Reuse.isVolatile($0) }.count))
             if !diff.isEmpty && Reuse.mode == "1" {
                 XCTFail("the app made anew after \(Reuse.lastTest) keeps what a new start does not: \(diff.joined(separator: "; "))", file: file, line: line)
             }
@@ -502,7 +515,7 @@ extension XCUIApplication {
         if Reuse.on { print(String(format: "UI-REUSE: new start in %.2f s", Date().timeIntervalSince(t))) }
         if Reuse.on, fresh, let s = Reuse.state(self, within: 3) {
             if let before = Reuse.cold[args] {
-                let new = Reuse.changed(before, s.items).filter { !Reuse.volatile.contains($0) }
+                let new = Reuse.changed(before, s.items).filter { !Reuse.isVolatile($0) }
                 Reuse.volatile.formUnion(new)
                 if !new.isEmpty { print("UI-REUSE: two new starts differ in " + new.joined(separator: ", ")) }
             }
