@@ -238,8 +238,15 @@ class StoreScreenshots {
                 storeShots(theme)
             }
 
-            // The Russian decks have no phrases: their lock screen shows a word.
-            Repo.setCategories(if (deck.startsWith("ru-")) setOf("L1") else setOf("X:phrase"))
+            // The Russian decks have no phrases: their lock screen shows a word with much to
+            // read, not the first word of the level.
+            if (deck.startsWith("ru-")) {
+                Repo.setCategories(setOf("L3"))
+                val w = Repo.word("ерунда") ?: error("no card ерунда in $deck")
+                Prefs.setCurrent(Prefs.position, w.key, WordJson.write(w))
+            } else {
+                Repo.setCategories(setOf("X:phrase"))
+            }
             activity.close()
             if (Build.VERSION.SDK_INT >= 33) {
                 inst.uiAutomation.grantRuntimePermission(ctx.packageName, Manifest.permission.POST_NOTIFICATIONS)
