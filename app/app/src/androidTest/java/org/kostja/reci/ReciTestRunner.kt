@@ -28,8 +28,18 @@ class ReciTestRunner : AndroidJUnitRunner() {
         arguments.getString("only")?.takeIf { it.isNotBlank() }?.let { only ->
             arguments.putString("class", only.split(':').joinToString(",") { "org.kostja.reci.$it" })
         }
+        // A split among the jobs of the CI goes by Parts, not by the runner's own sharding, which
+        // is left without its arguments.
+        arguments.getString("numShards")?.toIntOrNull()?.takeIf { it > 1 }?.let { shards ->
+            Parts.count = shards
+            Parts.index = arguments.getString("shardIndex")?.toIntOrNull() ?: 0
+            arguments.remove("numShards")
+            arguments.remove("shardIndex")
+            val filters = listOfNotNull(arguments.getString("filter")?.takeIf { it.isNotBlank() }, Parts::class.java.name)
+            arguments.putString("filter", filters.joinToString(","))
+        }
         // The device log tells what the run was asked for.
-        Log.i("ReciTestRunner", "class=${arguments.getString("class")} only=${arguments.getString("only")}")
+        Log.i("ReciTestRunner", "class=${arguments.getString("class")} only=${arguments.getString("only")} part=${Parts.index + 1}/${Parts.count}")
         val listeners = listOfNotNull(arguments.getString("listener")?.takeIf { it.isNotBlank() }, Watchdog::class.java.name)
         arguments.putString("listener", listeners.joinToString(","))
         super.onCreate(arguments)
