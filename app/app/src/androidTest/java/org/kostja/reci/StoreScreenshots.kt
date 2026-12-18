@@ -4,6 +4,8 @@ import android.Manifest
 import android.content.Context
 import android.graphics.Bitmap
 import android.os.Build
+import android.os.SystemClock
+import android.util.Log
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -34,6 +36,8 @@ import org.kostja.reci.lock.LockService
 import org.kostja.reci.ui.AppActivity
 import org.kostja.reci.ui.WinterTheme
 import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 // The screenshots for Google Play and the README, at 1080x2160: Google Play takes no phone
 // screenshot longer than twice its width. The density gives the width of a large phone, as the
@@ -100,6 +104,7 @@ class StoreScreenshots {
 
     private fun shot(name: String) {
         compose.waitForIdle()
+        awaitFrame()
         Thread.sleep(1200)
         val bmp = inst.uiAutomation.takeScreenshot()
         val file = File(out, "$prefix$name.png")
@@ -107,6 +112,29 @@ class StoreScreenshots {
         // The test run uninstalls the app and its files; this copy stays for adb pull.
         shell("mkdir -p $PULL")
         shell("cp ${file.absolutePath} $PULL/")
+    }
+
+    // Waits until the window in front has drawn a frame asked for now, and so every frame before
+    // it: the render thread draws them in turn. Compose is idle once a frame is recorded, but the
+    // render thread may draw it much later: the first frame with a winter picture took seconds on
+    // the emulator, and a screenshot meanwhile showed the frame before, with the theme and the
+    // card of the previous shot.
+    private fun awaitFrame() {
+        if (Build.VERSION.SDK_INT < 29) return
+        val drawn = CountDownLatch(1)
+        val began = SystemClock.uptimeMillis()
+        inst.runOnMainSync {
+            val decor = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED)
+                .firstOrNull()?.window?.decorView
+            if (decor == null) {
+                drawn.countDown()
+            } else {
+                decor.viewTreeObserver.registerFrameCommitCallback { drawn.countDown() }
+                decor.invalidate()
+            }
+        }
+        check(drawn.await(30, TimeUnit.SECONDS)) { "the window drew no frame in 30 s" }
+        Log.i("StoreScreenshots", "a frame drawn after ${SystemClock.uptimeMillis() - began} ms")
     }
 
     private fun click(text: String) {
