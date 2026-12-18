@@ -7,6 +7,8 @@ import android.os.Build
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -124,7 +126,13 @@ class StoreScreenshots {
             val w = Repo.word(key) ?: error("no card $key in $deck")
             Prefs.pickTheme(theme.second.first, theme.second.second)
             Prefs.setCurrent(Prefs.position, w.key, WordJson.write(w))
-            compose.waitUntil(10_000) { Repo.current()?.key == w.key }
+            // The card and its theme on screen, not only in the settings: once the first themed
+            // card was shot before either had been drawn.
+            val winter = theme.second.first.startsWith("winter-")
+            compose.waitUntil(10_000) {
+                compose.onAllNodesWithText(Prefs.headword(w)).fetchSemanticsNodes().isNotEmpty() &&
+                    compose.onAllNodesWithTag("winterArtwork").fetchSemanticsNodes().isNotEmpty() == winter
+            }
             shot("card-${theme.first}")
         }
         Prefs.pickTheme("palette", 2)
