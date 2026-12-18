@@ -101,18 +101,23 @@ final class GlassUITests: XCTestCase {
         XCTAssertEqual(percent(dimmer), low)
     }
 
+    // The settings may close at once after a drag, before the newest iOS tells the slider was let
+    // go: the step shown last is still the one set, then and after a restart.
     func testTheValueStaysAfterARestart() {
         openSettings()
         pick("winter-frost")
         drag(app.shown(slider), to: 0.1)
         XCTAssertTrue(eventually { (self.percent(self.slider) ?? 100) < 30 }, "the slider stays at \(String(describing: slider.value)), \(slider.normalizedSliderPosition)")
         drag(app.shown(dimmer), to: 0.9)
-        XCTAssertTrue(eventually { (self.percent(self.dimmer) ?? 0) > 70 }, "the shading stays at \(String(describing: dimmer.value))")
-        let set = percent(slider)
-        let shade = percent(dimmer)
-        // Where the app saw each slider let go and what it set, for a value off after the restart.
+        app.buttons["back"].firstMatch.tap(.hides(dimmer))
+        openSettings()
+        // Where the app saw each slider let go and what it set, for a value off below.
         let log = app.descendants(matching: .any)["uitest-touches"].firstMatch
-        print("the touch log before the restart: \(log.exists ? log.label : "none")")
+        print("the touch log after leaving the settings: \(log.exists ? log.label : "none")")
+        let set = percent(app.shown(slider))
+        let shade = percent(app.shown(dimmer))
+        XCTAssertTrue((set ?? 100) < 30, "the frosting is \(String(describing: set)) once the settings open again")
+        XCTAssertTrue((shade ?? 0) > 70, "the shading is \(String(describing: shade)) once the settings open again")
         app.terminate()
         app.launchArguments = ["-uitest", "-AppleLanguages", "(ru)"]
         app.launch()
