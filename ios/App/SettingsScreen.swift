@@ -15,6 +15,16 @@ struct ProgressFile: FileDocument {
     func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper { FileWrapper(regularFileWithContents: data) }
 }
 
+// The glass slider the finger holds and its last step, which is set when the finger lets go. An
+// object, not a @State of its own: a @State read in an update of the views gives what it held at
+// the last drawing, and the slider may report a step or its release there. On the newest iOS a
+// step kept as a draft outlived the release: the slider showed it while the setting kept the
+// step before.
+final class GlassHold {
+    var id: String?
+    var value: Int?
+}
+
 struct SettingsScreen: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var router: Router
@@ -28,8 +38,8 @@ struct SettingsScreen: View {
     @State private var message: String?
     // The glass slider under the finger and its value, shown by the slider and the preview at once
     // and set when the finger lets go. Setting it at every step redraws the whole app.
-    @State private var glassDraft: [String: Int] = [:]
-    @State private var glassDragged: String?
+    @State private var glassDraft: (id: String, value: Int)?
+    @State private var glassHold = GlassHold()
     @State private var confirmReset = false
     @State private var confirmArticles: String?
     @State private var writing = false
@@ -423,8 +433,8 @@ struct SettingsScreen: View {
     // theme, frosted and shaded by the two sliders at once and by the same surfaces as the real
     // card; the real card takes the values too.
     private var glassBlur: some View {
-        let blur = glassDraft["glassBlur"] ?? Glass.clamp(model.prefs.glassBlur)
-        let dim = glassDraft["glassDim"] ?? Glass.clampDim(model.prefs.glassDim)
+        let blur = glassDraft?.id == "glassBlur" ? glassDraft!.value : Glass.clamp(model.prefs.glassBlur)
+        let dim = glassDraft?.id == "glassDim" ? glassDraft!.value : Glass.clampDim(model.prefs.glassDim)
         return VStack(alignment: .leading, spacing: 10) {
             if let theme = model.prefs.winterTheme { glassPreview(theme, blur, dim) }
             glassSlider(t("Матовость стекла"), blur, Double(Glass.min)...Double(Glass.max), id: "glassBlur") { v in
@@ -446,12 +456,29 @@ struct SettingsScreen: View {
                 Spacer()
                 Text("\(value)%").font(.ui(16)).foregroundStyle(p.secondary)
             }
-            // VoiceOver moves the slider with no drag: then the value is set at once.
+            // VoiceOver moves the slider with no drag, and a step may come after the finger has let
+            // go: then the value is set at once.
             Slider(value: Binding(get: { Double(value) }, set: { v in
-                if glassDragged == id { glassDraft[id] = Int(v.rounded()) } else { set(Int(v.rounded())) }
+                let v = Int(v.rounded())
+                if glassHold.id == id {
+                    glassHold.value = v
+                    glassDraft = (id, v)
+                } else {
+                    set(v)
+                }
             }), in: range, step: 1) { editing in
-                if editing { glassDragged = id } else if glassDragged == id { glassDragged = nil }
-                if !editing, let v = glassDraft.removeValue(forKey: id) { set(v) }
+                if editing {
+                    glassHold.id = id
+                    glassHold.value = nil
+                    TouchLog.note("glass \(id) held")
+                } else if glassHold.id == id {
+                    let v = glassHold.value
+                    glassHold.id = nil
+                    glassHold.value = nil
+                    glassDraft = nil
+                    TouchLog.note("glass \(id) let go at \(v.map { "\($0)" } ?? "no step")")
+                    if let v { set(v) }
+                }
             }
                 .tint(p.accent)
                 .accessibilityLabel(title)
