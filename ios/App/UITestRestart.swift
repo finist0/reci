@@ -114,6 +114,11 @@ enum UITestRestart {
                 }
             }
         }
+        // A check for a dictionary update under way writes the state of its deck when it ends,
+        // at a time no test controls: that state is not compared until it ends.
+        if AppParts.shared.model.dict.checking {
+            for k in items.keys where k.contains("/dict/") && k.contains("state.json#") { items[k] = "pending" }
+        }
         items["tours"] = hash(Data(TourEngine.shared.stateForUITest.utf8))
         items["decks-held"] = OtherDecks.shared.stateForUITest
         items["path"] = "\(AppParts.shared.router.path.count)"

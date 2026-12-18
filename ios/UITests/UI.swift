@@ -464,8 +464,9 @@ enum Reuse {
     }
 
     // The items that differ, and how.
+    // An item the app still writes ("pending") is not compared.
     fileprivate static func changed(_ a: [String: String], _ b: [String: String]) -> [String] {
-        Set(a.keys).union(b.keys).sorted().filter { a[$0] != b[$0] }
+        Set(a.keys).union(b.keys).sorted().filter { a[$0] != b[$0] && a[$0] != "pending" && b[$0] != "pending" }
     }
 
     // How the items that differ and are not volatile differ.

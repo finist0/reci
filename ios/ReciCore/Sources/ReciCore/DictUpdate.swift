@@ -129,6 +129,8 @@ public final class DictUpdate {
     // Tells one install from another: a patch kept for one is never applied to the next.
     let install: String
     private var slots: [String: Slot] = [:]
+    // A check of some deck is under way: it writes the state of that deck when it ends.
+    public var checking: Bool { slots.values.contains { $0.checking } }
     // The body of a 200 answer, or nil on anything else.
     public var get: @MainActor (String) async -> Data?
     public var now: () -> Date = Date.init
