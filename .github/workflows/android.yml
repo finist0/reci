@@ -173,6 +173,16 @@ jobs:
         run: |
           grep -h 'ReciTiming' app/app/device.log | sed -E 's/.*ReciTiming *: */- /' > timings.md || true
           if [ -s timings.md ]; then { echo "### Timings, ${{ matrix.android }}${{ matrix.shard && format(' shard {0}', matrix.shard) || '' }}"; cat timings.md; } >> "$GITHUB_STEP_SUMMARY"; cat timings.md; fi
+      # The results of the runner name every test the job ran, a green job too: a change to how
+      # the jobs build, start or split the tests shows by them that no test was left out.
+      - name: Keep the results of the tests
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: android-ui-test-results-${{ matrix.android }}${{ matrix.shard && format('-{0}', matrix.shard) || '' }}
+          path: app/app/build/outputs/androidTest-results/connected
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Keep the test report
         if: failure() || cancelled()
         uses: actions/upload-artifact@v6
