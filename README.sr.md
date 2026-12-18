@@ -18,7 +18,7 @@
   <img src="screenshots/sr-3-compare.png" width="250" alt="Поређење сличних речи">
 </p>
 <p align="center">
-  <img src="screenshots/sr-4-dark.png" width="250" alt="Тамна тема">
+  <img src="screenshots/sr-4-dark.png" width="250" alt="Зимска тема">
   <img src="screenshots/sr-5-grammar.png" width="250" alt="Приручник: сличне речи и белешке">
   <img src="screenshots/sr-6-settings.png" width="250" alt="Подешавања">
 </p>

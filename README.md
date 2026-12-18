@@ -17,7 +17,7 @@
   <img src="screenshots/3-compare.png" width="250" alt="Разбор похожих слов">
 </p>
 <p align="center">
-  <img src="screenshots/4-dark.png" width="250" alt="Тёмная тема">
+  <img src="screenshots/4-dark.png" width="250" alt="Зимняя тема">
   <img src="screenshots/5-grammar.png" width="250" alt="Справочник по грамматике">
   <img src="screenshots/6-settings.png" width="250" alt="Настройки">
 </p>

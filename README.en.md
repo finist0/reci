@@ -17,7 +17,7 @@ interface is in English, Serbian or Russian.
   <img src="screenshots/en-3-compare.png" width="250" alt="Two similar words compared">
 </p>
 <p align="center">
-  <img src="screenshots/en-4-dark.png" width="250" alt="Dark theme">
+  <img src="screenshots/en-4-dark.png" width="250" alt="Winter theme">
   <img src="screenshots/en-5-grammar.png" width="250" alt="Reference: similar words and notes">
   <img src="screenshots/en-6-settings.png" width="250" alt="Settings">
 </p>
