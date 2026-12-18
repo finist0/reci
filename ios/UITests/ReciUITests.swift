@@ -1633,6 +1633,24 @@ final class ScreenshotUITests: XCTestCase {
             app.buttons["settings"].tap(.shows(app.staticTexts["knownCount"]))
             _ = app.staticTexts["knownCount"].appears(within: uiWait)
         }
+        let keep = { (name: String) in
+            // Let screen transitions and button highlights finish.
+            sleep(1)
+            let a = XCTAttachment(screenshot: app.screenshot())
+            a.name = (prefix ?? lang.prefix) + name
+            a.lifetime = .keepAlways
+            self.add(a)
+        }
+        // A fresh start, as the app is relaunched for each card; the notice of the statistics,
+        // which a fresh install shows over the bottom of the card, closed.
+        let start = { (more: [String]) in
+            app.terminate()
+            app.launchArguments = ["-uitest", "-AppleLanguages", "(\(lang.code))"] + more
+            app.launch()
+            XCTAssertTrue(app.firstScreen())
+            let notice = app.buttons["closeNotice"]
+            if notice.waitForExistence(timeout: uiQuiet) { notice.tap(.hides(notice)) }
+        }
         // The deck the phone's language gives is Serbian; the Russian one is chosen in the settings.
         if russian && lang.code == "en" {
             settings()
@@ -1658,10 +1676,7 @@ final class ScreenshotUITests: XCTestCase {
             return heads.firstMatch.label
         }
         for ((name, theme), key) in zip(Self.themes, russian ? Self.russianCards : Self.serbianCards) {
-            app.terminate()
-            app.launchArguments = ["-uitest", "-AppleLanguages", "(\(lang.code))"]
-            app.launch()
-            XCTAssertTrue(app.firstScreen())
+            start([])
             settings()
             let tile = app.buttons["theme-\(theme)"]
             app.shown(tile).tap(.selected(tile))
@@ -1674,11 +1689,24 @@ final class ScreenshotUITests: XCTestCase {
                 for _ in 0..<12 where !(head.exists && head.label == word) { next.tap(.nextCard(app)) }
                 XCTAssertEqual(head.label, word, "\(key) did not come back to the card")
             }
-            sleep(1)
-            let a = XCTAttachment(screenshot: app.screenshot())
-            a.name = (prefix ?? lang.prefix) + "card-" + name
-            a.lifetime = .keepAlways
-            add(a)
+            keep("card-" + name)
+        }
+        // The other screens of a store page that ScreenshotUITests.screens takes for the Serbian
+        // deck: the Russian deck's reference, settings and lock screen.
+        if russian && lang.code == "en" {
+            start([])
+            app.buttons["grammar"].tap(.shows(app.buttons["tab:1"]))
+            keep("5-grammar")
+            back.tap(.shows(next))
+            settings()
+            keep("6-settings")
+            for mode in ["widgets", "wallpaper"] {
+                app.terminate()
+                app.launchArguments = ["-uitest", "-AppleLanguages", "(\(lang.code))", "-uitest-lockpreview", mode]
+                app.launch()
+                XCTAssertTrue(app.descendants(matching: .any)["lockPreview"].firstMatch.appears(within: uiWait), "no lock screen preview with the \(mode)")
+                keep("10-lock-\(mode)")
+            }
         }
     }
 }
