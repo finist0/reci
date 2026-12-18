@@ -32,6 +32,10 @@ on:
         description: Take the screenshots (ScreenshotUITests); a release tag always does
         type: boolean
         default: false
+      skip_tests:
+        description: Upload without running the tests, which earlier runs passed in parts
+        type: boolean
+        default: false
 
 # A full run and a run of some tests tell apart by the name, which counts the green runs in a row.
 run-name: iOS ${{ inputs.tests == '' && 'full' || 'tests' }} ${{ inputs.devices }} ${{ inputs.label }}
@@ -42,7 +46,7 @@ permissions:
 jobs:
   core-linux:
     name: Learning logic on Linux
-    if: inputs.tests == '' && inputs.devices == ''
+    if: inputs.tests == '' && inputs.devices == '' && !inputs.skip_tests
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     container: swift:6.1
@@ -110,6 +114,7 @@ jobs:
   app-simulator:
     name: App and UI tests on ${{ matrix.device }}, iOS ${{ matrix.os }}
     needs: plan
+    if: '!inputs.skip_tests'
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 150
     # GitHub may not offer the newest macOS image to every account yet.
@@ -348,9 +353,11 @@ jobs:
   upload:
     name: Upload to App Store Connect
     needs: [core-linux, app-simulator]
+    # The tests may be skipped on purpose: then their jobs are skipped, not green.
     if: >-
-      github.repository == 'finist0/reci' &&
-      (github.event_name == 'push' || (inputs.upload && inputs.tests == '' && inputs.devices == ''))
+      !cancelled() && github.repository == 'finist0/reci' &&
+      (github.event_name == 'push' || (inputs.upload && inputs.tests == '' && inputs.devices == '')) &&
+      (inputs.skip_tests || (needs.core-linux.result == 'success' && needs.app-simulator.result == 'success'))
     # App Store Connect takes only builds made with the newest Xcode.
     runs-on: macos-26
     timeout-minutes: 60
