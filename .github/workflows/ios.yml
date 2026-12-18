@@ -128,6 +128,32 @@ jobs:
       - run: brew install xcodegen
       - run: xcodegen
         working-directory: ios
+      # Some runners start without simulators: actions/runner-images#12948. The simulator boots
+      # in the background from here, while the steps below test the learning logic and build
+      # the app: the boot takes a minute or two, and the warm-up below waits for its end.
+      - name: Create the simulator if the runner has none, and start booting it
+        env:
+          NAME: ${{ matrix.device }}
+          OS: ${{ matrix.os }}
+        run: |
+          RUNTIME=$(xcrun simctl list runtimes available -j | jq -r --arg v "$OS" \
+            '[.runtimes[] | select(.platform == "iOS" and ($v == "latest" or .version == $v))] | last | .identifier // empty')
+          if [ -z "$RUNTIME" ]; then
+            xcrun simctl list runtimes
+            echo "No iOS $OS runtime on this runner"
+            exit 1
+          fi
+          if ! xcrun simctl list devices available -j |
+              jq -e --arg r "$RUNTIME" --arg n "$NAME" '.devices[$r] // [] | any(.name == $n)' > /dev/null; then
+            TYPE=$(xcrun simctl list devicetypes -j | jq -r --arg n "$NAME" '.devicetypes[] | select(.name == $n) | .identifier')
+            xcrun simctl create "$NAME" "$TYPE" "$RUNTIME"
+          fi
+          UDID=$(xcrun simctl list devices available -j |
+            jq -r --arg r "$RUNTIME" --arg n "$NAME" '.devices[$r] // [] | map(select(.name == $n)) | first | .udid // empty')
+          if [ -n "$UDID" ]; then
+            echo "Booting $UDID in the background"
+            nohup xcrun simctl boot "$UDID" > "$RUNNER_TEMP/simboot.log" 2>&1 &
+          fi
       - name: Learning logic on macOS
         if: matrix.main && inputs.tests == ''
         run: swift test
@@ -149,25 +175,6 @@ jobs:
         with:
           name: reci-unsigned-ipa
           path: ios/build/Reci-unsigned.ipa
-      # Some runners start without simulators: actions/runner-images#12948.
-      - name: Create the simulator if the runner has none
-        env:
-          NAME: ${{ matrix.device }}
-          OS: ${{ matrix.os }}
-        run: |
-          RUNTIME=$(xcrun simctl list runtimes available -j | jq -r --arg v "$OS" \
-            '[.runtimes[] | select(.platform == "iOS" and ($v == "latest" or .version == $v))] | last | .identifier // empty')
-          if [ -z "$RUNTIME" ]; then
-            xcrun simctl list runtimes
-            echo "No iOS $OS runtime on this runner"
-            exit 1
-          fi
-          if xcrun simctl list devices available -j |
-              jq -e --arg r "$RUNTIME" --arg n "$NAME" '.devices[$r] // [] | any(.name == $n)' > /dev/null; then
-            exit 0
-          fi
-          TYPE=$(xcrun simctl list devicetypes -j | jq -r --arg n "$NAME" '.devicetypes[] | select(.name == $n) | .identifier')
-          xcrun simctl create "$NAME" "$TYPE" "$RUNTIME"
       - name: Build the app with its widgets and run the UI tests
         # Below the job's limit: a hung run then still keeps its log, results and samples.
         timeout-minutes: 140
@@ -206,7 +213,7 @@ jobs:
             t=$(date +%s)
             xcrun simctl boot "$UDID" 2>/dev/null
             xcrun simctl bootstatus "$UDID" -b > /dev/null || { echo "UI-WARMUP: the simulator did not boot"; return 0; }
-            echo "UI-WARMUP: boot took $(( $(date +%s) - t )) s"
+            echo "UI-WARMUP: the boot, started before the build, ended $(( $(date +%s) - t )) s after the build"
             t=$(date +%s)
             if xcodebuild test-without-building -project Reci.xcodeproj -scheme Reci -destination "$DEST" \
                 -derivedDataPath build/DerivedData -resultBundlePath build/WarmUp.xcresult \
