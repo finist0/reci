@@ -31,10 +31,10 @@ final class IntroUITests: XCTestCase {
     }
 
     private func choosePair() {
-        XCTAssertTrue(app.buttons["target:sr"].waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.buttons["target:sr"].appears(within: uiWait))
         XCTAssertFalse(app.staticTexts["headword"].exists, "no cards behind the choice")
         app.buttons["target:ru"].tap(.selected(app.buttons["target:ru"]))
-        XCTAssertTrue(app.buttons["native:sr"].waitForExistence(timeout: uiWait), "Russian is translated into Serbian")
+        XCTAssertTrue(app.buttons["native:sr"].appears(within: uiWait), "Russian is translated into Serbian")
         app.buttons["target:sr"].tap(.selected(app.buttons["target:sr"]))
         // Not the guess, so that the cards of another deck load before the choice goes.
         app.buttons["native:en"].tap(.selected(app.buttons["native:en"]))
@@ -49,53 +49,53 @@ final class IntroUITests: XCTestCase {
         launch(fresh + ["-uitest-intro"])
         choosePair()
         toTheOffer()
-        XCTAssertTrue(app.buttons["lockLater"].waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.buttons["lockLater"].appears(within: uiWait))
         XCTAssertEqual(app.buttons["lockSetUp"].label, "Настроить виджеты")
 
         app.buttons["lookWidgets"].tap(.shows(app.buttons["lookBack"]))
-        XCTAssertTrue(app.buttons["lookBack"].waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.buttons["lookBack"].appears(within: uiWait))
         app.buttons["lookBack"].tap(.hides(app.buttons["lookBack"]))
         gone(app.buttons["lookBack"])
         app.buttons["lookWallpaper"].tap(.shows(app.buttons["lookBack"]))
-        XCTAssertTrue(app.buttons["lookBack"].waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.buttons["lookBack"].appears(within: uiWait))
         app.buttons["lookBack"].tap(.hides(app.buttons["lookBack"]))
         gone(app.buttons["lookBack"])
 
         // The card stands under the screen of the lock already.
         app.buttons["lockLater"].tap(.hides(app.buttons["lockLater"]))
-        XCTAssertTrue(app.staticTexts["headword"].waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.staticTexts["headword"].appears(within: uiWait))
         app.buttons["Настройки"].tap(.shows(app.staticTexts["Настройки"]))
-        XCTAssertTrue(app.staticTexts["Настройки"].waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.staticTexts["Настройки"].appears(within: uiWait))
         XCTAssertTrue(app.buttons["Перевод на"].firstMatch.label.hasSuffix("Английский"), "the pair chosen, not the guess")
         app.terminate()
         launch(["-uitest", "-uitest-intro"])
-        XCTAssertTrue(app.staticTexts["headword"].waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.staticTexts["headword"].appears(within: uiWait))
         XCTAssertFalse(app.buttons["target:sr"].exists, "the languages are asked once")
         XCTAssertFalse(app.buttons["lockLater"].waitForExistence(timeout: uiQuiet), "the offer comes back in three days, not now")
     }
 
     func testStartKeepsTheGuess() {
         launch(fresh + ["-uitest-intro"])
-        XCTAssertTrue(app.buttons["pairStart"].waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.buttons["pairStart"].appears(within: uiWait))
         app.buttons["pairStart"].tap(.hides(app.buttons["pairStart"]))
         toTheOffer()
-        XCTAssertTrue(app.buttons["lockLater"].waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.buttons["lockLater"].appears(within: uiWait))
     }
 
     func testTheWayChosenOpensItsStepsInTheSettings() {
         launch(fresh + ["-uitest-intro"])
         choosePair()
         toTheOffer()
-        XCTAssertTrue(app.buttons["lockLater"].waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.buttons["lockLater"].appears(within: uiWait))
         let setUp = app.buttons["lockSetUp"]
         app.otherElements["wayWallpaper"].tap(Effect(what: "the wallpaper chosen") { setUp.label == "Настроить обои" })
         XCTAssertEqual(app.buttons["lockSetUp"].label, "Настроить обои")
         app.buttons["lockSetUp"].tap(.shows(app.staticTexts["lockGuide"]))
-        XCTAssertTrue(app.staticTexts["lockGuide"].waitForExistence(timeout: uiWait))
-        XCTAssertTrue(app.descendants(matching: .any)["wallpaperDrawn"].firstMatch.waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.staticTexts["lockGuide"].appears(within: uiWait))
+        XCTAssertTrue(app.descendants(matching: .any)["wallpaperDrawn"].firstMatch.appears(within: uiWait))
         app.terminate()
         launch(["-uitest", "-uitest-intro"])
-        XCTAssertTrue(app.staticTexts["headword"].waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.staticTexts["headword"].appears(within: uiWait))
         XCTAssertFalse(app.buttons["lockLater"].waitForExistence(timeout: uiQuiet), "set up ends the offers")
     }
 
@@ -103,28 +103,28 @@ final class IntroUITests: XCTestCase {
         launch(fresh + ["-uitest-intro"])
         choosePair()
         toTheOffer()
-        XCTAssertTrue(app.buttons["lookWallpaper"].waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.buttons["lookWallpaper"].appears(within: uiWait))
         app.buttons["lookWallpaper"].tap(.shows(app.buttons["lookSetUp"]))
-        XCTAssertTrue(app.buttons["lookSetUp"].waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.buttons["lookSetUp"].appears(within: uiWait))
         app.buttons["lookSetUp"].tap(.shows(app.staticTexts["lockGuide"]))
-        XCTAssertTrue(app.staticTexts["lockGuide"].waitForExistence(timeout: uiWait))
-        XCTAssertTrue(app.descendants(matching: .any)["wallpaperDrawn"].firstMatch.waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.staticTexts["lockGuide"].appears(within: uiWait))
+        XCTAssertTrue(app.descendants(matching: .any)["wallpaperDrawn"].firstMatch.appears(within: uiWait))
     }
 
     func testACrashReportPutsTheOfferOffToTheNextStart() {
         launch(fresh + ["-uitest-intro", "-uitest-crash"])
         choosePair()
-        XCTAssertTrue(app.alerts["Приложение закрылось с ошибкой"].waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.alerts["Приложение закрылось с ошибкой"].appears(within: uiWait))
         app.alerts.buttons["Не отправлять"].tap(.hides(app.alerts["Приложение закрылось с ошибкой"]))
-        XCTAssertTrue(app.staticTexts["headword"].waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.staticTexts["headword"].appears(within: uiWait))
         XCTAssertFalse(app.buttons["lockLater"].waitForExistence(timeout: uiQuiet), "not on the start that showed the report")
         app.comeBack()
-        XCTAssertTrue(app.buttons["lockLater"].waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.buttons["lockLater"].appears(within: uiWait))
     }
 
     func testOtherTestsStartOnTheCards() {
         launch(fresh)
-        XCTAssertTrue(app.staticTexts["headword"].waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.staticTexts["headword"].appears(within: uiWait))
         XCTAssertFalse(app.buttons["lockLater"].waitForExistence(timeout: uiQuiet))
     }
 }

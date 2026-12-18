@@ -29,7 +29,7 @@ final class CardFadeUITests: XCTestCase {
     // Once the flag stands still: a swipe may leave the text gliding.
     private func flagAndCard() -> (flag: CGRect, card: CGRect) {
         let flag = app.buttons["report"].firstMatch
-        XCTAssertTrue(flag.waitForExistence(timeout: uiWait), "no flag")
+        XCTAssertTrue(flag.appears(within: uiWait), "no flag")
         var last = CGRect.null
         _ = eventually {
             let now = flag.frame

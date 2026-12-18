@@ -50,7 +50,7 @@ final class SearchBothUITests: XCTestCase {
     // What the screen marks, each with its place: "headword:к".
     private func marks(waiting: Bool = true) -> [String] {
         let el = app.descendants(matching: .any)["marks"].firstMatch
-        guard waiting ? el.waitForExistence(timeout: uiWait) : el.exists else { return [] }
+        guard waiting ? el.appears(within: uiWait) : el.exists else { return [] }
         let value = el.value as? String ?? ""
         return value.isEmpty ? [] : value.components(separatedBy: "|")
     }
@@ -72,12 +72,12 @@ final class SearchBothUITests: XCTestCase {
         type("помощь")
         // The row of ru-sr, with its direction; no Serbian card by its translation without «Перевод».
         let r = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'помощь' AND label CONTAINS 'ru → sr'")).firstMatch
-        XCTAssertTrue(r.waitForExistence(timeout: uiWait))
+        XCTAssertTrue(r.appears(within: uiWait))
         XCTAssertFalse(row("помоћ").exists)
         // The row names the direction too: the effect is the search gone.
         r.tap(.hides(field))
-        XCTAssertTrue(app.staticTexts["ru → sr"].waitForExistence(timeout: uiWait), "the header names the direction")
-        XCTAssertTrue(app.staticTexts["headword"].waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.staticTexts["ru → sr"].appears(within: uiWait), "the header names the direction")
+        XCTAssertTrue(app.staticTexts["headword"].appears(within: uiWait))
         XCTAssertFalse(app.buttons["Знаю"].exists, "no answers on a card only looked at")
         XCTAssertFalse(app.descendants(matching: .any)["favStar"].exists, "no star")
         let m = someMarks()
@@ -106,7 +106,7 @@ final class SearchBothUITests: XCTestCase {
         openSearch()
         type("дом")
         let home = row("дом")
-        XCTAssertTrue(home.waitForExistence(timeout: uiWait), "no row дом")
+        XCTAssertTrue(home.appears(within: uiWait), "no row дом")
         XCTAssertTrue(eventually { rowMarks(home).contains("hit:дом") }, "\(rowMarks(home))")
         // Russian only, with «Перевод»: кућа, found by its translation, is marked there, not in
         // its headword.
@@ -168,7 +168,7 @@ final class SearchBothUITests: XCTestCase {
         XCTAssertTrue(app.inList(topic))
         // The row bears the title too: the effect is the search gone, then the title is looked for.
         topic.tap(.hides(field))
-        XCTAssertTrue(app.staticTexts["Падежи: обзор"].waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.staticTexts["Падежи: обзор"].appears(within: uiWait))
         var m = someMarks()
         XCTAssertTrue(m.contains("title:Падеж"), "\(m)")
         app.buttons["Назад"].firstMatch.tap(.shows(field))
@@ -186,7 +186,7 @@ final class SearchBothUITests: XCTestCase {
         XCTAssertTrue(app.inList(topic, timeout: uiWait))
         // The row bears the title too: the effect is the search gone, then the title is looked for.
         topic.tap(.hides(field))
-        XCTAssertTrue(app.staticTexts["Падежи: обзор"].waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.staticTexts["Падежи: обзор"].appears(within: uiWait))
         m = someMarks()
         XCTAssertTrue(m.contains { plain($0) == "cell:украјин" || plain($0) == "cell:ukrajin" }, "\(m)")
         XCTAssertFalse(m.contains { $0.hasPrefix("title:") }, "\(m)")
@@ -200,7 +200,7 @@ final class SearchBothUITests: XCTestCase {
         // Its synonym дом opens its own card, which is no longer the one searched. The link
         // carries the stress mark: "до́м ›".
         let link = app.buttons.matching(NSPredicate(format: "label BEGINSWITH[d] 'дом ›'")).firstMatch
-        XCTAssertTrue(link.waitForExistence(timeout: uiWait))
+        XCTAssertTrue(link.appears(within: uiWait))
         let before = app.staticTexts["headword"].label
         // While the card of дом is pushed over this one, both are in the tree: the label read
         // through the plain query of the headword then fails the test, and the marks read below
@@ -210,7 +210,7 @@ final class SearchBothUITests: XCTestCase {
         }
         let card = headword("!="), old = headword("==")
         app.shown(link).tap(Effect(what: "the card of дом alone") { card.exists && !old.exists })
-        XCTAssertTrue(app.staticTexts["headword"].waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.staticTexts["headword"].appears(within: uiWait))
         XCTAssertEqual(marks(), [])
     }
 
@@ -237,7 +237,7 @@ final class SearchBothUITests: XCTestCase {
         XCTAssertTrue(letter("ћирилица").waitForNonExistence(timeout: uiWait))
         XCTAssertEqual(rows(), ["latinica"])
         field.typeText("у")
-        XCTAssertTrue(letter("ћирилица").waitForExistence(timeout: uiWait))
+        XCTAssertTrue(letter("ћирилица").appears(within: uiWait))
         XCTAssertEqual(rows(), ["ћирилица"])
         clear()
         XCTAssertEqual(rows(), ["ћирилица"], "an empty field keeps the row")
@@ -249,7 +249,7 @@ final class SearchBothUITests: XCTestCase {
         openSearch()
         XCTAssertEqual(rows(), ["latinica"])
         type("ж")
-        XCTAssertTrue(letter("ћирилица").waitForExistence(timeout: uiWait))
+        XCTAssertTrue(letter("ћирилица").appears(within: uiWait))
         XCTAssertEqual(rows(), ["ћирилица"])
     }
 }

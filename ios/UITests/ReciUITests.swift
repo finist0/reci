@@ -27,7 +27,7 @@ extension XCUIApplication {
     @discardableResult
     func inList(_ el: XCUIElement, timeout: TimeInterval = uiWait) -> Bool {
         let list = collectionViews.firstMatch
-        guard list.waitForExistence(timeout: timeout) else { return false }
+        guard list.appears(within: timeout) else { return false }
         searchSettled()
         func first(_ type: XCUIElement.ElementType, _ s: XCUIElementSnapshot) -> XCUIElementSnapshot? {
             s.elementType == type ? s : s.children.lazy.compactMap { first(type, $0) }.first
@@ -165,27 +165,27 @@ final class ReciUITests: XCTestCase {
     func testTheReferenceListsThePhrasesWithTheirMeaning() {
         let phrases = app.buttons["tab:3"]
         app.buttons["Грамматика"].tap(.shows(phrases))
-        XCTAssertTrue(phrases.waitForExistence(timeout: uiWait))
+        XCTAssertTrue(phrases.appears(within: uiWait))
         app.shown(phrases).tap(.selected(phrases))
         let field = app.textFields["найти по слову или названию"]
         field.takeFocus()
         field.typeText("мачка ти")
         let tile = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'мачка ти је појела језик'")).firstMatch
-        XCTAssertTrue(tile.waitForExistence(timeout: uiWait))
+        XCTAssertTrue(tile.appears(within: uiWait))
         XCTAssertTrue(tile.label.contains("Кошка язык съела"))
         // The card of the phrase, with its meaning; each Russian word of it is a link of its own.
         let head = app.staticTexts.matching(identifier: "headword").matching(NSPredicate(format: "label == 'ма́чка ти је по́јела је́зик'")).firstMatch
         tile.tap(.shows(head))
         for word in ["Кошка", "язык", "съела"] {
             let w = app.descendants(matching: .any).matching(identifier: "foreign-word").matching(NSPredicate(format: "label == %@", word)).firstMatch
-            XCTAssertTrue(w.waitForExistence(timeout: uiWait), "no «\(word)» of the meaning on the card")
+            XCTAssertTrue(w.appears(within: uiWait), "no «\(word)» of the meaning on the card")
         }
     }
 
     func testSearchOffersTheSerbianLettersAKeyboardLacks() {
         let field = app.textFields["searchField"]
         app.buttons["Поиск"].tap(.shows(field))
-        XCTAssertTrue(field.waitForExistence(timeout: uiWait))
+        XCTAssertTrue(field.appears(within: uiWait))
         XCTAssertTrue(app.staticTexts["ћирилица"].exists)
         XCTAssertTrue(app.staticTexts["latinica"].exists)
         field.takeFocus()
@@ -193,7 +193,7 @@ final class ReciUITests: XCTestCase {
         app.buttons["letter:ћ"].tap(.value(field, in: ["кућ"]))
         field.typeText("а")
         XCTAssertEqual(field.value as? String, "кућа")
-        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'кућа'")).firstMatch.waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'кућа'")).firstMatch.appears(within: uiWait))
         app.buttons["dir:ru"].tap(.selected(app.buttons["dir:ru"]))
         XCTAssertFalse(app.buttons["letter:ћ"].exists)
     }
@@ -202,7 +202,7 @@ final class ReciUITests: XCTestCase {
     func testTheLettersSlideAwayAndBackTheResultsMakingRoomBelowThem() {
         let field = app.textFields["searchField"]
         app.buttons["Поиск"].tap(.shows(field))
-        XCTAssertTrue(field.waitForExistence(timeout: uiWait))
+        XCTAssertTrue(field.appears(within: uiWait))
         XCTAssertTrue(app.buttons["dir:"].isSelected, "a fresh install looks both ways")
         let toggle = app.buttons["keysToggle"]
         let panel = app.element("searchKeys")
@@ -213,7 +213,7 @@ final class ReciUITests: XCTestCase {
         field.takeFocus()
         field.typeText("ку")
         let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'ку'")).firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: uiWait))
+        XCTAssertTrue(row.appears(within: uiWait))
         let picker = app.buttons["dir:"]
         let fixed = [picker.frame, toggle.frame]
         let out = row.frame
@@ -235,7 +235,7 @@ final class ReciUITests: XCTestCase {
         XCTAssertTrue(toggle.frame.maxX <= screen.maxX && toggle.frame.minX >= picker.frame.maxX, "the icon keeps to the edge")
 
         toggle.tap(.shows(panel))
-        XCTAssertTrue(panel.waitForExistence(timeout: uiWait))
+        XCTAssertTrue(panel.appears(within: uiWait))
         XCTAssertEqual([picker.frame, toggle.frame], fixed)
         XCTAssertEqual(row.frame.minY, out.minY, accuracy: 1)
         XCTAssertEqual(toggle.label, "Скрыть буквы")
@@ -280,7 +280,7 @@ final class ReciUITests: XCTestCase {
         // card, a Russian one of the deck searched along and a few articles.
         field.takeFocus()
         field.typeText("предлог")
-        XCTAssertTrue(app.staticTexts["section:sr:words"].waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.staticTexts["section:sr:words"].appears(within: uiWait))
         // The deck searched along adds its hits. On a small phone the last sections are under the
         // keyboard, where the list makes no rows: the app names the sections in an element of
         // its own, and a slow phone may take a while.
@@ -292,7 +292,7 @@ final class ReciUITests: XCTestCase {
         turn(mark("kind:words"), on: true)
         app.buttons["dir:ru"].tap(.selected(app.buttons["dir:ru"]))
         XCTAssertTrue(app.buttons["dir:ru"].isSelected)
-        XCTAssertTrue(app.staticTexts["section:ru:words"].waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.staticTexts["section:ru:words"].appears(within: uiWait))
         XCTAssertFalse(app.staticTexts["section:sr:words"].exists)
         XCTAssertFalse(app.buttons["keysToggle"].exists, "no letters for a Russian query")
 
@@ -310,8 +310,8 @@ final class ReciUITests: XCTestCase {
         XCTAssertTrue(isOn(mark("inText")))
         field.takeFocus()
         field.typeText("подоконник")
-        XCTAssertTrue(app.staticTexts["section:ru:words"].waitForExistence(timeout: uiWait))
-        XCTAssertTrue(app.staticTexts["section:ru:articles"].waitForExistence(timeout: uiLoad))
+        XCTAssertTrue(app.staticTexts["section:ru:words"].appears(within: uiWait))
+        XCTAssertTrue(app.staticTexts["section:ru:articles"].appears(within: uiLoad))
     }
 
     // The index of the search is made again for the cards of another deck.
@@ -323,24 +323,24 @@ final class ReciUITests: XCTestCase {
         turn(mark("inText"), on: true)
         field.takeFocus()
         field.typeText("хотеть")
-        XCTAssertTrue(hit("хтети").waitForExistence(timeout: uiWait))
+        XCTAssertTrue(hit("хтети").appears(within: uiWait))
         back(toTheCard)
 
         openSettings()
         reach(app.buttons["Учу"].firstMatch).tap(.shows(option("Русский")))
-        XCTAssertTrue(option("Русский").waitForExistence(timeout: uiWait))
+        XCTAssertTrue(option("Русский").appears(within: uiWait))
         option("Русский").tap(.hides(option("Русский")))
         let schools = app.buttons["Куда пойти учиться?"].firstMatch
         wait(for: [expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: schools)], timeout: uiLoad)
         back(toTheCard)
-        XCTAssertTrue(app.buttons["Поиск"].waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.buttons["Поиск"].appears(within: uiWait))
         app.buttons["Поиск"].tap(.shows(field))
         // By the headwords only: the Russian card is a headword of the new deck.
         turn(mark("inText"), on: false)
         XCTAssertFalse(isOn(mark("inText")))
         field.takeFocus()
         field.typeText("хотеть")
-        XCTAssertTrue(hit("хотеть").waitForExistence(timeout: uiWait), "the Russian card of the new deck")
+        XCTAssertTrue(hit("хотеть").appears(within: uiWait), "the Russian card of the new deck")
         XCTAssertFalse(hit("хтети").exists, "none of the deck before")
     }
 
@@ -348,27 +348,27 @@ final class ReciUITests: XCTestCase {
         for out in [true, false] {
             let field = app.textFields["searchField"]
             app.buttons["Поиск"].tap(.shows(field))
-            XCTAssertTrue(field.waitForExistence(timeout: uiWait))
+            XCTAssertTrue(field.appears(within: uiWait))
             if !out { app.buttons["keysToggle"].tap(.hides(app.element("searchKeys"))) }
             XCTAssertEqual(app.element("searchKeys").exists, out)
             field.takeFocus()
             field.typeText("кућа")
             let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'кућа'")).firstMatch
-            XCTAssertTrue(row.waitForExistence(timeout: uiWait))
+            XCTAssertTrue(row.appears(within: uiWait))
             XCTAssertTrue(row.isHittable, "the first result is whole on the screen")
             if out { XCTAssertGreaterThanOrEqual(row.frame.minY, app.element("searchKeys").frame.maxY) }
             row.tap(.hides(field))
-            XCTAssertTrue(app.staticTexts["headword"].waitForExistence(timeout: uiWait))
+            XCTAssertTrue(app.staticTexts["headword"].appears(within: uiWait))
             back(.shows(field))
             back(toTheCard)
-            XCTAssertTrue(app.buttons["Поиск"].waitForExistence(timeout: uiWait))
+            XCTAssertTrue(app.buttons["Поиск"].appears(within: uiWait))
         }
     }
 
     func testTheSearchIsAsLeftAfterARestart() {
         let toggle = app.buttons["keysToggle"]
         app.buttons["Поиск"].tap(.shows(toggle))
-        XCTAssertTrue(toggle.waitForExistence(timeout: uiWait))
+        XCTAssertTrue(toggle.appears(within: uiWait))
         toggle.tap(.hides(app.element("searchKeys")))
         XCTAssertTrue(app.element("searchKeys").waitForNonExistence(timeout: uiWait))
         app.buttons["dir:ru"].tap(.selected(app.buttons["dir:ru"]))
@@ -377,7 +377,7 @@ final class ReciUITests: XCTestCase {
         restart()
         let russian = app.buttons["dir:ru"]
         app.buttons["Поиск"].tap(.shows(russian))
-        XCTAssertTrue(russian.waitForExistence(timeout: uiWait))
+        XCTAssertTrue(russian.appears(within: uiWait))
         XCTAssertTrue(russian.isSelected)
         XCTAssertFalse(toggle.exists)
         XCTAssertFalse(app.buttons["letter:ћ"].exists)
@@ -386,19 +386,19 @@ final class ReciUITests: XCTestCase {
         let field = app.textFields["searchField"]
         field.takeFocus()
         field.typeText("кошка")
-        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'мачка'")).firstMatch.waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'мачка'")).firstMatch.appears(within: uiWait))
 
         // Russian in between leaves the letters as they were.
         app.buttons["dir:"].tap(.selected(app.buttons["dir:"]))
-        XCTAssertTrue(toggle.waitForExistence(timeout: uiWait))
+        XCTAssertTrue(toggle.appears(within: uiWait))
         XCTAssertEqual(toggle.label, "Показать буквы")
         XCTAssertFalse(app.buttons["letter:ћ"].exists)
         toggle.tap(.shows(app.buttons["letter:ћ"]))
-        XCTAssertTrue(app.buttons["letter:ћ"].waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.buttons["letter:ћ"].appears(within: uiWait))
 
         restart()
         app.buttons["Поиск"].tap(.shows(app.buttons["letter:ћ"]))
-        XCTAssertTrue(app.buttons["letter:ћ"].waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.buttons["letter:ћ"].appears(within: uiWait))
         XCTAssertTrue(app.buttons["dir:"].isSelected)
         XCTAssertEqual(toggle.label, "Скрыть буквы")
     }
@@ -409,7 +409,7 @@ final class ReciUITests: XCTestCase {
     // A 44pt target named for VoiceOver, at the end of the row of its field and inside the screen.
     // Whether the frame of the field takes in its padding is left open.
     private func checkClearButton(after field: XCUIElement) {
-        XCTAssertTrue(clearButton.waitForExistence(timeout: uiWait), "no button with text in the field")
+        XCTAssertTrue(clearButton.appears(within: uiWait), "no button with text in the field")
         XCTAssertEqual(clearButton.label, "Очистить")
         XCTAssertEqual(clearButton.frame.size, CGSize(width: 44, height: 44))
         let b = clearButton.frame, f = field.frame
@@ -428,7 +428,7 @@ final class ReciUITests: XCTestCase {
     func testTheSearchFieldIsClearedAndKeepsTheKeyboard() {
         let field = app.textFields["searchField"]
         app.buttons["Поиск"].tap(.shows(field))
-        XCTAssertTrue(field.waitForExistence(timeout: uiWait))
+        XCTAssertTrue(field.appears(within: uiWait))
         XCTAssertFalse(clearButton.exists, "an empty field has no button")
         field.takeFocus()
         field.typeText("ку")
@@ -436,7 +436,7 @@ final class ReciUITests: XCTestCase {
         let toggle = app.buttons["keysToggle"]
         XCTAssertFalse(clearButton.frame.intersects(toggle.frame), "the button does not cover the letters icon")
         let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'ку'")).firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: uiWait))
+        XCTAssertTrue(row.appears(within: uiWait))
 
         clearButton.tap(.hides(clearButton))
         checkCleared(field)
@@ -444,7 +444,7 @@ final class ReciUITests: XCTestCase {
         XCTAssertEqual(toggle.label, "Скрыть буквы", "the letters stay out")
         app.shown(app.buttons["letter:ћ"]).tap(.value(field, in: ["ћ"]))
         XCTAssertEqual(field.value as? String, "ћ")
-        XCTAssertTrue(clearButton.waitForExistence(timeout: uiWait))
+        XCTAssertTrue(clearButton.appears(within: uiWait))
     }
 
     func testTheFavouritesComeBackWholeAfterTheirSearchIsCleared() throws {
@@ -466,16 +466,16 @@ final class ReciUITests: XCTestCase {
 
         clearButton.tap(.hides(clearButton))
         checkCleared(field)
-        for w in words { XCTAssertTrue(row(w).waitForExistence(timeout: uiWait), "\(w) is not back") }
+        for w in words { XCTAssertTrue(row(w).appears(within: uiWait), "\(w) is not back") }
     }
 
     func testTheReferenceTabComesBackWholeAfterItsSearchIsCleared() throws {
         let phrases = app.buttons["tab:3"]
         app.buttons["Грамматика"].tap(.shows(phrases))
-        XCTAssertTrue(phrases.waitForExistence(timeout: uiWait))
+        XCTAssertTrue(phrases.appears(within: uiWait))
         app.shown(phrases).tap(.selected(phrases))
         let field = app.textFields["найти по слову или названию"]
-        XCTAssertTrue(field.waitForExistence(timeout: uiWait))
+        XCTAssertTrue(field.appears(within: uiWait))
         XCTAssertFalse(clearButton.exists, "an empty field has no button")
         // The first phrase of the tab: the first button of a scroll view below the field, taken
         // before the keyboard is up. The bar over an iPad's keyboard has buttons of its own.
@@ -487,69 +487,69 @@ final class ReciUITests: XCTestCase {
         field.typeText("мачка ти")
         checkClearButton(after: field)
         let tile = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'мачка ти је појела језик'")).firstMatch
-        XCTAssertTrue(tile.waitForExistence(timeout: uiWait))
+        XCTAssertTrue(tile.appears(within: uiWait))
         XCTAssertTrue(firstTile.waitForNonExistence(timeout: uiWait), "the query leaves the first phrase out")
 
         clearButton.tap(.hides(clearButton))
         checkCleared(field)
-        XCTAssertTrue(firstTile.waitForExistence(timeout: uiWait), "the first phrase is back")
+        XCTAssertTrue(firstTile.appears(within: uiWait), "the first phrase is back")
     }
 
     func testWordsWithACardReadAsLinksTheOthersAsSounds() {
         app.buttons["Грамматика"].tap(.shows(app.buttons["tab:2"]))
-        XCTAssertTrue(app.buttons["tab:2"].waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.buttons["tab:2"].appears(within: uiWait))
         app.buttons["tab:2"].tap(.selected(app.buttons["tab:2"]))
         let field = app.textFields["найти по слову или названию"]
         field.takeFocus()
         field.typeText("кошек")
         let tile = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Как называют кошек'")).firstMatch
-        XCTAssertTrue(tile.waitForExistence(timeout: uiWait))
+        XCTAssertTrue(tile.appears(within: uiWait))
         // Seven words: five with a card of their own, two only to hear.
         let links = app.buttons.matching(NSPredicate(format: "label CONTAINS ' ›'"))
         tile.tap(.shows(links.firstMatch))
-        XCTAssertTrue(links.firstMatch.waitForExistence(timeout: uiWait))
+        XCTAssertTrue(links.firstMatch.appears(within: uiWait))
         XCTAssertEqual(links.count, 5)
     }
 
     func testTheTextOfACardCanBeCopiedAndItsLinksStillOpen() {
         app.buttons["Грамматика"].tap(.shows(app.buttons["tab:2"]))
-        XCTAssertTrue(app.buttons["tab:2"].waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.buttons["tab:2"].appears(within: uiWait))
         app.buttons["tab:2"].tap(.selected(app.buttons["tab:2"]))
         let field = app.textFields["найти по слову или названию"]
         field.takeFocus()
         field.typeText("кошек")
         let tile = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Как называют кошек'")).firstMatch
-        XCTAssertTrue(tile.waitForExistence(timeout: uiWait))
+        XCTAssertTrue(tile.appears(within: uiWait))
         let title = app.staticTexts["articleTitle"]
         tile.tap(.shows(title))
-        XCTAssertTrue(title.waitForExistence(timeout: uiWait))
+        XCTAssertTrue(title.appears(within: uiWait))
         // The system's own Copy: a menu item or a button, depending on the iOS version.
         let systemCopy = app.descendants(matching: .any).matching(NSPredicate(format: "label IN %@", ["Скопировать", "Copy"])).firstMatch
         title.press(forDuration: 1.2, .shows(systemCopy))
-        XCTAssertTrue(systemCopy.waitForExistence(timeout: uiWait), "the text cannot be selected")
+        XCTAssertTrue(systemCopy.appears(within: uiWait), "the text cannot be selected")
         systemCopy.tap(.hides(systemCopy))
         let link = app.buttons.matching(NSPredicate(format: "label CONTAINS ' ›'")).firstMatch
         let copy = app.buttons["copy"]
         link.press(forDuration: 1.2, .shows(copy))
-        XCTAssertTrue(copy.waitForExistence(timeout: uiWait))
+        XCTAssertTrue(copy.appears(within: uiWait))
         copy.tap(.hides(copy))
-        XCTAssertTrue(title.waitForExistence(timeout: uiWait), "a long press opened the word")
+        XCTAssertTrue(title.appears(within: uiWait), "a long press opened the word")
         link.tap(.shows(app.staticTexts["headword"]))
-        XCTAssertTrue(app.staticTexts["headword"].waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.staticTexts["headword"].appears(within: uiWait))
     }
 
     func testANoteThatOnlyListsWordsGoesFromItsTitleStraightToTheWords() {
         app.buttons["Грамматика"].tap(.shows(app.buttons["tab:2"]))
-        XCTAssertTrue(app.buttons["tab:2"].waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.buttons["tab:2"].appears(within: uiWait))
         app.buttons["tab:2"].tap(.selected(app.buttons["tab:2"]))
         let field = app.textFields["найти по слову или названию"]
         field.takeFocus()
         field.typeText("спортзал")
         let tile = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'В спортзале'")).firstMatch
-        XCTAssertTrue(tile.waitForExistence(timeout: uiWait))
+        XCTAssertTrue(tile.appears(within: uiWait))
         let title = app.staticTexts["articleTitle"]
         tile.tap(.shows(title))
-        XCTAssertTrue(title.waitForExistence(timeout: uiWait))
+        XCTAssertTrue(title.appears(within: uiWait))
         let words = app.staticTexts["СЛОВА"]
         XCTAssertTrue(words.exists)
         // One spacing of the stack between them: an empty text would add a second one.
@@ -560,21 +560,21 @@ final class ReciUITests: XCTestCase {
     func testAWordsOwnCardDoesNotLinkToItself() {
         let field = app.textFields["searchField"]
         app.buttons["Поиск"].tap(.shows(field))
-        XCTAssertTrue(field.waitForExistence(timeout: uiWait))
+        XCTAssertTrue(field.appears(within: uiWait))
         field.takeFocus()
         field.typeText("нарочито")
         let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'нар'")).firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: uiWait))
+        XCTAssertTrue(row.appears(within: uiWait))
         row.tap(.hides(field))
         // Its synonyms list the word itself: that chip only says it, with no arrow.
         let chip = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'нар' AND label CONTAINS ' ›'"))
-        XCTAssertTrue(app.staticTexts["headword"].waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.staticTexts["headword"].appears(within: uiWait))
         XCTAssertEqual(chip.count, 0)
     }
 
     private func openSettings() {
         app.buttons["Настройки"].tap(.shows(app.staticTexts["Настройки"]))
-        XCTAssertTrue(app.staticTexts["Настройки"].waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.staticTexts["Настройки"].appears(within: uiWait))
     }
 
     // «Назад», and what it brings back.
@@ -639,7 +639,7 @@ final class ReciUITests: XCTestCase {
         reach(app.buttons["ку̏ћа"].firstMatch).tap(.selected(app.buttons["ку̏ћа"].firstMatch))
         back(toTheCard)
         app.staticTexts["headword"].tap(.shows(stressArticle))
-        XCTAssertTrue(stressArticle.waitForExistence(timeout: uiWait))
+        XCTAssertTrue(stressArticle.appears(within: uiWait))
         XCTAssertFalse(app.alerts["Знаки ударения"].exists)
     }
 
@@ -669,12 +669,12 @@ final class ReciUITests: XCTestCase {
         XCTAssertTrue(app.firstScreen())
         toAWordWithMarks()
         app.buttons["Settings"].tap(.shows(app.staticTexts["Settings"]))
-        XCTAssertTrue(app.staticTexts["Settings"].waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.staticTexts["Settings"].appears(within: uiWait))
         reach(app.buttons["ку̏ћа"].firstMatch).tap(.selected(app.buttons["ку̏ћа"].firstMatch))
         app.buttons["Back"].firstMatch.tap(toTheCard)
         let key = app.alerts["Stress marks"]
         app.staticTexts["headword"].tap(.shows(key))
-        XCTAssertTrue(key.waitForExistence(timeout: uiWait))
+        XCTAssertTrue(key.appears(within: uiWait))
         XCTAssertTrue(key.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "long unstressed vowel")).count > 0)
         XCTAssertEqual(key.buttons.count, 1)
         key.buttons["Got it"].tap(.hides(key))
@@ -684,7 +684,7 @@ final class ReciUITests: XCTestCase {
     func testNextShowsAnotherWord() {
         let first = headword
         nextCard()
-        XCTAssertTrue(app.staticTexts["headword"].waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.staticTexts["headword"].appears(within: uiWait))
         XCTAssertNotEqual(headword, first)
     }
 
@@ -704,7 +704,7 @@ final class ReciUITests: XCTestCase {
         }
         let first = headword
         nextCard()
-        XCTAssertTrue(app.staticTexts["headword"].waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.staticTexts["headword"].appears(within: uiWait))
         XCTAssertNotEqual(headword, first)
     }
 
@@ -714,15 +714,15 @@ final class ReciUITests: XCTestCase {
         star.tap(.turned(star))
         XCTAssertTrue(star.isSelected, "the star says the card is starred")
         star.press(forDuration: 1.0, .shows(app.staticTexts["Избранное · 1"]))
-        XCTAssertTrue(app.staticTexts["Избранное · 1"].waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.staticTexts["Избранное · 1"].appears(within: uiWait))
         let learn = app.buttons["learnFav"]
         XCTAssertTrue(learn.exists)
         learn.tap(.shows(star))
-        XCTAssertTrue(star.waitForExistence(timeout: uiWait))
+        XCTAssertTrue(star.appears(within: uiWait))
         star.tap(.turned(star))
         XCTAssertFalse(star.isSelected, "the star says the card is not starred")
         star.press(forDuration: 1.0, .shows(app.staticTexts["Избранное · 0"]))
-        XCTAssertTrue(app.staticTexts["Избранное · 0"].waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.staticTexts["Избранное · 0"].appears(within: uiWait))
         XCTAssertFalse(app.buttons["learnFav"].exists, "nothing to learn in an empty list")
     }
 
@@ -731,7 +731,7 @@ final class ReciUITests: XCTestCase {
         let star = app.descendants(matching: .any)["favStar"]
         var words: [String] = []
         for _ in 0..<12 where words.count < n {
-            if app.staticTexts["headword"].waitForExistence(timeout: uiWait) && !words.contains(headword) {
+            if app.staticTexts["headword"].appears(within: uiWait) && !words.contains(headword) {
                 words.append(headword)
                 star.tap(.selected(star))
             }
@@ -743,7 +743,7 @@ final class ReciUITests: XCTestCase {
 
     private func openFavourites(_ count: Int) {
         app.descendants(matching: .any)["favStar"].press(forDuration: 1.0, .shows(app.staticTexts["Избранное · \(count)"]))
-        XCTAssertTrue(app.staticTexts["Избранное · \(count)"].waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.staticTexts["Избранное · \(count)"].appears(within: uiWait))
     }
 
     // The row of a word in the list of starred cards and its star.
@@ -754,7 +754,7 @@ final class ReciUITests: XCTestCase {
     // The star on the level of the row; the rows do not move while the list is open.
     private func rowStar(_ word: String) throws -> XCUIElement {
         let r = row(word)
-        XCTAssertTrue(r.waitForExistence(timeout: uiWait), "no row of \(word)")
+        XCTAssertTrue(r.appears(within: uiWait), "no row of \(word)")
         let stars = app.buttons.matching(identifier: "rowStar").allElementsBoundByIndex
         return try XCTUnwrap(stars.first { abs($0.frame.midY - r.frame.midY) < r.frame.height / 2 }, "no star at \(word)")
     }
@@ -762,7 +762,7 @@ final class ReciUITests: XCTestCase {
     // The tick on the level of the row, as the star.
     private func rowTick(_ word: String) throws -> XCUIElement {
         let r = row(word)
-        XCTAssertTrue(r.waitForExistence(timeout: uiWait), "no row of \(word)")
+        XCTAssertTrue(r.appears(within: uiWait), "no row of \(word)")
         let ticks = app.buttons.matching(identifier: "rowTick").allElementsBoundByIndex
         return try XCTUnwrap(ticks.first { abs($0.frame.midY - r.frame.midY) < r.frame.height / 2 }, "no tick at \(word)")
     }
@@ -815,11 +815,11 @@ final class ReciUITests: XCTestCase {
         XCTAssertTrue(try rowStar(words[2]).isSelected)
 
         star.tap(.shows(app.staticTexts["Избранное · 3"]))
-        XCTAssertTrue(app.staticTexts["Избранное · 3"].waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.staticTexts["Избранное · 3"].appears(within: uiWait))
         XCTAssertTrue(star.isSelected)
 
         star.tap(.shows(app.staticTexts["Избранное · 2"]))
-        XCTAssertTrue(app.staticTexts["Избранное · 2"].waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.staticTexts["Избранное · 2"].appears(within: uiWait))
         app.buttons["back"].tap(toTheCard)
         openFavourites(2)
         XCTAssertFalse(row(words[1]).exists)
@@ -831,17 +831,17 @@ final class ReciUITests: XCTestCase {
         let words = starWords(2)
         openFavourites(2)
         try rowStar(words[1]).tap(.shows(app.staticTexts["Избранное · 1"]))
-        XCTAssertTrue(app.staticTexts["Избранное · 1"].waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.staticTexts["Избранное · 1"].appears(within: uiWait))
         row(words[0]).tap(.hides(app.staticTexts["Избранное · 1"]))
-        XCTAssertTrue(app.staticTexts["headword"].waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.staticTexts["headword"].appears(within: uiWait))
         XCTAssertEqual(headword, words[0])
         XCTAssertFalse(app.staticTexts["Избранное · 1"].exists)
         app.buttons["back"].tap(.shows(app.staticTexts["Избранное · 1"]))
-        XCTAssertTrue(app.staticTexts["Избранное · 1"].waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.staticTexts["Избранное · 1"].appears(within: uiWait))
         XCTAssertFalse(try rowStar(words[1]).isSelected)
 
         row(words[1]).tap(.hides(app.staticTexts["Избранное · 1"]))
-        XCTAssertTrue(app.staticTexts["headword"].waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.staticTexts["headword"].appears(within: uiWait))
         XCTAssertEqual(headword, words[1])
         // As on Android and the web: a hold on a star here would stack a second list of starred cards.
         XCTAssertFalse(app.descendants(matching: .any)["favStar"].exists, "a star on the word screen")
@@ -853,7 +853,7 @@ final class ReciUITests: XCTestCase {
         let word = try XCTUnwrap(words.max { $0.count < $1.count })
         openFavourites(3)
         try rowStar(word).tap(.shows(app.staticTexts["Избранное · 2"]))
-        XCTAssertTrue(app.staticTexts["Избранное · 2"].waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.staticTexts["Избранное · 2"].appears(within: uiWait))
         let plain = String(String.UnicodeScalarView(word.decomposedStringWithCanonicalMapping.unicodeScalars
             .filter { !(0x300...0x36F).contains($0.value) }))
         let field = app.textFields["найти в списке"]
@@ -871,9 +871,9 @@ final class ReciUITests: XCTestCase {
         openSettings()
         let list = app.buttons["Список слов"].firstMatch
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Что учим'")).firstMatch.tap(.shows(list))
-        XCTAssertTrue(list.waitForExistence(timeout: uiWait))
+        XCTAssertTrue(list.appears(within: uiWait))
         list.tap(.shows(app.textFields["найти в списке"]))
-        XCTAssertTrue(app.textFields["найти в списке"].waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.textFields["найти в списке"].appears(within: uiWait))
         XCTAssertEqual(app.buttons.matching(identifier: "rowStar").count, 0)
     }
 
@@ -881,14 +881,14 @@ final class ReciUITests: XCTestCase {
         let words = starWords(2)
         openFavourites(2)
         for (i, w) in words.enumerated() { try rowStar(w).tap(.shows(app.staticTexts["Избранное · \(words.count - i - 1)"])) }
-        XCTAssertTrue(app.staticTexts["Избранное · 0"].waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.staticTexts["Избранное · 0"].appears(within: uiWait))
         for w in words {
             XCTAssertTrue(row(w).exists)
             XCTAssertFalse(try rowStar(w).isSelected)
         }
         XCTAssertFalse(app.buttons["learnFav"].exists)
         try rowStar(words[0]).tap(.shows(app.staticTexts["Избранное · 1"]))
-        XCTAssertTrue(app.staticTexts["Избранное · 1"].waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.staticTexts["Избранное · 1"].appears(within: uiWait))
         XCTAssertTrue(app.buttons["learnFav"].exists)
     }
 
@@ -896,11 +896,11 @@ final class ReciUITests: XCTestCase {
         let words = starWords(3)
         openFavourites(3)
         try rowStar(words[1]).tap(.shows(app.staticTexts["Избранное · 2"]))
-        XCTAssertTrue(app.staticTexts["Избранное · 2"].waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.staticTexts["Избранное · 2"].appears(within: uiWait))
         app.buttons["learnFav"].tap(toTheCard)
         var seen = Set<String>()
         for _ in 0..<6 {
-            XCTAssertTrue(app.staticTexts["headword"].waitForExistence(timeout: uiWait))
+            XCTAssertTrue(app.staticTexts["headword"].appears(within: uiWait))
             seen.insert(headword)
             app.buttons["next"].tap(.unseen("the next of the two cards learned, or the same one again"))
         }
@@ -923,7 +923,7 @@ final class ReciUITests: XCTestCase {
             if app.staticTexts["articleTitle"].exists { break }
             nextCard()
         }
-        XCTAssertTrue(app.staticTexts["articleTitle"].waitForExistence(timeout: uiWait), "no article in the first cards")
+        XCTAssertTrue(app.staticTexts["articleTitle"].appears(within: uiWait), "no article in the first cards")
         XCTAssertEqual(mark("markDontKnow").label, "Перечитать позже")
         XCTAssertEqual(mark("markKnow").label, "Не показывать")
     }
@@ -966,19 +966,19 @@ final class ReciUITests: XCTestCase {
         openSettings()
         let topic = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'T:'")).firstMatch
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Что учим'")).firstMatch.tap(.shows(topic))
-        XCTAssertTrue(topic.waitForExistence(timeout: uiWait))
+        XCTAssertTrue(topic.appears(within: uiWait))
         reach(topic).press(forDuration: 1.0, .shows(app.textFields["найти в списке"]))
-        XCTAssertTrue(app.textFields["найти в списке"].waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.textFields["найти в списке"].appears(within: uiWait))
     }
 
     func testTranslationOnlyModeHidesTheWord() {
         openSettings()
         reach(app.buttons["Перевод"].firstMatch).tap(.selected(app.buttons["Перевод"].firstMatch))
         back(toTheCard)
-        XCTAssertTrue(app.buttons["Показать слово"].waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.buttons["Показать слово"].appears(within: uiWait))
         XCTAssertFalse(app.staticTexts["headword"].exists)
         app.buttons["Показать слово"].tap(.shows(app.staticTexts["headword"]))
-        XCTAssertTrue(app.staticTexts["headword"].waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.staticTexts["headword"].appears(within: uiWait))
     }
 
     func testKnowButtonsCanBeHidden() {
@@ -995,7 +995,7 @@ final class ReciUITests: XCTestCase {
         let empty = app.staticTexts["schoolsEmpty"]
         // The school button and the flag come after the text of a long card.
         reach(app.buttons["Куда пойти учиться"].firstMatch).tap(.shows(empty))
-        XCTAssertTrue(empty.waitForExistence(timeout: uiWait))
+        XCTAssertTrue(empty.appears(within: uiWait))
         back(.hides(empty))
         XCTAssertFalse(empty.waitForExistence(timeout: uiQuiet))
         openSettings()
@@ -1006,7 +1006,7 @@ final class ReciUITests: XCTestCase {
         openSettings()
         reach(app.buttons["Обои"].firstMatch).tap(.shows(app.buttons["Создать команду"]))
         let drawn = reach(mark("wallpaperDrawn"))
-        XCTAssertTrue(drawn.waitForExistence(timeout: uiWait))
+        XCTAssertTrue(drawn.appears(within: uiWait))
         XCTAssertTrue(drawn.label.contains("Card Wallpaper ещё не запускалась"))
         XCTAssertTrue(app.buttons["Создать команду"].exists)
         XCTAssertTrue(app.buttons["Запустить Card Wallpaper"].exists)
@@ -1023,7 +1023,7 @@ final class ReciUITests: XCTestCase {
     // for the failure message (TouchLog), with where they began and ended.
     func testTheAppKeepsTheTouchesItGotForAFailedTap() {
         let log = app.descendants(matching: .any)["uitest-touches"].firstMatch
-        XCTAssertTrue(log.waitForExistence(timeout: uiWait))
+        XCTAssertTrue(log.appears(within: uiWait))
         let settings = app.buttons["Настройки"]
         let frame = settings.frame
         let sent = ProcessInfo.processInfo.systemUptime
@@ -1084,7 +1084,7 @@ final class ReciUITests: XCTestCase {
             XCTAssertTrue(theme(mode).isSelected, mode)
             XCTAssertFalse(theme("auto").isSelected, mode)
             back(toTheCard)
-            XCTAssertTrue(app.images["winterArtwork"].waitForExistence(timeout: uiWait), "no picture on the card of \(mode)")
+            XCTAssertTrue(app.images["winterArtwork"].appears(within: uiWait), "no picture on the card of \(mode)")
         }
         relaunch()
         XCTAssertTrue(theme(modes[5]).isSelected)
@@ -1100,7 +1100,7 @@ final class ReciUITests: XCTestCase {
         app.launchArguments = fresh + ["-uitest-today", "2026-12-20"]
         app.launch()
         XCTAssertTrue(app.firstScreen())
-        XCTAssertTrue(app.images["winterArtwork"].waitForExistence(timeout: uiWait), "no picture on the card")
+        XCTAssertTrue(app.images["winterArtwork"].appears(within: uiWait), "no picture on the card")
         openSettings()
         XCTAssertTrue(theme("winter-fir").isSelected)
         XCTAssertFalse(theme("auto").isSelected)
@@ -1129,7 +1129,7 @@ final class ReciUITests: XCTestCase {
     // The editor slides in over the settings: the tap waits for the segment to stand still.
     private func darkBase() {
         let dark = app.segmentedControls.buttons["Тёмная"]
-        XCTAssertTrue(dark.waitForExistence(timeout: uiWait))
+        XCTAssertTrue(dark.appears(within: uiWait))
         if !dark.isSelected { dark.tap(.selected(dark)) }
         XCTAssertTrue(dark.isSelected, "the dark base is not on")
     }
@@ -1137,7 +1137,7 @@ final class ReciUITests: XCTestCase {
     func testTheCustomThemeEditorAppliesOnlyByItsButton() {
         openSettings()
         theme("custom").tap(.shows(app.staticTexts["Своя тема"]))
-        XCTAssertTrue(app.staticTexts["Своя тема"].waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.staticTexts["Своя тема"].appears(within: uiWait))
         darkBase()
         for s in ["bg-#000000", "card-#14305A", "accent-#C89B22", "word-#8E96A3"] {
             let swatch = app.buttons["swatch-\(s)"]
@@ -1153,7 +1153,7 @@ final class ReciUITests: XCTestCase {
         darkBase()
         reach(app.buttons["swatch-bg-#000000"]).tap(.selected(app.buttons["swatch-bg-#000000"]))
         app.buttons["apply"].tap(.shows(app.staticTexts["Настройки"]))
-        XCTAssertTrue(app.staticTexts["Настройки"].waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.staticTexts["Настройки"].appears(within: uiWait))
         XCTAssertTrue(theme("custom").isSelected)
         relaunch()
         XCTAssertTrue(theme("custom").isSelected)
@@ -1173,26 +1173,26 @@ final class ReciUITests: XCTestCase {
     func testTheRussianDeckWithTheSerbianInterface() {
         openSettings()
         reach(app.buttons["Учу"].firstMatch).tap(.shows(option("Сербский")))
-        XCTAssertTrue(option("Сербский").waitForExistence(timeout: uiWait))
+        XCTAssertTrue(option("Сербский").appears(within: uiWait))
         option("Русский").tap(.hides(option("Русский")))
         // The schools row is for those who learn Serbian only.
         let schools = app.buttons["Куда пойти учиться?"].firstMatch
         wait(for: [expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: schools)], timeout: uiLoad)
         // No deck translates Russian into Russian.
         app.buttons["Перевод на"].firstMatch.tap(.shows(option("Сербский")))
-        XCTAssertTrue(option("Сербский").waitForExistence(timeout: uiWait))
+        XCTAssertTrue(option("Сербский").appears(within: uiWait))
         XCTAssertFalse(option("Русский").exists)
         option("Сербский").tap(.hides(option("Сербский")))
         XCTAssertTrue(app.staticTexts["Настройки"].exists, "the interface is not the deck's")
 
         app.buttons["Язык интерфейса"].firstMatch.tap(.shows(option("Српски")))
-        XCTAssertTrue(option("Српски").waitForExistence(timeout: uiWait))
+        XCTAssertTrue(option("Српски").appears(within: uiWait))
         XCTAssertTrue(option("English").exists)
         XCTAssertFalse(option("Как у колоды").exists)
         option("Српски").tap(.shows(app.staticTexts["Подешавања"]))
-        XCTAssertTrue(app.staticTexts["Подешавања"].waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.staticTexts["Подешавања"].appears(within: uiWait))
         back(.shows(app.staticTexts["stage"]))
-        XCTAssertTrue(app.staticTexts["stage"].waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.staticTexts["stage"].appears(within: uiWait))
         XCTAssertEqual(app.staticTexts["stage"].label, "Нова реч")
         XCTAssertTrue(app.buttons["Подешавања"].exists)
     }
@@ -1226,7 +1226,7 @@ final class FeedbackUITests: XCTestCase {
 
     private func openSettings() {
         app.buttons["Настройки"].tap(.shows(app.staticTexts["Настройки"]))
-        XCTAssertTrue(app.staticTexts["Настройки"].waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.staticTexts["Настройки"].appears(within: uiWait))
     }
 
     private func type(_ id: String, _ text: String) {
@@ -1255,7 +1255,7 @@ final class FeedbackUITests: XCTestCase {
     func testTheNoticeTellsWhereToTurnStatisticsOffAndStaysClosed() {
         launch()
         let notice = app.staticTexts["statsNotice"]
-        XCTAssertTrue(notice.waitForExistence(timeout: uiWait))
+        XCTAssertTrue(notice.appears(within: uiWait))
         XCTAssertTrue(notice.label.contains("Настройки → «Анонимная статистика»"))
         app.buttons["Понятно"].tap(.hides(notice))
         // waitForExistence answers at once while the notice is still on its way out.
@@ -1268,9 +1268,9 @@ final class FeedbackUITests: XCTestCase {
 
     func testTheLastCrashIsOfferedOnceAndSentOnYes() {
         launch(fresh + ["-uitest-crash"])
-        XCTAssertTrue(app.alerts["Приложение закрылось с ошибкой"].waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.alerts["Приложение закрылось с ошибкой"].appears(within: uiWait))
         app.alerts.buttons["Отправить"].tap(.shows(toast))
-        XCTAssertTrue(toast.waitForExistence(timeout: uiWait))
+        XCTAssertTrue(toast.appears(within: uiWait))
         XCTAssertTrue(toast.label.contains("Спасибо"))
         app.terminate()
         launch(["-uitest"])
@@ -1279,7 +1279,7 @@ final class FeedbackUITests: XCTestCase {
 
     func testADeclinedCrashReportIsNotOfferedAgain() {
         launch(fresh + ["-uitest-crash"])
-        XCTAssertTrue(app.alerts["Приложение закрылось с ошибкой"].waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.alerts["Приложение закрылось с ошибкой"].appears(within: uiWait))
         app.alerts.buttons["Не отправлять"].tap(.hides(app.alerts["Приложение закрылось с ошибкой"]))
         XCTAssertFalse(toast.waitForExistence(timeout: uiQuiet))
         app.terminate()
@@ -1290,7 +1290,7 @@ final class FeedbackUITests: XCTestCase {
     func testTheNewsOfAnUpdateAreShownOnce() {
         let news = { self.app.alerts.matching(NSPredicate(format: "label BEGINSWITH 'Что нового'")).firstMatch }
         launch(fresh + ["-uitest-whatsnew"])
-        XCTAssertTrue(news().waitForExistence(timeout: uiWait))
+        XCTAssertTrue(news().appears(within: uiWait))
         XCTAssertTrue(news().staticTexts.matching(NSPredicate(format: "label CONTAINS '• '")).firstMatch.exists)
         news().buttons["Понятно"].tap(.hides(news()))
         let gone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: news())
@@ -1309,11 +1309,11 @@ final class FeedbackUITests: XCTestCase {
         launch()
         report(problem: "stress")
         app.buttons["send"].tap(.shows(app.staticTexts["Напишите, что не так"]))
-        XCTAssertTrue(app.staticTexts["Напишите, что не так"].waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.staticTexts["Напишите, что не так"].appears(within: uiWait))
         type("message", "ударение на втором слоге")
         type("email", "me@example.org")
         app.buttons["send"].tap(.shows(toast))
-        XCTAssertTrue(toast.waitForExistence(timeout: uiWait))
+        XCTAssertTrue(toast.appears(within: uiWait))
         XCTAssertTrue(toast.label.contains("Спасибо"))
         reach(app.buttons["Сообщить об ошибке"].firstMatch).tap(.shows(app.textFields["email"]))
         XCTAssertEqual(app.textFields["email"].value as? String, "me@example.org")
@@ -1335,7 +1335,7 @@ final class FeedbackUITests: XCTestCase {
         app.buttons["cancel"].tap(.hides(app.staticTexts["count"]))
         openSettings()
         reach(app.buttons["Написать разработчику"]).tap(.shows(app.staticTexts["count"]))
-        XCTAssertTrue(app.staticTexts["count"].waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.staticTexts["count"].appears(within: uiWait))
         XCTAssertEqual(app.staticTexts["count"].label, "0 / 4000")
     }
 
@@ -1345,7 +1345,7 @@ final class FeedbackUITests: XCTestCase {
         type("message", "не тот перевод")
         type("email", "me@example")
         app.buttons["send"].tap(.shows(app.staticTexts["Проверьте адрес почты"]))
-        XCTAssertTrue(app.staticTexts["Проверьте адрес почты"].waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.staticTexts["Проверьте адрес почты"].appears(within: uiWait))
         XCTAssertTrue(app.navigationBars["Что не так?"].exists)
     }
 
@@ -1354,7 +1354,7 @@ final class FeedbackUITests: XCTestCase {
         report(problem: "other")
         type("message", "карточка повторяется")
         app.buttons["send"].tap(.shows(toast))
-        XCTAssertTrue(toast.waitForExistence(timeout: uiWait))
+        XCTAssertTrue(toast.appears(within: uiWait))
         XCTAssertTrue(toast.label.contains("интернет"))
         openSettings()
         XCTAssertTrue(reach(app.buttons["Написать разработчику"]).label.contains("Ждут отправки: 1"))
@@ -1364,12 +1364,12 @@ final class FeedbackUITests: XCTestCase {
         launch()
         openSettings()
         reach(app.buttons["Написать разработчику"]).tap(.shows(app.navigationBars["Сообщение"]))
-        XCTAssertTrue(app.navigationBars["Сообщение"].waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.navigationBars["Сообщение"].appears(within: uiWait))
         app.buttons["send"].tap(.shows(app.staticTexts["Напишите сообщение"]))
-        XCTAssertTrue(app.staticTexts["Напишите сообщение"].waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.staticTexts["Напишите сообщение"].appears(within: uiWait))
         type("message", "Добавьте глаголы движения")
         app.buttons["send"].tap(.shows(toast))
-        XCTAssertTrue(toast.waitForExistence(timeout: uiWait))
+        XCTAssertTrue(toast.appears(within: uiWait))
     }
 
     // The photo picker is out of reach of a UI test: "-uitest-picture" makes the button take a
@@ -1378,11 +1378,11 @@ final class FeedbackUITests: XCTestCase {
         launch(fresh + ["-uitest-picture"])
         openSettings()
         reach(app.buttons["Написать разработчику"]).tap(.shows(app.navigationBars["Сообщение"]))
-        XCTAssertTrue(app.navigationBars["Сообщение"].waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.navigationBars["Сообщение"].appears(within: uiWait))
         XCTAssertFalse(app.staticTexts["Картинка уйдёт только разработчику, на почту."].exists)
         XCTAssertEqual(app.buttons["attach"].label, "Приложить картинку")
         app.buttons["attach"].tap(.shows(app.images["picture"]))
-        XCTAssertTrue(app.images["picture"].waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.images["picture"].appears(within: uiWait))
         XCTAssertTrue(app.staticTexts["Картинка уйдёт только разработчику, на почту."].exists)
         // The icon on the line of the count gives way to the picture, and comes back when it goes.
         XCTAssertFalse(app.buttons["attach"].exists)
@@ -1391,23 +1391,23 @@ final class FeedbackUITests: XCTestCase {
         app.buttons["unattach"].tap(.hides(app.images["picture"]))
         XCTAssertFalse(app.images["picture"].waitForExistence(timeout: uiQuiet))
         app.buttons["attach"].tap(.shows(app.images["picture"]))
-        XCTAssertTrue(app.images["picture"].waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.images["picture"].appears(within: uiWait))
         type("message", "Посмотрите на снимок")
         app.buttons["send"].tap(.shows(toast))
-        XCTAssertTrue(toast.waitForExistence(timeout: uiWait))
+        XCTAssertTrue(toast.appears(within: uiWait))
     }
 
     func testHelpTheAuthor() {
         launch()
         openSettings()
         reach(app.buttons["helpTheAuthor"]).tap(.shows(app.navigationBars["Помочь автору"]))
-        XCTAssertTrue(app.navigationBars["Помочь автору"].waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.navigationBars["Помочь автору"].appears(within: uiWait))
         XCTAssertTrue(app.buttons["share"].exists)
         XCTAssertTrue(app.buttons["star"].exists)
         // The row opens the tiles of sharing the app, whose share icon brings the system share
         // sheet over the app with all the links.
         app.buttons["share"].tap(.shows(app.buttons["share:play"]))
-        XCTAssertTrue(app.buttons["share:play"].waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.buttons["share:play"].appears(within: uiWait))
         XCTAssertFalse(app.navigationBars["Помочь автору"].exists)
         let sheet = app.otherElements["ActivityListView"], list = app.collectionViews.firstMatch
         XCTAssertFalse(sheet.exists || list.exists, "no share sheet before the tap")
@@ -1420,7 +1420,7 @@ final class FeedbackUITests: XCTestCase {
         openSettings()
         let installId = app.staticTexts["installId"]
         reach(app.buttons["whatIsSent"]).tap(.shows(installId))
-        XCTAssertTrue(installId.waitForExistence(timeout: uiWait))
+        XCTAssertTrue(installId.appears(within: uiWait))
         let before = installId.label
         XCTAssertNotNil(before.range(of: #"^[0-9a-f-]{36}$"#, options: .regularExpression))
         XCTAssertNotEqual(app.staticTexts["feedbackId"].label, before)
@@ -1430,7 +1430,7 @@ final class FeedbackUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["forgetResult"].exists)
         app.buttons["Удалить мои данные с сервера"].tap(.shows(alert))
         app.alerts.buttons["Удалить"].tap(.shows(app.staticTexts["forgetResult"]))
-        XCTAssertTrue(app.staticTexts["forgetResult"].waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.staticTexts["forgetResult"].appears(within: uiWait))
         XCTAssertEqual(app.staticTexts["forgetResult"].label, "Данные удалены с сервера")
         XCTAssertNotEqual(app.staticTexts["installId"].label, before)
     }
@@ -1441,7 +1441,7 @@ final class FeedbackUITests: XCTestCase {
         let row = reach(app.buttons["whatIsSent"])
         XCTAssertTrue(row.label.contains("Последний раз:"))
         row.tap(.shows(app.staticTexts["packet"]))
-        XCTAssertTrue(app.staticTexts["packet"].waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.staticTexts["packet"].appears(within: uiWait))
         app.buttons["Закрыть"].tap(.hides(app.staticTexts["packet"]))
         let toggle = reach(app.switches["Анонимная статистика"].firstMatch)
         XCTAssertEqual(toggle.value as? String, "1")
@@ -1518,7 +1518,7 @@ final class ScreenshotUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = lang.args
         app.launch()
-        XCTAssertTrue(app.staticTexts["headword"].waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.staticTexts["headword"].appears(within: uiWait))
         let shot = { (name: String) in
             // Let screen transitions and button highlights finish.
             sleep(1)
@@ -1555,7 +1555,7 @@ final class ScreenshotUITests: XCTestCase {
         shot("5-grammar")
         app.buttons["back"].firstMatch.tap(.shows(card))
         app.buttons["settings"].tap(.shows(app.staticTexts["knownCount"]))
-        _ = app.staticTexts["knownCount"].waitForExistence(timeout: uiWait)
+        _ = app.staticTexts["knownCount"].appears(within: uiWait)
         shot("6-settings")
         let help = app.buttons["helpTheAuthor"]
         for _ in 0..<15 {
@@ -1564,11 +1564,11 @@ final class ScreenshotUITests: XCTestCase {
         }
         shot("7-settings-feedback")
         app.buttons["whatIsSent"].tap(.shows(app.staticTexts["packet"]))
-        _ = app.staticTexts["packet"].waitForExistence(timeout: uiWait)
+        _ = app.staticTexts["packet"].appears(within: uiWait)
         shot("8-what-is-sent")
         app.buttons["close"].tap(.hides(app.staticTexts["packet"]))
         help.tap(.shows(app.buttons["share"]))
-        _ = app.buttons["share"].waitForExistence(timeout: uiWait)
+        _ = app.buttons["share"].appears(within: uiWait)
         shot("9-help-the-author")
     }
 
@@ -1580,7 +1580,7 @@ final class ScreenshotUITests: XCTestCase {
             let app = XCUIApplication()
             app.launchArguments = lang.args + ["-uitest-lockpreview", mode]
             app.launch()
-            XCTAssertTrue(app.descendants(matching: .any)["lockPreview"].firstMatch.waitForExistence(timeout: uiWait), "no lock screen preview with the \(mode)")
+            XCTAssertTrue(app.descendants(matching: .any)["lockPreview"].firstMatch.appears(within: uiWait), "no lock screen preview with the \(mode)")
             if keep {
                 let a = XCTAttachment(screenshot: app.screenshot())
                 a.name = "\(lang.prefix)10-lock-\(mode)"

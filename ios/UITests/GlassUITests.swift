@@ -17,7 +17,7 @@ final class GlassUITests: XCTestCase {
 
     private func openSettings() {
         app.buttons["Настройки"].tap(.shows(app.staticTexts["Настройки"]))
-        XCTAssertTrue(app.staticTexts["Настройки"].waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.staticTexts["Настройки"].appears(within: uiWait))
     }
 
     private func pick(_ id: String) {
@@ -67,7 +67,7 @@ final class GlassUITests: XCTestCase {
         // VoiceOver tells the two sliders apart by their names.
         XCTAssertEqual(bar.label, "Матовость стекла")
         XCTAssertEqual(app.shown(dimmer).label, "Затемнение карточки")
-        XCTAssertTrue(preview.waitForExistence(timeout: uiWait), "no preview")
+        XCTAssertTrue(preview.appears(within: uiWait), "no preview")
         // Tall enough for the picture to show round the mock card.
         XCTAssertEqual(preview.frame.height, 150, accuracy: 1)
         let before = percent(bar)

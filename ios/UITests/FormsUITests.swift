@@ -64,7 +64,7 @@ final class FormsUITests: XCTestCase {
         let link = app.buttons.matching(NSPredicate(format: "label BEGINSWITH '§ '")).firstMatch
         let title = String(link.label.dropFirst(2))
         app.shown(link).tap(.shows(app.staticTexts[title]))
-        XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: uiWait), "the article \(title) opens")
+        XCTAssertTrue(app.staticTexts[title].appears(within: uiWait), "the article \(title) opens")
     }
 
     // After a long gender mark the chip goes to the next line whole, at the default text size and the
@@ -98,7 +98,7 @@ final class FormsUITests: XCTestCase {
     // A tap on the short name of a case, and its popup on screen.
     private func open(_ c: String) {
         app.shown(caseButton(c)).tap(.shows(popup))
-        XCTAssertTrue(popup.waitForExistence(timeout: uiWait), "no popup for \(c)")
+        XCTAssertTrue(popup.appears(within: uiWait), "no popup for \(c)")
     }
 
     // The texts of the popup in their order.
@@ -157,9 +157,9 @@ final class FormsUITests: XCTestCase {
         forms("кућа")
         open("dat")
         popup.buttons["§ Падежи: обзор"].tap(.shows(app.staticTexts["Падежи: обзор"]))
-        XCTAssertTrue(app.staticTexts["Падежи: обзор"].waitForExistence(timeout: uiWait), "the article on the cases opens")
+        XCTAssertTrue(app.staticTexts["Падежи: обзор"].appears(within: uiWait), "the article on the cases opens")
         app.buttons["back"].tap(.shows(row("nom")))
-        XCTAssertTrue(row("nom").waitForExistence(timeout: uiWait))
+        XCTAssertTrue(row("nom").appears(within: uiWait))
         XCTAssertFalse(popup.exists, "the popup stays closed after the article")
     }
 

@@ -16,7 +16,7 @@ final class SeasonUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.firstScreen())
         let icons = app.descendants(matching: .any)["season.icons"]
-        XCTAssertTrue(icons.waitForExistence(timeout: uiWait))
+        XCTAssertTrue(icons.appears(within: uiWait))
         XCTAssertEqual(icons.label, "AppIconGarland,AppIconSnow")
     }
 }

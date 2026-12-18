@@ -22,7 +22,7 @@ final class CardFontSizeUITests: XCTestCase {
         if let size { args += ["-uitest-wordsize", "\(size)"] }
         app.launchArguments = args
         app.launch()
-        XCTAssertTrue(app.staticTexts["headword"].firstMatch.waitForExistence(timeout: uiWait), "no card of \(key)")
+        XCTAssertTrue(app.staticTexts["headword"].firstMatch.appears(within: uiWait), "no card of \(key)")
         settle()
     }
 
@@ -61,7 +61,7 @@ final class CardFontSizeUITests: XCTestCase {
         var s = Sizes()
         // The words that open cards are looked up a moment after the card shows, and each turns
         // from a text into a button then: the parts are measured once they have.
-        _ = app.descendants(matching: .any).matching(identifier: "word").firstMatch.waitForExistence(timeout: uiWait)
+        _ = app.descendants(matching: .any).matching(identifier: "word").firstMatch.appears(within: uiWait)
         s.parts["headword"] = app.staticTexts["headword"].firstMatch.frame.height
         for (part, start) in Self.parts {
             let el = text(start)

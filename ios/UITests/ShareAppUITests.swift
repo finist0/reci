@@ -46,20 +46,20 @@ final class ShareAppUITests: XCTestCase {
 
     private func openSettings() {
         app.buttons["Настройки"].tap(.shows(app.staticTexts["Настройки"]))
-        XCTAssertTrue(app.staticTexts["Настройки"].waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.staticTexts["Настройки"].appears(within: uiWait))
     }
 
     private func openShare() {
         openSettings()
         reach(app.buttons["helpTheAuthor"]).tap(.shows(app.buttons["share"]))
-        XCTAssertTrue(app.buttons["share"].waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.buttons["share"].appears(within: uiWait))
         app.buttons["share"].tap(.shows(tile("play")))
-        XCTAssertTrue(tile("play").waitForExistence(timeout: uiWait))
+        XCTAssertTrue(tile("play").appears(within: uiWait))
     }
 
     private func openTile(_ id: String) {
         reach(tile(id)).tap(.shows(qr))
-        XCTAssertTrue(qr.waitForExistence(timeout: uiWait))
+        XCTAssertTrue(qr.appears(within: uiWait))
     }
 
     private func back(_ effect: Effect) { app.buttons["back"].firstMatch.tap(effect) }
@@ -124,7 +124,7 @@ final class ShareAppUITests: XCTestCase {
             XCTAssertLessThanOrEqual(any("shareUrl").frame.maxY, any("shareAbout").frame.minY + 1)
             XCTAssertTrue(app.buttons["shareLink"].exists)
             back(.shows(tile("play")))
-            XCTAssertTrue(tile("play").waitForExistence(timeout: uiWait))
+            XCTAssertTrue(tile("play").appears(within: uiWait))
         }
     }
 
@@ -151,9 +151,9 @@ final class ShareAppUITests: XCTestCase {
         openShare()
         openTile("web")
         back(.hides(qr))
-        XCTAssertTrue(tile("web").waitForExistence(timeout: uiWait))
+        XCTAssertTrue(tile("web").appears(within: uiWait))
         back(.hides(tile("web")))
-        XCTAssertTrue(app.staticTexts["Настройки"].waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.staticTexts["Настройки"].appears(within: uiWait))
         XCTAssertFalse(app.navigationBars["Помочь автору"].exists, "the sheet of helping the author stays closed")
     }
 
@@ -210,7 +210,7 @@ final class ShareAppUITests: XCTestCase {
         app.buttons["Settings"].tap(.shows(app.staticTexts["Settings"]))
         reach(app.buttons["helpTheAuthor"]).tap(.shows(app.buttons["share"]))
         app.buttons["share"].tap(.shows(tile("play")))
-        XCTAssertTrue(any("headerTitle").waitForExistence(timeout: uiWait))
+        XCTAssertTrue(any("headerTitle").appears(within: uiWait))
         XCTAssertEqual(any("headerTitle").label, "Share the app")
         XCTAssertTrue(tile("apk").label.contains("APK file"), tile("apk").label)
         XCTAssertTrue(tile("web").label.contains("Web app"), tile("web").label)

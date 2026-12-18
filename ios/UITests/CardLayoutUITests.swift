@@ -17,8 +17,8 @@ final class CardLayoutUITests: XCTestCase {
         app.launch()
         let speaker = app.buttons["word-speaker"].firstMatch
         let grammar = app.otherElements["word-grammar"].firstMatch
-        XCTAssertTrue(speaker.waitForExistence(timeout: uiWait), "no speaker of the word")
-        XCTAssertTrue(grammar.waitForExistence(timeout: uiWait), "no grammar beside it")
+        XCTAssertTrue(speaker.appears(within: uiWait), "no speaker of the word")
+        XCTAssertTrue(grammar.appears(within: uiWait), "no grammar beside it")
         // Once the card stands still: the push over the first card may leave it gliding.
         var last = CGRect.null
         _ = eventually {

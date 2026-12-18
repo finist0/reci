@@ -79,6 +79,17 @@ func eventually(_ timeout: TimeInterval = uiWait, _ holds: () -> Bool) -> Bool {
     }
 }
 
+extension XCUIElement {
+    // Whether the element is there, or comes within [timeout]. waitForExistence first looks a
+    // second after it is called, also for an element that is there already, and the UI tests
+    // wait so for most elements they expect: one look at once spares that second, and an
+    // element not there yet is waited for by waitForExistence as before. For what must not
+    // come, a wait of uiQuiet, waitForExistence stays: it is the whole wait that tells there.
+    func appears(within timeout: TimeInterval) -> Bool {
+        exists || waitForExistence(timeout: timeout)
+    }
+}
+
 extension XCUIApplication {
     // The first screen after a launch: a card, or an article where the deck starts with one.
     func firstScreen() -> Bool { eventually { staticTexts["headword"].exists || staticTexts["articleTitle"].exists } }

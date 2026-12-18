@@ -19,7 +19,7 @@ final class FormsAdjVerbUITests: XCTestCase {
         field.takeFocus()
         field.typeText(word)
         let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", word)).firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: uiWait))
+        XCTAssertTrue(row.appears(within: uiWait))
         row.tap(.shows(app.staticTexts["headword"]))
     }
 

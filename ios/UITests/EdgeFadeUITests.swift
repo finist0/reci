@@ -54,7 +54,7 @@ final class EdgeFadeUITests: XCTestCase {
     }
 
     private func expect(_ row: String, _ edges: String, file: StaticString = #filePath, line: UInt = #line) {
-        XCTAssertTrue(el("fade:\(row)").waitForExistence(timeout: uiWait), "no element fade:\(row)", file: file, line: line)
+        XCTAssertTrue(el("fade:\(row)").appears(within: uiWait), "no element fade:\(row)", file: file, line: line)
         // The label holds the frames of the content and of the row the app saw.
         XCTAssertTrue(eventually { fade(row) == edges }, "fade:\(row) reads «\(fade(row))», not «\(edges)»: \(el("fade:\(row)").label)", file: file, line: line)
     }
@@ -65,7 +65,7 @@ final class EdgeFadeUITests: XCTestCase {
     // at the start. Returns whether the row overflows.
     @discardableResult
     private func check(_ row: String, first: XCUIElement, last: XCUIElement, file: StaticString = #filePath, line: UInt = #line) -> Bool {
-        XCTAssertTrue(last.waitForExistence(timeout: uiWait), "no \(last)", file: file, line: line)
+        XCTAssertTrue(last.appears(within: uiWait), "no \(last)", file: file, line: line)
         let frame = rowFrame(last, file: file, line: line)
         let rest = still(first).minX
         let pad = rest - frame.minX
@@ -94,7 +94,7 @@ final class EdgeFadeUITests: XCTestCase {
         check("dirs", first: el("dir:"), last: el("dir:ru"))
         check("types", first: el("kind:words"), last: el("inText"))
         // An empty field shows both alphabets, or one by the language of the keyboard.
-        XCTAssertTrue(el("searchKeys").waitForExistence(timeout: uiWait), "no letters")
+        XCTAssertTrue(el("searchKeys").appears(within: uiWait), "no letters")
         let rows = ["ћирилица", "latinica"].filter { el("fade:letters:\($0)").exists }
         XCTAssertFalse(rows.isEmpty, "no row of letters tells its fade")
         for alphabet in rows {
@@ -109,7 +109,7 @@ final class EdgeFadeUITests: XCTestCase {
     func testAChipUnderTheFadeTakesATap() throws {
         openSearch()
         let chips = ["kind:words", "kind:compare", "kind:articles", "inText"].map(el)
-        XCTAssertTrue(chips[3].waitForExistence(timeout: uiWait))
+        XCTAssertTrue(chips[3].appears(within: uiWait))
         let frame = rowFrame(chips[3])
         try XCTSkipUnless(still(chips[3]).maxX > frame.maxX + 0.5, "the types fit this screen: no fade to tap under")
         expect("types", "end")

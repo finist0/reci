@@ -40,9 +40,9 @@ final class HelpUITests: XCTestCase {
 
     private func openHelp() {
         app.buttons["Настройки"].tap(.shows(app.buttons["help"]))
-        XCTAssertTrue(app.buttons["help"].waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.buttons["help"].appears(within: uiWait))
         app.buttons["help"].tap(.shows(app.buttons["help:tours"]))
-        XCTAssertTrue(app.buttons["help:tours"].waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.buttons["help:tours"].appears(within: uiWait))
     }
 
     // A card of the help is one element, the question and its answer read as one.
@@ -69,7 +69,7 @@ final class HelpUITests: XCTestCase {
         launch()
         openHelp()
         let cards = app.descendants(matching: .any).matching(identifier: "helpCard")
-        XCTAssertTrue(cards.firstMatch.waitForExistence(timeout: uiWait))
+        XCTAssertTrue(cards.firstMatch.appears(within: uiWait))
         XCTAssertTrue(app.staticTexts["КАРТОЧКА"].exists)
         let first = help("Когда слово считается выученным?")
         XCTAssertTrue(first.exists)
@@ -109,7 +109,7 @@ final class HelpUITests: XCTestCase {
             if !app.buttons["help:tours"].exists {
                 if app.buttons["back"].exists {
                     app.buttons["back"].tap(.shows(app.buttons["help:tours"]))
-                    XCTAssertTrue(app.buttons["help:tours"].waitForExistence(timeout: uiWait), "\(tour): «Назад» did not bring the help back")
+                    XCTAssertTrue(app.buttons["help:tours"].appears(within: uiWait), "\(tour): «Назад» did not bring the help back")
                 } else {
                     openHelp()
                 }

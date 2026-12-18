@@ -46,9 +46,9 @@ final class DeckMatrixUITests: XCTestCase {
 
     func testRussianWithEnglishTranslationsUnderTheSerbianInterface() {
         app.buttons["Настройки"].tap(.shows(app.staticTexts["Настройки"]))
-        XCTAssertTrue(app.staticTexts["Настройки"].waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.staticTexts["Настройки"].appears(within: uiWait))
         choose("Язык интерфейса", "Српски")
-        XCTAssertTrue(app.staticTexts["Подешавања"].waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.staticTexts["Подешавања"].appears(within: uiWait))
         shows("Језик интерфејса", "Српски")
         choose("Учим", "Руски")
         shows("Учим", "Руски")
@@ -63,7 +63,7 @@ final class DeckMatrixUITests: XCTestCase {
         app.buttons["Назад"].firstMatch.tap(.shows(headword))
 
         // The interface speaks Serbian.
-        XCTAssertTrue(headword.waitForExistence(timeout: uiWait))
+        XCTAssertTrue(headword.appears(within: uiWait))
         XCTAssertEqual(app.staticTexts["stage"].label, "Нова реч")
         XCTAssertEqual(mark("markKnow").label, "Знам")
         XCTAssertEqual(mark("markDontKnow").label, "Не знам")
@@ -93,22 +93,22 @@ final class DeckMatrixUITests: XCTestCase {
     // SearchKeysTest.aDeckLearningRussianHasNoLettersToPullOutOneLearningSerbianHas and
     // web/tests/ui/search-keys.test.mjs.
     func testADeckLearningRussianHasNoLettersToPullOutOneLearningSerbianHas() {
-        XCTAssertTrue(app.buttons["Поиск"].waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.buttons["Поиск"].appears(within: uiWait))
         app.buttons["Поиск"].tap(.shows(app.textFields["searchField"]))
-        XCTAssertTrue(app.textFields["searchField"].waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.textFields["searchField"].appears(within: uiWait))
         XCTAssertTrue(app.buttons["keysToggle"].exists)
         XCTAssertTrue(app.element("searchKeys").exists)
         XCTAssertTrue(app.buttons["letter:ћ"].exists)
         app.buttons["Назад"].firstMatch.tap(.shows(app.buttons["Настройки"]))
 
-        XCTAssertTrue(app.buttons["Настройки"].waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.buttons["Настройки"].appears(within: uiWait))
         app.buttons["Настройки"].tap(.shows(app.staticTexts["Настройки"]))
         choose("Учу", "Русский")
         shows("Учу", "Русский")
         app.buttons["Назад"].firstMatch.tap(.shows(app.buttons["Поиск"]))
-        XCTAssertTrue(app.buttons["Поиск"].waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.buttons["Поиск"].appears(within: uiWait))
         app.buttons["Поиск"].tap(.shows(app.textFields["searchField"]))
-        XCTAssertTrue(app.textFields["searchField"].waitForExistence(timeout: uiWait))
+        XCTAssertTrue(app.textFields["searchField"].appears(within: uiWait))
         XCTAssertFalse(app.buttons["keysToggle"].exists)
         XCTAssertFalse(app.element("searchKeys").exists)
         XCTAssertFalse(app.buttons["letter:ћ"].exists)

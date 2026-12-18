@@ -26,17 +26,17 @@ final class TapWordUITests: XCTestCase {
     }
 
     private func onCard(_ word: String, _ message: String = "") {
-        XCTAssertTrue(card(word).waitForExistence(timeout: uiWait), "not on «\(word)» \(message): «\(headword.label)»")
+        XCTAssertTrue(card(word).appears(within: uiWait), "not on «\(word)» \(message): «\(headword.label)»")
     }
 
     // The card of a word, found by the search.
     private func open(_ word: String) {
         let field = app.textFields["searchField"]
         app.buttons["search"].tap(.shows(field))
-        XCTAssertTrue(field.waitForExistence(timeout: uiWait))
+        XCTAssertTrue(field.appears(within: uiWait))
         field.typeText(word)
         let hit = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", word)).firstMatch
-        XCTAssertTrue(hit.waitForExistence(timeout: uiWait))
+        XCTAssertTrue(hit.appears(within: uiWait))
         hit.tap(.shows(card(word)))
         onCard(word)
     }
@@ -60,7 +60,7 @@ final class TapWordUITests: XCTestCase {
     func testATapOnAWordOfAnExampleOpensTheCardOfItsBaseForm() {
         open("велики")
         let w = word("кућу")
-        XCTAssertTrue(w.waitForExistence(timeout: uiWait), "«кућу» opens no card")
+        XCTAssertTrue(w.appears(within: uiWait), "«кућу» opens no card")
         app.shown(w).tap(.shows(card("кућа")))
         onCard("кућа")
         XCTAssertFalse(app.otherElements["card-choice"].exists)
@@ -70,7 +70,7 @@ final class TapWordUITests: XCTestCase {
     // tap on them leaves the card where it is.
     func testTheHeadwordAndAWordWithoutACardOpenNothing() {
         open("велики")
-        XCTAssertTrue(word("кућу").waitForExistence(timeout: uiWait))
+        XCTAssertTrue(word("кућу").appears(within: uiWait))
         XCTAssertFalse(word("твог").exists, "«твог» is a link")
         XCTAssertFalse(word("вѐлику").exists || word("велику").exists, "the headword is a link")
         let plain = app.staticTexts.matching(same("твог")).firstMatch
@@ -84,7 +84,7 @@ final class TapWordUITests: XCTestCase {
     func testASpeakerBeforeEachExample() {
         open("велики")
         let speakers = app.buttons.matching(identifier: "example-speaker")
-        XCTAssertTrue(speakers.firstMatch.waitForExistence(timeout: uiWait))
+        XCTAssertTrue(speakers.firstMatch.appears(within: uiWait))
         XCTAssertEqual(speakers.count, 3)
         XCTAssertEqual(speakers.firstMatch.label, "Произнести пример")
         app.shown(speakers.firstMatch).tap(.stays(headword))
@@ -96,10 +96,10 @@ final class TapWordUITests: XCTestCase {
     func testAWordOfSeveralCardsOffersThemTheMostFrequentFirst() {
         open("време")
         let w = word("Немам")
-        XCTAssertTrue(w.waitForExistence(timeout: uiWait), "«Немам» opens no card")
+        XCTAssertTrue(w.appears(within: uiWait), "«Немам» opens no card")
         let choices = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'choice:'"))
         app.shown(w).tap(.shows(choices.firstMatch))
-        XCTAssertTrue(choices.firstMatch.waitForExistence(timeout: uiWait), "no cards offered")
+        XCTAssertTrue(choices.firstMatch.appears(within: uiWait), "no cards offered")
         XCTAssertEqual(choices.count, 2)
         // The headwords carry their stress marks.
         let first = NSPredicate(format: "SELF BEGINSWITH[cd] %@", "имати"), second = NSPredicate(format: "SELF BEGINSWITH[cd] %@", "немати")
@@ -115,10 +115,10 @@ final class TapWordUITests: XCTestCase {
     func testAHoldOnAnExampleOffersToCopyIt() {
         open("велики")
         let w = word("кућу")
-        XCTAssertTrue(w.waitForExistence(timeout: uiWait))
+        XCTAssertTrue(w.appears(within: uiWait))
         let copy = app.buttons["copy"]
         app.shown(w).press(forDuration: 1.2, .shows(copy))
-        XCTAssertTrue(copy.waitForExistence(timeout: uiWait), "no «Скопировать» on a hold")
+        XCTAssertTrue(copy.appears(within: uiWait), "no «Скопировать» on a hold")
         copy.tap(.hides(copy))
         onCard("велики", "after a hold")
     }
@@ -133,7 +133,7 @@ final class TapWordUITests: XCTestCase {
     func testASerbianWordOfANoteOpensItsCard() {
         open("велики")
         let w = word("Јелен")
-        XCTAssertTrue(w.waitForExistence(timeout: uiWait), "«Јелен» of the note opens no card")
+        XCTAssertTrue(w.appears(within: uiWait), "«Јелен» of the note opens no card")
         XCTAssertFalse(word("форма").exists, "a Russian word is a link")
         app.shown(w).tap(.shows(card("јелен")))
         onCard("јелен")
@@ -144,9 +144,9 @@ final class TapWordUITests: XCTestCase {
     func testARussianWordOfANoteOpensItsCardInTheRussianDeckForALook() {
         open("велики")
         let w = foreign("форма")
-        XCTAssertTrue(w.waitForExistence(timeout: uiWait), "«форма» of the note is not there")
+        XCTAssertTrue(w.appears(within: uiWait), "«форма» of the note is not there")
         app.shown(w).tap(.shows(app.staticTexts["ru → sr"]))
-        XCTAssertTrue(app.staticTexts["ru → sr"].waitForExistence(timeout: uiWait), "the header names the direction")
+        XCTAssertTrue(app.staticTexts["ru → sr"].appears(within: uiWait), "the header names the direction")
         onCard("форма")
         XCTAssertFalse(app.buttons["Знаю"].exists, "no answers on a card only looked at")
         XCTAssertFalse(app.descendants(matching: .any)["favStar"].exists, "no star")
@@ -159,17 +159,17 @@ final class TapWordUITests: XCTestCase {
     func testARussianFormOfTwoCardsOffersBoth() {
         open("велики")
         let w = foreign("стоит")
-        XCTAssertTrue(w.waitForExistence(timeout: uiWait), "«стоит» of the note is not there")
+        XCTAssertTrue(w.appears(within: uiWait), "«стоит» of the note is not there")
         let choices = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'choice:'"))
         app.shown(w).tap(.shows(choices.firstMatch))
-        XCTAssertTrue(choices.firstMatch.waitForExistence(timeout: uiWait), "no cards offered")
+        XCTAssertTrue(choices.firstMatch.appears(within: uiWait), "no cards offered")
         XCTAssertEqual(choices.count, 2)
         XCTAssertTrue(NSPredicate(format: "SELF BEGINSWITH[cd] %@", "стоить").evaluate(with: choices.element(boundBy: 0).label), choices.element(boundBy: 0).label)
         XCTAssertTrue(NSPredicate(format: "SELF BEGINSWITH[cd] %@", "стоять").evaluate(with: choices.element(boundBy: 1).label), choices.element(boundBy: 1).label)
         onCard("велики", "while the cards are offered")
         wholeInTheWindow(choices)
         choices.element(boundBy: 1).tap(.shows(app.staticTexts["ru → sr"]))
-        XCTAssertTrue(app.staticTexts["ru → sr"].waitForExistence(timeout: uiWait), "the header names the direction")
+        XCTAssertTrue(app.staticTexts["ru → sr"].appears(within: uiWait), "the header names the direction")
         onCard("стоять")
     }
 
@@ -178,9 +178,9 @@ final class TapWordUITests: XCTestCase {
     func testARussianHeadwordOpensItsCardNotTheCardsItIsAFormOf() {
         open("велики")
         let w = foreign("уже")
-        XCTAssertTrue(w.waitForExistence(timeout: uiWait), "«уже» of the note is not there")
+        XCTAssertTrue(w.appears(within: uiWait), "«уже» of the note is not there")
         app.shown(w).tap(.shows(app.staticTexts["ru → sr"]))
-        XCTAssertTrue(app.staticTexts["ru → sr"].waitForExistence(timeout: uiWait), "the header names the direction")
+        XCTAssertTrue(app.staticTexts["ru → sr"].appears(within: uiWait), "the header names the direction")
         onCard("уже")
         XCTAssertFalse(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'choice:'")).firstMatch.exists)
     }
@@ -190,7 +190,7 @@ final class TapWordUITests: XCTestCase {
     func testARussianWordWithoutACardOpensNothing() {
         open("велики")
         let w = foreign("выделенном")
-        XCTAssertTrue(w.waitForExistence(timeout: uiWait), "«выделенном» of the note is not there")
+        XCTAssertTrue(w.appears(within: uiWait), "«выделенном» of the note is not there")
         app.shown(w).tap(.stays(headword))
         onCard("велики", "after a tap on a Russian word without a card")
         XCTAssertFalse(app.staticTexts["ru → sr"].exists)
@@ -201,7 +201,7 @@ final class TapWordUITests: XCTestCase {
     func testTheWordsOfAPhraseOpenTheirCards() {
         open("слабо те чујем")
         let w = word("те")
-        XCTAssertTrue(w.waitForExistence(timeout: uiWait), "«те» of the phrase opens no card")
+        XCTAssertTrue(w.appears(within: uiWait), "«те» of the phrase opens no card")
         app.shown(w).tap(.shows(card("ти")))
         onCard("ти")
     }
@@ -211,7 +211,7 @@ final class TapWordUITests: XCTestCase {
     func testARussianWordOfTheTranslationOfAnExampleOpensItsCardForALook() {
         open("захваљивати")
         let w = foreign("Благодарю")
-        XCTAssertTrue(w.waitForExistence(timeout: uiWait), "«Благодарю» of the translation is not there")
+        XCTAssertTrue(w.appears(within: uiWait), "«Благодарю» of the translation is not there")
         app.shown(w).tap(.shows(app.staticTexts["ru → sr"]))
         onCard("благодарить")
     }
@@ -219,7 +219,7 @@ final class TapWordUITests: XCTestCase {
     func testARussianWordOfAMeaningOpensItsCardForALook() {
         open("слабо те чујем")
         let w = foreign("плохо")
-        XCTAssertTrue(w.waitForExistence(timeout: uiWait), "«плохо» of the meaning is not there")
+        XCTAssertTrue(w.appears(within: uiWait), "«плохо» of the meaning is not there")
         app.shown(w).tap(.shows(app.staticTexts["ru → sr"]))
         onCard("плохо")
     }
@@ -244,14 +244,14 @@ final class TapWordUITests: XCTestCase {
     func testTheTranslationOfARelatedWordOpensItsCardInTheRussianDeck() {
         open("прљав")
         let w = foreign("грязь")
-        XCTAssertTrue(w.waitForExistence(timeout: uiWait), "«грязь» of the related row is no word of its own")
+        XCTAssertTrue(w.appears(within: uiWait), "«грязь» of the related row is no word of its own")
         app.shown(w).tap(.shows(app.staticTexts["ru → sr"]))
-        XCTAssertTrue(app.staticTexts["ru → sr"].waitForExistence(timeout: uiWait), "the header names the direction")
+        XCTAssertTrue(app.staticTexts["ru → sr"].appears(within: uiWait), "the header names the direction")
         onCard("грязь")
         app.buttons["back"].firstMatch.tap(.shows(card("прљав")))
         onCard("прљав", "after back")
         let word = relatedWord("прљавштина")
-        XCTAssertTrue(word.waitForExistence(timeout: uiWait), "no button of «прљавштина»")
+        XCTAssertTrue(word.appears(within: uiWait), "no button of «прљавштина»")
         app.shown(word).tap(.shows(card("прљавштина")))
         onCard("прљавштина")
         XCTAssertFalse(app.staticTexts["ru → sr"].exists, "the word opened a card of ru-sr")
@@ -262,7 +262,7 @@ final class TapWordUITests: XCTestCase {
     func testAWordOfATranslationWithoutACardOpensNothing() {
         open("прљав")
         let w = foreign("испачкать")
-        XCTAssertTrue(w.waitForExistence(timeout: uiWait), "«испачкать» of the related row is no word of its own")
+        XCTAssertTrue(w.appears(within: uiWait), "«испачкать» of the related row is no word of its own")
         app.shown(w).tap(.stays(headword))
         onCard("прљав", "after a tap on a Russian word without a card")
         XCTAssertFalse(app.staticTexts["ru → sr"].exists)
@@ -276,9 +276,9 @@ final class TapWordUITests: XCTestCase {
         open("грязный")
         for word in ["прљавштина", "блато"] {
             let w = foreign(word)
-            XCTAssertTrue(w.waitForExistence(timeout: uiWait), "«\(word)» of the related row is no word of its own")
+            XCTAssertTrue(w.appears(within: uiWait), "«\(word)» of the related row is no word of its own")
             app.shown(w).tap(.shows(app.staticTexts["sr → ru"]))
-            XCTAssertTrue(app.staticTexts["sr → ru"].waitForExistence(timeout: uiWait), "the header names the direction")
+            XCTAssertTrue(app.staticTexts["sr → ru"].appears(within: uiWait), "the header names the direction")
             onCard(word)
             app.buttons["back"].firstMatch.tap(.shows(card("грязный")))
             onCard("грязный", "after back")
@@ -290,7 +290,7 @@ final class TapWordUITests: XCTestCase {
         relaunch("en")
         open("прљав")
         let w = app.staticTexts.matching(same("dirt")).firstMatch
-        XCTAssertTrue(w.waitForExistence(timeout: uiWait), "«dirt» of the related row is no word of its own")
+        XCTAssertTrue(w.appears(within: uiWait), "«dirt» of the related row is no word of its own")
         XCTAssertFalse(foreign("dirt").exists, "an English word waits for a tap")
         app.shown(w).tap(.stays(headword))
         onCard("прљав", "after a tap on an English word")
@@ -301,11 +301,11 @@ final class TapWordUITests: XCTestCase {
     func testOnACardOnlyLookedAtATranslationOpensNothing() {
         open("прљав")
         let w = foreign("грязь")
-        XCTAssertTrue(w.waitForExistence(timeout: uiWait))
+        XCTAssertTrue(w.appears(within: uiWait))
         app.shown(w).tap(.shows(app.staticTexts["ru → sr"]))
         onCard("грязь")
         let gloss = app.staticTexts.matching(same("прљав")).firstMatch
-        XCTAssertTrue(gloss.waitForExistence(timeout: uiWait), "«прљав» of the related row is no word of its own")
+        XCTAssertTrue(gloss.appears(within: uiWait), "«прљав» of the related row is no word of its own")
         XCTAssertFalse(foreign("прљав").exists, "a word of a card only looked at waits for a tap")
         app.shown(gloss).tap(.stays(headword))
         onCard("грязь", "after a tap on a translation of a card only looked at")
@@ -329,17 +329,17 @@ final class TapWordUITests: XCTestCase {
         app.launch()
         onCard("прљав")
         let w = foreign("грязь")
-        XCTAssertTrue(w.waitForExistence(timeout: uiWait), "«грязь» of the related row is no word of its own")
+        XCTAssertTrue(w.appears(within: uiWait), "«грязь» of the related row is no word of its own")
         app.shown(w).tap(.shows(app.staticTexts["ru → sr"]))
         onCard("грязь")
         for word in ["чистота", "грязный"] {
-            XCTAssertTrue(linkedRow(word).waitForExistence(timeout: uiWait), "«\(word)» is no link on the card read alone")
+            XCTAssertTrue(linkedRow(word).appears(within: uiWait), "«\(word)» is no link on the card read alone")
         }
         app.shown(linkedRow("грязный")).tap(.shows(card("грязный")))
         onCard("грязный")
         XCTAssertTrue(app.staticTexts["ru → sr"].exists, "the link left the deck of the card")
         for word in ["грязь", "чистый"] {
-            XCTAssertTrue(linkedRow(word).waitForExistence(timeout: uiWait), "«\(word)» is no link on the card read alone")
+            XCTAssertTrue(linkedRow(word).appears(within: uiWait), "«\(word)» is no link on the card read alone")
         }
     }
 }
