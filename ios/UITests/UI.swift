@@ -391,6 +391,9 @@ enum Reuse {
     fileprivate static var lastTest = ""
     // What the app kept right after a new start, by its arguments.
     fileprivate static var cold: [[String]: [String: String]] = [:]
+    // The items two new starts with the same arguments kept different, such as a time or a
+    // random id: they say nothing of what a test left behind.
+    fileprivate static var volatile: Set<String> = []
     private static var observer: Observer?
 
     private final class Observer: NSObject, XCTestObservation {
@@ -448,10 +451,13 @@ enum Reuse {
         return (got.1, got.2)
     }
 
-    fileprivate static func differences(_ a: [String: String], _ b: [String: String]) -> [String] {
-        Set(a.keys).union(b.keys).sorted().compactMap { k in
-            a[k] == b[k] ? nil : "\(k): \(a[k] ?? "none") -> \(b[k] ?? "none")"
-        }
+    // The items that differ, and how.
+    fileprivate static func changed(_ a: [String: String], _ b: [String: String]) -> [String] {
+        Set(a.keys).union(b.keys).sorted().filter { a[$0] != b[$0] }
+    }
+
+    fileprivate static func differences(_ a: [String: String], _ b: [String: String], leaving out: Set<String> = []) -> [String] {
+        changed(a, b).filter { !out.contains($0) }.map { "\($0): \(a[$0] ?? "none") -> \(b[$0] ?? "none")" }
     }
 }
 
@@ -475,9 +481,11 @@ extension XCUIApplication {
             }
             let first = made && firstScreen()
             let after = first ? Reuse.state(self, within: uiWait) : nil
-            let diff = after.map { Reuse.differences(cold, $0.items) } ?? ["no state"]
-            print(String(format: "UI-REUSE: made anew in %.2f s after %@, %@", Date().timeIntervalSince(t), Reuse.lastTest,
-                         diff.isEmpty ? "same as a new start" : "differs: " + diff.joined(separator: "; ")))
+            let all = after.map { Reuse.changed(cold, $0.items) } ?? []
+            let diff = after.map { Reuse.differences(cold, $0.items, leaving: Reuse.volatile) } ?? ["no state"]
+            print(String(format: "UI-REUSE: made anew in %.2f s after %@, %@ (%d items that differ between new starts too)",
+                         Date().timeIntervalSince(t), Reuse.lastTest,
+                         diff.isEmpty ? "same as a new start" : "differs: " + diff.joined(separator: "; "), all.filter { Reuse.volatile.contains($0) }.count))
             if !diff.isEmpty && Reuse.mode == "1" {
                 XCTFail("the app made anew after \(Reuse.lastTest) keeps what a new start does not: \(diff.joined(separator: "; "))", file: file, line: line)
             }
@@ -492,7 +500,14 @@ extension XCUIApplication {
         launch()
         guard firstScreen() else { return false }
         if Reuse.on { print(String(format: "UI-REUSE: new start in %.2f s", Date().timeIntervalSince(t))) }
-        if Reuse.on, fresh, let s = Reuse.state(self, within: 3) { Reuse.cold[args] = s.items }
+        if Reuse.on, fresh, let s = Reuse.state(self, within: 3) {
+            if let before = Reuse.cold[args] {
+                let new = Reuse.changed(before, s.items).filter { !Reuse.volatile.contains($0) }
+                Reuse.volatile.formUnion(new)
+                if !new.isEmpty { print("UI-REUSE: two new starts differ in " + new.joined(separator: ", ")) }
+            }
+            Reuse.cold[args] = s.items
+        }
         return true
     }
 }

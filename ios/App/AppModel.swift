@@ -44,6 +44,12 @@ final class AppModel: ObservableObject {
     // The report of the last crash while the user has not answered whether to send it.
     @Published private(set) var crashOffer: String?
     private var crashWatcher: CrashWatcher?
+    #if DEBUG
+    // UI tests: the model made anew in place (UITestRestart) gives its crash watcher up, and the
+    // log tells when the old one is freed.
+    func crashWatcherForUITest() -> CrashWatcher? { crashWatcher }
+    deinit { NSLog("UI-EVENT a model freed") }
+    #endif
     // The news of an update, shown once over the main screen until closed.
     @Published var news: [WhatsNew.Entry] = []
     // What a first start shows over the cards (Intro), kept between starts in introState.

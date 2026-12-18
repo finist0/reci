@@ -45,6 +45,8 @@ final class AppParts: ObservableObject {
     }
 
     #if DEBUG
+    private static var retired: [AnyObject] = []
+
     // The work the model has under way, which writes to the files, is let finish first: a deck
     // switch and the messages to the server. Then a new model reads the files and the arguments
     // as at a start; the app is in front already, so it comes up as it does at a start.
@@ -53,6 +55,9 @@ final class AppParts: ObservableObject {
         Task { @MainActor in
             for _ in 0..<50 where old.switching { try? await Task.sleep(nanoseconds: 100_000_000) }
             await old.telemetry.flush()
+            // MetricKit drops a subscriber later, on a queue of its own: the crash watcher of the
+            // old model, freed with it, crashed the app there. It stays, with nothing to tell.
+            if let w = old.crashWatcherForUITest() { Self.retired.append(w) }
             done()
             router = Router()
             model = AppModel()

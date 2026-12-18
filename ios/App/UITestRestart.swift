@@ -90,9 +90,12 @@ enum UITestRestart {
             for (k, v) in d { items["group:" + k] = hash(canonical(v)) }
         }
         let fm = FileManager.default
-        let roots = [("support", fm.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]),
-                     ("documents", fm.urls(for: .documentDirectory, in: .userDomainMask)[0]),
-                     ("group", LockDeck.dir.deletingLastPathComponent())]
+        var roots = [("support", fm.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]),
+                     ("documents", fm.urls(for: .documentDirectory, in: .userDomainMask)[0])]
+        // Without the entitlement, as on the simulator of the CI, the App Group's directory is
+        // one in Application Support.
+        let group = LockDeck.dir.deletingLastPathComponent()
+        if !group.path.hasPrefix(roots[0].1.path) { roots.append(("group", group)) }
         for (name, root) in roots {
             guard let files = fm.enumerator(at: root, includingPropertiesForKeys: [.isRegularFileKey]) else { continue }
             for case let url as URL in files {
@@ -101,7 +104,19 @@ enum UITestRestart {
                 let path = String(url.path.dropFirst(root.path.count))
                 // The defaults of the App Group lie in its directory too.
                 if path.hasPrefix("/Library/Preferences/") { continue }
-                items["file:\(name)\(path)"] = hash(data)
+                let item = "file:\(name)\(path)"
+                // A JSON file by its keys, whatever their order: the order of the keys of a
+                // dictionary differs from one dictionary to the next.
+                if url.pathExtension == "json", let json = try? JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed]) {
+                    if let d = json as? [String: Any] {
+                        items[item] = "{\(d.count)}"
+                        for (k, v) in d { items[item + "#" + k] = hash(canonical(v)) }
+                    } else {
+                        items[item] = hash(canonical(json))
+                    }
+                } else {
+                    items[item] = hash(data)
+                }
             }
         }
         items["tours"] = hash(Data(TourEngine.shared.stateForUITest.utf8))
@@ -118,6 +133,7 @@ enum UITestRestart {
             switch v {
             case let d as [String: Any]: return "{" + d.keys.sorted().map { "\($0):\(text(d[$0]!))" }.joined(separator: ",") + "}"
             case let a as [Any]: return "[" + a.map(text).joined(separator: ",") + "]"
+            case let n as NSNumber: return n.stringValue
             case let d as Data: return "data:" + hash(d)
             case let d as Date: return "date:\(d.timeIntervalSince1970)"
             default: return "\(v)"
