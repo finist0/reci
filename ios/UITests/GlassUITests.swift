@@ -11,8 +11,7 @@ final class GlassUITests: XCTestCase {
         continueAfterFailure = false
         app = XCUIApplication()
         app.launchArguments = fresh
-        app.launch()
-        XCTAssertTrue(app.firstScreen())
+        XCTAssertTrue(app.startFresh())
     }
 
     private func openSettings() {

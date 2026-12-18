@@ -10,8 +10,7 @@ final class DeckMatrixUITests: XCTestCase {
         continueAfterFailure = false
         app = XCUIApplication()
         app.launchArguments = fresh
-        app.launch()
-        XCTAssertTrue(app.firstScreen())
+        XCTAssertTrue(app.startFresh())
     }
 
     private func mark(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }

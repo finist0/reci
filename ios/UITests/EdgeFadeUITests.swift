@@ -12,8 +12,7 @@ final class EdgeFadeUITests: XCTestCase {
         continueAfterFailure = false
         app = XCUIApplication()
         app.launchArguments = fresh
-        app.launch()
-        XCTAssertTrue(app.firstScreen())
+        XCTAssertTrue(app.startFresh())
     }
 
     private func el(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }

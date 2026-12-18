@@ -13,8 +13,7 @@ final class FormsLinesUITests: XCTestCase {
         continueAfterFailure = false
         app = XCUIApplication()
         app.launchArguments = fresh
-        app.launch()
-        XCTAssertTrue(app.firstScreen())
+        XCTAssertTrue(app.startFresh())
     }
 
     private func card(_ word: String) {

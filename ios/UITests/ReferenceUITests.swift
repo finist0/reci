@@ -146,8 +146,7 @@ final class PatchedReferenceUITests: XCTestCase {
         continueAfterFailure = false
         app = XCUIApplication()
         app.launchArguments = ["-uitest-reset", "-AppleLanguages", "(sr)", "-uitest-patch"]
-        app.launch()
-        XCTAssertTrue(app.firstScreen())
+        XCTAssertTrue(app.startFresh())
     }
 
     // The patch comes with the first check of the deck, soon after the start.
