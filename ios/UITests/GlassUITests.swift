@@ -111,6 +111,9 @@ final class GlassUITests: XCTestCase {
         XCTAssertTrue(eventually { (self.percent(self.dimmer) ?? 0) > 70 }, "the shading stays at \(String(describing: dimmer.value))")
         let set = percent(slider)
         let shade = percent(dimmer)
+        // Where the app saw each slider let go and what it set, for a value off after the restart.
+        let log = app.descendants(matching: .any)["uitest-touches"].firstMatch
+        print("the touch log before the restart: \(log.exists ? log.label : "none")")
         app.terminate()
         app.launchArguments = ["-uitest", "-AppleLanguages", "(ru)"]
         app.launch()
