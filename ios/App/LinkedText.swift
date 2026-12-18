@@ -636,3 +636,15 @@ struct WordFlow: Layout {
         return out
     }
 }
+
+#if DEBUG
+// UI tests: nothing read yet, as at a new start (UITestRestart).
+extension LemmaCache {
+    static func restartForUITest() {
+        last = nil
+        indexes = [:]
+        readMs = [:]
+        readingAhead = false
+    }
+}
+#endif

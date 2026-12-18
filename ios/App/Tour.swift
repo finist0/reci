@@ -814,3 +814,23 @@ private struct Scrim: View {
         return Path(roundedRect: CGRect(x: b.l, y: b.t, width: b.w, height: b.h), cornerRadius: r)
     }
 }
+
+#if DEBUG
+// UI tests: the engine as a new start makes it (UITestRestart).
+extension TourEngine {
+    func restartForUITest() {
+        machine = Tours.Machine(state: Self.load())
+        serial = 0
+        layerShown = -1
+        stepShown = -1
+        redraws = 0
+        moved = 0
+        movePending = false
+        trace = []
+    }
+
+    var stateForUITest: String {
+        "\(machine.running.map { "\($0.id)@\($0.depth)/\($0.step)" } ?? "none") \(machine.state.map { String(decoding: $0.json(), as: UTF8.self) } ?? "-")"
+    }
+}
+#endif

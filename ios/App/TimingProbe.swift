@@ -54,3 +54,14 @@ struct TimingProbe: View {
         return parts.isEmpty ? "none" : parts.joined(separator: ";")
     }
 }
+
+#if DEBUG
+// UI tests: the timing marks of a new start (UITestRestart).
+extension Timing {
+    static func restartForUITest() {
+        start = ProcessInfo.processInfo.systemUptime
+        marks = [:]
+        tapAt = 0
+    }
+}
+#endif

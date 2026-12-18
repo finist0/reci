@@ -4,21 +4,74 @@ import UIKit
 
 @main
 struct ReciApp: App {
-    @StateObject private var model = AppModel()
-    @StateObject private var router = Router()
+    @StateObject private var parts = AppParts.shared
     @Environment(\.scenePhase) private var phase
-    @State private var openLockSetup = false
-    @State private var openedAtStart = false
 
     init() {
         // The day of the theme of a phone that never picked one: the UI tests give theirs.
         Season.today = { SeasonDay.today }
         Timing.start = ProcessInfo.processInfo.systemUptime
         TouchLog.start()
+        UITestRestart.listen()
     }
 
     var body: some Scene {
         WindowGroup {
+            AppRoot(model: parts.model, router: parts.router)
+                .id(parts.generation)
+                .onChange(of: phase) { _, now in
+                    if now == .active { parts.cameUp() }
+                    if now == .background { parts.model.leftScreen() }
+                }
+        }
+    }
+}
+
+// The model and the way through the screens, one for all the windows of the app. A UI test may
+// have them made anew in place of a new start (UITestRestart).
+@MainActor
+final class AppParts: ObservableObject {
+    static let shared = AppParts()
+    @Published private(set) var model = AppModel()
+    @Published private(set) var router = Router()
+    // Bumped when they are made anew: the screens are made anew with them.
+    @Published private(set) var generation = 0
+
+    func cameUp() {
+        model.reload()
+        // The icon of the season goes up as the app comes up, as the system lets an app
+        // change its icon only in the foreground.
+        SeasonDay.showIcon(model.season)
+    }
+
+    #if DEBUG
+    // The work the model has under way, which writes to the files, is let finish first: a deck
+    // switch and the messages to the server. Then a new model reads the files and the arguments
+    // as at a start; the app is in front already, so it comes up as it does at a start.
+    func makeAnew(then done: @escaping @MainActor () -> Void) {
+        let old = model
+        Task { @MainActor in
+            for _ in 0..<50 where old.switching { try? await Task.sleep(nanoseconds: 100_000_000) }
+            await old.telemetry.flush()
+            done()
+            router = Router()
+            model = AppModel()
+            generation += 1
+            if UIApplication.shared.applicationState == .active { cameUp() }
+        }
+    }
+    #endif
+}
+
+// The screens of a window.
+struct AppRoot: View {
+    @ObservedObject var model: AppModel
+    @ObservedObject var router: Router
+    @State private var openLockSetup = false
+    @State private var openedAtStart = false
+
+    var body: some View {
+        Group {
             Group {
                 if let i = CommandLine.arguments.firstIndex(of: "-uitest-lockpreview"), i + 1 < CommandLine.arguments.count {
                     LockPreview(wallpaper: CommandLine.arguments[i + 1] == "wallpaper")
@@ -41,15 +94,6 @@ struct ReciApp: App {
             }
         }
         .environment(\.locale, model.locale)
-        .onChange(of: phase) { _, now in
-            if now == .active {
-                model.reload()
-                // The icon of the season goes up as the app comes up, as the system lets an app
-                // change its icon only in the foreground.
-                SeasonDay.showIcon(model.season)
-            }
-            if now == .background { model.leftScreen() }
-        }
     }
 
     private var main: some View {
@@ -151,7 +195,7 @@ struct ReciApp: App {
     }
 }
 
-extension ReciApp {
+extension AppRoot {
     // The deck searched along while the search is on the stack, else the deck of a card of
     // another deck on it: one that a tap on a word of the user's language opened.
     private var pairedHeld: String? {

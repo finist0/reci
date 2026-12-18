@@ -11,8 +11,7 @@ final class TapWordUITests: XCTestCase {
         continueAfterFailure = false
         app = XCUIApplication()
         app.launchArguments = fresh
-        app.launch()
-        XCTAssertTrue(app.firstScreen())
+        XCTAssertTrue(app.startFresh())
     }
 
     // Stress marks and case aside.

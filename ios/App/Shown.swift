@@ -356,3 +356,17 @@ extension View {
         #endif
     }
 }
+
+#if DEBUG
+// UI tests: no deck held, as at a new start (UITestRestart).
+extension OtherDecks {
+    func restartForUITest() {
+        entries = [:]
+        alone = [:]
+        Self.peekMs = -1
+        version += 1
+    }
+
+    var stateForUITest: String { "\(entries.count)/\(alone.count)" }
+}
+#endif

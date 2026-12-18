@@ -374,3 +374,125 @@ extension XCUIElement {
         return "hidden in the scroll view at \(scroll), clear of the keyboard down to \(cover): dragged it by \(shift)"
     }
 }
+
+// A test that starts the app afresh with the arguments the running app was started with may
+// have that app made anew in place instead of a new process (UITestRestart in the app): a launch
+// is a good part of a UI test on a simulator of the CI. Only with REUSE_LAUNCH set (the CI's
+// "reuse" input), only for the first start of a test, only after a test that passed, only for a
+// fresh install ("-uitest-reset") and only when the app tells it was started with the same
+// arguments. What the app keeps then must be what it kept after the new start it was made at:
+// each key of its defaults, each file, the tours and the decks held. A difference fails the test
+// and names the items; with REUSE_LAUNCH=report it is only printed.
+enum Reuse {
+    static let mode = ProcessInfo.processInfo.environment["REUSE_LAUNCH"] ?? ""
+    static var on: Bool { mode == "1" || mode == "report" }
+    fileprivate static var launchesInTest = 0
+    fileprivate static var lastPassed = false
+    fileprivate static var lastTest = ""
+    // What the app kept right after a new start, by its arguments.
+    fileprivate static var cold: [[String]: [String: String]] = [:]
+    private static var observer: Observer?
+
+    private final class Observer: NSObject, XCTestObservation {
+        func testCaseWillStart(_ testCase: XCTestCase) { Reuse.launchesInTest = 0 }
+        func testCaseDidFinish(_ testCase: XCTestCase) {
+            Reuse.lastPassed = testCase.testRun?.hasSucceeded ?? false
+            Reuse.lastTest = testCase.name
+        }
+    }
+
+    fileprivate static func observe() {
+        guard observer == nil else { return }
+        let o = Observer()
+        observer = o
+        XCTestObservationCenter.shared.addTestObserver(o)
+    }
+
+    fileprivate static func post(_ name: String) {
+        CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), CFNotificationName(name as CFString), nil, nil, true)
+    }
+
+    // FNV-1a, 64 bits, as the app hashes.
+    fileprivate static func hash(_ text: String) -> String {
+        var h: UInt64 = 0xcbf29ce484222325
+        for b in text.utf8 {
+            h ^= UInt64(b)
+            h = h &* 0x100000001b3
+        }
+        return String(h, radix: 16)
+    }
+
+    // What the app keeps, asked for anew: the number of the restarts it made and its items; nil
+    // when the app does not answer (it was not started for a fresh install, or not at all).
+    fileprivate static func state(_ app: XCUIApplication, within timeout: TimeInterval) -> (restarts: Int, items: [String: String])? {
+        let el = app.descendants(matching: .any)["uitest-state"].firstMatch
+        func read() -> (Int, Int, [String: String])? {
+            guard el.exists else { return nil }
+            let parts = el.label.split(separator: " ").map(String.init)
+            guard parts.count >= 2, let request = Int(parts[0]), let restarts = Int(parts[1]) else { return nil }
+            var items: [String: String] = [:]
+            for p in parts.dropFirst(2) {
+                guard let eq = p.lastIndex(of: "=") else { continue }
+                items[String(p[..<eq])] = String(p[p.index(after: eq)...])
+            }
+            return (request, restarts, items)
+        }
+        let before = read()?.0 ?? 0
+        post("rs.finist.reci.uitest-state")
+        var got: (Int, Int, [String: String])?
+        _ = eventually(timeout) {
+            got = read()
+            return (got?.0 ?? 0) > before
+        }
+        guard let got, got.0 > before else { return nil }
+        return (got.1, got.2)
+    }
+
+    fileprivate static func differences(_ a: [String: String], _ b: [String: String]) -> [String] {
+        Set(a.keys).union(b.keys).sorted().compactMap { k in
+            a[k] == b[k] ? nil : "\(k): \(a[k] ?? "none") -> \(b[k] ?? "none")"
+        }
+    }
+}
+
+extension XCUIApplication {
+    // Starts the app with its launchArguments for a fresh install and waits for its first screen,
+    // in a new process or made anew in place (Reuse).
+    func startFresh(file: StaticString = #filePath, line: UInt = #line) -> Bool {
+        Reuse.observe()
+        defer { Reuse.launchesInTest += 1 }
+        let args = launchArguments
+        let fresh = args.contains("-uitest-reset")
+        if Reuse.on, fresh, Reuse.launchesInTest == 0, Reuse.lastPassed, let cold = Reuse.cold[args],
+           state == .runningForeground, let now = Reuse.state(self, within: 3),
+           now.items["args"] == Reuse.hash(args.joined(separator: "\u{1}")) {
+            let t = Date()
+            Reuse.post("rs.finist.reci.uitest-restart")
+            var made = false
+            _ = eventually(uiWait) {
+                made = (Reuse.state(self, within: 1)?.restarts ?? -1) > now.restarts
+                return made
+            }
+            let first = made && firstScreen()
+            let after = first ? Reuse.state(self, within: uiWait) : nil
+            let diff = after.map { Reuse.differences(cold, $0.items) } ?? ["no state"]
+            print(String(format: "UI-REUSE: made anew in %.2f s after %@, %@", Date().timeIntervalSince(t), Reuse.lastTest,
+                         diff.isEmpty ? "same as a new start" : "differs: " + diff.joined(separator: "; ")))
+            if !diff.isEmpty && Reuse.mode == "1" {
+                XCTFail("the app made anew after \(Reuse.lastTest) keeps what a new start does not: \(diff.joined(separator: "; "))", file: file, line: line)
+            }
+            if first { return true }
+            print("UI-REUSE: no first screen after making the app anew, a new start")
+        }
+        if Reuse.on, fresh, Reuse.launchesInTest == 0 {
+            print("UI-REUSE: a new start: " + (!Reuse.lastPassed ? "the test before did not pass" : Reuse.cold[args] == nil ? "no new start with these arguments yet"
+                : state != .runningForeground ? "the app is not in front" : "the app runs with other arguments or does not answer"))
+        }
+        let t = Date()
+        launch()
+        guard firstScreen() else { return false }
+        if Reuse.on { print(String(format: "UI-REUSE: new start in %.2f s", Date().timeIntervalSince(t))) }
+        if Reuse.on, fresh, let s = Reuse.state(self, within: 3) { Reuse.cold[args] = s.items }
+        return true
+    }
+}

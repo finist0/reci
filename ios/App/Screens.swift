@@ -979,3 +979,11 @@ struct StateMark: View {
         }
     }
 }
+
+#if DEBUG
+// UI tests: no search index made yet, as at a new start (UITestRestart).
+@MainActor
+func restartSearchCacheForUITest() {
+    SearchCache.last = nil
+}
+#endif
