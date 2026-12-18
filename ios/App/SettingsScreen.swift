@@ -15,14 +15,54 @@ struct ProgressFile: FileDocument {
     func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper { FileWrapper(regularFileWithContents: data) }
 }
 
-// The glass slider the finger holds and its last step, which is set when the finger lets go. An
-// object, not a @State of its own: a @State read in an update of the views gives what it held at
-// the last drawing, and the slider may report a step or its release there. On the newest iOS a
-// step kept as a draft outlived the release: the slider showed it while the setting kept the
-// step before.
+// The glass slider the finger holds and its last step, which the setting takes when the finger
+// lets go. An object, not a @State of its own: a @State read in an update of the views gives
+// what it held at the last drawing.
+//
+// The newest iOS reports the slider held again as the finger lets go, with no release after it,
+// and may then report one more step: kept as a draft, that step stayed on the slider while the
+// setting kept the step before. So a step is set too once the slider has rested a moment, held
+// or not.
+@MainActor
 final class GlassHold {
-    var id: String?
-    var value: Int?
+    private(set) var id: String?
+    private var value: Int?
+    private var set: ((Int) -> Void)?
+    private var rest: Task<Void, Never>?
+
+    nonisolated init() {}
+
+    func hold(_ id: String, set: @escaping (Int) -> Void) {
+        flush("another held")
+        self.id = id
+        self.set = set
+        TouchLog.note("glass \(id) held")
+    }
+
+    func step(_ v: Int) {
+        value = v
+        rest?.cancel()
+        rest = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 500_000_000)
+            if !Task.isCancelled { self?.flush("rested") }
+        }
+    }
+
+    func release(_ id: String) {
+        guard self.id == id else { return }
+        flush("let go")
+        self.id = nil
+        set = nil
+    }
+
+    private func flush(_ why: String) {
+        rest?.cancel()
+        rest = nil
+        guard let v = value, let set, let id else { return }
+        value = nil
+        TouchLog.note("glass \(id) \(why) at \(v)")
+        set(v)
+    }
 }
 
 struct SettingsScreen: View {
@@ -456,28 +496,23 @@ struct SettingsScreen: View {
                 Spacer()
                 Text("\(value)%").font(.ui(16)).foregroundStyle(p.secondary)
             }
-            // VoiceOver moves the slider with no drag, and a step may come after the finger has let
-            // go: then the value is set at once.
+            // VoiceOver moves the slider with no drag: then the value is set at once.
             Slider(value: Binding(get: { Double(value) }, set: { v in
                 let v = Int(v.rounded())
                 if glassHold.id == id {
-                    glassHold.value = v
                     glassDraft = (id, v)
+                    glassHold.step(v)
                 } else {
                     set(v)
                 }
             }), in: range, step: 1) { editing in
                 if editing {
-                    glassHold.id = id
-                    glassHold.value = nil
-                    TouchLog.note("glass \(id) held")
-                } else if glassHold.id == id {
-                    let v = glassHold.value
-                    glassHold.id = nil
-                    glassHold.value = nil
-                    glassDraft = nil
-                    TouchLog.note("glass \(id) let go at \(v.map { "\($0)" } ?? "no step")")
-                    if let v { set(v) }
+                    glassHold.hold(id) { v in
+                        glassDraft = nil
+                        set(v)
+                    }
+                } else {
+                    glassHold.release(id)
                 }
             }
                 .tint(p.accent)
