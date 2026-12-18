@@ -1628,7 +1628,7 @@ final class ScreenshotUITests: XCTestCase {
         app.launchArguments = lang.args
         app.launch()
         XCTAssertTrue(app.firstScreen())
-        let next = app.buttons["next"], back = app.buttons["back"].firstMatch, head = app.staticTexts["headword"]
+        let next = app.buttons["next"], back = app.buttons["back"].firstMatch
         let settings = {
             app.buttons["settings"].tap(.shows(app.staticTexts["knownCount"]))
             _ = app.staticTexts["knownCount"].appears(within: uiWait)
@@ -1686,8 +1686,14 @@ final class ScreenshotUITests: XCTestCase {
                 let dontKnow = app.descendants(matching: .any)["markDontKnow"].firstMatch
                 dontKnow.tap(.selected(dontKnow))
                 back.tap(.shows(next))
-                for _ in 0..<12 where !(head.exists && head.label == word) { next.tap(.nextCard(app)) }
-                XCTAssertEqual(head.label, word, "\(key) did not come back to the card")
+                // Read once a single card is on the screen: while a card slides in, two are.
+                let heads = app.staticTexts.matching(identifier: "headword")
+                let shown = { () -> String? in
+                    _ = eventually { heads.count <= 1 }
+                    return heads.count == 1 ? heads.firstMatch.label : nil
+                }
+                for _ in 0..<12 where shown() != word { next.tap(.nextCard(app)) }
+                XCTAssertEqual(shown(), word, "\(key) did not come back to the card")
             }
             keep("card-" + name)
         }
