@@ -1458,6 +1458,8 @@ struct ShotLanguage {
     let query: String
 
     var args: [String] { ["-uitest-reset", "-AppleLanguages", "(\(code))"] }
+    // A word with much to read for the lock screen: the first word of the level says little.
+    var lockWord: String { code == "sr" ? "ерунда" : "инат" }
     // The Russian shots keep the names they had before there were others.
     var prefix: String { code == "ru" ? "" : "\(code)-" }
 
@@ -1578,7 +1580,7 @@ final class ScreenshotUITests: XCTestCase {
         continueAfterFailure = false
         for mode in ["widgets", "wallpaper"] {
             let app = XCUIApplication()
-            app.launchArguments = lang.args + ["-uitest-lockpreview", mode]
+            app.launchArguments = lang.args + ["-uitest-current", lang.lockWord, "-uitest-lockpreview", mode]
             app.launch()
             XCTAssertTrue(app.descendants(matching: .any)["lockPreview"].firstMatch.appears(within: uiWait), "no lock screen preview with the \(mode)")
             if keep {
@@ -1592,10 +1594,8 @@ final class ScreenshotUITests: XCTestCase {
     }
 
     // Cards with much to read, each in a theme of its own: the same as StoreScreenshots.kt on
-    // Android. A winter picture is drawn only behind the card of the main screen, so a winter
-    // card is brought there: «Не знаю» on its own screen brings it back a few cards later, which
-    // only a card of the sections learned by default does. A card in a palette is shot on its
-    // own screen, as a link opens it.
+    // Android. Each is the card of the moment on the main screen, as a new word: a winter
+    // picture is drawn only there.
     private static let themes = [("fir", "winter-fir"), ("lipa", "Липа"), ("suncokret", "Сунцокрет"), ("aurora", "winter-aurora"), ("flurries", "winter-flurries")]
     private static let serbianCards = ["phr:кнедла у грлу", "phr:бацити хрчка", "комшија", "гужва", "phr:клизи као маче низ олук"]
     private static let russianCards = ["холодно", "липа", "тоска", "красота", "трус"]
@@ -1666,41 +1666,28 @@ final class ScreenshotUITests: XCTestCase {
             wait(for: [expectation(for: NSPredicate(format: "label ENDSWITH %@", "Russian"), evaluatedWith: row)], timeout: uiLoad)
             back.tap(.shows(next))
         }
-        // The card on its own screen, as a link opens it; its headword.
-        let openCard = { (key: String) -> String in
-            app.terminate()
-            app.launchArguments = ["-uitest", "-AppleLanguages", "(\(lang.code))", "-uitest-open", "w:" + key]
-            app.launch()
-            let heads = app.staticTexts.matching(identifier: "headword")
-            XCTAssertTrue(eventually(uiLoad) { heads.count == 1 && back.exists }, "no card \(key) alone on the screen")
-            return heads.firstMatch.label
-        }
+        // The headword without its stress marks, as the key of the word spells it.
+        let plain = { (s: String) in String(String.UnicodeScalarView(s.unicodeScalars.filter { !(0x300...0x36F).contains($0.value) })) }
+        let heads = app.staticTexts.matching(identifier: "headword")
         for ((name, theme), key) in zip(Self.themes, russian ? Self.russianCards : Self.serbianCards) {
-            start([])
+            start(["-uitest-current", key])
             settings()
             let tile = app.buttons["theme-\(theme)"]
             app.shown(tile).tap(.selected(tile))
             back.tap(.shows(next))
-            let word = openCard(key)
-            if theme.hasPrefix("winter-") {
-                let dontKnow = app.descendants(matching: .any)["markDontKnow"].firstMatch
-                dontKnow.tap(.selected(dontKnow))
-                back.tap(.shows(next))
-                // Read once a single card is on the screen: while a card slides in, two are.
-                let heads = app.staticTexts.matching(identifier: "headword")
-                let shown = { () -> String? in
-                    _ = eventually { heads.count <= 1 }
-                    return heads.count == 1 ? heads.firstMatch.label : nil
-                }
-                for _ in 0..<12 where shown() != word { next.tap(.nextCard(app)) }
-                XCTAssertEqual(shown(), word, "\(key) did not come back to the card")
-            }
+            XCTAssertTrue(eventually(uiLoad) { heads.count == 1 }, "no single card on the screen for \(key)")
+            XCTAssertEqual(plain(heads.firstMatch.label), key.replacingOccurrences(of: "phr:", with: ""), "\(key) is not the card on the screen")
             keep("card-" + name)
         }
         // The other screens of a store page that ScreenshotUITests.screens takes for the Serbian
-        // deck: the Russian deck's reference, settings and lock screen.
+        // deck: the Russian deck's reference, settings and lock screen, in the theme of a fresh
+        // install as there.
         if russian && lang.code == "en" {
             start([])
+            settings()
+            let tile = app.buttons["theme-Липа"]
+            app.shown(tile).tap(.selected(tile))
+            back.tap(.shows(next))
             app.buttons["grammar"].tap(.shows(app.buttons["tab:1"]))
             keep("5-grammar")
             back.tap(.shows(next))
@@ -1708,7 +1695,7 @@ final class ScreenshotUITests: XCTestCase {
             keep("6-settings")
             for mode in ["widgets", "wallpaper"] {
                 app.terminate()
-                app.launchArguments = ["-uitest", "-AppleLanguages", "(\(lang.code))", "-uitest-lockpreview", mode]
+                app.launchArguments = ["-uitest", "-AppleLanguages", "(\(lang.code))", "-uitest-current", ShotLanguage.sr.lockWord, "-uitest-lockpreview", mode]
                 app.launch()
                 XCTAssertTrue(app.descendants(matching: .any)["lockPreview"].firstMatch.appears(within: uiWait), "no lock screen preview with the \(mode)")
                 keep("10-lock-\(mode)")

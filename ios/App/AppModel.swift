@@ -91,6 +91,14 @@ final class AppModel: ObservableObject {
             p.wordSize = n
             repo.prefs = p
         }
+        // UI tests: "-uitest-current KEY" puts that word on the card screen as the card of the
+        // moment, as if the cards had come to it.
+        if let i = args.firstIndex(of: "-uitest-current"), i + 1 < args.count, repo.word(args[i + 1]) != nil {
+            var p = repo.prefs
+            p.currentKey = args[i + 1]
+            p.pendingAnswer = nil
+            repo.prefs = p
+        }
         if args.contains("-uitest-reset"), let i = args.firstIndex(of: "-uitest-favs"), i + 1 < args.count,
            let n = Int(args[i + 1]) {
             for w in repo.words.filter({ !$0.isArticle }).suffix(n) where !repo.progress(w).fav { repo.toggleFav(w) }
