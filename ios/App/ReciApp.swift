@@ -47,13 +47,20 @@ final class AppParts: ObservableObject {
     #if DEBUG
     private static var retired: [AnyObject] = []
 
+    // Whether the old model was still at work after five seconds the last time: the files it
+    // writes then may land in the new install. The state the tests compare tells it.
+    private(set) static var unsettled = false
+
     // The work the model has under way, which writes to the files, is let finish first: a deck
-    // switch, a check for a dictionary update and the messages to the server. Then a new model reads the files and the arguments
-    // as at a start; the app is in front already, so it comes up as it does at a start.
+    // switch, a check for a dictionary update and the messages to the server. Then a new model
+    // reads the files and the arguments as at a start; the app is in front already, so it comes
+    // up as it does at a start.
     func makeAnew(then done: @escaping @MainActor () -> Void) {
         let old = model
         Task { @MainActor in
             for _ in 0..<50 where old.switching || old.dict.checking { try? await Task.sleep(nanoseconds: 100_000_000) }
+            Self.unsettled = old.switching || old.dict.checking
+            if Self.unsettled { TouchLog.note("made anew while the old model was at work") }
             await old.telemetry.flush()
             // MetricKit drops a subscriber later, on a queue of its own: the crash watcher of the
             // old model, freed with it, crashed the app there. It stays, with nothing to tell.

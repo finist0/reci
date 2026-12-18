@@ -119,6 +119,7 @@ enum UITestRestart {
         if AppParts.shared.model.dict.checking {
             for k in items.keys where k.contains("/dict/") && k.contains("state.json#") { items[k] = "pending" }
         }
+        items["unsettled"] = AppParts.unsettled ? "yes" : "no"
         items["tours"] = hash(Data(TourEngine.shared.stateForUITest.utf8))
         items["decks-held"] = OtherDecks.shared.stateForUITest
         items["path"] = "\(AppParts.shared.router.path.count)"

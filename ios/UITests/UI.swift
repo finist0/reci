@@ -518,7 +518,14 @@ extension XCUIApplication {
             if let before = Reuse.cold[args] {
                 let new = Reuse.changed(before, s.items).filter { !Reuse.isVolatile($0) }
                 Reuse.volatile.formUnion(new)
-                if !new.isEmpty { print("UI-REUSE: two new starts differ in " + new.joined(separator: ", ")) }
+                if !new.isEmpty {
+                    print("UI-REUSE: two new starts differ in " + new.joined(separator: ", "))
+                    // Unknown so far: either a time or an id to add to isVolatile, or state that
+                    // even a new start keeps. Either way someone has to look.
+                    if Reuse.mode == "1" {
+                        XCTFail("two new starts with the same arguments keep different \(new.joined(separator: ", "))", file: file, line: line)
+                    }
+                }
             }
             Reuse.cold[args] = s.items
         }
