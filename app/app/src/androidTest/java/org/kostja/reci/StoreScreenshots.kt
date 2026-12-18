@@ -42,7 +42,9 @@ class StoreScreenshots {
         const val PULL = "/data/local/tmp/reci-shots"
 
         // Cards with much to read (a literal sense, examples, notes, related words), each shown
-        // in a theme of its own: the two light palettes and three winter pictures.
+        // in a theme of its own: the two light palettes and three winter pictures. The same as
+        // ScreenshotUITests on the iPhone, where a winter card must be of the sections learned
+        // by default.
         private val themes = listOf(
             "fir" to ("winter-fir" to WinterTheme.FALLBACK),
             "lipa" to ("palette" to 2),
@@ -50,8 +52,8 @@ class StoreScreenshots {
             "aurora" to ("winter-aurora" to WinterTheme.FALLBACK),
             "flurries" to ("winter-flurries" to WinterTheme.FALLBACK),
         )
-        private val serbianCards = listOf("phr:кнедла у грлу", "phr:бацити хрчка", "комшија", "инат", "phr:клизи као маче низ олук")
-        private val russianCards = listOf("ёлка", "липа", "бардак", "тоска", "ладно")
+        private val serbianCards = listOf("phr:кнедла у грлу", "phr:бацити хрчка", "комшија", "гужва", "phr:клизи као маче низ олук")
+        private val russianCards = listOf("холодно", "липа", "тоска", "красота", "трус")
     }
 
     @get:Rule

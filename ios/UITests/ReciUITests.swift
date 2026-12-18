@@ -1590,4 +1590,95 @@ final class ScreenshotUITests: XCTestCase {
             app.terminate()
         }
     }
+
+    // Cards with much to read, each in a theme of its own: the same as StoreScreenshots.kt on
+    // Android. A winter picture is drawn only behind the card of the main screen, so a winter
+    // card is brought there: «Не знаю» on its own screen brings it back a few cards later, which
+    // only a card of the sections learned by default does. A card in a palette is shot on its
+    // own screen, as a link opens it.
+    private static let themes = [("fir", "winter-fir"), ("lipa", "Липа"), ("suncokret", "Сунцокрет"), ("aurora", "winter-aurora"), ("flurries", "winter-flurries")]
+    private static let serbianCards = ["phr:кнедла у грлу", "phr:бацити хрчка", "комшија", "гужва", "phr:клизи као маче низ олук"]
+    private static let russianCards = ["холодно", "липа", "тоска", "красота", "трус"]
+
+    func testCards() throws {
+        try skipUnlessAsked(.ru)
+        cards(.ru, russian: false)
+    }
+
+    func testCardsInEnglish() throws {
+        try skipUnlessAsked(.en)
+        cards(.en, russian: false)
+    }
+
+    func testCardsInSerbian() throws {
+        try skipUnlessAsked(.sr)
+        cards(.sr, russian: true)
+    }
+
+    // The English page of the App Store offers Russian: the Russian deck with English
+    // translations, its shots named enru-.
+    func testCardsOfRussianInEnglish() throws {
+        try skipUnlessAsked(.en)
+        cards(.en, russian: true, prefix: "enru-")
+    }
+
+    private func cards(_ lang: ShotLanguage, russian: Bool, prefix: String? = nil) {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = lang.args
+        app.launch()
+        XCTAssertTrue(app.firstScreen())
+        let next = app.buttons["next"], back = app.buttons["back"].firstMatch, head = app.staticTexts["headword"]
+        let settings = {
+            app.buttons["settings"].tap(.shows(app.staticTexts["knownCount"]))
+            _ = app.staticTexts["knownCount"].appears(within: uiWait)
+        }
+        // The deck the phone's language gives is Serbian; the Russian one is chosen in the settings.
+        if russian && lang.code == "en" {
+            settings()
+            let row = app.buttons["Learning"].firstMatch
+            let option = app.buttons.matching(NSPredicate(format: "label == %@ AND NOT (identifier IN %@)", "Russian",
+                                                          ["Learning", "Translated into", "Interface language"])).firstMatch
+            for _ in 0..<12 {
+                if row.exists && row.isHittable { break }
+                app.swipeUp()
+            }
+            row.tap(.shows(option))
+            option.tap(.hides(option))
+            wait(for: [expectation(for: NSPredicate(format: "label ENDSWITH %@", "Russian"), evaluatedWith: row)], timeout: uiLoad)
+            back.tap(.shows(next))
+        }
+        // The card on its own screen, as a link opens it; its headword.
+        let openCard = { (key: String) -> String in
+            app.terminate()
+            app.launchArguments = ["-uitest", "-AppleLanguages", "(\(lang.code))", "-uitest-open", "w:" + key]
+            app.launch()
+            let heads = app.staticTexts.matching(identifier: "headword")
+            XCTAssertTrue(eventually(uiLoad) { heads.count == 1 && back.exists }, "no card \(key) alone on the screen")
+            return heads.firstMatch.label
+        }
+        for ((name, theme), key) in zip(Self.themes, russian ? Self.russianCards : Self.serbianCards) {
+            app.terminate()
+            app.launchArguments = ["-uitest", "-AppleLanguages", "(\(lang.code))"]
+            app.launch()
+            XCTAssertTrue(app.firstScreen())
+            settings()
+            let tile = app.buttons["theme-\(theme)"]
+            app.shown(tile).tap(.selected(tile))
+            back.tap(.shows(next))
+            let word = openCard(key)
+            if theme.hasPrefix("winter-") {
+                let dontKnow = app.descendants(matching: .any)["markDontKnow"].firstMatch
+                dontKnow.tap(.selected(dontKnow))
+                back.tap(.shows(next))
+                for _ in 0..<12 where !(head.exists && head.label == word) { next.tap(.nextCard(app)) }
+                XCTAssertEqual(head.label, word, "\(key) did not come back to the card")
+            }
+            sleep(1)
+            let a = XCTAttachment(screenshot: app.screenshot())
+            a.name = (prefix ?? lang.prefix) + "card-" + name
+            a.lifetime = .keepAlways
+            add(a)
+        }
+    }
 }
