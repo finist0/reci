@@ -169,13 +169,13 @@ jobs:
           # it waits for and what it changes on the device. A device that cannot install the
           # APK runs no test, and Gradle still succeeds: such a run is tried once more, and a
           # run with no test at all fails with what the device knows about the app and its
-          # test runner.
+          # test runner. The screens StoreScreenshots took are pulled while the emulator is up.
           script: |
             nohup adb logcat -b default -b events -v threadtime > app/device.log 2>&1 < /dev/null &
             sh ../.github/emulator-ready.sh
             for i in $(seq 180); do [ -e prebuild.exit ] && break; sleep 5; done; echo "The APKs built while the emulator started: exit $(cat prebuild.exit 2>/dev/null || echo 'none, still building')"; tail -3 prebuild.log
             { if [ -n "$TESTS" ]; then echo "-Pandroid.testInstrumentationRunnerArguments.only=$(echo $TESTS | tr ' ' :)"; fi; if [ "$SHARDS" -gt 1 ]; then echo "-Pandroid.testInstrumentationRunnerArguments.numShards=$SHARDS -Pandroid.testInstrumentationRunnerArguments.shardIndex=$SHARD"; fi; } > only.arg
-            ./gradlew connectedDebugAndroidTest $(cat only.arg); s=$?; if ! grep -rqs '<testcase' app/build/outputs/androidTest-results/connected; then echo 'No test ran on the device, once more'; sleep 30; ./gradlew connectedDebugAndroidTest $(cat only.arg) --info; s=$?; fi; grep -rqs '<testcase' app/build/outputs/androidTest-results/connected || { echo 'No test ran on the device'; adb shell pm list packages org.kostja; adb shell pm list instrumentation; adb logcat -d | grep -E 'TestRunner|AndroidRuntime|FATAL|Abort message|Watchdog|lowmemorykiller|ActivityManager: (Start|Force)|PackageManager: [^g]|installd' | tail -150; exit 1; }; exit $s
+            ./gradlew connectedDebugAndroidTest $(cat only.arg); s=$?; if ! grep -rqs '<testcase' app/build/outputs/androidTest-results/connected; then echo 'No test ran on the device, once more'; sleep 30; ./gradlew connectedDebugAndroidTest $(cat only.arg) --info; s=$?; fi; grep -rqs '<testcase' app/build/outputs/androidTest-results/connected || { echo 'No test ran on the device'; adb shell pm list packages org.kostja; adb shell pm list instrumentation; adb logcat -d | grep -E 'TestRunner|AndroidRuntime|FATAL|Abort message|Watchdog|lowmemorykiller|ActivityManager: (Start|Force)|PackageManager: [^g]|installd' | tail -150; exit 1; }; adb pull /data/local/tmp/reci-shots shots > /dev/null 2>&1 || true; exit $s
       # The timings TapTimingTest logs, in the summary of the run, by device.
       - name: Timings
         if: always()
@@ -192,6 +192,15 @@ jobs:
           path: app/app/build/outputs/androidTest-results/connected
           if-no-files-found: ignore
           retention-days: 7
+      # The store screenshots, when the run asked for StoreScreenshots.
+      - name: Keep the screenshots
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: android-screenshots-${{ matrix.android }}${{ matrix.shard && format('-{0}', matrix.shard) || '' }}
+          path: app/shots
+          if-no-files-found: ignore
+          retention-days: 30
       - name: Keep the test report
         if: failure() || cancelled()
         uses: actions/upload-artifact@v6
