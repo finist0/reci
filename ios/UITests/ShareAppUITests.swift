@@ -49,17 +49,20 @@ final class ShareAppUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Настройки"].appears(within: uiWait))
     }
 
+    // The tiles alone: while their screen is pushed over the settings, both are in the tree and
+    // the tiles still slide in.
     private func openShare() {
         openSettings()
         reach(app.buttons["helpTheAuthor"]).tap(.shows(app.buttons["share"]))
         XCTAssertTrue(app.buttons["share"].appears(within: uiWait))
-        app.buttons["share"].tap(.shows(tile("play")))
-        XCTAssertTrue(tile("play").appears(within: uiWait))
+        let settings = app.staticTexts["Настройки"]
+        app.buttons["share"].tap(Effect(what: "the tiles alone") { self.tile("play").exists && !settings.exists })
     }
 
+    // The code alone, as the tiles above.
     private func openTile(_ id: String) {
-        reach(tile(id)).tap(.shows(qr))
-        XCTAssertTrue(qr.appears(within: uiWait))
+        let t = tile(id)
+        reach(t).tap(Effect(what: "the code of \(id) alone") { self.qr.exists && !t.exists })
     }
 
     private func back(_ effect: Effect) { app.buttons["back"].firstMatch.tap(effect) }
