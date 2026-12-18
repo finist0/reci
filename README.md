@@ -1,260 +1,258 @@
-**Русский** · [Српски](README.sr.md) · [English](README.en.md)
+[Русский](README.ru.md) · [Српски](README.sr.md) · **English**
 
-# НЕРОДНАЯ РЕЧЬ
+# Nerodnaya Rech
 
-**Сербский и русский языки. По одному слову каждый раз, когда вы берёте телефон.**
+**Serbian or Russian, one word every time you pick up your phone.**
 
-Вы включаете экран десятки раз в день. Теперь в каждый из этих моментов на экране
-блокировки ждёт сербское или русское слово: с ударением, примерами и переводом. Десять
-секунд, и вы идёте дальше, а слово остаётся с вами.
+You turn your screen on dozens of times a day. Now each of those moments brings a word to
+the lock screen: Serbian or Russian, with its stress, examples and an English translation.
+Ten seconds, and you go on with your day, but the word stays with you.
 
-Сербский можно учить с переводом на русский или английский, русский с переводом на
-сербский или английский. Интерфейс на русском, сербском или английском.
+You can also learn Serbian with Russian translations, or Russian with Serbian ones. The
+interface is in English, Serbian or Russian.
 
 <p align="center">
-  <img src="screenshots/1-card.png" width="250" alt="Карточка нового слова">
-  <img src="screenshots/2-lock-phrase.png" width="250" alt="Выражение на экране блокировки">
-  <img src="screenshots/3-compare.png" width="250" alt="Разбор похожих слов">
+  <img src="screenshots/en-1-card.png" width="250" alt="A new word card">
+  <img src="screenshots/en-2-lock-phrase.png" width="250" alt="A phrase on the lock screen">
+  <img src="screenshots/en-3-compare.png" width="250" alt="Two similar words compared">
 </p>
 <p align="center">
-  <img src="screenshots/4-dark.png" width="250" alt="Зимняя тема">
-  <img src="screenshots/5-grammar.png" width="250" alt="Справочник по грамматике">
-  <img src="screenshots/6-settings.png" width="250" alt="Настройки">
+  <img src="screenshots/en-4-dark.png" width="250" alt="Winter theme">
+  <img src="screenshots/en-5-grammar.png" width="250" alt="Reference: similar words and notes">
+  <img src="screenshots/en-6-settings.png" width="250" alt="Settings">
 </p>
 
 <a id="why-it-works"></a>
-## Почему это работает
+## Why it works
 
-- **Не нужно выкраивать время.** Карточка уже на экране блокировки: учёба
-  встраивается в то, что вы и так делаете весь день.
-- **Сначала самое нужное.** Слова идут в том порядке, в каком они чаще всего звучат в
-  живой речи.
-- **Вспоминать, а не перечитывать.** После знакомства слово нужно вспомнить по переводу.
-  Выученное возвращается на проверку: сначала через неделю, потом всё реже, до раза в год.
-  Слово, которое забывается, приходит чаще.
-- **Ловушки для тех, кто говорит по-русски.** Сербский похож на русский, и это сходство
-  часто подводит. Сербские карточки с переводом на русский отмечают такие места:
-  - ложные друзья: *празан* значит «пустой», а не «праздный»;
-  - похожие слова: русскому «договору» соответствует *уговор*, а *договор* значит устную
-    договорённость;
-  - род не совпадает с русским: *проблем* мужского рода, хотя «проблема».
+- **No time to set aside.** The card is already on the lock screen: learning fits into
+  something you do all day anyway.
+- **The most useful words first.** Words come in the order in which they are most common in
+  everyday speech.
+- **Recall, not reread.** After the first look, you have to recall the word from its
+  translation. Learned words come back for a check: first after a week, then less and less
+  often, up to once a year. A word you keep forgetting comes back sooner.
+- **Written for English speakers.** The English decks have their own comparisons and
+  notes:
+  - comparisons of similar words in the language you learn: Serbian *уговор* or
+    *договор*, Russian *синий* or *голубой*;
+  - notes on usage: Russian *идти* or *ехать*, and why Russian has no "is" in the
+    present tense.
 
 <a id="whats-inside"></a>
-## Что внутри
+## What is inside
 
-- **Сербский с переводом на русский: 16 000 карточек.**
-  - 12 500 слов с ударениями, формами и примерами;
-  - 2 500 выражений и идиом;
-  - 380 разборов похожих слов: «уговор или договор?»;
-  - 670 коротких заметок о языке;
-  - почти 30 000 примеров с переводом, синонимы, антонимы, связанные слова, все с
-    ударениями.
-- **Справочник по грамматике сербского:** 26 тем с таблицами.
-- **Русский с переводом на сербский: 9 200 карточек.**
-  - 8 800 слов с ударениями, формами и примерами;
-  - 400 разборов похожих слов и заметок о языке и обычаях: «живот или жизнь?», «идти
-    или ехать?»;
-  - больше 18 000 примеров с переводом, синонимы, антонимы, связанные слова, все с
-    ударениями.
-- **Сербский и русский с переводом на английский:** те же слова и выражения, разборы и
-  заметки на английском.
-- **Язык и перевод выбираются в настройках:** «Учу» и «Перевод на». Выученное слово
-  остаётся выученным и с другим переводом.
-- **Интерфейс на русском, сербском или английском.** Новая установка берёт его по языку
-  телефона, дальше его можно поменять в настройках.
-- **Первый запуск спрашивает, что учить и на какой язык переводить.** Ответы уже подобраны по
-  языку телефона. Затем приложение на телефоне предлагает настроить карточку на экране
-  блокировки.
-- **Кириллица или латиница**, три вида ударений, произношение.
-- **Восемь цветовых тем**, светлые и тёмные.
-- **Без регистрации и смс.** Код открыт.
+- **Four language pairs:**
+  - Serbian with English translations: 16,000 cards with 12,500 words, 2,500 phrases and
+    idioms, 380 comparisons of similar words and 630 notes on the language and customs;
+  - Russian with English translations: 8,800 words with stress, forms and examples, 340
+    comparisons and notes;
+  - Serbian with Russian translations: the same words and phrases, and a grammar
+    reference in Russian, 26 topics with tables;
+  - Russian with Serbian translations: the same 8,800 words, 400 comparisons and notes
+    on language and customs.
+- **Choose in the settings** what you learn ("Learning") and the translations ("Translated
+  into"). A learned word stays learned with any translation.
+- **Almost 30,000 Serbian and over 18,000 Russian examples** with translations, synonyms,
+  antonyms, related words, all stressed.
+- **Interface in English, Serbian or Russian.** A new install takes it from the phone's
+  language; it can be changed in the settings.
+- **The first start asks what to learn and the language of the translations,** preset by the
+  phone's language. Then the app on a phone offers to set up the card on the lock
+  screen.
+- **Cyrillic or Latin script** for Serbian, three ways to show stress, pronunciation.
+- **Eight colour themes**, light and dark.
+- **No sign-up, no text messages.** Open source.
 
 <a id="how-to-learn"></a>
-## Как учить
+## How learning works
 
-- Новое слово показано целиком. После «Знаю» его нужно вспомнить по переводу, после
-  трёх «Знаю» подряд оно выучено.
-- «Не знаю» вернёт слово через пять карточек, пока оно ещё свежее.
-- Уже знакомое слово: долгое нажатие на «Знаю» сразу отмечает его выученным.
-- Ошиблись с ответом — кнопка «‹» вернёт предыдущую карточку, и ответ можно поменять.
-- Разборы и заметки можно отложить кнопкой «Перечитать позже» или убрать кнопкой
-  «Не показывать».
-- Режимы «Перевод» и «Слово», где видна только одна сторона карточки. Выбор уровней,
-  тем и разделов, поиск, избранное.
+- A new word is shown in full. After "Know" you recall it from the translation; after three
+  "Know" in a row it is learned.
+- "Don't know" brings the word back five cards later, while it is still fresh.
+- A word you already know: a long press on "Know" marks it learned at once.
+- Answered by mistake? The "‹" button brings back the previous card, and the answer can be
+  changed.
+- Comparisons and notes can be put off with "Read again later" or removed with "Don't
+  show".
+- "Translation" and "Word" modes show only one side of the card. Choice of levels, topics
+  and sections, search, favourites.
 
-Подробно о том, как выбирается следующая карточка: [docs/learning.md](docs/learning.md).
+How the next card is chosen, in detail (in Russian): [docs/learning.md](docs/learning.md).
 
 <a id="install"></a>
-## Установка
+## Installing
 
 <table>
 <tr>
 <td align="center"><a href="https://play.google.com/store/apps/details?id=org.kostja.reci"><img src="art/badges/google-play-en.png" alt="Google Play" height="44"></a><br><sub>Android: Google Play</sub></td>
-<td align="center"><a href="https://apps.apple.com/app/id6831608708"><img src="art/badges/app-store-en.svg" alt="App Store" height="44"></a><br><sub>iPhone и iPad: App Store</sub></td>
-<td align="center"><a href="#install-apk"><img src="art/badges/apk-en.svg" alt="Android APK" height="44"></a><br><sub>APK со страницы Releases</sub></td>
-<td align="center"><a href="#install-web"><img src="art/badges/web-en.svg" alt="Web version" height="44"></a><br><sub>Веб-версия в браузере</sub></td>
+<td align="center"><a href="https://apps.apple.com/app/id6831608708"><img src="art/badges/app-store-en.svg" alt="App Store" height="44"></a><br><sub>iPhone and iPad: App Store</sub></td>
+<td align="center"><a href="#install-apk"><img src="art/badges/apk-en.svg" alt="Android APK" height="44"></a><br><sub>APK from the Releases page</sub></td>
+<td align="center"><a href="#install-web"><img src="art/badges/web-en.svg" alt="Web version" height="44"></a><br><sub>Web version in a browser</sub></td>
 </tr>
 </table>
 
 <a id="install-google-play"></a>
 ### Android: Google Play
 
-Установите НЕРодную речь из Google Play: <https://play.google.com/store/apps/details?id=org.kostja.reci>.
-Обновления приходят из Google Play сами.
+Install Nerodnaya Rech from Google Play: <https://play.google.com/store/apps/details?id=org.kostja.reci>.
+Updates then come from Google Play by themselves.
 
-Дальше — [настройка на Android](#android-setup).
+Then [set it up on Android](#android-setup).
 
 <a id="install-app-store"></a>
-### iPhone и iPad: App Store
+### iPhone and iPad: App Store
 
-1. Установите НЕРодную речь из App Store: <https://apps.apple.com/app/id6831608708>.
-2. Откройте приложение → «Настройки» → «Карточка на экране блокировки» → «Обои».
-   Карточка станет обоями экрана блокировки: её рисует действие Card Wallpaper
-   (НЕРодная речь) для приложения Shortcuts.
-3. Соберите команду: кнопка «Создать команду» там же откроет Shortcuts.
+1. Install Nerodnaya Rech from the App Store: <https://apps.apple.com/app/id6831608708>.
+2. Open the app → Settings → "Card on the lock screen" → "Wallpaper". The card becomes the
+   lock screen wallpaper: the Card Wallpaper action (НЕРодная речь) for the Shortcuts app
+   draws it.
+3. Build the shortcut: the "Create the shortcut" button there opens Shortcuts.
    1. New Shortcut → Rename → Card Wallpaper.
    2. Add Action → Card Wallpaper (НЕРодная речь).
-   3. Add Action → Set Wallpaper Photo: Lock Screen, выключите Show Preview и
+   3. Add Action → Set Wallpaper Photo: Lock Screen, turn off Show Preview and
       Crop to Subject.
-4. Пусть команда запускается сама.
-   - iOS 17, 18 и 26: Automation → New Automation → Time of Day (Daily) →
-     Run Immediately → Next → Card Wallpaper. Вторая автоматизация так же:
+4. Let the shortcut run by itself.
+   - iOS 17, 18 and 26: Automation → New Automation → Time of Day (Daily) →
+     Run Immediately → Next → Card Wallpaper. A second automation the same way:
      App → НЕРодная речь → Is Closed.
-   - iOS 27: в самой команде добавьте из Automation триггеры Time of Day и
-     App → НЕРодная речь → Is Closed, затем Info (ⓘ) → Privacy →
+   - iOS 27: in the shortcut itself add the Time of Day and
+     App → НЕРодная речь → Is Closed triggers from Automation, then Info (ⓘ) → Privacy →
      Allow Running When Locked.
-5. Добавьте под часами круглые виджеты «Знаю» и «Не знаю»: нажмите и удерживайте экран
-   блокировки → Customize (на iOS 17 и 18 ещё → Lock Screen) → Add Widgets.
+5. Add the round "Know" and "Don't know" widgets under the clock: touch and hold the lock
+   screen → Customize (on iOS 17 and 18 also → Lock Screen) →
+   Add Widgets.
 
-Новые обои появляются, когда срабатывает автоматизация, а не сразу после ответа.
+A new wallpaper appears when the automation runs, not right after an answer.
 
-Приложение показывает эти шаги для вашей версии iOS, когда команда последний раз
-рисовала карточку и каких виджетов iOS пока не видит на экране блокировки.
+The app shows these steps for your iOS version, when the shortcut last drew the card and
+which widgets iOS does not see on the lock screen yet.
 
-Можно и без обоев: в том же переключателе выберите «Виджеты» и добавьте под часами ещё и
-широкий виджет «Карточка». Тогда ответ круглым виджетом сразу показывает следующее слово.
+Widgets alone work too: choose "Widgets" in the same switch and also add the wide "Card"
+widget under the clock. Then an answer from a round widget shows the next word at
+once.
 
-Нужен iOS 17 или новее.
+iOS 17 or later is required.
 
 <a id="install-apk"></a>
-### APK для Android
+### Android APK
 
-1. Скачайте `reci-release.apk` со страницы
-   [Releases](https://github.com/finist0/reci/releases/latest) и откройте его на телефоне.
-2. Android попросит разрешить установку из этого источника.
+1. Download `reci-release.apk` from the
+   [Releases](https://github.com/finist0/reci/releases/latest) page and open it on the phone.
+2. Android asks to allow installs from this source.
 
-Новые версии так же скачиваются со страницы Releases и ставятся поверх, прогресс
-сохраняется. Дальше — [настройка на Android](#android-setup).
+New versions are downloaded from the Releases page the same way and installed over the old
+one; the progress is kept. Then [set it up on Android](#android-setup).
 
 <a id="android-setup"></a>
-### Настройка на Android
+### Setting up on Android
 
-1. Откройте настройки приложения, раздел «Экран блокировки»:
-   - включите «Карточка при включении экрана»;
-   - выдайте разрешение «Поверх других окон», без него Android не покажет карточку.
+1. Open the app's settings, the "Lock screen" section:
+   - turn on "A card when the screen turns on";
+   - grant "Over other windows" (Android calls it "Display over other apps"); without it
+     Android shows no card.
 
-   Android также спросит разрешение на уведомления. Оно нужно фоновой службе и для
-   слов на повторение в шторке.
+   Android also asks for permission to post notifications. The background service needs it,
+   and it shows words to review in the notification shade.
 
-2. Если переключатель «Поверх других окон» не включается, Android ограничил настройки.
-   Так бывает у приложений, установленных не из Google Play. Снимите ограничение:
-   1. Settings → Apps → НЕРодная речь.
-   2. ⋮ справа вверху → Allow restricted settings.
-   3. Подтвердите PIN-кодом или отпечатком.
-   4. Вернитесь в приложение и снова выдайте разрешение.
+2. If the "Display over other apps" switch does not turn on, Android has restricted the
+   settings. This happens to apps installed outside Google Play. Lift the restriction:
+   1. Settings → Apps → the app; its name is written in Cyrillic.
+   2. ⋮ at the top right → Allow restricted settings.
+   3. Confirm with your PIN or fingerprint.
+   4. Go back to the app and grant the permission again.
 
-   Если пункта Allow restricted settings в меню нет, сначала попробуйте включить
-   разрешение, а потом откройте меню ещё раз.
+   If the menu has no Allow restricted settings, first try to turn the permission on, then
+   open the menu again.
 
-3. Если карточки пропадают, там же:
-   - снимите ограничения батареи;
-   - выдайте разрешение «Звонки». Без него звонок определяется по режиму звука, и
-     мессенджер, который после своего звонка забыл вернуть режим «звонит», выключает
-     карточки. С разрешением о телефонных звонках сообщает Android, и такой режим не
-     мешает. Звонить приложение не будет и номеров не видит.
+3. If cards stop appearing, in the same section:
+   - turn on "No battery restrictions";
+   - grant "Calls". Without it a call is told by the audio mode, and a messenger
+     that forgets to reset the ringing mode after its call turns the cards off. With it,
+     Android itself reports phone calls and such a mode no longer matters. The app makes no
+     calls and sees no numbers.
 
-Нужен Android 9 или новее.
+Android 9 or later is required.
 
 <a id="install-web"></a>
-### Веб-версия
+### Web version
 
-Те же карточки, обучение, поиск и справочник, но в браузере:
+The same cards, learning, search and reference, in a browser:
 **[finist0.github.io/reci/web](https://finist0.github.io/reci/web/)**
 
-Карточки на экране блокировки там нет: браузеры этого не позволяют. На iPhone она есть в
-приложении из App Store.
+There is no lock screen card there: browsers do not allow it. On the iPhone it comes with the
+app from the App Store.
 
-Как поставить веб-версию как приложение:
+To install the web version as an app:
 
-- **iPhone:** откройте ссылку в Safari → «Поделиться» → «На экран „Домой“». В iOS 26
-  кнопка «Поделиться» спрятана в меню «⋯» рядом с адресной строкой. Приложение
-  откроется с иконки на весь экран.
-- **Android:** Chrome → меню ⋮ → «Установить приложение».
-- **Компьютер:** Chrome или Edge → значок установки в адресной строке. Можно и просто
-  во вкладке.
+- **iPhone:** open the link in Safari → Share → Add to Home Screen. In iOS 26 the Share
+  button is in the "⋯" menu next to the address bar. The app then opens full screen from its
+  icon.
+- **Android:** Chrome → ⋮ menu → Install app.
+- **Desktop:** Chrome or Edge → the install icon in the address bar. A plain tab works too.
 
 <a id="moving-progress"></a>
-## Перенос прогресса
+## Moving your progress
 
-Прогресс хранится на устройстве: в приложении или в браузере. Его можно перенести на
-другое устройство, в том числе между Android, iPhone и компьютером:
+Progress is kept on the device: in the app or in the browser. It can be moved to another
+device, including between Android, iPhone and a computer:
 
-1. Настройки → «Сохранить прогресс в файл».
-2. Передайте файл на другое устройство: облако, почта, мессенджер.
-3. На другом устройстве: Настройки → «Загрузить прогресс из файла».
+1. Settings → "Save progress to a file".
+2. Get the file to the other device: cloud storage, email, a messenger.
+3. On the other device: Settings → "Load progress from a file".
 
-Вместе с прогрессом переносятся избранное и настройки обучения и оформления. Настройки
-экрана блокировки остаются на телефоне.
+Favourites and the learning and appearance settings move along with the progress. Lock
+screen settings stay on the phone.
 
 <a id="stats-and-feedback"></a>
-## Статистика и обратная связь
+## Statistics and feedback
 
-- **Анонимная статистика.** Раз в день приложение отправляет, сколько карточек показано и
-  ответов дано, сколько слов выучено, какие языки, разделы и настройки выбраны. Слова,
-  ответы по отдельным словам и личные данные не уходят.
-  - Отключить: Настройки → «Анонимная статистика».
-  - Что именно уходит: Настройки → «Что отправляется».
-  - [Политика конфиденциальности](https://finist0.github.io/reci/web/privacy.html).
-- **Ошибка в карточке:** флажок внизу карточки, под текстом.
-- **Всё остальное:** Настройки → «Написать разработчику». Почту можно оставить, если
-  нужен ответ.
-- **Помочь автору:** Настройки → «Помочь автору» — поделиться приложением, оценить его,
-  поставить звезду на GitHub.
-- **Поделиться с другом рядом:** Настройки → «Помочь автору» → «Поделиться с другом»:
-  1. выберите Google Play, App Store, APK-файл или веб-версию;
-  2. покажите другу QR-код: камера его телефона откроет ссылку;
-  3. или отправьте ссылку значком «Поделиться» вверху справа.
+- **Anonymous statistics.** Once a day the app sends how many cards were shown and answers
+  given, how many words are learned, and which languages, sections and settings are
+  chosen. No words, no answers about single words and no personal data.
+  - To turn them off: Settings, "Anonymous statistics".
+  - To see what is sent: Settings, "What is sent".
+  - [Privacy policy](https://finist0.github.io/reci/web/privacy.html) (in Russian).
+- **A mistake in a card:** the flag at the bottom of the card, below the text.
+- **Anything else:** Settings, "Write to the developer". Leave an email if you want a reply.
+- **Help the author:** Settings, "Help the author": share the app, rate it, star it on
+  GitHub.
+- **Share with a friend nearby:** Settings, "Help the author", "Share with a friend":
+  1. pick Google Play, App Store, the APK file or the web app;
+  2. show your friend the QR code: their phone's camera opens the link;
+  3. or send the link with the Share icon at the top right.
 
 <a id="for-developers"></a>
-## Для разработчиков
+## For developers
 
-Сборка, подпись, словарь, веб-версия и тесты: [docs/development.md](docs/development.md).
+Building, signing, the dictionary, the web version and tests (in Russian):
+[docs/development.md](docs/development.md).
 
-Карточки составлены с помощью языковой модели и выборочно проверены. Ошибки возможны,
-исправления приветствуются: проще всего через флажок на карточке.
+The cards were written with the help of a language model and spot-checked. Mistakes are
+possible; corrections are welcome, most easily through the flag on the card.
 
 <a id="licenses"></a>
-## Лицензии
+## Licenses
 
-| Что | Лицензия |
+| What | License |
 |---|---|
-| Код приложения и скриптов | GNU GPL v3 или новее, `LICENSE` |
-| Словарь (`data/`, `assets/words*.json`, `assets/grammar.json`, `assets/index-*.txt`) | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
-| Шрифты Literata и Ruslan Display | SIL Open Font License 1.1, `licenses/OFL.txt` |
-| Значки интерфейса по мотивам Material Icons | Apache 2.0, `licenses/Apache-2.0.txt` |
-| Библиотека QR-кодов [ZXing](https://github.com/zxing/zxing) (`com.google.zxing:core`, Android) | Apache 2.0, `licenses/Apache-2.0.txt` |
-| [QR Code generator library](https://www.nayuki.io/page/qr-code-generator-library) Project Nayuki (`web/js/qrcodegen.js`, веб-версия) | MIT, текст в заголовке файла |
+| App and script code | GNU GPL v3 or later, `LICENSE` |
+| Dictionary (`data/`, `assets/words*.json`, `assets/grammar.json`, `assets/index-*.txt`) | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
+| Literata and Ruslan Display fonts | SIL Open Font License 1.1, `licenses/OFL.txt` |
+| Interface icons after Material Icons | Apache 2.0, `licenses/Apache-2.0.txt` |
+| QR code library [ZXing](https://github.com/zxing/zxing) (`com.google.zxing:core`, Android) | Apache 2.0, `licenses/Apache-2.0.txt` |
+| [QR Code generator library](https://www.nayuki.io/page/qr-code-generator-library) by Project Nayuki (`web/js/qrcodegen.js`, web version) | MIT, the notice in the file header |
 
-Источники словаря:
+Dictionary sources:
 
-- частотные списки сербского и русского: [FrequencyWords](https://github.com/hermitdave/FrequencyWords)
-  Hermit Dave по субтитрам OpenSubtitles, CC BY-SA 4.0;
-- ударения: [Викисловарь](https://en.wiktionary.org/) через выгрузки
-  [kaikki.org](https://kaikki.org/), CC BY-SA; где их нет, ударение поставлено моделью;
-- ложные друзья в русской колоде: [False Friends of the Slavist](https://en.wikibooks.org/wiki/False_Friends_of_the_Slavist)
-  в Викиучебнике, CC BY-SA;
-- формы русских слов, по которым тап по слову находит карточку: морфологический словарь
-  [OpenCorpora](https://opencorpora.org/) из пакета pymorphy3, CC BY-SA 3.0;
-- часть карточек и подсказок составлена по материалам из открытых источников.
+- Serbian and Russian word frequencies: [FrequencyWords](https://github.com/hermitdave/FrequencyWords) by
+  Hermit Dave, from OpenSubtitles subtitles, CC BY-SA 4.0;
+- stress: [Wiktionary](https://en.wiktionary.org/) through the
+  [kaikki.org](https://kaikki.org/) dumps, CC BY-SA; where they have none, a model set it;
+- false friends of the Russian deck: [False Friends of the Slavist](https://en.wikibooks.org/wiki/False_Friends_of_the_Slavist)
+  on Wikibooks, CC BY-SA;
+- the forms of Russian words by which a tap on a word finds its card: the morphological
+  dictionary of [OpenCorpora](https://opencorpora.org/) from the pymorphy3 package, CC BY-SA 3.0;
+- some cards and tips draw on openly available materials.
 
-© 2026 Константин Хоренко
+© 2026 Konstantin Khorenko

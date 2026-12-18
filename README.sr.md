@@ -1,4 +1,4 @@
-[Русский](README.md) · **Српски** · [English](README.en.md)
+[Русский](README.ru.md) · **Српски** · [English](README.md)
 
 # НЕРОДНАЯ РЕЧЬ
 
