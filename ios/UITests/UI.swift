@@ -124,7 +124,7 @@ private var uiWindow: CGRect {
 }
 
 // The touch log of the app (TouchLog), or nil where the app shows none.
-private func touchLog() -> String? {
+func touchLog() -> String? {
     let log = XCUIApplication().descendants(matching: .any)["uitest-touches"].firstMatch
     return log.exists ? log.label : nil
 }
@@ -134,6 +134,28 @@ private func touchLog() -> String? {
 // dropped it.
 private func touchesSeen(since sent: TimeInterval) -> String {
     String(format: "the tap was sent at %.2f, the touches the app got: ", sent) + (touchLog() ?? "no touch log")
+}
+
+// The entries of a touch log from [sent] on, without their times.
+private func touchEntries(_ log: String, since sent: TimeInterval) -> [String] {
+    log.components(separatedBy: "; ").compactMap { entry -> String? in
+        let parts = entry.split(separator: " ", maxSplits: 1).map(String.init)
+        guard parts.count == 2, let t = Double(parts[0]), t >= sent else { return nil }
+        return parts[1]
+    }
+}
+
+// Of a touch that began and was cancelled before its lift, in [lines]: the recognizers that took
+// it, read from "why: ..., taken by A ended, B began, idle C failed"; nil for no such touch.
+private func cancelTakers(_ lines: [String]) -> [String]? {
+    guard lines.contains(where: { $0.hasPrefix("began (") }),
+          lines.contains(where: { $0.hasPrefix("cancelled (") }),
+          !lines.contains(where: { $0.hasPrefix("ended (") }),
+          let why = lines.first(where: { $0.hasPrefix("why: ") }),
+          let from = why.range(of: "taken by ") else { return nil }
+    let rest = why[from.upperBound...]
+    let upTo = rest.range(of: ", idle ").map { rest[..<$0.lowerBound] } ?? rest
+    return upTo.components(separatedBy: ", ")
 }
 
 // Whether the system took the touch of a tap sent at [sent], by the touch log of the app: the
@@ -146,25 +168,23 @@ private func touchesSeen(since sent: TimeInterval) -> String {
 // same cancel, 0.18 s after the touch went down and with no lift, came on a busy main thread too
 // and with a recognizer of the app in it, and nothing in the log names who made it.
 func systemTook(_ log: String, since sent: TimeInterval) -> Bool {
-    let lines = log.components(separatedBy: "; ").compactMap { entry -> String? in
-        let parts = entry.split(separator: " ", maxSplits: 1).map(String.init)
-        guard parts.count == 2, let t = Double(parts[0]), t >= sent else { return nil }
-        return parts[1]
-    }
     let gate = "_UISystemGestureGateGestureRecognizer ended"
-    // "why: ..., taken by A ended, B began, idle C failed": the recognizers that took the touch.
-    func takers(_ why: String) -> [String] {
-        guard let from = why.range(of: "taken by ") else { return [] }
-        let rest = why[from.upperBound...]
-        let upTo = rest.range(of: ", idle ").map { rest[..<$0.lowerBound] } ?? rest
-        return upTo.components(separatedBy: ", ")
-    }
-    guard lines.contains(where: { $0.hasPrefix("began (") }),
-          lines.contains(where: { $0.hasPrefix("cancelled (") }),
-          !lines.contains(where: { $0.hasPrefix("ended (") }),
-          let why = lines.first(where: { $0.hasPrefix("why: ") }) else { return false }
-    let took = takers(why)
+    guard let took = cancelTakers(touchEntries(log, since: sent)) else { return false }
     return took.contains(gate) && !took.contains { $0 != gate && $0.hasSuffix(" ended") }
+}
+
+// Whether the app never got the moves of a drag sent at [sent], by its touch log: the touch was
+// cancelled before its lift at the point where it began, and no recognizer of the app took it.
+// A drag the app got ends where the finger lifted, also at the end of a page. On an iPhone 17
+// Pro Max of run 50375947921 the simulator attached the digitizer of a swipe twice and skipped
+// every move as one with no touch down: the app saw the touch go down, then cancelled as the
+// digitizer went away.
+func dragLost(_ log: String, since sent: TimeInterval) -> Bool {
+    let lines = touchEntries(log, since: sent)
+    func point(_ phase: String) -> String? {
+        lines.first { $0.hasPrefix(phase + " (") }.map { String($0.dropFirst(phase.count + 2).prefix { $0 != ")" }) }
+    }
+    return cancelTakers(lines) == ["none of the app"] && point("cancelled") == point("began")
 }
 
 // What is on the screen, for a failure: the top of the tree of the app in the message, the

@@ -102,6 +102,7 @@ extension XCUIApplication {
         }
         // Through the middle: a drag at the right edge grabs the scroll indicator the drag before left.
         var swipedAt: CGRect?
+        var sent: TimeInterval = 0
         for _ in 0..<15 {
             if case .moving = seen {
                 seen = look().seen
@@ -109,15 +110,18 @@ extension XCUIApplication {
             }
             var up = true
             if case let .at(f, scrolls) = seen {
-                // Clear of the edges, or the tap drags it along the indicator; unmoved by a swipe, the page ended.
+                // Clear of the edges, or the tap drags it along the indicator; unmoved by a swipe
+                // the app got, the page ended. A swipe whose moves never reached the app goes again.
                 let room = scrolls + [screen.insetBy(dx: 0, dy: edgeMargin)]
                 let top = room.map(\.minY).max() ?? screen.minY, bottom = room.map(\.maxY).min() ?? screen.maxY
-                if (f.minY >= top - 1 && f.maxY <= bottom + 1) || f == swipedAt { break }
+                if f.minY >= top - 1 && f.maxY <= bottom + 1 { break }
+                if f == swipedAt && !dragLost(touchLog() ?? "", since: sent) { break }
                 up = f.maxY > bottom + 1
                 swipedAt = f
             } else {
                 swipedAt = nil
             }
+            sent = ProcessInfo.processInfo.systemUptime
             if up { swipeUp(velocity: .slow) } else { swipeDown(velocity: .slow) }
             seen = look().seen
         }

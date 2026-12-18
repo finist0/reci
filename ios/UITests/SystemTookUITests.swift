@@ -1,7 +1,7 @@
 import XCTest
 
-// systemTook, the one case a tap is sent again (UI.swift), read from touch logs the app gave in
-// the runs of the CI. No app is launched.
+// systemTook, the one case a tap is sent again, and dragLost, the one case a swipe of shown() is
+// (UI.swift), read from touch logs the app gave in the runs of the CI. No app is launched.
 final class SystemTookUITests: XCTestCase {
     // iPhone 17 Pro Max, run 48454851340: the gate of the system gestures cancelled the touch
     // of a tap on the search button at 715.35, and the app got the touch only at 716.50, 1.34 s
@@ -59,6 +59,21 @@ final class SystemTookUITests: XCTestCase {
     private let whole: String = "2361.72 began (201.0, 795.0) _UIHostingView, 0.01 s late; "
         + "2361.79 ended (201.0, 795.0) -, 0.01 s late, taken by UIKitResponderGestureRecognizer began"
 
+    // iPhone 17 Pro Max, run 50375947921: a swipe up of shown() on the settings whose moves the
+    // simulator skipped; the tap on the settings button before it, which the app got whole.
+    private let lostSwipe: String = "5151.03 began (406.0, 86.0) HostingView, 0.09 s late; "
+        + "5151.10 ended (406.0, 86.0) -, 0.06 s late, taken by UIKitResponderGestureRecognizer ended; "
+        + "5155.42 began (220.0, 578.0) PlatformGroupContainer, 0.03 s late; "
+        + "5155.80 cancelled (220.0, 578.0) PlatformGroupContainer, 0.00 s late, began on PlatformGroupContainer "
+        + "still in its window UIWindow, the point now hits the same view; "
+        + "5155.81 why: app active, scene active, 1 windows, key, 0.01 s late, taken by none of the app, "
+        + "idle UIScrollViewPanGestureRecognizer failed | event 5155.80, views in a window, main busy since 5155.80, "
+        + "held 5154.58+0.26 5154.88+0.17 5155.12+0.12 5155.27+0.11"
+
+    // The same run: a swipe up of shown() the scroll view of the settings took.
+    private let swipe: String = "5007.80 began (220.0, 578.0) PlatformGroupContainer, 0.01 s late; "
+        + "5008.06 ended (220.0, 378.0) -, 0.01 s late, taken by UIScrollViewPanGestureRecognizer ended"
+
     func testATouchTheSystemGateCancelledBeforeTheAppGotItIsTheSystems() {
         XCTAssertTrue(systemTook(gate, since: 714.66))
         // Where the touch began, at the end of the cancelled line, changes nothing.
@@ -105,5 +120,21 @@ final class SystemTookUITests: XCTestCase {
         XCTAssertFalse(systemTook(gate, since: 716.00))
         let later: String = gate + "; 720.00 app: stats sent, version 4"
         XCTAssertFalse(systemTook(later, since: 719.00))
+    }
+
+    func testASwipeWhoseMovesNeverCameIsLost() {
+        XCTAssertTrue(dragLost(lostSwipe, since: 5155.30))
+    }
+
+    func testASwipeTheAppGotIsNotLost() {
+        XCTAssertFalse(dragLost(swipe, since: 5007.50))
+        // Cancelled away from where it began: the app got moves of it.
+        let moved: String = lostSwipe.replacingOccurrences(of: "cancelled (220.0, 578.0)", with: "cancelled (220.0, 470.0)")
+        XCTAssertFalse(dragLost(moved, since: 5155.30))
+        XCTAssertFalse(dragLost(contextMenu, since: 1086.50))
+    }
+
+    func testASwipeBeforeTheOneSentCountsForNothing() {
+        XCTAssertFalse(dragLost(lostSwipe, since: 5156.00))
     }
 }
