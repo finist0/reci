@@ -23,19 +23,35 @@ import org.junit.runner.RunWith
 import org.kostja.reci.data.Grammar
 import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
+import org.kostja.reci.data.WordJson
 import org.kostja.reci.data.t
 import org.kostja.reci.lock.LockActivity
 import org.kostja.reci.lock.LockService
 import org.kostja.reci.ui.AppActivity
+import org.kostja.reci.ui.WinterTheme
 import java.io.File
 
 // The screenshots for Google Play and the README, at 1080x2160: Google Play takes no phone
 // screenshot longer than twice its width. Skipped unless asked for, see docs/development.md.
-// The lang argument picks the store page: ru, en or sr, each with its own deck and interface.
+// By hand the lang argument picks the store page: ru, en or sr, each with its own deck and
+// interface. On CI a run of only this class ("tests: StoreScreenshots") takes every deck, the
+// Russian one with English translations too, and the workflow keeps the files.
 @RunWith(AndroidJUnit4::class)
 class StoreScreenshots {
     companion object {
         const val PULL = "/data/local/tmp/reci-shots"
+
+        // Cards with much to read (a literal sense, examples, notes, related words), each shown
+        // in a theme of its own: the two light palettes and three winter pictures.
+        private val themes = listOf(
+            "fir" to ("winter-fir" to WinterTheme.FALLBACK),
+            "lipa" to ("palette" to 2),
+            "suncokret" to ("palette" to 4),
+            "aurora" to ("winter-aurora" to WinterTheme.FALLBACK),
+            "flurries" to ("winter-flurries" to WinterTheme.FALLBACK),
+        )
+        private val serbianCards = listOf("phr:кнедла у грлу", "phr:бацити хрчка", "комшија", "инат", "phr:клизи као маче низ олук")
+        private val russianCards = listOf("ёлка", "липа", "бардак", "тоска", "ладно")
     }
 
     @get:Rule
@@ -44,14 +60,16 @@ class StoreScreenshots {
     private val inst = InstrumentationRegistry.getInstrumentation()
     private val ctx = inst.targetContext
     private val out = File(ctx.getExternalFilesDir(null), "shots")
-    private val lang = InstrumentationRegistry.getArguments().getString("lang") ?: "ru"
-    private val deck = when (lang) {
+    private var lang = InstrumentationRegistry.getArguments().getString("lang") ?: "ru"
+    private var deck = deckOf(lang)
+    // The Russian shots keep the names they had before there were others.
+    private var prefix = if (lang == "ru") "" else "$lang-"
+
+    private fun deckOf(lang: String) = when (lang) {
         "en" -> "sr-en"
         "sr" -> "ru-sr"
         else -> "sr-ru"
     }
-    // The Russian shots keep the names they had before there were others.
-    private val prefix = if (lang == "ru") "" else "$lang-"
 
     private fun shell(cmd: String) {
         inst.uiAutomation.executeShellCommand(cmd).use { pfd ->
@@ -97,6 +115,21 @@ class StoreScreenshots {
         shot("1-article")
     }
 
+    // Each chosen card in its theme, named card-<theme>.
+    private fun themedCards() {
+        val keys = if (deck.startsWith("sr-")) serbianCards else russianCards
+        for ((key, theme) in keys.zip(themes)) {
+            val w = Repo.word(key) ?: error("no card $key in $deck")
+            Prefs.pickTheme(theme.second.first, theme.second.second)
+            Prefs.setCurrent(Prefs.position, w.key, WordJson.write(w))
+            compose.waitUntil(10_000) { Repo.current()?.key == w.key }
+            shot("card-${theme.first}")
+        }
+        Prefs.pickTheme("palette", 2)
+        Repo.resetPosition()
+        compose.awaitCard()
+    }
+
     private fun storeShots(theme: Pair<String, Int>) {
         compose.onAllNodesWithContentDescription(t("Сообщить об ошибке"))[0].performScrollTo().performClick()
         click("Ударение")
@@ -138,6 +171,32 @@ class StoreScreenshots {
     fun takeScreenshots() {
         // A skipped test shows as failed in the Gradle report, so without the argument it passes empty.
         if (InstrumentationRegistry.getArguments().getString("screenshots") != "true") return
+        take()
+    }
+
+    // Only a run that names this class takes these: a full run passes them empty.
+    private fun onCi(lang: String, deck: String, prefix: String) {
+        if (InstrumentationRegistry.getArguments().getString("only")?.contains("StoreScreenshots") != true) return
+        this.lang = lang
+        this.deck = deck
+        this.prefix = prefix
+        take()
+    }
+
+    @Test
+    fun serbianWithRussian() = onCi("ru", "sr-ru", "")
+
+    @Test
+    fun serbianWithEnglish() = onCi("en", "sr-en", "en-")
+
+    @Test
+    fun russianWithSerbian() = onCi("sr", "ru-sr", "sr-")
+
+    // The English page of the App Store that offers Russian.
+    @Test
+    fun russianWithEnglish() = onCi("en", "ru-en", "enru-")
+
+    private fun take() {
         out.mkdirs()
         val args = InstrumentationRegistry.getArguments()
         // What the device had, put back at the end: these outlive the run.
@@ -164,10 +223,13 @@ class StoreScreenshots {
             var activity = ActivityScenario.launch(AppActivity::class.java)
             compose.awaitCard()
             shot("1-card")
-            if (cardOnly) cardShots() else storeShots(theme)
+            if (cardOnly) cardShots() else {
+                themedCards()
+                storeShots(theme)
+            }
 
-            // The Russian deck has no phrases: its lock screen shows a word.
-            Repo.setCategories(if (deck == "ru-sr") setOf("L1") else setOf("X:phrase"))
+            // The Russian decks have no phrases: their lock screen shows a word.
+            Repo.setCategories(if (deck.startsWith("ru-")) setOf("L1") else setOf("X:phrase"))
             activity.close()
             if (Build.VERSION.SDK_INT >= 33) {
                 inst.uiAutomation.grantRuntimePermission(ctx.packageName, Manifest.permission.POST_NOTIFICATIONS)
@@ -201,6 +263,9 @@ class StoreScreenshots {
             shell("wm density reset")
             putBack("system", "font_scale", fontFound)
             Overlay.set(overlayFound)
+            // The next test of the run, a screenshot of another deck too, starts from the first deck.
+            Repo.switchDeck("sr-ru")
+            waitIo()
         }
     }
 
