@@ -24,7 +24,6 @@ import androidx.test.runner.lifecycle.Stage
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.kostja.reci.data.FontSize
 import org.kostja.reci.data.Grammar
 import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
@@ -38,8 +37,7 @@ import java.io.File
 
 // The screenshots for Google Play and the README, at 1080x2160: Google Play takes no phone
 // screenshot longer than twice its width. The density gives the width of a large phone, as the
-// iPhone shots have, so a card with much to read fits. Skipped unless asked for, see
-// docs/development.md.
+// iPhone shots have. Skipped unless asked for, see docs/development.md.
 // By hand the lang argument picks the store page: ru, en or sr, each with its own deck and
 // interface. On CI a run of only this class ("tests: StoreScreenshots") takes every deck, the
 // Russian one with English translations too, and the workflow keeps the files.
@@ -48,10 +46,10 @@ class StoreScreenshots {
     companion object {
         const val PULL = "/data/local/tmp/reci-shots"
 
-        // Cards with much to read (a literal sense, examples, notes, related words), each shown
-        // in a theme of its own: the two light palettes and three winter pictures. The same as
-        // ScreenshotUITests on the iPhone, where a winter card must be of the sections learned
-        // by default.
+        // Cards with much to read (a literal sense, examples, notes), each shown in a theme of
+        // its own: the two light palettes and three winter pictures. Each theme takes the first
+        // of its cards that fits on the screen whole, so no block is cut in half; the same as
+        // ScreenshotUITests on the iPhone.
         private val themes = listOf(
             "fir" to ("winter-fir" to WinterTheme.FALLBACK),
             "lipa" to ("palette" to 2),
@@ -59,8 +57,20 @@ class StoreScreenshots {
             "aurora" to ("winter-aurora" to WinterTheme.FALLBACK),
             "flurries" to ("winter-flurries" to WinterTheme.FALLBACK),
         )
-        private val serbianCards = listOf("phr:кнедла у грлу", "phr:бацити хрчка", "комшија", "гужва", "phr:клизи као маче низ олук")
-        private val russianCards = listOf("холодно", "липа", "тоска", "красота", "трус")
+        private val serbianCards = listOf(
+            listOf("phr:кнедла у грлу", "phr:проћи као бос по трњу"),
+            listOf("phr:бацити хрчка", "phr:пуцати од здравља"),
+            listOf("phr:коштати као светог петра кајгана", "phr:паук ми је однео кола"),
+            listOf("phr:немој да ми солиш памет", "phr:мува без главе"),
+            listOf("phr:клизи као маче низ олук", "phr:киша лије као из кабла"),
+        )
+        private val russianCards = listOf(
+            listOf("фонарь", "халат"),
+            listOf("анекдот", "кресло"),
+            listOf("банка", "пора"),
+            listOf("ничего", "температура"),
+            listOf("шишка", "фишка"),
+        )
     }
 
     @get:Rule
@@ -129,21 +139,34 @@ class StoreScreenshots {
     // Each chosen card in its theme, named card-<theme>.
     private fun themedCards() {
         val keys = if (deck.startsWith("sr-")) serbianCards else russianCards
-        for ((key, theme) in keys.zip(themes)) {
-            val w = Repo.word(key) ?: error("no card $key in $deck")
+        val log = File(out, "fit.txt")
+        for ((choice, theme) in keys.zip(themes)) {
             Prefs.pickTheme(theme.second.first, theme.second.second)
-            Prefs.setCurrent(Prefs.position, w.key, WordJson.write(w))
+            val winter = theme.second.first.startsWith("winter-")
             // The card and its theme on screen, not only in the settings: once the first themed
             // card was shot before either had been drawn.
-            val winter = theme.second.first.startsWith("winter-")
-            compose.waitUntil(10_000) {
-                compose.onAllNodesWithText(Prefs.headword(w)).fetchSemanticsNodes().isNotEmpty() &&
-                    compose.onAllNodesWithTag("winterArtwork").fetchSemanticsNodes().isNotEmpty() == winter
+            val show = { key: String ->
+                val w = Repo.word(key) ?: error("no card $key in $deck")
+                Prefs.setCurrent(Prefs.position, w.key, WordJson.write(w))
+                compose.waitUntil(10_000) {
+                    compose.onAllNodesWithText(Prefs.headword(w)).fetchSemanticsNodes().isNotEmpty() &&
+                        compose.onAllNodesWithTag("winterArtwork").fetchSemanticsNodes().isNotEmpty() == winter
+                }
+                overflow()
             }
-            fit(w)
+            val tried = mutableListOf<Pair<String, Float>>()
+            for (key in choice) {
+                tried += key to show(key)
+                if (tried.last().second == 0f) break
+            }
+            // None fits: the one cut least.
+            val best = tried.minBy { it.second }
+            if (best != tried.last()) show(best.first)
+            log.appendText("$prefix${theme.first} ${tried.joinToString { "${it.first}=${it.second}" }} -> ${best.first}\n")
             shot("card-${theme.first}")
-            Prefs.wordSize = FontSize.DEFAULT
         }
+        shell("mkdir -p $PULL")
+        shell("cp ${log.absolutePath} $PULL/")
         Prefs.pickTheme("palette", 2)
         Repo.resetPosition()
         compose.awaitCard()
@@ -154,21 +177,6 @@ class StoreScreenshots {
         compose.waitForIdle()
         return compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
             .fetchSemanticsNodes().maxOfOrNull { it.config[SemanticsProperties.VerticalScrollAxisRange].maxValue() } ?: 0f
-    }
-
-    // A card that does not fit takes a smaller font, as "Размер шрифта" in the settings would
-    // give it, so the shot cuts no block in half. What it took goes into fit.txt.
-    private fun fit(w: org.kostja.reci.data.Word) {
-        var size = FontSize.DEFAULT
-        while (overflow() > 0f && size > FontSize.DEFAULT - 10) {
-            size -= 2
-            Prefs.wordSize = size
-            compose.waitUntil(10_000) { compose.onAllNodesWithText(Prefs.headword(w)).fetchSemanticsNodes().isNotEmpty() }
-        }
-        val log = File(out, "fit.txt")
-        log.appendText("$prefix${w.key} size=$size overflow=${overflow()}\n")
-        shell("mkdir -p $PULL")
-        shell("cp ${log.absolutePath} $PULL/")
     }
 
     private fun storeShots(theme: Pair<String, Int>) {

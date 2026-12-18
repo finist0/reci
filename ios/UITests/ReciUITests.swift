@@ -1595,10 +1595,23 @@ final class ScreenshotUITests: XCTestCase {
 
     // Cards with much to read, each in a theme of its own: the same as StoreScreenshots.kt on
     // Android. Each is the card of the moment on the main screen, as a new word: a winter
-    // picture is drawn only there.
+    // picture is drawn only there. A theme takes the first of its cards that fits on the screen
+    // whole, its report button in sight, so no block is cut in half.
     private static let themes = [("fir", "winter-fir"), ("lipa", "Липа"), ("suncokret", "Сунцокрет"), ("aurora", "winter-aurora"), ("flurries", "winter-flurries")]
-    private static let serbianCards = ["phr:кнедла у грлу", "phr:бацити хрчка", "комшија", "гужва", "phr:клизи као маче низ олук"]
-    private static let russianCards = ["холодно", "липа", "тоска", "красота", "трус"]
+    private static let serbianCards = [
+        ["phr:кнедла у грлу", "phr:проћи као бос по трњу"],
+        ["phr:бацити хрчка", "phr:пуцати од здравља"],
+        ["phr:коштати као светог петра кајгана", "phr:паук ми је однео кола"],
+        ["phr:немој да ми солиш памет", "phr:мува без главе"],
+        ["phr:клизи као маче низ олук", "phr:киша лије као из кабла"],
+    ]
+    private static let russianCards = [
+        ["фонарь", "халат"],
+        ["анекдот", "кресло"],
+        ["банка", "пора"],
+        ["ничего", "температура"],
+        ["шишка", "фишка"],
+    ]
 
     func testCards() throws {
         try skipUnlessAsked(.ru)
@@ -1669,14 +1682,25 @@ final class ScreenshotUITests: XCTestCase {
         // The headword without its stress marks, as the key of the word spells it.
         let plain = { (s: String) in String(String.UnicodeScalarView(s.unicodeScalars.filter { !(0x300...0x36F).contains($0.value) })) }
         let heads = app.staticTexts.matching(identifier: "headword")
-        for ((name, theme), key) in zip(Self.themes, russian ? Self.russianCards : Self.serbianCards) {
+        let report = app.buttons["report"].firstMatch
+        // The card of [key] on the main screen; whether it fits whole.
+        let show = { (key: String) -> Bool in
             start(["-uitest-current", key])
+            XCTAssertTrue(eventually(uiLoad) { heads.count == 1 }, "no single card on the screen for \(key)")
+            XCTAssertEqual(plain(heads.firstMatch.label), key.replacingOccurrences(of: "phr:", with: ""), "\(key) is not the card on the screen")
+            return report.exists && report.isHittable && app.windows.firstMatch.frame.contains(report.frame)
+        }
+        for ((name, theme), choice) in zip(Self.themes, russian ? Self.russianCards : Self.serbianCards) {
+            // The theme first: the settings keep it for the starts that follow.
+            start([])
             settings()
             let tile = app.buttons["theme-\(theme)"]
             app.shown(tile).tap(.selected(tile))
             back.tap(.shows(next))
-            XCTAssertTrue(eventually(uiLoad) { heads.count == 1 }, "no single card on the screen for \(key)")
-            XCTAssertEqual(plain(heads.firstMatch.label), key.replacingOccurrences(of: "phr:", with: ""), "\(key) is not the card on the screen")
+            var fits = false
+            for key in choice where !fits { fits = show(key) }
+            // None fits: the first, the card the theme was meant for.
+            if !fits { _ = show(choice[0]) }
             keep("card-" + name)
         }
         // The other screens of a store page that ScreenshotUITests.screens takes for the Serbian
