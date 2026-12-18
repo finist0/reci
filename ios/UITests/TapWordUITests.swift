@@ -24,8 +24,11 @@ final class TapWordUITests: XCTestCase {
         app.staticTexts.matching(identifier: "headword").matching(same(word)).firstMatch
     }
 
+    // The card of a word alone: during a push or a pop both cards are in the tree.
     private func onCard(_ word: String, _ message: String = "") {
-        XCTAssertTrue(card(word).appears(within: uiWait), "not on «\(word)» \(message): «\(headword.label)»")
+        let all = app.staticTexts.matching(identifier: "headword")
+        XCTAssertTrue(eventually { card(word).exists && all.count == 1 },
+                      "not on «\(word)» alone \(message): \(all.allElementsBoundByIndex.map { "«\($0.label)»" })")
     }
 
     // The card of a word, found by the search.
