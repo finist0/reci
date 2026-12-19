@@ -77,32 +77,59 @@ func linkTexts(_ w: Word) -> [(text: String, own: Bool)] {
     return own + theirs
 }
 
+// The words of a card of deck d that may open cards: those of the language of d. A word card's own
+// headword in its examples is none of them; the words of a phrase in its examples are its parts.
+func linkWords(_ w: Word, _ d: Deck) -> Set<String> {
+    let heads = w.isArticle || w.pos == "phrase"
+    return Set(linkTexts(w).flatMap { text, own in
+        Lemmas.pieces(text, own: own, target: d.target, native: d.native).filter { $0.learned && (heads || !$0.head) }.map(\.text)
+    })
+}
+
 extension AppModel {
     // The cards the words of a card open, by Lemmas.lookupKey; a word card's own headword in its
     // examples opens none, nor the card itself. The words of a phrase in its examples are its
     // parts, and open theirs.
     func wordLinks(_ w: Word) async -> [String: [String]] {
-        let repo = self.repo
         let d = deck
-        let heads = w.isArticle || w.pos == "phrase"
-        let asked = Set(linkTexts(w).flatMap { text, own in
-            Lemmas.pieces(text, own: own, target: d.target, native: d.native).filter { $0.learned && (heads || !$0.head) }.map(\.text)
-        })
+        let asked = linkWords(w, d)
         if asked.isEmpty { return [:] }
         Timing.card()
         defer {
             Timing.links()
             LemmaCache.readAhead(d, dict: dict)
         }
-        if let look = await LemmaCache.index(d, kept: dict.kept(d)) { return look.resolve(asked, self: w.key) }
+        return await lookUp(asked, self: w.key)
+    }
+
+    // The cards each of the words opens in the deck learned, by Lemmas.lookupKey; a word of the
+    // card key opens none.
+    func lookUp(_ asked: Set<String>, self key: String = "") async -> [String: [String]] {
+        let repo = self.repo
+        let d = deck
+        if let look = await LemmaCache.index(d, kept: dict.kept(d)) { return look.resolve(asked, self: key) }
         let cached = LemmaCache.last.flatMap { $0.repo === repo ? $0.prepared : nil }
-        let (words, forms, key) = (repo.words, repo.forms, w.key)
+        let (words, forms) = (repo.words, repo.forms)
         let (prepared, found) = await Task.detached(priority: .userInitiated) { () -> (Lemmas.Prepared, [String: [String]]) in
             let p = cached ?? Lemmas.prepare(words, target: d.target, data: d.target == "sr" ? forms : nil)
             return (p, Lemmas.resolve(p, asked, self: key))
         }.value
         if cached == nil && self.repo === repo { LemmaCache.last = (repo, prepared) }
         return found
+    }
+
+    // The cards the words of a card of another deck, only looked at (h), open in that deck: found
+    // in its index; without one, in its cards once the whole deck is in, not in the few read alone
+    // before it. nil until then.
+    func wordLinks(_ w: Word, of h: OtherDecks.Held) async -> [String: [String]]? {
+        let d = h.deck
+        let asked = linkWords(w, d)
+        if asked.isEmpty { return [:] }
+        if let look = await LemmaCache.index(d, kept: dict.kept(d)) { return look.resolve(asked, self: w.key) }
+        guard OtherDecks.shared.held(d.id) === h else { return nil }
+        let p = await OtherDecks.shared.lemmas(h, forms: repo.forms)
+        let key = w.key
+        return await Task.detached(priority: .userInitiated) { Lemmas.resolve(p, asked, self: key) }.value
     }
 }
 
@@ -119,7 +146,9 @@ func shownPiece(_ p: Lemmas.Piece, own: Bool, _ prefs: Prefs) -> String {
 // marked: a tap on one with a card opens it, or offers the cards to choose from under it where it
 // has several; a tap on any other does nothing. A word of the user's language on a card of the
 // current deck opens its card in the deck of that language (Lemmas.otherDeck) the same way, for a
-// look (ForeignWord). A hold offers «Скопировать» (copy), the text
+// look (ForeignWord). On a card only looked at, the words of its deck's language open cards of
+// that deck, and those of the other language cards of the deck learned, if it teaches that
+// language. A hold offers «Скопировать» (copy), the text
 // without stress marks. heads: the words in [ ] may open cards too; on a word card they are its
 // own headword and are shown in the accent colour. With VoiceOver the text is one element with
 // an action for each card it opens; without it each word that opens cards is a button.
@@ -154,8 +183,14 @@ struct LinkedText: View {
         var pieces: [(text: String, keys: [String]?, head: Bool, raw: String, other: Bool, foreign: String?)]
     }
 
-    // The deck a word of the user's language opens a card of; none on a card only looked at.
-    private var otherDeck: String? { sh.looking ? nil : Lemmas.otherDeck(sh.deck(model), Decks.all)?.id }
+    // The deck a word of the other language of the card opens a card of: from a card of the deck
+    // learned, the deck that teaches the user's language, for a look; from a card only looked at,
+    // the deck learned, if it teaches the language of that word.
+    private var otherDeck: String? {
+        let d = sh.deck(model)
+        if sh.looking { return model.deck.target == d.native ? model.deck.id : nil }
+        return Lemmas.otherDeck(d, Decks.all)?.id
+    }
 
     private func chunks(_ text: String, own: Bool) -> [Chunk] {
         let d = sh.deck(model)
@@ -331,6 +366,7 @@ private struct PlainPiece: View {
 private struct ReaderActions: ViewModifier {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var router: Router
+    @Environment(\.shown) private var sh
     let on: Bool
     let label: String
     let cards: [String]
@@ -343,8 +379,8 @@ private struct ReaderActions: ViewModifier {
                 .accessibilityLabel(Translit.copied(label))
                 .accessibilityActions {
                     ForEach(cards, id: \.self) { k in
-                        if let w = model.repo.word(k) {
-                            Button(t("Открыть карточку: %s", model.prefs.headword(w))) { router.go(.detail(k)) }
+                        if let w = sh.word(model, k) {
+                            Button(t("Открыть карточку: %s", sh.prefs(model).headword(w))) { router.go(.detail(k, deck: sh.other?.deck.id)) }
                         }
                     }
                     Button(t("Скопировать")) { UIPasteboard.general.string = Translit.copied(copied) }
@@ -364,10 +400,12 @@ private func choiceEdge(_ tap: CGPoint) -> Edge {
     tap.y < UIScreen.main.bounds.height / 2 ? .top : .bottom
 }
 
-// A word that opens a card, or offers its cards to choose from, under it or over it.
+// A word that opens a card, or offers its cards to choose from, under it or over it: one of the
+// deck of the card.
 private struct LinkedWord: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var router: Router
+    @Environment(\.shown) private var sh
     let text: Text
     let keys: [String]
     @State private var choosing = false
@@ -379,14 +417,14 @@ private struct LinkedWord: View {
             .onTapGesture(coordinateSpace: .global) { at in
                 TouchLog.note("tap on the word of \(keys.joined(separator: ", "))")
                 edge = choiceEdge(at)
-                if keys.count == 1 { router.go(.detail(keys[0])) } else { choosing = true }
+                if keys.count == 1 { router.go(.detail(keys[0], deck: sh.other?.deck.id)) } else { choosing = true }
             }
             .accessibilityAddTraits(.isButton)
             .accessibilityIdentifier("word")
             .popover(isPresented: $choosing, attachmentAnchor: .rect(.bounds), arrowEdge: edge) {
-                CardChoice(keys: keys) { k in
+                CardChoice(keys: keys, held: sh.other) { k in
                     choosing = false
-                    router.go(.detail(k))
+                    router.go(.detail(k, deck: sh.other?.deck.id))
                 }
                 .environmentObject(model)
                 .presentationCompactAdaptation(.popover)
@@ -398,7 +436,8 @@ private struct LinkedWord: View {
 // held already, looks the word up in it as a word of the language learned is looked up in the
 // deck learned (Lemmas), and opens its card there for a look, or offers its cards to choose
 // from. A word without a card does nothing: which have one is not known before the tap. The card
-// opened holds the deck while it is on the stack.
+// opened holds the deck while it is on the stack. On a card only looked at, deck is the deck
+// learned: the word is looked up there, and its card opens as any of that deck.
 private struct ForeignWord: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var router: Router
@@ -427,7 +466,7 @@ private struct ForeignWord: View {
             .popover(isPresented: $choosing, attachmentAnchor: .rect(.bounds), arrowEdge: edge) {
                 CardChoice(keys: keys, held: held) { k in
                     choosing = false
-                    router.go(.detail(k, deck: deck))
+                    router.go(.detail(k, deck: deck == model.deck.id ? nil : deck))
                 }
                 .environmentObject(model)
                 .presentationCompactAdaptation(.popover)
@@ -463,6 +502,18 @@ private struct ForeignWord: View {
         // The index and the deck take a while on the first tap: the user may have gone on.
         let still = { !Task.isCancelled && router.path == at }
         let key = Lemmas.lookupKey(word, target: d.target)
+        if deck == model.deck.id {
+            let found = await model.lookUp([word])[key] ?? []
+            guard still() else { return }
+            if found.count > 1 {
+                keys = found
+                choosing = true
+            } else if let k = found.first {
+                router.go(.detail(k))
+            }
+            Timing.opened()
+            return
+        }
         let look = await LemmaCache.index(d, kept: model.dict.kept(d))
         let known = look.map { $0.resolve([word])[key] ?? [] }
         guard still(), known?.isEmpty != true else { return }

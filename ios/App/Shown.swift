@@ -197,8 +197,8 @@ final class OtherDecks: ObservableObject {
 
 // The deck of the cards a screen shows, and what the search that opened it looked for. A card of
 // another deck (other) is only looked at: its texts, the cards its words link to and its voice go
-// by that deck; it has no answers, no star, no reference, no table of forms and no words that
-// open cards. found: the query marked on a card or a topic opened from the search.
+// by that deck; it has no answers, no star, no reference and no table of forms. found: the query
+// marked on a card or a topic opened from the search.
 struct Shown {
     var other: OtherDecks.Held?
     var found: String?

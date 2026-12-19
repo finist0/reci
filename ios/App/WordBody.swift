@@ -148,12 +148,16 @@ struct WordBody: View {
             }
         }
         .environment(\.cardScale, k)
-        // Looked up again for another card, a newer dictionary or another deck. The words of a
-        // card of another deck open nothing: the lookup is of the deck learned.
-        .task(id: "\(w.key)|\(ObjectIdentifier(model.repo).hashValue)|\(model.deck.id)|\(sh.looking)") {
+        // Looked up again for another card, a newer dictionary or another deck. A card of another
+        // deck is looked up in that deck, again once its whole deck is in.
+        .task(id: "\(w.key)|\(ObjectIdentifier(model.repo).hashValue)|\(model.deck.id)|\(sh.other.map { "\(ObjectIdentifier($0).hashValue)" } ?? "")") {
             links = nil
-            if sh.looking { return }
-            let found = await model.wordLinks(w)
+            let found: [String: [String]]?
+            if let o = sh.other {
+                found = await model.wordLinks(w, of: o)
+            } else {
+                found = await model.wordLinks(w)
+            }
             if !Task.isCancelled { links = found }
         }
     }
