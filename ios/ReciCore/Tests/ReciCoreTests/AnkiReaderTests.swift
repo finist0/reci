@@ -1,0 +1,144 @@
+import Foundation
+import XCTest
+@testable import ReciCore
+
+final class AnkiReaderTests: XCTestCase {
+    private let root = Fixtures.root.appendingPathComponent("tests/anki")
+    private struct Expected: Decodable {
+        struct Card: Decodable {
+            var word: String, meaning: String, example: String?, sections: [String]
+        }
+        var packages: [String], cardsByGuid: [String: Card], skipped: [String: Int]
+        var text: [String: [[String]]], errors: [String: String]
+    }
+
+    private func read(_ name: String) throws -> AnkiSource {
+        try AnkiReader.read(Data(contentsOf: root.appendingPathComponent(name)), name: name, scratch: FileManager.default.temporaryDirectory)
+    }
+
+    func testPackagesAndText() throws {
+        let expected = try JSONDecoder().decode(Expected.self, from: Data(contentsOf: root.appendingPathComponent("expected.json")))
+        for name in expected.packages {
+            let source = try read(name)
+            let type = try XCTUnwrap(source.types.values.first { $0.name == "Vocabulary" })
+            XCTAssertEqual(source.notes.first { $0.guid == "recija" }?.fields, ["<b>ねこ</b>", "кошка", "ねこがいます。", ""])
+            XCTAssertEqual(source.readingFields[type.id], Set(["Front"]))
+            XCTAssertEqual(source.hints[type.id]?["Front"], "ja")
+            XCTAssertEqual(type.fields, ["Front", "Back", "Example", "Comment"])
+            let preview = try AnkiText.map(source, mappings: [type.id: AnkiMapping(example: 2)])
+            XCTAssertEqual(preview.mediaReferences, expected.skipped["mediaReferences"])
+            XCTAssertEqual(preview.emptyRequired, expected.skipped["emptyRequired"])
+            XCTAssertEqual(preview.cloze, expected.skipped["cloze"])
+            XCTAssertEqual(preview.emptyAfterMedia, expected.skipped["emptyAfterMedia"])
+            XCTAssertEqual(preview.cards.count, expected.cardsByGuid.count)
+            for card in preview.cards {
+                let row = try XCTUnwrap(expected.cardsByGuid[card.guid ?? ""])
+                XCTAssertEqual(card.word, row.word)
+                XCTAssertEqual(card.meaning, row.meaning)
+                XCTAssertEqual(card.example, row.example)
+                XCTAssertEqual(card.sections.map(\.name), row.sections)
+            }
+        }
+        for (name, fields) in expected.text { XCTAssertEqual(try read(name).notes.map(\.fields), fields) }
+        XCTAssertTrue(try read("anki-notes.txt").html)
+        XCTAssertEqual(try read("anki-notes.txt").notes.first { $0.guid == "recija" }?.fields, ["<b>ねこ</b>", "кошка", "ねこがいます。", "", ""])
+        for (name, code) in expected.errors {
+            XCTAssertThrowsError(try read(name)) { XCTAssertEqual(($0 as? AnkiError)?.code, code) }
+        }
+    }
+
+    func testStableIdsOverridesAndBudgets() throws {
+        let source = try read("stable-ids.apkg"), id = "9007199254740993"
+        let n = try XCTUnwrap(source.notes.first { $0.guid == "recija" })
+        XCTAssertEqual(n.noteId, id)
+        XCTAssertEqual(n.notetypeId, id)
+        XCTAssertEqual(n.sections, [AnkiSection(id: id, name: "Original")])
+        XCTAssertEqual(source.types.values.filter { $0.name == "Vocabulary" }.count, 2)
+        XCTAssertEqual(source.notes.first { $0.guid == "reciar" }?.fields.first, "bad\u{FFFD}")
+        XCTAssertEqual(source.notes.first { $0.guid == "reciar" }?.sections.first?.name, "Reader::Arabic")
+        XCTAssertEqual(try read("interior.apkg").notes.first { $0.guid == "reciar" }?.fields.first, "COLLATE unicase")
+        let scratch = FileManager.default.temporaryDirectory
+        let data = try Data(contentsOf: root.appendingPathComponent("override.txt"))
+        let text = try AnkiReader.read(data, name: "override.txt", scratch: scratch, separator: 59, html: true)
+        XCTAssertEqual(try AnkiText.map(text).cards.first?.word, "cat")
+        XCTAssertEqual(text.notes.first?.fields.count, 2)
+        XCTAssertTrue(try AnkiText.map(text, mappings: ["Text": nil]).cards.isEmpty)
+        XCTAssertThrowsError(try AnkiText.map(text, mappings: ["Text": AnkiMapping(word: -1, meaning: 0)])) {
+            XCTAssertEqual(($0 as? AnkiError)?.code, "invalidMapping")
+        }
+        XCTAssertNil(try read("empty-guid.tsv").notes.first?.guid)
+        let modern = try Data(contentsOf: root.appendingPathComponent("modern.apkg"))
+        for limits in [AnkiLimits(cards: 0), AnkiLimits(cleanBytes: 2)] {
+            XCTAssertThrowsError(try AnkiText.map(text, limits: limits)) { XCTAssertEqual(($0 as? AnkiError)?.code, "limit") }
+        }
+        for limits in [AnkiLimits(input: 12), AnkiLimits(collection: 4096), AnkiLimits(notes: 1)] {
+            XCTAssertThrowsError(try AnkiReader.read(modern, name: "modern.apkg", scratch: scratch, limits: limits)) {
+                XCTAssertEqual(($0 as? AnkiError)?.code, "limit")
+            }
+        }
+    }
+
+    func testFieldMapping() throws {
+        struct Sample: Decodable { var input: String, html: Bool, expected: String }
+        struct Mapped: Decodable { var raw: String, filtered: Bool, word: String? }
+        struct Cases: Decodable { var fields: [String], mapping: [String: Int], clean: [Sample], mappingCases: [Mapped] }
+        let cases = try JSONDecoder().decode(Cases.self, from: Data(contentsOf: root.appendingPathComponent("mapping.json")))
+        let m = AnkiText.suggest(cases.fields)
+        XCTAssertEqual(m.word, cases.mapping["word"])
+        XCTAssertEqual(m.meaning, cases.mapping["meaning"])
+        XCTAssertEqual(m.example, cases.mapping["example"])
+        XCTAssertEqual(m.exampleTranslation, cases.mapping["exampleTranslation"])
+        XCTAssertEqual(m.note, cases.mapping["note"])
+        for row in cases.clean { XCTAssertEqual(try AnkiText.clean(row.input, html: row.html), row.expected) }
+        for row in cases.mappingCases {
+            let type = AnkiType(id: "A", name: "A", fields: ["word", "meaning"])
+            let note = AnkiNote(notetypeId: type.id, fields: [row.raw, "meaning"], sections: [])
+            let source = AnkiSource(notes: [note], types: [type.id: type], html: true,
+                                    readingFields: [type.id: row.filtered ? ["word"] : []])
+            let preview = try AnkiText.map(source)
+            XCTAssertEqual(preview.cards.first?.word, row.word)
+            XCTAssertEqual(preview.cloze, row.word == nil ? 1 : 0)
+        }
+        XCTAssertThrowsError(try AnkiText.clean(String(repeating: "語", count: 22000), html: false))
+    }
+
+    func testDetector() throws {
+        struct Example: Decodable { var language: String, values: [String], tag: String?, confidence: String, hint: String? }
+        let profiles = try JSONDecoder().decode([String: String].self, from: Data(contentsOf: Fixtures.assets.appendingPathComponent("anki-languages.json")))
+        let detector = AnkiLanguages(profiles)
+        for file in ["languages.json", "held-out.json", "reviewer-vocabulary.json"] {
+            let cases = try JSONDecoder().decode([Example].self, from: Data(contentsOf: root.appendingPathComponent(file)))
+            for row in cases {
+                let guess = try detector.guess(row.values, hint: row.hint ?? "")
+                if guess.confidence == "likely" { XCTAssertEqual(guess.tag, row.language, row.values.joined(separator: " ")) }
+                XCTAssertEqual(guess.tag, row.tag, row.values.joined(separator: " "))
+                XCTAssertEqual(guess.confidence, row.confidence)
+            }
+        }
+        let source = try AnkiText.read(Data(contentsOf: root.appendingPathComponent("pair.tsv")), header: true)
+        XCTAssertThrowsError(try detector.forMapping(source, type: "Missing")) {
+            XCTAssertEqual($0 as? AnkiError, AnkiError("invalidMapping"))
+        }
+        XCTAssertThrowsError(try AnkiLanguages([:]).guess(source.notes.map { $0.fields[0] })) {
+            XCTAssertEqual($0 as? AnkiError, AnkiError("invalidMapping"))
+        }
+        var bilingual = try read("column-hints.tsv")
+        let section = try XCTUnwrap(bilingual.notes.first?.sections.first?.id)
+        for fields in [Set<String>(), Set(["Front"])] {
+            bilingual.readingFields = ["Text": fields]
+            let pair = try detector.forMapping(bilingual, type: "Text", section: section)
+            XCTAssertEqual(pair.learned.tag, "zh")
+            XCTAssertEqual(pair.learned.confidence, "possible")
+            XCTAssertEqual(pair.translation.tag, "ru")
+            XCTAssertEqual(pair.translation.confidence, "possible")
+        }
+        bilingual.hints = ["Text": ["Front": "ja"]]
+        let hinted = try detector.forMapping(bilingual, type: "Text")
+        XCTAssertEqual(hinted.learned.tag, "ja")
+        XCTAssertEqual(hinted.learned.confidence, "possible")
+        for (word, want) in [(1, ["en", "fr"]), (0, ["fr", "en"])] {
+            let pair = try detector.forMapping(source, type: "Text", mapping: AnkiMapping(word: word, meaning: 1 - word))
+            XCTAssertEqual([pair.learned.tag, pair.translation.tag], want)
+        }
+    }
+}
