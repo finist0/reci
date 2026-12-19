@@ -19,14 +19,13 @@ test("each date of the fixture gets its season", () => {
     }
 });
 
-test("today is the fake date when one is set, and the setting off shows no season", t => {
+test("today is the fake date when one is set, and its season shows", t => {
     t.after(() => delete globalThis.reciToday);
     for (const [date, season] of fixture.dates) {
         globalThis.reciToday = date;
         const [year, month, day] = date.split("-").map(Number);
         assert.deepEqual(S.today(), { year, month, day });
-        assert.equal(S.current(true), season, date);
-        assert.equal(S.current(false), "", date);
+        assert.equal(S.current(), season, date);
     }
 });
 

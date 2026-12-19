@@ -144,22 +144,23 @@ test("a winter mode travels with a progress file and an unknown one is Маст�
 });
 
 // In the season of snow a browser that never picked a theme gets the fir branch; a theme picked
-// is kept, and with «Сезонное оформление» off or the snow gone it follows the system again.
+// is kept, and with the snow gone it follows the system again.
 test("a browser that never picked gets the fir branch in winter", t => {
     t.after(() => {
         globalThis.reciToday = SUMMER;
-        S.setPrefs({ theme: 2, themeMode: "auto", seasonal: true });
+        S.setPrefs({ theme: 2, themeMode: "auto" });
     });
-    S.setPrefs({ theme: 2, themeMode: null, seasonal: true });
+    S.setPrefs({ theme: 2, themeMode: null });
     globalThis.reciToday = "2026-12-20";
     assert.equal(Th.themeMode(S.prefs), Th.WINTER_DEFAULT);
     assert.equal(Th.WINTER_DEFAULT, "winter-fir");
     assert.equal(Th.winterTheme(S.prefs), "winter-fir");
     assert.equal(shown(false)[0], winter.palette.name);
     assert.equal(Th.statTheme(S.prefs), winter.statBase + winter.modes.indexOf("winter-fir"));
+    // The switch of the seasonal look of older versions turns nothing off.
     S.setPrefs({ seasonal: false });
-    assert.equal(Th.themeMode(S.prefs), "auto");
-    S.setPrefs({ seasonal: true });
+    assert.equal(Th.themeMode(S.prefs), Th.WINTER_DEFAULT);
+    assert.equal("seasonal" in S.exportData().prefs, false);
     globalThis.reciToday = "2027-03-01";
     assert.equal(Th.themeMode(S.prefs), "auto");
     globalThis.reciToday = "2027-02-01";
