@@ -456,16 +456,48 @@ test("an English translation of a related word opens nothing: no deck teaches En
     assert.equal(await page.eval("performance.getEntriesByType('resource').filter(r => /words-ru-/.test(r.name)).length"), 0);
 });
 
-// On a card only looked at, its notes open nothing, and so does a translation of a related word.
-test("on a card only looked at a translation opens nothing", async t => {
+// On a card only looked at, a Russian word opens its card of ru-sr, for a look too, and a Serbian
+// word its card of sr-ru, the deck learned, with its answers: on «грязь» «Машина» of an example
+// and «прљав» of the translation of a related word.
+test("on a card only looked at each word opens its card in the deck of its language", async t => {
     const page = await app(t);
     await starredCard(page, "прљав");
     await tapWord(page, ".related", "грязь");
     await onCard(page, "грязь");
-    await page.waitFor("document.querySelector('.related')");
-    assert.equal(await page.eval("document.querySelector('.related .fw, .related .lw')"), null, "a word of the translation is a link");
-    await tapWord(page, ".related", "прљав");
-    await page.stays(`${HEADWORD}.then(h => h === "грязь")`, 500);
-    assert.equal(await headword(page), "грязь");
+    await page.waitFor("document.querySelector('.example .lw')");
+    await tapWord(page, ".example .sr-text", "Машина");
+    await onCard(page, "машина");
     assert.equal(await header(page), "ru → sr");
+    assert.equal(await page.eval("!!document.querySelector('.marks, .star')"), false, "answers or a star on a card only looked at");
+    await page.tap('[data-act="back"]');
+    await onCard(page, "грязь");
+    await tapWord(page, ".related", "прљав");
+    await onCard(page, "прљав");
+    assert.notEqual(await header(page), "ru → sr");
+    assert.equal(await page.eval("!!document.querySelector('.marks')"), true, "no answers on a card of the deck learned");
+    await page.tap('[data-act="back"]');
+    await onCard(page, "грязь");
+    await page.tap('[data-act="back"]');
+    await onCard(page, "прљав");
+    assert.equal(await held(page), false, "the Russian deck is kept after its card");
+    assert.deepEqual(await spoken(page), []);
+    assert.deepEqual(page.errors, []);
+});
+
+// «стоит» on «грязь» is a form of стоить and of стоять of ru-sr: both are offered, and the one
+// picked opens for a look.
+test("on a card only looked at a word of two cards offers those of its deck", async t => {
+    const page = await app(t);
+    await starredCard(page, "прљав");
+    await tapWord(page, ".related", "грязь");
+    await onCard(page, "грязь");
+    await page.waitFor("document.querySelector('.example .lw')");
+    await tapWord(page, ".example .sr-text", "стоит");
+    await page.waitFor("document.querySelector('.card-choice')");
+    const offered = await page.eval("import('./js/data.js').then(D => [...document.querySelectorAll('.card-choice b')].map(b => D.copied(b.textContent)))");
+    assert.ok(offered.includes("стоить") && offered.includes("стоять"), offered.join());
+    await page.tap(".card-choice button", "стоя");
+    await onCard(page, "стоять");
+    assert.equal(await header(page), "ru → sr");
+    assert.deepEqual(page.errors, []);
 });
