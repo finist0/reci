@@ -7,7 +7,8 @@ let package = Package(
     platforms: [.iOS(.v17), .macOS(.v14)],
     products: [.library(name: "ReciCore", targets: ["ReciCore"])],
     targets: [
-        .target(name: "ReciCore"),
+        .target(name: "CAnki", linkerSettings: [.linkedLibrary("sqlite3"), .linkedLibrary("z")]),
+        .target(name: "ReciCore", dependencies: ["CAnki"]),
         .testTarget(name: "ReciCoreTests", dependencies: ["ReciCore"]),
     ]
 )
