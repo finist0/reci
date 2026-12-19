@@ -3403,10 +3403,6 @@
   "en": "Glass frosting",
   "sr": "Матираност стакла"
  },
- "Размытие картинки под карточкой работает с Android 12": {
-  "en": "The picture under the card is blurred from Android 12 on",
-  "sr": "Слика испод картице се замућује од Android 12"
- },
  "Затемнение карточки": {
   "en": "Card shading",
   "sr": "Затамњење картице"
