@@ -6,7 +6,9 @@ final class AnkiReaderTests: XCTestCase {
     private let root = Fixtures.root.appendingPathComponent("tests/anki")
     private struct Expected: Decodable {
         struct Card: Decodable {
-            var word: String, meaning: String, example: String?, sections: [String]
+            var word: String, meaning: String
+            var example: String?
+            var sections: [String]
         }
         var packages: [String], cardsByGuid: [String: Card], skipped: [String: Int]
         var text: [String: [[String]]], errors: [String: String]
@@ -14,6 +16,20 @@ final class AnkiReaderTests: XCTestCase {
 
     private func read(_ name: String) throws -> AnkiSource {
         try AnkiReader.read(Data(contentsOf: root.appendingPathComponent(name)), name: name, scratch: FileManager.default.temporaryDirectory)
+    }
+
+    func testSlicedInput() throws {
+        let text = Data("x#separator:tab\ncat\tanimal".utf8).dropFirst()
+        XCTAssertEqual(try AnkiText.read(text).notes.first?.fields, ["cat", "animal"])
+
+        let meta = Data([0xff, 0x08, 0x03]).dropFirst()
+        XCTAssertEqual(try AnkiReader.integer(meta, field: 1), 3)
+
+        var package = Data([0xff])
+        package.append(try Data(contentsOf: root.appendingPathComponent("modern.apkg")))
+        let source = try AnkiReader.read(package.dropFirst(), name: "modern.apkg",
+                                         scratch: FileManager.default.temporaryDirectory)
+        XCTAssertTrue(source.notes.contains { $0.guid == "recija" })
     }
 
     func testPackagesAndText() throws {
@@ -80,7 +96,10 @@ final class AnkiReaderTests: XCTestCase {
 
     func testFieldMapping() throws {
         struct Sample: Decodable { var input: String, html: Bool, expected: String }
-        struct Mapped: Decodable { var raw: String, filtered: Bool, word: String? }
+        struct Mapped: Decodable {
+            var raw: String, filtered: Bool
+            var word: String?
+        }
         struct Cases: Decodable { var fields: [String], mapping: [String: Int], clean: [Sample], mappingCases: [Mapped] }
         let cases = try JSONDecoder().decode(Cases.self, from: Data(contentsOf: root.appendingPathComponent("mapping.json")))
         let m = AnkiText.suggest(cases.fields)
@@ -103,7 +122,10 @@ final class AnkiReaderTests: XCTestCase {
     }
 
     func testDetector() throws {
-        struct Example: Decodable { var language: String, values: [String], tag: String?, confidence: String, hint: String? }
+        struct Example: Decodable {
+            var language: String, values: [String], confidence: String
+            var tag: String?, hint: String?
+        }
         let profiles = try JSONDecoder().decode([String: String].self, from: Data(contentsOf: Fixtures.assets.appendingPathComponent("anki-languages.json")))
         let detector = AnkiLanguages(profiles)
         for file in ["languages.json", "held-out.json", "reviewer-vocabulary.json"] {

@@ -4,7 +4,10 @@ import XCTest
 
 final class AnkiZstdTests: XCTestCase {
     func testBoundedFrames() throws {
-        struct Frame: Decodable { var file: String, input: String?, sha256: String?, error: String? }
+        struct Frame: Decodable {
+            var file: String
+            var input: String?, sha256: String?, error: String?
+        }
         let root = Fixtures.root.appendingPathComponent("tests/anki/zstd")
         func fixture(_ name: String) throws -> Data { try Data(contentsOf: root.appendingPathComponent(name)) }
         let frames = try JSONDecoder().decode([Frame].self, from: fixture("expected.json"))
