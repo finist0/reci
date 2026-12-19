@@ -6,11 +6,12 @@ enum AnkiReader {
 
     static func read(_ input: Data, name: String, scratch: URL, separator: UInt8? = nil, header: Bool = false, html: Bool? = nil, limits: AnkiLimits = AnkiLimits()) throws -> AnkiSource {
         guard input.count <= min(limits.input, 64 * 1024 * 1024) else { throw AnkiError("limit") }
-        let bytes = Data(input)
         let name = name.lowercased()
         if name.hasSuffix(".colpkg") || name == "collection.apkg" { throw AnkiError("collectionBackup") }
-        if [".csv", ".tsv", ".txt"].contains(where: { name.hasSuffix($0) }) { return try AnkiText.read(bytes, separator: separator, header: header, html: html, limits: limits) }
+        if [".csv", ".tsv", ".txt"].contains(where: { name.hasSuffix($0) }) { return try AnkiText.read(input, separator: separator, header: header, html: html, limits: limits) }
         guard name.hasSuffix(".apkg") else { throw AnkiError("unsupportedFormat") }
+        // ZIP directory entries use offsets from the beginning of the archive.
+        let bytes = input.startIndex == 0 ? input : input.subdata(in: input.startIndex..<input.endIndex)
         let archive = try AnkiArchive(bytes)
         let version: Int
         if archive.entries["meta"] != nil { version = try integer(archive.extract("meta", limit: 4096), field: 1) }
@@ -47,11 +48,11 @@ enum AnkiReader {
     }
 
     static func integer(_ data: Data, field: Int, visit: ((String) -> Void)? = nil) throws -> Int {
-        var pos = 0
+        var pos = data.startIndex
         func number() throws -> Int {
             var value = 0
             for shift in stride(from: 0, through: 63, by: 7) {
-                guard pos < data.count else { throw AnkiError("invalidCollection") }
+                guard pos < data.endIndex else { throw AnkiError("invalidCollection") }
                 let byte = Int(data[pos])
                 pos += 1
                 if shift == 63 && byte > 1 { throw AnkiError("invalidCollection") }
@@ -60,7 +61,7 @@ enum AnkiReader {
             }
             throw AnkiError("invalidCollection")
         }
-        while pos < data.count {
+        while pos < data.endIndex {
             let key = try number()
             guard (0...0xffffffff).contains(key) else { throw AnkiError("invalidCollection") }
             switch key & 7 {
@@ -71,13 +72,13 @@ enum AnkiReader {
             case 5: pos += 4
             case 2:
                 let n = try number()
-                guard n >= 0, n <= data.count - pos else { throw AnkiError("invalidCollection") }
+                guard n >= 0, n <= data.endIndex - pos else { throw AnkiError("invalidCollection") }
                 if let visit, (1...2).contains(key >> 3) { visit(String(decoding: data[pos..<pos + n], as: UTF8.self)) }
                 pos += n
             default: throw AnkiError("invalidCollection")
             }
         }
-        guard pos == data.count else { throw AnkiError("invalidCollection") }
+        guard pos == data.endIndex else { throw AnkiError("invalidCollection") }
         return 0
     }
 

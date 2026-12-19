@@ -95,10 +95,10 @@ enum AnkiText {
     static func read(_ bytes: Data, separator: UInt8? = nil, header: Bool = false, html: Bool? = nil, limits: AnkiLimits = AnkiLimits()) throws -> AnkiSource {
         guard bytes.count <= 64 * 1024 * 1024 else { throw AnkiError("limit") }
         guard String(data: bytes, encoding: .utf8) != nil else { throw AnkiError("invalidEncoding") }
-        var pos = bytes.starts(with: [239, 187, 191]) ? 3 : 0
+        var pos = bytes.startIndex + (bytes.starts(with: [239, 187, 191]) ? 3 : 0)
         var directives = [String: String]()
-        while pos < bytes.count && bytes[pos] == 35 {
-            let end = bytes[pos...].firstIndex(of: 10) ?? bytes.count
+        while pos < bytes.endIndex && bytes[pos] == 35 {
+            let end = bytes[pos...].firstIndex(of: 10) ?? bytes.endIndex
             let last = end > pos + 1 && bytes[end - 1] == 13 ? end - 1 : end
             let line = String(decoding: bytes[pos + 1..<last], as: UTF8.self)
             if let colon = line.firstIndex(of: ":") {
@@ -106,10 +106,10 @@ enum AnkiText {
                 let value = String(line[line.index(after: colon)...])
                 directives[key] = key == "separator" && (value == " " || value == "\t") ? value : value.trimmingCharacters(in: fieldWhitespace)
             }
-            pos = min(end + 1, bytes.count)
+            pos = min(end + 1, bytes.endIndex)
         }
         let separators: [String: UInt8] = ["tab": 9, "comma": 44, "semicolon": 59, "pipe": 124, "space": 32, "colon": 58]
-        let first = bytes[pos..<(bytes[pos...].firstIndex(of: 10) ?? bytes.count)]
+        let first = bytes[pos..<(bytes[pos...].firstIndex(of: 10) ?? bytes.endIndex)]
         let automatic: UInt8?
         if let value = directives["separator"] {
             automatic = separators[value.lowercased()] ?? (value.utf8.count == 1 ? value.utf8.first : nil)
@@ -152,16 +152,16 @@ enum AnkiText {
             }
             row.removeAll(keepingCapacity: true)
         }
-        while pos < bytes.count {
+        while pos < bytes.endIndex {
             let c = bytes[pos]
             pos += 1
             if quoted {
                 if c != 34 { field.append(c) }
-                else if pos < bytes.count && bytes[pos] == 34 { field.append(c); pos += 1 }
+                else if pos < bytes.endIndex && bytes[pos] == 34 { field.append(c); pos += 1 }
                 else { closed = true; quoted = false }
             } else if c == delimiter { try finishField() }
             else if c == 10 || c == 13 {
-                if c == 13 && pos < bytes.count && bytes[pos] == 10 { pos += 1 }
+                if c == 13 && pos < bytes.endIndex && bytes[pos] == 10 { pos += 1 }
                 try finishRow()
             } else if closed { throw AnkiError("invalidQuoting") }
             else if c == 34 && field.isEmpty { quoted = true }
