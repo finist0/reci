@@ -1,0 +1,3833 @@
+[
+  {
+    "language": "de",
+    "values": [
+      "der Apfel",
+      "die Straße",
+      "laufen",
+      "schnell",
+      "das Fenster",
+      "gestern",
+      "die Arbeit",
+      "fragen",
+      "der Zug",
+      "teuer",
+      "billig",
+      "die Stadt"
+    ],
+    "probes": [
+      "review-a/lang.mjs de",
+      "review-a/scores.mjs de",
+      "review-a2/lang.mjs de",
+      "review-a3/lang.mjs de"
+    ],
+    "tag": "de",
+    "confidence": "possible"
+  },
+  {
+    "language": "fr",
+    "values": [
+      "la pomme",
+      "la rue",
+      "courir",
+      "vite",
+      "la fenêtre",
+      "hier",
+      "le travail",
+      "demander",
+      "le train",
+      "cher",
+      "pas cher",
+      "la ville"
+    ],
+    "probes": [
+      "review-a/lang.mjs fr",
+      "review-a2/lang.mjs fr",
+      "review-a3/lang.mjs fr"
+    ],
+    "tag": "fr",
+    "confidence": "possible"
+  },
+  {
+    "language": "es",
+    "values": [
+      "la manzana",
+      "la calle",
+      "correr",
+      "rápido",
+      "la ventana",
+      "ayer",
+      "el trabajo",
+      "preguntar",
+      "el tren",
+      "caro",
+      "barato",
+      "la ciudad"
+    ],
+    "probes": [
+      "review-a/lang.mjs es",
+      "review-a2/lang.mjs es",
+      "review-a3/lang.mjs es"
+    ],
+    "tag": "es",
+    "confidence": "likely"
+  },
+  {
+    "language": "it",
+    "values": [
+      "la mela",
+      "la strada",
+      "correre",
+      "veloce",
+      "la finestra",
+      "ieri",
+      "il lavoro",
+      "chiedere",
+      "il treno",
+      "caro",
+      "economico",
+      "la città"
+    ],
+    "probes": [
+      "review-a/lang.mjs it",
+      "review-a2/lang.mjs it",
+      "review-a3/lang.mjs it"
+    ],
+    "tag": "it",
+    "confidence": "likely"
+  },
+  {
+    "language": "pt",
+    "values": [
+      "a maçã",
+      "a rua",
+      "correr",
+      "rápido",
+      "a janela",
+      "ontem",
+      "o trabalho",
+      "perguntar",
+      "o comboio",
+      "caro",
+      "barato",
+      "a cidade"
+    ],
+    "probes": [
+      "review-a/lang.mjs pt",
+      "review-a2/lang.mjs pt",
+      "review-a3/lang.mjs pt"
+    ],
+    "tag": "pt",
+    "confidence": "possible"
+  },
+  {
+    "language": "en",
+    "values": [
+      "apple",
+      "street",
+      "to run",
+      "fast",
+      "window",
+      "yesterday",
+      "work",
+      "to ask",
+      "train",
+      "expensive",
+      "cheap",
+      "city"
+    ],
+    "probes": [
+      "review-a/lang.mjs en",
+      "review-a2/lang.mjs en",
+      "review-a3/lang.mjs en"
+    ],
+    "tag": "en",
+    "confidence": "possible"
+  },
+  {
+    "language": "ru",
+    "values": [
+      "яблоко",
+      "улица",
+      "бежать",
+      "быстро",
+      "окно",
+      "вчера",
+      "работа",
+      "спрашивать",
+      "поезд",
+      "дорогой",
+      "дешёвый",
+      "город"
+    ],
+    "probes": [
+      "review-a/lang.mjs ru",
+      "review-a2/lang.mjs ru",
+      "review-a3/lang.mjs ru"
+    ],
+    "tag": "ru",
+    "confidence": "likely"
+  },
+  {
+    "language": "uk",
+    "values": [
+      "яблуко",
+      "вулиця",
+      "бігти",
+      "швидко",
+      "вікно",
+      "вчора",
+      "робота",
+      "питати",
+      "потяг",
+      "дорогий",
+      "дешевий",
+      "місто"
+    ],
+    "probes": [
+      "review-a/lang.mjs uk",
+      "review-a2/lang.mjs uk",
+      "review-a3/lang.mjs uk"
+    ],
+    "tag": "uk",
+    "confidence": "possible"
+  },
+  {
+    "language": "sr",
+    "values": [
+      "јабука",
+      "улица",
+      "трчати",
+      "брзо",
+      "прозор",
+      "јуче",
+      "посао",
+      "питати",
+      "воз",
+      "скуп",
+      "јефтин",
+      "град"
+    ],
+    "probes": [
+      "review-a/lang.mjs sr",
+      "review-a2/lang.mjs sr",
+      "review-a3/lang.mjs sr"
+    ],
+    "tag": "sr",
+    "confidence": "possible"
+  },
+  {
+    "language": "pl",
+    "values": [
+      "jabłko",
+      "ulica",
+      "biegać",
+      "szybko",
+      "okno",
+      "wczoraj",
+      "praca",
+      "pytać",
+      "pociąg",
+      "drogi",
+      "tani",
+      "miasto"
+    ],
+    "probes": [
+      "review-a/lang.mjs pl",
+      "review-a2/lang.mjs pl",
+      "review-a3/lang.mjs pl"
+    ],
+    "tag": "pl",
+    "confidence": "possible"
+  },
+  {
+    "language": "tr",
+    "values": [
+      "elma",
+      "sokak",
+      "koşmak",
+      "hızlı",
+      "pencere",
+      "dün",
+      "iş",
+      "sormak",
+      "tren",
+      "pahalı",
+      "ucuz",
+      "şehir"
+    ],
+    "probes": [
+      "review-a/lang.mjs tr",
+      "review-a2/lang.mjs tr",
+      "review-a3/lang.mjs tr"
+    ],
+    "tag": "tr",
+    "confidence": "possible"
+  },
+  {
+    "language": "ja",
+    "values": [
+      "林檎",
+      "通り",
+      "走る",
+      "速い",
+      "窓",
+      "昨日",
+      "仕事",
+      "聞く",
+      "電車",
+      "高い",
+      "安い",
+      "都市"
+    ],
+    "probes": [
+      "review-a/lang.mjs ja_kanji",
+      "review-a2/lang.mjs ja_kanji",
+      "review-a3/lang.mjs ja_kanji"
+    ],
+    "tag": "ja",
+    "confidence": "likely"
+  },
+  {
+    "language": "ja",
+    "values": [
+      "猫",
+      "犬",
+      "水",
+      "山",
+      "川",
+      "日本",
+      "学校",
+      "先生",
+      "電話",
+      "時間",
+      "天気",
+      "会社"
+    ],
+    "probes": [
+      "review-a/lang.mjs ja_kanji_only",
+      "review-a2/lang.mjs ja_kanji_only",
+      "review-a3/lang.mjs ja_kanji_only"
+    ],
+    "tag": "zh",
+    "confidence": "possible"
+  },
+  {
+    "language": "zh",
+    "values": [
+      "苹果",
+      "街道",
+      "跑",
+      "快",
+      "窗户",
+      "昨天",
+      "工作",
+      "问",
+      "火车",
+      "贵",
+      "便宜",
+      "城市"
+    ],
+    "probes": [
+      "review-a/lang.mjs zh",
+      "review-a2/lang.mjs zh",
+      "review-a3/lang.mjs zh"
+    ],
+    "tag": "zh",
+    "confidence": "possible"
+  },
+  {
+    "language": "ko",
+    "values": [
+      "사과",
+      "거리",
+      "달리다",
+      "빠르다",
+      "창문",
+      "어제",
+      "일",
+      "묻다",
+      "기차",
+      "비싸다",
+      "싸다",
+      "도시"
+    ],
+    "probes": [
+      "review-a/lang.mjs ko",
+      "review-a/scores.mjs ko",
+      "review-a2/lang.mjs ko",
+      "review-a3/lang.mjs ko"
+    ],
+    "tag": "ko",
+    "confidence": "likely"
+  },
+  {
+    "language": "ar",
+    "values": [
+      "تفاحة",
+      "شارع",
+      "يركض",
+      "سريع",
+      "نافذة",
+      "أمس",
+      "عمل",
+      "يسأل",
+      "قطار",
+      "غالي",
+      "رخيص",
+      "مدينة"
+    ],
+    "probes": [
+      "review-a/lang.mjs ar",
+      "review-a2/lang.mjs ar",
+      "review-a3/lang.mjs ar"
+    ],
+    "tag": "ar",
+    "confidence": "likely"
+  },
+  {
+    "language": "el",
+    "values": [
+      "μήλο",
+      "δρόμος",
+      "τρέχω",
+      "γρήγορα",
+      "παράθυρο",
+      "χθες",
+      "δουλειά",
+      "ρωτάω",
+      "τρένο",
+      "ακριβός",
+      "φθηνός",
+      "πόλη"
+    ],
+    "probes": [
+      "review-a/lang.mjs el",
+      "review-a/scores.mjs el",
+      "review-a2/lang.mjs el",
+      "review-a3/lang.mjs el"
+    ],
+    "tag": "el",
+    "confidence": "likely"
+  },
+  {
+    "language": "he",
+    "values": [
+      "תפוח",
+      "רחוב",
+      "לרוץ",
+      "מהר",
+      "חלון",
+      "אתמול",
+      "עבודה",
+      "לשאול",
+      "רכבת",
+      "יקר",
+      "זול",
+      "עיר"
+    ],
+    "probes": [
+      "review-a/lang.mjs he",
+      "review-a2/lang.mjs he",
+      "review-a3/lang.mjs he"
+    ],
+    "tag": "he",
+    "confidence": "likely"
+  },
+  {
+    "language": "hi",
+    "values": [
+      "सेब",
+      "सड़क",
+      "दौड़ना",
+      "तेज़",
+      "खिड़की",
+      "कल",
+      "काम",
+      "पूछना",
+      "रेलगाड़ी",
+      "महंगा",
+      "सस्ता",
+      "शहर"
+    ],
+    "probes": [
+      "review-a/lang.mjs hi",
+      "review-a2/lang.mjs hi",
+      "review-a3/lang.mjs hi"
+    ],
+    "tag": "hi",
+    "confidence": "likely"
+  },
+  {
+    "language": "nl",
+    "values": [
+      "de appel",
+      "de straat",
+      "rennen",
+      "snel",
+      "het raam",
+      "gisteren",
+      "het werk",
+      "vragen",
+      "de trein",
+      "duur",
+      "goedkoop",
+      "de stad"
+    ],
+    "probes": [
+      "review-a/lang.mjs nl_unknown",
+      "review-a2/lang.mjs nl_unknown",
+      "review-a3/lang.mjs nl_unknown"
+    ],
+    "tag": null,
+    "confidence": "unknown"
+  },
+  {
+    "language": "sv",
+    "values": [
+      "äpple",
+      "gata",
+      "springa",
+      "snabb",
+      "fönster",
+      "igår",
+      "arbete",
+      "fråga",
+      "tåg",
+      "dyr",
+      "billig",
+      "stad"
+    ],
+    "probes": [
+      "review-a/lang.mjs sv_unknown",
+      "review-a2/lang.mjs sv_unknown",
+      "review-a3/lang.mjs sv_unknown"
+    ],
+    "tag": null,
+    "confidence": "unknown"
+  },
+  {
+    "language": "fa",
+    "values": [
+      "سیب",
+      "خیابان",
+      "دویدن",
+      "سریع",
+      "پنجره",
+      "دیروز",
+      "کار",
+      "پرسیدن",
+      "قطار",
+      "گران",
+      "ارزان",
+      "شهر"
+    ],
+    "probes": [
+      "review-a/lang.mjs fa_unknown",
+      "review-a2/lang.mjs fa_unknown",
+      "review-a3/lang.mjs fa_unknown"
+    ],
+    "tag": "fa",
+    "confidence": "likely"
+  },
+  {
+    "language": "ja",
+    "values": [
+      "たべる",
+      "のむ",
+      "いく",
+      "くる",
+      "みる",
+      "きく",
+      "はなす",
+      "よむ",
+      "かく",
+      "あるく"
+    ],
+    "probes": [
+      "review-a/lang2.mjs ja-kana",
+      "review-a2/lang2.mjs ja-kana",
+      "review-a3/lang2.mjs ja-kana"
+    ],
+    "tag": "ja",
+    "confidence": "likely"
+  },
+  {
+    "language": "ru",
+    "values": [
+      "Я иду в магазин.",
+      "Где находится вокзал?",
+      "Мне нужно купить билет.",
+      "Сколько это стоит?",
+      "Я не понимаю."
+    ],
+    "probes": [
+      "review-a/lang2.mjs ru-sentences",
+      "review-a2/lang2.mjs ru-sentences",
+      "review-a3/lang2.mjs ru-sentences"
+    ],
+    "tag": "ru",
+    "confidence": "possible"
+  },
+  {
+    "language": "en",
+    "values": [
+      "to eat",
+      "to drink",
+      "to go",
+      "to come",
+      "to see",
+      "to hear",
+      "to speak",
+      "to read",
+      "to write",
+      "to walk"
+    ],
+    "probes": [
+      "review-a/lang2.mjs en-defs",
+      "review-a2/lang2.mjs en-defs",
+      "review-a3/lang2.mjs en-defs"
+    ],
+    "tag": "en",
+    "confidence": "possible"
+  },
+  {
+    "language": "de",
+    "values": [
+      "der Schlüssel",
+      "die Tür öffnen",
+      "Ich habe Hunger.",
+      "das Krankenhaus",
+      "der Bahnhof",
+      "einkaufen gehen",
+      "die Rechnung, bitte",
+      "müde",
+      "der Regenschirm",
+      "sich beeilen",
+      "das Wochenende",
+      "die Brille"
+    ],
+    "probes": [
+      "review-a2/lang3.mjs de_a",
+      "review-a3/lang3.mjs de_a"
+    ],
+    "tag": "de",
+    "confidence": "possible"
+  },
+  {
+    "language": "de",
+    "values": [
+      "Wie spät ist es?",
+      "Ich verstehe nicht.",
+      "Wo ist die Toilette?",
+      "Das ist sehr gut.",
+      "Ich komme aus Russland.",
+      "Kannst du mir helfen?"
+    ],
+    "probes": [
+      "review-a2/lang3.mjs de_b",
+      "review-a3/lang3.mjs de_b"
+    ],
+    "tag": "de",
+    "confidence": "possible"
+  },
+  {
+    "language": "fr",
+    "values": [
+      "la clé",
+      "ouvrir la porte",
+      "J'ai faim.",
+      "l'hôpital",
+      "la gare",
+      "faire les courses",
+      "l'addition, s'il vous plaît",
+      "fatigué",
+      "le parapluie",
+      "se dépêcher",
+      "le week-end",
+      "les lunettes"
+    ],
+    "probes": [
+      "review-a2/lang3.mjs fr_a",
+      "review-a3/lang3.mjs fr_a"
+    ],
+    "tag": "fr",
+    "confidence": "possible"
+  },
+  {
+    "language": "fr",
+    "values": [
+      "Quelle heure est-il ?",
+      "Je ne comprends pas.",
+      "Où sont les toilettes ?",
+      "C'est très bien.",
+      "Je viens de Russie.",
+      "Peux-tu m'aider ?"
+    ],
+    "probes": [
+      "review-a2/lang3.mjs fr_b",
+      "review-a3/lang3.mjs fr_b"
+    ],
+    "tag": "fr",
+    "confidence": "possible"
+  },
+  {
+    "language": "es",
+    "values": [
+      "la llave",
+      "abrir la puerta",
+      "Tengo hambre.",
+      "el hospital",
+      "la estación",
+      "ir de compras",
+      "la cuenta, por favor",
+      "cansado",
+      "el paraguas",
+      "darse prisa",
+      "el fin de semana",
+      "las gafas"
+    ],
+    "probes": [
+      "review-a2/lang3.mjs es_a",
+      "review-a3/lang3.mjs es_a"
+    ],
+    "tag": "es",
+    "confidence": "possible"
+  },
+  {
+    "language": "es",
+    "values": [
+      "¿Qué hora es?",
+      "No entiendo.",
+      "¿Dónde está el baño?",
+      "Está muy bien.",
+      "Soy de Rusia.",
+      "¿Puedes ayudarme?"
+    ],
+    "probes": [
+      "review-a2/lang3.mjs es_b",
+      "review-a3/lang3.mjs es_b"
+    ],
+    "tag": "es",
+    "confidence": "possible"
+  },
+  {
+    "language": "it",
+    "values": [
+      "la chiave",
+      "aprire la porta",
+      "Ho fame.",
+      "l'ospedale",
+      "la stazione",
+      "fare la spesa",
+      "il conto, per favore",
+      "stanco",
+      "l'ombrello",
+      "sbrigarsi",
+      "il fine settimana",
+      "gli occhiali"
+    ],
+    "probes": [
+      "review-a2/lang3.mjs it_a",
+      "review-a3/lang3.mjs it_a"
+    ],
+    "tag": "it",
+    "confidence": "likely"
+  },
+  {
+    "language": "it",
+    "values": [
+      "Che ore sono?",
+      "Non capisco.",
+      "Dov'è il bagno?",
+      "Va molto bene.",
+      "Vengo dalla Russia.",
+      "Puoi aiutarmi?"
+    ],
+    "probes": [
+      "review-a2/lang3.mjs it_b",
+      "review-a3/lang3.mjs it_b"
+    ],
+    "tag": "it",
+    "confidence": "possible"
+  },
+  {
+    "language": "pt",
+    "values": [
+      "a chave",
+      "abrir a porta",
+      "Estou com fome.",
+      "o hospital",
+      "a estação",
+      "fazer compras",
+      "a conta, por favor",
+      "cansado",
+      "o guarda-chuva",
+      "apressar-se",
+      "o fim de semana",
+      "os óculos"
+    ],
+    "probes": [
+      "review-a2/lang3.mjs pt_a",
+      "review-a3/lang3.mjs pt_a"
+    ],
+    "tag": "pt",
+    "confidence": "possible"
+  },
+  {
+    "language": "pt",
+    "values": [
+      "Que horas são?",
+      "Não entendo.",
+      "Onde fica o banheiro?",
+      "Está muito bem.",
+      "Sou da Rússia.",
+      "Você pode me ajudar?"
+    ],
+    "probes": [
+      "review-a2/lang3.mjs pt_b",
+      "review-a3/lang3.mjs pt_b"
+    ],
+    "tag": "pt",
+    "confidence": "possible"
+  },
+  {
+    "language": "en",
+    "values": [
+      "key",
+      "to open the door",
+      "I am hungry.",
+      "hospital",
+      "railway station",
+      "to go shopping",
+      "the bill, please",
+      "tired",
+      "umbrella",
+      "to hurry",
+      "weekend",
+      "glasses"
+    ],
+    "probes": [
+      "review-a2/lang3.mjs en_a",
+      "review-a3/lang3.mjs en_a"
+    ],
+    "tag": "en",
+    "confidence": "possible"
+  },
+  {
+    "language": "en",
+    "values": [
+      "What time is it?",
+      "I don't understand.",
+      "Where is the toilet?",
+      "That is very good.",
+      "I come from Russia.",
+      "Can you help me?"
+    ],
+    "probes": [
+      "review-a2/lang3.mjs en_b",
+      "review-a3/lang3.mjs en_b"
+    ],
+    "tag": "en",
+    "confidence": "possible"
+  },
+  {
+    "language": "ru",
+    "values": [
+      "ключ",
+      "открыть дверь",
+      "Я голоден.",
+      "больница",
+      "вокзал",
+      "ходить за покупками",
+      "счёт, пожалуйста",
+      "усталый",
+      "зонтик",
+      "спешить",
+      "выходные",
+      "очки"
+    ],
+    "probes": [
+      "review-a2/lang3.mjs ru_a",
+      "review-a3/lang3.mjs ru_a"
+    ],
+    "tag": "ru",
+    "confidence": "likely"
+  },
+  {
+    "language": "ru",
+    "values": [
+      "Который час?",
+      "Я не понимаю.",
+      "Где туалет?",
+      "Это очень хорошо.",
+      "Я из России.",
+      "Ты можешь мне помочь?"
+    ],
+    "probes": [
+      "review-a2/lang3.mjs ru_b",
+      "review-a3/lang3.mjs ru_b"
+    ],
+    "tag": "ru",
+    "confidence": "likely"
+  },
+  {
+    "language": "ru",
+    "values": [
+      "ключ",
+      "дверь",
+      "голова",
+      "больница",
+      "вокзал",
+      "покупка",
+      "съезд",
+      "подъезд",
+      "зонтик",
+      "спешить",
+      "очки",
+      "собака"
+    ],
+    "probes": [
+      "review-a2/lang3.mjs ru_noyo",
+      "review-a3/lang3.mjs ru_noyo"
+    ],
+    "tag": "ru",
+    "confidence": "possible"
+  },
+  {
+    "language": "uk",
+    "values": [
+      "ключ",
+      "відчинити двері",
+      "Я голодний.",
+      "лікарня",
+      "вокзал",
+      "ходити по магазинах",
+      "рахунок, будь ласка",
+      "втомлений",
+      "парасолька",
+      "поспішати",
+      "вихідні",
+      "окуляри"
+    ],
+    "probes": [
+      "review-a2/lang3.mjs uk_a",
+      "review-a3/lang3.mjs uk_a"
+    ],
+    "tag": "uk",
+    "confidence": "possible"
+  },
+  {
+    "language": "bg",
+    "values": [
+      "ключ",
+      "отварям вратата",
+      "Гладен съм.",
+      "болница",
+      "гара",
+      "пазарувам",
+      "сметката, моля",
+      "уморен",
+      "чадър",
+      "бързам",
+      "уикенд",
+      "очила"
+    ],
+    "probes": [
+      "review-a2/lang3.mjs bg_a",
+      "review-a3/lang3.mjs bg_a"
+    ],
+    "tag": "bg",
+    "confidence": "possible"
+  },
+  {
+    "language": "sr",
+    "values": [
+      "кључ",
+      "отворити врата",
+      "Гладан сам.",
+      "болница",
+      "железничка станица",
+      "ићи у куповину",
+      "рачун, молим",
+      "уморан",
+      "кишобран",
+      "журити",
+      "викенд",
+      "наочаре"
+    ],
+    "probes": [
+      "review-a2/lang3.mjs sr_cyr",
+      "review-a3/lang3.mjs sr_cyr"
+    ],
+    "tag": "sr",
+    "confidence": "possible"
+  },
+  {
+    "language": "sr",
+    "values": [
+      "ključ",
+      "otvoriti vrata",
+      "Gladan sam.",
+      "bolnica",
+      "železnička stanica",
+      "ići u kupovinu",
+      "račun, molim",
+      "umoran",
+      "kišobran",
+      "žuriti",
+      "vikend",
+      "naočare"
+    ],
+    "probes": [
+      "review-a2/lang3.mjs sr_lat",
+      "review-a3/lang3.mjs sr_lat"
+    ],
+    "tag": null,
+    "confidence": "unknown"
+  },
+  {
+    "language": "hr",
+    "values": [
+      "ključ",
+      "otvoriti vrata",
+      "Gladan sam.",
+      "bolnica",
+      "željeznički kolodvor",
+      "ići u kupnju",
+      "račun, molim",
+      "umoran",
+      "kišobran",
+      "žuriti",
+      "vikend",
+      "naočale"
+    ],
+    "probes": [
+      "review-a2/lang3.mjs hr_lat",
+      "review-a3/lang3.mjs hr_lat"
+    ],
+    "tag": "bs",
+    "confidence": "possible"
+  },
+  {
+    "language": "sr",
+    "values": [
+      "kuca",
+      "prozor",
+      "grad",
+      "voda",
+      "hleb",
+      "mleko",
+      "sto",
+      "stolica",
+      "pas",
+      "macka",
+      "dete",
+      "reka"
+    ],
+    "probes": [
+      "review-a2/lang3.mjs sr_lat_plain",
+      "review-a3/lang3.mjs sr_lat_plain"
+    ],
+    "tag": "sr",
+    "confidence": "possible"
+  },
+  {
+    "language": "pl",
+    "values": [
+      "klucz",
+      "otworzyć drzwi",
+      "Jestem głodny.",
+      "szpital",
+      "dworzec",
+      "robić zakupy",
+      "rachunek, proszę",
+      "zmęczony",
+      "parasol",
+      "spieszyć się",
+      "weekend",
+      "okulary"
+    ],
+    "probes": [
+      "review-a2/lang3.mjs pl_a",
+      "review-a3/lang3.mjs pl_a"
+    ],
+    "tag": "pl",
+    "confidence": "possible"
+  },
+  {
+    "language": "tr",
+    "values": [
+      "anahtar",
+      "kapıyı açmak",
+      "Açım.",
+      "hastane",
+      "istasyon",
+      "alışveriş yapmak",
+      "hesap, lütfen",
+      "yorgun",
+      "şemsiye",
+      "acele etmek",
+      "hafta sonu",
+      "gözlük"
+    ],
+    "probes": [
+      "review-a2/lang3.mjs tr_a",
+      "review-a3/lang3.mjs tr_a"
+    ],
+    "tag": "tr",
+    "confidence": "possible"
+  },
+  {
+    "language": "el",
+    "values": [
+      "κλειδί",
+      "ανοίγω την πόρτα",
+      "Πεινάω.",
+      "νοσοκομείο",
+      "σταθμός",
+      "ψωνίζω",
+      "τον λογαριασμό, παρακαλώ",
+      "κουρασμένος",
+      "ομπρέλα",
+      "βιάζομαι",
+      "Σαββατοκύριακο",
+      "γυαλιά"
+    ],
+    "probes": [
+      "review-a2/lang3.mjs el_a",
+      "review-a3/lang3.mjs el_a"
+    ],
+    "tag": "el",
+    "confidence": "likely"
+  },
+  {
+    "language": "ja",
+    "values": [
+      "鍵",
+      "ドアを開ける",
+      "お腹が空いた",
+      "病院",
+      "駅",
+      "買い物をする",
+      "お会計お願いします",
+      "疲れた",
+      "傘",
+      "急ぐ",
+      "週末",
+      "眼鏡"
+    ],
+    "probes": [
+      "review-a2/lang3.mjs ja_mix",
+      "review-a3/lang3.mjs ja_mix"
+    ],
+    "tag": "ja",
+    "confidence": "likely"
+  },
+  {
+    "language": "ja",
+    "values": [
+      "鍵[かぎ]",
+      "病院[びょういん]",
+      "駅[えき]",
+      "傘[かさ]",
+      "週末[しゅうまつ]",
+      "眼鏡[めがね]"
+    ],
+    "probes": [
+      "review-a2/lang3.mjs ja_furi_raw",
+      "review-a3/lang3.mjs ja_furi_raw"
+    ],
+    "tag": "ja",
+    "confidence": "likely"
+  },
+  {
+    "language": "zh",
+    "values": [
+      "鑰匙",
+      "開門",
+      "我餓了",
+      "醫院",
+      "火車站",
+      "購物",
+      "買單",
+      "累",
+      "雨傘",
+      "趕快",
+      "週末",
+      "眼鏡"
+    ],
+    "probes": [
+      "review-a2/lang3.mjs zh_trad",
+      "review-a3/lang3.mjs zh_trad"
+    ],
+    "tag": "zh",
+    "confidence": "possible"
+  },
+  {
+    "language": "zh",
+    "values": [
+      "yàoshi",
+      "kāi mén",
+      "wǒ è le",
+      "yīyuàn",
+      "huǒchēzhàn",
+      "gòuwù",
+      "mǎidān",
+      "lèi",
+      "yǔsǎn",
+      "gǎnkuài",
+      "zhōumò",
+      "yǎnjìng"
+    ],
+    "probes": [
+      "review-a2/lang3.mjs zh_pinyin",
+      "review-a3/lang3.mjs zh_pinyin"
+    ],
+    "tag": null,
+    "confidence": "unknown"
+  },
+  {
+    "language": "ko",
+    "values": [
+      "열쇠",
+      "문을 열다",
+      "배고파요",
+      "병원",
+      "역",
+      "쇼핑하다",
+      "계산서 주세요",
+      "피곤한",
+      "우산",
+      "서두르다",
+      "주말",
+      "안경"
+    ],
+    "probes": [
+      "review-a2/lang3.mjs ko_a",
+      "review-a3/lang3.mjs ko_a"
+    ],
+    "tag": "ko",
+    "confidence": "likely"
+  },
+  {
+    "language": "ar",
+    "values": [
+      "مفتاح",
+      "يفتح الباب",
+      "أنا جائع",
+      "مستشفى",
+      "محطة",
+      "يتسوق",
+      "الحساب من فضلك",
+      "متعب",
+      "مظلة",
+      "يستعجل",
+      "عطلة نهاية الأسبوع",
+      "نظارات"
+    ],
+    "probes": [
+      "review-a2/lang3.mjs ar_a",
+      "review-a3/lang3.mjs ar_a"
+    ],
+    "tag": "ar",
+    "confidence": "likely"
+  },
+  {
+    "language": "he",
+    "values": [
+      "מפתח",
+      "לפתוח את הדלת",
+      "אני רעב",
+      "בית חולים",
+      "תחנה",
+      "לעשות קניות",
+      "חשבון בבקשה",
+      "עייף",
+      "מטרייה",
+      "למהר",
+      "סוף שבוע",
+      "משקפיים"
+    ],
+    "probes": [
+      "review-a2/lang3.mjs he_a",
+      "review-a3/lang3.mjs he_a"
+    ],
+    "tag": "he",
+    "confidence": "likely"
+  },
+  {
+    "language": "hi",
+    "values": [
+      "चाबी",
+      "दरवाज़ा खोलना",
+      "मुझे भूख लगी है",
+      "अस्पताल",
+      "स्टेशन",
+      "खरीदारी करना",
+      "बिल दीजिए",
+      "थका हुआ",
+      "छाता",
+      "जल्दी करना",
+      "सप्ताहांत",
+      "चश्मा"
+    ],
+    "probes": [
+      "review-a2/lang3.mjs hi_a",
+      "review-a3/lang3.mjs hi_a"
+    ],
+    "tag": "hi",
+    "confidence": "likely"
+  },
+  {
+    "language": "fa",
+    "values": [
+      "کلید",
+      "در را باز کردن",
+      "گرسنه هستم",
+      "بیمارستان",
+      "ایستگاه",
+      "خرید کردن",
+      "صورتحساب لطفا",
+      "خسته",
+      "چتر",
+      "عجله کردن",
+      "آخر هفته",
+      "عینک"
+    ],
+    "probes": [
+      "review-a2/lang3.mjs fa_a",
+      "review-a3/lang3.mjs fa_a"
+    ],
+    "tag": "fa",
+    "confidence": "likely"
+  },
+  {
+    "language": "ur",
+    "values": [
+      "چابی",
+      "دروازہ کھولنا",
+      "مجھے بھوک لگی ہے",
+      "ہسپتال",
+      "اسٹیشن",
+      "خریداری کرنا",
+      "بل دیجیے",
+      "تھکا ہوا",
+      "چھتری",
+      "جلدی کرنا",
+      "ہفتے کا آخر",
+      "عینک"
+    ],
+    "probes": [
+      "review-a2/lang3.mjs ur_a",
+      "review-a3/lang3.mjs ur_a"
+    ],
+    "tag": "ur",
+    "confidence": "likely"
+  },
+  {
+    "language": "th",
+    "values": [
+      "กุญแจ",
+      "เปิดประตู",
+      "หิว",
+      "โรงพยาบาล",
+      "สถานี",
+      "ซื้อของ",
+      "เช็คบิล",
+      "เหนื่อย",
+      "ร่ม",
+      "รีบ",
+      "วันหยุดสุดสัปดาห์",
+      "แว่นตา"
+    ],
+    "probes": [
+      "review-a2/lang3.mjs th_a",
+      "review-a3/lang3.mjs th_a"
+    ],
+    "tag": "th",
+    "confidence": "likely"
+  },
+  {
+    "language": "cs",
+    "values": [
+      "klíč",
+      "otevřít dveře",
+      "Mám hlad.",
+      "nemocnice",
+      "nádraží",
+      "nakupovat",
+      "účet, prosím",
+      "unavený",
+      "deštník",
+      "spěchat",
+      "víkend",
+      "brýle"
+    ],
+    "probes": [
+      "review-a2/lang3.mjs cs_X",
+      "review-a3/lang3.mjs cs_X"
+    ],
+    "tag": null,
+    "confidence": "unknown"
+  },
+  {
+    "language": "sk",
+    "values": [
+      "kľúč",
+      "otvoriť dvere",
+      "Som hladný.",
+      "nemocnica",
+      "stanica",
+      "nakupovať",
+      "účet, prosím",
+      "unavený",
+      "dáždnik",
+      "ponáhľať sa",
+      "víkend",
+      "okuliare"
+    ],
+    "probes": [
+      "review-a2/lang3.mjs sk_X",
+      "review-a3/lang3.mjs sk_X"
+    ],
+    "tag": null,
+    "confidence": "unknown"
+  },
+  {
+    "language": "ro",
+    "values": [
+      "cheie",
+      "a deschide ușa",
+      "Mi-e foame.",
+      "spital",
+      "gară",
+      "a face cumpărături",
+      "nota, vă rog",
+      "obosit",
+      "umbrelă",
+      "a se grăbi",
+      "weekend",
+      "ochelari"
+    ],
+    "probes": [
+      "review-a2/lang3.mjs ro_X",
+      "review-a3/lang3.mjs ro_X"
+    ],
+    "tag": null,
+    "confidence": "unknown"
+  },
+  {
+    "language": "ca",
+    "values": [
+      "la clau",
+      "obrir la porta",
+      "Tinc gana.",
+      "l'hospital",
+      "l'estació",
+      "anar a comprar",
+      "el compte, si us plau",
+      "cansat",
+      "el paraigua",
+      "afanyar-se",
+      "el cap de setmana",
+      "les ulleres"
+    ],
+    "probes": [
+      "review-a2/lang3.mjs ca_X",
+      "review-a3/lang3.mjs ca_X"
+    ],
+    "tag": "fr",
+    "confidence": "possible"
+  },
+  {
+    "language": "hu",
+    "values": [
+      "kulcs",
+      "kinyitni az ajtót",
+      "Éhes vagyok.",
+      "kórház",
+      "pályaudvar",
+      "vásárolni",
+      "a számlát, kérem",
+      "fáradt",
+      "esernyő",
+      "sietni",
+      "hétvége",
+      "szemüveg"
+    ],
+    "probes": [
+      "review-a2/lang3.mjs hu_X",
+      "review-a3/lang3.mjs hu_X"
+    ],
+    "tag": "de",
+    "confidence": "possible"
+  },
+  {
+    "language": "fi",
+    "values": [
+      "avain",
+      "avata ovi",
+      "Minulla on nälkä.",
+      "sairaala",
+      "rautatieasema",
+      "käydä ostoksilla",
+      "lasku, kiitos",
+      "väsynyt",
+      "sateenvarjo",
+      "kiirehtiä",
+      "viikonloppu",
+      "silmälasit"
+    ],
+    "probes": [
+      "review-a2/lang3.mjs fi_X",
+      "review-a3/lang3.mjs fi_X"
+    ],
+    "tag": null,
+    "confidence": "unknown"
+  },
+  {
+    "language": "da",
+    "values": [
+      "nøgle",
+      "åbne døren",
+      "Jeg er sulten.",
+      "hospital",
+      "banegård",
+      "handle ind",
+      "regningen, tak",
+      "træt",
+      "paraply",
+      "skynde sig",
+      "weekend",
+      "briller"
+    ],
+    "probes": [
+      "review-a2/lang3.mjs da_X",
+      "review-a3/lang3.mjs da_X"
+    ],
+    "tag": null,
+    "confidence": "unknown"
+  },
+  {
+    "language": "no",
+    "values": [
+      "nøkkel",
+      "åpne døren",
+      "Jeg er sulten.",
+      "sykehus",
+      "jernbanestasjon",
+      "handle",
+      "regningen, takk",
+      "trøtt",
+      "paraply",
+      "skynde seg",
+      "helg",
+      "briller"
+    ],
+    "probes": [
+      "review-a2/lang3.mjs no_X",
+      "review-a3/lang3.mjs no_X"
+    ],
+    "tag": null,
+    "confidence": "unknown"
+  },
+  {
+    "language": "id",
+    "values": [
+      "kunci",
+      "membuka pintu",
+      "Saya lapar.",
+      "rumah sakit",
+      "stasiun",
+      "berbelanja",
+      "minta bon",
+      "lelah",
+      "payung",
+      "terburu-buru",
+      "akhir pekan",
+      "kacamata"
+    ],
+    "probes": [
+      "review-a2/lang3.mjs id_X",
+      "review-a3/lang3.mjs id_X"
+    ],
+    "tag": "tr",
+    "confidence": "possible"
+  },
+  {
+    "language": "vi",
+    "values": [
+      "chìa khóa",
+      "mở cửa",
+      "Tôi đói.",
+      "bệnh viện",
+      "nhà ga",
+      "đi mua sắm",
+      "tính tiền",
+      "mệt",
+      "cái ô",
+      "vội vàng",
+      "cuối tuần",
+      "kính"
+    ],
+    "probes": [
+      "review-a2/lang3.mjs vi_X",
+      "review-a3/lang3.mjs vi_X"
+    ],
+    "tag": null,
+    "confidence": "unknown"
+  },
+  {
+    "language": "sl",
+    "values": [
+      "ključ",
+      "odpreti vrata",
+      "Lačen sem.",
+      "bolnišnica",
+      "železniška postaja",
+      "nakupovati",
+      "račun, prosim",
+      "utrujen",
+      "dežnik",
+      "hiteti",
+      "vikend",
+      "očala"
+    ],
+    "probes": [
+      "review-a2/lang3.mjs sl_X",
+      "review-a3/lang3.mjs sl_X"
+    ],
+    "tag": "hr",
+    "confidence": "possible"
+  },
+  {
+    "language": "mk",
+    "values": [
+      "клуч",
+      "отвори врата",
+      "Гладен сум.",
+      "болница",
+      "железничка станица",
+      "купување",
+      "сметка, ве молам",
+      "уморен",
+      "чадор",
+      "брза",
+      "викенд",
+      "очила"
+    ],
+    "probes": [
+      "review-a2/lang3.mjs mk_X",
+      "review-a3/lang3.mjs mk_X"
+    ],
+    "tag": "bg",
+    "confidence": "possible"
+  },
+  {
+    "language": "be",
+    "values": [
+      "ключ",
+      "адчыніць дзверы",
+      "Я галодны.",
+      "бальніца",
+      "вакзал",
+      "рабіць пакупкі",
+      "рахунак, калі ласка",
+      "стомлены",
+      "парасон",
+      "спяшацца",
+      "выхадныя",
+      "акуляры"
+    ],
+    "probes": [
+      "review-a2/lang3.mjs be_X",
+      "review-a3/lang3.mjs be_X"
+    ],
+    "tag": null,
+    "confidence": "unknown"
+  },
+  {
+    "language": "kk",
+    "values": [
+      "кілт",
+      "есікті ашу",
+      "Мен ашпын.",
+      "аурухана",
+      "вокзал",
+      "сауда жасау",
+      "есепшот, өтінемін",
+      "шаршаған",
+      "қолшатыр",
+      "асығу",
+      "демалыс",
+      "көзілдірік"
+    ],
+    "probes": [
+      "review-a2/lang3.mjs kk_X",
+      "review-a3/lang3.mjs kk_X"
+    ],
+    "tag": null,
+    "confidence": "unknown"
+  },
+  {
+    "language": "la",
+    "values": [
+      "clavis",
+      "ianuam aperire",
+      "Esurio.",
+      "valetudinarium",
+      "statio",
+      "emere",
+      "rationem, quaeso",
+      "fessus",
+      "umbella",
+      "festinare",
+      "feriae",
+      "perspicilla"
+    ],
+    "probes": [
+      "review-a2/lang3.mjs la_X",
+      "review-a3/lang3.mjs la_X"
+    ],
+    "tag": "it",
+    "confidence": "possible"
+  },
+  {
+    "language": "eo",
+    "values": [
+      "ŝlosilo",
+      "malfermi la pordon",
+      "Mi malsatas.",
+      "hospitalo",
+      "stacidomo",
+      "aĉeti",
+      "la kalkulon, mi petas",
+      "laca",
+      "ombrelo",
+      "rapidi",
+      "semajnfino",
+      "okulvitroj"
+    ],
+    "probes": [
+      "review-a2/lang3.mjs eo_X",
+      "review-a3/lang3.mjs eo_X"
+    ],
+    "tag": null,
+    "confidence": "unknown"
+  },
+  {
+    "language": "en",
+    "values": [
+      "cat /kæt/",
+      "dog /dɒɡ/",
+      "house /haʊs/",
+      "tree /triː/",
+      "water /ˈwɔːtə/",
+      "bread /bred/"
+    ],
+    "probes": [
+      "review-a2/lang3.mjs en_with_ipa",
+      "review-a3/lang3.mjs en_with_ipa"
+    ],
+    "tag": "en",
+    "confidence": "possible"
+  },
+  {
+    "language": "und",
+    "values": [
+      "1",
+      "2",
+      "3",
+      "10",
+      "100"
+    ],
+    "probes": [
+      "review-a2/lang3.mjs numbers_only",
+      "review-a3/lang3.mjs numbers_only"
+    ],
+    "tag": null,
+    "confidence": "unknown"
+  },
+  {
+    "language": "ru",
+    "values": [
+      "стол (stol)",
+      "дом (dom)",
+      "кот (kot)",
+      "вода (voda)",
+      "хлеб (khleb)",
+      "окно (okno)"
+    ],
+    "probes": [
+      "review-a2/lang3.mjs ru_lat_mix",
+      "review-a3/lang3.mjs ru_lat_mix"
+    ],
+    "tag": null,
+    "confidence": "unknown"
+  },
+  {
+    "language": "ru",
+    "values": [
+      "кошка",
+      "собака",
+      "дерево",
+      "молоко",
+      "солнце",
+      "дорога",
+      "письмо",
+      "человек",
+      "погода",
+      "картина",
+      "неделя",
+      "работать"
+    ],
+    "probes": [
+      "review-a2/lang4.mjs ru_plain",
+      "review-a3/lang4.mjs ru_plain"
+    ],
+    "tag": "ru",
+    "confidence": "possible"
+  },
+  {
+    "language": "ru",
+    "values": [
+      "объявление",
+      "кошка",
+      "собака",
+      "дерево",
+      "молоко",
+      "солнце",
+      "дорога",
+      "письмо",
+      "человек",
+      "погода"
+    ],
+    "probes": [
+      "review-a2/lang4.mjs ru_plain_obj",
+      "review-a3/lang4.mjs ru_plain_obj"
+    ],
+    "tag": "ru",
+    "confidence": "possible"
+  },
+  {
+    "language": "bg",
+    "values": [
+      "котка",
+      "куче",
+      "дърво",
+      "мляко",
+      "слънце",
+      "път",
+      "писмо",
+      "човек",
+      "време",
+      "картина",
+      "седмица",
+      "работя"
+    ],
+    "probes": [
+      "review-a2/lang4.mjs bg_plain",
+      "review-a3/lang4.mjs bg_plain"
+    ],
+    "tag": "bg",
+    "confidence": "possible"
+  },
+  {
+    "language": "bg",
+    "values": [
+      "котка",
+      "куче",
+      "мляко",
+      "писмо",
+      "човек",
+      "време",
+      "картина",
+      "седмица",
+      "работя",
+      "хубав",
+      "голям",
+      "малко"
+    ],
+    "probes": [
+      "review-a2/lang4.mjs bg_noъ",
+      "review-a3/lang4.mjs bg_noъ"
+    ],
+    "tag": "bg",
+    "confidence": "possible"
+  },
+  {
+    "language": "sr",
+    "values": [
+      "кућа",
+      "прозор",
+      "град",
+      "вода",
+      "хлеб",
+      "млеко",
+      "сто",
+      "столица",
+      "пас",
+      "мачка",
+      "дете",
+      "река"
+    ],
+    "probes": [
+      "review-a2/lang4.mjs sr_cyr_noj",
+      "review-a3/lang4.mjs sr_cyr_noj"
+    ],
+    "tag": "sr",
+    "confidence": "possible"
+  },
+  {
+    "language": "sr",
+    "values": [
+      "кука",
+      "прозор",
+      "град",
+      "вода",
+      "хлеб",
+      "млеко",
+      "сто",
+      "пас",
+      "мачка",
+      "дете",
+      "река",
+      "улица"
+    ],
+    "probes": [
+      "review-a2/lang4.mjs sr_cyr_plain",
+      "review-a3/lang4.mjs sr_cyr_plain"
+    ],
+    "tag": "sr",
+    "confidence": "possible"
+  },
+  {
+    "language": "sr",
+    "values": [
+      "kuća",
+      "prozor",
+      "grad",
+      "voda",
+      "hleb",
+      "mleko",
+      "sto",
+      "stolica",
+      "pas",
+      "mačka",
+      "dete",
+      "reka"
+    ],
+    "probes": [
+      "review-a2/lang4.mjs sr_lat2",
+      "review-a3/lang4.mjs sr_lat2"
+    ],
+    "tag": "sr",
+    "confidence": "likely"
+  },
+  {
+    "language": "sr",
+    "values": [
+      "Dobar dan",
+      "Kako ste?",
+      "Hvala lepo",
+      "Izvinite",
+      "Gde je stanica?",
+      "Koliko košta?",
+      "Ne razumem",
+      "Govorite li engleski?"
+    ],
+    "probes": [
+      "review-a2/lang4.mjs sr_lat3",
+      "review-a3/lang4.mjs sr_lat3"
+    ],
+    "tag": null,
+    "confidence": "unknown"
+  },
+  {
+    "language": "hr",
+    "values": [
+      "kuća",
+      "prozor",
+      "grad",
+      "voda",
+      "kruh",
+      "mlijeko",
+      "stol",
+      "stolica",
+      "pas",
+      "mačka",
+      "dijete",
+      "rijeka"
+    ],
+    "probes": [
+      "review-a2/lang4.mjs hr_lat2",
+      "review-a3/lang4.mjs hr_lat2"
+    ],
+    "tag": "hr",
+    "confidence": "likely"
+  },
+  {
+    "language": "hr",
+    "values": [
+      "Dobar dan",
+      "Kako ste?",
+      "Hvala lijepo",
+      "Oprostite",
+      "Gdje je kolodvor?",
+      "Koliko košta?",
+      "Ne razumijem",
+      "Govorite li engleski?"
+    ],
+    "probes": [
+      "review-a2/lang4.mjs hr_lat3",
+      "review-a3/lang4.mjs hr_lat3"
+    ],
+    "tag": null,
+    "confidence": "unknown"
+  },
+  {
+    "language": "bs",
+    "values": [
+      "kuća",
+      "prozor",
+      "grad",
+      "voda",
+      "hljeb",
+      "mlijeko",
+      "sto",
+      "stolica",
+      "pas",
+      "mačka",
+      "dijete",
+      "rijeka"
+    ],
+    "probes": [
+      "review-a2/lang4.mjs bs_lat",
+      "review-a3/lang4.mjs bs_lat"
+    ],
+    "tag": "bs",
+    "confidence": "possible"
+  },
+  {
+    "language": "sr",
+    "values": [
+      "sto",
+      "stolica",
+      "prozor",
+      "vrata",
+      "krevet",
+      "ormar",
+      "ogledalo",
+      "lampa",
+      "tepih",
+      "zid",
+      "pod",
+      "plafon"
+    ],
+    "probes": [
+      "review-a2/lang5.mjs sr s1",
+      "review-a3/lang5.mjs sr s1"
+    ],
+    "tag": null,
+    "confidence": "unknown"
+  },
+  {
+    "language": "sr",
+    "values": [
+      "jabuka",
+      "kruška",
+      "šljiva",
+      "grožđe",
+      "jagoda",
+      "trešnja",
+      "lubenica",
+      "dinja",
+      "breskva",
+      "pomorandža",
+      "limun",
+      "banana"
+    ],
+    "probes": [
+      "review-a2/lang5.mjs sr s2",
+      "review-a3/lang5.mjs sr s2"
+    ],
+    "tag": null,
+    "confidence": "unknown"
+  },
+  {
+    "language": "sr",
+    "values": [
+      "pevati",
+      "igrati",
+      "trčati",
+      "plivati",
+      "čitati",
+      "pisati",
+      "govoriti",
+      "slušati",
+      "gledati",
+      "spavati",
+      "jesti",
+      "piti"
+    ],
+    "probes": [
+      "review-a2/lang5.mjs sr s3",
+      "review-a3/lang5.mjs sr s3"
+    ],
+    "tag": "sr",
+    "confidence": "possible"
+  },
+  {
+    "language": "sr",
+    "values": [
+      "lep",
+      "ružan",
+      "velik",
+      "mali",
+      "star",
+      "mlad",
+      "brz",
+      "spor",
+      "topao",
+      "hladan",
+      "skup",
+      "jeftin"
+    ],
+    "probes": [
+      "review-a2/lang5.mjs sr s4",
+      "review-a3/lang5.mjs sr s4"
+    ],
+    "tag": "bs",
+    "confidence": "possible"
+  },
+  {
+    "language": "sr",
+    "values": [
+      "Dobro jutro!",
+      "Laku noć.",
+      "Kako se zoveš?",
+      "Zovem se Ana.",
+      "Odakle si?",
+      "Ja sam iz Rusije.",
+      "Drago mi je.",
+      "Vidimo se sutra."
+    ],
+    "probes": [
+      "review-a2/lang5.mjs sr s5",
+      "review-a3/lang5.mjs sr s5"
+    ],
+    "tag": null,
+    "confidence": "unknown"
+  },
+  {
+    "language": "sr",
+    "values": [
+      "ponedeljak",
+      "utorak",
+      "sreda",
+      "četvrtak",
+      "petak",
+      "subota",
+      "nedelja",
+      "januar",
+      "februar",
+      "mart",
+      "april",
+      "maj"
+    ],
+    "probes": [
+      "review-a2/lang5.mjs sr s6",
+      "review-a3/lang5.mjs sr s6"
+    ],
+    "tag": null,
+    "confidence": "unknown"
+  },
+  {
+    "language": "sr",
+    "values": [
+      "otac",
+      "majka",
+      "brat",
+      "sestra",
+      "sin",
+      "ćerka",
+      "deda",
+      "baba",
+      "ujak",
+      "tetka",
+      "rođak",
+      "unuk"
+    ],
+    "probes": [
+      "review-a2/lang5.mjs sr s7",
+      "review-a3/lang5.mjs sr s7"
+    ],
+    "tag": "sr",
+    "confidence": "possible"
+  },
+  {
+    "language": "sr",
+    "values": [
+      "hleb",
+      "mleko",
+      "sir",
+      "meso",
+      "riba",
+      "jaje",
+      "povrće",
+      "voće",
+      "so",
+      "šećer",
+      "kafa",
+      "čaj"
+    ],
+    "probes": [
+      "review-a2/lang5.mjs sr s8",
+      "review-a3/lang5.mjs sr s8"
+    ],
+    "tag": "sr",
+    "confidence": "likely"
+  },
+  {
+    "language": "hr",
+    "values": [
+      "kruh",
+      "mlijeko",
+      "sir",
+      "meso",
+      "riba",
+      "jaje",
+      "povrće",
+      "voće",
+      "sol",
+      "šećer",
+      "kava",
+      "čaj"
+    ],
+    "probes": [
+      "review-a2/lang5.mjs hr h1",
+      "review-a3/lang5.mjs hr h1"
+    ],
+    "tag": "hr",
+    "confidence": "possible"
+  },
+  {
+    "language": "hr",
+    "values": [
+      "ponedjeljak",
+      "utorak",
+      "srijeda",
+      "četvrtak",
+      "petak",
+      "subota",
+      "nedjelja",
+      "siječanj",
+      "veljača",
+      "ožujak",
+      "travanj",
+      "svibanj"
+    ],
+    "probes": [
+      "review-a2/lang5.mjs hr h2",
+      "review-a3/lang5.mjs hr h2"
+    ],
+    "tag": null,
+    "confidence": "unknown"
+  },
+  {
+    "language": "hr",
+    "values": [
+      "tisuća",
+      "kolodvor",
+      "zrakoplov",
+      "sveučilište",
+      "knjižnica",
+      "tjedan",
+      "glazba",
+      "kazalište",
+      "tvornica",
+      "povijest",
+      "zemljopis",
+      "obitelj"
+    ],
+    "probes": [
+      "review-a2/lang5.mjs hr h3",
+      "review-a3/lang5.mjs hr h3"
+    ],
+    "tag": "hr",
+    "confidence": "possible"
+  },
+  {
+    "language": "ja",
+    "values": [
+      "猫",
+      "犬",
+      "水",
+      "山",
+      "川",
+      "日本",
+      "学校",
+      "先生",
+      "電話",
+      "時間",
+      "天気",
+      "会社"
+    ],
+    "hint": "Japanese ja Kanji",
+    "probes": [
+      "review-a2/lang6.mjs kanji+hint ja",
+      "review-a3/lang6.mjs kanji+hint ja"
+    ],
+    "tag": "ja",
+    "confidence": "possible"
+  },
+  {
+    "language": "sr",
+    "values": [
+      "jabuka",
+      "kruška",
+      "šljiva",
+      "grožđe",
+      "jagoda",
+      "trešnja",
+      "lubenica",
+      "dinja",
+      "breskva",
+      "pomorandža",
+      "limun",
+      "banana"
+    ],
+    "hint": "Serbian srpski sr",
+    "probes": [
+      "review-a2/lang6.mjs sr + hint Serbian",
+      "review-a3/lang6.mjs sr + hint Serbian"
+    ],
+    "tag": null,
+    "confidence": "unknown"
+  },
+  {
+    "language": "sr",
+    "values": [
+      "кућа",
+      "kuća",
+      "хлеб",
+      "hleb",
+      "млеко",
+      "mleko",
+      "дете",
+      "dete",
+      "вода",
+      "voda"
+    ],
+    "probes": [
+      "review-a2/lang6.mjs sr mixed",
+      "review-a3/lang6.mjs sr mixed"
+    ],
+    "tag": "sr",
+    "confidence": "likely"
+  },
+  {
+    "language": "en",
+    "values": [
+      "a dog",
+      "the cat",
+      "an apple",
+      "to be",
+      "to have",
+      "to do",
+      "it is",
+      "I am",
+      "you are",
+      "we are"
+    ],
+    "probes": [
+      "review-a2/lang6.mjs en defs",
+      "review-a3/lang6.mjs en defs"
+    ],
+    "tag": "en",
+    "confidence": "possible"
+  },
+  {
+    "language": "sr",
+    "values": [
+      "сто",
+      "столица",
+      "прозор",
+      "врата",
+      "кревет",
+      "орман",
+      "огледало",
+      "лампа",
+      "тепих",
+      "зид",
+      "под",
+      "плафон"
+    ],
+    "probes": [
+      "review-a3/cyr.mjs sr_furniture0",
+      "review-a3/fresh.mjs other sr_cyr_none"
+    ],
+    "tag": "ru",
+    "confidence": "possible"
+  },
+  {
+    "language": "sr",
+    "values": [
+      "глава",
+      "коса",
+      "око",
+      "уво",
+      "нос",
+      "уста",
+      "зуб",
+      "језик",
+      "врат",
+      "раме",
+      "рука",
+      "прст"
+    ],
+    "probes": [
+      "review-a3/cyr.mjs sr_body1"
+    ],
+    "tag": "sr",
+    "confidence": "possible"
+  },
+  {
+    "language": "sr",
+    "values": [
+      "црвен",
+      "плав",
+      "зелен",
+      "жут",
+      "бео",
+      "црн",
+      "сив",
+      "браон",
+      "ружичаст",
+      "наранџаст",
+      "шарен",
+      "тамноплав"
+    ],
+    "probes": [
+      "review-a3/cyr.mjs sr_colors1"
+    ],
+    "tag": "sr",
+    "confidence": "possible"
+  },
+  {
+    "language": "sr",
+    "values": [
+      "учитељ",
+      "ученик",
+      "школа",
+      "факултет",
+      "испит",
+      "оцена",
+      "оловка",
+      "табла",
+      "одмор",
+      "плата",
+      "задатак",
+      "свеска"
+    ],
+    "probes": [
+      "review-a3/cyr.mjs sr_school1"
+    ],
+    "tag": "sr",
+    "confidence": "possible"
+  },
+  {
+    "language": "sr",
+    "values": [
+      "велик",
+      "мали",
+      "стар",
+      "млад",
+      "брз",
+      "спор",
+      "топао",
+      "хладан",
+      "скуп",
+      "јефтин",
+      "леп",
+      "ружан"
+    ],
+    "probes": [
+      "review-a3/cyr.mjs sr_adj1",
+      "review-a3/trace-cases.json sr_adj1"
+    ],
+    "tag": null,
+    "confidence": "unknown"
+  },
+  {
+    "language": "sr",
+    "values": [
+      "киша",
+      "снег",
+      "ветар",
+      "сунце",
+      "облак",
+      "магла",
+      "олуја",
+      "град",
+      "мраз",
+      "топло",
+      "хладно",
+      "влажно"
+    ],
+    "probes": [
+      "review-a3/cyr.mjs sr_weather0"
+    ],
+    "tag": "sr",
+    "confidence": "possible"
+  },
+  {
+    "language": "sr",
+    "values": [
+      "читати",
+      "писати",
+      "говорити",
+      "слушати",
+      "гледати",
+      "спавати",
+      "трчати",
+      "пливати",
+      "певати",
+      "играти",
+      "куповати",
+      "радити"
+    ],
+    "probes": [
+      "review-a3/cyr.mjs sr_verbs0",
+      "review-a3/trace-cases.json sr_verbs0"
+    ],
+    "tag": "uk",
+    "confidence": "possible"
+  },
+  {
+    "language": "sr",
+    "values": [
+      "пас",
+      "мачка",
+      "коњ",
+      "крава",
+      "свиња",
+      "овца",
+      "коза",
+      "кокошка",
+      "патка",
+      "зец",
+      "медвед",
+      "вук"
+    ],
+    "probes": [
+      "review-a3/cyr.mjs sr_animals2"
+    ],
+    "tag": "sr",
+    "confidence": "possible"
+  },
+  {
+    "language": "ru",
+    "values": [
+      "стол",
+      "стул",
+      "окно",
+      "дверь",
+      "кровать",
+      "шкаф",
+      "зеркало",
+      "лампа",
+      "ковёр",
+      "стена",
+      "пол",
+      "потолок"
+    ],
+    "probes": [
+      "review-a3/cyr.mjs ru_furniture"
+    ],
+    "tag": "ru",
+    "confidence": "possible"
+  },
+  {
+    "language": "ru",
+    "values": [
+      "читать",
+      "писать",
+      "говорить",
+      "слушать",
+      "смотреть",
+      "спать",
+      "бегать",
+      "плавать",
+      "петь",
+      "играть",
+      "покупать",
+      "работать"
+    ],
+    "probes": [
+      "review-a3/cyr.mjs ru_verbs",
+      "review-a3/ru.mjs ru_verbs",
+      "review-a3/trace-cases.json ru_verbs"
+    ],
+    "tag": "uk",
+    "confidence": "possible"
+  },
+  {
+    "language": "bg",
+    "values": [
+      "чета",
+      "пиша",
+      "говоря",
+      "слушам",
+      "гледам",
+      "спя",
+      "тичам",
+      "плувам",
+      "пея",
+      "играя",
+      "купувам",
+      "работя"
+    ],
+    "probes": [
+      "review-a3/cyr.mjs bg_verbs"
+    ],
+    "tag": "bg",
+    "confidence": "possible"
+  },
+  {
+    "language": "mk",
+    "values": [
+      "читам",
+      "пишувам",
+      "зборувам",
+      "слушам",
+      "гледам",
+      "спијам",
+      "трчам",
+      "пливам",
+      "пеам",
+      "играм",
+      "купувам",
+      "работам"
+    ],
+    "probes": [
+      "review-a3/cyr.mjs mk_verbs"
+    ],
+    "tag": null,
+    "confidence": "unknown"
+  },
+  {
+    "language": "sr",
+    "values": [
+      "pas",
+      "mačka",
+      "konj",
+      "krava",
+      "svinja",
+      "ovca",
+      "koza",
+      "kokoška",
+      "patka",
+      "zec",
+      "medved",
+      "vuk",
+      "lisica",
+      "miš",
+      "ptica",
+      "riba"
+    ],
+    "probes": [
+      "review-a3/fresh.mjs sr animals",
+      "review-a3/trace-cases.json sr_animals"
+    ],
+    "tag": "hr",
+    "confidence": "possible"
+  },
+  {
+    "language": "sr",
+    "values": [
+      "glava",
+      "kosa",
+      "oko",
+      "uvo",
+      "nos",
+      "usta",
+      "zub",
+      "jezik",
+      "vrat",
+      "rame",
+      "ruka",
+      "prst",
+      "noga",
+      "koleno",
+      "srce",
+      "stomak"
+    ],
+    "probes": [
+      "review-a3/fresh.mjs sr body"
+    ],
+    "tag": "sr",
+    "confidence": "possible"
+  },
+  {
+    "language": "sr",
+    "values": [
+      "košulja",
+      "pantalone",
+      "suknja",
+      "haljina",
+      "kaput",
+      "jakna",
+      "čarape",
+      "cipele",
+      "šešir",
+      "kaiš",
+      "džemper",
+      "majica"
+    ],
+    "probes": [
+      "review-a3/fresh.mjs sr clothes"
+    ],
+    "tag": "sr",
+    "confidence": "possible"
+  },
+  {
+    "language": "sr",
+    "values": [
+      "kuća",
+      "stan",
+      "soba",
+      "kuhinja",
+      "kupatilo",
+      "spavaća soba",
+      "terasa",
+      "prozor",
+      "vrata",
+      "sprat",
+      "lift",
+      "stepenice"
+    ],
+    "probes": [
+      "review-a3/fresh.mjs sr house"
+    ],
+    "tag": "sr",
+    "confidence": "possible"
+  },
+  {
+    "language": "sr",
+    "values": [
+      "voleti",
+      "videti",
+      "želeti",
+      "živeti",
+      "sedeti",
+      "leteti",
+      "trpeti",
+      "smeti",
+      "umeti",
+      "hteti",
+      "vrteti",
+      "stideti se"
+    ],
+    "probes": [
+      "review-a3/fresh.mjs sr verbs_eti",
+      "review-a3/trace-cases.json sr_verbs_eti"
+    ],
+    "tag": "sr",
+    "confidence": "possible"
+  },
+  {
+    "language": "sr",
+    "values": [
+      "Koliko je sati?",
+      "Izvolite.",
+      "Nema problema.",
+      "Molim vas, polako.",
+      "Šta radiš večeras?",
+      "Hoćeš li kafu?",
+      "Srećan put!",
+      "Prijatno!",
+      "Vidimo se uskoro."
+    ],
+    "probes": [
+      "review-a3/fresh.mjs sr phrases"
+    ],
+    "tag": null,
+    "confidence": "unknown"
+  },
+  {
+    "language": "sr",
+    "values": [
+      "crven",
+      "plav",
+      "zelen",
+      "žut",
+      "beo",
+      "crn",
+      "siv",
+      "braon",
+      "ljubičast",
+      "narandžast",
+      "roze",
+      "šaren"
+    ],
+    "probes": [
+      "review-a3/fresh.mjs sr colors"
+    ],
+    "tag": "sr",
+    "confidence": "possible"
+  },
+  {
+    "language": "sr",
+    "values": [
+      "autobus",
+      "tramvaj",
+      "voz",
+      "aerodrom",
+      "autoput",
+      "raskrsnica",
+      "semafor",
+      "pijaca",
+      "apoteka",
+      "bioskop",
+      "pošta",
+      "banka"
+    ],
+    "probes": [
+      "review-a3/fresh.mjs sr city"
+    ],
+    "tag": "sr",
+    "confidence": "possible"
+  },
+  {
+    "language": "sr",
+    "values": [
+      "učitelj",
+      "učenik",
+      "škola",
+      "fakultet",
+      "ispit",
+      "ocena",
+      "olovka",
+      "hemijska olovka",
+      "tabla",
+      "odmor",
+      "plata",
+      "zadatak"
+    ],
+    "probes": [
+      "review-a3/fresh.mjs sr school"
+    ],
+    "tag": "sr",
+    "confidence": "possible"
+  },
+  {
+    "language": "sr",
+    "values": [
+      "supa",
+      "sok",
+      "pivo",
+      "vino",
+      "voda",
+      "pasulj",
+      "krompir",
+      "paradajz",
+      "šargarepa",
+      "kupus",
+      "luk",
+      "beli luk"
+    ],
+    "probes": [
+      "review-a3/fresh.mjs sr food"
+    ],
+    "tag": "sr",
+    "confidence": "possible"
+  },
+  {
+    "language": "sr",
+    "values": [
+      "jedan",
+      "dva",
+      "tri",
+      "četiri",
+      "pet",
+      "šest",
+      "sedam",
+      "osam",
+      "devet",
+      "deset",
+      "sto",
+      "hiljada"
+    ],
+    "probes": [
+      "review-a3/fresh.mjs sr numbers",
+      "review-a3/trace-cases.json sr_numbers"
+    ],
+    "tag": null,
+    "confidence": "unknown"
+  },
+  {
+    "language": "hr",
+    "values": [
+      "vlak",
+      "zračna luka",
+      "kino",
+      "tržnica",
+      "ljekarna",
+      "pošta",
+      "pločnik",
+      "raskrižje",
+      "semafor",
+      "autocesta",
+      "tramvaj",
+      "autobus"
+    ],
+    "probes": [
+      "review-a3/fresh.mjs hr city"
+    ],
+    "tag": "hr",
+    "confidence": "possible"
+  },
+  {
+    "language": "hr",
+    "values": [
+      "hlače",
+      "suknja",
+      "haljina",
+      "kaput",
+      "jakna",
+      "čarape",
+      "cipele",
+      "šešir",
+      "remen",
+      "džemper",
+      "majica",
+      "košulja"
+    ],
+    "probes": [
+      "review-a3/fresh.mjs hr clothes"
+    ],
+    "tag": "hr",
+    "confidence": "possible"
+  },
+  {
+    "language": "hr",
+    "values": [
+      "rajčica",
+      "mrkva",
+      "grah",
+      "krumpir",
+      "kupus",
+      "luk",
+      "juha",
+      "sok",
+      "kava",
+      "pivo",
+      "vino",
+      "voda"
+    ],
+    "probes": [
+      "review-a3/fresh.mjs hr food"
+    ],
+    "tag": "hr",
+    "confidence": "possible"
+  },
+  {
+    "language": "hr",
+    "values": [
+      "kupaonica",
+      "kat",
+      "dizalo",
+      "stepenice",
+      "spavaća soba",
+      "kuhinja",
+      "balkon",
+      "prozor",
+      "vrata",
+      "stan",
+      "kuća",
+      "soba"
+    ],
+    "probes": [
+      "review-a3/fresh.mjs hr house"
+    ],
+    "tag": null,
+    "confidence": "unknown"
+  },
+  {
+    "language": "hr",
+    "values": [
+      "bijel",
+      "crn",
+      "crven",
+      "plav",
+      "zelen",
+      "žut",
+      "siv",
+      "smeđ",
+      "ljubičast",
+      "narančast",
+      "ružičast",
+      "šaren"
+    ],
+    "probes": [
+      "review-a3/fresh.mjs hr colors"
+    ],
+    "tag": null,
+    "confidence": "unknown"
+  },
+  {
+    "language": "hr",
+    "values": [
+      "voljeti",
+      "vidjeti",
+      "željeti",
+      "živjeti",
+      "sjediti",
+      "letjeti",
+      "trpjeti",
+      "razumjeti",
+      "smjeti",
+      "htjeti",
+      "vrtjeti",
+      "sjećati se"
+    ],
+    "probes": [
+      "review-a3/fresh.mjs hr verbs_jeti",
+      "review-a3/trace-cases.json hr_verbs_jeti"
+    ],
+    "tag": "hr",
+    "confidence": "possible"
+  },
+  {
+    "language": "hr",
+    "values": [
+      "Koliko je sati?",
+      "Izvolite.",
+      "Nema problema.",
+      "Molim vas, polako.",
+      "Što radiš večeras?",
+      "Hoćeš li kavu?",
+      "Sretan put!",
+      "Doviđenja!",
+      "Vidimo se uskoro."
+    ],
+    "probes": [
+      "review-a3/fresh.mjs hr phrases"
+    ],
+    "tag": "bs",
+    "confidence": "possible"
+  },
+  {
+    "language": "hr",
+    "values": [
+      "učitelj",
+      "učenik",
+      "škola",
+      "fakultet",
+      "ispit",
+      "ocjena",
+      "bilježnica",
+      "olovka",
+      "kemijska olovka",
+      "ploča",
+      "odmor",
+      "plaća"
+    ],
+    "probes": [
+      "review-a3/fresh.mjs hr school"
+    ],
+    "tag": "hr",
+    "confidence": "possible"
+  },
+  {
+    "language": "bs",
+    "values": [
+      "hljeb",
+      "kahva",
+      "čorba",
+      "pita",
+      "burek",
+      "sir",
+      "meso",
+      "voće",
+      "povrće",
+      "šećer",
+      "so",
+      "sok"
+    ],
+    "probes": [
+      "review-a3/fresh.mjs bs food"
+    ],
+    "tag": "bs",
+    "confidence": "possible"
+  },
+  {
+    "language": "bs",
+    "values": [
+      "avlija",
+      "komšija",
+      "čaršija",
+      "džamija",
+      "sokak",
+      "mahala",
+      "ćuprija",
+      "česma",
+      "bašča",
+      "dućan",
+      "pendžer",
+      "sehara"
+    ],
+    "probes": [
+      "review-a3/fresh.mjs bs town"
+    ],
+    "tag": "sr",
+    "confidence": "possible"
+  },
+  {
+    "language": "pl",
+    "values": [
+      "kot",
+      "pies",
+      "koń",
+      "krowa",
+      "świnia",
+      "owca",
+      "koza",
+      "kura",
+      "kaczka",
+      "królik",
+      "niedźwiedź",
+      "wilk"
+    ],
+    "probes": [
+      "review-a3/fresh.mjs other pl_animals"
+    ],
+    "tag": "pl",
+    "confidence": "likely"
+  },
+  {
+    "language": "pl",
+    "values": [
+      "głowa",
+      "włosy",
+      "oko",
+      "ucho",
+      "nos",
+      "usta",
+      "ząb",
+      "język",
+      "szyja",
+      "ramię",
+      "ręka",
+      "noga"
+    ],
+    "probes": [
+      "review-a3/fresh.mjs other pl_body"
+    ],
+    "tag": "pl",
+    "confidence": "likely"
+  },
+  {
+    "language": "pl",
+    "values": [
+      "jeść",
+      "pić",
+      "spać",
+      "mówić",
+      "czytać",
+      "pisać",
+      "słuchać",
+      "widzieć",
+      "chodzić",
+      "biegać",
+      "pływać",
+      "gotować"
+    ],
+    "probes": [
+      "review-a3/fresh.mjs other pl_verbs"
+    ],
+    "tag": "pl",
+    "confidence": "possible"
+  },
+  {
+    "language": "uk",
+    "values": [
+      "кіт",
+      "ніч",
+      "сік",
+      "ліс",
+      "міст",
+      "хліб",
+      "сіль",
+      "рік",
+      "кінь",
+      "дім",
+      "вікно",
+      "місто"
+    ],
+    "probes": [
+      "review-a3/fresh.mjs other uk_i_only"
+    ],
+    "tag": "uk",
+    "confidence": "possible"
+  },
+  {
+    "language": "uk",
+    "values": [
+      "їжа",
+      "кіт",
+      "ніч",
+      "ліс",
+      "хліб",
+      "сіль",
+      "рік",
+      "кінь",
+      "дім",
+      "вікно",
+      "місто",
+      "річка"
+    ],
+    "probes": [
+      "review-a3/fresh.mjs other uk_one_yi"
+    ],
+    "tag": "uk",
+    "confidence": "possible"
+  },
+  {
+    "language": "uk",
+    "values": [
+      "Як справи?",
+      "Дякую, добре.",
+      "Котра година?",
+      "Я не розумію.",
+      "Де вокзал?",
+      "Скільки це коштує?",
+      "До побачення!"
+    ],
+    "probes": [
+      "review-a3/fresh.mjs other uk_phrases"
+    ],
+    "tag": "uk",
+    "confidence": "possible"
+  },
+  {
+    "language": "ru",
+    "values": [
+      "молоко́",
+      "соба́ка",
+      "де́рево",
+      "ко́шка",
+      "со́лнце",
+      "доро́га",
+      "письмо́",
+      "челове́к",
+      "пого́да",
+      "карти́на"
+    ],
+    "probes": [
+      "review-a3/fresh.mjs other ru_stress"
+    ],
+    "tag": "ru",
+    "confidence": "possible"
+  },
+  {
+    "language": "bg",
+    "values": [
+      "хляб",
+      "сирене",
+      "вода",
+      "къща",
+      "стая",
+      "прозорец",
+      "врата",
+      "маса",
+      "стол",
+      "легло",
+      "кухня",
+      "баня"
+    ],
+    "probes": [
+      "review-a3/fresh.mjs other bg_words"
+    ],
+    "tag": "bg",
+    "confidence": "possible"
+  },
+  {
+    "language": "es",
+    "values": [
+      "por favor",
+      "por la mañana",
+      "gracias por todo",
+      "¿por qué?",
+      "para mí",
+      "con leche",
+      "sin azúcar",
+      "de nada",
+      "hasta luego"
+    ],
+    "probes": [
+      "review-a3/fresh.mjs other es_por",
+      "review-a3/fresh.mjs hint es meaning, no hint"
+    ],
+    "tag": "es",
+    "confidence": "likely"
+  },
+  {
+    "language": "it",
+    "values": [
+      "per favore",
+      "per niente",
+      "grazie per tutto",
+      "perché?",
+      "con latte",
+      "senza zucchero",
+      "di niente",
+      "a dopo"
+    ],
+    "probes": [
+      "review-a3/fresh.mjs other it_per"
+    ],
+    "tag": "it",
+    "confidence": "possible"
+  },
+  {
+    "language": "pt",
+    "values": [
+      "o pão",
+      "o leite",
+      "a casa",
+      "o quarto",
+      "a janela",
+      "a porta",
+      "a mesa",
+      "a cadeira",
+      "a cama",
+      "a cozinha",
+      "o banheiro",
+      "o jardim"
+    ],
+    "probes": [
+      "review-a3/fresh.mjs other pt_words"
+    ],
+    "tag": "pt",
+    "confidence": "likely"
+  },
+  {
+    "language": "es",
+    "values": [
+      "por favor",
+      "por la mañana",
+      "gracias por todo",
+      "¿por qué?",
+      "para mí",
+      "con leche",
+      "sin azúcar",
+      "de nada",
+      "hasta luego"
+    ],
+    "hint": "Significado de la palabra",
+    "probes": [
+      "review-a3/fresh.mjs hint es meaning, field 'Significado de la palabra'"
+    ],
+    "tag": "es",
+    "confidence": "likely"
+  },
+  {
+    "language": "pt",
+    "values": [
+      "o pão",
+      "o leite",
+      "a casa",
+      "o quarto",
+      "a janela",
+      "a porta",
+      "a mesa",
+      "a cadeira",
+      "a cama",
+      "a cozinha",
+      "o banheiro",
+      "o jardim"
+    ],
+    "hint": "Tradução de palavra",
+    "probes": [
+      "review-a3/fresh.mjs hint pt meaning, field 'Tradução de palavra'"
+    ],
+    "tag": "pt",
+    "confidence": "likely"
+  },
+  {
+    "language": "hr",
+    "values": [
+      "hlače",
+      "suknja",
+      "haljina",
+      "kaput",
+      "jakna",
+      "čarape",
+      "cipele",
+      "šešir",
+      "remen",
+      "džemper",
+      "majica",
+      "košulja"
+    ],
+    "hint": "Serbian",
+    "probes": [
+      "review-a3/fresh.mjs hint hr clothes, field 'Serbian'"
+    ],
+    "tag": "hr",
+    "confidence": "possible"
+  },
+  {
+    "language": "hr",
+    "values": [
+      "rajčica",
+      "mrkva",
+      "grah",
+      "krumpir",
+      "kupus",
+      "luk",
+      "juha",
+      "sok",
+      "kava",
+      "pivo",
+      "vino",
+      "voda"
+    ],
+    "hint": "Serbian",
+    "probes": [
+      "review-a3/fresh.mjs hint hr food, field 'Serbian'"
+    ],
+    "tag": "hr",
+    "confidence": "possible"
+  },
+  {
+    "language": "zh",
+    "values": [
+      "中文",
+      "学习",
+      "朋友",
+      "老师",
+      "学生",
+      "电脑",
+      "手机",
+      "飞机",
+      "医院",
+      "银行",
+      "商店",
+      "饭馆"
+    ],
+    "hint": "Hanzi ja",
+    "probes": [
+      "review-a3/fresh.mjs hint zh hanzi, readingFields gives 'ja'"
+    ],
+    "tag": "ja",
+    "confidence": "possible"
+  },
+  {
+    "language": "sr",
+    "values": [
+      "pas",
+      "mačka",
+      "konj",
+      "krava",
+      "svinja",
+      "ovca",
+      "koza",
+      "kokoška",
+      "patka",
+      "zec",
+      "medved",
+      "vuk",
+      "lisica",
+      "miš",
+      "ptica",
+      "riba"
+    ],
+    "hint": "Srpski",
+    "probes": [
+      "review-a3/fresh.mjs hint sr animals, field 'Srpski'"
+    ],
+    "tag": "hr",
+    "confidence": "possible"
+  },
+  {
+    "language": "sr",
+    "values": [
+      "voleti",
+      "videti",
+      "želeti",
+      "živeti",
+      "sedeti",
+      "leteti",
+      "trpeti",
+      "smeti",
+      "umeti",
+      "hteti",
+      "vrteti",
+      "stideti se"
+    ],
+    "hint": "Srpski",
+    "probes": [
+      "review-a3/fresh.mjs hint sr verbs_eti, field 'Srpski'"
+    ],
+    "tag": "sr",
+    "confidence": "possible"
+  },
+  {
+    "language": "ru",
+    "values": [
+      "готовить",
+      "убирать",
+      "стирать",
+      "гладить",
+      "мыть посуду",
+      "ходить",
+      "ездить",
+      "летать",
+      "звонить",
+      "отвечать",
+      "спрашивать",
+      "помогать"
+    ],
+    "probes": [
+      "review-a3/ru.mjs ru_verbs2"
+    ],
+    "tag": "ru",
+    "confidence": "possible"
+  },
+  {
+    "language": "ru",
+    "values": [
+      "любить",
+      "видеть",
+      "хотеть",
+      "жить",
+      "сидеть",
+      "лететь",
+      "терпеть",
+      "сметь",
+      "уметь",
+      "вертеть",
+      "стыдиться",
+      "понимать"
+    ],
+    "probes": [
+      "review-a3/ru.mjs ru_verbs3"
+    ],
+    "tag": null,
+    "confidence": "unknown"
+  },
+  {
+    "language": "ru",
+    "values": [
+      "большой",
+      "маленький",
+      "старый",
+      "молодой",
+      "быстрый",
+      "медленный",
+      "тёплый",
+      "холодный",
+      "дорогой",
+      "дешёвый",
+      "красивый",
+      "некрасивый"
+    ],
+    "probes": [
+      "review-a3/ru.mjs ru_adj"
+    ],
+    "tag": "ru",
+    "confidence": "likely"
+  },
+  {
+    "language": "ru",
+    "values": [
+      "красный",
+      "синий",
+      "зелёный",
+      "жёлтый",
+      "белый",
+      "чёрный",
+      "серый",
+      "коричневый",
+      "фиолетовый",
+      "оранжевый",
+      "розовый",
+      "пёстрый"
+    ],
+    "probes": [
+      "review-a3/ru.mjs ru_adj2"
+    ],
+    "tag": "ru",
+    "confidence": "likely"
+  },
+  {
+    "language": "ru",
+    "values": [
+      "голова",
+      "волосы",
+      "глаз",
+      "ухо",
+      "нос",
+      "рот",
+      "зуб",
+      "язык",
+      "шея",
+      "плечо",
+      "рука",
+      "нога"
+    ],
+    "probes": [
+      "review-a3/ru.mjs ru_nouns"
+    ],
+    "tag": "ru",
+    "confidence": "likely"
+  },
+  {
+    "language": "ru",
+    "values": [
+      "учитель",
+      "ученик",
+      "школа",
+      "университет",
+      "экзамен",
+      "оценка",
+      "карандаш",
+      "ручка",
+      "доска",
+      "перемена",
+      "зарплата",
+      "задание"
+    ],
+    "probes": [
+      "review-a3/ru.mjs ru_nouns2"
+    ],
+    "tag": "ru",
+    "confidence": "possible"
+  },
+  {
+    "language": "ru",
+    "values": [
+      "дождь",
+      "снег",
+      "ветер",
+      "солнце",
+      "облако",
+      "туман",
+      "буря",
+      "град",
+      "мороз",
+      "тепло",
+      "холодно",
+      "влажно"
+    ],
+    "probes": [
+      "review-a3/ru.mjs ru_weather"
+    ],
+    "tag": "ru",
+    "confidence": "possible"
+  },
+  {
+    "language": "ru",
+    "values": [
+      "автобус",
+      "трамвай",
+      "поезд",
+      "аэропорт",
+      "шоссе",
+      "перекрёсток",
+      "светофор",
+      "рынок",
+      "аптека",
+      "кинотеатр",
+      "почта",
+      "банк"
+    ],
+    "probes": [
+      "review-a3/ru.mjs ru_city"
+    ],
+    "tag": "ru",
+    "confidence": "likely"
+  },
+  {
+    "language": "ru",
+    "values": [
+      "Добрый день",
+      "Как дела?",
+      "Спасибо",
+      "Извините",
+      "Где вокзал?",
+      "Сколько стоит?",
+      "Я не понимаю",
+      "До свидания"
+    ],
+    "probes": [
+      "review-a3/ru.mjs ru_phr"
+    ],
+    "tag": "ru",
+    "confidence": "possible"
+  },
+  {
+    "language": "ru",
+    "values": [
+      "суп",
+      "сок",
+      "пиво",
+      "вино",
+      "вода",
+      "фасоль",
+      "картофель",
+      "помидор",
+      "морковь",
+      "капуста",
+      "лук",
+      "чеснок"
+    ],
+    "probes": [
+      "review-a3/ru.mjs ru_food",
+      "review-a3/sectionhint.mjs ru food, no hint"
+    ],
+    "tag": "ru",
+    "confidence": "possible"
+  },
+  {
+    "language": "ru",
+    "values": [
+      "отец",
+      "мать",
+      "брат",
+      "сестра",
+      "сын",
+      "дочь",
+      "дедушка",
+      "бабушка",
+      "дядя",
+      "тётя",
+      "двоюродный брат",
+      "внук"
+    ],
+    "probes": [
+      "review-a3/ru.mjs ru_family"
+    ],
+    "tag": "ru",
+    "confidence": "likely"
+  },
+  {
+    "language": "en",
+    "values": [
+      "dog",
+      "cat",
+      "horse",
+      "cow",
+      "pig",
+      "sheep",
+      "goat",
+      "hen",
+      "duck",
+      "rabbit",
+      "bear",
+      "wolf"
+    ],
+    "hint": "Meaning Serbian animals",
+    "probes": [
+      "review-a3/sectionhint.mjs en meaning, deck 'Serbian animals'"
+    ],
+    "tag": "en",
+    "confidence": "likely"
+  },
+  {
+    "language": "ru",
+    "values": [
+      "собака",
+      "кошка",
+      "лошадь",
+      "корова",
+      "свинья",
+      "овца",
+      "коза",
+      "курица",
+      "утка",
+      "кролик",
+      "медведь",
+      "волк"
+    ],
+    "hint": "Перевод Serbian animals",
+    "probes": [
+      "review-a3/sectionhint.mjs ru meaning, deck 'Serbian animals'"
+    ],
+    "tag": "ru",
+    "confidence": "possible"
+  },
+  {
+    "language": "ru",
+    "values": [
+      "суп",
+      "сок",
+      "пиво",
+      "вино",
+      "вода",
+      "фасоль",
+      "картофель",
+      "помидор",
+      "морковь",
+      "капуста",
+      "лук",
+      "чеснок"
+    ],
+    "hint": "Перевод сербский",
+    "probes": [
+      "review-a3/sectionhint.mjs ru food, deck 'Сербский'"
+    ],
+    "tag": "ru",
+    "confidence": "possible"
+  },
+  {
+    "language": "ru",
+    "values": [
+      "суп",
+      "сок",
+      "пиво",
+      "вино",
+      "вода",
+      "фасоль",
+      "картофель",
+      "помидор",
+      "морковь",
+      "капуста",
+      "лук",
+      "чеснок"
+    ],
+    "hint": "Перевод болгарский",
+    "probes": [
+      "review-a3/sectionhint.mjs ru food, deck 'Болгарский'"
+    ],
+    "tag": "ru",
+    "confidence": "possible"
+  },
+  {
+    "language": "de",
+    "values": [
+      "der Hund",
+      "die Katze",
+      "das Pferd",
+      "die Kuh",
+      "das Schwein",
+      "das Schaf",
+      "die Ziege",
+      "das Huhn",
+      "die Ente",
+      "das Kaninchen",
+      "der Bär",
+      "der Wolf"
+    ],
+    "hint": "Word English for Germans",
+    "probes": [
+      "review-a3/sectionhint.mjs de words, deck 'English for Germans'"
+    ],
+    "tag": "de",
+    "confidence": "likely"
+  }
+]

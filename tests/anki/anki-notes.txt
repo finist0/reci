@@ -1,0 +1,12 @@
+#separator:tab
+#html:true
+#guid column:1
+#notetype column:2
+#deck column:3
+#tags column:9
+recija	Vocabulary	Reader::Japanese	<b>ねこ</b>	кошка	ねこがいます。			
+reciar	Basic	Reader::Arabic	كتاب	livre				
+recide	Basic (and reversed card)	Reader	Haus[sound:tone.wav]	house				
+recicl	Cloze	Reader	{{c1::verde}}					
+recisnd	Basic	Reader	[sound:tone.wav]	sound				
+reciio	Image Occlusion	Reader	{{c1::image-occlusion:rect:left=.1:top=.1:width=.2:height=.2}}					

@@ -1,0 +1,34 @@
+[
+  {
+    "file": "raw.zst",
+    "input": "raw.input",
+    "sha256": "949847a1ebe75c035fc955a7dcf9988b1114f81021e6ff76093989153615ba83"
+  },
+  {
+    "file": "run.zst",
+    "input": "run.input",
+    "sha256": "29927e273accc68286005017f7fa6e4f27bddb4db3083ff8b8d4c3667905b7fa"
+  },
+  {
+    "file": "fast.zst",
+    "input": "text.input",
+    "sha256": "b2be4012c141150dc7a6ec67c78b4d70a44896878d1bcebf34444e6087502a4b"
+  },
+  {
+    "file": "dense.zst",
+    "input": "text.input",
+    "sha256": "b2be4012c141150dc7a6ec67c78b4d70a44896878d1bcebf34444e6087502a4b"
+  },
+  {
+    "file": "concatenated.zst",
+    "error": "invalidCollection"
+  },
+  {
+    "file": "window.zst",
+    "error": "limit"
+  },
+  {
+    "file": "truncated.zst",
+    "error": "invalidCollection"
+  }
+]

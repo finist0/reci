@@ -1,0 +1,140 @@
+{
+  "packages": [
+    "legacy.apkg",
+    "modern.apkg",
+    "legacy-anki2.apkg"
+  ],
+  "cardsByGuid": {
+    "recija": {
+      "word": "ねこ",
+      "meaning": "кошка",
+      "example": "ねこがいます。",
+      "sections": [
+        "Reader::Japanese"
+      ]
+    },
+    "reciar": {
+      "word": "كتاب",
+      "meaning": "livre",
+      "sections": [
+        "Reader::Arabic"
+      ]
+    },
+    "recide": {
+      "word": "Haus",
+      "meaning": "house",
+      "sections": [
+        "Reader",
+        "Reader::Japanese"
+      ]
+    }
+  },
+  "skipped": {
+    "cloze": 2,
+    "emptyAfterMedia": 1,
+    "emptyRequired": 0,
+    "mediaReferences": 2
+  },
+  "text": {
+    "quoted.csv": [
+      [
+        "bonjour, ami",
+        "hello\nfriend"
+      ],
+      [
+        "cœur",
+        "a \"heart\""
+      ]
+    ],
+    "literal.tsv": [
+      [
+        "a < b",
+        "less than"
+      ],
+      [
+        "日",
+        "sun"
+      ]
+    ],
+    "quotes.tsv": [
+      [
+        "5\" screen",
+        "He said \"hi\""
+      ]
+    ],
+    "empty-guid.tsv": [
+      [
+        "cat",
+        "animal"
+      ]
+    ],
+    "ragged.tsv": [
+      [
+        "a",
+        "b"
+      ],
+      [
+        "c"
+      ],
+      [
+        "d",
+        "e",
+        "f"
+      ]
+    ],
+    "pipe.txt": [
+      [
+        "bonjour",
+        "hello"
+      ]
+    ],
+    "literal-separator.txt": [
+      [
+        "pomme",
+        "apple"
+      ]
+    ],
+    "space-separator.txt": [
+      [
+        "pomme",
+        "apple"
+      ]
+    ],
+    "tab-separator.txt": [
+      [
+        "pomme",
+        "apple"
+      ]
+    ]
+  },
+  "errors": {
+    "unknown-version.apkg": "unsupportedVersion",
+    "bad-zstd.apkg": "invalidCollection",
+    "truncated.apkg": "invalidArchive",
+    "missing-collection.apkg": "missingCollection",
+    "bad-quote.csv": "invalidQuoting",
+    "new-schema.apkg": "unsupportedVersion",
+    "encoding.tsv": "invalidEncoding",
+    "large-field.tsv": "limit",
+    "backup.colpkg": "collectionBackup",
+    "duplicate.apkg": "invalidArchive",
+    "slash.apkg": "invalidArchive",
+    "short-db.apkg": "invalidCollection",
+    "bad-deflate.apkg": "invalidArchive",
+    "directory.apkg": "invalidArchive",
+    "encrypted.apkg": "invalidArchive",
+    "crc.apkg": "invalidArchive",
+    "declared-size.apkg": "invalidArchive",
+    "plain.apkg": "invalidArchive",
+    "missing-table.apkg": "invalidCollection",
+    "view.apkg": "invalidCollection",
+    "empty-col.apkg": "unsupportedVersion",
+    "double-col.apkg": "unsupportedVersion",
+    "ord-outside.apkg": "invalidCollection",
+    "many-decks.apkg": "limit",
+    "ord-gap.apkg": "invalidCollection",
+    "ord-duplicate.apkg": "invalidCollection",
+    "one.txt": "needsTwoColumns",
+    "wide-version.apkg": "unsupportedVersion"
+  }
+}

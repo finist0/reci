@@ -1,0 +1,398 @@
+[
+  {
+    "values": [
+      "bread",
+      "the child",
+      "a beautiful flower",
+      "good morning",
+      "time",
+      "water"
+    ],
+    "tag": "en",
+    "confidence": "likely",
+    "language": "en"
+  },
+  {
+    "values": [
+      "das Haus",
+      "Brot",
+      "ein Kind",
+      "die schöne Blume",
+      "guten Morgen"
+    ],
+    "tag": "de",
+    "confidence": "possible",
+    "language": "de"
+  },
+  {
+    "values": [
+      "おはよう",
+      "こども",
+      "ねこ",
+      "みず",
+      "あなた"
+    ],
+    "tag": "ja",
+    "confidence": "likely",
+    "language": "ja"
+  },
+  {
+    "values": [
+      "привет",
+      "сегодня",
+      "дом",
+      "человек",
+      "книга",
+      "всегда"
+    ],
+    "tag": "ru",
+    "confidence": "likely",
+    "language": "ru"
+  },
+  {
+    "values": [
+      "أين",
+      "هنا",
+      "كتاب",
+      "صديق",
+      "إنسان"
+    ],
+    "tag": "ar",
+    "confidence": "likely",
+    "language": "ar"
+  },
+  {
+    "values": [
+      "milk"
+    ],
+    "tag": null,
+    "confidence": "unknown",
+    "language": "en"
+  },
+  {
+    "values": [
+      "123",
+      "☺"
+    ],
+    "tag": null,
+    "confidence": "unknown",
+    "language": "und"
+  },
+  {
+    "values": [
+      "ovdje",
+      "mlijeko",
+      "dijete"
+    ],
+    "tag": null,
+    "confidence": "unknown",
+    "language": "und"
+  },
+  {
+    "values": [
+      "บ้าน",
+      "เพื่อน",
+      "อาหาร"
+    ],
+    "tag": "th",
+    "confidence": "possible",
+    "language": "th"
+  },
+  {
+    "values": [
+      "ሰላም",
+      "መንገድ",
+      "ደብዳቤ",
+      "ትምህርት"
+    ],
+    "tag": null,
+    "confidence": "unknown",
+    "language": "am"
+  },
+  {
+    "values": [
+      "έ",
+      "έ",
+      "ένα"
+    ],
+    "tag": null,
+    "confidence": "unknown",
+    "language": "el"
+  },
+  {
+    "values": [
+      "123",
+      "☺",
+      "こんにちは",
+      "https://example.com"
+    ],
+    "tag": null,
+    "confidence": "unknown",
+    "language": "und"
+  },
+  {
+    "values": [
+      "猫",
+      "犬",
+      "学校",
+      "先生",
+      "電車"
+    ],
+    "tag": "ja",
+    "hint": "Japanese",
+    "confidence": "possible",
+    "language": "ja"
+  },
+  {
+    "values": [
+      "кућа",
+      "kuća",
+      "хлеб",
+      "hleb",
+      "врата",
+      "vrata"
+    ],
+    "tag": "sr",
+    "confidence": "likely",
+    "language": "sr"
+  },
+  {
+    "values": [
+      "љубов",
+      "ѓеврек",
+      "куќа",
+      "врата",
+      "човек"
+    ],
+    "tag": null,
+    "confidence": "unknown",
+    "language": "mk"
+  },
+  {
+    "values": [
+      "ўчора",
+      "людзі",
+      "сёння",
+      "мова",
+      "кніга"
+    ],
+    "tag": null,
+    "confidence": "unknown",
+    "language": "be"
+  },
+  {
+    "values": [
+      "қала",
+      "кітап",
+      "әже",
+      "мектеп",
+      "есік"
+    ],
+    "tag": null,
+    "confidence": "unknown",
+    "language": "kk"
+  },
+  {
+    "values": [
+      "jabuka",
+      "kruška",
+      "šljiva",
+      "grožđe",
+      "breskva"
+    ],
+    "tag": null,
+    "hint": "srpski",
+    "confidence": "unknown",
+    "language": "sr"
+  },
+  {
+    "values": [
+      "объявление",
+      "кошка",
+      "дерево",
+      "собака",
+      "молоко",
+      "солнце",
+      "письмо",
+      "погода"
+    ],
+    "tag": "ru",
+    "confidence": "possible",
+    "language": "ru"
+  },
+  {
+    "values": [
+      "ŝlosilo",
+      "malfermi la pordon",
+      "Mi malsatas.",
+      "hospitalo",
+      "stacidomo",
+      "aĉeti",
+      "la kalkulon, mi petas",
+      "laca",
+      "ombrelo",
+      "rapidi",
+      "semajnfino",
+      "okulvitroj"
+    ],
+    "tag": null,
+    "confidence": "unknown",
+    "language": "eo"
+  },
+  {
+    "values": [
+      "ključ",
+      "odpreti vrata",
+      "Lačen sem.",
+      "bolnišnica",
+      "železniška postaja",
+      "nakupovati",
+      "račun, prosim",
+      "utrujen",
+      "dežnik",
+      "hiteti",
+      "vikend",
+      "očala"
+    ],
+    "tag": "hr",
+    "confidence": "possible",
+    "language": "sl"
+  },
+  {
+    "values": [
+      "klíč",
+      "otevřít dveře",
+      "Mám hlad.",
+      "nemocnice",
+      "nádraží",
+      "nakupovat",
+      "účet, prosím",
+      "unavený",
+      "deštník",
+      "spěchat",
+      "víkend",
+      "brýle"
+    ],
+    "tag": null,
+    "confidence": "unknown",
+    "language": "cs"
+  },
+  {
+    "values": [
+      "kľúč",
+      "otvoriť dvere",
+      "Som hladný.",
+      "nemocnica",
+      "stanica",
+      "nakupovať",
+      "účet, prosím",
+      "unavený",
+      "dáždnik",
+      "ponáhľať sa",
+      "víkend",
+      "okuliare"
+    ],
+    "tag": null,
+    "confidence": "unknown",
+    "language": "sk"
+  },
+  {
+    "values": [
+      "клуч",
+      "отвори врата",
+      "Гладен сум.",
+      "болница",
+      "железничка станица",
+      "купување",
+      "сметка, ве молам",
+      "уморен",
+      "чадор",
+      "брза",
+      "викенд",
+      "очила"
+    ],
+    "tag": "bg",
+    "confidence": "possible",
+    "language": "mk"
+  },
+  {
+    "values": [
+      "ключ",
+      "адчыніць дзверы",
+      "Я галодны.",
+      "бальніца",
+      "вакзал",
+      "рабіць пакупкі",
+      "рахунак, калі ласка",
+      "стомлены",
+      "парасон",
+      "спяшацца",
+      "выхадныя",
+      "акуляры"
+    ],
+    "tag": null,
+    "confidence": "unknown",
+    "language": "be"
+  },
+  {
+    "values": [
+      "кілт",
+      "есікті ашу",
+      "Мен ашпын.",
+      "аурухана",
+      "вокзал",
+      "сауда жасау",
+      "есепшот, өтінемін",
+      "шаршаған",
+      "қолшатыр",
+      "асығу",
+      "демалыс",
+      "көзілдірік"
+    ],
+    "tag": null,
+    "confidence": "unknown",
+    "language": "kk"
+  },
+  {
+    "language": "ru",
+    "values": [
+      "молоко",
+      "собака",
+      "дерево",
+      "кошка",
+      "солнце",
+      "дорога",
+      "письмо",
+      "человек",
+      "погода",
+      "картина"
+    ],
+    "tag": "ru",
+    "confidence": "possible"
+  },
+  {
+    "language": "be",
+    "values": [
+      "лі̧ст",
+      "сыр",
+      "дым",
+      "дом",
+      "сад"
+    ],
+    "tag": null,
+    "confidence": "unknown"
+  },
+  {
+    "language": "sr",
+    "values": [
+      "кућ̄а",
+      "kuća",
+      "вода",
+      "voda",
+      "врата",
+      "vrata"
+    ],
+    "tag": "sr",
+    "confidence": "likely"
+  }
+]

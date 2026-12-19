@@ -1,0 +1,3 @@
+# separator:Pipe
+#guid column: 1
+source|bonjour|hello

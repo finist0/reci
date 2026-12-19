@@ -1,0 +1,95 @@
+{
+  "fields": [
+    "Extra",
+    "Meaning",
+    "Expression",
+    "Sentence",
+    "Example translation"
+  ],
+  "mapping": {
+    "word": 2,
+    "meaning": 1,
+    "example": 3,
+    "exampleTranslation": 4,
+    "note": 0
+  },
+  "clean": [
+    {
+      "input": "<b title='x > y'>بيت</b><br>livre &amp; pain",
+      "html": true,
+      "expected": "بيت\nlivre & pain"
+    },
+    {
+      "input": "a<script>x</script><template><style>y</style>z</template>b<!-- hidden -->",
+      "html": true,
+      "expected": "ab"
+    },
+    {
+      "input": "x &lt;b&gt; &#x1f408; &amp;amp;",
+      "html": true,
+      "expected": "x <b> 🐈 &amp;"
+    },
+    {
+      "input": "a < b [sound:test.wav]",
+      "html": false,
+      "expected": "a < b"
+    },
+    {
+      "input": "<img src='x'><audio src='a'></audio>",
+      "html": true,
+      "expected": ""
+    },
+    {
+      "input": "caf&eacute; &ne; &NotEqualTilde; &constructor; &sup2;",
+      "html": true,
+      "expected": "café ≠ ≂̸ &constructor; ²"
+    },
+    {
+      "input": "<ruby>猫<rp>(</rp><rt>ねこ</rt><rp>)</rp></ruby>",
+      "html": true,
+      "expected": "猫"
+    },
+    {
+      "input": "﻿word﻿",
+      "html": false,
+      "expected": "﻿word﻿"
+    },
+    {
+      "input": "&#x1f;",
+      "html": true,
+      "expected": "\u001f"
+    }
+  ],
+  "mappingCases": [
+    {
+      "raw": "<!-- {{c1::x}} -->word",
+      "filtered": false,
+      "word": null
+    },
+    {
+      "raw": "&#123;&#123;c1::x}}",
+      "filtered": false,
+      "word": "{{c1::x}}"
+    },
+    {
+      "raw": "日本[にほん]",
+      "filtered": true,
+      "word": "日本"
+    },
+    {
+      "raw": "日本[にほん]",
+      "filtered": false,
+      "word": "日本[にほん]"
+    },
+    {
+      "raw": "猫[notes]",
+      "filtered": true,
+      "word": "猫[notes]"
+    },
+    {
+      "raw": "これは 日本語[にほんご]",
+      "filtered": true,
+      "word": "これは日本語"
+    }
+  ]
+}
