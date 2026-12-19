@@ -26,7 +26,9 @@ final class ImportLibraryTests: XCTestCase {
         struct Alternate: Decodable { var key: String, learned: String, translation: String, source: String }
         var alternate: Alternate
         var mixedPair: MixedPair
-        var cards: [Card], progress: Progress, transitQueue: [String], favouritesAfterUpdate: [String], categories: [String]
+        var cards: [Card]
+        var progress: ReciCore.Progress
+        var transitQueue: [String], favouritesAfterUpdate: [String], categories: [String]
     }
 
     func testFamilyLifecycleAndLearning() throws {
