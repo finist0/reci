@@ -1,12 +1,10 @@
 package org.kostja.reci
 
-import android.os.Build
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasContentDescription
@@ -25,7 +23,6 @@ import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -40,8 +37,9 @@ import org.kostja.reci.ui.WinterTheme
 // "Матовость стекла" and "Затемнение карточки" in the settings: the two sliders under the winter
 // tiles, shown while a winter theme is picked, which set the stored values and the blur and the
 // tint of the mock card over the picture. tests/glass.json and tests/glass-dim.json are shared with the JVM, iPhone and web tests (copied into the test APK by the
-// copyFixtures task of the build). The blur itself is drawn from Android 12 on; before that the
-// slider is off and says so. Run it by hand on an emulator or a phone:
+// copyFixtures task of the build). The blur is drawn on every Android: from 12 on by a render
+// effect, before that from a copy of the picture blurred once. Run it by hand on an emulator or a
+// phone:
 //   cd app && ./gradlew connectedDebugAndroidTest \
 //     -Pandroid.testInstrumentationRunnerArguments.class=org.kostja.reci.GlassBlurUiTest
 @RunWith(AndroidJUnit4::class)
@@ -51,7 +49,6 @@ class GlassBlurUiTest {
 
     private lateinit var activity: ActivityScenario<AppActivity>
     private val inst get() = InstrumentationRegistry.getInstrumentation()
-    private val blurs = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
     private val glass by lazy {
         JSONObject(inst.context.assets.open("glass.json").use { it.readBytes().decodeToString() })
@@ -147,7 +144,6 @@ class GlassBlurUiTest {
         compose.onNodeWithTag("glassBlurSlider").performScrollTo()
         assertEquals(Glass.DEFAULT, Prefs.glassBlur)
         assertEquals(Glass.DEFAULT.toFloat(), shownValue(), 0f)
-        if (!blurs) return
         for (v in listOf(0, 100, 30)) {
             slide(v)
             assertEquals(v, Prefs.glassBlur)
@@ -157,7 +153,6 @@ class GlassBlurUiTest {
 
     @Test
     fun theValueStaysWhenTheActivityIsMadeAgain() {
-        assumeTrue(blurs)
         openSettings()
         tap("theme:winter-frost")
         compose.onNodeWithTag("glassBlurSlider").performScrollTo()
@@ -168,10 +163,9 @@ class GlassBlurUiTest {
     }
 
     // The mock card shows what the slider does: with no blur and with the most, the picture
-    // under it differs.
+    // under it differs, before Android 12 too.
     @Test
     fun thePreviewFollowsTheSlider() {
-        assumeTrue(blurs)
         openSettings()
         tap("theme:winter-snow")
         compose.onNodeWithTag("glassBlurSlider").performScrollTo()
@@ -186,22 +180,13 @@ class GlassBlurUiTest {
         assertTrue("the preview must change with the slider", !frosted.contentEquals(plain))
     }
 
-    // Before Android 12 the blur is not drawn: the slider is off and says why. From 12 on it
-    // is on, and no note is shown.
+    // The slider is on on every Android: before 12 it was off.
     @Test
-    fun anOldAndroidSaysWhyTheSliderIsOff() {
+    fun theSliderIsOnOnEveryAndroid() {
         openSettings()
         tap("theme:winter-drifts")
         compose.onNodeWithTag("glassBlurSlider").performScrollTo()
-        val note = "Размытие картинки под карточкой работает с Android 12"
-        if (blurs) {
-            compose.onNodeWithTag("glassBlurSlider").assertIsEnabled()
-            compose.onNodeWithTag("glassBlurNote").assertDoesNotExist()
-        } else {
-            compose.onNodeWithTag("glassBlurSlider").assertIsNotEnabled()
-            compose.onNodeWithTag("glassBlurNote").assertExists()
-            compose.onNodeWithText(note).assertExists()
-        }
+        compose.onNodeWithTag("glassBlurSlider").assertIsEnabled()
     }
 
     @Test
