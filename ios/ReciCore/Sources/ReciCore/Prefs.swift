@@ -59,9 +59,6 @@ public struct Prefs: Codable, Equatable {
     public var searchOff = ""
     public var searchInText = false
     public var searchByMeaning = false
-    // The seasonal look (Season.swift): snow on the card and the icon in winter, the garland at
-    // New Year. On unless turned off.
-    public var seasonal = true
     // "Матовость стекла" (Glass.swift): how much the picture of a winter theme is blurred under
     // the card and the pills; 0..100, kept as it was read and clamped where it is used.
     public var glassBlur = Glass.defaultBlur
@@ -81,7 +78,7 @@ public struct Prefs: Codable, Equatable {
         case lockMode, lastShown, pendingAnswer
         case themeMode, customDark, customBg, customCard, customAccent, customWord
         case searchKeys, searchByMeaning, searchDir, searchOff, searchInText
-        case seasonal, glassBlur, glassDim
+        case glassBlur, glassDim
     }
 
     public init(from decoder: Decoder) throws {
@@ -121,7 +118,6 @@ public struct Prefs: Codable, Equatable {
         searchDir = try c.decodeIfPresent(String.self, forKey: .searchDir)
         searchOff = try c.decodeIfPresent(String.self, forKey: .searchOff) ?? d.searchOff
         searchInText = try c.decodeIfPresent(Bool.self, forKey: .searchInText) ?? d.searchInText
-        seasonal = try c.decodeIfPresent(Bool.self, forKey: .seasonal) ?? d.seasonal
         glassBlur = try c.decodeIfPresent(Int.self, forKey: .glassBlur) ?? d.glassBlur
         glassDim = try c.decodeIfPresent(Int.self, forKey: .glassDim) ?? d.glassDim
     }

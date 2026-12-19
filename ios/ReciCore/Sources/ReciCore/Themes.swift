@@ -212,11 +212,11 @@ extension Prefs {
     // "auto" follows the system between Липа and Шума, "custom" is Своя тема, anything else, a
     // mode of a later version too, the palette of theme. Without a mode, from a version before
     // them, Липа, the default then, stands for Авто, and so does a phone that never picked a
-    // theme; in the season of snow (with «Сезонное оформление» on) both get the fir branch.
+    // theme; in the season of snow both get the fir branch.
     public var currentThemeMode: String {
         if let themeMode { return themeMode }
         if theme != 2 { return "palette" }
-        return Season.current(self, on: Season.today()) != Season.none ? WinterTheme.winterDefault : "auto"
+        return Season.current(on: Season.today()) != Season.none ? WinterTheme.winterDefault : "auto"
     }
     public var winterTheme: WinterTheme? { WinterTheme(rawValue: currentThemeMode) }
     // The theme as the statistics count it.

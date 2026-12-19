@@ -27,9 +27,9 @@ public enum Season: String, CaseIterable, Sendable {
     // the unit tests set the day they need.
     public static var today: () -> Date = { Date() }
 
-    // The season shown: none with «Сезонное оформление» off.
-    public static func current(_ prefs: Prefs, on date: Date, calendar: Calendar = .current) -> Season {
-        prefs.seasonal ? of(date, calendar: calendar) : .none
+    // The season shown.
+    public static func current(on date: Date, calendar: Calendar = .current) -> Season {
+        of(date, calendar: calendar)
     }
 
     // The alternate icon of the season, by its name in the asset catalogue; nil for the usual one.
