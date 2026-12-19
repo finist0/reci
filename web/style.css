@@ -1032,7 +1032,10 @@ input[type="range"] { width: 100%; accent-color: var(--accent); margin-top: 8px;
     z-index: 10;
 }
 
-.dialog { background: var(--card); border-radius: 24px; padding: 22px; max-width: 340px; width: 100%; }
+/* --dialog-frame: in a winter theme, the line of the card round a dialog, or it would melt into the
+   dark picture under it; the other themes draw no line round the card, nor round a dialog. */
+.dialog { background: var(--card); border-radius: 24px; padding: 22px; max-width: 340px; width: 100%;
+    box-shadow: inset 0 0 0 1px var(--dialog-frame, transparent); }
 .dialog-title { font-size: 20px; margin-bottom: 12px; }
 .dialog-text { font-size: 15px; color: var(--secondary); }
 .dialog-buttons { display: flex; justify-content: flex-end; gap: 20px; margin-top: 20px; color: var(--accent); font-weight: 600; }

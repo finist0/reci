@@ -33,8 +33,10 @@ const dimVars = v => {
 function applyTheme() {
     const p = Th.currentPalette(prefs, systemDark.matches);
     // The headword of a card is --word-size, the rest of its text times --card-scale (style.css).
+    // A dialog of a winter theme has the line of the card round it (style.css, .dialog).
     const vars = { ...Th.colors(p), "word-size": prefs.wordSize + "px", "card-scale": String(cardScale(prefs.wordSize)),
-        "glass-blur": glassFilter(prefs.glassBlur), ...dimVars(prefs.glassDim) };
+        "glass-blur": glassFilter(prefs.glassBlur), ...dimVars(prefs.glassDim),
+        "dialog-frame": Th.winterTheme(prefs) ? "rgb(150 207 246 / .25)" : "transparent" };
     const s = document.documentElement.style;
     for (const [k, v] of Object.entries(vars)) s.setProperty("--" + k, v);
     s.colorScheme = p[6] ? "dark" : "light";
