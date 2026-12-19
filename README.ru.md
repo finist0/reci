@@ -243,6 +243,12 @@
 | Шрифты Literata и Ruslan Display | SIL Open Font License 1.1, `licenses/OFL.txt` |
 | Значки интерфейса по мотивам Material Icons | Apache 2.0, `licenses/Apache-2.0.txt` |
 | Библиотека QR-кодов [ZXing](https://github.com/zxing/zxing) (`com.google.zxing:core`, Android) | Apache 2.0, `licenses/Apache-2.0.txt` |
+| sql.js (SQLite WASM) | MIT, `licenses/sql.js-1.17.0.txt` |
+| fflate (ZIP) | MIT, `licenses/fflate-0.8.4.txt` |
+| fzstd (JS, Kotlin) | MIT, `licenses/fzstd-0.1.1.txt` |
+| Zstandard (iOS) | BSD, `licenses/zstd-1.5.7.txt` |
+| Python html.entities | PSF, `licenses/python-entities.txt` |
+| Unicode CLDR | Unicode, `licenses/unicode-cldr.txt` |
 | [QR Code generator library](https://www.nayuki.io/page/qr-code-generator-library) Project Nayuki (`web/js/qrcodegen.js`, веб-версия) | MIT, текст в заголовке файла |
 
 Источники словаря:
