@@ -176,9 +176,13 @@ fun WinterArtwork(
                     null
                 }
             }
+            // Read here, in the composition, so that a copy made later composes again and the
+            // effect hands it on: a state read only inside SideEffect is not watched.
+            val picture = image
+            val copy = blurred
             SideEffect {
-                backdrop.image = image
-                backdrop.blurred = blurred
+                backdrop.image = picture
+                backdrop.blurred = copy
             }
         }
         val placed = if (backdrop == null) modifier else modifier.onGloballyPositioned {
