@@ -697,7 +697,9 @@ private fun LinkedText(
     val d = sh.deck
     val found = LocalFound.current
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
-    var choice by remember(text) { mutableStateOf<Pair<Rect, List<String>>?>(null) }
+    // The cards a word of several offers, and on a card only looked at before its deck is in,
+    // those cards read alone: the few cards read for the card itself have none of them.
+    var choice by remember(text) { mutableStateOf<Triple<Rect, List<String>, OtherDecks.Held?>?>(null) }
     val words = ArrayList<Pair<IntRange, List<String>>>()
     // The words of the other language of the card and the deck they open cards of, and the cards
     // of that deck a word of several offers, with the deck held for them; none held for the
@@ -741,7 +743,16 @@ private fun LinkedText(
         val away = if (hit == null && other != null) layout?.let { wordAt(it, foreign, at) } else null
         if (hit != null && onGrammar != null) {
             val (keys, under) = hit
-            if (keys.size == 1) onGrammar("w:" + keys[0]) else choice = under to keys
+            val looked = sh.other
+            when {
+                keys.size == 1 -> onGrammar("w:" + keys[0])
+                looked == null || keys.all { looked.byKey[it] != null } -> choice = Triple(under, keys, null)
+                else -> scope.launch {
+                    val id = looked.deck.id
+                    val read = OtherDecks.held(id) ?: withContext(Dispatchers.IO) { OtherDecks.peek(id, keys) } ?: return@launch
+                    choice = Triple(under, keys, read)
+                }
+            }
         } else if (away != null && other != null && onGrammar != null) {
             val (word, under) = away
             scope.launch { openOther(other, word[0], onGrammar) { keys, held -> otherChoice = Triple(under, keys, held) } }
@@ -769,11 +780,13 @@ private fun LinkedText(
             )
         }
         // The menus over a card are in the sizes of the rest of the app.
-        choice?.let { (at, keys) ->
-            Unscaled {
-                CardChoice(at, keys, { choice = null }) {
-                    choice = null
-                    onGrammar?.invoke("w:$it")
+        choice?.let { (at, keys, read) ->
+            CompositionLocalProvider(LocalShown provides if (read == null) sh else Shown(read.deck, read)) {
+                Unscaled {
+                    CardChoice(at, keys, { choice = null }) {
+                        choice = null
+                        onGrammar?.invoke("w:$it")
+                    }
                 }
             }
         }
