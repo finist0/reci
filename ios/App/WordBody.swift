@@ -129,6 +129,8 @@ struct WordBody: View {
     var onUncover: () -> Void = {}
     var onReveal: () -> Void = {}
     @State private var legend = false
+    // The width of the line of the headword, for it to shrink to (FontSize.head); 0 until laid out.
+    @State private var headRoom: CGFloat = 0
     // The cards the words of its texts open; nil while they are looked up.
     @State private var links: [String: [String]]?
 
@@ -165,6 +167,12 @@ struct WordBody: View {
     private var p: Palette { model.palette }
     private var prefs: Prefs { sh.prefs(model) }
 
+    // The width of the widest word of a headword in its font at size; 0 where the font is missing.
+    private static func widest(_ text: String, _ size: CGFloat) -> CGFloat {
+        guard let font = UIFont.serif(size, .semibold) else { return 0 }
+        return text.split(whereSeparator: \.isWhitespace).map { (String($0) as NSString).size(withAttributes: [.font: font]).width }.max() ?? 0
+    }
+
     private var wordView: some View {
         // Phrases are several words long and would wrap badly at the headword size.
         let size = CGFloat(w.pos == "phrase" ? Double(prefs.wordSize) * FontSize.phrase : Double(prefs.wordSize))
@@ -176,7 +184,15 @@ struct WordBody: View {
             // As Prefs.headword: a note's title is in the user's language.
             let head = w.pos == "note" ? sh.native(model, w.cyr, head: true)
                 : sh.primary(model, w.acc.isEmpty ? w.cyr : Translit.showAccents(w.acc, prefs.accentMode), head: true)
-            Text(head).font(.serif(size, .semibold)).foregroundStyle(p.word)
+            // Smaller where the widest word of the headword would not fit its line, rather than
+            // broken inside (FontSize.head). The line is measured on an empty row of no height.
+            let fit = CGFloat(FontSize.head(Double(size), widest: Double(Self.widest(String(head.characters), size)), room: Double(headRoom)))
+            Color.clear.frame(maxWidth: .infinity).frame(height: 0)
+                .background(GeometryReader { g in
+                    Color.clear.onAppear { headRoom = g.size.width - 40 }.onChange(of: g.size.width) { _, w in headRoom = w - 40 }
+                })
+                .accessibilityHidden(true)
+            Text(head).font(.serif(fit, .semibold)).foregroundStyle(p.word)
                 .traceMarks("headword", head)
                 .tourAnchor("card.headword")
                 .padding(.trailing, 40)
