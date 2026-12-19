@@ -37,9 +37,10 @@ on:
         type: boolean
         default: false
       reuse:
-        description: 'Tests that start the app as a fresh install with the arguments it runs with make it anew in place: "1" fails a test on what the app kept, "report" only logs it'
-        type: string
-        default: ""
+        description: 'Tests that start the app as a fresh install with the arguments it runs with make it anew in place: "1" fails a test on what the app kept, "report" only logs it, "off" starts the app anew every time'
+        type: choice
+        options: ["1", "report", "off"]
+        default: "1"
 
 # A full run and a run of some tests tell apart by the name, which counts the green runs in a row.
 # A run that only uploads is named so, not "full": it runs no test.
@@ -180,7 +181,8 @@ jobs:
         # xcodebuild hands TEST_RUNNER_ variables to the tests without the prefix.
         env:
           TEST_RUNNER_SCREENSHOT_LANGUAGES: ${{ (startsWith(github.ref, 'refs/tags/') || inputs.screenshots) && matrix.shots || '' }}
-          TEST_RUNNER_REUSE_LAUNCH: ${{ inputs.reuse }}
+          # On by default, strict, also for a push or a tag, which have no inputs.
+          TEST_RUNNER_REUSE_LAUNCH: ${{ inputs.reuse || '1' }}
           TESTS: ${{ inputs.tests }}
           WORKERS: ${{ inputs.workers || '1' }}
           NAME: ${{ matrix.device }}
