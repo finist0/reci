@@ -1,0 +1,220 @@
+package org.kostja.reci
+
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
+import java.io.File
+import org.json.JSONObject
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.kostja.reci.data.*
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class ImportLibraryTest {
+    @org.junit.After fun restoreFlag() { Decks.importsEnabled = false }
+
+    @Test fun warmInitMakesTheNewCardAndGrammarAvailableTogether() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        Repo.switchDeck("ru-sr")
+        awaitLoad(idleMain = false)
+        assertNotNull(Repo.word("хотеть"))
+        Prefs.deck = "sr-ru"
+        Repo.init(ctx)
+        assertNotNull(Repo.word("кућа"))
+        assertNotNull(Grammar.topic("noun-f-a"))
+        assertNull(Repo.word("хотеть"))
+    }
+
+    @Test fun opensNewerAdditiveSchema() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        ImportLibrary(ctx).use { db ->
+            db.writableDatabase.execSQL("ALTER TABLE library ADD COLUMN newer INTEGER DEFAULT 0")
+            db.writableDatabase.version = 2
+        }
+        ImportLibrary(ctx).use { db ->
+            assertEquals(0L,db.revision)
+            db.select("sr","de","[]")
+            assertEquals("[]",db.selection("sr","de"))
+        }
+    }
+
+    @Test fun familyLifecycleAndLegacySettings() {
+        val f = JSONObject(File("../../tests/import-library.json").readText())
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        ctx.deleteDatabase("import-library.db")
+        val prefs = ctx.getSharedPreferences("prefs",Context.MODE_PRIVATE)
+        assertFalse(Decks.importsEnabled)
+        val legacyDeck = Prefs.deck
+        assertEquals(legacyDeck,prefs.getString("deck",null))
+        assertFalse(prefs.contains("learned_tag"))
+        assertFalse(ctx.getDatabasePath("import-library.db").exists())
+        Decks.importsEnabled = true
+        val cards = f.getJSONArray("cards").let { rows -> (0 until rows.length()).map { i ->
+            val c = rows.getJSONObject(i)
+            val sections = c.getJSONArray("sections").let { a -> (0 until a.length()).map { n ->
+                val item = a.getJSONObject(n)
+                AnkiSection(item.getString("id"), item.getString("name"))
+            } }
+            AnkiCard(c.getString("noteId"),c.getString("notetypeId"),c.getString("guid"), sections,c.getString("word"),c.getString("meaning"),
+                c.optString("example"),c.optString("exampleTranslation"),c.optString("note"))
+        } }
+        val learned = f.getString("learned")
+        val translation = f.getString("translation")
+        val preview = AnkiPreview(cards,0,0,0,0)
+        val family = f.getString("family")
+        ImportLibrary(ctx).use { lib ->
+            lib.commit(f.getString("name"),learned,translation,preview,family,0)
+            val first = lib.cards(learned).first()
+            val section = lib.sections(learned,translation).first { it.name == "Transit" }.id
+            assertEquals(f.getJSONArray("transitQueue").getString(0),lib.cards(learned).single { section in it.sections }.word)
+            Decks.refreshPairs(lib.pairs())
+            assertTrue(Decks.all.all { it.words.isNotEmpty() })
+            assertTrue(Decks.targets.contains(learned))
+            Decks.importsEnabled = false
+            assertFalse(Decks.targets.contains(learned))
+            Decks.importsEnabled = true
+            Repo.switchDeck(Decks.pick(learned,translation).id)
+            awaitLoad(idleMain = false)
+            val sections = lib.sections(learned,translation)
+            val counts = Repo.counts()
+            for (s in sections) assertEquals(f.getJSONObject("sectionCounts").getInt(s.name),counts.getValue(s.id)[0])
+            Prefs.order = Order.ALPHA
+            Repo.setCategories(sections.map { it.id }.toSet())
+            val steps = f.getJSONArray("alphaSteps")
+            for (i in 0 until steps.length()) { Repo.step(1); assertEquals(steps.getString(i),Repo.current()?.cyr) }
+            Repo.refreshLibrary()
+            awaitLoad(idleMain = false)
+            Repo.step(-1)
+            assertEquals(steps.getString(0),Repo.current()?.cyr)
+            Repo.setCategories(setOf(section))
+            Repo.step(1)
+            val showing = requireNotNull(Repo.current())
+            assertEquals(first.id, showing.key)
+            val ix = SearchCore.index(Decks.current,Repo.words)
+            val hits = SearchCore.run(listOf(ix),SearchCore.Settings(inText = true),showing.note)
+            assertEquals(listOf(Decks.current.id + ":" + first.id),hits.single().hits)
+            assertTrue(Repo.answer(showing,State.KNOWN))
+            assertEquals(Repo.RECALL,Repo.progress(showing).phase)
+            Repo.refreshLibrary()
+            awaitLoad(idleMain = false)
+            assertTrue(Repo.answer(showing,State.DONT_KNOW))
+            Repo.toggleFav(showing)
+            awaitLoad(idleMain = false)
+            assertTrue(lib.cards(learned).first().progress?.fav == true)
+            assertEquals(f.getLong("contentRevision"),lib.revision)
+            val ping = Telemetry.ping("2026-01-01",0)
+            assertEquals(f.getString("publicDeck"),ping.getString("deck"))
+            assertEquals(0,ping.getJSONArray("cats").length())
+            assertFalse(JSONObject(Backup.export()).getJSONObject("progress").has(showing.key))
+            lib.commit("Second",learned,f.getString("otherTranslation"),preview.copy(cards = listOf(cards.last())),"second",lib.revision)
+            Decks.refreshPairs(lib.pairs())
+            Repo.switchDeck(Decks.pick(learned,f.getString("otherTranslation")).id)
+            awaitLoad(idleMain = false)
+            Repo.setCategories(setOf("M:fav"))
+            Repo.step(1)
+            assertEquals(first.id, Repo.current()?.key)
+            assertEquals(translation, Repo.current()?.importedTranslation)
+            Repo.switchDeck("sr-ru")
+            awaitLoad(idleMain = false)
+            assertEquals(f.getString("otherTranslation"),Prefs.pickLearned(learned).native)
+            lib.delete("second",lib.revision)
+            lib.update(first.id,requireNotNull(lib.cards(learned).first().progress),Backup.decode(f.getJSONObject("progress")))
+            val revision = lib.revision
+            assertEquals("staleRevision",runCatching { lib.rename(family,"Stale",revision - 1) }.exceptionOrNull()?.message)
+            assertEquals(revision,lib.revision)
+            val updated = cards.first().copy(word = f.getString("updatedWord"))
+            assertTrue(runCatching { lib.commit("x",learned,translation,preview.copy(cards = listOf(cards.first(),updated)),family,revision) }.isFailure)
+            assertEquals(revision,lib.revision)
+            lib.commit("x",learned,translation,preview.copy(cards = listOf(updated)),family,revision)
+            lib.rename(family,"Updated",lib.revision)
+            lib.correct(family,f.getString("correction"),translation,lib.revision)
+            assertTrue(lib.cards(learned).isEmpty())
+            val starred = lib.cards(f.getString("correction")).single { it.progress?.fav == true }
+            assertEquals(first.id,starred.id)
+            assertEquals(f.getJSONArray("favouritesAfterUpdate").getString(0),starred.word)
+            assertEquals(Backup.decode(f.getJSONObject("progress")),starred.progress)
+            lib.delete(family,lib.revision)
+            assertTrue(lib.pairs().isEmpty())
+            val pair = f.getJSONObject("mixedPair")
+            val l = pair.getString("learned")
+            val t = pair.getString("translation")
+            lib.commit("Mixed",l,t,preview,"mixed",lib.revision)
+            Decks.refreshPairs(lib.pairs())
+            Repo.switchDeck(Decks.pick(l,t).id)
+            Repo.refreshLibrary()
+            awaitLoad(idleMain = false)
+            val travel = lib.sections(l,t).single { it.name == pair.getString("section") }.id
+            Repo.setCategories(setOf(pair.getString("builtIn"),travel))
+            val eligible = Repo.words.filter { w -> Repo.categories.any { Repo.inCategory(w,it) } }
+            assertTrue(eligible.any { !it.imported })
+            assertEquals(cards.map { it.word },eligible.filter { it.imported }.map { it.cyr })
+            Prefs.order = Order.SEQ
+            Repo.setCategories(setOf(pair.getString("builtIn"),travel,"X:phrase"))
+            val kinds = f.getJSONArray("mixedQueueKinds")
+            for (i in 0 until kinds.length()) {
+                Repo.step(1)
+                val word = requireNotNull(Repo.current())
+                assertEquals(kinds.getString(i),if (word.pos == "phrase") "phrase" else "word")
+                Repo.markShown(word)
+            }
+            Repo.setCategories(setOf(travel))
+            Repo.step(1)
+            val removed = requireNotNull(Repo.current())
+            val privateSelection = Telemetry.ping("2026-01-01",0)
+            assertEquals(f.getString("publicDeck"),privateSelection.getString("deck"))
+            assertEquals(0,privateSelection.getJSONArray("cats").length())
+            lib.delete("mixed",lib.revision)
+            Repo.refreshLibrary()
+            awaitLoad(idleMain = false)
+            assertNotEquals(removed.key,Prefs.currentKey)
+            val alt = f.getJSONObject("alternate")
+            val tag = alt.getString("translation")
+            Repo.toggleFav(requireNotNull(Repo.word(alt.getString("key"))))
+            lib.commit("Alternate",l,tag,preview,"alternate",lib.revision)
+            Decks.refreshPairs(lib.pairs())
+            Repo.switchDeck(Decks.pick(l,tag).id)
+            awaitLoad(idleMain = false)
+            val ru = Decks.pick("ru","sr")
+            assertNull(Lemmas.otherDeck(ru,listOf(Decks.current)))
+            assertEquals(alt.getString("source"),Lemmas.otherDeck(ru,Decks.all)?.id)
+            Repo.setCategories(setOf("M:fav"))
+            Repo.step(1)
+            val alternate = requireNotNull(Repo.current())
+            assertEquals(alt.getString("key"),alternate.key)
+            assertEquals(alt.getString("source"),Decks.pick(l,requireNotNull(alternate.alternateTranslation)).id)
+            val legacy = ctx.getSharedPreferences("prefs",Context.MODE_PRIVATE)
+            legacy.edit().putString("deck","ru-sr").commit()
+            assertEquals("ru-sr",Prefs.deck)
+            assertEquals("ru",legacy.getString("learned_tag",null))
+            lib.delete("alternate",lib.revision)
+            Decks.refreshPairs(lib.pairs())
+        }
+        val sp = ctx.getSharedPreferences("prefs",Context.MODE_PRIVATE)
+        sp.edit().putString("deck","sr-en").putStringSet("categories",setOf("L2","M:fav")).putBoolean("sections_added",true).commit()
+        Prefs.init(ctx)
+        repeat(2) {
+            Decks.init(ctx)
+            assertEquals("sr-ru",Decks.current.store)
+            assertEquals("sr-en",Prefs.deck)
+            assertEquals(setOf("L2","M:fav"),Prefs.categories)
+        }
+        Decks.importsEnabled = false
+        Repo.init(ctx)
+        Repo.loadAsync()
+        awaitLoad(idleMain = false)
+        assertNotNull(Grammar.topic("alphabet"))
+        assertEquals(listOf("ињекција"),requireNotNull(Repo.word("инјекција")).was)
+        val shippedStar = requireNotNull(Repo.word(f.getJSONObject("alternate").getString("key")))
+        assertTrue(Repo.progress(shippedStar).fav)
+        assertTrue(Repo.importedSections.isEmpty())
+        assertEquals(Prefs.categories,Repo.categories)
+        Repo.setCategories(setOf("L3"))
+        Repo.step(1)
+        assertEquals(setOf("L3"),Prefs.categories)
+        assertEquals(3,requireNotNull(Repo.current()).level)
+        assertFalse(Repo.words.any { it.imported || it.alternateTranslation != null })
+    }
+}
