@@ -127,7 +127,6 @@ class SeasonIconTest {
 
     @Test
     fun theIconGoesUpAsTheUserLeavesTheAppNotWhileItIsOnTheScreen() {
-        assertTrue(Prefs.seasonal)
         launch(Season.NONE)
         assertEquals("on the screen", Season.NONE, Season.icon(ctx))
 

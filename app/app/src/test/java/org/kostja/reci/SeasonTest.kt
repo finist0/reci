@@ -27,7 +27,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 // The season of a date by tests/seasons.json, which season.test.mjs and ReciCore's SeasonTests
-// read too, the setting that turns it off and the launcher entry of each season.
+// read too, and the launcher entry of each season.
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class SeasonTest {
@@ -56,25 +56,23 @@ class SeasonTest {
     }
 
     @Test
-    fun theSeasonShowsByTheDayUnlessTheSettingIsOff() {
-        assertEquals(true, Prefs.seasonal)
+    fun theSeasonShowsByTheDay() {
         for ((date, season) in dates) {
             Season.today = { date }
-            Prefs.seasonal = true
             assertEquals("$date", season, Season.current())
-            Prefs.seasonal = false
-            assertEquals("$date", Season.NONE, Season.current())
         }
     }
 
+    // The switch of the seasonal look is gone: one left on the phone or in a progress file of an
+    // older version turns nothing off, and a new file has none.
     @Test
-    fun theSettingGoesWithTheProgressFile() {
-        Prefs.seasonal = false
-        val out = Prefs.exportJson()
-        assertEquals(false, out.getBoolean("seasonal"))
-        Prefs.seasonal = true
-        Prefs.importJson(out)
-        assertEquals(false, Prefs.seasonal)
+    fun anOldSwitchOfTheSeasonalLookTurnsNothingOff() {
+        Season.today = { LocalDate.of(2026, 12, 20) }
+        app.getSharedPreferences("prefs", Context.MODE_PRIVATE).edit().putBoolean("seasonal", false).commit()
+        assertEquals(Season.GARLAND, Season.current())
+        Prefs.importJson(Prefs.exportJson().put("seasonal", false))
+        assertEquals(Season.GARLAND, Season.current())
+        assertEquals(false, Prefs.exportJson().has("seasonal"))
     }
 
     private fun state(season: String) = pm.getComponentEnabledSetting(Season.launcher(app, season))
@@ -102,7 +100,7 @@ class SeasonTest {
     }
 
     @Test
-    fun theIconFollowsTheDayAndTheSetting() {
+    fun theIconFollowsTheDay() {
         Season.switchIcon = true
         for ((date, season) in listOf(LocalDate.of(2026, 11, 30) to "", LocalDate.of(2026, 12, 1) to "snow",
             LocalDate.of(2026, 12, 15) to "garland", LocalDate.of(2027, 1, 16) to "snow", LocalDate.of(2027, 3, 1) to "")) {
@@ -113,9 +111,6 @@ class SeasonTest {
         Season.today = { LocalDate.of(2026, 12, 20) }
         Season.showIcon(app)
         assertShows(Season.GARLAND)
-        Prefs.seasonal = false
-        Season.showIcon(app)
-        assertShows(Season.NONE)
     }
 
     // Only the usual entry going off closes the screen opened through it; no other switch does.
