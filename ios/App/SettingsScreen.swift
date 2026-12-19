@@ -16,8 +16,7 @@ struct ProgressFile: FileDocument {
 }
 
 // The glass slider the finger holds and its last step, which the setting takes when the finger
-// lets go. An object, not a @State of its own: a @State read in an update of the views gives
-// what it held at the last drawing.
+// lets go. An object, which keeps the rest timer below.
 //
 // The newest iOS reports the slider held again as the finger lets go, with no release after it,
 // and may then report one more step: kept as a draft, that step stayed on the slider while the
@@ -36,7 +35,8 @@ final class GlassHold {
     nonisolated init() {}
 
     func hold(_ id: String, set: @escaping (Int) -> Void) {
-        flush("another held")
+        // The newest iOS holds the same slider again as the finger lets go.
+        flush(self.id == id ? "held again" : "another held")
         self.id = id
         self.set = set
         TouchLog.note("glass \(id) held")
@@ -81,7 +81,8 @@ struct SettingsScreen: View {
     @State private var importing = false
     @State private var message: String?
     // The glass slider under the finger and its value, shown by the slider and the preview at once
-    // and set when the finger lets go. Setting it at every step redraws the whole app.
+    // and set when the finger lets go or the slider rests (GlassHold). Setting it at every step
+    // redraws the whole app.
     @State private var glassDraft: (id: String, value: Int)?
     @State private var glassHold = GlassHold()
     @State private var confirmReset = false
@@ -499,7 +500,9 @@ struct SettingsScreen: View {
                 Spacer()
                 Text("\(value)%").font(.ui(16)).foregroundStyle(p.secondary)
             }
-            // VoiceOver moves the slider with no drag: then the value is set at once.
+            // VoiceOver moves the slider with no drag: then the value is set at once. After a drag
+            // the newest iOS may leave the slider held, and a step of VoiceOver is then a draft set
+            // once the slider rests.
             Slider(value: Binding(get: { Double(value) }, set: { v in
                 let v = Int(v.rounded())
                 if glassHold.id == id {
