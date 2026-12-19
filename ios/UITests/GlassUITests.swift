@@ -1,17 +1,19 @@
 import XCTest
 
 // "Матовость стекла" and "Затемнение карточки": the rows of the settings are there for a winter
-// theme only; the sliders move the preview at once, the preview frosts the picture under its card,
-// and the values stay after a restart. The range and the default are checked
-// in ReciCore's GlassTests against tests/glass.json; here the values are read off the slider. The
-// counterpart of the checks on the glass in the Android and the web tests.
+// theme only; the sliders move the preview at once, the preview frosts the picture under its card
+// and keeps the frost once the app comes back, and the values stay after a restart. The range and
+// the default are checked in ReciCore's GlassTests against tests/glass.json; here the values are
+// read off the slider. The counterpart of the checks on the glass in the Android and the web tests.
 final class GlassUITests: XCTestCase {
     private var app: XCUIApplication!
 
     override func setUp() {
         continueAfterFailure = false
         app = XCUIApplication()
-        app.launchArguments = fresh
+        // The frosted copies leave the cache as the app goes to the background, as they may on a
+        // phone; no other test here sends the app there.
+        app.launchArguments = fresh + ["-uitest-glass-evict"]
         XCTAssertTrue(app.startFresh())
     }
 
@@ -53,6 +55,17 @@ final class GlassUITests: XCTestCase {
     private func reads(_ blur: Int?, _ dim: Int?) -> Bool {
         guard let blur, let dim else { return false }
         return preview.value as? String == "\(blur)/\(dim)"
+    }
+
+    // How an element looks once it stands still: two screenshots in a row alike.
+    private func still(_ el: XCUIElement) -> Data {
+        var last = el.screenshot().pngRepresentation
+        _ = eventually {
+            let now = el.screenshot().pngRepresentation
+            defer { last = now }
+            return now == last
+        }
+        return last
     }
 
     func testTheSliderIsForAWinterThemeAndMovesThePreview() {
@@ -117,6 +130,58 @@ final class GlassUITests: XCTestCase {
         XCTAssertTrue(eventually { self.preview.screenshot().pngRepresentation != plain }, "the preview is not frosted at \(String(describing: bar.value))")
         drag(bar, to: 0)
         XCTAssertTrue(eventually { self.preview.screenshot().pngRepresentation == plain }, "the preview stays frosted at \(String(describing: bar.value))")
+    }
+
+    // A surface that found the frosted copy made already, as the preview of the settings opened a
+    // second time does, keeps the frost after the copy left the cache while the app was in the
+    // background: the next step of the shading draws it again. A surface with no copy of its own
+    // would stay bare, as the copy is asked for again only when the surface appears or at another
+    // step of the frosting.
+    func testThePreviewStaysFrostedAfterTheAppComesBack() {
+        openSettings()
+        pick("winter-snow")
+        XCTAssertTrue(preview.appears(within: uiWait), "no preview")
+        // Clear glass, so the frost shows the most, and no frost at first: the bare glass to tell
+        // the frost from.
+        drag(app.shown(dimmer), to: 0)
+        XCTAssertTrue(eventually { self.percent(self.dimmer) == 0 }, "the shading stays at \(String(describing: dimmer.value))")
+        drag(app.shown(slider), to: 0)
+        XCTAssertTrue(eventually { self.reads(0, 0) }, "the preview shows \(String(describing: preview.value))")
+        _ = app.shown(preview)
+        let bareAt = preview.frame
+        let bare = still(preview)
+        drag(app.shown(slider), to: 1)
+        XCTAssertTrue(eventually { (self.percent(self.slider) ?? 0) > 80 }, "the slider stays at \(String(describing: slider.value))")
+        let high = percent(slider)
+        XCTAssertTrue(eventually { self.reads(high, 0) }, "the preview shows \(String(describing: preview.value))")
+        _ = app.shown(preview)
+        XCTAssertTrue(eventually { self.preview.screenshot().pngRepresentation != bare }, "the preview is not frosted")
+        _ = still(preview)
+
+        // Opened again, the preview finds the copy its first opening made.
+        app.buttons["back"].firstMatch.tap(.hides(preview))
+        openSettings()
+        XCTAssertTrue(preview.appears(within: uiWait), "no preview")
+        _ = app.shown(dimmer)
+        _ = app.shown(preview)
+        let at = preview.frame
+        let frosted = still(preview)
+        // Only where the preview stands as it stood bare do the two shots compare.
+        if at == bareAt { XCTAssertNotEqual(frosted, bare, "the preview opened again is not frosted") }
+
+        drag(app.shown(dimmer), to: 1)
+        XCTAssertTrue(eventually { (self.percent(self.dimmer) ?? 0) > 80 }, "the shading stays at \(String(describing: dimmer.value))")
+        app.comeBack()
+        drag(app.shown(dimmer), to: 0)
+        XCTAssertTrue(eventually { self.reads(high, 0) }, "the preview shows \(String(describing: preview.value))")
+        XCTAssertEqual(preview.frame, at, "the preview moved: its looks do not compare")
+        var shot = Data()
+        let same = eventually {
+            shot = self.preview.screenshot().pngRepresentation
+            return shot == frosted
+        }
+        let bareNow = at == bareAt && shot == bare
+        XCTAssertTrue(same, bareNow ? "the preview shows the bare glass once the app came back" : "the preview looks otherwise once the app came back")
     }
 
     // The settings may close at once after a drag, before the newest iOS tells the slider was let

@@ -13,6 +13,7 @@ struct ReciApp: App {
         Timing.start = ProcessInfo.processInfo.systemUptime
         TouchLog.start()
         UITestRestart.listen()
+        GlassCopy.evictInBackgroundForUITest()
     }
 
     var body: some Scene {
