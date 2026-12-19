@@ -28,6 +28,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -69,6 +70,9 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.IntOffset
@@ -167,18 +171,31 @@ private fun WordText(
         var legend by remember { mutableStateOf(false) }
         val withLegend = explainMarks && onGrammar != null && sh.deck.target == "sr" && Prefs.accentMode == 0 && Prefs.accentKey && w.acc.isNotEmpty()
         val toArticle = onGrammar?.takeIf { sh.topic("stress") != null }
-        // The headword is in the size of the setting itself, whatever the rest of the card.
+        // The headword is in the size of the setting itself, whatever the rest of the card; smaller
+        // where its widest word would not fit its line (FontSize.head), rather than broken inside.
         Unscaled {
-            Text(
-                found(sh.headword(w), if (w.pos == "note") sh.deck.native else sh.deck.target, head = true) { sh.headword(w, true) },
-                fontFamily = Serif,
-                fontSize = size.sp,
-                lineHeight = (size * 1.2f).sp,
-                fontWeight = FontWeight.SemiBold,
-                color = p.word,
-                modifier = Modifier.padding(end = 40.dp).tourAnchor("card.headword")
-                    .then(if (withLegend) Modifier.clickable { if (toArticle != null) toArticle("stress") else legend = true } else Modifier),
-            )
+            BoxWithConstraints(Modifier.padding(end = 40.dp)) {
+                val head = sh.headword(w)
+                val measurer = rememberTextMeasurer()
+                val room = constraints.maxWidth
+                // As the Text below draws it: over the style it inherits.
+                val base = LocalTextStyle.current
+                val widest = remember(head, size, measurer, base) {
+                    val style = base.merge(TextStyle(fontFamily = Serif, fontSize = size.sp, fontWeight = FontWeight.SemiBold))
+                    head.split(Regex("\\s+")).maxOfOrNull { measurer.measure(it, style, softWrap = false, maxLines = 1).size.width } ?: 0
+                }
+                val fit = FontSize.head(size.toFloat(), widest.toFloat(), if (constraints.hasBoundedWidth) room.toFloat() else 0f)
+                Text(
+                    found(head, if (w.pos == "note") sh.deck.native else sh.deck.target, head = true) { sh.headword(w, true) },
+                    fontFamily = Serif,
+                    fontSize = fit.sp,
+                    lineHeight = (fit * 1.2f).sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = p.word,
+                    modifier = Modifier.testTag("headword").tourAnchor("card.headword")
+                        .then(if (withLegend) Modifier.clickable { if (toArticle != null) toArticle("stress") else legend = true } else Modifier),
+                )
+            }
             if (legend) AccentLegend { legend = false }
         }
         Spacer(Modifier.height(10.dp))
