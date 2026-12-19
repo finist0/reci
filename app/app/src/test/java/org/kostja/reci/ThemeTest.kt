@@ -1,11 +1,12 @@
 package org.kostja.reci
 
 import android.content.Context
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import java.time.LocalDate
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -13,22 +14,16 @@ import org.junit.runner.RunWith
 import org.kostja.reci.data.Backup
 import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Season
-import org.kostja.reci.ui.CustomTheme
-import org.kostja.reci.ui.DarkSwatches
-import org.kostja.reci.ui.LightSwatches
 import org.kostja.reci.ui.Palettes
 import org.kostja.reci.ui.WinterPalette
 import org.kostja.reci.ui.WinterTheme
-import org.kostja.reci.ui.contrast
-import org.kostja.reci.ui.luminance
-import org.kostja.reci.ui.rgb
 import org.kostja.reci.ui.themePalette
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import java.io.File
 
-// Авто and Своя тема by tests/themes.json, which web/tests/themes.test.mjs and
+// Авто and the palettes by tests/themes.json, which web/tests/themes.test.mjs and
 // ReciCore/Tests/ThemeTests.swift run too, and how the choice travels to the versions before it.
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -37,11 +32,20 @@ class ThemeTest {
     private val sp get() = RuntimeEnvironment.getApplication().getSharedPreferences("prefs", Context.MODE_PRIVATE)
 
     private fun hex(c: Int) = "#%06X".format(c)
-    private fun hex(s: String) = s.drop(1).toInt(16)
     private fun list(a: JSONArray) = (0 until a.length()).map { a.get(it) }
+    private val Color.rgb get() = toArgb() and 0xFFFFFF
 
-    private fun custom(o: JSONObject) =
-        CustomTheme(o.getBoolean("dark"), hex(o.getString("bg")), hex(o.getString("card")), hex(o.getString("accent")), hex(o.getString("word")))
+    // WCAG 2 contrast ratio of two colours 0xRRGGBB.
+    private fun luminance(c: Int): Double {
+        val (r, g, b) = listOf(c shr 16 and 0xFF, c shr 8 and 0xFF, c and 0xFF).map { it / 255.0 }
+            .map { if (it <= 0.03928) it / 12.92 else Math.pow((it + 0.055) / 1.055, 2.4) }
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b
+    }
+
+    private fun contrast(a: Int, b: Int): Double {
+        val (x, y) = listOf(luminance(a), luminance(b)).sortedDescending()
+        return (x + 0.05) / (y + 0.05)
+    }
 
     @Before
     fun fresh() {
@@ -49,103 +53,13 @@ class ThemeTest {
     }
 
     @Test
-    fun swatchesAreTheSharedOnes() {
-        for ((base, sw) in listOf("light" to LightSwatches, "dark" to DarkSwatches)) {
-            val o = fixture.getJSONObject("swatches").getJSONObject(base)
-            assertEquals(base, list(o.getJSONArray("bg")), sw.bg.map(::hex))
-            assertEquals(base, list(o.getJSONArray("card")), sw.card.map(::hex))
-            assertEquals(base, list(o.getJSONArray("accent")), sw.accent.map(::hex))
-            assertEquals(base, list(o.getJSONArray("word")), sw.word.map(::hex))
-        }
-    }
-
-    // Every palette can be rebuilt in the editor, which starts from the one on screen.
-    @Test
-    fun everyPaletteIsAmongTheSwatchesOfItsBase() {
-        for (p in Palettes) {
-            val sw = if (p.dark) DarkSwatches else LightSwatches
-            assertTrue(p.name, p.bg.rgb in sw.bg && p.card.rgb in sw.card && p.accent.rgb in sw.accent && p.word.rgb in sw.word)
-        }
-    }
-
-    // A swatch twice would be two circles picked at once.
-    @Test
-    fun noSwatchRepeats() {
-        for (sw in listOf(LightSwatches, DarkSwatches)) for (colors in listOf(sw.bg, sw.card, sw.accent, sw.word)) {
-            assertEquals(colors.map(::hex).toString(), colors.size, colors.toSet().size)
-        }
-    }
-
-    // A dark card stands out of the background in the same place of its row.
-    @Test
-    fun aDarkCardIsLighterThanItsBackground() {
-        assertEquals(DarkSwatches.bg.size, DarkSwatches.card.size)
-        for ((bg, card) in DarkSwatches.bg.zip(DarkSwatches.card)) assertTrue(hex(card), luminance(card) > luminance(bg))
-    }
-
-    @Test
-    fun theEditorOffersTheColoursAppliedBefore() {
-        val cases = fixture.getJSONArray("offers")
-        for (i in 0 until cases.length()) {
-            val o = cases.getJSONObject(i)
-            val dark = o.getBoolean("dark")
-            val kept = if (o.isNull("kept")) null else custom(o.getJSONObject("kept"))
-            val sw = if (dark) DarkSwatches else LightSwatches
-            val extra = o.getJSONObject("extra")
-            val want = listOf("bg" to sw.bg, "card" to sw.card, "accent" to sw.accent, "word" to sw.word).map { (role, colors) ->
-                listOfNotNull(extra.optString(role).takeIf { it.isNotEmpty() }) + colors.map(::hex)
-            }
-            val start = CustomTheme.from(Palettes[if (dark) 7 else 2])
-            assertEquals(o.getString("why"), want, start.offers(kept).map { it.map(::hex) })
-        }
-    }
-
-    @Test
-    fun derivedColoursAreTheSharedOnes() {
-        val cases = fixture.getJSONArray("custom")
-        for (i in 0 until cases.length()) {
-            val o = cases.getJSONObject(i)
-            val c = custom(o)
-            val p = c.palette
-            assertEquals("$o", o.getString("highlight"), hex(p.highlight.rgb))
-            assertEquals("$o", o.getString("link"), hex(p.link.rgb))
-            assertEquals("$o", o.getInt("nearest"), c.nearest)
-            assertEquals("$o", list(o.getJSONArray("warnings")), c.warnings)
-        }
-    }
-
-    // Any choice of swatches keeps every text but the word readable, a link at 4.5:1 on all its
-    // backgrounds as web/tests/palettes.test.mjs asks of the palettes, a speaker icon at 3:1.
-    @Test
-    fun everyChoiceOfSwatchesReads() {
-        for (sw in listOf(LightSwatches, DarkSwatches)) {
-            val dark = sw === DarkSwatches
-            for (bg in sw.bg) for (card in sw.card) for (accent in sw.accent) {
-                val p = CustomTheme(dark, bg, card, accent, sw.word[0]).palette
-                for (back in listOf(p.bg, p.card, p.panel, p.highlight)) {
-                    val name = "${hex(bg)} ${hex(card)} ${hex(accent)} on ${hex(back.rgb)}"
-                    assertTrue(name, contrast(p.link.rgb, back.rgb) >= 4.5)
-                    assertTrue(name, contrast(p.text.rgb, back.rgb) >= 4.5)
-                    assertTrue(name, contrast(p.secondary.rgb, back.rgb) >= 3.0)
-                }
-            }
-        }
-    }
-
-    // The settings as a progress file carries them, read the way Backup.import reads them.
-    @Test
     fun choiceOfAFile() {
         val cases = fixture.getJSONArray("choice")
         for (i in 0 until cases.length()) {
             val o = cases.getJSONObject(i)
             sp.edit().clear().commit()
             Prefs.importJson(o.getJSONObject("prefs"))
-            val shown = themePalette(o.getBoolean("systemDark"))
-            val want = when (val p = o.get("palette")) {
-                "custom" -> CustomTheme.stored!!.palette
-                else -> Palettes[p as Int]
-            }
-            assertEquals(o.getString("why"), want, shown)
+            assertEquals(o.getString("why"), Palettes[o.getInt("palette")], themePalette(o.getBoolean("systemDark")))
         }
     }
 
@@ -248,29 +162,13 @@ class ThemeTest {
         assertEquals(Palettes[7], themePalette(true))
     }
 
-    @Test
-    fun customThemeIsSavedWithTheNearestPalette() {
-        val c = CustomTheme(true, 0x000000, 0x1E1E1E, 0xF2B84B, 0xFFFFFF)
-        Prefs.saveCustomTheme(c.dark, c.hex, c.nearest)
-        assertEquals("custom", Prefs.themeMode)
-        assertEquals(c, CustomTheme.stored)
-        assertEquals(c.nearest, Prefs.theme)
-        assertTrue(Palettes[Prefs.theme].dark)
-        assertEquals(c.palette, themePalette(false))
-    }
-
     // What any version reads from a file this one saves: theme, a number of one of the eight
     // palettes. A string there would break the import of the iPhone app and every later start
     // of the Android one, which reads it with getInt.
     @Test
     fun aSavedFileGivesOlderVersionsAPalette() {
-        val picks = listOf(
-            { Prefs.pickTheme("auto", 2) } to 2,
-            { Prefs.pickTheme("palette", 4) } to 4,
-            { Prefs.saveCustomTheme(false, listOf("#E9EEF6", "#FFFFFF", "#2F5DA8", "#1F3A5F"), 1) } to 1,
-        )
-        for ((pick, theme) in picks) {
-            pick()
+        for ((mode, theme) in listOf("auto" to 2, "palette" to 4)) {
+            Prefs.pickTheme(mode, theme)
             val prefs = JSONObject(Backup.export()).getJSONObject("prefs")
             assertTrue(prefs.get("theme") is Int)
             assertEquals(theme, prefs.getInt("theme"))
@@ -278,22 +176,33 @@ class ThemeTest {
         }
     }
 
+    // Своя тема, gone after 2.14: a phone or a file that kept it shows the palette stored with it
+    // for older versions, the one nearest to its colours, and counts it so in the statistics; its
+    // colours go into no file.
     @Test
-    fun aSavedFileBringsTheChoiceBack() {
-        val c = CustomTheme(false, 0xE9EEF6, 0xFFFFFF, 0x2F5DA8, 0x1F3A5F)
-        Prefs.saveCustomTheme(c.dark, c.hex, c.nearest)
-        val file = Backup.export()
-        sp.edit().clear().commit()
-        Backup.import(file)
-        assertEquals("custom", Prefs.themeMode)
-        assertEquals(c, CustomTheme.stored)
-        assertEquals(c.palette, themePalette(true))
+    fun ownThemeOfAnOlderVersionGivesThePaletteNearestToIt() {
+        val own = """{"theme": 5, "themeMode": "custom", "customDark": true, "customBg": "#000000", "customCard": "#1E1E1E",
+            "customAccent": "#F2B84B", "customWord": "#FFFFFF"}"""
+        Backup.import("""{"app": "reci", "format": 1, "prefs": $own, "progress": {}}""")
+        assertEquals(Palettes[5], themePalette(false))
+        assertEquals(Palettes[5], themePalette(true))
+        assertEquals(5, WinterTheme.stat(Prefs.themeMode, Prefs.theme))
+        val saved = JSONObject(Backup.export()).getJSONObject("prefs")
+        assertEquals(5, saved.getInt("theme"))
+        assertEquals("custom", saved.getString("themeMode"))
+        assertEquals(listOf<String>(), saved.keys().asSequence().filter { it.startsWith("custom") }.toList())
+        // Kept on this phone by 2.14.
+        sp.edit().clear().putString("theme_mode", "custom").putInt("theme", 6).putBoolean("custom_dark", false)
+            .putString("custom_bg", "#E9EEF6").putString("custom_card", "#FFFFFF").putString("custom_accent", "#2F5DA8")
+            .putString("custom_word", "#1F3A5F").commit()
+        assertEquals(Palettes[6], themePalette(false))
+        assertEquals(6, WinterTheme.stat(Prefs.themeMode, Prefs.theme))
     }
 
-    // tests/progress-sample.json, saved before there were modes, picks Ноћ: it replaces Своя.
+    // tests/progress-sample.json, saved before there were modes, picks Ноћ.
     @Test
     fun anOldFileReplacesTheChoice() {
-        Prefs.saveCustomTheme(false, listOf("#E9EEF6", "#FFFFFF", "#2F5DA8", "#1F3A5F"), 1)
+        Prefs.pickTheme("palette", 1)
         Backup.import(File("../../tests/progress-sample.json").readText())
         assertEquals("palette", Prefs.themeMode)
         assertEquals(Palettes[5], themePalette(false))
@@ -307,12 +216,5 @@ class ThemeTest {
         assertEquals("auto", Prefs.themeMode)
         assertEquals(2, Prefs.theme)
         assertEquals(Palettes[7], themePalette(true))
-    }
-
-    @Test
-    fun brokenColoursAreNoTheme() {
-        assertNull(CustomTheme.of(false, listOf("#FFFFFF", "#FFFFFF", "#2F5DA8", null)))
-        assertNull(CustomTheme.of(false, listOf("#FFFFFF", "white", "#2F5DA8", "#000000")))
-        assertNull(CustomTheme.of(false, listOf("#FFFFFF", "#FFFFFFF", "#2F5DA8", "#000000")))
     }
 }

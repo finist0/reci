@@ -236,7 +236,7 @@ struct FormsScreen: View {
 }
 
 // The line between the rows of a table: the secondary text faint over whatever is under it, so it
-// reads alike on the tables of the light themes, the dark ones and a custom one; the divider of
+// reads alike on the tables of the light themes, the dark ones and the winter ones; the divider of
 // the theme hardly shows on the tint of a table. VoiceOver skips it; the UI tests find it by its
 // id, which it has only under "-uitest...".
 private struct RowLine: View {

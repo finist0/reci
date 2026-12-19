@@ -150,7 +150,6 @@ struct AppRoot: View {
                         case .lockSetup: SettingsScreen(lockGuide: true)
                         case .schools: SchoolsScreen()
                         case .list(let id): ListScreen(id: id)
-                        case .theme: ThemeEditor()
                         case .help: HelpScreen()
                         case .shareApp: ShareAppScreen()
                         case .shareQr(let id): ShareQrScreen(id: id)

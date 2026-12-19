@@ -2,13 +2,26 @@ import Foundation
 import XCTest
 @testable import ReciCore
 
-// Авто and Своя тема by tests/themes.json, which ThemeTest.kt and web/tests/themes.test.mjs run
+// Авто and the palettes by tests/themes.json, which ThemeTest.kt and web/tests/themes.test.mjs run
 // too, and how the choice travels to the versions before it.
 final class ThemeTests: XCTestCase {
     private let fixture = Fixtures.json("tests/themes.json") as! [String: Any]
 
     private func hex(_ c: UInt32) -> String { String(format: "#%06X", c) }
-    private func hex(_ s: String) -> UInt32 { UInt32(s.dropFirst(), radix: 16)! }
+
+    // WCAG 2 contrast ratio of two colours 0xRRGGBB.
+    private func luminance(_ c: UInt32) -> Double {
+        let v: [Double] = [(c >> 16) & 0xFF, (c >> 8) & 0xFF, c & 0xFF].map { x in
+            let s = Double(x) / 255
+            return s <= 0.03928 ? s / 12.92 : pow((s + 0.055) / 1.055, 2.4)
+        }
+        return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]
+    }
+
+    private func contrast(_ a: UInt32, _ b: UInt32) -> Double {
+        let (x, y) = (max(luminance(a), luminance(b)), min(luminance(a), luminance(b)))
+        return (x + 0.05) / (y + 0.05)
+    }
     private func repo() -> Repo { Repo(store: Fixtures.tempStore(), words: Fixtures.words) }
 
     private func file(_ prefs: [String: Any]) throws -> Data {
@@ -30,95 +43,11 @@ final class ThemeTests: XCTestCase {
         super.tearDown()
     }
 
-    func testSwatchesAreTheSharedOnes() {
-        let all = fixture["swatches"] as! [String: [String: [String]]]
-        for (base, sw) in [("light", Swatches.light), ("dark", Swatches.dark)] {
-            XCTAssertEqual(all[base]!["bg"]!, sw.bg.map(hex), base)
-            XCTAssertEqual(all[base]!["card"]!, sw.card.map(hex), base)
-            XCTAssertEqual(all[base]!["accent"]!, sw.accent.map(hex), base)
-            XCTAssertEqual(all[base]!["word"]!, sw.word.map(hex), base)
-        }
-    }
-
-    // The editor starts from the palette on screen.
-    func testEveryPaletteIsAmongTheSwatchesOfItsBase() {
-        for p in themePalettes {
-            let sw = p.dark ? Swatches.dark : Swatches.light
-            XCTAssertTrue(sw.bg.contains(p.bg) && sw.card.contains(p.card) && sw.accent.contains(p.accent) && sw.word.contains(p.word), p.name)
-        }
-    }
-
-    // A swatch twice would be two circles picked at once, and two views of one id in ForEach.
-    func testNoSwatchRepeats() {
-        for sw in [Swatches.light, Swatches.dark] {
-            for colors in [sw.bg, sw.card, sw.accent, sw.word] { XCTAssertEqual(Set(colors).count, colors.count, "\(colors.map(hex))") }
-        }
-    }
-
-    // A dark card stands out of the background in the same place of its row.
-    func testADarkCardIsLighterThanItsBackground() {
-        XCTAssertEqual(Swatches.dark.bg.count, Swatches.dark.card.count)
-        for (bg, card) in zip(Swatches.dark.bg, Swatches.dark.card) { XCTAssertGreaterThan(luminance(card), luminance(bg), hex(card)) }
-    }
-
-    func testTheEditorOffersTheColoursAppliedBefore() {
-        for o in fixture["offers"] as! [[String: Any]] {
-            let dark = o["dark"] as! Bool
-            let kept = (o["kept"] as? [String: Any]).map { k in
-                CustomTheme(dark: k["dark"] as! Bool, bg: hex(k["bg"] as! String), card: hex(k["card"] as! String),
-                            accent: hex(k["accent"] as! String), word: hex(k["word"] as! String))
-            }
-            let sw = dark ? Swatches.dark : Swatches.light
-            let extra = o["extra"] as! [String: String]
-            let want = [("bg", sw.bg), ("card", sw.card), ("accent", sw.accent), ("word", sw.word)].map { role, colors in
-                (extra[role].map { [$0] } ?? []) + colors.map(hex)
-            }
-            let start = CustomTheme(themePalettes[dark ? 7 : 2])
-            XCTAssertEqual(start.offers(kept: kept).map { $0.map(hex) }, want, o["why"] as! String)
-        }
-    }
-
-    func testDerivedColoursAreTheSharedOnes() {
-        for o in fixture["custom"] as! [[String: Any]] {
-            let c = CustomTheme(dark: o["dark"] as! Bool, bg: hex(o["bg"] as! String), card: hex(o["card"] as! String),
-                                accent: hex(o["accent"] as! String), word: hex(o["word"] as! String))
-            let name = "\(o)"
-            XCTAssertEqual(hex(c.palette.highlight), o["highlight"] as? String, name)
-            XCTAssertEqual(hex(c.palette.link), o["link"] as? String, name)
-            XCTAssertEqual(c.nearest, o["nearest"] as? Int, name)
-            XCTAssertEqual(c.warnings, o["warnings"] as? [String], name)
-        }
-    }
-
-    // The link at 4.5:1 on all its backgrounds, as web/tests/palettes.test.mjs asks of the
-    // palettes, the text at 4.5:1 and a speaker icon at 3:1, whatever swatches are picked; the
-    // text colours are those of App/Theme.swift.
-    func testEveryChoiceOfSwatchesReads() {
-        for (dark, sw) in [(false, Swatches.light), (true, Swatches.dark)] {
-            let (text, secondary): (UInt32, UInt32) = dark ? (0xF1EFEC, 0xA3A7AF) : (0x1E1F24, 0x6E6A64)
-            for bg in sw.bg {
-                for card in sw.card {
-                    for accent in sw.accent {
-                        let p = CustomTheme(dark: dark, bg: bg, card: card, accent: accent, word: sw.word[0]).palette
-                        for back in [p.bg, p.card, p.panel, p.highlight] {
-                            let name = "\(hex(bg)) \(hex(card)) \(hex(accent)) on \(hex(back))"
-                            XCTAssertGreaterThanOrEqual(contrast(p.link, back), 4.5, name)
-                            XCTAssertGreaterThanOrEqual(contrast(text, back), 4.5, name)
-                            XCTAssertGreaterThanOrEqual(contrast(secondary, back), 3, name)
-                        }
-                    }
-                }
-            }
-        }
-    }
-
     func testTheChoiceAProgressFileCarries() throws {
         let r = repo()
         for o in fixture["choice"] as! [[String: Any]] {
             try Backup.import(file(o["prefs"] as! [String: Any]), into: r)
-            let shown = r.prefs.palette(systemDark: o["systemDark"] as! Bool)
-            let want = o["palette"] as? Int
-            XCTAssertEqual(shown, want.map { themePalettes[$0] } ?? r.prefs.customTheme!.palette, o["why"] as! String)
+            XCTAssertEqual(r.prefs.palette(systemDark: o["systemDark"] as! Bool), themePalettes[o["palette"] as! Int], o["why"] as! String)
         }
     }
 
@@ -206,28 +135,16 @@ final class ThemeTests: XCTestCase {
         XCTAssertEqual(r.prefs.palette(systemDark: false), themePalettes[WinterTheme.fallback])
     }
 
-    func testCustomThemeIsSavedWithTheNearestPalette() {
-        let c = CustomTheme(dark: true, bg: 0x000000, card: 0x1E1E1E, accent: 0xF2B84B, word: 0xFFFFFF)
-        var p = Prefs()
-        p.saveCustomTheme(c)
-        XCTAssertEqual(p.currentThemeMode, "custom")
-        XCTAssertEqual(p.customTheme, c)
-        XCTAssertEqual(p.theme, c.nearest)
-        XCTAssertTrue(themePalettes[p.theme].dark)
-        XCTAssertEqual(p.palette(systemDark: false), c.palette)
-    }
-
     // The settings of the phone go through the store and come back after a restart.
     func testTheChoiceSurvivesARestart() {
         let store = Fixtures.tempStore()
         let r = Repo(store: store, words: Fixtures.words)
-        let c = CustomTheme(dark: false, bg: 0xE9EEF6, card: 0xFFFFFF, accent: 0x2F5DA8, word: 0x1F3A5F)
         var p = r.prefs
-        p.saveCustomTheme(c)
+        p.pickTheme("palette", 4)
         r.prefs = p
         let again = Store(dir: store.dir)
-        XCTAssertEqual(again.prefs.customTheme, c)
-        XCTAssertEqual(again.prefs.currentThemeMode, "custom")
+        XCTAssertEqual(again.prefs.currentThemeMode, "palette")
+        XCTAssertEqual(again.prefs.theme, 4)
     }
 
     // What any version reads from a file this one saves: theme, a number of one of the eight
@@ -235,12 +152,9 @@ final class ThemeTests: XCTestCase {
     // of the Android one, which reads it with getInt.
     func testASavedFileGivesOlderVersionsAPalette() throws {
         let r = repo()
-        let custom = CustomTheme(dark: false, bg: 0xE9EEF6, card: 0xFFFFFF, accent: 0x2F5DA8, word: 0x1F3A5F)
-        let picks: [((inout Prefs) -> Void, Int)] = [({ $0.pickTheme("auto", 2) }, 2), ({ $0.pickTheme("palette", 4) }, 4),
-                                                     ({ $0.saveCustomTheme(custom) }, 1)]
-        for (pick, theme) in picks {
+        for (mode, theme) in [("auto", 2), ("palette", 4)] {
             var p = r.prefs
-            pick(&p)
+            p.pickTheme(mode, theme)
             r.prefs = p
             let out = try JSONSerialization.jsonObject(with: Backup.export(r)) as! [String: Any]
             let prefs = out["prefs"] as! [String: Any]
@@ -250,35 +164,42 @@ final class ThemeTests: XCTestCase {
         }
     }
 
-    func testASavedFileBringsTheChoiceBack() throws {
+    // Своя тема, gone after 2.14: a phone or a file that kept it shows the palette stored with it
+    // for older versions, the one nearest to its colours, and counts it so in the statistics; its
+    // colours go into no file.
+    func testOwnThemeOfAnOlderVersionGivesThePaletteNearestToIt() throws {
+        let own: [String: Any] = ["theme": 5, "themeMode": "custom", "customDark": true, "customBg": "#000000",
+                                  "customCard": "#1E1E1E", "customAccent": "#F2B84B", "customWord": "#FFFFFF"]
         let r = repo()
-        let c = CustomTheme(dark: true, bg: 0x000000, card: 0x1E1E1E, accent: 0xF2B84B, word: 0xFFFFFF)
-        var p = r.prefs
-        p.saveCustomTheme(c)
-        r.prefs = p
-        let saved = try Backup.export(r)
-        let other = repo()
-        try Backup.import(saved, into: other)
-        XCTAssertEqual(other.prefs.currentThemeMode, "custom")
-        XCTAssertEqual(other.prefs.palette(systemDark: false), c.palette)
+        try Backup.import(file(own), into: r)
+        XCTAssertEqual(r.prefs.palette(systemDark: false), themePalettes[5])
+        XCTAssertEqual(r.prefs.palette(systemDark: true), themePalettes[5])
+        XCTAssertEqual(r.prefs.statTheme, 5)
+        let out = try JSONSerialization.jsonObject(with: Backup.export(r)) as! [String: Any]
+        let prefs = out["prefs"] as! [String: Any]
+        XCTAssertEqual(prefs["theme"] as? Int, 5)
+        XCTAssertEqual(prefs["themeMode"] as? String, "custom")
+        XCTAssertEqual(prefs.keys.filter { $0.hasPrefix("custom") }, [])
+        // Kept on this phone by 2.14.
+        let store = Fixtures.tempStore()
+        var stored = own
+        stored["theme"] = 6
+        stored["customDark"] = false
+        try FileManager.default.createDirectory(at: store.dir, withIntermediateDirectories: true)
+        try JSONSerialization.data(withJSONObject: stored).write(to: store.dir.appendingPathComponent("prefs.json"))
+        let again = Store(dir: store.dir)
+        XCTAssertEqual(again.prefs.palette(systemDark: false), themePalettes[6])
+        XCTAssertEqual(again.prefs.statTheme, 6)
     }
 
-    // tests/progress-sample.json, saved before there were modes, picks Ноћ: it replaces Своя.
+    // tests/progress-sample.json, saved before there were modes, picks Ноћ.
     func testAnOldFileReplacesTheChoice() throws {
         let r = repo()
         var p = r.prefs
-        p.saveCustomTheme(CustomTheme(dark: false, bg: 0xE9EEF6, card: 0xFFFFFF, accent: 0x2F5DA8, word: 0x1F3A5F))
+        p.pickTheme("palette", 1)
         r.prefs = p
         try Backup.import(Data(contentsOf: Fixtures.root.appendingPathComponent("tests/progress-sample.json")), into: r)
         XCTAssertEqual(r.prefs.currentThemeMode, "palette")
         XCTAssertEqual(r.prefs.palette(systemDark: false), themePalettes[5])
-    }
-
-    func testBrokenColoursAreNoTheme() {
-        XCTAssertNotNil(CustomTheme(dark: false, hex: ["#FFFFFF", "#FFFFFF", "#2F5DA8", "#000000"]))
-        XCTAssertNil(CustomTheme(dark: false, hex: ["#FFFFFF", "#FFFFFF", "#2F5DA8", nil]))
-        XCTAssertNil(CustomTheme(dark: false, hex: ["#FFFFFF", "white", "#2F5DA8", "#000000"]))
-        XCTAssertNil(CustomTheme(dark: false, hex: ["#FFFFFF", "#FFFFFFF", "#2F5DA8", "#000000"]))
-        XCTAssertNil(CustomTheme(dark: false, hex: ["#FFFFFF", "#+FFFFF", "#2F5DA8", "#000000"]))
     }
 }

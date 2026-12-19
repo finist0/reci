@@ -196,8 +196,9 @@ object Prefs {
     val theme: Int
         get() = int("theme", 2)
 
-    // "auto" follows the system between Липа and Шума, "custom" is Своя тема, anything else, a
-    // mode of a later version too, the palette of theme. A phone that never picked a theme gets
+    // "auto" follows the system between Липа and Шума, anything else, a mode of a later version
+    // too, the palette of theme. So does "custom", Своя тема of the versions up to 2.14: its
+    // colours are no longer read, and theme holds the palette nearest to them. A phone that never picked a theme gets
     // the fir branch in the season of snow and auto the rest of the year; one that picked a
     // palette before there were modes keeps it.
     val themeMode: String
@@ -213,28 +214,8 @@ object Prefs {
     // The winter theme a phone that never picked one gets in winter: Еловая ветка.
     const val WINTER_DEFAULT = "winter-fir"
 
-    // Своя тема as last applied: its base and its colours, "#RRGGBB", which are null before.
-    val customDark: Boolean
-        get() = bool("custom_dark", false)
-
-    val customColors: List<String?>
-        get() {
-            version.intValue
-            return CUSTOM_COLORS.map { sp.getString(it, null) }
-        }
-
-    private val CUSTOM_COLORS = listOf("custom_bg", "custom_card", "custom_accent", "custom_word")
-
     fun pickTheme(mode: String, theme: Int) {
         sp.edit { putString("theme_mode", mode).putInt("theme", theme) }
-        changed()
-    }
-
-    fun saveCustomTheme(dark: Boolean, colors: List<String>, theme: Int) {
-        sp.edit {
-            putString("theme_mode", "custom").putInt("theme", theme).putBoolean("custom_dark", dark)
-            CUSTOM_COLORS.zip(colors).forEach { (key, c) -> putString(key, c) }
-        }
         changed()
     }
 
@@ -369,16 +350,16 @@ object Prefs {
 
     // Settings that mean the same in the web version, under its names. Lock screen settings
     // stay on the device: they depend on permissions granted there. The hint settings of 2.8
-    // (hintDone, newKnownCount) and the switch of the seasonal look of 2.11..2.14 (seasonal) are
-    // gone: a file that has them loads, and they are left out.
+    // (hintDone, newKnownCount), the switch of the seasonal look of 2.11..2.14 (seasonal) and the
+    // colours of Своя тема up to 2.14 (customDark, customBg, customCard, customAccent,
+    // customWord) are gone: a file that has them loads, and they are left out.
     private val portable get() = listOf(
         "latinFirst" to "latin_first", "showBothScripts" to "show_both", "autoSpeak" to "auto_speak",
         "useMarks" to "use_marks", "reviewKnown" to "review_known",
         "cardMode" to "card_mode", "activeSize" to "active_size", "cardCount" to Decks.scoped("card_count"),
         "accentMode" to "accent_mode", "accentKey" to "accent_key", "theme" to "theme", "wordSize" to "word_size", "glassBlur" to "glass_blur", "glassDim" to "glass_dim", "order" to "order",
         "shuffleSeed" to Decks.scoped("shuffle_seed"), "uiLang" to "ui_lang",
-        "themeMode" to "theme_mode", "customDark" to "custom_dark", "customBg" to "custom_bg", "customCard" to "custom_card",
-        "customAccent" to "custom_accent", "customWord" to "custom_word",
+        "themeMode" to "theme_mode",
         "searchKeys" to "search_keys", "searchByMeaning" to "search_by_meaning", "searchDir" to "search_dir",
         "searchOff" to "search_off", "searchInText" to "search_in_text",
     )

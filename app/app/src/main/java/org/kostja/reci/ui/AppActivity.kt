@@ -62,7 +62,6 @@ sealed interface Screen {
     data class GrammarTopic(val id: String, val found: String? = null) : Screen
     // The table of forms of a word, by its key.
     data class Forms(val key: String) : Screen
-    data object ThemeEditor : Screen
     // Settings → How to use: every trick that is easy to miss.
     data object Help : Screen
     // Settings → Помочь автору → Поделиться с другом: the tiles, then the QR code of one of them.
@@ -83,7 +82,6 @@ sealed interface Screen {
             GrammarIndex -> "grammar"
             is GrammarTopic -> "topic"
             is Forms -> "forms"
-            ThemeEditor -> "theme"
             Help -> null
             ShareApp -> "shareapp"
             is ShareQr -> "qr"
@@ -106,7 +104,6 @@ sealed interface Screen {
             GrammarIndex -> "grammar"
             is GrammarTopic -> if (found != null) "topic:" + JSONObject().put("id", id).put("found", found) else "grammar:$id"
             is Forms -> "grammar:forms:$key"
-            ThemeEditor -> "theme"
             Help -> "help"
             ShareApp -> "share"
             is ShareQr -> "share:$id"
@@ -144,7 +141,6 @@ sealed interface Screen {
         fun fromSaved(route: String): Screen? = when {
             route == "card" -> Card
             route == "settings:guide" -> Settings(lockGuide = true)
-            route == "theme" -> ThemeEditor
             route == "help" -> Help
             route == "share" -> ShareApp
             route.startsWith("share:") -> ShareQr(route.removePrefix("share:"))
@@ -187,7 +183,9 @@ class AppActivity : ComponentActivity() {
             handle(intent)
         } else {
             stack.clear()
-            stack.addAll(savedInstanceState.getStringArrayList(STACK)!!.map { Screen.fromSaved(it)!! })
+            // A screen of an older version that this one has no more, the editor of Своя тема
+            // ("theme") up to 2.14, is left out.
+            stack.addAll(savedInstanceState.getStringArrayList(STACK)!!.mapNotNull { Screen.fromSaved(it) }.ifEmpty { listOf(Screen.Card) })
             favouritesReopened.intValue = savedInstanceState.getInt(REOPENED)
         }
         setContent {
@@ -295,7 +293,6 @@ class AppActivity : ComponentActivity() {
                         lockGuide = s.lockGuide,
                         openCategories = { go(Screen.Categories) },
                         openSchools = { go(Screen.Schools) },
-                        openThemeEditor = { go(Screen.ThemeEditor) },
                         openHelp = { go(Screen.Help) },
                         openShare = { go(Screen.ShareApp) },
                         showTours = {
@@ -324,7 +321,6 @@ class AppActivity : ComponentActivity() {
                         },
                         back = back,
                     )
-                    Screen.ThemeEditor -> ThemeEditorScreen(back)
                     Screen.ShareApp -> ShareAppScreen(open = { go(Screen.ShareQr(it)) }, back = back)
                     is Screen.ShareQr -> ShareQrScreen(s.id, back)
                     Screen.Schools -> SchoolsScreen(back)

@@ -461,7 +461,7 @@ private const val FORM_MIN_SP = 12f
 private fun caseLit() = lerp(LocalPalette.current.card, MarkUnsure, 0.3f)
 
 // The line between the rows of a table: the secondary text faint over whatever is under it, so it
-// reads alike on the tint of the table in the light themes, the dark ones and a custom one; the
+// reads alike on the tint of the table in the light themes, the dark ones and the winter ones; the
 // divider of the theme hardly shows on that tint.
 @Composable
 private fun rowLine() = LocalPalette.current.secondary.copy(alpha = 0.18f)

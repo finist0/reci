@@ -235,12 +235,12 @@ class TourScreensFitTest(private val width: Int, private val height: Int, privat
     fun theReference() = run(Tours.REFERENCE) { GrammarIndexScreen(open = {}, openCard = {}, back = {}) }
 
     @Test
-    fun theSettings() = run(Tours.SETTINGS) { SettingsScreen(openCategories = {}, openSchools = {}, openThemeEditor = {}, back = {}) }
+    fun theSettings() = run(Tours.SETTINGS) { SettingsScreen(openCategories = {}, openSchools = {}, back = {}) }
 
     @Test
     fun theSettingsWithFullMarks() {
         Prefs.accentMode = 0
-        run(Tours.SETTINGS) { SettingsScreen(openCategories = {}, openSchools = {}, openThemeEditor = {}, back = {}) }
+        run(Tours.SETTINGS) { SettingsScreen(openCategories = {}, openSchools = {}, back = {}) }
     }
 
     // An article with a table wider than this phone: the widest tables first.

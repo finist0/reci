@@ -24,7 +24,6 @@ import androidx.test.runner.lifecycle.Stage
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -33,14 +32,13 @@ import org.kostja.reci.data.Backup
 import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
 import org.kostja.reci.lock.LockActivity
-import org.kostja.reci.ui.CustomTheme
 import org.kostja.reci.ui.AppActivity
 import org.kostja.reci.ui.Palette
 import org.kostja.reci.ui.Palettes
 import org.kostja.reci.ui.WinterPalette
 import org.kostja.reci.ui.WinterTheme
 
-// Авто, the palettes and Своя тема picked in the settings and seen on the screen as the system
+// Авто and the palettes picked in the settings and seen on the screen as the system
 // goes dark and light: `cmd uimode night` switches it for the whole emulator, as the quick
 // settings tile does.
 @RunWith(AndroidJUnit4::class)
@@ -177,123 +175,42 @@ class ThemeUiTest {
         shows(Palettes[7])
     }
 
-    @Test
-    fun theEditorAppliesTheColoursPicked() {
-        openSettings()
-        tap("theme:Своя")
-        compose.onNodeWithText("Своя тема").assertExists()
-        // It starts from the palette on screen.
-        tap("swatch:bg:#EEF2E6")
-        compose.onNodeWithTag("warning:word").assertDoesNotExist()
-        compose.onNodeWithText("Тёмная").performSemanticsAction(SemanticsActions.OnClick)
-        compose.waitForIdle()
-        for (s in listOf("bg:#000000", "card:#14305A", "accent:#C89B22", "word:#8E96A3")) tap("swatch:$s")
-        compose.onNodeWithTag("warning:word").assertExists()
-        compose.onNodeWithTag("warning:accent").assertDoesNotExist()
-        tap("swatch:word:#FFFFFF")
-        compose.onNodeWithTag("warning:word").assertDoesNotExist()
-        // Nothing changes until the button.
-        assertEquals("auto", Prefs.themeMode)
-        shows(Palettes[2])
-        compose.onNodeWithText("Применить").performClick()
-        compose.waitForIdle()
-        val c = CustomTheme(true, 0x000000, 0x14305A, 0xC89B22, 0xFFFFFF)
-        assertEquals("custom", Prefs.themeMode)
-        assertEquals(c, CustomTheme.stored)
-        assertEquals(5, Prefs.theme)
-        compose.onNodeWithText("Настройки").assertExists()
-        shows(c.palette)
-        night(true)
-        night(false)
-        shows(c.palette)
+    // Своя тема as 2.14 kept it: its colours and the palette nearest to them, for older versions.
+    private fun ownTheme(theme: Int, dark: Boolean, colors: List<String>) {
+        val (bg, card, accent, word) = colors
+        inst.targetContext.getSharedPreferences("prefs", android.content.Context.MODE_PRIVATE).edit()
+            .putString("theme_mode", "custom").putInt("theme", theme).putBoolean("custom_dark", dark)
+            .putString("custom_bg", bg).putString("custom_card", card).putString("custom_accent", accent).putString("custom_word", word)
+            .commit()
         activity.recreate()
-        shows(c.palette)
-
-        // Opened again, it shows the colours applied.
-        tap("theme:Своя")
-        tap("swatch:accent:#51B296")
-        back()
-        assertEquals(c, CustomTheme.stored)
-        tap("theme:Своя")
-        compose.onNodeWithTag("warning:word").assertDoesNotExist()
-        tap("swatch:word:#8E96A3")
-        compose.onNodeWithTag("warning:word").assertExists()
+        compose.awaitCard()
     }
 
-    // Colours applied from the swatches of an older version show picked, first in their rows,
-    // and stay there to be picked back.
+    // Своя тема is gone after 2.14: a phone that kept it shows the palette stored with it, the one
+    // nearest to its colours, whatever the system, and the settings have no tile for it.
     @Test
-    fun theEditorKeepsColoursOfOldSwatches() {
-        val old = CustomTheme(true, 0x121212, 0x241A1F, 0x8A4E7A, 0x7D8594)
-        Prefs.saveCustomTheme(old.dark, old.hex, old.nearest)
-        shows(old.palette)
-        openSettings()
-        tap("theme:Своя")
-        for (s in listOf("bg:#121212", "card:#241A1F", "accent:#8A4E7A", "word:#7D8594")) {
-            compose.onNodeWithTag("swatch:$s").assertIsSelected()
-        }
-        compose.onNodeWithTag("warning:accent").assertExists()
-        tap("swatch:bg:#0B2245")
-        compose.onNodeWithTag("swatch:bg:#121212").assertIsNotSelected()
-        compose.onNodeWithTag("swatch:bg:#0B2245").assertIsSelected()
-        tap("swatch:bg:#121212")
-        tap("swatch:accent:#D880B6")
-        compose.onNodeWithTag("warning:accent").assertDoesNotExist()
-        tap("swatch:accent:#8A4E7A")
-        // The light base has none of them; back on the dark one they are offered again.
-        compose.onNodeWithText("Светлая").performSemanticsAction(SemanticsActions.OnClick)
-        compose.waitForIdle()
-        compose.onNodeWithTag("swatch:bg:#121212").assertDoesNotExist()
-        compose.onNodeWithText("Тёмная").performSemanticsAction(SemanticsActions.OnClick)
-        compose.waitForIdle()
-        compose.onNodeWithTag("swatch:bg:#111612").assertIsSelected()
-        tap("swatch:bg:#121212")
-        tap("swatch:card:#241A1F")
-        tap("swatch:accent:#8A4E7A")
-        tap("swatch:word:#7D8594")
-        compose.onNodeWithText("Применить").performClick()
-        compose.waitForIdle()
-        assertEquals(old, CustomTheme.stored)
-        shows(old.palette)
-    }
-
-    // Applied untouched, a theme of old swatches stays as it was.
-    @Test
-    fun theEditorAppliesOldColoursUntouched() {
-        val old = CustomTheme(true, 0x000000, 0x1E1E1E, 0xF2B84B, 0xFFFFFF)
-        Prefs.saveCustomTheme(old.dark, old.hex, old.nearest)
-        openSettings()
-        tap("theme:Своя")
-        compose.onNodeWithTag("swatch:card:#1E1E1E").assertIsSelected()
-        compose.onNodeWithTag("swatch:bg:#000000").assertIsSelected()
-        compose.onNodeWithTag("swatch:accent:#F2B84B").assertIsSelected()
-        compose.onNodeWithText("Применить").performClick()
-        compose.waitForIdle()
-        assertEquals(old, CustomTheme.stored)
-        assertEquals(5, Prefs.theme)
-        shows(old.palette)
-    }
-
-    @Test
-    fun theEditorKeepsItsColoursThroughANightSwitch() {
-        openSettings()
-        tap("theme:Своя")
-        compose.onNodeWithText("Тёмная").performSemanticsAction(SemanticsActions.OnClick)
-        compose.waitForIdle()
-        tap("swatch:bg:#000000")
+    fun ownThemeOfAnOlderVersionShowsThePaletteNearestToIt() {
+        ownTheme(5, true, listOf("#000000", "#1E1E1E", "#F2B84B", "#FFFFFF"))
+        assertEquals("custom", Prefs.themeMode)
+        shows(Palettes[5])
         night(true)
-        compose.waitUntil(10_000) { runCatching { compose.onNodeWithText("Применить").assertExists() }.isSuccess }
-        compose.onNodeWithText("Применить").performClick()
-        compose.waitForIdle()
-        assertEquals(0x000000, CustomTheme.stored!!.bg)
-        assertTrue(CustomTheme.stored!!.dark)
+        shows(Palettes[5])
+        night(false)
+        openSettings()
+        compose.onNodeWithTag("theme:Ноћ").assertExists()
+        compose.onNodeWithTag("theme:Своя").assertDoesNotExist()
+        compose.onNodeWithText("Своя").assertDoesNotExist()
+        shows(Palettes[5])
+        tap("theme:Липа")
+        assertEquals("palette", Prefs.themeMode)
+        shows(Palettes[2])
     }
 
-    // A file saved by a version before the modes, with Ноћ picked, replaces Своя.
+    // A file saved by a version before the modes, with Ноћ picked, replaces the palette of Своя.
     @Test
     fun anOldFileBringsItsPalette() {
-        Prefs.saveCustomTheme(false, listOf("#E9EEF6", "#FFFFFF", "#2F5DA8", "#1F3A5F"), 1)
-        shows(CustomTheme.stored!!.palette)
+        ownTheme(1, false, listOf("#E9EEF6", "#FFFFFF", "#2F5DA8", "#1F3A5F"))
+        shows(Palettes[1])
         Backup.import("""{"app": "reci", "format": 1, "prefs": {"theme": 5}, "progress": {}}""")
         shows(Palettes[5])
         night(true)

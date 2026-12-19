@@ -94,16 +94,12 @@ val Palette.titleRed get() = if (dark) Color(0xFFE5574A) else Color(0xFFB8322A)
 
 val LocalPalette =staticCompositionLocalOf { Palettes[2] }
 
-// The palette on screen: Авто is Липа or Шума as the system is light or dark, Своя is built from
-// its colours, and with those broken the palette stored for older versions stands in.
+// The palette on screen: Авто is Липа or Шума as the system is light or dark, any other mode the
+// palette of theme (Prefs.themeMode).
 fun themePalette(systemDark: Boolean): Palette {
     if (WinterTheme.from(Prefs.themeMode) != null) return WinterPalette
-    val picked = Palettes.getOrElse(Prefs.theme) { Palettes[2] }
-    return when (Prefs.themeMode) {
-        "auto" -> Palettes[if (systemDark) 7 else 2]
-        "custom" -> CustomTheme.stored?.palette ?: picked
-        else -> picked
-    }
+    if (Prefs.themeMode == "auto") return Palettes[if (systemDark) 7 else 2]
+    return Palettes.getOrElse(Prefs.theme) { Palettes[2] }
 }
 
 // A change of the system theme recreates the activities, the lock card's too, and they read it

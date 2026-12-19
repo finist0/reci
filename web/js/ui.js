@@ -1746,19 +1746,16 @@ function settingsScreen(e) {
     const sizes = [10, 15, 20, 30];
     const voice = voiceName();
     const serbian = Decks.current().target === "sr";
-    // Авто first, showing its two palettes side by side, the palettes, then Своя, which opens its
-    // editor.
-    const mode = Th.themeMode(prefs), custom = Th.storedCustom(prefs), winter = Th.winterTheme(prefs);
+    // Авто first, showing its two palettes side by side, then the palettes.
+    const mode = Th.themeMode(prefs), winter = Th.winterTheme(prefs);
     const themeButton = (name, on, bg, accent, a, arg = "") => `
         <button class="theme ${on ? "on" : ""}" ${act(a, arg)} data-theme="${esc(name)}">
             <span class="swatch" style="background:${bg}"><span style="background:${accent}"></span></span><span>${esc(name)}</span>
         </button>`;
     const halves = i => `linear-gradient(90deg, ${Th.palettes[2][i]} 50%, ${Th.palettes[7][i]} 50%)`;
-    const own = custom ? Th.customPalette(custom) : Th.currentPalette(prefs, systemDark.matches);
     const themes = themeButton(t("Авто"), mode === "auto", halves(1), halves(3), "autotheme") +
         Th.palettes.map(([name, bg, , accent], i) =>
-            themeButton(name, !winter && mode !== "auto" && (mode !== "custom" || !custom) && prefs.theme === i, bg, accent, "theme", i)).join("") +
-        themeButton(t("Своя"), mode === "custom" && custom !== null, own[1], own[3], "customtheme");
+            themeButton(name, !winter && mode !== "auto" && prefs.theme === i, bg, accent, "theme", i)).join("");
     // The strength of the frosting with a preview: a card with a word and its button over the
     // picture of the theme, enlarged, its right side at the height where the theme draws its
     // subject (Th.winterGlassFocus), so the card lies over something to blur.
@@ -1912,38 +1909,6 @@ function pairScreen(e) {
     </div>`;
 }
 
-// Своя тема: the base and four colours from its swatches, seen at once on a sample card, and
-// applied only by the button, so that trying colours leaves the app as it was.
-function themeScreen(e) {
-    e.custom ??= Th.storedCustom(prefs) ?? Th.customOf(Th.winterTheme(prefs) ? Th.palettes[6] : Th.currentPalette(prefs, systemDark.matches));
-    const c = e.custom, sw = Th.offers(c, Th.storedCustom(prefs));
-    const v = Th.colors(Th.customPalette(c));
-    const row = (title, role, colors, value) => `
-        <div class="choice"><div class="setting-title">${esc(title)}</div>
-            <div class="swatches">${colors.map(h =>
-                `<button class="pick ${h === value ? "on" : ""}" style="background:${h}" ${act("swatch", role + ":" + h)} aria-label="${h}"></button>`).join("")}</div>
-        </div>`;
-    const warnings = Th.warnings(c).map(w => `<div class="warning" data-warning="${w}">${
-        w === "word" ? t("Слово плохо читается на карточке") : t("Акцент плохо виден на карточке")}</div>`).join("");
-    return `<div class="screen-col">${header(t("Своя тема"))}
-        <div class="scroll" data-scroll="theme">
-            <div class="preview" style="background:${v.bg}">
-                <div class="preview-card" style="background:${v.card}">
-                    <div class="preview-word" style="color:${v.word}">${esc(Decks.sample())}</div>
-                    <div style="color:${v.text}">${t("Так будет выглядеть карточка.")}</div>
-                    <span class="preview-link" style="background:${v.hl};color:${v.link}">${t("Ссылка на другое слово")} ›</span>
-                </div>
-                <span class="preview-button" style="background:${v.accent}">${t("Дальше")}</span>
-            </div>
-            ${warnings}
-            ${panel([choice(t("Основа"), [t("Светлая"), t("Тёмная")], c.dark ? 1 : 0, "themebase"),
-                row(t("Фон"), "bg", sw.bg, c.bg), row(t("Карточка"), "card", sw.card, c.card),
-                row(t("Акцент"), "accent", sw.accent, c.accent), row(t("Слово"), "word", sw.word, c.word)].join(line))}
-        </div>
-        <button class="primary wide" ${act("applytheme")}>${t("Применить")}</button>
-    </div>`;
-}
-
 // Settings → Помочь автору → Поделиться с другом (ui/ShareApp.kt): four tiles, one for each place
 // to get the app, each opening its link as a QR code for a friend nearby. The share button in the
 // corner sends the text with all the links, as the row did before the tiles.
@@ -1978,7 +1943,7 @@ const screens = {
     shareapp: shareAppScreen,
     qr: qrScreen,
     card: cardScreen, categories: categoriesScreen, search: searchScreen, detail: detailScreen, list: listScreen,
-    grammar: grammarScreen, topic: topicScreen, forms: formsScreen, settings: settingsScreen, theme: themeScreen, howto: helpScreen,
+    grammar: grammarScreen, topic: topicScreen, forms: formsScreen, settings: settingsScreen, howto: helpScreen,
 };
 
 // --- Rendering ---
@@ -2410,22 +2375,6 @@ const actions = {
         if (Object.hasOwn(Th.winterThemes, arg)) setPrefs({ theme: 6, themeMode: arg });
     },
     autotheme: () => setPrefs({ theme: 2, themeMode: "auto" }),
-    customtheme: () => go("theme"),
-    themebase: arg => {
-        const e = top(), dark = arg === "1";
-        if (dark !== e.custom.dark) e.custom = Th.customOf(Th.palettes[dark ? 7 : 2]);
-        schedule();
-    },
-    swatch: arg => {
-        const [role, color] = arg.split(":");
-        top().custom = { ...top().custom, [role]: color };
-        schedule();
-    },
-    applytheme: () => {
-        const c = top().custom;
-        setPrefs({ themeMode: "custom", theme: Th.nearest(c), customDark: c.dark, customBg: c.bg, customCard: c.card, customAccent: c.accent, customWord: c.word });
-        back();
-    },
     alphabet: arg => setPref("latinFirst", arg === "1"),
     bothscripts: () => setPref("showBothScripts", !prefs.showBothScripts),
     accents: arg => setPref("accentMode", Number(arg)),

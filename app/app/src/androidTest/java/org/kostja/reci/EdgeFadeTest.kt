@@ -199,9 +199,9 @@ class EdgeFadeTest {
 
     @Test
     fun theThemesFadeOnANarrowScreen() {
-        show { SettingsScreen(openCategories = {}, openSchools = {}, openThemeEditor = {}, back = {}) }
+        show { SettingsScreen(openCategories = {}, openSchools = {}, back = {}) }
         val row = compose.onNodeWithTag("themes")
-        overflows(row, compose.onNodeWithTag("theme:Своя"))
+        overflows(row, compose.onNodeWithTag("theme:Шума"))
         walk(row)
     }
 

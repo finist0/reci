@@ -19,12 +19,19 @@ class ScreenRouteTest {
             Screen.Card, Screen.Categories, Screen.Search, Screen.Settings(), Screen.Settings(lockGuide = true),
             Screen.Schools, Screen.Detail("кућа"), Screen.Detail("cmp:pa-a"), Screen.Detail("кућа", report = true),
             Screen.Words("L3"), Screen.Words("M:моја: листа"), Screen.GrammarIndex, Screen.GrammarTopic("padezi"),
-            Screen.Forms("кућа"), Screen.ThemeEditor, Screen.Help, Screen.ShareApp, Screen.ShareQr("apk"),
+            Screen.Forms("кућа"), Screen.Help, Screen.ShareApp, Screen.ShareQr("apk"),
             // Opened from the search: a card of the deck searched along, what was searched.
             Screen.Detail("cmp:куча-дом", deck = "ru-sr", found = "дом: \"{a}\""), Screen.Detail("кућа", found = "kuc"),
             Screen.GrammarTopic("padezi", found = "падеж"),
         )
         for (s in all) assertEquals(s, Screen.fromSaved(s.route))
+    }
+
+    // The editor of Своя тема, gone after 2.14: its route names no screen, and the activity
+    // recreated leaves it out of the stack.
+    @Test
+    fun theRouteOfTheThemeEditorIsGone() {
+        assertEquals(null, Screen.fromSaved("theme"))
     }
 
     @Test

@@ -129,7 +129,7 @@ final class EdgeFadeUITests: XCTestCase {
         app.buttons["settings"].tap(.shows(app.staticTexts["Настройки"]))
         let auto = app.shown(el("theme-auto"))
         // Every phone has more themes than room: the overflow is the case checked.
-        let over = check("themes", first: auto, last: el("theme-custom"))
+        let over = check("themes", first: auto, last: el("theme-Шума"))
         if app.windows.firstMatch.frame.width < 600 { XCTAssertTrue(over, "the themes fit a phone") }
     }
 

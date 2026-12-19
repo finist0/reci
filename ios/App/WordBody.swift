@@ -17,7 +17,6 @@ enum Route: Hashable {
     case lockSetup
     case schools
     case list(String)
-    case theme
     // Settings → How to use: every trick that is easy to miss.
     case help
     // Settings → Помочь автору → Поделиться с другом: the tiles, then the QR code of one of them.
@@ -39,7 +38,6 @@ extension Route {
         case .settings, .lockSetup: "settings"
         case .schools: "schools"
         case .list: "list"
-        case .theme: "theme"
         case .help: nil
         case .shareApp: "shareapp"
         case .shareQr: "qr"

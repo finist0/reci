@@ -19,7 +19,6 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -52,7 +51,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -65,8 +63,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -119,7 +115,6 @@ private fun ignoresBattery(ctx: Context) =
 fun SettingsScreen(
     openCategories: () -> Unit,
     openSchools: () -> Unit,
-    openThemeEditor: () -> Unit,
     back: () -> Unit,
     lockGuide: Boolean = false,
     openHelp: () -> Unit = {},
@@ -326,7 +321,7 @@ fun SettingsScreen(
 
             GroupTitle(t("Оформление"))
             Panel {
-                Themes(openThemeEditor)
+                Themes()
                 Line()
                 WinterThemesRow()
                 Line()
@@ -850,12 +845,11 @@ private fun Choice(title: String, options: List<String>, selected: Int, modifier
     }
 }
 
-// Авто first, the palettes, then Своя, which opens its editor.
+// Авто first, then the palettes.
 @Composable
-private fun Themes(openEditor: () -> Unit) {
+private fun Themes() {
     val p = LocalPalette.current
     val mode = Prefs.themeMode
-    val custom = CustomTheme.stored
     Column(Modifier.padding(vertical = 12.dp)) {
         Text(t("Тема"), fontSize = 16.sp, color = p.text, modifier = Modifier.padding(horizontal = 18.dp))
         Spacer(Modifier.height(10.dp))
@@ -867,11 +861,9 @@ private fun Themes(openEditor: () -> Unit) {
             val auto = listOf(Palettes[2], Palettes[7])
             ThemeSwatch(t("Авто"), mode == "auto", auto.map { it.bg }, auto.map { it.accent }) { Prefs.pickTheme("auto", 2) }
             Palettes.forEachIndexed { i, pal ->
-                val on = WinterTheme.from(mode) == null && mode != "auto" && (mode != "custom" || custom == null) && Prefs.theme == i
+                val on = WinterTheme.from(mode) == null && mode != "auto" && Prefs.theme == i
                 ThemeSwatch(pal.name, on, listOf(pal.bg), listOf(pal.accent)) { Prefs.pickTheme("palette", i) }
             }
-            val shown = (custom ?: CustomTheme.from(p)).palette
-            ThemeSwatch(t("Своя"), mode == "custom" && custom != null, listOf(shown.bg), listOf(shown.accent), openEditor)
         }
     }
 }
@@ -901,114 +893,6 @@ private fun Halves(colors: List<Color>, modifier: Modifier) {
     Row(modifier) { colors.forEach { Box(Modifier.weight(1f).fillMaxHeight().background(it)) } }
 }
 
-private val CustomSaver = listSaver<CustomTheme, Any>(
-    save = { listOf(it.dark, it.bg, it.card, it.accent, it.word) },
-    restore = { CustomTheme(it[0] as Boolean, it[1] as Int, it[2] as Int, it[3] as Int, it[4] as Int) },
-)
-
-// Своя тема: the base and four colours from its swatches, seen at once on a sample card, and
-// applied only by the button, so that trying colours leaves the app as it was.
-@Composable
-fun ThemeEditorScreen(back: () -> Unit) {
-    val p = LocalPalette.current
-    var c by rememberSaveable(stateSaver = CustomSaver) {
-        mutableStateOf(CustomTheme.stored ?: CustomTheme.from(if (p.winter) Palettes[WinterTheme.FALLBACK] else p))
-    }
-    val (bg, card, accent, word) = c.offers(CustomTheme.stored)
-    Column(Modifier.fillMaxSize().background(p.bg).systemBarsPadding()) {
-        Header(t("Своя тема"), back)
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-            ThemePreview(c)
-            c.warnings.forEach { w ->
-                Text(
-                    if (w == "word") t("Слово плохо читается на карточке") else t("Акцент плохо виден на карточке"),
-                    color = p.titleRed,
-                    fontSize = 14.sp,
-                    modifier = Modifier.testTag("warning:$w").padding(horizontal = 26.dp, vertical = 4.dp),
-                )
-            }
-            Spacer(Modifier.height(8.dp))
-            Panel {
-                Choice(t("Основа"), listOf(t("Светлая"), t("Тёмная")), if (c.dark) 1 else 0) {
-                    if ((it == 1) != c.dark) c = CustomTheme.from(Palettes[if (it == 1) 7 else 2])
-                }
-                Line()
-                SwatchRow(t("Фон"), "bg", bg, c.bg) { c = c.copy(bg = it) }
-                Line()
-                SwatchRow(t("Карточка"), "card", card, c.card) { c = c.copy(card = it) }
-                Line()
-                SwatchRow(t("Акцент"), "accent", accent, c.accent) { c = c.copy(accent = it) }
-                Line()
-                SwatchRow(t("Слово"), "word", word, c.word) { c = c.copy(word = it) }
-            }
-            Spacer(Modifier.height(16.dp))
-        }
-        PrimaryButton(t("Применить"), Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
-            Prefs.saveCustomTheme(c.dark, c.hex, c.nearest)
-            back()
-        }
-    }
-}
-
-// A card in the colours being picked, with each kind of text that has to read on them.
-@Composable
-private fun ThemePreview(c: CustomTheme) {
-    val pal = c.palette
-    Column(
-        Modifier
-            .testTag("preview")
-            .padding(horizontal = 14.dp, vertical = 8.dp)
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(pal.bg)
-            .border(1.dp, LocalPalette.current.divider, RoundedCornerShape(20.dp))
-            .padding(14.dp),
-    ) {
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(pal.card).padding(18.dp)) {
-            Text(Decks.sample, fontFamily = Serif, fontSize = 34.sp, fontWeight = FontWeight.SemiBold, color = pal.word)
-            Spacer(Modifier.height(6.dp))
-            Text(t("Так будет выглядеть карточка."), fontSize = 16.sp, color = pal.text)
-            Spacer(Modifier.height(12.dp))
-            Text(
-                t("Ссылка на другое слово") + " ›",
-                fontSize = 15.sp,
-                color = pal.link,
-                modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(pal.highlight).padding(horizontal = 10.dp, vertical = 5.dp),
-            )
-        }
-        Spacer(Modifier.height(12.dp))
-        Box(
-            Modifier.align(Alignment.End).clip(RoundedCornerShape(50)).background(pal.accent).padding(horizontal = 22.dp, vertical = 9.dp),
-        ) {
-            Text(t("Дальше"), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-        }
-    }
-}
-
-// The swatches of one colour; each is tagged "swatch:<role>:#RRGGBB" for the tests.
-@Composable
-private fun SwatchRow(title: String, role: String, colors: List<Int>, value: Int, onPick: (Int) -> Unit) {
-    val p = LocalPalette.current
-    Column(Modifier.padding(horizontal = 18.dp, vertical = 12.dp)) {
-        Text(title, fontSize = 16.sp, color = p.text)
-        Spacer(Modifier.height(10.dp))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            colors.forEach { rgb ->
-                val on = rgb == value
-                Box(
-                    Modifier
-                        .testTag("swatch:$role:#%06X".format(rgb))
-                        .semantics { selected = on }
-                        .size(34.dp)
-                        .clip(CircleShape)
-                        .background(Color(0xFF000000.toInt() or rgb))
-                        .border(if (on) 3.dp else 1.dp, if (on) p.accent else p.divider, CircleShape)
-                        .clickable { onPick(rgb) },
-                )
-            }
-        }
-    }
-}
 
 @Composable
 private fun Permission(title: String, hint: String, granted: Boolean, highlight: Boolean = false, onGrant: () -> Unit) {

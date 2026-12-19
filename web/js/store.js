@@ -91,15 +91,10 @@ const defaults = {
     reviewKnown: true,
     accentMode: 1,
     accentKey: true,
-    // The palette of theme.js, all that the versions before Авто and Своя read; themeMode and
-    // Своя тема there tell the one on screen.
+    // The palette of theme.js, all that the versions before Авто read; themeMode tells the one
+    // on screen (theme.js themeMode).
     theme: 2,
     themeMode: null,
-    customDark: false,
-    customBg: null,
-    customCard: null,
-    customAccent: null,
-    customWord: null,
     wordSize: WORD_SIZE.default,
     glassBlur: GLASS.default,
     glassDim: GLASS_DIM.default,

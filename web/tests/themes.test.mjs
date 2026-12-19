@@ -1,4 +1,4 @@
-// Авто and Своя тема by tests/themes.json, which ThemeTest.kt and ReciCore's ThemeTests run too,
+// Авто and the palettes by tests/themes.json, which ThemeTest.kt and ReciCore's ThemeTests run too,
 // and how the choice travels to the versions before it.
 
 import { test } from "node:test";
@@ -29,86 +29,36 @@ const Th = await import("../js/theme.js");
 const file = prefs => ({ app: "reci", format: 1, prefs, progress: {} });
 const shown = dark => Th.currentPalette(S.prefs, dark);
 
-test("the swatches are the shared ones", () => {
-    assert.deepEqual(Th.swatches, fixture.swatches);
-});
-
-// The editor starts from the palette on screen.
-test("every palette is among the swatches of its base", () => {
-    for (const p of Th.palettes) {
-        const sw = Th.swatches[p[6] ? "dark" : "light"];
-        const c = Th.customOf(p);
-        assert.ok(sw.bg.includes(c.bg) && sw.card.includes(c.card) && sw.accent.includes(c.accent) && sw.word.includes(c.word), p[0]);
-    }
-});
-
-// A swatch twice would be two circles picked at once.
-test("no swatch repeats", () => {
-    for (const sw of Object.values(Th.swatches)) for (const colors of Object.values(sw)) assert.equal(new Set(colors).size, colors.length, colors);
-});
-
-// A dark card stands out of the background in the same place of its row.
-test("a dark card is lighter than its background", () => {
-    const { bg, card } = Th.swatches.dark;
-    assert.equal(bg.length, card.length);
-    bg.forEach((b, i) => assert.ok(Th.luminance(card[i]) > Th.luminance(b), card[i]));
-});
-
-test("the editor offers the colours applied before", () => {
-    for (const o of fixture.offers) {
-        const sw = Th.swatches[o.dark ? "dark" : "light"];
-        const want = Object.fromEntries(Object.entries(sw).map(([role, colors]) => [role, [...(o.extra[role] ? [o.extra[role]] : []), ...colors]]));
-        assert.deepEqual(Th.offers(Th.customOf(Th.palettes[o.dark ? 7 : 2]), o.kept), want, o.why);
-    }
-});
-
-test("derived colours are the shared ones", () => {
-    for (const o of fixture.custom) {
-        const c = { dark: o.dark, bg: o.bg, card: o.card, accent: o.accent, word: o.word };
-        const p = Th.customPalette(c);
-        assert.equal(p[5], o.highlight, JSON.stringify(o));
-        assert.equal(p[7], o.link, JSON.stringify(o));
-        assert.equal(Th.nearest(c), o.nearest, JSON.stringify(o));
-        assert.deepEqual(Th.warnings(c), o.warnings, JSON.stringify(o));
-    }
-});
-
-// The link at 4.5:1 on all its backgrounds, as palettes.test.mjs asks of the palettes, the text
-// at 4.5:1 and a speaker icon at 3:1, whatever swatches are picked.
-test("every choice of swatches reads", () => {
-    for (const [base, sw] of Object.entries(Th.swatches)) {
-        const dark = base === "dark";
-        for (const bg of sw.bg) for (const card of sw.card) for (const accent of sw.accent) {
-            const v = Th.colors(Th.customPalette({ dark, bg, card, accent, word: sw.word[0] }));
-            for (const back of [v.bg, v.card, v.panel, v.hl]) {
-                const name = `${bg} ${card} ${accent} on ${back}`;
-                assert.ok(Th.contrast(v.link, back) >= 4.5, name);
-                assert.ok(Th.contrast(v.text, back) >= 4.5, name);
-                assert.ok(Th.contrast(v.secondary, back) >= 3, name);
-            }
-        }
-    }
-});
+// WCAG 2 contrast ratio.
+const channels = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
+const luminance = c => {
+    const [r, g, b] = channels(c).map(v => v / 255).map(v => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const contrast = (a, b) => {
+    const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p);
+    return (x + 0.05) / (y + 0.05);
+};
 
 test("winter accents read on the card and white labels on buttons", () => {
     const v = Th.colors(Th.currentPalette({ themeMode: "winter-snow" }, false));
-    assert.ok(Th.contrast(v.accent, v.card) >= 4.5);
-    assert.ok(Th.contrast("#FFFFFF", v.button) >= 4.5);
+    assert.ok(contrast(v.accent, v.card) >= 4.5);
+    assert.ok(contrast("#FFFFFF", v.button) >= 4.5);
     for (const p of Th.palettes) assert.equal(Th.colors(p).button, p[3]);
 });
 
 // The faint text (a mark that is off, a hint) on the dark card of the winter themes.
 test("winter faint text reads on the card", () => {
     const v = Th.colors(Th.currentPalette({ themeMode: "winter-snow" }, false));
-    assert.ok(Th.contrast(v.faint, v.card) >= 3);
+    assert.ok(contrast(v.faint, v.card) >= 3);
 });
 
 // The panel of "Полезно знать", the tables and the examples is blue in winter, not the grey of the dark base.
 test("winter panels are blue and their text reads", () => {
     const v = Th.colors(Th.currentPalette({ themeMode: "winter-snow" }, false));
     assert.notEqual(v.panel, Th.colors(Th.palettes[7]).panel);
-    for (const fg of [v.text, v.link]) assert.ok(Th.contrast(fg, v.panel) >= 4.5, fg);
-    assert.ok(Th.contrast(v.secondary, v.panel) >= 3);
+    for (const fg of [v.text, v.link]) assert.ok(contrast(fg, v.panel) >= 4.5, fg);
+    assert.ok(contrast(v.secondary, v.panel) >= 3);
 });
 
 test("the winter themes are the shared ones", () => {
@@ -174,8 +124,7 @@ test("a browser that never picked gets the fir branch in winter", t => {
 test("the choice a progress file carries", () => {
     for (const o of fixture.choice) {
         S.importData(file(structuredClone(o.prefs)));
-        const want = o.palette === "custom" ? Th.customPalette(Th.storedCustom(S.prefs)) : Th.palettes[o.palette];
-        assert.deepEqual(shown(o.systemDark), want, o.why);
+        assert.deepEqual(shown(o.systemDark), Th.palettes[o.palette], o.why);
     }
 });
 
@@ -192,11 +141,7 @@ test("a picked palette stays whatever the system", () => {
 // palettes. A string there would break the import of the iPhone app and every later start of
 // the Android one, which reads it with getInt.
 test("a saved file gives older versions a palette", () => {
-    const custom = { dark: false, bg: "#E9EEF6", card: "#FFFFFF", accent: "#2F5DA8", word: "#1F3A5F" };
-    const picks = [[{ theme: 2, themeMode: "auto" }, 2], [{ theme: 4, themeMode: "palette" }, 4],
-        [{ themeMode: "custom", theme: Th.nearest(custom), customDark: false, customBg: custom.bg, customCard: custom.card,
-            customAccent: custom.accent, customWord: custom.word }, 1]];
-    for (const [pick, theme] of picks) {
+    for (const [pick, theme] of [[{ theme: 2, themeMode: "auto" }, 2], [{ theme: 4, themeMode: "palette" }, 4]]) {
         S.setPrefs(pick);
         const prefs = JSON.parse(JSON.stringify(S.exportData())).prefs;
         assert.equal(prefs.theme, theme);
@@ -204,29 +149,24 @@ test("a saved file gives older versions a palette", () => {
     }
 });
 
-test("a saved file brings the choice back", () => {
-    S.setPrefs({ themeMode: "custom", theme: 5, customDark: true, customBg: "#000000", customCard: "#1E1E1E",
-        customAccent: "#F2B84B", customWord: "#FFFFFF" });
-    const saved = JSON.parse(JSON.stringify(S.exportData()));
-    S.setPrefs({ theme: 2, themeMode: "auto" });
-    S.importData(saved);
-    assert.equal(Th.themeMode(S.prefs), "custom");
-    assert.deepEqual(shown(false), Th.customPalette({ dark: true, bg: "#000000", card: "#1E1E1E", accent: "#F2B84B", word: "#FFFFFF" }));
+// Своя тема, gone after 2.14: a file or a browser that kept it shows the palette stored with it
+// for older versions, the one nearest to its colours, and its colours go nowhere.
+test("Своя тема of an older version gives the palette nearest to it", () => {
+    const own = { themeMode: "custom", theme: 5, customDark: true, customBg: "#000000", customCard: "#1E1E1E",
+        customAccent: "#F2B84B", customWord: "#FFFFFF" };
+    S.importData(file(own));
+    assert.equal(shown(false), Th.palettes[5]);
+    assert.equal(shown(true), Th.palettes[5]);
+    const saved = JSON.parse(JSON.stringify(S.exportData())).prefs;
+    assert.equal(saved.theme, 5);
+    assert.deepEqual(Object.keys(saved).filter(k => k.startsWith("custom")), []);
+    assert.equal(saved.themeMode, "custom", "an older version reads it as before");
 });
 
-// tests/progress-sample.json, saved before there were modes, picks Ноћ: it replaces Своя.
+// tests/progress-sample.json, saved before there were modes, picks Ноћ.
 test("an old file replaces the choice", () => {
-    S.setPrefs({ themeMode: "custom", theme: 1, customDark: false, customBg: "#E9EEF6", customCard: "#FFFFFF",
-        customAccent: "#2F5DA8", customWord: "#1F3A5F" });
+    S.setPrefs({ theme: 1, themeMode: "palette" });
     S.importData(JSON.parse(readFileSync(resolve(WEB, "../tests/progress-sample.json"), "utf-8")));
     assert.equal(Th.themeMode(S.prefs), "palette");
     assert.equal(shown(false), Th.palettes[5]);
-});
-
-test("broken colours are no theme", () => {
-    const c = { customDark: false, customBg: "#FFFFFF", customCard: "#FFFFFF", customAccent: "#2F5DA8", customWord: "#000000" };
-    assert.ok(Th.storedCustom(c));
-    assert.equal(Th.storedCustom({ ...c, customWord: null }), null);
-    assert.equal(Th.storedCustom({ ...c, customCard: "white" }), null);
-    assert.equal(Th.storedCustom({ ...c, customCard: "#FFFFFFF" }), null);
 });

@@ -1064,9 +1064,12 @@ final class ReciUITests: XCTestCase {
     }
 
     // The appearance of the simulator stays light here: ThemeTests in ReciCore check Авто in the dark.
+    // Своя тема is gone after 2.14: the row ends with the last palette.
     func testAFreshInstallFollowsTheSystemAndAPickedPaletteSticks() {
         openSettings()
         XCTAssertTrue(theme("auto").isSelected)
+        XCTAssertTrue(app.buttons["theme-Шума"].exists)
+        XCTAssertFalse(app.buttons["theme-custom"].exists)
         theme("Ноћ").tap(.selected(app.buttons["theme-Ноћ"]))
         XCTAssertTrue(theme("Ноћ").isSelected)
         XCTAssertFalse(theme("auto").isSelected)
@@ -1132,43 +1135,6 @@ final class ReciUITests: XCTestCase {
             // The tiles stand in one line, whatever their titles.
             XCTAssertEqual(tile.frame.minY, top, accuracy: 1, mode)
         }
-    }
-
-    // The editor slides in over the settings: the tap waits for the segment to stand still.
-    private func darkBase() {
-        let dark = app.segmentedControls.buttons["Тёмная"]
-        XCTAssertTrue(dark.appears(within: uiWait))
-        if !dark.isSelected { dark.tap(.selected(dark)) }
-        XCTAssertTrue(dark.isSelected, "the dark base is not on")
-    }
-
-    func testTheCustomThemeEditorAppliesOnlyByItsButton() {
-        openSettings()
-        theme("custom").tap(.shows(app.staticTexts["Своя тема"]))
-        XCTAssertTrue(app.staticTexts["Своя тема"].appears(within: uiWait))
-        darkBase()
-        for s in ["bg-#000000", "card-#14305A", "accent-#C89B22", "word-#8E96A3"] {
-            let swatch = app.buttons["swatch-\(s)"]
-            reach(swatch).tap(.selected(swatch))
-        }
-        XCTAssertTrue(mark("warning-word").exists)
-        XCTAssertFalse(mark("warning-accent").exists)
-        reach(app.buttons["swatch-word-#FFFFFF"]).tap(.selected(app.buttons["swatch-word-#FFFFFF"]))
-        XCTAssertFalse(mark("warning-word").exists)
-        back(.shows(app.staticTexts["Настройки"]))
-        XCTAssertTrue(theme("auto").isSelected)
-        theme("custom").tap(.shows(app.staticTexts["Своя тема"]))
-        darkBase()
-        reach(app.buttons["swatch-bg-#000000"]).tap(.selected(app.buttons["swatch-bg-#000000"]))
-        app.buttons["apply"].tap(.shows(app.staticTexts["Настройки"]))
-        XCTAssertTrue(app.staticTexts["Настройки"].appears(within: uiWait))
-        XCTAssertTrue(theme("custom").isSelected)
-        relaunch()
-        XCTAssertTrue(theme("custom").isSelected)
-        // Opened again, it starts from the colours applied.
-        theme("custom").tap(.shows(app.staticTexts["Своя тема"]))
-        XCTAssertTrue(reach(app.buttons["swatch-bg-#000000"]).isSelected)
-        XCTAssertFalse(app.buttons["swatch-bg-#111612"].isSelected)
     }
 
     // An option of the open menu, not a menu row whose value reads the same.

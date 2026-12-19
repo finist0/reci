@@ -29,15 +29,12 @@ public struct Prefs: Codable, Equatable {
     public var accentMode = 1
     // With full accentuation a tap on the headword explains the marks.
     public var accentKey = true
-    // The palette of Themes.swift, all that the versions before Авто and Своя read; themeMode
-    // and Своя тема tell the one on screen (Prefs.palette).
+    // The palette of Themes.swift, all that the versions before Авто read; themeMode tells the
+    // one on screen (Prefs.palette). The colours of Своя тема up to 2.14 (customDark, customBg,
+    // customCard, customAccent, customWord) are gone: a file that has them loads, and they are
+    // left out.
     public var theme = 2
     public var themeMode: String? = nil
-    public var customDark = false
-    public var customBg: String? = nil
-    public var customCard: String? = nil
-    public var customAccent: String? = nil
-    public var customWord: String? = nil
     public var wordSize = FontSize.defaultSize
     public var order = 0
     public var shuffleSeed = 1
@@ -76,7 +73,7 @@ public struct Prefs: Codable, Equatable {
         case uiLang, latinFirst, showBothScripts, autoSpeak, cardMode, activeSize, cardCount, useMarks, reviewKnown, accentMode, accentKey
         case theme, wordSize, order, shuffleSeed, currentKey, categories, todayDate, todayCount
         case lockMode, lastShown, pendingAnswer
-        case themeMode, customDark, customBg, customCard, customAccent, customWord
+        case themeMode
         case searchKeys, searchByMeaning, searchDir, searchOff, searchInText
         case glassBlur, glassDim
     }
@@ -108,11 +105,6 @@ public struct Prefs: Codable, Equatable {
         lastShown = try c.decodeIfPresent(String.self, forKey: .lastShown) ?? d.lastShown
         pendingAnswer = try c.decodeIfPresent(PendingAnswer.self, forKey: .pendingAnswer)
         themeMode = try c.decodeIfPresent(String.self, forKey: .themeMode)
-        customDark = try c.decodeIfPresent(Bool.self, forKey: .customDark) ?? d.customDark
-        customBg = try c.decodeIfPresent(String.self, forKey: .customBg)
-        customCard = try c.decodeIfPresent(String.self, forKey: .customCard)
-        customAccent = try c.decodeIfPresent(String.self, forKey: .customAccent)
-        customWord = try c.decodeIfPresent(String.self, forKey: .customWord)
         searchKeys = try c.decodeIfPresent(Bool.self, forKey: .searchKeys) ?? d.searchKeys
         searchByMeaning = try c.decodeIfPresent(Bool.self, forKey: .searchByMeaning) ?? d.searchByMeaning
         searchDir = try c.decodeIfPresent(String.self, forKey: .searchDir)
