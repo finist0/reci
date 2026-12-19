@@ -352,7 +352,8 @@ input { font: inherit; color: var(--text); }
    the headword aside: that is --word-size itself. The sizes below are times --k, which only the
    body of a card sets: the same classes elsewhere (the reference, the forms) keep their sizes.
    A word longer than its line at a large size breaks rather than sticks out of the card; a word
-   that fits is never broken. */
+   that fits is never broken. The headword first shrinks for its widest word to fit (ui.js,
+   fitHeads). */
 .card-body { --k: var(--card-scale, 1); overflow-wrap: anywhere; }
 
 .secondary { font-size: calc(15px * var(--k, 1)); color: var(--secondary); padding-right: 40px; }

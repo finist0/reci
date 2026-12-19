@@ -5,7 +5,7 @@ import * as D from "./data.js";
 import * as R from "./repo.js";
 import * as Decks from "./decks.js";
 import { t, plural, primary, native } from "./decks.js";
-import { prefs, setPref, setPrefs, keepPref, onChange, exportData, hasProgress, unsaved, cardScale, glassFilter, glassDim, WORD_SIZE, GLASS, GLASS_DIM, DONT_KNOW, UNSURE, KNOWN } from "./store.js";
+import { prefs, setPref, setPrefs, keepPref, onChange, exportData, hasProgress, unsaved, cardScale, headSize, glassFilter, glassDim, WORD_SIZE, GLASS, GLASS_DIM, DONT_KNOW, UNSURE, KNOWN } from "./store.js";
 import { speak, voiceName, onVoices, canSpeak } from "./speech.js";
 import * as T from "./telemetry.js";
 import * as W from "./whatsnew.js";
@@ -2130,6 +2130,26 @@ function fit() {
     for (const el of root.querySelectorAll(".card-scroll")) fade(el);
     for (const el of root.querySelectorAll(SIDE_ROWS)) edges(el);
     fitForms();
+    fitHeads();
+}
+
+// The headword is smaller where its widest word would not fit its line, rather than broken inside
+// (headSize): measured in its own font, from the size it is drawn in, again at every fit.
+let headRuler;
+function fitHeads() {
+    for (const el of root.querySelectorAll("[data-head]")) {
+        el.dataset.size ??= el.style.fontSize;
+        el.style.fontSize = el.dataset.size;
+        headRuler ??= document.createElement("canvas").getContext("2d");
+        const s = getComputedStyle(el);
+        const size = parseFloat(s.fontSize);
+        const room = el.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);
+        if (!headRuler || !size || room <= 0) continue;
+        headRuler.font = `${s.fontStyle} ${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
+        const widest = Math.max(0, ...el.textContent.trim().split(/\s+/).map(word => headRuler.measureText(word).width));
+        const fit = headSize(size, widest, room);
+        if (fit < size) el.style.fontSize = `${fit}px`;
+    }
 }
 
 const fade = el => el.parentElement.classList.toggle("more", el.scrollTop + el.clientHeight < el.scrollHeight - 1);
