@@ -132,7 +132,18 @@ fun WordBody(
     // Off on the lock screen card: a dialog over the keyguard would lead into the locked app.
     explainMarks: Boolean = true,
 ) {
-    CardTextScale { WordText(w, slide, onGrammar, hideWord, onReveal, explainMarks) }
+    val alternate = w.alternateTranslation
+    if (alternate == null) {
+        CardTextScale { WordText(w, slide, onGrammar, hideWord, onReveal, explainMarks) }
+    } else {
+        val source = Decks.pick(Decks.current.target, alternate)
+        Column {
+            Text(Decks.name(alternate), color = LocalPalette.current.secondary)
+            CompositionLocalProvider(LocalShown provides Shown(source)) {
+                CardTextScale { WordText(w, slide, onGrammar, hideWord, onReveal, explainMarks) }
+            }
+        }
+    }
 }
 
 @Composable
@@ -144,6 +155,23 @@ private fun WordText(
     onReveal: () -> Unit,
     explainMarks: Boolean,
 ) {
+    if (w.imported) {
+        var covered by rememberSaveable(w.key, slide) { mutableStateOf(slide) }
+        CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides LocalPalette.current.text) {
+            Column {
+                if (w.importedTranslation != Decks.current.native) w.importedTranslation?.let { Text(Decks.name(it)) }
+                if (hideWord) Text(t("Показать слово"), Modifier.clickable(onClick = onReveal))
+                else Text(w.cyr, fontSize = Prefs.wordSize.sp)
+                if (covered && !hideWord) Text(t("Показать перевод"), Modifier.clickable { covered = false })
+                else Text(w.meanings.firstOrNull().orEmpty())
+                if (!hideWord && !covered) {
+                    w.examples.forEach { Text(it.text); Text(it.tr) }
+                    if (w.note.isNotEmpty()) Text(w.note)
+                }
+            }
+        }
+        return
+    }
     val sh = LocalShown.current
     // Words of the language learned open their cards; not on the lock card, which has no way in.
     val links = wordLinks(w, onGrammar != null)

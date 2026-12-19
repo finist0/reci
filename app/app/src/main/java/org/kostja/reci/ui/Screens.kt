@@ -293,7 +293,7 @@ private fun ChipFlow(modifier: Modifier = Modifier, content: @Composable () -> U
 fun CategoriesScreen(openList: (String) -> Unit, back: () -> Unit) {
     Repo.version.intValue
     val p = LocalPalette.current
-    var sel by remember { mutableStateOf(Prefs.categories) }
+    var sel by remember { mutableStateOf(Repo.categories) }
     var order by remember { mutableStateOf(Prefs.order) }
     val toggle = { id: String -> sel = if (id in sel) sel - id else sel + id }
     val withKnown = "M:known" in sel
@@ -326,7 +326,7 @@ fun CategoriesScreen(openList: (String) -> Unit, back: () -> Unit) {
             ChipFlow {
                 // The tour points at the first section: a hold opens its list.
                 val first = Labels.sections.keys.firstOrNull { count(it) > 0 }
-                for ((id, name) in Labels.sections) {
+                for ((id, name) in Labels.sections + Repo.importedSections) {
                     if (count(id) > 0) {
                         SelectChip(
                             "$name · ${count(id)}", id in sel, onLongClick = { openList(id) },
@@ -1154,7 +1154,7 @@ private fun LookBody(key: String, other: OtherDecks.Held?, back: () -> Unit, onS
                 .clip(RoundedCornerShape(28.dp))
                 .background(p.card)
         ) {
-            CardText(top = 24.dp, onReport = { reporting = true }, onSchools = onSchools) {
+            CardText(top = 24.dp, onReport = if (w.imported) null else { { reporting = true } }, onSchools = onSchools) {
                 WordBody(w, slide = false, onGrammar = onGrammar)
             }
         }
@@ -1178,7 +1178,7 @@ private fun DetailBody(key: String, back: () -> Unit, report: Boolean, onSchools
                 .clip(RoundedCornerShape(28.dp))
                 .background(p.card)
         ) {
-            CardText(top = 24.dp, onReport = { reporting = true }, onSchools = onSchools) {
+            CardText(top = 24.dp, onReport = if (w.imported) null else { { reporting = true } }, onSchools = onSchools) {
                 WordBody(w, slide = false, onGrammar = onGrammar)
             }
         }
@@ -1288,7 +1288,7 @@ fun WordListScreen(category: String, open: (String) -> Unit, back: () -> Unit, l
                         )
                         if (w.pos != "note" && w.pos != "compare") {
                             Text(
-                                Prefs.native(w.meanings.joinToString(" · ")),
+                                w.meanings.joinToString(" · ").let { if (w.imported) it else Prefs.native(it, w.alternateTranslation?.let { tag -> Decks.pick(Decks.current.target,tag) } ?: Decks.current) },
                                 fontSize = 14.sp,
                                 color = p.secondary,
                                 maxLines = 1,

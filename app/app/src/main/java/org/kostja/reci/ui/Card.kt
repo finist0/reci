@@ -193,7 +193,7 @@ fun CardScreen(
                         key(w.key, showId) {
                             CardText(
                                 top = if (short()) 16.dp else 22.dp,
-                                onReport = { if (onReport != null) onReport(w.key) else reporting = w },
+                                onReport = if (w.imported) null else { { if (onReport != null) onReport(w.key) else reporting = w } },
                                 onSchools = onSchools,
                                 star = {
                                     Star(w, Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 10.dp).tourAnchor("card.star"), onList = onFavorites)
@@ -247,7 +247,7 @@ fun CardScreen(
 @Composable
 fun CardText(
     top: Dp,
-    onReport: () -> Unit,
+    onReport: (() -> Unit)?,
     onSchools: (() -> Unit)?,
     star: @Composable BoxScope.() -> Unit = {},
     // In the app the text of a card can be selected and copied; not on the lock screen.
@@ -269,7 +269,7 @@ fun CardText(
 @Composable
 private fun CardScroll(
     top: Dp,
-    onReport: () -> Unit,
+    onReport: (() -> Unit)?,
     onSchools: (() -> Unit)?,
     star: @Composable BoxScope.() -> Unit,
     content: @Composable ColumnScope.() -> Unit,
@@ -288,7 +288,7 @@ private fun CardScroll(
                 horizontalArrangement = Arrangement.End,
             ) {
                 if (onSchools != null && Decks.current.target == "sr") SchoolsButton(onClick = onSchools)
-                ReportFlag(Modifier.tourAnchor("card.flag"), onClick = onReport)
+                if (onReport != null) ReportFlag(Modifier.tourAnchor("card.flag"), onClick = onReport)
             }
         }
         // Text cut by the card edge fades out instead of ending mid-line.
@@ -431,7 +431,7 @@ private fun BarIcon(icon: Int, description: String, anchor: String, onClick: () 
 @Composable
 private fun DeckChip(onCategories: () -> Unit, modifier: Modifier) {
     val p = LocalPalette.current
-    val cats = Prefs.categories
+    val cats = Repo.categories
     val first = cats.minOrNull()
     val title = when {
         first == null -> "—"

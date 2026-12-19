@@ -203,7 +203,7 @@ fun SettingsScreen(
             Panel {
                 val deck = Decks.current
                 MenuChoice(t("Учу"), "target", Decks.targets, deck.target, Decks::name) {
-                    Repo.switchDeck(Decks.pick(it, deck.native).id)
+                    Repo.switchDeck(Prefs.pickLearned(it).id)
                 }
                 Line()
                 MenuChoice(t("Перевод на"), "native", Decks.natives(deck.target), deck.native, Decks::name) {
@@ -217,7 +217,7 @@ fun SettingsScreen(
 
             GroupTitle(t("Учёба"))
             Panel {
-                val cats = Prefs.categories
+                val cats = Repo.categories
                 NavRow(
                     t("Что учим"),
                     (if (cats.size == 1) Labels.category(cats.first()) else t("Разделов: %d", cats.size)) + " · " + Prefs.order.label,
