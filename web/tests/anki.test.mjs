@@ -1,0 +1,114 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { readAnki } from "../js/anki/anki-reader.js";
+import { mapNotes, cleanField, suggestMapping } from "../js/anki/anki-text.js";
+
+const fixture = name => readFileSync(new URL("../../tests/anki/" + name, import.meta.url));
+const expected = JSON.parse(fixture("expected.json"));
+const sqlite = { wasmBinary: readFileSync(new URL("../vendor/anki/sql-wasm-browser.wasm", import.meta.url)) };
+for (const name of expected.packages) test(name, async () => {
+    const source = await readAnki(name, fixture(name), { sqlite });
+    const type = Object.values(source.types).find(t => t.name === "Vocabulary");
+    assert.deepEqual(source.notes.find(n => n.guid === "recija").fields, ["<b>ねこ</b>", "кошка", "ねこがいます。", ""]);
+    assert.equal(source.hints[type.id].Front, "ja");
+    assert.ok(source.readingFields[type.id].has("Front"));
+    assert.deepEqual(type.fields, ["Front", "Back", "Example", "Comment"]);
+    const { cards, skipped } = mapNotes(source, { [type.id]: { word: 0, meaning: 1, example: 2 } });
+    assert.equal(cards.length, Object.keys(expected.cardsByGuid).length);
+    for (const { guid, noteId, notetypeId, sections, ...fields } of cards) {
+        assert.match(noteId, /^\d+$/);
+        assert.ok(source.types[notetypeId]);
+        assert.deepEqual({ ...fields, sections: sections.map(s => s.name) }, expected.cardsByGuid[guid]);
+    }
+    assert.deepEqual(skipped, expected.skipped);
+});
+for (const [name, fields] of Object.entries(expected.text)) test(name, async () => {
+    assert.deepEqual((await readAnki(name, fixture(name))).notes.map(n => n.fields), fields);
+});
+for (const [name, error] of Object.entries(expected.errors)) test(name, async () => {
+    await assert.rejects(readAnki(name, fixture(name), { sqlite }), { name: "AnkiError", code: error });
+});
+test("Anki text directives exclude metadata", async () => {
+    const source = await readAnki("anki-notes.txt", fixture("anki-notes.txt"));
+    assert.equal(source.html, true);
+    assert.deepEqual(source.notes.find(n => n.guid === "recija").fields, ["<b>ねこ</b>", "кошка", "ねこがいます。", "", ""]);
+});
+
+test("offline language guesses and abstentions", async () => {
+    const { AnkiLanguages } = await import("../js/anki/anki-language.js");
+    const profiles = JSON.parse(readFileSync(new URL("../../app/app/src/main/assets/anki-languages.json", import.meta.url)));
+    const detector = new AnkiLanguages(profiles);
+    for (const file of ["languages.json", "held-out.json", "reviewer-vocabulary.json"]) {
+        for (const { language, values, tag, confidence, hint } of JSON.parse(fixture(file))) {
+            const actual = detector.guess(values, hint);
+            if (actual.confidence === "likely") assert.equal(actual.tag, language, values.join(" "));
+            assert.deepEqual(actual, { tag, confidence }, values.join(" "));
+        }
+    }
+});
+
+test("field roles and inert text follow the shared cases", () => {
+    const f = JSON.parse(fixture("mapping.json"));
+    assert.deepEqual(suggestMapping(f.fields), f.mapping);
+    for (const row of f.clean) assert.equal(cleanField(row.input, row.html), row.expected);
+    for (const { raw, filtered, word } of f.mappingCases) {
+        const type = { id: "A", name: "A", fields: ["word", "meaning"] };
+        const source = { html: true, types: { A: type }, readingFields: { A: new Set(filtered ? ["word"] : []) },
+            notes: [{ notetypeId: "A", fields: [raw, "meaning"], sections: [] }] };
+        const preview = mapNotes(source);
+        assert.equal(preview.cards[0]?.word ?? null, word);
+        assert.equal(preview.skipped.cloze, word === null ? 1 : 0);
+    }
+    assert.throws(() => cleanField("語".repeat(22000), false), /limit/);
+});
+
+test("mapping determines learned and translation languages independently", async () => {
+    const { AnkiLanguages } = await import("../js/anki/anki-language.js");
+    const detector = new AnkiLanguages(JSON.parse(readFileSync(new URL("../../app/app/src/main/assets/anki-languages.json", import.meta.url))));
+    const source = await readAnki("pair.tsv", fixture("pair.tsv"), { header: true });
+    const guess = mapping => detector.forMapping(source, "Text", mapping);
+    const forward = guess({ word: 1, meaning: 0 }), reverse = guess({ word: 0, meaning: 1 });
+    assert.deepEqual([forward.learned.tag, forward.translation.tag], ["en", "fr"]);
+    assert.deepEqual([reverse.learned.tag, reverse.translation.tag], ["fr", "en"]);
+    assert.throws(() => detector.forMapping(source, "Missing"), { code: "invalidMapping" });
+    assert.throws(() => new AnkiLanguages({}).guess(source.notes.map(n => n.fields[0])), { code: "invalidMapping" });
+
+    const bilingual = await readAnki("column-hints.tsv", fixture("column-hints.tsv"));
+    const section = bilingual.notes[0].sections[0].id;
+    for (const filtered of [false, true]) {
+        bilingual.readingFields = { Text: new Set(filtered ? ["Front"] : []) };
+        const pair = detector.forMapping(bilingual, "Text", undefined, section);
+        assert.deepEqual(pair.learned, { tag: "zh", confidence: "possible" });
+        assert.deepEqual(pair.translation, { tag: "ru", confidence: "possible" });
+    }
+    bilingual.hints = { Text: { Front: "ja" } };
+    assert.deepEqual(detector.forMapping(bilingual, "Text").learned, { tag: "ja", confidence: "possible" });
+});
+
+test("stable source keys and private text survive discovery", async () => {
+    const src = await readAnki("stable-ids.apkg", fixture("stable-ids.apkg"), { sqlite });
+    const n = src.notes.find(n => n.guid === "recija"), id = "9007199254740993";
+    assert.equal(n.noteId, id);
+    assert.equal(n.notetypeId, id);
+    assert.deepEqual(n.sections, [{ id, name: "Original" }]);
+    assert.equal(src.notes.find(n => n.guid === "reciar").fields[0], "bad\uFFFD");
+    assert.equal(src.notes.find(n => n.guid === "reciar").sections[0].name, "Reader::Arabic");
+    assert.equal(Object.values(src.types).filter(t => t.name === "Vocabulary").length, 2);
+    const interior = await readAnki("interior.apkg", fixture("interior.apkg"), { sqlite });
+    assert.equal(interior.notes.find(n => n.guid === "reciar").fields[0], "COLLATE unicase");
+});
+
+test("the public reader forwards text overrides and enforces smaller budgets", async () => {
+    const opts = await readAnki("override.txt", fixture("override.txt"), { separator: ";", html: true });
+    assert.equal(mapNotes(opts).cards[0].word, "cat");
+    assert.equal(opts.notes[0].fields.length, 2);
+    assert.deepEqual(mapNotes(opts, { Text: null }).cards, []);
+    assert.throws(() => mapNotes(opts, { Text: { word: -1, meaning: 0 } }), /invalidMapping/);
+    const emptyGuid = await readAnki("empty-guid.tsv", fixture("empty-guid.tsv"));
+    assert.equal(emptyGuid.notes[0].guid, null);
+    for (const limits of [{ cards: 0 }, { cleanBytes: 2 }])
+        assert.throws(() => mapNotes(opts, {}, limits), /limit/);
+    for (const limits of [{ input: 12 }, { collection: 4096 }, { notes: 1 }])
+        await assert.rejects(readAnki("modern.apkg", fixture("modern.apkg"), { sqlite, limits }), { message: "limit" });
+});
