@@ -64,7 +64,9 @@ enum UITestRestart {
 
     fileprivate static func tell() {
         requests += 1
-        label = "\(requests) \(restarts) " + state().map { "\($0.key)=\($0.value)" }.sorted().joined(separator: " ")
+        // A space parts the items: one in a name (a key of a card, "десити се") is written %20.
+        let name = { (k: String) in k.replacingOccurrences(of: "%", with: "%25").replacingOccurrences(of: " ", with: "%20") }
+        label = "\(requests) \(restarts) " + state().map { "\(name($0.key))=\($0.value)" }.sorted().joined(separator: " ")
         for view in labels.allObjects { view.accessibilityLabel = label }
     }
 
@@ -114,11 +116,15 @@ enum UITestRestart {
                 }
             }
         }
-        // A check for a dictionary update under way writes the state of its deck when it ends,
-        // at a time no test controls: that state is not compared until it ends.
-        if AppParts.shared.model.dict.checking {
-            for k in items.keys where k.contains("/dict/") && k.contains("state.json#") { items[k] = "pending" }
+        // A check for a dictionary update under way writes the state of its deck, the patch it
+        // found and the word index with it when it ends, at a time no test controls: nothing of
+        // the dictionary is compared until it ends, also what the other side has and this one
+        // has not yet (Reuse.changed in the tests reads "dict").
+        let checking = AppParts.shared.model.dict.checking
+        if checking {
+            for k in items.keys where k.contains("/dict/") { items[k] = "pending" }
         }
+        items["dict"] = checking ? "checking" : "idle"
         items["unsettled"] = AppParts.unsettled ? "yes" : "no"
         items["tours"] = hash(Data(TourEngine.shared.stateForUITest.utf8))
         items["decks-held"] = OtherDecks.shared.stateForUITest

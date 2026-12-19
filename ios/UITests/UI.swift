@@ -484,9 +484,14 @@ enum Reuse {
     }
 
     // The items that differ, and how.
-    // An item the app still writes ("pending") is not compared.
+    // An item the app still writes ("pending") is not compared, nor anything of the dictionary
+    // while either side was checking for an update of it: the check writes its files when it
+    // ends, which one side may have seen and the other not yet.
     fileprivate static func changed(_ a: [String: String], _ b: [String: String]) -> [String] {
-        Set(a.keys).union(b.keys).sorted().filter { a[$0] != b[$0] && a[$0] != "pending" && b[$0] != "pending" }
+        let checking = a["dict"] == "checking" || b["dict"] == "checking"
+        return Set(a.keys).union(b.keys).sorted().filter { k in
+            a[k] != b[k] && a[k] != "pending" && b[k] != "pending" && !(checking && (k == "dict" || k.contains("/dict/")))
+        }
     }
 
     // How the items that differ and are not volatile differ.
@@ -515,16 +520,24 @@ extension XCUIApplication {
             }
             let first = made && firstScreen()
             let after = first ? Reuse.state(self, within: uiWait) : nil
-            let all = after.map { Reuse.changed(cold, $0.items) } ?? []
-            let diff = after.map { Reuse.differences(cold, $0.items) } ?? ["no state"]
-            print(String(format: "UI-REUSE: made anew in %.2f s after %@, %@ (%d items that differ between new starts too)",
-                         Date().timeIntervalSince(t), Reuse.lastTest,
-                         diff.isEmpty ? "same as a new start" : "differs: " + diff.joined(separator: "; "), all.filter { Reuse.isVolatile($0) }.count))
-            if !diff.isEmpty && Reuse.mode == "1" {
-                XCTFail("the app made anew after \(Reuse.lastTest) keeps what a new start does not: \(diff.joined(separator: "; "))", file: file, line: line)
+            if let after {
+                let all = Reuse.changed(cold, after.items)
+                let diff = Reuse.differences(cold, after.items)
+                print(String(format: "UI-REUSE: made anew in %.2f s after %@, %@ (%d items that differ between new starts too)",
+                             Date().timeIntervalSince(t), Reuse.lastTest,
+                             diff.isEmpty ? "same as a new start" : "differs: " + diff.joined(separator: "; "), all.filter { Reuse.isVolatile($0) }.count))
+                if !diff.isEmpty && Reuse.mode == "1" {
+                    XCTFail("the app made anew after \(Reuse.lastTest) keeps what a new start does not: \(diff.joined(separator: "; "))", file: file, line: line)
+                }
+                return true
             }
-            if first { return true }
-            print("UI-REUSE: no first screen after making the app anew, a new start")
+            // Not made anew: nothing to compare, and a new start follows. Strict, it is a failure
+            // of the making anew, told as such.
+            let why = !made ? "it did not tell a restart" : !first ? "no first screen came" : "it did not tell its state"
+            print("UI-REUSE: the app was not made anew after \(Reuse.lastTest): \(why); a new start")
+            if Reuse.mode == "1" {
+                XCTFail("the app was not made anew after \(Reuse.lastTest): \(why)", file: file, line: line)
+            }
         }
         if Reuse.on, fresh, Reuse.launchesInTest == 0 {
             print("UI-REUSE: a new start: " + (!Reuse.lastPassed ? "the test before did not pass" : Reuse.cold[args] == nil ? "no new start with these arguments yet"
