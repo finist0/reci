@@ -129,7 +129,7 @@ struct CategoriesScreen: View {
                         Text(t("Удерживайте раздел, тему или отметку — откроется список слов"))
                             .font(.ui(12)).foregroundStyle(p.secondary).padding(.horizontal, 26).padding(.bottom, 8)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                        chips(Labels.sections.filter { count($0.0) > 0 }.map { ($0.0, "\($0.1) · \(count($0.0))") }, first: "cats.section")
+                        chips((Labels.sections + model.repo.importedSections).filter { count($0.0) > 0 }.map { ($0.0, "\($0.1) · \(count($0.0))") }, first: "cats.section")
                     }
                     Group {
                         GroupTitle(text: t("Мои отметки"))
@@ -172,7 +172,7 @@ struct CategoriesScreen: View {
         .onAppear {
             if !loaded {
                 loaded = true
-                sel = Set(model.prefs.categories)
+                sel = Set(model.repo.categories)
                 order = model.prefs.order
             }
         }
@@ -732,7 +732,7 @@ struct ListScreen: View {
         let tickKey = shown.first { !$0.isArticle }?.key
         let starKey = shown.first?.key
         VStack(spacing: 0) {
-            Header(title: "\(Labels.category(id)) · \(count)")
+            Header(title: "\(model.repo.categoryName(id)) · \(count)")
             TextField(t("найти в списке"), text: $q).textInputAutocapitalization(.never).autocorrectionDisabled()
                 .focused($focused)
                 .searchField($q) { focused = true }.padding(.horizontal, 14)
@@ -802,7 +802,7 @@ struct ListScreen: View {
                 Text(title(w))
                     .font(.serif(18, .semibold)).foregroundStyle(p.word)
                 if !w.isArticle {
-                    Text(model.prefs.native(w.meanings.joined(separator: " · "))).font(.ui(14)).foregroundStyle(p.secondary)
+                    Text(verbatim: w.imported ? w.meanings.joined(separator: " · ") : model.prefs.native(w.meanings.joined(separator: " · "))).font(.ui(14)).foregroundStyle(p.secondary)
                 }
             }
             .multilineTextAlignment(.leading)

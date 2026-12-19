@@ -54,7 +54,7 @@ enum Stats {
     }
 
     static func learned(_ repo: Repo) -> Int {
-        repo.words.reduce(0) { $0 + (repo.progress($1).state == Mark.known ? 1 : 0) }
+        repo.words.reduce(0) { $0 + (!$1.imported && $1.alternateTranslation == nil && repo.progress($1).state == Mark.known ? 1 : 0) }
     }
 
     @MainActor
@@ -79,6 +79,6 @@ enum Stats {
         guard let telemetry = shared() else { return }
         if let answer { telemetry.count("lock", answer) }
         guard let repo else { return }
-        await send(telemetry, prefs: repo.prefs, learned: learned(repo))
+        await send(telemetry, prefs: repo.telemetryPrefs, learned: learned(repo))
     }
 }

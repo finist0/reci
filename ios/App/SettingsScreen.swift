@@ -138,7 +138,7 @@ struct SettingsScreen: View {
                                 let targets = Decks.targets
                                 let natives = Decks.natives(deck.target)
                                 menuChoice(t("Учу"), targets.map(Decks.name), targets.firstIndex(of: deck.target) ?? 0) { i in
-                                    model.switchDeck(Decks.pick(targets[i], deck.native).id)
+                                    model.switchDeck(model.repo.store.pickLearned(targets[i]).id)
                                 }
                                 Line()
                                 menuChoice(t("Перевод на"), natives.map(Decks.name), natives.firstIndex(of: deck.native) ?? 0) { i in
@@ -341,8 +341,8 @@ struct SettingsScreen: View {
     }
 
     private var studySummary: String {
-        let cats = model.prefs.categories
-        let what: String = cats.count == 1 ? Labels.category(cats[0]) : t("Разделов: %d", cats.count)
+        let cats = model.repo.categories
+        let what: String = cats.count == 1 ? model.repo.categoryName(cats[0]) : t("Разделов: %d", cats.count)
         return what + " · " + Labels.orders[model.prefs.order]
     }
 

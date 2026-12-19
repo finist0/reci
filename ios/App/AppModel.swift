@@ -80,7 +80,7 @@ final class AppModel: ObservableObject {
         let store = Store(dir: LockDeck.dir)
         let deck = store.prefs.deck
         let (words, topics) = Dict.load(deck: deck, patch: dict.stored(deck))
-        repo = Repo(store: store, words: words, topics: topics)
+        repo = Repo(store: store, words: words, topics: topics, otherWords: { Dict.load(deck: $0, patch: nil).words })
         Dict.giveForms(repo)
         LockDeck.writeDeck(words, deck: deck)
         telemetry = Telemetry(file: Self.telemetryFile(), post: Self.transport())
@@ -248,7 +248,7 @@ final class AppModel: ObservableObject {
     // Where the app runs, sent with every message and crash report so that a card can be seen as
     // the user saw it. No words, answers or progress.
     func environment() -> [String: String] {
-        var e = Env.of(prefs)
+        var e = Env.of(repo.telemetryPrefs)
         let size = UIScreen.main.bounds.size
         e["device"] = Self.deviceModel
         e["idiom"] = UIDevice.current.userInterfaceIdiom == .pad ? "pad" : "phone"
@@ -257,7 +257,7 @@ final class AppModel: ObservableObject {
         e["font"] = UIApplication.shared.preferredContentSizeCategory.rawValue
         e["dark"] = "\(UITraitCollection.current.userInterfaceStyle == .dark)"
         e["locale"] = Locale.current.identifier(.bcp47)
-        e["dict"] = dict.describe(deck)
+        if !repo.telemetryPrefs.deckId.isEmpty { e["dict"] = dict.describe(deck) }
         return e.mapValues { String($0.prefix(120)) }
     }
 
@@ -273,6 +273,7 @@ final class AppModel: ObservableObject {
     // check, so one still running for the deck left does not hold up that of the new one.
     func checkDictionary() {
         let d = deck
+        guard !d.words.isEmpty else { return }
         inFlight += 1
         Task { @MainActor in
             defer { inFlight -= 1 }
@@ -286,7 +287,7 @@ final class AppModel: ObservableObject {
             guard deck.id == d.id else { return }
             await Task.detached { LockDeck.writeDeck(words, deck: d) }.value
             guard deck.id == d.id, !switching else { return }
-            let fresh = Repo(store: repo.store, words: words, topics: topics)
+            let fresh = Repo(store: repo.store, words: words, topics: topics, otherWords: { Dict.load(deck: $0, patch: nil).words })
             fresh.takePlace(of: repo)
             repo = fresh
             TouchLog.note("patch in for \(d.id)")
@@ -343,7 +344,7 @@ final class AppModel: ObservableObject {
         inFlight += 1
         Task { @MainActor in
             defer { inFlight -= 1 }
-            await Stats.send(telemetry, prefs: prefs, learned: learned)
+            await Stats.send(telemetry, prefs: repo.telemetryPrefs, learned: learned)
             await telemetry.flush()
             version += 1
             TouchLog.note("stats sent, version \(version)")
@@ -421,8 +422,8 @@ final class AppModel: ObservableObject {
             let (words, topics) = await Task.detached { Dict.load(deck: d, patch: kept?.read()) }.value
             await Task.detached { LockDeck.writeDeck(words, deck: d) }.value
             repo.store.switchDeck(d.id)
-            repo = Repo(store: repo.store, words: words, topics: topics)
-            TouchLog.note("deck switched to \(d.id)")
+            repo = Repo(store: repo.store, words: words, topics: topics, otherWords: { Dict.load(deck: $0, patch: nil).words })
+            if !d.words.isEmpty { TouchLog.note("deck switched to \(d.id)") }
             speech.deck = d
             showing = nil
             switching = false
@@ -469,7 +470,15 @@ final class AppModel: ObservableObject {
     // The widgets may have answered cards while the app was in the background.
     func reload() {
         TouchLog.note("reload on return")
+        let previous = repo.store.deck
         repo.reloadFromStore()
+        if Decks.ANKI_IMPORT_ENABLED && repo.store.deck != previous {
+            let deck = repo.store.deck
+            let data = Dict.load(deck: deck, patch: dict.stored(deck))
+            repo = Repo(store: repo.store, words: data.words, topics: data.topics,
+                        otherWords: { Dict.load(deck: $0, patch: nil).words })
+            speech.deck = deck
+        }
         syncShowing()
         changed()
         sendStats()
@@ -533,7 +542,7 @@ final class AppModel: ObservableObject {
         repo.step(delta)
         syncShowing()
         // Speech has to start from the tap; a word to recall would be given away.
-        if delta > 0, prefs.autoSpeak, let w = repo.current(), !w.isArticle, !repo.asksRecall(w) {
+        if delta > 0, prefs.autoSpeak, let w = repo.current(), !w.imported, !w.isArticle, !repo.asksRecall(w) {
             speech.speak(w.cyr)
         }
         changed()

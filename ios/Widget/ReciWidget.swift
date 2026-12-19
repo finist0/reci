@@ -78,7 +78,7 @@ struct ReciWidgetBundle: WidgetBundle {
     // The widget names and the card speak the language of the deck in use.
     init() {
         LockDeck.loadTables()
-        _ = Store(dir: LockDeck.dir)
+        _ = Store(dir: LockDeck.dir, importsEnabled: false, migrateSettings: !Decks.ANKI_IMPORT_ENABLED)
     }
 
     var body: some Widget {

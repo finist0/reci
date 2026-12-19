@@ -171,7 +171,7 @@ struct CardText<Content: View>: View {
                     HStack(spacing: 0) {
                         Spacer()
                         SchoolsButton()
-                        FlagButton(action: onReport).tourAnchor("card.flag")
+                        if !w.imported { FlagButton(action: onReport).tourAnchor("card.flag") }
                     }
                     .padding(8)
                 }
@@ -244,9 +244,9 @@ struct DeckChip: View {
 
     var body: some View {
         let p = model.palette
-        let cats = model.prefs.categories
+        let cats = model.repo.categories
         let first = cats.sorted().first
-        let title = first.map { $0.hasPrefix("L") ? Labels.category($0).components(separatedBy: " ")[0] : Labels.category($0) } ?? "—"
+        let title = first.map { $0.hasPrefix("L") ? model.repo.categoryName($0).components(separatedBy: " ")[0] : model.repo.categoryName($0) } ?? "—"
         let more = cats.count > 1 ? " +\(cats.count - 1)" : ""
         let (known, total) = counts(cats)
         Button { router.go(.categories) } label: {

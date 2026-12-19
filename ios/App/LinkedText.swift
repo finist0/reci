@@ -22,6 +22,7 @@ enum LemmaCache {
 
     // The word index of deck d, whose patch kept is `kept`; nil for a patch without one.
     static func index(_ d: Deck, kept: DictUpdate.Kept?, priority: TaskPriority = .userInitiated) async -> WordIndex.Finder? {
+        guard !d.words.isEmpty else { return nil }
         let from: String
         if let kept {
             guard let id = kept.indexId else { return nil }

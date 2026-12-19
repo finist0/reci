@@ -202,16 +202,17 @@ final class OtherDecks: ObservableObject {
 struct Shown {
     var other: OtherDecks.Held?
     var found: String?
+    var source: Deck?
 
     var looking: Bool { other != nil }
 
-    @MainActor func deck(_ m: AppModel) -> Deck { other?.deck ?? m.deck }
+    @MainActor func deck(_ m: AppModel) -> Deck { source ?? other?.deck ?? m.deck }
 
     // The settings with the deck of the card: its languages and scripts.
     @MainActor func prefs(_ m: AppModel) -> Prefs {
-        guard let o = other else { return m.prefs }
+        guard let d = source ?? other?.deck else { return m.prefs }
         var p = m.prefs
-        p.deckId = o.deck.id
+        p.deckId = d.id
         return p
     }
 

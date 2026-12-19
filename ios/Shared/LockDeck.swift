@@ -37,15 +37,19 @@ enum LockDeck {
     private static func deckURL(_ deck: Deck) -> URL { dir.appendingPathComponent(deck.ownScoped("deck.json")) }
 
     static func writeDeck(_ words: [Word], deck: Deck) {
+        guard !deck.words.isEmpty else { return }
         if let data = try? Word.shortDeck(words, deck: deck) { try? data.write(to: deckURL(deck), options: .atomic) }
     }
 
     // The repository as a widget or an intent sees it, or nil before the app ran once.
     static func repo() -> Repo? {
-        let store = Store(dir: dir)
+        let store = Store(dir: dir, migrateSettings: !Decks.ANKI_IMPORT_ENABLED)
         let deck = store.prefs.deck
+        // Until the bounded private widget snapshot is available, leave that
+        // queue to the app. The widget must never construct its full library.
+        guard let selection = store.widgetSelection() else { return nil }
         guard let data = try? Data(contentsOf: deckURL(deck)), let words = try? Word.decode(data, deck: deck) else { return nil }
-        return Repo(store: store, words: words)
+        return Repo(store: store, words: words, includeImports: false, selection: selection)
     }
 
     // Answers the card on the lock screen and moves on, as the buttons of the card screen do.

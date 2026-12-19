@@ -56,6 +56,7 @@ enum Dict {
 
     // The cards and the reference of a deck with the patch kept for it on top.
     static func load(deck: Deck, patch: DictPatch?) -> (words: [Word], topics: [GrammarTopic]) {
+        guard !deck.words.isEmpty else { return ([], []) }
         let loaded = DeckFiles.load(deck, patch: patch, resource: resource)
         return noReference ? (loaded.words, []) : loaded
     }

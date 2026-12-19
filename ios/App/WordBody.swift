@@ -119,6 +119,26 @@ struct SectionLabel: View {
 
 struct WordBody: View {
     @EnvironmentObject var model: AppModel
+    @Environment(\.shown) private var sh
+    let w: Word
+    var covered = false
+    var hideWord = false
+    var onUncover: () -> Void = {}
+    var onReveal: () -> Void = {}
+
+    var body: some View {
+        let fields = WordFields(w:w,covered:covered,hideWord:hideWord,onUncover:onUncover,onReveal:onReveal)
+        if let translation = w.alternateTranslation {
+            VStack(alignment: .leading) {
+                Text(verbatim: Decks.name(translation))
+                fields.environment(\.shown, Shown(found:sh.found, source:Decks.pick(model.deck.target,translation)))
+            }
+        } else { fields }
+    }
+}
+
+private struct WordFields: View {
+    @EnvironmentObject var model: AppModel
     @EnvironmentObject var router: Router
     @Environment(\.shown) private var sh
     let w: Word
@@ -139,7 +159,22 @@ struct WordBody: View {
 
     var body: some View {
         Group {
-            if w.isArticle {
+            if w.imported {
+                VStack(alignment: .leading, spacing: 8) {
+                    if let alternate = w.alternateTranslation ?? w.importedTranslation, alternate != model.deck.native { Text(verbatim: Decks.name(alternate)) }
+                    if hideWord { Button(t("Показать слово"), action: onReveal) }
+                    else { Text(verbatim: w.cyr).font(.title) }
+                    if covered && !hideWord { Button(t("Показать перевод"), action: onUncover) }
+                    else { Text(verbatim: w.meanings.first ?? "") }
+                    if !hideWord && !covered {
+                        ForEach(w.examples.indices, id: \.self) { i in
+                            Text(verbatim: w.examples[i].text)
+                            Text(verbatim: w.examples[i].tr)
+                        }
+                        Text(verbatim: w.note)
+                    }
+                }
+            } else if w.isArticle {
                 ArticleBody(w: w, links: links)
             } else if hideWord {
                 RecallBody(w: w, onReveal: onReveal)
@@ -152,6 +187,7 @@ struct WordBody: View {
         // deck is looked up in that deck, again once its whole deck is in.
         .task(id: "\(w.key)|\(ObjectIdentifier(model.repo).hashValue)|\(model.deck.id)|\(sh.other.map { "\(ObjectIdentifier($0).hashValue)" } ?? "")") {
             links = nil
+            guard !w.imported else { return }
             let found: [String: [String]]?
             if let o = sh.other {
                 found = await model.wordLinks(w, of: o)

@@ -339,7 +339,7 @@ struct ReportSheet: View {
         }
         let card = CardInfo(key: String(w.key.prefix(120)), word: String(Translit.plain(w.cyr).prefix(120)), problem: problem,
                             latin: model.prefs.latinFirst, stress: model.prefs.accentMode,
-                            deck: deck ?? model.prefs.deckId)
+                            deck: w.alternateTranslation.map { Decks.pick(model.deck.target,$0).id } ?? deck ?? model.prefs.deckId)
         model.sendFeedback(kind: "card", text: body, card: card, email: mail, image: picture)
         return true
     }
