@@ -354,10 +354,6 @@ fun SettingsScreen(
                     Choice(t("Ударения"), Decks.accentSamples, if (Prefs.accentMode == 2) 1 else 0) { Prefs.accentMode = it + 1 }
                 }
                 Line()
-                Toggle(t("Сезонное оформление"), t("Зимой значок приложения зимний, а если вы не выбирали тему — еловая ветка"), Prefs.seasonal) {
-                    Prefs.seasonal = it
-                }
-                Line()
                 Column(Modifier.padding(horizontal = 18.dp, vertical = 12.dp)) {
                     Row {
                         Text(

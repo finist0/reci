@@ -32,8 +32,8 @@ object Season {
     @Volatile
     var today: () -> LocalDate = { LocalDate.now() }
 
-    // The season shown now: none with «Сезонное оформление» off.
-    fun current(): String = if (Prefs.seasonal) of(today()) else NONE
+    // The season shown now.
+    fun current(): String = of(today())
 
     // The launcher entries, one activity-alias of AppActivity per icon (AndroidManifest.xml).
     // The usual one keeps the name the activity had, which an icon on the home screen points

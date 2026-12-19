@@ -198,8 +198,8 @@ object Prefs {
 
     // "auto" follows the system between Липа and Шума, "custom" is Своя тема, anything else, a
     // mode of a later version too, the palette of theme. A phone that never picked a theme gets
-    // the fir branch in the season of snow (with «Сезонное оформление» on) and auto the rest of
-    // the year; one that picked a palette before there were modes keeps it.
+    // the fir branch in the season of snow and auto the rest of the year; one that picked a
+    // palette before there were modes keeps it.
     val themeMode: String
         get() {
             version.intValue
@@ -251,12 +251,6 @@ object Prefs {
     var glassDim: Int
         get() = int("glass_dim", GlassDim.DEFAULT)
         set(v) = setInt("glass_dim", v)
-
-    // The seasonal look (Season.kt): the icon of the season, and the fir branch in winter for a
-    // phone that never picked a theme. On unless turned off.
-    var seasonal: Boolean
-        get() = bool("seasonal", true)
-        set(v) = setBool("seasonal", v)
 
     var order: Order
         get() = Order.entries.getOrElse(int("order", 0)) { Order.SEQ }
@@ -375,7 +369,8 @@ object Prefs {
 
     // Settings that mean the same in the web version, under its names. Lock screen settings
     // stay on the device: they depend on permissions granted there. The hint settings of 2.8
-    // (hintDone, newKnownCount) are gone: a file that has them loads, and they are left out.
+    // (hintDone, newKnownCount) and the switch of the seasonal look of 2.11..2.14 (seasonal) are
+    // gone: a file that has them loads, and they are left out.
     private val portable get() = listOf(
         "latinFirst" to "latin_first", "showBothScripts" to "show_both", "autoSpeak" to "auto_speak",
         "useMarks" to "use_marks", "reviewKnown" to "review_known",
@@ -385,7 +380,7 @@ object Prefs {
         "themeMode" to "theme_mode", "customDark" to "custom_dark", "customBg" to "custom_bg", "customCard" to "custom_card",
         "customAccent" to "custom_accent", "customWord" to "custom_word",
         "searchKeys" to "search_keys", "searchByMeaning" to "search_by_meaning", "searchDir" to "search_dir",
-        "searchOff" to "search_off", "searchInText" to "search_in_text", "seasonal" to "seasonal",
+        "searchOff" to "search_off", "searchInText" to "search_in_text",
     )
 
     fun exportJson(): JSONObject {
