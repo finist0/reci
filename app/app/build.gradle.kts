@@ -96,6 +96,7 @@ dependencies {
     implementation("com.google.zxing:core:3.5.4")
 
     testImplementation("junit:junit:4.13.2")
+    testImplementation("com.google.code.gson:gson:2.11.0")
     testImplementation("org.robolectric:robolectric:4.16.1")
     // The search field is tried on the JVM too: a tap and an edit of the keyboard in one turn.
     testImplementation(composeBom)
