@@ -6,8 +6,10 @@ deck takes them from (data/scripts/build_index.mjs, web/js/word-index.js).
 A line per headword and part of speech: the headword as the card writes it without its stress
 marks, its part of speech, and its forms in small letters, as pymorphy3 gives them. The forms are
 those of the paradigm whose normal form is the headword and whose part of speech is that of the
-card; the participles are left out, as words of their own. A headword pymorphy3 does not know as
-such has no line.
+card; the participles are left out, as words of their own. A noun also gets the words derived
+from it that data/ru-derived.tsv lists and their forms, so that a tap on "дьявольский" opens
+"дьявол"; one that has a card of its own is left out. A headword pymorphy3 does not know as such
+and with no derived words has no line.
 
 Usage: python data/scripts/build_ru_forms.py [--check]
 --check: exit 1 if data/ru-forms.tsv is not what it would write.
@@ -22,6 +24,7 @@ import pymorphy3
 ROOT = Path(__file__).resolve().parents[2]
 ASSETS = ROOT / "app/app/src/main/assets"
 OUT = ROOT / "data/ru-forms.tsv"
+DERIVED = ROOT / "data/ru-derived.tsv"
 
 # The parts of speech of pymorphy3 that a card's part of speech may be.
 POS = {
@@ -71,11 +74,28 @@ def headwords():
                 yield word, w["pos"]
 
 
+# The derived words of each noun, from data/ru-derived.tsv.
+def derived():
+    out = {}
+    for line in DERIVED.read_text(encoding="utf-8").splitlines():
+        if line and not line.startswith("#"):
+            noun, words = line.split("\t")
+            out[noun] = words.split()
+    return out
+
+
 def table():
     morph = pymorphy3.MorphAnalyzer()
+    words = sorted(headwords())
+    heads = {plain(w) for w, _ in words}
+    more = derived()
     lines = []
-    for word, pos in sorted(headwords()):
+    for word, pos in words:
         forms = forms_of(morph, word, pos)
+        if pos == "noun":
+            for d in more.get(word, []):
+                if d not in heads:
+                    forms = sorted(set(forms) | {d} | set(forms_of(morph, d, "adj")))
         if forms:
             lines.append(f"{word}\t{pos}\t{' '.join(forms)}\n")
     return HEADER + "".join(lines)
