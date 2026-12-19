@@ -75,12 +75,6 @@ export function glassDim(value) {
     return { mul: r(GLASS_DIM.middle * (1 - t)), add: r(t) };
 }
 
-// The alpha a tint drawn with alpha a has under the setting.
-export function dimmed(a, value) {
-    const { mul, add } = glassDim(value);
-    return Math.min(1, a * mul + add);
-}
-
 // States in the same order as the Android enum, so exported progress means the same there.
 export const NEW = 0, DONT_KNOW = 1, UNSURE = 2, KNOWN = 3;
 

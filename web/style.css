@@ -17,9 +17,11 @@
     --bg: #EEF2E6; --card: #FFFFFB; --accent: #4F7F34; --word: #263D1A; --hl: #DCE9CF; --known: #4F7F34;
     --text: #1E1F24; --secondary: #6E6A64; --faint: #A8A29A; --divider: #EAE3D8; --panel: #F3EDE3; --title: #B8322A;
     --button: var(--accent); --red: #D64545; --unsure: #E0A526; --word-size: 42px;
-    /* Frosted glass of the winter themes: the one place for the radius; ui.js sets it from the setting. */
+    /* Frosted glass of the winter themes. Only a stand-in: ui.js sets it from the setting
+       (store.js glassFilter) before it draws a screen. */
     --glass-blur: blur(14px) saturate(1.1);
-    /* The shading of the card and the pills: each tint alpha a is a * mul + add (ui.js sets them from the setting). */
+    /* The shading of the card and the pills: each tint alpha a is a * mul + add. Stand-ins too:
+       ui.js sets them from the setting (store.js glassDim). */
     --glass-dim-mul: 1; --glass-dim-add: 0;
     --serif: "Literata", Georgia, serif;
     --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;

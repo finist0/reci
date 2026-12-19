@@ -28,6 +28,12 @@ const mid = (fixture.min + fixture.max) / 2;
 const rule = (a, v) => (v <= mid ? (a * fixture.middle * v) / mid : a * fixture.middle * (1 - (v - mid) / (fixture.max - mid)) + (v - mid) / (fixture.max - mid));
 // The alphas of the tints in style.css.
 const TINTS = [0.4, 0.56, 0.68, 0.75, 0.8, 0.84, 0.86, 0.88, 0.9];
+// The alpha a tint drawn with alpha a gets under the setting, as style.css makes it of the two
+// numbers ui.js sets from glassDim.
+const dimmed = (a, value) => {
+    const { mul, add } = S.glassDim(value);
+    return Math.min(1, a * mul + add);
+};
 
 test("the range, the default and the middle are the shared ones", () => {
     assert.equal(fixture.key, "glassDim");
@@ -40,24 +46,24 @@ test("the range, the default and the middle are the shared ones", () => {
 test("a fresh install has the default, and the middle keeps its share of every tint", () => {
     assert.equal(S.prefs[fixture.key], fixture.default);
     assert.deepEqual(S.glassDim(mid), { mul: fixture.middle, add: 0 });
-    for (const a of TINTS) assert.ok(Math.abs(S.dimmed(a, mid) - a * fixture.middle) < 1e-5);
+    for (const a of TINTS) assert.ok(Math.abs(dimmed(a, mid) - a * fixture.middle) < 1e-5);
 });
 
 test("the alpha of a tint follows the rule at every value", () => {
     for (const a of TINTS) {
         for (let v = fixture.min; v <= fixture.max; v++) {
-            assert.ok(Math.abs(S.dimmed(a, v) - rule(a, v)) < 1e-5, `a ${a}, v ${v}: ${S.dimmed(a, v)}, not ${rule(a, v)}`);
+            assert.ok(Math.abs(dimmed(a, v) - rule(a, v)) < 1e-5, `a ${a}, v ${v}: ${dimmed(a, v)}, not ${rule(a, v)}`);
         }
     }
 });
 
 test("the ends are clear and full, and the tint grows at every step", () => {
     for (const a of TINTS) {
-        assert.equal(S.dimmed(a, fixture.min), 0);
-        assert.equal(S.dimmed(a, fixture.max), 1);
+        assert.equal(dimmed(a, fixture.min), 0);
+        assert.equal(dimmed(a, fixture.max), 1);
     }
     for (let v = fixture.min + 1; v <= fixture.max; v++) {
-        for (const a of TINTS) assert.ok(S.dimmed(a, v) > S.dimmed(a, v - 1), `a ${a}: ${v} is no darker`);
+        for (const a of TINTS) assert.ok(dimmed(a, v) > dimmed(a, v - 1), `a ${a}: ${v} is no darker`);
     }
 });
 
