@@ -183,6 +183,19 @@ final class CardFontSizeUITests: XCTestCase {
         XCTAssertFalse(longer.isEmpty, "no card is longer than its view: the scroll to its end was not tried")
     }
 
+    // A word too wide for its line at the size makes the headword smaller, so that the word takes
+    // one line rather than leaves its last letters for the next (tests/font-size.json, head): its
+    // headword is no taller than the one line of a short word at the size, and less tall than that
+    // line at the full size would be.
+    func testTheHeadwordShrinksSoThatItsWidestWordFitsItsLine() {
+        open(size: largest)
+        let short = app.staticTexts["headword"].firstMatch.frame.height
+        open("телефон", size: largest)
+        let long = app.staticTexts["headword"].firstMatch.frame.height
+        XCTAssertLessThan(long, short * 0.98, "«телефон» is \(long) tall, a line of «кућа» \(short)")
+        XCTAssertGreaterThan(long, short * 0.6 - 1, "«телефон» is \(long) tall, a line of «кућа» \(short)")
+    }
+
     // A card found by the search follows the size as one opened by a link does.
     func testACardOpenedFromTheSearchFollowsTheSize() {
         app.launchArguments = fresh + ["-uitest-wordsize", "\(largest)"]

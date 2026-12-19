@@ -39,20 +39,32 @@ const texts = (page, root = ".card-body") => page.eval(`[...document.querySelect
         const s = getComputedStyle(e);
         return { text: e.textContent.trim().slice(0, 30), cls: e.getAttribute("class") ?? e.tagName, size: parseFloat(s.fontSize),
             line: s.lineHeight === "normal" ? null : parseFloat(s.lineHeight),
-            head: !!e.closest(".headword"), stage: !!e.closest(".stage") };
+            head: !!e.closest(".headword"), stage: !!e.closest(".stage"), fills: e.matches(".headword") && ${fills}(e) };
     })`);
+
+// Whether the widest word of a headword takes its line but for the margin of head_room, measured
+// in its font: what a headword shrunk for that word to fit comes to (tests/font-size.json, head).
+const fills = `(e => {
+    const s = getComputedStyle(e), c = document.createElement("canvas").getContext("2d");
+    c.font = s.fontStyle + " " + s.fontWeight + " " + s.fontSize + " " + s.fontFamily;
+    const widest = Math.max(...e.textContent.trim().split(/\\s+/).map(w => c.measureText(w).width));
+    const room = e.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);
+    return widest <= room && widest >= room * 0.95;
+})`;
 
 const near = (actual, expected, why) => assert.ok(Math.abs(actual - expected) <= 0.02 + expected * 0.001, `${why}: ${actual}, not ${expected}`);
 
 // Every text of the card but the headword is its size at the default times the factor; the
-// headword is the size of the setting; the stage line over the card keeps its size.
+// headword is the size of the setting, or smaller with its widest word taking its whole line; the
+// stage line over the card keeps its size.
 function assertScaled(base, now, size, where) {
     const k = scale(size);
     assert.deepEqual(now.map(e => e.text), base.map(e => e.text), `${where}: the texts`);
     assert.ok(base.length >= 8, `${where}: too few texts: ${base.length}`);
     for (const [i, was] of base.entries()) {
         const is = now[i], what = `${where}, «${was.text}» (${was.cls}) at ${size}`;
-        if (was.head) near(is.size, size, what);
+        if (was.head && is.fills && is.size < size) assert.ok(is.size >= size * fixture.head_shrink - 0.02, what);
+        else if (was.head) near(is.size, size, what);
         else if (was.stage) near(is.size, was.size, what);
         else {
             near(is.size, was.size * k, what);
@@ -226,3 +238,26 @@ for (const word of ["кућа", "захваљивати", "човек"]) {
         assert.ok(r.scrolls && r.body > r.card, `${word}: the card does not scroll: ${JSON.stringify(r)}`);
     });
 }
+
+// A word too wide for its line at the size makes the headword smaller, so that the word takes the
+// line whole rather than leaves its last letters for the next one; a word that fits keeps the size.
+test("the headword shrinks so that its widest word fits its line", async t => {
+    const page = await app(t);
+    await setSize(page, fixture.max);
+    await openFromSearch(page, "телефон");
+    const head = () => page.eval(`(() => {
+        const e = document.querySelector(".screen.detail .headword"), s = getComputedStyle(e);
+        return { size: parseFloat(s.fontSize), lines: Math.round(e.getBoundingClientRect().height / parseFloat(s.lineHeight)), fills: ${fills}(e) };
+    })()`);
+    const long = await head();
+    assert.ok(long.size < fixture.max && long.size >= fixture.max * fixture.head_shrink, `size ${long.size}`);
+    assert.equal(long.lines, 1);
+    assert.ok(long.fills, "the word does not take its line");
+    const short = await app(t);
+    await setSize(short, fixture.max);
+    await openFromSearch(short, "кућа");
+    assert.deepEqual(await short.eval(`(() => {
+        const e = document.querySelector(".screen.detail .headword"), s = getComputedStyle(e);
+        return { size: parseFloat(s.fontSize), fills: ${fills}(e) };
+    })()`), { size: fixture.max, fills: false });
+});

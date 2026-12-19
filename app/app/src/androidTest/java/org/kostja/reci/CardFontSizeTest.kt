@@ -282,6 +282,23 @@ class CardFontSizeTest {
         }
     }
 
+    // A word too wide for its line at the size makes the headword smaller, so that the word takes
+    // one line rather than leaves its last letters for the next; a word that fits keeps the size
+    // (tests/font-size.json, head).
+    @Test
+    fun theHeadwordShrinksSoThatItsWidestWordFitsItsLine() {
+        cardKey = "телефон"
+        setSize(FontSize.MAX)
+        showCard()
+        val long = head(texts())
+        val full = with(long.density) { FontSize.MAX.sp.toPx() }
+        assertEquals("the lines of «${long.text}»", 1, long.lines)
+        assertTrue("«${long.text}» at ${long.px} px of $full", long.px < full && long.px >= full * FontSize.HEAD_SHRINK - 0.5f)
+        cardKey = "кућа"
+        showCard()
+        near(full, head(texts()).px, "«кућа»")
+    }
+
     // Each pair of texts that run over each other, a pixel of their edges aside.
     private fun overlaps(all: List<Drawn>): List<String> {
         val out = mutableListOf<String>()
