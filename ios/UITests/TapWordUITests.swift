@@ -298,20 +298,51 @@ final class TapWordUITests: XCTestCase {
         onCard("прљав", "after a tap on an English word")
     }
 
-    // On a card only looked at, its notes open nothing, and so does a translation of a related
-    // word: «прљав» on the Russian card «грязь» leaves it where it is.
-    func testOnACardOnlyLookedAtATranslationOpensNothing() {
+    // The Russian card «грязь», only looked at, opened from прљав.
+    private func lookAtDirt() {
         open("прљав")
         let w = foreign("грязь")
         XCTAssertTrue(w.appears(within: uiWait))
         app.shown(w).tap(.shows(app.staticTexts["ru → sr"]))
         onCard("грязь")
-        let gloss = app.staticTexts.matching(same("прљав")).firstMatch
+    }
+
+    // On a card only looked at, a Russian word opens its card of ru-sr, for a look too, and a
+    // Serbian word its card of sr-ru, the deck learned, with its answers: on «грязь» «Машина» of
+    // an example and «прљав» of the translation of a related word.
+    func testOnACardOnlyLookedAtEachWordOpensItsCardInTheDeckOfItsLanguage() {
+        lookAtDirt()
+        let w = word("Машина")
+        XCTAssertTrue(w.appears(within: uiWait), "«Машина» of a card only looked at opens no card")
+        app.shown(w).tap(.shows(card("машина")))
+        onCard("машина")
+        XCTAssertTrue(app.staticTexts["ru → sr"].exists, "the card of ru-sr is no look")
+        XCTAssertFalse(app.buttons["Знаю"].exists, "answers on a card only looked at")
+        app.buttons["back"].firstMatch.tap(.shows(card("грязь")))
+        onCard("грязь", "after back")
+        let gloss = foreign("прљав")
         XCTAssertTrue(gloss.appears(within: uiWait), "«прљав» of the related row is no word of its own")
-        XCTAssertFalse(foreign("прљав").exists, "a word of a card only looked at waits for a tap")
-        app.shown(gloss).tap(.stays(headword))
-        onCard("грязь", "after a tap on a translation of a card only looked at")
-        XCTAssertTrue(app.staticTexts["ru → sr"].exists)
+        app.shown(gloss).tap(.shows(app.buttons["Знаю"]))
+        onCard("прљав")
+        XCTAssertFalse(app.staticTexts["ru → sr"].exists, "the card of the deck learned opened for a look")
+        XCTAssertTrue(app.buttons["Знаю"].exists, "no answers on the card of the deck learned")
+    }
+
+    // «стоит» on «грязь» is a form of стоить and of стоять of ru-sr: both are offered, and the one
+    // picked opens for a look.
+    func testOnACardOnlyLookedAtAWordOfTwoCardsOffersThoseOfItsDeck() {
+        lookAtDirt()
+        let w = word("стоит")
+        XCTAssertTrue(w.appears(within: uiWait), "«стоит» of a card only looked at opens no card")
+        let choices = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'choice:'"))
+        app.shown(w).tap(.shows(choices.firstMatch))
+        XCTAssertTrue(choices.firstMatch.appears(within: uiWait), "no cards offered")
+        XCTAssertEqual(choices.count, 2)
+        let pick = choices.matching(NSPredicate(format: "label BEGINSWITH[cd] %@", "стоять")).firstMatch
+        XCTAssertTrue(pick.exists, "стоять is not offered")
+        pick.tap(.shows(card("стоять")))
+        onCard("стоять")
+        XCTAssertTrue(app.staticTexts["ru → sr"].exists, "the card of ru-sr is no look")
     }
 
     // A word of a row of a card shown as a link: its button, labelled with the word and a "›".
