@@ -1,9 +1,15 @@
 package org.kostja.reci.ui
 
+import android.content.Context
 import android.content.res.AssetManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.os.Build
+import android.renderscript.Allocation
+import android.renderscript.Element
+import android.renderscript.RSRuntimeException
+import android.renderscript.RenderScript
+import android.renderscript.ScriptIntrinsicBlur
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -53,6 +59,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.addOutline
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.layer.drawLayer
@@ -60,6 +67,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -70,6 +78,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.kostja.reci.data.Glass
 import org.kostja.reci.data.GlassDim
@@ -117,9 +126,11 @@ private val bitmaps = java.util.concurrent.ConcurrentHashMap<Pair<WinterTheme, B
 
 // Where the picture lies on the screen and the picture itself, for the glass under the surfaces
 // (winterGlass) to draw the same part of it, blurred. Filled by the WinterArtwork given it.
+// blurred: before Android 12, the picture already blurred (oldBlur), which every surface draws.
 @Stable
 class WinterBackdrop {
     var image by mutableStateOf<ImageBitmap?>(null)
+    var blurred by mutableStateOf<ImageBitmap?>(null)
     var origin by mutableStateOf(Offset.Zero)
     var size by mutableStateOf(IntSize.Zero)
 }
@@ -134,7 +145,8 @@ fun WinterArtwork(
     backdrop: WinterBackdrop? = null,
     tagged: Boolean = !preview,
 ) {
-    val assets = LocalContext.current.assets
+    val context = LocalContext.current.applicationContext
+    val assets = context.assets
     key(theme, preview) {
         val image by produceState(bitmaps[theme to preview], assets) {
             if (value == null) {
@@ -142,7 +154,28 @@ fun WinterArtwork(
                     ?.also { bitmaps[theme to preview] = it }
             }
         }
-        if (backdrop != null) SideEffect { backdrop.image = image }
+        if (backdrop != null) {
+            // Before Android 12 a surface has no blur to draw with: the picture is blurred once,
+            // off the main thread, for the size it fills and the setting, and every surface draws
+            // its part of that copy.
+            val box = backdrop.size
+            val radius = Glass.radius(Prefs.glassBlur) * LocalDensity.current.density
+            val blurred by produceState<ImageBitmap?>(null, image, box, radius) {
+                val picture = image
+                value = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S && picture != null && box.width > 0 && box.height > 0 && radius > 0f) {
+                    // A drag of the slider asks for a copy at every step: only the step it rests
+                    // on is made, the others being left before their blur starts.
+                    delay(80)
+                    withContext(Dispatchers.Default) { oldBlur(context, picture, box, radius) }
+                } else {
+                    null
+                }
+            }
+            SideEffect {
+                backdrop.image = image
+                backdrop.blurred = blurred
+            }
+        }
         val placed = if (backdrop == null) modifier else modifier.onGloballyPositioned {
             backdrop.origin = it.positionInRoot()
             backdrop.size = it.size
@@ -159,6 +192,43 @@ private fun winterBitmap(assets: AssetManager, theme: WinterTheme, preview: Bool
 } catch (_: IOException) {
     null
 }
+
+// The picture blurred by radius screen pixels where it fills box, as ContentScale.Crop lays it out:
+// the glass before Android 12. The copy is made smaller as the blur grows, a blurred picture
+// keeping no detail, so that the radius there stays at a few pixels: within the 25 the intrinsic
+// takes, and the blur of a large radius costs no more than one of a small. null where RenderScript
+// fails: the surface is then the tint alone, as it was before.
+@Suppress("DEPRECATION")
+private fun oldBlur(context: Context, image: ImageBitmap, box: IntSize, radius: Float): ImageBitmap? = try {
+    val scale = max(box.width.toFloat() / image.width, box.height.toFloat() / image.height)
+    // The radius in pixels of the picture, and of the copy.
+    val r = radius / scale
+    val share = minOf(1f, OLD_BLUR_RADIUS / r)
+    val width = (image.width * share).roundToInt().coerceAtLeast(1)
+    val height = (image.height * share).roundToInt().coerceAtLeast(1)
+    val source = image.asAndroidBitmap().let { if (it.config == Bitmap.Config.ARGB_8888) it else it.copy(Bitmap.Config.ARGB_8888, false) }
+    val input = Bitmap.createScaledBitmap(source, width, height, true)
+    val output = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    val rs = RenderScript.create(context)
+    try {
+        val from = Allocation.createFromBitmap(rs, input)
+        val to = Allocation.createFromBitmap(rs, output)
+        val blur = ScriptIntrinsicBlur.create(rs, Element.U8_4(rs))
+        blur.setRadius((r * share).coerceIn(0.1f, 25f))
+        blur.setInput(from)
+        blur.forEach(to)
+        to.copyTo(output)
+    } finally {
+        rs.destroy()
+    }
+    output.asImageBitmap()
+} catch (_: RSRuntimeException) {
+    null
+}
+
+// The radius of the blur in pixels of the copy oldBlur blurs, once the copy is smaller than the
+// picture.
+private const val OLD_BLUR_RADIUS = 4f
 
 // The corner of the picture a tile shows, in the proportions of the tile.
 private fun tileCorner(b: Bitmap, theme: WinterTheme): Bitmap {
@@ -193,23 +263,23 @@ private val winterNext = listOf(Color(0xCC2876AC), Color(0xE6174776))
 private fun tint(stops: List<Color>, dim: Int) =
     Brush.verticalGradient(stops.map { it.copy(alpha = GlassDim.alpha(it.alpha, dim)) })
 
-// Frosted glass: the blur of the picture under the card and the pills (Android 12 and later),
-// set by "Матовость стекла" (Glass), and the tint over it, the gradients above.
+// Frosted glass: the blur of the picture under the card and the pills, set by "Матовость стекла"
+// (Glass), and the tint over it, the gradients above.
 // The picture again inside the surface, aligned to the screen and blurred, under the tint. It is
-// the bitmap the screen shows already, not decoded a second time. Before Android 12 there is no
-// blur, and the surface is the tint alone.
+// the bitmap the screen shows already, not decoded a second time, blurred by a render effect. Before
+// Android 12, which has none, it is the copy of the picture blurred once (WinterBackdrop.blurred).
 @Composable
 private fun Modifier.winterGlass(shape: Shape): Modifier {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return this
     val backdrop = LocalWinterBackdrop.current ?: return this
     // 0 is no blur: not even the extra layer is drawn.
     val radius = Glass.radius(Prefs.glassBlur)
     if (radius <= 0f) return this
+    val effect = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     var origin by remember { mutableStateOf(Offset.Zero) }
     return onGloballyPositioned { origin = it.positionInRoot() }.drawWithCache {
-        val layer = obtainGraphicsLayer()
+        val layer = if (effect) obtainGraphicsLayer() else null
         onDrawBehind {
-            val image = backdrop.image ?: return@onDrawBehind
+            val image = (if (effect) backdrop.image else backdrop.blurred) ?: return@onDrawBehind
             val box = backdrop.size
             if (box.width == 0 || box.height == 0) return@onDrawBehind
             // What ContentScale.Crop makes of the picture in the box of the artwork.
@@ -217,12 +287,16 @@ private fun Modifier.winterGlass(shape: Shape): Modifier {
             val dst = IntSize((image.width * scale).roundToInt(), (image.height * scale).roundToInt())
             val at = backdrop.origin - origin
             val dstAt = IntOffset((at.x + (box.width - dst.width) / 2f).roundToInt(), (at.y + (box.height - dst.height) / 2f).roundToInt())
-            layer.renderEffect = blur(radius.dp.toPx())
-            layer.record(IntSize(size.width.roundToInt(), size.height.roundToInt())) {
-                drawImage(image, dstOffset = dstAt, dstSize = dst)
-            }
             clipPath(Path().apply { addOutline(shape.createOutline(size, layoutDirection, this@onDrawBehind)) }) {
-                drawLayer(layer)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && layer != null) {
+                    layer.renderEffect = blur(radius.dp.toPx())
+                    layer.record(IntSize(size.width.roundToInt(), size.height.roundToInt())) {
+                        drawImage(image, dstOffset = dstAt, dstSize = dst)
+                    }
+                    drawLayer(layer)
+                } else {
+                    drawImage(image, dstOffset = dstAt, dstSize = dst)
+                }
             }
         }
     }
@@ -286,12 +360,9 @@ fun WinterThemesRow() {
 // "Матовость стекла" and "Затемнение карточки" under the winter tiles, while a winter theme is
 // picked: a small mock of the card over the picture of the theme and the two sliders, which it
 // follows at once. The mock draws its glass as the real card does (winterSurface), so it shows
-// what the card gets. Before Android 12 there is no blur: the first slider is off and says why;
-// the shading is only the tint and works everywhere.
+// what the card gets.
 @Composable
 fun GlassBlurRow(theme: WinterTheme) {
-    val p = LocalPalette.current
-    val supported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val backdrop = remember { WinterBackdrop() }
     val shape = RoundedCornerShape(14.dp)
     Column(Modifier.padding(horizontal = 18.dp, vertical = 12.dp).testTag("glassBlurRow"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -324,17 +395,14 @@ fun GlassBlurRow(theme: WinterTheme) {
                 }
             }
         }
-        GlassSlider(t("Матовость стекла"), Prefs.glassBlur, Glass.MIN, Glass.MAX, supported, "glassBlur") { Prefs.glassBlur = it }
-        if (!supported) {
-            Text(t("Размытие картинки под карточкой работает с Android 12"), fontSize = 13.sp, color = p.secondary, modifier = Modifier.testTag("glassBlurNote"))
-        }
-        GlassSlider(t("Затемнение карточки"), Prefs.glassDim, GlassDim.MIN, GlassDim.MAX, true, "glassDim") { Prefs.glassDim = it }
+        GlassSlider(t("Матовость стекла"), Prefs.glassBlur, Glass.MIN, Glass.MAX, "glassBlur") { Prefs.glassBlur = it }
+        GlassSlider(t("Затемнение карточки"), Prefs.glassDim, GlassDim.MIN, GlassDim.MAX, "glassDim") { Prefs.glassDim = it }
     }
 }
 
 // A label with its value and the slider; the tags are <tag>Slider and <tag>Value.
 @Composable
-private fun GlassSlider(label: String, value: Int, min: Int, max: Int, enabled: Boolean, tag: String, set: (Int) -> Unit) {
+private fun GlassSlider(label: String, value: Int, min: Int, max: Int, tag: String, set: (Int) -> Unit) {
     val p = LocalPalette.current
     Column {
         Row {
@@ -345,7 +413,6 @@ private fun GlassSlider(label: String, value: Int, min: Int, max: Int, enabled: 
             value = value.toFloat(),
             onValueChange = { set(it.roundToInt()) },
             valueRange = min.toFloat()..max.toFloat(),
-            enabled = enabled,
             colors = SliderDefaults.colors(thumbColor = p.accent, activeTrackColor = p.accent, inactiveTrackColor = p.panel),
             modifier = Modifier.testTag("${tag}Slider").semantics { contentDescription = label },
         )
