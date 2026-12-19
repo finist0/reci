@@ -103,12 +103,18 @@ extension XCUIApplication {
         // Through the middle: a drag at the right edge grabs the scroll indicator the drag before left.
         var swipedAt: CGRect?
         var sent: TimeInterval = 0
+        // A swipe carries the page on by its own speed. Where the room for the element is shorter
+        // than that, it overshoots both ways, as on an iPhone SE: from the first turn on, the page
+        // is dragged by just the distance that brings the element to the middle of the room.
+        var lastUp: Bool?
+        var turned = false
         for _ in 0..<15 {
             if case .moving = seen {
                 seen = look().seen
                 continue
             }
             var up = true
+            var by: CGFloat?
             if case let .at(f, scrolls) = seen {
                 // Clear of the edges, or the tap drags it along the indicator; unmoved by a swipe
                 // the app got, the page ended. A swipe whose moves never reached the app goes again.
@@ -121,12 +127,21 @@ extension XCUIApplication {
                     print("UI-RETRY: the moves of the swipe on \(self), sent at \(String(format: "%.2f", sent)), never reached the app: \(log)")
                 }
                 up = f.maxY > bottom + 1
+                if let was = lastUp, was != up { turned = true }
+                if turned { by = max(20, min((bottom - top) * 0.8, abs(f.midY - (top + bottom) / 2))) }
                 swipedAt = f
             } else {
                 swipedAt = nil
             }
             sent = ProcessInfo.processInfo.systemUptime
-            if up { swipeUp(velocity: .slow) } else { swipeDown(velocity: .slow) }
+            if let by {
+                drag(at: CGVector(dx: column.midX, dy: screen.midY), by: CGVector(dx: 0, dy: up ? -by : by))
+            } else if up {
+                swipeUp(velocity: .slow)
+            } else {
+                swipeDown(velocity: .slow)
+            }
+            lastUp = up
             seen = look().seen
         }
         for _ in 0..<6 {
