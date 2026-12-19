@@ -42,7 +42,8 @@ on:
         default: ""
 
 # A full run and a run of some tests tell apart by the name, which counts the green runs in a row.
-run-name: iOS ${{ inputs.tests == '' && 'full' || 'tests' }} ${{ inputs.devices }} ${{ inputs.label }}
+# A run that only uploads is named so, not "full": it runs no test.
+run-name: iOS ${{ inputs.skip_tests && 'upload' || inputs.tests == '' && 'full' || 'tests' }} ${{ inputs.devices }} ${{ inputs.label }}
 
 permissions:
   contents: read
