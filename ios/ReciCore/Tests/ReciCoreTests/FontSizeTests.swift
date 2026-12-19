@@ -50,4 +50,14 @@ final class FontSizeTests: XCTestCase {
         let none = try JSONDecoder().decode(Prefs.self, from: Data("{}".utf8))
         XCTAssertEqual(none.wordSize, FontSize.defaultSize)
     }
+
+    func testTheHeadwordShrinksSoItsWidestWordFitsAsTheFixtureSays() {
+        XCTAssertEqual(FontSize.headShrink, (fixture["head_shrink"] as! NSNumber).doubleValue)
+        XCTAssertEqual(FontSize.headRoom, (fixture["head_room"] as! NSNumber).doubleValue)
+        let cases = (fixture["head"] as! [[Any]]).map { $0.map { ($0 as! NSNumber).doubleValue } }
+        XCTAssertGreaterThanOrEqual(cases.count, 5)
+        for c in cases {
+            XCTAssertEqual(FontSize.head(c[0], widest: c[1], room: c[2]), c[3], accuracy: 0.0001, "\(c[0]), \(c[1]) on \(c[2])")
+        }
+    }
 }

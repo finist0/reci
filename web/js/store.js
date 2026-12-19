@@ -21,6 +21,20 @@ export function cardScale(size) {
     return s / WORD_SIZE.default;
 }
 
+// The least share of its size the headword shrinks to.
+export const HEAD_SHRINK = 0.6;
+
+// The share of the line a shrunk headword's widest word is fitted to: the glyphs do not grow quite
+// in step with the size, and a word fitted to the line exactly could still break.
+export const HEAD_ROOM = 0.98;
+
+// The size of a headword whose widest word is widest wide at size, on a line room wide: smaller so
+// that the word fits rather than breaks inside, down to HEAD_SHRINK of the size; a word wider than
+// that still breaks. Nothing measured yet (0) leaves the size.
+export function headSize(size, widest, room) {
+    return widest <= room || widest <= 0 || room <= 0 ? size : Math.max(size * HEAD_SHRINK, size * room * HEAD_ROOM / widest);
+}
+
 // The setting «Матовость стекла»: how strongly the winter themes blur the picture under the card and
 // the pills, from 0 to 100, in CSS pixels. The middle is a light frost, middleRadius; each half grows
 // from its start as the square (curve) of its share, to middleRadius and on to maxRadius, so the

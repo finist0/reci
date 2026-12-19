@@ -17,4 +17,18 @@ public enum FontSize {
     public static func scale(_ size: Int) -> Double {
         Double(Swift.min(Swift.max(size, min), max)) / Double(defaultSize)
     }
+
+    // The least share of its size the headword shrinks to.
+    public static let headShrink = 0.6
+
+    // The share of the line a shrunk headword's widest word is fitted to: the glyphs do not grow
+    // quite in step with the size, and a word fitted to the line exactly could still break.
+    public static let headRoom = 0.98
+
+    // The size of a headword whose widest word is widest wide at size, on a line room wide: smaller
+    // so that the word fits rather than breaks inside, down to headShrink of the size; a word wider
+    // than that still breaks. Nothing measured yet (0) leaves the size.
+    public static func head(_ size: Double, widest: Double, room: Double) -> Double {
+        widest <= room || widest <= 0 || room <= 0 ? size : Swift.max(size * headShrink, size * room * headRoom / widest)
+    }
 }

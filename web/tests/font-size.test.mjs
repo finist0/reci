@@ -66,3 +66,13 @@ test("a size set and read back keeps its factor", () => {
     assert.equal(S.cardScale(S.prefs.wordSize), 1.5);
     S.setPref("wordSize", fixture.default);
 });
+
+test("the headword shrinks so its widest word fits, as the fixture says", () => {
+    assert.equal(S.HEAD_SHRINK, fixture.head_shrink);
+    assert.equal(S.HEAD_ROOM, fixture.head_room);
+    assert.ok(fixture.head.length >= 5, "no cases");
+    for (const [size, widest, room, want] of fixture.head) {
+        const got = S.headSize(size, widest, room);
+        assert.ok(Math.abs(got - want) < 0.00006, `${size}, ${widest} on ${room}: ${got}, not ${want}`);
+    }
+});

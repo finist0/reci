@@ -17,5 +17,19 @@
   [27, 0.6667],
   [73, 1.7143],
   [200, 1.7143]
+ ],
+ "_comment_head": "The headword shrinks so that its widest word fits its line, rather than break inside a word: head(size, widest, room) = size where the widest word fits or nothing was measured, else size * room * head_room / widest, head_room leaving a margin for the glyphs, which do not grow quite in step with the size, but no less than head_shrink times the size; a word wider than that still breaks. head: [size, widest, room, result], the result to 4 decimals.",
+ "head_shrink": 0.6,
+ "head_room": 0.98,
+ "head": [
+  [42, 200, 300, 42],
+  [42, 300, 300, 42],
+  [42, 330, 300, 37.4182],
+  [42, 315, 300, 39.2],
+  [42, 600, 300, 25.2],
+  [72, 1000, 300, 43.2],
+  [30.24, 400, 300, 22.2264],
+  [42, 0, 300, 42],
+  [42, 330, 0, 42]
  ]
 }

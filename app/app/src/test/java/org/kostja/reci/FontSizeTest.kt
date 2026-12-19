@@ -63,4 +63,16 @@ class FontSizeTest {
         assertEquals(120, Prefs.wordSize)
         assertEquals(FontSize.scale(FontSize.MAX), FontSize.scale(Prefs.wordSize), 0f)
     }
+
+    @Test
+    fun theHeadwordShrinksSoItsWidestWordFitsAsTheFixtureSays() {
+        assertEquals(fixture.getDouble("head_shrink").toFloat(), FontSize.HEAD_SHRINK, 0f)
+        assertEquals(fixture.getDouble("head_room").toFloat(), FontSize.HEAD_ROOM, 0f)
+        val cases = fixture.getJSONArray("head")
+        for (i in 0 until cases.length()) {
+            val c = cases.getJSONArray(i)
+            val (size, widest, room, want) = List(4) { c.getDouble(it).toFloat() }
+            assertEquals("$size, $widest on $room", want, FontSize.head(size, widest, room), 0.0001f)
+        }
+    }
 }
