@@ -108,10 +108,13 @@ enum GlassCopy {
     nonisolated(unsafe) private static let context = CIContext()
 
     // The radius in pixels of the picture for a blur of radius points over the frame of the backdrop
-    // (scaledToFill), rounded: a step of a pixel is not seen.
-    static func pixels(_ b: WinterBackdrop, _ image: UIImage) -> Int {
+    // (scaledToFill), rounded: a step of a pixel is not seen. Nil before the backdrop has a frame:
+    // the screen is laid out with no size first, and the radius would be infinite.
+    static func pixels(_ b: WinterBackdrop, _ image: UIImage) -> Int? {
         let scale = max(b.frame.width / image.size.width, b.frame.height / image.size.height)
-        return max(1, Int((b.radius / scale).rounded()))
+        guard scale > 0, scale.isFinite else { return nil }
+        let r = (b.radius / scale).rounded()
+        return r.isFinite ? max(1, Int(min(r, 10_000))) : nil
     }
 
     // The copy if it is made already: a surface that appears draws it at once, with no frame of
@@ -163,8 +166,8 @@ private struct GlassLayer<S: Shape>: View {
     @State private var copy: (theme: WinterTheme, image: UIImage)?
 
     var body: some View {
-        if let b = backdrop, b.radius > 0, let picture = WinterArtwork.image(b.theme, preview: false) {
-            let pixels = GlassCopy.pixels(b, picture)
+        if let b = backdrop, b.radius > 0, let picture = WinterArtwork.image(b.theme, preview: false),
+           let pixels = GlassCopy.pixels(b, picture) {
             let shown = GlassCopy.cached(b.theme, pixels: pixels) ?? copy.flatMap { $0.theme == b.theme ? $0.image : nil }
             GeometryReader { g in
                 let mine = g.frame(in: .named(WinterBackdrop.space))
