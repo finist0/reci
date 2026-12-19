@@ -457,8 +457,11 @@ final class AppModel: ObservableObject {
         var p = repo.prefs
         let before = p
         f(&p)
+        TouchLog.noteSet(before, p)
+        // Nothing changed, as a slider let go on the step it rested at: no redraw of the app and
+        // the widgets.
+        guard p != before else { return }
         repo.prefs = p
-        TouchLog.noteSet(before, repo.prefs)
         syncShowing()
         changed()
     }
