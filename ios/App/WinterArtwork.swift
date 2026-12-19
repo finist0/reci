@@ -107,6 +107,18 @@ enum GlassCopy {
     private static var making: [String: Task<UIImage?, Never>] = [:]
     nonisolated(unsafe) private static let context = CIContext()
 
+    // UI tests: "-uitest-glass-evict" empties the cache as the app goes to the background. Memory
+    // pressure empties it for sure and NSCache is reported to do so in the background by itself,
+    // but a simulator need not: a test of what the surfaces show then cannot wait for it.
+    static func evictInBackgroundForUITest() {
+        #if DEBUG
+        guard ProcessInfo.processInfo.arguments.contains("-uitest-glass-evict") else { return }
+        NotificationCenter.default.addObserver(forName: UIScene.didEnterBackgroundNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated { GlassCopy.cache.removeAllObjects() }
+        }
+        #endif
+    }
+
     // The radius in pixels of the picture for a blur of radius points over the frame of the backdrop
     // (scaledToFill), rounded: a step of a pixel is not seen. Nil before the backdrop has a frame:
     // the screen is laid out with no size first, and the radius would be infinite.
