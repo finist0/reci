@@ -17,12 +17,21 @@ struct ReciApp: App {
 
     var body: some Scene {
         WindowGroup {
-            AppRoot(model: parts.model, router: parts.router)
-                .id(parts.generation)
-                .onChange(of: phase) { _, now in
-                    if now == .active { parts.cameUp() }
-                    if now == .background { parts.model.leftScreen() }
+            ZStack {
+                // Left out for a moment while a UI test has the app made anew (AppParts.makeAnew).
+                if !parts.gone {
+                    AppRoot(model: parts.model, router: parts.router)
+                        .id(parts.generation)
+                        .onAppear { parts.roots += 1 }
+                        .onDisappear { parts.roots -= 1 }
                 }
+            }
+            // On the root of each window, of which the app has one: with more, each would bring
+            // the model up as it comes up.
+            .onChange(of: phase) { _, now in
+                if now == .active { parts.cameUp() }
+                if now == .background { parts.model.leftScreen() }
+            }
         }
     }
 }
@@ -36,6 +45,10 @@ final class AppParts: ObservableObject {
     @Published private(set) var router = Router()
     // Bumped when they are made anew: the screens are made anew with them.
     @Published private(set) var generation = 0
+    // Set while they are made anew, so that the screens of the old ones go first.
+    @Published private(set) var gone = false
+    // The roots of the screens on screen.
+    var roots = 0
 
     func cameUp() {
         model.reload()
@@ -52,23 +65,30 @@ final class AppParts: ObservableObject {
     private(set) static var unsettled = false
 
     // The work the model has under way, which writes to the files, is let finish first: a deck
-    // switch, a check for a dictionary update and the messages to the server. Then a new model
-    // reads the files and the arguments as at a start; the app is in front already, so it comes
-    // up as it does at a start.
+    // switch, a check for a dictionary update with the patch it brings in, the statistics, a
+    // message and the check of the offer (AppModel.inFlight), and the messages the queue still
+    // holds. Then the old screens go, and what they write as they go lands in the old install;
+    // then a new model reads the files and the arguments as at a start. The app is in front
+    // already, so it comes up as it does at a start.
     func makeAnew(then done: @escaping @MainActor () -> Void) {
         let old = model
         Task { @MainActor in
-            for _ in 0..<50 where old.switching || old.dict.checking { try? await Task.sleep(nanoseconds: 100_000_000) }
-            Self.unsettled = old.switching || old.dict.checking
+            for _ in 0..<50 where old.inFlight > 0 { try? await Task.sleep(nanoseconds: 100_000_000) }
+            Self.unsettled = old.inFlight > 0
             if Self.unsettled { TouchLog.note("made anew while the old model was at work") }
             await old.telemetry.flush()
             // MetricKit drops a subscriber later, on a queue of its own: the crash watcher of the
             // old model, freed with it, crashed the app there. It stays, with nothing to tell.
             if let w = old.crashWatcherForUITest() { Self.retired.append(w) }
+            // The old screens leave before the wipe: their onDisappear (a draft of a slider
+            // flushed through the old model) must not write into the new install.
+            gone = true
+            for _ in 0..<20 where roots > 0 { try? await Task.sleep(nanoseconds: 50_000_000) }
             done()
             router = Router()
             model = AppModel()
             generation += 1
+            gone = false
             if UIApplication.shared.applicationState == .active { cameUp() }
         }
     }

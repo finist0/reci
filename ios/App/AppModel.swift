@@ -195,7 +195,9 @@ final class AppModel: ObservableObject {
     func checkIntro() {
         guard intro == .none, introState.offerLeft > 0 else { return }
         held = held || busy
+        inFlight += 1
         Task { @MainActor in
+            defer { inFlight -= 1 }
             TouchLog.note("intro asks the widgets")
             let works = await Stats.widgets()?.lock.contains("card") == true || LockDeck.wallpaperDrawn != nil
             guard intro == .none else { return }
@@ -271,7 +273,9 @@ final class AppModel: ObservableObject {
     // check, so one still running for the deck left does not hold up that of the new one.
     func checkDictionary() {
         let d = deck
+        inFlight += 1
         Task { @MainActor in
+            defer { inFlight -= 1 }
             let result = await dict.check(d) { Dict.baseId(d) }
             guard result != .none else { return }
             let kept = dict.kept(d)
@@ -336,7 +340,9 @@ final class AppModel: ObservableObject {
         let learned = Stats.learned(repo)
         // The widgets may have sent today's ping meanwhile; the settings show it.
         telemetry.reload()
+        inFlight += 1
         Task { @MainActor in
+            defer { inFlight -= 1 }
             await Stats.send(telemetry, prefs: prefs, learned: learned)
             await telemetry.flush()
             version += 1
@@ -365,9 +371,12 @@ final class AppModel: ObservableObject {
     }
 
     func sendFeedback(kind: String, text: String, card: CardInfo?, email: String, image: Picture? = nil) {
+        inFlight += 1
         Task { @MainActor in
             let sent = await telemetry.sendFeedback(kind: kind, text: text, card: card, email: email, app: appVersion, os: osName,
                                                     env: environment(), image: image)
+            // The toast after it writes nothing.
+            inFlight -= 1
             sentToast = sent ? t("Спасибо! Сообщение отправлено") : t("Сообщение уйдёт, когда появится интернет")
             toastShown += 1
             let shown = toastShown
@@ -393,6 +402,11 @@ final class AppModel: ObservableObject {
     // Set while the cards of another deck load.
     private(set) var switching = false
 
+    // The tasks under way that write to the files: a deck switch, a check for a dictionary update
+    // with the patch it brings in, the statistics, a message and the check of the lock screen
+    // offer. A model made anew in a UI test waits for them (AppParts.makeAnew).
+    private(set) var inFlight = 0
+
     // Another deck: its cards, its progress and its place in the cards, the interface in its
     // native language unless another one is chosen, and the voice of the language it teaches.
     // The cards load off the main actor; the old ones stay until the new ones are in.
@@ -401,7 +415,9 @@ final class AppModel: ObservableObject {
         let d = Decks.deck(id)
         let kept = dict.kept(d)
         switching = true
+        inFlight += 1
         Task { @MainActor in
+            defer { inFlight -= 1 }
             let (words, topics) = await Task.detached { Dict.load(deck: d, patch: kept?.read()) }.value
             await Task.detached { LockDeck.writeDeck(words, deck: d) }.value
             repo.store.switchDeck(d.id)
