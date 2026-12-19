@@ -10,10 +10,60 @@ import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import kotlin.random.Random
+import org.json.JSONArray
 import org.json.JSONObject
 
 object Repo {
     private lateinit var ctx: Context
+    private var importDb: ImportLibrary? = null
+    private val library get() = importDb ?: ImportLibrary(ctx).also { importDb = it }
+    @Volatile var importedSections: Map<String,String> = emptyMap()
+        private set
+    @Volatile private var libraryRevision = -1L
+    @Volatile private var pairCategories: Set<String>? = null
+    val categories get() = pairCategories ?: Prefs.categories
+
+    val publicDeckId get() = Decks.current.let { d ->
+        d.id.takeIf { d.words.isNotEmpty() && (categories.isEmpty() || categories.any { !it.startsWith("S:") }) }.orEmpty()
+    }
+
+    private fun attachImports(builtin: List<Word>, d: Deck): List<Word> {
+        if (!Decks.importsEnabled) return builtin
+        libraryRevision = library.revision
+        importedSections = library.sections(d.target,d.native).associate { it.id to (it.familyName + " · " + it.name) }
+        val initial = if (d.words.isEmpty()) importedSections.keys else Prefs.categories
+        val saved = library.selection(d.target, d.native)
+            ?: if (library.pairs().isEmpty()) null else library.initializeSelection(d.target, d.native, JSONArray(initial.toList()).toString())
+        pairCategories = saved?.let {
+            val values = JSONArray(it)
+            val valid = (0 until values.length()).map { i -> values.getString(i) }
+                .filter { id -> !id.startsWith("S:") || id in importedSections }.toSet()
+            if (values.length() > 0 && valid.isEmpty()) initial else valid
+        }
+        val extra = ArrayList<Word>()
+        val needed = progress.filterValues { it.fav }.keys.toMutableSet()
+        needed.removeAll(builtin.map { it.key }.toSet())
+        if (needed.isNotEmpty()) {
+            for (other in Decks.all.filter { it.target == d.target && it.id != d.id && it.words.isNotEmpty() }) {
+                for ((key,w) in builtInCards(other, needed)) {
+                    extra += w.copy(alternateTranslation = other.native)
+                    needed.remove(key)
+                }
+                if (needed.isEmpty()) break
+            }
+        }
+        return builtin + extra + library.cards(d.target).mapNotNull { r ->
+            val state = r.progress
+            if (r.translation != d.native && state?.fav != true) return@mapNotNull null
+            if (state != null) progress[r.id] = state
+            val examples = if (r.example.isEmpty() && r.gloss.isEmpty()) emptyList() else listOf(Example(r.example,r.gloss))
+            Word(key = r.id, cyr = r.word, acc = "", pos = "imported", gram = "", ruGram = "",
+                ruNoun = "", forms = "", meanings = listOf(r.meaning), level = -1, topic = "", rank = 0,
+                examples = examples, syn = emptyList(), ant = emptyList(), related = emptyList(), note = r.note,
+                importedLearned = d.target, importedTranslation = r.translation,
+                importedSections = if (d.native == r.translation) r.sections else emptySet())
+        }
+    }
     private lateinit var db: ProgressDb
     private val io = Executors.newSingleThreadExecutor()
     private val progress = ConcurrentHashMap<String, Progress>()
@@ -26,13 +76,52 @@ object Repo {
     val version = mutableIntStateOf(0)
 
     fun init(c: Context) {
-        ctx = c.applicationContext
-        db = dbFor(Decks.current)
+        // A new application can choose a different deck and own different databases.
+        // Finish the previous session's writes before replacing either helper.
+        val application = c.applicationContext
+        if (!::db.isInitialized) {
+            ctx = application
+            db = dbFor(Decks.current)
+            return
+        }
+        io.submit {
+            db.close()
+            importDb?.close()
+            importDb = null
+            discardDeck()
+            ctx = application
+            db = dbFor(Decks.current)
+            // Readers of a warm repository can look up a card and its grammar
+            // as soon as init returns. Both must belong to the new session.
+            load()
+            Grammar.preload()
+        }.get()
     }
 
     // Each language learned keeps its own progress: Russian вода and Serbian вода are different
     // cards, Serbian вода with Russian or English translations is one.
     private fun dbFor(d: Deck) = ProgressDb(ctx, if (d.store == Decks.FIRST) "progress.db" else "progress-${d.store}.db")
+
+    private fun discardDeck() {
+        loaded = null
+        byKey = emptyMap()
+        byCyr = null
+        compareIndex = null
+        shuffled = emptyList()
+        queueCache = emptyList()
+        queueKey = emptyList()
+        history.clear()
+        forward.clear()
+        answers.clear()
+        ticked.clear()
+        progress.clear()
+        revisit = false
+        exhausted.value = false
+        libraryRevision = -1L
+        pairCategories = null
+        importedSections = emptyMap()
+        Grammar.reset()
+    }
 
     // Switches to another deck: its cards, its progress and its place in the cards. `then` runs
     // on the main thread once the switch is done.
@@ -43,30 +132,18 @@ object Repo {
                 db.close()
                 Prefs.deck = id
                 db = dbFor(Decks.current)
-                loaded = null
-                byKey = emptyMap()
-                byCyr = null
-                compareIndex = null
-                shuffled = emptyList()
-                queueKey = emptyList()
-                history.clear()
-                forward.clear()
-                answers.clear()
-                ticked.clear()
-                progress.clear()
-                revisit = false
+                discardDeck()
             }
-            Grammar.reset()
             load()
             // The card on screen may stay, as the decks of one language share the place in the
             // cards; its snapshot is redone in the languages of the new deck.
-            Prefs.setCurrent(Prefs.position, Prefs.currentKey, Prefs.currentKey?.let { word(it) }?.let { WordJson.write(it) })
+            Prefs.setCurrent(Prefs.position, Prefs.currentKey, Prefs.currentKey?.let { word(it) }?.let(::snapshot))
             Grammar.preload()
             main.post {
                 Speaker.reset()
                 version.intValue++
                 // The deck has a patch of its own, looked for once a day per deck.
-                DictUpdate.check()
+                if (Decks.current.words.isNotEmpty()) DictUpdate.check()
                 then?.invoke()
             }
         }
@@ -106,6 +183,28 @@ object Repo {
         if (loaded == null) io.execute { load(); Grammar.preload() }
     }
 
+    // Another component can commit to the private library while the activity is away.
+    fun refreshLibrary() {
+        if (!Decks.importsEnabled) return
+        io.execute {
+            if (!ctx.getDatabasePath("import-library.db").exists() || library.revision == libraryRevision) return@execute
+            synchronized(this) {
+                Decks.refreshPairs(library.pairs())
+                db.close()
+                db = dbFor(Decks.current)
+                loaded = null
+                progress.clear()
+                shuffled = emptyList()
+                queueKey = emptyList()
+                compareIndex = null
+                byCyr = null
+                answers.clear()
+                ticked.clear()
+                load()
+            }
+        }
+    }
+
     // Runs f on the io thread once the dictionary is loaded.
     fun afterLoad(f: () -> Unit) = io.execute { load(); f() }
 
@@ -116,6 +215,7 @@ object Repo {
     // file is read through once at most, and the JSON of only those cards is parsed. A tap on a
     // word opens a card of another deck so, without the second or so its whole file takes.
     fun builtInCards(d: Deck, keys: Collection<String>): Map<String, Word> {
+        if (d.words.isEmpty()) return emptyMap()
         val wanted = keys.toHashSet()
         val out = HashMap<String, Word>()
         if (wanted.isEmpty()) return out
@@ -125,6 +225,7 @@ object Repo {
 
     // The dictionary of a deck built into the app, as it was shipped.
     fun builtIn(d: Deck = Decks.current): List<Word> {
+        if (d.words.isEmpty()) return emptyList()
         val list = ArrayList<Word>(4096)
         JsonReader(ctx.assets.open(d.words).bufferedReader()).use { r ->
             r.beginArray()
@@ -137,14 +238,26 @@ object Repo {
     @Synchronized
     private fun load(): List<Word> {
         loaded?.let { return it }
+        if (Decks.importsEnabled && !Decks.pairsReady) {
+            Decks.refreshPairs(if (ctx.getDatabasePath("import-library.db").exists()) library.pairs() else emptyList())
+            db.close()
+            db = dbFor(Decks.current)
+        }
         // Each deck has its own patch, which the lock card shows as well.
         val d = Decks.current
-        val list = builtIn(d).let { b -> DictUpdate.stored(d)?.let { DictUpdate.apply(b, it) } ?: b }
+        val builtin = builtIn(d).let { b -> DictUpdate.stored(d)?.let { DictUpdate.apply(b, it) } ?: b }
         progress.putAll(db.loadAll())
+        val list = attachImports(builtin, d)
         adoptRenamed(list)
         restorePending()
         byKey = list.associateBy { it.key }
         loaded = list
+        val cursor = if (Decks.importsEnabled) Prefs.currentKey else null
+        if (cursor != null && cursor.startsWith("I:") && byKey[cursor]?.let { w -> categories.any { inCategory(w,it) } } != true) {
+            Prefs.setCurrent(0, null, null)
+            Prefs.pendingAnswer = ""
+            answers.remove(cursor)
+        }
         version.intValue++
         return list
     }
@@ -161,8 +274,19 @@ object Repo {
             afterLoad { main.post { swap(list, deck) } }
             return
         }
-        adoptRenamed(list)
-        val keys = list.associateBy { it.key }
+        if (Decks.importsEnabled) {
+            io.execute {
+                if (deck == Prefs.deck) {
+                    val combined = attachImports(list, Decks.current)
+                    main.post { if (deck == Prefs.deck) publishPatch(combined) }
+                }
+            }
+        } else publishPatch(list)
+    }
+
+    private fun publishPatch(combined: List<Word>) {
+        adoptRenamed(combined)
+        val keys = combined.associateBy { it.key }
         byKey = keys
         byCyr = null
         compareIndex = null
@@ -170,7 +294,7 @@ object Repo {
         queueKey = emptyList()
         history.removeAll { it !in keys }
         forward.removeAll { it !in keys }
-        loaded = list
+        loaded = combined
         version.intValue++
     }
 
@@ -201,9 +325,18 @@ object Repo {
             afterLoad { update(w, f) }
             return
         }
-        val p = f(progress[w.key] ?: Progress())
+        val before = progress[w.key] ?: Progress()
+        val p = f(before)
         progress[w.key] = p
-        io.execute { db.put(w.key, p) }
+        if (w.imported) {
+            queueKey = emptyList()
+            io.execute {
+                val saved = library.update(w.key, before, p)
+                if (saved == null) progress.remove(w.key, p) else progress.replace(w.key, p, saved)
+            }
+        } else {
+            io.execute { db.put(w.key, p) }
+        }
         version.intValue++
     }
 
@@ -406,22 +539,29 @@ object Repo {
 
     // Waits for the dictionary and for pending writes, so call it off the main thread.
     fun allProgress(): Map<String, Progress> {
-        load()
-        io.submit {}.get()
-        return HashMap(progress)
+        return io.submit<Map<String, Progress>> {
+            load()
+            val snapshot = HashMap(progress)
+            if (Decks.importsEnabled) snapshot.filterKeys { !it.startsWith("I:") } else snapshot
+        }.get()
     }
 
     // A file saved before a card was merged into another one still has the old key.
     fun replaceProgress(file: Map<String, Progress>) {
-        val all = Renamed.movesIn(load(), file).applyTo(file)
+        val words = loaded ?: io.submit<List<Word>> { load() }.get()
+        val all = Renamed.movesIn(words, file).applyTo(file)
         io.submit { db.replaceAll(all) }.get()
-        progress.clear()
+        progress.keys.removeAll { byKey[it]?.imported != true }
         progress.putAll(all)
         resetPosition()
         version.intValue++
     }
 
     fun resetAll() = io.execute {
+        if (Decks.importsEnabled && Decks.current.target in Decks.privateTargets) {
+            library.clearProgress(Decks.current.target)
+            queueKey = emptyList()
+        }
         db.clear()
         progress.clear()
         answers.clear()
@@ -433,6 +573,8 @@ object Repo {
     fun inCategory(w: Word, id: String): Boolean {
         val p = progress[w.key]
         return when {
+            w.alternateTranslation != null || (w.imported && w.importedTranslation != Decks.current.native) -> id == "M:fav" && p?.fav == true
+            w.imported && !id.startsWith("M:") -> id in w.importedSections
             id.startsWith("L") -> id.length == 2 && id[1] - '0' == w.level
             id.startsWith("T:") -> id.length == w.topic.length + 2 && id.endsWith(w.topic)
             id.startsWith("X:") -> w.pos.length == id.length - 2 && id.endsWith(w.pos)
@@ -454,9 +596,10 @@ object Repo {
         }
         for (w in words) {
             val known = progress[w.key]?.state == State.KNOWN
+            if (w.alternateTranslation != null) { if (inCategory(w, "M:fav")) add("M:fav", known); continue }
             if (w.level > 0) add("L${w.level}", known)
             if (w.level == 0) add("X:${w.pos}", known)
-            add("T:${w.topic}", known)
+            if (w.imported) w.importedSections.forEach { add(it, known) } else add("T:${w.topic}", known)
             for (id in Labels.lists.keys) if (inCategory(w, id)) add(id, known)
         }
         return out
@@ -486,7 +629,7 @@ object Repo {
 
     // Everything learnable in the chosen order; every fifth item is a phrase when both are chosen.
     private fun queue(): List<Word> {
-        val cats = Prefs.categories
+        val cats = categories
         val order = Prefs.order
         val seed = Prefs.shuffleSeed
         val key = listOf(cats, order, seed, words.size)
@@ -538,7 +681,7 @@ object Repo {
 
     // The article shown longest ago, a comparison and a note in turn while both are left.
     private fun articleFor(exclude: String?): Word? {
-        val cats = Prefs.categories
+        val cats = categories
         val pool = words.filter { isArticle(it) && "X:${it.pos}" in cats && it.key != exclude && phaseOf(it) != LEARNED }
         val lastPos = words.filter { isArticle(it) }.maxByOrNull { progress[it.key]?.last ?: 0 }
             ?.takeIf { (progress[it.key]?.last ?: 0) > 0 }?.pos
@@ -584,7 +727,11 @@ object Repo {
     val exhausted = mutableStateOf(false)
 
     fun setCategories(ids: Set<String>) {
-        Prefs.categories = ids
+        if (pairCategories != null) {
+            val d = Decks.current
+            io.execute { library.select(d.target,d.native,JSONArray(ids.toList()).toString()) }
+            pairCategories = ids
+        } else Prefs.categories = ids
         resetPosition()
     }
 
@@ -597,6 +744,9 @@ object Repo {
         exhausted.value = false
         Prefs.setCurrent(0, null, null, System.nanoTime())
     }
+
+    // Only shipped card snapshots can be decoded before the library supplies their origin.
+    private fun snapshot(w: Word) = if (w.imported || w.alternateTranslation != null) null else WordJson.write(w)
 
     // The card on screen. Null until the first step(1) picks one.
     fun current(): Word? {
@@ -611,7 +761,7 @@ object Repo {
             val prev = history.removeLastOrNull()?.let { word(it) } ?: return
             if (cur != null) forward.addLast(cur)
             revisit = true
-            Prefs.setCurrent(0, prev.key, WordJson.write(prev))
+            Prefs.setCurrent(0, prev.key, snapshot(prev))
             return
         }
         if (cur != null) {
@@ -620,7 +770,7 @@ object Repo {
         }
         forward.removeLastOrNull()?.let { word(it) }?.let {
             revisit = true
-            Prefs.setCurrent(0, it.key, WordJson.write(it))
+            Prefs.setCurrent(0, it.key, snapshot(it))
             return
         }
         revisit = false
@@ -630,7 +780,7 @@ object Repo {
         // A fresh showing of a card takes a fresh answer.
         next?.let { answers.remove(it.key) }
         answers.keys.retainAll(history.toSet() + listOfNotNull(next?.key))
-        Prefs.setCurrent(0, next?.key, next?.let { WordJson.write(it) })
+        Prefs.setCurrent(0, next?.key, next?.let(::snapshot))
     }
 
     @Volatile

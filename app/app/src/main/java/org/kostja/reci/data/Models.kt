@@ -41,7 +41,11 @@ data class Word(
     val was: List<String> = emptyList(),
     // The words of forms with stress marks, when the dictionary has them (Accents.withForms).
     val formsAcc: List<String> = emptyList(),
-)
+    val alternateTranslation: String? = null,
+    val importedLearned: String? = null,
+    val importedTranslation: String? = null,
+    val importedSections: Set<String> = emptySet(),
+) { val imported get() = importedLearned != null }
 
 enum class State { NEW, DONT_KNOW, UNSURE, KNOWN }
 
@@ -132,6 +136,7 @@ object Labels {
     )
 
     fun category(id: String): String = when {
+        id.startsWith("S:") -> Repo.importedSections[id] ?: id
         id.startsWith("L") -> levels[id.drop(1).toIntOrNull()] ?: id
         id.startsWith("T:") -> topics[id.drop(2)] ?: id
         id.startsWith("X:") -> sections[id] ?: id

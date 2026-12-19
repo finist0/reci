@@ -56,13 +56,44 @@ object Prefs {
     var deck: String
         get() {
             version.intValue
-            return sp.getString("deck", null) ?: (if (sp.contains("current_key")) Decks.FIRST else Decks.guess())
-                .also { d -> sp.edit { putString("deck", d) } }
+            if (!Decks.importsEnabled || !Decks.pairsReady) {
+                return sp.getString("deck", null) ?: (if (sp.contains("current_key")) Decks.FIRST else Decks.guess())
+                    .also { id -> sp.edit { putString("deck", id) } }
+            }
+            val learned = sp.getString("learned_tag", null)
+            val translation = sp.getString("translation_tag", null)
+            val saved = Decks.available.firstOrNull { it.target == learned && it.native == translation }
+            // An older app can change or remove the legacy key between launches.
+            if (saved != null && (sp.getString("deck", null) == if (saved.words.isEmpty()) sp.getString("last_builtin", null) else saved.id)) return saved.id
+            val legacy = sp.getString("deck", null) ?: if (sp.contains("current_key")) Decks.FIRST else Decks.guess()
+            val d = Decks.all.firstOrNull { it.id == legacy } ?: Decks.all.first()
+            sp.edit { putString("deck", d.id); putString("learned_tag", d.target); putString("translation_tag", d.native) }
+            return d.id
         }
         set(v) {
-            sp.edit { putString("deck", v) }
+            if (!Decks.importsEnabled) {
+                sp.edit { putString("deck", v) }
+                changed()
+                return
+            }
+            val d = Decks.available.firstOrNull { it.id == v } ?: return
+            val previous = Decks.current
+            sp.edit {
+                if (previous.target in Decks.privateTargets) putString("translation_for." + previous.target,previous.native)
+                putString("learned_tag", d.target)
+                putString("translation_tag", d.native)
+                if (d.target in Decks.privateTargets) putString("translation_for." + d.target,d.native)
+                if (d.words.isNotEmpty()) putString("deck", d.id) else putString("last_builtin", sp.getString("deck", null))
+            }
             changed()
         }
+
+    fun pickLearned(target: String): Deck {
+        if (!Decks.importsEnabled) return Decks.pick(target,Decks.current.native)
+        val saved = if (target in Decks.privateTargets) sp.getString("translation_for.$target",null) else null
+        val native = saved?.takeIf { it in Decks.natives(target) } ?: Decks.current.native
+        return Decks.pick(target,native)
+    }
 
     // The interface language: "ru", "sr" or "en". A first start takes the phone's; an earlier
     // user keeps the native language of the deck, which the interface spoke before there was a
@@ -427,6 +458,7 @@ object Prefs {
         primary(acc.ifEmpty { null }?.let { marked(it) } ?: card?.acc?.ifEmpty { null }?.let { marked(it) } ?: word, d)
 
     fun headword(w: Word, d: Deck = Decks.current, braced: Boolean = false): String {
+        if (w.imported) return w.cyr
         // A note's title is in the user's language.
         if (w.pos == "note") return native(w.cyr, d, braced)
         return primary(if (w.acc.isEmpty()) w.cyr else Accents.show(w.acc, accentMode), d, braced)

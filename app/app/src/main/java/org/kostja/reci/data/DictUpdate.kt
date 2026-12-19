@@ -98,7 +98,7 @@ object DictUpdate {
         return hex(md.digest()).take(32)
     }
 
-    private fun hasPatch(d: Deck) = sp.contains(key("patch_of", d)) && sp.getLong(key("patch_of", d), 0) == installed
+    private fun hasPatch(d: Deck) = d.words.isNotEmpty() && sp.contains(key("patch_of", d)) && sp.getLong(key("patch_of", d), 0) == installed
 
     // Whether a patch is kept for this build of the deck, without reading it: its cards may differ
     // from those the app carries.
@@ -204,7 +204,7 @@ object DictUpdate {
         val t = now()
         // The look belongs to the deck it started in: a switch meanwhile must not get its cards.
         val d = Decks.current
-        if (d.id in checking || sp.getInt(key("checked_day", d), 0) == localDay(t) || t - sp.getLong(key("tried_at", d), 0) < RETRY) return
+        if (d.words.isEmpty() || d.id in checking || sp.getInt(key("checked_day", d), 0) == localDay(t) || t - sp.getLong(key("tried_at", d), 0) < RETRY) return
         checking += d.id
         sp.edit { putLong(key("tried_at", d), t) }
         io.execute {

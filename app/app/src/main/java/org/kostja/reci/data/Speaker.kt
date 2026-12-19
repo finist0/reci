@@ -70,7 +70,7 @@ object Speaker : TextToSpeech.OnInitListener {
     // Reading out a word the user is asked to recall would give the answer away, and an
     // article title is not a word to read out.
     fun autoSpeak(w: Word) {
-        if (Prefs.autoSpeak && !Repo.isArticle(w) && !Repo.asksRecall(w)) say(w.cyr)
+        if (Prefs.autoSpeak && !w.imported && !Repo.isArticle(w) && !Repo.asksRecall(w)) say(w.cyr)
     }
 
     // Another deck speaks another language.

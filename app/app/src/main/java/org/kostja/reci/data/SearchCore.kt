@@ -20,13 +20,14 @@ object SearchCore {
         val rank: Int,
         val titles: List<Field>,
         val trans: List<Field>,
+        val literal: Boolean = false,
         internal val raw: () -> List<Pair<String, String>>,
     )
 
     // The search index of a deck. The text is folded on the first search that asks for it, once
     // even when two searches ask at the same time.
     class Index(val deck: Deck, val docs: List<Doc>) {
-        internal val texts: List<List<Field>> by lazy { docs.map { fields(it.raw()) } }
+        internal val texts: List<List<Field>> by lazy { docs.map { fields(it.raw(), it.literal) } }
     }
 
     class Section(val lang: String, val type: String, val hits: List<String>) {
@@ -272,16 +273,26 @@ object SearchCore {
         return out
     }
 
-    private fun fields(raw: List<Pair<String, String>>) = raw.mapNotNull { (lang, text) ->
-        val strict = fold(text, lang)
-        if (strict.isEmpty()) null else Field(lang, strict, if (lang == "sr") loose(strict) else strict)
+    private fun literalKey(text: String) = Normalizer.normalize(text.trim().lowercase(), Normalizer.Form.NFC)
+
+    private fun fields(raw: List<Pair<String, String>>, literal: Boolean = false) = raw.mapNotNull { (lang, text) ->
+        val strict = if (literal) literalKey(text) else fold(text, lang)
+        if (strict.isEmpty()) null else Field(lang, strict, if (!literal && lang == "sr") loose(strict) else strict)
     }
 
     // The search index of a deck: its cards and the sections of its reference with their
     // headwords and the items of their translations folded.
     fun index(deck: Deck, words: List<Word>, topics: List<GrammarTopic> = emptyList()): Index {
         val docs = ArrayList<Doc>(words.size + topics.size)
-        for (w in words) docs += Doc(w.key, typeOf(w), 0, w.rank, fields(cardTitles(w, deck)), fields(cardTranslations(w, deck))) { cardTexts(w, deck) }
+        for (w in words) {
+            if (w.imported) {
+                val translation = requireNotNull(w.importedTranslation)
+                val translations = w.meanings.map { translation to it }
+                docs += Doc(w.key, "words", 0, w.rank, fields(listOf(deck.target to w.cyr), true), fields(translations, true), true) {
+                    translations + w.examples.flatMap { listOf(deck.target to it.text, translation to it.tr) } + (translation to w.note)
+                }
+            } else docs += Doc(w.key, typeOf(w), 0, w.rank, fields(cardTitles(w, deck)), fields(cardTranslations(w, deck))) { cardTexts(w, deck) }
+        }
         topics.forEachIndexed { i, tp ->
             val titles = mutableListOf<Pair<String, String>>()
             split(tp.title, deck.native, deck.target, titles)
@@ -342,6 +353,8 @@ object SearchCore {
                 qs[l] = q to " $q"
             }
         }
+        val literal = literalKey(query)
+        val privateQueries = if (literal.isEmpty()) emptyMap() else langs.associateWith { literal to " $literal" }
         val hits = ArrayList<Hit>()
         indexes.forEachIndexed { di, ix ->
             val all = if (settings.inText && !settings.skipText) ix.texts else null
@@ -350,24 +363,25 @@ object SearchCore {
                 if (doc.type in settings.off) return@forEachIndexed
                 // The score of a hit: a headword by its tier, an item of a translation just after a
                 // headword of the same tier, the text after both.
+                val queries = if (doc.literal) privateQueries else qs
                 val best = LinkedHashMap<String, Int>()
                 fun take(lang: String, tier: Int, then: Int) {
                     val score = tier * 2 + then
                     if (tier >= 0 && (best[lang]?.let { score < it } != false)) best[lang] = score
                 }
                 for (f in doc.titles) {
-                    val q = qs[f.lang] ?: continue
+                    val q = queries[f.lang] ?: continue
                     take(f.lang, titleTier(if (plain) f.loose else f.strict, q.first, q.second), 0)
                 }
                 if (settings.inText && typed >= TEXT_MIN) {
                     for (f in doc.trans) {
-                        val q = qs[f.lang] ?: continue
+                        val q = queries[f.lang] ?: continue
                         take(f.lang, titleTier(if (plain) f.loose else f.strict, q.first, q.second), 1)
                     }
                 }
                 if (all != null) {
                     for (f in all[i]) {
-                        val q = qs[f.lang] ?: continue
+                        val q = queries[f.lang] ?: continue
                         if (typed >= TEXT_MIN) take(f.lang, textTier(if (plain) f.loose else f.strict, q.first, q.second), 0)
                     }
                 }
