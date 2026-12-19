@@ -1,0 +1,179 @@
+import Foundation
+import XCTest
+@testable import ReciCore
+
+final class ImportLibraryTests: XCTestCase {
+    private struct Fixture: Decodable {
+        struct Card: Decodable {
+            struct Section: Decodable { var id: String, name: String }
+            var noteId: String, notetypeId: String, guid: String, sections: [Section]
+            var word: String, meaning: String
+            var example: String?
+            var exampleTranslation: String?
+            var note: String?
+            var mapped: AnkiCard {
+                AnkiCard(noteId: noteId, notetypeId: notetypeId, guid: guid,
+                         sections: sections.map { AnkiSection(id: $0.id, name: $0.name) },
+                         word: word, meaning: meaning, example: example, exampleTranslation: exampleTranslation, note: note)
+            }
+        }
+        var family: String, name: String, learned: String, translation: String, otherTranslation: String, correction: String, updatedWord: String
+        struct MixedPair: Decodable { var learned: String, translation: String, section: String, builtIn: String }
+        var sectionCounts: [String:Int]
+        var alphaSteps: [String], mixedQueueKinds: [String]
+        var publicDeck: String
+        var contentRevision: Int
+        struct Alternate: Decodable { var key: String, learned: String, translation: String, source: String }
+        var alternate: Alternate
+        var mixedPair: MixedPair
+        var cards: [Card], progress: Progress, transitQueue: [String], favouritesAfterUpdate: [String], categories: [String]
+    }
+
+    func testFamilyLifecycleAndLearning() throws {
+        let original = Decks.all
+        defer { Decks.includePairs([]); Decks.all = original }
+        let f = try JSONDecoder().decode(Fixture.self, from: Data(contentsOf: Fixtures.root.appendingPathComponent("tests/import-library.json")))
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        try JSONSerialization.data(withJSONObject: ["deck":"sr-ru","categories":f.categories] as [String:Any])
+            .write(to: dir.appendingPathComponent("prefs.json"))
+        let lib = try ImportLibrary(dir: dir)
+        var preview = AnkiPreview()
+        preview.cards = f.cards.map(\.mapped)
+        try lib.commit(name: f.name, learned: f.learned, translation: f.translation, preview: preview, family: f.family, expected: 0)
+        let disabled = Store(dir:dir)
+        XCTAssertNil(disabled.library)
+        XCTAssertFalse(Decks.targets.contains(f.learned))
+        let store = Store(dir: dir, importsEnabled: true)
+        XCTAssertEqual(store.prefs.categories,f.categories)
+        XCTAssertEqual(store.deck.store,"sr-ru")
+        store.switchDeck(Decks.pick(f.learned,f.translation).id)
+        store.savePrefs()
+        let oldSettings = try JSONSerialization.jsonObject(with: Data(contentsOf: dir.appendingPathComponent("prefs.json"))) as? [String: Any]
+        XCTAssertEqual(oldSettings?["deck"] as? String,"sr-ru")
+        let repo = Repo(store: store, words: [])
+        let section = try XCTUnwrap(repo.importedSections.first { $0.1.hasSuffix("Transit") }?.0)
+        for (id,title) in repo.importedSections {
+            XCTAssertEqual(repo.counts()[id]?.all,f.sectionCounts[String(title.components(separatedBy:" · ").last ?? "")])
+        }
+        repo.setCategories(repo.importedSections.map { $0.0 },order:2)
+        for word in f.alphaSteps { repo.step(1); XCTAssertEqual(repo.current()?.cyr,word) }
+        repo.reloadFromStore()
+        repo.step(-1)
+        XCTAssertEqual(repo.current()?.cyr,f.alphaSteps.first)
+        repo.setCategories([section],order: 0)
+        XCTAssertNil(store.widgetSelection())
+        XCTAssertEqual(repo.words.filter { repo.inCategory($0,section) }.map(\.cyr),f.transitQueue)
+        repo.step(1)
+        let first = try XCTUnwrap(repo.current())
+        let query = try XCTUnwrap(f.cards.first?.note)
+        let matches = SearchCore.run([SearchCore.index(store.deck,repo.words)],SearchCore.Settings(inText:true),query)
+        XCTAssertEqual(matches.first?.hits,[store.deck.id + ":" + first.key])
+        XCTAssertTrue(repo.answer(first,Mark.known))
+        XCTAssertEqual(repo.progress(first).phase,Repo.recall)
+        repo.reloadFromStore()
+        XCTAssertTrue(repo.answer(first,Mark.dontKnow))
+        repo.toggleFav(first)
+        XCTAssertEqual(try lib.cards(f.learned).first?.progress?.fav,true)
+        _ = try lib.update(first.key,before:repo.progress(first),after:f.progress)
+        let revision = try lib.revision()
+        XCTAssertThrowsError(try lib.rename(f.family,name:"Stale",expected:revision - 1))
+        XCTAssertEqual(try lib.revision(),revision)
+        var updated = preview.cards[0]
+        updated.word = f.updatedWord
+        preview.cards = [preview.cards[0],updated]
+        XCTAssertThrowsError(try lib.commit(name:f.name, learned:f.learned, translation:f.translation, preview:preview, family:f.family, expected:revision))
+        XCTAssertEqual(try lib.revision(),revision)
+        preview.cards = [updated]
+        XCTAssertEqual(revision,f.contentRevision)
+        XCTAssertEqual(repo.telemetryPrefs.deckId,f.publicDeck)
+        let backup = try XCTUnwrap(JSONSerialization.jsonObject(with: Backup.export(repo)) as? [String:Any])
+        XCTAssertNil((backup["progress"] as? [String:Any])?[first.key])
+        try lib.commit(name:f.name, learned:f.learned, translation:f.translation, preview:preview, family:f.family, expected:revision)
+        repo.reloadFromStore()
+        XCTAssertEqual(repo.words.filter { repo.inCategory($0,"M:fav") }.map(\.cyr),f.favouritesAfterUpdate)
+        XCTAssertEqual(repo.progress(first),f.progress)
+        var other = AnkiPreview()
+        other.cards = [f.cards[1].mapped]
+        try lib.commit(name:"Second",learned:f.learned,translation:f.otherTranslation,preview:other,family:"second",expected:lib.revision())
+        let across = Store(dir:dir, importsEnabled:true)
+        across.switchDeck(Decks.pick(f.learned,f.otherTranslation).id)
+        let favourites = Repo(store:across,words:[])
+        favourites.setCategories(["M:fav"],order:0)
+        XCTAssertEqual(favourites.words.filter { favourites.inCategory($0,"M:fav") }.map(\.cyr),f.favouritesAfterUpdate)
+        XCTAssertEqual(favourites.word(first.key)?.importedTranslation,f.translation)
+        across.switchDeck("sr-ru")
+        XCTAssertEqual(across.pickLearned(f.learned).native,f.otherTranslation)
+        try lib.delete("second",expected:lib.revision())
+        try lib.rename(f.family,name:"Updated",expected:lib.revision())
+        try lib.correct(f.family,learned:f.correction,translation:f.translation,expected:lib.revision())
+        XCTAssertTrue(try lib.cards(f.learned).isEmpty)
+        XCTAssertEqual(try lib.cards(f.correction).first?.id,first.key)
+        try lib.delete(f.family,expected:lib.revision())
+        XCTAssertTrue(try lib.pairs().isEmpty)
+        let migrated = Store(dir:dir, importsEnabled:true)
+        migrated.reload()
+        XCTAssertEqual(migrated.deck.store,"sr-ru")
+        XCTAssertEqual(migrated.prefs.categories,f.categories)
+        preview.cards = f.cards.map(\.mapped)
+        let pair = f.mixedPair
+        let mixedFamily = try lib.commit(name:f.name,learned:pair.learned,translation:pair.translation,preview:preview,expected:lib.revision())
+        migrated.reload()
+        let mixed = Repo(store:migrated,words:Fixtures.words)
+        let travel = try XCTUnwrap(mixed.importedSections.first { $0.1.hasSuffix(pair.section) }?.0)
+        mixed.setCategories([pair.builtIn],order:0)
+        let widget = Repo(store:migrated,words:Fixtures.words,includeImports:false,selection:migrated.widgetSelection())
+        XCTAssertEqual(migrated.widgetSelection(),[pair.builtIn])
+        XCTAssertFalse(widget.words.contains(where: { $0.imported }))
+        mixed.setCategories([pair.builtIn,travel],order:0)
+        XCTAssertNil(migrated.widgetSelection())
+        let eligible = mixed.words.filter { w in mixed.categories.contains { mixed.inCategory(w,$0) } }
+        XCTAssertTrue(eligible.contains { !$0.imported })
+        XCTAssertEqual(eligible.filter(\.imported).map(\.cyr),f.cards.map(\.word))
+        mixed.setCategories([pair.builtIn,travel,"X:phrase"],order:0)
+        for kind in f.mixedQueueKinds {
+            mixed.step(1)
+            let word = try XCTUnwrap(mixed.current())
+            XCTAssertEqual(word.pos == "phrase" ? "phrase" : "word",kind)
+            mixed.markShown(word)
+        }
+        mixed.setCategories([travel],order:0)
+        mixed.step(1)
+        let removed = try XCTUnwrap(mixed.current())
+        XCTAssertEqual(mixed.telemetryPrefs.deckId,f.publicDeck)
+        XCTAssertTrue(mixed.telemetryPrefs.categories.isEmpty)
+        try lib.delete(mixedFamily,expected:lib.revision())
+        mixed.reloadFromStore()
+        XCTAssertNotEqual(mixed.prefs.currentKey,removed.key)
+        let alt = f.alternate
+        mixed.toggleFav(try XCTUnwrap(mixed.word(alt.key)))
+        try lib.commit(name:"Alternate",learned:alt.learned,translation:alt.translation,preview:preview,expected:lib.revision())
+        migrated.reload()
+        migrated.switchDeck(Decks.pick(alt.learned,alt.translation).id)
+        let ru = Decks.pick("ru","sr")
+        XCTAssertNil(Lemmas.otherDeck(ru,[migrated.deck]))
+        XCTAssertEqual(Lemmas.otherDeck(ru,Decks.all)?.id,alt.source)
+        let alternateRepo = Repo(store:migrated,words:[],otherWords:{ $0.id == alt.source ? Fixtures.words : [] })
+        alternateRepo.setCategories(["M:fav"],order:0)
+        alternateRepo.step(1)
+        let alternate = try XCTUnwrap(alternateRepo.current())
+        XCTAssertEqual(alternate.key,alt.key)
+        XCTAssertEqual(Decks.pick(alt.learned,try XCTUnwrap(alternate.alternateTranslation)).id,alt.source)
+        var legacy = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: dir.appendingPathComponent("prefs.json"))) as? [String:Any])
+        legacy["deck"] = "ru-sr"
+        try JSONSerialization.data(withJSONObject:legacy).write(to:dir.appendingPathComponent("prefs.json"))
+        migrated.reload()
+        XCTAssertEqual(migrated.deck.id,"ru-sr")
+        XCTAssertTrue(Decks.all.allSatisfy { !$0.words.isEmpty })
+        let legacyStore = Store(dir:dir,importsEnabled:false)
+        XCTAssertEqual(Decks.available,Decks.all)
+        XCTAssertEqual(legacyStore.deck.id,"ru-sr")
+        let shippedRepo = Repo(store:legacyStore,words:Fixtures.ruWords)
+        XCTAssertTrue(shippedRepo.importedSections.isEmpty)
+        shippedRepo.setCategories(["L3"],order:0)
+        shippedRepo.step(1)
+        XCTAssertEqual(legacyStore.prefs.categories,["L3"])
+        XCTAssertEqual(shippedRepo.current()?.level,3)
+    }
+}
