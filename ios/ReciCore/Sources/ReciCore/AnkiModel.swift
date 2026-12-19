@@ -40,8 +40,15 @@ struct AnkiMapping {
 }
 
 struct AnkiCard {
-    var noteId: String?, notetypeId: String, guid: String?, sections: [AnkiSection], word: String, meaning: String
-    var example: String?, exampleTranslation: String?, note: String?
+    var noteId: String?
+    var notetypeId: String
+    var guid: String?
+    var sections: [AnkiSection]
+    var word: String
+    var meaning: String
+    var example: String?
+    var exampleTranslation: String?
+    var note: String?
 }
 
 struct AnkiPreview {
