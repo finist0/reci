@@ -1,3 +1,4 @@
+import UIKit
 import XCTest
 
 // "Матовость стекла" and "Затемнение карточки": the rows of the settings are there for a winter
@@ -67,6 +68,46 @@ final class GlassUITests: XCTestCase {
         }
         return last
     }
+
+    // How far two shots of the preview are apart: the mean difference of their RGB bytes, 0 to
+    // 255, over the part both cover. The preview draws its own picture, so it looks the same
+    // wherever the settings are scrolled, but the shots of two openings may differ by a row of
+    // pixels where its frame falls between pixels. Nil if a shot does not decode.
+    private func distance(_ a: Data, _ b: Data) -> Double? {
+        guard let a = rgb(a), let b = rgb(b) else { return nil }
+        let w = min(a.width, b.width), h = min(a.height, b.height)
+        guard w > 0, h > 0 else { return nil }
+        var sum = 0
+        a.bytes.withUnsafeBufferPointer { p in
+            b.bytes.withUnsafeBufferPointer { q in
+                for y in 0..<h {
+                    let i = y * a.width * 4, j = y * b.width * 4
+                    for x in 0..<(w * 4) where x % 4 != 3 { sum += abs(Int(p[i + x]) - Int(q[j + x])) }
+                }
+            }
+        }
+        return Double(sum) / Double(w * h * 3)
+    }
+
+    // The pixels of a shot, four bytes each, the fourth unused.
+    private func rgb(_ png: Data) -> (width: Int, height: Int, bytes: [UInt8])? {
+        guard let cg = UIImage(data: png)?.cgImage else { return nil }
+        let w = cg.width, h = cg.height
+        var bytes = [UInt8](repeating: 0, count: w * h * 4)
+        let drawn = bytes.withUnsafeMutableBytes { buf -> Bool in
+            guard let ctx = CGContext(data: buf.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+                                      space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
+            else { return false }
+            ctx.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
+            return true
+        }
+        guard drawn else { return nil }
+        return (w, h, bytes)
+    }
+
+    // Less than this apart, two shots of the preview may be one look: the frost of the most blur
+    // over clear glass moved the shot of an iPhone 16 by about 6 of 255 on the average.
+    private let alike = 0.5
 
     func testTheSliderIsForAWinterThemeAndMovesThePreview() {
         openSettings()
@@ -148,15 +189,17 @@ final class GlassUITests: XCTestCase {
         drag(app.shown(slider), to: 0)
         XCTAssertTrue(eventually { self.reads(0, 0) }, "the preview shows \(String(describing: preview.value))")
         _ = app.shown(preview)
-        let bareAt = preview.frame
         let bare = still(preview)
         drag(app.shown(slider), to: 1)
         XCTAssertTrue(eventually { (self.percent(self.slider) ?? 0) > 80 }, "the slider stays at \(String(describing: slider.value))")
         let high = percent(slider)
         XCTAssertTrue(eventually { self.reads(high, 0) }, "the preview shows \(String(describing: preview.value))")
         _ = app.shown(preview)
-        XCTAssertTrue(eventually { self.preview.screenshot().pngRepresentation != bare }, "the preview is not frosted")
-        _ = still(preview)
+        XCTAssertTrue(eventually { (self.distance(self.preview.screenshot().pngRepresentation, bare) ?? 0) > self.alike }, "the preview is not frosted")
+        let made = still(preview)
+        // How far the frost moves the preview from the bare glass: the measure of the looks below.
+        let frost = distance(made, bare) ?? 0
+        XCTAssertGreaterThan(frost, alike, "the frost hardly shows")
 
         // Opened again, the preview finds the copy its first opening made.
         app.buttons["back"].firstMatch.tap(.hides(preview))
@@ -164,24 +207,28 @@ final class GlassUITests: XCTestCase {
         XCTAssertTrue(preview.appears(within: uiWait), "no preview")
         _ = app.shown(dimmer)
         _ = app.shown(preview)
-        let at = preview.frame
         let frosted = still(preview)
-        // Only where the preview stands as it stood bare do the two shots compare.
-        if at == bareAt { XCTAssertNotEqual(frosted, bare, "the preview opened again is not frosted") }
+        let again = distance(frosted, made) ?? .infinity
+        XCTAssertLessThan(again, frost / 3, "the preview opened again is not frosted as at its first opening: \(again) off it, the frost being \(frost)")
 
         drag(app.shown(dimmer), to: 1)
         XCTAssertTrue(eventually { (self.percent(self.dimmer) ?? 0) > 80 }, "the shading stays at \(String(describing: dimmer.value))")
         app.comeBack()
         drag(app.shown(dimmer), to: 0)
         XCTAssertTrue(eventually { self.reads(high, 0) }, "the preview shows \(String(describing: preview.value))")
-        XCTAssertEqual(preview.frame, at, "the preview moved: its looks do not compare")
+        _ = app.shown(preview)
+        // Frosted, the preview is the shot taken before the app left, give or take the edge of
+        // its frame; bare, it is as far from it as the frost is.
         var shot = Data()
+        var off = Double.infinity
         let same = eventually {
             shot = self.preview.screenshot().pngRepresentation
-            return shot == frosted
+            off = self.distance(shot, frosted) ?? .infinity
+            return off < frost / 3
         }
-        let bareNow = at == bareAt && shot == bare
-        XCTAssertTrue(same, bareNow ? "the preview shows the bare glass once the app came back" : "the preview looks otherwise once the app came back")
+        let fromBare = distance(shot, bare) ?? .infinity
+        let looks = fromBare < off ? "the preview shows the bare glass once the app came back" : "the preview looks otherwise once the app came back"
+        XCTAssertTrue(same, looks + String(format: ": %.2f off the frosted look, %.2f off the bare one, the frost being %.2f", off, fromBare, frost))
     }
 
     // The settings may close at once after a drag, before the newest iOS tells the slider was let
