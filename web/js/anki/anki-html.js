@@ -1,0 +1,36 @@
+// Work on the string itself. Even a detached browser document may resolve
+// resource URLs. Quoted '>' is data until its matching quote is closed.
+export function visibleText(s) {
+    const out = [], suppressed = [];
+    const hidden = new Set(["rt", "rp", "script", "style", "template", "iframe", "noscript", "object"]);
+    const breaks = new Set(["p", "br", "div", "li", "tr"]);
+    for (let i = 0; i < s.length;) {
+        if (s.startsWith("<!--", i)) {
+            const end = s.indexOf("-->", i + 4);
+            i = end < 0 ? s.length : end + 3;
+            continue;
+        }
+        if (s[i] !== "<" || !/[a-z]/i.test(s[i + (s[i + 1] === "/" ? 2 : 1)] ?? "")) {
+            if (!suppressed.length) out.push(s[i]);
+            i++;
+            continue;
+        }
+        const close = s[i + 1] === "/";
+        i += close ? 2 : 1;
+        const start = i;
+        while (i < s.length && /[a-z0-9:-]/i.test(s[i])) i++;
+        const name = s.slice(start, i).toLowerCase();
+        let quote = "";
+        while (i < s.length) {
+            const c = s[i++];
+            if (quote) { if (c === quote) quote = ""; }
+            else if (c === "'" || c === '"') quote = c;
+            else if (c === ">") break;
+        }
+        if (hidden.has(name)) {
+            if (close && suppressed.at(-1) === name) suppressed.pop();
+            if (!close) suppressed.push(name);
+        } else if (!suppressed.length && breaks.has(name)) out.push("\n");
+    }
+    return out.join("");
+}
