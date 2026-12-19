@@ -58,6 +58,7 @@ jobs:
     container: swift:6.1
     steps:
       - uses: actions/checkout@v5
+      - run: apt-get update && apt-get install -y --no-install-recommends libsqlite3-dev
       - run: swift test
         working-directory: ios/ReciCore
 
