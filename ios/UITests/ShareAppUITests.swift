@@ -157,7 +157,7 @@ final class ShareAppUITests: XCTestCase {
         XCTAssertTrue(tile("web").appears(within: uiWait))
         back(.hides(tile("web")))
         XCTAssertTrue(app.staticTexts["Настройки"].appears(within: uiWait))
-        XCTAssertFalse(app.navigationBars["Помочь автору"].exists, "the sheet of helping the author stays closed")
+        XCTAssertFalse(app.navigationBars["Помочь автору"].waitForExistence(timeout: uiQuiet), "the sheet of helping the author stays closed")
     }
 
     // The screen keeps the dark background of Ноћ; the code stays black on white and reads.

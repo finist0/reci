@@ -341,7 +341,7 @@ final class TourUITests: XCTestCase {
         XCTAssertFalse(app.buttons["lockLater"].waitForExistence(timeout: uiQuiet), "the offer on the start of the tour")
         app.comeBack()
         XCTAssertTrue(app.buttons["lockLater"].appears(within: uiWait), "no offer on the next start")
-        XCTAssertFalse(app.tour.exists)
+        XCTAssertFalse(app.tour.waitForExistence(timeout: uiQuiet), "the tour again on the next start")
     }
 
     // MARK: The tours of the screens

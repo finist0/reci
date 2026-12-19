@@ -159,7 +159,7 @@ final class FormsUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Падежи: обзор"].appears(within: uiWait), "the article on the cases opens")
         app.buttons["back"].tap(.shows(row("nom")))
         XCTAssertTrue(row("nom").appears(within: uiWait))
-        XCTAssertFalse(popup.exists, "the popup stays closed after the article")
+        XCTAssertFalse(popup.waitForExistence(timeout: uiQuiet), "the popup stays closed after the article")
     }
 
     func testALivingBeingIsAskedSKimAndTheVocativeAsksNothing() {
