@@ -251,6 +251,7 @@ python3 -m venv /path/to/venv
 | `app/src/test/…/WordIndexTest.kt`, `ios/ReciCore/Tests/…/WordIndexTests.swift` | то же на Android и iOS; индекс каждой колоды, сделанный на устройстве, совпадает с файлом сборки |
 | `web/tests/backup.test.mjs` | файл прогресса |
 | `web/tests/ui/app.test.mjs` | карточка, поиск, справочник, тема, прогресс, запуск из кэша |
+| `web/tests/ui/press.test.mjs` | долгое нажатие, клавиша контекстного меню вместо него, нажатия на занятой странице |
 | `web/tests/grammar.test.mjs` | сценарии `tests/grammar-text.json` и `tests/grammar-links.json` |
 | `web/tests/offline.test.mjs` | в офлайн-копии (`CORE` в `sw.js`) каждый модуль `web/js` и каждый справочник из `decks.json`; зимние картинки — WebP и не в `CORE` (кэшируются при первом показе) |
 | `web/tests/ui/reference.test.mjs` | справочник колоды на экране: вкладка, заголовки, текст и примеры на языках колоды, латиница, тема, которой нет |
