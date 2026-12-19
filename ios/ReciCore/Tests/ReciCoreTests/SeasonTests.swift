@@ -31,25 +31,22 @@ final class SeasonTests: XCTestCase {
         XCTAssertEqual(Season.of(moment, calendar: belgrade), Season.snow)
     }
 
-    func testTheSettingOffShowsNoSeason() {
-        var prefs = Prefs()
-        XCTAssertTrue(prefs.seasonal)
+    func testTheSeasonShowsByTheDay() {
         for (date, season) in dates {
-            prefs.seasonal = true
-            XCTAssertEqual(Season.current(prefs, on: Season.day(date)!).rawValue, season, date)
-            prefs.seasonal = false
-            XCTAssertEqual(Season.current(prefs, on: Season.day(date)!), Season.none, date)
+            XCTAssertEqual(Season.current(on: Season.day(date)!).rawValue, season, date)
         }
     }
 
-    func testTheSettingGoesWithTheProgressFile() throws {
-        var prefs = Prefs()
-        prefs.seasonal = false
-        let data = try JSONEncoder().encode(prefs)
-        XCTAssertEqual((try JSONSerialization.jsonObject(with: data) as! [String: Any])["seasonal"] as? Bool, false)
-        XCTAssertEqual(try JSONDecoder().decode(Prefs.self, from: data).seasonal, false)
-        // A file of an earlier version has none: the look is on.
-        XCTAssertEqual(try JSONDecoder().decode(Prefs.self, from: Data("{}".utf8)).seasonal, true)
+    // The switch of the seasonal look of 2.11..2.14 is gone: a progress file that has it loads,
+    // turns nothing off, and a new file has none.
+    func testAnOldSwitchOfTheSeasonalLookTurnsNothingOff() throws {
+        let today = Season.today
+        defer { Season.today = today }
+        Season.today = { Season.day("2026-12-20")! }
+        let old = try JSONDecoder().decode(Prefs.self, from: Data(#"{"seasonal": false}"#.utf8))
+        XCTAssertEqual(old.currentThemeMode, WinterTheme.winterDefault)
+        let data = try JSONEncoder().encode(old)
+        XCTAssertNil((try JSONSerialization.jsonObject(with: data) as! [String: Any])["seasonal"])
     }
 
     func testEachSeasonAsksForItsIconOnlyWhenAnotherIsShown() {

@@ -130,7 +130,7 @@ final class ThemeTests: XCTestCase {
     }
 
     // In the season of snow a phone that never picked a theme gets the fir branch; a theme picked
-    // is kept, and with «Сезонное оформление» off or the snow gone it follows the system again.
+    // is kept, and with the snow gone it follows the system again.
     func testAPhoneThatNeverPickedGetsTheFirBranchInWinter() {
         var p = Prefs()
         Season.today = { Season.day("2026-12-20")! }
@@ -138,9 +138,6 @@ final class ThemeTests: XCTestCase {
         XCTAssertEqual(p.winterTheme, .fir)
         XCTAssertEqual(p.palette(systemDark: false), WinterTheme.palette)
         XCTAssertEqual(p.statTheme, WinterTheme.statBase + WinterTheme.allCases.firstIndex(of: .fir)!)
-        p.seasonal = false
-        XCTAssertEqual(p.currentThemeMode, "auto")
-        p.seasonal = true
         Season.today = { Season.day("2027-03-01")! }
         XCTAssertEqual(p.currentThemeMode, "auto")
         Season.today = { Season.day("2027-02-01")! }

@@ -1097,7 +1097,7 @@ final class ReciUITests: XCTestCase {
     }
 
     // In the season of snow a phone that never picked a theme opens on the fir branch, its tile
-    // marked; ReciCore's ThemeTests check the rest of the year and the seasonal setting.
+    // marked; ReciCore's ThemeTests check the rest of the year.
     func testAFreshInstallGetsTheFirBranchInWinter() {
         app.terminate()
         app.launchArguments = fresh + ["-uitest-today", "2026-12-20"]
