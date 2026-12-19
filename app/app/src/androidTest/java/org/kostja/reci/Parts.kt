@@ -28,7 +28,8 @@ class Parts() : Filter() {
         private val placed = mapOf("org.kostja.reci.CardScreenTest#noRowPutsItsSpeakerIntoTheSelection" to 0)
 
         // The runner's own split is abs(hashCode) % numShards. Math.abs leaves Int.MIN_VALUE
-        // negative, which put such a test into no part; here it gets one too.
+        // negative; its remainder is 0 for an even count, as the 2 of the CI, but negative for
+        // an odd one, which would put such a test into no part: here it gets one then too.
         fun of(d: Description): Int {
             placed["${d.className}#${d.methodName}"]?.let { return it % count }
             val part = Math.abs(d.hashCode()) % count
