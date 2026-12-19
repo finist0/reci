@@ -165,9 +165,13 @@ fun WinterArtwork(
                 val picture = image
                 value = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S && picture != null && box.width > 0 && box.height > 0 && radius > 0f) {
                     // A drag of the slider asks for a copy at every step: only the step it rests
-                    // on is made, the others being left before their blur starts.
-                    delay(80)
-                    withContext(Dispatchers.Default) { oldBlur(context, picture, box, radius) }
+                    // on is made, the others being left before their blur starts. The wait is
+                    // on the clock of the background thread, not on that of the frames, which a
+                    // test may hold.
+                    withContext(Dispatchers.Default) {
+                        delay(80)
+                        oldBlur(context, picture, box, radius)
+                    }
                 } else {
                     null
                 }
