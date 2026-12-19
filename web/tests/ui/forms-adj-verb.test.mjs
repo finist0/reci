@@ -117,7 +117,8 @@ test("a verb's grammar line keeps its aspect and leads to its table", async t =>
     assert.deepEqual(await verbRows(page, "present"), [["ја | радим", "ми | радимо"], ["ти | радиш", "ви | радите"], ["он / она / оно | ради", "они / оне / она | раде"]]);
     assert.deepEqual((await verbRows(page, "perfect"))[0], ["ја | сам радио / радила"], "the auxiliary right after the pronoun");
     assert.equal(await note(page, "future"), "ја ћу радити = радићу");
-    assert.deepEqual(await verbRows(page, "imperative"), [["ради"], ["радимо"], ["радите"]]);
+    // Its three persons told by their pronouns in brackets, which it is said without.
+    assert.deepEqual(await verbRows(page, "imperative"), [["(ти) | ради"], ["(ми) | радимо"], ["(ви) | радите"]]);
     assert.deepEqual((await verbRows(page, "future"))[0], ["радићу", "радићемо"], "a future in -ћу has no pronoun before it");
     assert.equal(await note(page, "imperative"), "не ради, немој радити");
     assert.deepEqual(await verbRows(page, "adverb"), [["радећи"]]);
@@ -180,7 +181,7 @@ test("a reflexive verb has се after the pronoun, and after the form where ther
     assert.deepEqual((await verbRows(page, "perfect"))[2], ["он / она / оно | се смејао / смејала / смејало"]);
     assert.deepEqual((await verbRows(page, "future"))[0], ["смејаћу се", "смејаћемо се"]);
     assert.equal(await note(page, "future"), "ја ћу се смејати = смејаћу се");
-    assert.deepEqual((await verbRows(page, "imperative"))[0], ["смеј се"]);
+    assert.deepEqual((await verbRows(page, "imperative"))[0], ["(ти) | смеј се"]);
     assert.equal(await note(page, "imperative"), "не смеј се, немој се смејати");
 });
 

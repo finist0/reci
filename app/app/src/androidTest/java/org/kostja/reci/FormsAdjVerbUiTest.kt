@@ -130,6 +130,9 @@ class FormsAdjVerbUiTest {
         tag("forms-perfect-0").assert(hasText("ја")).assert(hasText("сам радио / радила"))
         tag("forms-future-note").assert(hasText("ја ћу радити = радићу"))
         tag("forms-imperative-note").assert(hasText("не ради, немој радити"))
+        // The three persons of the imperative told by their pronouns in brackets.
+        tag("forms-imperative-0").assert(hasText("(ти)")).assert(hasText("ради"))
+        tag("forms-imperative-2").assert(hasText("(ви)")).assert(hasText("радите"))
         tag("forms-adverb-0").assert(hasText("радећи"))
         compose.onAllNodesWithTag("forms-aorist-toggle").assertCountEquals(0)
         for (id in listOf("present", "perfect", "future", "conditional", "imperative")) tag("forms-topic-$id")

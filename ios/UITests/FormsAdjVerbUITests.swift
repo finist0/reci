@@ -85,6 +85,9 @@ final class FormsAdjVerbUITests: XCTestCase {
         XCTAssertTrue(shown("forms-topic-future").exists)
         XCTAssertTrue(shown("forms-topic-conditional").exists)
         XCTAssertEqual(label("forms-imperative-note"), "не ради, немој радити")
+        // The three persons of the imperative told by their pronouns in brackets.
+        XCTAssertTrue(label("forms-imperative-0").contains("(ти)") && label("forms-imperative-0").contains("ради"), label("forms-imperative-0"))
+        XCTAssertTrue(label("forms-imperative-2").contains("(ви)"), label("forms-imperative-2"))
         XCTAssertTrue(shown("forms-topic-imperative").exists)
         XCTAssertFalse(el("forms-aorist-toggle").exists, "no aorist of an imperfective")
     }
