@@ -3,7 +3,7 @@
 
 // The season of a date (month 1..12): "" for none, "snow" from 1 December to the end of
 // February, "garland" on top of the snow from 15 December to 15 January, both days counted.
-// Spring, summer and autumn come here later, under the same setting.
+// Spring, summer and autumn come here later.
 export function seasonOf(year, month, day) {
     if ((month === 12 && day >= 15) || (month === 1 && day <= 15)) return "garland";
     if (month === 12 || month <= 2) return "snow";
@@ -22,9 +22,8 @@ export function today() {
     return { year: now.getFullYear(), month: now.getMonth() + 1, day: now.getDate() };
 }
 
-// The season shown now: none with the setting «Сезонное оформление» off.
-export function current(on) {
-    if (!on) return "";
+// The season shown now.
+export function current() {
     const { year, month, day } = today();
     return seasonOf(year, month, day);
 }

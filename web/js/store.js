@@ -95,8 +95,6 @@ const defaults = {
     wordSize: WORD_SIZE.default,
     glassBlur: GLASS.default,
     glassDim: GLASS_DIM.default,
-    // The icon of the season (season.js).
-    seasonal: true,
     order: 0,
     shuffleSeed: 1,
     currentKey: null,
@@ -149,9 +147,10 @@ function write(key, value) {
 }
 
 const stored = read(PREFS);
-// The hints went with the tours: what an older version kept of them goes with the next write. A
-// progress file that has them loads, and they are left out.
-for (const k of ["hintDone", "newKnownCount", "favHints", "favHintAt"]) delete stored[k];
+// The hints went with the tours, and the switch of the seasonal look of 2.11..2.14 went too: what
+// an older version kept of them goes with the next write. A progress file that has them loads,
+// and they are left out.
+for (const k of ["hintDone", "newKnownCount", "favHints", "favHintAt", "seasonal"]) delete stored[k];
 
 // The deck in use; null until decks.js picks one on a first start.
 export const deck = () => stored.deck ?? null;

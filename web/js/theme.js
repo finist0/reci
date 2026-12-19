@@ -164,11 +164,11 @@ export const WINTER_DEFAULT = "winter-fir";
 // "auto" follows the system between Липа and Шума, "custom" is Своя тема, anything else, a mode
 // of a later version too, the palette of theme. Without a mode, from a version before them,
 // Липа, the default then, stands for Авто, and so does a browser that never picked a theme; in
-// the season of snow (with «Сезонное оформление» on) both get the fir branch instead.
+// the season of snow both get the fir branch instead.
 export function themeMode(prefs) {
     if (prefs.themeMode != null) return prefs.themeMode;
     if (prefs.theme !== 2) return "palette";
-    return season(prefs.seasonal) ? WINTER_DEFAULT : "auto";
+    return season() ? WINTER_DEFAULT : "auto";
 }
 
 // The palette on screen; with the colours of Своя broken the palette stored for older versions

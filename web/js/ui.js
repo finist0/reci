@@ -1817,7 +1817,6 @@ function settingsScreen(e) {
                 Decks.hasSerbian() ? choice(t("Алфавит"), [t("Кириллица"), "Latinica"], prefs.latinFirst ? 1 : 0, "alphabet") : "",
                 serbian ? toggle(t("Подпись другим алфавитом"), null, prefs.showBothScripts, "bothscripts") : "",
                 accents,
-                toggle(t("Сезонное оформление"), t("Зимой значок приложения зимний, а если вы не выбирали тему — еловая ветка"), prefs.seasonal, "seasonal"),
                 `<div class="choice"><div class="size-row"><span class="setting-title" data-size-label>${t("Размер шрифта: %d", prefs.wordSize)}</span>
                     <span class="size-sample" style="font-size:${prefs.wordSize * 0.6}px">${esc(Decks.sample())}</span></div>
                     <input type="range" min="${WORD_SIZE.min}" max="${WORD_SIZE.max}" value="${prefs.wordSize}" data-input="wordsize"></div>`].filter(Boolean).join(line))}
@@ -2012,7 +2011,7 @@ function render() {
     const toggle = document.activeElement?.matches?.("[aria-pressed][data-act], [aria-checked][data-act]") ? document.activeElement.dataset : null;
     drawnWithoutLinks = false;
     applyTheme();
-    Season.showIcon(Season.current(prefs.seasonal));
+    Season.showIcon(Season.current());
     document.documentElement.lang = Decks.lang();
     const winter = e.name === "card" ? Th.winterTheme(prefs) : null;
     const artwork = winter ? `<img class="winter-artwork" src="${Th.winterArtwork(winter)}" alt="" aria-hidden="true" draggable="false">` : "";
@@ -2407,7 +2406,6 @@ const actions = {
     },
     alphabet: arg => setPref("latinFirst", arg === "1"),
     bothscripts: () => setPref("showBothScripts", !prefs.showBothScripts),
-    seasonal: () => setPref("seasonal", !prefs.seasonal),
     accents: arg => setPref("accentMode", Number(arg)),
     stressplace: arg => setPref("accentMode", Number(arg) + 1),
     accentkey: () => setPref("accentKey", !prefs.accentKey),
