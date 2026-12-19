@@ -188,7 +188,8 @@ def flake(x, y, r, w):
 def flakes():
     # Three, large enough to read as snowflakes at 48 px, in the green corners and within the
     # safe zone of the adaptive icon (about 106 units around the centre of the drawing, 87,97).
-    return flake(158, 40, 17, 5.5) + flake(2, 116, 16, 5.5) + flake(22, 160, 12, 4.8)
+    # Their lines are thin, as a snowflake's are: lines as thick as the outline made them heavy.
+    return flake(158, 40, 17, 3.3) + flake(2, 116, 16, 3.3) + flake(22, 160, 12, 2.88)
 
 
 def winter(p, garland_too=False, **kw):
