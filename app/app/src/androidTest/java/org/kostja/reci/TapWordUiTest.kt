@@ -487,17 +487,57 @@ class TapWordUiTest {
         assertEquals(emptyList<String>(), spoken.toList())
     }
 
-    // On a card only looked at, its notes open nothing, and so does a translation of a related
-    // word: «прљав» on the Russian card «грязь» leaves it where it is.
-    @Test
-    fun onACardOnlyLookedAtATranslationOpensNothing() {
+    // The text on screen that starts with [start], as drawn.
+    private fun shownStarting(start: String): String {
+        val m = SemanticsMatcher("starts with «$start»") { n -> n.config.getOrNull(SemanticsProperties.Text)?.any { it.text.startsWith(start) } == true }
+        compose.waitUntil(20_000) { compose.onAllNodes(m, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        return compose.onAllNodes(m, useUnmergedTree = true).fetchSemanticsNodes()[0].config[SemanticsProperties.Text].first { it.text.startsWith(start) }.text
+    }
+
+    private fun back() = activity!!.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+
+    // The Russian card «грязь», only looked at, opened from прљав.
+    private fun lookAtDirt() {
         open("прљав")
         touch(gloss("грязь"), "грязь")
         compose.waitUntil(20_000) { exists("ru → sr") && shownPlain("грязь") }
+    }
+
+    // On a card only looked at, a Russian word opens its card of ru-sr, for a look too, and a
+    // Serbian word its card of sr-ru, the deck learned, with its answers: on «грязь» «Машина» of
+    // an example and «прљав» of the translation of a related word.
+    @Test
+    fun onACardOnlyLookedAtEachWordOpensItsCardInTheDeckOfItsLanguage() {
+        lookAtDirt()
+        val shown = shownStarting("Машина")
+        awaitLinks(shown)
+        touch(shown, "Машина")
+        compose.waitUntil(20_000) { exists("ru → sr") && shownPlain("машина") }
+        assertTrue("answers on a card only looked at", !exists("Знаю"))
+        back()
+        compose.waitUntil(10_000) { shownPlain("грязь") }
         touch(gloss("прљав"), "прљав")
-        settle()
-        assertTrue("a tap on «прљав» left the card; the screen shows: ${screen()}", exists("ru → sr") && shownPlain("грязь"))
+        awaitCard("прљав")
+        assertTrue("the card of the deck learned opened for a look; the screen shows: ${screen()}", !exists("ru → sr") && exists("Знаю"))
         assertEquals(emptyList<String>(), spoken.toList())
+        back()
+        compose.waitUntil(10_000) { shownPlain("грязь") }
+        back()
+        awaitCard("прљав")
+        compose.waitUntil(10_000) { !ruSrHeld() }
+    }
+
+    // «стоит» on «грязь» is a form of стоить and of стоять of ru-sr: both are offered, and the one
+    // picked opens for a look.
+    @Test
+    fun onACardOnlyLookedAtAWordOfTwoCardsOffersThoseOfItsDeck() {
+        lookAtDirt()
+        val shown = shownStarting("Машина")
+        awaitLinks(shown)
+        touch(shown, "стоит")
+        compose.onNodeWithTag("card-choice").assertExists()
+        compose.onNode(SemanticsMatcher("is «стоять»") { n -> n.config.getOrNull(SemanticsProperties.Text)?.any { bare(it.text) == "стоять" } == true } and hasAnyAncestor(hasTestTag("card-choice")), useUnmergedTree = true).performClick()
+        compose.waitUntil(20_000) { exists("ru → sr") && shownPlain("стоять") }
     }
 
     // The word of a row of a card shown as a link: «чистота́ ›».

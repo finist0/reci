@@ -3,6 +3,7 @@ package org.kostja.reci
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.kostja.reci.data.Decks
 import org.kostja.reci.ui.Screen
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -46,5 +47,14 @@ class ScreenRouteTest {
         assertEquals(null, Screen.fromRoute("share"))
         assertEquals(null, Screen.fromRoute("share:apk"))
         assertEquals(null, Screen.fromRoute("tour:1"))
+    }
+
+    // A link that names a deck opens a card of it for a look; one that names the current deck
+    // opens a card of it as any other, with its answers.
+    @Test
+    fun aLinkToACardOfTheCurrentDeckOpensItAsACardOfIt() {
+        val other = Decks.all.first { it.id != Decks.current.id }.id
+        assertEquals(Screen.Detail("грязь", deck = other), Screen.fromGrammar("o:$other:грязь"))
+        assertEquals(Screen.Detail("прљав"), Screen.fromGrammar("o:${Decks.current.id}:прљав"))
     }
 }
