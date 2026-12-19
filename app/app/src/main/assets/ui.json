@@ -2023,46 +2023,6 @@
   "en": "Auto",
   "sr": "Ауто"
  },
- "Своя": {
-  "en": "Custom",
-  "sr": "Своја"
- },
- "Своя тема": {
-  "en": "Custom theme",
-  "sr": "Своја тема"
- },
- "Основа": {
-  "en": "Base",
-  "sr": "Основа"
- },
- "Светлая": {
-  "en": "Light",
-  "sr": "Светла"
- },
- "Тёмная": {
-  "en": "Dark",
-  "sr": "Тамна"
- },
- "Фон": {
-  "en": "Background",
-  "sr": "Позадина"
- },
- "Акцент": {
-  "en": "Accent",
-  "sr": "Акценат"
- },
- "Применить": {
-  "en": "Apply",
-  "sr": "Примени"
- },
- "Слово плохо читается на карточке": {
-  "en": "The word is hard to read on the card",
-  "sr": "Реч се тешко чита на картици"
- },
- "Акцент плохо виден на карточке": {
-  "en": "The accent is hard to see on the card",
-  "sr": "Акценат се тешко види на картици"
- },
  "Аорист (книжная форма)": {
   "en": "Aorist (literary)",
   "sr": "Аорист (књишки облик)"
@@ -2071,17 +2031,9 @@
   "en": "Future tense",
   "sr": "Футур"
  },
- "Так будет выглядеть карточка.": {
-  "en": "This is how a card will look.",
-  "sr": "Овако ће изгледати картица."
- },
- "Ссылка на другое слово": {
-  "en": "A link to another word",
-  "sr": "Веза ка другој речи"
- },
- "Тёмная тема теперь включается сама вместе с тёмным режимом телефона. Можно выбрать любую тему или собрать свою из готовых цветов.": {
-  "en": "The dark theme now follows the phone's dark mode. You can also pick any theme or make one of your own from ready-made colours.",
-  "sr": "Тамна тема се сада сама укључује са тамним режимом телефона. Може се изабрати било која тема или направити своја од готових боја."
+ "Тёмная тема теперь включается сама вместе с тёмным режимом телефона. Можно выбрать и любую другую тему.": {
+  "en": "The dark theme now follows the phone's dark mode. You can also pick any other theme.",
+  "sr": "Тамна тема се сада сама укључује са тамним режимом телефона. Може се изабрати и било која друга тема."
  },
  "Долгое нажатие на звёздочку открывает список избранного, а из списка можно учить только эти карточки.": {
   "en": "Hold the star to see all your favourites, and learn just those cards straight from the list.",
@@ -2155,9 +2107,9 @@
   "en": "Search has a button to clear the field, and the rows of Serbian letters can be hidden.",
   "sr": "Претрага има дугме за брисање поља, а редове са српским словима можеш да сакријеш."
  },
- "Тёмные темы стали спокойнее, а цвета для своей темы разнообразнее.": {
-  "en": "The dark themes are calmer, and there are more distinct colours for a theme of your own.",
-  "sr": "Тамне теме су мирније, а боје за сопствену тему разноврсније."
+ "Тёмные темы стали спокойнее.": {
+  "en": "The dark themes are calmer.",
+  "sr": "Тамне теме су мирније."
  },
  "Карточки-двойники с ошибкой в написании объединены, и прогресс по ним сохранён. Исправлены формы и написание многих слов.": {
   "en": "Duplicate cards with a misspelling are merged, and their progress is kept. The forms and spelling of many words are fixed.",
