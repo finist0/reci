@@ -1,5 +1,5 @@
 {
-  "comment": "The seasonal look by the date of the device, on all three apps (data/Season.kt, web/js/season.js, ios/ReciCore/Sources/ReciCore/Season.swift). season: \"\" for none, \"snow\" from 1 December to the end of February, \"garland\" on top of the snow from 15 December to 15 January, both days counted. The icon is the one art/izba.py draws for the season, \"\" the usual one. With the setting «Сезонное оформление» off every date gets \"\".",
+  "comment": "The seasonal look by the date of the device, on all three apps (data/Season.kt, web/js/season.js, ios/ReciCore/Sources/ReciCore/Season.swift). season: \"\" for none, \"snow\" from 1 December to the end of February, \"garland\" on top of the snow from 15 December to 15 January, both days counted. The icon is the one art/izba.py draws for the season, \"\" the usual one.",
   "dates": [
     ["2026-01-01", "garland"],
     ["2026-06-15", ""],
