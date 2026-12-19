@@ -173,8 +173,9 @@ enum GlassCopy {
 private struct GlassLayer<S: Shape>: View {
     let shape: S
     @Environment(\.winterBackdrop) private var backdrop
-    // The copy last made, and of which theme: while the copy of a new step of the slider is made,
-    // the surface keeps the one before.
+    // The copy last made or found made, and of which theme: while the copy of a new step of the
+    // slider is made, the surface keeps the one before, and it keeps its own once the cache lets
+    // the copy go, in the background or under memory pressure.
     @State private var copy: (theme: WinterTheme, image: UIImage)?
 
     var body: some View {
@@ -195,7 +196,10 @@ private struct GlassLayer<S: Shape>: View {
                 }
             }
             .task(id: "\(b.theme.rawValue)#\(pixels)") {
-                if GlassCopy.cached(b.theme, pixels: pixels) != nil { return }
+                if let hit = GlassCopy.cached(b.theme, pixels: pixels) {
+                    copy = (b.theme, hit)
+                    return
+                }
                 // A drag of the slider asks for a copy at every step: only the step it rests on
                 // is made, the others being left before their blur starts.
                 try? await Task.sleep(for: .milliseconds(80))
