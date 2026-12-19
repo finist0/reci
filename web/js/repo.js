@@ -7,7 +7,89 @@ import * as WordIndex from "./word-index.js";
 import * as G from "./grammar.js";
 import * as Decks from "./decks.js";
 import * as Schedule from "./schedule.js";
-import { prefs, setPref, setPrefs, getProgress, putProgress, dropProgress, clearProgress, emptyProgress, importData, useDeck, NEW, DONT_KNOW, UNSURE, KNOWN } from "./store.js";
+import { changed, librarySaved, prefs, setPref, setPrefs, favouriteKeys, getProgress, putProgress, dropProgress, clearProgress, emptyProgress, importData, useDeck, NEW, DONT_KNOW, UNSURE, KNOWN } from "./store.js";
+
+// A blocked browser database must not hold the dictionary on its loading screen.
+async function openLibrary() {
+    let timeout;
+    let expired = false;
+    try {
+        if (!globalThis.indexedDB) return null;
+        return await Promise.race([
+            import("./import-library.js").then(({ImportLibrary}) => ImportLibrary.open()).then(db => {
+                if (!expired) return db;
+                db.channel?.close();
+                db.db.close();
+                return null;
+            }),
+            new Promise(resolve => { timeout = setTimeout(() => { expired = true; resolve(null); }, 800); })
+        ]);
+    } catch { return null; }
+    finally { clearTimeout(timeout); }
+}
+
+let library;
+let ownsLibrary = false;
+let snapshot;
+let pending = Promise.resolve();
+let builtinWords = [];
+export let importedSections = [];
+const pairKey = d => JSON.stringify([d.target, d.native]);
+export function categories() {
+    if (!snapshot) return prefs.categories;
+    const d = Decks.current();
+    const saved = snapshot?.selections.get(pairKey(d));
+    if (!saved) return prefs.categories;
+    const available = new Set(importedSections.map(([id]) => id));
+    const valid = saved.filter(id => !id.startsWith("S:") || available.has(id));
+    return saved.length && !valid.length ? (d.words ? prefs.categories : [...available]) : valid;
+}
+
+function projectImports(d) {
+    importedSections = [];
+    const extra = [];
+    for (const f of snapshot?.families ?? []) {
+        if (f.learned !== d.target) continue;
+        const samePair = f.translation === d.native;
+        if (samePair) importedSections.push(...f.sections.map(s => [s.id, f.name + " · " + s.name]));
+        for (const c of f.cards) {
+            if (!samePair && !snapshot.progress.get(c.id)?.fav) continue;
+            const [word, meaning, example, gloss, note] = c.fields;
+            extra.push({...parse({key:c.id, cyr:word, meanings:[meaning], level:-1, topic:"", pos:"imported", note}, d),
+                family:f.id, learned:f.learned, translation:f.translation, sections:samePair ? c.sections : [],
+                examples:example || gloss ? [{text:example, tr:gloss}] : []});
+        }
+    }
+    return extra;
+}
+
+// A focus notification can arrive while the new pair is still fetching its
+// dictionary. Publish complete projections in request order.
+let projection = Promise.resolve();
+function changeProjection(work) {
+    const result = projection.then(work);
+    projection = result.catch(() => {});
+    return result;
+}
+
+export const refreshLibrary = () => changeProjection(refresh);
+
+async function refresh() {
+    if (!library) return;
+    await pending;
+    if (library.revision && await library.revision() === snapshot?.revision) return;
+    const previous = Decks.current();
+    await readLibrary(families => {
+        Decks.includePairs(families);
+        return Decks.current().target;
+    });
+    const d = Decks.current();
+    if (d.id !== previous.id) useDeck(d.id);
+    await migratePair(d);
+    const [cards, grammar] = d.id === previous.id ? [builtinWords.filter(w => !w.alternateTranslation),topics] : await fetchDeck(d);
+    install(await withFavourites(d,cards), grammar);
+    changed();
+}
 
 export const ASSETS = "../app/app/src/main/assets/";
 
@@ -21,7 +103,21 @@ let formsData = null;
 let adjData = null;
 let verbData = null;
 
-export async function load() {
+export const load = privateLibrary => changeProjection(() => loadDecks(privateLibrary));
+
+async function loadDecks(privateLibrary) {
+    if (library) {
+        globalThis.removeEventListener?.("focus", refreshLibrary);
+        if (library.channel) library.channel.onmessage = null;
+        await pending;
+        if (ownsLibrary) {
+            library.channel?.close();
+            library.db.close();
+        }
+        library = null;
+        snapshot = null;
+        importedSections = [];
+    }
     const [decks, ui, forms] = await Promise.all([
         fetch(ASSETS + "decks.json").then(r => r.json()).catch(() => null),
         fetch(ASSETS + "ui.json").then(r => r.json()).catch(() => ({})),
@@ -30,13 +126,47 @@ export async function load() {
     formsData = forms?.nouns ?? null;
     adjData = forms?.adjectives ?? null;
     verbData = forms?.verbs ?? null;
-    Decks.init(decks, ui);
+    library = privateLibrary ?? (Decks.ANKI_IMPORT_ENABLED ? await openLibrary() : null);
+    ownsLibrary = !!library && !privateLibrary;
+    if (!library) Decks.init(decks, ui);
+    else await readLibrary(families => {
+        Decks.init(decks, ui, families);
+        return Decks.current().target;
+    });
     // The word index of the deck learned comes with its cards, that of the deck a tap on a word of
     // the user's language opens a card of in an idle moment after.
-    wordIndex(Decks.current());
-    install(...await fetchDeck(Decks.current()));
+    if (Decks.current().words) wordIndex(Decks.current());
+    const d = Decks.current();
+    if (library) {
+        await migratePair(d);
+        const [cards, grammar] = await fetchDeck(d);
+        install(await withFavourites(d,cards), grammar);
+    } else install(...await fetchDeck(d));
     const other = Lemmas.otherDeck(Decks.current(), Decks.all);
     if (other) idle(() => wordIndex(other));
+    if (library) {
+        globalThis.addEventListener?.("focus", refreshLibrary);
+        const source = library;
+        if (source.channel) source.channel.onmessage = event =>
+            changeProjection(async () => {
+                if (library !== source) return;
+                if (event.data !== "study") return refresh();
+                await pending;
+                const d = Decks.current();
+                if (await library.revision() !== snapshot.revision) return refresh();
+                const revision = snapshot.revision;
+                await readLibrary(() => d.target);
+                if (revision !== snapshot.revision) {
+                    snapshot.revision = -1;
+                    return refresh();
+                }
+                words = builtinWords.concat(projectImports(d));
+                byKey = new Map(words.map(w => [w.key,w]));
+                shuffledList = [];
+                queueKey = "";
+                changed();
+            });
+    }
 }
 
 // Examples and related words are keyed by language: the learned text, its translation and, for
@@ -51,6 +181,7 @@ export function parse(x, d = Decks.current()) {
 }
 
 async function fetchDeck(d) {
+    if (!d.words) return [[], []];
     const [w, g] = await Promise.all([
         fetch(ASSETS + d.words).then(r => r.json()),
         d.grammar ? fetch(ASSETS + d.grammar).then(r => r.json()).catch(() => []) : [],
@@ -58,8 +189,36 @@ async function fetchDeck(d) {
     return [w.map(x => parse(x, d)), g];
 }
 
+async function withFavourites(d, w) {
+    if (!library) return w;
+    const missing = new Set(favouriteKeys());
+    for (const card of w) missing.delete(card.key);
+    const extra = [];
+    for (const other of Decks.all) {
+        if (!missing.size) break;
+        if (other.target !== d.target || !other.words || other.id === d.id) continue;
+        const [cards] = await fetchDeck(other);
+        for (const card of cards) if (missing.delete(card.key)) extra.push({...card, alternateTranslation:other.native});
+    }
+    return w.concat(extra);
+}
+
+async function readLibrary(chooseTarget) {
+    if (!library) { chooseTarget([]); return; }
+    snapshot = await library.snapshot(chooseTarget);
+    for (const [key,value] of snapshot.progress) snapshot.progress.set(key, {...emptyProgress,...value});
+}
+
+async function migratePair(d) {
+    const imported = snapshot?.families.filter(f => f.learned === d.target && f.translation === d.native);
+    if (!snapshot?.families.length || snapshot.selections.has(pairKey(d))) return;
+    const ids = d.words ? [...prefs.categories] : imported.flatMap(f => f.sections.map(s => s.id));
+    snapshot.selections.set(pairKey(d), await library.initializeSelection(d.target,d.native,ids));
+}
+
 function install(w, g) {
-    words = w;
+    builtinWords = w;
+    words = library ? w.concat(projectImports(Decks.current())) : w;
     byKey = new Map(words.map(x => [x.key, x]));
     topics = g;
     byCyr = null;
@@ -67,17 +226,27 @@ function install(w, g) {
     shuffledList = [];
     queueKey = "";
     adoptRenamed();
+    if (library && prefs.currentKey?.startsWith("I:")) {
+        const w = byKey.get(prefs.currentKey);
+        if (!w || !categories().some(id => inCategory(w,id))) setPrefs({currentKey:null,pendingAnswer:null});
+    }
     restart();
 }
 
 // Switches to another deck: its cards, its progress and its place in the cards. The cards come
 // in before the deck changes, so that nothing is drawn with the cards of the other one.
-export async function switchDeck(id) {
-    const d = Decks.all.find(x => x.id === id);
+export const switchDeck = id => changeProjection(() => activateDeck(id));
+
+async function activateDeck(id) {
+    const d = Decks.available.find(x => x.id === id);
     if (!d || d === Decks.current()) return;
     const [w, g] = await fetchDeck(d);
+    if (!library) { useDeck(id); install(w,g); return; }
+    await pending;
+    await readLibrary(() => d.target);
     useDeck(id);
-    install(w, g);
+    await migratePair(d);
+    install(await withFavourites(d,w), g);
 }
 
 // --- Another deck, shown but not learned ---
@@ -92,7 +261,7 @@ const others = new Map();
 // that ends after the last holder let go is dropped.
 export function holdDeck(id, holder, then) {
     const d = Decks.all.find(x => x.id === id);
-    if (!d) return;
+    if (!d?.words) return;
     let o = others.get(id);
     if (!o) {
         o = { deck: d, words: [], byKey: new Map(), topics: [], byCyr: null, compareIndex: null, lem: null, lemThens: null, holders: new Set(), ready: false, thens: [] };
@@ -139,6 +308,7 @@ function indexLookup(ix) {
 
 // Gives `then` the lookup of the words of deck d in its index, or null if there is none.
 export function wordIndex(d, then) {
+    if (!d.words) { then?.(null); return null; }
     let e = indexes.get(d.id);
     if (!e) {
         e = { look: null, thens: [] };
@@ -352,7 +522,8 @@ export const formsLinksFor = w => linksOf(w).formsLinks;
 // table of forms links them from there.
 export const linksFor = w => linksOf(w).links;
 
-export const progress = w => getProgress(w.key) ?? emptyProgress;
+const stateOf = w => w.family ? snapshot.progress.get(w.key) : getProgress(w.key);
+export const progress = w => stateOf(w) ?? emptyProgress;
 
 // A card merged into another one, such as a misspelt twin of a word, leaves the deck, and the
 // card that takes it over names the old key in "was". The progress kept under the old key moves
@@ -411,8 +582,22 @@ export function importProgress(data) {
     return n;
 }
 
+function saveLibrary(write) {
+    pending = write.then(() => librarySaved(true), error => {
+        if (error.message !== "missingCard") librarySaved(false);
+        snapshot.revision = -1;
+        queueMicrotask(refreshLibrary);
+    });
+}
+
 function update(w, f) {
-    putProgress(w.key, f({ ...progress(w) }));
+    const before = progress(w);
+    const value = f({ ...before });
+    if (w.family) {
+        queueKey = "";
+        snapshot.progress.set(w.key, value);
+        saveLibrary(library.put(w.family, w.key, value, before));
+    } else putProgress(w.key, value);
 }
 
 // Tests move time forward to make checks due.
@@ -581,11 +766,21 @@ export function resetAll() {
     answers.clear();
     ticked.clear();
     setPref("pendingAnswer", null);
+    const learned = Decks.current().target;
+    if (snapshot?.families.some(f => f.learned === learned)) {
+        for (const f of snapshot.families) {
+            if (f.learned === learned) for (const c of f.cards) snapshot.progress.delete(c.id);
+        }
+        saveLibrary(library.clearProgress(learned));
+        queueKey = "";
+    }
     clearProgress();
 }
 
 export function inCategory(w, id) {
-    const p = getProgress(w.key);
+    const p = stateOf(w);
+    if (w.alternateTranslation || (w.family && w.translation !== Decks.current().native)) return id === "M:fav" && !!p?.fav;
+    if (w.family && !id.startsWith("M:")) return w.sections.includes(id);
     if (id.startsWith("L")) return Number(id.slice(1)) === w.level;
     if (id.startsWith("T:")) return id.slice(2) === w.topic;
     if (id.startsWith("X:")) return id.slice(2) === w.pos;
@@ -607,10 +802,12 @@ export function counts() {
     };
     const listIds = lists().map(([id]) => id);
     for (const w of words) {
-        const known = getProgress(w.key)?.state === KNOWN;
-        if (w.level > 0) add("L" + w.level, known);
+        const known = stateOf(w)?.state === KNOWN;
+        if (w.alternateTranslation) { if (inCategory(w,"M:fav")) add("M:fav",known); continue; }
+        if (w.family) { for (const s of w.sections) add(s, known); }
+        else if (w.level > 0) add("L" + w.level, known);
         else add("X:" + w.pos, known);
-        add("T:" + w.topic, known);
+        if (!w.family) add("T:" + w.topic, known);
         for (const id of listIds) if (inCategory(w, id)) add(id, known);
     }
     return out;
@@ -657,14 +854,17 @@ let queueCache = [];
 
 // Everything learnable in the chosen order; every fifth item is a phrase when both are chosen.
 function queue() {
-    const cats = prefs.categories, order = prefs.order, seed = prefs.shuffleSeed;
+    const cats = categories(), order = prefs.order, seed = prefs.shuffleSeed;
     const key = JSON.stringify([cats, order, seed, words.length]);
     if (key === queueKey) return queueCache;
     const chosen = (order === 1 ? shuffled(seed) : words).filter(w => learnable(w, cats));
     const phrases = shuffled(seed).filter(w => w.pos === "phrase" && learnable(w, cats));
     let plain = chosen.filter(w => w.pos !== "phrase");
     if (order === 2) {
-        const coll = new Intl.Collator("sr");
+        let coll = new Intl.Collator("sr");
+        if (plain.some(w => w.family)) {
+            try { coll = new Intl.Collator(Decks.current().target); } catch { coll = new Intl.Collator(); }
+        }
         plain = [...plain].sort((a, b) => coll.compare(a.cyr, b.cyr));
     }
     const out = [];
@@ -679,11 +879,11 @@ function queue() {
     return out;
 }
 
-const phaseOf = w => getProgress(w.key)?.phase ?? 0;
-const lastOf = w => getProgress(w.key)?.last ?? 0;
-const showAtOf = w => getProgress(w.key)?.showAt ?? 0;
+const phaseOf = w => stateOf(w)?.phase ?? 0;
+const lastOf = w => stateOf(w)?.last ?? 0;
+const showAtOf = w => stateOf(w)?.showAt ?? 0;
 const untouched = w => {
-    const p = getProgress(w.key);
+    const p = stateOf(w);
     return !!p && p.phase === INTRO && p.state === NEW && (p.showAt ?? 0) === 0;
 };
 
@@ -703,7 +903,7 @@ function activeSet() {
     const fresh = [];
     for (const w of q) {
         if (fresh.length >= missing) break;
-        if (phaseOf(w) === 0 && getProgress(w.key)?.state !== KNOWN) fresh.push(w);
+        if (phaseOf(w) === 0 && stateOf(w)?.state !== KNOWN) fresh.push(w);
     }
     for (const w of fresh) update(w, p => ({ ...p, phase: INTRO, streak: 0 }));
     return [...active, ...fresh];
@@ -720,7 +920,7 @@ function minBy(list, f) {
 
 // The article shown longest ago, a comparison and a note in turn while both are left.
 function articleFor(exclude) {
-    const cats = prefs.categories;
+    const cats = categories();
     const pool = words.filter(w => isArticle(w) && cats.includes("X:" + w.pos) && w.key !== exclude && phaseOf(w) !== LEARNED);
     let latest = null;
     for (const w of words) if (isArticle(w) && lastOf(w) > 0 && (!latest || lastOf(w) > lastOf(latest))) latest = w;
@@ -737,7 +937,7 @@ export function showArticlesAgain(pos) {
     }
 }
 
-const dueFor = exclude => minBy(queue().filter(w => w.key !== exclude && isDue(getProgress(w.key))), w => getProgress(w.key).due);
+const dueFor = exclude => minBy(queue().filter(w => w.key !== exclude && isDue(stateOf(w))), w => stateOf(w).due);
 
 // Next card: a word whose return after «Не знаю» is due, every fifth an article, every fourth
 // a check of a learned word when one is due, otherwise the active word shown longest ago.
@@ -769,7 +969,12 @@ let revisit = false;
 export let exhausted = false;
 
 export function setCategories(ids, order) {
-    setPrefs({ categories: ids, order });
+    const d = Decks.current();
+    if (snapshot?.selections.has(pairKey(d))) {
+        snapshot.selections.set(pairKey(d), ids);
+        saveLibrary(library.select(d.target, d.native, ids));
+        setPref("order", order);
+    } else setPrefs({ categories: ids, order });
     resetPosition();
 }
 

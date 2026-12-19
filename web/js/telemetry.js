@@ -5,6 +5,9 @@ import { prefs } from "./store.js";
 import { statTheme } from "./theme.js";
 import { learned as learnedDeck } from "./decks.js";
 
+let categories = () => prefs.categories;
+export function useStudyCategories(read) { categories = read; }
+
 const KEY = "reci.telemetry";
 const SERVER = "https://reci.finist.workers.dev";
 const RETRY = 60 * 60 * 1000;
@@ -163,7 +166,7 @@ export function environment() {
         installed: media("(display-mode: standalone)") || navigator.standalone === true,
         dark: media("(prefers-color-scheme: dark)"),
         locale: String(navigator.language).slice(0, 120),
-        deck: learnedDeck().id, ui: prefs.uiLang,
+        deck: publicDeckId(), ui: prefs.uiLang,
         mode: prefs.cardMode, theme: statTheme(prefs), latin: prefs.latinFirst, both: prefs.showBothScripts,
         stress: prefs.accentMode, size: prefs.wordSize, marks: prefs.useMarks, review: prefs.reviewKnown,
         speak: prefs.autoSpeak, active: prefs.activeSize, order: prefs.order,
@@ -208,12 +211,16 @@ export function clearCrash() {
 
 // --- The daily ping ---
 
+function publicDeckId() {
+    return learnedDeck().words && (!categories().length || categories().some(c => !c.startsWith("S:"))) ? learnedDeck().id : "";
+}
+
 export async function ping(app, learned, day = localDay(), c = state.counts) {
     const p = {
         id: state.id, day, platform: platform(), app, os: await osName(),
         locale: /^[\w-]{1,40}$/.test(navigator.language) ? navigator.language : "other",
-        cats: prefs.categories.filter(c => /^[\w:.-]{1,32}$/.test(c)).slice(0, 100),
-        mode: prefs.cardMode, theme: statTheme(prefs), latin: prefs.latinFirst, learned, deck: learnedDeck().id,
+        cats: (publicDeckId() ? categories() : []).filter(c => !c.startsWith("S:") && /^[\w:.-]{1,32}$/.test(c)).slice(0, 100),
+        mode: prefs.cardMode, theme: statTheme(prefs), latin: prefs.latinFirst, learned, deck: publicDeckId(),
         ui: prefs.uiLang,
     };
     if (c.cards) p.cards = c.cards;

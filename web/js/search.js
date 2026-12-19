@@ -237,17 +237,26 @@ function topicTexts(tp, d) {
     return out;
 }
 
-const folded = fields => fields.map(([lang, text]) => {
-    const strict = fold(text, lang);
-    return { lang, strict, loose: lang === "sr" ? loose(strict) : strict };
+const literalKey = s => s.trim().toLowerCase().normalize("NFC");
+const folded = (fields, literal = false) => fields.map(([lang, text]) => {
+    const strict = literal ? literalKey(text) : fold(text, lang);
+    return { lang, strict, loose: !literal && lang === "sr" ? loose(strict) : strict };
 }).filter(f => f.strict);
 
 // The search index of a deck: its cards and the sections of its reference with their headwords
 // and the items of their translations folded; the text is folded on the first search that asks
 // for it.
 export function index(deck, words, topics = []) {
-    const docs = words.map(w => ({ key: w.key, type: typeOf(w), order: 0, rank: w.rank, titles: folded(cardTitles(w, deck)),
-        trans: folded(cardTranslations(w, deck)), raw: () => cardTexts(w, deck) }));
+    const docs = words.map(w => {
+        if (w.family) {
+            const translations = w.meanings.map(m => [w.translation,m]);
+            return {key:w.key, type:"words", order:0, rank:w.rank, literal:true,
+                titles:folded([[w.learned,w.cyr]],true), trans:folded(translations,true),
+                raw:() => [...translations,...w.examples.flatMap(e => [[w.learned,e.text],[w.translation,e.tr]]),[w.translation,w.note]]};
+        }
+        return { key: w.key, type: typeOf(w), order: 0, rank: w.rank, titles: folded(cardTitles(w, deck)),
+            trans: folded(cardTranslations(w, deck)), raw: () => cardTexts(w, deck) };
+    });
     topics.forEach((tp, i) => {
         const titles = [];
         split(tp.title, deck.native, deck.target, titles);
@@ -267,7 +276,8 @@ export function prepareText(ix, ms) {
     ix.texts ??= [];
     const end = performance.now() + ms;
     while (ix.texts.length < ix.docs.length) {
-        ix.texts.push(folded(ix.docs[ix.texts.length].raw()));
+        const doc = ix.docs[ix.texts.length];
+        ix.texts.push(folded(doc.raw(),doc.literal));
         if (performance.now() > end) break;
     }
     return ix.texts.length === ix.docs.length;
@@ -320,6 +330,8 @@ export function start(indexes, settings, query) {
         const q = queryKey(query, l, plain);
         if (q) qs.set(l, [q, " " + q]);
     }
+    const literal = literalKey(query);
+    const privateQueries = new Map(literal ? langs.map(l => [l,[literal," " + literal]]) : []);
     const hits = [];
     let di = 0, i = 0;
     const step = ms => {
@@ -333,24 +345,25 @@ export function start(indexes, settings, query) {
                 if (off.includes(doc.type)) continue;
                 // The score of a hit: a headword by its tier, an item of a translation just after
                 // a headword of the same tier, the text after both.
+                const queries = doc.literal ? privateQueries : qs;
                 const best = new Map();
                 const take = (f, tier, then) => {
                     const score = tier * 2 + then;
                     if (tier >= 0 && (!best.has(f.lang) || score < best.get(f.lang))) best.set(f.lang, score);
                 };
                 for (const f of doc.titles) {
-                    const q = qs.get(f.lang);
+                    const q = queries.get(f.lang);
                     if (q) take(f, titleTier(plain ? f.loose : f.strict, q[0], q[1]), 0);
                 }
                 if (inText && typed >= TEXT_MIN) {
                     for (const f of doc.trans) {
-                        const q = qs.get(f.lang);
+                        const q = queries.get(f.lang);
                         if (q) take(f, titleTier(plain ? f.loose : f.strict, q[0], q[1]), 1);
                     }
                 }
                 if (all) {
                     for (const f of all[i]) {
-                        const q = qs.get(f.lang);
+                        const q = queries.get(f.lang);
                         if (q && typed >= TEXT_MIN) take(f, textTier(plain ? f.loose : f.strict, q[0], q[1]), 0);
                     }
                 }
