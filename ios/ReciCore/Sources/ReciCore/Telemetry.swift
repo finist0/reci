@@ -143,7 +143,7 @@ public enum Env {
             "mode": "\(p.cardMode)", "theme": "\(p.statTheme)", "latin": "\(p.latinFirst)", "both": "\(p.showBothScripts)",
             "stress": "\(p.accentMode)", "size": "\(p.wordSize)", "marks": "\(p.useMarks)", "review": "\(p.reviewKnown)",
             "speak": "\(p.autoSpeak)", "active": "\(p.activeSize)", "order": "\(p.order)",
-            "lock": p.lockMode == 1 ? "wallpaper" : "widget", "deck": p.deckId,
+            "lock": p.lockMode == 1 ? "wallpaper" : "widget", "deck": p.deck.words.isEmpty ? "" : p.deckId,
             "ui": p.uiLang,
         ]
     }
@@ -342,7 +342,7 @@ public final class Telemetry {
             mode: prefs.cardMode, theme: prefs.statTheme, latin: prefs.latinFirst,
             lock: prefs.lockMode == 1 ? "wallpaper" : "widget", learned: learned,
             cards: c.cards > 0 ? c.cards : nil, answers: c.answers.isEmpty ? nil : c.answers,
-            opened: c.opened.isEmpty ? nil : c.opened, deck: prefs.deckId, ui: prefs.uiLang,
+            opened: c.opened.isEmpty ? nil : c.opened, deck: prefs.deck.words.isEmpty ? "" : prefs.deckId, ui: prefs.uiLang,
             lockans: c.lock.isEmpty ? nil : c.lock, widgets: widgets, wallpaper: wallpaper
         )
     }

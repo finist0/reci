@@ -9,6 +9,9 @@ import Foundation
 // prefixes them with the id of its first deck: "ru-sr.progress.json", "ru-sr.currentKey" in
 // prefs.json.
 public final class Store {
+    private let migrateSettings: Bool
+    let importsEnabled: Bool
+    var library: ImportLibrary?
     public let dir: URL
     // The interface follows the language chosen and the script setting.
     public var prefs = Prefs() {
@@ -25,10 +28,25 @@ public final class Store {
     // the card numbers in it do.
     static let perLanguage: Set<String> = ["cardCount", "shuffleSeed", "currentKey", "categories", "lastShown", "pendingAnswer"]
 
-    public init(dir: URL) {
+    public init(dir: URL, importsEnabled: Bool = Decks.ANKI_IMPORT_ENABLED, migrateSettings: Bool = true) {
+        self.migrateSettings = migrateSettings
+        self.importsEnabled = importsEnabled
         self.dir = dir
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         reload()
+    }
+
+    // Widgets use the shipped short deck until private snapshots can be paged.
+    // Read only selection metadata to decide whether that deck is sufficient.
+    public func widgetSelection() -> [String]? {
+        guard !deck.words.isEmpty else { return nil }
+        guard importsEnabled, let library else { return prefs.categories }
+        do {
+            let ids = try library.selection(deck.target,deck.native) ?? prefs.categories
+            if prefs.currentKey?.hasPrefix("I:") == true || ids.contains(where: { $0.hasPrefix("S:") }) { return nil }
+            if Decks.privateTargets.contains(deck.target) && ids.contains(where: { $0.hasPrefix("M:") }) { return nil }
+            return ids
+        } catch { return nil }
     }
 
     private var prefsURL: URL { dir.appendingPathComponent("prefs.json") }
@@ -36,13 +54,23 @@ public final class Store {
 
     // Picks up what the other process (the app or a widget) wrote meanwhile.
     public func reload() {
+        if importsEnabled && FileManager.default.fileExists(atPath: dir.appendingPathComponent("import-library.db").path) {
+            if library == nil { library = try? ImportLibrary(dir: dir) }
+            if let pairs = try? library?.pairs() { Decks.includePairs(pairs) }
+        } else if !Decks.privateTargets.isEmpty {
+            Decks.includePairs([])
+        }
         let dec = JSONDecoder()
         stored = (try? Data(contentsOf: prefsURL)).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
         // A first start picks a deck by the phone's language. Earlier users learned the first
         // deck before there was a choice.
         let id = stored["deck"] as? String ?? (stored["currentKey"] != nil
             || FileManager.default.fileExists(atPath: progressURL(Decks.deck(nil)).path) ? Decks.first : Decks.guess(Decks.systemLanguage))
-        let d = Decks.deck(id)
+        let pairDeck = !importsEnabled ? nil : Decks.available.first {
+            $0.target == (stored["learnedTag"] as? String) && $0.native == (stored["translationTag"] as? String)
+                && ($0.words.isEmpty ? stored["lastBuiltin"] as? String == id : $0.id == id)
+        }
+        let d = pairDeck ?? Decks.deck(id)
         deck = d
         var view = stored
         for k in Store.perLanguage { view[k] = stored[d.scoped(k)] }
@@ -59,15 +87,30 @@ public final class Store {
         }
         prefs = p
         progress = (try? Data(contentsOf: progressURL(d))).flatMap { try? dec.decode([String: Progress].self, from: $0) } ?? [:]
-        if settle || stored["deck"] as? String != d.id { savePrefs() }
+        if migrateSettings && (settle || (importsEnabled ? pairDeck == nil : stored["deck"] as? String != d.id)) { savePrefs() }
     }
 
     public func savePrefs() {
         guard let data = try? JSONEncoder().encode(prefs),
               let now = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }
-        for k in Prefs.keys { stored[Store.perLanguage.contains(k) ? deck.scoped(k) : k] = now[k] }
-        stored["deck"] = deck.id
+        for k in Prefs.keys where k != "deck" { stored[Store.perLanguage.contains(k) ? deck.scoped(k) : k] = now[k] }
+        storePair(deck)
         writeStored()
+    }
+
+    private func storePair(_ d: Deck) {
+        guard importsEnabled else { stored["deck"] = d.id; return }
+        stored["learnedTag"] = d.target
+        stored["translationTag"] = d.native
+        if Decks.privateTargets.contains(d.target) { stored["translationFor." + d.target] = d.native }
+        if !d.words.isEmpty { stored["deck"] = d.id } else { stored["lastBuiltin"] = stored["deck"] }
+    }
+
+    public func pickLearned(_ target: String) -> Deck {
+        guard importsEnabled else { return Decks.pick(target,deck.native) }
+        let saved = stored["translationFor." + target] as? String
+        if Decks.privateTargets.contains(target), let saved, Decks.natives(target).contains(saved) { return Decks.pick(target,saved) }
+        return Decks.pick(target,deck.native)
     }
 
     private func writeStored() {
@@ -93,9 +136,9 @@ public final class Store {
     // Goes over to another deck: its progress and its place in its cards. The cards themselves
     // are the caller's: a Repo over them takes this store.
     public func switchDeck(_ id: String) {
-        guard id != deck.id, Decks.all.contains(where: { $0.id == id }) else { return }
+        guard id != deck.id, Decks.available.contains(where: { $0.id == id }) else { return }
         savePrefs()
-        stored["deck"] = id
+        storePair(Decks.deck(id))
         writeStored()
         reload()
     }

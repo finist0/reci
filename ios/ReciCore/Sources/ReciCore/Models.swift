@@ -63,6 +63,11 @@ public struct Related: Codable, Hashable {
 
 // One card of a deck's dictionary (words.json for the first deck): a word, a phrase, a comparison ("compare") or a note ("note").
 public struct Word: Codable, Hashable, Identifiable {
+    public var alternateTranslation: String? = nil
+    public var importedLearned: String? = nil
+    public var importedTranslation: String? = nil
+    public var importedSections = [String]()
+    public var imported: Bool { importedLearned != nil }
     public var key: String
     public var cyr: String
     public var acc: String
@@ -102,6 +107,24 @@ public struct Word: Codable, Hashable, Identifiable {
     enum CodingKeys: String, CodingKey {
         case key, cyr, acc, pos, gram, ruGram, ruNoun, forms, meanings, level, topic, rank, examples, syn, ant, related, note, tips
         case synAcc, antAcc, recall, anim, was, formsAcc
+    }
+
+    init(card: LibraryCard, pair: LanguagePair) {
+        key = card.id
+        cyr = card.word
+        meanings = [card.meaning]
+        examples = card.example.isEmpty && card.gloss.isEmpty ? [] : [Example(text: card.example, tr: card.gloss)]
+        note = card.note
+        importedLearned = pair.learned
+        importedTranslation = card.translation
+        importedSections = pair.translation == card.translation ? card.sections : []
+        pos = "imported"
+        level = -1
+        rank = 0
+        (acc, gram, ruGram, ruNoun, forms, topic) = ("", "", "", "", "", "")
+        (syn, ant, synAcc, antAcc, tips, recall, was, formsAcc) = ([], [], [], [], [], [], [], [])
+        related = []
+        anim = false
     }
 
     public init(from decoder: Decoder) throws {

@@ -19,13 +19,82 @@ public final class Repo {
     // Tests move time forward to make checks due.
     public var now: () -> Int = { Int(Date().timeIntervalSince1970 * 1000) }
 
-    public init(store: Store, words: [Word], topics: [GrammarTopic] = []) {
+    public private(set) var importedSections = [(String,String)]()
+    private var importedProgress = [String:Progress]()
+    public var telemetryPrefs: Prefs {
+        var copy = prefs
+        copy.categories = categories.filter { !$0.hasPrefix("S:") }
+        if store.deck.words.isEmpty || (!categories.isEmpty && copy.categories.isEmpty) {
+            copy.deckId = ""
+            copy.categories = []
+        }
+        return copy
+    }
+    public func categoryName(_ id: String) -> String {
+        importedSections.first { $0.0 == id }?.1 ?? Labels.category(id)
+    }
+    private var libraryRevision: Int?
+    private let attachLibrary: Bool
+    private let shippedWords: [Word]
+    private let otherWords: ((Deck) -> [Word])?
+    private var pairCategories: [String]?
+    public var categories: [String] { pairCategories ?? prefs.categories }
+
+    private func attachImports() throws {
+        let deck = store.deck
+        var missing = Set(store.progress.filter { $0.value.fav }.keys).subtracting(words.map(\.key))
+        if let otherWords, !missing.isEmpty {
+            for d in Decks.all where d.target == deck.target && d.id != deck.id && !d.words.isEmpty && !missing.isEmpty {
+                for var w in otherWords(d) where missing.remove(w.key) != nil {
+                    w.alternateTranslation = d.native
+                    words.append(w)
+                }
+            }
+        }
+        guard let library = store.library else { return }
+        libraryRevision = try library.revision()
+        importedSections = try library.sections(deck.target,deck.native).map { ($0.id, $0.familyName + " · " + $0.name) }
+        let initial = deck.words.isEmpty ? importedSections.map { $0.0 } : prefs.categories
+        var saved = try library.selection(deck.target, deck.native)
+        if saved == nil, try !library.pairs().isEmpty {
+            saved = try library.initializeSelection(deck.target, deck.native, initial)
+        }
+        let available = Set(importedSections.map { $0.0 })
+        pairCategories = saved.map { ids in
+            let valid = ids.filter { !$0.hasPrefix("S:") || available.contains($0) }
+            return !ids.isEmpty && valid.isEmpty ? initial : valid
+        }
+        for r in try library.cards(deck.target) {
+            let state = r.progress
+            guard r.translation == deck.native || state?.fav == true else { continue }
+            let w = Word(card: r, pair: deck.pair)
+            importedProgress[w.key] = state
+            words.append(w)
+        }
+    }
+
+    public init(store: Store, words: [Word], topics: [GrammarTopic] = [], includeImports: Bool = true, selection: [String]? = nil, otherWords: ((Deck) -> [Word])? = nil) {
+        self.attachLibrary = includeImports && store.importsEnabled
+        self.pairCategories = selection
+        self.shippedWords = words
+        self.otherWords = otherWords
         self.store = store
         self.words = words
         self.topics = topics
-        byKey = Dictionary(words.map { ($0.key, $0) }, uniquingKeysWith: { a, _ in a })
+        if attachLibrary { try? attachImports() }
+        byKey = Dictionary(self.words.map { ($0.key, $0) }, uniquingKeysWith: { a, _ in a })
         adoptRenamed()
+        if attachLibrary { reconcileCursor() }
         restorePending()
+    }
+
+    private func reconcileCursor() {
+        guard let key = prefs.currentKey, key.hasPrefix("I:") else { return }
+        if let w = byKey[key], categories.contains(where: { inCategory(w,$0) }) { return }
+        var p = prefs
+        p.currentKey = nil
+        p.pendingAnswer = nil
+        prefs = p
     }
 
     // The progress of cards merged into others goes over to the cards that took their keys.
@@ -140,7 +209,7 @@ public final class Repo {
 
     // MARK: Progress and answers
 
-    public func progress(_ w: Word) -> Progress { store.progress[w.key] ?? Progress() }
+    public func progress(_ w: Word) -> Progress { progressOf(w.key) ?? Progress() }
     // Whether a card links to another card: a synonym, an antonym or a related word with a card of
     // its own, which the card shows in the link colour.
     public func linksOut(_ w: Word) -> Bool {
@@ -149,10 +218,18 @@ public final class Repo {
 
     // How many words have been shown at least once, in the app or on the lock screen.
     public var seenWords: Int { store.progress.values.reduce(0) { $1.seen > 0 ? $0 + 1 : $0 } }
-    private func progressOf(_ key: String) -> Progress? { store.progress[key] }
+    private func progressOf(_ key: String) -> Progress? { importedProgress[key] ?? store.progress[key] }
 
     private func update(_ w: Word, _ f: (Progress) -> Progress) {
-        store.put(w.key, f(progress(w)))
+        put(w, f(progress(w)))
+    }
+
+    private func put(_ w: Word, _ value: Progress) {
+        if w.imported {
+            guard let library = store.library, let merged = try? library.update(w.key, before: progress(w), after: value) else { return }
+            importedProgress[w.key] = merged
+            queueKey = ""
+        } else { store.put(w.key, value) }
     }
 
     private func learnedNow(_ p: Progress, long: Bool) -> Progress {
@@ -216,9 +293,9 @@ public final class Repo {
         p.state = before.state; p.phase = before.phase; p.streak = before.streak; p.step = before.step
         p.due = before.due; p.showAt = before.showAt; p.ivl = before.ivl; p.ease = before.ease; p.lapses = before.lapses
         if !learned {
-            store.put(w.key, advance(w, p, a))
+            put(w, advance(w, p, a))
         } else {
-            store.put(w.key, p.phase == Repo.learned ? Schedule.passed(p, now: now()) : learnedNow(p, long: true))
+            put(w, p.phase == Repo.learned ? Schedule.passed(p, now: now()) : learnedNow(p, long: true))
         }
         prefs.pendingAnswer = PendingAnswer(key: w.key, state: a, learned: learned, before: before)
         return true
@@ -237,6 +314,18 @@ public final class Repo {
     public func reloadFromStore() {
         let old = prefs.currentKey
         store.reload()
+        if attachLibrary, let library = store.library, (try? library.revision()) != libraryRevision {
+            words = shippedWords
+            pairCategories = nil
+            importedProgress.removeAll()
+            try? attachImports()
+            byKey = Dictionary(words.map { ($0.key, $0) }, uniquingKeysWith: { a, _ in a })
+            reconcileCursor()
+            exhausted = false
+            shuffledList = []
+            queueKey = ""
+            answers.removeAll()
+        }
         if prefs.currentKey != old {
             if let old {
                 history.append(old)
@@ -247,8 +336,10 @@ public final class Repo {
             revisit = false
             exhausted = false
         }
-        // A widget may have answered a word ticked in a list: a tap after it starts from that.
-        ticked.removeAll()
+        // Widgets can change shipped answers while the app is away.
+        if attachLibrary {
+            ticked = ticked.filter { importedProgress[$0.key] != nil && byKey[$0.key] != nil }
+        } else { ticked.removeAll() }
         restorePending()
     }
 
@@ -322,7 +413,7 @@ public final class Repo {
             let b = first.before
             p.state = b.state; p.phase = b.phase; p.streak = b.streak; p.step = b.step; p.due = b.due; p.showAt = b.showAt
             p.ivl = b.ivl; p.ease = b.ease; p.lapses = b.lapses
-            store.put(w.key, p)
+            put(w, p)
             answers[w.key] = first.answer
             // Unless another answer was kept since.
             if first.pending, let a = first.answer, prefs.pendingAnswer == nil {
@@ -338,7 +429,7 @@ public final class Repo {
         } else {
             p = learnedNow(p, long: true)
         }
-        store.put(w.key, p)
+        put(w, p)
         return true
     }
 
@@ -370,6 +461,12 @@ public final class Repo {
         answers.removeAll()
         ticked.removeAll()
         prefs.pendingAnswer = nil
+        if Decks.privateTargets.contains(store.deck.target), let library = store.library {
+            if (try? library.clearProgress(store.deck.target)) != nil {
+                importedProgress.removeAll()
+                queueKey = ""
+            }
+        }
         store.replaceProgress([:])
     }
 
@@ -386,6 +483,8 @@ public final class Repo {
 
     public func inCategory(_ w: Word, _ id: String) -> Bool {
         let p = progressOf(w.key)
+        if w.alternateTranslation != nil || (w.imported && w.importedTranslation != store.deck.native) { return id == "M:fav" && p?.fav == true }
+        if w.imported && !id.hasPrefix("M:") { return w.importedSections.contains(id) }
         if id.hasPrefix("L") { return Int(id.dropFirst()) == w.level }
         if id.hasPrefix("T:") { return String(id.dropFirst(2)) == w.topic }
         if id.hasPrefix("X:") { return String(id.dropFirst(2)) == w.pos }
@@ -407,8 +506,9 @@ public final class Repo {
         }
         for w in words {
             let known = progressOf(w.key)?.state == Mark.known
-            if w.level > 0 { add("L\(w.level)", known) } else { add("X:" + w.pos, known) }
-            add("T:" + w.topic, known)
+            if w.alternateTranslation != nil { if inCategory(w, "M:fav") { add("M:fav", known) }; continue }
+            if w.imported { for id in w.importedSections { add(id, known) } } else if w.level > 0 { add("L\(w.level)", known) } else { add("X:" + w.pos, known) }
+            if !w.imported { add("T:" + w.topic, known) }
             for id in Labels.listIds where inCategory(w, id) { add(id, known) }
         }
         return out
@@ -465,7 +565,7 @@ public final class Repo {
 
     // Everything learnable in the chosen order; every fifth item is a phrase when both are chosen.
     private func queue() -> [Word] {
-        let cats = prefs.categories, order = prefs.order, seed = prefs.shuffleSeed
+        let cats = categories, order = prefs.order, seed = prefs.shuffleSeed
         let key = "\(cats)|\(order)|\(seed)|\(words.count)"
         if key == queueKey { return queueCache }
         let chosen = (order == 1 ? shuffled(seed) : words).filter { learnable($0, cats) }
@@ -529,7 +629,7 @@ public final class Repo {
 
     // The article shown longest ago, a comparison and a note in turn while both are left.
     private func articleFor(_ exclude: String?) -> Word? {
-        let cats = prefs.categories
+        let cats = categories
         let pool = words.filter { $0.isArticle && cats.contains("X:" + $0.pos) && $0.key != exclude && phaseOf($0) != Repo.learned }
         var latest: Word?
         for w in words where w.isArticle && lastOf(w) > 0 && (latest == nil || lastOf(w) > lastOf(latest!)) { latest = w }
@@ -573,7 +673,10 @@ public final class Repo {
 
     public func setCategories(_ ids: [String], order: Int) {
         var p = prefs
-        p.categories = ids
+        if pairCategories != nil {
+            guard let library = store.library, (try? library.select(store.deck.target,store.deck.native,ids)) != nil else { return }
+            pairCategories = ids
+        } else { p.categories = ids }
         p.order = order
         prefs = p
         resetPosition()

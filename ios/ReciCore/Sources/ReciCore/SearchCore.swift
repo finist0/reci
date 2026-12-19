@@ -24,6 +24,7 @@ public enum SearchCore {
         let rank: Int
         let titles: [Field]
         let trans: [Field]
+        var literal = false
         let raw: () -> [(String, String)]
     }
 
@@ -43,7 +44,7 @@ public enum SearchCore {
             lock.lock()
             defer { lock.unlock() }
             if let folded { return folded }
-            let all = docs.map { SearchCore.fields($0.raw()) }
+            let all = docs.map { SearchCore.fields($0.raw(),literal:$0.literal) }
             folded = all
             return all
         }
@@ -335,10 +336,14 @@ public enum SearchCore {
         return out
     }
 
-    static func fields(_ raw: [(String, String)]) -> [Field] {
+    private static func literalKey(_ text: String) -> String {
+        text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased().precomposedStringWithCanonicalMapping
+    }
+
+    static func fields(_ raw: [(String, String)], literal: Bool = false) -> [Field] {
         raw.compactMap { lang, text in
-            let strict = fold(text, lang)
-            return strict.isEmpty ? nil : Field(lang: lang, strict: strict, loose: lang == "sr" ? loose(strict) : strict)
+            let strict = literal ? literalKey(text) : fold(text, lang)
+            return strict.isEmpty ? nil : Field(lang: lang, strict: strict, loose: !literal && lang == "sr" ? loose(strict) : strict)
         }
     }
 
@@ -348,6 +353,14 @@ public enum SearchCore {
         var docs: [Doc] = []
         docs.reserveCapacity(words.count + topics.count)
         for w in words {
+            if let translation = w.importedTranslation {
+                let translations = w.meanings.map { (translation,$0) }
+                docs.append(Doc(key:w.key,type:"words",order:0,rank:w.rank,titles:fields([(deck.target,w.cyr)],literal:true),
+                                trans:fields(translations,literal:true),literal:true,raw:{
+                    translations + w.examples.flatMap { [(deck.target,$0.text),(translation,$0.tr)] } + [(translation,w.note)]
+                }))
+                continue
+            }
             docs.append(Doc(key: w.key, type: typeOf(w), order: 0, rank: w.rank, titles: fields(cardTitles(w, deck)),
                             trans: fields(cardTranslations(w, deck)), raw: { cardTexts(w, deck) }))
         }
@@ -412,6 +425,8 @@ public enum SearchCore {
                 qs[l] = (q, " " + q)
             }
         }
+        let literal = literalKey(query)
+        let privateQueries = Dictionary(uniqueKeysWithValues: langs.filter { _ in !literal.isEmpty }.map { ($0,(literal," " + literal)) })
         var hits: [Hit] = []
         for (di, ix) in indexes.enumerated() {
             let all = settings.inText && !settings.skipText ? ix.texts : nil
@@ -419,24 +434,25 @@ public enum SearchCore {
                 if i % 256 == 255 && cancelled() { return [] }
                 // The score of a hit: a headword by its tier, an item of a translation just after a
                 // headword of the same tier, the text after both.
+                let queries = doc.literal ? privateQueries : qs
                 var best: [String: Int] = [:]
                 func take(_ lang: String, _ tier: Int, _ then: Int) {
                     let score = tier * 2 + then
                     if tier >= 0 && score < (best[lang] ?? Int.max) { best[lang] = score }
                 }
                 for f in doc.titles {
-                    guard let q = qs[f.lang] else { continue }
+                    guard let q = queries[f.lang] else { continue }
                     take(f.lang, titleTier(plain ? f.loose : f.strict, q.0, q.1), 0)
                 }
                 if settings.inText && typed >= textMin {
                     for f in doc.trans {
-                        guard let q = qs[f.lang] else { continue }
+                        guard let q = queries[f.lang] else { continue }
                         take(f.lang, titleTier(plain ? f.loose : f.strict, q.0, q.1), 1)
                     }
                 }
                 if let all {
                     for f in all[i] {
-                        guard let q = qs[f.lang], typed >= textMin else { continue }
+                        guard let q = queries[f.lang], typed >= textMin else { continue }
                         take(f.lang, textTier(plain ? f.loose : f.strict, q.0, q.1), 0)
                     }
                 }

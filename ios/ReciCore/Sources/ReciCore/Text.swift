@@ -143,6 +143,7 @@ public extension Prefs {
     func native(_ text: String) -> String { Translit.mixed(text, inNative, inTarget) }
 
     func headword(_ w: Word) -> String {
+        if w.imported { return w.cyr }
         // A note's title is in the user's language.
         if w.pos == "note" { return native(w.cyr) }
         return primary(w.acc.isEmpty ? w.cyr : Translit.showAccents(w.acc, accentMode))
