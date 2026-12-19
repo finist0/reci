@@ -476,8 +476,15 @@ test("a hold on any star opens the favourites, to be learnt on their own", async
 // The page is busy for a while once after the start, when it looks up the words of the cards:
 // a press is handled late then, and a finger lifted meanwhile comes right after it, before the
 // timer of the hold, as a browser handles input before timers.
+// The tests below make that busy moment themselves, so they wait for the real one to pass first:
+// the word indexes of the deck learned and of the other one read. Read during a test, they would
+// hold up its timers too, in an order the test does not set.
+const settled = page => page.waitFor(`import('./js/repo.js').then(R =>
+    !!R.wordIndex({ id: 'sr-ru', target: 'sr' }) && !!R.wordIndex({ id: 'ru-sr', target: 'ru' }))`, 60000);
+
 test("a hold handled late by a busy page is still a hold", async t => {
     const page = await app(t);
+    await settled(page);
     await page.eval(`(() => {
         const el = document.querySelector('.star[data-long]');
         const r = el.getBoundingClientRect();
@@ -497,6 +504,7 @@ test("a hold handled late by a busy page is still a hold", async t => {
 // finger has been down long enough, not that long after the page saw the touch.
 test("a hold handled late by a busy page comes from the touch", async t => {
     const page = await app(t);
+    await settled(page);
     const held = await page.eval(`(() => {
         const el = document.querySelector('.star[data-long]');
         const r = el.getBoundingClientRect();
@@ -521,6 +529,7 @@ test("a hold handled late by a busy page comes from the touch", async t => {
 // lifted meanwhile, and the timer runs first.
 test("a tap the page sees late is still a tap", async t => {
     const page = await app(t);
+    await settled(page);
     const first = await currentKey(page);
     await page.eval(`(() => {
         const el = document.querySelector('.mark[data-long]');
@@ -549,6 +558,7 @@ test("a tap the page sees late is still a tap", async t => {
 // and the timer of the hold, due at once, must not run before it.
 test("a tap the page sees just after its hold was due is still a tap", async t => {
     const page = await app(t);
+    await settled(page);
     const first = await currentKey(page);
     await page.eval(`(() => {
         const el = document.querySelector('.mark[data-long]');
