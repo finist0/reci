@@ -20,8 +20,11 @@ object Lemmas {
     // The deck a word of the user's language on a card of d opens a card of (all: the decks
     // listed): one that teaches that language, the mirror of d first (ru-sr for sr-ru). null
     // when there is none, as for English.
-    fun otherDeck(d: Deck, all: List<Deck>): Deck? =
-        all.firstOrNull { it.target == d.native && it.native == d.target } ?: all.firstOrNull { it.target == d.native }
+    fun otherDeck(d: Deck, all: List<Deck>): Deck? {
+        if (d.words.isEmpty()) return null
+        return all.firstOrNull { it.words.isNotEmpty() && it.target == d.native && it.native == d.target }
+            ?: all.firstOrNull { it.words.isNotEmpty() && it.target == d.native }
+    }
 
     private val SR_ONLY = Regex("[јљњћђџЈЉЊЋЂЏ]")
     private val RU_ONLY = Regex("[ёйщъыьэюяЁЙЩЪЫЬЭЮЯ]")
@@ -300,6 +303,7 @@ object LemmaCache {
     // Read outside the lock: a lookup does not wait for a read of another deck, nor for the read
     // ahead of the other deck (readAhead), which it reads itself if it is not done.
     fun shipped(d: Deck): Lookup? {
+        if (d.words.isEmpty()) return null
         val from = if (DictUpdate.patched(d)) "patch " + (DictUpdate.indexId(d) ?: return null) else "shipped"
         synchronized(this) { kept[d.id]?.takeIf { it.first == from }?.let { return it.second } }
         val t = System.nanoTime()

@@ -26,7 +26,9 @@ public enum Lemmas {
     // listed): one that teaches that language, the mirror of d first (ru-sr for sr-ru). nil when
     // there is none, as for English.
     public static func otherDeck(_ d: Deck, _ all: [Deck]) -> Deck? {
-        all.first { $0.target == d.native && $0.native == d.target } ?? all.first { $0.target == d.native }
+        guard !d.words.isEmpty else { return nil }
+        return all.first { !$0.words.isEmpty && $0.target == d.native && $0.native == d.target }
+            ?? all.first { !$0.words.isEmpty && $0.target == d.native }
     }
 
     private static let srOnly = Set("јљњћђџЈЉЊЋЂЏ".unicodeScalars)

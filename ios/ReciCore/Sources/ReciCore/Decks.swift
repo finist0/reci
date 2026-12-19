@@ -3,7 +3,20 @@ import Foundation
 // A pair of languages: the one learned (target) and the user's own (native), the language of
 // the translations. Decks are listed in decks.json, so a new pair needs data only. The
 // counterpart of data/Deck.kt.
+public struct LanguagePair: Hashable, Sendable {
+    public let learned: String
+    public let translation: String
+}
+
+struct LibrarySection { let id, familyName, name: String }
+struct LibraryCard {
+    let id, translation, word, meaning, example, gloss, note: String
+    let progress: Progress?
+    let sections: [String]
+}
+
 public struct Deck: Codable, Hashable, Sendable {
+    public var pair: LanguagePair { LanguagePair(learned: target, translation: native) }
     public var id: String
     public var target: String
     public var native: String
@@ -30,9 +43,16 @@ public struct Deck: Codable, Hashable, Sendable {
     public var isFirst: Bool { id == Decks.first }
 
     // Progress belongs to the language learned, not to the deck: a Serbian word learned with
-    // Russian translations stays learned with English ones. The decks of one language learned
-    // keep it under the id of the first of them listed.
-    public var store: String { Decks.all.first { $0.target == target }?.id ?? id }
+    // Russian translations stays learned with English ones. Keep the historical store aliases.
+    public var store: String {
+        switch target {
+        case "sr": return "sr-ru"
+        case "ru": return "ru-sr"
+        default:
+            return Decks.all.first { $0.target == target && !$0.words.isEmpty }?.id
+                ?? "language-" + target.utf8.map { String(format: "%02x", $0) }.joined()
+        }
+    }
 
     // Storage names of what belongs to the language learned: the first deck keeps the names it
     // had before there were others.
@@ -52,6 +72,7 @@ public struct Deck: Codable, Hashable, Sendable {
 }
 
 public enum Decks {
+    public static let ANKI_IMPORT_ENABLED = false
     public static let first = "sr-ru"
     static let cyrillic: Set<String> = ["ru", "sr"]
 
@@ -61,12 +82,28 @@ public enum Decks {
         Deck(id: "ru-sr", target: "ru", native: "sr", words: "words-ru-sr.json", grammar: ""),
     ]
 
+    // Keep asset-backed dictionaries separate from the pairs offered for study.
+    private static var catalogue: [Deck]?
+    public static var available: [Deck] { catalogue ?? all }
+    static private(set) var privateTargets = Set<String>()
+    static func includePairs(_ pairs: [LanguagePair]) {
+        privateTargets = Set(pairs.map { $0.learned })
+        let imported = pairs.filter { p in !all.contains(where: { $0.pair == p }) }.map { p in
+            Deck(id: "pair." + p.learned + "." + p.translation, target: p.learned, native: p.translation, words: "", grammar: "")
+        }
+        catalogue = imported.isEmpty ? nil : all + imported
+    }
+
     public static func load(_ data: Data) {
-        if let list = try? JSONDecoder().decode([Deck].self, from: data), !list.isEmpty { all = list }
+        if let list = try? JSONDecoder().decode([Deck].self, from: data), !list.isEmpty {
+            all = list
+            catalogue = nil
+            privateTargets = []
+        }
     }
 
     // An unknown or missing id means the first deck.
-    public static func deck(_ id: String?) -> Deck { all.first { $0.id == id } ?? all[0] }
+    public static func deck(_ id: String?) -> Deck { available.first { $0.id == id } ?? all[0] }
 
     // The language the phone is set to, as a tag (sr-Latn-RS) and as a language (sr); tests set
     // them.
@@ -119,7 +156,7 @@ public enum Decks {
         case "sr": return I18n.tIn(l, "сербский")
         case "ru": return I18n.tIn(l, "русский")
         case "en": return I18n.tIn(l, "английский")
-        default: return code
+        default: return Locale(identifier: l == "sr" && I18n.latin ? "sr-Latn" : l).localizedString(forIdentifier: code) ?? code
         }
     }
 
@@ -132,15 +169,15 @@ public enum Decks {
     // The settings choose the language learned and the language of the translations, not a deck.
     public static var targets: [String] {
         var seen = Set<String>()
-        return all.map(\.target).filter { seen.insert($0).inserted }
+        return available.map(\.target).filter { seen.insert($0).inserted }
     }
 
-    public static func natives(_ target: String) -> [String] { all.filter { $0.target == target }.map(\.native) }
+    public static func natives(_ target: String) -> [String] { available.filter { $0.target == target }.map(\.native) }
 
     // The deck of the two languages, else the first one of the language learned: a change of
     // the language learned keeps the translations where a deck has them.
     public static func pick(_ target: String, _ native: String) -> Deck {
-        all.first { $0.target == target && $0.native == native } ?? all.first { $0.target == target } ?? all[0]
+        available.first { $0.target == target && $0.native == native } ?? available.first { $0.target == target } ?? all[0]
     }
 }
 

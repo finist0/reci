@@ -128,12 +128,18 @@ function read(key) {
 
 const listeners = new Set();
 export const onChange = f => listeners.add(f);
-const changed = () => listeners.forEach(f => f());
+export const changed = () => listeners.forEach(f => f());
 
 // The storage keys the browser refused to write (storage full or blocked). The app keeps
 // working, but what this session changed there is lost on a reload unless it is saved to a
 // file. A later write of the same key that succeeds takes it off.
 const refused = new Set();
+
+export let libraryWriteFailed = false;
+export function librarySaved(ok) {
+    libraryWriteFailed = !ok;
+    changed();
+}
 
 // True while some settings or progress are kept in memory only.
 export const unsaved = () => refused.size > 0;
@@ -156,7 +162,21 @@ const stored = read(PREFS);
 for (const k of ["hintDone", "newKnownCount", "favHints", "favHintAt", "seasonal"]) delete stored[k];
 
 // The deck in use; null until decks.js picks one on a first start.
-export const deck = () => stored.deck ?? null;
+let catalogue = [];
+let privateTargets = new Set();
+export const lastTranslation = target => privateTargets.has(target) ? stored["translationFor." + target] : null;
+export const deck = () => (catalogue.length ? catalogue.find(d => d.target === stored.learnedTag && d.native === stored.translationTag && (d.words ? d.id === stored.deck : stored.lastBuiltin === stored.deck))?.id : null) ?? stored.deck ?? null;
+
+export function setCatalogue(list, imported = []) {
+    catalogue = list;
+    privateTargets = new Set(imported.map(f => f.learned));
+    const d = list.find(d => d.id === deck());
+    if (d && (d.target !== stored.learnedTag || d.native !== stored.translationTag)) {
+        stored.learnedTag = d.target;
+        stored.translationTag = d.native;
+        write(PREFS, stored);
+    }
+}
 
 // The deck whose storage a deck uses; decks.js tells, as the decks of one language learned
 // share their progress.
@@ -203,11 +223,13 @@ export function setPrefs(values) {
 // (schedule.js) when it has one; only words that were touched. Each
 // language learned keeps its own: Russian вода and Serbian вода are different cards, Serbian
 // вода with Russian or English translations is one.
-const progress = new Map(Object.entries(read(scoped(PROGRESS))));
+let progressKey = scoped(PROGRESS);
+const progress = new Map(Object.entries(read(progressKey)));
 
 function loadProgress() {
     progress.clear();
-    for (const [k, v] of Object.entries(read(scoped(PROGRESS)))) progress.set(k, v);
+    progressKey = scoped(PROGRESS);
+    for (const [k, v] of Object.entries(read(progressKey))) progress.set(k, v);
 }
 
 export function setStores(f) {
@@ -218,6 +240,7 @@ export function setStores(f) {
 // showAt: the card number from which a word answered «Не знаю» is shown again; 0 when none.
 export const emptyProgress = { state: NEW, fav: false, seen: 0, last: 0, due: 0, step: 0, phase: 0, streak: 0, showAt: 0 };
 
+export const favouriteKeys = () => [...progress].filter(([,p]) => p.fav).map(([key]) => key);
 export const getProgress = key => progress.get(key);
 
 // The schedule fields at 0 are left out: most words never get them, and the storage is small.
@@ -238,14 +261,24 @@ let saveTimer = 0;
 function saveProgress() {
     clearTimeout(saveTimer);
     saveTimer = 0;
-    write(scoped(PROGRESS), Object.fromEntries(progress));
+    write(progressKey, Object.fromEntries(progress));
 }
 
 // Switches the settings of the cards and the progress to another deck.
 export function useDeck(id) {
     if (saveTimer) saveProgress();
-    const left = scoped(PROGRESS);
-    stored.deck = id;
+    const left = progressKey;
+    if (!catalogue.length) stored.deck = id;
+    else {
+        const previous = catalogue.find(d => d.id === deck());
+        if (previous && privateTargets.has(previous.target)) stored["translationFor." + previous.target] = previous.native;
+        const chosen = catalogue.find(d => d.id === id);
+        stored.learnedTag = chosen?.target;
+        stored.translationTag = chosen?.native;
+        if (chosen && privateTargets.has(chosen.target)) stored["translationFor." + chosen.target] = chosen.native;
+        if (!id.startsWith("pair.")) stored.deck = id;
+        else stored.lastBuiltin = stored.deck;
+    }
     write(PREFS, stored);
     // The decks of one language learned share the progress: the one in memory stays, which may
     // be all there is when the browser refuses to store it. The progress of another language

@@ -7,14 +7,25 @@ import org.json.JSONObject
 
 // A pair of languages: the one learned (target) and the user's own (native), the language of
 // the translations. Decks are listed in assets/decks.json, so a new pair needs data only.
+data class LanguagePair(val learned: String, val translation: String)
+internal data class LibrarySection(val id: String, val familyName: String, val name: String)
+internal data class LibraryCard(val id: String, val translation: String, val word: String, val meaning: String,
+    val example: String, val gloss: String, val note: String, val progress: Progress?, val sections: Set<String>)
+
 data class Deck(val id: String, val target: String, val native: String, val words: String, val grammar: String) {
+    val pair get() = LanguagePair(target, native)
+
     // The deck of words.json, which keeps the storage names it had before there were others.
     val isFirst: Boolean get() = id == Decks.FIRST
 
     // Progress belongs to the language learned, not to the deck: a Serbian word learned with
-    // Russian translations stays learned with English ones. The decks of one language learned
-    // keep it under the id of the first of them listed.
-    val store: String get() = Decks.all.firstOrNull { it.target == target }?.id ?: id
+    // Russian translations stays learned with English ones. Keep the historical store aliases.
+    val store: String get() = when (target) {
+        "sr" -> "sr-ru"
+        "ru" -> "ru-sr"
+        else -> Decks.all.firstOrNull { it.target == target && it.words.isNotEmpty() }?.id
+            ?: "language-" + target.toByteArray().joinToString("") { "%02x".format(it) }
+    }
 
     // Cyrillic in the translations that the script setting turns into Latin: Serbian ones, or
     // Serbian words quoted in translations into a language not written in Cyrillic.
@@ -22,12 +33,16 @@ data class Deck(val id: String, val target: String, val native: String, val word
 }
 
 object Decks {
+    const val ANKI_IMPORT_ENABLED = false
+    internal var importsEnabled = ANKI_IMPORT_ENABLED
     const val FIRST = "sr-ru"
     internal val cyrillic = setOf("ru", "sr")
     private lateinit var ctx: Context
 
     fun init(c: Context) {
         ctx = c.applicationContext
+        catalogue = null
+        privateTargets = emptySet()
     }
 
     private val listed: List<Deck> by lazy {
@@ -40,22 +55,36 @@ object Decks {
     // Tests set it to see a list of decks the app does not carry.
     internal var allOverride: List<Deck>? = null
 
-    val all: List<Deck>
-        get() = allOverride ?: listed
+    @Volatile private var catalogue: List<Deck>? = null
+
+    val pairsReady get() = catalogue != null
+    @Volatile internal var privateTargets: Set<String> = emptySet()
+        private set
+
+    internal fun refreshPairs(pairs: List<LanguagePair>) {
+        privateTargets = pairs.map { it.learned }.toSet()
+        val imported = pairs.filter { pair -> listed.none { it.pair == pair } }
+            .map { (l,t) -> Deck("pair.$l.$t", l, t, "", "") }
+        catalogue = if (imported.isEmpty()) listed else listed + imported
+    }
+
+    // Dictionary readers can open every deck in all from the shipped assets.
+    val all: List<Deck> get() = allOverride ?: listed
+    val available: List<Deck> get() = if (importsEnabled) allOverride ?: catalogue ?: listed else all
 
     // The settings choose the language learned and the language of the translations, not a deck.
     val targets: List<String>
-        get() = all.map { it.target }.distinct()
+        get() = available.map { it.target }.distinct()
 
-    fun natives(target: String) = all.filter { it.target == target }.map { it.native }
+    fun natives(target: String) = available.filter { it.target == target }.map { it.native }
 
     // The deck of the two languages, else the first one of the language learned: a change of
     // the language learned keeps the translations where a deck has them.
     fun pick(target: String, native: String) =
-        all.firstOrNull { it.target == target && it.native == native } ?: all.first { it.target == target }
+        available.firstOrNull { it.target == target && it.native == native } ?: available.first { it.target == target }
 
     val current: Deck
-        get() = all.firstOrNull { it.id == Prefs.deck } ?: all.first()
+        get() = available.firstOrNull { it.id == Prefs.deck } ?: all.first()
 
     // Serbian and the languages close to it.
     private val serbian = setOf("sr", "hr", "bs", "sh", "cnr", "mk", "sl")
@@ -109,7 +138,7 @@ object Decks {
             "sr" -> "сербский"
             "ru" -> "русский"
             "en" -> "английский"
-            else -> code
+            else -> Locale.forLanguageTag(code).getDisplayName(I18n.localeOf(l, Prefs.latinFirst)).ifBlank { code }
         },
     )
 
