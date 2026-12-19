@@ -1,0 +1,148 @@
+package org.kostja.reci
+
+import androidx.test.core.app.ApplicationProvider
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.kostja.reci.data.*
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.io.File
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class AnkiReaderTest {
+    private val dir = File("../../tests/anki")
+    private val expected = JSONObject(File(dir, "expected.json").readText())
+    private val context = ApplicationProvider.getApplicationContext<Context>()
+    private fun read(name: String) = AnkiReader.read(File(dir, name), context.cacheDir)
+    private fun strings(a: JSONArray) = (0 until a.length()).map { a.getString(it) }
+
+    @Test fun bothExportsCarryTheSameNotes() {
+        for (name in strings(expected.getJSONArray("packages"))) {
+            val source = read(name)
+            val type = source.types.values.single { it.name == "Vocabulary" }
+            assertEquals(listOf("<b>ねこ</b>", "кошка", "ねこがいます。", ""), source.notes.single { it.guid == "recija" }.fields)
+            assertTrue(source.readingFields[type.id].orEmpty().contains("Front"))
+            assertEquals("ja", source.hints[type.id]?.get("Front"))
+            assertEquals(listOf("Front", "Back", "Example", "Comment"), type.fields)
+            val preview = AnkiReader.map(source, mapOf(type.id to AnkiMapping(example = 2)))
+            val want = expected.getJSONObject("cardsByGuid")
+            assertEquals(want.length(), preview.cards.size)
+            for (card in preview.cards) {
+                val row = want.getJSONObject(requireNotNull(card.guid))
+                assertEquals(row.getString("word"), card.word)
+                assertEquals(row.getString("meaning"), card.meaning)
+                assertEquals(row.optString("example", ""), card.example.orEmpty())
+                assertEquals(strings(row.getJSONArray("sections")), card.sections.map { it.name })
+            }
+            assertEquals(expected.getJSONObject("skipped").getInt("mediaReferences"), preview.mediaReferences)
+            assertEquals(expected.getJSONObject("skipped").getInt("emptyRequired"), preview.emptyRequired)
+            assertEquals(expected.getJSONObject("skipped").getInt("cloze"), preview.cloze)
+            assertEquals(expected.getJSONObject("skipped").getInt("emptyAfterMedia"), preview.emptyAfterMedia)
+        }
+    }
+
+    @Test fun stableIdsOverridesAndBudgets() {
+        val source = read("stable-ids.apkg")
+        val n = source.notes.single { it.guid == "recija" }
+        val id = "9007199254740993"
+        assertEquals(id, n.noteId)
+        assertEquals(id, n.notetypeId)
+        assertEquals(listOf(AnkiSection(id, "Original")), n.sections)
+        assertEquals(2, source.types.values.count { it.name == "Vocabulary" })
+        assertEquals("bad\uFFFD", source.notes.single { it.guid == "reciar" }.fields.first())
+        assertEquals("Reader::Arabic", source.notes.single { it.guid == "reciar" }.sections.single().name)
+        assertEquals("COLLATE unicase", read("interior.apkg").notes.single { it.guid == "reciar" }.fields.first())
+        val text = AnkiReader.read(File(dir, "override.txt"), context.cacheDir, separator = ';', html = true)
+        assertEquals("cat", AnkiReader.map(text).cards.single().word)
+        assertEquals(2, text.notes.single().fields.size)
+        assertTrue(AnkiReader.map(text, mapOf("Text" to null)).cards.isEmpty())
+        assertEquals("invalidMapping", (runCatching { AnkiReader.map(text, mapOf("Text" to AnkiMapping(-1, 0))) }.exceptionOrNull() as? AnkiError)?.code)
+        assertNull(read("empty-guid.tsv").notes.single().guid)
+        for (limits in listOf(AnkiLimits(cards = 0), AnkiLimits(cleanBytes = 2))) {
+            assertEquals("limit", (runCatching { AnkiReader.map(text, limits = limits) }.exceptionOrNull() as? AnkiError)?.code)
+        }
+        for (limits in listOf(AnkiLimits(input = 12), AnkiLimits(collection = 4096), AnkiLimits(notes = 1))) {
+            assertEquals("limit", runCatching { AnkiReader.read(File(dir, "modern.apkg"), context.cacheDir, limits = limits) }.exceptionOrNull()?.message)
+        }
+    }
+
+    @Test fun textAndErrors() {
+        val texts = expected.getJSONObject("text")
+        for (name in texts.keys()) {
+            val rows = texts.getJSONArray(name)
+            assertEquals((0 until rows.length()).map { strings(rows.getJSONArray(it)) }, read(name).notes.map { it.fields })
+        }
+        assertTrue(read("anki-notes.txt").html)
+        assertEquals(listOf("<b>ねこ</b>", "кошка", "ねこがいます。", "", ""),
+            read("anki-notes.txt").notes.single { it.guid == "recija" }.fields)
+        val errors = expected.getJSONObject("errors")
+        for (name in errors.keys()) {
+            val failure = runCatching { read(name) }.exceptionOrNull() as? AnkiError
+            assertEquals(name, errors.getString(name), failure?.code)
+        }
+    }
+
+    @Test fun mappingAndPlainText() {
+        val fixture = JSONObject(File(dir, "mapping.json").readText())
+        val mapping = AnkiReader.suggest(strings(fixture.getJSONArray("fields")))
+        val m = fixture.getJSONObject("mapping")
+        assertEquals(AnkiMapping(m.getInt("word"), m.getInt("meaning"), m.getInt("example"),
+            m.getInt("exampleTranslation"), m.getInt("note")), mapping)
+        val clean = fixture.getJSONArray("clean")
+        for (i in 0 until clean.length()) {
+            val row = clean.getJSONObject(i)
+            assertEquals(row.getString("expected"), AnkiReader.clean(row.getString("input"), row.getBoolean("html")))
+        }
+        val samples = fixture.getJSONArray("mappingCases")
+        for (i in 0 until samples.length()) {
+            val row = samples.getJSONObject(i)
+            val t = AnkiType("A", "A", listOf("word", "meaning"))
+            val note = AnkiNote(null, t.id, listOf(row.getString("raw"), "meaning"), emptyList())
+            val filters = if (row.getBoolean("filtered")) setOf("word") else emptySet()
+            val preview = AnkiReader.map(AnkiSource(listOf(note), mapOf(t.id to t), true, readingFields = mapOf(t.id to filters)))
+            val want = if (row.isNull("word")) null else row.getString("word")
+            assertEquals(want, preview.cards.singleOrNull()?.word)
+            assertEquals(if (want == null) 1 else 0, preview.cloze)
+        }
+        assertEquals("limit", (runCatching { AnkiReader.clean("語".repeat(22000), false) }.exceptionOrNull() as? AnkiError)?.code)
+    }
+
+    @Test fun languageGuesses() {
+        val profiles = JSONObject(context.assets.open("anki-languages.json").bufferedReader().use { it.readText() })
+        val detector = AnkiLanguages(profiles.keys().asSequence().associateWith { profiles.getString(it) })
+        val source = AnkiText.read(File(dir, "pair.tsv").readBytes(), header = true)
+        for ((word, want) in listOf(1 to listOf("en", "fr"), 0 to listOf("fr", "en"))) {
+            val pair = detector.forMapping(source, "Text", AnkiMapping(word, 1 - word))
+            assertEquals(want, listOf(pair.learned.tag, pair.translation.tag))
+        }
+        assertEquals("invalidMapping", (runCatching { detector.forMapping(source, "Missing") }.exceptionOrNull() as? AnkiError)?.code)
+        assertEquals("invalidMapping", (runCatching {
+            AnkiLanguages(emptyMap()).guess(source.notes.map { it.fields[0] })
+        }.exceptionOrNull() as? AnkiError)?.code)
+        val bilingual = read("column-hints.tsv")
+        val section = bilingual.notes.first().sections.first().id
+        for (fields in listOf(emptySet<String>(), setOf("Front"))) {
+            val filtered = bilingual.copy(readingFields = mapOf("Text" to fields))
+            val pair = detector.forMapping(filtered, "Text", section = section)
+            assertEquals(AnkiLanguages.Guess("zh", "possible"), pair.learned)
+            assertEquals(AnkiLanguages.Guess("ru", "possible"), pair.translation)
+        }
+        val hinted = bilingual.copy(hints = mapOf("Text" to mapOf("Front" to "ja")))
+        assertEquals(AnkiLanguages.Guess("ja", "possible"), detector.forMapping(hinted, "Text").learned)
+        for (file in listOf("languages.json", "held-out.json", "reviewer-vocabulary.json")) {
+            val cases = JSONArray(File(dir, file).readText())
+            for (i in 0 until cases.length()) {
+                val row = cases.getJSONObject(i)
+                val guess = detector.guess(strings(row.getJSONArray("values")), row.optString("hint", ""))
+                if (guess.confidence == "likely") assertEquals(row.getJSONArray("values").toString(), row.getString("language"), guess.tag)
+                assertEquals(if (row.isNull("tag")) null else row.getString("tag"), guess.tag)
+                assertEquals(row.getString("confidence"), guess.confidence)
+            }
+        }
+    }
+}
