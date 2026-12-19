@@ -1,3 +1,5 @@
+import CoreImage
+import CoreImage.CIFilterBuiltins
 import ImageIO
 import ReciCore
 import SwiftUI
@@ -90,31 +92,100 @@ extension EnvironmentValues {
     }
 }
 
+// The picture of a theme blurred once for every surface that shows it: by the radius of the blur
+// on the screen in pixels of the picture, as the backdrop lays the picture out. Made off the main
+// thread on the first ask and kept; asks while it is made wait for that one.
+@MainActor
+enum GlassCopy {
+    // A copy for each step of the slider as it is dragged: a few are kept, a weak blur being a copy
+    // as large as the picture.
+    private static let cache: NSCache<NSString, UIImage> = {
+        let c = NSCache<NSString, UIImage>()
+        c.countLimit = 6
+        return c
+    }()
+    private static var making: [String: Task<UIImage?, Never>] = [:]
+    nonisolated(unsafe) private static let context = CIContext()
+
+    // The radius in pixels of the picture for a blur of radius points over the frame of the backdrop
+    // (scaledToFill), rounded: a step of a pixel is not seen.
+    static func pixels(_ b: WinterBackdrop, _ image: UIImage) -> Int {
+        let scale = max(b.frame.width / image.size.width, b.frame.height / image.size.height)
+        return max(1, Int((b.radius / scale).rounded()))
+    }
+
+    // The copy if it is made already: a surface that appears draws it at once, with no frame of
+    // the tint alone.
+    static func cached(_ theme: WinterTheme, pixels: Int) -> UIImage? {
+        cache.object(forKey: "\(theme.rawValue)#\(pixels)" as NSString)
+    }
+
+    static func image(_ theme: WinterTheme, pixels: Int) async -> UIImage? {
+        let key = "\(theme.rawValue)#\(pixels)"
+        if let hit = cache.object(forKey: key as NSString) { return hit }
+        if let task = making[key] { return await task.value }
+        guard let picture = WinterArtwork.image(theme, preview: false) else { return nil }
+        let task = Task.detached(priority: .userInitiated) { blur(picture, sigma: CGFloat(pixels)) }
+        making[key] = task
+        let made = await task.value
+        making[key] = nil
+        if let made { cache.setObject(made, forKey: key as NSString) }
+        return made
+    }
+
+    // A blurred picture keeps no detail: it is made on a copy smaller by as much as leaves the
+    // radius at a few pixels there, so a strong blur costs no more than a weak one.
+    nonisolated private static func blur(_ picture: UIImage, sigma: CGFloat) -> UIImage? {
+        guard let cg = picture.cgImage else { return nil }
+        let shrink = max(1, sigma / 4)
+        var input = CIImage(cgImage: cg)
+        if shrink > 1 { input = input.transformed(by: CGAffineTransform(scaleX: 1 / shrink, y: 1 / shrink)) }
+        let extent = input.extent
+        let filter = CIFilter.gaussianBlur()
+        // Clamped: the edge of the picture is not faded into nothing.
+        filter.inputImage = input.clampedToExtent()
+        filter.radius = Float(sigma / shrink)
+        guard let out = filter.outputImage?.cropped(to: extent), let made = context.createCGImage(out, from: extent) else { return nil }
+        return UIImage(cgImage: made)
+    }
+}
+
 // The picture of the screen once more, blurred, in the shape of a surface. It is laid out as the
 // picture of the screen is (scaledToFill in the frame of the backdrop) and moved so that the part
-// behind the surface shows, so the surface looks as if frosted. The image is the cached one.
-// Only a margin of two radii round the surface is drawn and blurred, not the whole screen.
+// behind the surface shows, so the surface looks as if frosted. All the surfaces draw the same
+// copy of the picture, blurred once (GlassCopy), not each a blur of its own; until it is made,
+// the surface is the tint alone.
 private struct GlassLayer<S: Shape>: View {
     let shape: S
     @Environment(\.winterBackdrop) private var backdrop
+    // The copy last made, and of which theme: while the copy of a new step of the slider is made,
+    // the surface keeps the one before.
+    @State private var copy: (theme: WinterTheme, image: UIImage)?
 
     var body: some View {
-        if let b = backdrop, b.radius > 0, let image = WinterArtwork.image(b.theme, preview: false) {
+        if let b = backdrop, b.radius > 0, let picture = WinterArtwork.image(b.theme, preview: false) {
+            let pixels = GlassCopy.pixels(b, picture)
+            let shown = GlassCopy.cached(b.theme, pixels: pixels) ?? copy.flatMap { $0.theme == b.theme ? $0.image : nil }
             GeometryReader { g in
                 let mine = g.frame(in: .named(WinterBackdrop.space))
-                let margin = b.radius * 2
-                Color.clear.frame(width: g.size.width + 2 * margin, height: g.size.height + 2 * margin)
-                    .overlay(alignment: .topLeading) {
-                        Image(uiImage: image).resizable().scaledToFill()
-                            .frame(width: b.frame.width, height: b.frame.height)
-                            .clipped()
-                            .offset(x: b.frame.minX - mine.minX + margin, y: b.frame.minY - mine.minY + margin)
-                    }
-                    .clipped()
-                    // opaque: the edge of the picture is not faded into the picture under it.
-                    .blur(radius: b.radius, opaque: true)
-                    .frame(width: g.size.width, height: g.size.height)
-                    .clipShape(shape)
+                if let shown {
+                    Color.clear.frame(width: g.size.width, height: g.size.height)
+                        .overlay(alignment: .topLeading) {
+                            Image(uiImage: shown).resizable().scaledToFill()
+                                .frame(width: b.frame.width, height: b.frame.height)
+                                .clipped()
+                                .offset(x: b.frame.minX - mine.minX, y: b.frame.minY - mine.minY)
+                        }
+                        .clipShape(shape)
+                }
+            }
+            .task(id: "\(b.theme.rawValue)#\(pixels)") {
+                if GlassCopy.cached(b.theme, pixels: pixels) != nil { return }
+                // A drag of the slider asks for a copy at every step: only the step it rests on
+                // is made, the others being left before their blur starts.
+                try? await Task.sleep(for: .milliseconds(80))
+                if Task.isCancelled { return }
+                if let made = await GlassCopy.image(b.theme, pixels: pixels) { copy = (b.theme, made) }
             }
             .allowsHitTesting(false)
             .accessibilityHidden(true)
