@@ -1,0 +1,97 @@
+{
+  "family": "fixture-family",
+  "name": "Route",
+  "learned": "ja",
+  "translation": "ru",
+  "correction": "ko",
+  "updatedWord": "新駅",
+  "categories": [
+    "L2",
+    "M:fav"
+  ],
+  "cards": [
+    {
+      "notetypeId": "123",
+      "noteId": "901",
+      "guid": "g-train",
+      "sections": [
+        {
+          "id": "15",
+          "name": "Transit"
+        },
+        {
+          "id": "16",
+          "name": "Travel"
+        }
+      ],
+      "word": "B 駅",
+      "meaning": "станция",
+      "example": "あの駅",
+      "exampleTranslation": "та станция",
+      "note": "[路線]"
+    },
+    {
+      "notetypeId": "123",
+      "noteId": "902",
+      "guid": "g-map",
+      "sections": [
+        {
+          "id": "16",
+          "name": "Travel"
+        }
+      ],
+      "word": "A 地図",
+      "meaning": "карта"
+    }
+  ],
+  "progress": {
+    "fav": true,
+    "phase": 3,
+    "streak": 2,
+    "seen": 8,
+    "last": 100,
+    "due": 600,
+    "ivl": 9,
+    "ease": 230,
+    "lapses": 1,
+    "state": 3,
+    "step": 2,
+    "showAt": 4
+  },
+  "transitQueue": [
+    "B 駅"
+  ],
+  "favouritesAfterUpdate": [
+    "新駅"
+  ],
+  "otherTranslation": "en",
+  "mixedPair": {
+    "learned": "sr",
+    "translation": "ru",
+    "section": "Travel",
+    "builtIn": "L2"
+  },
+  "sectionCounts": {
+    "Transit": 1,
+    "Travel": 2
+  },
+  "alphaSteps": [
+    "A 地図",
+    "B 駅"
+  ],
+  "publicDeck": "",
+  "contentRevision": 1,
+  "alternate": {
+    "key": "кућа",
+    "learned": "sr",
+    "translation": "de",
+    "source": "sr-ru"
+  },
+  "mixedQueueKinds": [
+    "word",
+    "word",
+    "word",
+    "word",
+    "phrase"
+  ]
+}
