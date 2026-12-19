@@ -133,8 +133,9 @@ sealed interface Screen {
         fun fromGrammar(id: String): Screen = when {
             id.startsWith("cmp:") -> Detail(id)
             id.startsWith("w:") -> Detail(id.drop(2))
-            // A card of another deck, only looked at: "o:deck:key".
-            id.startsWith("o:") -> id.drop(2).let { Detail(it.substringAfter(':'), deck = it.substringBefore(':')) }
+            // A card of another deck, only looked at: "o:deck:key"; one of the current deck is a
+            // card of it as any other.
+            id.startsWith("o:") -> id.drop(2).let { Detail(it.substringAfter(':'), deck = it.substringBefore(':').takeIf { d -> d != Decks.current.id }) }
             id.startsWith("forms:") -> Forms(id.removePrefix("forms:"))
             else -> GrammarTopic(id)
         }
@@ -327,10 +328,11 @@ class AppActivity : ComponentActivity() {
                     Screen.ShareApp -> ShareAppScreen(open = { go(Screen.ShareQr(it)) }, back = back)
                     is Screen.ShareQr -> ShareQrScreen(s.id, back)
                     Screen.Schools -> SchoolsScreen(back)
-                    // A card of another deck links to cards of that deck only.
+                    // A card of another deck links to cards of that deck, unless the link names
+                    // the deck ("o:"): a word of the current deck's language on it.
                     is Screen.Detail -> DetailScreen(s.key, back, s.report, onSchools = { go(Screen.Schools) }, deck = s.deck, found = s.found) {
                         val next = Screen.fromGrammar(it)
-                        go(if (s.deck != null && next is Screen.Detail) next.copy(deck = s.deck) else next)
+                        go(if (s.deck != null && next is Screen.Detail && !it.startsWith("o:")) next.copy(deck = s.deck) else next)
                     }
                     Screen.GrammarIndex -> GrammarIndexScreen(
                         open = { go(Screen.GrammarTopic(it)) },

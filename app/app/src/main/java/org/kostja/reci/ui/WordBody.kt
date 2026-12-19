@@ -608,26 +608,30 @@ private fun linkTexts(w: Word): List<Pair<String, Boolean>> =
         (w.meanings + w.examples.map { it.tr } + listOf(w.note) + w.tips + if (w.pos == "compare") emptyList() else w.related.map { it.tr })
             .filter { it.isNotBlank() }.map { it to false }
 
-// The cards the words of a card open, by Lemmas.lookupKey; null until they are found, off the main
-// thread, and where words open nothing. A word card's own headword in its examples opens none; the
-// words of a phrase in its examples are its parts and open theirs.
+// The cards the words of a card open, by Lemmas.lookupKey, in the deck of the card; null until
+// they are found, off the main thread, and where words open nothing. A word card's own headword in
+// its examples opens none; the words of a phrase in its examples are its parts and open theirs.
 @Composable
 private fun wordLinks(w: Word, on: Boolean): Map<String, List<String>>? {
     val sh = LocalShown.current
-    val words = Repo.words
+    val other = sh.other
+    val words = other?.words ?: Repo.words
     val d = sh.deck
-    val found by produceState<Map<String, List<String>>?>(null, w, words, d, on, sh.looking) {
+    val found by produceState<Map<String, List<String>>?>(null, w, words, d, on) {
         value = null
-        // The words of a card of another deck open nothing: the lookup is of the current deck.
-        if (!on || words.isEmpty() || sh.looking) return@produceState
+        if (!on || words.isEmpty()) return@produceState
+        // A card of another deck is looked up in the index of its deck; without one, in its cards
+        // once the whole deck is in: the few cards read alone before it would open next to none.
+        val whole = other == null || OtherDecks.held(d.id) === other
         // The card first: its words are looked up once it is drawn.
         withFrameNanos { }
         value = withContext(Dispatchers.Default) {
+            val look = if (other == null) LemmaCache.of(d, words) else LemmaCache.shipped(d) ?: if (whole) LemmaCache.of(d, words) else null
             val heads = Repo.isArticle(w) || w.pos == "phrase"
             val asked = linkTexts(w).flatMap { (text, own) ->
                 Lemmas.pieces(text, own, d.target, d.native).filter { it.learned && (heads || !it.head) }.map { it.text }
             }.toSet()
-            LemmaCache.resolve(words, d, asked, w.key)
+            look?.resolve(asked, w.key)
         }
         LemmaCache.readAhead()
     }
@@ -645,7 +649,10 @@ private fun shown(sh: Shown, p: Lemmas.Piece, own: Boolean) = Prefs.marked(p.tex
 // card they are its own headword and are shown in the accent colour. A word of the user's
 // language on a card of the current deck opens its card in the deck of that language
 // (Lemmas.otherDeck) the same way, for a look: that deck is loaded on the tap and let go with the
-// card, so it is not known before the tap which of these words have a card.
+// card, so it is not known before the tap which of these words have a card. On a card only looked
+// at, the words of its deck's language open cards of that deck, and those of the other language
+// cards of the current deck, if it teaches that language: a ru-sr card looked at from sr-ru opens
+// a Russian word in ru-sr and a Serbian one in sr-ru, as a card of the deck learned.
 //
 // The words are no LinkAnnotations: Compose puts a clickable box over each, which takes the press
 // from the selection, so a long press on such a word selects nothing and its release opens the
@@ -674,13 +681,18 @@ private fun LinkedText(
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     var choice by remember(text) { mutableStateOf<Pair<Rect, List<String>>?>(null) }
     val words = ArrayList<Pair<IntRange, List<String>>>()
-    // The words of the user's language and the deck they open cards of, and the cards of that
-    // deck a word of several offers.
-    val other = if (onGrammar != null && !sh.looking) Lemmas.otherDeck(d, Decks.all)?.id else null
+    // The words of the other language of the card and the deck they open cards of, and the cards
+    // of that deck a word of several offers, with the deck held for them; none held for the
+    // current deck.
+    val other = when {
+        onGrammar == null -> null
+        sh.looking -> Decks.current.takeIf { it.target == d.native }?.id
+        else -> Lemmas.otherDeck(d, Decks.all)?.id
+    }
     val foreign = ArrayList<Pair<IntRange, List<String>>>()
-    var otherChoice by remember { mutableStateOf<Triple<Rect, List<String>, OtherDecks.Held>?>(null) }
+    var otherChoice by remember { mutableStateOf<Triple<Rect, List<String>, OtherDecks.Held?>?>(null) }
     val scope = rememberCoroutineScope()
-    DisposableEffect(Unit) { onDispose { otherChoice?.let { OtherDecks.releaseSoon(it.third.deck.id, TAP_HOLDER) } } }
+    DisposableEffect(Unit) { onDispose { otherChoice?.third?.let { OtherDecks.releaseSoon(it.deck.id, TAP_HOLDER) } } }
     var anchorAt: IntRange? = null
     // The text with its parts in the other language in { }, for the marks.
     val braced = StringBuilder()
@@ -750,13 +762,13 @@ private fun LinkedText(
         otherChoice?.let { (at, keys, held) ->
             val close = {
                 otherChoice = null
-                OtherDecks.releaseSoon(held.deck.id, TAP_HOLDER)
+                if (held != null) OtherDecks.releaseSoon(held.deck.id, TAP_HOLDER)
             }
-            CompositionLocalProvider(LocalShown provides Shown(held.deck, held)) {
+            CompositionLocalProvider(LocalShown provides if (held == null) Shown() else Shown(held.deck, held)) {
                 Unscaled {
                     CardChoice(at, keys, close) {
                         close()
-                        onGrammar?.invoke("o:${held.deck.id}:$it")
+                        onGrammar?.invoke("o:${held?.deck?.id ?: Decks.current.id}:$it")
                     }
                 }
             }
@@ -774,9 +786,17 @@ private const val TAP_HOLDER = "tap"
 // which holds the deck till a choice is made); none: nothing happens, and the deck is not loaded.
 // A deck whose patch of the dictionary came without its index is held for the tap and looked up
 // once its cards are in, as before there were indexes. The card opened holds the deck while it is on screen.
-private suspend fun openOther(id: String, word: String, onGrammar: (String) -> Unit, choose: (List<String>, OtherDecks.Held) -> Unit) {
+// A word of the current deck's language on a card only looked at is looked up in the current deck,
+// and its card opens as any of that deck; choose gets no deck then.
+private suspend fun openOther(id: String, word: String, onGrammar: (String) -> Unit, choose: (List<String>, OtherDecks.Held?) -> Unit) {
     val d = Decks.all.firstOrNull { it.id == id } ?: return
     val key = Lemmas.lookupKey(word, d.target)
+    if (id == Decks.current.id) {
+        val words = Repo.words
+        val keys = withContext(Dispatchers.Default) { LemmaCache.of(d, words).resolve(listOf(word))[key] } ?: return
+        if (keys.size == 1) onGrammar("o:$id:${keys[0]}") else choose(keys, null)
+        return
+    }
     val shipped = withContext(Dispatchers.Default) { LemmaCache.shipped(d) }
     val found = if (shipped == null) null else withContext(Dispatchers.Default) { shipped.resolve(listOf(word))[key] } ?: return
     if (found?.size == 1) {
