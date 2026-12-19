@@ -99,13 +99,24 @@ extension XCUIApplication {
     // simulator the press of Home may reach the app seconds after it returns: on an iPhone 17 Pro
     // of the CI the app left 13 s after the press, once activate() had found it still in front
     // and done nothing, and it stayed in the background.
+    // In front again, the window of the app may read smaller than the screen for a moment: a third
+    // of it on an iPhone 16 of the CI, and shown() took that for the screen and dragged the
+    // settings away from the slider it was to bring into view. The step ends once the window is
+    // as large as before the press.
     func comeBack(file: StaticString = #filePath, line: UInt = #line) {
+        let whole = windows.firstMatch.frame
         XCUIDevice.shared.press(.home)
         // A sleeping poll saw the app in front for the whole wait; XCTWaiter turns the run loop.
         let left = XCTNSPredicateExpectation(predicate: NSPredicate(format: "state != %lu", XCUIApplication.State.runningForeground.rawValue), object: self)
         XCTAssertEqual(XCTWaiter().wait(for: [left], timeout: uiWait), .completed, "\(self) did not leave for the home screen", file: file, line: line)
         activate()
         XCTAssertTrue(wait(for: .runningForeground, timeout: uiWait), "\(self) did not come back", file: file, line: line)
+        var now = CGRect.null
+        let grown = eventually {
+            now = self.windows.firstMatch.frame
+            return now == whole
+        }
+        XCTAssertTrue(grown, "the window of \(self) stays at \(now), not \(whole) as before the app left", file: file, line: line)
     }
 }
 
