@@ -71,3 +71,22 @@ test("winter artwork is WebP and is cached on first use, not at install", () => 
         assert.equal(head.subarray(8, 12).toString("latin1"), "WEBP", path);
     }
 });
+
+test("the service worker fetches the private library only on enabled builds", async () => {
+    for (const enabled of [false, true]) {
+        const handlers = {};
+        const files = [];
+        const worker = {
+            location: new URL(enabled ? "sw.js?imports" : "sw.js", "https://example.org/"),
+            addEventListener(name, handler) { handlers[name] = handler; },
+            skipWaiting() {}
+        };
+        const caches = { async open() { return { addAll(paths) { files.push(...paths); } }; } };
+        new Function("self", "caches", sw)(worker, caches);
+        let installing;
+        handlers.install({waitUntil(promise) { installing = promise; }});
+        await installing;
+        assert.ok(files.includes("js/app.js"));
+        assert.equal(files.includes("js/import-library.js"), enabled);
+    }
+});
