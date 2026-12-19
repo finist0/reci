@@ -1,11 +1,11 @@
 import * as R from "./repo.js";
-import { t } from "./decks.js";
+import { ANKI_IMPORT_ENABLED, t } from "./decks.js";
 import { watchErrors } from "./telemetry.js";
 import { start } from "./ui.js";
 
 watchErrors();
 
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+if ("serviceWorker" in navigator) navigator.serviceWorker.register(ANKI_IMPORT_ENABLED ? "sw.js?imports" : "sw.js").catch(() => {});
 
 R.load().then(start).catch(err => {
     document.getElementById("app").innerHTML =
