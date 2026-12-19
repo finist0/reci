@@ -5,25 +5,43 @@ import java.time.Instant
 
 // Progress and settings as a file, in the format of the web version.
 object Backup {
+    internal fun encode(p: Progress) = JSONObject()
+        .put("state", p.state.ordinal)
+        .put("fav", p.fav)
+        .put("seen", p.seen)
+        .put("last", p.last)
+        .put("due", p.due)
+        .put("step", p.step)
+        .put("phase", p.phase)
+        .put("streak", p.streak)
+        .put("showAt", p.showAt)
+        // Left out at 0, as the web version stores them.
+        .apply { if (p.ivl != 0) put("ivl", p.ivl) }
+        .apply { if (p.ease != 0) put("ease", p.ease) }
+        .apply { if (p.lapses != 0) put("lapses", p.lapses) }
+
+    internal fun decode(p: JSONObject) = Progress(
+        state = State.entries.getOrElse(p.optInt("state")) { State.NEW },
+        fav = p.optBoolean("fav"),
+        seen = p.optInt("seen"),
+        last = p.optLong("last"),
+        due = p.optLong("due"),
+        step = p.optInt("step"),
+        phase = p.optInt("phase"),
+        streak = p.optInt("streak"),
+        showAt = p.optInt("showAt"),
+        // The schedule reads 0 as unknown; a value below it is not one.
+        ivl = p.optInt("ivl").coerceAtLeast(0),
+        ease = p.optInt("ease").coerceAtLeast(0),
+        lapses = p.optInt("lapses").coerceAtLeast(0),
+    )
+
     fun export(): String {
         val progress = JSONObject()
         for ((key, p) in Repo.allProgress().toSortedMap()) {
             progress.put(
                 key,
-                JSONObject()
-                    .put("state", p.state.ordinal)
-                    .put("fav", p.fav)
-                    .put("seen", p.seen)
-                    .put("last", p.last)
-                    .put("due", p.due)
-                    .put("step", p.step)
-                    .put("phase", p.phase)
-                    .put("streak", p.streak)
-                    .put("showAt", p.showAt)
-                    // Left out at 0, as the web version stores them.
-                    .apply { if (p.ivl != 0) put("ivl", p.ivl) }
-                    .apply { if (p.ease != 0) put("ease", p.ease) }
-                    .apply { if (p.lapses != 0) put("lapses", p.lapses) },
+                encode(p),
             )
         }
         return JSONObject()
@@ -43,21 +61,7 @@ object Backup {
         val all = HashMap<String, Progress>()
         for (key in src.keys()) {
             val p = src.getJSONObject(key)
-            all[key] = Progress(
-                state = State.entries.getOrElse(p.optInt("state")) { State.NEW },
-                fav = p.optBoolean("fav"),
-                seen = p.optInt("seen"),
-                last = p.optLong("last"),
-                due = p.optLong("due"),
-                step = p.optInt("step"),
-                phase = p.optInt("phase"),
-                streak = p.optInt("streak"),
-                showAt = p.optInt("showAt"),
-                // The schedule reads 0 as unknown; a value below it is not one.
-                ivl = p.optInt("ivl").coerceAtLeast(0),
-                ease = p.optInt("ease").coerceAtLeast(0),
-                lapses = p.optInt("lapses").coerceAtLeast(0),
-            )
+            all[key] = decode(p)
         }
         o.optJSONObject("prefs")?.let { Prefs.importJson(it) }
         Repo.replaceProgress(all)
