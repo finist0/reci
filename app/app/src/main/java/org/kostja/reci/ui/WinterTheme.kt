@@ -29,6 +29,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
@@ -320,8 +321,17 @@ fun Modifier.winterSurface(p: Palette, shape: Shape, large: Boolean = false, nex
         },
         dim,
     )
-    return winterGlass(shape).background(brush).border(1.dp, Color(0x4096CFF6), shape)
+    return winterGlass(shape).background(brush).border(1.dp, WinterFrame, shape)
 }
+
+// The line round the card and the pills of a winter theme.
+private val WinterFrame = Color(0x4096CFF6)
+
+// A dialog of a winter theme gets the line of the card and the pills round it, or it would melt
+// into the dark picture under it. The other themes draw no line round the card, nor round a dialog.
+@Composable
+fun Modifier.dialogFrame(): Modifier =
+    if (LocalPalette.current.winter) border(1.dp, WinterFrame, AlertDialogDefaults.shape) else this
 
 @Composable
 fun WinterThemesRow() {

@@ -334,6 +334,7 @@ private fun AccentLegend(onDismiss: () -> Unit) {
     val p = LocalPalette.current
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.dialogFrame(),
         title = { Text(t("Знаки ударения")) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {

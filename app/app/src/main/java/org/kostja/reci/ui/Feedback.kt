@@ -315,6 +315,7 @@ fun ReportDialog(w: Word, deck: String = Decks.current.id, onDismiss: () -> Unit
     var error by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.testTag("reportDialog").dialogFrame(),
         title = { Text(t("Что не так с карточкой?")) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -361,6 +362,7 @@ fun WriteDialog(onDismiss: () -> Unit) {
     var error by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.dialogFrame(),
         title = { Text(t("Написать разработчику")) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -400,6 +402,7 @@ fun CrashDialog() {
     }
     AlertDialog(
         onDismissRequest = {},
+        modifier = Modifier.dialogFrame(),
         title = { Text(t("Приложение закрылось с ошибкой")) },
         text = {
             Text(
@@ -426,6 +429,7 @@ fun WhatSentDialog(onDismiss: () -> Unit) {
     var forgetting by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.dialogFrame(),
         title = { Text(t("Анонимная статистика")) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -481,6 +485,7 @@ private fun ForgetDialog(onDismiss: () -> Unit) {
     val ctx = LocalContext.current
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.dialogFrame(),
         title = { Text(t("Удалить данные с сервера?")) },
         text = {
             Text(
@@ -521,6 +526,7 @@ fun HelpDialog(onDismiss: () -> Unit, openShare: () -> Unit) {
     }
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.dialogFrame(),
         title = { Text(t("Помочь автору")) },
         text = {
             Column {

@@ -480,6 +480,7 @@ fun SettingsScreen(
         val what = if (pos == "compare") t("разборы похожих слов") else t("заметки")
         AlertDialog(
             onDismissRequest = { confirmArticles = null },
+            modifier = Modifier.dialogFrame(),
             title = { Text(t("Снова показывать %s?", what)) },
             text = { Text(t("Скрытые кнопкой «Не показывать» станут новыми и снова будут приходить на карточках.")) },
             confirmButton = { TextButton(onClick = { Repo.showArticlesAgain(pos); confirmArticles = null }) { Text(t("Показывать")) } },
@@ -502,6 +503,7 @@ fun SettingsScreen(
     if (confirmReset) {
         AlertDialog(
             onDismissRequest = { confirmReset = false },
+            modifier = Modifier.dialogFrame(),
             title = { Text(t("Сбросить прогресс?")) },
             text = { Text(t("Все слова снова станут новыми, избранное очистится.")) },
             confirmButton = { TextButton(onClick = { Repo.resetAll(); confirmReset = false }) { Text(t("Сбросить")) } },
@@ -512,6 +514,7 @@ fun SettingsScreen(
     if (showPermissions) {
         AlertDialog(
             onDismissRequest = { showPermissions = false },
+            modifier = Modifier.dialogFrame(),
             title = { Text(t("Зачем эти разрешения")) },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {

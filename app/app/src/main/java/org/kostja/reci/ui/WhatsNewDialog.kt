@@ -24,7 +24,7 @@ fun WhatsNewDialog() {
     val one = entries.size == 1
     AlertDialog(
         onDismissRequest = WhatsNew::close,
-        modifier = Modifier.testTag("whatsNew"),
+        modifier = Modifier.testTag("whatsNew").dialogFrame(),
         title = { Text(if (one) t("Что нового в версии %s", entries[0].version) else t("Что нового")) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
