@@ -1,5 +1,5 @@
 {
- "comment": "The forms of Serbian verbs on all three apps (verbForms and verbCompound in web/js/forms.js, Forms.verb and Forms.compound in data/Forms.kt and ReciCore) with the verbs of assets/forms.json. hints: a forms field of a verb card in the labels of the Russian and of the English deck and what it gives the rules (sg1 and pl3 of the present, sg3 of a verb only of the 3rd person, lp the labelled l-participle), null without them. verbs: a card and the line of its forms as tests/forms-deck.json keeps it (web/tests/forms-deck.mjs, verbLine), null for a card without a table: a card for each rule and for each word of the lists irregular, prefixed, neg, imperative, noImperative, lp and aor. compound: the perfect or the conditional of a card, each person a list of its forms. tables: the sections of the table a card shows (verbTable): its id, its topic, grid or list, each person (- for none), with its pronoun and the clitics after it in the present, the aorist and the compound tenses, and the line under them.",
+ "comment": "The forms of Serbian verbs on all three apps (verbForms and verbCompound in web/js/forms.js, Forms.verb and Forms.compound in data/Forms.kt and ReciCore) with the verbs of assets/forms.json. hints: a forms field of a verb card in the labels of the Russian and of the English deck and what it gives the rules (sg1 and pl3 of the present, sg3 of a verb only of the 3rd person, lp the labelled l-participle), null without them. verbs: a card and the line of its forms as tests/forms-deck.json keeps it (web/tests/forms-deck.mjs, verbLine), null for a card without a table: a card for each rule and for each word of the lists irregular, prefixed, neg, imperative, noImperative, lp and aor. compound: the perfect or the conditional of a card, each person a list of its forms. tables: the sections of the table a card shows (verbTable): its id, its topic, grid or list, each person (- for none), with its pronoun and the clitics after it in the present, the aorist and the compound tenses, the imperative its three persons as pronouns in brackets ((ти) ради), and the line under them.",
  "hints": [
   ["радим, раде; {сов}. урадити",{"sg1":"радим","pl3":"раде","sg3":null,"lp":null}],
   ["радим, раде; pf. урадити",{"sg1":"радим","pl3":"раде","sg3":null,"lp":null}],
@@ -242,7 +242,7 @@
    "perfect perfect list | ја: сам радио / радила | ти: си радио / радила / радило | он / она / оно: је радио / радила / радило | ми: смо радили / радиле | ви: сте радили / радиле / радила | они / оне / она: су радили / радиле / радила",
    "future future grid | радићу | радићеш | радиће | радићемо | радићете | радиће | ја ћу радити = радићу",
    "conditional conditional list | ја: бих радио / радила | ти: би радио / радила / радило | он / она / оно: би радио / радила / радило | ми: бисмо радили / радиле | ви: бисте радили / радиле / радила | они / оне / она: би радили / радиле / радила",
-   "imperative imperative list | ради | радимо | радите | не ради, немој радити",
+   "imperative imperative list | (ти): ради | (ми): радимо | (ви): радите | не ради, немој радити",
    "adverb - list | радећи"
   ]],
   [{"cyr": "урадити", "gram": "сов.", "forms": "урадим, ураде; {несов}. радити"}, [
@@ -250,7 +250,7 @@
    "perfect perfect list | ја: сам урадио / урадила | ти: си урадио / урадила / урадило | он / она / оно: је урадио / урадила / урадило | ми: смо урадили / урадиле | ви: сте урадили / урадиле / урадила | они / оне / она: су урадили / урадиле / урадила",
    "future future grid | урадићу | урадићеш | урадиће | урадићемо | урадићете | урадиће | ја ћу урадити = урадићу",
    "conditional conditional list | ја: бих урадио / урадила | ти: би урадио / урадила / урадило | он / она / оно: би урадио / урадила / урадило | ми: бисмо урадили / урадиле | ви: бисте урадили / урадиле / урадила | они / оне / она: би урадили / урадиле / урадила",
-   "imperative imperative list | уради | урадимо | урадите | немој урадити",
+   "imperative imperative list | (ти): уради | (ми): урадимо | (ви): урадите | немој урадити",
    "aorist - grid | ја: урадих | ти: уради | он / она / оно: уради | ми: урадисмо | ви: урадисте | они / оне / она: урадише"
   ]],
   [{"cyr": "ручати", "gram": "двувид.", "forms": "ручам, ручају"}, [
@@ -258,7 +258,7 @@
    "perfect perfect list | ја: сам ручао / ручала | ти: си ручао / ручала / ручало | он / она / оно: је ручао / ручала / ручало | ми: смо ручали / ручале | ви: сте ручали / ручале / ручала | они / оне / она: су ручали / ручале / ручала",
    "future future grid | ручаћу | ручаћеш | ручаће | ручаћемо | ручаћете | ручаће | ја ћу ручати = ручаћу",
    "conditional conditional list | ја: бих ручао / ручала | ти: би ручао / ручала / ручало | он / она / оно: би ручао / ручала / ручало | ми: бисмо ручали / ручале | ви: бисте ручали / ручале / ручала | они / оне / она: би ручали / ручале / ручала",
-   "imperative imperative list | ручај | ручајмо | ручајте | не ручај, немој ручати",
+   "imperative imperative list | (ти): ручај | (ми): ручајмо | (ви): ручајте | не ручај, немој ручати",
    "adverb - list | ручајући",
    "aorist - grid | ја: ручах | ти: руча | он / она / оно: руча | ми: ручасмо | ви: ручасте | они / оне / она: ручаше"
   ]],
@@ -267,7 +267,7 @@
    "perfect perfect list | ја: сам се смејао / смејала | ти: си се смејао / смејала / смејало | он / она / оно: се смејао / смејала / смејало | ми: смо се смејали / смејале | ви: сте се смејали / смејале / смејала | они / оне / она: су се смејали / смејале / смејала",
    "future future grid | смејаћу се | смејаћеш се | смејаће се | смејаћемо се | смејаћете се | смејаће се | ја ћу се смејати = смејаћу се",
    "conditional conditional list | ја: бих се смејао / смејала | ти: би се смејао / смејала / смејало | он / она / оно: би се смејао / смејала / смејало | ми: бисмо се смејали / смејале | ви: бисте се смејали / смејале / смејала | они / оне / она: би се смејали / смејале / смејала",
-   "imperative imperative list | смеј се | смејмо се | смејте се | не смеј се, немој се смејати",
+   "imperative imperative list | (ти): смеј се | (ми): смејмо се | (ви): смејте се | не смеј се, немој се смејати",
    "adverb - list | смејући се"
   ]],
   [{"cyr": "одрећи се", "gram": "сов.", "forms": "одрекнем се, одрекну се; {прош}. одрекао се; {несов}. одрицати се"}, [
@@ -275,7 +275,7 @@
    "perfect perfect list | ја: сам се одрекао / одрекла | ти: си се одрекао / одрекла / одрекло | он / она / оно: се одрекао / одрекла / одрекло | ми: смо се одрекли / одрекле | ви: сте се одрекли / одрекле / одрекла | они / оне / она: су се одрекли / одрекле / одрекла",
    "future future grid | одрећи ћу се | одрећи ћеш се | одрећи ће се | одрећи ћемо се | одрећи ћете се | одрећи ће се | ја ћу се одрећи = одрећи ћу се",
    "conditional conditional list | ја: бих се одрекао / одрекла | ти: би се одрекао / одрекла / одрекло | он / она / оно: би се одрекао / одрекла / одрекло | ми: бисмо се одрекли / одрекле | ви: бисте се одрекли / одрекле / одрекла | они / оне / она: би се одрекли / одрекле / одрекла",
-   "imperative imperative list | одрекни се | одрекнимо се | одрекните се | немој се одрећи",
+   "imperative imperative list | (ти): одрекни се | (ми): одрекнимо се | (ви): одрекните се | немој се одрећи",
    "aorist - grid | ја: се одрекох | ти: се одрече | он / она / оно: се одрече | ми: се одрекосмо | ви: се одрекосте | они / оне / она: се одрекоше"
   ]],
   [{"cyr": "бити", "gram": "несов.", "forms": "сам, си, је, смо, сте, су; нисам; {буд}. бићу"}, [
@@ -285,7 +285,7 @@
    "perfect perfect list | ја: сам био / била | ти: си био / била / било | он / она / оно: је био / била / било | ми: смо били / биле | ви: сте били / биле / била | они / оне / она: су били / биле / била",
    "future future grid | бићу | бићеш | биће | бићемо | бићете | биће | ја ћу бити = бићу",
    "conditional conditional list | ја: бих био / била | ти: би био / била / било | он / она / оно: би био / била / било | ми: бисмо били / биле | ви: бисте били / биле / била | они / оне / она: би били / биле / била",
-   "imperative imperative list | буди | будимо | будите | не буди, немој бити",
+   "imperative imperative list | (ти): буди | (ми): будимо | (ви): будите | не буди, немој бити",
    "adverb - list | будући"
   ]],
   [{"cyr": "хтети", "gram": "несов.", "forms": "хоћу, хоћеш; кратко ћу, ћеш; нећу"}, [
@@ -302,7 +302,7 @@
    "perfect perfect list | ја: сам имао / имала | ти: си имао / имала / имало | он / она / оно: је имао / имала / имало | ми: смо имали / имале | ви: сте имали / имале / имала | они / оне / она: су имали / имале / имала",
    "future future grid | имаћу | имаћеш | имаће | имаћемо | имаћете | имаће | ја ћу имати = имаћу",
    "conditional conditional list | ја: бих имао / имала | ти: би имао / имала / имало | он / она / оно: би имао / имала / имало | ми: бисмо имали / имале | ви: бисте имали / имале / имала | они / оне / она: би имали / имале / имала",
-   "imperative imperative list | имај | имајмо | имајте | немај, немој имати",
+   "imperative imperative list | (ти): имај | (ми): имајмо | (ви): имајте | немај, немој имати",
    "adverb - list | имајући"
   ]],
   [{"cyr": "моћи", "gram": "несов.", "forms": "могу, можеш; {прош}. могао"}, [

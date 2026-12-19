@@ -979,7 +979,8 @@ object Forms {
     // сам радио, but смејаћу се. So the present, the aorist and the compound tenses have the pronoun
     // of each person (label), with се and the auxiliary right after it; the future and the
     // imperative, whose forms carry a clitic or are said without a pronoun, have none and се after
-    // the form.
+    // the form. The imperative has only three persons, which its rows alone would not tell apart:
+    // each is labelled with its pronoun in brackets, (ти) ради, as a pronoun it is said without.
     fun verbTable(v: Verb, data: VerbData, inf: String): List<VerbSection> {
         val se = if (v.reflexive) " се" else ""
         val p = data.persons
@@ -1003,7 +1004,9 @@ object Forms {
             else "${p[0]} ${data.aux.getValue("future")[0]}$se $inf = ${joined(v.fut[0].map { it + se })}"
         out += VerbSection("future", "future", true, bare(v.fut), fut)
         out += VerbSection("conditional", "conditional", false, compound("conditional"), null)
-        v.imp?.let { out += VerbSection("imperative", "imperative", false, bare(it), v.impNeg?.joinToString(", ")) }
+        // The persons of its rows: 2sg, 1pl, 2pl.
+        val told = bare(v.imp ?: emptyList()).mapIndexed { i, r -> r?.let { VerbRow(listOf(1, 3, 4).getOrNull(i)?.let { n -> "(${p[n]})" } ?: "", it.text) } }
+        v.imp?.let { out += VerbSection("imperative", "imperative", false, told, v.impNeg?.joinToString(", ")) }
         v.adv?.let { out += VerbSection("adverb", null, false, bare(listOf(it)), null) }
         v.aor?.let { out += VerbSection("aorist", null, true, said(it), null) }
         return out

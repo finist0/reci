@@ -730,7 +730,11 @@ function joined(forms) {
 // смејем, ја сам радио, but смејаћу се. So the present, the aorist and the compound tenses have the
 // pronoun of each person (label), with се and the auxiliary right after it; the future and the
 // imperative, whose forms carry a clitic or are said without a pronoun, have none and се after the
-// form.
+// form. The imperative has only three persons, which its rows alone would not tell apart: each
+// is labelled with its pronoun in brackets, (ти) ради, as a pronoun it is said without.
+// The persons of the rows of the imperative: 2sg, 1pl, 2pl.
+const IMPERATIVE_PERSONS = [1, 3, 4];
+
 export function verbTable(v, data, inf) {
     const se = v.reflexive ? " се" : "";
     const persons = data.persons.split(", ");
@@ -755,7 +759,8 @@ export function verbTable(v, data, inf) {
     const fut = v.third || !v.fut[0].length ? null : `${persons[0]} ${data.aux.future.split(", ")[0]}${se} ${inf} = ${joined(v.fut[0].map(f => f + se))}`;
     add("future", "future", true, bare(v.fut), fut);
     add("conditional", "conditional", false, compound("conditional"));
-    if (v.imp) add("imperative", "imperative", false, bare(v.imp), v.impNeg?.join(", ") ?? null);
+    const told = (rows, at) => rows.map((r, i) => (r ? { ...r, label: at[i] === undefined ? "" : `(${persons[at[i]]})` } : null));
+    if (v.imp) add("imperative", "imperative", false, told(bare(v.imp), IMPERATIVE_PERSONS), v.impNeg?.join(", ") ?? null);
     if (v.adv) add("adverb", null, false, bare([v.adv]));
     if (v.aor) add("aorist", null, true, said(v.aor));
     return sections;

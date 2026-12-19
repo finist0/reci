@@ -1075,7 +1075,9 @@ extension Forms {
         out.append(VerbSection(id: "future", topic: "future", grid: true, rows: bare(v.fut), note: fut))
         out.append(VerbSection(id: "conditional", topic: "conditional", grid: false, rows: compoundRows("conditional"), note: nil))
         if let imp = v.imp {
-            out.append(VerbSection(id: "imperative", topic: "imperative", grid: false, rows: bare(imp),
+            // The persons of its rows: 2sg, 1pl, 2pl, each labelled with its pronoun in brackets.
+            let told = bare(imp).enumerated().map { i, r in r.map { VerbRow(label: i < 3 ? "(\(p[[1, 3, 4][i]]))" : "", text: $0.text) } }
+            out.append(VerbSection(id: "imperative", topic: "imperative", grid: false, rows: told,
                                    note: v.impNeg?.joined(separator: ", ")))
         }
         if let adv = v.adv { out.append(VerbSection(id: "adverb", topic: nil, grid: false, rows: bare([adv]), note: nil)) }
