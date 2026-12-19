@@ -337,9 +337,9 @@ const lookupDone = () => drawnWithoutLinks && schedule();
 
 function linksOf(w) {
     if (cardLinks?.key === w.key && cardLinks.words === R.words) return cardLinks.links;
-    const lem = R.lemmaLookup(lookupDone);
-    // A card of another deck gets no links at all: it waits for no lookup.
-    drawnWithoutLinks ||= !lem && !R.viewing;
+    // A card of another deck is looked up in that deck.
+    const lem = R.cardLookup(lookupDone);
+    drawnWithoutLinks ||= !lem;
     if (!lem) return null;
     const d = Decks.current(), heads = R.isArticle(w) || w.pos === "phrase";
     const texts = [...w.examples.map(e => [e.text, true]),
@@ -361,13 +361,14 @@ const shownPiece = (p, own) => (p.other === own ? native : primary)(marked(p.tex
 // A text of a card whose words of the language learned open their cards. The words are not
 // marked: one with a card is a link a tap or Enter follows, or that offers the cards to choose
 // from where it has several. A word of the user's language opens its card in the deck of that
-// language the same way, for a look (openAway). heads: the words in [ ] may be links too; on a
+// language the same way, for a look (openAway). On a card only looked at, the words of its deck's
+// language open cards of that deck, and those of the other language cards of the deck learned,
+// if it teaches that language (openLearned). heads: the words in [ ] may be links too; on a
 // word card they are its own headword, shown in the accent colour. tour: the word the tour of
 // the card points at.
 function linkedText(text, own, links, heads = true, tour = null) {
     const d = Decks.current();
-    // A card of another deck, only looked at, opens no card of a third.
-    const away = !R.viewing && Lm.otherDeck(d, Decks.all);
+    const away = R.viewing ? Decks.learned().target === d.native && "learned" : Lm.otherDeck(d, Decks.all) && "away";
     return Lm.pieces(text, own, d.target, d.native).map(p => {
         let s = esc(shownPiece(p, own));
         if (own && p.head) s = `<b class="hl">${s}</b>`;
@@ -376,7 +377,7 @@ function linkedText(text, own, links, heads = true, tour = null) {
         if (mark) tour = null;
         if (keys) s = `<span class="lw" role="link" tabindex="0" ${act("lemma", JSON.stringify(keys))}${mark}>${s}</span>`;
         // A word of the user's language: whether it has a card is known only once it is tapped.
-        else if (away && p.foreign) s = `<span class="fw" ${act("away", p.text)}>${s}</span>`;
+        else if (away && p.foreign) s = `<span class="fw" ${act(away, p.text)}>${s}</span>`;
         // A part in braces is in the other language of the text.
         return p.other ? `<span ${langAttr(own ? d.native : d.target)}>${s}</span>` : s;
     }).join("");
@@ -405,8 +406,9 @@ function tourWord(w, links) {
 // there is more room over it; a list too long for the room scrolls. Each with its headword, its
 // part of speech and its first meaning, the most frequent first. It goes with the next drawing
 // of the screen.
-// o: the deck of the cards held, when it is not the one learned.
-function showChoice(el, keys, o = null) {
+// o: the deck of the cards held, when it is not the one learned. learned: the cards are of the
+// deck learned, offered on a card only looked at.
+function showChoice(el, keys, o = null, learned = false) {
     closeChoice();
     const r = el.getBoundingClientRect();
     const menu = document.createElement("div");
@@ -414,7 +416,7 @@ function showChoice(el, keys, o = null) {
     menu.setAttribute("role", "menu");
     menu.style.left = `${Math.max(8, Math.min(r.left, innerWidth - 280))}px`;
     const items = () => keys.map(R.word).filter(Boolean).map(c => `
-        <button role="menuitem" ${o ? act("other", `${o.deck.id}:${c.key}`) : act("detail", c.key)}><b>${esc(headword(c))}</b><span>${esc([D.pos(c.pos), native(c.meanings[0] ?? "")].filter(Boolean).join(" · "))}</span></button>`).join("");
+        <button role="menuitem" ${o ? act("other", `${o.deck.id}:${c.key}`) : act(learned ? "learned-card" : "detail", c.key)}><b>${esc(headword(c))}</b><span>${esc([D.pos(c.pos), native(c.meanings[0] ?? "")].filter(Boolean).join(" · "))}</span></button>`).join("");
     menu.innerHTML = o ? R.viewAs(o, items) : items();
     menu.dataset.from = el.dataset.arg;
     root.append(menu);
@@ -481,6 +483,23 @@ function openAway(word, el) {
                 R.releaseDeck(id, holder);
             });
         });
+    });
+}
+
+// A word of the language of the deck learned on a card only looked at: looked up in the deck
+// learned, its card opens as any of that deck, or its cards are offered under the word. The tap
+// runs inside the look at the card (viewAs): the lookup and the choice wait till it is over.
+function openLearned(word, el) {
+    const d = Decks.learned(), from = top(), key = Lm.lookupKey(word, d.target);
+    const still = () => top() === from && el.isConnected;
+    const open = lem => {
+        const keys = still() ? lem.resolve([word]).get(key) : null;
+        if (keys?.length === 1) go("detail", keys[0], null, null);
+        else if (keys) showChoice(el, keys, null, true);
+    };
+    queueMicrotask(() => {
+        const lem = R.lemmaLookup(() => open(R.lemmaLookup()));
+        if (lem) open(lem);
     });
 }
 
@@ -2248,6 +2267,9 @@ const actions = {
     },
     lemma: (arg, el) => openLemma(arg, el),
     away: (arg, el) => openAway(arg, el),
+    learned: (arg, el) => openLearned(arg, el),
+    // A card of the deck learned offered on a card only looked at.
+    "learned-card": arg => go("detail", arg, null, null),
     list: arg => go("list", arg),
     say: arg => speak(arg),
     word: arg => {

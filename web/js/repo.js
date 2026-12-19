@@ -187,24 +187,27 @@ export const loadingDeck = id => others.get(id)?.ready === false;
 // Whether the screen shows a card of another deck (viewAs): no answer, star or progress of the
 // deck learned is to touch it.
 export let viewing = false;
+// The deck held whose card is drawn, while viewing.
+let viewed = null;
 
 // Runs fn with the cards and the languages of another deck held as those of the current one, to
 // draw a card of it or act on its screen. Nothing in fn may wait: the deck learned is back as
 // soon as fn returns.
 export function viewAs(o, fn) {
-    const own = { words, byKey, topics, byCyr, compareIndex, viewing };
+    const own = { words, byKey, topics, byCyr, compareIndex, viewing, viewed };
     words = o.words;
     byKey = o.byKey;
     topics = o.topics;
     byCyr = o.byCyr;
     compareIndex = o.compareIndex;
     viewing = true;
+    viewed = o;
     try {
         return Decks.viewAs(o.deck, fn);
     } finally {
         o.byCyr = byCyr;
         o.compareIndex = compareIndex;
-        ({ words, byKey, topics, byCyr, compareIndex, viewing } = own);
+        ({ words, byKey, topics, byCyr, compareIndex, viewing, viewed } = own);
     }
 }
 
@@ -274,9 +277,26 @@ const soon = (() => {
     };
 })();
 
+// The lookup of the words of the cards drawn: of the deck learned, or, for a card of another deck
+// only looked at (viewAs), of that deck, in its index, else in its cards (heldLemmas). null until
+// it is there, and `then` runs once it is. The lookup of the deck learned is not touched by it.
+export function cardLookup(then) {
+    if (!viewing) return lemmaLookup(then);
+    const o = viewed;
+    const ix = indexes.get(o.deck.id);
+    if (!ix || ix.look === null) {
+        wordIndex(o.deck, look => (look ? then?.() : heldLemmas(o, () => then?.())));
+        return null;
+    }
+    if (ix.look) return ix.look;
+    if (o.lem) return o.lem;
+    heldLemmas(o, () => then?.());
+    return null;
+}
+
 export function lemmaLookup(then) {
-    // The words of a card of another deck open nothing: its lookup would replace the one of the
-    // deck learned.
+    // The lookup of a card of another deck is cardLookup's: it would replace the one of the deck
+    // learned.
     if (viewing) return null;
     const d = Decks.current();
     // Its index, once in; until it is, null, and `then` runs once it is there.
