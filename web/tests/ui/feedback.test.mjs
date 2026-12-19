@@ -137,6 +137,19 @@ test("a card is reported from the card itself, and the email is remembered", asy
     assert.equal(await page.eval("document.querySelector('[data-input=reportemail]').value"), "me@example.org");
 });
 
+// In a winter theme the form has the line of the card round it, or it would melt into the dark
+// picture; a theme that draws no line round the card draws none round the form either.
+test("the form has the line of the card round it in a winter theme only", async t => {
+    const frame = page => page.eval("getComputedStyle(document.querySelector('.dialog')).boxShadow");
+    const winter = await app(t, { storage: { "reci.prefs": JSON.stringify({ themeMode: "winter-fir" }) } });
+    await winter.tap('[data-act="report"]');
+    assert.match(await winter.text(), /Что не так с карточкой\?/);
+    assert.match(await frame(winter), /rgba\(150, 207, 246, 0\.25\) 0px 0px 0px 1px inset/);
+    const plain = await app(t, { storage: { "reci.prefs": JSON.stringify({ theme: 2, themeMode: "palette" }) } });
+    await plain.tap('[data-act="report"]');
+    assert.match(await frame(plain), /^rgba\(0, 0, 0, 0\) 0px 0px 0px 1px inset$/);
+});
+
 test("a mistyped email is caught before sending", async t => {
     const page = await app(t);
     await page.tap('[data-act="report"]');
