@@ -184,7 +184,14 @@ func dragLost(_ log: String, since sent: TimeInterval) -> Bool {
     func point(_ phase: String) -> String? {
         lines.first { $0.hasPrefix(phase + " (") }.map { String($0.dropFirst(phase.count + 2).prefix { $0 != ")" }) }
     }
+    // The views under the touch unchanged (still in its window, the same view at the point) and
+    // the app and its scene active, as in that run: a view gone or moved under the touch, or the
+    // app going away, is a cause in the app or the test, and the swipe is not sent again.
+    let cancelled = lines.first { $0.hasPrefix("cancelled (") } ?? ""
+    let why = lines.first { $0.hasPrefix("why: ") } ?? ""
     return cancelTakers(lines) == ["none of the app"] && point("cancelled") == point("began")
+        && cancelled.contains(" still in its window ") && cancelled.hasSuffix("the point now hits the same view")
+        && why.hasPrefix("why: app active, scene active,")
 }
 
 // What is on the screen, for a failure: the top of the tree of the app in the message, the

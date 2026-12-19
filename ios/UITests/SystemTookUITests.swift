@@ -134,6 +134,18 @@ final class SystemTookUITests: XCTestCase {
         XCTAssertFalse(dragLost(contextMenu, since: 1086.50))
     }
 
+    // The views changed under the touch, or the app went away: a cause in the app or the test,
+    // not the simulator's, and the swipe is not sent again.
+    func testASwipeCancelledByTheAppIsNotLost() {
+        let gone: String = lostSwipe.replacingOccurrences(of: "still in its window UIWindow", with: "now out of a window UIWindow")
+        XCTAssertFalse(dragLost(gone, since: 5155.30))
+        let other: String = lostSwipe.replacingOccurrences(of: "the point now hits the same view",
+                                                           with: "the point now hits HostingView, at began PlatformGroupContainer")
+        XCTAssertFalse(dragLost(other, since: 5155.30))
+        let away: String = lostSwipe.replacingOccurrences(of: "why: app active, scene active,", with: "why: app inactive, scene -,")
+        XCTAssertFalse(dragLost(away, since: 5155.30))
+    }
+
     func testASwipeBeforeTheOneSentCountsForNothing() {
         XCTAssertFalse(dragLost(lostSwipe, since: 5156.00))
     }

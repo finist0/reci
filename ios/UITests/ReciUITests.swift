@@ -115,7 +115,11 @@ extension XCUIApplication {
                 let room = scrolls + [screen.insetBy(dx: 0, dy: edgeMargin)]
                 let top = room.map(\.minY).max() ?? screen.minY, bottom = room.map(\.maxY).min() ?? screen.maxY
                 if f.minY >= top - 1 && f.maxY <= bottom + 1 { break }
-                if f == swipedAt && !dragLost(touchLog() ?? "", since: sent) { break }
+                if f == swipedAt {
+                    let log = touchLog() ?? ""
+                    if !dragLost(log, since: sent) { break }
+                    print("UI-RETRY: the moves of the swipe on \(self), sent at \(String(format: "%.2f", sent)), never reached the app: \(log)")
+                }
                 up = f.maxY > bottom + 1
                 swipedAt = f
             } else {
