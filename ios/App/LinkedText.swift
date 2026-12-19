@@ -410,6 +410,9 @@ private struct LinkedWord: View {
     let keys: [String]
     @State private var choosing = false
     @State private var edge = Edge.top
+    // On a card only looked at before its deck is in, the cards offered read alone: the few
+    // cards read for the card itself have none of them.
+    @State private var read: OtherDecks.Held?
 
     var body: some View {
         text
@@ -417,12 +420,27 @@ private struct LinkedWord: View {
             .onTapGesture(coordinateSpace: .global) { at in
                 TouchLog.note("tap on the word of \(keys.joined(separator: ", "))")
                 edge = choiceEdge(at)
-                if keys.count == 1 { router.go(.detail(keys[0], deck: sh.other?.deck.id)) } else { choosing = true }
+                if keys.count == 1 {
+                    router.go(.detail(keys[0], deck: sh.other?.deck.id))
+                } else if let o = sh.other, keys.contains(where: { o.byKey[$0] == nil }) {
+                    // Kept here, not with the cards of the deck read alone: those changed would
+                    // draw the card anew, this word with it, and the choice would be lost.
+                    let d = o.deck, want = keys, kept = model.dict.stored(o.deck)
+                    Task {
+                        let words = await Task.detached(priority: .userInitiated) { Dict.cards(deck: d, keys: want, patch: kept) }.value
+                        guard !words.isEmpty else { return }
+                        read = OtherDecks.Held(deck: d, words: words)
+                        choosing = true
+                    }
+                } else {
+                    read = nil
+                    choosing = true
+                }
             }
             .accessibilityAddTraits(.isButton)
             .accessibilityIdentifier("word")
             .popover(isPresented: $choosing, attachmentAnchor: .rect(.bounds), arrowEdge: edge) {
-                CardChoice(keys: keys, held: sh.other) { k in
+                CardChoice(keys: keys, held: read ?? sh.other) { k in
                     choosing = false
                     router.go(.detail(k, deck: sh.other?.deck.id))
                 }
