@@ -176,4 +176,20 @@ class WordIndexTest {
         assertNull(WordIndex.finder(cases()[0].index, cases()[1].deck))
         assertNull(WordIndex.finder(cases()[0].index, cases()[0].deck.copy(id = "xx-yy")))
     }
+
+    // A word derived from a noun of a deck opens the card of the noun when it has none of its own:
+    // "дьявольский" on a card opens "дьявол". tests/word-index.json "carried", looked up as the app
+    // looks up, in the finder of the index it carries.
+    @Test
+    fun aDerivedWordOpensTheCardOfItsNounInTheIndexTheAppCarries() {
+        val a = JSONArray(File("src/main/assets/decks.json").readText())
+        val decks = List(a.length()) { deckOf(a.getJSONObject(it)) }.associateBy { it.id }
+        val lookups = fixture.getJSONObject("carried").getJSONArray("lookups")
+        for (i in 0 until lookups.length()) {
+            val l = lookups.getJSONObject(i)
+            val d = decks.getValue(l.getString("deck"))
+            val finder = WordIndex.finder(File("src/main/assets/index-${d.target}.txt").readText(), d)!!
+            assertEquals(d.id, want(l.getJSONObject("want")), finder.resolve(strings(l.getJSONArray("words"))))
+        }
+    }
 }

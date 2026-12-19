@@ -1588,5 +1588,49 @@
    ]
   ],
   "file": "reci-index 2 sr sr-ru\nвелики\t\t0najveći,5,5a,5e,6h,6m,5o,5og,5oga,5oj,5om,5ome,5u,2ći\nкућа\t\t4ma,3e,3i,3om,3u\nлежати\t\t2ći,4la,4le,4li,4lo,4o,4će,4ćemo,4ćete,4ćeš,4ću,3e,3eći,3i,3im,3imo,3ite,3iš\nдрвеће\t\t5a,6m,5u\nнепоменица\t\t10ma,9e,9i,9om,9u\n@sr-en\n-непоменица\n+\tпроба\t\t5ma,4e,4i,4om,4u\n+кућа\tкућарица\t\t8ma,7e,7i,7om,7u\n=лежати\t\t4la,4le,4li,4lo,4o,4će,4ćemo,4ćete,4ćeš,4ću,3e,3eći,3i,3im,3imo,3ite,3iš\n=дрвеће\t\t0collective,5a,6m,5u\n"
+ },
+ "carried": {
+  "comment": "Lookups in the index the app carries for a deck (assets/index-<language>.txt): the words, and the cards each opens, by the word folded. A word derived from a noun with no card of its own opens the noun (data/ru-derived.tsv); one with a card of its own opens that card; a word that only looks derived opens nothing.",
+  "lookups": [
+   {
+    "deck": "ru-sr",
+    "words": [
+     "дьявольский",
+     "ангельского",
+     "Ангельские",
+     "космическую",
+     "статный"
+    ],
+    "want": {
+     "дьявольский": [
+      "дьявол"
+     ],
+     "ангельского": [
+      "ангел"
+     ],
+     "ангельские": [
+      "ангел"
+     ],
+     "космическую": [
+      "космический"
+     ]
+    }
+   },
+   {
+    "deck": "ru-en",
+    "words": [
+     "дьявольская",
+     "ангельский"
+    ],
+    "want": {
+     "дьявольская": [
+      "дьявол"
+     ],
+     "ангельский": [
+      "ангел"
+     ]
+    }
+   }
+  ]
  }
 }

@@ -83,3 +83,13 @@ test("the index of each deck the app carries is what the build makes", () => {
     execFileSync(process.execPath, [resolve(ROOT, "data/scripts/build_index.mjs"), "--check"], { stdio: "pipe" });
     for (const d of decks) assert.ok(X.read(readFileSync(resolve(ROOT, `app/app/src/main/assets/index-${d.target}.txt`), "utf-8"), d), d.id);
 });
+
+// A word derived from a noun of a deck opens the card of the noun when it has none of its own:
+// "дьявольский" on a card opens "дьявол". tests/word-index.json "carried".
+test("a derived word opens the card of its noun in the index the app carries", () => {
+    for (const l of fixture.carried.lookups) {
+        const d = decks.find(x => x.id === l.deck);
+        const ix = X.read(readFileSync(resolve(ROOT, `app/app/src/main/assets/index-${d.target}.txt`), "utf-8"), d);
+        assert.deepEqual(Object.fromEntries(X.resolve(ix, X.lookup(ix), l.words)), l.want, l.deck);
+    }
+});

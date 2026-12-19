@@ -153,4 +153,17 @@ final class WordIndexTests: XCTestCase {
         XCTAssertNil(WordIndex.finder(c.index, deck: other))
         XCTAssertNil(WordIndex.finder(c.index, deck: cases()[1].deck))
     }
+
+    // A word derived from a noun of a deck opens the card of the noun when it has none of its own:
+    // "дьявольский" on a card opens "дьявол". tests/word-index.json "carried", looked up as the app
+    // looks up, in the finder of the index it carries.
+    func testADerivedWordOpensTheCardOfItsNounInTheIndexTheAppCarries() throws {
+        let carried = Self.fixture["carried"] as! [String: Any]
+        for l in carried["lookups"] as! [[String: Any]] {
+            let d = Decks.deck(l["deck"] as! String)
+            let text = try String(contentsOf: Fixtures.assets.appendingPathComponent("index-\(d.target).txt"), encoding: .utf8)
+            guard let f = WordIndex.finder(text, deck: d) else { return XCTFail("\(d.id) not read") }
+            XCTAssertEqual(f.resolve(l["words"] as! [String]), l["want"] as! [String: [String]], d.id)
+        }
+    }
 }
