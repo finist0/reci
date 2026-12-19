@@ -299,8 +299,9 @@ final class ReciUITests: XCTestCase {
         turn(mark("kind:words"), on: true)
         app.buttons["dir:ru"].tap(.selected(app.buttons["dir:ru"]))
         XCTAssertTrue(app.buttons["dir:ru"].isSelected)
-        XCTAssertTrue(app.staticTexts["section:ru:words"].appears(within: uiWait))
-        XCTAssertFalse(app.staticTexts["section:sr:words"].exists)
+        // The Russian section was there before the tap: it is the Serbian one going that tells.
+        XCTAssertTrue(eventually { !app.staticTexts["section:sr:words"].exists }, "\(sectionIds())")
+        XCTAssertTrue(app.staticTexts["section:ru:words"].exists)
         XCTAssertFalse(app.buttons["keysToggle"].exists, "no letters for a Russian query")
 
         restart()
