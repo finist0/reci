@@ -532,12 +532,37 @@ class TapWordUiTest {
     @Test
     fun onACardOnlyLookedAtAWordOfTwoCardsOffersThoseOfItsDeck() {
         lookAtDirt()
+        pickStandOnDirt()
+    }
+
+    // The same before the deck of ru-sr is in, «грязь» read alone with the cards its rows name:
+    // the cards offered are read alone too. Before, the menu offered only those it had, here
+    // none. The cards of ru-sr come only when the test lets them, after it.
+    @Test
+    fun onACardOnlyLookedAtBeforeItsDeckIsInAWordOfTwoCardsOffersThemAll() {
+        val gate = CountDownLatch(1)
+        OtherDecks.io.execute { gate.await() }
+        try {
+            lookAtDirt()
+            pickStandOnDirt()
+            assertTrue("the deck of ru-sr came in", OtherDecks.held("ru-sr") == null)
+        } finally {
+            gate.countDown()
+        }
+    }
+
+    // On «грязь» looked at, «стоит» of its example offers стоить and стоять, both as soon as the
+    // menu is up, and стоять picked opens for a look.
+    private fun pickStandOnDirt() {
         val shown = shownStarting("Машина")
         awaitLinks(shown)
         touch(shown, "стоит")
-        compose.onNodeWithTag("card-choice").assertExists()
+        compose.waitUntil(20_000) { compose.onAllNodesWithTag("card-choice").fetchSemanticsNodes().isNotEmpty() }
+        val offered = compose.onAllNodes(SemanticsMatcher("a text") { SemanticsProperties.Text in it.config } and hasAnyAncestor(hasTestTag("card-choice")), useUnmergedTree = true)
+            .fetchSemanticsNodes().flatMap { n -> n.config[SemanticsProperties.Text].map { bare(it.text) } }
+        assertTrue("$offered", "стоить" in offered && "стоять" in offered)
         compose.onNode(SemanticsMatcher("is «стоять»") { n -> n.config.getOrNull(SemanticsProperties.Text)?.any { bare(it.text) == "стоять" } == true } and hasAnyAncestor(hasTestTag("card-choice")), useUnmergedTree = true).performClick()
-        compose.waitUntil(20_000) { exists("ru → sr") && shownPlain("стоять") }
+        compose.waitUntil(20_000) { compose.onAllNodesWithTag("card-choice").fetchSemanticsNodes().isEmpty() && exists("ru → sr") && shownPlain("стоять") }
     }
 
     // The word of a row of a card shown as a link: «чистота́ ›».
