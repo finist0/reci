@@ -7,8 +7,10 @@ int anki_inflate(const uint8_t *src, size_t length, uint8_t *dst, size_t size) {
     z_stream stream = {0};
     stream.next_in = (Bytef *)src;
     stream.avail_in = (uInt)length;
-    stream.next_out = dst;
-    stream.avail_out = (uInt)size;
+    /* zlib needs an output pointer even for a valid empty member. */
+    uint8_t empty;
+    stream.next_out = size ? dst : &empty;
+    stream.avail_out = size ? (uInt)size : 1;
     if (inflateInit2(&stream, -MAX_WBITS) != Z_OK) return 0;
     int ok = inflate(&stream, Z_FINISH) == Z_STREAM_END &&
              stream.total_out == size && stream.total_in == length;
