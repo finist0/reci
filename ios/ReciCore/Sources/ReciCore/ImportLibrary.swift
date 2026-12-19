@@ -1,0 +1,206 @@
+import Foundation
+import CAnki
+
+final class ImportLibrary {
+    private let db: OpaquePointer
+    init(dir: URL) throws {
+        var handle: OpaquePointer?
+        guard sqlite3_open(dir.appendingPathComponent("import-library.db").path, &handle) == SQLITE_OK, let handle else {
+            sqlite3_close(handle)
+            throw AnkiError("libraryOpen")
+        }
+        db = handle
+        sqlite3_busy_timeout(db, 5000)
+        try rows("PRAGMA foreign_keys=ON")
+        try transaction {
+            let version = try rows("PRAGMA user_version").first?.first
+            if version == "1" { return }
+            guard version == "0" else { throw AnkiError("unsupportedLibrary") }
+            for sql in [
+                "CREATE TABLE library(revision INTEGER NOT NULL)",
+                "INSERT INTO library VALUES(0)",
+                "CREATE TABLE families(id TEXT PRIMARY KEY, name TEXT NOT NULL, learned TEXT NOT NULL, translation TEXT NOT NULL)",
+                "CREATE INDEX family_pair ON families(learned,translation)",
+                "CREATE TABLE sections(id TEXT PRIMARY KEY, family TEXT NOT NULL REFERENCES families ON DELETE " +
+                "CASCADE, source TEXT NOT NULL, name TEXT NOT NULL, UNIQUE(family,source))",
+                "CREATE TABLE cards(id TEXT PRIMARY KEY, family TEXT NOT NULL REFERENCES families ON DELETE " +
+                "CASCADE, source TEXT NOT NULL, word TEXT NOT NULL, meaning TEXT NOT NULL, example TEXT NOT " +
+                "NULL, gloss TEXT NOT NULL, note TEXT NOT NULL, UNIQUE(family,source))",
+                "CREATE TABLE memberships(card TEXT NOT NULL REFERENCES cards ON DELETE CASCADE, section TEXT " +
+                "NOT NULL REFERENCES sections ON DELETE CASCADE, PRIMARY KEY(card,section))",
+                "CREATE INDEX section_cards ON memberships(section,card)",
+                "CREATE TABLE progress(card TEXT PRIMARY KEY REFERENCES cards ON DELETE CASCADE, value TEXT NOT NULL)",
+                "CREATE TABLE selections(learned TEXT NOT NULL, translation TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY(learned,translation))",
+                "PRAGMA user_version=1"
+            ] { try rows(sql) }
+        }
+    }
+    deinit { sqlite3_close(db) }
+
+    @discardableResult private func rows(_ sql: String, _ args: [String] = []) throws -> [[String]] {
+        lock.lock()
+        defer { lock.unlock() }
+        var s: OpaquePointer?
+        guard sqlite3_prepare_v2(db, sql, -1, &s, nil) == SQLITE_OK else { throw AnkiError("libraryQuery") }
+        defer { sqlite3_finalize(s) }
+        for (i, arg) in args.enumerated() {
+            guard sqlite3_bind_text(s, Int32(i + 1), arg, Int32(arg.utf8.count), unsafeBitCast(-1, to: sqlite3_destructor_type.self)) == SQLITE_OK else {
+                throw AnkiError("libraryBind")
+            }
+        }
+        var result = [[String]]()
+        while true {
+            switch sqlite3_step(s) {
+            case SQLITE_DONE: return result
+            case SQLITE_ROW:
+                result.append((0..<sqlite3_column_count(s)).map { i in
+                    String(decoding: UnsafeBufferPointer(start: sqlite3_column_text(s, i), count: Int(sqlite3_column_bytes(s, i))), as: UTF8.self)
+                })
+            default: throw AnkiError("libraryQuery")
+            }
+        }
+    }
+
+    private let lock = NSRecursiveLock()
+    private func transaction(_ block: () throws -> Void) throws {
+        lock.lock()
+        defer { lock.unlock() }
+        try rows("BEGIN IMMEDIATE")
+        do {
+            try block()
+            try rows("COMMIT")
+        } catch {
+            _ = try? rows("ROLLBACK")
+            throw error
+        }
+    }
+    func revision() throws -> Int { Int(try rows("SELECT revision FROM library")[0][0]) ?? 0 }
+    private func change(_ expected: Int?, _ block: () throws -> Void) throws {
+        try transaction {
+            if let expected, try revision() != expected { throw AnkiError("staleRevision") }
+            try block()
+            if expected != nil { try rows("UPDATE library SET revision=revision+1") }
+        }
+    }
+    private func canonicalTag(_ tag: String) throws -> String {
+        guard tag.utf8.count <= 255,
+              tag.range(of: #"\A[A-Za-z]{1,8}(?:-[A-Za-z0-9]{1,8})*\z"#, options: .regularExpression) != nil else { throw AnkiError("invalidLanguage") }
+        var inExtension = false
+        return tag.lowercased().split(separator: "-").enumerated().map { i, part in
+            if part.count == 1 { inExtension = true }
+            if i == 0 || inExtension { return String(part) }
+            if part.count == 4 && part.allSatisfy({ $0.isLetter }) { return part.prefix(1).uppercased() + String(part.dropFirst()) }
+            return part.count == 2 ? part.uppercased() : String(part)
+        }.joined(separator: "-")
+    }
+    @discardableResult func commit(name: String, learned: String, translation: String, preview: AnkiPreview,
+                                   family: String = UUID().uuidString, expected: Int) throws -> String {
+        let pair = try LanguagePair(learned: canonicalTag(learned), translation: canonicalTag(translation))
+        guard (1...50000).contains(preview.cards.count) else { throw AnkiError("limit") }
+        try change(expected) {
+            try rows("INSERT OR IGNORE INTO families VALUES(?,?,?,?)", [family,name,pair.learned,pair.translation])
+            guard try rows("SELECT learned,translation FROM families WHERE id=?", [family]).first == [pair.learned,pair.translation] else {
+                throw AnkiError("pairMismatch")
+            }
+            var seen = [String:[String]](), sections = [String:String]()
+            for c in preview.cards {
+                let fields = [c.word,c.meaning,c.example ?? "",c.exampleTranslation ?? "",c.note ?? ""]
+                let source: String
+                if let guid = c.guid { source = "g:" + guid }
+                else if let id = c.noteId { source = "n:" + id }
+                else { source = "t:" + String(decoding: try JSONEncoder().encode(fields), as: UTF8.self) }
+                let id = try rows("SELECT id FROM cards WHERE family=? AND source=?", [family,source]).first?.first ?? "I:" + UUID().uuidString
+                if let previous = seen[source] {
+                    guard previous == fields else { throw AnkiError("conflictingNotes") }
+                } else {
+                    seen[source] = fields
+                    try rows("INSERT OR IGNORE INTO cards VALUES(?,?,?,?,?,?,?,?)", [id,family,source] + fields)
+                    try rows("UPDATE cards SET word=?,meaning=?,example=?,gloss=?,note=? WHERE id=?", fields + [id])
+                    try rows("DELETE FROM memberships WHERE card=?", [id])
+                }
+                for s in c.sections {
+                    let section: String
+                    if let existing = sections[s.id] { section = existing }
+                    else {
+                        section = try rows("SELECT id FROM sections WHERE family=? AND source=?", [family,s.id]).first?.first ?? "S:" + UUID().uuidString
+                        try rows("INSERT OR IGNORE INTO sections VALUES(?,?,?,?)", [section,family,s.id,s.name])
+                        try rows("UPDATE sections SET name=? WHERE id=?", [s.name,section])
+                        sections[s.id] = section
+                    }
+                    try rows("INSERT OR IGNORE INTO memberships VALUES(?,?)", [id,section])
+                }
+            }
+            let totals = try rows("SELECT count(*),sum(length(CAST(word||meaning||example||gloss||note AS BLOB))) FROM cards")[0]
+            guard let count = Int(totals[0]), count <= 250000, let bytes = Int(totals[1]), bytes <= 256 * 1024 * 1024 else { throw AnkiError("limit") }
+        }
+        return family
+    }
+    func rename(_ family: String, name: String, expected: Int) throws {
+        try change(expected) {
+            guard try !rows("SELECT id FROM families WHERE id=?", [family]).isEmpty else { throw AnkiError("missingFamily") }
+            try rows("UPDATE families SET name=? WHERE id=?", [name,family])
+        }
+    }
+    func correct(_ family: String, learned: String, translation: String, expected: Int) throws {
+        let pair = try LanguagePair(learned: canonicalTag(learned), translation: canonicalTag(translation))
+        try change(expected) {
+            guard try !rows("SELECT id FROM families WHERE id=?", [family]).isEmpty else { throw AnkiError("missingFamily") }
+            try rows("UPDATE families SET learned=?,translation=? WHERE id=?", [pair.learned,pair.translation,family])
+        }
+    }
+    func delete(_ family: String, expected: Int) throws {
+        try change(expected) { try rows("DELETE FROM families WHERE id=?", [family]) }
+    }
+    func clearProgress(_ learned: String) throws {
+        try change(nil) {
+            try rows("DELETE FROM progress WHERE card IN (SELECT c.id FROM cards c " +
+                     "JOIN families f ON f.id=c.family WHERE f.learned=?)", [learned])
+        }
+    }
+    func update(_ card: String, before: Progress, after: Progress) throws -> Progress? {
+        var result: Progress?
+        try change(nil) {
+            guard let row = try rows("SELECT p.value FROM cards c LEFT JOIN progress p ON p.card=c.id WHERE c.id=?", [card]).first else { return }
+            let saved = row[0].isEmpty ? Progress() : try JSONDecoder().decode(Progress.self, from: Data(row[0].utf8))
+            var beforeWithStar = before
+            beforeWithStar.fav = after.fav
+            var merged = beforeWithStar == after ? saved : after
+            merged.fav = before.fav == after.fav ? saved.fav : after.fav
+            let text = String(decoding: try JSONEncoder().encode(merged), as: UTF8.self)
+            try rows("INSERT OR REPLACE INTO progress VALUES(?,?)", [card,text])
+            result = merged
+        }
+        return result
+    }
+    func initializeSelection(_ learned: String, _ translation: String, _ initial: [String]) throws -> [String] {
+        let text = String(decoding: try JSONEncoder().encode(initial), as: UTF8.self)
+        try change(nil) { try rows("INSERT OR IGNORE INTO selections VALUES(?,?,?)", [learned,translation,text]) }
+        return try selection(learned,translation) ?? initial
+    }
+    func select(_ learned: String, _ translation: String, _ categories: [String]) throws {
+        let text = String(decoding: try JSONEncoder().encode(categories), as: UTF8.self)
+        try change(nil) { try rows("INSERT OR REPLACE INTO selections VALUES(?,?,?)", [learned,translation,text]) }
+    }
+    func selection(_ learned: String, _ translation: String) throws -> [String]? {
+        guard let text = try rows("SELECT value FROM selections WHERE learned=? AND translation=?", [learned,translation]).first?.first else { return nil }
+        return try JSONDecoder().decode([String].self, from: Data(text.utf8))
+    }
+    func pairs() throws -> [LanguagePair] {
+        try rows("SELECT DISTINCT learned,translation FROM families ORDER BY learned,translation").map { LanguagePair(learned: $0[0], translation: $0[1]) }
+    }
+    func sections(_ learned: String, _ translation: String) throws -> [LibrarySection] {
+        try rows("SELECT s.id,f.name,s.name FROM sections s JOIN families f ON f.id=s.family " +
+                 "WHERE learned=? AND translation=? ORDER BY f.rowid,s.rowid", [learned,translation])
+            .map { LibrarySection(id: $0[0],familyName: $0[1],name: $0[2]) }
+    }
+    func cards(_ learned: String) throws -> [LibraryCard] {
+        try rows("SELECT " +
+                "c.id,translation,word,meaning,example,gloss,note,coalesce(value,''),coalesce(group_concat(m.section),'' " +
+                ") FROM cards c JOIN families f ON f.id=c.family LEFT JOIN progress p ON p.card=c.id LEFT JOIN " +
+                "memberships m ON m.card=c.id WHERE learned=? GROUP BY c.id ORDER BY f.rowid,c.rowid", [learned]).map { r in
+            let progress = r[7].isEmpty ? nil : try JSONDecoder().decode(Progress.self, from: Data(r[7].utf8))
+            return LibraryCard(id:r[0],translation:r[1],word:r[2],meaning:r[3],example:r[4],gloss:r[5],note:r[6],
+                               progress:progress,sections:r[8].split(separator:",").map(String.init))
+        }
+    }
+}
