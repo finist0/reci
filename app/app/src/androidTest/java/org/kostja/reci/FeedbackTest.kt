@@ -4,6 +4,7 @@ import android.app.Instrumentation
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.os.SystemClock
 import android.util.Base64
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
@@ -11,7 +12,11 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.graphics.PixelMap
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
@@ -55,6 +60,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.kostja.reci.data.Picture
+import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
 import org.kostja.reci.data.Telemetry
 import org.kostja.reci.ui.AppActivity
@@ -191,6 +197,47 @@ class FeedbackTest {
         assertTrue(m.getJSONObject("env").getString("device").isNotBlank())
         report()
         compose.onNodeWithTag("email").assert(hasText("me@example.org"))
+    }
+
+    // In a winter theme the form has the line of the card round it, or it would melt into the dark
+    // picture: the edge of the form is lighter than the form just inside it. A theme that draws no
+    // line round the card draws none round the form either.
+    @Test
+    fun theFormHasTheLineOfTheCardRoundItInAWinterTheme() {
+        Prefs.pickTheme("winter-fir", Prefs.theme)
+        launch()
+        report()
+        val (edge, inside) = edgeAndInside()
+        assertTrue("edge $edge, inside $inside", edge > inside + 0.02f)
+    }
+
+    @Test
+    fun theFormHasNoLineRoundItInAThemeWithoutOne() {
+        launch()
+        report()
+        val (edge, inside) = edgeAndInside()
+        assertEquals(inside, edge, 0.01f)
+    }
+
+    // The brightness of the form at its left edge and a little inside it, half way down, where
+    // nothing is drawn on it.
+    private fun edgeAndInside(): Pair<Float, Float> {
+        val px = dialogPixels()
+        val y = px.height / 2
+        val density = ctx.resources.displayMetrics.density
+        return px[0, y].luminance() to px[(8 * density).toInt(), y].luminance()
+    }
+
+    private fun dialogPixels(): PixelMap {
+        val end = SystemClock.uptimeMillis() + 60_000
+        while (true) {
+            try {
+                return compose.onNodeWithTag("reportDialog").captureToImage().toPixelMap()
+            } catch (e: AssertionError) {
+                if (e.message != "Failed waiting for PixelCopy!" || SystemClock.uptimeMillis() > end) throw e
+                compose.waitForIdle()
+            }
+        }
     }
 
     // TalkBack hears which kind of error is chosen: the kinds are radio buttons, one selected.
