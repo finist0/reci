@@ -90,6 +90,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.kostja.reci.R
+import org.kostja.reci.data.LibraryBackup
 import org.kostja.reci.data.Backup
 import org.kostja.reci.data.Decks
 import org.kostja.reci.data.FontSize
@@ -267,12 +268,14 @@ fun SettingsScreen(
                     }
                     SettingsPage.Data -> {
                         Panel {
-                            NavRow(t("Сохранить прогресс в файл"), t("Чтобы перенести его на другое устройство")) {
-                                exportLauncher.launch("reci-progress-${LocalDate.now()}.json")
-                            }
-                            Line()
-                            NavRow(t("Загрузить прогресс из файла"), t("Заменит прогресс на этом устройстве")) {
-                                importLauncher.launch(arrayOf("application/json", "application/octet-stream", "text/plain"))
+                            if (Decks.importsEnabled) BackupActions() else {
+                                NavRow(t("Сохранить прогресс в файл"), t("Чтобы перенести его на другое устройство")) {
+                                    exportLauncher.launch("reci-progress-${LocalDate.now()}.json")
+                                }
+                                Line()
+                                NavRow(t("Загрузить прогресс из файла"), t("Заменит прогресс на этом устройстве")) {
+                                    importLauncher.launch(arrayOf("application/json", "application/octet-stream", "text/plain"))
+                                }
                             }
                             Line()
                             for ((pos, title) in listOf("compare" to t("Снова показывать разборы"), "note" to t("Снова показывать заметки"))) {
@@ -1087,5 +1090,80 @@ private fun Pause() {
             Prefs.lockEnabled = false
             LockService.sync(ctx)
         }
+    }
+}
+
+
+@Composable
+private fun BackupActions() {
+    val ctx = LocalContext.current
+    val work = rememberCoroutineScope()
+    val tags = Decks.all.map { it.target }.distinct()
+    var tag by rememberSaveable { mutableStateOf(Decks.current.target.takeIf { it in tags } ?: tags.first()) }
+    var full by rememberSaveable { mutableStateOf(false) }
+    var pending by remember { mutableStateOf<LibraryBackup.Image?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { pending?.close() } }
+    fun run(block: () -> Unit, cleanup: () -> Unit = {}, error: String = "Не удалось сохранить файл.", done: () -> Unit = {}) {
+        if (busy) return
+        busy = true
+        work.launch {
+            try {
+                val result = withContext(Dispatchers.IO) { runCatching(block) }
+                if (result.isSuccess) done() else Toast.makeText(ctx,t(error),Toast.LENGTH_LONG).show()
+            } finally { cleanup(); busy = false }
+        }
+    }
+    fun save(uri: android.net.Uri?, all: Boolean) {
+        if (uri != null) run({
+            Repo.backupWork { app ->
+                requireNotNull(ctx.contentResolver.openOutputStream(uri,"wt")).use { out ->
+                    if (all) LibraryBackup.export(app,out)
+                    else out.write(Backup.projection(app,tag).toString().toByteArray())
+                }
+            }
+        }) { Toast.makeText(ctx,t("Прогресс сохранён."),Toast.LENGTH_LONG).show() }
+    }
+    val saveFull = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/vnd.finist.reci.backup")) { save(it,true) }
+    val saveScope = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { save(it,false) }
+    val load = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            var result: LibraryBackup.Image? = null
+            run({
+                result = requireNotNull(ctx.contentResolver.openInputStream(uri)).use {
+                    if (full) LibraryBackup.read(ctx,it)
+                    else LibraryBackup.compatible(it,tag)
+                }
+            }, { result?.close() }, "Это не файл с прогрессом.") { pending = result; result = null }
+        }
+    }
+    NavRow(t("Сохранить всю библиотеку"),t("Файл содержит текст ваших колод. Для восстановления нужна версия с импортом колод.")) {
+        if (!busy) saveFull.launch("reci.recibackup")
+    }
+    Line()
+    NavRow(t("Восстановить всю библиотеку"),".recibackup") {
+        if (!busy) { full = true; load.launch(arrayOf("application/vnd.finist.reci.backup","application/zip","application/octet-stream")) }
+    }
+    Line()
+    Choice(t("Язык совместимого файла"),tags.map(Decks::name),tags.indexOf(tag)) { if (!busy) tag = tags[it] }
+    NavRow(t("Сохранить прогресс в файл"),t("Только встроенные слова выбранного языка")) {
+        if (!busy) saveScope.launch("reci-progress-$tag.json")
+    }
+    Line()
+    NavRow(t("Загрузить прогресс из файла"),Decks.name(tag)) {
+        if (!busy) { full = false; load.launch(arrayOf("application/json","text/plain")) }
+    }
+    pending?.let { image ->
+        val count = image.count
+        AlertDialog(onDismissRequest = { image.close(); pending = null },
+            title = { Text(if (image.library != null) t("Заменить всю библиотеку?") else t("Заменит прогресс на этом устройстве")) },
+            text = { Text((if (image.library == null) Decks.name(tag) + " · " else "") + t("Карточек: %d",count)) },
+            confirmButton = { TextButton(onClick = {
+                pending = null
+                run({ image.use { Repo.restoreBackup(it) } }) {
+                    Toast.makeText(ctx,t("Прогресс сохранён."),Toast.LENGTH_LONG).show()
+                }
+            }) { Text(t("Заменить")) } },
+            dismissButton = { TextButton(onClick = { image.close(); pending = null }) { Text(t("Отмена")) } })
     }
 }
