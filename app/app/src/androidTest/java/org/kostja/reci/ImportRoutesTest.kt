@@ -1,0 +1,620 @@
+package org.kostja.reci
+
+import android.app.Activity
+import android.app.Instrumentation
+import android.content.ContentValues
+import android.content.Intent
+import android.content.IntentFilter
+import android.net.Uri
+import android.os.Build
+import android.provider.MediaStore
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.*
+import org.junit.runner.RunWith
+import org.kostja.reci.data.Decks
+import org.kostja.reci.ui.AppActivity
+import org.kostja.reci.ui.ImportActivity
+import org.kostja.reci.ui.ImportCoordinator
+import java.net.HttpURLConnection
+
+@RunWith(AndroidJUnit4::class)
+class ImportRoutesTest {
+    @get:Rule val method = org.junit.rules.TestName()
+    @get:Rule val compose = createEmptyComposeRule()
+    private val inst = InstrumentationRegistry.getInstrumentation()
+    private val ctx = inst.targetContext
+    private val requests = java.util.concurrent.atomic.AtomicInteger()
+    private val oldFactory = ImportActivity.createCoordinator
+    private var scenario: ActivityScenario<ImportActivity>? = null
+    private var document: Uri? = null
+    private val alias get() = android.content.ComponentName(ctx, "org.kostja.reci.ui.ImportDeck")
+    private var aliasState = android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DEFAULT
+
+    @Before fun enable() {
+        freshPrefs()
+        if (!BuildConfig.ANKI_IMPORT_ENABLED) {
+            for (route in listOf(Intent(Intent.ACTION_SEND).setType("text/plain"),
+                    Intent(Intent.ACTION_VIEW,Uri.parse("https://example.org/deck.apkg")))) {
+                Assert.assertFalse(ctx.packageManager.queryIntentActivities(route.setPackage(ctx.packageName),0)
+                    .any { it.activityInfo.name == alias.className })
+            }
+        }
+        if (method.methodName == "shippingBuildHidesBothEntrances") return
+        Decks.importsEnabled = true
+        aliasState = ctx.packageManager.getComponentEnabledSetting(alias)
+        ctx.packageManager.setComponentEnabledSetting(alias,
+            android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+            android.content.pm.PackageManager.DONT_KILL_APP)
+        ImportActivity.createCoordinator = { context ->
+            ImportCoordinator(context) { uri ->
+                requests.incrementAndGet()
+                object : HttpURLConnection(uri.toURL()) {
+                    override fun getResponseCode() = 200
+                    override fun getInputStream() = inst.context.assets.open(
+                        if (uri.path.endsWith(".apkg")) "anki/modern.apkg" else "anki/pair.tsv"
+                    )
+                    override fun getContentLengthLong() = -1L
+                    override fun connect() {}
+                    override fun disconnect() {}
+                    override fun usingProxy() = false
+                }
+            }
+        }
+    }
+    @After fun restore() {
+        scenario?.close()
+        ctx.packageManager.setComponentEnabledSetting(alias,aliasState,android.content.pm.PackageManager.DONT_KILL_APP)
+        document?.let { ctx.contentResolver.delete(it,null,null) }
+        ImportActivity.createCoordinator = oldFactory
+        Decks.importsEnabled = false
+    }
+    private fun launch(intent: Intent = Intent()) {
+        if (intent.action == null) intent.setClass(ctx,ImportActivity::class.java)
+        else {
+            val routes = ctx.packageManager.queryIntentActivities(intent.setPackage(ctx.packageName),0)
+            Assert.assertTrue(routes.any { it.activityInfo.name == alias.className })
+            intent.component = alias
+        }
+        scenario = ActivityScenario.launch(intent)
+    }
+    private fun waitText(text: String) {
+        compose.waitUntil(60000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+    }
+    private fun tap(text: String) {
+        waitText(text)
+        compose.waitUntil(60000) { compose.onAllNodes(hasText(text) and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText(text).performScrollTo().performClick()
+    }
+    private fun preview() {
+        tap("Предпросмотр")
+        waitText("Сохранить колоду")
+        scenario!!.recreate()
+        waitText("Сохранить колоду")
+    }
+    private fun fixture(file: String = "modern.apkg", name: String = file): Uri {
+        Assume.assumeTrue(Build.VERSION.SDK_INT >= 29)
+        val values = ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME,name)
+            put(MediaStore.MediaColumns.MIME_TYPE,if (file.endsWith(".tsv")) "text/tab-separated-values" else "application/octet-stream")
+        }
+        val uri = requireNotNull(ctx.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,values))
+        document = uri
+        requireNotNull(ctx.contentResolver.openOutputStream(uri)).use { out ->
+            inst.context.assets.open("anki/" + file).use { it.copyTo(out) }
+        }
+        ctx.grantUriPermission(ctx.packageName,uri,Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        return uri
+    }
+
+    @Test fun chooseDocument() = pickDocument(fixture())
+
+    @Test fun pickTextWithUnknownExtension() = pickDocument(fixture("pair.tsv","vocab.export"))
+
+    private fun pickDocument(uri: Uri) {
+        val result = Instrumentation.ActivityResult(Activity.RESULT_OK,Intent().setData(uri))
+        val monitor = inst.addMonitor(IntentFilter(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            addDataType("*/*")
+        },result,true)
+        try { launch(); tap("Выбрать файл"); preview() }
+        finally { inst.removeMonitor(monitor) }
+    }
+    @Test fun shippingBuildHidesBothEntrances() {
+        Assume.assumeFalse(BuildConfig.ANKI_IMPORT_ENABLED)
+        FakeServer.install(closeNotice = true)
+        ActivityScenario.launch<AppActivity>(Intent(ctx,AppActivity::class.java)).use {
+            compose.awaitCard()
+            compose.onNodeWithContentDescription("Настройки").performClick()
+            compose.onNodeWithText("Мои колоды").assertDoesNotExist()
+            tap("Что учим")
+            compose.onNodeWithText("Мои колоды").assertDoesNotExist()
+        }
+    }
+
+    @Test fun settingsOpensTheLibrary() {
+        FakeServer.install(closeNotice = true)
+        ActivityScenario.launch<AppActivity>(Intent(ctx,AppActivity::class.java)).use {
+            compose.awaitCard()
+            compose.onNodeWithContentDescription("Настройки").performClick()
+            tap("Мои колоды")
+            waitText("Выбрать файл")
+            tap("Закрыть")
+        }
+    }
+    private fun preparePaste(fresh: Boolean = true) {
+        if (fresh) launch()
+        waitText("Ссылка HTTPS")
+        compose.onNodeWithText("Ссылка HTTPS").performTextInput("https://example.org/pair.tsv")
+        tap("Скачать и проверить")
+        if (fresh) preview() else {
+            tap("Предпросмотр")
+            waitText("Сохранить колоду")
+        }
+        for ((label,tag) in listOf("Учу" to "fr","Перевод на" to "en")) {
+            compose.onNodeWithTag("language-" + label).performScrollTo().performClick()
+            compose.onNodeWithTag("languageQuery").performTextInput(tag)
+            compose.onNodeWithTag("languageCode").performClick()
+        }
+        compose.onNodeWithTag("deckName").performScrollTo().performTextReplacement("Routes fixture")
+    }
+
+    @Test fun saveAndStudySelectsTheImportedPair() {
+        preparePaste()
+        try {
+            tap("Сохранить и учить")
+            compose.waitUntil(60000) {
+                Decks.current.target == "fr" && Decks.current.native == "en" &&
+                    org.kostja.reci.data.Repo.current()?.imported == true
+            }
+            Assert.assertTrue(org.kostja.reci.data.Repo.categories.all { it.startsWith("S:") })
+            inst.runOnMainSync { androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance()
+                .getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED).filterIsInstance<AppActivity>().forEach { it.finish() } }
+        } finally {
+            freshPrefs()
+            org.kostja.reci.data.ImportLibrary(ctx).use { db ->
+                db.families().filter { it.name == "Routes fixture" }.forEach { db.delete(it.id,db.revision) }
+            }
+            org.kostja.reci.data.Repo.refreshLibrary()
+            waitIo()
+        }
+    }
+
+    @Test fun pasteLink() {
+        preparePaste()
+        tap("Сохранить колоду")
+        tap("Routes fixture · fr → en")
+        tap("Удалить колоду")
+        val confirm = hasText("Удалить колоду") and hasAnyAncestor(isDialog())
+        compose.waitUntil(60000) { compose.onAllNodes(confirm).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(confirm).performClick()
+        waitText("Изменения сохранены")
+        scenario?.close()
+        launch()
+        waitText("Выбрать файл")
+        compose.onNodeWithText("Routes fixture · fr → en").assertDoesNotExist()
+    }
+    @Test fun shareLinkWaitsForDownload() {
+        launch(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,"https://example.org/pair.tsv"))
+        waitText("Скачать и проверить")
+        Assert.assertEquals(0,requests.get())
+        tap("Скачать и проверить")
+        preview()
+    }
+    @Test fun viewPackageLinkWaitsForDownload() {
+        launch(Intent(Intent.ACTION_VIEW,Uri.parse("https://example.org/modern.apkg")))
+        waitText("Скачать и проверить")
+        Assert.assertEquals(0,requests.get())
+        tap("Скачать и проверить")
+        preview()
+    }
+    @Test fun possibleGuessesNeedAChoiceAndKeepExplicitOverrides() {
+        launch()
+        waitText("Выбрать файл")
+        lateinit var session: org.kostja.reci.ui.ImportSession
+        scenario!!.onActivity { session = it.onRetainCustomNonConfigurationInstance() as org.kostja.reci.ui.ImportSession }
+        val section = org.kostja.reci.data.AnkiSection("child","Parent::Child")
+        val type = org.kostja.reci.data.AnkiType("t","Words",listOf("word","meaning"))
+        val words = listOf("山川","森林","土地","花園","河水")
+        val notes = words.map { org.kostja.reci.data.AnkiNote(null,"t",listOf(it,it),listOf(section)) }
+        try {
+            inst.runOnMainSync {
+                session.source = org.kostja.reci.data.AnkiSource(notes,mapOf("t" to type),false)
+                session.selected = setOf(section.id)
+                session.mappings = mapOf("t" to org.kostja.reci.data.AnkiMapping())
+                session.preview()
+            }
+            compose.waitUntil(60000) { !session.busy }
+            Assert.assertEquals("possible",session.review?.learned?.confidence)
+            Assert.assertEquals("",session.learned)
+            Assert.assertEquals("",session.translation)
+            for ((label,tag) in listOf("Учу" to "zh","Перевод на" to "ja")) {
+                compose.onNodeWithTag("language-" + label).performScrollTo().performClick()
+                compose.onNodeWithTag("languageQuery").performTextInput(tag)
+                compose.onNodeWithTag("languageCode").performClick()
+            }
+            inst.runOnMainSync {
+                session.source = org.kostja.reci.data.AnkiSource(notes.mapIndexed { i,n ->
+                    n.copy(fields=listOf("かな" + words[i],"한글" + words[i]))
+                },mapOf("t" to type),false)
+                session.preview()
+            }
+            compose.waitUntil(60000) { !session.busy }
+            Assert.assertNotEquals("zh",session.review?.learned?.tag)
+            Assert.assertEquals("zh",session.learned)
+            Assert.assertEquals("ja",session.translation)
+        } finally { inst.runOnMainSync { session.close() } }
+    }
+
+    @Test fun staleReviewKeepsItsSourceAndReversedMappingCreatesANewFamily() {
+        val coordinator = ImportCoordinator(ctx)
+        val dir = coordinator.newJob()
+        val file = dir.resolve("source.tsv")
+        inst.context.assets.open("anki/pair.tsv").use { input -> file.outputStream().use { input.copyTo(it) } }
+        val parsed = coordinator.read(file)
+        val mapping = coordinator.mappings(parsed,null)
+        val original = java.util.UUID.randomUUID().toString()
+        val review = coordinator.review(parsed,mapping)
+        val title = "Routes-" + original
+        coordinator.commit(review,title,"fr","en",original,coordinator.catalogue().first,coordinator.mappingNames(parsed,mapping))
+        val (revision,rows) = coordinator.catalogue()
+        val existing = rows.single { it.id == original }
+        val session = org.kostja.reci.ui.ImportSession(ctx,coordinator)
+        try {
+            inst.runOnMainSync {
+                session.revision = revision
+                session.choose(existing)
+                Assert.assertNull(session.affected)
+                session.job = dir
+                session.source = parsed
+                session.selected = parsed.notes.flatMap { it.sections }.map { it.id }.toSet()
+                session.mappings = mapping
+                session.preview()
+            }
+            compose.waitUntil(60000) { !session.busy && session.affected != null }
+            val count = review.preview.cards.distinctBy { org.kostja.reci.data.ImportLibrary.sourceKey(it) }.size
+            Assert.assertTrue(count > 0)
+            Assert.assertEquals(Triple(count,0,0),session.affected)
+            Assert.assertEquals(count,session.unchanged)
+            Assert.assertEquals(Triple(0,0,0),session.changes)
+            inst.runOnMainSync {
+                session.mappings = mapping.mapValues { (_,m) -> m?.copy(word=m.meaning,meaning=m.word) }
+                session.preview()
+            }
+            compose.waitUntil(60000) { !session.busy }
+            Assert.assertTrue(session.reverse)
+            coordinator.rename(existing,"New title",revision)
+            inst.runOnMainSync { session.commit() }
+            compose.waitUntil(60000) { !session.busy }
+            Assert.assertEquals(coordinator.catalogue().first,session.revision)
+            Assert.assertTrue(file.isFile)
+            Assert.assertTrue(session.reverse)
+            inst.runOnMainSync { session.commit() }
+            compose.waitUntil(60000) { !session.busy }
+            val after = coordinator.catalogue().second
+            Assert.assertEquals("New title",after.single { it.id == original }.name)
+            Assert.assertTrue(after.any { it.id != original && it.name == title && it.learned == "en" })
+        } finally {
+            inst.runOnMainSync { session.close() }
+            org.kostja.reci.data.ImportLibrary(ctx).use { db ->
+                db.families().filter { it.id == original || it.name == title }.forEach { db.delete(it.id,db.revision) }
+            }
+        }
+    }
+
+    @Test fun deletionRequiresLoadedCountsAndAnotherConfirmationAfterAStar() {
+        val entered = java.util.concurrent.CountDownLatch(1)
+        val release = java.util.concurrent.CountDownLatch(1)
+        val coordinator = object : ImportCoordinator(ctx) {
+            override fun affected(id: String, revision: Long): Triple<Int,Int,Int> {
+                entered.countDown()
+                check(release.await(30,java.util.concurrent.TimeUnit.SECONDS))
+                return super.affected(id,revision)
+            }
+        }
+        ImportActivity.createCoordinator = { coordinator }
+        val dir = coordinator.newJob()
+        val id = java.util.UUID.randomUUID().toString()
+        try {
+            val file = inst.context.assets.open("anki/pair.tsv").use { coordinator.stage("pair.tsv",it,dir) }
+            val parsed = coordinator.read(file)
+            coordinator.commit(coordinator.review(parsed,coordinator.mappings(parsed,null)),
+                "Count fixture","fr","en",id,coordinator.catalogue().first)
+            launch()
+            tap("Count fixture · fr → en")
+            Assert.assertTrue(entered.await(30,java.util.concurrent.TimeUnit.SECONDS))
+            waitText("Удалить колоду")
+            compose.onNodeWithText("Удалить колоду").assertIsNotEnabled()
+            compose.onNodeWithText("Изменить языки").assertIsNotEnabled()
+            val (version,rows) = coordinator.catalogue()
+            coordinator.rename(rows.single { it.id == id },"Updated count fixture",version)
+            release.countDown()
+            waitText("Updated count fixture")
+            tap("Удалить колоду")
+            val confirm = hasText("Удалить колоду") and hasAnyAncestor(isDialog())
+            compose.waitUntil(60000) { compose.onAllNodes(confirm).fetchSemanticsNodes().isNotEmpty() }
+            org.kostja.reci.data.ImportLibrary(ctx).use { db ->
+                val sections = db.sectionIds(id)
+                val card = db.cards("fr").first { it.sections.any(sections::contains) }
+                db.update(card.id,org.kostja.reci.data.Progress(),org.kostja.reci.data.Progress(fav=true))
+            }
+            compose.onNode(confirm).performClick()
+            waitText("Колода изменилась. Откройте её снова.")
+            Assert.assertTrue(coordinator.catalogue().second.any { it.id == id })
+            tap("Удалить колоду")
+            compose.waitUntil(60000) { compose.onAllNodes(confirm).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNode(confirm).performClick()
+            waitText("Изменения сохранены")
+            Assert.assertFalse(coordinator.catalogue().second.any { it.id == id })
+        } finally {
+            release.countDown()
+            coordinator.discard(dir)
+            org.kostja.reci.data.ImportLibrary(ctx).use { db -> db.delete(id,db.revision) }
+        }
+    }
+
+    @Test fun staleInPlaceUpdateReadsNewMetadataAndRequiresANewTargetAfterDeletion() {
+        val coordinator = ImportCoordinator(ctx)
+        val dir = coordinator.newJob()
+        val file = dir.resolve("source.tsv")
+        file.writeText("#separator:tab\n#guid column:3\npain\tbread\tg1\nlait\tmilk\tg2\n")
+        val parsed = coordinator.read(file)
+        val mapping = coordinator.mappings(parsed,null)
+        val family = java.util.UUID.randomUUID().toString()
+        coordinator.commit(coordinator.review(parsed,mapping),"Before","fr","en",family,
+            coordinator.catalogue().first,coordinator.mappingNames(parsed,mapping))
+        val session = org.kostja.reci.ui.ImportSession(ctx,coordinator)
+        try {
+            file.writeText(file.readText().replace("bread","loaf"))
+            inst.runOnMainSync { session.start(null,android.os.Bundle().apply {
+                putString("job",dir.name)
+                putString("family",family)
+                putBoolean("editing",true)
+            }) }
+            compose.waitUntil(60000) { !session.busy }
+            inst.runOnMainSync { session.preview() }
+            compose.waitUntil(60000) { !session.busy }
+            Assert.assertEquals(Triple(0,1,0),session.changes)
+            Assert.assertEquals(1,session.unchanged)
+            val target = requireNotNull(session.editing)
+            coordinator.rename(target,"Concurrent edit",session.revision)
+            inst.runOnMainSync { session.commit() }
+            compose.waitUntil(60000) { !session.busy }
+            Assert.assertEquals("Concurrent edit",session.name)
+            coordinator.delete(target,session.revision)
+            inst.runOnMainSync { session.commit() }
+            compose.waitUntil(60000) { !session.busy }
+            Assert.assertNull(session.editing)
+            Assert.assertNull(session.review)
+            Assert.assertNotEquals(family,session.family)
+            Assert.assertTrue(file.exists())
+            Assert.assertFalse(coordinator.catalogue().second.any { it.id == family })
+        } finally {
+            inst.runOnMainSync { session.close() }
+            org.kostja.reci.data.ImportLibrary(ctx).use { db ->
+                if (db.families().any { it.id == family }) db.delete(family,db.revision)
+            }
+        }
+    }
+
+    @Test fun parentBranchReviewsEverySelectedTypeAndPublicationSurvivesRefreshFailure() {
+        var failRefresh = false
+        val coordinator = object : ImportCoordinator(ctx) {
+            override fun catalogue() = if (failRefresh) throw java.io.IOException() else super.catalogue()
+        }
+        val dir = coordinator.newJob()
+        val file = dir.resolve("source.tsv")
+        file.writeText("#separator:tab\n#deck column:3\n#notetype column:4\n" +
+            "pain\tbread\tSchool::Food\tWords\nbonjour\thello\tSchool::Greetings\tGreetings\n" +
+            "lait\tmilk\tOther\tWords\n")
+        val family = java.util.UUID.randomUUID().toString()
+        ImportActivity.createCoordinator = { coordinator }
+        launch()
+        waitText("Выбрать файл")
+        lateinit var session: org.kostja.reci.ui.ImportSession
+        scenario!!.onActivity { session = it.onRetainCustomNonConfigurationInstance() as org.kostja.reci.ui.ImportSession }
+        try {
+            inst.runOnMainSync { session.start(null,android.os.Bundle().apply {
+                putString("job",dir.name)
+                putString("family",family)
+            }) }
+            compose.waitUntil(60000) { !session.busy }
+            Assert.assertFalse("School" in session.sectionNames.values)
+            inst.runOnMainSync {
+                session.selected = session.branches.getValue("School")
+                session.preview()
+            }
+            compose.waitUntil(60000) { !session.busy }
+            compose.onNodeWithText("Words · Карточек: 1\npain — bread").performScrollTo().assertExists()
+            compose.onNodeWithText("Greetings · Карточек: 1\nbonjour — hello").performScrollTo().assertExists()
+            inst.runOnMainSync {
+                session.learned = "fr"
+                session.translation = "en"
+                failRefresh = true
+                session.commit()
+            }
+            compose.waitUntil(60000) { !session.busy }
+            Assert.assertTrue(session.message.startsWith("Изменения сохранены."))
+            Assert.assertTrue(session.message.endsWith("Не удалось прочитать или сохранить колоду"))
+            Assert.assertNull(session.review)
+            org.kostja.reci.data.ImportLibrary(ctx).use { db ->
+                Assert.assertEquals(2,db.affected(family,db.revision).first)
+            }
+        } finally {
+            inst.runOnMainSync { session.close() }
+            org.kostja.reci.data.ImportLibrary(ctx).use { db -> db.delete(family,db.revision) }
+        }
+    }
+
+    @Test fun closingReleasesAnUndeliveredSlotAndDisconnectsABlockedTransfer() {
+        for (duringAllocation in listOf(true,false)) {
+            val paused = java.util.concurrent.CountDownLatch(1)
+            val resume = java.util.concurrent.CountDownLatch(1)
+            val staged = java.util.concurrent.atomic.AtomicReference<java.io.File>()
+            val coordinator = object : ImportCoordinator(ctx,connect = { uri ->
+                object : HttpURLConnection(uri.toURL()) {
+                    override fun getResponseCode(): Int {
+                        paused.countDown()
+                        // Some providers ignore thread interruption until the handle closes.
+                        while (resume.count > 0) try {
+                            check(resume.await(20,java.util.concurrent.TimeUnit.SECONDS))
+                        } catch (_: InterruptedException) { continue }
+                        throw java.io.IOException("closed")
+                    }
+                    override fun connect() {}
+                    override fun disconnect() = resume.countDown()
+                    override fun usingProxy() = false
+                }
+            }) {
+                override fun newJob(): java.io.File {
+                    val dir = super.newJob()
+                    staged.set(dir)
+                    if (duringAllocation) {
+                        paused.countDown()
+                        check(resume.await(20,java.util.concurrent.TimeUnit.SECONDS))
+                    }
+                    return dir
+                }
+            }
+            val session = org.kostja.reci.ui.ImportSession(ctx,coordinator)
+            try {
+                inst.runOnMainSync { session.take(org.kostja.reci.ui.DeckInput.Link("https://example.org/pair.tsv")) }
+                Assert.assertTrue(paused.await(20,java.util.concurrent.TimeUnit.SECONDS))
+                inst.runOnMainSync { session.close() }
+                if (duringAllocation) resume.countDown()
+                compose.waitUntil(15000) { !staged.get().exists() }
+                Assert.assertEquals(0L,resume.count)
+            } finally { resume.countDown(); inst.runOnMainSync { session.close() } }
+        }
+    }
+
+    @Test fun recoveringPublishedJobShowsSuccess() {
+        val dir = java.io.File(ctx.cacheDir,"anki-intake/" + java.util.UUID.randomUUID()).apply { mkdirs() }
+        val source = dir.resolve("source.tsv")
+        inst.context.assets.open("anki/pair.tsv").use { input -> source.outputStream().use { input.copyTo(it) } }
+        val coordinator = ImportCoordinator(ctx)
+        val parsed = coordinator.read(source)
+        val review = coordinator.review(parsed,parsed.types.mapValues { org.kostja.reci.data.AnkiReader.suggest(it.value.fields) })
+        val family = java.util.UUID.randomUUID().toString()
+        coordinator.commit(review,"Recovery","fr","en",family,coordinator.catalogue().first,job=dir.name)
+        lateinit var session: org.kostja.reci.ui.ImportSession
+        try {
+            inst.runOnMainSync {
+                session = org.kostja.reci.ui.ImportSession(ctx,coordinator)
+                session.start(null,android.os.Bundle().apply { putString("job",dir.name); putString("family",family) })
+            }
+            compose.waitUntil(60000) { !session.busy }
+            Assert.assertNull(session.source)
+            Assert.assertEquals("Изменения сохранены",session.message)
+        } finally {
+            inst.runOnMainSync { session.close() }
+            org.kostja.reci.data.ImportLibrary(ctx).use { it.delete(family,it.revision) }
+        }
+    }
+
+    @Test fun restoredPickerDeliveryAndUntappedLink() {
+        lateinit var session: org.kostja.reci.ui.ImportSession
+        val uri = fixture()
+        launch(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,"https://example.org/deck.apkg"))
+        waitText("Скачать и проверить")
+        val saved = android.os.Bundle()
+        scenario!!.onActivity { inst.callActivityOnSaveInstanceState(it,saved) }
+        scenario!!.close()
+        inst.runOnMainSync {
+            session = org.kostja.reci.ui.ImportSession(ctx,ImportCoordinator(ctx))
+            session.start(null,saved)
+        }
+        compose.waitUntil(60000) { !session.busy }
+        Assert.assertEquals("https://example.org/deck.apkg",session.url)
+        inst.runOnMainSync { session.close() }
+        val reading = java.util.concurrent.CountDownLatch(1)
+        val resume = java.util.concurrent.CountDownLatch(1)
+        ImportActivity.createCoordinator = { context -> object : ImportCoordinator(context) {
+            override fun catalogue(): Pair<Long,List<org.kostja.reci.data.ImportFamily>> {
+                reading.countDown()
+                check(resume.await(30,java.util.concurrent.TimeUnit.SECONDS))
+                return super.catalogue()
+            }
+        } }
+        val pending = android.os.Bundle()
+        lateinit var interrupted: org.kostja.reci.ui.ImportSession
+        try {
+            launch()
+            Assert.assertTrue(reading.await(30,java.util.concurrent.TimeUnit.SECONDS))
+            scenario!!.onActivity { activity ->
+                interrupted = activity.onRetainCustomNonConfigurationInstance() as org.kostja.reci.ui.ImportSession
+                interrupted.take(org.kostja.reci.ui.DeckInput.Document(uri))
+                inst.callActivityOnSaveInstanceState(activity,pending)
+            }
+        } finally { resume.countDown() }
+        compose.waitUntil(60000) { interrupted.source != null }
+        scenario!!.close()
+        inst.runOnMainSync {
+            session = org.kostja.reci.ui.ImportSession(ctx,ImportCoordinator(ctx))
+            session.start(null,pending)
+        }
+        try { compose.waitUntil(60000) { session.source != null } }
+        finally { inst.runOnMainSync { session.close() } }
+    }
+
+    @Test fun externalProviderRequiresGrantAndAcceptsUnnamedText() {
+        fun send(grant: Boolean) {
+            ctx.startActivity(Intent().setClassName(inst.context.packageName,ImportFixtureSender::class.java.name)
+                .putExtra("grant",grant).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+        val coordinator = ImportCoordinator(ctx)
+        val seed = java.util.UUID.randomUUID().toString()
+        val dir = coordinator.newJob()
+        try {
+            val file = inst.context.assets.open("anki/pair.tsv").use { coordinator.stage("pair.tsv",it,dir) }
+            val parsed = coordinator.read(file)
+            coordinator.commit(coordinator.review(parsed,coordinator.mappings(parsed,null)),
+                "Seed","fr","en",seed,coordinator.catalogue().first)
+            send(false)
+            waitText("Не удалось прочитать или сохранить колоду")
+            preparePaste(fresh=false)
+            tap("Сохранить колоду")
+            waitText("Routes fixture · fr → en")
+            tap("Закрыть")
+        } finally {
+            coordinator.discard(dir)
+            org.kostja.reci.data.ImportLibrary(ctx).use { db ->
+                db.families().filter { it.id == seed || it.name == "Routes fixture" }.forEach { db.delete(it.id,db.revision) }
+            }
+        }
+        send(true)
+        tap("Предпросмотр")
+        waitText("Сохранить колоду")
+        val uri = Uri.parse("content://" + inst.context.packageName + ".export/download")
+        fun canRead() = ctx.checkUriPermission(uri,android.os.Process.myPid(),android.os.Process.myUid(),
+            Intent.FLAG_GRANT_READ_URI_PERMISSION) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        Assert.assertTrue(canRead())
+        tap("Закрыть")
+        compose.waitUntil(60000) { !canRead() }
+        val session = org.kostja.reci.ui.ImportSession(ctx,ImportCoordinator(ctx))
+        try {
+            inst.runOnMainSync { session.start(null,android.os.Bundle().apply { putString("document",uri.toString()) }) }
+            compose.waitUntil(60000) { !session.busy }
+            Assert.assertNull(session.source)
+            Assert.assertEquals("Не удалось прочитать или сохранить колоду",session.message)
+        } finally { inst.runOnMainSync { session.close() } }
+    }
+
+    @Test fun readableViewDocumentStillRequiresAnExplicitGrant() {
+        launch(Intent(Intent.ACTION_VIEW).setDataAndType(fixture(),"application/octet-stream"))
+        waitText("Не удалось прочитать или сохранить колоду")
+        compose.onNodeWithText("Предпросмотр").assertDoesNotExist()
+    }
+
+    @Test fun shareDocument() {
+        launch(Intent(Intent.ACTION_SEND).setType("application/octet-stream").putExtra(Intent.EXTRA_STREAM,fixture()).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+        preview()
+    }
+    @Test fun viewDocument() {
+        launch(Intent(Intent.ACTION_VIEW).setDataAndType(fixture(),"application/octet-stream").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+        preview()
+    }
+}
