@@ -85,7 +85,7 @@ struct CardScreen: View {
         .background {
             ZStack {
                 p.bg
-                if let winter { WinterArtwork(theme: winter) }
+                if let winter { WinterArtwork(theme: winter, cardBackground: true) }
             }
             .ignoresSafeArea()
         }

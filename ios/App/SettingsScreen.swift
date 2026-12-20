@@ -448,7 +448,11 @@ struct SettingsScreen: View {
             .layoutRow("chooseTheme")
             if previewTheme == chosenTheme && model.prefs.winterTheme != nil {
                 navRow(t("Изменить"), nil, titleFont: .body) { editingTheme.toggle() }
-                if editingTheme { glassBlur.layoutRow("glassEditor").onDisappear { glassHold.flush("left editor") } }
+                if editingTheme {
+                    glassBlur.layoutRow("glassEditor")
+                        .contentShape([.interaction, .accessibility], Rectangle())
+                        .onDisappear { glassHold.flush("left editor") }
+                }
             }
             themes.layoutRow("palettes")
             winterThemes.layoutRow("winterThemes")

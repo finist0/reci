@@ -8,6 +8,7 @@ import UIKit
 struct WinterArtwork: View {
     let theme: WinterTheme
     var preview = false
+    var cardBackground = false
 
     // UI tests look for the picture of the card as an element of its own.
     private static let exposed = ProcessInfo.processInfo.arguments.contains { $0.hasPrefix("-uitest") }
@@ -17,8 +18,8 @@ struct WinterArtwork: View {
             // The picture fills the space and keeps its proportions; what does not fit is cut off.
             Color.clear.overlay {
                 Image(uiImage: image).resizable().scaledToFill()
-                    .accessibilityHidden(preview || !Self.exposed)
-                    .accessibilityIdentifier(preview ? "winterPreview" : "winterArtwork")
+                    .accessibilityIdentifier("winterArtwork")
+                    .accessibilityHidden(!cardBackground || !Self.exposed)
             }
             .clipped().allowsHitTesting(false)
         }
