@@ -2330,7 +2330,7 @@
   "en": "With a keyboard: Shift+F10 on “Know”.",
   "sr": "Са тастатуре: Shift+F10 на „Знам”."
  },
- "Статью читают, а не учат. «Не показывать» скроет её, вернуть можно в Настройках → Данные и прогресс.": {
+ "Статью читают, не учат. «Не показывать» скроет её. Вернуть: Настройки → Данные и прогресс.": {
   "en": "An article is read, not learned. “Don't show” hides it; bring it back in Settings → Data and progress.",
   "sr": "Чланак се чита, а не учи. „Не приказуј” га скрива, а вратити га можете у Подешавањима → Подаци и напредак."
  },
@@ -3219,7 +3219,7 @@
   "sr": "Картица смета?"
  },
  "В разделе «Экран блокировки и разрешения» настройка «Пауза» отложит её на час, на три часа или до конца дня. Во время звонков её нет, пока включено «Не показывать во время звонков».": {
-  "en": "In Lock screen and permissions, Pause puts it off for an hour, three hours or the rest of the day. During calls it stays away while “Don't show during calls” is on.",
+  "en": "In “Lock screen and permissions”, “Pause” puts it off for an hour, three hours or the rest of the day. During calls it stays away while “Don't show during calls” is on.",
   "sr": "У одељку „Закључани екран и дозволе”, „Пауза” је одлаже на сат, на три сата или до краја дана. Током позива је нема док је укључено „Не приказуј током позива”."
  },
  "Карточка перестала появляться?": {
