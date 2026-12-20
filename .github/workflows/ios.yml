@@ -133,6 +133,31 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: brew install xcodegen
+      - name: Build the opt-in document and share targets
+        if: matrix.main && (inputs.tests == '' || contains(inputs.tests, 'DeckImport'))
+        working-directory: ios
+        run: |
+          xcodegen generate --spec project-anki.yml
+          xcodebuild build -project Reci.xcodeproj -scheme Reci -configuration Debug \
+            -sdk iphonesimulator -destination "generic/platform=iOS Simulator" \
+            -derivedDataPath build/intake CODE_SIGNING_ALLOWED=NO
+          app=build/intake/Build/Products/Debug-iphonesimulator/Reci.app
+          test -d "$app/PlugIns/ReciDeckShare.appex"
+          test -d "$app/PlugIns/ReciWidgets.appex"
+          plist=/usr/libexec/PlistBuddy
+          for info in "$app/Info.plist" "$app/PlugIns/ReciWidgets.appex/Info.plist"; do
+            test "$("$plist" -c 'Print :ANKI_IMPORT_ENABLED' "$info")" = true
+          done
+          ext="$app/PlugIns/ReciDeckShare.appex/Info.plist"
+          test "$("$plist" -c 'Print :NSExtension:NSExtensionPrincipalClass' "$ext")" = ReciDeckShare.ShareViewController
+          rule=$("$plist" -c 'Print :NSExtension:NSExtensionAttributes:NSExtensionActivationRule' "$ext")
+          test "$("$plist" -c 'Print :NSExtension:NSExtensionPointIdentifier' "$ext")" = com.apple.share-services
+          [[ "$rule" == *'extensionItems.@count == 1'* && "$rule" == *'$item.attachments.@count == 1'* ]]
+          for type in public.url public.plain-text public.comma-separated-values-text \
+              public.tab-separated-values-text rs.finist.reci.apkg rs.finist.reci.colpkg; do
+            [[ "$rule" == *"$type"* ]]
+          done
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleDocumentTypes:0' "$app/Info.plist"
       - run: xcodegen
         working-directory: ios
       - name: Learning logic on macOS
@@ -147,6 +172,13 @@ jobs:
           xcodebuild build -project Reci.xcodeproj -scheme Reci -configuration Release \
             -sdk iphoneos -destination "generic/platform=iOS" -derivedDataPath build/device \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
+          app=build/device/Build/Products/Release-iphoneos/Reci.app
+          test ! -e "$app/PlugIns/ReciDeckShare.appex"
+          if /usr/libexec/PlistBuddy -c 'Print :CFBundleDocumentTypes' "$app/Info.plist"; then exit 1; fi
+          for key in UTImportedTypeDeclarations ANKI_IMPORT_ENABLED; do
+            if /usr/libexec/PlistBuddy -c "Print :$key" "$app/Info.plist"; then exit 1; fi
+          done
+          if /usr/libexec/PlistBuddy -c 'Print :ANKI_IMPORT_ENABLED' "$app/PlugIns/ReciWidgets.appex/Info.plist"; then exit 1; fi
           mkdir -p build/ipa/Payload
           cp -R build/device/Build/Products/Release-iphoneos/Reci.app build/ipa/Payload/
           (cd build/ipa && zip -qry ../Reci-unsigned.ipa Payload)
@@ -175,6 +207,16 @@ jobs:
           fi
           TYPE=$(xcrun simctl list devicetypes -j | jq -r --arg n "$NAME" '.devicetypes[] | select(.name == $n) | .identifier')
           xcrun simctl create "$NAME" "$TYPE" "$RUNTIME"
+      - name: Import session and study model on iOS
+        if: matrix.main && (inputs.tests == '' || contains(inputs.tests, 'DeckImport') || contains(inputs.tests, 'DeckHost'))
+        working-directory: ios
+        env:
+          NAME: ${{ matrix.device }}
+          OS: ${{ matrix.os }}
+        run: |
+          xcodebuild test -project Reci.xcodeproj -scheme DeckHostTests \
+            -destination "platform=iOS Simulator,name=$NAME,OS=$OS" \
+            CODE_SIGNING_ALLOWED=NO
       - name: Build the app with its widgets and run the UI tests
         # Below the job's limit: a hung run then still keeps its log, results and samples.
         timeout-minutes: 140

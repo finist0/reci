@@ -1,0 +1,175 @@
+import Foundation
+import XCTest
+
+final class DeckImportUITests: XCTestCase {
+    private let app = XCUIApplication()
+    private let url = "https://deck.invalid/pair.tsv"
+
+    override func setUp() { super.setUp(); continueAfterFailure = false }
+
+    private func launch(_ handoff: String? = nil) throws {
+        let source = try XCTUnwrap(Bundle(for:Self.self).url(forResource:"pair",withExtension:"tsv"))
+        app.launchEnvironment["RECI_IMPORT_FIXTURE"] = try Data(contentsOf:source).base64EncodedString()
+        app.launchEnvironment["RECI_IMPORT_HANDOFF"] = handoff
+        app.launchArguments = fresh + ["-ANKI_IMPORT_ENABLED"]
+        app.launch()
+    }
+    private func tap(_ id: String) {
+        let button = app.buttons[id].firstMatch
+        app.shown(button).tap()
+    }
+    private func choose(_ id: String, _ tag: String) {
+        tap(id)
+        let field = app.searchFields.firstMatch
+        XCTAssertTrue(field.appears(within:uiWait))
+        field.tap(); field.typeText(tag)
+        let code = app.buttons["languageCode"]
+        XCTAssertTrue(code.appears(within:uiWait)); code.tap()
+    }
+    private func openLibrary() {
+        app.openSettingsRoot()
+        tap("myDecks")
+        XCTAssertTrue(app.buttons["importFile"].appears(within:uiWait))
+    }
+    private func preview() {
+        let button = app.buttons["previewImport"]
+        app.shown(button).tap()
+        choose("learnedLanguage","fr")
+        choose("translationLanguage","en")
+    }
+
+    func testDefaultSettingsAndCourseHideTheEntrance() {
+        app.launchArguments = fresh
+        app.launch()
+        app.openSettingsRoot()
+        app.shown(app.buttons["Что учим"]).tap()
+        XCTAssertTrue(app.buttons["learn"].appears(within:uiWait))
+        XCTAssertFalse(app.buttons["myDecks"].exists)
+        app.buttons["back"].tap()
+        XCTAssertTrue(app.staticTexts["knownCount"].appears(within:uiWait))
+        XCTAssertFalse(app.buttons["myDecks"].exists)
+    }
+
+    func testSettingsPickerAndPastedURL() throws {
+        try launch()
+        openLibrary()
+        tap("importFile")
+        let field = app.textFields["importURL"]
+        let cancel = app.buttons["cancelDeckPicker"]
+        XCTAssertTrue(cancel.appears(within:uiWait))
+        cancel.tap()
+        XCTAssertTrue(eventually { !cancel.exists && field.isHittable })
+        field.tap(); field.typeText(url + "\n")
+        tap("downloadImport")
+        preview()
+        tap("saveImport")
+        let family = app.buttons["importFamily"]
+        XCTAssertTrue(family.appears(within:uiWait))
+        family.tap()
+        let name = app.textFields["deckName"]
+        XCTAssertTrue(eventually { name.isHittable })
+        name.tap(); name.typeText(" ABC\n")
+        tap("Переименовать")
+        XCTAssertTrue(eventually { family.exists && family.label.contains("ABC") })
+        family.tap()
+        XCTAssertTrue(eventually { name.isHittable })
+        choose("learnedLanguage","de")
+        tap("Изменить языки")
+        let dialog = app.alerts.firstMatch
+        XCTAssertTrue(dialog.staticTexts["Карточек: 7, звёзд: 0, с прогрессом: 0"].appears(within:uiWait))
+        dialog.buttons["Изменить"].tap()
+        XCTAssertTrue(eventually { family.isHittable && family.label.contains("de → en") })
+        tap("Закрыть"); tap("myDecks")
+        XCTAssertTrue(eventually { family.isHittable && family.label.contains("de → en") })
+        family.tap()
+        XCTAssertTrue(eventually { name.isHittable })
+        tap("Удалить колоду")
+        let confirm = app.alerts.buttons["Удалить колоду"]
+        XCTAssertTrue(confirm.appears(within:uiWait)); confirm.tap()
+        XCTAssertTrue(eventually { !name.exists && !family.exists && app.buttons["importFile"].isHittable })
+        tap("Закрыть"); tap("myDecks")
+        XCTAssertTrue(app.buttons["importFile"].appears(within:uiWait))
+        XCTAssertFalse(family.exists)
+    }
+
+    func testSharedFileReviewSurvivesTerminationAndStudiesTheChosenFields() throws {
+        try launch("file")
+        let header = app.switches["Первая строка содержит названия полей"]
+        XCTAssertTrue(header.appears(within:uiWait))
+        app.terminate()
+        app.launchArguments = ["-uitest","-AppleLanguages","(ru)","-ANKI_IMPORT_ENABLED"]
+        app.launchEnvironment.removeValue(forKey:"RECI_IMPORT_HANDOFF")
+        app.launch()
+        let resume = app.buttons["resumeImport"]
+        XCTAssertTrue(resume.appears(within:uiWait)); resume.tap()
+        XCTAssertTrue(header.appears(within:uiWait))
+        header.tap()
+        tap("Поменять поля местами")
+        preview()
+        tap("studyImport")
+        let word = app.staticTexts["headword"]
+        let french = ["pain","lait","enfant","école","fleur","ami"]
+        XCTAssertTrue(eventually(uiLoad) { word.exists && french.contains(word.label) })
+        let studied = word.label
+        let star = app.descendants(matching:.any)["favStar"].firstMatch
+        star.tap(.turned(star))
+        let only = app.buttons["learnFav"]
+        star.press(forDuration:1,.shows(only))
+        only.tap(.shows(word))
+        XCTAssertEqual(word.label,studied)
+        app.openSettingsRoot()
+        app.shown(app.buttons["Что учим"]).tap()
+        XCTAssertTrue(app.buttons["myDecks"].appears(within:uiWait))
+        let section = app.descendants(matching:.any).matching(NSPredicate(format:"identifier BEGINSWITH %@", "S:")).firstMatch
+        XCTAssertTrue(section.appears(within:uiWait))
+    }
+
+    func testPickerUpdateWithReversedFieldsKeepsBothFamilies() throws {
+        app.launchEnvironment["RECI_IMPORT_PICKER"] = "1"
+        try launch()
+        openLibrary()
+        tap("importFile")
+        preview()
+        tap("saveImport")
+        let rows = app.buttons.matching(identifier:"importFamily")
+        XCTAssertTrue(rows.firstMatch.appears(within:uiWait))
+        rows.firstMatch.tap()
+        XCTAssertTrue(eventually { app.textFields["deckName"].isHittable })
+        tap("importFile")
+        tap("Поменять поля местами")
+        tap("previewImport")
+        let warning = app.staticTexts["Обратное направление будет сохранено в новой колоде без прогресса."]
+        XCTAssertTrue(warning.appears(within:uiWait))
+        tap("saveImport")
+        XCTAssertTrue(eventually { rows.count == 2 })
+        let labels = rows.allElementsBoundByIndex.map(\.label)
+        XCTAssertTrue(labels.contains { $0.contains("fr → en") })
+        XCTAssertTrue(labels.contains { $0.contains("en → fr") })
+    }
+
+    func testOpenInCopiesTheProviderFileBeforeReview() throws {
+        try launch("open-in")
+        XCTAssertTrue(app.switches["Первая строка содержит названия полей"].appears(within:uiWait))
+        tap("previewImport")
+        let count = app.staticTexts["Карточек: 7"].firstMatch
+        XCTAssertTrue(count.appears(within:uiWait))
+    }
+
+    func testManualOpeningClaimsAnArrivalWhileAlreadyActive() throws {
+        try launch("late")
+        app.openSettingsRoot()
+        tap("myDecks")
+        XCTAssertTrue(app.switches["Первая строка содержит названия полей"].appears(within:uiWait))
+        XCTAssertFalse(app.buttons["importFile"].exists)
+    }
+
+    func testSharedLinkNeedsAnExplicitDownload() throws {
+        try launch("link")
+        let field = app.textFields["importURL"]
+        XCTAssertTrue(field.appears(within:uiWait))
+        XCTAssertEqual(field.value as? String,url)
+        XCTAssertFalse(app.buttons["previewImport"].exists)
+        tap("downloadImport")
+        XCTAssertTrue(app.switches["Первая строка содержит названия полей"].appears(within:uiWait))
+    }
+}
