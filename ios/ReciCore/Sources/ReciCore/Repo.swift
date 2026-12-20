@@ -304,8 +304,14 @@ public final class Repo {
     // one. False when it repeats the last one.
     @discardableResult
     public func answer(_ w: Word, _ a: Int, learned: Bool = false) -> Bool {
+        recordAnswer(w,a,learned:learned) == .saved
+    }
+
+    public enum AnswerResult { case saved, repeated, rejected }
+
+    public func recordAnswer(_ w: Word, _ a: Int, learned: Bool) -> AnswerResult {
         let old = answers[w.key]
-        if let old, old.state == a, old.learned == learned { return false }
+        if let old, old.state == a, old.learned == learned { return .repeated }
         // An answer is meant: a tick after it starts from it, not from before it.
         let cur = progress(w)
         let before = old?.before ?? cur
@@ -313,11 +319,11 @@ public final class Repo {
         p.state = before.state; p.phase = before.phase; p.streak = before.streak; p.step = before.step
         p.due = before.due; p.showAt = before.showAt; p.ivl = before.ivl; p.ease = before.ease; p.lapses = before.lapses
         let next = learned ? (p.phase == Repo.learned ? Schedule.passed(p, now: now()) : learnedNow(p, long: true)) : advance(w, p, a)
-        guard put(w, next) else { return false }
+        guard put(w, next) else { return .rejected }
         ticked[w.key] = nil
         answers[w.key] = Answer(before: before, state: a, learned: learned)
         prefs.pendingAnswer = PendingAnswer(key: w.key, state: a, learned: learned, before: before)
-        return true
+        return .saved
     }
 
     // The answer to the card on screen outlives the process and reaches the widgets, so that a
@@ -697,16 +703,17 @@ public final class Repo {
     // Set when nothing is left to show for the chosen sections.
     public private(set) var exhausted = false
 
-    public func setCategories(_ ids: [String], order: Int) {
+    @discardableResult public func setCategories(_ ids: [String], order: Int) -> Bool {
         var p = prefs
-        if store.importsEnabled && pairCategories != nil {
-            guard let library = store.library, (try? library.select(store.deck.target,store.deck.native,ids)) != nil else { onLibraryWriteError?(); return }
+        if store.importsEnabled && (pairCategories != nil || ids.contains(where:{ $0.hasPrefix("S:") })) {
+            guard let library = store.library, (try? library.select(store.deck.target,store.deck.native,ids)) != nil else { onLibraryWriteError?(); return false }
             if !store.deck.words.isEmpty { store.publishCourse(ids); p.categories = prefs.categories }
             pairCategories = ids
         } else { p.categories = ids }
         p.order = order
         prefs = p
         resetPosition()
+        return true
     }
 
     public func resetPosition() {

@@ -192,8 +192,21 @@ public final class Store {
         saveProgress()
     }
 
-    // Goes over to another deck: its progress and its place in its cards. The cards themselves
-    // are the caller's: a Repo over them takes this store.
+    // Roll back only routing keys. A widget may update other preferences
+    // or progress while the destination is being prepared.
+    public func switchForStudy(_ destination: Deck) -> () -> Void {
+        savePrefs()
+        let keys = ["deck","lastBuiltin","learnedTag","translationTag","translationFor." + destination.target]
+        let previous = stored.filter { keys.contains($0.key) }
+        switchDeck(destination.id)
+        return {
+            for key in keys { self.stored[key] = previous[key] }
+            self.writeStored()
+            self.reload()
+        }
+    }
+
+    // The caller supplies the new Repo with the destination dictionary.
     public func switchDeck(_ id: String) {
         guard id != deck.id, Decks.available.contains(where: { $0.id == id }) else { return }
         savePrefs()

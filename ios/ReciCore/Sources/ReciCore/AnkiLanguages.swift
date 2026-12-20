@@ -11,6 +11,7 @@ struct AnkiLanguages {
     private var indexed = [String: Profile]()
     private var stems = [String: Set<String>]()
     private var weights = [String: Int]()
+    private static let lang = try! NSRegularExpression(pattern: #"(?i)<[a-z][^<>]*?\s(?:xml:)?lang\s*=\s*["']?([a-z]{2,8})\b"#)
     private static let url = try! NSRegularExpression(pattern: #"(?i)https?://\S+"#)
     private static let word = try! NSRegularExpression(pattern: #"\p{L}[\p{L}\p{M}]*"#)
     private static let cyrillicStress = try! NSRegularExpression(pattern: #"([\u0400-\u052f])[\u0300\u0301]+"#)
@@ -119,21 +120,23 @@ struct AnkiLanguages {
         group.notes = source.notes.filter { n in n.notetypeId == type && (section.map { id in n.sections.contains { $0.id == id } } ?? true) }
         let m = mapping ?? AnkiText.suggest(names)
         let cards = try AnkiText.map(group, mappings: [type: m]).cards
-        let lang = try NSRegularExpression(pattern: #"(?i)<[a-z][^<>]*?\s(?:xml:)?lang\s*=\s*["']?([a-z]{2,8})\b"#)
-        func hint(_ i: Int) -> String {
-            let field = names.indices.contains(i) ? names[i] : ""
-            var tags = Set([field, source.hints[type]?[field] ?? ""])
-            if source.html {
-                for n in group.notes.prefix(200) where n.fields.indices.contains(i) {
-                    let raw = n.fields[i] as NSString
-                    if let match = lang.firstMatch(in: raw as String, range: NSRange(location: 0, length: raw.length)) {
-                        tags.insert(raw.substring(with: match.range(at: 1)))
-                    }
+        return try pair(cards, learnedHint: fieldHint(source,type,group.notes,m.word),
+                        translationHint: fieldHint(source,type,group.notes,m.meaning))
+    }
+
+    func fieldHint(_ source: AnkiSource, _ type: String, _ notes: [AnkiNote], _ i: Int) throws -> String {
+        let names = source.types[type]?.fields ?? []
+        let field = names.indices.contains(i) ? names[i] : ""
+        var tags = Set([field, source.hints[type]?[field] ?? ""])
+        if source.html {
+            for n in notes.prefix(200) where n.fields.indices.contains(i) {
+                let raw = n.fields[i] as NSString
+                if let match = Self.lang.firstMatch(in: raw as String, range: NSRange(location: 0, length: raw.length)) {
+                    tags.insert(raw.substring(with: match.range(at: 1)))
                 }
             }
-            return tags.joined(separator: " ")
         }
-        return try pair(cards, learnedHint: hint(m.word), translationHint: hint(m.meaning))
+        return tags.sorted().joined(separator: " ")
     }
 
     func guess(_ values: [String], hint: String = "") throws -> Guess {

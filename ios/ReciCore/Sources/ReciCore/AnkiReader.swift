@@ -43,6 +43,7 @@ enum AnkiReader {
         })
         guard sqlite3_exec(db, "PRAGMA trusted_schema=OFF", nil, nil, nil) == SQLITE_OK else { throw AnkiError("invalidCollection") }
         do { return try discover(db, modern: version == 3, limits: limits) }
+        catch is CancellationError { throw CancellationError() }
         catch let error as AnkiError { throw error }
         catch { throw AnkiError("invalidCollection") }
     }
@@ -95,6 +96,7 @@ enum AnkiReader {
             guard sqlite3_prepare_v2(db, sql, -1, &statement, nil) == SQLITE_OK, let statement else { throw AnkiError("invalidCollection") }
             var count = 0
             while true {
+                try Task.checkCancellation()
                 let result = sqlite3_step(statement)
                 if result == SQLITE_DONE { return }
                 guard result == SQLITE_ROW else { throw AnkiError("invalidCollection") }

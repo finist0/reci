@@ -1,5 +1,5 @@
-struct AnkiError: Error, Equatable {
-    let code: String
+public struct AnkiError: Error, Equatable {
+    public let code: String
     init(_ code: String) { self.code = code }
 }
 
@@ -34,9 +34,9 @@ struct AnkiLimits {
     var notes = 100000, cards = 50000, cleanBytes = 64 * 1024 * 1024
 }
 
-struct AnkiMapping {
-    var word = 0, meaning = 1
-    var example: Int?, exampleTranslation: Int?, note: Int?
+public struct AnkiMapping {
+    public var word = 0, meaning = 1
+    public var example: Int?, exampleTranslation: Int?, note: Int?
 }
 
 struct AnkiCard {

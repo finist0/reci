@@ -4,10 +4,11 @@ import CAnki
 final class ImportLibrary {
     private let dir: URL
     private let db: OpaquePointer
-    init(dir: URL) throws {
+    init(dir: URL, create: Bool = true) throws {
         self.dir = dir
         var handle: OpaquePointer?
-        guard sqlite3_open(dir.appendingPathComponent("import-library.db").path, &handle) == SQLITE_OK, let handle else {
+        let flags = SQLITE_OPEN_READWRITE | (create ? SQLITE_OPEN_CREATE : 0)
+        guard sqlite3_open_v2(dir.appendingPathComponent("import-library.db").path, &handle, flags, nil) == SQLITE_OK, let handle else {
             sqlite3_close(handle)
             throw AnkiError("libraryOpen")
         }
@@ -41,7 +42,7 @@ final class ImportLibrary {
     }
     deinit { sqlite3_close(db) }
 
-    @discardableResult private func rows(_ sql: String, _ args: [String] = []) throws -> [[String]] {
+    @discardableResult func rows(_ sql: String, _ args: [String] = []) throws -> [[String]] {
         lock.lock()
         defer { lock.unlock() }
         var s: OpaquePointer?
@@ -66,10 +67,10 @@ final class ImportLibrary {
     }
 
     private let lock = NSRecursiveLock()
-    func transaction(_ block: () throws -> Void) throws {
+    func transaction(readOnly: Bool = false, _ block: () throws -> Void) throws {
         lock.lock()
         defer { lock.unlock() }
-        try rows("BEGIN IMMEDIATE")
+        try rows(readOnly ? "BEGIN" : "BEGIN IMMEDIATE")
         do {
             try block()
             try rows("COMMIT")
@@ -79,12 +80,22 @@ final class ImportLibrary {
         }
     }
     func revision() throws -> Int { Int(try rows("SELECT revision FROM library")[0][0]) ?? 0 }
-    private func change(_ expected: Int?, _ block: () throws -> Void) throws {
+    private func change(_ expected: Int?, receipt: String? = nil, _ block: () throws -> Void) throws {
         try transaction {
             if let expected, try revision() != expected { throw AnkiError("staleRevision") }
             let before = sqlite3_total_changes(db)
             try block()
             if expected != nil && sqlite3_total_changes(db) != before { try rows("UPDATE library SET revision=revision+1") }
+            if let receipt {
+                try rows("CREATE TABLE IF NOT EXISTS publications(job TEXT PRIMARY KEY)")
+                if let entries = try? FileManager.default.contentsOfDirectory(atPath:dir.appendingPathComponent("intake").path) {
+                    let live = Set(entries)
+                    for row in try rows("SELECT job FROM publications") where !live.contains(row[0]) {
+                        try rows("DELETE FROM publications WHERE job=?",[row[0]])
+                    }
+                }
+                try rows("INSERT INTO publications VALUES(?)",[receipt])
+            }
         }
     }
     private func canonicalTag(_ tag: String) throws -> String {
@@ -100,20 +111,49 @@ final class ImportLibrary {
     }
     @discardableResult func commit(name: String, learned: String, translation: String, preview: AnkiPreview,
                                    family: String = UUID().uuidString, expected: Int) throws -> String {
+        _ = try publish(name:name,learned:learned,translation:translation,preview:preview,family:family,expected:expected)
+        return family
+    }
+
+    func publish(name: String, learned: String, translation: String, preview: AnkiPreview,
+                 family: String, expected: Int, receipt: String? = nil,
+                 mapping: [String:[String?]]? = nil, impact: DeckImpact? = nil) throws -> DeckPublication {
+        var ids: [String] = []
         let pair = try LanguagePair(learned: canonicalTag(learned), translation: canonicalTag(translation))
         guard (1...50000).contains(preview.cards.count) else { throw AnkiError("limit") }
-        try change(expected) {
+        try change(expected,receipt:receipt) {
+            if let mapping {
+                let existing = try rows("SELECT learned,translation FROM families WHERE id=?",[family]).first
+                if let old = existing {
+                    let diff = try comparison(family,preview,mapping)
+                    guard diff.direction == .same else { throw AnkiError("invalidMapping") }
+                    if old != [pair.learned,pair.translation] {
+                        guard !diff.partial else { throw AnkiError("invalidMapping") }
+                        try verifyImpact(family,impact)
+                        try move(family,pair)
+                    }
+                    try rows("UPDATE families SET name=? WHERE id=? AND name!=?",[name,family,name])
+                }
+                try rows("CREATE TABLE IF NOT EXISTS importMappings(family TEXT PRIMARY KEY REFERENCES families ON DELETE CASCADE, value TEXT NOT NULL, legacy INTEGER NOT NULL)")
+                var history = try mappings(family)
+                for type in Set(preview.cards.map(\.notetypeId)) { history[type] = mapping[type] }
+                let encoder = JSONEncoder()
+                encoder.outputFormatting = .sortedKeys
+                let json = String(decoding:try encoder.encode(history),as:UTF8.self)
+                // The family row must exist before inserting its mapping.
+                try rows("INSERT OR IGNORE INTO families VALUES(?,?,?,?)",[family,name,pair.learned,pair.translation])
+                try rows("INSERT OR IGNORE INTO importMappings VALUES(?,?,?)",[family,json,existing == nil ? "0" : "1"])
+                try rows("UPDATE importMappings SET value=? WHERE family=? AND value!=?",[json,family,json])
+            }
             try rows("INSERT OR IGNORE INTO families VALUES(?,?,?,?)", [family,name,pair.learned,pair.translation])
             guard try rows("SELECT learned,translation FROM families WHERE id=?", [family]).first == [pair.learned,pair.translation] else {
                 throw AnkiError("pairMismatch")
             }
             var seen = [String:[String]](), sections = [String:String]()
             for c in preview.cards {
+                try Task.checkCancellation()
                 let fields = [c.word,c.meaning,c.example ?? "",c.exampleTranslation ?? "",c.note ?? ""]
-                let source: String
-                if let guid = c.guid { source = "g:" + guid }
-                else if let id = c.noteId { source = "n:" + id }
-                else { source = "t:" + String(decoding: try JSONEncoder().encode(fields), as: UTF8.self) }
+                let source = try Self.identity(c)
                 let id = try rows("SELECT id FROM cards WHERE family=? AND source=?", [family,source]).first?.first ?? "I:" + UUID().uuidString
                 if let previous = seen[source] {
                     guard previous == fields else { throw AnkiError("conflictingNotes") }
@@ -136,8 +176,10 @@ final class ImportLibrary {
             }
             let totals = try rows("SELECT count(*),sum(length(CAST(word||meaning||example||gloss||note AS BLOB))) FROM cards")[0]
             guard let count = Int(totals[0]), count <= 250000, let bytes = Int(totals[1]), bytes <= 256 * 1024 * 1024 else { throw AnkiError("limit") }
+            let included = Set(sections.values)
+            ids = try rows("SELECT id FROM sections WHERE family=? ORDER BY rowid",[family]).map { $0[0] }.filter(included.contains)
         }
-        return family
+        return DeckPublication(family:family,pair:pair,sections:ids)
     }
     func rename(_ family: String, name: String, expected: Int) throws {
         try change(expected) {
@@ -145,30 +187,35 @@ final class ImportLibrary {
             try rows("UPDATE families SET name=? WHERE id=?", [name,family])
         }
     }
-    func correct(_ family: String, learned: String, translation: String, expected: Int) throws {
+    func correct(_ family: String, learned: String, translation: String, expected: Int, impact: DeckImpact? = nil) throws {
         let pair = try LanguagePair(learned: canonicalTag(learned), translation: canonicalTag(translation))
         try change(expected) {
             guard try !rows("SELECT id FROM families WHERE id=?", [family]).isEmpty else { throw AnkiError("missingFamily") }
-            let old = try rows("SELECT learned FROM families WHERE id=?", [family])[0][0]
-            if old != pair.learned {
-                let url = dir.appendingPathComponent("prefs.json")
-                let settings = try FileManager.default.fileExists(atPath: url.path)
-                    ? JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any] : nil
-                func count(_ tag: String) -> Int {
-                    let deck = Deck(id: "", target: tag, native: "", words: "", grammar: "")
-                    return settings?[deck.scoped("cardCount")] as? Int ?? 0
-                }
-                let delta = count(pair.learned) - count(old)
-                for row in try rows("SELECT card,value FROM progress JOIN cards ON card=id WHERE family=?", [family]) {
-                    var p = try JSONDecoder().decode(Progress.self, from: Data(row[1].utf8))
-                    if p.showAt > 0 {
-                        p.showAt = max(0,p.showAt + delta)
-                        try rows("UPDATE progress SET value=? WHERE card=?", [String(decoding: try JSONEncoder().encode(p), as: UTF8.self),row[0]])
-                    }
+            if let impact { try verifyImpact(family,impact) }
+            try move(family,pair)
+        }
+    }
+
+    private func move(_ family: String, _ pair: LanguagePair) throws {
+        let old = try rows("SELECT learned FROM families WHERE id=?", [family])[0][0]
+        if old != pair.learned {
+            let url = dir.appendingPathComponent("prefs.json")
+            let settings = try FileManager.default.fileExists(atPath: url.path)
+                ? JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any] : nil
+            func count(_ tag: String) -> Int {
+                let deck = Deck(id: "", target: tag, native: "", words: "", grammar: "")
+                return settings?[deck.scoped("cardCount")] as? Int ?? 0
+            }
+            let delta = count(pair.learned) - count(old)
+            for row in try rows("SELECT card,value FROM progress JOIN cards ON card=id WHERE family=?", [family]) {
+                var p = try JSONDecoder().decode(Progress.self, from: Data(row[1].utf8))
+                if p.showAt > 0 {
+                    p.showAt = max(0,p.showAt + delta)
+                    try rows("UPDATE progress SET value=? WHERE card=?", [String(decoding: try JSONEncoder().encode(p), as: UTF8.self),row[0]])
                 }
             }
-            try rows("UPDATE families SET learned=?,translation=? WHERE id=?", [pair.learned,pair.translation,family])
         }
+        try rows("UPDATE families SET learned=?,translation=? WHERE id=?", [pair.learned,pair.translation,family])
     }
 
     // A Store may still hold a snapshot taken before another process corrected a family.
@@ -176,8 +223,11 @@ final class ImportLibrary {
         guard let tag = try rows("SELECT learned FROM cards JOIN families ON families.id=cards.family WHERE cards.id=?", [card]).first?.first else { return nil }
         return Deck(id:"",target:tag,native:"",words:"",grammar:"").scoped(field)
     }
-    func delete(_ family: String, expected: Int) throws {
-        try change(expected) { try rows("DELETE FROM families WHERE id=?", [family]) }
+    func delete(_ family: String, expected: Int, impact: DeckImpact? = nil) throws {
+        try change(expected) {
+            if let impact { try verifyImpact(family,impact) }
+            try rows("DELETE FROM families WHERE id=?", [family])
+        }
     }
     func clearProgress(_ learned: String) throws {
         try change(nil) {

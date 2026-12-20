@@ -51,6 +51,7 @@ enum AnkiText {
         let mediaRegex = try NSRegularExpression(pattern: mediaPattern)
         let defaults = source.types.mapValues { suggest($0.fields) }
         for n in source.notes {
+            try Task.checkCancellation()
             guard let m = mappings[n.notetypeId] ?? defaults[n.notetypeId] else { continue }
             guard m.word != m.meaning, min(m.word, m.meaning) >= 0 else { throw AnkiError("invalidMapping") }
             func field(_ i: Int?) throws -> String? {
@@ -135,6 +136,7 @@ enum AnkiText {
             closed = false
         }
         func finishRow() throws {
+            try Task.checkCancellation()
             try finishField()
             if isHeader { names = row; isHeader = false }
             else if row.count > 1 || row[0] != "" {
