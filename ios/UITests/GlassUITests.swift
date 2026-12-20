@@ -154,8 +154,14 @@ final class GlassUITests: XCTestCase {
         XCTAssertNotEqual(low, dimBefore)
         XCTAssertTrue(eventually { self.reads(0, low) }, "the preview shows \(String(describing: preview.value)), not 0/\(String(describing: low))")
 
+        // The editor's zoomed artwork must leave the thumbnail strip reachable.
+        let night = app.shown(app.buttons["theme-Ноћ"])
+        let editor = app.otherElements["row:glassEditor"]
+        let palettes = app.otherElements["row:palettes"]
+        XCTAssertLessThanOrEqual(editor.frame.maxY, palettes.frame.minY + 1)
+
         // Another theme has no picture: the row goes, the winter ones bring it back.
-        pick("Ноћ")
+        app.chooseThemeTile(night)
         XCTAssertTrue(eventually { !self.slider.exists && !self.dimmer.exists }, "the sliders stay with a theme without a picture")
         pick("winter-fir")
         XCTAssertTrue(app.shown(slider).exists)

@@ -592,9 +592,12 @@ extension XCUIApplication {
     }
 
     func enterSettings(_ section: String) {
-        let row = buttons["section-" + section].firstMatch
+        let root = scrollViews["settingsPage-root"]
+        let row = root.buttons["section-" + section].firstMatch
         let destination = scrollViews["settingsPage-" + section]
-        shown(row).tap(.shows(destination))
+        shown(row).tap(Effect(what: "only the " + section + " settings page") {
+            destination.exists && !root.exists
+        })
         XCTAssertTrue(destination.appears(within: uiWait))
     }
 

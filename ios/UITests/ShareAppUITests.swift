@@ -54,8 +54,13 @@ final class ShareAppUITests: XCTestCase {
     // the tiles still slide in.
     private func openShare() {
         openSettings()
-        let row = app.buttons["Поделиться"]
-        reach(row).tap(Effect(what: "the tiles alone") { self.tile("play").exists && !row.exists })
+        openTiles(from: "Поделиться")
+    }
+
+    private func openTiles(from title: String) {
+        let root = app.scrollViews["settingsPage-root"]
+        let row = root.buttons[title]
+        reach(row).tap(Effect(what: "the tiles alone") { self.tile("play").exists && !root.exists })
     }
 
     // The code alone, as the tiles above.
@@ -364,7 +369,8 @@ final class ShareAppUITests: XCTestCase {
         XCTAssertTrue(tile("web").appears(within: uiWait))
         back(.hides(tile("web")))
         XCTAssertTrue(app.staticTexts["Настройки"].appears(within: uiWait))
-        XCTAssertEqual(app.buttons.matching(identifier: "Поделиться").count, 1)
+        let root = app.scrollViews["settingsPage-root"]
+        XCTAssertEqual(root.buttons.matching(identifier: "Поделиться").count, 1)
     }
 
     // The screen keeps the dark background of Ноћ; the code stays black on white and reads.
@@ -420,7 +426,7 @@ final class ShareAppUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.firstScreen())
         app.buttons["Settings"].tap(.shows(app.staticTexts["Settings"]))
-        reach(app.buttons["Share"]).tap(.shows(tile("play")))
+        openTiles(from: "Share")
         XCTAssertTrue(any("headerTitle").appears(within: uiWait))
         XCTAssertEqual(any("headerTitle").label, "Share the app")
         XCTAssertTrue(tile("apk").label.contains("APK file"), tile("apk").label)
