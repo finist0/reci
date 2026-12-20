@@ -57,10 +57,22 @@ public final class Store {
     public func reload() {
         if importsEnabled && FileManager.default.fileExists(atPath: dir.appendingPathComponent("import-library.db").path) {
             if library == nil { library = try? ImportLibrary(dir: dir) }
-            if let pairs = try? library?.pairs() { Decks.includePairs(pairs) }
+            guard let library else { return }
+            // The same reservation covers SQLite and the legacy files. A widget
+            // cannot combine course rows and a clock from different generations.
+            try? library.transaction {
+                try LibraryBackup.recover(dir,library)
+                Decks.includePairs(try library.pairs())
+                reloadFiles()
+            }
+            return
         } else if !Decks.privateTargets.isEmpty {
             Decks.includePairs([])
         }
+        reloadFiles()
+    }
+
+    private func reloadFiles() {
         let dec = JSONDecoder()
         stored = (try? Data(contentsOf: prefsURL)).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
         if importsEnabled { lastLocal = stored; reconcileCursors() }
@@ -149,11 +161,29 @@ public final class Store {
     }
 
     private func writeStored() {
-        if importsEnabled, let library {
-            try? library.transaction { try persistStored() }
-        } else {
-            try? persistStored()
+        try? withPublishedFiles { try persistStored() }
+    }
+
+    private func withPublishedFiles(_ write: () throws -> Void) throws {
+        guard importsEnabled else { try write(); return }
+        // A different process can create the first library after this Store opens.
+        if library == nil, FileManager.default.fileExists(atPath:dir.appendingPathComponent("import-library.db").path) {
+            library = try ImportLibrary(dir:dir)
         }
+        if let library {
+            try library.transaction {
+                try LibraryBackup.recover(dir,library)
+                if try sameBackupGeneration() { try write() }
+            }
+        } else if try sameBackupGeneration() {
+            try write()
+        }
+    }
+
+    private func sameBackupGeneration() throws -> Bool {
+        let latest = FileManager.default.fileExists(atPath:prefsURL.path)
+            ? try JSONSerialization.jsonObject(with:Data(contentsOf:prefsURL)) as? [String:Any] : nil
+        return latest?["backupGeneration"] as? String == lastLocal["backupGeneration"] as? String
     }
 
     private func persistStored() throws {
@@ -179,7 +209,8 @@ public final class Store {
     var writeProgress: (Data, URL) throws -> Void = { try $0.write(to:$1, options:.atomic) }
 
     public func saveProgress() {
-        if let data = try? JSONEncoder().encode(progress) { try? writeProgress(data,progressURL(deck)) }
+        guard let data = try? JSONEncoder().encode(progress) else { return }
+        try? withPublishedFiles { try writeProgress(data,progressURL(deck)) }
     }
 
     public func put(_ key: String, _ p: Progress) {

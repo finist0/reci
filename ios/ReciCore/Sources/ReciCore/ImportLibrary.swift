@@ -43,6 +43,11 @@ final class ImportLibrary {
     deinit { sqlite3_close(db) }
 
     @discardableResult func rows(_ sql: String, _ args: [String] = []) throws -> [[String]] {
+        var result = [[String]]()
+        try visit(sql,args) { result.append($0) }
+        return result
+    }
+    func visit(_ sql: String, _ args: [String] = [], body: ([String]) throws -> Void) throws {
         lock.lock()
         defer { lock.unlock() }
         var s: OpaquePointer?
@@ -53,12 +58,11 @@ final class ImportLibrary {
                 throw AnkiError("libraryBind")
             }
         }
-        var result = [[String]]()
         while true {
             switch sqlite3_step(s) {
-            case SQLITE_DONE: return result
+            case SQLITE_DONE: return
             case SQLITE_ROW:
-                result.append((0..<sqlite3_column_count(s)).map { i in
+                try body((0..<sqlite3_column_count(s)).map { i in
                     String(decoding: UnsafeBufferPointer(start: sqlite3_column_text(s, i), count: Int(sqlite3_column_bytes(s, i))), as: UTF8.self)
                 })
             default: throw AnkiError("libraryQuery")
@@ -67,15 +71,22 @@ final class ImportLibrary {
     }
 
     private let lock = NSRecursiveLock()
+    private var depth = 0
     func transaction(readOnly: Bool = false, _ block: () throws -> Void) throws {
         lock.lock()
         defer { lock.unlock() }
-        try rows(readOnly ? "BEGIN" : "BEGIN IMMEDIATE")
+        let nested = depth > 0, savepoint = "nested" + String(depth)
+        try rows(nested ? "SAVEPOINT "+savepoint : readOnly ? "BEGIN" : "BEGIN IMMEDIATE")
+        depth += 1
+        defer { depth -= 1 }
         do {
             try block()
-            try rows("COMMIT")
+            try rows(nested ? "RELEASE "+savepoint : "COMMIT")
         } catch {
-            _ = try? rows("ROLLBACK")
+            if nested {
+                _ = try? rows("ROLLBACK TO "+savepoint)
+                _ = try? rows("RELEASE "+savepoint)
+            } else { _ = try? rows("ROLLBACK") }
             throw error
         }
     }

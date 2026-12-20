@@ -210,7 +210,7 @@ enum AnkiReader {
     }
 }
 
-private struct AnkiArchive {
+struct AnkiArchive {
     struct Entry {
         var start: Int, length: Int, size: Int, method: Int, crc: Int
     }
