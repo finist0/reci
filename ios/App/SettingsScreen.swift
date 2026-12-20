@@ -319,14 +319,18 @@ struct SettingsScreen: View {
 
     @ViewBuilder private var dataContent: some View {
         Panel {
-            navRow(t("Сохранить прогресс в файл"), t("Чтобы перенести его на другое устройство")) {
-                if let data = try? Backup.export(model.repo) {
-                    exportFile = ProgressFile(data: data)
-                    exporting = true
+            if Decks.ANKI_IMPORT_ENABLED {
+                LibraryBackupActions().environmentObject(model)
+            } else {
+                navRow(t("Сохранить прогресс в файл"), t("Чтобы перенести его на другое устройство")) {
+                    if let data = try? Backup.export(model.repo) {
+                        exportFile = ProgressFile(data: data)
+                        exporting = true
+                    }
                 }
+                Line()
+                navRow(t("Загрузить прогресс из файла"), t("Заменит прогресс на этом устройстве")) { importing = true }
             }
-            Line()
-            navRow(t("Загрузить прогресс из файла"), t("Заменит прогресс на этом устройстве")) { importing = true }
             Line()
             ForEach([("compare", t("Снова показывать разборы")), ("note", t("Снова показывать заметки"))], id: \.0) { pos, title in
                 let hidden = model.repo.hiddenArticles(pos)

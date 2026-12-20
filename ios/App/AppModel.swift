@@ -507,6 +507,20 @@ final class AppModel: ObservableObject {
         if show { syncShowing(); changed() }
     }
 
+    func libraryRestored() {
+        showing = nil
+        let store = repo.store
+        store.reload()
+        let deck = store.deck, data = Dict.load(deck:deck,patch:dict.stored(deck))
+        repo = Repo(store:store,words:data.words,topics:data.topics,otherWords:{ Dict.load(deck:$0,patch:nil).words })
+        speech.deck = deck
+        LockDeck.writeDeck(data.words,deck:deck)
+        syncShowing()
+        changed()
+        WidgetCenter.shared.reloadTimelines(ofKind:"card")
+        NotificationCenter.default.post(name:.importedDecksChanged,object:nil)
+    }
+
     func importedDecksChanged() {
         refreshStudyLibrary()
         NotificationCenter.default.post(name:.importedDecksChanged,object:nil)
