@@ -295,6 +295,8 @@ test("a shared package reaches the offline worker and a quota failure leaves rev
     })()`);
     await button(page,"Предпросмотр");
     await page.waitFor('document.querySelector("dialog").textContent.includes("ねこ")');
+    assert.ok(await page.eval(`[...document.querySelectorAll("dialog h4")].some(h =>
+        h.textContent === "Vocabulary · Карточек: 1" && h.nextElementSibling?.textContent.includes("ねこ"))`));
     await value(page,"Учу","ja"); await value(page,"Перевод на","ru");
     await page.eval(`import("./js/import-library.js").then(({ImportLibrary}) => {
         const save = ImportLibrary.prototype.commit;
@@ -352,10 +354,42 @@ test("two connections cannot reuse a receipt or move a subset after another sess
     assert.deepEqual(result.edges,result.receipt.sections);
 });
 
+test("undoing a private tick restores the next interval and keeps a concurrent showing and star",async t => {
+    const page = await app(t,true);
+    await openSettings(page);
+    const result = await page.eval(`(async () => {
+        const R = await import("./js/repo.js"), S = await import("./js/schedule.js");
+        const {emptyProgress} = await import("./js/store.js");
+        const {ImportLibrary} = await import("./js/import-library.js");
+        const db = await ImportLibrary.open();
+        // Hold broadcasts so undo must merge the other writer's durable changes.
+        db.channel?.close(); db.channel = null;
+        try {
+            const family = {id:"undo",name:"Undo",learned:"ja",translation:"de"};
+            const cards = [{guid:"one",word:"ねこ",meaning:"Katze",notetypeId:"Text",sections:[{id:"A",name:"A"}]}];
+            const publication = await db.commit(family,{cards},0,{job:"undo",mapping:{Text:["Front","Back"]}});
+            await R.importChanged(publication);
+            const card = R.words.find(w => w.family === family.id);
+            const before = {...R.progress(card)};
+            if (!await R.setLearned(card)) throw Error("first tick rejected");
+            const ticked = R.progress(card);
+            await db.put(family.id,card.key,{last:123},before,"show");
+            await db.put(family.id,card.key,{},before,"star");
+            if (!await R.setLearned(card)) throw Error("undo rejected");
+            const restored = {...emptyProgress,...(await db.snapshot()).progress.get(card.key)};
+            return {before,restored,long:ticked.ivl,next:S.learned(restored,0,false).ivl};
+        } finally { db.db.close(); }
+    })()`);
+    assert.equal(result.long,21);
+    assert.deepEqual(result.restored,{...result.before,fav:true,seen:result.before.seen+1,last:Math.max(result.before.last,123)});
+    assert.equal(result.next,7);
+});
+
 test("an installed shipping profile survives an update check and a partial offline module refresh",async t => {
     // Immutable install/update responses from git show d64a008a:<path>.
     // Keep them with the test so a shallow CI checkout can upgrade offline.
     const files = JSON.parse(gunzipSync(readFileSync(new URL("./fixtures/upgrade-d64a008a.json.gz",import.meta.url))));
+    const baselineRepo = files["/web/js/repo.js"];
     const installs = [];
     const server = await serve({files,onRequest:req => { if (req.url === "/web/privacy.html") installs.push(req.url); }});
     t.after(() => server.close());
@@ -374,14 +408,32 @@ test("an installed shipping profile survives an update check and a partial offli
         return found || !!reg.installing || !!reg.waiting;
     })()`),false);
     assert.equal(installs.length,count);
-    const repo = readFileSync(new URL("../../js/repo.js",import.meta.url),"utf8");
-    await page.eval(`caches.open("reci").then(c => c.put("./js/repo.js",new Response(${JSON.stringify(repo)},
-        {headers:{"Content-Type":"text/javascript"}})))`);
+    const cacheModule = (name,source) => page.eval(`caches.open("reci").then(c =>
+        c.put(${JSON.stringify("./js/"+name)},new Response(${JSON.stringify(source)},{headers:{"Content-Type":"text/javascript"}})))`);
+    await cacheModule("repo.js",readFileSync(new URL("../../js/repo.js",import.meta.url),"utf8"));
     await page.offline(true);
     assert.equal(await page.eval(`fetch("privacy.html?offline",{cache:"no-store",headers:{Accept:"application/vnd.anki"}}).then(r => r.ok)`),true);
     await page.reload();
     await page.waitFor('document.querySelector(".headword")');
     assert.equal(await page.eval('import("./js/decks.js").then(d => d.ANKI_IMPORT_ENABLED)'),false);
+
+    await cacheModule("repo.js",baselineRepo);
+    await cacheModule("ui.js",readFileSync(new URL("../../js/ui.js",import.meta.url),"utf8"));
+    await page.reload();
+    await page.tap('[data-act="categories"]');
+    await page.tap('[data-act="list"][data-arg="L1"]');
+    await page.waitFor('document.querySelector(".screen.list .row-tick")');
+    const key = await page.eval(`import("./js/repo.js").then(R => [...document.querySelectorAll(".row-tick")]
+        .map(el => el.dataset.arg).find(key => !R.progress(R.word(key)).seen && !R.progress(R.word(key)).state))`);
+    assert.ok(key,"Expected a fresh shipped word");
+    const tick = ".row-tick[data-arg="+JSON.stringify(key)+"]";
+    const progress = () => page.eval(`import("./js/repo.js").then(R => R.progress(R.word(${JSON.stringify(key)})))`);
+    const before = await progress();
+    await page.tap(tick);
+    const learned = await progress();
+    assert.deepEqual([learned.state,learned.phase,learned.ivl],[3,3,21]);
+    await page.tap(tick);
+    assert.deepEqual(await progress(),before);
 });
 
 test("private HTTPS requests require the enabled controller and a retired association keeps POST local",async t => {
@@ -421,6 +473,14 @@ test("private HTTPS requests require the enabled controller and a retired associ
     delete files["/web/js/decks.js"];
     await page.eval('navigator.serviceWorker.register("sw.js")');
     await page.waitFor('navigator.serviceWorker.controller?.scriptURL.endsWith("/sw.js")');
+    // Update the installed receiver with the disabled release before using the old association.
+    await page.eval(`(async () => {
+        const reg = await navigator.serviceWorker.getRegistration("receive-deck");
+        window.enabledReceiver = reg.active;
+        await reg.update();
+    })()`);
+    await page.waitFor(`navigator.serviceWorker.getRegistration("receive-deck").then(r =>
+        r.active && r.active !== window.enabledReceiver && r.active.state === "activated")`);
     await page.eval(`(() => {
         const form = document.createElement("form");
         Object.assign(form,{method:"post",action:"receive-deck",enctype:"multipart/form-data"});
@@ -430,6 +490,7 @@ test("private HTTPS requests require the enabled controller and a retired associ
     })()`);
     await page.waitFor('!window.beforeRollback && location.pathname.endsWith("/web/")');
     assert.ok(!sent.includes("/web/receive-deck"));
+    assert.deepEqual(await page.eval('import("./js/import-inbox.js").then(i => i.jobs())'),[]);
 });
 
 test("another inbox owner cannot discard a leased review and an aborted reservation leaves no job",async t => {
@@ -471,6 +532,46 @@ test("another inbox owner cannot discard a leased review and an aborted reservat
         return {lease,suspended,aborted,remaining:(await a.jobs()).length};
     })()`);
     assert.deepEqual(result,{lease:true,suspended:true,aborted:true,remaining:0});
+});
+
+test("a resumed fallback review cannot publish or discard another owner's job",async t => {
+    const page = await app(t,true,'Object.defineProperty(navigator,"locks",{value:undefined})');
+    await openSettings(page);
+    for (const action of ["Сохранить колоду","Закрыть"]) {
+        await page.tap('[data-act="importdeck"]');
+        await page.waitFor('document.querySelector("dialog input[type=file]:enabled")');
+        await page.eval(`(() => {
+            const dataTransfer = new DataTransfer();
+            dataTransfer.items.add(new File(["one\\ttwo"],"held.tsv"));
+            document.querySelector("dialog").dispatchEvent(new DragEvent("drop",{dataTransfer}));
+        })()`);
+        await button(page,"Предпросмотр");
+        await value(page,"Учу","en"); await value(page,"Перевод на","fr");
+        await page.eval(`(async () => {
+            const other = await import("./js/import-inbox.js?takeover");
+            const [job] = await other.jobs();
+            const db = await new Promise(ok => { const r = indexedDB.open("reci-import-inbox"); r.onsuccess = () => ok(r.result); });
+            await new Promise(ok => {
+                const tx = db.transaction("jobs","readwrite");
+                tx.objectStore("jobs").put({...job,until:0}); tx.oncomplete = ok;
+            });
+            db.close();
+            await other.claim(job.id);
+            if (${JSON.stringify(action)} === "Сохранить колоду") await other.discard(job.id);
+        })()`);
+        await button(page,action);
+        if (action === "Сохранить колоду") {
+            await page.waitFor('document.querySelector("dialog [role=status]")?.textContent.includes("другой импорт")');
+            await button(page,"Закрыть");
+        }
+        await page.waitFor('!document.querySelector("dialog.import-dialog")');
+        assert.deepEqual((await snapshot(page))?.families ?? [],[]);
+        if (action === "Закрыть") await page.eval(`(async () => {
+            const other = await import("./js/import-inbox.js?takeover");
+            const [job] = await other.jobs();
+            await other.discard(job.id);
+        })()`);
+    }
 });
 
 test("cancelling a claimed share during catalogue discovery removes its URL",async t => {
