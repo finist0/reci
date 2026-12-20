@@ -1,5 +1,7 @@
 // The family owns source identities. Schedules refer to local card IDs so an
 // edited headword, renamed section or corrected language preserves the answer.
+import { canonicalTag, compare, fieldsOf, identity, impact, separate } from "./import-review.js";
+
 const utf8 = new TextEncoder();
 const uid = prefix => prefix + crypto.randomUUID();
 const stores = ["families", "cards", "sections", "progress", "selections", "metadata"];
@@ -14,8 +16,7 @@ export function mergePreview(family, preview) {
     const cards = new Map(family.cards.map(c => [c.source, c]));
     const seen = new Map();
     for (const c of preview.cards) {
-        const fields = [c.word, c.meaning, c.example ?? "", c.exampleTranslation ?? "", c.note ?? ""];
-        const source = c.guid != null ? "g:" + c.guid : c.noteId != null ? "n:" + c.noteId : "t:" + JSON.stringify(fields);
+        const fields = fieldsOf(c), source = identity(c);
         const signature = JSON.stringify(fields);
         if (seen.has(source) && seen.get(source) !== signature) throw Error("conflictingNotes");
         const memberships = [...(cards.get(source)?.sections ?? [])];
@@ -31,15 +32,41 @@ export function mergePreview(family, preview) {
     return {...family, sections: [...sections.values()], cards: [...cards.values()]};
 }
 
-function canonicalTag(tag) {
-    if (typeof tag !== "string" || tag.length > 255 || !/^[A-Za-z]{1,8}(?:-[A-Za-z0-9]{1,8})*$/.test(tag) || /\s/.test(tag)) throw Error("invalidLanguage");
-    let extension = false;
-    return tag.toLowerCase().split("-").map((part,i) => {
-        if (part.length === 1) extension = true;
-        if (!i || extension) return part;
-        if (/^[a-z]{4}$/.test(part)) return part[0].toUpperCase() + part.slice(1);
-        return part.length === 2 ? part.toUpperCase() : part;
-    }).join("-");
+export {canonicalTag};
+
+// Older libraries may already have a scope named with a deprecated alias.
+async function existingTags(s,learned,translation) {
+    const families = await request(s.families.getAll());
+    const spelling = (tag,role) => families.find(f => {
+        try { return canonicalTag(f[role]) === tag; } catch { return false; }
+    })?.[role] ?? tag;
+    return [spelling(learned,"learned"),spelling(translation,"translation")];
+}
+
+async function clocks() {
+    const [{languageStore},{storedCardCount,clearMovedCursor}] = await Promise.all([import("./decks.js"),import("./store.js")]);
+    return {languageStore,storedCardCount,clearMovedCursor};
+}
+
+async function checkImpact(s,cards,shown) {
+    if (!shown) return;
+    const totals = [0,0,0];
+    for (let i=0; i<cards.length; i+=128) {
+        const batch = cards.slice(i,i+128);
+        const states = await Promise.all(batch.map(async c => [c.id,await request(s.progress.get(c.id))]));
+        impact({cards:batch},new Map(states)).forEach((count,k) => { totals[k] += count; });
+    }
+    if (totals.some((count,k) => count !== shown[k])) throw Error("staleRevision");
+}
+
+async function moveProgress(s,cards,from,to,{languageStore,storedCardCount}) {
+    if (from === to) return;
+    const delta = storedCardCount(languageStore(to)) - storedCardCount(languageStore(from));
+    for (const {id} of cards) {
+        const p = await request(s.progress.get(id));
+        if (p?.showAt > 0) s.progress.put({...p,showAt:Math.max(0,p.showAt + delta)},id);
+    }
+    return [languageStore(from),new Set(cards.map(c => c.id))];
 }
 
 export class ImportLibrary {
@@ -94,18 +121,48 @@ export class ImportLibrary {
     revision() {
         return this.transaction("readonly", async s => await request(s.metadata.get("revision")) ?? 0);
     }
-    commit({id = uid(""), name, learned, translation}, preview, expected) {
+    published(job) {
+        return this.transaction("readonly", s => request(s.metadata.get("receipt:" + job)));
+    }
+    async commit({id = uid(""), name, learned, translation}, preview, expected, review) {
         learned = canonicalTag(learned); translation = canonicalTag(translation);
+        const routing = review ? await clocks() : null;
+        let moved;
         return this.change(expected, async (s,unchanged) => {
+            if (review && await request(s.metadata.get("receipt:" + review.job))) throw Error("alreadySaved");
+            [learned,translation] = await existingTags(s,learned,translation);
             const old = await request(s.families.get(id));
-            if (old && (old.learned !== learned || old.translation !== translation)) throw Error("pairMismatch");
+            const moving = old && (old.learned !== learned || old.translation !== translation);
+            if (moving && !review) throw Error("pairMismatch");
             const [cards, sections] = await Promise.all([s.cards, s.sections].map(store => request(store.index("family").getAll(id))));
             cards.sort((a,b) => a.ordinal - b.ordinal);
             sections.sort((a,b) => a.ordinal - b.ordinal);
+            if (old && review) {
+                const candidate = {...old,cards,sections};
+                if (separate(compare(candidate,preview,review.mapping),old,learned,translation)) throw Error("invalidMapping");
+                if (moving) {
+                    await checkImpact(s,cards,review.impact);
+                    moved = await moveProgress(s,cards,old.learned,learned,routing);
+                }
+            }
+            const mapping = {...old?.mapping,...review?.mapping};
+            const sameMeta = !review || !moving && old?.name === name && JSON.stringify(mapping) === JSON.stringify(old?.mapping);
             const result = mergePreview({cards,sections}, preview);
-            if (old && result.cards.every((c,i) => c === cards[i]) && result.sections.every((s,i) => s === sections[i])) {
+            let publication;
+            if (review) {
+                const included = new Set(preview.cards.flatMap(c => c.sections.map(v => v.id)));
+                publication = {id,learned,translation,sections:result.sections.filter(v => included.has(v.source)).map(v => v.id)};
+                const receipts = (await request(s.metadata.get("receipts")) ?? []).filter(r => {
+                    if (Date.now() - r.time < 86400000) return true;
+                    s.metadata.delete("receipt:" + r.job);
+                    return false;
+                });
+                s.metadata.put(publication,"receipt:" + review.job);
+                s.metadata.put([...receipts,{job:review.job,time:Date.now()}],"receipts");
+            }
+            if (old && sameMeta && result.cards.every((c,i) => c === cards[i]) && result.sections.every((s,i) => s === sections[i])) {
                 unchanged();
-                return id;
+                return publication ?? id;
             }
             const count = (await request(s.metadata.get("count")) ?? 0) + result.cards.length - cards.length;
             if (count > 250000) throw Error("limit");
@@ -119,9 +176,12 @@ export class ImportLibrary {
             }
             s.metadata.put(count, "count");
             s.metadata.put(bytes, "bytes");
-            s.families.put({...old,id,name:old?.name ?? name,learned,translation,size,
+            s.families.put({...old,id,name:review ? name : old?.name ?? name,...(review ? {mapping,legacy:!!old && (!old.mapping || old.legacy)} : {}),learned,translation,size,
                 created:old?.created ?? await request(s.metadata.get("revision")) ?? 0}, id);
-            return id;
+            return publication ?? id;
+        }).then(async result => {
+            if (moved) await routing.clearMovedCursor(...moved,this.db);
+            return result;
         });
     }
     edit(id, expected, fn) {
@@ -133,33 +193,28 @@ export class ImportLibrary {
         });
     }
     rename(id, name, expected) { return this.edit(id, expected, f => { f.name = name; }); }
-    async correct(id, learned, translation, expected) {
+    async correct(id, learned, translation, expected, shown) {
         learned = canonicalTag(learned);
         translation = canonicalTag(translation);
-        const {languageStore} = await import("./decks.js");
-        const {storedCardCount,clearMovedCursor} = await import("./store.js");
+        const routing = await clocks();
         let moved;
         await this.change(expected, async s => {
+            [learned,translation] = await existingTags(s,learned,translation);
             const family = await request(s.families.get(id));
             if (!family) throw Error("missingFamily");
-            if (family.learned !== learned) {
-                const delta = storedCardCount(languageStore(learned)) - storedCardCount(languageStore(family.learned));
-                const keys = await request(s.cards.index("family").getAllKeys(id));
-                moved = [languageStore(family.learned),new Set(keys)];
-                for (const key of keys) {
-                    const p = await request(s.progress.get(key));
-                    if (p?.showAt > 0) s.progress.put({...p,showAt:Math.max(0,p.showAt + delta)},key);
-                }
-            }
+            const cards = await request(s.cards.index("family").getAll(id));
+            await checkImpact(s,cards,shown);
+            moved = await moveProgress(s,cards,family.learned,learned,routing);
             s.families.put({...family,learned,translation},id);
         });
-        if (moved) clearMovedCursor(...moved);
+        if (moved) await routing.clearMovedCursor(...moved,this.db);
     }
-    delete(id, expected) {
+    delete(id, expected, shown) {
         return this.change(expected, async s => {
             const f = await request(s.families.get(id));
             if (!f) return;
             const cards = await request(s.cards.index("family").getAllKeys(id));
+            await checkImpact(s,cards.map(id => ({id})),shown);
             const sections = await request(s.sections.index("family").getAllKeys(id));
             for (const key of cards) { s.progress.delete(key); s.cards.delete(key); }
             for (const key of sections) s.sections.delete(key);
@@ -181,17 +236,25 @@ export class ImportLibrary {
             }
         });
     }
-    put(family, id, progress, before = {}) {
+    put(family, id, progress, before = {}, operation) {
         return this.studyWrite(async s => {
             if ((await request(s.cards.get(id)))?.family !== family) throw Error("missingCard");
             const saved = await request(s.progress.get(id)) ?? {};
-            // An answer replaces a complete schedule. A star from another tab can
-            // arrive between showing the card and committing that answer.
-            const fields = new Set([...Object.keys(before), ...Object.keys(progress)]);
-            const answered = [...fields].some(k => k !== "fav" && progress[k] !== before[k]);
-            const merged = answered ? {...progress} : saved;
-            merged.fav = before.fav === progress.fav ? saved.fav ?? false : progress.fav;
+            const merged = {...saved};
+            if (operation === "show") {
+                merged.seen = (saved.seen ?? 0) + 1;
+                merged.last = Math.max(saved.last ?? 0,progress.last);
+                if (saved.showAt === before.showAt) merged.showAt = 0;
+            } else if (operation === "star") merged.fav = !saved.fav;
+            else {
+                if (operation === "schedule" && ["state","phase","step","due","showAt","ivl","ease","lapses","streak"]
+                    .some(key => (saved[key] ?? 0) !== (before[key] ?? 0))) throw Error("staleSchedule");
+                for (const key of Object.keys(progress)) {
+                    if (before[key] !== progress[key]) merged[key] = progress[key];
+                }
+            }
             s.progress.put(merged,id);
+            return merged;
         });
     }
     initializeSelection(learned, translation, initial) {
@@ -201,6 +264,16 @@ export class ImportLibrary {
             if (saved) return saved;
             s.selections.put(initial,key);
             return initial;
+        });
+    }
+    selectPublication({id,learned,translation,sections}, expected) {
+        return this.studyWrite(async s => {
+            if (expected != null && (await request(s.metadata.get("revision")) ?? 0) !== expected) throw Error("staleRevision");
+            const family = await request(s.families.get(id));
+            if (!family || family.learned !== learned || family.translation !== translation || !sections.length) throw Error("staleRevision");
+            const available = new Set(await request(s.sections.index("family").getAllKeys(id)));
+            if (!sections.every(key => available.has(key))) throw Error("staleRevision");
+            s.selections.put(sections,[learned,translation]);
         });
     }
     select(learned, translation, categories) {
