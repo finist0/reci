@@ -9,3 +9,5 @@ build/
 .build/
 .swiftpm/
 DerivedData/
+ShareExtension/Info.plist
+ShareExtension/DeckShare.entitlements

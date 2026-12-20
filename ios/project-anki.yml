@@ -1,0 +1,79 @@
+# Generate this variant to exercise Files and the system share sheet on a device.
+# The ordinary project neither embeds the extension nor claims document types.
+include:
+  - project.yml
+targets:
+  Reci:
+    dependencies:
+      - target: ReciDeckShare
+    info:
+      properties:
+        ANKI_IMPORT_ENABLED: true
+        LSSupportsOpeningDocumentsInPlace: true
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: Anki deck
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes:
+              - rs.finist.reci.apkg
+              - rs.finist.reci.colpkg
+              - public.comma-separated-values-text
+              - public.tab-separated-values-text
+              - public.plain-text
+        UTImportedTypeDeclarations:
+          - UTTypeIdentifier: rs.finist.reci.apkg
+            UTTypeDescription: Anki deck package
+            UTTypeConformsTo: [public.data]
+            UTTypeTagSpecification:
+              public.filename-extension: [apkg]
+          - UTTypeIdentifier: rs.finist.reci.colpkg
+            UTTypeDescription: Anki collection backup
+            UTTypeConformsTo: [public.data]
+            UTTypeTagSpecification:
+              public.filename-extension: [colpkg]
+  ReciWidgets:
+    info:
+      properties:
+        ANKI_IMPORT_ENABLED: true
+  ReciDeckShare:
+    type: app-extension
+    platform: iOS
+    sources:
+      - ShareExtension
+      - path: ../app/app/src/main/assets/ui.json
+        buildPhase: resources
+    dependencies:
+      - package: ReciCore
+    entitlements:
+      path: ShareExtension/DeckShare.entitlements
+      properties:
+        com.apple.security.application-groups: [group.rs.finist.reci]
+    info:
+      path: ShareExtension/Info.plist
+      properties:
+        CFBundleDisplayName: НЕРодная речь
+        CFBundleLocalizations: [en, ru, sr]
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareViewController
+          NSExtensionAttributes:
+            NSExtensionActivationRule: >-
+              extensionItems.@count == 1 AND
+              SUBQUERY(extensionItems, $item,
+                $item.attachments.@count == 1 AND
+                SUBQUERY($item.attachments, $attachment,
+                  ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO "public.url" OR
+                  ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO "public.plain-text" OR
+                  ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO "public.comma-separated-values-text" OR
+                  ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO "public.tab-separated-values-text" OR
+                  ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO "rs.finist.reci.apkg" OR
+                  ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO "rs.finist.reci.colpkg"
+                ).@count == 1
+              ).@count == 1
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: rs.finist.reci.deckshare
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SKIP_INSTALL: YES
