@@ -20,6 +20,12 @@ targets:
               - public.comma-separated-values-text
               - public.tab-separated-values-text
               - public.plain-text
+        UTExportedTypeDeclarations:
+          - UTTypeIdentifier: rs.finist.reci.library-backup
+            UTTypeDescription: Reci library backup
+            UTTypeConformsTo: [public.zip-archive]
+            UTTypeTagSpecification:
+              public.filename-extension: [recibackup]
         UTImportedTypeDeclarations:
           - UTTypeIdentifier: rs.finist.reci.apkg
             UTTypeDescription: Anki deck package
