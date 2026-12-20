@@ -22,6 +22,8 @@ targets:
     sources:
       - App
       - Shared
+      - path: ../app/app/src/main/assets/anki-languages.json
+        buildPhase: resources
       - path: ../app/app/src/main/assets/words.json
         buildPhase: resources
       - path: ../app/app/src/main/assets/words-ru-sr.json
@@ -123,6 +125,20 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: rs.finist.reci.widget
         TARGETED_DEVICE_FAMILY: "1,2"
+  DeckHostTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - HostTests
+    dependencies:
+      - target: Reci
+      - package: ReciCore
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: rs.finist.reci.decktests
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Reci.app/Reci"
+        BUNDLE_LOADER: "$(TEST_HOST)"
   ReciUITests:
     type: bundle.ui-testing
     platform: iOS
@@ -136,6 +152,8 @@ targets:
       - path: ../app/app/src/main/assets/winter/winter-fir.webp
         buildPhase: resources
       - path: ../app/app/src/main/assets/winter/winter-drifts.webp
+        buildPhase: resources
+      - path: ../tests/anki/pair.tsv
         buildPhase: resources
       - path: ../tests/settings-layout.json
         buildPhase: resources
@@ -151,6 +169,17 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: rs.finist.reci.uitests
         TEST_TARGET_NAME: Reci
 schemes:
+  DeckHostTests:
+    build:
+      targets:
+        Reci: all
+        DeckHostTests: [test]
+    test:
+      commandLineArguments:
+        "-uitest": true
+        "-ANKI_IMPORT_ENABLED": true
+      targets:
+        - DeckHostTests
   Reci:
     build:
       targets:

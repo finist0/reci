@@ -1,0 +1,250 @@
+import Foundation
+import ReciCore
+import SQLite3
+import XCTest
+@testable import Reci
+
+@MainActor
+final class DeckHostTests: XCTestCase {
+    private func directory() throws -> URL {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at:dir,withIntermediateDirectories:true)
+        addTeardownBlock { try FileManager.default.removeItem(at:dir) }
+        return dir
+    }
+
+    private func waitUntil(_ ready: () -> Bool) async throws {
+        let end = ProcessInfo.processInfo.systemUptime + 10
+        while !ready() {
+            if ProcessInfo.processInfo.systemUptime > end { throw URLError(.timedOut) }
+            try await Task.sleep(nanoseconds:10_000_000)
+        }
+    }
+
+    private func execute(in dir: URL, _ sql: String) {
+        var db: OpaquePointer?
+        let code = sqlite3_open_v2(dir.appendingPathComponent("import-library.db").path,&db,SQLITE_OPEN_READWRITE,nil)
+        defer { sqlite3_close(db) }
+        XCTAssertEqual(code,SQLITE_OK)
+        XCTAssertEqual(sqlite3_exec(db,sql,nil,nil,nil),SQLITE_OK)
+    }
+
+    private func rejectWrites(in dir: URL, table: String) {
+        execute(in:dir,"CREATE TRIGGER reject_\(table) BEFORE INSERT ON \(table) BEGIN SELECT RAISE(ABORT,'rejected'); END")
+    }
+
+    func testStudySelectsBeforeShowingAndRejectedWritesKeepTheVisibleAnswer() async throws {
+        let dir = try directory()
+        let importer = DeckImporter(dir:dir)
+        let file = dir.appendingPathComponent("words.tsv")
+        try "город\tgrad".write(to:file,atomically:true,encoding:.utf8)
+        let doc = try ImportDocument(file:file)
+        let profiles = try XCTUnwrap(Bundle.main.url(forResource:"anki-languages",withExtension:"json"))
+        let preview = try importer.review(doc,mappings:doc.defaults,sections:Set(doc.sections.keys),profiles:profiles,family:nil)
+        let publication = try importer.save(preview,name:"Test",learned:"ru",translation:"sr",family:"f",revision:0,job:"j",impact:nil)
+        _ = try importer.save(preview,name:"French",learned:"fr",translation:"en",family:"private",revision:1,job:"j2",impact:nil)
+        LockDeck.loadTables()
+        let store = Store(dir:dir,importsEnabled:true)
+        store.switchDeck("ru-sr")
+        let initial = Repo(store:store,words:[])
+        XCTAssertTrue(initial.setCategories(["L1"],order:initial.prefs.order))
+        store.switchDeck("sr-ru")
+        let model = AppModel(studyStore:store)
+        model.repo.store.reload()
+        model.choosePair("sr-ru")
+        var privateReady = false
+        model.switchDeck("pair.fr.en",then:{ privateReady = true })
+        try await waitUntil { privateReady }
+        func routes() throws -> [String:String] {
+            let data = try Data(contentsOf:dir.appendingPathComponent("prefs.json"))
+            let values = try XCTUnwrap(JSONSerialization.jsonObject(with:data) as? [String:Any])
+            let keys = ["deck","lastBuiltin","learnedTag","translationTag","translationFor.ru"]
+            return values.filter { keys.contains($0.key) }.compactMapValues { $0 as? String }
+        }
+        let before = try routes()
+        var studies = 0, failures = 0
+        rejectWrites(in:dir,table:"selections")
+        model.studyImported("ru","sr",sections:publication.sections,failed:{ failures += 1 }) { studies += 1 }
+        try await waitUntil { failures == 1 }
+        XCTAssertEqual(studies,0)
+        XCTAssertEqual(model.repo.store.deck.id,"pair.fr.en")
+        XCTAssertEqual(try routes(),before)
+        XCTAssertEqual(Store(dir:dir,importsEnabled:false,migrateSettings:false).deck.id,"sr-ru")
+        model.repo.store.reload()
+        execute(in:dir,"DROP TRIGGER reject_selections")
+        model.libraryWriteFailed = false
+        model.studyImported("ru","sr",sections:publication.sections) { studies += 1 }
+        let duplicate = expectation(description:"duplicate study")
+        duplicate.isInverted = true
+        model.studyImported("ru","sr",sections:publication.sections) { duplicate.fulfill() }
+        try await waitUntil { studies == 1 }
+        await fulfillment(of:[duplicate],timeout:0.3)
+        let card = try XCTUnwrap(model.repo.current())
+        XCTAssertTrue(card.imported)
+        XCTAssertEqual(model.repo.prefs.cardCount,1)
+        XCTAssertEqual(model.repo.progress(card).seen,1)
+        XCTAssertTrue(model.repo.words.contains { !$0.imported })
+        XCTAssertTrue(model.repo.words.filter { !$0.imported }.allSatisfy { model.repo.progress($0).seen == 0 })
+
+        model.answer(Mark.dontKnow,learned:false)
+        XCTAssertEqual(model.showing?.answered,Mark.dontKnow)
+        let previous = model.repo.progress(card)
+        rejectWrites(in:dir,table:"progress")
+        model.answer(Mark.known,learned:true)
+        XCTAssertEqual(model.showing?.answered,Mark.dontKnow)
+        XCTAssertEqual(model.showing?.key,card.key)
+        XCTAssertFalse(model.learnedToast)
+        XCTAssertTrue(model.libraryWriteFailed)
+        let reader = Repo(store:Store(dir:dir,importsEnabled:true),words:[])
+        XCTAssertEqual(reader.prefs.currentKey,card.key)
+        XCTAssertEqual(reader.progress(card),previous)
+        XCTAssertEqual(reader.answerOf(card),Mark.dontKnow)
+
+        rejectWrites(in:dir,table:"selections")
+        model.studyImported("ru","sr",sections:publication.sections) { studies += 1 }
+        XCTAssertEqual(studies,1)
+        XCTAssertEqual(model.showing?.answered,Mark.dontKnow)
+        XCTAssertEqual(model.repo.prefs.cardCount,1)
+    }
+
+    func testChangingThePairOfASubsetCreatesThePreviewedFamily() async throws {
+        let dir = try directory(), session = DeckImportSession(dir:dir)
+        let file = dir.appendingPathComponent("example.tsv")
+        try "#guid column:1\n#deck column:2\ng\tA\tHaus\thouse\ng\tB\tHaus\thouse".write(to:file,atomically:true,encoding:.utf8)
+        session.start(nil)
+        try await waitUntil { !session.busy }
+        session.receive(file)
+        try await waitUntil { !session.busy }
+        try await session.preview()
+        session.learned = "de"; session.translation = "en"
+        session.save { _ in }
+        try await waitUntil { !session.busy }
+        let old = try XCTUnwrap(session.families.first)
+        try await session.choose(old)
+        session.receive(file)
+        try await waitUntil { !session.busy }
+        session.selected = ["A"]
+        try await session.preview()
+        session.learned = "fr"
+        let review = try XCTUnwrap(session.review)
+        let counts = session.previewCounts(review)
+        XCTAssertEqual([counts.added,counts.changed,counts.unchanged,counts.retained],[1,0,0,0])
+        var created: DeckPublication?
+        session.save { created = $0 }
+        try await waitUntil { !session.busy }
+        XCTAssertNotEqual(try XCTUnwrap(created).family,old.id)
+        XCTAssertEqual(session.families.count,2)
+    }
+
+    func testManualScanAfterAnEmptyClaimChecksAgain() async throws {
+        let dir = try directory()
+        let scan = DeckInboxScan()
+        var gate: CheckedContinuation<DeckJob?,Never>?
+        var reads = 0
+        var claimed: DeckJob?
+        let active = Task {
+            try await scan.run(manual:false,claim:{
+                reads += 1
+                if reads == 1 { return await withCheckedContinuation { gate = $0 } }
+                return try DeckJob.acquire(base:dir,create:false)
+            }) { claimed = $0 }
+        }
+        try await waitUntil { gate != nil }
+        _ = try DeckJob.stage(base:dir) { try $0.stage(link:"https://example.invalid/late") }
+        try await scan.run(manual:true,claim:{ XCTFail("overlapping scan"); return nil }) { _ in XCTFail("early presentation") }
+        gate?.resume(returning:nil)
+        try await active.value
+        XCTAssertEqual(reads,2)
+        XCTAssertEqual(claimed?.link,"https://example.invalid/late")
+    }
+
+    func testHostDeadlineReturnsWhileAReadIsBlocked() async throws {
+        let release = DispatchSemaphore(value:0)
+        defer { release.signal() }
+        let start = ProcessInfo.processInfo.systemUptime
+        do {
+            _ = try await documentWorker(timeout:0.15) { _ -> Bool in
+                _ = release.wait(timeout:.now() + 4)
+                return true
+            }
+            XCTFail("blocked provider completed")
+        } catch { XCTAssertEqual(error as? IntakeFailure,.read) }
+        XCTAssertLessThan(ProcessInfo.processInfo.systemUptime-start,2)
+    }
+
+    func testAbandonedPickerRequiresANewChoiceAndCancelRetiresIt() async throws {
+        let dir = try directory()
+        let pending = try DeckJob.stage(base:dir) { try Data().write(to:$0.dir.appendingPathComponent("picker")) }
+        let session = DeckImportSession(dir:dir)
+        session.start(pending)
+        try await waitUntil { !session.busy }
+        XCTAssertFalse(session.awaitingRecovery)
+        XCTAssertEqual(session.message,t("Выберите файл APKG, CSV, TSV или TXT"))
+        var opened = false
+        session.preparePicker { opened = true }
+        try await waitUntil { !session.busy }
+        XCTAssertTrue(opened)
+        let replacement = try XCTUnwrap(session.job)
+        XCTAssertNotEqual(replacement.id,pending.id)
+        session.cancelPicker()
+        XCTAssertFalse(FileManager.default.fileExists(atPath:pending.dir.path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath:replacement.dir.path))
+        XCTAssertNil(try DeckJob.acquire(base:dir,create:false))
+    }
+
+    func testPickerResultDuringStartupAndFailedRereadAfterCommit() async throws {
+        let dir = try directory(), db = DeckImporter(dir:dir)
+        let picked = dir.appendingPathComponent("picked.tsv")
+        try "chat\tcat".write(to:picked,atomically:true,encoding:.utf8)
+        let pending = try DeckJob.stage(base:dir) { try Data().write(to:$0.dir.appendingPathComponent("picker")) }
+        var gate: CheckedContinuation<Void,Never>?
+        var reads = 0
+        let session = DeckImportSession(dir:dir,catalogue:{
+            reads += 1
+            if reads > 1 { throw IntakeFailure.read }
+            await withCheckedContinuation { gate = $0 }
+            return try db.catalogue()
+        })
+        session.start(pending)
+        try await waitUntil { gate != nil }
+        session.receive(picked)
+        gate?.resume()
+        try await waitUntil { !session.busy }
+        XCTAssertNotNil(session.document)
+        try await session.preview()
+        session.learned = "fr"; session.translation = "en"
+        var published: DeckPublication?
+        session.save { published = $0 }
+        try await waitUntil { !session.busy }
+        XCTAssertEqual(published?.pair.learned,"fr")
+        XCTAssertEqual(published?.sections.count,1)
+        XCTAssertTrue(session.message.contains(t("Изменения сохранены")))
+        XCTAssertEqual(try db.catalogue().revision,1)
+        XCTAssertNil(session.review)
+    }
+
+    func testSharedURLWaitsAndExplicitCancelRetiresTheJob() async throws {
+        let dir = try directory()
+        let pending = try DeckJob.stage(base:dir) { try $0.stage(link:"https://example.invalid/deck?key=private") }
+        var calls = 0
+        let session = DeckImportSession(dir:dir,download:{ _ in
+            calls += 1
+            if calls == 1 { throw URLError(.networkConnectionLost) }
+            try await Task.sleep(nanoseconds:30_000_000_000)
+        })
+        session.start(pending)
+        try await waitUntil { !session.busy }
+        XCTAssertEqual(calls,0)
+        session.acquire(file:nil)
+        try await waitUntil { !session.busy }
+        XCTAssertEqual(calls,1)
+        XCTAssertNotNil(pending.link)
+        session.acquire(file:nil)
+        try await waitUntil { calls == 2 }
+        session.cancel()
+        try await waitUntil { !session.busy }
+        XCTAssertNil(session.job)
+        XCTAssertEqual(session.link,"")
+        XCTAssertFalse(FileManager.default.fileExists(atPath:pending.dir.path))
+    }
+}

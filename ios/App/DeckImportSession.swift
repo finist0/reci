@@ -1,0 +1,372 @@
+import Foundation
+import Combine
+import ReciCore
+
+func intakeWorker<T>(_ body: @escaping () throws -> T) async throws -> T {
+    let task = Task.detached(priority:.userInitiated,operation:body)
+    return try await withTaskCancellationHandler { try await task.value } onCancel: { task.cancel() }
+}
+
+// A provider can stay in a synchronous filesystem read after cancellation.
+// Complete the host wait independently; the request fences late publication.
+func documentWorker<T>(timeout: TimeInterval = 120, _ body: @escaping (DeckReadRequest) throws -> T) async throws -> T {
+    let request = DeckReadRequest(seconds:timeout)
+    let (stream, result) = AsyncThrowingStream<T,Error>.makeStream()
+    let deadline = request.timeout(on:.global()) { result.finish(throwing:IntakeFailure.read) }
+    defer { deadline.cancel() }
+    DispatchQueue.global(qos:.userInitiated).async {
+        do {
+            try request.check()
+            let value = try body(request)
+            try request.check()
+            result.yield(value)
+            result.finish()
+        } catch { result.finish(throwing:error) }
+    }
+    return try await withTaskCancellationHandler {
+        var iterator = stream.makeAsyncIterator()
+        guard let value = try await iterator.next() else { throw CancellationError() }
+        try Task.checkCancellation()
+        return value
+    } onCancel: {
+        request.cancel()
+        result.finish(throwing:CancellationError())
+    }
+}
+
+@MainActor
+final class DeckImportSession: ObservableObject {
+    let importer: DeckImporter
+    let readCatalogue: @MainActor () async throws -> DeckCatalogue
+    let download: @MainActor (DeckJob) async throws -> Void
+
+    init(dir: URL = LockDeck.dir, catalogue: (@MainActor () async throws -> DeckCatalogue)? = nil,
+         download: @escaping @MainActor (DeckJob) async throws -> Void = DeckImportSession.fetch) {
+        let db = DeckImporter(dir:dir)
+        importer = db
+        readCatalogue = catalogue ?? { try await intakeWorker { try db.catalogue() } }
+        self.download = download
+    }
+
+    nonisolated static func fetch(_ job: DeckJob) async throws {
+        let config = URLSessionConfiguration.ephemeral
+        #if DEBUG
+        DeckImportUITest.configure(config)
+        #endif
+        try await DeckDownload.fetch(job,configuration:config)
+    }
+    @Published var families: [ImportedFamily] = []
+    @Published var editing: ImportedFamily?
+    @Published var impact: DeckImpact?
+    @Published var document: ImportDocument?
+    @Published var review: DeckReview?
+    @Published var maps: [String:AnkiMapping] = [:]
+    @Published var selected = Set<String>()
+    @Published var name = ""
+    @Published var learned = ""
+    @Published var translation = ""
+    @Published var link = ""
+    @Published var message = ""
+    @Published var html: Bool?
+    @Published var header = false
+    @Published var separator: UInt8?
+    @Published var busy = false
+    @Published var saving = false
+    @Published var confirmDelete = false
+    @Published var confirmCorrection = false
+    @Published var awaitingRecovery = false
+    var learnedChosen = false, translationChosen = false
+    private(set) var job: DeckJob?
+    private var revision = 0, family = UUID().uuidString
+    private var started = false
+    private var direction: ImportDirection?
+    private var deliveredFile: URL?
+    private var operation: Task<Void,Never>?
+
+    var textFile: Bool { job?.file.map { $0.pathExtension != "apkg" } ?? false }
+    func work(_ body: @escaping () async throws -> Void) {
+        guard !busy else { return }
+        busy = true; message = ""
+        operation = Task {
+            defer {
+                busy = false; operation = nil
+                if Task.isCancelled { deliveredFile = nil; discard(); message = "" }
+                if let file = deliveredFile { deliveredFile = nil; acquire(file:file) }
+            }
+            do { try await body() }
+            catch is CancellationError { }
+            catch let e as URLError where e.code == .cancelled { }
+            catch {
+                if let job, !FileManager.default.fileExists(atPath:job.dir.path) { discard() }
+                let detail = Self.error(error)
+                message = message == t("Изменения сохранены") ? message + ". " + detail : detail
+            }
+        }
+    }
+    static func error(_ error: Error) -> String {
+        let code = (error as? AnkiError)?.code
+        if code == "limit" || error as? IntakeFailure == .limit { return t("Колода слишком велика. Экспортируйте меньший раздел без медиа.") }
+        if code == "collectionBackup" || error as? IntakeFailure == .backup { return t("Резервная копия Anki не поддерживается. Экспортируйте колоду.") }
+        if code == "staleRevision" { return t("Колода изменилась. Откройте её снова.") }
+        if code == "invalidLanguage" || code == "invalidMapping" { return t("Проверьте языки и поля слова и перевода") }
+        if code == "unsupportedFormat" || error as? IntakeFailure == .unsupported { return t("Выберите файл APKG, CSV, TSV или TXT") }
+        if let code, ["unsupportedVersion","invalidCollection","invalidArchive","invalidEncoding","invalidQuoting","needsTwoColumns","invalidSeparator"].contains(code) {
+            return t("Не удалось прочитать формат колоды")
+        }
+        if error is URLError || error as? IntakeFailure == .network { return t("Не удалось скачать колоду. Повторите загрузку или выберите файл.") }
+        if error as? IntakeFailure == .invalidURL { return t("Введите прямую ссылку HTTPS без имени пользователя и пароля") }
+        if error as? IntakeFailure == .busy { return t("Завершите или закройте другой импорт") }
+        return t("Не удалось прочитать или сохранить колоду")
+    }
+
+    func catalogue() async throws {
+        let list = try await readCatalogue()
+        families = list.families; revision = list.revision
+    }
+    func choose(_ f: ImportedFamily?) async throws {
+        direction = nil
+        editing = f; family = f?.id ?? UUID().uuidString
+        name = f?.name ?? ""; learned = f?.learned ?? ""; translation = f?.translation ?? ""
+        learnedChosen = f != nil; translationChosen = f != nil
+        impact = nil
+        if let f {
+            let db = importer, rev = revision
+            impact = try await intakeWorker { try db.impact(f.id,revision:rev) }
+        }
+    }
+    func open(_ f: ImportedFamily?) {
+        work {
+            try await self.catalogue()
+            if let f, !self.families.contains(where:{ $0.id == f.id }) { throw IntakeFailure.read }
+            do { try await self.choose(self.families.first { $0.id == f?.id }) }
+            catch let error as AnkiError where error.code == "staleRevision" {
+                try await self.catalogue()
+                try await self.choose(self.families.first { $0.id == f?.id })
+                self.message = t("Колода изменилась. Откройте её снова.")
+            }
+        }
+    }
+    func start(_ pending: DeckJob?) {
+        guard !started else { return }
+        started = true
+        job = pending
+        awaitingRecovery = pending != nil
+        work {
+            try await self.catalogue()
+            guard let pending else { return }
+            self.job = pending
+            let db = self.importer
+            if try await intakeWorker({ try db.published(pending.id) }) {
+                self.discard(); self.message = t("Изменения сохранены"); return
+            }
+            let opened = pending.dir.appendingPathComponent("opened")
+            if pending.waitsForPicker && !pending.hasPickedFile && pending.file == nil {
+                self.awaitingRecovery = false
+                try await self.restore(pending)
+                return
+            }
+            self.awaitingRecovery = FileManager.default.fileExists(atPath:opened.path) || pending.waitsForPicker
+            if !self.awaitingRecovery {
+                try Data().write(to:opened)
+                try await self.restore(pending)
+            }
+        }
+    }
+    func recover() {
+        guard let pending = job else { return }
+        work {
+            try await self.catalogue()
+            let db = self.importer
+            if try await intakeWorker({ try db.published(pending.id) }) {
+                self.discard(); self.message = t("Изменения сохранены"); return
+            }
+            self.awaitingRecovery = false
+            try await self.restore(pending)
+        }
+    }
+
+    private func restore(_ pending: DeckJob) async throws {
+        let target = try? String(contentsOf:pending.dir.appendingPathComponent("target"),encoding:.utf8)
+        try await self.choose(self.families.first { $0.id == target })
+        if target != nil && self.editing == nil { self.message = t("Исходная колода удалена. Подтвердите новый импорт.") }
+        self.link = pending.link ?? ""
+        if pending.file == nil && pending.hasPickedFile {
+            try await documentWorker { try pending.finishPickedFile(request:$0) }
+        }
+        if pending.file != nil { try await self.parse() }
+        else if pending.waitsForPicker { message = t("Выберите файл APKG, CSV, TSV или TXT") }
+    }
+    func preparePicker(_ show: @escaping () -> Void) {
+        let base = importer.dir, target = editing?.id
+        work {
+            let existing = self.job
+            self.job = try await intakeWorker {
+                existing?.discard()
+                guard let new = try DeckJob.acquire(base: base, create: true) else { throw IntakeFailure.busy }
+                do {
+                    if let target { try target.write(to:new.dir.appendingPathComponent("target"),atomically:true,encoding:.utf8) }
+                    try Data().write(to:new.dir.appendingPathComponent("picker"))
+                } catch { new.discard(); throw error }
+                return new
+            }
+            show()
+        }
+    }
+    // UIKit can deliver the document while the restored session is still opening.
+    func receive(_ file: URL, pending: DeckJob? = nil) {
+        if let target = job ?? pending {
+            do { try target.rememberPickedFile(file) }
+            catch {
+                // A provider may allow the live read but decline a durable bookmark.
+                // The picker marker still identifies the family on the next launch.
+                if !FileManager.default.fileExists(atPath:file.path) { message = Self.error(error) }
+            }
+        }
+        if !started { deliveredFile = file; start(pending); return }
+        if busy { deliveredFile = file; return }
+        acquire(file:file)
+    }
+    func acquire(file: URL?) {
+        let address = link
+        work {
+            let existing = self.job, base = self.importer.dir
+            if self.awaitingRecovery, let existing {
+                let stored = try? String(contentsOf:existing.dir.appendingPathComponent("target"),encoding:.utf8)
+                try await self.choose(self.families.first { $0.id == stored })
+                self.awaitingRecovery = false
+                if stored != nil && self.editing == nil { self.message = t("Исходная колода удалена. Подтвердите новый импорт.") }
+            }
+            let target = self.editing?.id
+            let job = try await documentWorker { request -> DeckJob in
+                if file == nil, let existing, existing.link == address { return existing }
+                if let file, let existing, existing.waitsForPicker {
+                    if existing.file == nil { try existing.stage(file:file,request:request) }
+                    return existing
+                }
+                guard let new = try DeckJob.acquire(base:base,create:true) else { throw IntakeFailure.busy }
+                do {
+                    if let target { try target.write(to:new.dir.appendingPathComponent("target"),atomically:true,encoding:.utf8) }
+                    if let file { try new.stage(file:file,request:request) } else { try new.stage(link:address) }
+                    try request.check()
+                    existing?.discard()
+                    return new
+                } catch { new.discard(); throw error }
+            }
+            self.job = job
+            try Data().write(to:job.dir.appendingPathComponent("opened"))
+            if job.file == nil {
+                try await self.download(job)
+            }
+            self.header = false; self.separator = nil; self.html = nil
+            try await self.parse()
+        }
+    }
+    func parse() async throws {
+        guard let file = job?.file else { throw IntakeFailure.read }
+        document = nil; review = nil
+        let db = importer, id = editing?.id, sep = separator, head = header, html = html
+        let (doc,history) = try await intakeWorker {
+            try (ImportDocument(file:file,separator:sep,header:head,html:html), id.map { try db.history($0) } ?? [:])
+        }
+        document = doc; maps = doc.mappings(history:history); selected = Set(doc.sections.keys)
+        if name.isEmpty { name = doc.sections.values.sorted().first.map { $0 == "Imported deck" ? t("Импортированная колода") : $0 } ?? t("Импортированная колода") }
+        review = nil
+    }
+    func preview() async throws {
+        guard let doc = document, let profiles = Bundle.main.url(forResource:"anki-languages",withExtension:"json") else { throw IntakeFailure.read }
+        let db = importer, mapping = maps, sections = selected, id = editing?.id
+        let r = try await intakeWorker { try db.review(doc,mappings:mapping,sections:sections,profiles:profiles,family:id) }
+        if let f = editing, direction != r.comparison.direction {
+            learned = r.comparison.direction == .reversed ? f.translation : f.learned
+            translation = r.comparison.direction == .reversed ? f.learned : f.translation
+        } else {
+            if !learnedChosen { learned = r.learned.confidence == "likely" ? r.learned.tag ?? "" : "" }
+            if !translationChosen { translation = r.translation.confidence == "likely" ? r.translation.tag ?? "" : "" }
+        }
+        direction = r.comparison.direction
+        review = r
+    }
+    var needsSeparateFamily: Bool {
+        guard let r = review else { return false }
+        if r.comparison.direction != .same { return true }
+        guard r.comparison.partial, let editing else { return false }
+        return learned.lowercased() != editing.learned.lowercased() || translation.lowercased() != editing.translation.lowercased()
+    }
+    func previewCounts(_ review: DeckReview) -> ImportComparison {
+        review.comparison.displayed(separate:needsSeparateFamily)
+    }
+    func save(_ done: @escaping (DeckPublication) -> Void) {
+        guard let r = review, let job else { return }
+        guard !busy else { return }
+        let id = needsSeparateFamily ? UUID().uuidString : family
+        let db = importer, rev = revision, title = name, a = learned, b = translation, counts = impact
+        work {
+            self.saving = true
+            defer { self.saving = false }
+            do {
+                let publication = try await intakeWorker { try db.save(r,name:title,learned:a,translation:b,family:id,revision:rev,job:job.id,impact:counts) }
+                self.discard()
+                try await self.choose(nil)
+                self.message = t("Изменения сохранены")
+                done(publication)
+                try await self.catalogue()
+            } catch let e as AnkiError where e.code == "staleRevision" {
+                let old = self.editing
+                try await self.catalogue()
+                if let old {
+                    guard let latest = self.families.first(where:{ $0.id == old.id }) else {
+                        try await self.choose(nil); self.review = nil
+                        self.message = t("Исходная колода удалена. Подтвердите новый импорт."); return
+                    }
+                    try await self.choose(latest)
+                    self.review = nil
+                }
+                try await self.preview()
+                self.message = t("Колода изменилась. Проверьте обновлённый предпросмотр.")
+            }
+        }
+    }
+    enum Edit { case rename, correct, delete }
+    func confirm(_ action: Edit) {
+        guard let f = editing else { return }
+        let db = importer, rev = revision
+        work {
+            do { self.impact = try await intakeWorker { try db.impact(f.id,revision:rev) } }
+            catch { try await self.catalogue(); try await self.choose(self.families.first { $0.id == f.id }); throw error }
+            if action == .delete { self.confirmDelete = true } else { self.confirmCorrection = true }
+        }
+    }
+    func edit(_ action: Edit, done: @escaping () -> Void) {
+        guard !busy, let f = editing, let counts = impact else { return }
+        let db = importer, rev = revision, title = name, a = learned, b = translation
+        work {
+            self.saving = true
+            defer { self.saving = false }
+            do {
+                try await intakeWorker {
+                    switch action {
+                    case .rename: try db.rename(f.id,name:title,revision:rev)
+                    case .delete: try db.delete(f.id,revision:rev,impact:counts)
+                    case .correct: try db.correct(f.id,learned:a,translation:b,revision:rev,impact:counts)
+                    }
+                }
+            } catch let e as AnkiError where e.code == "staleRevision" {
+                try await self.catalogue(); try await self.choose(self.families.first { $0.id == f.id }); throw e
+            }
+            try await self.choose(nil); done()
+            self.message = t("Изменения сохранены"); try await self.catalogue()
+        }
+    }
+    func discard() {
+        job?.discard()
+        job = nil; document = nil; review = nil; direction = nil
+        maps = [:]; selected = []; header = false; separator = nil; html = nil
+        link = ""; awaitingRecovery = false
+        family = editing?.id ?? UUID().uuidString
+        name = editing?.name ?? ""
+        learned = editing?.learned ?? ""; translation = editing?.translation ?? ""
+        learnedChosen = editing != nil; translationChosen = editing != nil
+    }
+    func cancelPicker() { if job?.waitsForPicker == true { job?.discard(); job = nil } }
+    func cancel() { if !saving { operation?.cancel() } }
+}

@@ -219,6 +219,10 @@ struct SettingsScreen: View {
         Group {
             GroupTitle(text: t("Учёба"))
             Panel {
+                if Decks.ANKI_IMPORT_ENABLED {
+                    navRow(t("Мои колоды"), nil, id: "myDecks") { DeckImportEntrance.show() }
+                    Line()
+                }
                 navRow(t("Что учим"), studySummary) { router.go(.categories) }
                 Line()
                 section(.learning).tourAnchor("settings.activeSize")

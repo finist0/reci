@@ -164,7 +164,7 @@ private struct WordFields: View {
                 VStack(alignment: .leading, spacing: 8) {
                     if let alternate = w.alternateTranslation ?? w.importedTranslation, alternate != model.deck.native { Text(verbatim: Decks.name(alternate)) }
                     if hideWord { Button(t("Показать слово"), action: onReveal) }
-                    else { Text(verbatim: w.cyr).font(.title) }
+                    else { Text(verbatim: w.cyr).font(.title).accessibilityIdentifier("headword") }
                     if covered && !hideWord { Button(t("Показать перевод"), action: onUncover) }
                     else { Text(verbatim: w.meanings.first ?? "") }
                     if !hideWord && !covered {

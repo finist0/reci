@@ -1,0 +1,335 @@
+import SwiftUI
+import UIKit
+import UniformTypeIdentifiers
+import ReciCore
+
+private struct DeckLanguage: Identifiable {
+    let learned: Bool
+    var id: Bool { learned }
+}
+
+struct DeckImportScreen: View {
+    @StateObject private var session = DeckImportSession()
+    @State private var studying = false
+    @State private var savedStudy: DeckPublication?
+    @State private var picker = false
+    @State private var pickedDocument = false
+    @State private var language: DeckLanguage?
+    let pending: DeckJob?
+    let model: AppModel
+    let router: Router
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                if !session.message.isEmpty { Text(session.message).accessibilityIdentifier("importMessage") }
+                if studying { ProgressView() }
+                else if session.busy {
+                    ProgressView()
+                    if !session.saving { Button(t("Отмена")) { session.cancel() } }
+                } else if session.awaitingRecovery {
+                    Text(t("Незавершённый импорт"))
+                    Button(t("Продолжить")) { session.recover() }.accessibilityIdentifier("resumeImport")
+                } else if let review = session.review {
+                    confirmation(review)
+                } else {
+                    if let savedStudy { Button(t("Продолжить")) { study(savedStudy) } }
+                    if session.textFile { textOptions }
+                    if let document = session.document {
+                        DeckMappingForm(document:document, session:session)
+                        Button(t("Предпросмотр")) { session.work { try await session.preview() } }
+                            .disabled(session.selected.isEmpty || session.maps.isEmpty)
+                            .accessibilityIdentifier("previewImport")
+                        Button(t("Отмена")) { session.discard() }
+                    } else {
+                        library
+                    }
+                }
+            }
+            .navigationTitle(t("Мои колоды"))
+            .toolbar {
+                ToolbarItem(placement:.cancellationAction) {
+                    Button(t("Закрыть")) { session.discard(); dismiss() }.disabled(session.busy || studying)
+                }
+            }
+        }
+        .interactiveDismissDisabled()
+        .task { session.start(pending) }
+        .sheet(isPresented:$picker,onDismiss:{
+            if !pickedDocument { session.cancelPicker() }
+        }) {
+            VStack(spacing:0) {
+                HStack {
+                    Button(t("Отмена")) { picker = false }.accessibilityIdentifier("cancelDeckPicker")
+                    Spacer()
+                }.padding(.horizontal)
+                DeckDocumentPicker(types:Self.types) { file in
+                    if let file {
+                        pickedDocument = true
+                        session.receive(file,pending:pending)
+                    }
+                    picker = false
+                }
+            }
+        }
+        .sheet(item:$language) { choice in
+            DeckLanguagePicker(learned:choice.learned) { tag in
+                if choice.learned { session.learned = tag; session.learnedChosen = true }
+                else { session.translation = tag; session.translationChosen = true }
+                language = nil
+            }
+        }
+        .alert(t("Удалить колоду вместе с её прогрессом и избранным?"),isPresented:$session.confirmDelete) {
+            Button(t("Отмена"),role:.cancel) {}
+            Button(t("Удалить колоду"),role:.destructive) { session.edit(.delete,done:model.importedDecksChanged) }
+        } message: { Text(impact) }
+        .alert(t("Изменить языки"),isPresented:$session.confirmCorrection) {
+            Button(t("Отмена"),role:.cancel) {}
+            Button(t("Изменить")) { session.edit(.correct,done:model.importedDecksChanged) }
+        } message: { Text(impact) }
+    }
+
+    private static let types: [UTType] = ["apkg","colpkg","csv","tsv","txt"].compactMap { UTType(filenameExtension:$0) } + [.plainText]
+    private var impact: String {
+        guard let n = session.impact else { return "" }
+        return t("Карточек: %d, звёзд: %d, с прогрессом: %d",n.cards,n.stars,n.studied)
+    }
+    private var titleField: some View {
+        TextField(t("Название колоды"),text:$session.name).accessibilityIdentifier("deckName")
+    }
+    private func languageButton(_ learned: Bool) -> some View {
+        let value = learned ? session.learned : session.translation
+        return Button {
+            language = DeckLanguage(learned:learned)
+        } label: {
+            LabeledContent(t(learned ? "Учу" : "Перевод на"), value:value.isEmpty ? "—" : value)
+        }.accessibilityIdentifier(learned ? "learnedLanguage" : "translationLanguage")
+    }
+    private var textOptions: some View {
+        Section {
+            Picker(t("Разделитель"),selection:$session.separator) {
+                Text(t("Автоматически")).tag(UInt8?.none)
+                ForEach([UInt8(9),44,59,124,32,58],id:\.self) { code in
+                    Text(code == 9 ? "⇥" : code == 32 ? "␣" : String(UnicodeScalar(code))).tag(Optional(code))
+                }
+            }.onChange(of:session.separator) { session.work { try await session.parse() } }
+            Picker("HTML",selection:$session.html) {
+                Text(t("Автоматически")).tag(Bool?.none)
+                Text(t("Да")).tag(Optional(true))
+                Text(t("Нет")).tag(Optional(false))
+            }.onChange(of:session.html) { session.work { try await session.parse() } }
+            Toggle(t("Первая строка содержит названия полей"),isOn:$session.header)
+                .onChange(of:session.header) { session.work { try await session.parse() } }
+        }
+    }
+
+    @ViewBuilder private var library: some View {
+        if let family = session.editing {
+            Section(family.name) {
+                Text(impact)
+                titleField
+                Button(t("Переименовать")) { session.edit(.rename,done:model.importedDecksChanged) }
+                    .disabled(session.name.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
+                languageButton(true)
+                languageButton(false)
+                Button(t("Изменить языки")) { session.confirm(.correct) }
+                Button(t("Удалить колоду"),role:.destructive) { session.confirm(.delete) }
+                Button(t("Назад")) { session.discard(); session.open(nil) }
+            }
+        }
+        Section(t(session.editing == nil ? "Импортировать" : "Обновить эту колоду")) {
+            Button(t("Выбрать файл")) {
+                session.preparePicker {
+                    #if DEBUG
+                    do {
+                        if let file = try DeckImportUITest.pickerResult(in:session.job) { session.receive(file); return }
+                    } catch { session.message = DeckImportSession.error(error); return }
+                    #endif
+                    pickedDocument = false
+                    picker = true
+                }
+            }.accessibilityIdentifier("importFile")
+            TextField(t("Ссылка HTTPS"),text:$session.link).keyboardType(.URL)
+                .textInputAutocapitalization(.never).autocorrectionDisabled().accessibilityIdentifier("importURL")
+            Button(t("Скачать и проверить")) { session.acquire(file:nil) }
+                .disabled(session.link.isEmpty).accessibilityIdentifier("downloadImport")
+        }
+        if session.editing == nil {
+            ForEach(session.families) { family in
+                Button { session.discard(); session.open(family) } label: {
+                    LabeledContent(family.name,value:family.learned + " → " + family.translation)
+                }.accessibilityLabel(family.name + " · " + family.learned + " → " + family.translation)
+                .accessibilityIdentifier("importFamily")
+            }
+        }
+    }
+
+    private func detected(_ guess: (tag:String?,confidence:String)) -> String {
+        let confidence = t(guess.confidence == "likely" ? "Вероятно" : guess.confidence == "possible" ? "Возможно" : "Не определено")
+        return [t("Определено автоматически"), guess.tag, confidence].compactMap { $0 }.joined(separator:" · ")
+    }
+    @ViewBuilder private func confirmation(_ r: DeckReview) -> some View {
+        let counts = session.previewCounts(r)
+        Section(t("Предпросмотр")) {
+            Text(t("Карточек: %d",r.count))
+            Text(t("Пропущено: пропуски %d, только медиа %d, пустые поля %d. Медиафайлов: %d.",r.skipped[0],r.skipped[1],r.skipped[2],r.skipped[3]))
+            ForEach(r.samples.keys.sorted(),id:\.self) { id in
+                VStack(alignment:.leading) {
+                    Text(session.document?.types[id] ?? id).font(.headline)
+                    Text(t("Карточек: %d",r.counts[id] ?? 0))
+                    Text((r.samples[id] ?? []).joined(separator:"\n"))
+                }
+            }
+            Text(t("Новых: %d, изменено: %d, сохранено прежних: %d",counts.added,counts.changed,counts.retained))
+            Text(t("Без изменений: %d",counts.unchanged))
+            if r.comparison.direction == .reversed { Text(t("Обратное направление будет сохранено в новой колоде без прогресса.")) }
+            if r.comparison.direction == .uncertain { Text(t("Поля изменились. Карточки будут сохранены в новой колоде без прогресса.")) }
+        }
+        Section {
+            if session.needsSeparateFamily && r.comparison.direction == .same { Text(t("Выбранные разделы будут сохранены в новой колоде без прогресса.")) }
+            titleField
+            Text(detected(r.learned)); languageButton(true)
+            Text(detected(r.translation)); languageButton(false)
+            if let f = session.editing, !session.needsSeparateFamily,
+               session.learned != f.learned || session.translation != f.translation { Text(impact) }
+            Group {
+                Button(t("Сохранить колоду")) { save(study:false) }.accessibilityIdentifier("saveImport")
+                Button(t("Сохранить и учить")) { save(study:true) }.accessibilityIdentifier("studyImport")
+            }.disabled(r.count == 0 || session.learned.isEmpty || session.translation.isEmpty || session.name.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
+            Button(t("Выбор полей")) { session.review = nil }
+        }
+    }
+    private func save(study: Bool) {
+        session.save { publication in
+            savedStudy = nil
+            if study {
+                self.study(publication)
+            } else { model.importedDecksChanged() }
+        }
+    }
+    private func study(_ publication: DeckPublication) {
+        guard !studying else { return }
+        savedStudy = nil
+        studying = true
+        model.refreshBeforeImportedStudy()
+        model.studyImported(publication.pair.learned,publication.pair.translation,sections:publication.sections,failed:{
+            studying = false
+            savedStudy = publication
+            session.message = t("Изменения сохранены") + ". " + t("Не удалось сохранить изменения в колоде")
+        }) {
+            studying = false
+            savedStudy = nil
+            router.path.removeAll()
+            dismiss()
+        }
+    }
+}
+
+private struct DeckLanguagePicker: View {
+    let learned: Bool
+    let choose: (String) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.locale) private var locale
+    @State private var query = ""
+    private struct Choice: Identifiable {
+        let id, name: String
+    }
+    @State private var choices: [Choice] = []
+    var body: some View {
+        NavigationStack {
+            List {
+                let code = query.trimmingCharacters(in:.whitespacesAndNewlines)
+                if code.utf8.count <= 255, code.range(of:#"\A[A-Za-z]{1,8}(?:-[A-Za-z0-9]{1,8})*\z"#,options:.regularExpression) != nil {
+                    Button(code) { choose(code) }.accessibilityIdentifier("languageCode")
+                }
+                ForEach(choices.filter { query.isEmpty || $0.id.localizedCaseInsensitiveContains(query) || $0.name.localizedCaseInsensitiveContains(query) }) { item in
+                    Button(item.name + " · " + item.id) { choose(item.id) }
+                }
+            }
+            .searchable(text:$query,placement:.navigationBarDrawer(displayMode:.always),prompt:t("Язык или код BCP 47"))
+            .navigationTitle(t(learned ? "Учу" : "Перевод на"))
+            .toolbar { Button(t("Отмена")) { dismiss() } }
+            .task {
+                let language = locale
+                choices = await Task.detached {
+                    let tags = Set(Locale.isoLanguageCodes + Locale.availableIdentifiers.map { Locale(identifier:$0).identifier(.bcp47) })
+                    return tags.map { Choice(id:$0,name:language.localizedString(forIdentifier:$0) ?? $0) }
+                        .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+                }.value
+            }
+        }
+    }
+}
+
+private struct DeckMappingForm: View {
+    let document: ImportDocument
+    @ObservedObject var session: DeckImportSession
+
+    var body: some View {
+        let tree = document.branches
+        if tree.count > 1 {
+            Section(t("Разделы")) {
+                ForEach(tree.keys.sorted(),id:\.self) { key in
+                    let ids = tree[key] ?? []
+                    Toggle(key,isOn:Binding(get:{ ids.isSubset(of:session.selected) },set:{ on in
+                        if on { session.selected.formUnion(ids) } else { session.selected.subtract(ids) }
+                    }))
+                }
+            }
+        }
+        ForEach(document.types.keys.sorted(),id:\.self) { type in
+            Section(document.types[type] ?? type) {
+                Toggle(t("Импортировать"),isOn:Binding(get:{ session.maps[type] != nil },set:{ session.maps[type] = $0 ? document.defaults[type] : nil }))
+                if let m = session.maps[type] {
+                    let sample = document.samples[type] ?? []
+                    Text(t("Карточек: %d",document.counts[type] ?? 0))
+                    Text([m.word,m.meaning].compactMap { sample.indices.contains($0) ? sample[$0] : nil }.joined(separator:" — "))
+                    Button(t("Поменять поля местами")) {
+                        var changed = m; changed.word = m.meaning; changed.meaning = m.word; session.maps[type] = changed
+                    }
+                    field("Слово",type,m.word) { value, map in
+                        if value == map.meaning { map.meaning = map.word }; map.word = value
+                    }
+                    field("Перевод",type,m.meaning) { value, map in
+                        if value == map.word { map.word = map.meaning }; map.meaning = value
+                    }
+                    field("Пример",type,m.example,optional:true) { $1.example = $0 < 0 ? nil : $0 }
+                    field("Перевод примера",type,m.exampleTranslation,optional:true) { $1.exampleTranslation = $0 < 0 ? nil : $0 }
+                    field("Примечание",type,m.note,optional:true) { $1.note = $0 < 0 ? nil : $0 }
+                }
+            }
+        }
+    }
+    private func field(_ title: String, _ type: String, _ index: Int?, optional: Bool = false,
+                       change: @escaping (Int,inout AnkiMapping) -> Void) -> some View {
+        let fields = document.fields[type] ?? []
+        return Picker(t(title),selection:Binding(get:{ index ?? -1 },set:{ i in
+            guard var map = session.maps[type] else { return }
+            change(i,&map); session.maps[type] = map
+        })) {
+            if optional { Text("—").tag(-1) }
+            ForEach(fields.indices,id:\.self) { i in Text(fields[i]).tag(i) }
+        }
+    }
+}
+
+private struct DeckDocumentPicker: UIViewControllerRepresentable {
+    let types: [UTType]
+    let finish: (URL?) -> Void
+
+    final class Coordinator: NSObject, UIDocumentPickerDelegate {
+        let finish: (URL?) -> Void
+        init(_ finish: @escaping (URL?) -> Void) { self.finish = finish }
+        func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) { finish(nil) }
+        func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) { finish(urls.first) }
+    }
+    func makeCoordinator() -> Coordinator { Coordinator(finish) }
+    func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
+        let picker = UIDocumentPickerViewController(forOpeningContentTypes:types)
+        picker.delegate = context.coordinator
+        picker.view.accessibilityIdentifier = "deckFilesPicker"
+        return picker
+    }
+    func updateUIViewController(_ picker: UIDocumentPickerViewController, context: Context) {}
+}

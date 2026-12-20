@@ -72,7 +72,16 @@ public struct Deck: Codable, Hashable, Sendable {
 }
 
 public enum Decks {
-    public static let ANKI_IMPORT_ENABLED = false
+    public static let ANKI_IMPORT_ENABLED: Bool = {
+        #if os(iOS)
+        #if DEBUG
+        if CommandLine.arguments.contains("-ANKI_IMPORT_ENABLED") { return true }
+        #endif
+        return Bundle.main.object(forInfoDictionaryKey: "ANKI_IMPORT_ENABLED") as? Bool == true
+        #else
+        return false
+        #endif
+    }()
     public static let first = "sr-ru"
     static let cyrillic: Set<String> = ["ru", "sr"]
 

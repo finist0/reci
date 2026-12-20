@@ -102,8 +102,23 @@ struct CategoriesScreen: View {
     @State private var sel: Set<String> = []
     @State private var order = 0
     @State private var loaded = false
+    @State private var editingPair = ""
 
     var body: some View {
+        if Decks.ANKI_IMPORT_ENABLED {
+            categories.onReceive(NotificationCenter.default.publisher(for:.importedDecksChanged)) { _ in
+                let valid = Set(model.repo.importedSections.map { $0.0 })
+                sel = sel.filter { !$0.hasPrefix("S:") || valid.contains($0) }
+                if editingPair != model.deck.id || sel.isEmpty {
+                    sel = Set(model.repo.categories)
+                    order = model.prefs.order
+                }
+                editingPair = model.deck.id
+            }
+        } else { categories }
+    }
+
+    @ViewBuilder private var categories: some View {
         let p = model.palette
         let counts = model.repo.counts()
         let count = { (id: String) in counts[id]?.all ?? 0 }
@@ -115,7 +130,11 @@ struct CategoriesScreen: View {
             Header(title: t("Что учим"))
             ScrollView {
                 VStack(spacing: 0) {
-                    Group {
+                    if Decks.ANKI_IMPORT_ENABLED {
+                        Button(t("Мои колоды")) { DeckImportEntrance.show() }
+                            .accessibilityIdentifier("myDecks")
+                    }
+                    if !Decks.ANKI_IMPORT_ENABLED || !model.deck.words.isEmpty {
                         GroupTitle(text: t("Уровни"))
                         Panel {
                             ForEach(Array(Labels.levels.enumerated()), id: \.offset) { i, item in
@@ -135,7 +154,7 @@ struct CategoriesScreen: View {
                         GroupTitle(text: t("Мои отметки"))
                         chips(Labels.lists.map { ($0.0, "\($0.1) · \(count($0.0))") }, whole: "cats.marks")
                     }
-                    Group {
+                    if !Decks.ANKI_IMPORT_ENABLED || !model.deck.words.isEmpty {
                         GroupTitle(text: t("Темы"))
                         chips(Labels.topics.filter { count("T:" + $0.0) > 0 }.map { ("T:" + $0.0, "\($0.1) · \(count("T:" + $0.0))") })
                     }
@@ -172,6 +191,7 @@ struct CategoriesScreen: View {
         .onAppear {
             if !loaded {
                 loaded = true
+                if Decks.ANKI_IMPORT_ENABLED { editingPair = model.deck.id }
                 sel = Set(model.repo.categories)
                 order = model.prefs.order
             }

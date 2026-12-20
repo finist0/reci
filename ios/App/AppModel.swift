@@ -59,7 +59,7 @@ final class AppModel: ObservableObject {
     // the app comes to the front again with them closed.
     private var held = false
 
-    init() {
+    init(studyStore: Store? = nil) {
         let crash = CrashReport(dir: FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("crash", isDirectory: true))
         self.crash = crash
@@ -78,7 +78,7 @@ final class AppModel: ObservableObject {
         }
         LockDeck.loadTables()
         dict = Dict.updater()
-        let store = Store(dir: LockDeck.dir)
+        let store = studyStore ?? Store(dir: LockDeck.dir)
         let deck = store.prefs.deck
         let (words, topics) = Dict.load(deck: deck, patch: dict.stored(deck))
         repo = Repo(store: store, words: words, topics: topics, otherWords: { Dict.load(deck: $0, patch: nil).words })
@@ -413,7 +413,7 @@ final class AppModel: ObservableObject {
     // Another deck: its cards, its progress and its place in the cards, the interface in its
     // native language unless another one is chosen, and the voice of the language it teaches.
     // The cards load off the main actor; the old ones stay until the new ones are in.
-    func switchDeck(_ id: String, then done: (@MainActor () -> Void)? = nil) {
+    func switchDeck(_ id: String, prepare: ((Repo) -> Bool)? = nil, then done: (@MainActor () -> Void)? = nil) {
         guard id != deck.id, !switching else { return }
         let d = Decks.deck(id)
         let kept = dict.kept(d)
@@ -423,12 +423,20 @@ final class AppModel: ObservableObject {
             defer { inFlight -= 1 }
             let (words, topics) = await Task.detached { Dict.load(deck: d, patch: kept?.read()) }.value
             await Task.detached { LockDeck.writeDeck(words, deck: d) }.value
-            repo.store.switchDeck(d.id)
-            repo = Repo(store: repo.store, words: words, topics: topics, otherWords: { Dict.load(deck: $0, patch: nil).words })
+            let rollback = prepare == nil ? nil : repo.store.switchForStudy(d)
+            if prepare == nil { repo.store.switchDeck(d.id) }
+            let destination = Repo(store: repo.store, words: words, topics: topics, otherWords: { Dict.load(deck: $0, patch: nil).words })
+            if let prepare, !prepare(destination) {
+                rollback?()
+                switching = false
+                return
+            }
+            repo = destination
             if !d.words.isEmpty { TouchLog.note("deck switched to \(d.id)") }
             speech.deck = d
             showing = nil
             switching = false
+            if prepare != nil && intro == .pair { choosePair(d.id) }
             syncShowing()
             changed()
             WidgetCenter.shared.reloadTimelines(ofKind: "card")
@@ -478,6 +486,14 @@ final class AppModel: ObservableObject {
     // The widgets may have answered cards while the app was in the background.
     func reload() {
         TouchLog.note("reload on return")
+        refreshStudyLibrary()
+        sendStats()
+        checkDictionary()
+        checkIntro()
+        TouchLog.note("reload done")
+    }
+
+    private func refreshStudyLibrary(show: Bool = true) {
         let previous = repo.store.deck
         repo.reloadFromStore()
         if Decks.ANKI_IMPORT_ENABLED && repo.store.deck != previous {
@@ -487,12 +503,43 @@ final class AppModel: ObservableObject {
                         otherWords: { Dict.load(deck: $0, patch: nil).words })
             speech.deck = deck
         }
-        syncShowing()
-        changed()
-        sendStats()
-        checkDictionary()
-        checkIntro()
-        TouchLog.note("reload done")
+        if show { syncShowing(); changed() }
+    }
+
+    func importedDecksChanged() {
+        refreshStudyLibrary()
+        NotificationCenter.default.post(name:.importedDecksChanged,object:nil)
+    }
+
+    func refreshBeforeImportedStudy() {
+        refreshStudyLibrary(show:false)
+        NotificationCenter.default.post(name:.importedDecksChanged,object:nil)
+    }
+
+    func studyImported(_ learned: String, _ translation: String, sections: [String], failed: @escaping () -> Void = {}, done: @escaping () -> Void) {
+        guard !switching else { failed(); return }
+        guard let next = Decks.available.first(where:{ $0.target == learned && $0.native == translation }) else {
+            libraryWriteFailed = true
+            failed()
+            return
+        }
+        let prepare: (Repo) -> Bool = { destination in
+            let available = Set(destination.importedSections.map { $0.0 })
+            guard !sections.isEmpty, Set(sections).isSubset(of:available),
+                  destination.setCategories(sections,order:destination.prefs.order) else {
+                self.libraryWriteFailed = true
+                failed()
+                return false
+            }
+            return true
+        }
+        if deck.id == next.id {
+            guard prepare(repo) else { return }
+            if intro == .pair { choosePair(next.id) }
+            syncShowing()
+            changed()
+            done()
+        } else { switchDeck(next.id,prepare:prepare,then:done) }
     }
 
     // MARK: The card screen
@@ -576,7 +623,9 @@ final class AppModel: ObservableObject {
     func answer(_ a: Int, learned: Bool) {
         guard var s = showing, let w = repo.word(s.key) else { return }
         let check = repo.isDue(repo.shownProgress(w))
-        if repo.answer(w, a, learned: learned) { countAnswer(w, a, learned: learned) }
+        let result = repo.recordAnswer(w,a,learned:learned)
+        guard result != .rejected else { return }
+        if result == .saved { countAnswer(w, a, learned: learned) }
         s.answered = a
         s.revealed = true
         if learned {
