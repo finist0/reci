@@ -1,0 +1,351 @@
+package org.kostja.reci.ui
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.OpenableColumns
+import org.json.JSONObject
+import org.kostja.reci.data.*
+import java.io.File
+import java.io.InputStream
+import java.net.URI
+import java.util.Locale
+import java.util.UUID
+import javax.net.ssl.HttpsURLConnection
+
+internal sealed interface DeckInput {
+    data class Document(val uri: Uri, val mime: String? = null) : DeckInput
+    data class Link(val address: String) : DeckInput
+}
+
+internal fun sharedDeck(intent: Intent): DeckInput? {
+    if (intent.action !in setOf(Intent.ACTION_VIEW,Intent.ACTION_SEND)) {
+        if (intent.action == null) return null
+        throw AnkiError("unsupportedFormat")
+    }
+    val mime = intent.type?.substringBefore(';')?.lowercase(Locale.ROOT)
+    require(mime == null || mime in setOf("application/apkg","application/vnd.anki","application/x-apkg",
+        "application/x-anki","application/x-anki-package","application/octet-stream","application/zip",
+        "text/plain","text/csv","text/tab-separated-values")) { "unsupportedFormat" }
+    val uri = when (intent.action) {
+        Intent.ACTION_VIEW -> intent.data
+        Intent.ACTION_SEND -> {
+            require((intent.clipData?.itemCount ?: 0) <= 1) { "unsupportedFormat" }
+            @Suppress("DEPRECATION")
+            intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM) ?: intent.clipData?.getItemAt(0)?.uri
+                ?: return if (mime == "text/plain") sharedLink(intent) else throw AnkiError("unsupportedFormat")
+        }
+        else -> return null
+    } ?: throw AnkiError("unsupportedFormat")
+    return when (uri.scheme) {
+        "content" -> DeckInput.Document(uri,mime)
+        "https" -> if (intent.action == Intent.ACTION_VIEW && (mime == null || mime == "text/plain")) DeckInput.Link(uri.toString()) else throw AnkiError("unsupportedFormat")
+        else -> throw AnkiError("unsupportedFormat")
+    }
+}
+
+private fun sharedLink(intent: Intent): DeckInput.Link {
+    val text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
+        ?: intent.clipData?.getItemAt(0)?.text?.toString().orEmpty()
+    val urls = text.split(Regex("\\s+")).filter { it.startsWith("https://",true) }
+    return DeckInput.Link(urls.singleOrNull() ?: throw AnkiError("invalidUrl"))
+}
+
+internal data class ImportReview(val preview: AnkiPreview, val learned: AnkiLanguages.Guess,
+                                 val translation: AnkiLanguages.Guess)
+
+internal open class ImportCoordinator(private val ctx: Context, private val limits: AnkiLimits = AnkiLimits(),
+                                 private val timeoutMillis: Long = 120_000,
+                                 private val connect: (URI) -> java.net.HttpURLConnection = { it.toURL().openConnection() as HttpsURLConnection }) {
+    private val detector by lazy {
+        val json = JSONObject(ctx.assets.open("anki-languages.json").bufferedReader().use { it.readText() })
+        AnkiLanguages(json.keys().asSequence().associateWith { json.getString(it) })
+    }
+    open fun affected(id: String, revision: Long) = ImportLibrary(ctx).use { it.affected(id,revision) }
+
+    fun published(job: String) = ctx.getDatabasePath("import-library.db").exists() && ImportLibrary(ctx).use { it.published(job) }
+
+    open fun catalogue(): Pair<Long,List<ImportFamily>> {
+        if (!ctx.getDatabasePath("import-library.db").exists()) return 0L to emptyList()
+        return ImportLibrary(ctx).use { it.revision to it.families() }
+    }
+
+    private val root get() = File(ctx.cacheDir,"anki-intake")
+    companion object {
+        private val deadlines = java.util.concurrent.ScheduledThreadPoolExecutor(1) { task ->
+            Thread(task,"Anki input deadline").apply { isDaemon = true }
+        }.apply { removeOnCancelPolicy = true }
+        private val owners = mutableMapOf<File,ImportCoordinator>()
+    }
+
+    fun abandoned(): File? = synchronized(owners) {
+        val expiry = System.currentTimeMillis() - 86_400_000
+        root.listFiles()?.filter { it !in owners && it.lastModified() < expiry }?.forEach { it.deleteRecursively() }
+        root.listFiles()?.filter { dir ->
+            dir.isDirectory && dir !in owners &&
+                dir.resolve("request").isFile
+        }?.maxByOrNull { it.lastModified() }
+    }
+
+    open fun newJob(): File = synchronized(owners) {
+        root.mkdirs()
+        require(root.listFiles().orEmpty().count { it.isDirectory } < 4) { "busy" }
+        File(root, UUID.randomUUID().toString()).apply {
+            check(mkdir())
+            owners[this] = this@ImportCoordinator
+        }
+    }
+
+    fun claim(dir: File) = synchronized(owners) {
+        require(dir.isDirectory && (owners[dir] == null || owners[dir] === this)) { "busy" }
+        owners[dir] = this
+    }
+
+    fun release(dir: File) { synchronized(owners) { if (owners[dir] === this) owners.remove(dir) } }
+
+    fun discard(dir: File): Unit = synchronized(owners) {
+        if (owners[dir] === this) {
+            dir.deleteRecursively()
+            owners.remove(dir)
+        }
+    }
+
+    fun finishJobs(discard: Boolean) = synchronized(owners) {
+        for (dir in owners.filterValues { it === this }.keys.toList()) {
+            if (discard || !dir.resolve("request").isFile) this.discard(dir) else release(dir)
+        }
+    }
+
+    @Volatile private var cancelTransfer: (() -> Unit)? = null
+    fun cancelRead() { cancelTransfer?.invoke() }
+
+    fun document(uri: Uri, dir: File, mime: String? = null): File {
+        require(uri.scheme == "content") { "unsupportedFormat" }
+        val resolver = ctx.contentResolver
+        val signal = android.os.CancellationSignal()
+        val stream = java.util.concurrent.atomic.AtomicReference<InputStream?>()
+        val cancel = Runnable {
+            signal.cancel()
+            runCatching { stream.get()?.close() }
+        }
+        cancelTransfer = cancel::run
+        val timeout = deadlines.schedule(cancel,timeoutMillis,java.util.concurrent.TimeUnit.MILLISECONDS)
+        try {
+            if (Thread.currentThread().isInterrupted) throw java.io.InterruptedIOException()
+            val display = try {
+                resolver.query(uri,arrayOf(OpenableColumns.DISPLAY_NAME),null,null,null,signal)?.use {
+                    if (it.moveToFirst()) it.getString(0) else null
+                }
+            } catch (_: UnsupportedOperationException) { null }
+            val basename = display ?: uri.lastPathSegment.orEmpty()
+            val name = basename.takeIf { it.substringAfterLast('.',"").lowercase(Locale.ROOT) in setOf("apkg","colpkg","txt","csv","tsv") } ?: when (mime) {
+                "text/plain" -> "deck.txt"
+                "text/csv" -> "deck.csv"
+                "text/tab-separated-values" -> "deck.tsv"
+                else -> basename
+            }
+            return resolver.openAssetFileDescriptor(uri,"r",signal)?.use { descriptor ->
+                descriptor.createInputStream().use {
+                    stream.set(it)
+                    stage(name,it,dir,unnamedText = mime == null || !basename.contains('.')) { signal.throwIfCanceled() }
+                }
+            } ?: throw AnkiError("readFailed")
+        } finally { cancelTransfer = null; timeout.cancel(false) }
+    }
+
+    fun address(text: String): URI {
+        val uri = try { URI(text.substringBefore('#')) } catch (_: Exception) { throw AnkiError("invalidUrl") }
+        require(uri.scheme.equals("https",true) && uri.host != null && uri.rawUserInfo == null) { "invalidUrl" }
+        return uri
+    }
+
+    fun download(text: String, dir: File): File {
+        val initial = address(text)
+        var uri = initial
+        val partial = File(dir,"transfer.part")
+        val metadata = File(dir,"validator")
+        fun forget() { partial.delete(); metadata.delete() }
+        fun network() = java.io.IOException("network")
+        val started = android.os.SystemClock.elapsedRealtime()
+        repeat(6) {
+            if (android.os.SystemClock.elapsedRealtime() - started > timeoutMillis) throw AnkiError("network")
+            val connection = connect(uri)
+            cancelTransfer = connection::disconnect
+            val deadline = deadlines.schedule({ connection.disconnect() },
+                (timeoutMillis - (android.os.SystemClock.elapsedRealtime() - started)).coerceAtLeast(1),java.util.concurrent.TimeUnit.MILLISECONDS)
+            try {
+                if (Thread.currentThread().isInterrupted) throw java.io.InterruptedIOException()
+                connection.instanceFollowRedirects = false
+                connection.connectTimeout = 10000
+                connection.readTimeout = 15000
+                connection.useCaches = false
+                connection.setRequestProperty("Accept-Encoding","identity")
+                val saved = metadata.takeIf { it.isFile && partial.isFile }?.let {
+                    runCatching { JSONObject(it.readText()) }.getOrNull()
+                }
+                val validator = saved?.takeIf { it.optString("url") == uri.toASCIIString() }?.getString("etag")
+                val offset = if (validator == null) 0L else partial.length()
+                if (offset > 0) {
+                    connection.setRequestProperty("Range","bytes=$offset-")
+                    connection.setRequestProperty("If-Range",validator)
+                }
+                when (connection.responseCode) {
+                    in listOf(301,302,303,307,308) -> {
+                        val target = connection.getHeaderField("Location") ?: throw AnkiError("network")
+                        uri = address(uri.resolve(target).toString())
+                    }
+                    416 -> {
+                        if (offset == 0L) throw network()
+                        forget()
+                        uri = initial
+                    }
+                    200,206 -> {
+                        val resume = connection.responseCode == 206
+                        val etag = connection.getHeaderField("ETag")
+                        val identity = connection.contentEncoding?.equals("identity",true) != false
+                        val range = connection.getHeaderField("Content-Range")?.let {
+                            Regex("""bytes (\d+)-(\d+)/(\d+)""").matchEntire(it)
+                        }?.groupValues
+                        val total = if (resume) range?.get(3)?.toLongOrNull() ?: -1L else connection.contentLengthLong
+                        if (resume && (offset == 0L || validator != etag || !identity || total <= offset ||
+                                range?.get(1)?.toLongOrNull() != offset || range?.getOrNull(2)?.toLongOrNull() != total - 1)) {
+                            forget()
+                            if (offset == 0L) throw network()
+                            uri = initial
+                            return@repeat
+                        }
+                        if (!resume) forget()
+                        if (total > limits.input) { forget(); throw AnkiError("limit") }
+                        val reusable = identity && etag != null && etag.length in 2..1024 &&
+                            etag.startsWith('"') && etag.endsWith('"')
+                        try {
+                            if (reusable) metadata.writeText(JSONObject().put("url",uri.toASCIIString()).put("etag",etag).toString())
+                            connection.inputStream.use { stream ->
+                                copyBytes(stream,partial,resume) {
+                                    if (android.os.SystemClock.elapsedRealtime() - started > timeoutMillis) throw network()
+                                }
+                            }
+                            if (identity && total >= 0 && partial.length() != total) throw network()
+                            return publish(downloadName(connection,uri),partial,dir).also { metadata.delete() }
+                        } catch (e: Exception) {
+                            if (!reusable || e !is java.io.IOException) forget()
+                            throw e
+                        }
+                    }
+                    else -> throw AnkiError("network")
+                }
+            } finally { cancelTransfer = null; deadline.cancel(false); connection.disconnect() }
+        }
+        throw AnkiError("network")
+    }
+
+    private fun downloadName(connection: java.net.HttpURLConnection, uri: URI): String {
+        val disposition = connection.getHeaderField("Content-Disposition").orEmpty()
+        val attachment = Regex("""(?:^|;)\s*filename="([^"]+)"""",RegexOption.IGNORE_CASE)
+            .find(disposition)?.groupValues?.get(1)
+        val name = attachment ?: uri.path.substringAfterLast('/')
+        if (name.substringAfterLast('.', "").lowercase(Locale.ROOT) in setOf("apkg","colpkg","csv","tsv","txt")) return name
+        return when (connection.contentType?.substringBefore(';')?.trim()?.lowercase(Locale.ROOT)) {
+            "text/tab-separated-values" -> "deck.tsv"
+            "text/plain" -> "deck.txt"
+            "text/csv" -> "deck.csv"
+            else -> name
+        }
+    }
+
+    internal fun stage(name: String, input: InputStream, dir: File, unnamedText: Boolean = false, checkTime: () -> Unit = {}): File {
+        val part = File.createTempFile("incoming-", ".part", dir)
+        try {
+            copyBytes(input,part,false,checkTime)
+            return publish(name,part,dir,unnamedText)
+        } finally { part.delete() }
+    }
+
+    private fun copyBytes(input: InputStream, part: File, append: Boolean, checkTime: () -> Unit) {
+        var total = if (append) part.length() else 0L
+        java.io.FileOutputStream(part,append).use { out ->
+            val buf = ByteArray(32768)
+            while (true) {
+                if (Thread.currentThread().isInterrupted) throw java.io.InterruptedIOException()
+                checkTime()
+                val count = input.read(buf)
+                if (count < 0) break
+                total += count
+                require(total <= limits.input) { "limit" }
+                out.write(buf,0,count)
+            }
+        }
+    }
+
+    private fun publish(name: String, part: File, dir: File, unnamedText: Boolean = false): File {
+        require(!name.substringAfterLast('/').equals("collection.apkg",true)) { "collectionBackup" }
+        val extension = name.substringAfterLast('.', "").lowercase(Locale.ROOT)
+        val ext = when (extension) {
+            "apkg","colpkg","csv","txt","tsv" -> extension
+            else -> if (part.inputStream().use { it.read() == 80 && it.read() == 75 }) "apkg" else if (unnamedText) "txt" else throw AnkiError("unsupportedFormat")
+        }
+        return File(dir,"source." + ext).also { check(part.renameTo(it)) }
+    }
+
+    fun read(file: File, separator: Char? = null, header: Boolean = false) =
+        AnkiReader.read(file, requireNotNull(file.parentFile), separator, header, limits = limits)
+
+    fun review(source: AnkiSource, mappings: Map<String,AnkiMapping?>, sections: Set<String>? = null): ImportReview {
+        val selected = if (sections == null) source else source.copy(notes = source.notes.mapNotNull { n ->
+            if (Thread.currentThread().isInterrupted) throw java.util.concurrent.CancellationException()
+            val kept = n.sections.filter { it.id in sections }
+            if (kept.isEmpty()) null else n.copy(sections = kept)
+        })
+        val preview = AnkiReader.map(selected, mappings, limits)
+        val groups = selected.notes.groupBy {
+            if (Thread.currentThread().isInterrupted) throw java.util.concurrent.CancellationException()
+            it.notetypeId
+        }
+        fun hint(word: Boolean) = groups.mapNotNull { (type,notes) ->
+            val mapping = mappings[type] ?: return@mapNotNull null
+            detector.fieldHint(selected,type,if (word) mapping.word else mapping.meaning,notes)
+        }.distinct().joinToString(" ")
+        val languages = detector.pair(preview.cards,hint(true),hint(false))
+        return ImportReview(preview,languages.learned,languages.translation)
+    }
+
+    fun mappings(source: AnkiSource, family: ImportFamily?): Map<String,AnkiMapping?> {
+        val saved = family?.let { ImportLibrary(ctx).use { db -> db.mapping(it.id) } }?.let { JSONObject(it) }
+        return source.types.mapValues { (id,type) ->
+            val fallback = AnkiReader.suggest(type.fields)
+            if (saved == null || !saved.has(id)) return@mapValues fallback
+            val fields = saved.optJSONArray(id) ?: return@mapValues null
+            val columns = (0 until 5).map { i ->
+                if (fields.isNull(i)) null else {
+                    val name = fields.getString(i)
+                    type.fields.indices.singleOrNull { type.fields[it] == name } ?: return@mapValues fallback
+                }
+            }
+            AnkiMapping(columns[0] ?: return@mapValues fallback,columns[1] ?: return@mapValues fallback,
+                columns[2],columns[3],columns[4])
+        }
+    }
+
+    fun mappingNames(source: AnkiSource, mappings: Map<String,AnkiMapping?>): String {
+        val result = JSONObject()
+        for ((id,m) in mappings) {
+            val fields = source.types.getValue(id).fields
+            result.put(id, if (m == null) JSONObject.NULL else org.json.JSONArray(
+                listOf(m.word,m.meaning,m.example,m.exampleTranslation,m.note).map { it?.let { i -> fields.getOrNull(i) } }))
+        }
+        return result.toString()
+    }
+
+    fun commit(review: ImportReview, name: String, learned: String, translation: String, family: String, revision: Long, mapping: String? = null, job: String? = null, impact: Triple<Int,Int,Int>? = null) {
+        require(name.isNotBlank() && review.preview.cards.isNotEmpty()) { "invalidMapping" }
+        ImportLibrary(ctx).use { it.commit(name.trim(),learned.trim(),translation.trim(),review.preview,family,revision,confirmedPair = true,mapping = mapping,job = job,impact = impact) }
+    }
+
+    fun rename(f: ImportFamily, name: String, revision: Long) {
+        require(name.isNotBlank()) { "invalidMapping" }
+        ImportLibrary(ctx).use { it.rename(f.id,name.trim(),revision) }
+    }
+    fun correct(f: ImportFamily, learned: String, translation: String, revision: Long, impact: Triple<Int,Int,Int>? = null) =
+        ImportLibrary(ctx).use { it.correct(f.id,learned.trim(),translation.trim(),revision,impact) }
+    fun delete(f: ImportFamily, revision: Long, impact: Triple<Int,Int,Int>? = null) = ImportLibrary(ctx).use { it.delete(f.id,revision,impact) }
+}

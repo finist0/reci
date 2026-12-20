@@ -1,28 +1,72 @@
 package org.kostja.reci.data
 
-import java.nio.ByteBuffer
+import java.io.InputStream
+import java.io.InputStreamReader
+import java.io.Reader
 
 internal fun String.trimField() = trim { it in '\t'..'\r' || it == '\u0085' || Character.isSpaceChar(it) }
 
 internal object AnkiText {
+    private fun checkInterrupted() {
+        if (Thread.currentThread().isInterrupted) throw java.util.concurrent.CancellationException()
+    }
+
     fun read(bytes: ByteArray, separator: Char? = null, header: Boolean = false, html: Boolean? = null, limits: AnkiLimits = AnkiLimits()): AnkiSource {
-        require(bytes.size <= 64 * 1024 * 1024) { "limit" }
-        val s = try { Charsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString().removePrefix("\uFEFF") }
-            catch (_: java.nio.charset.CharacterCodingException) { error("invalidEncoding") }
-        var pos = 0
+        require(bytes.size <= minOf(limits.input,64 * 1024 * 1024)) { "limit" }
+        return read(bytes.inputStream(),separator,header,html,limits)
+    }
+
+    fun read(input: InputStream, separator: Char?, header: Boolean, html: Boolean?, limits: AnkiLimits): AnkiSource =
+        try {
+            InputStreamReader(input,Charsets.UTF_8.newDecoder()).use { parse(it,separator,header,html,limits) }
+        } catch (_: java.nio.charset.CharacterCodingException) { error("invalidEncoding") }
+
+    private fun parse(reader: Reader, separator: Char?, header: Boolean, html: Boolean?, limits: AnkiLimits): AnkiSource {
+        val chunk = CharArray(8192)
+        var offset = 0
+        var size = 0
+        fun readChar(): Int {
+            if (offset >= size) {
+                checkInterrupted()
+                size = reader.read(chunk)
+                if (size < 0) return -1
+                offset = 0
+            }
+            return chunk[offset++].code
+        }
+        var current = readChar()
+        if (current == 0xfeff) current = readChar()
+        fun physicalLine(): String = buildString {
+            while (current >= 0 && current != '\n'.code) {
+                append(current.toChar())
+                current = readChar()
+            }
+        }
         val directives = mutableMapOf<String, String>()
-        while (s.getOrNull(pos) == '#') {
-            val end = s.indexOf('\n', pos).let { if (it < 0) s.length else it }
-            val line = s.substring(pos + 1, end).removeSuffix("\r")
+        while (current == '#'.code) {
+            current = readChar()
+            val line = physicalLine().removeSuffix("\r")
             if (':' in line) {
                 val key = line.substringBefore(':').trimField().lowercase()
                 val value = line.substringAfter(':')
                 directives[key] = if (key == "separator" && (value == " " || value == "\t")) value else value.trimField()
             }
-            pos = minOf(s.length, end + 1)
+            if (current >= 0) current = readChar()
         }
         val separators = mapOf("tab" to '\t', "comma" to ',', "semicolon" to ';', "pipe" to '|', "space" to ' ', "colon" to ':')
-        val first = s.substring(pos, s.indexOf('\n', pos).let { if (it < 0) s.length else it })
+        // Only delimiter inference needs a line of lookahead. Preserve its terminator
+        // so a quoted multiline field is parsed by the same rules as later rows.
+        val first = if (separator == null && "separator" !in directives) physicalLine() else ""
+        var prefix = 0
+        fun next(): Int {
+            if (prefix < first.length) {
+                if ((prefix and 4095) == 0) checkInterrupted()
+                return first[prefix++].code
+            }
+            val result = current
+            if (result >= 0) current = readChar()
+            return result
+        }
         val sep = separator ?: if ("separator" in directives) (separators[directives["separator"]?.lowercase()] ?: directives["separator"]?.singleOrNull())
             else listOf('\t', ',', ';').firstOrNull { it in first }
         if (sep == null && "separator" !in directives) error("needsTwoColumns")
@@ -60,15 +104,17 @@ internal object AnkiText {
             }
             row.clear()
         }
-        while (pos < s.length) {
-            val c = s[pos++]
+        var lookahead = next()
+        while (lookahead >= 0) {
+            val c = lookahead.toChar()
+            lookahead = next()
             if (quoted) {
                 if (c != '"') field.append(c)
-                else if (s.getOrNull(pos) == '"') { field.append(c); pos++ }
+                else if (lookahead == '"'.code) { field.append(c); lookahead = next() }
                 else { quoted = false; closed = true }
             } else when {
                 c == sep -> finishField()
-                c == '\r' || c == '\n' -> { if (c == '\r' && s.getOrNull(pos) == '\n') pos++; finishRow() }
+                c == '\r' || c == '\n' -> { if (c == '\r' && lookahead == '\n'.code) lookahead = next(); finishRow() }
                 closed -> error("invalidQuoting")
                 c == '"' && field.isEmpty() -> quoted = true
                 else -> field.append(c)

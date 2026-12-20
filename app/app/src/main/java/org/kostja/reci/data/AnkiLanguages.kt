@@ -115,15 +115,17 @@ internal class AnkiLanguages(profiles: Map<String, String>) {
         val selected = mapping ?: AnkiReader.suggest(fields)
         val notes = source.notes.filter { it.notetypeId == type && (section == null || it.sections.any { s -> s.id == section }) }
         val cards = AnkiReader.map(source.copy(notes = notes), mapOf(type to selected)).cards
-        val lang = Regex("""<[a-z][^<>]*?\s(?:xml:)?lang\s*=\s*["']?([a-z]{2,8})\b""", RegexOption.IGNORE_CASE)
-        fun hint(i: Int): String {
-            val field = fields.getOrNull(i).orEmpty()
-            val tags = mutableSetOf(field, source.hints[type]?.get(field).orEmpty())
-            if (source.html) for (note in notes.take(200)) lang.find(note.fields.getOrNull(i).orEmpty())?.let { tags.add(it.groupValues[1]) }
-            return tags.joinToString(" ")
-        }
-        return pair(cards, hint(selected.word), hint(selected.meaning))
+        return pair(cards, fieldHint(source,type,selected.word,notes),fieldHint(source,type,selected.meaning,notes))
     }
+
+    internal fun fieldHint(source: AnkiSource, type: String, index: Int, notes: List<AnkiNote>): String {
+        val field = source.types[type]?.fields?.getOrNull(index).orEmpty()
+        val tags = mutableSetOf(field,source.hints[type]?.get(field).orEmpty())
+        if (source.html) for (note in notes.take(200)) htmlLanguage.find(note.fields.getOrNull(index).orEmpty())?.let { tags.add(it.groupValues[1]) }
+        return tags.joinToString(" ")
+    }
+
+    private val htmlLanguage = Regex("""<[a-z][^<>]*?\s(?:xml:)?lang\s*=\s*["']?([a-z]{2,8})\b""", RegexOption.IGNORE_CASE)
 
     fun guess(values: List<String>, hint: String = ""): Guess {
         val n = minOf(values.size, 200)

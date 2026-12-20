@@ -53,6 +53,7 @@ internal object AnkiReader {
         var total = 0L
         val defaults = source.types.mapValues { suggest(it.value.fields) }
         for (n in source.notes) {
+            if (Thread.currentThread().isInterrupted) throw java.util.concurrent.CancellationException()
             val m = mappings.getOrDefault(n.notetypeId, defaults[n.notetypeId]) ?: continue
             if (m.word == m.meaning || minOf(m.word, m.meaning) < 0) throw AnkiError("invalidMapping")
             fun field(i: Int?) = i?.let {
@@ -109,7 +110,7 @@ internal object AnkiReader {
         require(file.length() <= minOf(64 * MIB, limits.input)) { "limit" }
         val ext = file.extension.lowercase()
         require(ext != "colpkg" && !file.name.equals("collection.apkg", true)) { "collectionBackup" }
-        if (ext in setOf("txt", "csv", "tsv")) return AnkiText.read(file.readBytes(), separator, header, html, limits)
+        if (ext in setOf("txt", "csv", "tsv")) return file.inputStream().use { AnkiText.read(it, separator, header, html, limits) }
         require(ext == "apkg") { "unsupportedFormat" }
         val archive = try { ZipFile(file) } catch (_: java.io.IOException) { error("invalidArchive") }
         archive.use { zip ->
@@ -190,7 +191,7 @@ internal object AnkiReader {
         fun rows(sql: String, limit: Int, body: (Cursor) -> Unit) {
             db.rawQuery(sql, null).use { c ->
                 var n = 0
-                while (c.moveToNext()) { require(++n <= limit) { "limit" }; body(c) }
+                while (c.moveToNext()) { if (Thread.currentThread().isInterrupted) throw java.util.concurrent.CancellationException(); require(++n <= limit) { "limit" }; body(c) }
             }
         }
         db.execSQL("PRAGMA trusted_schema=OFF")

@@ -6,14 +6,23 @@ import android.database.sqlite.SQLiteOpenHelper
 import org.json.JSONArray
 import java.util.UUID
 
-internal class ImportLibrary(context: Context) : SQLiteOpenHelper(context, "import-library.db", null, 1) {
+internal enum class MappingChange { SAME, REVERSED, UNCERTAIN }
+
+internal data class ImportFamily(val id: String, val name: String, val learned: String, val translation: String)
+
+internal class ImportLibrary(private val context: Context) : SQLiteOpenHelper(context, "import-library.db", null, 2) {
     override fun onConfigure(db: SQLiteDatabase) = db.setForeignKeyConstraintsEnabled(true)
     override fun onDowngrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {}
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = error("unsupportedLibrary")
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        // An intervening downgrade retains columns but lowers user_version.
+        if (oldVersion < 2 && db.rows("PRAGMA table_info(families)").none { it[1] == "mapping" }) {
+            db.execSQL("ALTER TABLE families ADD COLUMN mapping TEXT")
+        }
+    }
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE library(revision INTEGER NOT NULL)")
         db.execSQL("INSERT INTO library(revision) VALUES(0)")
-        db.execSQL("CREATE TABLE families(id TEXT PRIMARY KEY, name TEXT NOT NULL, learned TEXT NOT NULL, translation TEXT NOT NULL)")
+        db.execSQL("CREATE TABLE families(id TEXT PRIMARY KEY, name TEXT NOT NULL, learned TEXT NOT NULL, translation TEXT NOT NULL, mapping TEXT)")
         db.execSQL("CREATE INDEX family_pair ON families(learned,translation)")
         db.execSQL("CREATE TABLE sections(id TEXT PRIMARY KEY, family TEXT NOT NULL REFERENCES families ON DELETE " +
                 "CASCADE, source TEXT NOT NULL, name TEXT NOT NULL, UNIQUE(family,source))")
@@ -33,16 +42,28 @@ internal class ImportLibrary(context: Context) : SQLiteOpenHelper(context, "impo
     private fun SQLiteDatabase.run(sql: String, vararg args: String) = execSQL(sql, arrayOf(*args))
     val revision get() = readableDatabase.rows("SELECT revision FROM library").single()[0].toLong()
 
-    private fun change(expected: Long?, block: SQLiteDatabase.() -> Unit) {
+    private fun change(expected: Long?, job: String? = null, block: SQLiteDatabase.() -> Unit) {
         val db = writableDatabase
         db.beginTransaction()
         try {
             require(expected == null || expected == revision) { "staleRevision" }
+            val before = if (expected != null) db.rows("SELECT total_changes()").single()[0] else null
             db.block()
-            if (expected != null) db.execSQL("UPDATE library SET revision=revision+1")
+            if (expected != null && before != db.rows("SELECT total_changes()").single()[0]) db.execSQL("UPDATE library SET revision=revision+1")
+            if (job != null) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS published(job TEXT PRIMARY KEY)")
+                val staged = java.io.File(context.cacheDir,"anki-intake").list().orEmpty().toSet()
+                for (row in db.rows("SELECT job FROM published")) {
+                    if (row[0] !in staged) db.run("DELETE FROM published WHERE job=?",row[0])
+                }
+                db.run("INSERT OR IGNORE INTO published VALUES(?)",job)
+            }
             db.setTransactionSuccessful()
         } finally { db.endTransaction() }
     }
+
+    fun published(job: String) = readableDatabase.rows("SELECT 1 FROM sqlite_master WHERE name='published'").isNotEmpty() &&
+        readableDatabase.rows("SELECT 1 FROM published WHERE job=?",job).isNotEmpty()
 
     private fun canonicalTag(value: String): String {
         val tag = Regex("[A-Za-z]{1,8}(?:-[A-Za-z0-9]{1,8})*")
@@ -60,17 +81,32 @@ internal class ImportLibrary(context: Context) : SQLiteOpenHelper(context, "impo
     }
 
     fun commit(name: String, learned: String, translation: String, preview: AnkiPreview,
-               family: String = UUID.randomUUID().toString(), expected: Long = revision): String {
+               family: String = UUID.randomUUID().toString(), expected: Long = revision, confirmedPair: Boolean = false, mapping: String? = null, job: String? = null, impact: Triple<Int,Int,Int>? = null): String {
         val pair = LanguagePair(canonicalTag(learned), canonicalTag(translation))
         require(preview.cards.size in 1..50000) { "limit" }
-        change(expected) {
+        var moved: Pair<String,Set<String>>? = null
+        change(expected,job) {
+            checkImpact(family,expected,impact)
             run("INSERT OR IGNORE INTO families(id,name,learned,translation) VALUES(?,?,?,?)", family, name, pair.learned, pair.translation)
+            if (mapping != null) {
+                require(mappingChange(family,preview,mapping) == MappingChange.SAME) { "reversedMapping" }
+                val prior = this@ImportLibrary.mapping(family)
+                val history = org.json.JSONObject(prior ?: mapping)
+                val confirmed = org.json.JSONObject(mapping)
+                for (type in preview.cards.map { it.notetypeId }.distinct()) {
+                    confirmed.optJSONArray(type)?.let { history.put(type,it) }
+                }
+                val merged = history.toString()
+                run("UPDATE families SET mapping=? WHERE id=? AND mapping IS NOT ?",merged,family,merged)
+            }
+            if (confirmedPair) moved = rebase(family,pair.learned)
+            if (confirmedPair) run("UPDATE families SET name=?,learned=?,translation=? WHERE id=? AND (name,learned,translation) != (?,?,?)", name, pair.learned, pair.translation, family,name,pair.learned,pair.translation)
             require(rows("SELECT learned,translation FROM families WHERE id=?", family).single() == listOf(pair.learned, pair.translation)) { "pairMismatch" }
             val seen = HashMap<String, List<String>>()
             val sections = HashMap<String, String>()
             for (c in preview.cards) {
                 val fields = listOf(c.word, c.meaning, c.example.orEmpty(), c.exampleTranslation.orEmpty(), c.note.orEmpty())
-                val source = c.guid?.let { "g:"+it } ?: c.noteId?.let { "n:"+it } ?: "t:"+JSONArray(fields).toString()
+                val source = sourceKey(c,fields)
                 val old = seen.put(source, fields)
                 require(old == null || old == fields) { "conflictingNotes" }
                 val id = rows("SELECT id FROM cards WHERE family=? AND source=?", family, source).firstOrNull()?.first()
@@ -78,15 +114,14 @@ internal class ImportLibrary(context: Context) : SQLiteOpenHelper(context, "impo
                 if (old == null) {
                     run("INSERT OR IGNORE INTO cards(id,family,source,word,meaning,example,gloss,note) VALUES(?,?,?,?,?,?,?,?)",
                         id, family, source, *fields.toTypedArray())
-                    run("UPDATE cards SET word=?,meaning=?,example=?,gloss=?,note=? WHERE id=?", *fields.toTypedArray(), id)
-                    run("DELETE FROM memberships WHERE card=?", id)
+                    run("UPDATE cards SET word=?,meaning=?,example=?,gloss=?,note=? WHERE id=? AND (word,meaning,example,gloss,note) != (?,?,?,?,?)", *fields.toTypedArray(), id,*fields.toTypedArray())
                 }
                 for (s in c.sections) {
                     val section = sections.getOrPut(s.id) {
                         val key = rows("SELECT id FROM sections WHERE family=? AND source=?", family, s.id).firstOrNull()?.first()
                             ?: "S:"+UUID.randomUUID()
                         run("INSERT OR IGNORE INTO sections(id,family,source,name) VALUES(?,?,?,?)", key, family, s.id, s.name)
-                        run("UPDATE sections SET name=? WHERE id=?", s.name, key)
+                        run("UPDATE sections SET name=? WHERE id=? AND name!=?", s.name, key,s.name)
                         key
                     }
                     run("INSERT OR IGNORE INTO memberships(card,section) VALUES(?,?)", id, section)
@@ -95,17 +130,44 @@ internal class ImportLibrary(context: Context) : SQLiteOpenHelper(context, "impo
             val totals = rows("SELECT count(*),sum(length(CAST(word||meaning||example||gloss||note AS BLOB))) FROM cards").single()
             require(totals[0].toLong() <= 250000 && totals[1].toLong() <= 256L * 1024 * 1024) { "limit" }
         }
+        moved?.let { (old,ids) -> Prefs.clearMovedCursor(old,ids) }
         return family
     }
+    private fun SQLiteDatabase.rebase(family: String, learned: String): Pair<String,Set<String>>? {
+        val old = rows("SELECT learned FROM families WHERE id=?",family).single()[0]
+        if (old == learned) return null
+        val delta = Prefs.languageCount(learned) - Prefs.languageCount(old)
+        for ((id,json) in rows("SELECT card,value FROM progress JOIN cards ON card=id WHERE family=?",family)) {
+            val p = Backup.decode(org.json.JSONObject(json))
+            if (p.showAt > 0) run("UPDATE progress SET value=? WHERE card=?",Backup.encode(
+                p.copy(showAt=(p.showAt.toLong()+delta).coerceIn(0,Int.MAX_VALUE.toLong()).toInt())).toString(),id)
+        }
+        return old to rows("SELECT id FROM cards WHERE family=?",family).map { it[0] }.toSet()
+    }
+
     fun rename(family: String, name: String, expected: Long) = change(expected) {
         require(rows("SELECT id FROM families WHERE id=?", family).isNotEmpty()) { "missingFamily" }
         run("UPDATE families SET name=? WHERE id=?", name, family)
     }
-    fun correct(family: String, learned: String, translation: String, expected: Long) = change(expected) {
-        require(rows("SELECT id FROM families WHERE id=?", family).isNotEmpty()) { "missingFamily" }
-        run("UPDATE families SET learned=?,translation=? WHERE id=?", canonicalTag(learned), canonicalTag(translation), family)
+    fun correct(family: String, learned: String, translation: String, expected: Long, impact: Triple<Int,Int,Int>? = null) {
+        var moved: Pair<String,Set<String>>? = null
+        change(expected) {
+            require(rows("SELECT id FROM families WHERE id=?", family).isNotEmpty()) { "missingFamily" }
+            checkImpact(family,expected,impact)
+            val tag = canonicalTag(learned)
+            moved = rebase(family,tag)
+            run("UPDATE families SET learned=?,translation=? WHERE id=?", tag, canonicalTag(translation), family)
+        }
+        moved?.let { (old,ids) -> Prefs.clearMovedCursor(old,ids) }
     }
-    fun delete(family: String, expected: Long) = change(expected) { run("DELETE FROM families WHERE id=?", family) }
+    fun delete(family: String, expected: Long, impact: Triple<Int,Int,Int>? = null) = change(expected) {
+        checkImpact(family,expected,impact)
+        run("DELETE FROM families WHERE id=?", family)
+    }
+
+    private fun checkImpact(family: String, expected: Long, shown: Triple<Int,Int,Int>?) {
+        if (shown != null) require(affected(family,expected) == shown) { "staleRevision" }
+    }
     fun clearProgress(learned: String) = change(null) {
         run("DELETE FROM progress WHERE card IN (SELECT c.id FROM cards c JOIN families f ON f.id=c.family WHERE f.learned=?)", learned)
     }
@@ -133,6 +195,90 @@ internal class ImportLibrary(context: Context) : SQLiteOpenHelper(context, "impo
     fun selection(learned: String, translation: String) = readableDatabase.rows(
         "SELECT value FROM selections WHERE learned=? AND translation=?", learned, translation
     ).firstOrNull()?.first()
+    companion object {
+        fun reversed(previous: String?, next: String): Boolean {
+            if (previous == null) return false
+            val old = org.json.JSONObject(previous)
+            val confirmed = org.json.JSONObject(next)
+            return old.keys().asSequence().any { key ->
+                val a = old.optJSONArray(key)
+                val b = confirmed.optJSONArray(key)
+                a != null && b != null && a.optString(0) != a.optString(1) &&
+                    a.optString(0) == b.optString(1) && a.optString(1) == b.optString(0)
+            }
+        }
+
+        fun sourceKey(c: AnkiCard, fields: List<String> = listOf(c.word,c.meaning,c.example.orEmpty(),c.exampleTranslation.orEmpty(),c.note.orEmpty())) =
+            c.guid?.let { "g:"+it } ?: c.noteId?.let { "n:"+it } ?: "t:"+JSONArray(fields).toString()
+    }
+
+    fun mappingChange(family: String, preview: AnkiPreview, next: String): MappingChange {
+        val previous = mapping(family)
+        val incomingTypes = preview.cards.map { it.notetypeId }.distinct()
+        val selections = org.json.JSONObject(next)
+        val active = org.json.JSONObject()
+        incomingTypes.forEach { type -> selections.optJSONArray(type)?.let { active.put(type,it) } }
+        if (reversed(previous,active.toString())) return MappingChange.REVERSED
+        val known = previous?.let { org.json.JSONObject(it) }
+        val confirmed = active
+        val ambiguous = incomingTypes.filter { id ->
+            val old = known?.optJSONArray(id)
+            val incoming = confirmed.optJSONArray(id)
+            old == null || incoming == null || old.optString(0) == old.optString(1) ||
+                old.optString(0) != incoming.optString(0) ||
+                old.optString(1) != incoming.optString(1)
+        }.toSet()
+        val untracked = preview.cards.filter { it.notetypeId in ambiguous }
+        if (untracked.isEmpty()) return MappingChange.SAME
+        // Seeded families can predate stored field names. Compare matching source notes.
+        val original = contents(family)
+        // New identities cannot establish that a renamed mapping of an existing
+        // type still teaches the old direction. Keep that history in its family.
+        val needsEvidence = ambiguous.filter { known?.has(it) ?: original.isNotEmpty() }.toMutableSet()
+        var change = MappingChange.SAME
+        for (card in untracked) {
+            val fields = original[sourceKey(card)]?.first ?: continue
+            if (fields[0] != fields[1]) needsEvidence.remove(card.notetypeId)
+            if (fields[0] != fields[1] && fields[0] == card.meaning && fields[1] == card.word) return MappingChange.REVERSED
+            if (fields[0] != card.word || fields[1] != card.meaning) change = MappingChange.UNCERTAIN
+        }
+        return if (needsEvidence.isEmpty()) change else MappingChange.UNCERTAIN
+    }
+
+    fun mapping(family: String): String? = readableDatabase.rows(
+        "SELECT mapping FROM families WHERE id=?",family).firstOrNull()?.first()?.takeIf { it.isNotEmpty() }
+
+    fun contents(family: String): Map<String,Pair<List<String>,Map<String,String>>> {
+        val memberships = readableDatabase.rows("SELECT m.card,s.source,s.name FROM memberships m JOIN sections s ON s.id=m.section WHERE s.family=?",family)
+            .groupBy({ it[0] },{ it[1] to it[2] })
+        return readableDatabase.rows("SELECT id,source,word,meaning,example,gloss,note FROM cards WHERE family=?",family)
+            .associate { it[1] to (it.drop(2) to memberships[it[0]].orEmpty().toMap()) }
+    }
+
+    fun affected(family: String, expected: Long): Triple<Int,Int,Int> {
+        require(revision == expected) { "staleRevision" }
+        var cards = 0
+        var stars = 0
+        var studied = 0
+        readableDatabase.rawQuery("SELECT p.value FROM cards c LEFT JOIN progress p ON p.card=c.id WHERE c.family=?",arrayOf(family)).use { rows ->
+            while (rows.moveToNext()) {
+                cards++
+                if (rows.isNull(0)) continue
+                val p = Backup.decode(org.json.JSONObject(rows.getString(0)))
+                if (p.fav) stars++
+                if (p.seen > 0 || p.phase != 0 || p.state != State.NEW) studied++
+            }
+        }
+        require(revision == expected) { "staleRevision" }
+        return Triple(cards,stars,studied)
+    }
+
+    fun sectionIds(family: String) = readableDatabase.rows("SELECT id FROM sections WHERE family=?", family)
+        .map { it[0] }.toSet()
+
+    fun families() = readableDatabase.rows("SELECT id,name,learned,translation FROM families ORDER BY rowid")
+        .map { ImportFamily(it[0], it[1], it[2], it[3]) }
+
     fun pairs() = readableDatabase.rows("SELECT DISTINCT learned,translation FROM families ORDER BY learned,translation").map { LanguagePair(it[0],it[1]) }
     fun sections(learned: String, translation: String) = readableDatabase.rows(
         "SELECT s.id,f.name,s.name FROM sections s JOIN families f ON f.id=s.family " +
