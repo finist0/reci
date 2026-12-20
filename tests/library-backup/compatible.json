@@ -1,0 +1,19 @@
+{
+  "app": "reci",
+  "format": 1,
+  "exported": "2026-10-20T10:00:00Z",
+  "prefs": {
+    "categories": [
+      "L3"
+    ],
+    "cardCount": 12,
+    "uiLang": "ru"
+  },
+  "progress": {
+    "stari": {
+      "state": 1,
+      "fav": true,
+      "seen": 1
+    }
+  }
+}
