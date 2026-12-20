@@ -13,13 +13,14 @@ enum Route: Hashable {
     case categories
     case search
     case settings
-    // The settings from the lock screen offer, scrolled to the steps that set the card up.
+    case settingsPage(SettingsPage)
+    // The lock screen setup opened directly from the offer on the card.
     case lockSetup
     case schools
     case list(String)
     // Settings → How to use: every trick that is easy to miss.
     case help
-    // Settings → Помочь автору → Поделиться с другом: the tiles, then the QR code of one of them.
+    // Settings → Поделиться: the tiles, then the QR code of one of them.
     case shareApp
     case shareQr(String)
 }
@@ -38,7 +39,7 @@ extension Route {
         case .settings, .lockSetup: "settings"
         case .schools: "schools"
         case .list: "list"
-        case .help: nil
+        case .help, .settingsPage: nil
         case .shareApp: "shareapp"
         case .shareQr: "qr"
         }

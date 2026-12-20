@@ -156,6 +156,7 @@ struct AppRoot: View {
                         case .categories: CategoriesScreen()
                         case .search: SearchScreen()
                         case .settings: SettingsScreen()
+                        case .settingsPage(let page): SettingsScreen(page: page)
                         case .lockSetup: SettingsScreen(lockGuide: true)
                         case .schools: SchoolsScreen()
                         case .list(let id): ListScreen(id: id)
@@ -269,17 +270,52 @@ private struct UnderTour: ViewModifier {
     }
 }
 
-// With no scheme forced, under Авто, the environment holds the system's, and a change of it
-// recolours the app. Under a forced one it holds that one, which nothing reads then; once Авто
-// lifts it, the system's comes back here.
+// Observe the scene's appearance. A preferredColorScheme overrides the window
+// and its descendants, including SwiftUI's colorScheme environment.
+private struct SystemAppearance: UIViewRepresentable {
+    let model: AppModel
+
+    final class Probe: UIView {
+        weak var model: AppModel?
+        weak var scene: UIWindowScene?
+        var registration: (any UITraitChangeRegistration)?
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            guard scene !== window?.windowScene else { return }
+            if let registration { scene?.unregisterForTraitChanges(registration) }
+            scene = window?.windowScene
+            guard let scene else { return }
+            registration = scene.registerForTraitChanges([UITraitUserInterfaceStyle.self]) {
+                [weak self] (scene: UIWindowScene, _: UITraitCollection) in self?.refresh()
+            }
+            refresh()
+        }
+
+        func refresh() {
+            DispatchQueue.main.async { [weak self] in
+                guard let self, let scene = self.scene, let model = self.model else { return }
+                let dark = scene.traitCollection.userInterfaceStyle == .dark
+                if model.systemDark != dark { model.systemDark = dark }
+            }
+        }
+    }
+
+    func makeUIView(context: Context) -> Probe {
+        let probe = Probe()
+        probe.model = model
+        return probe
+    }
+
+    func updateUIView(_ probe: Probe, context: Context) {}
+}
+
 struct FollowSystemScheme: ViewModifier {
     @ObservedObject var model: AppModel
-    @Environment(\.colorScheme) private var scheme
 
     func body(content: Content) -> some View {
-        content
+        content.background(SystemAppearance(model: model).allowsHitTesting(false))
             .preferredColorScheme(model.colorScheme)
-            .onChange(of: scheme, initial: true) { _, now in model.systemDark = now == .dark }
     }
 }
 

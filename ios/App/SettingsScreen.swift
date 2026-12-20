@@ -68,14 +68,32 @@ final class GlassHold {
     }
 }
 
+enum SettingsPage: String, Hashable {
+    case root = "Настройки"
+    case learning = "Карточки и обучение"
+    case themes = "Тема"
+    case lock = "Экран блокировки и разрешения"
+    case data = "Данные и прогресс"
+    case feedback = "Обратная связь"
+    case about = "О приложении"
+}
+
+private extension View {
+    func layoutRow(_ name: String) -> some View {
+        VStack(spacing: 0) { self }
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("row:" + name)
+    }
+}
+
 struct SettingsScreen: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var router: Router
     @Environment(\.scenePhase) private var phase
     var lockGuide = false
-    // The guide scrolls to the lock screen section once, not on the way back from a screen
-    // opened from the settings.
-    @State private var guided = false
+    var page: SettingsPage = .root
+    @State private var previewTheme = 0
+    @State private var editingTheme = false
     @State private var exportFile: ProgressFile?
     @State private var exporting = false
     @State private var importing = false
@@ -90,209 +108,35 @@ struct SettingsScreen: View {
     @State private var writing = false
     @State private var whatSent = false
     @State private var helping = false
-    // The screen of sharing the app opens once the sheet of helping the author is gone: a push
-    // under a sheet that is going away may be lost.
-    @State private var sharing = false
-
-    private var helpSheet: some View {
-        HelpSheet {
-            sharing = true
-            helping = false
-        }
-        .environmentObject(model)
-    }
-
-    private func helpClosed() {
-        guard sharing else { return }
-        sharing = false
-        router.go(.shareApp)
-    }
-
+    // Exercise the SE column and inspect its decorative sample text in the geometry test.
+    private static let compactSampleTest = CommandLine.arguments.contains("-uitest-sample-layout")
     private let sizes = [10, 15, 20, 30]
-    // The values of Prefs.uiLang in the order of the interface language choice.
 
     var body: some View {
         let p = model.palette
-        let prefs = model.prefs
-        let deck = model.deck
+        let current = lockGuide ? SettingsPage.lock : page
         VStack(spacing: 0) {
-            Header(title: t("Настройки"))
-            ScrollViewReader { scroll in
+            Header(title: t(current.rawValue), wrap: current != .root)
+            GeometryReader { geometry in
                 ScrollView {
                     VStack(spacing: 0) {
-                        progressCard
-                        // First, so that the help is found before the settings it explains.
-                        Panel(anchor: "settings.help") {
-                            navRow(t("Как пользоваться"), t("Все неочевидные приёмы"), id: "help") { router.go(.help) }
-                            Line()
-                            // The tours wait again; the card tour starts on the card.
-                            navRow(t("Показать туры заново"), nil, id: "settings:tours") {
-                                TourEngine.shared.showAgain()
-                                router.path.removeAll()
-                            }
-                        }
-                        .padding(.top, 14)
-                        Group {
-                            GroupTitle(text: t("Язык"))
-                            Panel {
-                                let targets = Decks.targets
-                                let natives = Decks.natives(deck.target)
-                                menuChoice(t("Учу"), targets.map(Decks.name), targets.firstIndex(of: deck.target) ?? 0) { i in
-                                    model.switchDeck(model.repo.store.pickLearned(targets[i]).id)
-                                }
-                                Line()
-                                menuChoice(t("Перевод на"), natives.map(Decks.name), natives.firstIndex(of: deck.native) ?? 0) { i in
-                                    model.switchDeck(Decks.pick(deck.target, natives[i]).id)
-                                }
-                                Line()
-                                menuChoice(t("Язык интерфейса"), Decks.uiLangs.map(Decks.uiName),
-                                           Decks.uiLangs.firstIndex(of: prefs.uiLang) ?? 0) { i in model.set { $0.uiLang = Decks.uiLangs[i] } }
-                            }
-                        }
-                        Group {
-                            GroupTitle(text: t("Учёба"))
-                            Panel {
-                                navRow(t("Что учим"), studySummary) { router.go(.categories) }
-                                Line()
-                                choice(t("Карточки"), [t("Обучение"), t("Перевод"), t("Слово")], prefs.cardMode) { i in model.set { $0.cardMode = i } }
-                                Text(modeText).font(.ui(13)).foregroundStyle(p.secondary).padding(.horizontal, 18).padding(.bottom, 12)
-                                Line()
-                                choice(t("Слов в работе одновременно"), sizes.map(String.init), max(0, sizes.firstIndex(of: prefs.activeSize) ?? 0)) { i in
-                                    model.set { $0.activeSize = sizes[i] }
-                                }
-                                .tourAnchor("settings.activeSize")
-                                Line()
-                                toggle(t("Кнопки «Не знаю / Знаю»"), nil, prefs.useMarks) { v in model.set { $0.useMarks = v } }
-                                Line()
-                                toggle(t("Проверять выученные слова"), t("Через неделю, потом всё реже, до раза в год; забытые слова\u{00A0}— чаще"), prefs.reviewKnown) { v in
-                                    model.set { $0.reviewKnown = v }
-                                }
-                                if deck.target == "sr" {
-                                    Line()
-                                    navRow(t("Куда пойти учиться?"), t("Школы сербского языка")) { router.go(.schools) }
-                                }
-                            }
-                        }
-                        Group {
-                            GroupTitle(text: t("Экран блокировки")).id("lock")
-                            if lockGuide {
-                                Text(t("Сделайте шаги ниже — и карточка будет на экране блокировки."))
-                                    .font(.ui(14)).foregroundStyle(p.text)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    .padding(14).background(RoundedRectangle(cornerRadius: 16).fill(p.highlight))
-                                    .padding(.horizontal, 14).padding(.bottom, 8)
-                                    .accessibilityIdentifier("lockGuide")
-                            }
-                            Panel {
-                                choice(t("Карточка на экране блокировки"), [t("Виджеты"), t("Обои")], prefs.lockMode) { i in model.set { $0.lockMode = i } }
-                                    .tourAnchor("settings.lock")
-                                LockSetup(mode: prefs.lockMode).padding(.horizontal, 18).padding(.bottom, 14)
-                            }
-                            .overlay(RoundedRectangle(cornerRadius: 20).stroke(lockGuide ? p.accent : .clear, lineWidth: 2).padding(.horizontal, 14))
-                        }
-                        Group {
-                            GroupTitle(text: t("Оформление"))
-                            Panel {
-                                themes
-                                Line()
-                                winterThemes
-                                Line()
-                                if model.prefs.winterTheme != nil {
-                                    glassBlur
-                                    Line()
-                                }
-                                if deck.hasSerbian {
-                                    choice(t("Алфавит"), [t("Кириллица"), "Latinica"], prefs.latinFirst ? 1 : 0) { i in model.set { $0.latinFirst = i == 1 } }
-                                    Line()
-                                }
-                                if deck.target == "sr" {
-                                    toggle(t("Подпись другим алфавитом"), nil, prefs.showBothScripts) { v in model.set { $0.showBothScripts = v } }
-                                    Line()
-                                    choice(t("Ударения"), deck.accentSamples, prefs.accentMode) { i in model.set { $0.accentMode = i } }
-                                        .tourAnchor("settings.accents", label: deck.accentSamples.first)
-                                    if prefs.accentMode == 0 {
-                                        Line()
-                                        toggle(t("Пояснять ударения по тапу на слово"), nil, prefs.accentKey) { v in model.set { $0.accentKey = v } }
-                                            .tourAnchor("settings.accentKey")
-                                    }
-                                } else {
-                                    // One kind of mark only: "with" is mode 1, "without" is mode 2.
-                                    choice(t("Ударения"), deck.accentSamples, prefs.accentMode == 2 ? 1 : 0) { i in model.set { $0.accentMode = i + 1 } }
-                                }
-                                Line()
-                                fontSize
-                            }
-                        }
-                        Group {
-                            GroupTitle(text: t("Звук"))
-                            Panel {
-                                toggle(t("Произносить слово сразу"), nil, prefs.autoSpeak) { v in model.set { $0.autoSpeak = v } }
-                                Line()
-                                navRow(t("Голос"), model.speech.voiceName.map { t("%s · нажмите, чтобы послушать", $0.prefix(1).uppercased() + String($0.dropFirst())) }
-                                    ?? deck.noVoice) { model.speech.speak(deck.voiceSample) }
-                            }
-                        }
-                        Group {
-                            GroupTitle(text: t("Данные"))
-                            Panel {
-                                navRow(t("Сохранить прогресс в файл"), t("Чтобы перенести его на другое устройство")) {
-                                    if let data = try? Backup.export(model.repo) {
-                                        exportFile = ProgressFile(data: data)
-                                        exporting = true
-                                    }
-                                }
-                                Line()
-                                navRow(t("Загрузить прогресс из файла"), t("Заменит прогресс на этом устройстве")) { importing = true }
-                                Line()
-                                ForEach([("compare", t("Снова показывать разборы")), ("note", t("Снова показывать заметки"))], id: \.0) { pos, title in
-                                    let hidden = model.repo.hiddenArticles(pos)
-                                    navRow(title, hidden > 0 ? t("Скрыто: %d", hidden) : t("Скрытых нет")) { if hidden > 0 { confirmArticles = pos } }
-                                    Line()
-                                }
-                                Button { confirmReset = true } label: {
-                                    Text(t("Сбросить прогресс")).font(.ui(16)).foregroundStyle(markDontKnow)
-                                        .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 18).padding(.vertical, 15)
-                                }
-                                if let message {
-                                    Text(message).font(.ui(14)).foregroundStyle(p.secondary).padding(.horizontal, 18).padding(.bottom, 12)
-                                        .accessibilityIdentifier("dataMessage")
-                                }
-                            }
-                        }
-                        Group {
-                            GroupTitle(text: t("Обратная связь"))
-                            Panel {
-                                let waiting = model.telemetry.state.queue.count
-                                navRow(t("Написать разработчику"), waiting > 0 ? t("Ждут отправки: %d", waiting) : t("Идея, ошибка или вопрос")) { writing = true }
-                                Line()
-                                toggle(t("Анонимная статистика"), t("Раз в день: сколько карточек показано и ответов дано, сколько слов выучено, разделы и настройки"),
-                                       model.telemetry.state.enabled) { v in model.setStatsEnabled(v) }
-                                Line()
-                                navRow(t("Что отправляется"), model.telemetry.state.last.map { t("Последний раз: %s", $0.day) } ?? t("Ещё ничего не отправлялось"),
-                                       id: "whatIsSent") {
-                                    whatSent = true
-                                }
-                                Line()
-                                navRow(t("Помочь автору"), t("Поделиться, поставить звезду"), id: "helpTheAuthor") { helping = true }
-                            }
-                            if let toast = model.sentToast { SentToast(text: toast).padding(.top, 10) }
-                        }
-                        Group {
-                            GroupTitle(text: t("О приложении"))
-                            Panel { about }
+                        switch current {
+                        case .root: rootContent
+                        case .learning: learningContent
+                        case .lock: lockContent
+                        case .data: dataContent
+                        case .feedback: feedbackContent
+                        case .about: aboutContent
+                        case .themes: themePicker(height: geometry.size.height * 0.5)
                         }
                         Spacer(minLength: 28)
                     }
                 }
                 .tourScroll()
-                .onAppear {
-                    guard lockGuide, !guided else { return }
-                    guided = true
-                    // After the push animation, so that the scroll is not lost.
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { withAnimation { scroll.scrollTo("lock", anchor: .top) } }
-                }
+                .accessibilityIdentifier("settingsPage-\(current)")
             }
         }
+        .frame(maxWidth: Self.compactSampleTest ? 375 : .infinity)
         .background(p.bg.ignoresSafeArea())
         .onDisappear { glassHold.flush("left") }
         .onChange(of: phase) { _, now in
@@ -300,7 +144,7 @@ struct SettingsScreen: View {
         }
         .sheet(isPresented: $writing) { WriteSheet().environmentObject(model) }
         .sheet(isPresented: $whatSent) { WhatSentSheet().environmentObject(model) }
-        .sheet(isPresented: $helping, onDismiss: helpClosed) { helpSheet }
+        .sheet(isPresented: $helping) { HelpSheet().environmentObject(model) }
         .fileExporter(isPresented: $exporting, document: exportFile, contentType: .json, defaultFilename: "reci-progress-\(today()).json") { _ in }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.json, .data, .plainText]) { result in
             guard case .success(let url) = result else { return }
@@ -337,6 +181,283 @@ struct SettingsScreen: View {
             }
         } message: {
             Text(t("Скрытые кнопкой «Не показывать» станут новыми и снова будут приходить на карточках."))
+        }
+    }
+
+    @ViewBuilder private var rootContent: some View {
+        let deck = model.deck
+        let prefs = model.prefs
+        progressCard
+        // First, so that the help is found before the settings it explains.
+        Panel(anchor: "settings.help") {
+            navRow(t("Как пользоваться"), t("Все неочевидные приёмы"), id: "help") { router.go(.help) }
+            Line()
+            // The tours wait again; the card tour starts on the card.
+            navRow(t("Показать туры заново"), nil, id: "settings:tours") {
+                TourEngine.shared.showAgain()
+                router.path.removeAll()
+            }
+        }
+        .padding(.top, 14)
+        Group {
+            GroupTitle(text: t("Язык"))
+            Panel {
+                let targets = Decks.targets
+                let natives = Decks.natives(deck.target)
+                menuChoice(t("Учу"), targets.map(Decks.name), targets.firstIndex(of: deck.target) ?? 0) { i in
+                    model.switchDeck(model.repo.store.pickLearned(targets[i]).id)
+                }
+                Line()
+                menuChoice(t("Перевод на"), natives.map(Decks.name), natives.firstIndex(of: deck.native) ?? 0) { i in
+                    model.switchDeck(Decks.pick(deck.target, natives[i]).id)
+                }
+                Line()
+                menuChoice(t("Язык интерфейса"), Decks.uiLangs.map(Decks.uiName),
+                           Decks.uiLangs.firstIndex(of: prefs.uiLang) ?? 0) { i in model.set { $0.uiLang = Decks.uiLangs[i] } }
+            }
+        }
+        Group {
+            GroupTitle(text: t("Учёба"))
+            Panel {
+                navRow(t("Что учим"), studySummary) { router.go(.categories) }
+                Line()
+                section(.learning).tourAnchor("settings.activeSize")
+            }
+        }
+        Panel { section(.lock).tourAnchor("settings.lock") }
+        Group {
+            GroupTitle(text: t("Оформление"))
+            Panel {
+                section(.themes, themeTitle(chosenTheme))
+                Line()
+                if deck.hasSerbian {
+                    choice(t("Алфавит"), [t("Кириллица"), "Latinica"], prefs.latinFirst ? 1 : 0) { i in model.set { $0.latinFirst = i == 1 } }
+                    Line()
+                }
+                if deck.target == "sr" {
+                    toggle(t("Подпись другим алфавитом"), nil, prefs.showBothScripts) { v in model.set { $0.showBothScripts = v } }
+                    Line()
+                    choice(t("Ударения"), deck.accentSamples, prefs.accentMode) { i in model.set { $0.accentMode = i } }
+                        .tourAnchor("settings.accents", label: deck.accentSamples.first)
+                    if prefs.accentMode == 0 {
+                        Line()
+                        toggle(t("Пояснять ударения по тапу на слово"), nil, prefs.accentKey) { v in model.set { $0.accentKey = v } }
+                            .tourAnchor("settings.accentKey")
+                    }
+                } else {
+                    // One kind of mark only: "with" is mode 1, "without" is mode 2.
+                    choice(t("Ударения"), deck.accentSamples, prefs.accentMode == 2 ? 1 : 0) { i in model.set { $0.accentMode = i + 1 } }
+                }
+            }
+        }
+        Group {
+            GroupTitle(text: t("Звук"))
+            Panel {
+                toggle(t("Произносить слово сразу"), nil, prefs.autoSpeak) { v in model.set { $0.autoSpeak = v } }
+                Line()
+                navRow(t("Голос"), model.speech.voiceName.map { t("%s · нажмите, чтобы послушать", $0.prefix(1).uppercased() + String($0.dropFirst())) }
+                    ?? deck.noVoice) { model.speech.speak(deck.voiceSample) }
+            }
+        }
+        Panel {
+            section(.data)
+            Line()
+            let waiting = model.telemetry.state.queue.count
+            navRow(t("Написать разработчику"), waiting > 0 ? t("Ждут отправки: %d", waiting) : t("Идея, ошибка или вопрос")) { writing = true }
+            Line()
+            section(.feedback)
+            Line()
+            navRow(t("Поделиться"), nil) { router.go(.shareApp) }
+            Line()
+            section(.about)
+        }
+        if let toast = model.sentToast { SentToast(text: toast).padding(.top, 10) }
+    }
+
+    @ViewBuilder private var learningContent: some View {
+        let p = model.palette
+        let prefs = model.prefs
+        Panel {
+            choice(t("Карточки"), [t("Обучение"), t("Перевод"), t("Слово")], prefs.cardMode) { i in model.set { $0.cardMode = i } }
+            Text(modeText).font(.ui(13)).foregroundStyle(p.secondary).padding(.horizontal, 18).padding(.bottom, 12)
+            Line()
+            choice(t("Слов в работе одновременно"), sizes.map(String.init), max(0, sizes.firstIndex(of: prefs.activeSize) ?? 0)) { i in
+                model.set { $0.activeSize = sizes[i] }
+            }
+            Line()
+            toggle(t("Кнопки «Не знаю / Знаю»"), nil, prefs.useMarks) { v in model.set { $0.useMarks = v } }
+            Line()
+            toggle(t("Проверять выученные слова"), t("Через неделю, потом всё реже, до раза в год; забытые слова\u{00A0}— чаще"), prefs.reviewKnown) { v in
+                model.set { $0.reviewKnown = v }
+            }
+            Line()
+            fontSize.layoutRow("wordSize")
+        }
+    }
+
+    @ViewBuilder private var lockContent: some View {
+        let p = model.palette
+        let prefs = model.prefs
+        if lockGuide {
+            Text(t("Сделайте шаги ниже — и карточка будет на экране блокировки."))
+                .font(.ui(14)).foregroundStyle(p.text)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(14).background(RoundedRectangle(cornerRadius: 16).fill(p.highlight))
+                .padding(.horizontal, 14).padding(.bottom, 8)
+                .accessibilityIdentifier("lockGuide")
+        }
+        Panel {
+            choice(t("Карточка на экране блокировки"), [t("Виджеты"), t("Обои")], prefs.lockMode) { i in model.set { $0.lockMode = i } }
+            LockSetup(mode: prefs.lockMode).padding(.horizontal, 18).padding(.bottom, 14)
+        }
+        .overlay(RoundedRectangle(cornerRadius: 20).stroke(lockGuide ? p.accent : .clear, lineWidth: 2).padding(.horizontal, 14))
+    }
+
+    @ViewBuilder private var dataContent: some View {
+        Panel {
+            navRow(t("Сохранить прогресс в файл"), t("Чтобы перенести его на другое устройство")) {
+                if let data = try? Backup.export(model.repo) {
+                    exportFile = ProgressFile(data: data)
+                    exporting = true
+                }
+            }
+            Line()
+            navRow(t("Загрузить прогресс из файла"), t("Заменит прогресс на этом устройстве")) { importing = true }
+            Line()
+            ForEach([("compare", t("Снова показывать разборы")), ("note", t("Снова показывать заметки"))], id: \.0) { pos, title in
+                let hidden = model.repo.hiddenArticles(pos)
+                navRow(title, hidden > 0 ? t("Скрыто: %d", hidden) : t("Скрытых нет")) { if hidden > 0 { confirmArticles = pos } }
+                Line()
+            }
+            Button { confirmReset = true } label: {
+                Text(t("Сбросить прогресс")).font(.ui(16)).foregroundStyle(markDontKnow)
+                    .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 18).padding(.vertical, 15)
+            }
+            .layoutRow(t("Сбросить прогресс"))
+            if let message {
+                Text(message).font(.ui(14)).foregroundStyle(model.palette.secondary).padding(.horizontal, 18).padding(.bottom, 12)
+                    .accessibilityIdentifier("dataMessage")
+            }
+        }
+    }
+
+    @ViewBuilder private var feedbackContent: some View {
+        Panel {
+            toggle(t("Анонимная статистика"), t("Раз в день: сколько карточек показано и ответов дано, сколько слов выучено, разделы и настройки"),
+                   model.telemetry.state.enabled) { v in model.setStatsEnabled(v) }
+            Line()
+            navRow(t("Что отправляется"), model.telemetry.state.last.map { t("Последний раз: %s", $0.day) } ?? t("Ещё ничего не отправлялось"),
+                   id: "whatIsSent") {
+                whatSent = true
+            }
+            Line()
+            navRow(t("Помочь автору"), t("Поставить звезду на GitHub"), id: "helpTheAuthor") { helping = true }
+        }
+    }
+
+    @ViewBuilder private var aboutContent: some View {
+        Panel {
+            about
+            if model.deck.target == "sr" {
+                Line()
+                navRow(t("Куда пойти учиться?"), t("Школы сербского языка")) { router.go(.schools) }
+            }
+        }
+    }
+
+    private func section(_ target: SettingsPage, _ summary: String? = nil) -> some View {
+        navRow(t(target.rawValue), summary, id: "section-\(target)") { router.go(.settingsPage(target)) }
+    }
+
+    private var chosenTheme: Int {
+        if let winter = model.prefs.winterTheme, let i = WinterTheme.allCases.firstIndex(of: winter) {
+            return 1 + palettes.count + i
+        }
+        return model.prefs.currentThemeMode == "auto" ? 0 : 1 + (palettes.indices.contains(model.prefs.theme) ? model.prefs.theme : 2)
+    }
+
+    private func themeTitle(_ index: Int) -> String {
+        if index == 0 { return t("Авто") }
+        if index <= palettes.count { return palettes[index - 1].name }
+        return t(WinterTheme.allCases[index - palettes.count - 1].title)
+    }
+
+    private func pickTheme(_ mode: String, _ palette: Int) {
+        model.set { $0.pickTheme(mode, palette) }
+        previewTheme = chosenTheme
+        editingTheme = false
+    }
+
+    private func themePicker(height: CGFloat) -> some View {
+        let count = 1 + palettes.count + WinterTheme.allCases.count
+        return Panel {
+            TabView(selection: $previewTheme) {
+                ForEach(0..<count, id: \.self) { index in
+                    let winter = index > palettes.count ? WinterTheme.allCases[index - palettes.count - 1] : nil
+                    let palette = winter != nil ? Palette(WinterTheme.palette) : palettes[index == 0 ? (model.systemDark ? 7 : 2) : index - 1]
+                    GeometryReader { geometry in
+                        let size = geometry.size
+                        let artHeight = max(size.height, size.width * Self.artworkAspect)
+                        let frame = CGRect(x: 0, y: (size.height - artHeight) * CGFloat(winter?.glassFocus ?? 0) / 100,
+                                           width: size.width, height: artHeight)
+                        let backdrop = winter.map {
+                            WinterBackdrop(theme: $0, frame: frame,
+                                          radius: CGFloat(Glass.radius(model.prefs.glassBlur)), dim: model.prefs.glassDim)
+                        }
+                        ZStack {
+                            palette.bg
+                            if let winter {
+                                Color.clear.overlay(alignment: .topLeading) {
+                                    WinterArtwork(theme: winter).frame(width: frame.width, height: frame.height)
+                                        .offset(y: frame.minY)
+                                }.clipped()
+                            }
+                            mockCard(palette).frame(height: height / 3).padding(.horizontal, 24)
+                        }
+                        .environment(\.winterBackdrop, backdrop)
+                        .coordinateSpace(name: WinterBackdrop.space)
+                    }.tag(index)
+                }
+            }
+            .tabViewStyle(.page(indexDisplayMode: .automatic))
+            .frame(height: height)
+            .accessibilityIdentifier("themePager")
+            .layoutRow("themePager")
+            Button {
+                if previewTheme > palettes.count {
+                    pickTheme(WinterTheme.allCases[previewTheme - palettes.count - 1].rawValue, WinterTheme.fallback)
+                } else if previewTheme == 0 {
+                    pickTheme("auto", 2)
+                } else {
+                    pickTheme("palette", previewTheme - 1)
+                }
+            } label: {
+                HStack {
+                    Text(themeTitle(previewTheme)).font(.headline).foregroundStyle(model.palette.text)
+                    Spacer()
+                    Text(t(previewTheme == chosenTheme ? "Выбрано" : "Выбрать")).font(.body.weight(.semibold))
+                }.padding(.horizontal, 18).padding(.vertical, 12)
+            }
+            .disabled(previewTheme == chosenTheme)
+            .accessibilityValue("\(previewTheme + 1) / \(count)")
+            .accessibilityIdentifier("chooseTheme")
+            .layoutRow("chooseTheme")
+            if previewTheme == chosenTheme && model.prefs.winterTheme != nil {
+                navRow(t("Изменить"), nil, titleFont: .body) { editingTheme.toggle() }
+                if editingTheme { glassBlur.layoutRow("glassEditor").onDisappear { glassHold.flush("left editor") } }
+            }
+            themes.layoutRow("palettes")
+            winterThemes.layoutRow("winterThemes")
+        }
+        .onChange(of: previewTheme) { _, page in
+            if UIAccessibility.isVoiceOverRunning {
+                UIAccessibility.post(notification: .pageScrolled, argument: "\(themeTitle(page)), \(page + 1) / \(count)")
+            }
+        }
+        .onAppear { previewTheme = chosenTheme }
+        .onChange(of: chosenTheme) { _, new in
+            previewTheme = new
+            editingTheme = false
         }
     }
 
@@ -392,20 +513,18 @@ struct SettingsScreen: View {
 
     // Авто first, showing its two palettes side by side, then the palettes.
     private var themes: some View {
-        let p = model.palette
         let mode = model.prefs.currentThemeMode
         return VStack(alignment: .leading, spacing: 10) {
-            Text(t("Тема")).font(.ui(16)).foregroundStyle(p.text).padding(.horizontal, 18)
             SideScroll(id: "themes") {
                 HStack(spacing: 12) {
                     themeButton(t("Авто"), mode == "auto", [palettes[2].bg, palettes[7].bg], [palettes[2].accent, palettes[7].accent], id: "auto") {
-                        model.set { $0.pickTheme("auto", 2) }
+                        previewTheme = 0
                     }
                     ForEach(palettes.indices, id: \.self) { i in
                         let pal = palettes[i]
                         themeButton(pal.name, model.prefs.winterTheme == nil && mode != "auto" && model.prefs.theme == i, [pal.bg], [pal.accent],
                                     id: pal.name) {
-                            model.set { $0.pickTheme("palette", i) }
+                            previewTheme = i + 1
                         }
                     }
                 }
@@ -418,7 +537,7 @@ struct SettingsScreen: View {
     private var winterThemes: some View {
         let p = model.palette
         return VStack(alignment: .leading, spacing: 10) {
-            Text(t("Зимняя ночь")).font(.ui(16)).foregroundStyle(p.text).padding(.horizontal, 18)
+            Text(t("Зимняя ночь")).font(.body).foregroundStyle(p.text).padding(.horizontal, 18)
             SideScroll(id: "winterThemes") {
                 // At the top: a title of two lines makes its tile taller than the others.
                 HStack(alignment: .top, spacing: 12) {
@@ -426,7 +545,7 @@ struct SettingsScreen: View {
                         let on = model.prefs.winterTheme == theme
                         let shape = RoundedRectangle(cornerRadius: 8)
                         Button {
-                            model.set { $0.pickTheme(theme.rawValue, WinterTheme.fallback) }
+                            if let index = WinterTheme.allCases.firstIndex(of: theme) { previewTheme = 1 + palettes.count + index }
                         } label: {
                             // The tile shows a corner of the picture (WinterArtwork); a title of
                             // two words takes two lines, so the tiles stand close.
@@ -434,7 +553,8 @@ struct SettingsScreen: View {
                                 WinterArtwork(theme: theme, preview: true).frame(width: WinterArtwork.tileWidth, height: WinterArtwork.tileHeight)
                                     .background(Color(hex: WinterTheme.palette.bg)).clipShape(shape)
                                     .overlay(shape.stroke(on ? p.accent : p.divider, lineWidth: on ? 2 : 1))
-                                Text(twoLines(t(theme.title))).font(.ui(12)).foregroundStyle(on ? p.accent : p.secondary)
+                                Text(twoLines(t(theme.title))).font(.caption).foregroundStyle(on ? p.accent : p.secondary)
+                                    .fixedSize()
                                     .multilineTextAlignment(.center)
                             }
                         }
@@ -462,7 +582,7 @@ struct SettingsScreen: View {
                 Halves(colors: bg).frame(width: 52, height: 52).clipShape(Circle())
                     .overlay(Halves(colors: accent).frame(width: 26, height: 26).clipShape(Circle()))
                     .overlay(Circle().stroke(on ? p.accent : p.divider, lineWidth: on ? 3 : 1))
-                Text(name).font(.ui(12)).foregroundStyle(on ? p.accent : p.secondary)
+                Text(name).font(.caption).foregroundStyle(on ? p.accent : p.secondary).fixedSize()
             }
         }
         .accessibilityIdentifier("theme-\(id)")
@@ -492,9 +612,9 @@ struct SettingsScreen: View {
         let p = model.palette
         return VStack(alignment: .leading, spacing: 4) {
             HStack {
-                Text(title).font(.ui(16)).foregroundStyle(p.text)
+                Text(title).font(.body).foregroundStyle(p.text)
                 Spacer()
-                Text("\(value)%").font(.ui(16)).foregroundStyle(p.secondary)
+                Text("\(value)%").font(.body).foregroundStyle(p.secondary)
             }
             // VoiceOver moves the slider with no drag: then the value is set at once. After a drag
             // the newest iOS may leave the slider held, and a step of VoiceOver is then a draft set
@@ -541,7 +661,9 @@ struct SettingsScreen: View {
             let h = w * Self.artworkAspect
             let picture = CGRect(x: g.size.width - w, y: (height - h) * CGFloat(theme.glassFocus) / 100, width: w, height: h)
             mockCard(p)
-                .padding(36)
+                // Preserve room for the single-line word and capsule on compact screens.
+                .padding(.horizontal, min(36, max(0, (g.size.width - 300) / 2)))
+                .padding(.vertical, 36)
                 .frame(width: g.size.width, height: height)
                 .background(alignment: .topLeading) {
                     WinterArtwork(theme: theme)
@@ -556,7 +678,7 @@ struct SettingsScreen: View {
         // One element for the tests, the size of the box: its value is the frosting and the
         // shading the preview shows, "50/50". An element made of the preview itself would span
         // the whole picture, which reaches far beyond the box.
-        .accessibilityHidden(true)
+        .accessibilityHidden(!Self.compactSampleTest)
         .overlay {
             Color.clear
                 .accessibilityElement()
@@ -570,8 +692,12 @@ struct SettingsScreen: View {
     private func mockCard(_ p: Palette) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
             Text(verbatim: "пријатељи").font(.serif(24)).foregroundStyle(p.word).lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
+                .accessibilityIdentifier("previewWord")
                 .frame(maxWidth: .infinity, alignment: .leading)
             Text(t("Не знаю")).font(.ui(14)).foregroundStyle(p.word).lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
+                .accessibilityIdentifier("previewAnswer")
                 .padding(.horizontal, 12).padding(.vertical, 6)
                 .background(Capsule().fill(p.bg.opacity(0.6)))
                 .overlay(Capsule().stroke(p.secondary.opacity(0.5), lineWidth: 1))
@@ -606,18 +732,19 @@ struct SettingsScreen: View {
             Text(t("Автор: Константин Хоренко"))
             Link(t("Лицензии и источники"), destination: URL(string: Telemetry.licenses)!)
                 .foregroundStyle(p.accent).padding(.top, 8)
+                .layoutRow(t("Лицензии и источники"))
         }
         .font(.ui(14)).foregroundStyle(p.secondary)
         .padding(18).frame(maxWidth: .infinity, alignment: .leading)
     }
 
     // UI tests find a row by its title, or by an id that stays the same in every interface language.
-    private func navRow(_ title: String, _ summary: String?, id: String? = nil, action: @escaping () -> Void) -> some View {
+    private func navRow(_ title: String, _ summary: String?, id: String? = nil, titleFont: Font = .ui(16), action: @escaping () -> Void) -> some View {
         let p = model.palette
         return Button(action: action) {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(.ui(16)).foregroundStyle(p.text)
+                    Text(title).font(titleFont).foregroundStyle(p.text)
                     if let summary { Text(summary).font(.ui(13)).foregroundStyle(p.secondary) }
                 }
                 .multilineTextAlignment(.leading)
@@ -628,6 +755,7 @@ struct SettingsScreen: View {
             .contentShape(Rectangle())
         }
         .accessibilityIdentifier(id ?? title)
+        .layoutRow(title)
     }
 
     private func toggle(_ title: String, _ summary: String?, _ on: Bool, _ set: @escaping (Bool) -> Void) -> some View {
@@ -641,6 +769,7 @@ struct SettingsScreen: View {
         .tint(p.buttonFill)
         .padding(.horizontal, 18).padding(.vertical, 10)
         .accessibilityIdentifier(title)
+        .layoutRow(title)
     }
 
     // A menu rather than segments: a list of languages does not fit across a phone.
@@ -660,6 +789,7 @@ struct SettingsScreen: View {
             .accessibilityIdentifier(title)
         }
         .padding(.leading, 18).padding(.trailing, 8).padding(.vertical, 6)
+        .layoutRow(title)
     }
 
     private func choice(_ title: String, _ options: [String], _ selected: Int, _ onSelect: @escaping (Int) -> Void) -> some View {
@@ -677,6 +807,7 @@ struct SettingsScreen: View {
             .accessibilityIdentifier(title)
         }
         .padding(.horizontal, 18).padding(.vertical, 12)
+        .layoutRow(title)
     }
 }
 

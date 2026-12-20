@@ -10,7 +10,7 @@ struct StatsNotice: View {
         let p = model.palette
         HStack {
             Text(t("Приложение раз в день отправляет анонимную статистику: сколько карточек показано, какие ") +
-                 t("разделы и настройки выбраны. Отключить: Настройки → «Анонимная статистика»."))
+                 t("разделы и настройки выбраны. Отключить: Настройки → Обратная связь → «Анонимная статистика»."))
                 .font(.ui(14)).foregroundStyle(p.text)
                 .accessibilityIdentifier("statsNotice")
             Button("✕") { model.closeNotice() }.foregroundStyle(p.secondary).frame(width: 40, height: 40)
@@ -460,13 +460,10 @@ struct WhatSentSheet: View {
     }
 }
 
-// Sharing the app and a star on GitHub. onShare: the screen of sharing the app, which the
-// settings open once the sheet is gone.
 struct HelpSheet: View {
     @EnvironmentObject var model: AppModel
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
-    var onShare: () -> Void = {}
 
     var body: some View {
         let p = model.palette
@@ -474,11 +471,6 @@ struct HelpSheet: View {
             VStack(alignment: .leading, spacing: 14) {
                 Text(t("Приложение бесплатное. Вот чем можно помочь:")).foregroundStyle(p.secondary)
                 VStack(alignment: .leading, spacing: 0) {
-                    Button { onShare() } label: {
-                        row(t("Поделиться с другом"), t("QR-код и ссылки на Android, iPhone и компьютер"))
-                    }
-                    .accessibilityIdentifier("share")
-                    Line()
                     Button {
                         model.telemetry.count("opened", "star")
                         openURL(URL(string: "https://github.com/finist0/reci")!)
@@ -487,6 +479,8 @@ struct HelpSheet: View {
                     }
                     .accessibilityIdentifier("star")
                 }
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("authorActions")
                 .background(RoundedRectangle(cornerRadius: 20).fill(p.bg))
                 Spacer()
             }
