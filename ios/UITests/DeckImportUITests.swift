@@ -57,9 +57,11 @@ final class DeckImportUITests: XCTestCase {
         let field = app.textFields["importURL"]
         let cancel = app.buttons["cancelDeckPicker"]
         XCTAssertTrue(cancel.appears(within:uiWait))
-        cancel.tap()
-        XCTAssertTrue(eventually { !cancel.exists && field.isHittable })
-        field.tap(); field.typeText(url + "\n")
+        let importFile = app.buttons["importFile"]
+        cancel.tap(Effect(what: "return to the import form") { !cancel.exists && importFile.exists })
+        app.shown(field).takeFocus()
+        field.typeText(url + "\n")
+        XCTAssertEqual(field.value as? String, url)
         tap("downloadImport")
         preview()
         tap("saveImport")
