@@ -18,10 +18,11 @@ const TYPES = {
 
 // The statistics server is faked at /srv: it keeps what it gets and answers with `status`.
 // `files` stands in for repository files: "/app/app/build.gradle.kts" -> its text.
-export function serve({ files = {}, onRequest, tls } = {}) {
+export function serve({ files = {}, onRequest, intercept, tls } = {}) {
     const posts = [];
     const status = { ping: 204, feedback: 204, forget: 204 };
     const handle = (req, res) => {
+        if (intercept?.(req,res)) return;
         onRequest?.(req);
         const srv = req.url.match(/^\/srv\/(ping|feedback|forget)$/);
         if (srv && req.method === "POST") {
