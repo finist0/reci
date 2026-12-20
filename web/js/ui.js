@@ -1827,8 +1827,16 @@ function learningSettings() {
             <input type="range" min="${WORD_SIZE.min}" max="${WORD_SIZE.max}" value="${prefs.wordSize}" data-input="wordsize"></div>`);
 }
 
+function backupScope(e) {
+    return e.backupLanguage ?? Decks.all.find(d => d.target === Decks.current().target)?.target ?? Decks.all[0].target;
+}
 function dataSettings(e) {
-    return `${panel(navRow(t("Сохранить прогресс в файл"), t("Чтобы перенести его на другое устройство"), "export") + line +
+    const targets = [...new Set(Decks.all.map(d => d.target))];
+    const full = Decks.ANKI_IMPORT_ENABLED ? navRow(t("Сохранить всю библиотеку"),t("Файл содержит текст ваших колод. Для восстановления нужна версия с импортом колод."),"fullExport") + line +
+        navRow(t("Восстановить всю библиотеку"),".recibackup","fullRestore") + line +
+        '<label>'+t("Язык совместимого файла")+' <select data-input="backupLanguage">'+targets.map(tag =>
+            '<option value="'+esc(tag)+'" '+(tag === backupScope(e) ? "selected" : "")+'>'+esc(Decks.name(tag))+'</option>').join("")+'</select></label>' : "";
+    return `${panel(full + navRow(t("Сохранить прогресс в файл"), t(Decks.ANKI_IMPORT_ENABLED ? "Только встроенные слова выбранного языка" : "Чтобы перенести его на другое устройство"), "export") + line +
         navRow(t("Загрузить прогресс из файла"), t("Заменит прогресс на этом устройстве"), "import") + line +
         [["compare", t("Снова показывать разборы")], ["note", t("Снова показывать заметки")]].map(([pos, title]) => {
             const hidden = R.hiddenArticles(pos);
@@ -1836,6 +1844,7 @@ function dataSettings(e) {
         }).join("") +
         `<button data-row="Сбросить прогресс" class="setting danger" ${act("reset")}>${t("Сбросить прогресс")}</button>` +
         (e.msg ? `<div class="note">${esc(e.msg)}</div>` : ""))}
+    ${Decks.ANKI_IMPORT_ENABLED ? '<input type="file" accept=".recibackup" data-input="libraryfile" hidden>' : ""}
     <input type="file" accept="application/json,.json" data-input="importfile" hidden>`;
 }
 
@@ -2283,15 +2292,34 @@ document.addEventListener("visibilitychange", () => document.visibilityState ===
 
 // --- Actions ---
 
-function exportProgress() {
-    const data = JSON.stringify(exportData());
+function exportProgress(data = JSON.stringify(exportData())) {
     const name = `reci-progress-${new Date().toISOString().slice(0, 10)}.json`;
     const file = new File([data], name, { type: "application/json" });
+    saveBackupFile(file);
+}
+function offerBackupFile(file) {
+    const dialog = document.createElement("dialog");
+    const save = document.createElement("button"), cancel = document.createElement("button");
+    save.textContent = t("Сохранить всю библиотеку");
+    cancel.textContent = t("Отмена");
+    cancel.onclick = () => dialog.close();
+    save.onclick = () => { dialog.close(); saveBackupFile(file,true); };
+    dialog.append(save,cancel);
+    dialog.onclose = () => dialog.remove();
+    document.body.append(dialog);
+    dialog.showModal();
+}
+
+function saveBackupFile(file,fallback = false) {
     // iOS saves files through the share sheet; elsewhere a download does.
     if (navigator.canShare?.({ files: [file] })) {
-        navigator.share({ files: [file] }).catch(() => {});
+        navigator.share({ files: [file] }).catch(e => { if (fallback && e.name !== "AbortError") downloadBackup(file); });
         return;
     }
+    downloadBackup(file);
+}
+function downloadBackup(file) {
+    const name = file.name;
     const a = document.createElement("a");
     a.href = URL.createObjectURL(file);
     a.download = name;
@@ -2528,7 +2556,22 @@ const actions = {
     accentkey: () => setPref("accentKey", !prefs.accentKey),
     autospeak: () => setPref("autoSpeak", !prefs.autoSpeak),
     testvoice: () => speak(Decks.greeting()),
-    export: exportProgress,
+    export: async () => {
+        if (!Decks.ANKI_IMPORT_ENABLED) return exportProgress();
+        try {
+            const backup = await import("./anki/library-backup.js");
+            await backup.ready();
+            exportProgress(JSON.stringify(backup.scopedBackup(Decks.languageStore(backupScope(top())))));
+        } catch { showSentToast(t("Не удалось сохранить файл.")); }
+    },
+    fullExport: async () => {
+        if (!Decks.ANKI_IMPORT_ENABLED) return;
+        try {
+            const backup = await import("./anki/library-backup.js");
+            offerBackupFile(new File([await backup.exportLibrary()],"reci.recibackup",{type:"application/zip"}));
+        } catch { showSentToast(t("Не удалось сохранить файл.")); }
+    },
+    fullRestore: () => Decks.ANKI_IMPORT_ENABLED && root.querySelector('[data-input="libraryfile"]')?.click(),
     import: () => root.querySelector('[data-input="importfile"]')?.click(),
     attach: () => root.querySelector('[data-input="picture"]')?.click(),
     unattach: form => {
@@ -3011,11 +3054,36 @@ root.addEventListener("change", async ev => {
             schedule();
         }
     }
+    if (Decks.ANKI_IMPORT_ENABLED && name === "backupLanguage") top().backupLanguage = ev.target.value;
+    if (Decks.ANKI_IMPORT_ENABLED && name === "libraryfile") {
+        const file = ev.target.files?.[0];
+        if (!file) return;
+        try {
+            const backup = await import("./anki/library-backup.js");
+            if (file.size > backup.limit) throw Error("limit");
+            const archive = await backup.readLibrary(file,true);
+            if (!confirm(t("Заменить всю библиотеку?")+" "+t("Карточек: %d",archive.data.count))) return;
+            await backup.restoreLibrary(archive);
+            location.reload();
+        } catch { showSentToast(t("Это не файл с прогрессом.")); }
+    }
     if (name === "importfile") {
         const file = ev.target.files?.[0];
         if (!file) return;
         try {
-            const n = R.importProgress(JSON.parse(await file.text()));
+            if (Decks.ANKI_IMPORT_ENABLED && file.size > 64*1024*1024) throw Error("limit");
+            const raw = await file.text();
+            const parsed = Decks.ANKI_IMPORT_ENABLED ? (await import("./anki/library-backup.js")).parseScope(raw) : JSON.parse(raw);
+            if (Decks.ANKI_IMPORT_ENABLED) {
+                const tag = backupScope(top());
+                if (!confirm(t("Заменит прогресс на этом устройстве")+" · "+Decks.name(tag)+" · "+
+                    t("Карточек: %d",Object.keys(parsed.progress).length))) return;
+                const backup = await import("./anki/library-backup.js");
+                await backup.restoreProjection(Decks.languageStore(tag),parsed);
+                location.reload();
+                return;
+            }
+            const n = R.importProgress(parsed);
             R.resetPosition();
             top().msg = t("Загружен прогресс по %d %s.", n, plural(n, "слову", "словам", "словам"));
         } catch {
