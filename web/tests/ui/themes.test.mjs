@@ -2,6 +2,7 @@
 // goes dark and light, which Emulation.setEmulatedMedia switches.
 // Usage: node --test web/tests/ui/themes.test.mjs
 
+import { confirmPreview, openSettings } from "./settings-navigation.mjs";
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -37,7 +38,7 @@ async function night(page, dark) {
 }
 
 async function settings(page) {
-    await page.tap('[data-act="settings"]');
+    await openSettings(page, "themes");
 }
 
 test("a new browser follows the system as it changes", async t => {
@@ -70,16 +71,19 @@ test("a picked palette stays whatever the system", async t => {
     const page = await app(t);
     await settings(page);
     await page.tap('[data-act="theme"]', "Липа");
+    await confirmPreview(page);
     assert.deepEqual(await on(page), ["Липа"]);
     await night(page, true);
     assert.equal(await bg(page), LIPA);
     await page.tap('[data-act="theme"]', "Ноћ");
+    await confirmPreview(page);
     assert.equal(await bg(page), NOC);
     await night(page, false);
     assert.equal(await bg(page), NOC);
     const prefs = await stored(page);
     assert.deepEqual([prefs.theme, prefs.themeMode], [5, "palette"]);
     await page.tap('[data-act="autotheme"]');
+    await confirmPreview(page);
     assert.deepEqual(await on(page), ["Авто"]);
     assert.equal(await bg(page), LIPA);
     await night(page, true);
@@ -92,7 +96,8 @@ test("all six winter themes are selectable and the choice survives a reload", as
     const modes = await page.eval("[...document.querySelectorAll('[data-act=wintertheme]')].map(el => el.dataset.arg)");
     assert.equal(modes.length, 6);
     for (const mode of modes) {
-        await page.tap(`[data-arg="${mode}"]`);
+        await page.tap(`[data-act="wintertheme"][data-arg="${mode}"]`);
+        await confirmPreview(page);
         assert.deepEqual([(await stored(page)).themeMode, (await stored(page)).theme], [mode, 6]);
         assert.equal(await bg(page), "#061122");
         assert.equal(await page.eval("document.querySelector('.theme.on').dataset.arg"), mode);
@@ -100,8 +105,9 @@ test("all six winter themes are selectable and the choice survives a reload", as
     await page.reload();
     await page.waitFor("document.querySelector('.winter-artwork')?.naturalWidth > 0");
     assert.equal(await page.eval("document.querySelector('.winter-artwork').src.split('/').at(-1)"), "winter-aurora.webp");
-    await page.tap('[data-act="settings"]');
+    await openSettings(page, "themes");
     await page.tap('[data-act="autotheme"]');
+    await confirmPreview(page);
     assert.equal((await stored(page)).themeMode, "auto");
 });
 
@@ -188,4 +194,113 @@ test("an old progress file brings its palette", async t => {
     await page.eval(`import('./js/store.js').then(S => S.importData({ app: "reci", format: 1, prefs: { theme: 5 }, progress: {} }))`);
     await page.waitFor(`getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() === "${NOC}"`);
     assert.equal(await bg(page), NOC);
+});
+
+async function accessiblePages(page) {
+    const { nodes } = await page.send("Accessibility.getFullAXTree", {});
+    return nodes.filter(node => !node.ignored && node.role.value === "group" && /, \d+ \/ 15$/.test(node.name?.value))
+        .map(node => node.name.value);
+}
+
+test("Tab reaches Edit on saved fir and Choose on the browsed palette", async t => {
+    const page = await app(t, { "reci.prefs": JSON.stringify({ theme: 6, themeMode: "winter-fir" }) });
+    await settings(page);
+    async function tabTo(selector, backwards = false) {
+        for (const type of ["rawKeyDown", "keyUp"]) {
+            await page.send("Input.dispatchKeyEvent", { type, key: "Tab", code: "Tab", windowsVirtualKeyCode: 9, modifiers: backwards ? 8 : 0 });
+        }
+        assert.ok(await page.eval(`document.activeElement.matches(${JSON.stringify(selector)})`), selector);
+    }
+    await page.eval("document.querySelector('[data-act=back]').focus()");
+    await tabTo('[data-mode="winter-fir"] [data-act=edittheme]');
+    const fir = await page.eval("document.querySelector('[data-mode=winter-fir]').getAttribute('aria-label')");
+    assert.deepEqual(await accessiblePages(page), [fir]);
+    await page.enter();
+    await tabTo('[data-input=glassblur]');
+    await tabTo('[data-input=glassdim]');
+    await tabTo('[data-act=autotheme]');
+    await tabTo('[data-act=theme][data-arg="0"]');
+    await page.enter();
+    await page.waitFor("((p) => Math.abs(p.scrollLeft - p.clientWidth) < 2)(document.querySelector('.theme-pager'))");
+    assert.equal((await stored(page)).themeMode, "winter-fir");
+    assert.deepEqual(await accessiblePages(page), ["Кајмак, 2 / 15"]);
+    await tabTo('[data-act=autotheme]', true);
+    await tabTo('[data-act=picktheme][data-arg="0"]', true);
+    await page.enter();
+    assert.equal((await stored(page)).themeMode, "palette");
+    assert.equal((await stored(page)).theme, 0);
+});
+
+test("a swipe browses the next theme before Choose applies it", async t => {
+    const page = await app(t, { "reci.prefs": JSON.stringify({ theme: 6, themeMode: "winter-snow" }) });
+    await settings(page);
+    assert.equal(await page.eval("!!document.querySelector('[data-glass-preview]')"), false);
+    const at = await page.point('.theme-page[data-mode=winter-snow] .theme-picture');
+    const width = await page.eval("document.querySelector('.theme-pager').clientWidth");
+    const start = Date.now() / 1000;
+    for (let step = 0; step <= 10; step++) {
+        const x = at.x + width * (0.36 - 0.072 * step);
+        await page.send("Input.dispatchTouchEvent", { type: step ? "touchMove" : "touchStart",
+            timestamp: start + step * 0.04, touchPoints: [{ x, y: at.y }] });
+    }
+    await page.send("Input.dispatchTouchEvent", { type: "touchEnd", timestamp: start + 0.48, touchPoints: [] });
+    await page.waitFor("Math.abs(document.querySelector('.theme-page[data-mode=winter-flurries]').getBoundingClientRect().left - document.querySelector('.theme-pager').getBoundingClientRect().left) < 2");
+    const flurries = await page.eval("document.querySelector('[data-mode=winter-flurries]').getAttribute('aria-label')");
+    assert.deepEqual(await accessiblePages(page), [flurries]);
+    assert.equal((await stored(page)).themeMode, "winter-snow");
+    await page.tap('[data-act="picktheme"][data-arg="winter-flurries"]');
+    assert.equal((await stored(page)).themeMode, "winter-flurries");
+    assert.equal(await page.eval("!!document.querySelector('[data-glass-preview]')"), false);
+    await page.tap('[data-act="edittheme"]');
+    assert.equal(await page.eval("!!document.querySelector('[data-glass-preview]')"), true);
+    assert.deepEqual(page.errors, []);
+});
+
+test("winter preview matches the live surface and editor visibility survives redraw", async t => {
+    const page = await app(t, { "reci.prefs": JSON.stringify({ themeMode: "winter-fir", theme: 6, glassDim: 70, glassBlur: 35 }) });
+    const surface = selector => page.eval("(() => { const s = getComputedStyle(document.querySelector(" + JSON.stringify(selector) + ")); return [s.backgroundImage, s.backdropFilter]; })()");
+    await night(page, false);
+    const card = await surface(".card-wrap");
+    await settings(page);
+    assert.deepEqual(await surface("[data-mode=winter-fir] .glass-mock"), card);
+    await page.tap('[data-act="edittheme"]');
+    await page.tap('[data-act="autotheme"]');
+    await page.waitFor("document.querySelector('.theme-pager').scrollLeft < 1");
+    assert.equal((await stored(page)).themeMode, "winter-fir");
+    await page.eval("window.beforeThemeRedraw = document.querySelector('.glass-row')");
+    await night(page, true);
+    await page.waitFor("document.querySelector('.glass-row') !== window.beforeThemeRedraw && document.querySelector('.glass-row').hidden");
+    await page.tap('[data-act=wintertheme][data-arg=winter-fir]');
+    await page.waitFor("!document.querySelector('.glass-row').hidden");
+});
+
+test("narrow and landscape previews keep the winter artwork focus and sample word", async t => {
+    const page = await app(t, { "reci.prefs": JSON.stringify({ themeMode: "winter-fir", theme: 6 }) });
+    await settings(page);
+    for (const [width, height] of [[320, 568], [1024, 600]]) {
+        await page.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: true });
+        for (const [key, focus] of [["winter-fir", "0%"], ["winter-drifts", "100%"]]) {
+            const style = await page.eval("(() => { const p = document.querySelector('[data-mode=" + key + "]'); const word = p.querySelector('.glass-word'); return [getComputedStyle(p.querySelector('img')).objectPosition, word.clientWidth, word.scrollWidth]; })()");
+            assert.equal(style[0], "50% " + focus);
+            assert.ok(style[1] >= style[2], key + " sample word at " + width);
+        }
+    }
+});
+
+test("browser text size scales each kind of picker label", async t => {
+    const page = await app(t, { "reci.prefs": JSON.stringify({ themeMode: "winter-fir", theme: 6 }) });
+    await settings(page);
+    const selectors = [
+        '[data-act="autotheme"] > span:last-child', '[data-act="theme"] > span:last-child',
+        '[data-act="wintertheme"][data-arg="winter-fir"] .winter-title',
+        '[data-act="edittheme"] .setting-title', '[data-act="picktheme"] strong',
+    ];
+    const sizes = () => page.eval(JSON.stringify(selectors) + ".map(s => parseFloat(getComputedStyle(document.querySelector(s)).fontSize))");
+    const lineHeight = () => page.eval("parseFloat(getComputedStyle(document.querySelector('.winter-title')).lineHeight)");
+    const normalLine = await lineHeight();
+    const normal = await sizes();
+    await page.send("Page.setFontSizes", { fontSizes: { standard: 32 } });
+    const large = await sizes();
+    assert.ok(await lineHeight() >= 1.9 * normalLine, "both winter caption lines scale");
+    selectors.forEach((selector, i) => assert.ok(large[i] >= 1.9 * normal[i], selector));
 });

@@ -1,6 +1,7 @@
 // The statistics notice and switch, reporting a card and writing to the developer, against a fake
 // server. Usage: node --test "web/tests/ui/*.test.mjs"   (CHROME=/path/to/chrome if needed)
 
+import { openSettings } from "./settings-navigation.mjs";
 import { test, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { serve, launch } from "./chrome.mjs";
@@ -32,7 +33,7 @@ async function waitPosts(page, kind, n = 1) {
 
 test("the first start tells about statistics and where to turn them off", async t => {
     const page = await app(t, { telemetry: {} });
-    assert.match(await page.text(), /анонимную статистику[\s\S]*Настройки → «Анонимная статистика»/);
+    assert.match(await page.text(), /анонимную статистику[\s\S]*Настройки → Обратная связь → «Анонимная статистика»/);
     await waitPosts(page, "ping");
     const p = posts("ping")[0];
     assert.ok(["web-ios", "web-android", "web-desktop"].includes(p.platform), p.platform);
@@ -75,7 +76,7 @@ test("with statistics off nothing is sent", async t => {
 test("the statistics switch and what is sent", async t => {
     const page = await app(t);
     await waitPosts(page, "ping");
-    await page.tap('[data-act="settings"]');
+    await openSettings(page, "feedback");
     assert.match(await page.text(), /Анонимная статистика[\s\S]*Последний раз: \d{4}-\d\d-\d\d/);
     await page.tap('[data-act="whatsent"]');
     const packet = await page.eval("document.querySelector('.packet').textContent");
@@ -93,7 +94,7 @@ test("what is sent shows both ids and forgets them on request", async t => {
     const page = await app(t);
     await waitPosts(page, "ping");
     const before = await telemetry(page);
-    await page.tap('[data-act="settings"]');
+    await openSettings(page, "feedback");
     await page.tap('[data-act="whatsent"]');
     assert.equal(await page.eval("document.querySelector('[data-id=install]').textContent"), before.id);
     assert.equal(await page.eval("document.querySelector('[data-id=feedback]').textContent"), before.feedbackId);
@@ -166,7 +167,7 @@ test("a mistyped email is caught before sending", async t => {
 
 test("an article offers the kinds of errors that fit it", async t => {
     const page = await app(t);
-    await page.tap('[data-act="settings"]');
+    await openSettings(page);
     await page.tap('[data-act="categories"]');
     for (const id of ["L3", "L4", "X:phrase", "X:note"]) await page.tap(`[data-act="toggle"][data-arg="${id}"]`);
     await page.tap('[data-act="learn"]');
@@ -202,7 +203,7 @@ test("without network a message waits and goes out when the network is back", as
     await page.type("карточка повторяется");
     await page.tap('[data-act="sendreport"]');
     await page.waitFor("document.querySelector('.toast')?.textContent.includes('интернет')");
-    await page.tap('[data-act="settings"]');
+    await openSettings(page);
     assert.match(await page.text(), /Ждут отправки: 1/);
     await page.offline(false);
     await page.eval("window.dispatchEvent(new Event('online'))");
@@ -212,7 +213,7 @@ test("without network a message waits and goes out when the network is back", as
 
 test("writing to the developer from the settings", async t => {
     const page = await app(t);
-    await page.tap('[data-act="settings"]');
+    await openSettings(page);
     await page.tap('[data-act="write"]');
     await page.tap('[data-act="sendwrite"]');
     assert.match(await page.text(), /Напишите сообщение/);
@@ -260,7 +261,7 @@ async function choosePicture(page, { w, h, junk = false }) {
 
 test("a picture goes with a message, scaled down as a JPEG", async t => {
     const page = await app(t);
-    await page.tap('[data-act="settings"]');
+    await openSettings(page);
     await page.tap('[data-act="write"]');
     assert.doesNotMatch(await page.text(), /Картинка уйдёт только разработчику/);
     // Square noise is the worst case for the size of the JPEG.
@@ -316,7 +317,7 @@ test("the message fields take several lines and count their characters up to the
     assert.equal(await page.eval("document.querySelector('[data-input=reporttext]').value"), "перевод\nи пример");
     assert.equal(await counter("reporttext"), "16 / 2000");
     await page.tap('[data-act="closeform"]');
-    await page.tap('[data-act="settings"]');
+    await openSettings(page);
     await page.tap('[data-act="write"]');
     assert.equal(await counter("writetext"), "0 / 4000");
     await page.tap('[data-input="writetext"]');
@@ -346,11 +347,14 @@ test("statistics count shown cards and answers", async t => {
 
 test("help the author: share, rate and star", async t => {
     const page = await app(t);
-    await page.tap('[data-act="settings"]');
+    await openSettings(page, "feedback");
     await page.tap('[data-act="help"]');
-    assert.match(await page.text(), /Помочь автору[\s\S]*Поделиться с другом[\s\S]*Оценить приложение[\s\S]*Поставить звезду на GitHub/);
+    assert.match(await page.text(), /Помочь автору[\s\S]*Оценить приложение[\s\S]*Поставить звезду на GitHub/);
     assert.equal(await page.eval("document.querySelector('a[data-act=rate]').href"), "https://play.google.com/store/apps/details?id=org.kostja.reci");
     assert.equal(await page.eval("document.querySelector('a[data-act=star]').href"), "https://github.com/finist0/reci");
+    assert.equal(await has(page, '[data-act="shareapp"]'), false);
+    await page.tap('[data-act="closeform"]');
+    await page.tap('[data-act="back"]');
     // The row opens the tiles of sharing the app, whose share button sends all the links.
     await page.eval("navigator.share = d => { window.shared = d; return Promise.resolve(); }");
     await page.tap('[data-act="shareapp"]');
@@ -364,11 +368,10 @@ test("help the author: share, rate and star", async t => {
     assert.deepEqual((await telemetry(page)).counts.opened.share, 1);
 });
 
-test("help the author: without a share sheet the text is copied", async t => {
+test("sharing without a share sheet the text is copied", async t => {
     const page = await app(t);
     await page.send("Browser.grantPermissions", { permissions: ["clipboardReadWrite", "clipboardSanitizedWrite"] });
-    await page.tap('[data-act="settings"]');
-    await page.tap('[data-act="help"]');
+    await openSettings(page);
     await page.eval("delete navigator.share; Navigator.prototype.share = undefined");
     await page.tap('[data-act="shareapp"]');
     await page.tap('[data-act="share"]');

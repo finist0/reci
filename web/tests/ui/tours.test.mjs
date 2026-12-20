@@ -9,6 +9,7 @@ import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { openSettings } from "./settings-navigation.mjs";
 import { serve, launch } from "./chrome.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
@@ -113,6 +114,7 @@ async function shot(page, name) {
 }
 
 const click = (page, sel) => page.eval(`document.querySelector(${JSON.stringify(sel)}).click()`);
+const openTourSettings = page => openSettings(page, null, selector => click(page, selector));
 const next = page => click(page, ".tour-layer .tour-next");
 
 // A tour through to «Готово», each screen of each step checked; the targets it ringed.
@@ -176,7 +178,7 @@ async function everyTour(page, tag, phone = true) {
     if (wide) await walk(page, "topic", tag);
     await back(page, "grammar");
     await back(page, "card");
-    await click(page, '[data-act="settings"]');
+    await openTourSettings(page);
     await walk(page, "settings", tag);
     await back(page, "card");
     // The articles of a deck bring the tour of an article the first time one is on the card.
@@ -328,7 +330,7 @@ test("a screen opened before the tours came gets its tour once they come", async
         String(u).endsWith("/tours.json") ? new Promise(ok => (window.letToursIn = () => ok(f(u, ...a)))) : f(u, ...a); }` });
     await page.open(server.url);
     await page.waitFor("!!window.letToursIn && !!document.querySelector('[data-act=\"settings\"]')");
-    await click(page, '[data-act="settings"]');
+    await openTourSettings(page);
     await page.waitFor("document.querySelector('#app .screen')?.classList[1] === 'settings'");
     assert.equal(await running(page), null);
     await page.eval("window.letToursIn()");
@@ -336,7 +338,7 @@ test("a screen opened before the tours came gets its tour once they come", async
     // Not once the screen is left before they come.
     await page.reload();
     await page.waitFor("!!window.letToursIn && !!document.querySelector('[data-act=\"settings\"]')");
-    await click(page, '[data-act="settings"]');
+    await openTourSettings(page);
     await page.waitFor("document.querySelector('#app .screen')?.classList[1] === 'settings'");
     await page.eval("history.back()");
     await page.waitFor("document.querySelector('#app .screen')?.classList[1] === 'card'");
@@ -420,7 +422,7 @@ test("Skip ends the tour and tells on the gear how to see it again", async t => 
 
 test("Escape skips a tour, and closes the tip that follows; the screen stays", async t => {
     const page = await app(t, { storage: { "reci.tours": allBut("settings") } });
-    await click(page, '[data-act="settings"]');
+    await openTourSettings(page);
     let s = await step(page);
     assert.equal(s.id, "settings");
     await page.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
@@ -466,7 +468,7 @@ test("Back on the card skips the card tour and leaves the card working", async t
     const key = await page.eval("import('./js/repo.js').then(R => R.current().key)");
     await page.tap('[data-act="next"]');
     assert.notEqual(await page.eval("import('./js/repo.js').then(R => R.current().key)"), key);
-    await click(page, '[data-act="settings"]');
+    await openTourSettings(page);
     assert.equal((await step(page)).id, "settings");
 });
 
@@ -474,18 +476,18 @@ test("Back on the card skips the card tour and leaves the card working", async t
 
 test("«Показать туры заново» in the settings makes every tour wait again, the card tour first", async t => {
     const page = await app(t, { storage: { "reci.tours": allBut() } });
-    await click(page, '[data-act="settings"]');
+    await openTourSettings(page);
     await page.waitFor("document.querySelector('#app .screen.settings')");
     await page.tap('#app [data-act="showtours"]');
     assert.equal((await step(page)).id, "card");
     assert.equal(await screen(page), "card");
     await walk(page, "card");
-    await click(page, '[data-act="settings"]');
+    await openTourSettings(page);
     assert.equal((await step(page)).id, "settings");
 });
 
 const openHelp = async page => {
-    await click(page, '[data-act="settings"]');
+    await openTourSettings(page);
     await click(page, '[data-act="howto"]');
     await page.waitFor("document.querySelector('#app .screen.howto .help-card')");
 };

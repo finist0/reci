@@ -2,6 +2,7 @@
 // is in the languages of the deck, the interface in the language chosen.
 // Usage: node --test "web/tests/ui/*.test.mjs"   (CHROME=/path/to/chrome if it is not google-chrome)
 
+import { openSettings } from "./settings-navigation.mjs";
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -56,7 +57,7 @@ for (const [lang, ui] of Object.entries(UI)) {
         const page = await launch({ lang: BROWSER[lang] });
         t.after(() => page.close());
         await page.open(server.url);
-        await page.tap('[data-act="settings"]');
+        await openSettings(page);
         await choose(page, "uilang", lang);
         await page.waitFor(`document.querySelector('h1')?.textContent === ${JSON.stringify(ui.settings)}`);
 
@@ -82,7 +83,7 @@ for (const [lang, ui] of Object.entries(UI)) {
             assert.equal(await textOf(page, ".next-label"), ui.next, what);
             assert.equal(await page.eval(`document.querySelector('[data-act="settings"]').getAttribute("aria-label")`), ui.settings, what);
             assert.equal(await page.eval("document.documentElement.lang"), lang, what);
-            await page.tap('[data-act="settings"]');
+            await openSettings(page);
         }
         assert.deepEqual(page.errors, []);
     });

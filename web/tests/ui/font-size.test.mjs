@@ -5,6 +5,7 @@
 // stands for them, as in layout.test.mjs.
 // Usage: node --test web/tests/ui/font-size.test.mjs   (CHROME=/path/to/chrome if it is not google-chrome)
 
+import { openSettings } from "./settings-navigation.mjs";
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -160,7 +161,7 @@ test("a comparison shown as a card follows the size, its title too", async t => 
 
 test("the slider changes the card's factor as it moves", async t => {
     const page = await app(t);
-    await page.tap('[data-act="settings"]');
+    await openSettings(page, "learning");
     await page.eval(`(() => {
         const s = document.querySelector('[data-input="wordsize"]');
         s.value = 63;

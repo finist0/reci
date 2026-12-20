@@ -1,6 +1,7 @@
 // UI tests of the web app in a phone-sized headless Chrome.
 // Usage: node --test "web/tests/ui/*.test.mjs"   (CHROME=/path/to/chrome if it is not google-chrome)
 
+import { confirmPreview, openSettings, enterSection, settingsBack } from "./settings-navigation.mjs";
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync, mkdtempSync, rmSync } from "node:fs";
@@ -110,7 +111,7 @@ test("on a narrow phone the letter rows scroll, not the page", async t => {
 test("with full accentuation a tap on the word opens the article on the marks", async t => {
     const page = await app(t);
     assert.equal(await page.eval("document.querySelector('button.headword')"), null, "no key with the stress place only");
-    await page.tap('[data-act="settings"]');
+    await openSettings(page);
     await page.tap('[data-act="accents"][data-arg="0"]');
     await page.tap('[data-act="back"]');
     await page.tap("button.headword");
@@ -318,16 +319,19 @@ test("progress survives a reload and a file export and import", async t => {
     const file = join(dir, "progress.json");
     writeFileSync(file, await page.eval("import('./js/store.js').then(S => JSON.stringify(S.exportData()))"));
 
-    await page.tap('[data-act="settings"]');
+    await openSettings(page, "data");
     await page.tap('[data-act="reset"]');
     await page.tap('[data-act="doreset"]');
+    await settingsBack(page);
     assert.match(await page.text(), /\n0\s*\nиз \d+ слов знаю/);
 
+    await enterSection(page, "data");
     await page.eval("document.querySelector('[data-input=importfile]').id = 'importfile'");
     const { root } = await page.send("DOM.getDocument");
     const { nodeId } = await page.send("DOM.querySelector", { nodeId: root.nodeId, selector: "#importfile" });
     await page.send("DOM.setFileInputFiles", { nodeId, files: [file] });
     await page.waitFor("/Загружен прогресс/.test(document.getElementById('app').innerText)");
+    await settingsBack(page);
     assert.match(await page.text(), /\n1\s*\nиз \d+ слов знаю/);
 });
 
@@ -372,8 +376,9 @@ test("article cards ask whether to show them again", async t => {
 
 test("a dark theme recolours the page", async t => {
     const page = await app(t);
-    await page.tap('[data-act="settings"]');
+    await openSettings(page, "themes");
     await page.tap('[data-act="theme"]', "Ноћ");
+    await confirmPreview(page);
     assert.equal(await page.eval("getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()"), "#14161B");
     assert.equal(await page.eval("document.querySelector('meta[name=theme-color]').content"), "#14161B");
 });

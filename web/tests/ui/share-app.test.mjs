@@ -1,8 +1,9 @@
-// Settings → Помочь автору → Поделиться с другом: the four tiles in their places, the QR code of
+// Settings → Поделиться: the four tiles in their places, the QR code of
 // each link read back from the page, the share buttons and their clipboard stand-in, the way
 // back, a dark theme, narrow and wide screens, English and Serbian Latin.
 // Usage: node --test web/tests/ui/share-app.test.mjs   (CHROME=/path/to/chrome if needed)
 
+import { openSettings } from "./settings-navigation.mjs";
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -44,9 +45,8 @@ const fits = page => page.eval(`(() => {
     return { scroll: document.scrollingElement.scrollWidth <= w, bad };
 })()`);
 
-async function openShare(page, help = "help") {
-    await page.tap('[data-act="settings"]');
-    await page.tap(`[data-act="${help}"]`);
+async function openShare(page) {
+    await openSettings(page);
     await page.tap('[data-act="shareapp"]');
     await page.waitFor("document.querySelector('.share-grid')");
 }
@@ -56,14 +56,9 @@ async function openTile(page, id) {
     await page.waitFor("document.querySelector('svg.qr-code')");
 }
 
-test("the row of helping the author opens four tiles in their places", async t => {
+test("the settings share row opens four tiles in their places", async t => {
     const page = await app(t);
-    await page.tap('[data-act="settings"]');
-    await page.tap('[data-act="help"]');
-    const row = await page.eval("document.querySelector('[data-act=\"shareapp\"]').innerText.replace(/\\s+/g, ' ').trim()");
-    assert.equal(row, "Поделиться с другом QR-код и ссылки на Android, iPhone и компьютер");
-    await page.tap('[data-act="shareapp"]');
-    assert.ok(!(await has(page, ".modal")), "the dialog closes");
+    await openShare(page);
     assert.equal(await title(page), "Поделиться приложением");
     assert.match(await page.text(), /Покажите QR-код другу: камера его телефона откроет ссылку\./);
     const tiles = await page.eval(`[...document.querySelectorAll('.share-tile')].map(b => {
@@ -152,7 +147,8 @@ test("back goes to the tiles, then to the settings", async t => {
     assert.ok(!(await has(page, "svg.qr-code")));
     await page.tap('[data-act="back"]');
     await page.waitFor("document.querySelector('.screen.settings')");
-    assert.ok(!(await has(page, ".modal")), "the dialog of helping the author stays closed");
+    assert.equal(await title(page), "Настройки");
+    assert.equal(await page.eval("document.querySelectorAll('[data-act=shareapp]').length"), 1);
 });
 
 test("in a dark theme the code stays black on white", async t => {

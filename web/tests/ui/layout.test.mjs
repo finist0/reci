@@ -3,6 +3,7 @@
 // stands for it too.
 // Usage: node --test "web/tests/ui/*.test.mjs"   (CHROME=/path/to/chrome if it is not google-chrome)
 
+import { openSettings } from "./settings-navigation.mjs";
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { serve, launch } from "./chrome.mjs";
@@ -54,7 +55,7 @@ test("a small screen with large text keeps the top bar icons and the level title
     }
     assert.equal(await shown(page, ".deck-count"), false);
     assert.equal(await page.eval("(e => e.scrollWidth <= e.clientWidth)(document.querySelector('.deck-title'))"), true);
-    await page.tap('[data-act="settings"]');
+    await openSettings(page);
     assert.ok(await shown(page, ".screen.settings"));
 });
 

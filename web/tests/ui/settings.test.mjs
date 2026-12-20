@@ -1,6 +1,8 @@
 // Every setting of the web app, changed through the settings screen and checked on the card.
 // Usage: node --test "web/tests/ui/*.test.mjs"   (CHROME=/path/to/chrome if it is not google-chrome)
 
+import { readFileSync } from "node:fs";
+import { openSettings, enterSection, settingsBack } from "./settings-navigation.mjs";
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { serve, launch } from "./chrome.mjs";
@@ -21,15 +23,16 @@ const prefs = page => page.eval("import('./js/store.js').then(S => ({ ...S.prefs
 const has = (page, sel) => page.eval(`!!document.querySelector(${JSON.stringify(sel)})`);
 const textOf = (page, sel) => page.eval(`document.querySelector(${JSON.stringify(sel)})?.textContent.trim() ?? null`);
 
-async function settings(page, ...taps) {
-    await page.tap('[data-act="settings"]');
+async function settings(page, section, ...taps) {
+    await openSettings(page, section);
     for (const sel of taps) await page.tap(sel);
+    if (section) await settingsBack(page);
     await page.tap('[data-act="back"]');
 }
 
 test("What to learn: one level in alphabetical order", async t => {
     const page = await app(t);
-    await page.tap('[data-act="settings"]');
+    await openSettings(page);
     await page.tap('[data-act="categories"]');
     for (const id of ["L3", "L4", "X:phrase", "X:compare", "X:note", "L1"]) await page.tap(`[data-act="toggle"][data-arg="${id}"]`);
     await page.tap('[data-act="order"][data-arg="2"]');
@@ -47,7 +50,7 @@ test("What to learn: one level in alphabetical order", async t => {
 
 test("What to learn: with nothing left the card says so and offers a choice", async t => {
     const page = await app(t);
-    await page.tap('[data-act="settings"]');
+    await openSettings(page);
     await page.tap('[data-act="categories"]');
     for (const id of ["L3", "L4", "X:phrase", "X:compare", "X:note", "M:fav"]) await page.tap(`[data-act="toggle"][data-arg="${id}"]`);
     await page.tap('[data-act="learn"]');
@@ -69,17 +72,17 @@ test("a hidden word keeps its Serbian forms out of the translations", async t =>
 
 test("Cards: translation only hides the word, word only covers the translation", async t => {
     const page = await app(t);
-    await settings(page, '[data-act="cardmode"][data-arg="1"]');
+    await settings(page, "learning", '[data-act="cardmode"][data-arg="1"]');
     assert.equal(await has(page, ".headword"), false);
     await page.tap(".reveal", "Показать слово");
     assert.equal(await has(page, ".headword"), true);
 
-    await settings(page, '[data-act="cardmode"][data-arg="2"]');
+    await settings(page, "learning", '[data-act="cardmode"][data-arg="2"]');
     assert.equal(await has(page, ".headword"), true);
     await page.tap(".cover", "Показать перевод");
     assert.equal(await has(page, ".cover"), false);
 
-    await settings(page, '[data-act="cardmode"][data-arg="0"]');
+    await settings(page, "learning", '[data-act="cardmode"][data-arg="0"]');
     assert.equal(await has(page, ".headword"), true);
     assert.equal(await has(page, ".cover"), false);
     await page.tap('[data-act="next"]');
@@ -88,7 +91,7 @@ test("Cards: translation only hides the word, word only covers the translation",
 
 test("Words at a time: the cards cycle through that many words", async t => {
     const page = await app(t);
-    await settings(page, '[data-act="activesize"][data-arg="0"]');
+    await settings(page, "learning", '[data-act="activesize"][data-arg="0"]');
     const seen = new Set();
     for (let i = 0; i < 30; i++) {
         const w = await current(page);
@@ -101,15 +104,15 @@ test("Words at a time: the cards cycle through that many words", async t => {
 test("Know / Don't know buttons can be hidden", async t => {
     const page = await app(t);
     assert.equal(await has(page, ".marks"), true);
-    await settings(page, '[data-act="usemarks"]');
+    await settings(page, "learning", '[data-act="usemarks"]');
     assert.equal(await has(page, ".marks"), false);
-    await settings(page, '[data-act="usemarks"]');
+    await settings(page, "learning", '[data-act="usemarks"]');
     assert.equal(await has(page, ".marks"), true);
 });
 
 test("Check learned words can be turned off", async t => {
     const page = await app(t);
-    await settings(page, '[data-act="reviewknown"]');
+    await settings(page, "learning", '[data-act="reviewknown"]');
     assert.equal((await prefs(page)).reviewKnown, false);
     await page.reload();
     assert.equal((await prefs(page)).reviewKnown, false);
@@ -121,11 +124,11 @@ test("Alphabet and the second script line", async t => {
     assert.match(await textOf(page, ".headword"), cyrillic);
     assert.doesNotMatch(await textOf(page, ".secondary"), cyrillic);
 
-    await settings(page, '[data-act="alphabet"][data-arg="1"]');
+    await settings(page, null, '[data-act="alphabet"][data-arg="1"]');
     assert.doesNotMatch(await textOf(page, ".headword"), cyrillic);
     assert.match(await textOf(page, ".secondary"), cyrillic);
 
-    await settings(page, '[data-act="bothscripts"]');
+    await settings(page, null, '[data-act="bothscripts"]');
     assert.equal(await has(page, ".secondary"), false);
 });
 
@@ -143,7 +146,7 @@ test("The key of the marks is offered and can be turned off with full accentuati
         await page.tap('[data-act="back"]');
         return true;
     };
-    await page.tap('[data-act="settings"]');
+    await openSettings(page);
     assert.equal(await has(page, key), false, "no switch with the stressed syllable only");
     await page.tap('[data-act="accents"][data-arg="2"]');
     assert.equal(await has(page, key), false, "no switch without marks");
@@ -152,14 +155,14 @@ test("The key of the marks is offered and can be turned off with full accentuati
     await page.tap('[data-act="back"]');
     assert.ok(await tapHeadword(), "the key is on by default");
 
-    await settings(page, key);
+    await settings(page, null, key);
     assert.equal((await prefs(page)).accentKey, false);
     assert.equal(await tapHeadword(), false, "the key is off");
     assert.equal(await has(page, ".legend"), false, "no short key either");
-    await settings(page, key);
+    await settings(page, null, key);
     assert.ok(await tapHeadword());
 
-    await settings(page, '[data-act="accents"][data-arg="1"]');
+    await settings(page, null, '[data-act="accents"][data-arg="1"]');
     assert.equal(await tapHeadword(), false, "no key with the stressed syllable only");
 });
 
@@ -170,13 +173,13 @@ test("Stress marks: full, the stressed vowel only, none", async t => {
     assert.ok(w.acc, "no word with stress marks in the first cards");
     const marks = /[̀-ͯ]/g;
 
-    await settings(page, '[data-act="accents"][data-arg="0"]');
+    await settings(page, null, '[data-act="accents"][data-arg="0"]');
     assert.equal(await textOf(page, ".headword"), w.acc);
-    await settings(page, '[data-act="accents"][data-arg="1"]');
+    await settings(page, null, '[data-act="accents"][data-arg="1"]');
     const one = await textOf(page, ".headword");
     assert.equal(one.match(marks)?.length, 1);
     assert.equal(one.replace(marks, ""), w.cyr);
-    await settings(page, '[data-act="accents"][data-arg="2"]');
+    await settings(page, null, '[data-act="accents"][data-arg="2"]');
     assert.equal(await textOf(page, ".headword"), w.cyr);
 });
 
@@ -189,12 +192,12 @@ test("Examples follow the stress setting", async t => {
     const shown = () => page.eval(`[...document.querySelectorAll(".example .sr-text")].map(e => e.textContent.trim())`);
     const marks = /[̀-ͯ]/g;
 
-    await settings(page, '[data-act="accents"][data-arg="0"]');
+    await settings(page, null, '[data-act="accents"][data-arg="0"]');
     assert.ok((await shown()).includes(sr.replace(/[[\]]/g, "")));
-    await settings(page, '[data-act="accents"][data-arg="2"]');
+    await settings(page, null, '[data-act="accents"][data-arg="2"]');
     const none = sr.normalize("NFD").replace(/[[\]̀-ͯ]/g, "").normalize("NFC");
     assert.ok((await shown()).includes(none));
-    await settings(page, '[data-act="accents"][data-arg="1"]');
+    await settings(page, null, '[data-act="accents"][data-arg="1"]');
     const one = (await shown()).find(s => s.normalize("NFD").replace(marks, "").normalize("NFC") === none);
     assert.ok(one && [...one.normalize("NFD").matchAll(marks)].every(m => m[0] === "\u0301"), one);
 });
@@ -206,14 +209,14 @@ test("Schools open from the card and from the settings", async t => {
     assert.equal(await textOf(page, ".schools-empty"), ad);
     await page.tap('[data-act="back"]');
     assert.equal(await has(page, ".schools-empty"), false);
-    await page.tap('[data-act="settings"]');
+    await openSettings(page, "about");
     await page.tap('.setting[data-act="schools"]');
     assert.equal(await textOf(page, ".schools-empty"), ad);
 });
 
 test("Font size changes the headword", async t => {
     const page = await app(t);
-    await page.tap('[data-act="settings"]');
+    await openSettings(page, "learning");
     await page.eval(`(() => {
         const s = document.querySelector('[data-input="wordsize"]');
         s.value = 60;
@@ -221,6 +224,7 @@ test("Font size changes the headword", async t => {
         s.dispatchEvent(new Event("change", { bubbles: true }));
     })()`);
     assert.match(await page.text(), /Размер шрифта: 60/);
+    await settingsBack(page);
     await page.tap('[data-act="back"]');
     assert.equal(await page.eval("getComputedStyle(document.querySelector('.headword')).fontSize"), "60px");
     assert.equal((await prefs(page)).wordSize, 60);
@@ -234,17 +238,17 @@ test("Say the word at once speaks a new word but not a word to recall", async t 
     await page.tap('[data-act="next"]');
     assert.deepEqual(await spoken(), []);
 
-    await settings(page, '[data-act="autospeak"]');
+    await settings(page, null, '[data-act="autospeak"]');
     await page.tap('[data-act="next"]');
     const w = await current(page);
     assert.ok(w.pos !== "compare" && w.pos !== "note");
     assert.deepEqual(await spoken(), [w.cyr]);
 
-    await settings(page, '[data-act="cardmode"][data-arg="1"]');
+    await settings(page, "learning", '[data-act="cardmode"][data-arg="1"]');
     await page.tap('[data-act="next"]');
     assert.equal((await spoken()).length, 1);
 
-    await page.tap('[data-act="settings"]');
+    await openSettings(page);
     await page.tap('[data-act="testvoice"]');
     assert.equal((await spoken()).at(-1), "Добар дан");
 });
@@ -256,7 +260,7 @@ test("Hidden articles are counted and shown again", async t => {
     await page.tap(".mark", "Не показывать");
     const row = pos === "compare" ? "Снова показывать разборы" : "Снова показывать заметки";
 
-    await page.tap('[data-act="settings"]');
+    await openSettings(page, "data");
     await page.tap(".setting", row);
     await page.waitFor("document.querySelector('.modal')");
     await page.tap(".dialog-buttons button", "Отмена");
@@ -266,3 +270,74 @@ test("Hidden articles are counted and shown again", async t => {
     await page.tap(".dialog-buttons button", "Показывать");
     assert.match(await page.text(), new RegExp(`${row}\\s*Скрытых нет`));
 });
+
+for (const deck of ["sr-ru", "ru-sr", "ru-en"]) {
+test("ordered settings rows: " + deck, async t => {
+    const serbian = deck === "sr-ru";
+    const page = await app(t, { storage: { "reci.prefs": JSON.stringify({
+        uiLang: "ru", deck, themeMode: serbian ? "winter-fir" : "auto", theme: 6, accentMode: deck === "ru-en" ? 1 : 0, glassBlur: 32, glassDim: 70,
+    }) } });
+    if (!serbian) {
+        await page.send("Page.addScriptToEvaluateOnNewDocument", { source: "Object.defineProperty(navigator, 'standalone', {value:true})" });
+        await page.reload();
+    }
+    const before = await prefs(page);
+    const fixture = JSON.parse(readFileSync(new URL("../../../tests/settings-layout.json", import.meta.url)));
+    await openSettings(page);
+    for (const action of ["activesize", "reset", "stats"]) {
+        assert.equal(await has(page, `[data-act="${action}"]`), false, action);
+    }
+    const links = await page.eval(`Object.fromEntries([...document.querySelectorAll('[data-act=settingspage]')]
+        .map(row => [row.querySelector('.setting-title').textContent, row.dataset.arg]))`);
+    for (const [screen, entries] of Object.entries(fixture)) {
+        if (screen === "Помочь автору") continue;
+        const context = new Set(serbian ? ["browser", "hasSerbian", "learningSerbian", "fullSerbianAccents", "selectedWinterPage"] : deck === "ru-sr" ? ["hasSerbian"] : []);
+        const expected = state => entries.flatMap(row => typeof row === "string" ? [row] :
+            (!row.platforms || row.platforms.includes("web")) && (!row.when || state.has(row.when)) ? [row.title] : []);
+        if (!expected(context).length) {
+            assert.ok(!links[screen], screen);
+            continue;
+        }
+        if (screen !== "Настройки") await enterSection(page, links[screen]);
+        assert.equal(await textOf(page, "h1"), screen);
+        async function assertRows(state) {
+            const shown = await page.eval(`(() => {
+                const scroll = document.querySelector(".screen.settings .scroll");
+                const pager = scroll.querySelector(".theme-pager");
+                const visible = pager?.children[Math.round(pager.scrollLeft / pager.clientWidth)];
+                return [...scroll.querySelectorAll("[data-row]")].filter(row => {
+                    const slide = row.closest(".theme-page");
+                    return row.getClientRects().length && (!slide || slide === visible);
+                }).map(row => row.dataset.row);
+            })()`);
+            assert.deepEqual(shown, expected(state), screen);
+        }
+        await assertRows(context);
+        if (screen === "Тема" && serbian) {
+            await page.tap('[data-act="edittheme"]');
+            await assertRows(new Set([...context, "editorOpen"]));
+            const tile = '[data-act="theme"][data-arg="0"]';
+            await page.tap(tile);
+            await page.waitFor("((p) => Math.abs(p.scrollLeft - p.clientWidth) < 2)(document.querySelector('.theme-pager'))");
+            assert.equal(await page.eval("document.querySelector('[data-act=theme][data-arg=\"0\"]').getAttribute('aria-pressed')"), "false");
+            assert.equal(await page.eval("document.querySelector('[data-act=wintertheme][aria-pressed=true]').dataset.arg"), "winter-fir");
+            await page.waitFor("document.querySelector('[data-announcer]').textContent === 'Кајмак, 2 / 15'");
+            await assertRows(new Set([...context].filter(key => key !== "selectedWinterPage")));
+        }
+        if (screen === "Обратная связь") {
+            await page.tap('[data-act="help"]');
+            const actions = await page.eval("Array.from(document.querySelectorAll('.modal .setting-title'), row => row.textContent)");
+            assert.deepEqual(actions, fixture["Помочь автору"].map(row => row.title ?? row));
+            await page.tap('[data-act="closeform"]');
+        }
+        if (screen !== "Настройки") {
+            await settingsBack(page);
+            assert.equal(await textOf(page, "h1"), "Настройки");
+        }
+    }
+    assert.deepEqual(await prefs(page), before);
+    await page.tap('[data-act="shareapp"]');
+    await page.waitFor("document.querySelector('.share-grid')");
+    await settingsBack(page);
+});
+}

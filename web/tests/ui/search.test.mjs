@@ -1,5 +1,6 @@
 // The search screen on the deck learned; node --test web/tests/ui/search.test.mjs
 
+import { openSettings } from "./settings-navigation.mjs";
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { serve, launch } from "./chrome.mjs";
@@ -308,7 +309,7 @@ test("after a change of the deck the search looks in the cards of the new one", 
     await type(page, "хотеть");
     assert.ok((await keys()).includes("хтети"));
     await page.tap('[data-act="back"]');
-    await page.tap('[data-act="settings"]');
+    await openSettings(page);
     await page.eval(`(() => { const s = document.querySelector('[data-menu="target"]'); s.value = "ru";
         s.dispatchEvent(new Event("change", { bubbles: true })) })()`);
     await page.waitFor(`import('./js/decks.js').then(D => D.current().id === "ru-sr")`);

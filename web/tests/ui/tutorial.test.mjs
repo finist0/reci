@@ -2,6 +2,7 @@
 // these settings. Its links to the tours and «Показать туры заново» are in tours.test.mjs.
 // Usage: node --test web/tests/ui/tutorial.test.mjs   (CHROME=/path/to/chrome if it is not google-chrome)
 
+import { openSettings } from "./settings-navigation.mjs";
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
@@ -22,7 +23,7 @@ async function app(t, opts = {}) {
 const helpText = page => page.eval("document.querySelector('.screen.howto')?.textContent ?? ''");
 
 async function openHelp(page) {
-    await page.tap('[data-act="settings"]');
+    await openSettings(page);
     await page.tap('[data-act="howto"]');
     await page.waitFor("document.querySelector('.screen.howto .help-card')");
 }
@@ -36,7 +37,7 @@ async function shot(page, name) {
 
 test("the help is the first row of the settings and keeps to the web and the deck", async t => {
     const page = await app(t);
-    await page.tap('[data-act="settings"]');
+    await openSettings(page);
     assert.equal(await page.eval("document.querySelector('.screen.settings .setting')?.dataset.act"), "howto");
     await page.tap('[data-act="howto"]');
     await page.waitFor("document.querySelector('.screen.howto .help-card')");
@@ -109,7 +110,7 @@ test("without the checks of learned words the help says nothing of them", async 
 
 test("the help of a deck without a grammar reference leaves the rules out", async t => {
     const page = await app(t);
-    await page.tap('[data-act="settings"]');
+    await openSettings(page);
     await page.eval("document.querySelector('[data-menu=target]').value = 'ru'; document.querySelector('[data-menu=target]').dispatchEvent(new Event('change', { bubbles: true }))");
     await page.waitFor("import('./js/decks.js').then(D => D.current().target === 'ru')");
     await page.tap('[data-act="howto"]');

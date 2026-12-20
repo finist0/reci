@@ -1,5 +1,6 @@
 // The card screen when the browser refuses to store the progress.
 
+import { openSettings } from "./settings-navigation.mjs";
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { serve, launch } from "./chrome.mjs";
@@ -24,7 +25,7 @@ test("a refused write shows a warning that saves the progress to a file; it goes
     // The statistics notice gives way to it.
     assert.equal(await page.eval("document.querySelectorAll('.tip.notice').length"), 0);
 
-    // A tap saves the progress to a file, as Настройки → «Сохранить прогресс в файл» does.
+    // A tap saves the progress to a file, as Настройки → Данные и прогресс → «Сохранить прогресс в файл» does.
     await page.eval(`(() => {
         window.saved = null;
         URL.createObjectURL = f => { window.saved = f.name; return "blob:x"; };
@@ -56,7 +57,7 @@ test("leaving the language learned while the progress is unsaved offers to save 
         HTMLAnchorElement.prototype.click = function () {};
     })()`);
     await page.tap(".mark", "Знаю");
-    await page.tap('[data-act="settings"]');
+    await openSettings(page);
     const first = await deck(page);
 
     // The other deck of Serbian shares the progress: no question.

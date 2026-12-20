@@ -2,6 +2,7 @@
 // settings, the first start by the browser's language.
 // Usage: node --test "web/tests/ui/*.test.mjs"   (CHROME=/path/to/chrome if it is not google-chrome)
 
+import { openSettings, enterSection, settingsBack } from "./settings-navigation.mjs";
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -34,7 +35,7 @@ const choose = (page, name, value) =>
 
 // Picks the language learned of the deck in the settings.
 async function switchTo(page, id) {
-    await page.tap('[data-act="settings"]');
+    await openSettings(page);
     await choose(page, "target", id.split("-")[0]);
     await page.waitFor(`import('./js/decks.js').then(D => D.current().id === "${id}")`);
     await page.tap('[data-act="back"]');
@@ -48,7 +49,7 @@ test("the language learned chosen in the settings brings its cards; the progress
     assert.equal(await known(page), 1);
     const srNext = await current(page);
 
-    await page.tap('[data-act="settings"]');
+    await openSettings(page);
     assert.deepEqual(await options(page, "target"), ["Сербский", "Русский"]);
     assert.equal(await chosen(page, "target"), "Сербский");
     // A tap anywhere on the row opens the menu.
@@ -62,7 +63,9 @@ test("the language learned chosen in the settings brings its cards; the progress
     assert.equal(await chosen(page, "target"), "Русский");
     assert.equal((await options(page, "native"))[0], "Сербский");
     assert.equal(await has(page, '[data-act="bothscripts"]'), false);
+    await enterSection(page, "about");
     assert.equal(await has(page, '.setting[data-act="schools"]'), false);
+    await settingsBack(page);
     assert.equal(await page.eval(`document.querySelectorAll('[data-act="stressplace"]').length`), 2);
     await page.tap('[data-act="back"]');
 
@@ -94,7 +97,7 @@ test("a browser in Serbian starts on Russian for Serbs, in the Serbian interface
     assert.equal(await page.eval(`document.querySelector('[data-act="settings"]').getAttribute("aria-label")`), "Подешавања");
     assert.match(await page.text(), /Даље/);
 
-    await page.tap('[data-act="settings"]');
+    await openSettings(page);
     await page.tap('[data-act="alphabet"][data-arg="1"]');
     assert.equal(await textOf(page, "h1"), "Podešavanja");
     await page.tap('[data-act="back"]');
@@ -106,7 +109,7 @@ test("a browser in Serbian starts on Russian for Serbs, in the Serbian interface
 
 test("the interface language chosen in the settings changes the interface at once and stays", async t => {
     const page = await app(t);
-    await page.tap('[data-act="settings"]');
+    await openSettings(page);
     assert.deepEqual(await options(page, "uilang"), ["Русский", "Српски", "English"]);
     assert.equal(await chosen(page, "uilang"), "Русский");
     await choose(page, "uilang", "en");
@@ -120,7 +123,7 @@ test("the interface language chosen in the settings changes the interface at onc
     await page.reload();
     assert.match(await page.text(), /Next/);
 
-    await page.tap('[data-act="settings"]');
+    await openSettings(page);
     assert.equal(await chosen(page, "uilang"), "English");
     await choose(page, "uilang", "sr");
     await page.waitFor("document.querySelector('h1')?.textContent === 'Подешавања'");
@@ -137,7 +140,7 @@ test("with a second deck for a language learned, the translations follow the lan
     t.after(() => page.close());
     await page.open(three.url);
 
-    await page.tap('[data-act="settings"]');
+    await openSettings(page);
     assert.deepEqual(await options(page, "target"), ["Сербский", "Русский"]);
     assert.deepEqual(await options(page, "native"), ["Русский", "Английский"]);
     assert.equal(await chosen(page, "native"), "Русский");
@@ -152,7 +155,7 @@ test("with a second deck for a language learned, the translations follow the lan
     assert.equal(await has(page, '[data-act="tab"][data-arg="0"]'), false);
     assert.equal(await has(page, '[data-act="tab"][data-arg="1"].on'), true);
     await page.tap('[data-act="back"]');
-    await page.tap('[data-act="settings"]');
+    await openSettings(page);
 
     // No deck teaches Russian with English translations: the Serbian one is taken.
     await choose(page, "target", "ru");
@@ -211,7 +214,7 @@ test("a browser in Russian starts on Serbian; an earlier user stays on it", asyn
 test("the Russian deck speaks Russian and searches Russian without ё", async t => {
     const page = await app(t, { lang: "sr" });
     await page.eval("window.spoken = []; speechSynthesis.speak = u => window.spoken.push([u.text, u.lang])");
-    await page.tap('[data-act="settings"]');
+    await openSettings(page);
     await page.tap('[data-act="testvoice"]');
     const [text, lang] = (await page.eval("window.spoken")).at(-1);
     assert.equal(text, "Добрый день");

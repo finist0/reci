@@ -2,6 +2,7 @@
 // language, the settings and the search. The first cards of each deck are translated in any case.
 // Usage: node --test "web/tests/ui/*.test.mjs"   (CHROME=/path/to/chrome if it is not google-chrome)
 
+import { openSettings } from "./settings-navigation.mjs";
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { serve, launch } from "./chrome.mjs";
@@ -31,7 +32,7 @@ async function search(page, dir, text) {
 test("a browser in another language starts on Serbian with English and finds words both ways", async t => {
     const page = await app(t, { lang: "de-DE" });
     assert.equal(await deck(page), "sr-en");
-    await page.tap('[data-act="settings"]');
+    await openSettings(page);
     assert.deepEqual(await options(page, "native"), ["Russian", "English"]);
     assert.deepEqual(await options(page, "target"), ["Serbian", "Russian"]);
     await page.tap('[data-act="back"]');
@@ -49,7 +50,7 @@ test("a browser in another language starts on Serbian with English and finds wor
 
 test("Russian with English translations, chosen in the settings", async t => {
     const page = await app(t, { lang: "en-US" });
-    await page.tap('[data-act="settings"]');
+    await openSettings(page);
     await page.eval(`(() => { const s = ${menu("target")}; s.value = "ru"; s.dispatchEvent(new Event("change", { bubbles: true })) })()`);
     await page.waitFor(`import('./js/decks.js').then(D => D.current().id === "ru-en")`);
     assert.equal(await page.eval("import('./js/repo.js').then(R => R.word('я').meanings.join())"), "I");

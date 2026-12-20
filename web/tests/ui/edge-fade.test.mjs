@@ -4,6 +4,7 @@
 // smaller viewport stands for larger text too. The counterpart of EdgeFadeTest.kt.
 // Usage: node --test web/tests/ui/edge-fade.test.mjs
 
+import { openSettings } from "./settings-navigation.mjs";
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { serve, launch } from "./chrome.mjs";
@@ -116,7 +117,7 @@ test("the directions fade only when they do not fit", async t => {
 
 test("the themes fade on a narrow screen", async t => {
     const page = await app(t, 320);
-    await page.tap('[data-act="settings"]');
+    await openSettings(page, "themes");
     await page.waitFor("document.querySelector('.themes')");
     await walk(page, ".themes");
 });

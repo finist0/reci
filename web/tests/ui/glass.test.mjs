@@ -2,6 +2,7 @@
 // only under a winter theme, its preview follows it as it moves, and the card uses the setting.
 // Usage: node --test web/tests/ui/glass.test.mjs   (CHROME=/path/to/chrome if it is not google-chrome)
 
+import { confirmPreview, openSettings, settingsBack } from "./settings-navigation.mjs";
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -34,7 +35,7 @@ async function app(t, prefs = { theme: 6, themeMode: "winter-fir" }) {
 
 const rootFilter = page => page.eval("document.documentElement.style.getPropertyValue('--glass-blur')");
 const cardFilter = page => page.eval("getComputedStyle(document.querySelector('.card-wrap')).backdropFilter");
-const mockFilter = page => page.eval("getComputedStyle(document.querySelector('.glass-mock')).backdropFilter");
+const mockFilter = page => page.eval("getComputedStyle(document.querySelector('.glass-row .glass-mock')).backdropFilter");
 const stored = (page, key = "glassBlur") => page.eval(`JSON.parse(localStorage.getItem('reci.prefs')).${key}`);
 
 // The slider moved to v: the input events of the drag, then the release.
@@ -56,26 +57,29 @@ test("the card has the default frosting, and the slider shows it", async t => {
     const page = await app(t);
     await page.waitFor("document.querySelector('.winter-artwork')");
     assert.equal(await cardFilter(page), filter(fixture.default));
-    await page.tap('[data-act="settings"]');
+    await openSettings(page, "themes");
+    await page.tap('[data-act="edittheme"]');
     assert.equal(await page.eval("document.querySelector('[data-input=glassblur]').value"), String(fixture.default));
     assert.equal(await page.eval("document.querySelector('[data-glass-value]').textContent"), String(fixture.default));
     assert.match(await page.text(), new RegExp(fixture.label));
     assert.equal(await mockFilter(page), filter(fixture.default));
-    assert.equal(await page.eval("document.querySelector('.glass-preview img').src.split('/').at(-1)"), "winter-fir.webp");
+    assert.equal(await page.eval("document.querySelector('[data-glass-preview] img').src.split('/').at(-1)"), "winter-fir.webp");
 });
 
 test("the slider is there under a winter theme only", async t => {
     for (const prefs of [{ theme: 2, themeMode: "palette" }, {}]) {
         const page = await app(t, prefs);
-        await page.tap('[data-act="settings"]');
-        assert.equal(await page.eval("document.querySelectorAll('[data-input=glassblur], .glass-preview').length"), 0);
+        await openSettings(page, "themes");
+        assert.equal(await page.eval("document.querySelectorAll('[data-input=glassblur], [data-glass-preview]').length"), 0);
         assert.doesNotMatch(await page.text(), new RegExp(fixture.label));
     }
     const page = await app(t, {});
-    await page.tap('[data-act="settings"]');
-    await page.tap('[data-arg="winter-aurora"]');
+    await openSettings(page, "themes");
+    await page.tap('[data-act="wintertheme"][data-arg="winter-aurora"]');
+    await confirmPreview(page);
+    await page.tap('[data-act="edittheme"]');
     await page.waitFor("document.querySelector('[data-input=glassblur]')");
-    assert.equal(await page.eval("document.querySelector('.glass-preview img').src.split('/').at(-1)"), "winter-aurora.webp");
+    assert.equal(await page.eval("document.querySelector('[data-glass-preview] img').src.split('/').at(-1)"), "winter-aurora.webp");
 });
 
 // The preview shows the right side of the picture, enlarged 1.6 times, at the height where each
@@ -85,9 +89,10 @@ test("the mock card lies over the busy part of the picture", async t => {
     const winter = JSON.parse(readFileSync(new URL("../../../tests/winter-themes.json", import.meta.url), "utf-8"));
     for (const [i, mode] of winter.modes.entries()) {
         const page = await app(t, { theme: 6, themeMode: mode });
-        await page.tap('[data-act="settings"]');
+        await openSettings(page, "themes");
+        await page.tap('[data-act="edittheme"]');
         const o = await page.eval(`(() => {
-            const box = document.querySelector('.glass-preview'), b = box.getBoundingClientRect();
+            const box = document.querySelector('[data-glass-preview]'), b = box.getBoundingClientRect();
             const img = box.querySelector('img'), r = img.getBoundingClientRect();
             const m = box.querySelector('.glass-mock').getBoundingClientRect();
             const word = box.querySelector('.glass-word');
@@ -111,7 +116,8 @@ test("the mock card lies over the busy part of the picture", async t => {
 // middle of the card.
 test("the word and the button of the mock card stand on one line", async t => {
     const page = await app(t);
-    await page.tap('[data-act="settings"]');
+    await openSettings(page, "themes");
+    await page.tap('[data-act="edittheme"]');
     const o = await page.eval(`(() => {
         // The baseline of an element's first line: a zero-height inline-block at the end of its text.
         const base = el => {
@@ -122,7 +128,7 @@ test("the word and the button of the mock card stand on one line", async t => {
             probe.remove();
             return y;
         };
-        const mock = document.querySelector('.glass-mock'), line = mock.querySelector('.glass-line');
+        const mock = document.querySelector('.glass-row .glass-mock'), line = mock.querySelector('.glass-line');
         const m = mock.getBoundingClientRect(), l = line.getBoundingClientRect();
         return { word: base(mock.querySelector('.glass-word')), pill: base(mock.querySelector('.glass-pill')),
             above: l.top - m.top, below: m.bottom - l.bottom };
@@ -133,7 +139,8 @@ test("the word and the button of the mock card stand on one line", async t => {
 
 test("the preview follows the slider as it moves, the setting is stored on release", async t => {
     const page = await app(t);
-    await page.tap('[data-act="settings"]');
+    await openSettings(page, "themes");
+    await page.tap('[data-act="edittheme"]');
     await drag(page, 100, false);
     assert.equal(await mockFilter(page), filter(fixture.max));
     assert.equal(await page.eval("document.querySelector('[data-glass-value]').textContent"), String(fixture.max));
@@ -148,11 +155,13 @@ test("the preview follows the slider as it moves, the setting is stored on relea
 
 test("the card uses the setting, and 0 turns the blur off on it", async t => {
     const page = await app(t);
-    await page.tap('[data-act="settings"]');
+    await openSettings(page, "themes");
+    await page.tap('[data-act="edittheme"]');
     for (const v of [100, 7, 0]) {
         await drag(page, v);
         await page.waitFor(`JSON.parse(localStorage.getItem('reci.prefs')).glassBlur === ${v}`);
         await page.waitFor(`document.documentElement.style.getPropertyValue('--glass-blur') === ${JSON.stringify(filter(v))}`);
+        await settingsBack(page);
         await page.tap('[data-act="back"]');
         await page.waitFor("document.querySelector('.card-wrap')");
         assert.equal(await rootFilter(page), filter(v));
@@ -160,14 +169,16 @@ test("the card uses the setting, and 0 turns the blur off on it", async t => {
         const pills = await page.eval("[...document.querySelectorAll('.deck, .icons, .marks, .circle, .next')].map(e => getComputedStyle(e).backdropFilter)");
         assert.ok(pills.length > 0);
         for (const p of pills) assert.equal(p, filter(v), `a pill at ${v}`);
-        await page.tap('[data-act="settings"]');
+        await openSettings(page, "themes");
+        await page.tap('[data-act="edittheme"]');
     }
 });
 
 test("the setting is kept over a reload", async t => {
     const page = await app(t, { theme: 6, themeMode: "winter-snow", glassBlur: 0 });
     assert.equal(await cardFilter(page), "none");
-    await page.tap('[data-act="settings"]');
+    await openSettings(page, "themes");
+    await page.tap('[data-act="edittheme"]');
     assert.equal(await page.eval("document.querySelector('[data-input=glassblur]').value"), "0");
     await drag(page, 64);
     await page.waitFor(`JSON.parse(localStorage.getItem('reci.prefs')).glassBlur === 64`);
@@ -179,13 +190,14 @@ test("the setting is kept over a reload", async t => {
 
 test("the shading slider sits under the frosting one and moves the preview as it moves", async t => {
     const page = await app(t);
-    await page.tap('[data-act="settings"]');
+    await openSettings(page, "themes");
+    await page.tap('[data-act="edittheme"]');
     assert.equal(await page.eval("document.querySelector('[data-input=glassdim]').value"), String(dim.default));
     assert.equal(await page.eval("document.querySelector('[data-glass-dim-value]').textContent"), String(dim.default));
     assert.match(await page.text(), new RegExp(dim.label));
     // One preview for both sliders: the shading slider is right after the frosting one.
     assert.equal(await page.eval("document.querySelector('[data-input=glassblur]').nextElementSibling.nextElementSibling.dataset.input"), "glassdim");
-    const mockAlpha = () => page.eval(`+(getComputedStyle(document.querySelector('.glass-mock')).backgroundImage.match(/rgba?\\([^)]*\\)/)[0].match(/[\\d.]+/g)[3] ?? 1)`);
+    const mockAlpha = () => page.eval(`+(getComputedStyle(document.querySelector('.glass-row .glass-mock')).backgroundImage.match(/rgba?\\([^)]*\\)/)[0].match(/[\\d.]+/g)[3] ?? 1)`);
     const base = await mockAlpha();
     assert.ok(Math.abs(base - shade(0.4, dim.default)) < 0.01, `the mock at the default: ${base}`);
     await dragDim(page, 100, false);
@@ -203,15 +215,18 @@ test("the card follows the shading setting: its share at 50, thinner below, full
     const page = await app(t);
     await page.waitFor("document.querySelector('.card-wrap')");
     assert.ok(Math.abs((await cardAlpha(page)) - shade(0.68, dim.default)) < 0.005, "the share of the default");
-    await page.tap('[data-act="settings"]');
+    await openSettings(page, "themes");
+    await page.tap('[data-act="edittheme"]');
     for (const v of [0, 25, 75, 100]) {
         await dragDim(page, v);
         await page.waitFor(`JSON.parse(localStorage.getItem('reci.prefs')).glassDim === ${v}`);
+        await settingsBack(page);
         await page.tap('[data-act="back"]');
         await page.waitFor("document.querySelector('.card-wrap')");
         const a = await cardAlpha(page);
         assert.ok(Math.abs(a - shade(0.68, v)) < 0.01, `the card at ${v}: ${a}, not ${shade(0.68, v)}`);
-        await page.tap('[data-act="settings"]');
+        await openSettings(page, "themes");
+        await page.tap('[data-act="edittheme"]');
     }
 });
 
@@ -240,7 +255,8 @@ test("the clock of a winter theme lies on a glass plate", async t => {
 test("the shading is kept over a reload", async t => {
     const page = await app(t, { theme: 6, themeMode: "winter-snow", glassDim: 0 });
     assert.ok(Math.abs((await cardAlpha(page)) - shade(0.68, 0)) < 0.01);
-    await page.tap('[data-act="settings"]');
+    await openSettings(page, "themes");
+    await page.tap('[data-act="edittheme"]');
     assert.equal(await page.eval("document.querySelector('[data-input=glassdim]').value"), "0");
     await dragDim(page, 90);
     await page.waitFor(`JSON.parse(localStorage.getItem('reci.prefs')).glassDim === 90`);
