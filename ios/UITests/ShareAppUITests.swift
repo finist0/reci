@@ -86,17 +86,21 @@ final class ShareAppUITests: XCTestCase {
 
     private enum PixelReadError: Error { case missingImage, missingContext }
 
-    private func colour(_ image: UIImage, _ fx: CGFloat, _ fy: CGFloat) throws -> [UInt8] {
+    private func colour(_ image: UIImage, _ fx: CGFloat, _ fy: CGFloat, radius: Int = 0) throws -> [UInt8] {
         guard let cg = image.cgImage else { throw PixelReadError.missingImage }
-        var px = [UInt8](repeating: 0, count: 4)
+        let side = 2 * radius + 1
+        var px = [UInt8](repeating: 0, count: side * side * 4)
         let x = Int(CGFloat(cg.width - 1) * fx), y = Int(CGFloat(cg.height - 1) * fy)
         try px.withUnsafeMutableBytes { buf in
-            guard let ctx = CGContext(data: buf.baseAddress, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+            guard let ctx = CGContext(data: buf.baseAddress, width: side, height: side, bitsPerComponent: 8, bytesPerRow: 4 * side,
                                               space: try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB)),
                                               bitmapInfo: CGBitmapInfo.byteOrder32Big.rawValue | CGImageAlphaInfo.noneSkipLast.rawValue) else { throw PixelReadError.missingContext }
-            ctx.draw(cg, in: CGRect(x: -x, y: y - cg.height + 1, width: cg.width, height: cg.height))
+            ctx.draw(cg, in: CGRect(x: radius - x, y: radius + y - cg.height + 1, width: cg.width, height: cg.height))
         }
-        return Array(px.prefix(3))
+        return (0..<3).map { channel in
+            let sum = stride(from: channel, to: px.count, by: 4).reduce(0) { $0 + Int(px[$1]) }
+            return UInt8(sum / (side * side))
+        }
     }
 
     func testPixelComparisonRejectsAMissingImage() {
@@ -154,21 +158,37 @@ final class ShareAppUITests: XCTestCase {
         app.enterSettings("themes")
         for (mode, bottom) in [("winter-fir", false), ("winter-drifts", true)] {
             app.chooseThemeTile(app.buttons["theme-" + mode])
-            let shot = app.shown(any("themePager")).screenshot()
-            let size = shot.image.size
+            let pager = app.shown(app.collectionViews["themePager"]).frame
+            let window = app.windows.firstMatch
+            let bounds = window.frame
+            let shot = window.screenshot().image
+            XCTAssertTrue(bounds.contains(pager), "\(pager) outside \(bounds)")
+            XCTAssertEqual(shot.size.width / shot.size.height, bounds.width / bounds.height, accuracy: 0.01)
+            let size = pager.size
+            let format = UIGraphicsImageRendererFormat()
+            format.scale = shot.size.width * shot.scale / bounds.width
+            let renderer = UIGraphicsImageRenderer(size: size, format: format)
+            // UIKit draws the oriented window image in the same point coordinates as XCUI.
+            let actual = renderer.image { _ in
+                shot.draw(in: bounds.offsetBy(dx: -pager.minX, dy: -pager.minY))
+            }
             let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: mode, withExtension: "webp"))
             let image = try XCTUnwrap(UIImage(contentsOfFile: url.path))
             let height = size.width * image.size.height / image.size.width
-            let expected = UIGraphicsImageRenderer(size: size).image { _ in
+            let expected = renderer.image { _ in
                 image.draw(in: CGRect(x: 0, y: bottom ? size.height - height : 0, width: size.width, height: height))
             }
             // Sample the illustrated edge outside the card and the page indicator.
             for x in [CGFloat(0.60), 0.74, 0.88] {
                 for y in [CGFloat(0.08), 0.18, 0.82, 0.92] {
-                    let lhs = try colour(shot, x, y), rhs = try colour(expected, x, y)
+                    // Average a small patch so subpixel placement of a needle or snowflake
+                    // cannot change the result of a whole crop comparison.
+                    let lhs = try colour(actual, x, y, radius: 4)
+                    let rhs = try colour(expected, x, y, radius: 4)
                     XCTAssertEqual(lhs.count, 3)
                     XCTAssertEqual(rhs.count, 3)
-                    XCTAssertTrue(zip(lhs, rhs).allSatisfy { abs(Int($0.0) - Int($0.1)) < 25 }, mode)
+                    XCTAssertTrue(zip(lhs, rhs).allSatisfy { abs(Int($0.0) - Int($0.1)) < 25 },
+                                  "\(mode) at (\(x), \(y)) in \(pager): saw \(lhs), expected \(rhs)")
                 }
             }
         }
