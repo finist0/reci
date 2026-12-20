@@ -192,13 +192,23 @@ final class ShareAppUITests: XCTestCase {
             let expected = renderer.image { _ in
                 image.draw(in: CGRect(x: 0, y: bottom ? size.height - height : 0, width: size.width, height: height))
             }
-            // Sample the illustrated edge outside the card and the page indicator.
+            // The card fills the middle third. The page indicator sits a fixed
+            // distance from the bottom, so it covers more of a short pager.
+            let indicator = app.pageIndicators["themePager"].frame
+            XCTAssertTrue(pager.intersects(indicator), "indicator \(indicator) outside pager \(pager)")
+            let cardBottom = size.height * 2 / 3
+            let gap = indicator.minY - pager.minY - cardBottom
+            let step = gap / 3
+            let radius = 4
+            // Leave room for the entire pixel patch and coordinate rounding.
+            XCTAssertGreaterThan(step * format.scale, CGFloat(radius + 2))
+            let rows = [0.08, 0.18, (cardBottom + step) / size.height, (cardBottom + 2 * step) / size.height]
             for x in [CGFloat(0.60), 0.74, 0.88] {
-                for y in [CGFloat(0.08), 0.18, 0.82, 0.92] {
+                for y in rows {
                     // Average a small patch so subpixel placement of a needle or snowflake
                     // cannot change the result of a whole crop comparison.
-                    let lhs = try colour(actual, x, y, radius: 4)
-                    let rhs = try colour(expected, x, y, radius: 4)
+                    let lhs = try colour(actual, x, y, radius: radius)
+                    let rhs = try colour(expected, x, y, radius: radius)
                     XCTAssertEqual(lhs.count, 3)
                     XCTAssertEqual(rhs.count, 3)
                     XCTAssertTrue(zip(lhs, rhs).allSatisfy { abs(Int($0.0) - Int($0.1)) < 25 },
