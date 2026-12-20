@@ -81,13 +81,21 @@ async function screen(initial,initialError,changed) {
         family = families.find(f => f.id === id);
         counts = family && impact(family,progress);
     }
-    async function retire() {
-        if (job) await discard(job.id);
+    function forgetJob() {
         job = null;
         worker?.terminate(); worker = null; doc = null; result = null;
     }
+    async function retire() {
+        if (job) await discard(job.id);
+        forgetJob();
+    }
     function leave() {
-        run(async () => { await pickerMarker; await retire(); dialog.close(); });
+        run(async () => {
+            await pickerMarker;
+            try { await retire(); }
+            catch (error) { if (error.code !== "lostReview") throw error; }
+            dialog.close();
+        });
     }
     async function run(fn,canCancel = false) {
         if (busy) return;
@@ -107,6 +115,10 @@ async function screen(initial,initialError,changed) {
                     if (!job) body.append(button(t("Мои колоды"),() => run(async () => { await catalogue(); libraryView(); })));
                 }
             } catch (recoveryError) { failure = recoveryError; }
+            if (failure.code === "lostReview") {
+                forgetJob();
+                libraryView();
+            }
             message.textContent = t(failure.name === "QuotaExceededError" ? "Недостаточно места. Освободите место и повторите импорт." :
                 errors[failure.message] ?? "Не удалось прочитать или сохранить колоду");
         } finally {
@@ -381,9 +393,12 @@ async function screen(initial,initialError,changed) {
         if (!comparison.total) throw Error("invalidMapping");
         const fresh = separate(comparison,family,a,b);
         if (family && !fresh && (a !== canonicalTag(family.learned) || b !== canonicalTag(family.translation)) && !confirm(impactText())) return;
+        // A suspended fallback reviewer may have lost its bytes to another tab.
+        await renew(job.id);
         library ??= await ImportLibrary.open();
         const cards = [];
         for (let page=0; page<result.count; page+=256) cards.push(...await ask({page}));
+        await renew(job.id);
         publication = await library.commit({id:fresh ? undefined : family?.id,name:title,learned:a,translation:b},{cards},revision,
             {job:job.id,mapping:result.names,impact:counts});
         retryStudy = studyNow;

@@ -95,7 +95,7 @@ export const claim = (id,locked = false) => transact(async (store,reviewer) => {
 });
 async function owned(store,id) {
     const row = await request(store.get(id));
-    if (!row || row.owner !== owner) throw Error("busy");
+    if (!row || row.owner !== owner) throw Object.assign(Error("busy"),{code:"lostReview"});
     return row;
 }
 export const renew = id => transact(async store => {
