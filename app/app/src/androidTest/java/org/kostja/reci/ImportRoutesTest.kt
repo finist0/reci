@@ -32,7 +32,8 @@ class ImportRoutesTest {
     private var scenario: ActivityScenario<ImportActivity>? = null
     private var document: Uri? = null
     private val alias get() = android.content.ComponentName(ctx, "org.kostja.reci.ui.ImportDeck")
-    private var aliasState = android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DEFAULT
+    private val aliasState = ctx.packageManager.getComponentEnabledSetting(alias)
+    private val originalImportsEnabled = Decks.importsEnabled
 
     @Before fun enable() {
         freshPrefs()
@@ -43,9 +44,8 @@ class ImportRoutesTest {
                     .any { it.activityInfo.name == alias.className })
             }
         }
-        if (method.methodName == "shippingBuildHidesBothEntrances") return
+        if (method.methodName == "buildFlagControlsBothEntrances") return
         Decks.importsEnabled = true
-        aliasState = ctx.packageManager.getComponentEnabledSetting(alias)
         ctx.packageManager.setComponentEnabledSetting(alias,
             android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
             android.content.pm.PackageManager.DONT_KILL_APP)
@@ -70,7 +70,7 @@ class ImportRoutesTest {
         ctx.packageManager.setComponentEnabledSetting(alias,aliasState,android.content.pm.PackageManager.DONT_KILL_APP)
         document?.let { ctx.contentResolver.delete(it,null,null) }
         ImportActivity.createCoordinator = oldFactory
-        Decks.importsEnabled = false
+        Decks.importsEnabled = originalImportsEnabled
     }
     private fun launch(intent: Intent = Intent()) {
         if (intent.action == null) intent.setClass(ctx,ImportActivity::class.java)
@@ -123,15 +123,19 @@ class ImportRoutesTest {
         try { launch(); tap("Выбрать файл"); preview() }
         finally { inst.removeMonitor(monitor) }
     }
-    @Test fun shippingBuildHidesBothEntrances() {
-        Assume.assumeFalse(BuildConfig.ANKI_IMPORT_ENABLED)
+    @Test fun buildFlagControlsBothEntrances() {
+        Assert.assertEquals(BuildConfig.ANKI_IMPORT_ENABLED, Decks.importsEnabled)
+        fun checkEntrance() {
+            val row = compose.onNodeWithText("Мои колоды")
+            if (BuildConfig.ANKI_IMPORT_ENABLED) row.assertExists() else row.assertDoesNotExist()
+        }
         FakeServer.install(closeNotice = true)
         ActivityScenario.launch<AppActivity>(Intent(ctx,AppActivity::class.java)).use {
             compose.awaitCard()
-            compose.onNodeWithContentDescription("Настройки").performClick()
-            compose.onNodeWithText("Мои колоды").assertDoesNotExist()
+            compose.openSettings()
+            checkEntrance()
             tap("Что учим")
-            compose.onNodeWithText("Мои колоды").assertDoesNotExist()
+            checkEntrance()
         }
     }
 
@@ -139,7 +143,7 @@ class ImportRoutesTest {
         FakeServer.install(closeNotice = true)
         ActivityScenario.launch<AppActivity>(Intent(ctx,AppActivity::class.java)).use {
             compose.awaitCard()
-            compose.onNodeWithContentDescription("Настройки").performClick()
+            compose.openSettings()
             tap("Мои колоды")
             waitText("Выбрать файл")
             tap("Закрыть")

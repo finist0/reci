@@ -73,10 +73,15 @@ class GlassBlurUiTest {
     private fun tap(tag: String) {
         compose.onNodeWithTag(tag).performSemanticsAction(SemanticsActions.OnClick)
         compose.waitForIdle()
+        compose.confirmThemePreview()
+        if (Prefs.themeMode.startsWith("winter-")) {
+            compose.onNodeWithTag("glassBlurRow").assertDoesNotExist()
+            compose.enterSettingsSection("Изменить")
+        }
     }
 
     private fun openSettings() {
-        compose.onNodeWithContentDescription("Настройки").performClick()
+        compose.openSettings("Тема")
         compose.waitForIdle()
     }
 

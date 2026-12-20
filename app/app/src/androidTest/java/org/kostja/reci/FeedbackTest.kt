@@ -123,7 +123,7 @@ class FeedbackTest {
     fun theFirstStartTellsAboutStatisticsAndWhereToTurnThemOff() {
         launch(closeNotice = false)
         compose.onNodeWithTag("statsNotice").assertExists()
-        assertTrue(exists("Настройки → «Анонимная статистика»", substring = true))
+        assertTrue(exists("Настройки → Обратная связь → «Анонимная статистика»", substring = true))
         waitPosts("ping")
         assertEquals(Telemetry.id, FakeServer.of("ping")[0].getString("id"))
         assertEquals("android", FakeServer.of("ping")[0].getString("platform"))
@@ -359,7 +359,7 @@ class FeedbackTest {
         click("Отправить")
         compose.waitUntil(10_000) { FakeServer.of("feedback").isNotEmpty() }
         assertEquals(1, Telemetry.waiting)
-        compose.onNodeWithContentDescription("Настройки").performClick()
+        compose.openSettings()
         compose.waitForIdle()
         assertTrue(exists("Ждут отправки: 1"))
         FakeServer.status = 204
@@ -380,7 +380,7 @@ class FeedbackTest {
         compose.onNodeWithTag("comment").assert(hasText("перевод\nи пример"))
         compose.onNodeWithTag("comment-count", useUnmergedTree = true).assertTextEquals("16 / 2000")
         click("Отмена")
-        compose.onNodeWithContentDescription("Настройки").performClick()
+        compose.openSettings()
         compose.waitForIdle()
         click("Написать разработчику")
         compose.onNodeWithTag("message-count", useUnmergedTree = true).assertTextEquals("0 / 4000")
@@ -392,7 +392,7 @@ class FeedbackTest {
     @Test
     fun enterAfterASpaceBreaksTheLineWithAKeyboardThatTrimsTheSpace() {
         launch()
-        compose.onNodeWithContentDescription("Настройки").performClick()
+        compose.openSettings()
         compose.waitForIdle()
         click("Написать разработчику")
         compose.onNodeWithTag("message").performTextInput("Hi hi ")
@@ -423,7 +423,7 @@ class FeedbackTest {
     @Test
     fun writingToTheDeveloperFromTheSettings() {
         launch()
-        compose.onNodeWithContentDescription("Настройки").performClick()
+        compose.openSettings()
         compose.waitForIdle()
         click("Написать разработчику")
         click("Отправить")
@@ -453,7 +453,7 @@ class FeedbackTest {
     }
 
     private fun writeToTheDeveloper() {
-        compose.onNodeWithContentDescription("Настройки").performClick()
+        compose.openSettings()
         compose.waitForIdle()
         click("Написать разработчику")
     }
@@ -507,8 +507,7 @@ class FeedbackTest {
     fun theStatisticsSwitchAndWhatIsSent() {
         launch()
         waitPosts("ping")
-        compose.onNodeWithContentDescription("Настройки").performClick()
-        compose.waitForIdle()
+        compose.openSettings("Обратная связь")
         assertTrue(exists("Последний раз:", substring = true))
         click("Что отправляется")
         compose.onNodeWithTag("packet").assert(hasText(Telemetry.id, substring = true))
@@ -524,8 +523,7 @@ class FeedbackTest {
         launch()
         waitPosts("ping")
         val (id, feedbackId) = Telemetry.id to Telemetry.feedbackId
-        compose.onNodeWithContentDescription("Настройки").performClick()
-        compose.waitForIdle()
+        compose.openSettings("Обратная связь")
         click("Что отправляется")
         compose.onNodeWithTag("installId").assert(hasText(id))
         compose.onNodeWithTag("feedbackId").assert(hasText(feedbackId))
@@ -583,11 +581,8 @@ class FeedbackTest {
     @Test
     fun helpTheAuthorSharesRatesAndStars() {
         launch()
-        compose.onNodeWithContentDescription("Настройки").performClick()
-        compose.waitForIdle()
-        click("Помочь автору")
-        // The row opens the tiles of sharing the app, whose share icon sends all the links.
-        click("Поделиться с другом")
+        compose.openSettings()
+        click("Поделиться")
         compose.onNodeWithText("Поделиться приложением").assertIsDisplayed()
         val chooser = catchStart { compose.onNodeWithContentDescription("Поделиться").performClick() }
         assertEquals(Intent.ACTION_CHOOSER, chooser.action)
@@ -598,7 +593,9 @@ class FeedbackTest {
         assertTrue(text.contains("Компьютер: https://finist0.github.io/reci/web/"))
         compose.onNodeWithContentDescription("Назад").performClick()
         compose.waitForIdle()
+        compose.enterSettingsSection("Обратная связь")
         click("Помочь автору")
+        compose.onNodeWithText("Поделиться с другом").assertDoesNotExist()
         val rate = catchStart { click("Оценить приложение") }
         assertTrue(rate.dataString!!.endsWith("details?id=org.kostja.reci"))
         assertEquals("https://github.com/finist0/reci", catchStart { click("Поставить звезду на GitHub") }.dataString)

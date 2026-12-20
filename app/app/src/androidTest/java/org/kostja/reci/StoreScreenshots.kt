@@ -227,10 +227,12 @@ class StoreScreenshots {
         }
         compose.onNodeWithContentDescription(t("Назад")).performClick()
 
-        compose.onNodeWithContentDescription(t("Настройки")).performClick()
+        compose.openSettings()
         shot("6-settings")
+        compose.enterSettingsSection("Обратная связь")
         compose.onNodeWithText(t("Помочь автору")).performScrollTo()
         shot("8-feedback")
+        compose.onNodeWithContentDescription(t("Назад")).performClick()
         compose.onNodeWithContentDescription(t("Назад")).performClick()
 
         Repo.setCategories(setOf("X:compare"))

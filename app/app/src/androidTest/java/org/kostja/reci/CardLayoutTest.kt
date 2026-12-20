@@ -1,5 +1,7 @@
 package org.kostja.reci
 
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.performTouchInput
 import android.content.res.Configuration
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -190,7 +192,7 @@ class CardLayoutTest {
             compose.onNodeWithContentDescription(icon).assertIsDisplayed()
             assertTrue("$icon sticks out of the screen", bounds(icon).right <= 320.dp)
         }
-        compose.onNodeWithContentDescription("Настройки").performClick()
+        compose.onNodeWithContentDescription("Настройки").performTouchInput { click() }
         assertTrue(settings)
     }
 

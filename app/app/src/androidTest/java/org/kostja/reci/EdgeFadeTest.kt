@@ -7,6 +7,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.ScrollState
@@ -41,6 +42,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -85,9 +87,9 @@ class EdgeFadeTest {
     private var width by mutableIntStateOf(320)
     private var fontScale by mutableFloatStateOf(1f)
 
-    // A phone screen of that size, whatever the emulator, laid out as a phone and not a tablet.
+    // The test dimensions drive both the available space and the phone/tablet layout.
     @Composable
-    private fun Phone(width: Int, height: Int, content: @Composable () -> Unit) {
+    private fun ScreenSize(width: Int, height: Int, content: @Composable () -> Unit) {
         val conf = Configuration(LocalConfiguration.current).apply {
             screenWidthDp = width
             screenHeightDp = height
@@ -102,7 +104,7 @@ class EdgeFadeTest {
     }
 
     // The screen at [width]; a test changes the width or the font after, in place.
-    private fun show(screen: @Composable () -> Unit) = compose.setContent { Phone(width, 640, screen) }
+    private fun show(screen: @Composable () -> Unit) = compose.setContent { ScreenSize(width, 640, screen) }
 
     private fun showSearch() = show { SearchScreen(open = { _, _, _ -> }, openTopic = { _, _ -> }, back = {}) }
 
@@ -198,8 +200,55 @@ class EdgeFadeTest {
     }
 
     @Test
+    fun aWideThemePreviewKeepsFirAtTheTopAndDriftsAtTheBottom() {
+        Prefs.pickTheme("winter-fir", 6)
+        compose.setContent {
+            Box(Modifier.requiredSize(960.dp, 600.dp)) {
+                ScreenSize(960, 600) {
+                    SettingsScreen(page = org.kostja.reci.ui.SettingsPage.Themes, openCategories = {}, openSchools = {}, back = {})
+                }
+            }
+        }
+        val viewport = compose.onNodeWithTag("settingsViewport").getUnclippedBoundsInRoot()
+        assertTrue("tablet reading column", viewport.right - viewport.left < 960.dp)
+        for ((mode, top) in listOf("winter-fir" to true, "winter-drifts" to false)) {
+            compose.onNodeWithTag("theme:$mode").performSemanticsAction(SemanticsActions.OnClick)
+            compose.waitForIdle()
+            val art = compose.onNodeWithTag("previewArt:$mode", useUnmergedTree = true)
+            compose.waitUntil(10_000) { runCatching { art.fetchSemanticsNode() }.isSuccess }
+            val rect = art.getUnclippedBoundsInRoot()
+            val pager = compose.onNodeWithTag("themePager").getUnclippedBoundsInRoot()
+            assertEquals((viewport.bottom.value - viewport.top.value) / 2,
+                pager.bottom.value - pager.top.value, 2f)
+            assertTrue(rect.bottom - rect.top > pager.bottom - pager.top)
+            assertEquals(if (top) pager.top.value else pager.bottom.value,
+                if (top) rect.top.value else rect.bottom.value, 2f)
+            assertEquals("winter-fir", Prefs.themeMode)
+        }
+    }
+
+    @Test
+    fun pickerLabelsFollowTheFontScale() {
+        Prefs.pickTheme("winter-fir", 6)
+        show { SettingsScreen(page = org.kostja.reci.ui.SettingsPage.Themes, openCategories = {}, openSchools = {}, back = {}) }
+        fun lineHeight(label: String): Float {
+            val results = mutableListOf<TextLayoutResult>()
+            compose.onNodeWithText(label, useUnmergedTree = true)
+                .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(results) }
+            return results.single().run {
+                assertTrue("clipped $label", !hasVisualOverflow)
+                getLineBottom(0) - getLineTop(0)
+            }
+        }
+        val normal = listOf("Авто", "Кајмак", "Еловая\nветка", "Изменить", "Выбрано").associateWith(::lineHeight)
+        fontScale = 1.8f
+        compose.waitForIdle()
+        for ((label, height) in normal) assertTrue(label, lineHeight(label) > height)
+    }
+
+    @Test
     fun theThemesFadeOnANarrowScreen() {
-        show { SettingsScreen(openCategories = {}, openSchools = {}, back = {}) }
+        show { SettingsScreen(page = org.kostja.reci.ui.SettingsPage.Themes, openCategories = {}, openSchools = {}, back = {}) }
         val row = compose.onNodeWithTag("themes")
         overflows(row, compose.onNodeWithTag("theme:Шума"))
         walk(row)

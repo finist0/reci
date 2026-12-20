@@ -24,6 +24,10 @@ class ScreenRouteTest {
             Screen.Detail("cmp:куча-дом", deck = "ru-sr", found = "дом: \"{a}\""), Screen.Detail("кућа", found = "kuc"),
             Screen.GrammarTopic("padezi", found = "падеж"),
         )
+        for (page in org.kostja.reci.ui.SettingsPage.entries) {
+            val screen = Screen.Settings(page = page)
+            assertEquals(screen, Screen.fromSaved(screen.route))
+        }
         for (s in all) assertEquals(s, Screen.fromSaved(s.route))
     }
 

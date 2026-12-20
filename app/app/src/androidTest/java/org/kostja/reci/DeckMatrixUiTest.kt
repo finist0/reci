@@ -81,7 +81,7 @@ class DeckMatrixUiTest {
 
     @Test
     fun russianWithEnglishInASerbianInterface() {
-        compose.onNodeWithContentDescription("Настройки").performClick()
+        compose.openSettings()
         compose.waitForIdle()
         tap("target")
         tap("target:ru")

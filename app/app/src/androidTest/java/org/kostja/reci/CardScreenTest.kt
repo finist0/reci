@@ -202,7 +202,7 @@ class CardScreenTest {
         assertEquals(State.KNOWN, Repo.progress(Repo.word(second)!!).state)
         compose.onNodeWithContentDescription("Избранное").assert(longClickLabel("Список избранного"))
 
-        compose.onNodeWithContentDescription("Настройки").performClick()
+        compose.openSettings()
         compose.onNodeWithText("Что учим").performClick()
         compose.waitForIdle()
         compose.onNode(hasText("По частоте") and hasClickAction()).assert(longClickLabel(null))
@@ -760,7 +760,7 @@ class CardScreenTest {
 
     @Test
     fun settingsOfferToShowHiddenArticlesAgain() {
-        compose.onNodeWithContentDescription("Настройки").performClick()
+        compose.openSettings("Данные и прогресс")
         compose.onNodeWithText("Снова показывать разборы").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Снова показывать заметки").performScrollTo().assertIsDisplayed()
         compose.onAllNodesWithText("Скрытых нет").assertCountEquals(2)

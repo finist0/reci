@@ -119,14 +119,16 @@ class ThemeUiTest {
     private fun tap(tag: String) {
         compose.onNodeWithTag(tag).performSemanticsAction(SemanticsActions.OnClick)
         compose.waitForIdle()
+        compose.confirmThemePreview()
     }
 
     private fun openSettings() {
-        compose.onNodeWithContentDescription("Настройки").performClick()
+        compose.openSettings("Тема")
         compose.waitForIdle()
     }
 
     private fun back() {
+        compose.onNodeWithContentDescription("Назад").performClick()
         compose.onNodeWithContentDescription("Назад").performClick()
         compose.waitForIdle()
     }

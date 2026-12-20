@@ -258,7 +258,7 @@ class FavouritesListTest {
     fun otherWordListsHaveNoStars() {
         compose.onNodeWithContentDescription("Назад").performClick()
         compose.waitForIdle()
-        compose.onNodeWithContentDescription("Настройки").performClick()
+        compose.openSettings()
         compose.onNodeWithText("Что учим").performClick()
         compose.waitForIdle()
         compose.onAllNodesWithContentDescription("Список слов")[0].performClick()

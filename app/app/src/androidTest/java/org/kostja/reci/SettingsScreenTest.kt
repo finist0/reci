@@ -1,5 +1,8 @@
 package org.kostja.reci
 
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.hasAnyAncestor
 import android.Manifest
 import android.os.Build
 import android.os.ParcelFileDescriptor
@@ -8,6 +11,10 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import org.json.JSONObject
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
@@ -122,15 +129,125 @@ class SettingsScreenTest {
 
     // Opens the settings, taps the given rows in turn and goes back to the card.
     private fun settings(vararg taps: String) {
-        compose.onNodeWithContentDescription("Настройки").performClick()
+        compose.openSettings()
         compose.waitForIdle()
-        for (t in taps) click(t)
+        for (item in taps) {
+            val section = when (item) {
+                "Перевод", "Слово", "Обучение", "10", "Кнопки «Не знаю / Знаю»", "Проверять выученные слова" -> "Карточки и обучение"
+                "Ноћ" -> "Тема"
+                else -> null
+            }
+            if (section != null) compose.enterSettingsSection(section)
+            click(item)
+            if (section == "Тема") compose.confirmThemePreview()
+            if (section != null) back()
+        }
         back()
     }
 
     @Test
+    fun theSettingsLayoutMatchesTheSharedScreens() {
+        Prefs.accentMode = 0
+        Prefs.lockEnabled = true
+        Prefs.skipDuringCalls = true
+        val fixture = InstrumentationRegistry.getInstrumentation().context.assets.open("settings-layout.json")
+            .bufferedReader().use { JSONObject(it.readText()) }
+        compose.openSettings()
+        for (detail in listOf("Слов в работе одновременно", "Сбросить прогресс", "Анонимная статистика")) {
+            compose.onNodeWithText(detail).assertDoesNotExist()
+        }
+        fun checkLayout(context: Set<String>) {
+            for (screen in fixture.keys()) {
+                if (screen == "Помочь автору") continue
+                if (screen != "Настройки") compose.enterSettingsSection(screen)
+                val rows = fixture.getJSONArray(screen)
+                fun assertRows(state: Set<String>) {
+                    val conditions = if (Decks.importsEnabled) state + "ankiImport" else state
+                    val expected = (0 until rows.length()).mapNotNull { index ->
+                        val row = rows.optJSONObject(index) ?: return@mapNotNull rows.getString(index)
+                        val platforms = row.optJSONArray("platforms")
+                        if (platforms != null && (0 until platforms.length()).none { platforms.getString(it) == "android" }) return@mapNotNull null
+                        row.getString("title").takeIf { !row.has("when") || row.getString("when") in conditions }
+                    }
+                    val matcher = SemanticsMatcher("setting row") {
+                        it.config.contains(SemanticsProperties.TestTag) && it.config[SemanticsProperties.TestTag].startsWith("row:")
+                    }
+                    val actual = compose.onAllNodes(matcher, useUnmergedTree = true).fetchSemanticsNodes()
+                        .map { it.config[SemanticsProperties.TestTag].removePrefix("row:") }
+                    assertEquals(screen, expected, actual)
+                }
+                assertRows(context)
+                if (screen == "Тема" && "selectedWinterPage" in context) {
+                    click("Изменить")
+                    assertRows(context + "editorOpen")
+                    compose.onNodeWithTag("theme:Кајмак").performSemanticsAction(SemanticsActions.OnClick)
+                    compose.waitForIdle()
+                    assertEquals("winter-fir", Prefs.themeMode)
+                    assertRows(context - "selectedWinterPage")
+                    val action = compose.onNodeWithTag("chooseTheme").fetchSemanticsNode().config
+                    assertEquals(androidx.compose.ui.semantics.LiveRegionMode.Polite, action[SemanticsProperties.LiveRegion])
+                    assertEquals(listOf("Кајмак, Выбрать, 2 / 15"), action[SemanticsProperties.ContentDescription])
+                    assertEquals(false, compose.onNodeWithTag("theme:Кајмак").fetchSemanticsNode().config[SemanticsProperties.Selected])
+                }
+                if (screen == "Обратная связь") {
+                    click("Помочь автору")
+                    val buttons = compose.onAllNodes(hasAnyAncestor(isDialog()) and hasClickAction())
+                        .fetchSemanticsNodes().map { it.config[SemanticsProperties.Text].first().text }
+                    val author = fixture.getJSONArray("Помочь автору")
+                    assertEquals((0 until author.length()).map {
+                        author.optJSONObject(it)?.getString("title") ?: author.getString(it)
+                    } + "Закрыть", buttons)
+                    click("Закрыть")
+                }
+                if (screen != "Настройки") {
+                    back()
+                    compose.onNodeWithText("Поделиться").assertExists()
+                }
+            }
+        }
+        Prefs.pickTheme("winter-fir", 6)
+        checkLayout(setOf("hasSerbian", "learningSerbian", "fullSerbianAccents", "lockEnabled", "callPermission", "selectedWinterPage"))
+        Prefs.accentMode = 1
+        Prefs.skipDuringCalls = false
+        Prefs.pickTheme("auto", 2)
+        checkLayout(setOf("hasSerbian", "learningSerbian", "lockEnabled"))
+        Prefs.lockEnabled = false
+        checkLayout(setOf("hasSerbian", "learningSerbian"))
+        Prefs.uiLang = "ru"
+        Prefs.accentMode = 0
+        Repo.switchDeck("ru-sr")
+        compose.waitUntil(15_000) { Decks.current.id == "ru-sr" && Repo.isLoaded }
+        checkLayout(setOf("hasSerbian"))
+        Repo.switchDeck("ru-en")
+        compose.waitUntil(15_000) { Decks.current.id == "ru-en" && Repo.isLoaded }
+        checkLayout(emptySet())
+        val original = Decks.importsEnabled
+        try {
+            back()
+            Decks.importsEnabled = !original
+            compose.openSettings()
+            checkLayout(emptySet())
+        } finally {
+            Decks.importsEnabled = original
+        }
+    }
+
+    @Test
+    fun swipeBrowsesAndOnlyChoosingStoresThePalette() {
+        Prefs.pickTheme("auto", 2)
+        compose.openSettings("Тема")
+        compose.onNodeWithTag("themePager").performTouchInput { swipeLeft() }
+        compose.waitForIdle()
+        assertEquals("auto", Prefs.themeMode)
+        compose.onNodeWithTag("chooseTheme").performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitForIdle()
+        assertEquals("palette", Prefs.themeMode)
+        assertEquals(0, Prefs.theme)
+    }
+
+    @Test
     fun aSerbLearningRussianGetsASerbianInterfaceAndRussianCards() {
-        compose.onNodeWithContentDescription("Настройки").performClick()
+        compose.openSettings()
         compose.waitForIdle()
         compose.onNodeWithTag("target").assert(hasText("Сербский"))
         compose.onNodeWithTag("native").assert(hasText("Русский"))
@@ -172,7 +289,7 @@ class SettingsScreenTest {
 
     @Test
     fun whatToLearnOneLevelInAlphabeticalOrder() {
-        compose.onNodeWithContentDescription("Настройки").performClick()
+        compose.openSettings()
         click("Что учим")
         for (t in listOf("Средний", "Выше среднего", "Выражения", "Похожие слова", "Заметки", "Начальный")) {
             click(t, substring = true)
@@ -203,7 +320,7 @@ class SettingsScreenTest {
     // choice of one.
     @Test
     fun theChipsOfWhatToLearnSayWhichAreChosen() {
-        compose.onNodeWithContentDescription("Настройки").performClick()
+        compose.openSettings()
         click("Что учим")
         turnsOver("Выражения")
         val other = Order.entries.first { it != Prefs.order }
@@ -217,14 +334,14 @@ class SettingsScreenTest {
     // TalkBack hears which levels are chosen: each is a check box on or off.
     @Test
     fun theLevelsOfWhatToLearnSayWhichAreChosen() {
-        compose.onNodeWithContentDescription("Настройки").performClick()
+        compose.openSettings()
         click("Что учим")
         turnsOver("Средний")
     }
 
     @Test
     fun withNothingLeftTheCardSaysSoAndOffersAChoice() {
-        compose.onNodeWithContentDescription("Настройки").performClick()
+        compose.openSettings()
         click("Что учим")
         for (t in listOf("Средний", "Выше среднего", "Выражения", "Похожие слова", "Заметки", "Избранное")) {
             click(t, substring = true)
@@ -320,7 +437,7 @@ class SettingsScreenTest {
             if (shown) back()
             shown
         }
-        compose.onNodeWithContentDescription("Настройки").performClick()
+        compose.openSettings()
         compose.waitForIdle()
         assertFalse("no switch with the stressed syllable only", exists(key))
         click("кућа")
@@ -379,8 +496,7 @@ class SettingsScreenTest {
         assertTrue(exists(ad))
         back()
         assertFalse(exists(ad))
-        compose.onNodeWithContentDescription("Настройки").performClick()
-        compose.waitForIdle()
+        compose.openSettings("О приложении")
         click("Куда пойти учиться?")
         assertTrue(exists(ad))
     }
@@ -389,11 +505,12 @@ class SettingsScreenTest {
     fun fontSizeReachesTheHeadword() {
         val w = word()
         val before = compose.onNodeWithText(Prefs.headword(w)).fetchSemanticsNode().size.height
-        compose.onNodeWithContentDescription("Настройки").performClick()
+        compose.openSettings("Карточки и обучение")
         compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress))
             .performScrollTo()
             .performSemanticsAction(SemanticsActions.SetProgress) { it(72f) }
         compose.onNodeWithText("Размер шрифта: 72").assertExists()
+        back()
         back()
         val after = compose.onNodeWithText(Prefs.headword(w)).fetchSemanticsNode().size.height
         assertTrue("headword grew from $before to $after", after > before * 1.4)
@@ -440,7 +557,7 @@ class SettingsScreenTest {
         val pos = word().pos
         click("Не показывать")
         val row = if (pos == "compare") "Снова показывать разборы" else "Снова показывать заметки"
-        compose.onNodeWithContentDescription("Настройки").performClick()
+        compose.openSettings("Данные и прогресс")
         click(row)
         click("Отмена")
         compose.onNodeWithText("Скрыто: 1").performScrollTo().assertExists()
@@ -455,7 +572,7 @@ class SettingsScreenTest {
         compose.onNodeWithText("Знаю").performClick()
         compose.waitForIdle()
         assertTrue(Repo.words.any { Repo.progress(it).phase > 0 })
-        compose.onNodeWithContentDescription("Настройки").performClick()
+        compose.openSettings("Данные и прогресс")
         click("Сбросить прогресс")
         click("Сбросить")
         waitIo()
@@ -464,7 +581,7 @@ class SettingsScreenTest {
 
     @Test
     fun lockScreenRowsChangeTheirSettings() {
-        compose.onNodeWithContentDescription("Настройки").performClick()
+        compose.openSettings("Экран блокировки и разрешения")
         val now = System.currentTimeMillis()
         click("1 час")
         assertTrue(Prefs.pausedUntil in now + 59 * 60_000L..now + 61 * 60_000L)
@@ -485,7 +602,7 @@ class SettingsScreenTest {
         grant(Manifest.permission.READ_PHONE_STATE)
         // The card can show: the rows under it are those of a card that works.
         Overlay.allow(true)
-        compose.onNodeWithContentDescription("Настройки").performClick()
+        compose.openSettings("Экран блокировки и разрешения")
         click("Карточка при включении экрана")
         compose.onNodeWithTag("permission:Звонки", useUnmergedTree = true).assertTextEquals("есть")
         assertFalse(exists("Без этого разрешения звонок определяется по режиму звука", substring = true))
@@ -498,7 +615,7 @@ class SettingsScreenTest {
         val inst = InstrumentationRegistry.getInstrumentation()
         grant(Manifest.permission.POST_NOTIFICATIONS)
         Overlay.allow(true)
-        compose.onNodeWithContentDescription("Настройки").performClick()
+        compose.openSettings("Экран блокировки и разрешения")
         click("Карточка при включении экрана")
         assertTrue(Prefs.lockEnabled)
         Thread.sleep(1000)

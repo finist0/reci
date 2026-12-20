@@ -382,7 +382,7 @@ class TourScreensUiTest {
         val lock = Prefs.lockEnabled
         val accents = Prefs.accentMode
         val size = Prefs.activeSize
-        openByDescription("Настройки")
+        compose.openSettings()
         awaitStep()
         assertEquals(Tours.SETTINGS, Tours.running.value!!.id)
         val targets = listOf("settings.help", "settings.activeSize", "settings.lock", "settings.accents")
@@ -394,14 +394,14 @@ class TourScreensUiTest {
         assertEquals(accents, Prefs.accentMode)
         assertEquals(size, Prefs.activeSize)
         compose.onNodeWithText("Настройки").assertExists()
-        once(Tours.SETTINGS) { openByDescription("Настройки") }
+        once(Tours.SETTINGS) { compose.openSettings() }
     }
 
     // With full stress marks the settings point at the switch of the explanations.
     @Test
     fun theSettingsWithFullMarksPointAtTheSwitch() {
         start { Prefs.accentMode = 0 }
-        openByDescription("Настройки")
+        compose.openSettings()
         awaitStep()
         val seen = walk("settings-accents")
         assertEquals(setOf("settings.accentKey"), seen.last())
@@ -462,7 +462,7 @@ class TourScreensUiTest {
     @Test
     fun showTheToursAgainBringsTheScreenToursBack() {
         start(setOf(Tours.CARD, Tours.ARTICLE) + Tours.SCREENS)
-        openByDescription("Настройки")
+        compose.openSettings()
         assertFalse(has("tour"))
         compose.onNodeWithText("Показать туры заново").performSemanticsAction(SemanticsActions.OnClick)
         compose.waitForIdle()

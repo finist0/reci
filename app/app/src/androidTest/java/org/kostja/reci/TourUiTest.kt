@@ -221,7 +221,7 @@ class TourUiTest {
         assertEquals(null, Tours.running.value)
         assertFalse(has("tour"))
 
-        compose.onNodeWithContentDescription("Настройки").performSemanticsAction(SemanticsActions.OnClick)
+        compose.openSettings()
         compose.waitForIdle()
         compose.onNodeWithText("Как пользоваться").performSemanticsAction(SemanticsActions.OnClick)
         compose.waitForIdle()

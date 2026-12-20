@@ -44,7 +44,7 @@ import org.kostja.reci.ui.QR_QUIET
 import kotlin.math.abs
 import kotlin.math.floor
 
-// Settings → Помочь автору → Поделиться с другом: the four tiles in their places, the QR code of
+// Settings → Поделиться: the four tiles in their places, the QR code of
 // each link as the screen draws it read back by ZXing, the share icons, the way back, a dark
 // theme and English. ShareAppLayoutTest checks a narrow phone with a large font.
 @RunWith(AndroidJUnit4::class)
@@ -80,10 +80,9 @@ class ShareAppUiTest {
         compose.waitForIdle()
     }
 
-    private fun openShareApp(settings: String = "Настройки", help: String = "Помочь автору", row: String = "Поделиться с другом") {
-        compose.onNodeWithContentDescription(settings).performClick()
+    private fun openShareApp(settings: String = "Настройки", row: String = "Поделиться") {
+        compose.openSettings(label = settings)
         compose.waitForIdle()
-        click(help)
         click(row)
     }
 
@@ -170,11 +169,10 @@ class ShareAppUiTest {
         compose.waitUntil(10_000) { FakeServer.of("ping").isNotEmpty() }
         compose.waitForIdle()
         val shareapp = { Telemetry.counts().optJSONObject("opened")?.optInt("shareapp") ?: 0 }
-        compose.onNodeWithContentDescription("Настройки").performClick()
+        compose.openSettings()
         compose.waitForIdle()
-        click("Помочь автору")
         val before = shareapp()
-        click("Поделиться с другом")
+        click("Поделиться")
         assertEquals("the tiles screen counted once", before + 1, shareapp())
         compose.onNodeWithText("Поделиться приложением").assertIsDisplayed()
         compose.onNodeWithText("Покажите QR-код другу: камера его телефона откроет ссылку.").assertIsDisplayed()
@@ -250,7 +248,7 @@ class ShareAppUiTest {
         tile("web").assertIsDisplayed()
         back()
         tile("web").assertDoesNotExist()
-        compose.onNodeWithText("Помочь автору").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Поделиться").performScrollTo().assertIsDisplayed()
     }
 
     // The screen keeps the dark background of the theme; the code stays black on white.
@@ -278,7 +276,7 @@ class ShareAppUiTest {
     fun theTilesAndTheCodeInEnglish() {
         freshPrefs { putString("ui_lang", "en") }
         launch()
-        openShareApp("Settings", "Help the author", "Share with a friend")
+        openShareApp("Settings", "Share")
         compose.onNodeWithText("Share the app").assertIsDisplayed()
         for (label in listOf("APK file", "Web app", "iPhone and iPad", "Android without Google Play", "In a browser")) {
             compose.onNodeWithText(label).assertIsDisplayed()

@@ -70,7 +70,7 @@ class HelpUiTest {
         activity = ActivityScenario.launch(AppActivity::class.java)
         compose.waitForIdle()
         compose.awaitCard()
-        compose.onNodeWithContentDescription("Настройки").performSemanticsAction(SemanticsActions.OnClick)
+        compose.openSettings()
         compose.waitForIdle()
         compose.onNodeWithText("Как пользоваться").performSemanticsAction(SemanticsActions.OnClick)
         compose.waitForIdle()
