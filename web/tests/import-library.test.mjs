@@ -1,13 +1,22 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { mergePreview } from "../js/import-library.js";
+import { ImportLibrary, mergePreview } from "../js/import-library.js";
 
 const f = JSON.parse(readFileSync(new URL("../../tests/import-library.json", import.meta.url)));
+test("opening an absent library for study never creates its database", async () => {
+    let opens = 0;
+    const factory = {databases: async () => [], open() { opens++; }};
+    assert.equal(await ImportLibrary.open(factory, false), null);
+    assert.equal(opens, 0);
+});
+
 const initial = {id:f.family, name:f.name, learned:f.learned, translation:f.translation, cards:[], sections:[]};
 
 test("a mapped GUID keeps its card and section identities after an update", () => {
     const first = mergePreview(initial, f);
+    const subset = mergePreview(first,{cards:[{...f.cards[0],sections:f.cards[0].sections.slice(0,1)}]});
+    assert.deepEqual(subset.cards[0].sections,first.cards[0].sections);
     const second = mergePreview(first, {cards:[{...f.cards[0], word:f.updatedWord}]});
     assert.deepEqual(first.cards.map(c => c.id),second.cards.map(c => c.id));
     assert.deepEqual(first.sections,second.sections);
@@ -17,7 +26,7 @@ test("a mapped GUID keeps its card and section identities after an update", () =
 });
 
 test("a seeded pair migrates once and the learning queue uses its sections and progress", async () => {
-    const storage = new Map([["reci.prefs",JSON.stringify({deck:"sr-ru",categories:f.categories})]]);
+    const storage = new Map([["reci.prefs",JSON.stringify({deck:"sr-ru",categories:["L1"]})]]);
     globalThis.localStorage = {getItem:k => storage.get(k) ?? null, setItem:(k,v) => storage.set(k,v)};
     globalThis.document = {addEventListener() {}};
     globalThis.fetch = async url => {
@@ -28,7 +37,12 @@ test("a seeded pair migrates once and the learning queue uses its sections and p
     const state = {families:[family],progress:new Map(),selections:new Map(),revision:1};
     const db = {channel:{}, snapshot:async choose => { choose?.(state.families); return structuredClone(state); },
         revision:async () => state.revision,
-        initializeSelection:async (l,t,ids) => { await db.select(l,t,ids); return ids; },
+        initializeSelection:async (l,t,ids) => {
+            // Another tab creates the first pair between the snapshot and insert.
+            const winner = l === "sr" && t === "ru" ? f.categories : ids;
+            await db.select(l,t,winner);
+            return winner;
+        },
         select:async (l,t,ids) => { state.selections.set(JSON.stringify([l,t]),ids); },
         put:async (_,id,p) => { state.progress.set(id,p); }};
     const R = await import("../js/repo.js"), D = await import("../js/decks.js");
@@ -40,6 +54,11 @@ test("a seeded pair migrates once and the learning queue uses its sections and p
     delete globalThis.indexedDB;
     await R.load(db);
     assert.equal(D.store("sr-en"),"sr-ru");
+    assert.deepEqual(JSON.parse(storage.get("reci.prefs")).categories,f.categories);
+    assert.deepEqual(R.categories(),f.categories);
+    await R.switchDeck("sr-en");
+    R.setCategories(["L5"],0);
+    await R.switchDeck("sr-ru");
     assert.deepEqual(R.categories(),f.categories);
     await R.switchDeck(D.pick(f.learned,f.translation).id);
     assert.ok(D.targets().includes(f.learned));
@@ -96,6 +115,35 @@ test("a seeded pair migrates once and the learning queue uses its sections and p
     await R.refreshLibrary();
     const travel = mixed.sections.find(s => s.name === f.mixedPair.section);
     R.setCategories([f.mixedPair.builtIn,travel.id],0);
+    await Promise.resolve();
+    assert.deepEqual(store.prefs.categories,[f.mixedPair.builtIn]);
+    const select = db.select;
+    let rejectWrite;
+    db.select = () => new Promise((_,reject) => { rejectWrite = reject; });
+    R.setCategories(["L5"],0);
+    assert.deepEqual(JSON.parse(storage.get("reci.prefs")).categories,[f.mixedPair.builtIn]);
+    rejectWrite(Error("missingCard"));
+    await new Promise(resolve => setTimeout(resolve,0));
+    await R.refreshLibrary();
+    assert.deepEqual(store.prefs.categories,[f.mixedPair.builtIn]);
+    db.select = select;
+    store.setPref("categories",["L4"]);
+    await R.load(db);
+    assert.deepEqual(R.categories(),["L4",travel.id]);
+    await R.switchDeck("sr-en");
+    R.setCategories(["L1"],0);
+    await R.switchDeck("sr-ru");
+    assert.deepEqual(R.categories(),["L4",travel.id]);
+    await R.load();
+    await R.switchDeck("sr-en");
+    R.setCategories(["L3"],0);
+    await R.load(db);
+    assert.equal(D.current().id,"sr-en");
+    assert.deepEqual(R.categories(),["L3"]);
+    await R.switchDeck("sr-ru");
+    assert.deepEqual(R.categories(),["L4",travel.id]);
+    R.setCategories([f.mixedPair.builtIn,travel.id],0);
+    await Promise.resolve();
     const eligible = R.words.filter(w => R.categories().some(c => R.inCategory(w,c)));
     assert.ok(eligible.some(w => !w.family));
     assert.deepEqual(eligible.filter(w => w.family).map(w => w.cyr),f.cards.map(c => c.word));
@@ -106,6 +154,9 @@ test("a seeded pair migrates once and the learning queue uses its sections and p
         R.markShown(R.current());
     }
     R.setCategories([travel.id],0);
+    await Promise.resolve();
+    const legacyStore = await import("../js/store.js?rollback");
+    assert.deepEqual(legacyStore.prefs.categories,[f.mixedPair.builtIn,"X:phrase"]);
     R.step(1);
     const removedKey = R.current().key;
     const privateSelection = await telemetry.ping("test",0);
@@ -114,6 +165,9 @@ test("a seeded pair migrates once and the learning queue uses its sections and p
     state.families = []; state.revision++;
     await R.refreshLibrary();
     assert.notEqual(store.prefs.currentKey,removedKey);
+    store.setPref("pendingAnswer",{key:removedKey});
+    await R.load(db);
+    assert.equal(store.prefs.pendingAnswer,null);
     const alt = f.alternate;
     R.toggleFav(R.word(alt.key));
     state.families.push(mergePreview({...initial,id:"alternate",learned:alt.learned,translation:alt.translation},f));
@@ -154,4 +208,23 @@ test("a seeded pair migrates once and the learning queue uses its sections and p
     R.step(1);
     assert.equal(R.current()?.level,3);
     assert.equal(R.words.some(w => w.family || w.alternateTranslation),false);
+    storage.set("reci.prefs",JSON.stringify({deck:"sr-ru",categories:[]}));
+    const repair = await import("../js/store.js?unmarked-course");
+    repair.publishCourse("sr-ru",["S:private"]);
+    assert.deepEqual(repair.prefs.categories,[]);
+    repair.publishCourse("sr-ru",[]);
+    repair.publishCourse("sr-ru",["S:private"]);
+    assert.deepEqual(repair.prefs.categories,[]);
+    const latest = JSON.parse(storage.get("reci.prefs"));
+    latest["ja.cardCount"] = 2;
+    latest["ko.cardCount"] = 12;
+    latest["ja.currentKey"] = "I:moved";
+    latest["ja.pendingAnswer"] = {key:"I:moved"};
+    storage.set("reci.prefs",JSON.stringify(latest));
+    repair.clearMovedCursor("ja",new Set(["I:moved"]));
+    assert.equal(JSON.parse(storage.get("reci.prefs"))["ja.currentKey"],undefined);
+    repair.setPref("autoSpeak",true);
+    const saved = JSON.parse(storage.get("reci.prefs"));
+    assert.equal(saved["ja.pendingAnswer"],undefined);
+    assert.equal(saved["ko.cardCount"],12);
 });
