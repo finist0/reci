@@ -141,6 +141,7 @@ object Repo {
     // Switches to another deck: its cards, its progress and its place in the cards. `then` runs
     // on the main thread once the switch is done.
     fun switchDeck(id: String, then: (() -> Unit)? = null) {
+        if (restoringBackup) return
         if (id == Prefs.deck) return
         io.execute {
             synchronized(this) {
@@ -253,9 +254,48 @@ object Repo {
         return list
     }
 
+    internal fun recoverBackupAtStartup(ctx: Context) {
+        if (LibraryBackup.interrupted(ctx)) io.submit { ImportLibrary(ctx).use { LibraryBackup.recover(ctx,it) } }.get()
+    }
+
+    internal fun <T> backupWork(block: (Context) -> T): T = io.submit<T> {
+        load()
+        block(ctx)
+    }.get()
+
+    @Volatile private var restoringBackup = false
+
+    // The caller runs on a worker distinct from the study executor. Flush the
+    // callbacks of earlier private answers before capturing their scoped clock.
+    internal fun restoreBackup(image: LibraryBackup.Image, boundary: (String) -> Unit = {}) {
+        fun onMain(action: () -> Unit) {
+            java.util.concurrent.FutureTask<Unit> { action() }.also { main.post(it); it.get() }
+        }
+        onMain { check(!restoringBackup); restoringBackup = true }
+        try {
+            io.submit {}.get()
+            onMain {}
+            backupWork { app ->
+                LibraryBackup.restore(app,image,boundary)
+                backupReplaced()
+            }
+        } finally { onMain { restoringBackup = false; version.intValue++ } }
+    }
+
+    private fun backupReplaced() {
+        db.close()
+        discardDeck()
+        Decks.refreshPairs(library.pairs())
+        db = dbFor(Decks.current)
+        load()
+        Grammar.preload()
+        main.post { Speaker.reset(); version.intValue++ }
+    }
+
     @Synchronized
     private fun load(): List<Word> {
         loaded?.let { return it }
+        if (Decks.importsEnabled && ctx.getDatabasePath("import-library.db").exists()) LibraryBackup.recover(ctx,library)
         if (Decks.importsEnabled && !Decks.pairsReady) {
             Decks.refreshPairs(if (ctx.getDatabasePath("import-library.db").exists()) library.pairs() else emptyList())
             db.close()
@@ -468,6 +508,7 @@ object Repo {
     // learned word passes its check. A new answer to the same card replaces the previous one.
     // False when it repeats the last answer.
     fun answer(w: Word, a: State, learned: Boolean = false): Boolean {
+        if (restoringBackup) return false
         val old = answers[w.key]
         if (old != null && old.state == a && old.learned == learned) return false
         // An answer is meant: a tick after it starts from it, not from before it.
@@ -550,7 +591,9 @@ object Repo {
         }
     }
 
-    fun toggleFav(w: Word) = update(w) { it.copy(fav = !it.fav) }
+    fun toggleFav(w: Word) {
+        if (!restoringBackup) update(w) { it.copy(fav = !it.fav) }
+    }
 
     private fun pendingKey() = runCatching { JSONObject(Prefs.pendingAnswer).optString("key") }.getOrNull()
 
@@ -569,6 +612,7 @@ object Repo {
     // a new word is new again and a learned one keeps the interval of its checks. The star and
     // the showings are left as they are now: the tick never changes them.
     fun setLearned(w: Word, on: Boolean): Boolean {
+        if (restoringBackup) return false
         val cur = progress(w)
         if (isArticle(w) || (cur.state == State.KNOWN) == on) return false
         val undo = historyUndo(w)
@@ -599,6 +643,7 @@ object Repo {
     }
 
     fun markShown(w: Word, onCounted: () -> Unit = {}): Boolean {
+        if (restoringBackup) return false
         val showing = "${w.key}#${Prefs.cardCount}"
         if (revisit || Prefs.lastShown == showing) return false
         if (!w.imported) {
@@ -656,22 +701,25 @@ object Repo {
         onLibraryWriteError()
     }
 
-    fun resetAll() = io.execute {
-        if (Decks.importsEnabled && Decks.current.target in Decks.privateTargets) {
-            try {
-                library.clearProgress(Decks.current.target)
-            } catch (_: Exception) {
-                reportWriteFailure()
-                return@execute
+    fun resetAll() {
+        if (restoringBackup) return
+        io.execute {
+            if (Decks.importsEnabled && Decks.current.target in Decks.privateTargets) {
+                try {
+                    library.clearProgress(Decks.current.target)
+                } catch (_: Exception) {
+                    reportWriteFailure()
+                    return@execute
+                }
+                queueKey = emptyList()
             }
-            queueKey = emptyList()
+            db.clear()
+            progress.clear()
+            answers.clear()
+            ticked.clear()
+            Prefs.pendingAnswer = ""
+            version.intValue++
         }
-        db.clear()
-        progress.clear()
-        answers.clear()
-        ticked.clear()
-        Prefs.pendingAnswer = ""
-        version.intValue++
     }
 
     fun inCategory(w: Word, id: String): Boolean {
@@ -796,6 +844,7 @@ object Repo {
     fun hiddenArticles(pos: String): Int = words.count { it.pos == pos && phaseOf(it) == LEARNED }
 
     fun showArticlesAgain(pos: String) {
+        if (restoringBackup) return
         for (w in words) {
             if (w.pos == pos && phaseOf(w) == LEARNED) update(w) { it.copy(state = State.NEW, phase = 0, step = 0, due = 0, last = 0) }
         }
@@ -831,6 +880,7 @@ object Repo {
     val exhausted = mutableStateOf(false)
 
     fun setCategories(ids: Set<String>) {
+        if (restoringBackup) return
         if (Decks.importsEnabled && pairCategories != null) {
             val d = Decks.current
             val previous = pairCategories
@@ -849,6 +899,7 @@ object Repo {
     }
 
     fun resetPosition() {
+        if (restoringBackup) return
         history.clear()
         forward.clear()
         answers.clear()
@@ -863,11 +914,13 @@ object Repo {
 
     // The card on screen. Null until the first step(1) picks one.
     fun current(): Word? {
+        if (restoringBackup) return null
         if (!isLoaded) return Prefs.snapshot?.let { WordJson.parse(it) }?.takeIf { it.key == Prefs.currentKey }
         return Prefs.currentKey?.let { word(it) }
     }
 
     fun step(delta: Int) {
+        if (restoringBackup) return
         if (!isLoaded) return
         val cur = Prefs.currentKey
         if (delta < 0) {

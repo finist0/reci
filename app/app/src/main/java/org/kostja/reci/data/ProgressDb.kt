@@ -88,7 +88,7 @@ class ProgressDb(ctx: Context, name: String = "progress.db") : SQLiteOpenHelper(
         db.beginTransaction()
         try {
             db.delete("progress", null, null)
-            for ((key, p) in all) db.insert("progress", null, values(key, p))
+            for ((key, p) in all) db.insertOrThrow("progress", null, values(key, p))
             db.setTransactionSuccessful()
         } finally {
             db.endTransaction()

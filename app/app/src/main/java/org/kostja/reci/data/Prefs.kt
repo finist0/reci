@@ -430,20 +430,112 @@ object Prefs {
     // (hintDone, newKnownCount), the switch of the seasonal look of 2.11..2.14 (seasonal) and the
     // colours of Своя тема up to 2.14 (customDark, customBg, customCard, customAccent,
     // customWord) are gone: a file that has them loads, and they are left out.
-    private val portable get() = listOf(
+    private fun portable(deck: Deck = Decks.current) = listOf(
         "latinFirst" to "latin_first", "showBothScripts" to "show_both", "autoSpeak" to "auto_speak",
         "useMarks" to "use_marks", "reviewKnown" to "review_known",
-        "cardMode" to "card_mode", "activeSize" to "active_size", "cardCount" to Decks.scoped("card_count"),
+        "cardMode" to "card_mode", "activeSize" to "active_size", "cardCount" to Decks.scoped("card_count",deck),
         "accentMode" to "accent_mode", "accentKey" to "accent_key", "theme" to "theme", "wordSize" to "word_size", "glassBlur" to "glass_blur", "glassDim" to "glass_dim", "order" to "order",
-        "shuffleSeed" to Decks.scoped("shuffle_seed"), "uiLang" to "ui_lang",
+        "shuffleSeed" to Decks.scoped("shuffle_seed",deck), "uiLang" to "ui_lang",
         "themeMode" to "theme_mode",
         "searchKeys" to "search_keys", "searchByMeaning" to "search_by_meaning", "searchDir" to "search_dir",
         "searchOff" to "search_off", "searchInText" to "search_in_text",
     )
 
+    internal fun backupRoute(): JSONObject {
+        val current = Decks.current
+        val translations = JSONObject()
+        for ((key,value) in sp.all) if (key.startsWith("translation_for.") && value is String)
+            translations.put(key.removePrefix("translation_for."),value)
+        return JSONObject().put("learned",current.target).put("translation",current.native).put("translations",translations)
+    }
+
+    internal fun restoreRoute(route: JSONObject, pairs: Set<LanguagePair>, tags: Set<String>) {
+        val active = LanguagePair(route.getString("learned"),route.getString("translation"))
+        val all = Decks.all
+        val edit = sp.edit()
+        if (active in pairs || all.any { it.pair == active }) {
+            val shipped = all.find { it.pair == active }
+            val fallback = shipped?.id ?: sp.getString("deck",null)?.takeIf { id -> all.any { it.id == id } } ?: Decks.FIRST
+            edit.putString("deck",fallback).putString("last_builtin",fallback)
+                .putString("learned_tag",active.learned).putString("translation_tag",active.translation)
+        }
+        val chosen = route.optJSONObject("translations")
+        for (tag in tags) {
+            val next = chosen?.optString(tag)?.takeIf { LanguagePair(tag,it) in pairs || all.any { d -> d.target == tag && d.native == it } }
+            edit.putString("translation_for.$tag",next)
+        }
+        check(edit.commit())
+    }
+
+    internal fun scopeJson(deck: Deck): JSONObject {
+        val output = JSONObject()
+        for ((name,key) in portable(deck)) sp.all[key]?.let { output.put(name,it) }
+        val categories = sp.getStringSet(Decks.scoped("categories",deck),null) ?: (setOf("L3","L4") + Labels.sections.keys)
+        output.put("categories",JSONArray(categories.filterNot { it.startsWith("S:") }.sorted()))
+        return output
+    }
+
+    private fun routeKeys(deck: Deck) = listOf("deck","last_builtin","learned_tag","translation_tag","translation_for."+deck.target)
+    private fun backupKeys(deck: Deck) = portable(deck).map { it.second } + listOf("categories","sections_added",
+        "position","snapshot","current_key","last_shown","pending_answer","course_snapshot").map { Decks.scoped(it,deck) }
+
+    internal fun previousScope(deck: Deck): JSONObject {
+        val data = JSONObject()
+        for (key in backupKeys(deck) + routeKeys(deck)) {
+            val value = sp.all[key] ?: continue
+            data.put(key,when (value) {
+                is Set<*> -> JSONArray(value.toList())
+                is Long -> JSONObject().put("long",value)
+                else -> value
+            })
+        }
+        return data
+    }
+
+    internal fun undoScope(deck: Deck, previous: JSONObject) {
+        val edit = sp.edit()
+        for (key in backupKeys(deck) + routeKeys(deck)) when (val v = previous.opt(key)) {
+            null -> edit.remove(key)
+            is JSONObject -> edit.putLong(key,v.getLong("long"))
+            is Number -> edit.putInt(key,v.toInt())
+            is Boolean -> edit.putBoolean(key,v)
+            is String -> edit.putString(key,v)
+            is JSONArray -> edit.putStringSet(key,(0 until v.length()).map { v.getString(it) }.toSet())
+        }
+        check(edit.commit())
+    }
+
+    internal fun restoreScope(deck: Deck, data: JSONObject, globals: Boolean, legacy: Boolean) {
+        val edit = sp.edit()
+        val globalKeys = portable(deck).filter { it.first !in setOf("cardCount","shuffleSeed") }.map { it.second }
+        for (key in backupKeys(deck)) if (globals || key !in globalKeys) edit.remove(key)
+        for ((name,key) in portable(deck)) {
+            val v = data.opt(name)
+            if (v == null || v == JSONObject.NULL) continue
+            when (name) {
+                "uiLang","themeMode","searchDir","searchOff" -> edit.putString(key,v as String)
+                "latinFirst","showBothScripts","autoSpeak","useMarks","reviewKnown","accentKey",
+                "searchKeys","searchByMeaning","searchInText" -> edit.putBoolean(key,v as Boolean)
+                "shuffleSeed" -> edit.putLong(key,(v as Number).toLong())
+                else -> edit.putInt(key,(v as Number).toInt())
+            }
+        }
+        if (legacy && data.opt("themeMode") !is String) {
+            val auto = data.optInt("theme",2) == 2
+            edit.putString("theme_mode",if (auto) "auto" else "palette")
+            if (auto) edit.putInt("theme",2)
+        }
+        data.optJSONArray("categories")?.let { ids ->
+            edit.putStringSet(Decks.scoped("categories",deck),(0 until ids.length()).map { ids.getString(it) }.filterNot { it.startsWith("S:") }.toSet())
+            edit.putBoolean(Decks.scoped("sections_added",deck),true)
+        }
+        check(edit.commit())
+        changed()
+    }
+
     fun exportJson(): JSONObject {
         val o = JSONObject()
-        for ((name, key) in portable) {
+        for ((name, key) in portable()) {
             when (val v = sp.all[key]) {
                 is Boolean, is Int, is Long, is String -> o.put(name, v)
             }
@@ -454,7 +546,7 @@ object Prefs {
 
     fun importJson(o: JSONObject) {
         sp.edit {
-            for ((name, key) in portable) {
+            for ((name, key) in portable()) {
                 when (val v = o.opt(name)) {
                     is Boolean -> putBoolean(key, v)
                     is String -> putString(key, v)

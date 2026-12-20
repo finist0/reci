@@ -36,6 +36,20 @@ object Backup {
         lapses = p.optInt("lapses").coerceAtLeast(0),
     )
 
+    internal fun projection(ctx: android.content.Context, tag: String): JSONObject {
+        val deck = scopeDeck(tag)
+        val filename = if (deck.store == Decks.FIRST) "progress.db" else "progress-${deck.store}.db"
+        val records = JSONObject()
+        if (ctx.getDatabasePath(filename).exists()) {
+            val db = ProgressDb(ctx,filename)
+            try { for ((key,p) in db.loadAll()) records.put(key,encode(p)) } finally { db.close() }
+        }
+        return JSONObject().put("app","reci").put("format",1).put("exported",Instant.now().toString())
+            .put("prefs",Prefs.scopeJson(deck)).put("progress",records)
+    }
+
+    internal fun scopeDeck(tag: String) = Deck(tag,tag,"","","")
+
     fun export(): String {
         val progress = JSONObject()
         for ((key, p) in Repo.allProgress().toSortedMap()) {

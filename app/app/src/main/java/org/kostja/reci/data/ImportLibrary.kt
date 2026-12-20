@@ -236,7 +236,9 @@ internal class ImportLibrary(private val context: Context) : SQLiteOpenHelper(co
         val original = contents(family)
         // New identities cannot establish that a renamed mapping of an existing
         // type still teaches the old direction. Keep that history in its family.
-        val needsEvidence = ambiguous.filter { known?.has(it) ?: original.isNotEmpty() }.toMutableSet()
+        val legacy = readableDatabase.rows("SELECT name FROM sqlite_master WHERE name='legacyMappings'").isNotEmpty() &&
+            readableDatabase.rows("SELECT family FROM legacyMappings WHERE family=?",family).isNotEmpty()
+        val needsEvidence = ambiguous.filter { legacy || (known?.has(it) ?: original.isNotEmpty()) }.toMutableSet()
         var change = MappingChange.SAME
         for (card in untracked) {
             val fields = original[sourceKey(card)]?.first ?: continue
