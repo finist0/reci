@@ -26,13 +26,14 @@ struct Showing {
 final class AppModel: ObservableObject {
     // A deck that teaches Serbian also has the tables of forms of its words.
     private(set) var repo: Repo {
-        didSet { Dict.giveForms(repo) }
+        didSet { Dict.giveForms(repo); observeLibraryWrites() }
     }
     @Published private(set) var version = 0
     @Published private(set) var showing: Showing?
     @Published var learnedToast = false
     // The long press passed a due check rather than learned a word.
     @Published var checkToast = false
+    @Published var libraryWriteFailed = false
     @Published var sentToast: String?
     private var toastShown = 0
     let speech = Speech()
@@ -88,6 +89,7 @@ final class AppModel: ObservableObject {
         Self.beginIntro(fresh: UserDefaults.standard.string(forKey: Self.newsSeen) == nil && repo.store.progress.isEmpty)
         news = Self.checkNews(fresh: repo.store.progress.isEmpty)
         if !introState.pairAsked { intro = .pair }
+        observeLibraryWrites()
         checkIntro()
         // UI tests: "-uitest-favs N" stars the last N words of the dictionary of a fresh install.
         let args = ProcessInfo.processInfo.arguments
@@ -447,6 +449,12 @@ final class AppModel: ObservableObject {
     // Авто forces no scheme, so that the views see the system's; the others force their own.
     var colorScheme: ColorScheme? { prefs.currentThemeMode == "auto" ? nil : (palette.dark ? .dark : .light) }
 
+    private func observeLibraryWrites() {
+        if Decks.ANKI_IMPORT_ENABLED {
+            repo.onLibraryWriteError = { [weak self] in self?.libraryWriteFailed = true }
+        }
+    }
+
     func changed() {
         version += 1
         TouchLog.note("changed to version \(version)")
@@ -533,8 +541,15 @@ final class AppModel: ObservableObject {
         }
         // Counted once it is seen: the card tour shows its own card over it.
         if showing?.counted == false && !TourEngine.shared.holdsCard {
-            showing?.counted = true
-            if repo.markShown(w) { telemetry.count("cards") }
+            if w.imported {
+                if repo.markShown(w) {
+                    showing?.counted = true
+                    telemetry.count("cards")
+                }
+            } else {
+                showing?.counted = true
+                if repo.markShown(w) { telemetry.count("cards") }
+            }
         }
     }
 

@@ -38,7 +38,19 @@ public final class Repo {
     private let shippedWords: [Word]
     private let otherWords: ((Deck) -> [Word])?
     private var pairCategories: [String]?
-    public var categories: [String] { pairCategories ?? prefs.categories }
+    public var categories: [String] { store.importsEnabled ? pairCategories ?? prefs.categories : prefs.categories }
+    private var selectionWriteFailed = false
+    public var onLibraryWriteError: (() -> Void)? {
+        didSet {
+            if selectionWriteFailed, let onLibraryWriteError {
+                selectionWriteFailed = false
+                onLibraryWriteError()
+            }
+        }
+    }
+    private func selectionFailure() {
+        if let onLibraryWriteError { onLibraryWriteError() } else { selectionWriteFailed = true }
+    }
 
     private func attachImports() throws {
         let deck = store.deck
@@ -57,12 +69,21 @@ public final class Repo {
         let initial = deck.words.isEmpty ? importedSections.map { $0.0 } : prefs.categories
         var saved = try library.selection(deck.target, deck.native)
         if saved == nil, try !library.pairs().isEmpty {
-            saved = try library.initializeSelection(deck.target, deck.native, initial)
+            do { saved = try library.initializeSelection(deck.target,deck.native,initial) }
+            catch { saved = initial; selectionFailure() }
         }
         let available = Set(importedSections.map { $0.0 })
         pairCategories = saved.map { ids in
             let valid = ids.filter { !$0.hasPrefix("S:") || available.contains($0) }
             return !ids.isEmpty && valid.isEmpty ? initial : valid
+        }
+        if !deck.words.isEmpty, var ids = pairCategories {
+            if store.legacyCourseEdited {
+                ids = prefs.categories + ids.filter { $0.hasPrefix("S:") }
+                do { try library.select(deck.target,deck.native,ids); pairCategories = ids }
+                catch { selectionFailure() }
+            }
+            if pairCategories == ids { store.publishCourse(ids) }
         }
         for r in try library.cards(deck.target) {
             let state = r.progress
@@ -220,16 +241,17 @@ public final class Repo {
     public var seenWords: Int { store.progress.values.reduce(0) { $1.seen > 0 ? $0 + 1 : $0 } }
     private func progressOf(_ key: String) -> Progress? { importedProgress[key] ?? store.progress[key] }
 
-    private func update(_ w: Word, _ f: (Progress) -> Progress) {
+    @discardableResult private func update(_ w: Word, _ f: (Progress) -> Progress) -> Bool {
         put(w, f(progress(w)))
     }
 
-    private func put(_ w: Word, _ value: Progress) {
+    private func put(_ w: Word, _ value: Progress) -> Bool {
         if w.imported {
-            guard let library = store.library, let merged = try? library.update(w.key, before: progress(w), after: value) else { return }
+            guard let library = store.library, let merged = try? library.update(w.key, before: progress(w), after: value) else { onLibraryWriteError?(); return false }
             importedProgress[w.key] = merged
             queueKey = ""
         } else { store.put(w.key, value) }
+        return true
     }
 
     private func learnedNow(_ p: Progress, long: Bool) -> Progress {
@@ -285,18 +307,15 @@ public final class Repo {
         let old = answers[w.key]
         if let old, old.state == a, old.learned == learned { return false }
         // An answer is meant: a tick after it starts from it, not from before it.
-        ticked[w.key] = nil
         let cur = progress(w)
         let before = old?.before ?? cur
-        answers[w.key] = Answer(before: before, state: a, learned: learned)
         var p = cur
         p.state = before.state; p.phase = before.phase; p.streak = before.streak; p.step = before.step
         p.due = before.due; p.showAt = before.showAt; p.ivl = before.ivl; p.ease = before.ease; p.lapses = before.lapses
-        if !learned {
-            put(w, advance(w, p, a))
-        } else {
-            put(w, p.phase == Repo.learned ? Schedule.passed(p, now: now()) : learnedNow(p, long: true))
-        }
+        let next = learned ? (p.phase == Repo.learned ? Schedule.passed(p, now: now()) : learnedNow(p, long: true)) : advance(w, p, a)
+        guard put(w, next) else { return false }
+        ticked[w.key] = nil
+        answers[w.key] = Answer(before: before, state: a, learned: learned)
         prefs.pendingAnswer = PendingAnswer(key: w.key, state: a, learned: learned, before: before)
         return true
     }
@@ -406,14 +425,20 @@ public final class Repo {
         var p = progress(w)
         if w.isArticle || (p.state == Mark.known) == on { return false }
         let first = ticked[w.key] ?? Ticked(before: p, answer: answers[w.key], pending: prefs.pendingAnswer?.key == w.key)
-        ticked[w.key] = first
-        answers[w.key] = nil
-        if prefs.pendingAnswer?.key == w.key { prefs.pendingAnswer = nil }
+
+        func invalidateAnswer() {
+            ticked[w.key] = first
+            answers[w.key] = nil
+            if prefs.pendingAnswer?.key == w.key { prefs.pendingAnswer = nil }
+        }
+        // A widget can open the shipped progress file as soon as it is replaced.
+        if !w.imported { invalidateAnswer() }
         if (first.before.state == Mark.known) == on {
             let b = first.before
             p.state = b.state; p.phase = b.phase; p.streak = b.streak; p.step = b.step; p.due = b.due; p.showAt = b.showAt
             p.ivl = b.ivl; p.ease = b.ease; p.lapses = b.lapses
-            put(w, p)
+            guard put(w, p) else { return false }
+            if w.imported { invalidateAnswer() }
             answers[w.key] = first.answer
             // Unless another answer was kept since.
             if first.pending, let a = first.answer, prefs.pendingAnswer == nil {
@@ -429,7 +454,8 @@ public final class Repo {
         } else {
             p = learnedNow(p, long: true)
         }
-        put(w, p)
+        guard put(w, p) else { return false }
+        if w.imported { invalidateAnswer() }
         return true
     }
 
@@ -447,7 +473,7 @@ public final class Repo {
         let showing = "\(w.key)#\(prefs.cardCount)"
         if revisit || prefs.lastShown == showing { return false }
         let t = now()
-        update(w) { var p = $0; p.seen += 1; p.last = t; p.showAt = 0; return p }
+        guard update(w, { var p = $0; p.seen += 1; p.last = t; p.showAt = 0; return p }) else { return false }
         var pr = prefs
         let d = today()
         pr.todayCount = pr.todayDate == d ? pr.todayCount + 1 : 1
@@ -458,15 +484,15 @@ public final class Repo {
     }
 
     public func resetAll() {
-        answers.removeAll()
-        ticked.removeAll()
-        prefs.pendingAnswer = nil
-        if Decks.privateTargets.contains(store.deck.target), let library = store.library {
+        if store.importsEnabled && Decks.privateTargets.contains(store.deck.target), let library = store.library {
             if (try? library.clearProgress(store.deck.target)) != nil {
                 importedProgress.removeAll()
                 queueKey = ""
-            }
+            } else { onLibraryWriteError?(); return }
         }
+        answers.removeAll()
+        ticked.removeAll()
+        prefs.pendingAnswer = nil
         store.replaceProgress([:])
     }
 
@@ -673,8 +699,9 @@ public final class Repo {
 
     public func setCategories(_ ids: [String], order: Int) {
         var p = prefs
-        if pairCategories != nil {
-            guard let library = store.library, (try? library.select(store.deck.target,store.deck.native,ids)) != nil else { return }
+        if store.importsEnabled && pairCategories != nil {
+            guard let library = store.library, (try? library.select(store.deck.target,store.deck.native,ids)) != nil else { onLibraryWriteError?(); return }
+            if !store.deck.words.isEmpty { store.publishCourse(ids); p.categories = prefs.categories }
             pairCategories = ids
         } else { p.categories = ids }
         p.order = order

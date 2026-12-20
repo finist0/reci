@@ -104,6 +104,14 @@ struct AppRoot: View {
     @State private var openedAtStart = false
 
     var body: some View {
+        if Decks.ANKI_IMPORT_ENABLED {
+            content.alert(t("Не удалось сохранить изменения в колоде"), isPresented: $model.libraryWriteFailed) {
+                Button(t("Понятно")) { model.libraryWriteFailed = false }
+            }
+        } else { content }
+    }
+
+    private var content: some View {
         Group {
             Group {
                 if let i = CommandLine.arguments.firstIndex(of: "-uitest-lockpreview"), i + 1 < CommandLine.arguments.count {

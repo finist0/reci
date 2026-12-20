@@ -22,6 +22,7 @@ public final class Store {
     // The deck whose fields of the language learned prefs holds; switchDeck changes it.
     public private(set) var deck = Decks.deck(nil)
     // prefs.json as read: the settings and the fields of every language learned.
+    private var lastLocal: [String: Any] = [:]
     private var stored: [String: Any] = [:]
 
     // What belongs to the language learned: the place in the cards goes with the progress, as
@@ -62,6 +63,7 @@ public final class Store {
         }
         let dec = JSONDecoder()
         stored = (try? Data(contentsOf: prefsURL)).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
+        if importsEnabled { lastLocal = stored; reconcileCursors() }
         // A first start picks a deck by the phone's language. Earlier users learned the first
         // deck before there was a choice.
         let id = stored["deck"] as? String ?? (stored["currentKey"] != nil
@@ -90,6 +92,18 @@ public final class Store {
         if migrateSettings && (settle || (importsEnabled ? pairDeck == nil : stored["deck"] as? String != d.id)) { savePrefs() }
     }
 
+    var legacyCourseEdited: Bool {
+        stored[deck.scoped("courseSnapshot")] != nil &&
+            stored[deck.scoped("courseSnapshot")] as? [String] != prefs.categories
+    }
+
+    func publishCourse(_ ids: [String]) {
+        let shipped = ids.filter { !$0.hasPrefix("S:") }
+        if ids.isEmpty || !shipped.isEmpty { prefs.categories = shipped }
+        stored[deck.scoped("courseSnapshot")] = prefs.categories
+        savePrefs()
+    }
+
     public func savePrefs() {
         guard let data = try? JSONEncoder().encode(prefs),
               let now = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }
@@ -113,14 +127,59 @@ public final class Store {
         return Decks.pick(target,deck.native)
     }
 
-    private func writeStored() {
-        if let data = try? JSONSerialization.data(withJSONObject: stored, options: [.sortedKeys]) {
-            try? data.write(to: prefsURL, options: .atomic)
+    private func reconcileCursors() {
+        guard let library else { return }
+        for key in Array(stored.keys) {
+            let field = String(key.split(separator: ".").last ?? "")
+            let card: String?
+            switch field {
+            case "currentKey": card = stored[key] as? String
+            case "pendingAnswer": card = (stored[key] as? [String:Any])?["key"] as? String
+            default: continue
+            }
+            guard let card, card.hasPrefix("I:") else { continue }
+            do {
+                if try library.cursorScope(card,field:field) != key {
+                    stored.removeValue(forKey:key)
+                    if key == deck.scoped("currentKey") { prefs.currentKey = nil }
+                    if key == deck.scoped("pendingAnswer") { prefs.pendingAnswer = nil }
+                }
+            } catch { continue }
         }
     }
 
+    private func writeStored() {
+        if importsEnabled, let library {
+            try? library.transaction { try persistStored() }
+        } else {
+            try? persistStored()
+        }
+    }
+
+    private func persistStored() throws {
+        var output = stored
+        if importsEnabled {
+            reconcileCursors()
+            // A live Store owns its edits. Another process may have advanced a
+            // different language's clock since this Store read the shared file.
+            output = (try? Data(contentsOf:prefsURL)).flatMap {
+                try? JSONSerialization.jsonObject(with:$0) as? [String:Any]
+            } ?? stored
+            for key in Set(lastLocal.keys).union(stored.keys) {
+                if (lastLocal[key] as? NSObject)?.isEqual(stored[key]) != true {
+                    output[key] = stored[key]
+                }
+            }
+        }
+        let data = try JSONSerialization.data(withJSONObject:output,options:[.sortedKeys])
+        try data.write(to:prefsURL, options:.atomic)
+        if importsEnabled { lastLocal = stored }
+    }
+
+    var writeProgress: (Data, URL) throws -> Void = { try $0.write(to:$1, options:.atomic) }
+
     public func saveProgress() {
-        if let data = try? JSONEncoder().encode(progress) { try? data.write(to: progressURL(deck), options: .atomic) }
+        if let data = try? JSONEncoder().encode(progress) { try? writeProgress(data,progressURL(deck)) }
     }
 
     public func put(_ key: String, _ p: Progress) {
