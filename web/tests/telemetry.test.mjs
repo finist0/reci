@@ -496,3 +496,14 @@ test("a ping that comes back after a forget does not bring back the old id", asy
     await pinging;
     assert.equal(T.state.last, null);
 });
+
+test("a restored private label stays out of diagnostics on a shipped course",async () => {
+    const old = {...S.prefs};
+    try {
+        S.importData({app:"reci",prefs:{uiLang:"private-sentinel",categories:["T:private-sentinel","L3"]},progress:{}});
+        assert.ok(!JSON.stringify(T.environment()).includes("private-sentinel"));
+        await T.sendPing("0.12",0,NOON);
+        assert.deepEqual(requests[0].body.cats,["L3"]);
+        assert.ok(!JSON.stringify(requests[0].body).includes("private-sentinel"));
+    } finally { S.setPrefs(old); }
+});

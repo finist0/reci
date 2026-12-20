@@ -1,0 +1,26 @@
+import {readFileSync} from "node:fs";
+import {resolve} from "node:path";
+import {pathToFileURL} from "node:url";
+import assert from "node:assert/strict";
+const base = Date;
+globalThis.Date = class extends base { constructor(...args) { super(...(args.length ? args : [1700000000000])); } };
+const disk = new Map();
+globalThis.localStorage = {getItem:k => disk.get(k) ?? null,setItem:(k,v) => disk.set(k,v),removeItem:k => disk.delete(k)};
+const old = await import(pathToFileURL(resolve(process.argv[2])));
+const now = await import(pathToFileURL(resolve("web/js/store.js")));
+const full = readFileSync("tests/library-backup/sample.recibackup");
+for (const name of ["progress-sample.json","progress-schedule.json","progress-schedule-broken.json"]) {
+    const sample = JSON.parse(readFileSync("tests/"+name));
+    old.importData(sample);
+    now.importData(sample);
+    assert.equal(JSON.stringify(old.exportData()),JSON.stringify(now.exportData()),name);
+}
+const fixture = JSON.parse(readFileSync("tests/library-backup/compatible.json"));
+now.importData(fixture);
+const projection = now.scopedBackup("sr-ru");
+assert.equal(old.importData(projection),1);
+assert.equal(old.getProgress("stari").fav,true);
+const before = JSON.stringify(old.exportData());
+assert.throws(() => old.importData(full.toString("utf8")),/not a progress file/);
+assert.equal(before,JSON.stringify(old.exportData()));
+console.log("Released reader matched all three flag-off exports and restored the scoped projection; ZIP refusal preserved state.");
