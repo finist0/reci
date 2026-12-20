@@ -50,6 +50,19 @@ final class DeckImportUITests: XCTestCase {
         XCTAssertFalse(app.buttons["myDecks"].exists)
     }
 
+    func testLibraryBackupActionsFollowTheBuildFlag() {
+        for enabled in [false,true] {
+            app.launchArguments = fresh + (enabled ? ["-ANKI_IMPORT_ENABLED"] : [])
+            app.launch()
+            app.openSettingsRoot()
+            app.enterSettings("data")
+            XCTAssertTrue(app.buttons["Сохранить прогресс в файл"].firstMatch.appears(within:uiWait))
+            XCTAssertEqual(app.buttons["Сохранить всю библиотеку"].exists,enabled)
+            XCTAssertEqual(app.buttons["Восстановить всю библиотеку"].exists,enabled)
+            app.terminate()
+        }
+    }
+
     func testSettingsPickerAndPastedURL() throws {
         try launch()
         openLibrary()
