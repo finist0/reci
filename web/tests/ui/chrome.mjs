@@ -3,6 +3,7 @@
 
 import { spawn } from "node:child_process";
 import { createServer } from "node:http";
+import { createServer as httpsServer } from "node:https";
 import { mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { extname, join, normalize, resolve } from "node:path";
@@ -17,10 +18,11 @@ const TYPES = {
 
 // The statistics server is faked at /srv: it keeps what it gets and answers with `status`.
 // `files` stands in for repository files: "/app/app/build.gradle.kts" -> its text.
-export function serve({ files = {} } = {}) {
+export function serve({ files = {}, onRequest, tls } = {}) {
     const posts = [];
     const status = { ping: 204, feedback: 204, forget: 204 };
-    const server = createServer((req, res) => {
+    const handle = (req, res) => {
+        onRequest?.(req);
         const srv = req.url.match(/^\/srv\/(ping|feedback|forget)$/);
         if (srv && req.method === "POST") {
             let body = "";
@@ -48,9 +50,10 @@ export function serve({ files = {} } = {}) {
             res.writeHead(404);
             res.end();
         }
-    });
+    };
+    const server = tls ? httpsServer(tls,handle) : createServer(handle);
     return new Promise(ok => server.listen(0, "127.0.0.1", () => ok({
-        url: `http://127.0.0.1:${server.address().port}/web/`,
+        url: `${tls ? "https" : "http"}://127.0.0.1:${server.address().port}/web/`,
         posts,
         status,
         close: () => server.close(),
@@ -67,11 +70,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 // The tours over the screens come only with `tours`, for the same reason. `today` is the date the
 // app takes for the device's ("YYYY-MM-DD", js/season.js): a summer day unless a test asks for
 // another, so that no test sees the winter icon just because it runs in winter.
-export async function launch({ telemetry = { noticeShown: true, noticeClosed: true }, storage = {}, lang = "ru-RU", intro = false, tours = false, today = "2026-07-01" } = {}) {
+export async function launch({ telemetry = { noticeShown: true, noticeClosed: true }, storage = {}, lang = "ru-RU", intro = false, tours = false, trustedSpki, today = "2026-07-01" } = {}) {
     if (!intro) storage = { "reci.intro": "done", ...storage };
     if (!tours) storage = { "reci.tours": "off", ...storage };
     const profile = mkdtempSync(join(tmpdir(), "reci-ui-"));
-    const chrome = spawn(process.env.CHROME ?? "google-chrome", ["--headless=new", "--disable-gpu", "--no-first-run",
+    const chrome = spawn(process.env.CHROME ?? "google-chrome", ["--headless=new", ...(trustedSpki ? ["--ignore-certificate-errors-spki-list="+trustedSpki] : []), "--disable-gpu", "--no-first-run",
         "--no-default-browser-check", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "--lang=ru", "about:blank"],
     { stdio: ["ignore", "ignore", "pipe"], detached: true });
     let stderr = "";
