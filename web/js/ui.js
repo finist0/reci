@@ -150,7 +150,7 @@ function tourOf(name, arg) {
         case "grammar": return Tours.REFERENCE;
         case "topic": return Tours.TOPIC;
         case "forms": return R.word(arg) && R.formsOf(R.word(arg)) ? Tours.FORMS : null;
-        case "settings": return Tours.SETTINGS;
+        case "settings": return arg ? null : Tours.SETTINGS;
         default: return null;
     }
 }
@@ -159,7 +159,7 @@ function tourOf(name, arg) {
 // opens gets its tour the first time; it starts before the screen is drawn, so that the search
 // does not take the focus under it.
 function go(name, arg, shown = null, deck = R.viewing ? Decks.current().id : undefined) {
-    if (!UNCOUNTED.has(name)) T.count("opened", name);
+    if (!UNCOUNTED.has(name) && !(name === "settings" && arg)) T.count("opened", name);
     const from = top();
     saveScroll(from);
     // A second tap on a tick takes back a slip of the first one only until its screen is opened
@@ -736,7 +736,7 @@ const statsNotice = () => {
     if (T.state.noticeClosed) return "";
     T.noticeShown();
     return `<div class="tip notice"><span>${t("Приложение раз в день отправляет анонимную статистику: сколько карточек показано, какие ") +
-        t("разделы и настройки выбраны. Отключить: Настройки → «Анонимная статистика».")}</span>
+        t("разделы и настройки выбраны. Отключить: Настройки → Обратная связь → «Анонимная статистика».")}</span>
         <button ${act("closenotice")} aria-label="${t("Понятно")}">✕</button></div>`;
 };
 
@@ -851,8 +851,7 @@ function helpDialog(e) {
     return `<div class="modal"><div class="dialog form">
         <div class="dialog-title">${t("Помочь автору")}</div>
         <div class="dialog-text">${t("Приложение бесплатное. Вот чем можно помочь:")}</div>
-        ${panel(navRow(t("Поделиться с другом"), t("QR-код и ссылки на Android, iPhone и компьютер"), "shareapp") + line +
-            linkRow(t("Оценить приложение"), t("В Google Play, для Android"), "rate", S.PLAY) + line +
+        ${panel(linkRow(t("Оценить приложение"), t("В Google Play, для Android"), "rate", S.PLAY) + line +
             linkRow(t("Поставить звезду на GitHub"), t("Там лежит код приложения"), "star", GITHUB))}
         <div class="dialog-buttons"><button ${act("closeform")}>${t("Закрыть")}</button></div>
     </div></div>`;
@@ -1719,18 +1718,18 @@ function topicScreen(e) {
 // --- Settings (ui/SettingsScreen.kt) ---
 
 const toggle = (title, summary, on, a, attrs = "") => `
-    <button class="setting" ${act(a)} ${attrs}>
+    <button class="setting" data-row="${esc(title)}" ${act(a)} ${attrs}>
         <span class="setting-main"><span class="setting-title">${esc(title)}</span>${summary ? `<span class="setting-sub">${esc(summary)}</span>` : ""}</span>
         <span class="switch ${on ? "on" : ""}"></span>
     </button>`;
 
 const choice = (title, options, selected, a, attrs = "") => `
-    <div class="choice" ${attrs}><div class="setting-title">${esc(title)}</div>
+    <div class="choice" data-row="${esc(title)}" ${attrs}><div class="setting-title">${esc(title)}</div>
         <div class="segments">${options.map((o, i) => `<button class="${i === selected ? "on" : ""}" ${act(a, i)}>${esc(o)}</button>`).join("")}</div>
     </div>`;
 
 const navRow = (title, summary, a, arg = "") => `
-    <button class="setting" ${act(a, arg)}>
+    <button class="setting" data-row="${esc(title)}" ${act(a, arg)}>
         <span class="setting-main"><span class="setting-title">${esc(title)}</span>${summary ? `<span class="setting-sub">${esc(summary)}</span>` : ""}</span>
         ${icon("arrow_forward", "faint")}
     </button>`;
@@ -1738,7 +1737,7 @@ const navRow = (title, summary, a, arg = "") => `
 // A choice that grows with the languages: the row shows the value, and a native menu over the
 // whole row offers the options; picking one goes to menus[name].
 const menu = (title, values, value, label, name) => `
-    <label class="setting menu">
+    <label class="setting menu" data-row="${esc(title)}">
         <span class="setting-main"><span class="setting-title">${esc(title)}</span></span>
         <span class="setting-value">${esc(label(value))}</span>${icon("expand_more", "faint")}
         <select data-menu="${name}" aria-label="${esc(title)}">${values.map(v =>
@@ -1749,49 +1748,17 @@ const standalone = () => matchMedia("(display-mode: standalone)").matches || nav
 
 let appVersion = "";
 
-function settingsScreen(e) {
+const settingsPages = { root: "Настройки", learning: "Карточки и обучение", themes: "Тема",
+        data: "Данные и прогресс", feedback: "Обратная связь", about: "О приложении" };
+
+function settingsRoot() {
     const counts = [0, 0, 0, 0];
     for (const w of R.words) counts[R.progress(w).state]++;
     const all = R.words.length, knownN = counts[KNOWN];
     const cats = R.categories();
-    const modeText = [t("Слово учится по шагам: сначала показано целиком, после «Знаю» ") +
-        t("надо вспомнить его по переводу, после трёх «Знаю» подряд оно выучено. ") +
-        t("«Не знаю» вернёт слово через пять карточек. Удерживайте «Знаю», если слово уже знакомо."),
-    t("Видно только перевод: вспомните слово и откройте его кнопкой или ответом."),
-    t("Видно только слово: перевод открывается по нажатию.")][prefs.cardMode];
-    const sizes = [10, 15, 20, 30];
     const voice = voiceName();
     const serbian = Decks.current().target === "sr";
-    // Авто first, showing its two palettes side by side, then the palettes.
-    const mode = Th.themeMode(prefs), winter = Th.winterTheme(prefs);
-    const themeButton = (name, on, bg, accent, a, arg = "") => `
-        <button class="theme ${on ? "on" : ""}" ${act(a, arg)} data-theme="${esc(name)}">
-            <span class="swatch" style="background:${bg}"><span style="background:${accent}"></span></span><span>${esc(name)}</span>
-        </button>`;
-    const halves = i => `linear-gradient(90deg, ${Th.palettes[2][i]} 50%, ${Th.palettes[7][i]} 50%)`;
-    const themes = themeButton(t("Авто"), mode === "auto", halves(1), halves(3), "autotheme") +
-        Th.palettes.map(([name, bg, , accent], i) =>
-            themeButton(name, !winter && mode !== "auto" && prefs.theme === i, bg, accent, "theme", i)).join("");
-    // The strength of the frosting with a preview: a card with a word and its button over the
-    // picture of the theme, enlarged, its right side at the height where the theme draws its
-    // subject (Th.winterGlassFocus), so the card lies over something to blur.
-    const glassRow = key => `<div class="choice glass-row"><div class="size-row"><span class="setting-title">${t("Матовость стекла")}</span>
-            <span class="setting-title" data-glass-value>${prefs.glassBlur}</span></div>
-            <div class="glass-preview" data-glass-preview><img src="${Th.winterArtwork(key)}" style="object-position:50% ${Th.winterGlassFocus[key]}%" alt="" aria-hidden="true" draggable="false">
-                <div class="glass-mock"><div class="glass-line"><span class="glass-word">пријатељи</span><span class="glass-pill">${t("Не знаю")}</span></div></div></div>
-            <input type="range" min="${GLASS.min}" max="${GLASS.max}" value="${prefs.glassBlur}" data-input="glassblur" aria-label="${esc(t("Матовость стекла"))}">
-            <div class="size-row glass-dim-title"><span class="setting-title">${t("Затемнение карточки")}</span>
-                <span class="setting-title" data-glass-dim-value>${prefs.glassDim}</span></div>
-            <input type="range" min="${GLASS_DIM.min}" max="${GLASS_DIM.max}" value="${prefs.glassDim}" data-input="glassdim" aria-label="${esc(t("Затемнение карточки"))}"></div>`;
-    // A tile shows a corner of the picture (Th.winterTile); a title of two words takes two lines,
-    // so the tiles stand close.
-    const winterOptions = Object.entries(Th.winterThemes).map(([key, name]) => `
-        <button class="theme ${winter === key ? "on" : ""}" ${act("wintertheme", key)} aria-pressed="${winter === key}" data-theme="${esc(t(name))}">
-            <span class="winter-swatch"><img class="${Th.winterTile.bottom.includes(key) ? "tile-bottom" : ""}" src="${Th.winterArtwork(key)}"
-                style="width:${100 / Th.winterTile.share}%" alt="" decoding="async"></span><span class="winter-title">${esc(t(name)).replace(" ", "<br>")}</span>
-        </button>`).join("");
-
-    const install = standalone() ? "" : groupTitle(t("Как приложение")) + panel(`<div class="note">
+    const install = standalone() ? "" : groupTitle(t("Как приложение")) + panel(`<div class="note" data-row="Как приложение">
         <b>iPhone:</b> ${t("откройте эту страницу в Safari, нажмите «Поделиться» и «На экран „Домой“».")}<br>
         <b>Android:</b> ${t("в Chrome меню ⋮ → «Добавить на главный экран» или «Установить приложение».")}<br>
         <b>${t("Компьютер:")}</b> ${t("в Chrome или Edge значок установки в адресной строке.")}<br>
@@ -1806,61 +1773,157 @@ function settingsScreen(e) {
         // One kind of mark only: "with" is mode 1, "without" is mode 2.
         : choice(t("Ударения"), Decks.accentSamples(), prefs.accentMode === 2 ? 1 : 0, "stressplace");
 
-    return `<div class="screen-col">${header(t("Настройки"))}
-        <div class="scroll" data-scroll="settings">
-            <div class="progress-card">
-                <div class="pc-top"><span class="pc-known">${knownN}</span><span class="pc-of">${t("из %d слов знаю", all)}</span></div>
-                <div class="bar-track big"><span class="bar-fill" style="width:${all ? (100 * knownN) / all : 0}%"></span></div>
-                <div class="pc-counts"><span><span class="dot" style="background:var(--red)"></span>${counts[DONT_KNOW] + counts[UNSURE]} ${t("не знаю")}</span>
-                    <span><span class="dot" style="background:var(--accent)"></span>${R.todayCount()} ${t("сегодня")}</span></div>
-            </div>
-            <div class="help-row" data-tour="settings.help">${panel(navRow(t("Как пользоваться"), t("Все неочевидные приёмы"), "howto") + line +
-                navRow(t("Показать туры заново"), null, "showtours"))}</div>
-            ${install}
-            ${languages}
-            ${groupTitle(t("Учёба"))}
-            ${panel(navRow(t("Что учим"), (cats.length === 1 ? categoryName(cats[0]) : t("Разделов: %d", cats.length)) + " · " + D.orders()[prefs.order], "categories") + line +
-                choice(t("Карточки"), [t("Обучение"), t("Перевод"), t("Слово")], prefs.cardMode, "cardmode") + `<div class="note">${esc(modeText)}</div>` + line +
-                choice(t("Слов в работе одновременно"), sizes.map(String), Math.max(0, sizes.indexOf(prefs.activeSize)), "activesize", 'data-tour="settings.activeSize"') + line +
-                toggle(t("Кнопки «Не знаю / Знаю»"), null, prefs.useMarks, "usemarks") + line +
-                toggle(t("Проверять выученные слова"), t("Через неделю, потом всё реже, до раза в год; забытые слова\u00A0— чаще"), prefs.reviewKnown, "reviewknown") +
-                (serbian ? line + navRow(t("Куда пойти учиться?"), t("Школы сербского языка"), "schools") : ""))}
-            ${groupTitle(t("Оформление"))}
-            ${panel([`<div class="choice"><div class="setting-title">${t("Тема")}</div><div class="themes">${themes}</div></div>`,
-                `<div class="choice"><div class="setting-title">${t("Зимняя ночь")}</div><div class="themes winter-themes">${winterOptions}</div></div>`,
-                winter ? glassRow(winter) : "",
-                Decks.hasSerbian() ? choice(t("Алфавит"), [t("Кириллица"), "Latinica"], prefs.latinFirst ? 1 : 0, "alphabet") : "",
-                serbian ? toggle(t("Подпись другим алфавитом"), null, prefs.showBothScripts, "bothscripts") : "",
-                accents,
-                `<div class="choice"><div class="size-row"><span class="setting-title" data-size-label>${t("Размер шрифта: %d", prefs.wordSize)}</span>
-                    <span class="size-sample" style="font-size:${prefs.wordSize * 0.6}px">${esc(Decks.sample())}</span></div>
-                    <input type="range" min="${WORD_SIZE.min}" max="${WORD_SIZE.max}" value="${prefs.wordSize}" data-input="wordsize"></div>`].filter(Boolean).join(line))}
-            ${groupTitle(t("Звук"))}
-            ${panel(toggle(t("Произносить слово сразу"), null, prefs.autoSpeak, "autospeak") + line +
-                navRow(t("Голос"), !canSpeak() ? t("Браузер не умеет озвучивать")
-                    : voice ? t("%s · нажмите, чтобы послушать", voice[0].toUpperCase() + voice.slice(1)) : Decks.noVoice(), "testvoice"))}
-            ${groupTitle(t("Данные"))}
-            ${panel(navRow(t("Сохранить прогресс в файл"), t("Чтобы перенести его на другое устройство"), "export") + line +
-                navRow(t("Загрузить прогресс из файла"), t("Заменит прогресс на этом устройстве"), "import") + line +
-                [["compare", t("Снова показывать разборы")], ["note", t("Снова показывать заметки")]].map(([pos, title]) => {
-                    const hidden = R.hiddenArticles(pos);
-                    return navRow(title, hidden ? t("Скрыто: %d", hidden) : t("Скрытых нет"), "articles", pos) + line;
-                }).join("") +
-                `<button class="setting danger" ${act("reset")}>${t("Сбросить прогресс")}</button>` +
-                (e.msg ? `<div class="note">${esc(e.msg)}</div>` : ""))}
-            <input type="file" accept="application/json,.json" data-input="importfile" hidden>
-            ${groupTitle(t("Обратная связь"))}
-            ${panel(navRow(t("Написать разработчику"), T.state.queue.length ? t("Ждут отправки: %d", T.state.queue.length) : t("Идея, ошибка или вопрос"), "write") + line +
-                toggle(t("Анонимная статистика"), t("Раз в день: сколько карточек показано и ответов дано, сколько слов выучено, разделы и настройки"),
-                    T.state.enabled, "stats") + line +
-                navRow(t("Что отправляется"), T.state.last ? t("Последний раз: %s", T.state.last.day) : t("Ещё ничего не отправлялось"), "whatsent") + line +
-                navRow(t("Помочь автору"), t("Поделиться, оценить, поставить звезду"), "help"))}
-            ${groupTitle(t("О приложении"))}
-            ${panel(`<div class="about">
-                <div class="app-title"><span>НЕ</span>РОДНАЯ РЕЧЬ</div>
-                <div>${esc(t("Версия %s", appVersion))} · ${t("веб-версия")}</div>
-                <div>${t("Автор: Константин Хоренко")}</div>
-                <a class="policy" href="licenses.html" target="_blank" rel="noopener">${t("Лицензии и источники")}</a></div>`)}
+    const section = (key, summary) => navRow(t(settingsPages[key]), summary, "settingspage", key);
+    const mode = Th.themeMode(prefs), winter = Th.winterTheme(prefs);
+    const themeName = winter ? t(Th.winterThemes[winter]) : mode === "auto" ? t("Авто") : Th.currentPalette(prefs, false)[0];
+    return `<div class="progress-card">
+        <div class="pc-top"><span class="pc-known">${knownN}</span><span class="pc-of">${t("из %d слов знаю", all)}</span></div>
+        <div class="bar-track big"><span class="bar-fill" style="width:${all ? (100 * knownN) / all : 0}%"></span></div>
+        <div class="pc-counts"><span><span class="dot" style="background:var(--red)"></span>${counts[DONT_KNOW] + counts[UNSURE]} ${t("не знаю")}</span>
+            <span><span class="dot" style="background:var(--accent)"></span>${R.todayCount()} ${t("сегодня")}</span></div>
+    </div>
+    <div class="help-row" data-tour="settings.help">${panel(navRow(t("Как пользоваться"), t("Все неочевидные приёмы"), "howto") + line +
+        navRow(t("Показать туры заново"), null, "showtours"))}</div>
+    ${install}
+    ${languages}
+    ${groupTitle(t("Учёба"))}
+    ${panel(navRow(t("Что учим"), (cats.length === 1 ? categoryName(cats[0]) : t("Разделов: %d", cats.length)) + " · " + D.orders()[prefs.order], "categories") + line +
+        `<div data-tour="settings.activeSize">${section("learning")}</div>`)}
+    ${groupTitle(t("Оформление"))}
+    ${panel([section("themes", themeName),
+        Decks.hasSerbian() ? choice(t("Алфавит"), [t("Кириллица"), "Latinica"], prefs.latinFirst ? 1 : 0, "alphabet") : "",
+        serbian ? toggle(t("Подпись другим алфавитом"), null, prefs.showBothScripts, "bothscripts") : "",
+        accents].filter(Boolean).join(line))}
+    ${groupTitle(t("Звук"))}
+    ${panel(toggle(t("Произносить слово сразу"), null, prefs.autoSpeak, "autospeak") + line +
+        navRow(t("Голос"), !canSpeak() ? t("Браузер не умеет озвучивать")
+            : voice ? t("%s · нажмите, чтобы послушать", voice[0].toUpperCase() + voice.slice(1)) : Decks.noVoice(), "testvoice"))}
+    ${panel(section("data") + line +
+        navRow(t("Написать разработчику"), T.state.queue.length ? t("Ждут отправки: %d", T.state.queue.length) : t("Идея, ошибка или вопрос"), "write") + line +
+        section("feedback") + line + navRow(t("Поделиться"), null, "shareapp") + line + section("about"))}`;
+}
+
+function learningSettings() {
+    const modeText = [t("Слово учится по шагам: сначала показано целиком, после «Знаю» ") +
+        t("надо вспомнить его по переводу, после трёх «Знаю» подряд оно выучено. ") +
+        t("«Не знаю» вернёт слово через пять карточек. Удерживайте «Знаю», если слово уже знакомо."),
+    t("Видно только перевод: вспомните слово и откройте его кнопкой или ответом."),
+    t("Видно только слово: перевод открывается по нажатию.")][prefs.cardMode];
+    const sizes = [10, 15, 20, 30];
+    return panel(choice(t("Карточки"), [t("Обучение"), t("Перевод"), t("Слово")], prefs.cardMode, "cardmode") + `<div class="note">${esc(modeText)}</div>` + line +
+        choice(t("Слов в работе одновременно"), sizes.map(String), Math.max(0, sizes.indexOf(prefs.activeSize)), "activesize") + line +
+        toggle(t("Кнопки «Не знаю / Знаю»"), null, prefs.useMarks, "usemarks") + line +
+        toggle(t("Проверять выученные слова"), t("Через неделю, потом всё реже, до раза в год; забытые слова\u00A0— чаще"), prefs.reviewKnown, "reviewknown") + line +
+        `<div class="choice"><div class="size-row"><span data-row="wordSize" class="setting-title" data-size-label>${t("Размер шрифта: %d", prefs.wordSize)}</span>
+            <span class="size-sample" style="font-size:${prefs.wordSize * 0.6}px">${esc(Decks.sample())}</span></div>
+            <input type="range" min="${WORD_SIZE.min}" max="${WORD_SIZE.max}" value="${prefs.wordSize}" data-input="wordsize"></div>`);
+}
+
+function dataSettings(e) {
+    return `${panel(navRow(t("Сохранить прогресс в файл"), t("Чтобы перенести его на другое устройство"), "export") + line +
+        navRow(t("Загрузить прогресс из файла"), t("Заменит прогресс на этом устройстве"), "import") + line +
+        [["compare", t("Снова показывать разборы")], ["note", t("Снова показывать заметки")]].map(([pos, title]) => {
+            const hidden = R.hiddenArticles(pos);
+            return navRow(title, hidden ? t("Скрыто: %d", hidden) : t("Скрытых нет"), "articles", pos) + line;
+        }).join("") +
+        `<button data-row="Сбросить прогресс" class="setting danger" ${act("reset")}>${t("Сбросить прогресс")}</button>` +
+        (e.msg ? `<div class="note">${esc(e.msg)}</div>` : ""))}
+    <input type="file" accept="application/json,.json" data-input="importfile" hidden>`;
+}
+
+function feedbackSettings() {
+    return panel(toggle(t("Анонимная статистика"), t("Раз в день: сколько карточек показано и ответов дано, сколько слов выучено, разделы и настройки"),
+            T.state.enabled, "stats") + line +
+        navRow(t("Что отправляется"), T.state.last ? t("Последний раз: %s", T.state.last.day) : t("Ещё ничего не отправлялось"), "whatsent") + line +
+        navRow(t("Помочь автору"), t("Оценить приложение") + " · " + t("Поставить звезду на GitHub"), "help"));
+}
+
+function aboutSettings() {
+    const serbian = Decks.current().target === "sr";
+    return panel(`<div class="about">
+        <div class="app-title"><span>НЕ</span>РОДНАЯ РЕЧЬ</div>
+        <div>${esc(t("Версия %s", appVersion))} · ${t("веб-версия")}</div>
+        <div>${t("Автор: Константин Хоренко")}</div>
+        <a data-row="Лицензии и источники" class="policy" href="licenses.html" target="_blank" rel="noopener">${t("Лицензии и источники")}</a></div>` + (serbian ? navRow(t("Куда пойти учиться?"), t("Школы сербского языка"), "schools") : ""));
+}
+
+function browseTheme(key) {
+    top().preview = key;
+    announce(root.querySelector(`.theme-page[data-mode="${CSS.escape(key)}"]`).getAttribute("aria-label"));
+    schedule();
+}
+
+function chooseTheme(mode, palette) {
+    top().preview = mode === "palette" ? String(palette) : mode;
+    top().editing = null;
+    setPrefs({ themeMode: mode, theme: palette });
+}
+
+function themeSettings(e) {
+    // Авто first, showing its two palettes side by side, then the palettes.
+    const mode = Th.themeMode(prefs), winter = Th.winterTheme(prefs);
+    if (e.editing !== winter) e.editing = null;
+    const themeButton = (name, on, bg, accent, a, arg = "") => `
+        <button class="theme ${on ? "on" : ""}" ${act(a, arg)} aria-pressed="${on}" data-theme="${esc(name)}">
+            <span class="swatch" style="background:${bg}"><span style="background:${accent}"></span></span><span>${esc(name)}</span>
+        </button>`;
+    const halves = i => `linear-gradient(90deg, ${Th.palettes[2][i]} 50%, ${Th.palettes[7][i]} 50%)`;
+    const themes = themeButton(t("Авто"), mode === "auto", halves(1), halves(3), "autotheme") +
+        Th.palettes.map(([name, bg, , accent], i) =>
+            themeButton(name, !winter && mode !== "auto" && prefs.theme === i, bg, accent, "theme", i)).join("");
+    // The strength of the frosting with a preview: a card with a word and its button over the
+    // picture of the theme, enlarged, its right side at the height where the theme draws its
+    // subject (Th.winterGlassFocus), so the card lies over something to blur.
+    const mockCard = `<div class="glass-mock"><div class="glass-line"><span class="glass-word">пријатељи</span><span class="glass-pill">${t("Не знаю")}</span></div></div>`;
+    const glassRow = key => `<div data-row="glassEditor" class="choice glass-row"><div class="size-row"><span class="setting-title">${t("Матовость стекла")}</span>
+            <span class="setting-title" data-glass-value>${prefs.glassBlur}</span></div>
+            <div class="glass-preview" data-glass-preview><img src="${Th.winterArtwork(key)}" style="object-position:50% ${Th.winterGlassFocus[key]}%" alt="" aria-hidden="true" draggable="false">
+                ${mockCard}</div>
+            <input type="range" min="${GLASS.min}" max="${GLASS.max}" value="${prefs.glassBlur}" data-input="glassblur" aria-label="${esc(t("Матовость стекла"))}">
+            <div class="size-row glass-dim-title"><span class="setting-title">${t("Затемнение карточки")}</span>
+                <span class="setting-title" data-glass-dim-value>${prefs.glassDim}</span></div>
+            <input type="range" min="${GLASS_DIM.min}" max="${GLASS_DIM.max}" value="${prefs.glassDim}" data-input="glassdim" aria-label="${esc(t("Затемнение карточки"))}"></div>`;
+    // A tile shows a corner of the picture (Th.winterTile); a title of two words takes two lines,
+    // so the tiles stand close.
+    const winterOptions = Object.entries(Th.winterThemes).map(([key, name]) => `
+        <button class="theme ${winter === key ? "on" : ""}" ${act("wintertheme", key)} aria-pressed="${winter === key}" data-theme="${esc(t(name))}">
+            <span class="winter-swatch"><img class="${Th.winterTile.bottom.includes(key) ? "tile-bottom" : ""}" src="${Th.winterArtwork(key)}"
+                style="width:${100 / Th.winterTile.share}%" alt="" decoding="async"></span><span class="winter-title">${esc(t(name)).replace(" ", "<br>")}</span>
+        </button>`).join("");
+
+    function themePager() {
+        const modes = ["auto", ...Th.palettes.map((_, i) => String(i)), ...Object.keys(Th.winterThemes)];
+        const selected = winter ?? (mode === "auto" ? "auto" : String(Th.palettes.indexOf(Th.currentPalette(prefs, false))));
+        return `<div data-row="themePager" class="theme-pager" aria-label="${esc(t("Тема"))}">${modes.map((key, index) => {
+            const isWinter = Object.hasOwn(Th.winterThemes, key);
+            const theme = isWinter || key === "auto" ? { themeMode: key } : { themeMode: "palette", theme: Number(key) };
+            const [name, bg, card, accent, word] = Th.currentPalette(theme, systemDark.matches);
+            const title = isWinter ? t(Th.winterThemes[key]) : key === "auto" ? t("Авто") : name;
+            const on = key === selected;
+            const picture = isWinter ? `<img loading="lazy" style="object-position:50% ${Th.winterGlassFocus[key]}%" src="${Th.winterArtwork(key)}" alt="" draggable="false">` : "";
+            return `<div role="group" aria-label="${esc(title)}, ${index + 1} / ${modes.length}" class="theme-page" data-mode="${key}" style="--bg:${bg};--card:${card};--accent:${accent};--word:${word}">
+                <div class="theme-picture glass-preview ${isWinter ? "icy" : ""}">${picture}${mockCard}</div>
+                <button data-row="chooseTheme" class="setting" ${act("picktheme", key)} aria-pressed="${on}" ${on ? "disabled" : ""}><span>${esc(title)}</span><strong>${t(on ? "Выбрано" : "Выбрать")}</strong></button>
+                ${on && isWinter ? navRow(t("Изменить"), null, "edittheme") : ""}</div>`;
+        }).join("")}</div>`;
+    }
+    return panel(themePager() + (winter && e.editing === winter ? glassRow(winter) : "") +
+        `<div class="choice"><div data-row="palettes" class="themes">${themes}</div></div>
+        <div class="choice"><div class="setting-title">${t("Зимняя ночь")}</div><div class="themes winter-themes" data-row="winterThemes">${winterOptions}</div></div>`);
+}
+
+function settingsScreen(e) {
+    let content;
+    switch (e.arg) {
+        case "learning": content = learningSettings(); break;
+        case "themes": content = themeSettings(e); break;
+        case "data": content = dataSettings(e); break;
+        case "feedback": content = feedbackSettings(); break;
+        case "about": content = aboutSettings(); break;
+        default: content = settingsRoot();
+    }
+    return `<div class="screen-col">${header(t(settingsPages[e.arg] ?? settingsPages.root), "", { wrap: !!e.arg })}
+        <div class="scroll" data-scroll="settings">${content}
             <div class="spacer"></div>
         </div>
         ${sentToast ? toast(sentToast) : ""}
@@ -1925,7 +1988,7 @@ function pairScreen(e) {
     </div>`;
 }
 
-// Settings → Помочь автору → Поделиться с другом (ui/ShareApp.kt): four tiles, one for each place
+// Settings → Поделиться (ui/ShareApp.kt): four tiles, one for each place
 // to get the app, each opening its link as a QR code for a friend nearby. The share button in the
 // corner sends the text with all the links, as the row did before the tiles.
 const shareButton = a => `<button class="round head-action" ${act(a)} aria-label="${t("Поделиться")}">${icon("share")}</button>`;
@@ -1990,8 +2053,8 @@ function render() {
     // Re-rendering the same screen keeps its scroll; returning to a screen restores it.
     if (rendered === e) saveScroll(e);
     const focused = document.activeElement?.dataset?.input;
-    // A toggle stays where it was, and so does the focus of a keyboard or a screen reader on it.
-    const toggle = document.activeElement?.matches?.("[aria-pressed][data-act], [aria-checked][data-act]") ? document.activeElement.dataset : null;
+    // Restore focus after a toggle or the theme editor redraws the settings.
+    const toggle = document.activeElement?.matches?.("[aria-pressed][data-act], [aria-checked][data-act], [data-act=edittheme]") ? document.activeElement.dataset : null;
     drawnWithoutLinks = false;
     applyTheme();
     Season.showIcon(Season.current());
@@ -2005,6 +2068,31 @@ function render() {
     for (const el of root.querySelectorAll("[data-scroll]")) el.scrollTop = e.scroll?.[el.dataset.scroll] ?? 0;
     const winterThemes = root.querySelector(".winter-themes");
     if (winterThemes) winterThemes.scrollLeft = e.winterScroll ?? 0;
+    const pager = root.querySelector(".theme-pager");
+    if (pager) {
+        const chosen = pager.querySelector('[aria-pressed="true"]').parentElement;
+        if (e.chosen !== chosen.dataset.mode) {
+            e.chosen = chosen.dataset.mode;
+            e.preview = e.chosen;
+        }
+        const page = pager.querySelector(`[data-mode="${CSS.escape(e.preview)}"]`);
+        pager.scrollLeft = page.offsetLeft - pager.firstElementChild.offsetLeft;
+        const showPage = visible => {
+            for (const slide of pager.children) slide.inert = slide !== visible;
+            const editor = root.querySelector(".glass-row");
+            if (editor) editor.hidden = visible !== chosen;
+        };
+        showPage(page);
+        pager.onscroll = () => {
+            const index = Math.round(pager.scrollLeft / pager.clientWidth);
+            const visible = pager.children[index];
+            if (visible && visible.dataset.mode !== e.preview) {
+                e.preview = visible.dataset.mode;
+                showPage(visible);
+                announce(visible.getAttribute("aria-label"));
+            }
+        };
+    }
     // The search does not take the focus from a tour; it takes it when the tour is gone.
     if (Tour.running()) {
         // Nothing: the main tip of the tour has the focus.
@@ -2013,7 +2101,7 @@ function render() {
     } else if (focused) {
         const input = root.querySelector(`[data-input="${focused}"]`);
         input?.focus();
-        input?.setSelectionRange?.(input.value.length, input.value.length);
+        if (input?.selectionStart != null) input.setSelectionRange(input.value.length, input.value.length);
     } else if (toggle) {
         root.querySelector(`[data-act="${toggle.act}"][data-arg="${CSS.escape(toggle.arg)}"]`)?.focus();
     }
@@ -2241,12 +2329,18 @@ const actions = {
     categories: () => go("categories"),
     search: () => go("search"),
     settings: () => go("settings"),
-    schools: () => go("schools"),
-    // The tiles of sharing the app, with the dialog of helping the author closed.
-    shareapp: () => {
-        top().help = false;
-        go("shareapp");
+    settingspage: key => go("settings", key),
+    edittheme: () => {
+        top().editing = top().editing ? null : Th.winterTheme(prefs);
+        schedule();
     },
+    picktheme: key => {
+        if (key === "auto") chooseTheme("auto", 2);
+        else if (Object.hasOwn(Th.winterThemes, key)) chooseTheme(key, 6);
+        else chooseTheme("palette", Number(key));
+    },
+    schools: () => go("schools"),
+    shareapp: () => go("shareapp"),
     shareqr: id => go("qr", id),
     ref: arg => openRef(arg),
     topic: arg => {
@@ -2386,11 +2480,9 @@ const actions = {
     activesize: arg => setPref("activeSize", [10, 15, 20, 30][Number(arg)]),
     usemarks: () => setPref("useMarks", !prefs.useMarks),
     reviewknown: () => setPref("reviewKnown", !prefs.reviewKnown),
-    theme: arg => setPrefs({ theme: Number(arg), themeMode: "palette" }),
-    wintertheme: arg => {
-        if (Object.hasOwn(Th.winterThemes, arg)) setPrefs({ theme: 6, themeMode: arg });
-    },
-    autotheme: () => setPrefs({ theme: 2, themeMode: "auto" }),
+    theme: browseTheme,
+    wintertheme: browseTheme,
+    autotheme: () => browseTheme("auto"),
     alphabet: arg => setPref("latinFirst", arg === "1"),
     bothscripts: () => setPref("showBothScripts", !prefs.showBothScripts),
     accents: arg => setPref("accentMode", Number(arg)),

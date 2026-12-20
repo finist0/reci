@@ -34,7 +34,7 @@ html, body {
     height: 100%;
     background: var(--bg);
     color: var(--text);
-    font: 16px/1.35 var(--sans);
+    font: 100%/1.35 var(--sans);
     -webkit-text-size-adjust: 100%;
     -webkit-tap-highlight-color: transparent;
     overscroll-behavior: none;
@@ -106,6 +106,7 @@ input { font: inherit; color: var(--text); }
 /* The clock and the date lie on one plate of the glass of the pills, which follows the sliders. */
 .winter .clock { border-radius: 18px; padding: 8px 14px; }
 
+.theme-picture.icy .glass-mock,
 .winter .card-wrap {
     -webkit-backdrop-filter: var(--glass-blur);
     backdrop-filter: var(--glass-blur);
@@ -914,7 +915,7 @@ mark.found { background: var(--hl); color: inherit; border-radius: 3px; box-shad
 
 .setting { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 18px; }
 .setting-main { flex: 1; display: flex; flex-direction: column; }
-.setting-title { font-size: 16px; color: var(--text); }
+.setting-title { font-size: 1rem; color: var(--text); }
 .setting-sub { font-size: 13px; line-height: 17px; color: var(--secondary); }
 .setting.danger { color: var(--red); padding: 15px 18px; }
 .setting-value { font-size: 16px; color: var(--secondary); }
@@ -964,7 +965,7 @@ mark.found { background: var(--hl); color: inherit; border-radius: 3px; box-shad
 .segments button.on { background: var(--card); color: var(--accent); font-weight: 600; }
 
 .themes { display: flex; gap: 12px; overflow-x: auto; margin: 10px -18px 0; padding: 0 14px; }
-.theme { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 4px; font-size: 12px; color: var(--secondary); flex: none; }
+.theme { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 4px; font-size: 0.75rem; color: var(--secondary); flex: none; }
 .theme.on { color: var(--accent); }
 
 .swatch {
@@ -985,7 +986,7 @@ mark.found { background: var(--hl); color: inherit; border-radius: 3px; box-shad
 .winter-swatch img { position: absolute; top: 0; right: 0; height: auto; }
 .winter-swatch img.tile-bottom { top: auto; bottom: 0; }
 .theme.on .winter-swatch { border: 2px solid var(--accent); }
-.winter-title { text-align: center; line-height: 14px; }
+.winter-title { text-align: center; line-height: 1.2; }
 .swatch span { width: 26px; height: 26px; border-radius: 50%; }
 
 
@@ -1182,3 +1183,15 @@ a.setting { color: inherit; text-decoration: none; }
 }
 .qr-url { margin-top: 16px; font-size: 14px; line-height: 19px; color: var(--text); overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
 .qr-about { margin-top: 8px; font-size: 15px; line-height: 21px; color: var(--secondary); }
+
+.theme-pager { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; }
+.theme-page { flex: 0 0 100%; min-width: 0; scroll-snap-align: start; scroll-snap-stop: always; }
+.theme-picture.glass-preview { height: 46dvh; align-items: center; margin: 0; background: var(--bg); }
+.theme-picture.glass-preview img { width: 100%; }
+.theme-picture.glass-preview { padding-inline: clamp(8px, 4vw, 36px); }
+.theme-picture .glass-mock { min-height: 32%; }
+.theme-picture:not(.icy) .glass-mock { background: var(--card); box-shadow: none; }
+.theme-picture:not(.icy) .glass-word, .theme-picture:not(.icy) .glass-pill { color: var(--word); }
+.theme-picture:not(.icy) .glass-pill { background: var(--bg); }
+.theme-page [data-act="picktheme"] { justify-content: space-between; color: var(--text); }
+.theme-page [data-act="picktheme"] strong { color: var(--link); }
