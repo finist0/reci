@@ -159,15 +159,54 @@ const stored = read(PREFS);
 let previousPrefs = {...stored};
 let prefsDatabase, lastPrefsWrite, privatePreferences = false;
 export function coordinatePrefs(db) {
+    if (!privatePreferences) initialGeneration = stored.backupGeneration;
     privatePreferences = true;
     prefsDatabase = db;
 }
-export const prefsWritten = () => lastPrefsWrite;
+let lastProgressWrite;
+let initialGeneration;
+export const prefsWritten = () => {
+    if (saveTimer) saveProgress();
+    return Promise.all([lastPrefsWrite,lastProgressWrite]);
+};
+
+export function backupReservation(fn) {
+    if (globalThis.navigator?.locks) return navigator.locks.request("reci-library-files",fn);
+    if (!globalThis.document || !globalThis.indexedDB?.open) return fn();
+    return new Promise((resolve,reject) => {
+        const open = indexedDB.open("reci-file-reservation",1);
+        open.onupgradeneeded = () => open.result.createObjectStore("mutex");
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+            const db = open.result, tx = db.transaction("mutex","readwrite"), store = tx.objectStore("mutex");
+            let finished = false, started = false, value, failure;
+            tx.oncomplete = () => { db.close(); failure ? reject(failure) : resolve(value); };
+            tx.onabort = () => { db.close(); reject(tx.error ?? Error("storage")); };
+            function reserve() {
+                store.get(0).onsuccess = () => {
+                    if (finished) return;
+                    if (!started) {
+                        started = true;
+                        Promise.resolve().then(fn).then(v => { value = v; },e => { failure = e; }).finally(() => { finished = true; });
+                    }
+                    reserve();
+                };
+            }
+            reserve();
+        };
+    });
+}
+export const studyGeneration = () => privatePreferences ? initialGeneration : stored.backupGeneration;
+function currentGeneration(expected) {
+    if (read(PREFS).backupGeneration === expected) return true;
+    globalThis.location?.reload();
+    return false;
+}
 
 // A readwrite transaction on the library serializes preference patches with
 // other tabs and with language corrections, even without the Web Locks API.
 function withPrefsLock(apply,db = prefsDatabase) {
-    if (!db) return apply();
+    if (!db) return privatePreferences ? backupReservation(apply) : apply();
     return new Promise((resolve,reject) => {
         const tx = db.transaction("metadata","readwrite");
         tx.objectStore("metadata").get("revision").onsuccess = apply;
@@ -185,11 +224,14 @@ function writePrefs() {
     }
     previousPrefs = {...stored};
     // Capture each edit before yielding. Never replay a stale whole snapshot.
+    const generation = studyGeneration();
     const remember = () => { for (const [key,value] of patch) retryPrefs.set(key,value); };
     const apply = () => {
         remember();
         if (!retryPrefs.size) return;
         const latest = read(PREFS);
+        if (localStorage.getItem("reci.libraryRestore") !== null) return;
+        if (!currentGeneration(generation)) return;
         for (const [key,value] of retryPrefs) {
             if (value === undefined) delete latest[key];
             else latest[key] = value;
@@ -276,8 +318,8 @@ function forgetMovedCursor(scope,keys) {
     if (dirty) write(PREFS,latest);
 }
 
-export function storedCardCount(scope) {
-    return (read(PREFS) ?? {})[scope === FIRST ? "cardCount" : scope + ".cardCount"] ?? 0;
+export function storedCardCount(scope,saved = read(PREFS)) {
+    return (saved ?? {})[scope === FIRST ? "cardCount" : scope + ".cardCount"] ?? 0;
 }
 
 export const shippedCourse = id => stored[scoped("categories",id)] ?? defaults.categories;
@@ -352,7 +394,12 @@ let saveTimer = 0;
 function saveProgress() {
     clearTimeout(saveTimer);
     saveTimer = 0;
-    write(progressKey, Object.fromEntries(progress));
+    const key = progressKey, values = Object.fromEntries(progress);
+    if (!privatePreferences) { write(key,values); return; }
+    const generation = studyGeneration();
+    lastProgressWrite = withPrefsLock(() => {
+        if (localStorage.getItem("reci.libraryRestore") === null && currentGeneration(generation)) write(key,values);
+    })?.catch(() => { refused.add(key); changed(); });
 }
 
 // Switches the settings of the cards and the progress to another deck.
@@ -418,4 +465,82 @@ export function importData(data) {
     if (data.prefs) setPrefs({ ...defaults, ...data.prefs, currentKey: null, lastShown: "", pendingAnswer: null });
     else changed();
     return progress.size;
+}
+
+// A compatibility file addresses one learned-language store, independently
+// of the translation currently displayed in Settings.
+const localPrefs = new Set(["todayDate","todayCount","lastShown","pendingAnswer","currentKey"]);
+const portable = Object.keys(defaults).filter(k => !localPrefs.has(k));
+const slot = (scope,name) => scope === FIRST ? name : scope+"."+name;
+export function backupSettings() {
+    return JSON.parse(localStorage.getItem(PREFS)) ?? {};
+}
+export function scopedBackup(scope,saved = backupSettings()) {
+    if (saveTimer) saveProgress();
+    if (unsaved()) throw Error("storage");
+    const projection = Object.fromEntries(portable.map(k =>
+        [k,saved[PER_LANGUAGE.has(k) ? slot(scope,k) : k] ?? defaults[k]]));
+    projection.categories = projection.categories.filter(k => !k.startsWith("S:"));
+    return {app:"reci",format:1,exported:new Date().toISOString(),prefs:projection,
+        ...(saved[slot(scope,"seedOrigin")]?.value === projection.shuffleSeed ? {shuffleSeed64:saved[slot(scope,"seedOrigin")].raw} : {}),
+        progress:JSON.parse(localStorage.getItem(slot(scope,PROGRESS))) ?? {}};
+}
+
+export function legacyProjection(file) {
+    if (file?.app !== "reci" || !file.progress || typeof file.progress !== "object" || Array.isArray(file.progress)) throw Error("invalidBackup");
+    if (Object.values(file.progress).some(p => !p || typeof p !== "object" || Array.isArray(p))) throw Error("invalidBackup");
+    return {...file,progress:Object.fromEntries(Object.entries(file.progress).map(([key,p]) =>
+        [key,sparse({...emptyProgress,...p})]))};
+}
+
+export function backupPair(builtins,families) {
+    const saved = JSON.parse(localStorage.getItem(PREFS)) ?? {};
+    if (families.some(f => f.learned === saved.learnedTag && f.translation === saved.translationTag))
+        return {target:saved.learnedTag,native:saved.translationTag};
+    return builtins.find(d => d.id === saved.deck) ?? builtins[0];
+}
+
+export function backupTranslations(languages) {
+    const p = JSON.parse(localStorage.getItem(PREFS)) ?? {};
+    return Object.fromEntries(languages.filter(l => typeof p["translationFor."+l] === "string").map(l => [l,p["translationFor."+l]]));
+}
+
+export function scopeWrites(scopes,route) {
+    const latest = JSON.parse(localStorage.getItem(PREFS)) ?? {}, writes = [];
+    for (const [scope,file] of scopes) {
+        for (const k of portable) {
+            const value = file.prefs?.[k];
+            if (file.prefs == null && !PER_LANGUAGE.has(k)) continue;
+            const key = PER_LANGUAGE.has(k) ? slot(scope,k) : k;
+            if (value == null) delete latest[key]; else latest[key] = value;
+        }
+        if (file.shuffleSeed64 != null) latest[slot(scope,"seedOrigin")] = {raw:file.shuffleSeed64,value:file.prefs.shuffleSeed};
+        else delete latest[slot(scope,"seedOrigin")];
+        for (const k of ["lastShown","pendingAnswer","currentKey","courseSnapshot"]) delete latest[slot(scope,k)];
+        writes.push([slot(scope,PROGRESS),JSON.stringify(legacyProjection({app:"reci",progress:file.progress}).progress)]);
+    }
+    if (route) {
+        if (route.active) {
+            latest.deck = route.builtin ?? latest.deck ?? FIRST;
+            latest.lastBuiltin = latest.deck;
+            latest.learnedTag = route.learned;
+            latest.translationTag = route.translation;
+        }
+        for (const [tag,next] of route.translations) {
+            if (next) latest["translationFor."+tag] = next;
+            else delete latest["translationFor."+tag];
+        }
+    }
+    latest.backupGeneration = crypto.randomUUID();
+    writes.push([PREFS,JSON.stringify(latest)]);
+    return writes;
+}
+
+export function rereadBackup() {
+    clearTimeout(saveTimer); saveTimer = 0;
+    for (const key of Object.keys(stored)) delete stored[key];
+    Object.assign(stored,read(PREFS));
+    previousPrefs = {...stored};
+    retryPrefs.clear();
+    loadProgress();
 }

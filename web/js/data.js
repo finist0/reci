@@ -63,6 +63,9 @@ const topicNames = new Map(topicsRu);
 const sectionNames = new Map(sectionsRu);
 const listNames = new Map(listsRu);
 
+export const shippedCategory = id => /^L[1-5]$/.test(id) || id.startsWith("T:") && topicNames.has(id.slice(2)) ||
+    sectionNames.has(id) || listNames.has(id);
+
 export function category(id) {
     const name = id.startsWith("L") ? levelNames.get(Number(id.slice(1)))
         : id.startsWith("T:") ? topicNames.get(id.slice(2)) : id.startsWith("X:") ? sectionNames.get(id) : listNames.get(id);

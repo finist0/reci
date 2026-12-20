@@ -7,7 +7,7 @@ const ASSETS = "../app/app/src/main/";
 const CORE = [
     "./", "index.html", "privacy.html", "licenses.html", "style.css", "manifest.webmanifest", "icon-180.png", "icon-192.png", "icon-192-snow.png", "icon-192-garland.png",
     "manifest-import.webmanifest", "js/import-screen.js", "js/import-inbox.js", "js/import-worker.js", "js/import-review.js",
-    "js/anki/anki-reader.js", "js/anki/anki-schema.js", "js/anki/anki-error.js", "js/anki/anki-html.js",
+    "js/anki/library-backup.js", "js/anki/anki-reader.js", "js/anki/anki-schema.js", "js/anki/anki-error.js", "js/anki/anki-html.js",
     "js/anki/anki-text.js", "js/anki/anki-language.js", "js/anki/anki-entities.js", "js/anki/anki-zstd.js",
     "vendor/anki/fflate.mjs", "vendor/anki/fzstd.mjs", "vendor/anki/sql-wasm.mjs", "vendor/anki/sql-wasm-browser.wasm",
     ASSETS + "assets/anki-languages.json", "js/import-library.js", "js/app.js", "js/data.js", "js/decks.js", "js/repo.js", "js/schedule.js", "js/search.js", "js/speech.js", "js/store.js", "js/telemetry.js", "js/ui.js", "js/whatsnew.js", "js/picture.js", "js/theme.js", "js/forms.js", "js/grammar.js", "js/tutorial.js", "js/lemmas.js", "js/word-index.js", "js/tours.js", "js/tour.js", "js/tour-layout.js", "js/season.js", "js/share.js", "js/qrcodegen.js",

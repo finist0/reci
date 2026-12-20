@@ -1,6 +1,7 @@
 // Anonymous daily statistics and messages to the developer, sent to the project's server.
 // Kept apart from the settings, so that a progress file never carries the install id.
 
+import * as Labels from "./data.js";
 import { prefs } from "./store.js";
 import { statTheme } from "./theme.js";
 import { learned as learnedDeck } from "./decks.js";
@@ -166,7 +167,7 @@ export function environment() {
         installed: media("(display-mode: standalone)") || navigator.standalone === true,
         dark: media("(prefers-color-scheme: dark)"),
         locale: String(navigator.language).slice(0, 120),
-        deck: publicDeckId(), ui: prefs.uiLang,
+        deck: publicDeckId(), ui: ["ru","en","sr"].includes(prefs.uiLang) ? prefs.uiLang : "",
         mode: prefs.cardMode, theme: statTheme(prefs), latin: prefs.latinFirst, both: prefs.showBothScripts,
         stress: prefs.accentMode, size: prefs.wordSize, marks: prefs.useMarks, review: prefs.reviewKnown,
         speak: prefs.autoSpeak, active: prefs.activeSize, order: prefs.order,
@@ -219,9 +220,9 @@ export async function ping(app, learned, day = localDay(), c = state.counts) {
     const p = {
         id: state.id, day, platform: platform(), app, os: await osName(),
         locale: /^[\w-]{1,40}$/.test(navigator.language) ? navigator.language : "other",
-        cats: (publicDeckId() ? categories() : []).filter(c => !c.startsWith("S:") && /^[\w:.-]{1,32}$/.test(c)).slice(0, 100),
+        cats: (publicDeckId() ? categories() : []).filter(c => Labels.shippedCategory?.(c) ?? (Labels.category(c) !== c)).slice(0, 100),
         mode: prefs.cardMode, theme: statTheme(prefs), latin: prefs.latinFirst, learned, deck: publicDeckId(),
-        ui: prefs.uiLang,
+        ui: ["ru","en","sr"].includes(prefs.uiLang) ? prefs.uiLang : "",
     };
     if (c.cards) p.cards = c.cards;
     if (c.answers) p.answers = c.answers;

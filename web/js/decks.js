@@ -115,7 +115,10 @@ export function init(decks, ui, families) {
         if (!earlier && intro() === null) setIntro("pair");
         if (!earlier) setPref("latinFirst", guessLatin());
     }
-    if (!prefs.uiLang) setPref("uiLang", earlier ? current().native : guessUi());
+    if (!prefs.uiLang) {
+        const native = current().native;
+        setPref("uiLang", earlier && (!ANKI_IMPORT_ENABLED || ["ru","sr","en"].includes(native)) ? native : guessUi());
+    }
 }
 
 // The deck whose card is drawn (viewAs), else the one learned.

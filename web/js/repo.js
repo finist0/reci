@@ -13,8 +13,15 @@ import { publishCourse, legacyCourseEdited, changed, librarySaved, prefs, setPre
 // A blocked browser database must not hold the dictionary on its loading screen.
 async function openLibrary() {
     let timeout;
-    let expired = false;
+    let expired = false, interrupted = false;
     try {
+        try { interrupted = !!globalThis.localStorage?.getItem("reci.libraryRestore"); } catch {}
+        if (interrupted) {
+            const {ImportLibrary} = await import("./import-library.js");
+            const db = await ImportLibrary.open(indexedDB,false);
+            if (!db) throw Error("restorePending");
+            return db;
+        }
         if (!globalThis.indexedDB) return null;
         return await Promise.race([
             import("./import-library.js").then(({ImportLibrary}) => ImportLibrary.open(indexedDB, false)).then(db => {
@@ -25,7 +32,10 @@ async function openLibrary() {
             }),
             new Promise(resolve => { timeout = setTimeout(() => { expired = true; resolve(null); }, 800); })
         ]);
-    } catch { return null; }
+    } catch {
+        if (interrupted) throw Error("restorePending");
+        return null;
+    }
     finally { clearTimeout(timeout); }
 }
 
@@ -90,6 +100,7 @@ async function applyImport(publication) {
         if (!library) throw Error("libraryUnavailable");
         ownsLibrary = true;
         Store.coordinatePrefs(library.db);
+        library.studyGeneration = Store.studyGeneration();
         observeLibrary();
     }
     await refresh();
@@ -173,7 +184,11 @@ async function loadDecks(privateLibrary) {
     verbData = forms?.verbs ?? null;
     library = privateLibrary ?? (Decks.ANKI_IMPORT_ENABLED ? await openLibrary() : null);
     ownsLibrary = !!library && !privateLibrary;
-    if (Decks.ANKI_IMPORT_ENABLED) Store.coordinatePrefs(library?.db);
+    if (Decks.ANKI_IMPORT_ENABLED) {
+        Store.coordinatePrefs(library?.db);
+        if (library) library.studyGeneration = Store.studyGeneration();
+        globalThis.addEventListener?.("storage",invalidateRestoredStudy);
+    }
     if (!library) Decks.init(decks, ui);
     else await readLibrary(families => {
         Decks.init(decks, ui, families);
@@ -191,12 +206,17 @@ async function loadDecks(privateLibrary) {
     if (library) observeLibrary();
 }
 
+function invalidateRestoredStudy(event) {
+    if (event.key === "reci.prefs" && JSON.parse(event.newValue)?.backupGeneration !== Store.studyGeneration()) location.reload();
+}
+
 function observeLibrary() {
     globalThis.addEventListener?.("focus", refreshLibrary);
     const source = library;
     if (source.channel) source.channel.onmessage = event =>
         changeProjection(async () => {
             if (library !== source) return;
+            if (event.data === "restored") { location.reload(); return; }
             if (event.data !== "study") return refresh();
             await pending;
             const d = Decks.current();
@@ -637,7 +657,7 @@ function mergeProgress(kept, old) {
     const a = weight(old), b = weight(kept);
     const d = a.map((x, i) => x - b[i]).find(x => x !== 0) ?? 0;
     const w = d > 0 ? old : kept;
-    return { ...w, fav: kept.fav || old.fav, seen: kept.seen + old.seen, last: Math.max(kept.last, old.last) };
+    return { ...w, fav: kept.fav || old.fav, seen: Decks.ANKI_IMPORT_ENABLED ? Math.min(2147483647, kept.seen + old.seen) : kept.seen + old.seen, last: Math.max(kept.last, old.last) };
 }
 
 function adoptRenamed() {
@@ -775,7 +795,7 @@ export function answer(w, a, learnedNow = false) {
             due: before.due, showAt: before.showAt ?? 0, ivl: before.ivl ?? 0, ease: before.ease ?? 0, lapses: before.lapses ?? 0,
         };
         if (!learnedNow) return advance(w, p, a);
-        return p.phase === LEARNED ? Schedule.passed(p, clock.now()) : learned(p, true);
+        return p.phase === LEARNED ? Schedule.passed(p, clock.now(), Decks.ANKI_IMPORT_ENABLED) : learned(p, true);
     };
     const publish = () => {
         ticked.delete(w.key);
@@ -820,8 +840,8 @@ function advance(w, p, a) {
     }
     // A forgotten learned word skips the introduction and is asked again a full round later.
     if (p.phase === LEARNED) {
-        return a === KNOWN ? Schedule.passed(p, clock.now())
-            : Schedule.failed({ ...p, phase: RECALL, streak: 0, state: a, showAt: n + prefs.activeSize });
+        return a === KNOWN ? Schedule.passed(p, clock.now(), Decks.ANKI_IMPORT_ENABLED)
+            : Schedule.failed({ ...p, phase: RECALL, streak: 0, state: a, showAt: n + prefs.activeSize }, Decks.ANKI_IMPORT_ENABLED);
     }
     if (p.phase === RECALL) {
         if (a === KNOWN) return p.streak + 1 >= RECALL_STREAK ? learned(p, false) : { ...p, streak: p.streak + 1, state: NEW };
@@ -867,7 +887,7 @@ export function setLearned(w, on) {
             first = ticked.get(w.key) ?? {before:{...p},answer:answers.get(w.key),pending:prefs.pendingAnswer?.key === w.key};
             restore = (first.before.state === KNOWN) === on;
             if (restore) return {...first.before,fav:p.fav,seen:p.seen,last:p.last};
-            return on ? (p.phase === LEARNED ? Schedule.passed({...p,state:KNOWN},clock.now()) : learned(p,true))
+            return on ? (p.phase === LEARNED ? Schedule.passed({...p,state:KNOWN},clock.now(), Decks.ANKI_IMPORT_ENABLED) : learned(p,true))
                 : {...p,state:NEW,phase:RECALL,streak:0,step:0,due:0,ivl:0,showAt:0};
         },() => {
             ticked.set(w.key,first);
@@ -898,7 +918,7 @@ export function setLearned(w, on) {
     }
     update(w, p => {
         if (!on) return { ...p, state: NEW, phase: RECALL, streak: 0, step: 0, due: 0, ivl: 0, showAt: 0 };
-        return p.phase === LEARNED ? Schedule.passed({ ...p, state: KNOWN }, clock.now()) : learned(p, true);
+        return p.phase === LEARNED ? Schedule.passed({ ...p, state: KNOWN }, clock.now(), Decks.ANKI_IMPORT_ENABLED) : learned(p, true);
     });
     return true;
 }
@@ -914,7 +934,7 @@ export const todayCount = () => (prefs.todayDate === today() ? prefs.todayCount 
 export function markShown(w) {
     const showing = `${w.key}#${prefs.cardCount}`;
     if (revisit || prefs.lastShown === showing) return false;
-    const record = p => ({...p,seen:p.seen+1,last:clock.now(),showAt:0});
+    const record = p => ({...p,seen:Decks.ANKI_IMPORT_ENABLED ? Math.min(2147483647, p.seen+1) : p.seen+1,last:clock.now(),showAt:0});
     const publish = () => {
         const t = today();
         setPrefs({todayDate:t,todayCount:prefs.todayDate === t ? prefs.todayCount+1 : 1,lastShown:showing});

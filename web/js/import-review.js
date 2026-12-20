@@ -1,4 +1,6 @@
 // Identity is scoped to one family. Repeated GUIDs can carry separate memberships.
+// A named HTML reference can decode to two Unicode scalars.
+export const maxCleanFieldBytes = 2 * 65536;
 export const fieldsOf = c => [c.word,c.meaning,c.example ?? "",c.exampleTranslation ?? "",c.note ?? ""];
 export const identity = c => c.guid != null ? "g:" + c.guid : c.noteId != null ? "n:" + c.noteId : "t:" + JSON.stringify(fieldsOf(c));
 export function compare(family, preview, mapping) {
@@ -39,11 +41,20 @@ export function compare(family, preview, mapping) {
     return {added,changed,unchanged,retained,total:seen.size,partial:partial || retained > 0,direction};
 }
 const primaryAliases = new Map([["iw","he"],["in","id"],["ji","yi"],["mo","ro"]]);
+// Storage keys must survive changes to the host's locale database.
+const languageTag = /^(?:(?:[A-Za-z]{2,3}|[A-Za-z]{5,8})(?:-[A-Za-z]{4})?(?:-(?:[A-Za-z]{2}|[0-9]{3}))?(?:-(?:[A-Za-z0-9]{5,8}|[0-9][A-Za-z0-9]{3}))*(?:-[0-9A-WY-Za-wy-z](?:-[A-Za-z0-9]{2,8})+)*(?:-[Xx](?:-[A-Za-z0-9]{1,8})+)?|[Xx](?:-[A-Za-z0-9]{1,8})+)$/;
+export function storageTag(tag) {
+    if (typeof tag !== "string" || tag.length > 255 || !languageTag.test(tag) || tag.trim() !== tag) throw Error("invalidLanguage");
+    let extension = false;
+    return tag.toLowerCase().split("-").map((part,i) => {
+        extension ||= part.length === 1;
+        if (!i || extension) return part;
+        if (/^[a-z]{4}$/.test(part)) return part[0].toUpperCase()+part.slice(1);
+        return part.length === 2 ? part.toUpperCase() : part;
+    }).join("-");
+}
 export function canonicalTag(tag) {
-    if (typeof tag !== "string" || tag.length > 255 || !tag) throw Error("invalidLanguage");
-    if (/^x(?:-[a-z0-9]{1,8})+$/i.test(tag)) return tag.toLowerCase();
-    const normalized = tag.replace(/^[a-z]+/i,primary => primaryAliases.get(primary.toLowerCase()) ?? primary);
-    try { return Intl.getCanonicalLocales(normalized)[0]; } catch { throw Error("invalidLanguage"); }
+    return storageTag(tag).replace(/^[a-z]+/,primary => primaryAliases.get(primary) ?? primary);
 }
 export function separate(diff,family,learned,translation) {
     return !!family && (diff.direction !== "same" || diff.partial &&
@@ -52,4 +63,10 @@ export function separate(diff,family,learned,translation) {
 export function impact(family,progress) {
     const states = family.cards.map(c => progress.get(c.id));
     return [states.length,states.filter(p => p?.fav).length,states.filter(p => p && (p.seen || p.phase || p.state)).length];
+}
+
+// Twenty showings contain complete article and review cycles.
+export const fullClockMax = 2**48-1;
+export function clockOffset(n, maximum = fullClockMax) {
+    return n <= maximum-1000 ? 0 : Math.floor((n-100000)/20)*20;
 }
