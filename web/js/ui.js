@@ -2422,7 +2422,9 @@ const actions = {
         const w = R.word(arg);
         // The card on screen no longer has the answer it was given: the tick replaced it. A
         // second tap that takes a slip back gives the answer back too.
-        afterStudy(R.setLearned(w),saved => {
+        // Installed workers can serve this UI with a Repo that requires the target.
+        const on = Decks.ANKI_IMPORT_ENABLED && w.family ? undefined : R.progress(w).state !== KNOWN;
+        afterStudy(R.setLearned(w,on),saved => {
             if (saved && show?.key === arg) show.answered = R.answerOf(w);
         });
     },
