@@ -43,6 +43,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -236,7 +238,20 @@ class EdgeFadeTest {
             compose.onNodeWithText(label, useUnmergedTree = true)
                 .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(results) }
             return results.single().run {
-                assertTrue("clipped $label", !hasVisualOverflow)
+                // The semantics paragraph uses the parent's maximum width. Lay the same
+                // caption out in the box that Text actually measured before checking for a clip.
+                val input = layoutInput
+                val fit = TextMeasurer(input.fontFamilyResolver, input.density, input.layoutDirection).measure(
+                    text = input.text,
+                    style = input.style,
+                    softWrap = input.softWrap,
+                    maxLines = input.maxLines,
+                    overflow = input.overflow,
+                    constraints = Constraints(maxWidth = size.width, maxHeight = size.height),
+                )
+                val at = "«$label» at font scale $fontScale in $size"
+                assertTrue("clipped $at", !fit.hasVisualOverflow)
+                assertTrue("ellipsized $at", (0 until fit.lineCount).none(fit::isLineEllipsized))
                 getLineBottom(0) - getLineTop(0)
             }
         }
