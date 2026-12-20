@@ -270,18 +270,25 @@ private struct UnderTour: ViewModifier {
     }
 }
 
-// Observe the scene's appearance. A preferredColorScheme overrides the window
-// and its descendants, including SwiftUI's colorScheme environment.
+// Observe the system style on the scene. Apply the selected style one level
+// below it so sheets and controls inherit it and Auto can still see changes.
 private struct SystemAppearance: UIViewRepresentable {
     let model: AppModel
+    let style: UIUserInterfaceStyle
 
     final class Probe: UIView {
         weak var model: AppModel?
         weak var scene: UIWindowScene?
         var registration: (any UITraitChangeRegistration)?
 
+        func applyWindowStyle(_ style: UIUserInterfaceStyle) {
+            guard let window, window.overrideUserInterfaceStyle != style else { return }
+            window.overrideUserInterfaceStyle = style
+        }
+
         override func didMoveToWindow() {
             super.didMoveToWindow()
+            if let model { applyWindowStyle(model.windowStyle) }
             guard scene !== window?.windowScene else { return }
             if let registration { scene?.unregisterForTraitChanges(registration) }
             scene = window?.windowScene
@@ -307,15 +314,17 @@ private struct SystemAppearance: UIViewRepresentable {
         return probe
     }
 
-    func updateUIView(_ probe: Probe, context: Context) {}
+    func updateUIView(_ probe: Probe, context: Context) {
+        probe.model = model
+        probe.applyWindowStyle(style)
+    }
 }
 
 struct FollowSystemScheme: ViewModifier {
     @ObservedObject var model: AppModel
 
     func body(content: Content) -> some View {
-        content.background(SystemAppearance(model: model).allowsHitTesting(false))
-            .preferredColorScheme(model.colorScheme)
+        content.background(SystemAppearance(model: model, style: model.windowStyle).allowsHitTesting(false))
     }
 }
 

@@ -454,8 +454,9 @@ final class AppModel: ObservableObject {
     // The season of the day (SeasonDay.swift).
     var season: Season { Season.current(on: SeasonDay.today) }
 
-    // Авто forces no scheme, so that the views see the system's; the others force their own.
-    var colorScheme: ColorScheme? { prefs.currentThemeMode == "auto" ? nil : (palette.dark ? .dark : .light) }
+    var windowStyle: UIUserInterfaceStyle {
+        prefs.currentThemeMode == "auto" ? .unspecified : (palette.dark ? .dark : .light)
+    }
 
     private func observeLibraryWrites() {
         if Decks.ANKI_IMPORT_ENABLED {
