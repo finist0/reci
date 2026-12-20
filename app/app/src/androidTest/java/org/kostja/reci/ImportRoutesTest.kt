@@ -16,6 +16,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.*
 import org.junit.runner.RunWith
 import org.kostja.reci.data.Decks
+import org.kostja.reci.data.Repo
+import org.kostja.reci.data.LibraryBackup
 import org.kostja.reci.ui.AppActivity
 import org.kostja.reci.ui.ImportActivity
 import org.kostja.reci.ui.ImportCoordinator
@@ -110,6 +112,90 @@ class ImportRoutesTest {
         return uri
     }
 
+    @Test fun restartAfterProcessDeathAtEachBackupBoundary() {
+        val component = android.content.ComponentName(ctx,"org.kostja.reci.BackupCrashProvider")
+        val manager = ctx.packageManager
+        val old = manager.getComponentEnabledSetting(component)
+        val uri = Uri.parse("content://"+ctx.packageName+".backup-test")
+        val bytes = inst.context.assets.open("sample.recibackup").use { it.readBytes() }
+        val tags = (Decks.all.map { it.target } + listOf("sr","fr")).distinct()
+        val stops = listOf("prepared","library","route","committed") + tags.flatMap { listOf("progress:$it","prefs:$it") }
+        try {
+            manager.setComponentEnabledSetting(component,android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+                android.content.pm.PackageManager.DONT_KILL_APP)
+            for (stop in stops) {
+                val id = java.util.UUID.randomUUID().toString()
+                val args = android.os.Bundle().apply { putByteArray("archive",bytes); putString("stop",stop) }
+                requireNotNull(ctx.contentResolver.acquireUnstableContentProviderClient(uri)).use { client ->
+                    try {
+                        client.call("interrupt",id,args)
+                        Assert.fail("writer survived $stop")
+                    } catch (_: android.os.DeadObjectException) {
+                        // The next call acquires a fresh provider in a new process.
+                    }
+                }
+                val result = requireNotNull(ctx.contentResolver.acquireUnstableContentProviderClient(uri)).use {
+                    requireNotNull(it.call("recover",id,null))
+                }
+                Assert.assertEquals(stop,stop != "committed",result.getBoolean("before"))
+                Assert.assertEquals(stop,stop == "committed",result.getBoolean("after"))
+                Assert.assertEquals(stop,if (stop == "committed") 2 else 0,result.getInt("private"))
+                Assert.assertEquals(stop,"device",result.getString("local"))
+            }
+        } finally {
+            manager.setComponentEnabledSetting(component,old,android.content.pm.PackageManager.DONT_KILL_APP)
+        }
+    }
+
+    @Test fun fullBackupPickerPreviewsBeforeReplacingTheLibrary() {
+        Assume.assumeTrue(Build.VERSION.SDK_INT >= 29)
+        FakeServer.install(closeNotice = true)
+        val values = ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME,"sample.recibackup")
+            put(MediaStore.MediaColumns.MIME_TYPE,"application/zip")
+        }
+        val uri = requireNotNull(ctx.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,values))
+        document = uri
+        val prior = java.io.File.createTempFile("prior-library-",".recibackup",ctx.cacheDir)
+        Repo.backupWork { app ->
+            prior.outputStream().use { LibraryBackup.export(app,it) }
+        }
+        requireNotNull(ctx.contentResolver.openOutputStream(uri)).use { out -> inst.context.assets.open("sample.recibackup").use { it.copyTo(out) } }
+        val result = Instrumentation.ActivityResult(Activity.RESULT_OK,Intent().setData(uri))
+        val monitor = inst.addMonitor(IntentFilter(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            addDataType("*/*")
+        },result,true)
+        try {
+            ActivityScenario.launch<AppActivity>(Intent(ctx,AppActivity::class.java)).use {
+                compose.awaitCard()
+                compose.openSettings("Данные и прогресс")
+                tap("Восстановить всю библиотеку")
+                waitText("Карточек: 2")
+                compose.onNodeWithText("Отмена").performClick()
+                compose.onNodeWithText("Заменить всю библиотеку?").assertDoesNotExist()
+                tap("Восстановить всю библиотеку")
+                waitText("Карточек: 2")
+                compose.onNodeWithText("Заменить").performClick()
+                compose.waitUntil(60000) { Decks.current.id == "pair.fr.en" }
+            }
+        } finally {
+            inst.removeMonitor(monitor)
+            try {
+                prior.inputStream().use { LibraryBackup.read(ctx,it) }.use { archive ->
+                    Repo.restoreBackup(archive) { stage ->
+                        if (stage == "library") inst.runOnMainSync {
+                            val count = org.kostja.reci.data.Prefs.cardCount
+                            Assert.assertNull(Repo.current())
+                            Repo.step(1)
+                            Assert.assertEquals(count,org.kostja.reci.data.Prefs.cardCount)
+                        }
+                    }
+                }
+            } finally { prior.delete() }
+        }
+    }
+
     @Test fun chooseDocument() = pickDocument(fixture())
 
     @Test fun pickTextWithUnknownExtension() = pickDocument(fixture("pair.tsv","vocab.export"))
@@ -172,9 +258,9 @@ class ImportRoutesTest {
             tap("Сохранить и учить")
             compose.waitUntil(60000) {
                 Decks.current.target == "fr" && Decks.current.native == "en" &&
-                    org.kostja.reci.data.Repo.current()?.imported == true
+                    Repo.current()?.imported == true
             }
-            Assert.assertTrue(org.kostja.reci.data.Repo.categories.all { it.startsWith("S:") })
+            Assert.assertTrue(Repo.categories.all { it.startsWith("S:") })
             inst.runOnMainSync { androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance()
                 .getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED).filterIsInstance<AppActivity>().forEach { it.finish() } }
         } finally {
@@ -182,7 +268,7 @@ class ImportRoutesTest {
             org.kostja.reci.data.ImportLibrary(ctx).use { db ->
                 db.families().filter { it.name == "Routes fixture" }.forEach { db.delete(it.id,db.revision) }
             }
-            org.kostja.reci.data.Repo.refreshLibrary()
+            Repo.refreshLibrary()
             waitIo()
         }
     }
