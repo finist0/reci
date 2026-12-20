@@ -190,6 +190,8 @@ function writePrefs() {
         remember();
         if (!retryPrefs.size) return;
         const latest = read(PREFS);
+        if (localStorage.getItem("reci.libraryRestore") !== null) return;
+        if (latest.backupGeneration !== stored.backupGeneration) { rereadBackup(); return; }
         for (const [key,value] of retryPrefs) {
             if (value === undefined) delete latest[key];
             else latest[key] = value;
@@ -352,6 +354,8 @@ let saveTimer = 0;
 function saveProgress() {
     clearTimeout(saveTimer);
     saveTimer = 0;
+    if (privatePreferences && localStorage.getItem("reci.libraryRestore") !== null) return;
+    if (privatePreferences && read(PREFS).backupGeneration !== stored.backupGeneration) { rereadBackup(); return; }
     write(progressKey, Object.fromEntries(progress));
 }
 
@@ -418,4 +422,69 @@ export function importData(data) {
     if (data.prefs) setPrefs({ ...defaults, ...data.prefs, currentKey: null, lastShown: "", pendingAnswer: null });
     else changed();
     return progress.size;
+}
+
+// A compatibility file addresses one learned-language store, independently
+// of the translation currently displayed in Settings.
+const localPrefs = new Set(["todayDate","todayCount","lastShown","pendingAnswer","currentKey"]);
+const portable = Object.keys(defaults).filter(k => !localPrefs.has(k));
+const slot = (scope,name) => scope === FIRST ? name : scope+"."+name;
+export function scopedBackup(scope) {
+    if (saveTimer) saveProgress();
+    if (unsaved()) throw Error("storage");
+    const saved = JSON.parse(localStorage.getItem(PREFS)) ?? {};
+    const projection = Object.fromEntries(portable.map(k =>
+        [k,saved[PER_LANGUAGE.has(k) ? slot(scope,k) : k] ?? defaults[k]]));
+    projection.categories = projection.categories.filter(k => !k.startsWith("S:"));
+    return {app:"reci",format:1,exported:new Date().toISOString(),prefs:projection,
+        progress:JSON.parse(localStorage.getItem(slot(scope,PROGRESS))) ?? {}};
+}
+
+export function legacyProjection(file) {
+    if (file?.app !== "reci" || !file.progress || typeof file.progress !== "object" || Array.isArray(file.progress)) throw Error("invalidBackup");
+    return {...file,progress:Object.fromEntries(Object.entries(file.progress).map(([key,p]) =>
+        [key,sparse({...emptyProgress,...p})]))};
+}
+
+export function backupTranslations(languages) {
+    const p = JSON.parse(localStorage.getItem(PREFS)) ?? {};
+    return Object.fromEntries(languages.filter(l => typeof p["translationFor."+l] === "string").map(l => [l,p["translationFor."+l]]));
+}
+
+export function scopeWrites(scopes,route) {
+    const latest = JSON.parse(localStorage.getItem(PREFS)) ?? {}, writes = [];
+    for (const [scope,file] of scopes) {
+        for (const k of portable) {
+            const value = file.prefs?.[k];
+            if (file.prefs == null && !PER_LANGUAGE.has(k)) continue;
+            const key = PER_LANGUAGE.has(k) ? slot(scope,k) : k;
+            if (value == null) delete latest[key]; else latest[key] = value;
+        }
+        for (const k of ["lastShown","pendingAnswer","currentKey","courseSnapshot"]) delete latest[slot(scope,k)];
+        writes.push([slot(scope,PROGRESS),JSON.stringify(file.progress)]);
+    }
+    if (route) {
+        if (route.active) {
+            latest.deck = route.builtin ?? latest.deck ?? FIRST;
+            latest.lastBuiltin = latest.deck;
+            latest.learnedTag = route.learned;
+            latest.translationTag = route.translation;
+        }
+        for (const [tag,next] of route.translations) {
+            if (next) latest["translationFor."+tag] = next;
+            else delete latest["translationFor."+tag];
+        }
+    }
+    latest.backupGeneration = crypto.randomUUID();
+    writes.push([PREFS,JSON.stringify(latest)]);
+    return writes;
+}
+
+export function rereadBackup() {
+    clearTimeout(saveTimer); saveTimer = 0;
+    for (const key of Object.keys(stored)) delete stored[key];
+    Object.assign(stored,read(PREFS));
+    previousPrefs = {...stored};
+    retryPrefs.clear();
+    loadProgress();
 }

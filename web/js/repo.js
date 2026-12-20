@@ -13,8 +13,15 @@ import { publishCourse, legacyCourseEdited, changed, librarySaved, prefs, setPre
 // A blocked browser database must not hold the dictionary on its loading screen.
 async function openLibrary() {
     let timeout;
-    let expired = false;
+    let expired = false, interrupted = false;
     try {
+        try { interrupted = !!globalThis.localStorage?.getItem("reci.libraryRestore"); } catch {}
+        if (interrupted) {
+            const {ImportLibrary} = await import("./import-library.js");
+            const db = await ImportLibrary.open(indexedDB,false);
+            if (!db) throw Error("restorePending");
+            return db;
+        }
         if (!globalThis.indexedDB) return null;
         return await Promise.race([
             import("./import-library.js").then(({ImportLibrary}) => ImportLibrary.open(indexedDB, false)).then(db => {
@@ -25,7 +32,10 @@ async function openLibrary() {
             }),
             new Promise(resolve => { timeout = setTimeout(() => { expired = true; resolve(null); }, 800); })
         ]);
-    } catch { return null; }
+    } catch {
+        if (interrupted) throw Error("restorePending");
+        return null;
+    }
     finally { clearTimeout(timeout); }
 }
 
@@ -197,6 +207,7 @@ function observeLibrary() {
     if (source.channel) source.channel.onmessage = event =>
         changeProjection(async () => {
             if (library !== source) return;
+            if (event.data === "restored") { location.reload(); return; }
             if (event.data !== "study") return refresh();
             await pending;
             const d = Decks.current();

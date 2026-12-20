@@ -8,7 +8,7 @@ const MiB = 1024 * 1024;
 const columnText = new TextDecoder("utf-8", { ignoreBOM: true });
 const decoder = new TextDecoder("utf-8", { fatal: true });
 
-function directory(bytes) {
+export function directory(bytes) {
     const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
     const u16 = i => dv.getUint16(i, true), u32 = i => dv.getUint32(i, true);
     let end = bytes.length - 22;
@@ -39,7 +39,7 @@ const crcTable = Uint32Array.from({ length: 256 }, (_, value) => {
     return value;
 });
 
-async function extract(data, entry, limit) {
+export async function extract(data, entry, limit) {
     if (!entry) fail("missingCollection");
     if (entry.size > limit) fail("limit");
     const input = data.subarray(entry.start, entry.finish);

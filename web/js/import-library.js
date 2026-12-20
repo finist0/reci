@@ -3,6 +3,7 @@
 import { canonicalTag, compare, fieldsOf, identity, impact, separate } from "./import-review.js";
 
 const utf8 = new TextEncoder();
+const publishing = "reci.libraryRestore";
 const uid = prefix => prefix + crypto.randomUUID();
 const stores = ["families", "cards", "sections", "progress", "selections", "metadata"];
 const request = req => new Promise((resolve, reject) => {
@@ -81,7 +82,11 @@ export class ImportLibrary {
                 if (s === "cards" || s === "sections") store.createIndex("family","family");
             }
         };
-        try { return new ImportLibrary(await request(req)); }
+        try {
+            const library = new ImportLibrary(await request(req));
+            try { await library.recoverBackup(); return library; }
+            catch (error) { library.channel?.close(); library.db.close(); throw error; }
+        }
         catch (error) { if (absent) return null; throw error; }
     }
     constructor(db) {
@@ -118,6 +123,86 @@ export class ImportLibrary {
             return value;
         });
     }
+    async recoverBackup() {
+        const recovered = await this.transaction("readwrite",async s => {
+            const journal = await request(s.metadata.get("backupUndo"));
+            if (!journal || localStorage.getItem(publishing) !== journal.id) {
+                if (journal) s.metadata.delete("backupUndo");
+                // The private generation may have committed just before tab termination.
+                if (localStorage.getItem(publishing) !== null) localStorage.removeItem(publishing);
+                return false;
+            }
+            // Free the new generation's space before restoring larger old values.
+            for (const [key] of journal.before) localStorage.removeItem(key);
+            for (const [key,value] of journal.before) {
+                if (value === null) localStorage.removeItem(key);
+                else localStorage.setItem(key,value);
+            }
+            s.metadata.delete("backupUndo");
+            localStorage.removeItem(publishing);
+            return true;
+        });
+        if (recovered) (await import("./store.js")).rereadBackup();
+    }
+
+    async restoreBackup(tables,makeWrites,boundary,expected,adjust) {
+        try { await this.publishBackup(tables,makeWrites,boundary,expected,adjust); }
+        catch (error) { await this.recoverBackup(); throw error; }
+        (await import("./store.js")).rereadBackup();
+        this.channel?.postMessage("restored");
+    }
+
+    async publishBackup(tables,makeWrites,boundary = () => {},expected,adjust) {
+        const id = crypto.randomUUID();
+        const routing = adjust ? await clocks() : null;
+        let writes;
+        await this.transaction("readwrite",async s => {
+            if (await request(s.metadata.get("backupUndo"))) throw Error("busy");
+            if (expected != null && (await request(s.metadata.get("revision")) ?? 0) !== expected) throw Error("staleRevision");
+            writes = makeWrites();
+            s.metadata.put({id,before:writes.map(([key]) => [key,localStorage.getItem(key)])},"backupUndo");
+        });
+        boundary("prepared");
+        await this.transaction("readwrite",async s => {
+            const journal = await request(s.metadata.get("backupUndo"));
+            if (journal?.id !== id || journal.before.some(([key,old]) => localStorage.getItem(key) !== old)) throw Error("staleRevision");
+            const revision = await request(s.metadata.get("revision")) ?? 0;
+            if (expected != null && revision !== expected) throw Error("staleRevision");
+            if (tables) {
+                // Receipts retire staged jobs on this device, even if their family
+                // has since been replaced. Restoring must not publish those jobs again.
+                for (const name of stores) if (name !== "metadata") s[name].clear();
+                s.metadata.delete("backupUndo");
+                for (const [name,entries] of Object.entries(tables))
+                    for (const [key,value] of entries) s[name].put(value,key);
+            } else {
+                if (adjust) {
+                    const delta = adjust.count - routing.storedCardCount(routing.languageStore(adjust.learned));
+                    const families = await request(s.families.getAll());
+                    for (const f of families.filter(f => f.learned === adjust.learned)) {
+                        const cards = await request(s.cards.index("family").getAll(f.id));
+                        for (const c of cards) {
+                            const p = await request(s.progress.get(c.id));
+                            if (p?.showAt > 0) s.progress.put({...p,showAt:Math.max(0,p.showAt+delta)},c.id);
+                        }
+                    }
+                    if (adjust.categories) for (const translation of adjust.translations) {
+                        const pair = [adjust.learned,translation], ids = await request(s.selections.get(pair));
+                        if (ids) s.selections.put([...new Set([...adjust.categories,...ids.filter(k => k.startsWith("S:"))])],pair);
+                    }
+                }
+                s.metadata.delete("backupUndo");
+            }
+            s.metadata.put(revision+1,"revision");
+            boundary("library");
+            localStorage.setItem(publishing,id);
+            boundary("publishing");
+            for (const [key,value] of writes) { localStorage.setItem(key,value); boundary(key); }
+        });
+        boundary("committed");
+        localStorage.removeItem(publishing);
+    }
+
     revision() {
         return this.transaction("readonly", async s => await request(s.metadata.get("revision")) ?? 0);
     }
@@ -283,7 +368,13 @@ export class ImportLibrary {
     select(learned, translation, categories) {
         return this.studyWrite(s => { s.selections.put(categories,[learned,translation]); });
     }
-    snapshot(chooseTarget) {
+    backupCatalogue() {
+        return this.transaction("readonly",async s => ({
+            families:await request(s.families.getAll()),revision:await request(s.metadata.get("revision")) ?? 0
+        }));
+    }
+
+    snapshot(chooseTarget,project) {
         return this.transaction("readonly", async s => {
             const families = await request(s.families.getAll());
             const learned = chooseTarget?.(families);
@@ -299,8 +390,9 @@ export class ImportLibrary {
                 list.sort((a,b) => a.ordinal - b.ordinal);
                 for (const row of list) byFamily.get(row.family)[key].push(row);
             }
-            return {families,progress:new Map(keys.map((k,i) => [k,values[i]])),
+            const snapshot = {families,progress:new Map(keys.map((k,i) => [k,values[i]])),
                 selections:new Map(pairs.map((p,i) => [JSON.stringify(p),categories[i]])), revision:revision ?? 0};
+            return project ? project(snapshot) : snapshot;
         });
     }
 }
