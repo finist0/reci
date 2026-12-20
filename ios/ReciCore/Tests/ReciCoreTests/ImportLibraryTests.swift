@@ -31,9 +31,48 @@ final class ImportLibraryTests: XCTestCase {
         var transitQueue: [String], favouritesAfterUpdate: [String], categories: [String]
     }
 
+    func testPrivateCoursePreservesAnOlderEmptyChoice() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at:dir) }
+        let store = Store(dir:dir,importsEnabled:true)
+        store.prefs.categories = []
+        store.publishCourse(["S:private"])
+        XCTAssertTrue(store.prefs.categories.isEmpty)
+        store.publishCourse([])
+        store.publishCourse(["S:private"])
+        XCTAssertTrue(store.prefs.categories.isEmpty)
+    }
+
+    func testShippedTickInvalidatesPendingBeforePublishingProgress() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at:dir) }
+        let store = Store(dir:dir,importsEnabled:false)
+        let word = try XCTUnwrap(Fixtures.words.first { !$0.isArticle })
+        store.prefs.currentKey = word.key
+        store.savePrefs()
+        let repo = Repo(store:store,words:[word])
+        XCTAssertTrue(repo.answer(word,Mark.dontKnow))
+        let pending = try XCTUnwrap(store.prefs.pendingAnswer)
+        var publications = 0
+        store.writeProgress = { data, url in
+            try data.write(to:url,options:.atomic)
+            let reader = Store(dir:dir,importsEnabled:false,migrateSettings:false)
+            XCTAssertNil(reader.prefs.pendingAnswer)
+            XCTAssertEqual(reader.progress[word.key]?.state, publications == 0 ? Mark.known : Mark.dontKnow)
+            publications += 1
+        }
+        XCTAssertTrue(repo.setLearned(word,true))
+        store.prefs.pendingAnswer = pending
+        store.savePrefs()
+        XCTAssertTrue(repo.setLearned(word,false))
+        XCTAssertEqual(publications,2)
+        XCTAssertEqual(store.prefs.pendingAnswer,pending)
+    }
+
     func testFamilyLifecycleAndLearning() throws {
         let original = Decks.all
         defer { Decks.includePairs([]); Decks.all = original }
+        Decks.load(try Data(contentsOf: Fixtures.assets.appendingPathComponent("decks.json")))
         let f = try JSONDecoder().decode(Fixture.self, from: Data(contentsOf: Fixtures.root.appendingPathComponent("tests/import-library.json")))
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -50,7 +89,15 @@ final class ImportLibraryTests: XCTestCase {
         let store = Store(dir: dir, importsEnabled: true)
         XCTAssertEqual(store.prefs.categories,f.categories)
         XCTAssertEqual(store.deck.store,"sr-ru")
+        let firstCourse = Repo(store:store,words:Fixtures.words).categories
+        store.switchDeck("sr-en")
+        XCTAssertEqual(store.deck.id,"sr-en")
+        Repo(store:store,words:[]).setCategories(["L5"],order:0)
+        store.switchDeck("sr-ru")
+        XCTAssertEqual(store.deck.id,"sr-ru")
+        XCTAssertEqual(Repo(store:store,words:Fixtures.words).categories,firstCourse)
         store.switchDeck(Decks.pick(f.learned,f.translation).id)
+        XCTAssertEqual(store.deck.id,Decks.pick(f.learned,f.translation).id)
         store.savePrefs()
         let oldSettings = try JSONSerialization.jsonObject(with: Data(contentsOf: dir.appendingPathComponent("prefs.json"))) as? [String: Any]
         XCTAssertEqual(oldSettings?["deck"] as? String,"sr-ru")
@@ -83,6 +130,7 @@ final class ImportLibraryTests: XCTestCase {
         XCTAssertThrowsError(try lib.rename(f.family,name:"Stale",expected:revision - 1))
         XCTAssertEqual(try lib.revision(),revision)
         var updated = preview.cards[0]
+        updated.sections = Array(updated.sections.prefix(1))
         updated.word = f.updatedWord
         preview.cards = [preview.cards[0],updated]
         XCTAssertThrowsError(try lib.commit(name:f.name, learned:f.learned, translation:f.translation, preview:preview, family:f.family, expected:revision))
@@ -95,23 +143,41 @@ final class ImportLibraryTests: XCTestCase {
         try lib.commit(name:f.name, learned:f.learned, translation:f.translation, preview:preview, family:f.family, expected:revision)
         repo.reloadFromStore()
         XCTAssertEqual(repo.words.filter { repo.inCategory($0,"M:fav") }.map(\.cyr),f.favouritesAfterUpdate)
+        XCTAssertEqual(try lib.cards(f.learned).first?.sections.count,f.cards[0].sections.count)
         XCTAssertEqual(repo.progress(first),f.progress)
         var other = AnkiPreview()
         other.cards = [f.cards[1].mapped]
         try lib.commit(name:"Second",learned:f.learned,translation:f.otherTranslation,preview:other,family:"second",expected:lib.revision())
         let across = Store(dir:dir, importsEnabled:true)
         across.switchDeck(Decks.pick(f.learned,f.otherTranslation).id)
+        XCTAssertEqual(across.deck.id,Decks.pick(f.learned,f.otherTranslation).id)
         let favourites = Repo(store:across,words:[])
         favourites.setCategories(["M:fav"],order:0)
         XCTAssertEqual(favourites.words.filter { favourites.inCategory($0,"M:fav") }.map(\.cyr),f.favouritesAfterUpdate)
         XCTAssertEqual(favourites.word(first.key)?.importedTranslation,f.translation)
         across.switchDeck("sr-ru")
+        XCTAssertEqual(across.deck.id,"sr-ru")
         XCTAssertEqual(across.pickLearned(f.learned).native,f.otherTranslation)
         try lib.delete("second",expected:lib.revision())
         try lib.rename(f.family,name:"Updated",expected:lib.revision())
+        store.prefs.cardCount = 2
+        store.savePrefs()
+        let destination = Deck(id:"",target:f.correction,native:"",words:"",grammar:"")
+        let prefsFile = dir.appendingPathComponent("prefs.json")
+        var counters = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf:prefsFile)) as? [String:Any])
+        counters[destination.scoped("cardCount")] = 12
+        try JSONSerialization.data(withJSONObject:counters).write(to:prefsFile)
         try lib.correct(f.family,learned:f.correction,translation:f.translation,expected:lib.revision())
+        store.prefs.currentKey = first.key
+        store.prefs.pendingAnswer = PendingAnswer(key:first.key,state:Mark.dontKnow,learned:false,before:f.progress)
+        store.savePrefs()
+        XCTAssertNil(store.prefs.currentKey)
+        XCTAssertNil(store.prefs.pendingAnswer)
+        let saved = try XCTUnwrap(JSONSerialization.jsonObject(with:Data(contentsOf:prefsFile)) as? [String:Any])
+        XCTAssertEqual(saved[destination.scoped("cardCount")] as? Int,12)
         XCTAssertTrue(try lib.cards(f.learned).isEmpty)
         XCTAssertEqual(try lib.cards(f.correction).first?.id,first.key)
+        XCTAssertEqual(try lib.cards(f.correction).first?.progress?.showAt,f.progress.showAt + 10)
         try lib.delete(f.family,expected:lib.revision())
         XCTAssertTrue(try lib.pairs().isEmpty)
         let migrated = Store(dir:dir, importsEnabled:true)
@@ -130,6 +196,30 @@ final class ImportLibraryTests: XCTestCase {
         XCTAssertFalse(widget.words.contains(where: { $0.imported }))
         mixed.setCategories([pair.builtIn,travel],order:0)
         XCTAssertNil(migrated.widgetSelection())
+        XCTAssertEqual(migrated.prefs.categories,[pair.builtIn])
+        let legacyCourse = Store(dir:dir,importsEnabled:false)
+        legacyCourse.prefs.categories = ["L4"]
+        legacyCourse.savePrefs()
+        let returned = Repo(store:Store(dir:dir,importsEnabled:true),words:Fixtures.words)
+        XCTAssertEqual(returned.categories,["L4",travel])
+        returned.store.switchDeck("sr-en")
+        XCTAssertEqual(returned.store.deck.id,"sr-en")
+        Repo(store:returned.store,words:[]).setCategories(["L1"],order:0)
+        returned.store.switchDeck("sr-ru")
+        XCTAssertEqual(returned.store.deck.id,"sr-ru")
+        XCTAssertEqual(Repo(store:returned.store,words:[]).categories,["L4",travel])
+        let downgraded = Store(dir:dir,importsEnabled:false)
+        downgraded.switchDeck("sr-en")
+        XCTAssertEqual(downgraded.deck.id,"sr-en")
+        downgraded.prefs.categories = ["L3"]
+        downgraded.savePrefs()
+        let upgraded = Store(dir:dir,importsEnabled:true)
+        XCTAssertEqual(upgraded.deck.id,"sr-en")
+        XCTAssertEqual(Repo(store:upgraded,words:[]).categories,["L3"])
+        upgraded.switchDeck("sr-ru")
+        XCTAssertEqual(upgraded.deck.id,"sr-ru")
+        XCTAssertEqual(Repo(store:upgraded,words:[]).categories,["L4",travel])
+        mixed.setCategories([pair.builtIn,travel],order:0)
         let eligible = mixed.words.filter { w in mixed.categories.contains { mixed.inCategory(w,$0) } }
         XCTAssertTrue(eligible.contains { !$0.imported })
         XCTAssertEqual(eligible.filter(\.imported).map(\.cyr),f.cards.map(\.word))
@@ -141,11 +231,17 @@ final class ImportLibraryTests: XCTestCase {
             mixed.markShown(word)
         }
         mixed.setCategories([travel],order:0)
+        XCTAssertEqual(Store(dir:dir,importsEnabled:false).prefs.categories,[pair.builtIn,"X:phrase"])
         mixed.step(1)
         let removed = try XCTUnwrap(mixed.current())
         XCTAssertEqual(mixed.telemetryPrefs.deckId,f.publicDeck)
         XCTAssertTrue(mixed.telemetryPrefs.categories.isEmpty)
         try lib.delete(mixedFamily,expected:lib.revision())
+        var reported = false
+        mixed.onLibraryWriteError = { reported = true }
+        XCTAssertFalse(mixed.answer(removed,Mark.known))
+        XCTAssertTrue(reported)
+        XCTAssertNil(mixed.answerOf(removed))
         mixed.reloadFromStore()
         XCTAssertNotEqual(mixed.prefs.currentKey,removed.key)
         let alt = f.alternate
@@ -153,6 +249,7 @@ final class ImportLibraryTests: XCTestCase {
         try lib.commit(name:"Alternate",learned:alt.learned,translation:alt.translation,preview:preview,expected:lib.revision())
         migrated.reload()
         migrated.switchDeck(Decks.pick(alt.learned,alt.translation).id)
+        XCTAssertEqual(migrated.deck.id,Decks.pick(alt.learned,alt.translation).id)
         let ru = Decks.pick("ru","sr")
         XCTAssertNil(Lemmas.otherDeck(ru,[migrated.deck]))
         XCTAssertEqual(Lemmas.otherDeck(ru,Decks.all)?.id,alt.source)
