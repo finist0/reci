@@ -115,7 +115,7 @@ final class ReferenceUITests: XCTestCase {
     // The topic on the stress marks shows them whatever the setting: they are what it explains.
     func testTheTopicOnStressKeepsItsMarksWithTheMarksOff() {
         launch()
-        app.buttons["settings"].tap(.shows(app.staticTexts["Настройки"]))
+        app.openSettingsRoot()
         XCTAssertTrue(app.staticTexts["Настройки"].appears(within: uiWait))
         app.pick(app.buttons["кућа"].firstMatch)
         app.back()
@@ -164,7 +164,7 @@ final class PatchedReferenceUITests: XCTestCase {
         openReference()
         app.back()
         XCTAssertTrue(app.buttons["settings"].appears(within: uiWait))
-        app.buttons["settings"].tap(.shows(app.buttons["back"]))
+        app.openSettingsRoot(showing: app.buttons["back"])
         XCTAssertTrue(app.buttons["back"].appears(within: uiWait))
         change()
         app.back()
@@ -247,7 +247,7 @@ final class PatchedReferenceUITests: XCTestCase {
         XCTAssertFalse(tile.waitForExistence(timeout: uiQuiet), "the patch of ru-sr is not for sr-ru")
         app.back()
 
-        app.buttons["settings"].tap(.shows(app.staticTexts["Настройки"]))
+        app.openSettingsRoot()
         XCTAssertTrue(app.staticTexts["Настройки"].appears(within: uiWait))
         let rows = ["Учу", "Перевод на", "Язык интерфейса"]
         let russian = app.buttons.matching(NSPredicate(format: "label == %@ AND NOT (identifier IN %@)", "Русский", rows)).firstMatch

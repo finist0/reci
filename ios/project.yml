@@ -128,8 +128,16 @@ targets:
     platform: iOS
     sources:
       - UITests
+      - path: ../app/app/src/main/res/font/literata.ttf
+        buildPhase: resources
       # The tests tell the decks with a reference of their own by the list the app carries.
       - path: ../app/app/src/main/assets/decks.json
+        buildPhase: resources
+      - path: ../app/app/src/main/assets/winter/winter-fir.webp
+        buildPhase: resources
+      - path: ../app/app/src/main/assets/winter/winter-drifts.webp
+        buildPhase: resources
+      - path: ../tests/settings-layout.json
         buildPhase: resources
       - path: ../tests/winter-themes.json
         buildPhase: resources

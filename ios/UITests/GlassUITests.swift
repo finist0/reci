@@ -19,13 +19,20 @@ final class GlassUITests: XCTestCase {
     }
 
     private func openSettings() {
-        app.buttons["Настройки"].tap(.shows(app.staticTexts["Настройки"]))
+        app.openSettingsRoot()
         XCTAssertTrue(app.staticTexts["Настройки"].appears(within: uiWait))
+        app.enterSettings("themes")
     }
 
     private func pick(_ id: String) {
         let tile = app.shown(app.buttons["theme-\(id)"])
-        tile.tap(.selected(tile))
+        app.chooseThemeTile(tile)
+        if id.hasPrefix("winter-") { editTheme() }
+    }
+
+    private func editTheme() {
+        XCTAssertFalse(slider.exists)
+        app.shown(app.buttons["Изменить"]).tap(.shows(slider))
     }
 
     private var slider: XCUIElement { app.sliders["glassBlur"] }
@@ -203,7 +210,8 @@ final class GlassUITests: XCTestCase {
 
         // Opened again, the preview finds the copy its first opening made.
         app.buttons["back"].firstMatch.tap(.hides(preview))
-        openSettings()
+        app.enterSettings("themes")
+        editTheme()
         XCTAssertTrue(preview.appears(within: uiWait), "no preview")
         _ = app.shown(dimmer)
         _ = app.shown(preview)
@@ -240,7 +248,8 @@ final class GlassUITests: XCTestCase {
         XCTAssertTrue(eventually { (self.percent(self.slider) ?? 100) < 30 }, "the slider stays at \(String(describing: slider.value)), \(slider.normalizedSliderPosition)")
         drag(app.shown(dimmer), to: 0.9)
         app.buttons["back"].firstMatch.tap(.hides(dimmer))
-        openSettings()
+        app.enterSettings("themes")
+        editTheme()
         // Where the app saw each slider let go and what it set, for a value off below.
         let log = app.descendants(matching: .any)["uitest-touches"].firstMatch
         print("the touch log after leaving the settings: \(log.exists ? log.label : "none")")
@@ -253,6 +262,7 @@ final class GlassUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.firstScreen())
         openSettings()
+        editTheme()
         XCTAssertEqual(percent(app.shown(slider)), set)
         XCTAssertEqual(percent(app.shown(dimmer)), shade)
     }

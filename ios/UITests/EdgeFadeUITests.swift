@@ -126,7 +126,8 @@ final class EdgeFadeUITests: XCTestCase {
     }
 
     func testTheThemesFadeWhereTheyHaveMore() {
-        app.buttons["settings"].tap(.shows(app.staticTexts["Настройки"]))
+        app.openSettingsRoot()
+        app.enterSettings("themes")
         let auto = app.shown(el("theme-auto"))
         // Every phone has more themes than room: the overflow is the case checked.
         let over = check("themes", first: auto, last: el("theme-Шума"))

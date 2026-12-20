@@ -64,7 +64,7 @@ final class IntroUITests: XCTestCase {
         // The card stands under the screen of the lock already.
         app.buttons["lockLater"].tap(.hides(app.buttons["lockLater"]))
         XCTAssertTrue(app.staticTexts["headword"].appears(within: uiWait))
-        app.buttons["Настройки"].tap(.shows(app.staticTexts["Настройки"]))
+        app.openSettingsRoot()
         XCTAssertTrue(app.staticTexts["Настройки"].appears(within: uiWait))
         XCTAssertTrue(app.buttons["Перевод на"].firstMatch.label.hasSuffix("Английский"), "the pair chosen, not the guess")
         app.terminate()

@@ -583,3 +583,30 @@ extension XCUIApplication {
         return true
     }
 }
+
+extension XCUIApplication {
+    func openSettingsRoot(showing target: XCUIElement? = nil) {
+        let destination = target ?? staticTexts["knownCount"]
+        buttons["settings"].firstMatch.tap(.shows(destination))
+        XCTAssertTrue(destination.appears(within: uiWait))
+    }
+
+    func enterSettings(_ section: String) {
+        let row = buttons["section-" + section].firstMatch
+        let destination = scrollViews["settingsPage-" + section]
+        shown(row).tap(.shows(destination))
+        XCTAssertTrue(destination.appears(within: uiWait))
+    }
+
+    func chooseThemeTile(_ tile: XCUIElement) {
+        guard !tile.isSelected else { return }
+        let choose = buttons["chooseTheme"]
+        shown(tile).tap(Effect(what: "theme ready to choose") { choose.isEnabled && choose.label.contains(tile.label) })
+        XCTAssertFalse(tile.isSelected)
+        shown(choose).tap(.selected(tile))
+    }
+
+    func backToSettings() {
+        buttons["back"].firstMatch.tap(.shows(staticTexts["knownCount"]))
+    }
+}

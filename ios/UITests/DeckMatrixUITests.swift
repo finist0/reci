@@ -44,7 +44,7 @@ final class DeckMatrixUITests: XCTestCase {
     }
 
     func testRussianWithEnglishTranslationsUnderTheSerbianInterface() {
-        app.buttons["Настройки"].tap(.shows(app.staticTexts["Настройки"]))
+        app.openSettingsRoot()
         XCTAssertTrue(app.staticTexts["Настройки"].appears(within: uiWait))
         choose("Язык интерфейса", "Српски")
         XCTAssertTrue(app.staticTexts["Подешавања"].appears(within: uiWait))
@@ -101,7 +101,7 @@ final class DeckMatrixUITests: XCTestCase {
         app.buttons["Назад"].firstMatch.tap(.shows(app.buttons["Настройки"]))
 
         XCTAssertTrue(app.buttons["Настройки"].appears(within: uiWait))
-        app.buttons["Настройки"].tap(.shows(app.staticTexts["Настройки"]))
+        app.openSettingsRoot()
         choose("Учу", "Русский")
         shows("Учу", "Русский")
         app.buttons["Назад"].firstMatch.tap(.shows(app.buttons["Поиск"]))

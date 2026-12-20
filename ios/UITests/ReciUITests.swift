@@ -353,8 +353,10 @@ final class ReciUITests: XCTestCase {
         reach(app.buttons["Учу"].firstMatch).tap(.shows(option("Русский")))
         XCTAssertTrue(option("Русский").appears(within: uiWait))
         option("Русский").tap(.hides(option("Русский")))
+        app.enterSettings("about")
         let schools = app.buttons["Куда пойти учиться?"].firstMatch
         wait(for: [expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: schools)], timeout: uiLoad)
+        app.backToSettings()
         back(toTheCard)
         XCTAssertTrue(app.buttons["Поиск"].appears(within: uiWait))
         app.buttons["Поиск"].tap(.shows(field))
@@ -596,7 +598,7 @@ final class ReciUITests: XCTestCase {
     }
 
     private func openSettings() {
-        app.buttons["Настройки"].tap(.shows(app.staticTexts["Настройки"]))
+        app.openSettingsRoot()
         XCTAssertTrue(app.staticTexts["Настройки"].appears(within: uiWait))
     }
 
@@ -994,9 +996,118 @@ final class ReciUITests: XCTestCase {
         XCTAssertTrue(app.textFields["найти в списке"].appears(within: uiWait))
     }
 
+    func testSettingsPagesFollowTheSharedLayout() throws {
+        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "settings-layout", withExtension: "json"))
+        let fixture = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: [Any]])
+        app.openSettingsRoot()
+        let accents = app.shown(app.buttons["ку̏ћа"].firstMatch)
+        accents.tap(.selected(accents))
+        let pages = ["Карточки и обучение": "learning", "Тема": "themes", "Данные и прогресс": "data",
+                     "Обратная связь": "feedback", "Экран блокировки и разрешения": "lock", "О приложении": "about"]
+        for title in ["Слов в работе одновременно", "Сбросить прогресс", "Анонимная статистика"] {
+            XCTAssertFalse(app.descendants(matching: .any)[title].firstMatch.exists, title)
+        }
+        app.enterSettings("themes")
+        app.chooseThemeTile(app.buttons["theme-winter-fir"])
+        app.backToSettings()
+        func checkLayout(_ context: Set<String>) throws {
+            for (screen, rows) in fixture {
+                if screen == "Помочь автору" { continue }
+                if screen != "Настройки" { app.enterSettings(try XCTUnwrap(pages[screen])) }
+                func assertRows(_ state: Set<String>) throws {
+                    let expected = try rows.compactMap { row -> String? in
+                        if let common = row as? String { return common }
+                        let entry = try XCTUnwrap(row as? [String: Any])
+                        if let platforms = entry["platforms"] as? [String], !platforms.contains("ios") { return nil }
+                        if let condition = entry["when"] as? String, !state.contains(condition) { return nil }
+                        return try XCTUnwrap(entry["title"] as? String)
+                    }
+                    let query = NSPredicate(format: "identifier BEGINSWITH %@", "row:")
+                    let actual = app.scrollViews["settingsPage-" + (pages[screen] ?? "root")].descendants(matching: .any).matching(query)
+                        .allElementsBoundByIndex.map { String($0.identifier.dropFirst(4)) }
+                    XCTAssertEqual(actual, expected, screen)
+                }
+                try assertRows(context)
+                if screen == "Тема", context.contains("selectedWinterPage") {
+                    let slider = app.sliders["glassBlur"]
+                    app.shown(app.buttons["Изменить"]).tap(.shows(slider))
+                    try assertRows(context.union(["editorOpen"]))
+                    let choose = app.buttons["chooseTheme"]
+                    app.shown(app.buttons["theme-Кајмак"]).tap(Effect(what: "preview of Кајмак") {
+                        choose.isEnabled && choose.label.contains("Кајмак")
+                    })
+                    XCTAssertTrue(app.buttons["theme-winter-fir"].isSelected)
+                    XCTAssertEqual(choose.value as? String, "2 / 15")
+                    try assertRows(context.subtracting(["selectedWinterPage"]))
+                }
+                if screen == "Обратная связь" {
+                    app.shown(app.buttons["helpTheAuthor"]).tap(.shows(app.navigationBars["Помочь автору"]))
+                    let actions = app.descendants(matching: .any)["authorActions"].firstMatch.buttons.allElementsBoundByIndex
+                    XCTAssertEqual(actions.map { $0.identifier == "star" ? "Поставить звезду на GitHub" : $0.label },
+                                   fixture["Помочь автору"]?.compactMap { $0 as? String })
+                    app.buttons["Закрыть"].tap(.hides(app.navigationBars["Помочь автору"]))
+                }
+                if screen == "Экран блокировки и разрешения" {
+                    XCTAssertTrue(app.buttons["Виджеты"].exists)
+                    XCTAssertTrue(app.buttons["Обои"].exists)
+                }
+                if screen != "Настройки" {
+                    app.backToSettings()
+                    XCTAssertTrue(app.buttons["Поделиться"].exists)
+                }
+            }
+        }
+        try checkLayout(["hasSerbian", "learningSerbian", "fullSerbianAccents", "selectedWinterPage"])
+        app.enterSettings("themes")
+        app.chooseThemeTile(app.buttons["theme-auto"])
+        app.backToSettings()
+        let plain = app.shown(app.buttons["кућа"].firstMatch)
+        plain.tap(.selected(plain))
+        try checkLayout(["hasSerbian", "learningSerbian"])
+        app.shown(accents).tap(.selected(accents))
+        func switchPair(_ picker: String, to optionTitle: String, native: String) {
+            let learnedPicker = app.buttons["Учу"].firstMatch
+            let nativePicker = app.buttons["Перевод на"].firstMatch
+            func published() -> Bool {
+                learnedPicker.label.hasSuffix("Русский") && nativePicker.label.hasSuffix(native)
+            }
+            // A closed menu on the old deck must not satisfy this condition.
+            XCTAssertFalse(published())
+            let choice = option(optionTitle)
+            reach(app.buttons[picker].firstMatch).tap(.shows(choice))
+            choice.tap(.hides(choice))
+            XCTAssertTrue(eventually(uiLoad, published), "Expected Russian with translations into " + native)
+        }
+        switchPair("Учу", to: "Русский", native: "Сербский")
+        try checkLayout(["hasSerbian"])
+        switchPair("Перевод на", to: "Английский", native: "Английский")
+        try checkLayout([])
+    }
+
+    func testSwipePreviewsAPaletteBeforeChoosingIt() {
+        openSettings()
+        app.enterSettings("themes")
+        let auto = app.buttons["theme-auto"]
+        if !auto.isSelected { app.chooseThemeTile(auto) }
+        let choose = app.buttons["chooseTheme"]
+        XCTAssertTrue(choose.label.contains("Выбрано"))
+        app.shown(app.descendants(matching: .any)["themePager"].firstMatch).swipeLeft()
+        XCTAssertTrue(eventually { choose.label.contains("Кајмак") && choose.label.contains("Выбрать") })
+        XCTAssertTrue(auto.isSelected)
+        app.backToSettings()
+        app.enterSettings("themes")
+        XCTAssertTrue(auto.isSelected)
+        XCTAssertTrue(choose.label.contains("Авто"))
+        app.shown(app.descendants(matching: .any)["themePager"].firstMatch).swipeLeft()
+        app.shown(choose).tap(.selected(app.buttons["theme-Кајмак"]))
+        XCTAssertTrue(choose.label.contains("Выбрано"))
+    }
+
     func testTranslationOnlyModeHidesTheWord() {
         openSettings()
+        app.enterSettings("learning")
         reach(app.buttons["Перевод"].firstMatch).tap(.selected(app.buttons["Перевод"].firstMatch))
+        app.backToSettings()
         back(toTheCard)
         XCTAssertTrue(app.buttons["Показать слово"].appears(within: uiWait))
         XCTAssertFalse(app.staticTexts["headword"].exists)
@@ -1007,9 +1118,11 @@ final class ReciUITests: XCTestCase {
     func testKnowButtonsCanBeHidden() {
         XCTAssertTrue(mark("markKnow").exists)
         openSettings()
+        app.enterSettings("learning")
         // The label of a SwiftUI Toggle does not toggle it, so tap the switch itself at the right edge.
         let switchKnow = app.switches["Кнопки «Не знаю / Знаю»"].firstMatch
         reach(switchKnow).tap(at: CGVector(dx: 0.95, dy: 0.5), .value(switchKnow, in: ["0"]))
+        app.backToSettings()
         back(toTheCard)
         XCTAssertFalse(mark("markKnow").waitForExistence(timeout: uiQuiet))
     }
@@ -1022,11 +1135,13 @@ final class ReciUITests: XCTestCase {
         back(.hides(empty))
         XCTAssertFalse(empty.waitForExistence(timeout: uiQuiet))
         openSettings()
+        app.enterSettings("about")
         reach(app.buttons["Куда пойти учиться?"].firstMatch).tap(.shows(empty))
     }
 
     func testTheWallpaperSetupTellsWhetherTheShortcutRan() {
         openSettings()
+        app.enterSettings("lock")
         reach(app.buttons["Обои"].firstMatch).tap(.shows(app.buttons["Создать команду"]))
         let drawn = reach(mark("wallpaperDrawn"))
         XCTAssertTrue(drawn.appears(within: uiWait))
@@ -1076,21 +1191,23 @@ final class ReciUITests: XCTestCase {
     private func relaunch() {
         restart()
         openSettings()
+        app.enterSettings("themes")
     }
 
     // The appearance of the simulator stays light here: ThemeTests in ReciCore check Авто in the dark.
     // Своя тема is gone after 2.14: the row ends with the last palette.
     func testAFreshInstallFollowsTheSystemAndAPickedPaletteSticks() {
         openSettings()
+        app.enterSettings("themes")
         XCTAssertTrue(theme("auto").isSelected)
         XCTAssertTrue(app.buttons["theme-Шума"].exists)
         XCTAssertFalse(app.buttons["theme-custom"].exists)
-        theme("Ноћ").tap(.selected(app.buttons["theme-Ноћ"]))
+        app.chooseThemeTile(theme("Ноћ"))
         XCTAssertTrue(theme("Ноћ").isSelected)
         XCTAssertFalse(theme("auto").isSelected)
         relaunch()
         XCTAssertTrue(theme("Ноћ").isSelected)
-        theme("auto").tap(.selected(app.buttons["theme-auto"]))
+        app.chooseThemeTile(theme("auto"))
         XCTAssertTrue(theme("auto").isSelected)
     }
 
@@ -1105,16 +1222,19 @@ final class ReciUITests: XCTestCase {
         XCTAssertEqual(modes.count, 6)
         for mode in modes {
             openSettings()
+            app.enterSettings("themes")
             let tile = app.buttons["theme-\(mode)"]
-            theme(mode).tap(.selected(tile))
+            app.chooseThemeTile(theme(mode))
             XCTAssertTrue(theme(mode).isSelected, mode)
             XCTAssertFalse(theme("auto").isSelected, mode)
+            app.backToSettings()
             back(toTheCard)
             XCTAssertTrue(app.images["winterArtwork"].appears(within: uiWait), "no picture on the card of \(mode)")
         }
         relaunch()
         XCTAssertTrue(theme(modes[5]).isSelected)
-        theme("Ноћ").tap(.selected(app.buttons["theme-Ноћ"]))
+        app.chooseThemeTile(theme("Ноћ"))
+        app.backToSettings()
         back(toTheCard)
         XCTAssertFalse(app.images["winterArtwork"].exists)
     }
@@ -1128,6 +1248,7 @@ final class ReciUITests: XCTestCase {
         XCTAssertTrue(app.firstScreen())
         XCTAssertTrue(app.images["winterArtwork"].appears(within: uiWait), "no picture on the card")
         openSettings()
+        app.enterSettings("themes")
         XCTAssertTrue(theme("winter-fir").isSelected)
         XCTAssertFalse(theme("auto").isSelected)
     }
@@ -1140,6 +1261,7 @@ final class ReciUITests: XCTestCase {
         let modes = try XCTUnwrap(winter["modes"] as? [String])
         let titles = try XCTUnwrap(winter["titles"] as? [String])
         openSettings()
+        app.enterSettings("themes")
         let one = try XCTUnwrap(zip(modes, titles).first { !$0.1.contains(" ") }).0
         let short = theme(one).frame.height
         let top = theme(one).frame.minY
@@ -1165,8 +1287,10 @@ final class ReciUITests: XCTestCase {
         XCTAssertTrue(option("Сербский").appears(within: uiWait))
         option("Русский").tap(.hides(option("Русский")))
         // The schools row is for those who learn Serbian only.
+        app.enterSettings("about")
         let schools = app.buttons["Куда пойти учиться?"].firstMatch
         wait(for: [expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: schools)], timeout: uiLoad)
+        app.backToSettings()
         // No deck translates Russian into Russian.
         app.buttons["Перевод на"].firstMatch.tap(.shows(option("Сербский")))
         XCTAssertTrue(option("Сербский").appears(within: uiWait))
@@ -1214,7 +1338,7 @@ final class FeedbackUITests: XCTestCase {
     }
 
     private func openSettings() {
-        app.buttons["Настройки"].tap(.shows(app.staticTexts["Настройки"]))
+        app.openSettingsRoot()
         XCTAssertTrue(app.staticTexts["Настройки"].appears(within: uiWait))
     }
 
@@ -1245,7 +1369,7 @@ final class FeedbackUITests: XCTestCase {
         launch()
         let notice = app.staticTexts["statsNotice"]
         XCTAssertTrue(notice.appears(within: uiWait))
-        XCTAssertTrue(notice.label.contains("Настройки → «Анонимная статистика»"))
+        XCTAssertTrue(notice.label.contains("Настройки → Обратная связь → «Анонимная статистика»"))
         app.buttons["Понятно"].tap(.hides(notice))
         // waitForExistence answers at once while the notice is still on its way out.
         let gone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: notice)
@@ -1389,13 +1513,16 @@ final class FeedbackUITests: XCTestCase {
     func testHelpTheAuthor() {
         launch()
         openSettings()
+        app.enterSettings("feedback")
         reach(app.buttons["helpTheAuthor"]).tap(.shows(app.navigationBars["Помочь автору"]))
         XCTAssertTrue(app.navigationBars["Помочь автору"].appears(within: uiWait))
-        XCTAssertTrue(app.buttons["share"].exists)
+        XCTAssertFalse(app.buttons["share"].exists)
         XCTAssertTrue(app.buttons["star"].exists)
         // The row opens the tiles of sharing the app, whose share icon brings the system share
         // sheet over the app with all the links.
-        app.buttons["share"].tap(.shows(app.buttons["share:play"]))
+        app.buttons["Закрыть"].tap(.hides(app.navigationBars["Помочь автору"]))
+        app.backToSettings()
+        app.shown(app.buttons["Поделиться"]).tap(.shows(app.buttons["share:play"]))
         XCTAssertTrue(app.buttons["share:play"].appears(within: uiWait))
         XCTAssertFalse(app.navigationBars["Помочь автору"].exists)
         let sheet = app.otherElements["ActivityListView"], list = app.collectionViews.firstMatch
@@ -1407,6 +1534,7 @@ final class FeedbackUITests: XCTestCase {
     func testWhatIsSentShowsBothIdsAndForgetsThemOnRequest() {
         launch()
         openSettings()
+        app.enterSettings("feedback")
         let installId = app.staticTexts["installId"]
         reach(app.buttons["whatIsSent"]).tap(.shows(installId))
         XCTAssertTrue(installId.appears(within: uiWait))
@@ -1427,6 +1555,7 @@ final class FeedbackUITests: XCTestCase {
     func testTheStatisticsSwitchAndWhatIsSent() {
         launch()
         openSettings()
+        app.enterSettings("feedback")
         let row = reach(app.buttons["whatIsSent"])
         XCTAssertTrue(row.label.contains("Последний раз:"))
         row.tap(.shows(app.staticTexts["packet"]))
@@ -1545,9 +1674,9 @@ final class ScreenshotUITests: XCTestCase {
         app.buttons["grammar"].tap(.shows(app.buttons["tab:1"]))
         shot("5-grammar")
         app.buttons["back"].firstMatch.tap(.shows(card))
-        app.buttons["settings"].tap(.shows(app.staticTexts["knownCount"]))
-        _ = app.staticTexts["knownCount"].appears(within: uiWait)
+        app.openSettingsRoot()
         shot("6-settings")
+        app.enterSettings("feedback")
         let help = app.buttons["helpTheAuthor"]
         for _ in 0..<15 {
             if help.isHittable { break }
@@ -1558,8 +1687,8 @@ final class ScreenshotUITests: XCTestCase {
         _ = app.staticTexts["packet"].appears(within: uiWait)
         shot("8-what-is-sent")
         app.buttons["close"].tap(.hides(app.staticTexts["packet"]))
-        help.tap(.shows(app.buttons["share"]))
-        _ = app.buttons["share"].appears(within: uiWait)
+        help.tap(.shows(app.buttons["star"]))
+        _ = app.buttons["star"].appears(within: uiWait)
         shot("9-help-the-author")
     }
 
@@ -1632,8 +1761,7 @@ final class ScreenshotUITests: XCTestCase {
         XCTAssertTrue(app.firstScreen())
         let next = app.buttons["next"], back = app.buttons["back"].firstMatch
         let settings = {
-            app.buttons["settings"].tap(.shows(app.staticTexts["knownCount"]))
-            _ = app.staticTexts["knownCount"].appears(within: uiWait)
+            app.openSettingsRoot()
         }
         let keep = { (name: String) in
             // Let screen transitions and button highlights finish.
@@ -1683,8 +1811,10 @@ final class ScreenshotUITests: XCTestCase {
             // The theme first: the settings keep it for the starts that follow.
             start([])
             settings()
+            app.enterSettings("themes")
             let tile = app.buttons["theme-\(theme)"]
-            app.shown(tile).tap(.selected(tile))
+            app.chooseThemeTile(tile)
+            app.backToSettings()
             back.tap(.shows(next))
             var fits = false
             for key in choice where !fits { fits = show(key) }
@@ -1698,8 +1828,10 @@ final class ScreenshotUITests: XCTestCase {
         if russian && lang.code == "en" {
             start([])
             settings()
+            app.enterSettings("themes")
             let tile = app.buttons["theme-Липа"]
-            app.shown(tile).tap(.selected(tile))
+            app.chooseThemeTile(tile)
+            app.backToSettings()
             back.tap(.shows(next))
             app.buttons["grammar"].tap(.shows(app.buttons["tab:1"]))
             keep("5-grammar")

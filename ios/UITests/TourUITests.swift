@@ -267,7 +267,7 @@ final class TourUITests: XCTestCase {
         app.tapAwayFromTheTips(.hides(app.tour))
         gone(app.tour, "a tap did not close the tip")
         // Done: the card again, then the help, which brings it back.
-        app.buttons["Настройки"].tap(.shows(app.buttons["help"]))
+        app.openSettingsRoot(showing: app.buttons["help"])
         XCTAssertTrue(app.buttons["help"].appears(within: uiWait))
         XCTAssertFalse(app.tour.waitForExistence(timeout: uiQuiet), "the settings tour was done")
         app.buttons["help"].tap(.shows(app.buttons["help:tours"]))
@@ -283,7 +283,7 @@ final class TourUITests: XCTestCase {
         app.launchTours(done: allTours)
         onCard()
         let again = app.buttons["settings:tours"]
-        app.buttons["Настройки"].tap(.shows(again))
+        app.openSettingsRoot(showing: again)
         XCTAssertTrue(again.appears(within: uiWait))
         XCTAssertFalse(app.tour.exists)
         again.tap(.shows(app.tourMain))
@@ -537,7 +537,7 @@ final class TourUITests: XCTestCase {
     func testTheSettingsScrollToEachTargetAndChangeNothing() {
         app.launchTours(done: ["card"])
         onCard()
-        app.buttons["Настройки"].tap(.shows(app.buttons["help"]))
+        app.openSettingsRoot(showing: app.buttons["help"])
         app.awaitTourStep("of the settings")
         let seen = app.walkTour("of the settings") {
             for a in ["settings.help", "settings.activeSize", "settings.lock", "settings.accents", "settings.accentKey"] { self.app.tapOverTarget(a) }

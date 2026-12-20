@@ -39,7 +39,7 @@ final class HelpUITests: XCTestCase {
     }
 
     private func openHelp() {
-        app.buttons["Настройки"].tap(.shows(app.buttons["help"]))
+        app.openSettingsRoot(showing: app.buttons["help"])
         XCTAssertTrue(app.buttons["help"].appears(within: uiWait))
         app.buttons["help"].tap(.shows(app.buttons["help:tours"]))
         XCTAssertTrue(app.buttons["help:tours"].appears(within: uiWait))

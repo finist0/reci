@@ -1,8 +1,9 @@
+import CoreText
 import CoreImage
 import UIKit
 import XCTest
 
-// Settings → Помочь автору → Поделиться с другом: the four tiles in their places, the QR code of
+// Settings → Поделиться: the four tiles in their places, the QR code of
 // each link as the screen shows it read back by CoreImage's detector, as a camera would, the
 // share sheets, the way back, a dark theme and the largest text size. The counterpart of
 // ShareAppUiTest.kt and web/tests/ui/share-app.test.mjs.
@@ -45,7 +46,7 @@ final class ShareAppUITests: XCTestCase {
     }
 
     private func openSettings() {
-        app.buttons["Настройки"].tap(.shows(app.staticTexts["Настройки"]))
+        app.openSettingsRoot()
         XCTAssertTrue(app.staticTexts["Настройки"].appears(within: uiWait))
     }
 
@@ -53,10 +54,8 @@ final class ShareAppUITests: XCTestCase {
     // the tiles still slide in.
     private func openShare() {
         openSettings()
-        reach(app.buttons["helpTheAuthor"]).tap(.shows(app.buttons["share"]))
-        XCTAssertTrue(app.buttons["share"].appears(within: uiWait))
-        let settings = app.staticTexts["Настройки"]
-        app.buttons["share"].tap(Effect(what: "the tiles alone") { self.tile("play").exists && !settings.exists })
+        let row = app.buttons["Поделиться"]
+        reach(row).tap(Effect(what: "the tiles alone") { self.tile("play").exists && !row.exists })
     }
 
     // The code alone, as the tiles above.
@@ -76,17 +75,225 @@ final class ShareAppUITests: XCTestCase {
 
     // The colour of a pixel of a screenshot, as RGB bytes, at a point given as fractions of its
     // width and height.
-    private func colour(_ shot: XCUIScreenshot, _ fx: CGFloat, _ fy: CGFloat) -> [UInt8] {
-        guard let cg = shot.image.cgImage else { return [] }
+    private func colour(_ shot: XCUIScreenshot, _ fx: CGFloat, _ fy: CGFloat) throws -> [UInt8] {
+        try colour(shot.image, fx, fy)
+    }
+
+    private enum PixelReadError: Error { case missingImage, missingContext }
+
+    private func colour(_ image: UIImage, _ fx: CGFloat, _ fy: CGFloat) throws -> [UInt8] {
+        guard let cg = image.cgImage else { throw PixelReadError.missingImage }
         var px = [UInt8](repeating: 0, count: 4)
         let x = Int(CGFloat(cg.width - 1) * fx), y = Int(CGFloat(cg.height - 1) * fy)
-        px.withUnsafeMutableBytes { buf in
+        try px.withUnsafeMutableBytes { buf in
             guard let ctx = CGContext(data: buf.baseAddress, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
-                                      space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
-            else { return }
+                                              space: try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB)),
+                                              bitmapInfo: CGBitmapInfo.byteOrder32Big.rawValue | CGImageAlphaInfo.noneSkipLast.rawValue) else { throw PixelReadError.missingContext }
             ctx.draw(cg, in: CGRect(x: -x, y: y - cg.height + 1, width: cg.width, height: cg.height))
         }
         return Array(px.prefix(3))
+    }
+
+    func testPixelComparisonRejectsAMissingImage() {
+        XCTAssertThrowsError(try colour(UIImage(), 0.5, 0.5))
+    }
+
+    func testAutoPreviewMatchesItsAppliedSurfaceUnderAnOppositeOverride() throws {
+        launch()
+        openSettings()
+        app.enterSettings("themes")
+        let auto = app.buttons["theme-auto"]
+        app.chooseThemeTile(auto)
+        app.backToSettings()
+        // The Settings margin is painted with the applied palette, outside the panels.
+        let applied = try colour(app.screenshot(), 0.005, 0.5)
+        let dark: [UInt8] = [17, 22, 18], light: [UInt8] = [238, 242, 230]
+        let style = UIScreen.main.traitCollection.userInterfaceStyle
+        XCTAssertTrue([light, dark].contains(applied), "applied Auto background: \(applied)")
+        if style == .dark || style == .light {
+            XCTAssertEqual(applied, style == .dark ? dark : light, "Auto on the device's current appearance")
+        }
+        app.enterSettings("themes")
+        let pager = any("themePager")
+        let opposite = app.buttons[applied == light ? "theme-Ноћ" : "theme-Липа"]
+        app.chooseThemeTile(opposite)
+        let choose = app.buttons["chooseTheme"]
+        app.shown(auto).tap(Effect(what: "Auto preview") { choose.label.contains("Авто") && choose.isEnabled })
+        XCTAssertTrue(opposite.isSelected)
+        XCTAssertEqual(try colour(app.shown(pager).screenshot(), 0.1, 0.12), applied)
+        // The companion Mac test script changes the simulator itself at each
+        // activity, while Auto is visible and the forced theme stays applied.
+        if ProcessInfo.processInfo.environment["RECI_LIVE_APPEARANCE"] == "1" {
+            for expected in [applied == light ? dark : light, applied] {
+                let style = expected == light ? "light" : "dark"
+                XCTContext.runActivity(named: "Switch simulator appearance to " + style) { _ in
+                    XCTAssertTrue(eventually(uiLoad) {
+                        (try? self.colour(pager.screenshot(), 0.1, 0.12)) == expected
+                    }, style)
+                    XCTAssertTrue(opposite.isSelected)
+                    XCTAssertTrue(choose.isEnabled)
+                }
+            }
+        }
+        app.shown(choose).tap(.selected(auto))
+        XCTAssertEqual(try colour(app.shown(pager).screenshot(), 0.1, 0.12), applied)
+    }
+
+    func testWinterPreviewsKeepTheIllustratedEdge() throws {
+        let device = XCUIDevice.shared
+        let original = device.orientation
+        defer { if UIDevice.current.userInterfaceIdiom == .pad { device.orientation = original } }
+        if UIDevice.current.userInterfaceIdiom == .pad { device.orientation = .landscapeLeft }
+        launch()
+        openSettings()
+        app.enterSettings("themes")
+        for (mode, bottom) in [("winter-fir", false), ("winter-drifts", true)] {
+            app.chooseThemeTile(app.buttons["theme-" + mode])
+            let shot = app.shown(any("themePager")).screenshot()
+            let size = shot.image.size
+            let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: mode, withExtension: "webp"))
+            let image = try XCTUnwrap(UIImage(contentsOfFile: url.path))
+            let height = size.width * image.size.height / image.size.width
+            let expected = UIGraphicsImageRenderer(size: size).image { _ in
+                image.draw(in: CGRect(x: 0, y: bottom ? size.height - height : 0, width: size.width, height: height))
+            }
+            // Sample the illustrated edge outside the card and the page indicator.
+            for x in [CGFloat(0.60), 0.74, 0.88] {
+                for y in [CGFloat(0.08), 0.18, 0.82, 0.92] {
+                    let lhs = try colour(shot, x, y), rhs = try colour(expected, x, y)
+                    XCTAssertEqual(lhs.count, 3)
+                    XCTAssertEqual(rhs.count, 3)
+                    XCTAssertTrue(zip(lhs, rhs).allSatisfy { abs(Int($0.0) - Int($0.1)) < 25 }, mode)
+                }
+            }
+        }
+    }
+
+    // On an SE the editor has less space than the pager. Compare the actual
+    // text frames with the intrinsic advances, including the capsule insets.
+    func testEnglishWordAndAnswerFitBothWinterSamples() throws {
+        app.launchArguments = ["-uitest-reset", "-AppleLanguages", "(en)", "-uitest-sample-layout"]
+        app.launch()
+        XCTAssertTrue(app.firstScreen())
+        app.openSettingsRoot()
+        app.enterSettings("themes")
+        app.chooseThemeTile(app.buttons["theme-winter-fir"])
+        let scale: CGFloat = UIDevice.current.userInterfaceIdiom == .pad ? 1.15 : 1
+        let size = 24 * scale
+        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "literata", withExtension: "ttf"))
+        let provider = try XCTUnwrap(CGDataProvider(url: url as CFURL))
+        let font = try XCTUnwrap(CGFont(provider))
+        let ct = CTFontCreateWithGraphicsFont(font, size, nil, nil)
+        let axes = [0x77676874: 400.0, 0x6F70737A: Double(size)]
+        let descriptor = CTFontDescriptorCreateCopyWithAttributes(CTFontCopyFontDescriptor(ct),
+            [kCTFontVariationAttribute: axes] as CFDictionary)
+        let wordFont = CTFontCreateWithFontDescriptor(descriptor, size, nil)
+        let line = CTLineCreateWithAttributedString(NSAttributedString(string: "пријатељи",
+            attributes: [NSAttributedString.Key(kCTFontAttributeName as String): wordFont]) as CFAttributedString)
+        let wordWidth = CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil))
+        let answerWidth = ("Don't know" as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: 14 * scale)]).width
+        func check(_ sample: XCUIElement) throws {
+            let bounds = app.shown(sample).frame
+            XCTAssertLessThanOrEqual(bounds.width, 375)
+            func text(_ id: String) throws -> XCUIElement {
+                try XCTUnwrap(app.staticTexts.matching(identifier: id).allElementsBoundByIndex.first {
+                    !$0.frame.isEmpty && bounds.contains($0.frame)
+                }, id)
+            }
+            let word = try text("previewWord"), answer = try text("previewAnswer")
+            XCTAssertEqual(word.label, "пријатељи")
+            XCTAssertEqual(answer.label, "Don't know")
+            XCTAssertGreaterThanOrEqual(word.frame.width + 1, wordWidth)
+            XCTAssertGreaterThanOrEqual(answer.frame.width + 1, answerWidth)
+            // SwiftUI can include the capsule padding in the accessible frame.
+            // Its label is centered, so derive the painted capsule edge from
+            // the center and the independent typographic width.
+            let capsuleLeft = answer.frame.midX - answerWidth / 2 - 12
+            XCTAssertLessThanOrEqual(word.frame.maxX + 12, capsuleLeft + 1)
+            XCTAssertGreaterThan(word.frame.maxY, answer.frame.minY)
+            XCTAssertGreaterThan(answer.frame.maxY, word.frame.minY)
+        }
+        try check(any("themePager"))
+        app.shown(app.buttons["Edit"]).tap(.shows(app.sliders["glassBlur"]))
+        try check(any("glassPreview"))
+    }
+
+    // Count scanlines containing label ink. The selected winter palette has a dark
+    // solid panel. Crop out the thumbnail artwork and the Edit chevron first.
+    private func inkHeight(_ element: XCUIElement, below: CGFloat = 0, width: CGFloat = 1, from: CGFloat = 0) throws -> Int {
+        let image = app.shown(element).screenshot().image
+        let cg = try XCTUnwrap(image.cgImage)
+        let top = Int((below * image.scale).rounded(.up))
+        let w = Int(CGFloat(cg.width) * width), h = cg.height - top
+        XCTAssertGreaterThan(h, 0)
+        let crop = try XCTUnwrap(cg.cropping(to: CGRect(x: Int(CGFloat(cg.width) * from), y: top, width: w, height: h)))
+        var pixels = [UInt8](repeating: 0, count: 4 * w * h)
+        try pixels.withUnsafeMutableBytes { buffer in
+            let ctx = try XCTUnwrap(CGContext(data: buffer.baseAddress, width: w, height: h,
+                                              bitsPerComponent: 8, bytesPerRow: w * 4,
+                                              space: CGColorSpaceCreateDeviceRGB(),
+                                              bitmapInfo: CGBitmapInfo.byteOrder32Big.rawValue | CGImageAlphaInfo.noneSkipLast.rawValue))
+            ctx.draw(crop, in: CGRect(x: 0, y: 0, width: w, height: h))
+        }
+        let lines = (0..<h).filter { y in
+            (0..<w).contains { x in pixels[(y * w + x) * 4 + 1] > 120 }
+        }
+        XCTAssertFalse(lines.isEmpty, element.label)
+        return lines.count
+    }
+
+    func testPickerLabelsGrowAtAccessibilityTextSize() throws {
+        func measurements(category: UIContentSizeCategory) throws -> [String: Int] {
+            openSettings()
+            app.enterSettings("themes")
+            let fir = app.buttons["theme-winter-fir"]
+            app.chooseThemeTile(fir)
+            let actionSize = app.shown(app.buttons["chooseTheme"]).frame.size
+            XCTAssertLessThanOrEqual(actionSize.width, app.windows.firstMatch.frame.width)
+            let pager = app.shown(any("themePager"))
+            func visibleSample(_ id: String) throws -> XCUIElement {
+                try XCTUnwrap(pager.staticTexts.matching(identifier: id).allElementsBoundByIndex.first {
+                    !$0.frame.isEmpty && pager.frame.contains($0.frame)
+                }, id)
+            }
+            let word = try visibleSample("previewWord")
+            let answer = try visibleSample("previewAnswer")
+            XCTAssertEqual(word.label, "пријатељи")
+            XCTAssertTrue(word.frame.minY < answer.frame.maxY && answer.frame.minY < word.frame.maxY)
+            XCTAssertLessThanOrEqual(word.frame.maxX, answer.frame.minX)
+            // The horizontal strip can grow with a caption. A clipped two-line label
+            // must not pass just because a few glyphs got taller.
+            let traits = UITraitCollection(preferredContentSizeCategory: category)
+            let caption = UIFont.preferredFont(forTextStyle: .caption1, compatibleWith: traits)
+            let tile = app.shown(fir)
+            let lines = tile.label.split(separator: " ").map(String.init)
+            XCTAssertEqual(lines.count, 2)
+            for line in lines {
+                let width = (line as NSString).size(withAttributes: [.font: caption]).width
+                XCTAssertGreaterThanOrEqual(tile.frame.width + 1, width, line)
+            }
+            XCTAssertGreaterThanOrEqual(tile.frame.height - 66, caption.lineHeight * 2 - 1)
+            var measured = ["choose": Int(actionSize.height),
+                            "edit": try inkHeight(app.buttons["Изменить"], width: 0.80),
+                            "auto": try inkHeight(app.buttons["theme-auto"], below: 53),
+                            "palette": try inkHeight(app.buttons["theme-Кајмак"], below: 53),
+                            "two-line fir caption": try inkHeight(fir, below: 67)]
+            let choose = app.buttons["chooseTheme"]
+            app.shown(app.buttons["theme-auto"]).tap(Effect(what: "Auto candidate") {
+                choose.isEnabled && choose.label.contains("Авто")
+            })
+            measured["candidate"] = try inkHeight(choose, width: 0.30)
+            measured["action"] = try inkHeight(choose, width: 0.30, from: 0.70)
+            return measured
+        }
+        launch(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryL"])
+        let normal = try measurements(category: .large)
+        app.terminate()
+        launch(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        let enlarged = try measurements(category: .accessibilityExtraExtraExtraLarge)
+        for (label, height) in normal {
+            XCTAssertGreaterThan(try XCTUnwrap(enlarged[label]), height, label)
+        }
     }
 
     func testTheFourTilesStandInTheirPlaces() {
@@ -157,26 +364,28 @@ final class ShareAppUITests: XCTestCase {
         XCTAssertTrue(tile("web").appears(within: uiWait))
         back(.hides(tile("web")))
         XCTAssertTrue(app.staticTexts["Настройки"].appears(within: uiWait))
-        XCTAssertFalse(app.navigationBars["Помочь автору"].waitForExistence(timeout: uiQuiet), "the sheet of helping the author stays closed")
+        XCTAssertEqual(app.buttons.matching(identifier: "Поделиться").count, 1)
     }
 
     // The screen keeps the dark background of Ноћ; the code stays black on white and reads.
-    func testInADarkThemeTheCodeStaysBlackOnWhite() {
+    func testInADarkThemeTheCodeStaysBlackOnWhite() throws {
         launch()
         openSettings()
+        app.enterSettings("themes")
         let night = app.shown(app.buttons["theme-Ноћ"])
-        night.tap(.selected(night))
+        app.chooseThemeTile(night)
+        app.backToSettings()
         back(.shows(app.buttons["next"]))
         openShare()
         openTile("play")
         XCTAssertEqual(read(qr), links[0].1)
         let code = qr.screenshot()
         // The quiet zone above the code, in the middle, is white.
-        XCTAssertEqual(colour(code, 0.5, 0.03), [255, 255, 255])
+        XCTAssertEqual(try colour(code, 0.5, 0.03), [255, 255, 255])
         // Beside the code, at the left edge of the screen, the dark background.
         let screen = app.screenshot()
         let window = app.windows.firstMatch.frame
-        let px = colour(screen, 0.01, qr.frame.midY / window.height)
+        let px = try colour(screen, 0.01, qr.frame.midY / window.height)
         XCTAssertTrue(px.count == 3 && px.allSatisfy { $0 < 60 }, "the background beside the code: \(px)")
     }
 
@@ -211,8 +420,7 @@ final class ShareAppUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.firstScreen())
         app.buttons["Settings"].tap(.shows(app.staticTexts["Settings"]))
-        reach(app.buttons["helpTheAuthor"]).tap(.shows(app.buttons["share"]))
-        app.buttons["share"].tap(.shows(tile("play")))
+        reach(app.buttons["Share"]).tap(.shows(tile("play")))
         XCTAssertTrue(any("headerTitle").appears(within: uiWait))
         XCTAssertEqual(any("headerTitle").label, "Share the app")
         XCTAssertTrue(tile("apk").label.contains("APK file"), tile("apk").label)
