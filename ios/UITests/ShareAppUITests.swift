@@ -117,27 +117,41 @@ final class ShareAppUITests: XCTestCase {
         // The Settings margin is painted with the applied palette, outside the panels.
         let applied = try colour(app.screenshot(), 0.005, 0.5)
         let dark: [UInt8] = [17, 22, 18], light: [UInt8] = [238, 242, 230]
+        // Screenshot conversion can round any RGB channel by one level.
+        func matches(_ sample: [UInt8], _ expected: [UInt8]) -> Bool {
+            sample.count == 3 && expected.count == 3 &&
+                zip(sample, expected).allSatisfy { abs(Int($0.0) - Int($0.1)) <= 1 }
+        }
+        let isLight = matches(applied, light)
+        XCTAssertTrue(isLight || matches(applied, dark), "applied Auto background: \(applied)")
+        let baseline = isLight ? light : dark
         let style = UIScreen.main.traitCollection.userInterfaceStyle
-        XCTAssertTrue([light, dark].contains(applied), "applied Auto background: \(applied)")
         if style == .dark || style == .light {
-            XCTAssertEqual(applied, style == .dark ? dark : light, "Auto on the device's current appearance")
+            XCTAssertTrue(matches(applied, style == .dark ? dark : light),
+                          "Auto on the device's current appearance: \(applied)")
         }
         app.enterSettings("themes")
         let pager = any("themePager")
-        let opposite = app.buttons[applied == light ? "theme-Ноћ" : "theme-Липа"]
+        let opposite = app.buttons[isLight ? "theme-Ноћ" : "theme-Липа"]
         app.chooseThemeTile(opposite)
         let choose = app.buttons["chooseTheme"]
         app.shown(auto).tap(Effect(what: "Auto preview") { choose.label.contains("Авто") && choose.isEnabled })
         XCTAssertTrue(opposite.isSelected)
-        XCTAssertEqual(try colour(app.shown(pager).screenshot(), 0.1, 0.12), applied)
+        func assertPreview(file: StaticString = #filePath, line: UInt = #line) throws {
+            let sample = try colour(app.shown(pager).screenshot(), 0.1, 0.12)
+            XCTAssertTrue(matches(sample, baseline), "Auto preview: \(sample), expected \(baseline)", file: file, line: line)
+        }
+        try assertPreview()
         // The companion Mac test script changes the simulator itself at each
         // activity, while Auto is visible and the forced theme stays applied.
         if ProcessInfo.processInfo.environment["RECI_LIVE_APPEARANCE"] == "1" {
-            for expected in [applied == light ? dark : light, applied] {
-                let style = expected == light ? "light" : "dark"
+            for wantLight in [!isLight, isLight] {
+                let expected = wantLight ? light : dark
+                let style = wantLight ? "light" : "dark"
                 XCTContext.runActivity(named: "Switch simulator appearance to " + style) { _ in
                     XCTAssertTrue(eventually(uiLoad) {
-                        (try? self.colour(pager.screenshot(), 0.1, 0.12)) == expected
+                        guard let sample = try? self.colour(pager.screenshot(), 0.1, 0.12) else { return false }
+                        return matches(sample, expected)
                     }, style)
                     XCTAssertTrue(opposite.isSelected)
                     XCTAssertTrue(choose.isEnabled)
@@ -145,7 +159,7 @@ final class ShareAppUITests: XCTestCase {
             }
         }
         app.shown(choose).tap(.selected(auto))
-        XCTAssertEqual(try colour(app.shown(pager).screenshot(), 0.1, 0.12), applied)
+        try assertPreview()
     }
 
     func testWinterPreviewsKeepTheIllustratedEdge() throws {
