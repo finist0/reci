@@ -94,7 +94,7 @@ final class DeckImportUITests: XCTestCase {
 
     func testSharedFileReviewSurvivesTerminationAndStudiesTheChosenFields() throws {
         try launch("file")
-        let header = app.switches["Первая строка содержит названия полей"]
+        let header = app.switches["Первая строка содержит названия полей"].firstMatch
         XCTAssertTrue(header.appears(within:uiWait))
         app.terminate()
         app.launchArguments = ["-uitest","-AppleLanguages","(ru)","-ANKI_IMPORT_ENABLED"]
@@ -103,8 +103,16 @@ final class DeckImportUITests: XCTestCase {
         let resume = app.buttons["resumeImport"]
         XCTAssertTrue(resume.appears(within:uiWait)); resume.tap()
         XCTAssertTrue(header.appears(within:uiWait))
-        // The SwiftUI row includes the label. Its switch is at the trailing edge.
-        app.shown(header).tap(at: CGVector(dx: 0.95, dy: 0.5), .value(header, in: ["1"]))
+        let row = app.shown(header)
+        let control = row.switches.firstMatch
+        if control.exists && control.isHittable {
+            control.tap(.value(control, in: ["1"]))
+        } else {
+            // Some Form rows expose a single accessibility element. Aim inside
+            // the switch track, accounting for the trailing inset of the cell.
+            let x = max(0.5, 1 - 40 / row.frame.width)
+            row.tap(at: CGVector(dx: x, dy: 0.5), .value(row, in: ["1"]))
+        }
         let swap = app.shown(app.buttons["Поменять поля местами"].firstMatch)
         let suggested = app.staticTexts["bread — pain"]
         XCTAssertTrue(suggested.appears(within:uiWait),
