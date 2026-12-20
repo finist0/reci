@@ -546,8 +546,8 @@ function cardFields(w, { slide = false, covered = slide, hideWord = false } = {}
         const learned = w.learned ?? Decks.current().target, translation = w.translation ?? w.alternateTranslation;
         const word = hideWord ? `<button class="hidden-word" ${act("reveal")}>${t("Показать слово")}</button>` : `<div class="headword" ${langAttr(learned)} data-head>${esc(w.cyr)}</div>`;
         const meaning = covered && !hideWord ? `<button class="cover" ${act("uncover")}>${t("Показать перевод")}</button>` : esc(w.meanings[0]);
-        return word + (translation !== Decks.current().native ? esc(Decks.name(translation)) : "") + `<div class="meanings-box" ${langAttr(translation)}>${meaning}</div>` +
-            (hideWord || covered ? "" : w.examples.map(e => `<div class="example">${esc(e.text)}<div>${esc(e.tr)}</div></div>`).join("") + esc(w.note));
+        return `<div data-imported-text dir="auto">` + word + (translation !== Decks.current().native ? esc(Decks.name(translation)) : "") + `<div class="meanings-box" dir="auto" ${langAttr(translation)}>${meaning}</div>` +
+            (hideWord || covered ? "" : w.examples.map(e => `<div class="example" dir="auto">${esc(e.text)}<div dir="auto">${esc(e.tr)}</div></div>`).join("") + esc(w.note)) + "</div>";
     }
     if (R.isArticle(w)) return articleBody(w);
     if (hideWord) return recallBody(w);
@@ -627,6 +627,12 @@ function stageLabel(w) {
 // screen keeps the layout it was shown with. A later answer replaces the earlier one.
 let show = null;
 
+async function recordImpression(w) {
+    const counted = await R.markShown(w);
+    if (counted) T.count("cards");
+    return counted !== null;
+}
+
 function cardShow(w) {
     const id = w.key + "#" + prefs.cardCount;
     if (show?.id !== id) {
@@ -636,7 +642,8 @@ function cardShow(w) {
             id, key: w.key, recall: R.asksRecall(w), stage: stageLabel(w), answered, revealed: answered !== null,
             covered: prefs.cardMode === 2 && !R.isArticle(w), mode: prefs.cardMode, latin: prefs.latinFirst,
         };
-        if (R.markShown(w)) T.count("cards");
+        if (w.family) show.impression = recordImpression(w);
+        else if (R.markShown(w)) T.count("cards");
     } else if (show.mode !== prefs.cardMode) {
         // A card mode chosen in the settings applies to the card on screen as well.
         Object.assign(show, {
@@ -1022,14 +1029,15 @@ function categoriesScreen(e) {
     const flow = (items, attrs = "") => `<div class="flow"${attrs}>${items.join("")}</div>`;
     return `<div class="screen-col">${header(t("Что учим"))}
         <div class="scroll" data-scroll="cats">
-            ${groupTitle(t("Уровни"))}${panel(levels)}
+            ${Decks.ANKI_IMPORT_ENABLED ? panel(navRow(t("Мои колоды"),null,"importdeck")) : ""}
+            ${Decks.current().words ? groupTitle(t("Уровни")) + panel(levels) : ""}
             ${groupTitle(t("Разделы"))}
             <div class="hint">${t("Удерживайте раздел, тему или отметку — откроется список слов")}</div>
             ${flow([...D.sections(), ...R.importedSections].filter(([id]) => count(id) > 0).map(([id, name], i) => chip(`${name} · ${count(id)}`, sel.has(id), "toggle", id, { long: "list", tour: i ? "" : "cats.section" })))}
             ${groupTitle(t("Мои отметки"))}
             ${flow(D.lists().map(([id, name]) => chip(`${name} · ${count(id)}`, sel.has(id), "toggle", id, { long: "list", dot: dots[id] })), ' data-tour="cats.marks"')}
-            ${groupTitle(t("Темы"))}
-            ${flow(D.topics().filter(([c]) => count("T:" + c) > 0).map(([c, name]) => chip(`${name} · ${count("T:" + c)}`, sel.has("T:" + c), "toggle", "T:" + c, { long: "list" })))}
+            ${Decks.current().words ? groupTitle(t("Темы")) +
+                flow(D.topics().filter(([c]) => count("T:" + c) > 0).map(([c, name]) => chip(`${name} · ${count("T:" + c)}`, sel.has("T:" + c), "toggle", "T:" + c, { long: "list" }))) : ""}
             ${groupTitle(t("Порядок"))}
             ${flow(D.orders().map((name, i) => chip(name, e.order === i, "order", i)))}
             <div class="spacer"></div>
@@ -1787,7 +1795,7 @@ function settingsRoot() {
     ${install}
     ${languages}
     ${groupTitle(t("Учёба"))}
-    ${panel(navRow(t("Что учим"), (cats.length === 1 ? categoryName(cats[0]) : t("Разделов: %d", cats.length)) + " · " + D.orders()[prefs.order], "categories") + line +
+    ${panel((Decks.ANKI_IMPORT_ENABLED ? navRow(t("Мои колоды"),null,"importdeck") + line : "") + navRow(t("Что учим"), (cats.length === 1 ? categoryName(cats[0]) : t("Разделов: %d", cats.length)) + " · " + D.orders()[prefs.order], "categories") + line +
         `<div data-tour="settings.activeSize">${section("learning")}</div>`)}
     ${groupTitle(t("Оформление"))}
     ${panel([section("themes", themeName),
@@ -2046,6 +2054,7 @@ function reachable(e) {
 }
 
 function render() {
+    if (Decks.ANKI_IMPORT_ENABLED && document.querySelector(".import-dialog[open]")) return;
     // Drawn with the deck learned, never inside a look at a card of another deck.
     if (R.viewing) return void schedule();
     holdPaired();
@@ -2061,7 +2070,7 @@ function render() {
     document.documentElement.lang = Decks.lang();
     const winter = e.name === "card" ? Th.winterTheme(prefs) : null;
     const artwork = winter ? `<img class="winter-artwork" src="${Th.winterArtwork(winter)}" alt="" aria-hidden="true" draggable="false">` : "";
-    root.innerHTML = `<div class="screen ${e.name}${winter ? " winter" : ""}">${artwork}${drawScreen(e)}</div>${crashDialog()}${newsDialog()}`;
+    root.innerHTML = `<div class="screen ${e.name}${winter ? " winter" : ""}">${artwork}${drawScreen(e)}${Decks.ANKI_IMPORT_ENABLED && libraryWriteFailed && e.name !== "card" ? toast(t("Не удалось сохранить изменения в колоде")) : ""}</div>${crashDialog()}${newsDialog()}`;
     // The cards a word offered went with the drawing; a card of them opened holds its deck now.
     letGoOfChoice();
     markFound(e);
@@ -2301,7 +2310,32 @@ function switchDeck(d) {
     });
 }
 
+let importOpen = false, manualImportPending = false;
+async function openImport(auto = false) {
+    if (!Decks.ANKI_IMPORT_ENABLED) return;
+    if (importOpen) { if (!auto) manualImportPending = true; return; }
+    const incoming = /^#import(?:-error)?=/.test(location.hash);
+    importOpen = true;
+    try {
+        const {openLibraryScreen} = await import("./import-screen.js");
+        await openLibraryScreen(auto,async publication => {
+            await R.importChanged(publication);
+            if (publication) {
+                show = null;
+                if (Decks.pairPending()) Decks.pairChosen();
+                home();
+            }
+        });
+    } catch { if (!auto || incoming) alert(t("Не удалось прочитать или сохранить колоду")); }
+    finally {
+        importOpen = false;
+        if (manualImportPending) { manualImportPending = false; void openImport(); }
+        else schedule();
+    }
+}
+
 const actions = {
+    importdeck: () => openImport(),
     back,
     pairtarget: code => {
         pair.native = Decks.pick(code, pair.native).native;
@@ -2388,12 +2422,15 @@ const actions = {
         const w = R.word(arg);
         // The card on screen no longer has the answer it was given: the tick replaced it. A
         // second tap that takes a slip back gives the answer back too.
-        if (R.setLearned(w, R.progress(w).state !== KNOWN) && show?.key === arg) show.answered = R.answerOf(w);
+        afterStudy(R.setLearned(w),saved => {
+            if (saved && show?.key === arg) show.answered = R.answerOf(w);
+        });
     },
     // The starred cards are a list of one's own: it is learnt on its own straight from the list.
     learnfav: () => {
-        R.setCategories(["M:fav"], prefs.order);
-        history.go(1 - stack.length);
+        afterStudy(R.setCategories(["M:fav"],prefs.order),saved => {
+            if (saved !== false) history.go(1 - stack.length);
+        });
     },
     reveal: () => {
         if (show) show.revealed = true;
@@ -2423,8 +2460,7 @@ const actions = {
     learn: () => {
         const e = top();
         if (!e.sel.length) return;
-        R.setCategories(e.sel, e.order);
-        back();
+        afterStudy(R.setCategories(e.sel,e.order),saved => { if (saved !== false && e === top()) back(); });
     },
     // The letter goes in where the cursor is, and the field keeps the keyboard up.
     letter: arg => {
@@ -2670,9 +2706,10 @@ const actions = {
     rate: () => T.count("opened", "rate"),
     star: () => T.count("opened", "star"),
     doreset: () => {
-        Object.assign(top(), { confirm: false, msg: t("Прогресс сброшен.") });
-        R.resetAll();
-        R.resetPosition();
+        afterStudy(R.resetAll(),saved => {
+            Object.assign(top(), {confirm:false,msg:t(saved === false ? "Не удалось сохранить изменения в колоде" : "Прогресс сброшен.")});
+            if (saved !== false) R.resetPosition();
+        });
     },
 };
 
@@ -2681,25 +2718,38 @@ function countAnswer(w, a, learnedNow) {
     else T.count("answers", learnedNow ? "long" : a === KNOWN ? "know" : "dontknow");
 }
 
-function answer(a, learnedNow) {
-    const e = top();
-    if (e.name === "detail") {
-        const w = R.word(e.arg);
-        if (R.answer(w, a, learnedNow)) countAnswer(w, a, learnedNow);
-        e.answered = a;
-        e.learned = learnedNow;
-    } else if (show) {
-        const w = R.word(show.key);
-        const check = R.isDue(R.shownProgress(w));
-        if (R.answer(w, a, learnedNow)) countAnswer(w, a, learnedNow);
-        show.answered = a;
-        show.revealed = true;
-        if (learnedNow) {
-            showLearnedToast(check);
-            R.step(1);
-        }
+function afterStudy(result,complete) {
+    if (result instanceof Promise) result.then(complete);
+    else complete(result);
+}
+
+async function answer(a, learnedNow) {
+    const e = top(), detail = e.name === "detail", showing = show;
+    if (!detail && !showing) return;
+    const w = R.word(detail ? e.arg : showing.key);
+    if (!detail && w.family) {
+        const first = showing.impression;
+        if (!await first && first === showing.impression) showing.impression = recordImpression(w);
+        if (!await showing.impression || show !== showing || top() !== e) return;
     }
-    schedule();
+    const check = R.isDue(R.shownProgress(w));
+    afterStudy(R.answer(w,a,learnedNow),saved => {
+        if (!saved && w.family) return;
+        if (saved) countAnswer(w,a,learnedNow);
+        if (e !== top() || !detail && show !== showing) return;
+        if (detail) {
+            e.answered = a;
+            e.learned = learnedNow;
+        } else {
+            show.answered = a;
+            show.revealed = true;
+            if (learnedNow) {
+                showLearnedToast(check);
+                R.step(1);
+            }
+        }
+        schedule();
+    });
 }
 
 const longActions = {
@@ -2831,7 +2881,7 @@ root.addEventListener("contextmenu", ev => {
 // Text copied from the app leaves its stress marks behind: pasted elsewhere they only get in the way.
 // A field's own text is copied as it is.
 document.addEventListener("copy", ev => {
-    if (ev.target.closest?.("input, textarea")) return;
+    if (ev.target.closest?.("input, textarea, .import-dialog, [data-imported-text]")) return;
     const text = getSelection().toString();
     const plain = D.copied(text);
     if (plain === text) return;
@@ -3002,7 +3052,15 @@ window.addEventListener("online", () => T.flush());
 
 export async function start() {
     // Not before: the deck picked on a first start changes the settings while the cards load.
-    if (Decks.ANKI_IMPORT_ENABLED) T.useStudyCategories(R.categories);
+    if (Decks.ANKI_IMPORT_ENABLED) {
+        T.useStudyCategories(R.categories);
+        // Manual entry always scans again, including after a share in another tab.
+        if (/^#import(?:-error)?=/.test(location.hash)) void openImport(true);
+        else queueMicrotask(() => openImport(true));
+        window.addEventListener("hashchange",() => {
+            if (/^#import(?:-error)?=/.test(location.hash)) void openImport();
+        });
+    }
     onChange(schedule);
     history.replaceState({ depth: 1 }, "");
     crashOffer = T.pendingCrash();

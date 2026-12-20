@@ -1,0 +1,418 @@
+import { t, locale, ANKI_IMPORT_ENABLED } from "./decks.js";
+import { ImportLibrary, canonicalTag } from "./import-library.js";
+import { address, stage, renew, claim, jobs, discard, replace, download, limit } from "./import-inbox.js";
+import { separate, impact } from "./import-review.js";
+
+const cors = "Нужна прямая ссылка HTTPS. Сайт должен разрешать CORS. Если ссылка не открывается, скачайте файл и выберите его здесь.";
+const errors = {
+    quota:"Недостаточно места. Освободите место и повторите импорт.",
+    limit:"Колода слишком велика. Экспортируйте меньший раздел без медиа.",
+    invalidURL:"Введите прямую ссылку HTTPS без имени пользователя и пароля",
+    collectionBackup:"Резервная копия Anki не поддерживается. Экспортируйте колоду.",
+    invalidMapping:"Проверьте языки и поля слова и перевода", invalidLanguage:"Проверьте языки и поля слова и перевода",
+    staleRevision:"Колода изменилась. Откройте её снова.", network:cors, busy:"Завершите или закройте другой импорт",
+    unsupportedFormat:"Выберите файл APKG, CSV, TSV или TXT"
+};
+const roles = ["word","meaning","example","exampleTranslation","note"];
+const labels = ["Слово","Перевод","Пример","Перевод примера","Примечание"];
+function node(tag,text) {
+    const el = document.createElement(tag);
+    if (text != null) { el.textContent = text; el.dir = "auto"; }
+    return el;
+}
+function button(label,action) {
+    const el = node("button",label);
+    el.type = "button"; el.onclick = action;
+    return el;
+}
+function field(title,value) {
+    const label = node("label",title), input = node("input");
+    input.value = value || ""; input.dir = "auto"; label.append(input);
+    return [label,input];
+}
+function select(title,options,current,change) {
+    const el = node("select"), label = node("label",title);
+    for (const [value,text] of options) el.add(new Option(text,value));
+    el.value = current;
+    el.onchange = () => change(el.value);
+    label.append(el);
+    return label;
+}
+function toggle(title,on,change) {
+    const label = node("label"), el = node("input");
+    el.type = "checkbox"; el.checked = on; el.onchange = () => change(el.checked);
+    label.append(el,document.createTextNode(title)); return label;
+}
+
+export async function openLibraryScreen(auto,changed) {
+    if (!ANKI_IMPORT_ENABLED) return;
+    const hash = /^#import(-error)?=([\w-]+)$/.exec(location.hash);
+    if (hash) history.replaceState(history.state,"",location.pathname + location.search);
+    const work = async lock => {
+        if (!lock) { if (!auto || hash) alert(t(errors.busy)); return; }
+        const queued = (await jobs()).filter(row => !row.reserved);
+        const initial = hash ? queued.find(j => j.id === hash[2]) : queued[0];
+        if (auto && !initial && !hash) return;
+        await screen(initial && await claim(initial.id,!!navigator.locks),hash && !initial && (hash[1] ? hash[2] : "staleRevision"),changed);
+    };
+    if (navigator.locks) await navigator.locks.request("reci-import-review",{ifAvailable:true},work);
+    else await work(true);
+}
+
+async function screen(initial,initialError,changed) {
+    const dialog = node("dialog"), title = node("h2",t("Мои колоды")), message = node("p");
+    dialog.className = "import-dialog"; dialog.setAttribute("aria-label",title.textContent);
+    message.setAttribute("role","status");
+    const body = node("fieldset"), list = node("datalist"), close = button(t("Закрыть"),leave);
+    list.id = "import-language-codes";
+    const cancel = button(t("Отмена"),() => controller?.abort());
+    dialog.append(title,message,body,list,cancel,close);
+    document.body.append(dialog);
+    const ended = new Promise(resolve => dialog.addEventListener("close",resolve,{once:true}));
+    dialog.oncancel = event => { event.preventDefault(); if (!busy) leave(); };
+    let job = initial, worker, controller, busy = false, library, family, revision = 0, families = [], progress;
+    let doc, mappings, selected, editingType, options, result, comparison, counts, publication, retryStudy = false;
+    let name, learned, translation, pickerMarker, correction;
+    async function catalogue(id) {
+        library ??= await ImportLibrary.open(indexedDB,false);
+        const snapshot = await library?.snapshot(families => families.find(f => f.id === id)?.learned ?? "");
+        revision = snapshot?.revision ?? 0; families = snapshot?.families ?? [];
+        progress = snapshot?.progress ?? new Map();
+        family = families.find(f => f.id === id);
+        counts = family && impact(family,progress);
+    }
+    async function retire() {
+        if (job) await discard(job.id);
+        job = null;
+        worker?.terminate(); worker = null; doc = null; result = null;
+    }
+    function leave() {
+        run(async () => { await pickerMarker; await retire(); dialog.close(); });
+    }
+    async function run(fn,canCancel = false) {
+        if (busy) return;
+        busy = true; body.disabled = close.disabled = true;
+        cancel.hidden = !canCancel; controller = new AbortController();
+        message.textContent = "";
+        try { await fn(); controller.signal.throwIfAborted(); }
+        catch (error) {
+            let failure = error;
+            try {
+                if (controller.signal.aborted) { await retire(); libraryView(); return; }
+                if (error.message === "staleRevision" && !publication) {
+                    await catalogue(job?.target ?? family?.id);
+                    if (doc) { result = null; mappingView(); } else libraryView();
+                } else if (!doc && !publication) {
+                    libraryView();
+                    if (!job) body.append(button(t("Мои колоды"),() => run(async () => { await catalogue(); libraryView(); })));
+                }
+            } catch (recoveryError) { failure = recoveryError; }
+            message.textContent = t(failure.name === "QuotaExceededError" ? "Недостаточно места. Освободите место и повторите импорт." :
+                errors[failure.message] ?? "Не удалось прочитать или сохранить колоду");
+        } finally {
+            busy = false; body.disabled = close.disabled = false; cancel.hidden = true; controller = null;
+        }
+    }
+    function ask(data) {
+        const signal = controller.signal;
+        signal.throwIfAborted();
+        worker ??= new Worker(new URL("./import-worker.js",import.meta.url),{type:"module"});
+        return new Promise((ok,no) => {
+            const finish = (error,value,fatal = false) => {
+                clearTimeout(timer); signal.removeEventListener("abort",abort);
+                if (fatal) { worker?.terminate(); worker = null; doc = null; result = null; }
+                if (error) no(error);
+                else ok(value);
+            };
+            const abort = () => finish(Error("cancelled"),null,true);
+            const timer = setTimeout(() => finish(Error("limit"),null,true),120000);
+            signal.addEventListener("abort",abort,{once:true});
+            worker.onerror = e => { e.preventDefault(); finish(Error("invalidCollection"),null,true); };
+            worker.onmessage = ({data}) => finish(data.error && Error(data.error),data.result);
+            worker.postMessage(data);
+        });
+    }
+    async function parse() {
+        controller.signal.throwIfAborted();
+        doc = null; result = null;
+        doc = await ask({file:job.file,name:job.name || "",options,history:family?.mapping});
+        if (!job.opened) { await replace({...job,opened:true}); job.opened = true; }
+        controller.signal.throwIfAborted();
+        mappings = Object.assign(Object.create(null),Object.fromEntries(doc.types.map(v => [v.id,{...v.mapping}])));
+        editingType = doc.types[0]?.id;
+        selected = new Set(doc.sections.map(([id]) => id));
+        mappingView();
+    }
+    async function accept(file) {
+        if (!file) return;
+        if (file.size > limit) throw Error("limit");
+        if (pickerMarker) await pickerMarker;
+        if (job && !job.file && !job.link) {
+            const received = {...job,file,name:file.name};
+            await replace(received); job = received;
+        } else {
+            await retire();
+            job = await stage({file,target:family?.id});
+        }
+        options = {}; correction = null; await parse();
+    }
+    let listingLanguages = false;
+    async function languageOptions() {
+        if (listingLanguages) return;
+        listingLanguages = true;
+        const display = new Intl.DisplayNames([locale()],{type:"language",fallback:"none"});
+        const seen = new Set();
+        const add = tag => {
+            if (seen.has(tag)) return;
+            seen.add(tag);
+            let label, autonym;
+            try {
+                label = display.of(tag);
+                if (!label) return;
+                autonym = new Intl.DisplayNames([tag],{type:"language"}).of(tag);
+            } catch { return; }
+            list.append(new Option(label === autonym ? label : label + " · " + autonym,tag));
+        };
+        for (const tag of [...navigator.languages,...families.flatMap(f => [f.learned,f.translation])]) add(tag);
+        const alphabet = "abcdefghijklmnopqrstuvwxyz";
+        for (const a of alphabet) for (const b of alphabet) add(a+b);
+        // Intl exposes display names but does not enumerate language tags.
+        // Yield between initials so manual entry works throughout the scan.
+        for (const a of alphabet) {
+            await new Promise(ok => setTimeout(ok,0));
+            if (!dialog.open) return;
+            for (const b of alphabet) for (const c of alphabet) add(a+b+c);
+        }
+    }
+    function languages(a,b) {
+        void languageOptions();
+        const [la,x] = field(t("Учу"),a), [lb,y] = field(t("Перевод на"),b);
+        for (const el of [x,y]) { el.setAttribute("list",list.id); el.placeholder = t("Язык или код BCP 47"); }
+        learned = x; translation = y; body.append(la,lb);
+    }
+    function nameField(value) {
+        const [label,input] = field(t("Название колоды"),value); input.maxLength = 256;
+        name = input; body.append(label);
+    }
+    function currentName() {
+        if (!name.value.trim() || name.value.trim().length > 256) throw Error("invalidMapping");
+        return name.value.trim();
+    }
+    const impactText = () => t("Карточек: %d, звёзд: %d, с прогрессом: %d",...counts);
+    async function managed(action) {
+        const id = family.id;
+        if (action === "rename") await library.rename(id,currentName(),revision);
+        else {
+            if (!confirm(t(action === "delete" ? "Удалить колоду вместе с её прогрессом и избранным?" : "Изменить языки") + "\n" + impactText())) return;
+            if (action === "delete") await library.delete(id,revision,counts);
+            else await library.correct(id,learned.value.trim(),translation.value.trim(),revision,counts);
+        }
+        family = null; families = []; libraryView();
+        await changed(); await catalogue(); libraryView(); message.textContent = t("Изменения сохранены");
+    }
+    function libraryView() {
+        body.replaceChildren();
+        if (publication) {
+            body.append(node("p",t("Изменения сохранены")));
+            if (retryStudy) body.append(button(t("Сохранить и учить"),() => run(study)));
+            body.append(button(t("Мои колоды"),() => run(async () => { await changed(); await catalogue(); publication = null; libraryView(); })));
+            return;
+        }
+        if (family) {
+            body.append(node("h3",family.name),node("p",impactText())); nameField(family.name);
+            body.append(button(t("Переименовать"),() => run(() => managed("rename"))));
+            languages(family.learned,family.translation);
+            body.append(button(t("Изменить языки"),() => run(() => managed("correct"))),
+                button(t("Удалить колоду"),() => run(() => managed("delete"))),
+                button(t("Назад"),() => run(async () => { await retire(); await catalogue(); libraryView(); })));
+        } else for (const f of families) body.append(button(f.name + " · " + f.learned + " → " + f.translation,
+            () => run(async () => { await retire(); await catalogue(f.id); libraryView(); })));
+        body.append(node("h3",t(family ? "Обновить эту колоду" : "Импортировать")));
+        const file = node("input");
+        file.type = "file"; file.accept = ".apkg,.colpkg,.txt,.csv,.tsv,text/plain,text/csv,text/tab-separated-values,application/octet-stream,application/zip";
+        const label = node("label",t("Выбрать файл")); label.append(file); body.append(label);
+        file.onclick = () => {
+            pickerMarker = (async () => {
+                await retire();
+                job = await stage({target:family?.id});
+            })();
+            pickerMarker = pickerMarker.catch(e => { message.textContent = t(e.name === "QuotaExceededError" ? errors.quota : errors.busy); });
+        };
+        file.oncancel = () => run(async () => { await pickerMarker; await retire(); });
+        file.onchange = () => run(() => accept(file.files[0]),true);
+        const [linkLabel,link] = field(t("Ссылка HTTPS"),job?.link);
+        link.type = "url"; body.append(linkLabel,node("p",t(cors)),button(t("Скачать и проверить"),() => run(async () => {
+            const url = address(link.value);
+            if (!job?.link || url !== job.link) {
+                await pickerMarker; await retire();
+                // Keep ownership even if Cancel arrives during the IndexedDB write.
+                job = await stage({link:url,target:family?.id});
+            }
+            controller.signal.throwIfAborted();
+            const transfer = new AbortController();
+            const abort = () => transfer.abort();
+            controller.signal.addEventListener("abort",abort,{once:true});
+            const deadline = setTimeout(abort,120000);
+            try { await download(job,transfer.signal); }
+            catch (e) { if (e.name === "QuotaExceededError" || ["limit","unsupportedFormat","busy"].includes(e.message)) throw e; throw Error("network"); }
+            finally { clearTimeout(deadline); controller.signal.removeEventListener("abort",abort); }
+            options = {}; correction = null; await parse();
+        },true)));
+        if (job?.file) {
+            body.append(node("p",t("Незавершённый импорт")));
+            textOptions(); body.append(button(t("Продолжить"),() => run(parse,true)));
+        }
+    }
+    function textOptions() {
+        if (doc ? !doc.text : /\.(apkg|colpkg)$/i.test(job.name)) return;
+        options ??= {};
+        const reparse = (key,value) => run(async () => { options[key] = value; await parse(); },true);
+        body.append(select(t("Разделитель"),[["",t("Автоматически")],["\t","⇥"],[",",","],[";",";"],["|","|"],[" ","␣"],[":",":"]],
+            options.separator || "",v => reparse("separator",v || undefined)),
+            select("HTML",[["",t("Автоматически")],["true",t("Да")],["false",t("Нет")]],String(options.html ?? ""),v => reparse("html",v ? v === "true" : undefined)),
+            toggle(t("Первая строка содержит названия полей"),!!options.header,v => reparse("header",v)));
+    }
+    function mappingView() {
+        body.replaceChildren(); textOptions();
+        if (job?.target && !family) body.append(node("p",t("Исходная колода удалена. Подтвердите новый импорт.")));
+        const branches = new Map();
+        for (const [id,label] of doc.sections) {
+            let path = "";
+            // Keep unusually deep names selectable without building every prefix.
+            const parts = label.length <= 1024 ? label.split("::",33) : [label];
+            for (const part of parts.length > 32 ? [label] : parts) {
+                path = path ? path + "::" + part : part;
+                if (!branches.has(path)) branches.set(path,[]);
+                branches.get(path).push(id);
+            }
+        }
+        const exact = new Map();
+        for (const [id,label] of doc.sections) {
+            if (!exact.has(label)) exact.set(label,[]);
+            exact.get(label).push(id);
+        }
+        function sectionChoice(label,ids) {
+            const choice = toggle(label,ids.every(id => selected.has(id)),on => {
+                for (const id of ids) if (on) selected.add(id); else selected.delete(id);
+                run(async () => {
+                    const samples = await ask({samples:[...selected]});
+                    for (const type of doc.types) type.sample = samples[type.id] ?? [];
+                    mappingView();
+                },true);
+            });
+            choice.firstChild.indeterminate = !choice.firstChild.checked && ids.some(id => selected.has(id));
+            body.append(choice);
+        }
+        for (const [path,ids] of branches) {
+            sectionChoice(path,ids);
+            const own = exact.get(path);
+            if (own && own.length < ids.length) sectionChoice(path + " · " + t("Только этот раздел"),own);
+        }
+        if (doc.types.length > 1) body.append(select(t("Тип записи"),doc.types.map(v => [v.id,v.name]),editingType,v => {
+            editingType = v; mappingView();
+        }));
+        for (const type of doc.types.filter(v => v.id === editingType)) {
+            const m = Object.hasOwn(mappings,type.id) && mappings[type.id];
+            body.append(toggle(type.name,!!m,on => {
+                if (on) mappings[type.id] = {...type.mapping}; else delete mappings[type.id];
+                mappingView();
+            }));
+            if (!m) continue;
+            body.append(node("p",[type.sample[m.word],type.sample[m.meaning]].join(" — ")),
+                button(t("Поменять поля местами"),() => { [m.word,m.meaning] = [m.meaning,m.word]; mappingView(); }));
+            roles.forEach((role,i) => {
+                const items = type.fields.map((v,n) => [String(n),v]);
+                if (i >= 2) items.unshift(["","—"]);
+                body.append(select(t(labels[i]),items,String(m[role] ?? ""),v => {
+                    const other = i === 0 ? "meaning" : "word";
+                    if (i < 2 && m[other] === Number(v)) m[other] = m[role];
+                    if (v === "") delete m[role]; else m[role] = Number(v);
+                    mappingView();
+                }));
+            });
+        }
+        body.append(button(t("Предпросмотр"),() => run(async () => {
+            result = await ask({mappings,selected:[...selected],family});
+            comparison = result.comparison;
+            confirmView();
+        },true)));
+    }
+    function confirmView() {
+        body.replaceChildren();
+        const {guess,skipped:sk} = result;
+        body.append(node("h3",t("Предпросмотр")),node("p",t("Карточек: %d",result.count)),
+            node("p",t("Пропущено: пропуски %d, только медиа %d, пустые поля %d. Медиафайлов: %d.",sk.cloze,sk.emptyAfterMedia,sk.emptyRequired,sk.mediaReferences)));
+        for (const group of result.groups) {
+            const type = doc.types.find(v => v.id === group.id);
+            body.append(node("h4",type.name + " · " + t("Карточек: %d",group.count)));
+            for (const sample of group.samples) body.append(node("p",sample));
+        }
+        const section = doc.sections.find(([id]) => selected.has(id))?.[1];
+        const suggested = section && section !== "Imported deck" ? section : job.name?.replace(/\.[^.]*$/,"");
+        nameField(correction?.name ?? family?.name ?? (suggested || t("Импортированная колода")).slice(0,256));
+        const defaults = [guess.learned,guess.translation].map(g => g.confidence === "likely" ? g.tag : "");
+        if (family) defaults.splice(0,2,...(comparison.direction === "reversed" ? [family.translation,family.learned] : [family.learned,family.translation]));
+        languages(correction?.learned ?? defaults[0],correction?.translation ?? defaults[1]);
+        const guesses = [guess.learned,guess.translation].map(g => (g.tag || "—") + " · " + t(({likely:"Вероятно",possible:"Возможно"})[g.confidence] || "Не определено"));
+        body.append(node("p",t("Определено автоматически") + ": " + guesses.join(" → ")));
+        const summary = node("p"); body.append(summary);
+        const update = () => {
+            let a,b;
+            try { a = canonicalTag(learned.value.trim()); b = canonicalTag(translation.value.trim()); }
+            catch { summary.textContent = t(errors.invalidMapping); return; }
+            const fresh = separate(comparison,family,a,b);
+            summary.textContent = t("Новых: %d, изменено: %d, сохранено прежних: %d",fresh ? comparison.total : comparison.added,
+                fresh ? 0 : comparison.changed,fresh ? 0 : comparison.retained) + ". " + t("Без изменений: %d",fresh ? 0 : comparison.unchanged);
+            if (fresh) summary.textContent += " " + t(comparison.direction === "reversed" ? "Обратное направление будет сохранено в новой колоде без прогресса." :
+                comparison.direction === "uncertain" ? "Поля изменились. Карточки будут сохранены в новой колоде без прогресса." :
+                "Выбранные разделы будут сохранены в новой колоде без прогресса.");
+        };
+        learned.oninput = () => { correction = {...correction,learned:learned.value}; update(); };
+        translation.oninput = () => { correction = {...correction,translation:translation.value}; update(); };
+        name.oninput = () => { correction = {...correction,name:name.value}; };
+        update();
+        for (const [label,studyNow] of [["Сохранить колоду",false],["Сохранить и учить",true]])
+            body.append(button(t(label),() => run(() => save(studyNow))));
+        body.append(button(t("Выбор полей"),mappingView));
+    }
+    async function save(studyNow) {
+        const a = canonicalTag(learned.value.trim()), b = canonicalTag(translation.value.trim());
+        const title = currentName();
+        if (!comparison.total) throw Error("invalidMapping");
+        const fresh = separate(comparison,family,a,b);
+        if (family && !fresh && (a !== canonicalTag(family.learned) || b !== canonicalTag(family.translation)) && !confirm(impactText())) return;
+        library ??= await ImportLibrary.open();
+        const cards = [];
+        for (let page=0; page<result.count; page+=256) cards.push(...await ask({page}));
+        publication = await library.commit({id:fresh ? undefined : family?.id,name:title,learned:a,translation:b},{cards},revision,
+            {job:job.id,mapping:result.names,impact:counts});
+        retryStudy = studyNow;
+        libraryView();
+        await retire();
+        if (studyNow) await study(); else await changed();
+    }
+    async function study() {
+        await changed(publication);
+        retryStudy = false;
+        dialog.close();
+    }
+    dialog.ondragover = e => e.preventDefault();
+    dialog.ondrop = e => { e.preventDefault(); if (!publication && e.dataTransfer.files.length === 1) run(() => accept(e.dataTransfer.files[0]),true); };
+    dialog.showModal();
+    const heartbeat = setInterval(() => { if (job) renew(job.id).catch(() => {}); },30000);
+    try {
+        await run(async () => {
+            await catalogue(job?.target);
+            controller.signal.throwIfAborted();
+            if (job) {
+                publication = await library?.published(job.id);
+                if (publication) { libraryView(); await retire(); await changed(); }
+            }
+            libraryView();
+            if (job?.file && !job.opened) { options = {}; await parse(); }
+            if (initialError) message.textContent = t(errors[initialError] || errors.unsupportedFormat);
+            else if (job?.target && !family) message.textContent = t("Исходная колода удалена. Подтвердите новый импорт.");
+        },true);
+        await ended;
+    } finally { clearInterval(heartbeat); worker?.terminate(); library?.channel?.close(); library?.db.close(); dialog.remove(); }
+}

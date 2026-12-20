@@ -1195,3 +1195,25 @@ a.setting { color: inherit; text-decoration: none; }
 .theme-picture:not(.icy) .glass-pill { background: var(--bg); }
 .theme-page [data-act="picktheme"] { justify-content: space-between; color: var(--text); }
 .theme-page [data-act="picktheme"] strong { color: var(--link); }
+
+.import-dialog {
+    width: min(34rem, 94vw);
+    max-height: 90dvh;
+    overflow: auto;
+    color: var(--text);
+    background: var(--card);
+    border: 1px solid var(--divider);
+    border-radius: 16px;
+    padding: 1.25rem;
+    overflow-wrap: anywhere;
+}
+.import-dialog::backdrop { background: rgb(0 0 0 / 45%); }
+.import-dialog h2, .import-dialog h3 { font-family: var(--serif); margin: .4rem 0; }
+.import-dialog fieldset { display: grid; gap: .65rem; min-width: 0; border: 0; padding: 0 0 1rem; }
+.import-dialog p { margin: .25rem 0; }
+.import-dialog label { display: block; }
+.import-dialog input:not([type=checkbox]), .import-dialog select {
+    display: block; width: 100%; min-height: 44px; font: inherit; margin-top: .2rem;
+}
+.import-dialog button { background: var(--hl); border-radius: .6rem; min-height: 44px; padding: .5rem .85rem; }
+.import-dialog button:disabled { opacity: .6; }
