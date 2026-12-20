@@ -7,6 +7,7 @@ import * as WordIndex from "./word-index.js";
 import * as G from "./grammar.js";
 import * as Decks from "./decks.js";
 import * as Schedule from "./schedule.js";
+import * as Store from "./store.js";
 import { publishCourse, legacyCourseEdited, changed, librarySaved, prefs, setPref, setPrefs, favouriteKeys, getProgress, putProgress, dropProgress, clearProgress, emptyProgress, importData, useDeck, NEW, DONT_KNOW, UNSURE, KNOWN } from "./store.js";
 
 // A blocked browser database must not hold the dictionary on its loading screen.
@@ -72,9 +73,53 @@ function changeProjection(work) {
     return result;
 }
 
+const startingStudy = new Map();
+export function importChanged(publication) {
+    if (!Decks.ANKI_IMPORT_ENABLED) return Promise.resolve();
+    if (!publication) return changeProjection(() => applyImport());
+    const key = JSON.stringify([publication.id,publication.learned,publication.translation,publication.sections]);
+    if (!startingStudy.has(key)) {
+        const task = changeProjection(() => applyImport(publication)).finally(() => startingStudy.delete(key));
+        startingStudy.set(key,task);
+    }
+    return startingStudy.get(key);
+}
+async function applyImport(publication) {
+    if (!library) {
+        library = await openLibrary();
+        if (!library) throw Error("libraryUnavailable");
+        ownsLibrary = true;
+        Store.coordinatePrefs(library.db);
+        observeLibrary();
+    }
+    await refresh();
+    if (!publication) return;
+    const d = Decks.pick(publication.learned,publication.translation);
+    if (d?.target !== publication.learned || d.native !== publication.translation) throw Error("staleRevision");
+    const [cards,grammar] = await fetchDeck(d);
+    const prepared = await withFavourites(d,cards);
+    const target = await loadSnapshot(() => d.target);
+    await library.selectPublication(publication,target.revision);
+    target.selections.set(pairKey(d),publication.sections);
+    snapshot = target;
+    useDeck(d.id);
+    if (d.words) publishCourse(d.id,publication.sections);
+    install(prepared,grammar);
+    resetPosition();
+    await Store.prefsWritten();
+}
+
 export const refreshLibrary = () => changeProjection(refresh);
 
 async function refresh() {
+    try { await refreshCatalogue(); }
+    catch (e) {
+        if (snapshot) snapshot.revision = -1;
+        throw e;
+    }
+}
+
+async function refreshCatalogue() {
     if (!library) return;
     await pending;
     if (library.revision && await library.revision() === snapshot?.revision) return;
@@ -87,7 +132,7 @@ async function refresh() {
     if (d.id !== previous.id) useDeck(d.id);
     await migratePair(d);
     const [cards, grammar] = d.id === previous.id ? [builtinWords.filter(w => !w.alternateTranslation),topics] : await fetchDeck(d);
-    install(await withFavourites(d,cards), grammar);
+    install(await withFavourites(d,cards),grammar,d.id === previous.id);
     changed();
 }
 
@@ -128,6 +173,7 @@ async function loadDecks(privateLibrary) {
     verbData = forms?.verbs ?? null;
     library = privateLibrary ?? (Decks.ANKI_IMPORT_ENABLED ? await openLibrary() : null);
     ownsLibrary = !!library && !privateLibrary;
+    if (Decks.ANKI_IMPORT_ENABLED) Store.coordinatePrefs(library?.db);
     if (!library) Decks.init(decks, ui);
     else await readLibrary(families => {
         Decks.init(decks, ui, families);
@@ -142,29 +188,31 @@ async function loadDecks(privateLibrary) {
     install(library || Decks.ANKI_IMPORT_ENABLED ? await withFavourites(d,cards) : cards, grammar);
     const other = Lemmas.otherDeck(Decks.current(), Decks.all);
     if (other) idle(() => wordIndex(other));
-    if (library) {
-        globalThis.addEventListener?.("focus", refreshLibrary);
-        const source = library;
-        if (source.channel) source.channel.onmessage = event =>
-            changeProjection(async () => {
-                if (library !== source) return;
-                if (event.data !== "study") return refresh();
-                await pending;
-                const d = Decks.current();
-                if (await library.revision() !== snapshot.revision) return refresh();
-                const revision = snapshot.revision;
-                await readLibrary(() => d.target);
-                if (revision !== snapshot.revision) {
-                    snapshot.revision = -1;
-                    return refresh();
-                }
-                words = builtinWords.concat(projectImports(d));
-                byKey = new Map(words.map(w => [w.key,w]));
-                shuffledList = [];
-                queueKey = "";
-                changed();
-            });
-    }
+    if (library) observeLibrary();
+}
+
+function observeLibrary() {
+    globalThis.addEventListener?.("focus", refreshLibrary);
+    const source = library;
+    if (source.channel) source.channel.onmessage = event =>
+        changeProjection(async () => {
+            if (library !== source) return;
+            if (event.data !== "study") return refresh();
+            await pending;
+            const d = Decks.current();
+            if (await library.revision() !== snapshot.revision) return refresh();
+            const revision = snapshot.revision;
+            await readLibrary(() => d.target);
+            if (revision !== snapshot.revision) {
+                snapshot.revision = -1;
+                return refresh();
+            }
+            words = builtinWords.concat(projectImports(d));
+            byKey = new Map(words.map(w => [w.key,w]));
+            shuffledList = [];
+            queueKey = "";
+            changed();
+        });
 }
 
 // Examples and related words are keyed by language: the learned text, its translation and, for
@@ -188,7 +236,7 @@ async function fetchDeck(d) {
 }
 
 async function withFavourites(d, w) {
-    const missing = new Set(favouriteKeys());
+    const missing = new Set(favouriteKeys(d.id));
     for (const card of w) missing.delete(card.key);
     const extra = [];
     for (const other of Decks.all) {
@@ -202,33 +250,37 @@ async function withFavourites(d, w) {
 
 async function readLibrary(chooseTarget) {
     if (!library) { chooseTarget([]); return; }
-    snapshot = await library.snapshot(chooseTarget);
-    for (const [key,value] of snapshot.progress) snapshot.progress.set(key, {...emptyProgress,...value});
+    snapshot = await loadSnapshot(chooseTarget);
+}
+async function loadSnapshot(chooseTarget) {
+    const state = await library.snapshot(chooseTarget);
+    for (const [key,value] of state.progress) state.progress.set(key,{...emptyProgress,...value});
+    return state;
 }
 
-async function migratePair(d) {
-    const imported = snapshot?.families.filter(f => f.learned === d.target && f.translation === d.native);
-    if (!snapshot?.families.length) return;
-    const saved = snapshot.selections.get(pairKey(d));
+async function migratePair(d,state = snapshot) {
+    const imported = state?.families.filter(f => f.learned === d.target && f.translation === d.native);
+    if (!state?.families.length) return;
+    const saved = state.selections.get(pairKey(d));
     if (saved) {
         if (d.words) {
             let ids = saved;
             if (legacyCourseEdited(d.id)) {
-                ids = [...prefs.categories,...saved.filter(id => id.startsWith("S:"))];
+                ids = [...Store.shippedCourse(d.id),...saved.filter(id => id.startsWith("S:"))];
                 await library.select(d.target,d.native,ids);
-                snapshot.selections.set(pairKey(d),ids);
+                state.selections.set(pairKey(d),ids);
             }
             publishCourse(d.id,ids);
         }
         return;
     }
-    const ids = d.words ? [...prefs.categories] : imported.flatMap(f => f.sections.map(s => s.id));
+    const ids = d.words ? [...Store.shippedCourse(d.id)] : imported.flatMap(f => f.sections.map(s => s.id));
     const winner = await library.initializeSelection(d.target,d.native,ids);
-    snapshot.selections.set(pairKey(d),winner);
+    state.selections.set(pairKey(d),winner);
     if (d.words) publishCourse(d.id,winner);
 }
 
-function install(w, g) {
+function install(w,g,keepHistory = false) {
     builtinWords = w;
     words = library ? w.concat(projectImports(Decks.current())) : w;
     byKey = new Map(words.map(x => [x.key, x]));
@@ -243,7 +295,13 @@ function install(w, g) {
         const w = byKey.get(prefs.currentKey);
         if (!w || !categories().some(id => inCategory(w,id))) setPrefs({currentKey:null,pendingAnswer:null});
     }
-    restart();
+    if (keepHistory && Decks.ANKI_IMPORT_ENABLED) {
+        for (const list of [history,forward]) {
+            for (let i = list.length-1; i >= 0; i--) if (!byKey.has(list[i])) list.splice(i,1);
+        }
+        for (const map of [answers,ticked]) for (const key of map.keys()) if (!byKey.has(key)) map.delete(key);
+        exhausted = false;
+    } else restart();
 }
 
 // Switches to another deck: its cards, its progress and its place in the cards. The cards come
@@ -255,15 +313,18 @@ async function activateDeck(id) {
     if (!d || d === Decks.current()) return;
     const [w, g] = await fetchDeck(d);
     if (!library) {
+        const prepared = Decks.ANKI_IMPORT_ENABLED ? await withFavourites(d,w) : w;
         useDeck(id);
-        install(Decks.ANKI_IMPORT_ENABLED ? await withFavourites(d,w) : w,g);
+        install(prepared,g);
         return;
     }
     await pending;
-    await readLibrary(() => d.target);
+    const target = await loadSnapshot(() => d.target);
+    const prepared = await withFavourites(d,w);
+    await migratePair(d,target);
+    snapshot = target;
     useDeck(id);
-    await migratePair(d);
-    install(await withFavourites(d,w), g);
+    install(prepared,g);
 }
 
 // --- Another deck, shown but not learned ---
@@ -607,7 +668,47 @@ function saveLibrary(write) {
     });
 }
 
+// Study actions can arrive while the preceding showing is still committing.
+function privateWrite(work,onFailure = false) {
+    const result = pending.then(work).then(value => {
+        librarySaved(true);
+        return value;
+    }, () => {
+        librarySaved(false);
+        return onFailure;
+    });
+    pending = result;
+    return result;
+}
+
+function durable(w, transform, publish,operation = "schedule") {
+    const source = library;
+    return privateWrite(async () => {
+        if (library !== source || word(w.key) !== w) return false;
+        const before = progress(w), value = transform({...before});
+        if (!value) return false;
+        let saved;
+        try { saved = await source.put(w.family,w.key,value,before,operation); }
+        catch (error) {
+            if (error.message === "staleSchedule") {
+                answers.delete(w.key);
+                ticked.delete(w.key);
+                if (prefs.pendingAnswer?.key === w.key) setPref("pendingAnswer",null);
+                snapshot.revision = -1;
+                queueMicrotask(refreshLibrary);
+            }
+            throw error;
+        }
+        snapshot.progress.set(w.key,{...emptyProgress,...(saved ?? value)});
+        queueKey = "";
+        publish?.();
+        await Store.prefsWritten();
+        return true;
+    },operation === "show" ? null : false);
+}
+
 function update(w, f) {
+    if (Decks.ANKI_IMPORT_ENABLED && w.family) return durable(w,f);
     const before = progress(w);
     const value = f({ ...before });
     if (w.family) {
@@ -661,20 +762,34 @@ export const shownProgress = w => answers.get(w.key)?.before ?? progress(w);
 // False when it repeats the last answer.
 export function answer(w, a, learnedNow = false) {
     const old = answers.get(w.key);
-    if (old && old.state === a && old.learned === learnedNow) return false;
-    // An answer is meant: a tick after it starts from it, not from before it.
-    ticked.delete(w.key);
-    update(w, cur => {
-        const before = old?.before ?? cur;
-        answers.set(w.key, { before, state: a, learned: learnedNow });
+    if (!(Decks.ANKI_IMPORT_ENABLED && w.family) && old && old.state === a && old.learned === learnedNow) return false;
+    let receipt;
+    const showing = prefs.cardCount, cursor = prefs.currentKey;
+    const calculate = cur => {
+        const previous = answers.get(w.key);
+        if (previous && previous.state === a && previous.learned === learnedNow) return null;
+        const before = previous?.before ?? cur;
+        receipt = { before, state: a, learned: learnedNow };
         const p = {
             ...cur, state: before.state, phase: before.phase, streak: before.streak, step: before.step,
             due: before.due, showAt: before.showAt ?? 0, ivl: before.ivl ?? 0, ease: before.ease ?? 0, lapses: before.lapses ?? 0,
         };
         if (!learnedNow) return advance(w, p, a);
         return p.phase === LEARNED ? Schedule.passed(p, clock.now()) : learned(p, true);
+    };
+    const publish = () => {
+        ticked.delete(w.key);
+        answers.set(w.key,receipt);
+        if (!w.family || prefs.currentKey === cursor && prefs.cardCount === showing) setPref("pendingAnswer",{key:w.key,...receipt});
+    };
+    if (Decks.ANKI_IMPORT_ENABLED && w.family) return durable(w,calculate,publish);
+    ticked.delete(w.key);
+    update(w,cur => {
+        const value = calculate(cur);
+        answers.set(w.key,receipt);
+        return value;
     });
-    setPref("pendingAnswer", { key: w.key, ...answers.get(w.key) });
+    setPref("pendingAnswer",{key:w.key,...receipt});
     return true;
 }
 
@@ -721,7 +836,11 @@ function advance(w, p, a) {
     return { ...p, phase: INTRO, streak: 0, state: a, showAt: n + RETRY_AFTER };
 }
 
-export const toggleFav = w => update(w, p => ({ ...p, fav: !p.fav }));
+export function toggleFav(w) {
+    const toggle = p => ({...p,fav:!p.fav});
+    if (Decks.ANKI_IMPORT_ENABLED && w.family) return durable(w,toggle,null,"star");
+    return update(w,toggle);
+}
 
 // A list with ticks opened: a tap there takes back only what was tapped since.
 export const listOpened = () => ticked.clear();
@@ -739,7 +858,29 @@ export const listOpened = () => ticked.clear();
 // the showings are left as they are now: the tick never changes them.
 export function setLearned(w, on) {
     const cur = progress(w);
-    if (isArticle(w) || (cur.state === KNOWN) === on) return false;
+    if (isArticle(w)) return false;
+    if (Decks.ANKI_IMPORT_ENABLED && w.family) {
+        let first, restore;
+        return durable(w,p => {
+            on ??= p.state !== KNOWN;
+            if ((p.state === KNOWN) === on) return null;
+            first = ticked.get(w.key) ?? {before:{...p},answer:answers.get(w.key),pending:prefs.pendingAnswer?.key === w.key};
+            restore = (first.before.state === KNOWN) === on;
+            if (restore) return {...first.before,fav:p.fav,seen:p.seen,last:p.last};
+            return on ? (p.phase === LEARNED ? Schedule.passed({...p,state:KNOWN},clock.now()) : learned(p,true))
+                : {...p,state:NEW,phase:RECALL,streak:0,step:0,due:0,ivl:0,showAt:0};
+        },() => {
+            ticked.set(w.key,first);
+            answers.delete(w.key);
+            if (prefs.pendingAnswer?.key === w.key) setPref("pendingAnswer",null);
+            if (restore && first.answer) {
+                answers.set(w.key,first.answer);
+                if (first.pending && !prefs.pendingAnswer) setPref("pendingAnswer",{key:w.key,...first.answer});
+            }
+        });
+    }
+    on ??= cur.state !== KNOWN;
+    if ((cur.state === KNOWN) === on) return false;
     if (!ticked.has(w.key)) ticked.set(w.key, { before: { ...cur }, answer: answers.get(w.key), pending: prefs.pendingAnswer?.key === w.key });
     const first = ticked.get(w.key);
     answers.delete(w.key);
@@ -773,13 +914,32 @@ export const todayCount = () => (prefs.todayDate === today() ? prefs.todayCount 
 export function markShown(w) {
     const showing = `${w.key}#${prefs.cardCount}`;
     if (revisit || prefs.lastShown === showing) return false;
-    update(w, p => ({ ...p, seen: p.seen + 1, last: clock.now(), showAt: 0 }));
-    const t = today();
-    setPrefs({ todayDate: t, todayCount: prefs.todayDate === t ? prefs.todayCount + 1 : 1, lastShown: showing });
+    const record = p => ({...p,seen:p.seen+1,last:clock.now(),showAt:0});
+    const publish = () => {
+        const t = today();
+        setPrefs({todayDate:t,todayCount:prefs.todayDate === t ? prefs.todayCount+1 : 1,lastShown:showing});
+    };
+    if (Decks.ANKI_IMPORT_ENABLED && w.family) return durable(w,p => prefs.lastShown === showing ? null : record(p),publish,"show");
+    update(w,record);
+    publish();
     return true;
 }
 
 export function resetAll() {
+    if (Decks.ANKI_IMPORT_ENABLED && snapshot?.families.some(f => f.learned === Decks.current().target)) {
+        const target = Decks.current().target;
+        return privateWrite(async () => {
+            await library.clearProgress(target);
+            for (const f of snapshot.families) {
+                if (f.learned === target) for (const c of f.cards) snapshot.progress.delete(c.id);
+            }
+            queueKey = "";
+            answers.clear(); ticked.clear();
+            setPref("pendingAnswer",null);
+            clearProgress();
+            return true;
+        });
+    }
     answers.clear();
     ticked.clear();
     setPref("pendingAnswer", null);
@@ -988,6 +1148,14 @@ export let exhausted = false;
 export function setCategories(ids, order) {
     const d = Decks.current();
     if (library && snapshot?.selections.has(pairKey(d))) {
+        if (Decks.ANKI_IMPORT_ENABLED) return privateWrite(async () => {
+            await library.select(d.target,d.native,ids);
+            snapshot.selections.set(pairKey(d),ids);
+            if (d.words) publishCourse(d.id,ids);
+            setPref("order",order);
+            resetPosition();
+            return true;
+        });
         snapshot.selections.set(pairKey(d), ids);
         saveLibrary(library.select(d.target, d.native, ids).then(() => { if (d.words) publishCourse(d.id,ids); }));
         setPref("order", order);

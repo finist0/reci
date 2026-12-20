@@ -156,6 +156,49 @@ function write(key, value) {
 }
 
 const stored = read(PREFS);
+let previousPrefs = {...stored};
+let prefsDatabase, lastPrefsWrite, privatePreferences = false;
+export function coordinatePrefs(db) {
+    privatePreferences = true;
+    prefsDatabase = db;
+}
+export const prefsWritten = () => lastPrefsWrite;
+
+// A readwrite transaction on the library serializes preference patches with
+// other tabs and with language corrections, even without the Web Locks API.
+function withPrefsLock(apply,db = prefsDatabase) {
+    if (!db) return apply();
+    return new Promise((resolve,reject) => {
+        const tx = db.transaction("metadata","readwrite");
+        tx.objectStore("metadata").get("revision").onsuccess = apply;
+        tx.oncomplete = resolve;
+        tx.onabort = () => reject(tx.error ?? Error("storage"));
+    });
+}
+
+const retryPrefs = new Map();
+function writePrefs() {
+    if (!privatePreferences && !catalogue.length) { write(PREFS,stored); return; }
+    const patch = new Map();
+    for (const key of new Set([...Object.keys(previousPrefs),...Object.keys(stored)])) {
+        if (JSON.stringify(previousPrefs[key]) !== JSON.stringify(stored[key])) patch.set(key,stored[key]);
+    }
+    previousPrefs = {...stored};
+    // Capture each edit before yielding. Never replay a stale whole snapshot.
+    const remember = () => { for (const [key,value] of patch) retryPrefs.set(key,value); };
+    const apply = () => {
+        remember();
+        if (!retryPrefs.size) return;
+        const latest = read(PREFS);
+        for (const [key,value] of retryPrefs) {
+            if (value === undefined) delete latest[key];
+            else latest[key] = value;
+        }
+        write(PREFS,latest);
+        if (!refused.has(PREFS)) retryPrefs.clear();
+    };
+    lastPrefsWrite = withPrefsLock(apply)?.catch(() => { remember(); refused.add(PREFS); changed(); });
+}
 // The hints went with the tours, and the switch of the seasonal look of 2.11..2.14 went too: what
 // an older version kept of them goes with the next write. A progress file that has them loads,
 // and they are left out.
@@ -174,7 +217,7 @@ export function setCatalogue(list, imported = []) {
     if (d && (d.target !== stored.learnedTag || d.native !== stored.translationTag)) {
         stored.learnedTag = d.target;
         stored.translationTag = d.native;
-        write(PREFS, stored);
+        writePrefs();
     }
 }
 
@@ -205,22 +248,30 @@ for (const name of Object.keys(defaults)) {
 // For a change the screen already shows: no redraw, which would stop its animation.
 export function keepPref(name, value) {
     prefs[name] = value;
-    write(PREFS, stored);
+    writePrefs();
 }
 
-export function clearMovedCursor(scope, keys) {
+export function clearMovedCursor(scope, keys, db) {
+    return withPrefsLock(() => forgetMovedCursor(scope,keys),db);
+}
+
+function forgetMovedCursor(scope,keys) {
     const prefix = scope === FIRST ? "" : scope + ".";
     const latest = read(PREFS) ?? {};
     let dirty = false;
     for (const field of ["currentKey","pendingAnswer"]) {
         const name = prefix + field;
         const key = value => field === "currentKey" ? value : value?.key;
-        if (keys.has(key(stored[name]))) delete stored[name];
+        if (keys.has(key(stored[name]))) {
+            delete stored[name];
+            delete previousPrefs[name];
+            retryPrefs.delete(name);
+        }
         if (keys.has(key(latest[name]))) { delete latest[name]; dirty = true; }
     }
     // Future saves from this tab must keep the counters used by the correction.
     for (const name of Object.keys(latest)) {
-        if (name === "cardCount" || name.endsWith(".cardCount")) stored[name] = latest[name];
+        if (name === "cardCount" || name.endsWith(".cardCount")) previousPrefs[name] = stored[name] = latest[name];
     }
     if (dirty) write(PREFS,latest);
 }
@@ -229,9 +280,11 @@ export function storedCardCount(scope) {
     return (read(PREFS) ?? {})[scope === FIRST ? "cardCount" : scope + ".cardCount"] ?? 0;
 }
 
+export const shippedCourse = id => stored[scoped("categories",id)] ?? defaults.categories;
+
 export function legacyCourseEdited(id) {
     return stored[scoped("courseSnapshot", id)] !== undefined &&
-        JSON.stringify(stored[scoped("courseSnapshot", id)]) !== JSON.stringify(prefs.categories);
+        JSON.stringify(stored[scoped("courseSnapshot", id)]) !== JSON.stringify(shippedCourse(id));
 }
 
 export function publishCourse(id, ids) {
@@ -239,7 +292,7 @@ export function publishCourse(id, ids) {
     const shipped = ids.filter(s => !s.startsWith("S:"));
     if (shipped.length || !ids.length) stored[key] = shipped;
     stored[scoped("courseSnapshot", id)] = stored[key] ?? defaults.categories;
-    write(PREFS, stored);
+    writePrefs();
 }
 
 export function setPref(name, value) {
@@ -249,7 +302,7 @@ export function setPref(name, value) {
 
 export function setPrefs(values) {
     for (const [k, v] of Object.entries(values)) if (k in defaults) prefs[k] = v;
-    write(PREFS, stored);
+    writePrefs();
     changed();
 }
 
@@ -274,7 +327,11 @@ export function setStores(f) {
 // showAt: the card number from which a word answered «Не знаю» is shown again; 0 when none.
 export const emptyProgress = { state: NEW, fav: false, seen: 0, last: 0, due: 0, step: 0, phase: 0, streak: 0, showAt: 0 };
 
-export const favouriteKeys = () => [...progress].filter(([,p]) => p.fav).map(([key]) => key);
+export function favouriteKeys(id = deck()) {
+    const key = scoped(PROGRESS,id);
+    const entries = key === progressKey ? progress : Object.entries(read(key));
+    return [...entries].filter(([,p]) => p.fav).map(([key]) => key);
+}
 export const getProgress = key => progress.get(key);
 
 // The schedule fields at 0 are left out: most words never get them, and the storage is small.
@@ -313,7 +370,7 @@ export function useDeck(id) {
         if (!id.startsWith("pair.")) stored.deck = id;
         else stored.lastBuiltin = stored.deck;
     }
-    write(PREFS, stored);
+    writePrefs();
     // The decks of one language learned share the progress: the one in memory stays, which may
     // be all there is when the browser refuses to store it. The progress of another language
     // is read anew, and what was not stored of the one left is gone.
@@ -344,7 +401,7 @@ export function clearProgress() {
 }
 
 // iOS may stop the page at any moment once it is hidden.
-document.addEventListener("visibilitychange", () => {
+globalThis.document?.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden" && saveTimer) saveProgress();
 });
 
