@@ -7,7 +7,7 @@ import * as WordIndex from "./word-index.js";
 import * as G from "./grammar.js";
 import * as Decks from "./decks.js";
 import * as Schedule from "./schedule.js";
-import { changed, librarySaved, prefs, setPref, setPrefs, favouriteKeys, getProgress, putProgress, dropProgress, clearProgress, emptyProgress, importData, useDeck, NEW, DONT_KNOW, UNSURE, KNOWN } from "./store.js";
+import { publishCourse, legacyCourseEdited, changed, librarySaved, prefs, setPref, setPrefs, favouriteKeys, getProgress, putProgress, dropProgress, clearProgress, emptyProgress, importData, useDeck, NEW, DONT_KNOW, UNSURE, KNOWN } from "./store.js";
 
 // A blocked browser database must not hold the dictionary on its loading screen.
 async function openLibrary() {
@@ -16,8 +16,8 @@ async function openLibrary() {
     try {
         if (!globalThis.indexedDB) return null;
         return await Promise.race([
-            import("./import-library.js").then(({ImportLibrary}) => ImportLibrary.open()).then(db => {
-                if (!expired) return db;
+            import("./import-library.js").then(({ImportLibrary}) => ImportLibrary.open(indexedDB, false)).then(db => {
+                if (!expired || !db) return db;
                 db.channel?.close();
                 db.db.close();
                 return null;
@@ -36,7 +36,7 @@ let builtinWords = [];
 export let importedSections = [];
 const pairKey = d => JSON.stringify([d.target, d.native]);
 export function categories() {
-    if (!snapshot) return prefs.categories;
+    if (!library || !snapshot) return prefs.categories;
     const d = Decks.current();
     const saved = snapshot?.selections.get(pairKey(d));
     if (!saved) return prefs.categories;
@@ -137,11 +137,9 @@ async function loadDecks(privateLibrary) {
     // the user's language opens a card of in an idle moment after.
     if (Decks.current().words) wordIndex(Decks.current());
     const d = Decks.current();
-    if (library) {
-        await migratePair(d);
-        const [cards, grammar] = await fetchDeck(d);
-        install(await withFavourites(d,cards), grammar);
-    } else install(...await fetchDeck(d));
+    if (library) await migratePair(d);
+    const [cards, grammar] = await fetchDeck(d);
+    install(library || Decks.ANKI_IMPORT_ENABLED ? await withFavourites(d,cards) : cards, grammar);
     const other = Lemmas.otherDeck(Decks.current(), Decks.all);
     if (other) idle(() => wordIndex(other));
     if (library) {
@@ -190,7 +188,6 @@ async function fetchDeck(d) {
 }
 
 async function withFavourites(d, w) {
-    if (!library) return w;
     const missing = new Set(favouriteKeys());
     for (const card of w) missing.delete(card.key);
     const extra = [];
@@ -211,9 +208,24 @@ async function readLibrary(chooseTarget) {
 
 async function migratePair(d) {
     const imported = snapshot?.families.filter(f => f.learned === d.target && f.translation === d.native);
-    if (!snapshot?.families.length || snapshot.selections.has(pairKey(d))) return;
+    if (!snapshot?.families.length) return;
+    const saved = snapshot.selections.get(pairKey(d));
+    if (saved) {
+        if (d.words) {
+            let ids = saved;
+            if (legacyCourseEdited(d.id)) {
+                ids = [...prefs.categories,...saved.filter(id => id.startsWith("S:"))];
+                await library.select(d.target,d.native,ids);
+                snapshot.selections.set(pairKey(d),ids);
+            }
+            publishCourse(d.id,ids);
+        }
+        return;
+    }
     const ids = d.words ? [...prefs.categories] : imported.flatMap(f => f.sections.map(s => s.id));
-    snapshot.selections.set(pairKey(d), await library.initializeSelection(d.target,d.native,ids));
+    const winner = await library.initializeSelection(d.target,d.native,ids);
+    snapshot.selections.set(pairKey(d),winner);
+    if (d.words) publishCourse(d.id,winner);
 }
 
 function install(w, g) {
@@ -226,6 +238,7 @@ function install(w, g) {
     shuffledList = [];
     queueKey = "";
     adoptRenamed();
+    if (library && prefs.pendingAnswer?.key?.startsWith("I:") && !byKey.has(prefs.pendingAnswer.key)) setPref("pendingAnswer",null);
     if (library && prefs.currentKey?.startsWith("I:")) {
         const w = byKey.get(prefs.currentKey);
         if (!w || !categories().some(id => inCategory(w,id))) setPrefs({currentKey:null,pendingAnswer:null});
@@ -241,7 +254,11 @@ async function activateDeck(id) {
     const d = Decks.available.find(x => x.id === id);
     if (!d || d === Decks.current()) return;
     const [w, g] = await fetchDeck(d);
-    if (!library) { useDeck(id); install(w,g); return; }
+    if (!library) {
+        useDeck(id);
+        install(Decks.ANKI_IMPORT_ENABLED ? await withFavourites(d,w) : w,g);
+        return;
+    }
     await pending;
     await readLibrary(() => d.target);
     useDeck(id);
@@ -970,9 +987,9 @@ export let exhausted = false;
 
 export function setCategories(ids, order) {
     const d = Decks.current();
-    if (snapshot?.selections.has(pairKey(d))) {
+    if (library && snapshot?.selections.has(pairKey(d))) {
         snapshot.selections.set(pairKey(d), ids);
-        saveLibrary(library.select(d.target, d.native, ids));
+        saveLibrary(library.select(d.target, d.native, ids).then(() => { if (d.words) publishCourse(d.id,ids); }));
         setPref("order", order);
     } else setPrefs({ categories: ids, order });
     resetPosition();

@@ -208,6 +208,40 @@ export function keepPref(name, value) {
     write(PREFS, stored);
 }
 
+export function clearMovedCursor(scope, keys) {
+    const prefix = scope === FIRST ? "" : scope + ".";
+    const latest = read(PREFS) ?? {};
+    let dirty = false;
+    for (const field of ["currentKey","pendingAnswer"]) {
+        const name = prefix + field;
+        const key = value => field === "currentKey" ? value : value?.key;
+        if (keys.has(key(stored[name]))) delete stored[name];
+        if (keys.has(key(latest[name]))) { delete latest[name]; dirty = true; }
+    }
+    // Future saves from this tab must keep the counters used by the correction.
+    for (const name of Object.keys(latest)) {
+        if (name === "cardCount" || name.endsWith(".cardCount")) stored[name] = latest[name];
+    }
+    if (dirty) write(PREFS,latest);
+}
+
+export function storedCardCount(scope) {
+    return (read(PREFS) ?? {})[scope === FIRST ? "cardCount" : scope + ".cardCount"] ?? 0;
+}
+
+export function legacyCourseEdited(id) {
+    return stored[scoped("courseSnapshot", id)] !== undefined &&
+        JSON.stringify(stored[scoped("courseSnapshot", id)]) !== JSON.stringify(prefs.categories);
+}
+
+export function publishCourse(id, ids) {
+    const key = scoped("categories", id);
+    const shipped = ids.filter(s => !s.startsWith("S:"));
+    if (shipped.length || !ids.length) stored[key] = shipped;
+    stored[scoped("courseSnapshot", id)] = stored[key] ?? defaults.categories;
+    write(PREFS, stored);
+}
+
 export function setPref(name, value) {
     keepPref(name, value);
     changed();

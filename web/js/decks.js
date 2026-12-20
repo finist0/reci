@@ -33,11 +33,14 @@ export function guess(langs = navigator.languages ?? [navigator.language]) {
 // Russian translations stays learned with English ones. Keep the historical store aliases.
 export function store(id) {
     const d = available.find(x => x.id === id);
-    if (d?.target === "sr") return "sr-ru";
-    if (d?.target === "ru") return "ru-sr";
-    if (!d) return id;
-    return all.find(x => x.target === d.target && x.words)?.id
-        ?? "language-" + Array.from(new TextEncoder().encode(d.target), b => b.toString(16).padStart(2, "0")).join("");
+    return d ? languageStore(d.target) : id;
+}
+
+export function languageStore(tag) {
+    if (tag === "sr") return "sr-ru";
+    if (tag === "ru") return "ru-sr";
+    return all.find(x => x.target === tag && x.words)?.id
+        ?? "language-" + Array.from(new TextEncoder().encode(tag), b => b.toString(16).padStart(2, "0")).join("");
 }
 
 // The interface language of a first start: the browser's, if the interface speaks it, and
