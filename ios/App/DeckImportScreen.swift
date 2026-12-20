@@ -59,17 +59,20 @@ struct DeckImportScreen: View {
         .sheet(isPresented:$picker,onDismiss:{
             if !pickedDocument { session.cancelPicker() }
         }) {
-            VStack(spacing:0) {
-                HStack {
-                    Button(t("Отмена")) { picker = false }.accessibilityIdentifier("cancelDeckPicker")
-                    Spacer()
-                }.padding(.horizontal)
+            NavigationStack {
                 DeckDocumentPicker(types:Self.types) { file in
                     if let file {
                         pickedDocument = true
                         session.receive(file,pending:pending)
                     }
                     picker = false
+                }
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button(t("Отмена")) { picker = false }
+                            .accessibilityIdentifier("cancelDeckPicker")
+                    }
                 }
             }
         }
