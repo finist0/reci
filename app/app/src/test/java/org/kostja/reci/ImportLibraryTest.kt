@@ -16,6 +16,40 @@ import org.robolectric.annotation.Config
 class ImportLibraryTest {
     @org.junit.After fun restoreFlag() { Decks.importsEnabled = false }
 
+    @Test fun coldShippedSnapshotCountsBeforeTheDictionaryLoads() {
+        Decks.importsEnabled = false
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        Repo.init(ctx)
+        awaitLoad()
+        val card = Repo.words.first()
+        Prefs.setCurrent(0,card.key,WordJson.write(card))
+        val initial = Prefs.todayCount
+        synchronized(Repo) {
+            // Hold load() at its monitor while both surfaces read the saved snapshot.
+            Repo::class.java.getDeclaredField("loaded").apply { isAccessible = true }.set(Repo,null)
+            Repo.loadAsync()
+            assertTrue(Repo.markShown(requireNotNull(Repo.current())))
+            assertEquals(initial + 1,Prefs.todayCount)
+            assertEquals("${card.key}#${Prefs.cardCount}",Prefs.lastShown)
+            assertFalse(Repo.markShown(requireNotNull(Repo.current())))
+        }
+        awaitLoad()
+        assertEquals(initial + 1,Prefs.todayCount)
+    }
+
+    @Test fun privateCoursePreservesAnOlderEmptyChoice() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        val deck = Decks.current
+        val marker = Decks.scoped("course_snapshot",deck)
+        ctx.getSharedPreferences("prefs",Context.MODE_PRIVATE).edit().remove(marker).commit()
+        Prefs.categories = emptySet()
+        Prefs.saveShippedCategories(deck,setOf("S:private"))
+        assertTrue(Prefs.categories.isEmpty())
+        Prefs.saveShippedCategories(deck,emptySet())
+        Prefs.saveShippedCategories(deck,setOf("S:private"))
+        assertTrue(Prefs.categories.isEmpty())
+    }
+
     @Test fun warmInitMakesTheNewCardAndGrammarAvailableTogether() {
         val ctx = ApplicationProvider.getApplicationContext<Context>()
         Repo.switchDeck("ru-sr")
@@ -28,11 +62,20 @@ class ImportLibraryTest {
         assertNull(Repo.word("хотеть"))
     }
 
+    @Test fun enabledStudyBeforeFirstImportUsesOnlyShippedStorage() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        Decks.importsEnabled = true
+        Repo.init(ctx)
+        awaitLoad(idleMain = false)
+        assertFalse(ctx.getDatabasePath("import-library.db").exists())
+        assertNotNull(Repo.word("кућа"))
+    }
+
     @Test fun opensNewerAdditiveSchema() {
         val ctx = ApplicationProvider.getApplicationContext<Context>()
         ImportLibrary(ctx).use { db ->
             db.writableDatabase.execSQL("ALTER TABLE library ADD COLUMN newer INTEGER DEFAULT 0")
-            db.writableDatabase.version = 2
+            db.writableDatabase.version = 3
         }
         ImportLibrary(ctx).use { db ->
             assertEquals(0L,db.revision)
@@ -125,17 +168,21 @@ class ImportLibraryTest {
             val revision = lib.revision
             assertEquals("staleRevision",runCatching { lib.rename(family,"Stale",revision - 1) }.exceptionOrNull()?.message)
             assertEquals(revision,lib.revision)
-            val updated = cards.first().copy(word = f.getString("updatedWord"))
+            val updated = cards.first().copy(word = f.getString("updatedWord"),sections=cards.first().sections.take(1))
             assertTrue(runCatching { lib.commit("x",learned,translation,preview.copy(cards = listOf(cards.first(),updated)),family,revision) }.isFailure)
             assertEquals(revision,lib.revision)
             lib.commit("x",learned,translation,preview.copy(cards = listOf(updated)),family,revision)
+            assertEquals(first.sections,lib.cards(learned).first().sections)
             lib.rename(family,"Updated",lib.revision)
+            val oldCount = Prefs.languageCount(learned)
+            val newCount = Prefs.languageCount(f.getString("correction"))
             lib.correct(family,f.getString("correction"),translation,lib.revision)
             assertTrue(lib.cards(learned).isEmpty())
             val starred = lib.cards(f.getString("correction")).single { it.progress?.fav == true }
             assertEquals(first.id,starred.id)
             assertEquals(f.getJSONArray("favouritesAfterUpdate").getString(0),starred.word)
-            assertEquals(Backup.decode(f.getJSONObject("progress")),starred.progress)
+            val stored = Backup.decode(f.getJSONObject("progress"))
+            assertEquals(stored.copy(showAt=(stored.showAt-oldCount+newCount).coerceAtLeast(0)),starred.progress)
             lib.delete(family,lib.revision)
             assertTrue(lib.pairs().isEmpty())
             val pair = f.getJSONObject("mixedPair")
@@ -146,7 +193,42 @@ class ImportLibraryTest {
             Repo.switchDeck(Decks.pick(l,t).id)
             Repo.refreshLibrary()
             awaitLoad(idleMain = false)
+            val untouched = Repo.categories
+            Repo.switchDeck("sr-en")
+            awaitLoad(idleMain = false)
+            Repo.setCategories(setOf("L5"))
+            Repo.switchDeck("sr-ru")
+            awaitLoad(idleMain = false)
+            assertEquals(untouched,Repo.categories)
             val travel = lib.sections(l,t).single { it.name == pair.getString("section") }.id
+            Repo.setCategories(setOf(pair.getString("builtIn"),travel))
+            awaitLoad(idleMain = false)
+            assertEquals(setOf(pair.getString("builtIn")),Prefs.categories)
+            Decks.importsEnabled = false
+            Repo.init(ctx)
+            assertEquals(setOf(pair.getString("builtIn")),Repo.categories)
+            Repo.setCategories(setOf("L4"))
+            Decks.importsEnabled = true
+            Repo.init(ctx)
+            assertEquals(setOf("L4",travel),Repo.categories)
+            Repo.switchDeck("sr-en")
+            awaitLoad(idleMain = false)
+            Repo.setCategories(setOf("L1"))
+            Repo.switchDeck("sr-ru")
+            awaitLoad(idleMain = false)
+            assertEquals(setOf("L4",travel),Repo.categories)
+            Decks.importsEnabled = false
+            Repo.init(ctx)
+            Repo.switchDeck("sr-en")
+            awaitLoad(idleMain = false)
+            Repo.setCategories(setOf("L3"))
+            Decks.importsEnabled = true
+            Repo.init(ctx)
+            assertEquals("sr-en",Decks.current.id)
+            assertEquals(setOf("L3"),Repo.categories)
+            Repo.switchDeck("sr-ru")
+            awaitLoad(idleMain = false)
+            assertEquals(setOf("L4",travel),Repo.categories)
             Repo.setCategories(setOf(pair.getString("builtIn"),travel))
             val eligible = Repo.words.filter { w -> Repo.categories.any { Repo.inCategory(w,it) } }
             assertTrue(eligible.any { !it.imported })
@@ -166,10 +248,58 @@ class ImportLibraryTest {
             val privateSelection = Telemetry.ping("2026-01-01",0)
             assertEquals(f.getString("publicDeck"),privateSelection.getString("deck"))
             assertEquals(0,privateSelection.getJSONArray("cats").length())
-            lib.delete("mixed",lib.revision)
+            awaitLoad()
+            val notify = Repo.onLibraryWriteError
+            var reported = false
+            try {
+                Repo.onLibraryWriteError = { reported = true }
+                Repo.answer(removed,State.KNOWN)
+                awaitLoad()
+                val durable = Repo.progress(removed)
+                val answer = Repo.answerOf(removed)
+                val pending = Prefs.pendingAnswer
+                val count = Prefs.todayCount
+                val last = Prefs.lastShown
+                Decks.importsEnabled = false
+                assertTrue(pair.getString("builtIn") in Repo.categories)
+                Decks.importsEnabled = true
+                lib.delete("mixed",lib.revision)
+                var counted = false
+                Repo.markShown(removed) { counted = true }
+                Repo.toggleFav(removed)
+                Repo.toggleFav(removed)
+                awaitLoad()
+                assertTrue(reported)
+                assertEquals(durable,Repo.progress(removed))
+                assertEquals(answer,Repo.answerOf(removed))
+                assertEquals(pending,Prefs.pendingAnswer)
+                assertEquals(count,Prefs.todayCount)
+                assertEquals(last,Prefs.lastShown)
+                assertFalse(counted)
+                assertTrue(Repo.answer(removed,State.DONT_KNOW))
+                Repo.switchDeck("ru-sr")
+                awaitLoad(idleMain = false)
+                awaitLoad()
+                val origin = Decks.all.first { it.id == "sr-ru" }
+                assertEquals(pending,ctx.getSharedPreferences("prefs",Context.MODE_PRIVATE)
+                    .getString(Decks.scoped("pending_answer",origin),""))
+                Repo.switchDeck("sr-ru")
+                awaitLoad()
+                assertTrue(Repo.markShown(removed) { counted = true })
+                Repo.switchDeck("sr-en")
+                awaitLoad()
+                Repo.switchDeck("sr-ru")
+                awaitLoad()
+                assertTrue(Repo.markShown(removed) { counted = true })
+                awaitLoad()
+                assertFalse(counted)
+            } finally { Repo.onLibraryWriteError = notify }
             Repo.refreshLibrary()
             awaitLoad(idleMain = false)
             assertNotEquals(removed.key,Prefs.currentKey)
+            Prefs.pendingAnswer = JSONObject().put("key",removed.key).toString()
+            Repo.init(ctx)
+            assertEquals("",Prefs.pendingAnswer)
             val alt = f.getJSONObject("alternate")
             val tag = alt.getString("translation")
             Repo.toggleFav(requireNotNull(Repo.word(alt.getString("key"))))
