@@ -67,27 +67,15 @@ internal class ImportLibrary(private val context: Context) : SQLiteOpenHelper(co
     fun published(job: String) = readableDatabase.rows("SELECT 1 FROM sqlite_master WHERE name='published'").isNotEmpty() &&
         readableDatabase.rows("SELECT 1 FROM published WHERE job=?",job).isNotEmpty()
 
-    private fun canonicalTag(value: String): String {
-        val tag = Regex("[A-Za-z]{1,8}(?:-[A-Za-z0-9]{1,8})*")
-        require(value.length <= 255 && tag.matches(value)) { "invalidLanguage" }
-        var extension = false
-        return value.lowercase(java.util.Locale.ROOT).split('-').mapIndexed { i, part ->
-            if (part.length == 1) extension = true
-            when {
-                i == 0 || extension -> part
-                part.length == 4 && part.all { it in 'a'..'z' } -> part.replaceFirstChar { it.uppercaseChar() }
-                part.length == 2 -> part.uppercase(java.util.Locale.ROOT)
-                else -> part
-            }
-        }.joinToString("-")
-    }
+
 
     fun commit(name: String, learned: String, translation: String, preview: AnkiPreview,
                family: String = UUID.randomUUID().toString(), expected: Long = revision, confirmedPair: Boolean = false, mapping: String? = null, job: String? = null, impact: Triple<Int,Int,Int>? = null): String {
-        val pair = LanguagePair(canonicalTag(learned), canonicalTag(translation))
+        val requested = LanguagePair(nativeLanguageTag(learned),nativeLanguageTag(translation))
         require(preview.cards.size in 1..50000) { "limit" }
         var moved: Pair<String,Set<String>>? = null
         change(expected,job) {
+            val pair = residentPair(requested)
             checkImpact(family,expected,impact)
             run("INSERT OR IGNORE INTO families(id,name,learned,translation) VALUES(?,?,?,?)", family, name, pair.learned, pair.translation)
             if (mapping != null) {
@@ -108,6 +96,7 @@ internal class ImportLibrary(private val context: Context) : SQLiteOpenHelper(co
             val sections = HashMap<String, String>()
             for (c in preview.cards) {
                 val fields = listOf(c.word, c.meaning, c.example.orEmpty(), c.exampleTranslation.orEmpty(), c.note.orEmpty())
+                require(fields.all { it.toByteArray().size <= MAX_CLEAN_FIELD_BYTES }) { "limit" }
                 val source = sourceKey(c,fields)
                 val old = seen.put(source, fields)
                 require(old == null || old == fields) { "conflictingNotes" }
@@ -131,18 +120,42 @@ internal class ImportLibrary(private val context: Context) : SQLiteOpenHelper(co
             }
             val totals = rows("SELECT count(*),sum(length(CAST(word||meaning||example||gloss||note AS BLOB))) FROM cards").single()
             require(totals[0].toLong() <= 250000 && totals[1].toLong() <= 256L * 1024 * 1024) { "limit" }
+            checkCatalogueSize()
         }
         moved?.let { (old,ids) -> Prefs.clearMovedCursor(old,ids) }
         return family
     }
+    // Text already has a separate budget. Reserve the worst JSON escaping for
+    // metadata, plus space for each card's future schedule and section ordinals.
+    private fun SQLiteDatabase.checkCatalogueSize() {
+        for (role in listOf("learned","translation")) {
+            val tags = rows("SELECT DISTINCT $role FROM families").map { it[0] }
+            require(tags.distinctBy(::languageIdentity).size == tags.size) { "invalidLanguage" }
+        }
+        val query = """
+            SELECT (SELECT coalesce(sum(262144 + 6 * length(CAST(id||name||learned||translation||coalesce(mapping,'{}') AS BLOB))),0) FROM families)
+                 + (SELECT coalesce(sum(1280 + 6 * length(CAST(source||name AS BLOB))),0) FROM sections)
+                 + (SELECT coalesce(sum(448 + CASE WHEN substr(source,1,2)='t:' THEN 0 ELSE 6 * length(CAST(source AS BLOB)) END),0) FROM cards)
+                 + (SELECT 8 * count(*) FROM memberships)
+        """.trimIndent()
+        require(rows(query).single()[0].toLong() <= 224L * 1024 * 1024) { "limit" }
+        val oversized = listOf(
+            "families" to "length(CAST(name||coalesce(mapping,'{}') AS BLOB))",
+            "sections" to "length(CAST(source||name AS BLOB))",
+            "cards" to "CASE WHEN substr(source,1,2)='t:' THEN 0 ELSE length(CAST(source AS BLOB)) END"
+        ).any { (table,size) -> rows("SELECT 1 FROM $table WHERE $size > 262144 LIMIT 1").isNotEmpty() }
+        require(!oversized) { "limit" }
+    }
+
     private fun SQLiteDatabase.rebase(family: String, learned: String): Pair<String,Set<String>>? {
         val old = rows("SELECT learned FROM families WHERE id=?",family).single()[0]
         if (old == learned) return null
-        val delta = Prefs.languageCount(learned) - Prefs.languageCount(old)
+        val clock = Prefs.clock(Backup.scopeDeck(learned))
+        val delta = clock - Prefs.clock(Backup.scopeDeck(old))
         for ((id,json) in rows("SELECT card,value FROM progress JOIN cards ON card=id WHERE family=?",family)) {
             val p = Backup.decode(org.json.JSONObject(json))
             if (p.showAt > 0) run("UPDATE progress SET value=? WHERE card=?",Backup.encode(
-                p.copy(showAt=(p.showAt.toLong()+delta).coerceIn(0,Int.MAX_VALUE.toLong()).toInt())).toString(),id)
+                p.copy(showAt=(p.showAt+delta).coerceIn(0,Backup.FULL_CLOCK_MAX + Backup.clockOffset(clock)))).toString(),id)
         }
         return old to rows("SELECT id FROM cards WHERE family=?",family).map { it[0] }.toSet()
     }
@@ -150,15 +163,25 @@ internal class ImportLibrary(private val context: Context) : SQLiteOpenHelper(co
     fun rename(family: String, name: String, expected: Long) = change(expected) {
         require(rows("SELECT id FROM families WHERE id=?", family).isNotEmpty()) { "missingFamily" }
         run("UPDATE families SET name=? WHERE id=?", name, family)
+        checkCatalogueSize()
     }
+    private fun SQLiteDatabase.residentPair(requested: LanguagePair): LanguagePair {
+        fun spelling(role: String, value: String): String {
+            val id = languageIdentity(value)
+            return rows("SELECT DISTINCT $role FROM families").firstOrNull { languageIdentity(it[0]) == id }?.first() ?: id
+        }
+        return LanguagePair(spelling("learned",requested.learned),spelling("translation",requested.translation))
+    }
+
     fun correct(family: String, learned: String, translation: String, expected: Long, impact: Triple<Int,Int,Int>? = null) {
         var moved: Pair<String,Set<String>>? = null
         change(expected) {
             require(rows("SELECT id FROM families WHERE id=?", family).isNotEmpty()) { "missingFamily" }
             checkImpact(family,expected,impact)
-            val tag = canonicalTag(learned)
-            moved = rebase(family,tag)
-            run("UPDATE families SET learned=?,translation=? WHERE id=?", tag, canonicalTag(translation), family)
+            val pair = residentPair(LanguagePair(nativeLanguageTag(learned),nativeLanguageTag(translation)))
+            moved = rebase(family,pair.learned)
+            run("UPDATE families SET learned=?,translation=? WHERE id=?", pair.learned, pair.translation, family)
+            checkCatalogueSize()
         }
         moved?.let { (old,ids) -> Prefs.clearMovedCursor(old,ids) }
     }
@@ -236,7 +259,9 @@ internal class ImportLibrary(private val context: Context) : SQLiteOpenHelper(co
         val original = contents(family)
         // New identities cannot establish that a renamed mapping of an existing
         // type still teaches the old direction. Keep that history in its family.
-        val needsEvidence = ambiguous.filter { known?.has(it) ?: original.isNotEmpty() }.toMutableSet()
+        val legacy = readableDatabase.rows("SELECT name FROM sqlite_master WHERE name='legacyMappings'").isNotEmpty() &&
+            readableDatabase.rows("SELECT family FROM legacyMappings WHERE family=?",family).isNotEmpty()
+        val needsEvidence = ambiguous.filter { legacy || (known?.has(it) ?: original.isNotEmpty()) }.toMutableSet()
         var change = MappingChange.SAME
         for (card in untracked) {
             val fields = original[sourceKey(card)]?.first ?: continue
@@ -293,4 +318,28 @@ internal class ImportLibrary(private val context: Context) : SQLiteOpenHelper(co
         LibraryCard(r[0],r[1],r[2],r[3],r[4],r[5],r[6],r[7].takeIf(String::isNotEmpty)?.let { Backup.decode(org.json.JSONObject(it)) },
             r[8].split(',').filter(String::isNotEmpty).toSet())
     }
+}
+
+// A named HTML reference can decode to two Unicode scalars.
+internal const val MAX_CLEAN_FIELD_BYTES = 2 * 65536
+private val tag = Regex("(?:[A-Za-z]{2,3}|[A-Za-z]{5,8})(?:-[A-Za-z]{4})?(?:-(?:[A-Za-z]{2}|[0-9]{3}))?(?:-(?:[A-Za-z0-9]{5,8}|[0-9][A-Za-z0-9]{3}))*(?:-[0-9A-WY-Za-wy-z](?:-[A-Za-z0-9]{2,8})+)*(?:-[Xx](?:-[A-Za-z0-9]{1,8})+)?|[Xx](?:-[A-Za-z0-9]{1,8})+")
+
+internal fun languageIdentity(tag: String): String {
+    val primary = tag.substringBefore('-')
+    val current = when (primary) { "iw" -> "he"; "ji" -> "yi"; "in" -> "id"; "mo" -> "ro"; else -> primary }
+    return current + tag.removePrefix(primary)
+}
+
+internal fun nativeLanguageTag(value: String): String {
+    require(value.length <= 255 && tag.matches(value)) { "invalidLanguage" }
+    var extension = false
+    return value.lowercase(java.util.Locale.ROOT).split('-').mapIndexed { i, part ->
+        if (part.length == 1) extension = true
+        when {
+            i == 0 || extension -> part
+            part.length == 4 && part.all { it in 'a'..'z' } -> part.replaceFirstChar { it.uppercaseChar() }
+            part.length == 2 -> part.uppercase(java.util.Locale.ROOT)
+            else -> part
+        }
+    }.joinToString("-")
 }

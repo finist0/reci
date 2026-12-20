@@ -119,7 +119,7 @@ fun CardScreen(
 
     // Fixed for one showing of a card: answering moves the word to its next stage, but the
     // card on screen keeps the layout it was shown with. A later answer replaces the earlier one.
-    val showId = Prefs.cardCount
+    val showId: Number = if (Decks.importsEnabled) Prefs.studyClock else Prefs.cardCount
     val recall = remember(w?.key, showId, demo) { demo == null && w != null && Repo.asksRecall(w) }
     val due = remember(w?.key, showId, demo) { demo == null && w != null && Repo.isDue(Repo.shownProgress(w)) }
     val stage = remember(w?.key, showId, demo) { if (demo != null) t("Новое слово") else w?.let { stageLabel(it) } }

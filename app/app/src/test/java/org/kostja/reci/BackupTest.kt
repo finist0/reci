@@ -38,7 +38,7 @@ class BackupTest {
             val p = src.getJSONObject(key)
             Progress(
                 State.entries[p.getInt("state")], p.getBoolean("fav"), p.getInt("seen"), p.getLong("last"),
-                p.getLong("due"), p.getInt("step"), p.getInt("phase"), p.getInt("streak"), p.getInt("showAt"),
+                p.getLong("due"), p.getInt("step"), p.getInt("phase"), p.getInt("streak"), p.getLong("showAt"),
                 p.optInt("ivl"), p.optInt("ease"), p.optInt("lapses"),
             )
         }

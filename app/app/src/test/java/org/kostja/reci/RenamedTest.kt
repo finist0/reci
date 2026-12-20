@@ -35,7 +35,7 @@ class RenamedTest {
 
     private fun progress(o: JSONObject) = Progress(
         State.entries[o.getInt("state")], o.getBoolean("fav"), o.getInt("seen"), o.getLong("last"),
-        o.getLong("due"), o.getInt("step"), o.getInt("phase"), o.getInt("streak"), o.getInt("showAt"),
+        o.getLong("due"), o.getInt("step"), o.getInt("phase"), o.getInt("streak"), o.getLong("showAt"),
         o.optInt("ivl"), o.optInt("ease"), o.optInt("lapses"),
     )
 

@@ -29,12 +29,44 @@ object Backup {
         step = p.optInt("step"),
         phase = p.optInt("phase"),
         streak = p.optInt("streak"),
-        showAt = p.optInt("showAt"),
+        showAt = if (Decks.importsEnabled) p.optLong("showAt") else p.optInt("showAt").toLong(),
         // The schedule reads 0 as unknown; a value below it is not one.
         ivl = p.optInt("ivl").coerceAtLeast(0),
         ease = p.optInt("ease").coerceAtLeast(0),
         lapses = p.optInt("lapses").coerceAtLeast(0),
     )
+
+    // Retry positions and the clock use the same origin. A multiple of
+    // twenty preserves both the article and the review slots in the copy.
+    internal const val FULL_CLOCK_MAX = 281474976710655L
+    internal fun clockOffset(clock: Long, maximum: Long = FULL_CLOCK_MAX) =
+        if (clock <= maximum - 1000L) 0L else (clock - 100000L) / 20 * 20
+
+    internal fun projectRetry(p: JSONObject, offset: Long, maximum: Long = FULL_CLOCK_MAX): JSONObject {
+        val at = p.optLong("showAt")
+        if (at > 0 && (offset > 0 || at > maximum)) p.put("showAt",(at-offset).coerceIn(1,maximum))
+        return p
+    }
+
+    internal fun projection(ctx: android.content.Context, tag: String, withProgress: Boolean = true, maximum: Long = Int.MAX_VALUE.toLong()): JSONObject {
+        val deck = scopeDeck(tag)
+        val clock = Prefs.clock(deck)
+        val offset = clockOffset(clock,maximum)
+        val filename = deck.progressFilename
+        val records = JSONObject()
+        if (withProgress && ctx.getDatabasePath(filename).exists()) {
+            val db = ProgressDb(ctx,filename)
+            try { db.visitRows { key,p -> records.put(key,projectRetry(encode(p),offset,maximum)) } } finally { db.close() }
+        }
+        return JSONObject().put("app","reci").put("format",1).put("exported",Instant.now().toString())
+            .put("prefs",Prefs.scopeJson(deck).apply {
+                if (offset > 0 || clock > Int.MAX_VALUE) put("cardCount",clock-offset)
+                val seed = opt("shuffleSeed") as? Number
+                if (seed != null && seed.toLong() !in -9007199254740991L..9007199254740991L) put("shuffleSeed",seed.toInt())
+            }).put("progress",records)
+    }
+
+    internal fun scopeDeck(tag: String) = Deck(tag,tag,"","","")
 
     fun export(): String {
         val progress = JSONObject()

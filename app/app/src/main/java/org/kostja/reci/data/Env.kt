@@ -28,7 +28,7 @@ object Env {
             .put("locale", Locale.getDefault().toLanguageTag().take(120))
             .put("dict", DictUpdate.describe())
             .put("deck", Repo.publicDeckId)
-            .put("ui", Prefs.uiLang)
+            .put("ui", Prefs.uiLang.takeIf { it in setOf("ru","sr","en") }.orEmpty())
             .put("mode", Prefs.cardMode)
             .put("theme", WinterTheme.stat(Prefs.themeMode, Prefs.theme))
             .put("latin", Prefs.latinFirst)

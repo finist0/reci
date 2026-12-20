@@ -45,9 +45,14 @@ class ProgressDb(ctx: Context, name: String = "progress.db") : SQLiteOpenHelper(
 
     fun loadAll(): Map<String, Progress> {
         val out = HashMap<String, Progress>()
+        visitRows { key,p -> out[key] = p }
+        return out
+    }
+
+    internal fun visitRows(visit: (String,Progress) -> Unit) {
         readableDatabase.rawQuery("SELECT key, state, fav, seen, last, due, step, phase, streak, show_at, ivl, ease, lapses FROM progress", null).use { c ->
             while (c.moveToNext()) {
-                out[c.getString(0)] = Progress(
+                visit(c.getString(0),Progress(
                     state = State.entries.getOrElse(c.getInt(1)) { State.NEW },
                     fav = c.getInt(2) != 0,
                     seen = c.getInt(3),
@@ -56,14 +61,13 @@ class ProgressDb(ctx: Context, name: String = "progress.db") : SQLiteOpenHelper(
                     step = c.getInt(6),
                     phase = c.getInt(7),
                     streak = c.getInt(8),
-                    showAt = c.getInt(9),
+                    showAt = if (Decks.importsEnabled) c.getLong(9) else c.getInt(9).toLong(),
                     ivl = c.getInt(10),
                     ease = c.getInt(11),
                     lapses = c.getInt(12),
-                )
+                ))
             }
         }
-        return out
     }
 
     fun put(key: String, p: Progress) {
@@ -83,12 +87,18 @@ class ProgressDb(ctx: Context, name: String = "progress.db") : SQLiteOpenHelper(
         }
     }
 
-    fun replaceAll(all: Map<String, Progress>) {
+    fun replaceAll(all: Map<String, Progress>, strict: Boolean = false) =
+        replaceRows(strict) { write -> all.forEach { (key,p) -> write(key,p) } }
+
+    internal fun replaceRows(strict: Boolean, rows: ((String,Progress) -> Unit) -> Unit) {
         val db = writableDatabase
         db.beginTransaction()
         try {
             db.delete("progress", null, null)
-            for ((key, p) in all) db.insert("progress", null, values(key, p))
+            rows { key,p ->
+                if (strict) db.insertOrThrow("progress",null,values(key,p))
+                else db.insert("progress",null,values(key,p))
+            }
             db.setTransactionSuccessful()
         } finally {
             db.endTransaction()

@@ -115,7 +115,7 @@ object Repo {
 
     // Each language learned keeps its own progress: Russian вода and Serbian вода are different
     // cards, Serbian вода with Russian or English translations is one.
-    private fun dbFor(d: Deck) = ProgressDb(ctx, if (d.store == Decks.FIRST) "progress.db" else "progress-${d.store}.db")
+    private fun dbFor(d: Deck) = ProgressDb(ctx, d.progressFilename)
 
     private fun discardDeck() {
         loaded = null
@@ -141,6 +141,7 @@ object Repo {
     // Switches to another deck: its cards, its progress and its place in the cards. `then` runs
     // on the main thread once the switch is done.
     fun switchDeck(id: String, then: (() -> Unit)? = null) {
+        if (restoringBackup) return
         if (id == Prefs.deck) return
         io.execute {
             synchronized(this) {
@@ -253,9 +254,55 @@ object Repo {
         return list
     }
 
+    internal fun recoverBackupAtStartup(ctx: Context): java.util.concurrent.Future<*>? {
+        val abandoned = java.io.File(ctx.cacheDir,"library-restore").listFiles().orEmpty()
+        if (abandoned.isNotEmpty()) io.execute { abandoned.forEach { it.delete() } }
+        if (!LibraryBackup.interrupted(ctx)) return null
+        restoringBackup = true
+        val library = ImportLibrary(ctx)
+        try { io.submit { LibraryBackup.recoverPreferences(library) }.get() }
+        catch (e: Exception) { library.close(); restoringBackup = false; throw e }
+        return io.submit {
+            try { library.use { LibraryBackup.recover(ctx,it) } }
+            finally { restoringBackup = false }
+        }
+    }
+
+    @Volatile private var restoringBackup = false
+
+    // The caller runs on a worker distinct from the study executor. Flush the
+    // callbacks of earlier private answers before capturing their scoped clock.
+    internal fun <T> backupWork(block: (Context) -> T): T {
+        fun onMain(action: () -> Unit) {
+            java.util.concurrent.FutureTask<Unit> { action() }.also { main.post(it); it.get() }
+        }
+        onMain { check(!restoringBackup); restoringBackup = true }
+        try {
+            io.submit {}.get()
+            onMain {}
+            return io.submit<T> { load(); block(ctx) }.get()
+        } finally { onMain { restoringBackup = false; version.intValue++ } }
+    }
+
+    internal fun restoreBackup(image: LibraryBackup.Image, boundary: (String) -> Unit = {}) = backupWork { app ->
+        LibraryBackup.restore(app,image,boundary)
+        backupReplaced()
+    }
+
+    private fun backupReplaced() {
+        db.close()
+        discardDeck()
+        Decks.refreshPairs(library.pairs())
+        db = dbFor(Decks.current)
+        load()
+        Grammar.preload()
+        main.post { Speaker.reset(); version.intValue++ }
+    }
+
     @Synchronized
     private fun load(): List<Word> {
         loaded?.let { return it }
+        if (Decks.importsEnabled && ctx.getDatabasePath("import-library.db").exists()) LibraryBackup.recover(ctx,library)
         if (Decks.importsEnabled && !Decks.pairsReady) {
             Decks.refreshPairs(if (ctx.getDatabasePath("import-library.db").exists()) library.pairs() else emptyList())
             db.close()
@@ -436,7 +483,7 @@ object Repo {
     fun isArticle(w: Word) = w.pos == "compare" || w.pos == "note"
 
     fun isDue(p: Progress?) =
-        p != null && p.phase == LEARNED && Prefs.reviewKnown && p.due in 1..now()
+        p != null && p.phase == LEARNED && Prefs.reviewKnown && p.due in 1L..now()
 
     // Whether the card should hide the Serbian side so the user recalls it.
     fun asksRecall(w: Word): Boolean {
@@ -468,6 +515,7 @@ object Repo {
     // learned word passes its check. A new answer to the same card replaces the previous one.
     // False when it repeats the last answer.
     fun answer(w: Word, a: State, learned: Boolean = false): Boolean {
+        if (restoringBackup) return false
         val old = answers[w.key]
         if (old != null && old.state == a && old.learned == learned) return false
         // An answer is meant: a tick after it starts from it, not from before it.
@@ -509,7 +557,8 @@ object Repo {
         val b = o.getJSONObject("before")
         val before = Progress(
             State.entries.getOrElse(b.optInt("state")) { State.NEW }, b.optBoolean("fav"), b.optInt("seen"), b.optLong("last"),
-            b.optLong("due"), b.optInt("step"), b.optInt("phase"), b.optInt("streak"), b.optInt("showAt"),
+            b.optLong("due"), b.optInt("step"), b.optInt("phase"), b.optInt("streak"),
+            if (Decks.importsEnabled) b.optLong("showAt") else b.optInt("showAt").toLong(),
             b.optInt("ivl"), b.optInt("ease"), b.optInt("lapses"),
         )
         answers[key] = Answer(before, State.entries.getOrElse(o.optInt("state")) { State.NEW }, o.optBoolean("learned"))
@@ -527,7 +576,7 @@ object Repo {
     }
 
     private fun advance(w: Word, p: Progress, a: State): Progress {
-        val n = Prefs.cardCount
+        val n = Prefs.studyClock
         return when {
             // «Не показывать» hides an article for good; «Перечитать позже» leaves it in the round.
             isArticle(w) ->
@@ -536,21 +585,23 @@ object Repo {
             // A forgotten learned word skips the introduction and is asked again a full round later.
             p.phase == LEARNED ->
                 if (a == State.KNOWN) Schedule.passed(p, now())
-                else Schedule.failed(p.copy(phase = RECALL, streak = 0, state = a, showAt = n + Prefs.activeSize))
+                else Schedule.failed(p.copy(phase = RECALL, streak = 0, state = a, showAt = retryAt(n, Prefs.activeSize)))
             p.phase == RECALL -> when (a) {
-                State.KNOWN -> if (p.streak + 1 >= RECALL_STREAK) learned(p, false) else p.copy(streak = p.streak + 1, state = State.NEW)
+                State.KNOWN -> if (Schedule.counter(p.streak, 1) >= RECALL_STREAK) learned(p, false) else p.copy(streak = Schedule.counter(p.streak, 1), state = State.NEW)
                 // A word once known is asked again, not shown: the count of «Знаю» starts over.
                 State.UNSURE -> p.copy(streak = 0, state = a)
-                else -> Schedule.missed(p).copy(streak = 0, state = State.DONT_KNOW, showAt = n + RETRY_AFTER)
+                else -> Schedule.missed(p).copy(streak = 0, state = State.DONT_KNOW, showAt = retryAt(n, RETRY_AFTER))
             }
             a == State.KNOWN ->
-                if (p.streak + 1 >= INTRO_STREAK) p.copy(phase = RECALL, streak = 0, state = State.NEW)
-                else p.copy(phase = INTRO, streak = p.streak + 1, state = State.NEW)
-            else -> p.copy(phase = INTRO, streak = 0, state = a, showAt = n + RETRY_AFTER)
+                if (Schedule.counter(p.streak, 1) >= INTRO_STREAK) p.copy(phase = RECALL, streak = 0, state = State.NEW)
+                else p.copy(phase = INTRO, streak = Schedule.counter(p.streak, 1), state = State.NEW)
+            else -> p.copy(phase = INTRO, streak = 0, state = a, showAt = retryAt(n, RETRY_AFTER))
         }
     }
 
-    fun toggleFav(w: Word) = update(w) { it.copy(fav = !it.fav) }
+    fun toggleFav(w: Word) {
+        if (!restoringBackup) update(w) { it.copy(fav = !it.fav) }
+    }
 
     private fun pendingKey() = runCatching { JSONObject(Prefs.pendingAnswer).optString("key") }.getOrNull()
 
@@ -569,6 +620,7 @@ object Repo {
     // a new word is new again and a learned one keeps the interval of its checks. The star and
     // the showings are left as they are now: the tick never changes them.
     fun setLearned(w: Word, on: Boolean): Boolean {
+        if (restoringBackup) return false
         val cur = progress(w)
         if (isArticle(w) || (cur.state == State.KNOWN) == on) return false
         val undo = historyUndo(w)
@@ -599,10 +651,11 @@ object Repo {
     }
 
     fun markShown(w: Word, onCounted: () -> Unit = {}): Boolean {
-        val showing = "${w.key}#${Prefs.cardCount}"
+        if (restoringBackup) return false
+        val showing = "${w.key}#${Prefs.studyClock}"
         if (revisit || Prefs.lastShown == showing) return false
         if (!w.imported) {
-            update(w) { it.copy(seen = it.seen + 1, last = now(), showAt = 0) }
+            update(w) { it.copy(seen = Schedule.counter(it.seen, 1), last = now(), showAt = 0) }
             val c = Calendar.getInstance()
             Prefs.countShown(c.get(Calendar.YEAR) * 1000 + c.get(Calendar.DAY_OF_YEAR), showing)
             onCounted()
@@ -615,7 +668,7 @@ object Repo {
             pendingShowings.remove(showing)
             Prefs.countShown(c.get(Calendar.YEAR) * 1000 + c.get(Calendar.DAY_OF_YEAR), showing,deck)
             onCounted()
-        }) { it.copy(seen = it.seen + 1, last = now(), showAt = 0) }
+        }) { it.copy(seen = Schedule.counter(it.seen, 1), last = now(), showAt = 0) }
         return true
     }
 
@@ -656,22 +709,25 @@ object Repo {
         onLibraryWriteError()
     }
 
-    fun resetAll() = io.execute {
-        if (Decks.importsEnabled && Decks.current.target in Decks.privateTargets) {
-            try {
-                library.clearProgress(Decks.current.target)
-            } catch (_: Exception) {
-                reportWriteFailure()
-                return@execute
+    fun resetAll() {
+        if (restoringBackup) return
+        io.execute {
+            if (Decks.importsEnabled && Decks.current.target in Decks.privateTargets) {
+                try {
+                    library.clearProgress(Decks.current.target)
+                } catch (_: Exception) {
+                    reportWriteFailure()
+                    return@execute
+                }
+                queueKey = emptyList()
             }
-            queueKey = emptyList()
+            db.clear()
+            progress.clear()
+            answers.clear()
+            ticked.clear()
+            Prefs.pendingAnswer = ""
+            version.intValue++
         }
-        db.clear()
-        progress.clear()
-        answers.clear()
-        ticked.clear()
-        Prefs.pendingAnswer = ""
-        version.intValue++
     }
 
     fun inCategory(w: Word, id: String): Boolean {
@@ -761,9 +817,12 @@ object Repo {
 
     private fun phaseOf(w: Word) = progress[w.key]?.phase ?: 0
 
-    private fun showAtOf(w: Word) = progress[w.key]?.showAt ?: 0
+    private fun retryAt(n: Long, delay: Int) =
+        if (Decks.importsEnabled) n + delay else (n.toInt() + delay).toLong()
 
-    private fun untouched(w: Word) = progress[w.key].let { it != null && it.phase == INTRO && it.state == State.NEW && it.showAt == 0 }
+    private fun showAtOf(w: Word) = progress[w.key]?.showAt ?: 0L
+
+    private fun untouched(w: Word) = progress[w.key].let { it != null && it.phase == INTRO && it.state == State.NEW && it.showAt == 0L }
 
     // The words being learned now; topped up from the queue when some were learned.
     private fun activeSet(): List<Word> {
@@ -796,6 +855,7 @@ object Repo {
     fun hiddenArticles(pos: String): Int = words.count { it.pos == pos && phaseOf(it) == LEARNED }
 
     fun showArticlesAgain(pos: String) {
+        if (restoringBackup) return
         for (w in words) {
             if (w.pos == pos && phaseOf(w) == LEARNED) update(w) { it.copy(state = State.NEW, phase = 0, step = 0, due = 0, last = 0) }
         }
@@ -807,11 +867,11 @@ object Repo {
     // Next card: a word whose return after «Не знаю» is due, every fifth an article, every fourth
     // a check of a learned word when one is due, otherwise the active word shown longest ago.
     private fun pickNext(exclude: String?): Word? {
-        val n = Prefs.cardCount
+        val n = Prefs.studyClock
         val active = activeSet()
-        active.filter { it.key != exclude && showAtOf(it) in 1..n }.minByOrNull { showAtOf(it) }?.let { return it }
-        if (n % 5 == 4) articleFor(exclude)?.let { return it }
-        if (n % 4 == 3) dueFor(exclude)?.let { return it }
+        active.filter { it.key != exclude && showAtOf(it) in 1L..n }.minByOrNull { showAtOf(it) }?.let { return it }
+        if (n % 5 == 4L) articleFor(exclude)?.let { return it }
+        if (n % 4 == 3L) dueFor(exclude)?.let { return it }
         return active.filter { it.key != exclude && showAtOf(it) <= n }.minByOrNull { progress[it.key]?.last ?: 0 }
             ?: active.firstOrNull()
             ?: dueFor(exclude)
@@ -831,6 +891,7 @@ object Repo {
     val exhausted = mutableStateOf(false)
 
     fun setCategories(ids: Set<String>) {
+        if (restoringBackup) return
         if (Decks.importsEnabled && pairCategories != null) {
             val d = Decks.current
             val previous = pairCategories
@@ -849,6 +910,7 @@ object Repo {
     }
 
     fun resetPosition() {
+        if (restoringBackup) return
         history.clear()
         forward.clear()
         answers.clear()
@@ -863,11 +925,13 @@ object Repo {
 
     // The card on screen. Null until the first step(1) picks one.
     fun current(): Word? {
+        if (restoringBackup) return null
         if (!isLoaded) return Prefs.snapshot?.let { WordJson.parse(it) }?.takeIf { it.key == Prefs.currentKey }
         return Prefs.currentKey?.let { word(it) }
     }
 
     fun step(delta: Int) {
+        if (restoringBackup) return
         if (!isLoaded) return
         val cur = Prefs.currentKey
         if (delta < 0) {

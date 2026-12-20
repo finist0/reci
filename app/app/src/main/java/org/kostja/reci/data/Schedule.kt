@@ -9,6 +9,9 @@ package org.kostja.reci.data
 // Records saved before there were ivl, ease and lapses have them at 0, and nothing rewrites
 // them: an answer to the word fills them in, and its due date is never moved before that.
 object Schedule {
+    internal fun counter(value: Int, delta: Int) =
+        if (!Decks.importsEnabled) value + delta else (value.toLong() + delta).coerceIn(0, Int.MAX_VALUE.toLong()).toInt()
+
     private const val DAY = 24 * 60 * 60 * 1000L
 
     private const val FIRST_IVL = 7
@@ -51,7 +54,7 @@ object Schedule {
         val i = ivl(p)
         val e = ease(p)
         val next = minOf(MAX_IVL, maxOf(i + 1, (i + minOf(late / 2, i)) * e / 100))
-        return p.copy(ivl = next, ease = minOf(EASE_MAX, e + EASE_PASS), step = p.step + 1, due = now + next * DAY)
+        return p.copy(ivl = next, ease = minOf(EASE_MAX, e + EASE_PASS), step = Schedule.counter(p.step, 1), due = now + next * DAY)
     }
 
     // «Не знаю» on a learned word: its interval goes a step back, two when it fails the first
@@ -60,6 +63,6 @@ object Schedule {
         val e = maxOf(EASE_MIN, ease(p) - EASE_MISS)
         var i = ivl(p) * 100 / e
         if (p.lapses > 0 && p.step == 0) i = i * 100 / e
-        return p.copy(ivl = maxOf(MIN_RELEARN, i), ease = e, lapses = p.lapses + 1, step = 0, due = 0)
+        return p.copy(ivl = maxOf(MIN_RELEARN, i), ease = e, lapses = Schedule.counter(p.lapses, 1), step = 0, due = 0)
     }
 }

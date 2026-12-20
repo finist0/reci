@@ -27,6 +27,13 @@ data class Deck(val id: String, val target: String, val native: String, val word
             ?: "language-" + target.toByteArray().joinToString("") { "%02x".format(it) }
     }
 
+    internal val progressFilename: String get() {
+        val name = if (store == Decks.FIRST) "progress.db" else "progress-$store.db"
+        if (name.length + "-journal".length <= 255) return name
+        val hash = java.security.MessageDigest.getInstance("SHA-256").digest(target.toByteArray())
+        return "progress-tag-" + hash.joinToString("") { "%02x".format(it) } + ".db"
+    }
+
     // Cyrillic in the translations that the script setting turns into Latin: Serbian ones, or
     // Serbian words quoted in translations into a language not written in Cyrillic.
     val serbianInNative: Boolean get() = native == "sr" || target == "sr" && native !in Decks.cyrillic

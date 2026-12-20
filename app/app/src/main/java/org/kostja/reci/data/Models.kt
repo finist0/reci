@@ -61,7 +61,7 @@ data class Progress(
     val phase: Int = 0,
     val streak: Int = 0,
     // The card number from which a word answered «Не знаю» is shown again; 0 when none.
-    val showAt: Int = 0,
+    val showAt: Long = 0,
     // The schedule of a learned word (Schedule): its interval in days, its ease in percent and
     // its failed checks. 0 in a record saved before there were schedules.
     val ivl: Int = 0,
@@ -80,6 +80,9 @@ enum class Order(private val ru: String) {
 // Russian names, which t() turns into the user's language when they are read.
 object Labels {
     private fun <K> translated(m: Map<K, String>): Map<K, String> = m.mapValuesTo(LinkedHashMap()) { t(it.value) }
+
+    fun isShippedCategory(id: String) = id in sectionsRu || id in listsRu ||
+        id.startsWith("T:") && id.drop(2) in topicsRu || levelsRu.keys.any { id == "L$it" }
 
     val levels: Map<Int, String> get() = translated(levelsRu)
     val topics: Map<String, String> get() = translated(topicsRu)

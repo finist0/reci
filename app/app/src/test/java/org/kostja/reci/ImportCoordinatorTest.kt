@@ -63,9 +63,9 @@ class ImportCoordinatorTest {
                 val ids = lib.cards("de").map { it.id }
                 c.commit(review,"Lessons","de","en","school",lib.revision)
                 assertEquals(ids,lib.cards("de").map { it.id })
-                assertEquals(20,lib.cards("de").single { it.id == key }.progress!!.showAt)
+                assertEquals(20L,lib.cards("de").single { it.id == key }.progress!!.showAt)
                 c.commit(review,"Lessons","it","en","school",lib.revision)
-                assertEquals(60,lib.cards("it").single { it.id == key }.progress!!.showAt)
+                assertEquals(60L,lib.cards("it").single { it.id == key }.progress!!.showAt)
             }
             c.delete(family,c.catalogue().first)
             assertTrue(c.catalogue().second.isEmpty())

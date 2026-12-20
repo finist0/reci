@@ -38,7 +38,6 @@ object Telemetry {
     // Control characters the server refuses in a message; line breaks and tabs are kept.
     private val CONTROL = Regex("[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]")
     private val LOCALE = Regex("""^[\w-]{1,40}$""")
-    private val CAT = Regex("""^[\w:.-]{1,32}$""")
     // Everything the server's check lets through in app and system names.
     private val TEXT_JUNK = Regex("""[^\p{L}\p{N}_ .:+()/-]""")
 
@@ -191,10 +190,10 @@ object Telemetry {
         val p = JSONObject()
             .put("id", id).put("day", day).put("platform", "android").put("app", appVersion)
             .put("os", osName).put("locale", if (LOCALE.matches(locale)) locale else "other")
-            .put("cats", JSONArray(Repo.categories.filter { Repo.publicDeckId.isNotEmpty() && !it.startsWith("S:") && CAT.matches(it) }.sorted().take(100)))
+            .put("cats", JSONArray(Repo.categories.filter { Repo.publicDeckId.isNotEmpty() && Labels.isShippedCategory(it) }.sorted().take(100)))
             .put("mode", Prefs.cardMode).put("theme", WinterTheme.stat(Prefs.themeMode, Prefs.theme)).put("latin", Prefs.latinFirst)
             .put("lock", if (Prefs.lockEnabled) "overlay" else "off").put("learned", learned)
-            .put("deck", Repo.publicDeckId).put("ui", Prefs.uiLang).put("overlay", canShowLockCard())
+            .put("deck", Repo.publicDeckId).put("ui", Prefs.uiLang.takeIf { it in setOf("ru","sr","en") }.orEmpty()).put("overlay", canShowLockCard())
         for (k in listOf("cards", "answers", "opened", "lockans")) if (c.has(k)) p.put(k, c.get(k))
         return p
     }

@@ -21,9 +21,12 @@ import org.kostja.reci.data.t
 open class App : Application() {
     override fun onCreate() {
         super.onCreate()
+        // The debug interruption fixture initializes its own scoped stores.
+        if (BuildConfig.DEBUG && Application.getProcessName() == "$packageName:backup_test") return
         Crash.init(this)
         Prefs.init(this)
         Decks.init(this)
+        if (Decks.importsEnabled) Repo.recoverBackupAtStartup(this)
         // Before the first card stores its key, which would make a first start look like an
         // earlier user's.
         Prefs.beginIntro()
