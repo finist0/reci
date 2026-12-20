@@ -210,14 +210,14 @@ enum AnkiReader {
     }
 }
 
-private struct AnkiArchive {
+struct AnkiArchive {
     struct Entry {
         var start: Int, length: Int, size: Int, method: Int, crc: Int
     }
     let data: Data
     let entries: [String: Entry]
 
-    init(_ bytes: Data) throws {
+    init(_ bytes: Data, maxEntries: Int = 10000) throws {
         data = bytes
         func number(_ index: Int, _ width: Int) throws -> Int {
             guard index >= 0, index + width <= bytes.count else { throw AnkiError("invalidArchive") }
@@ -230,7 +230,7 @@ private struct AnkiArchive {
         }
         guard end >= 0, try number(end, 4) == 0x06054b50, try number(end + 4, 4) == 0 else { throw AnkiError("invalidArchive") }
         let count = try number(end + 10, 2)
-        guard count <= 10000 else { throw AnkiError("limit") }
+        guard count <= maxEntries else { throw AnkiError("limit") }
         let directory = try number(end + 16, 4)
         var pos = directory, found = [String: Entry]()
         for _ in 0..<count {
@@ -253,7 +253,7 @@ private struct AnkiArchive {
 
     func extract(_ name: String, limit: Int) throws -> Data {
         guard let e = entries[name] else { throw AnkiError("missingCollection") }
-        guard e.size <= limit else { throw AnkiError("limit") }
+        guard e.size <= limit && e.length <= limit + 65536 else { throw AnkiError("limit") }
         let input = data.subdata(in: e.start..<e.start + e.length)
         var result: Data
         if e.method == 0 { result = input }

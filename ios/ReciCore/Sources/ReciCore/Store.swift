@@ -40,6 +40,7 @@ public final class Store {
     // Widgets use the shipped short deck until private snapshots can be paged.
     // Read only selection metadata to decide whether that deck is sufficient.
     public func widgetSelection() -> [String]? {
+        guard loadedSnapshot else { return nil }
         guard !deck.words.isEmpty else { return nil }
         guard importsEnabled, let library else { return prefs.categories }
         do {
@@ -51,16 +52,37 @@ public final class Store {
     }
 
     private var prefsURL: URL { dir.appendingPathComponent("prefs.json") }
-    private func progressURL(_ d: Deck) -> URL { dir.appendingPathComponent(d.scoped("progress.json")) }
+    private func progressURL(_ d: Deck) -> URL { dir.appendingPathComponent(d.progressFilename) }
 
     // Picks up what the other process (the app or a widget) wrote meanwhile.
+    private var loadedSnapshot = false
+    var backupGeneration: String? { lastLocal["backupGeneration"] as? String }
+
     public func reload() {
+        loadedSnapshot = false
+        if importsEnabled { try? LibraryBackup.reserved(dir) { reloadReserved() } }
+        else { reloadReserved() }
+    }
+    private func reloadReserved() {
         if importsEnabled && FileManager.default.fileExists(atPath: dir.appendingPathComponent("import-library.db").path) {
             if library == nil { library = try? ImportLibrary(dir: dir) }
-            if let pairs = try? library?.pairs() { Decks.includePairs(pairs) }
+            guard let library else { return }
+            // The same reservation covers SQLite and the legacy files. A widget
+            // cannot combine course rows and a clock from different generations.
+            try? library.transaction {
+                try LibraryBackup.recover(dir,library)
+                Decks.includePairs(try library.pairs())
+                reloadFiles()
+            }
+            return
         } else if !Decks.privateTargets.isEmpty {
             Decks.includePairs([])
         }
+        reloadFiles()
+    }
+
+    private func reloadFiles() {
+        loadedSnapshot = true
         let dec = JSONDecoder()
         stored = (try? Data(contentsOf: prefsURL)).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
         if importsEnabled { lastLocal = stored; reconcileCursors() }
@@ -84,7 +106,8 @@ public final class Store {
         if settle {
             let earlier = stored.keys.contains { $0 == "currentKey" || $0.hasSuffix(".currentKey") }
                 || FileManager.default.fileExists(atPath: progressURL(d).path)
-            p.uiLang = earlier ? d.native : Decks.guessUi(Decks.systemLanguage)
+            let supported = !importsEnabled || ["ru","sr","en"].contains(d.native)
+            p.uiLang = earlier && supported ? d.native : Decks.guessUi(Decks.systemLanguage)
             if !earlier { p.latinFirst = Decks.guessLatin(Decks.systemTag) }
         }
         prefs = p
@@ -149,11 +172,43 @@ public final class Store {
     }
 
     private func writeStored() {
-        if importsEnabled, let library {
-            try? library.transaction { try persistStored() }
-        } else {
-            try? persistStored()
+        try? withPublishedFiles { try persistStored() }
+    }
+
+    private func withPublishedFiles(_ write: () throws -> Void) throws {
+        guard importsEnabled else { try write(); return }
+        try LibraryBackup.reserved(dir) { try writeReserved(write) }
+    }
+
+    func studyWrite<T>(_ generation: String?, _ write: () throws -> T) throws -> T {
+        var result: T?
+        try withPublishedFiles {
+            guard loadedSnapshot, generation == backupGeneration else { throw AnkiError("staleRevision") }
+            result = try write()
         }
+        guard let result else { throw AnkiError("staleRevision") }
+        return result
+    }
+
+    private func writeReserved(_ write: () throws -> Void) throws {
+        // A different process can create the first library after this Store opens.
+        if library == nil, FileManager.default.fileExists(atPath:dir.appendingPathComponent("import-library.db").path) {
+            library = try ImportLibrary(dir:dir)
+        }
+        if let library {
+            try library.transaction {
+                try LibraryBackup.recover(dir,library)
+                if try sameBackupGeneration() { try write() }
+            }
+        } else if try sameBackupGeneration() {
+            try write()
+        }
+    }
+
+    private func sameBackupGeneration() throws -> Bool {
+        let latest = FileManager.default.fileExists(atPath:prefsURL.path)
+            ? try JSONSerialization.jsonObject(with:Data(contentsOf:prefsURL)) as? [String:Any] : nil
+        return latest?["backupGeneration"] as? String == lastLocal["backupGeneration"] as? String
     }
 
     private func persistStored() throws {
@@ -179,7 +234,8 @@ public final class Store {
     var writeProgress: (Data, URL) throws -> Void = { try $0.write(to:$1, options:.atomic) }
 
     public func saveProgress() {
-        if let data = try? JSONEncoder().encode(progress) { try? writeProgress(data,progressURL(deck)) }
+        guard let data = try? JSONEncoder().encode(progress) else { return }
+        try? withPublishedFiles { try writeProgress(data,progressURL(deck)) }
     }
 
     public func put(_ key: String, _ p: Progress) {

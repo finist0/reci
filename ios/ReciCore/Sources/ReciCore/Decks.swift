@@ -56,6 +56,11 @@ public struct Deck: Codable, Hashable, Sendable {
 
     // Storage names of what belongs to the language learned: the first deck keeps the names it
     // had before there were others.
+    var progressFilename: String {
+        let name = scoped("progress.json")
+        return name.utf8.count <= 255 ? name : "progress-tag-" + SHA256.hex(Data(target.utf8)) + ".json"
+    }
+
     public func scoped(_ name: String) -> String { store == Decks.first ? name : "\(store).\(name)" }
 
     // Storage names of what belongs to this deck alone.

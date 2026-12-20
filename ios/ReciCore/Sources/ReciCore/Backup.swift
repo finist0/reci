@@ -4,6 +4,15 @@ import Foundation
 public enum Backup {
     public enum Failure: Error { case notAProgressFile }
 
+    static let portable = Set(Prefs.keys).subtracting(["deck","lockMode","todayDate","todayCount","currentKey","pendingAnswer","lastShown"])
+
+    static func project(_ d: Deck, prefs saved: [String:Any], progress: [String:Any]) -> [String:Any] {
+        var prefs = [String:Any]()
+        for k in portable { prefs[k] = saved[Store.perLanguage.contains(k) ? d.scoped(k) : k] }
+        if let categories = prefs["categories"] as? [String] { prefs["categories"] = categories.filter { !$0.hasPrefix("S:") } }
+        return ["app":"reci","format":1,"exported":ISO8601DateFormatter().string(from:Date()),"prefs":prefs,"progress":progress]
+    }
+
     public static func export(_ repo: Repo, date: Date = Date()) throws -> Data {
         let prefs = try JSONSerialization.jsonObject(with: JSONEncoder().encode(repo.prefs))
         let progress = try JSONSerialization.jsonObject(with: JSONEncoder().encode(repo.store.progress))

@@ -144,7 +144,7 @@ public enum Env {
             "stress": "\(p.accentMode)", "size": "\(p.wordSize)", "marks": "\(p.useMarks)", "review": "\(p.reviewKnown)",
             "speak": "\(p.autoSpeak)", "active": "\(p.activeSize)", "order": "\(p.order)",
             "lock": p.lockMode == 1 ? "wallpaper" : "widget", "deck": p.deck.words.isEmpty ? "" : p.deckId,
-            "ui": p.uiLang,
+            "ui": ["ru","sr","en"].contains(p.uiLang) ? p.uiLang : "",
         ]
     }
 }
@@ -338,11 +338,11 @@ public final class Telemetry {
         return Ping(
             id: state.id, day: day, platform: "ios", app: app, os: os,
             locale: Self.matches(locale, #"^[\w-]{1,40}$"#) ? locale : "other",
-            cats: Array(prefs.categories.filter { Self.matches($0, #"^[\w:.-]{1,32}$"#) }.sorted().prefix(100)),
+            cats: Array(prefs.categories.filter { Labels.category($0) != $0 }.sorted().prefix(100)),
             mode: prefs.cardMode, theme: prefs.statTheme, latin: prefs.latinFirst,
             lock: prefs.lockMode == 1 ? "wallpaper" : "widget", learned: learned,
             cards: c.cards > 0 ? c.cards : nil, answers: c.answers.isEmpty ? nil : c.answers,
-            opened: c.opened.isEmpty ? nil : c.opened, deck: prefs.deck.words.isEmpty ? "" : prefs.deckId, ui: prefs.uiLang,
+            opened: c.opened.isEmpty ? nil : c.opened, deck: prefs.deck.words.isEmpty ? "" : prefs.deckId, ui: ["ru","sr","en"].contains(prefs.uiLang) ? prefs.uiLang : "",
             lockans: c.lock.isEmpty ? nil : c.lock, widgets: widgets, wallpaper: wallpaper
         )
     }

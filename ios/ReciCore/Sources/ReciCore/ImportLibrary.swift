@@ -43,6 +43,11 @@ final class ImportLibrary {
     deinit { sqlite3_close(db) }
 
     @discardableResult func rows(_ sql: String, _ args: [String] = []) throws -> [[String]] {
+        var result = [[String]]()
+        try visit(sql,args) { result.append($0) }
+        return result
+    }
+    func visit(_ sql: String, _ args: [String] = [], body: ([String]) throws -> Void) throws {
         lock.lock()
         defer { lock.unlock() }
         var s: OpaquePointer?
@@ -53,12 +58,11 @@ final class ImportLibrary {
                 throw AnkiError("libraryBind")
             }
         }
-        var result = [[String]]()
         while true {
             switch sqlite3_step(s) {
-            case SQLITE_DONE: return result
+            case SQLITE_DONE: return
             case SQLITE_ROW:
-                result.append((0..<sqlite3_column_count(s)).map { i in
+                try body((0..<sqlite3_column_count(s)).map { i in
                     String(decoding: UnsafeBufferPointer(start: sqlite3_column_text(s, i), count: Int(sqlite3_column_bytes(s, i))), as: UTF8.self)
                 })
             default: throw AnkiError("libraryQuery")
@@ -67,15 +71,22 @@ final class ImportLibrary {
     }
 
     private let lock = NSRecursiveLock()
+    private var depth = 0
     func transaction(readOnly: Bool = false, _ block: () throws -> Void) throws {
         lock.lock()
         defer { lock.unlock() }
-        try rows(readOnly ? "BEGIN" : "BEGIN IMMEDIATE")
+        let nested = depth > 0, savepoint = "nested" + String(depth)
+        try rows(nested ? "SAVEPOINT "+savepoint : readOnly ? "BEGIN" : "BEGIN IMMEDIATE")
+        depth += 1
+        defer { depth -= 1 }
         do {
             try block()
-            try rows("COMMIT")
+            try rows(nested ? "RELEASE "+savepoint : "COMMIT")
         } catch {
-            _ = try? rows("ROLLBACK")
+            if nested {
+                _ = try? rows("ROLLBACK TO "+savepoint)
+                _ = try? rows("RELEASE "+savepoint)
+            } else { _ = try? rows("ROLLBACK") }
             throw error
         }
     }
@@ -98,9 +109,16 @@ final class ImportLibrary {
             }
         }
     }
-    private func canonicalTag(_ tag: String) throws -> String {
+    // A named HTML reference can decode to two Unicode scalars.
+    static let maxCleanFieldBytes = 2 * 65536
+    static func languageIdentity(_ tag: String) -> String {
+        let primary = String(tag.prefix { $0 != "-" })
+        let aliases = ["iw":"he","ji":"yi","in":"id","mo":"ro"]
+        return (aliases[primary] ?? primary) + String(tag.dropFirst(primary.count))
+    }
+    static func canonicalTag(_ tag: String) throws -> String {
         guard tag.utf8.count <= 255,
-              tag.range(of: #"\A[A-Za-z]{1,8}(?:-[A-Za-z0-9]{1,8})*\z"#, options: .regularExpression) != nil else { throw AnkiError("invalidLanguage") }
+              tag.range(of: #"\A(?:(?:[A-Za-z]{2,3}|[A-Za-z]{5,8})(?:-[A-Za-z]{4})?(?:-(?:[A-Za-z]{2}|[0-9]{3}))?(?:-(?:[A-Za-z0-9]{5,8}|[0-9][A-Za-z0-9]{3}))*(?:-[0-9A-WY-Za-wy-z](?:-[A-Za-z0-9]{2,8})+)*(?:-[Xx](?:-[A-Za-z0-9]{1,8})+)?|[Xx](?:-[A-Za-z0-9]{1,8})+)\z"#, options: .regularExpression) != nil else { throw AnkiError("invalidLanguage") }
         var inExtension = false
         return tag.lowercased().split(separator: "-").enumerated().map { i, part in
             if part.count == 1 { inExtension = true }
@@ -115,13 +133,22 @@ final class ImportLibrary {
         return family
     }
 
+    private func residentPair(_ requested: LanguagePair) throws -> LanguagePair {
+        func spelling(_ role: String, _ value: String) throws -> String {
+            let id = Self.languageIdentity(value)
+            let tags = try rows("SELECT DISTINCT " + role + " FROM families")
+            return tags.first { Self.languageIdentity($0[0]) == id }?.first ?? id
+        }
+        return try LanguagePair(learned:spelling("learned",requested.learned),translation:spelling("translation",requested.translation))
+    }
     func publish(name: String, learned: String, translation: String, preview: AnkiPreview,
                  family: String, expected: Int, receipt: String? = nil,
                  mapping: [String:[String?]]? = nil, impact: DeckImpact? = nil) throws -> DeckPublication {
         var ids: [String] = []
-        let pair = try LanguagePair(learned: canonicalTag(learned), translation: canonicalTag(translation))
+        var pair = try LanguagePair(learned: Self.canonicalTag(learned), translation: Self.canonicalTag(translation))
         guard (1...50000).contains(preview.cards.count) else { throw AnkiError("limit") }
         try change(expected,receipt:receipt) {
+            pair = try residentPair(pair)
             if let mapping {
                 let existing = try rows("SELECT learned,translation FROM families WHERE id=?",[family]).first
                 if let old = existing {
@@ -153,6 +180,7 @@ final class ImportLibrary {
             for c in preview.cards {
                 try Task.checkCancellation()
                 let fields = [c.word,c.meaning,c.example ?? "",c.exampleTranslation ?? "",c.note ?? ""]
+                guard fields.allSatisfy({ $0.utf8.count <= Self.maxCleanFieldBytes }) else { throw AnkiError("limit") }
                 let source = try Self.identity(c)
                 let id = try rows("SELECT id FROM cards WHERE family=? AND source=?", [family,source]).first?.first ?? "I:" + UUID().uuidString
                 if let previous = seen[source] {
@@ -176,6 +204,7 @@ final class ImportLibrary {
             }
             let totals = try rows("SELECT count(*),sum(length(CAST(word||meaning||example||gloss||note AS BLOB))) FROM cards")[0]
             guard let count = Int(totals[0]), count <= 250000, let bytes = Int(totals[1]), bytes <= 256 * 1024 * 1024 else { throw AnkiError("limit") }
+            try checkCatalogueSize()
             let included = Set(sections.values)
             ids = try rows("SELECT id FROM sections WHERE family=? ORDER BY rowid",[family]).map { $0[0] }.filter(included.contains)
         }
@@ -185,14 +214,40 @@ final class ImportLibrary {
         try change(expected) {
             guard try !rows("SELECT id FROM families WHERE id=?", [family]).isEmpty else { throw AnkiError("missingFamily") }
             try rows("UPDATE families SET name=? WHERE id=?", [name,family])
+            try checkCatalogueSize()
         }
     }
     func correct(_ family: String, learned: String, translation: String, expected: Int, impact: DeckImpact? = nil) throws {
-        let pair = try LanguagePair(learned: canonicalTag(learned), translation: canonicalTag(translation))
+        var pair = try LanguagePair(learned: Self.canonicalTag(learned), translation: Self.canonicalTag(translation))
         try change(expected) {
             guard try !rows("SELECT id FROM families WHERE id=?", [family]).isEmpty else { throw AnkiError("missingFamily") }
             if let impact { try verifyImpact(family,impact) }
+            pair = try residentPair(pair)
             try move(family,pair)
+            try checkCatalogueSize()
+        }
+    }
+
+    private func checkCatalogueSize() throws {
+        // Reserve space for future schedules and JSON escaping independently
+        // of the cleaned-text budget. Old catalogues can still be exported.
+        for role in ["learned","translation"] {
+            let tags = try rows("SELECT DISTINCT " + role + " FROM families").map { $0[0] }
+            guard Set(tags.map(Self.languageIdentity)).count == tags.count else { throw AnkiError("invalidLanguage") }
+        }
+        let hasMappings = try !rows("SELECT 1 FROM sqlite_master WHERE name='importMappings'").isEmpty
+        let mapping = hasMappings ? "coalesce((SELECT value FROM importMappings WHERE family=f.id),'{}')" : "'{}'"
+        let query = """
+            SELECT (SELECT coalesce(sum(262144 + 6 * length(CAST(id||name||learned||translation||\(mapping) AS BLOB))),0) FROM families f)
+                 + (SELECT coalesce(sum(1280 + 6 * length(CAST(source||name AS BLOB))),0) FROM sections)
+                 + (SELECT coalesce(sum(448 + CASE WHEN substr(source,1,2)='t:' THEN 0 ELSE 6 * length(CAST(source AS BLOB)) END),0) FROM cards)
+                 + (SELECT 8 * count(*) FROM memberships)
+            """
+        guard let bytes = Int(try rows(query)[0][0]), bytes <= 224 * 1024 * 1024 else { throw AnkiError("limit") }
+        for (table,size) in [("families f","length(CAST(name||" + mapping + " AS BLOB))"),
+                             ("sections","length(CAST(source||name AS BLOB))"),
+                             ("cards","CASE WHEN substr(source,1,2)='t:' THEN 0 ELSE length(CAST(source AS BLOB)) END")] {
+            if try !rows("SELECT 1 FROM " + table + " WHERE " + size + " > 262144 LIMIT 1").isEmpty { throw AnkiError("limit") }
         }
     }
 
@@ -206,11 +261,12 @@ final class ImportLibrary {
                 let deck = Deck(id: "", target: tag, native: "", words: "", grammar: "")
                 return settings?[deck.scoped("cardCount")] as? Int ?? 0
             }
-            let delta = count(pair.learned) - count(old)
+            let clock = count(pair.learned)
+            let delta = clock - count(old)
             for row in try rows("SELECT card,value FROM progress JOIN cards ON card=id WHERE family=?", [family]) {
                 var p = try JSONDecoder().decode(Progress.self, from: Data(row[1].utf8))
                 if p.showAt > 0 {
-                    p.showAt = max(0,p.showAt + delta)
+                    p.showAt = min(LibraryBackup.fullClockMax + LibraryBackup.clockOffset(clock),max(0,p.showAt + delta))
                     try rows("UPDATE progress SET value=? WHERE card=?", [String(decoding: try JSONEncoder().encode(p), as: UTF8.self),row[0]])
                 }
             }

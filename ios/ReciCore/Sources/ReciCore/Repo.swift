@@ -33,6 +33,7 @@ public final class Repo {
     public func categoryName(_ id: String) -> String {
         importedSections.first { $0.0 == id }?.1 ?? Labels.category(id)
     }
+    private let studyGeneration: String?
     private var libraryRevision: Int?
     private let attachLibrary: Bool
     private let shippedWords: [Word]
@@ -69,7 +70,7 @@ public final class Repo {
         let initial = deck.words.isEmpty ? importedSections.map { $0.0 } : prefs.categories
         var saved = try library.selection(deck.target, deck.native)
         if saved == nil, try !library.pairs().isEmpty {
-            do { saved = try library.initializeSelection(deck.target,deck.native,initial) }
+            do { saved = try store.studyWrite(studyGeneration) { try library.initializeSelection(deck.target,deck.native,initial) } }
             catch { saved = initial; selectionFailure() }
         }
         let available = Set(importedSections.map { $0.0 })
@@ -80,7 +81,7 @@ public final class Repo {
         if !deck.words.isEmpty, var ids = pairCategories {
             if store.legacyCourseEdited {
                 ids = prefs.categories + ids.filter { $0.hasPrefix("S:") }
-                do { try library.select(deck.target,deck.native,ids); pairCategories = ids }
+                do { try store.studyWrite(studyGeneration) { try library.select(deck.target,deck.native,ids) }; pairCategories = ids }
                 catch { selectionFailure() }
             }
             if pairCategories == ids { store.publishCourse(ids) }
@@ -99,6 +100,7 @@ public final class Repo {
         self.pairCategories = selection
         self.shippedWords = words
         self.otherWords = otherWords
+        self.studyGeneration = store.backupGeneration
         self.store = store
         self.words = words
         self.topics = topics
@@ -121,7 +123,7 @@ public final class Repo {
     // The progress of cards merged into others goes over to the cards that took their keys.
     func adoptRenamed() {
         guard words.contains(where: { !$0.was.isEmpty }) else { return }
-        let m = Renamed.moves(words.map { ($0.key, $0.was) }, store.progress)
+        let m = Renamed.moves(words.map { ($0.key, $0.was) }, store.progress, bounded: store.importsEnabled)
         guard !m.drop.isEmpty else { return }
         store.replaceProgress(m.applied(to: store.progress))
         // A changed answer would bring back the record the card had before the move.
@@ -247,10 +249,13 @@ public final class Repo {
 
     private func put(_ w: Word, _ value: Progress) -> Bool {
         if w.imported {
-            guard let library = store.library, let merged = try? library.update(w.key, before: progress(w), after: value) else { onLibraryWriteError?(); return false }
+            guard let library = store.library, let merged = try? store.studyWrite(studyGeneration, { try library.update(w.key, before: progress(w), after: value) }) else { onLibraryWriteError?(); return false }
             importedProgress[w.key] = merged
             queueKey = ""
-        } else { store.put(w.key, value) }
+        } else if store.importsEnabled {
+            do { try store.studyWrite(studyGeneration) { store.put(w.key,value) } }
+            catch { onLibraryWriteError?(); return false }
+        } else { store.put(w.key,value) }
         return true
     }
 
@@ -318,7 +323,7 @@ public final class Repo {
         var p = cur
         p.state = before.state; p.phase = before.phase; p.streak = before.streak; p.step = before.step
         p.due = before.due; p.showAt = before.showAt; p.ivl = before.ivl; p.ease = before.ease; p.lapses = before.lapses
-        let next = learned ? (p.phase == Repo.learned ? Schedule.passed(p, now: now()) : learnedNow(p, long: true)) : advance(w, p, a)
+        let next = learned ? (p.phase == Repo.learned ? Schedule.passed(p, now: now(), bounded: store.importsEnabled) : learnedNow(p, long: true)) : advance(w, p, a)
         guard put(w, next) else { return .rejected }
         ticked[w.key] = nil
         answers[w.key] = Answer(before: before, state: a, learned: learned)
@@ -382,9 +387,9 @@ public final class Repo {
         }
         // A forgotten learned word skips the introduction and is asked again a full round later.
         if p.phase == Repo.learned {
-            if a == Mark.known { return Schedule.passed(p, now: now()) }
+            if a == Mark.known { return Schedule.passed(p, now: now(), bounded: store.importsEnabled) }
             p.phase = Repo.recall; p.streak = 0; p.state = a; p.showAt = n + prefs.activeSize
-            return Schedule.failed(p)
+            return Schedule.failed(p, bounded: store.importsEnabled)
         }
         if p.phase == Repo.recall {
             if a == Mark.known {
@@ -456,7 +461,7 @@ public final class Repo {
             p.state = Mark.new; p.phase = Repo.recall; p.streak = 0; p.step = 0; p.due = 0; p.ivl = 0; p.showAt = 0
         } else if p.phase == Repo.learned {
             p.state = Mark.known
-            p = Schedule.passed(p, now: now())
+            p = Schedule.passed(p, now: now(), bounded: store.importsEnabled)
         } else {
             p = learnedNow(p, long: true)
         }
@@ -476,10 +481,16 @@ public final class Repo {
     // showing must count once. True when it counted.
     @discardableResult
     public func markShown(_ w: Word) -> Bool {
+        guard store.importsEnabled else { return recordShowing(w) }
+        do { return try store.studyWrite(studyGeneration) { recordShowing(w) } }
+        catch { onLibraryWriteError?(); return false }
+    }
+
+    private func recordShowing(_ w: Word) -> Bool {
         let showing = "\(w.key)#\(prefs.cardCount)"
         if revisit || prefs.lastShown == showing { return false }
         let t = now()
-        guard update(w, { var p = $0; p.seen += 1; p.last = t; p.showAt = 0; return p }) else { return false }
+        guard update(w, { var p = $0; p.seen = self.store.importsEnabled ? Schedule.counter(p.seen, 1) : p.seen + 1; p.last = t; p.showAt = 0; return p }) else { return false }
         var pr = prefs
         let d = today()
         pr.todayCount = pr.todayDate == d ? pr.todayCount + 1 : 1
@@ -491,7 +502,7 @@ public final class Repo {
 
     public func resetAll() {
         if store.importsEnabled && Decks.privateTargets.contains(store.deck.target), let library = store.library {
-            if (try? library.clearProgress(store.deck.target)) != nil {
+            if (try? store.studyWrite(studyGeneration, { try library.clearProgress(store.deck.target) })) != nil {
                 importedProgress.removeAll()
                 queueKey = ""
             } else { onLibraryWriteError?(); return }
@@ -706,7 +717,7 @@ public final class Repo {
     @discardableResult public func setCategories(_ ids: [String], order: Int) -> Bool {
         var p = prefs
         if store.importsEnabled && (pairCategories != nil || ids.contains(where:{ $0.hasPrefix("S:") })) {
-            guard let library = store.library, (try? library.select(store.deck.target,store.deck.native,ids)) != nil else { onLibraryWriteError?(); return false }
+            guard let library = store.library, (try? store.studyWrite(studyGeneration, { try library.select(store.deck.target,store.deck.native,ids) })) != nil else { onLibraryWriteError?(); return false }
             if !store.deck.words.isEmpty { store.publishCourse(ids); p.categories = prefs.categories }
             pairCategories = ids
         } else { p.categories = ids }
