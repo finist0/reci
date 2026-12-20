@@ -1,0 +1,46 @@
+name: Backup exchange
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: read
+jobs:
+  exchange:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      RECI_BACKUP_EXCHANGE: ${{ github.workspace }}/backup-exchange
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Check the released progress reader and the web producer
+        run: |
+          mkdir "$RECI_BACKUP_EXCHANGE"
+          git show bca81879:web/js/store.js > "$RECI_BACKUP_EXCHANGE/released.mjs"
+          node tests/library-backup/check-legacy.mjs "$RECI_BACKUP_EXCHANGE/released.mjs"
+          node tests/library-backup/web-export.mjs --check
+          node tests/library-backup/web-export.mjs --showing --check
+          node tests/library-backup/web-export.mjs --scopes
+          node --max-old-space-size=1792 tests/library-backup/web-export.mjs --memberships
+          node --max-old-space-size=1792 tests/library-backup/web-export.mjs --large
+      - name: Produce an Android archive from the web fixture
+        working-directory: app
+        run: ./gradlew testDebugUnitTest --tests '*.LibraryBackupTest.exchangeWithOtherBackupWriters'
+      - name: Read Android and produce an iPhone archive
+        working-directory: ios/ReciCore
+        run: swift test --filter LibraryBackupTests.testExchangeWithOtherBackupWriters
+      - name: Read both native archives on the web
+        run: node tests/library-backup/check-exchange.mjs
+      - name: Restore the iPhone archive on Android
+        working-directory: app
+        run: ./gradlew testDebugUnitTest --rerun --tests '*.LibraryBackupTest.exchangeWithOtherBackupWriters'
