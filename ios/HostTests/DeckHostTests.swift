@@ -223,6 +223,28 @@ final class DeckHostTests: XCTestCase {
         XCTAssertNil(session.review)
     }
 
+    func testCancelDuringPastedLinkHandoffRemovesTheStagedAddress() async throws {
+        let dir = try directory()
+        var staged: DeckJob?, handoff: CheckedContinuation<Void,Never>?
+        let session = DeckImportSession(dir:dir,stageLink:{ base,target,address in
+            let job = try await DeckImportSession.stageAddress(base,target,address)
+            staged = job
+            await withCheckedContinuation { handoff = $0 }
+            return job
+        },download:{ _ in XCTFail("Cancelled link reached the downloader") })
+        session.link = "https://example.invalid/cards?secret=private"
+        session.acquire(file:nil)
+        try await waitUntil { handoff != nil }
+        session.cancel()
+        handoff?.resume()
+        try await waitUntil { !session.busy }
+        XCTAssertNil(session.job)
+        XCTAssertEqual(session.link,"")
+        let job = try XCTUnwrap(staged)
+        XCTAssertFalse(FileManager.default.fileExists(atPath:job.dir.path))
+        XCTAssertNil(try DeckJob.acquire(base:dir,create:false))
+    }
+
     func testSharedURLWaitsAndExplicitCancelRetiresTheJob() async throws {
         let dir = try directory()
         let pending = try DeckJob.stage(base:dir) { try $0.stage(link:"https://example.invalid/deck?key=private") }

@@ -38,14 +38,28 @@ func documentWorker<T>(timeout: TimeInterval = 120, _ body: @escaping (DeckReadR
 final class DeckImportSession: ObservableObject {
     let importer: DeckImporter
     let readCatalogue: @MainActor () async throws -> DeckCatalogue
+    let stageLink: @MainActor (URL,String?,String) async throws -> DeckJob
     let download: @MainActor (DeckJob) async throws -> Void
 
     init(dir: URL = LockDeck.dir, catalogue: (@MainActor () async throws -> DeckCatalogue)? = nil,
+         stageLink: @escaping @MainActor (URL,String?,String) async throws -> DeckJob = DeckImportSession.stageAddress,
          download: @escaping @MainActor (DeckJob) async throws -> Void = DeckImportSession.fetch) {
         let db = DeckImporter(dir:dir)
         importer = db
         readCatalogue = catalogue ?? { try await intakeWorker { try db.catalogue() } }
+        self.stageLink = stageLink
         self.download = download
+    }
+
+    nonisolated static func stageAddress(_ base: URL, _ target: String?, _ address: String) async throws -> DeckJob {
+        // A link is a short local write. Join it even after cancellation so the
+        // session always receives the directory it must discard.
+        try await intakeWorker {
+            try DeckJob.stage(base:base) { job in
+                if let target { try target.write(to:job.dir.appendingPathComponent("target"),atomically:true,encoding:.utf8) }
+                try job.stage(link:address)
+            }
+        }
     }
 
     nonisolated static func fetch(_ job: DeckJob) async throws {
@@ -237,22 +251,29 @@ final class DeckImportSession: ObservableObject {
                 if stored != nil && self.editing == nil { self.message = t("Исходная колода удалена. Подтвердите новый импорт.") }
             }
             let target = self.editing?.id
-            let job = try await documentWorker { request -> DeckJob in
-                if file == nil, let existing, existing.link == address { return existing }
-                if let file, let existing, existing.waitsForPicker {
-                    if existing.file == nil { try existing.stage(file:file,request:request) }
-                    return existing
+            let job: DeckJob
+            if let file {
+                job = try await documentWorker { request in
+                    if let existing, existing.waitsForPicker {
+                        if existing.file == nil { try existing.stage(file:file,request:request) }
+                        return existing
+                    }
+                    guard let new = try DeckJob.acquire(base:base,create:true) else { throw IntakeFailure.busy }
+                    do {
+                        if let target { try target.write(to:new.dir.appendingPathComponent("target"),atomically:true,encoding:.utf8) }
+                        try new.stage(file:file,request:request)
+                        try request.check()
+                        return new
+                    } catch { new.discard(); throw error }
                 }
-                guard let new = try DeckJob.acquire(base:base,create:true) else { throw IntakeFailure.busy }
-                do {
-                    if let target { try target.write(to:new.dir.appendingPathComponent("target"),atomically:true,encoding:.utf8) }
-                    if let file { try new.stage(file:file,request:request) } else { try new.stage(link:address) }
-                    try request.check()
-                    existing?.discard()
-                    return new
-                } catch { new.discard(); throw error }
+            } else if let existing, existing.link == address {
+                job = existing
+            } else {
+                job = try await self.stageLink(base,target,address)
             }
+            if existing?.id != job.id { existing?.discard() }
             self.job = job
+            try Task.checkCancellation()
             try Data().write(to:job.dir.appendingPathComponent("opened"))
             if job.file == nil {
                 try await self.download(job)
