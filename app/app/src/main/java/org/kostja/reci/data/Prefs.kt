@@ -153,6 +153,24 @@ object Prefs {
     val cardCount: Int
         get() = sp.getInt(Decks.scoped("card_count"), 0)
 
+    internal fun clearMovedCursor(tag: String, moved: Set<String>) {
+        val deck = Deck("",tag,"","","")
+        fun key(name: String) = Decks.scoped(name,deck)
+        val current = sp.getString(key("current_key"),null)
+        val pending = sp.getString(key("pending_answer"),null)
+        sp.edit {
+            if (current in moved) {
+                remove(key("current_key")); remove(key("snapshot")); remove(key("position"))
+            }
+            if (pending != null && runCatching { JSONObject(pending).optString("key") }.getOrNull() in moved) remove(key("pending_answer"))
+        }
+    }
+
+    internal fun languageCount(tag: String): Int {
+        val deck = Deck("",tag,"","","")
+        return sp.getInt(Decks.scoped("card_count",deck),0)
+    }
+
     fun bumpCardCount() = sp.edit { putInt(Decks.scoped("card_count"), cardCount + 1) }
 
     var useMarks: Boolean
@@ -310,10 +328,38 @@ object Prefs {
             changed()
         }
 
+    internal fun legacyCourseEdited(deck: Deck) =
+        sp.contains(Decks.scoped("course_snapshot", deck)) &&
+            sp.getStringSet(Decks.scoped("course_snapshot", deck), null) != categories
+
+    internal fun saveShippedCategories(deck: Deck, ids: Set<String>) {
+        val shipped = ids.filterNot { it.startsWith("S:") }.toSet()
+        val defaults = setOf("L3","L4") + Labels.sections.keys
+        val previous = sp.getStringSet(Decks.scoped("categories", deck), null) ?: defaults
+        val projection = when {
+            ids.isEmpty() || shipped.isNotEmpty() -> shipped
+            else -> previous
+        }
+        sp.edit {
+            putStringSet(Decks.scoped("course_snapshot", deck),projection)
+            putStringSet(Decks.scoped("categories", deck),projection)
+            putBoolean(Decks.scoped("sections_added", deck), true)
+        }
+    }
+
     val todayCount: Int
         get() = int("today_count", 0)
 
     // The answer to the card on screen with the progress it was given on, as JSON; "" when none.
+    internal fun restorePending(deck: Deck, card: String, previous: String) {
+        val slot = Decks.scoped("pending_answer",deck)
+        val pending = sp.getString(slot,"").orEmpty()
+        if (runCatching { JSONObject(pending).optString("key") }.getOrNull() == card ||
+            (pending.isEmpty() && sp.getString(Decks.scoped("current_key",deck),null) == card)) {
+            sp.edit { putString(slot,previous) }
+        }
+    }
+
     var pendingAnswer: String
         get() = sp.getString(Decks.scoped("pending_answer"), "") ?: ""
         set(v) = sp.edit { putString(Decks.scoped("pending_answer"), v) }
@@ -369,12 +415,12 @@ object Prefs {
     val lastShown: String
         get() = sp.getString(Decks.scoped("last_shown"), "") ?: ""
 
-    fun countShown(today: Int, showing: String) {
+    fun countShown(today: Int, showing: String, deck: Deck = Decks.current) {
         val n = if (sp.getInt("today_date", 0) == today) sp.getInt("today_count", 0) + 1 else 1
         sp.edit {
             putInt("today_date", today)
             putInt("today_count", n)
-            putString(Decks.scoped("last_shown"), showing)
+            putString(Decks.scoped("last_shown",deck), showing)
         }
         changed()
     }

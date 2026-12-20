@@ -33,7 +33,7 @@ data class Deck(val id: String, val target: String, val native: String, val word
 }
 
 object Decks {
-    const val ANKI_IMPORT_ENABLED = false
+    val ANKI_IMPORT_ENABLED = org.kostja.reci.BuildConfig.ANKI_IMPORT_ENABLED
     internal var importsEnabled = ANKI_IMPORT_ENABLED
     const val FIRST = "sr-ru"
     internal val cyrillic = setOf("ru", "sr")

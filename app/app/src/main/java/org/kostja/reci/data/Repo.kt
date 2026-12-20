@@ -17,11 +17,11 @@ object Repo {
     private lateinit var ctx: Context
     private var importDb: ImportLibrary? = null
     private val library get() = importDb ?: ImportLibrary(ctx).also { importDb = it }
-    @Volatile var importedSections: Map<String,String> = emptyMap()
-        private set
+    @Volatile private var sections: Map<String,String> = emptyMap()
+    val importedSections get() = if (Decks.importsEnabled) sections else emptyMap()
     @Volatile private var libraryRevision = -1L
     @Volatile private var pairCategories: Set<String>? = null
-    val categories get() = pairCategories ?: Prefs.categories
+    val categories get() = if (Decks.importsEnabled) pairCategories ?: Prefs.categories else Prefs.categories
 
     val publicDeckId get() = Decks.current.let { d ->
         d.id.takeIf { d.words.isNotEmpty() && (categories.isEmpty() || categories.any { !it.startsWith("S:") }) }.orEmpty()
@@ -29,17 +29,6 @@ object Repo {
 
     private fun attachImports(builtin: List<Word>, d: Deck): List<Word> {
         if (!Decks.importsEnabled) return builtin
-        libraryRevision = library.revision
-        importedSections = library.sections(d.target,d.native).associate { it.id to (it.familyName + " · " + it.name) }
-        val initial = if (d.words.isEmpty()) importedSections.keys else Prefs.categories
-        val saved = library.selection(d.target, d.native)
-            ?: if (library.pairs().isEmpty()) null else library.initializeSelection(d.target, d.native, JSONArray(initial.toList()).toString())
-        pairCategories = saved?.let {
-            val values = JSONArray(it)
-            val valid = (0 until values.length()).map { i -> values.getString(i) }
-                .filter { id -> !id.startsWith("S:") || id in importedSections }.toSet()
-            if (values.length() > 0 && valid.isEmpty()) initial else valid
-        }
         val extra = ArrayList<Word>()
         val needed = progress.filterValues { it.fav }.keys.toMutableSet()
         needed.removeAll(builtin.map { it.key }.toSet())
@@ -51,6 +40,32 @@ object Repo {
                 }
                 if (needed.isEmpty()) break
             }
+        }
+        if (!ctx.getDatabasePath("import-library.db").exists()) return builtin + extra
+        libraryRevision = library.revision
+        sections = library.sections(d.target,d.native).associate { it.id to (it.familyName + " · " + it.name) }
+        val initial = if (d.words.isEmpty()) importedSections.keys else Prefs.categories
+        val saved = library.selection(d.target, d.native)
+            ?: if (library.pairs().isEmpty()) null else try {
+                library.initializeSelection(d.target,d.native,JSONArray(initial.toList()).toString())
+            } catch (_: Exception) {
+                reportWriteFailure()
+                JSONArray(initial.toList()).toString()
+            }
+        pairCategories = saved?.let {
+            val values = JSONArray(it)
+            val valid = (0 until values.length()).map { i -> values.getString(i) }
+                .filter { id -> !id.startsWith("S:") || id in importedSections }.toSet()
+            if (values.length() > 0 && valid.isEmpty()) initial else valid
+        }
+        if (d.words.isNotEmpty() && saved != null) {
+            var published = true
+            if (Prefs.legacyCourseEdited(d)) {
+                pairCategories = categories.filter { it.startsWith("S:") }.toSet() + Prefs.categories
+                try { library.select(d.target,d.native,JSONArray(categories.toList()).toString()) }
+                catch (_: Exception) { published = false; reportWriteFailure() }
+            }
+            if (published) Prefs.saveShippedCategories(d, categories)
         }
         return builtin + extra + library.cards(d.target).mapNotNull { r ->
             val state = r.progress
@@ -119,7 +134,7 @@ object Repo {
         exhausted.value = false
         libraryRevision = -1L
         pairCategories = null
-        importedSections = emptyMap()
+        sections = emptyMap()
         Grammar.reset()
     }
 
@@ -189,18 +204,21 @@ object Repo {
         io.execute {
             if (!ctx.getDatabasePath("import-library.db").exists() || library.revision == libraryRevision) return@execute
             synchronized(this) {
+                val previous = Decks.current
                 Decks.refreshPairs(library.pairs())
                 db.close()
                 db = dbFor(Decks.current)
-                loaded = null
-                progress.clear()
-                shuffled = emptyList()
-                queueKey = emptyList()
-                compareIndex = null
-                byCyr = null
-                answers.clear()
-                ticked.clear()
+                if (previous != Decks.current) discardDeck() else {
+                    loaded = null
+                    progress.clear()
+                    shuffled = emptyList()
+                    queueKey = emptyList()
+                    compareIndex = null
+                    byCyr = null
+                    pairCategories = null
+                }
                 load()
+                Grammar.preload()
             }
         }
     }
@@ -249,6 +267,12 @@ object Repo {
         progress.putAll(db.loadAll())
         val list = attachImports(builtin, d)
         adoptRenamed(list)
+        if (Decks.importsEnabled) {
+            pendingKey()?.takeIf { key -> key.startsWith("I:") && list.none { it.key == key } }?.let {
+                Prefs.pendingAnswer = ""
+                answers.remove(it)
+            }
+        }
         restorePending()
         byKey = list.associateBy { it.key }
         loaded = list
@@ -319,10 +343,16 @@ object Repo {
         return progress[w.key] ?: Progress()
     }
 
-    private fun update(w: Word, f: (Progress) -> Progress) {
-        // Progress is read together with the dictionary; a change made before that is applied after.
+    private class PrivateWrite(val rollback: () -> Unit, val rejected: () -> Unit) {
+        @Volatile var failed = false
+    }
+    private val privateWrites = mutableMapOf<String, MutableList<PrivateWrite>>()
+    private val pendingShowings = mutableSetOf<String>()
+
+    private fun update(w: Word, undo: () -> Unit = {}, saved: () -> Unit = {}, rejected: () -> Unit = {}, f: (Progress) -> Progress) {
+        if (w.imported && !Decks.importsEnabled) return
         if (loaded == null) {
-            afterLoad { update(w, f) }
+            afterLoad { update(w,undo,saved,rejected,f) }
             return
         }
         val before = progress[w.key] ?: Progress()
@@ -330,14 +360,60 @@ object Repo {
         progress[w.key] = p
         if (w.imported) {
             queueKey = emptyList()
+            val chain = privateWrites.getOrPut(w.key) { mutableListOf() }
+            val deck = Decks.current
+            val previous = chain.lastOrNull()
+            val write = PrivateWrite({
+                if (Decks.current == deck) progress[w.key] = before
+                undo()
+            },rejected)
+            chain.add(write)
             io.execute {
-                val saved = library.update(w.key, before, p)
-                if (saved == null) progress.remove(w.key, p) else progress.replace(w.key, p, saved)
+                val result = if (previous?.failed == true) null else try {
+                    library.update(w.key,before,p)
+                } catch (_: Exception) { null }
+                write.failed = result == null
+                main.post {
+                    if (privateWrites[w.key] !== chain) return@post
+                    if (result == null) {
+                        // Later optimistic changes used this change as their starting point.
+                        chain.asReversed().forEach { edit ->
+                            edit.rollback()
+                            edit.rejected()
+                        }
+                        privateWrites.remove(w.key)
+                        queueKey = emptyList()
+                        reportWriteFailure()
+                    } else {
+                        chain.remove(write)
+                        if (chain.isEmpty()) {
+                            progress.replace(w.key,p,result)
+                            privateWrites.remove(w.key)
+                        }
+                        saved()
+                    }
+                }
             }
         } else {
             io.execute { db.put(w.key, p) }
+            saved()
         }
         version.intValue++
+    }
+
+    private fun historyUndo(w: Word): () -> Unit {
+        if (!w.imported) return {}
+        val answer = answers[w.key]
+        val tick = ticked[w.key]
+        val deck = Decks.current
+        val pending = Prefs.pendingAnswer
+        return {
+            if (Decks.current.store == deck.store) {
+                if (answer == null) answers.remove(w.key) else answers[w.key] = answer
+                if (tick == null) ticked.remove(w.key) else ticked[w.key] = tick
+            }
+            Prefs.restorePending(deck,w.key,pending)
+        }
     }
 
     // Tests move time forward to make checks due.
@@ -395,8 +471,9 @@ object Repo {
         val old = answers[w.key]
         if (old != null && old.state == a && old.learned == learned) return false
         // An answer is meant: a tick after it starts from it, not from before it.
+        val undo = historyUndo(w)
         ticked.remove(w.key)
-        update(w) { cur ->
+        update(w,undo) { cur ->
             val before = answers[w.key]?.before ?: cur
             answers[w.key] = Answer(before, a, learned)
             val p = cur.copy(
@@ -494,12 +571,13 @@ object Repo {
     fun setLearned(w: Word, on: Boolean): Boolean {
         val cur = progress(w)
         if (isArticle(w) || (cur.state == State.KNOWN) == on) return false
+        val undo = historyUndo(w)
         val first = ticked.getOrPut(w.key) { Ticked(cur, answers[w.key], pendingKey() == w.key) }
         answers.remove(w.key)
         if (pendingKey() == w.key) Prefs.pendingAnswer = ""
         if ((first.before.state == State.KNOWN) == on) {
             val b = first.before
-            update(w) {
+            update(w,undo) {
                 it.copy(
                     state = b.state, phase = b.phase, streak = b.streak, step = b.step, due = b.due, showAt = b.showAt,
                     ivl = b.ivl, ease = b.ease, lapses = b.lapses,
@@ -510,7 +588,7 @@ object Repo {
             if (first.pending && Prefs.pendingAnswer.isEmpty()) savePending(w.key)
             return true
         }
-        update(w) { p ->
+        update(w,undo) { p ->
             when {
                 !on -> p.copy(state = State.NEW, phase = RECALL, streak = 0, step = 0, due = 0, ivl = 0, showAt = 0)
                 p.phase == LEARNED -> Schedule.passed(p.copy(state = State.KNOWN), now())
@@ -520,12 +598,24 @@ object Repo {
         return true
     }
 
-    fun markShown(w: Word): Boolean {
+    fun markShown(w: Word, onCounted: () -> Unit = {}): Boolean {
         val showing = "${w.key}#${Prefs.cardCount}"
         if (revisit || Prefs.lastShown == showing) return false
-        update(w) { it.copy(seen = it.seen + 1, last = now(), showAt = 0) }
+        if (!w.imported) {
+            update(w) { it.copy(seen = it.seen + 1, last = now(), showAt = 0) }
+            val c = Calendar.getInstance()
+            Prefs.countShown(c.get(Calendar.YEAR) * 1000 + c.get(Calendar.DAY_OF_YEAR), showing)
+            onCounted()
+            return true
+        }
+        if (!Decks.importsEnabled || !pendingShowings.add(showing)) return false
         val c = Calendar.getInstance()
-        Prefs.countShown(c.get(Calendar.YEAR) * 1000 + c.get(Calendar.DAY_OF_YEAR), showing)
+        val deck = Decks.current
+        update(w,rejected = { pendingShowings.remove(showing) },saved = {
+            pendingShowings.remove(showing)
+            Prefs.countShown(c.get(Calendar.YEAR) * 1000 + c.get(Calendar.DAY_OF_YEAR), showing,deck)
+            onCounted()
+        }) { it.copy(seen = it.seen + 1, last = now(), showAt = 0) }
         return true
     }
 
@@ -557,9 +647,23 @@ object Repo {
         version.intValue++
     }
 
+    internal var onLibraryWriteError: () -> Unit = {
+        android.widget.Toast.makeText(ctx, t("Не удалось сохранить изменения в колоде"), android.widget.Toast.LENGTH_LONG).show()
+    }
+
+    private fun reportWriteFailure() = main.post {
+        version.intValue++
+        onLibraryWriteError()
+    }
+
     fun resetAll() = io.execute {
         if (Decks.importsEnabled && Decks.current.target in Decks.privateTargets) {
-            library.clearProgress(Decks.current.target)
+            try {
+                library.clearProgress(Decks.current.target)
+            } catch (_: Exception) {
+                reportWriteFailure()
+                return@execute
+            }
             queueKey = emptyList()
         }
         db.clear()
@@ -727,10 +831,19 @@ object Repo {
     val exhausted = mutableStateOf(false)
 
     fun setCategories(ids: Set<String>) {
-        if (pairCategories != null) {
+        if (Decks.importsEnabled && pairCategories != null) {
             val d = Decks.current
-            io.execute { library.select(d.target,d.native,JSONArray(ids.toList()).toString()) }
+            val previous = pairCategories
             pairCategories = ids
+            io.execute {
+                try {
+                    library.select(d.target,d.native,JSONArray(ids.toList()).toString())
+                    if (d.words.isNotEmpty()) Prefs.saveShippedCategories(d, ids)
+                } catch (_: Exception) {
+                    if (pairCategories === ids) pairCategories = previous
+                    reportWriteFailure()
+                }
+            }
         } else Prefs.categories = ids
         resetPosition()
     }

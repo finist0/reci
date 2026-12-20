@@ -185,8 +185,15 @@ fun CardScreen(
                         var counted by rememberSaveable(w.key, showId) { mutableStateOf(false) }
                         LifecycleResumeEffect(w.key, showId) {
                             if (demo == null && !counted && ctx.getSystemService(PowerManager::class.java).isInteractive) {
-                                counted = true
-                                if (Repo.markShown(w)) Telemetry.count("cards")
+                                if (w.imported) {
+                                    Repo.markShown(w) {
+                                        counted = true
+                                        Telemetry.count("cards")
+                                    }
+                                } else {
+                                    counted = true
+                                    if (Repo.markShown(w)) Telemetry.count("cards")
+                                }
                             }
                             onPauseOrDispose {}
                         }

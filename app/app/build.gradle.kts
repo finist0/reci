@@ -11,6 +11,9 @@ android {
     compileSdk = 37
 
     defaultConfig {
+        val imports = providers.gradleProperty("ANKI_IMPORT_ENABLED").orNull == "true"
+        manifestPlaceholders["ankiImportEnabled"] = imports.toString()
+        buildConfigField("boolean", "ANKI_IMPORT_ENABLED", imports.toString())
         applicationId = "org.kostja.reci"
         minSdk = 28
         targetSdk = 37
@@ -51,6 +54,7 @@ android {
     }
 
     buildFeatures {
+        buildConfig = true
         compose = true
     }
 
