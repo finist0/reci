@@ -65,7 +65,7 @@ private fun share(ctx: Context, text: String) {
     ctx.startActivity(Intent.createChooser(send, t("Поделиться")))
 }
 
-// Settings → Помочь автору → Поделиться с другом: four tiles, one for each place to get the app,
+// Settings → Поделиться: four tiles, one for each place to get the app,
 // each opening its link as a QR code for a friend nearby. The share icon in the corner sends the
 // text with all the links, as the row did before the tiles.
 @Composable

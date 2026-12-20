@@ -52,7 +52,7 @@ sealed interface Screen {
     data object Categories : Screen
     data object Search : Screen
     // From the lock screen offer, the settings show the steps to set up the card.
-    data class Settings(val lockGuide: Boolean = false) : Screen
+    data class Settings(val lockGuide: Boolean = false, val page: SettingsPage = if (lockGuide) SettingsPage.Lock else SettingsPage.Root) : Screen
     data object Schools : Screen
     // deck: a card of another deck, only looked at (ui/Shown.kt). found: what the search that
     // opened it looked for, marked on it.
@@ -64,7 +64,7 @@ sealed interface Screen {
     data class Forms(val key: String) : Screen
     // Settings → How to use: every trick that is easy to miss.
     data object Help : Screen
-    // Settings → Помочь автору → Поделиться с другом: the tiles, then the QR code of one of them.
+    // Settings → Поделиться: the tiles, then the QR code of one of them.
     data object ShareApp : Screen
     data class ShareQr(val id: String) : Screen
 
@@ -75,7 +75,7 @@ sealed interface Screen {
             Card -> "card"
             Categories -> "categories"
             Search -> "search"
-            is Settings -> "settings"
+            is Settings -> if (page == SettingsPage.Root || lockGuide) "settings" else null
             Schools -> "schools"
             is Detail -> "detail"
             is Words -> "list"
@@ -93,7 +93,11 @@ sealed interface Screen {
             Card -> "card"
             Categories -> "categories"
             Search -> "search"
-            is Settings -> if (lockGuide) "settings:guide" else "settings"
+            is Settings -> when {
+                lockGuide -> "settings:guide"
+                page == SettingsPage.Root -> "settings"
+                else -> "settings:${page.name}"
+            }
             Schools -> "schools"
             is Detail -> when {
                 report -> "report:$key"
@@ -141,6 +145,7 @@ sealed interface Screen {
         fun fromSaved(route: String): Screen? = when {
             route == "card" -> Card
             route == "settings:guide" -> Settings(lockGuide = true)
+            route.startsWith("settings:") -> SettingsPage.entries.find { it.name == route.substringAfter(':') }?.let { Settings(page = it) }
             route == "help" -> Help
             route == "share" -> ShareApp
             route.startsWith("share:") -> ShareQr(route.removePrefix("share:"))
@@ -295,6 +300,8 @@ class AppActivity : ComponentActivity() {
                     )
                     is Screen.Settings -> SettingsScreen(
                         lockGuide = s.lockGuide,
+                        page = s.page,
+                        openPage = { go(Screen.Settings(page = it)) },
                         openCategories = { go(Screen.Categories) },
                         openSchools = { go(Screen.Schools) },
                         openHelp = { go(Screen.Help) },
@@ -378,7 +385,7 @@ class AppActivity : ComponentActivity() {
         Screen.GrammarIndex -> Tours.REFERENCE
         is Screen.GrammarTopic -> Tours.TOPIC
         is Screen.Forms -> if (Repo.word(s.key)?.let { Forms.of(it) } != null) Tours.FORMS else null
-        is Screen.Settings -> if (s.lockGuide) null else Tours.SETTINGS
+        is Screen.Settings -> if (s.page == SettingsPage.Root) Tours.SETTINGS else null
         else -> null
     }
 

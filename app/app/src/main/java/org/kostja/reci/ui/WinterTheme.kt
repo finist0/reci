@@ -342,7 +342,7 @@ fun Modifier.dialogFrame(): Modifier =
     if (LocalPalette.current.winter) border(1.dp, WinterFrame, AlertDialogDefaults.shape) else this
 
 @Composable
-fun WinterThemesRow() {
+fun WinterThemesRow(choose: (WinterTheme) -> Unit) {
     val p = LocalPalette.current
     val selected = WinterTheme.from(Prefs.themeMode)
     val scroll = rememberScrollState()
@@ -357,7 +357,7 @@ fun WinterThemesRow() {
                 val shape = RoundedCornerShape(8.dp)
                 Column(
                     Modifier.testTag("theme:${theme.mode}").selectable(on, role = Role.RadioButton) {
-                        Prefs.pickTheme(theme.mode, WinterTheme.FALLBACK)
+                        choose(theme)
                     }.padding(4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -382,7 +382,6 @@ fun WinterThemesRow() {
 @Composable
 fun GlassBlurRow(theme: WinterTheme) {
     val backdrop = remember { WinterBackdrop() }
-    val shape = RoundedCornerShape(14.dp)
     Column(Modifier.padding(horizontal = 18.dp, vertical = 12.dp).testTag("glassBlurRow"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         BoxWithConstraints(Modifier.fillMaxWidth().height(PREVIEW_HEIGHT.dp).clip(RoundedCornerShape(10.dp)).background(WinterPalette.bg).testTag("glassBlurPreview")) {
             // The picture, PREVIEW_ZOOM times as wide as the box and in its own proportions, so the
@@ -396,21 +395,7 @@ fun GlassBlurRow(theme: WinterTheme) {
                 backdrop = backdrop, tagged = false,
             )
             CompositionLocalProvider(LocalWinterBackdrop provides backdrop) {
-                Box(
-                    Modifier.padding(horizontal = 36.dp, vertical = 36.dp).fillMaxSize().clip(shape).winterSurface(WinterPalette, shape, large = true)
-                        .padding(horizontal = 16.dp),
-                    contentAlignment = Alignment.CenterStart,
-                ) {
-                    // The word and the label of the button stand on one line.
-                    Row(Modifier.fillMaxWidth()) {
-                        Text("пријатељи", fontFamily = Serif, fontSize = 24.sp, color = WinterPalette.word, maxLines = 1,
-                            modifier = Modifier.weight(1f).alignByBaseline())
-                        val pill = RoundedCornerShape(50)
-                        Text(t("Не знаю"), fontSize = 14.sp, color = WinterPalette.word, maxLines = 1,
-                            modifier = Modifier.alignByBaseline().clip(pill).background(WinterPalette.bg.copy(alpha = 0.6f))
-                                .border(1.dp, WinterPalette.secondary.copy(alpha = 0.5f), pill).padding(horizontal = 12.dp, vertical = 6.dp))
-                    }
-                }
+                ThemeSample(WinterPalette, Modifier.padding(36.dp).fillMaxSize())
             }
         }
         GlassSlider(t("Матовость стекла"), Prefs.glassBlur, Glass.MIN, Glass.MAX, "glassBlur") { Prefs.glassBlur = it }
@@ -434,5 +419,25 @@ private fun GlassSlider(label: String, value: Int, min: Int, max: Int, tag: Stri
             colors = SliderDefaults.colors(thumbColor = p.accent, activeTrackColor = p.accent, inactiveTrackColor = p.panel),
             modifier = Modifier.testTag("${tag}Slider").semantics { contentDescription = label },
         )
+    }
+}
+
+@Composable
+internal fun ThemeSample(palette: Palette, modifier: Modifier) {
+    val shape = RoundedCornerShape(14.dp)
+    Box(
+        modifier.clip(shape).winterSurface(palette, shape, large = true)
+            .padding(horizontal = 16.dp),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        // The word and the label of the button stand on one line.
+        Row(Modifier.fillMaxWidth()) {
+            Text("пријатељи", fontFamily = Serif, fontSize = 24.sp, color = palette.word, maxLines = 1,
+                modifier = Modifier.weight(1f).alignByBaseline())
+            val pill = RoundedCornerShape(50)
+            Text(t("Не знаю"), fontSize = 14.sp, color = palette.word, maxLines = 1,
+                modifier = Modifier.alignByBaseline().clip(pill).background(palette.bg.copy(alpha = 0.6f))
+                    .border(1.dp, palette.secondary.copy(alpha = 0.5f), pill).padding(horizontal = 12.dp, vertical = 6.dp))
+        }
     }
 }

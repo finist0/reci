@@ -256,7 +256,7 @@ private fun OfferText() {
     Spacer(Modifier.height(14.dp))
     Text(t("Настроить? Это один переключатель и одно разрешение."), color = p.word, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
     Spacer(Modifier.height(6.dp))
-    Text(t("Можно и потом: Настройки → Экран блокировки."), color = p.secondary, fontSize = 13.sp)
+    Text(t("Можно и потом: Настройки → Экран блокировки и разрешения."), color = p.secondary, fontSize = 13.sp)
 }
 
 @Composable

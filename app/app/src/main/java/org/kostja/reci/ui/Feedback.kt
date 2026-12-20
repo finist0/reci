@@ -125,7 +125,7 @@ fun StatsNotice(modifier: Modifier = Modifier) {
     ) {
         Text(
             t("Приложение раз в день отправляет анонимную статистику: сколько карточек показано, какие ") +
-                t("разделы и настройки выбраны. Отключить: Настройки → «Анонимная статистика»."),
+                t("разделы и настройки выбраны. Отключить: Настройки → Обратная связь → «Анонимная статистика»."),
             fontSize = 13.sp,
             color = p.text,
             lineHeight = 18.sp,
@@ -513,9 +513,8 @@ private fun ForgetDialog(onDismiss: () -> Unit) {
 
 private const val GITHUB = "https://github.com/finist0/reci"
 
-// openShare: the screen of sharing the app, with the dialog closed.
 @Composable
-fun HelpDialog(onDismiss: () -> Unit, openShare: () -> Unit) {
+fun HelpDialog(onDismiss: () -> Unit) {
     val p = LocalPalette.current
     val ctx = LocalContext.current
     @Composable
@@ -532,7 +531,6 @@ fun HelpDialog(onDismiss: () -> Unit, openShare: () -> Unit) {
         text = {
             Column {
                 Text(t("Приложение бесплатное. Вот чем можно помочь:"), color = p.secondary)
-                HelpRow(t("Поделиться с другом"), t("QR-код и ссылки на Android, iPhone и компьютер"), openShare)
                 HelpRow(t("Оценить приложение"), t("В Google Play")) {
                     Telemetry.count("opened", "rate")
                     // The Play Store app where it is installed, the web page elsewhere.

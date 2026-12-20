@@ -1,5 +1,16 @@
 package org.kostja.reci.ui
 
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.selected
 import android.Manifest
 import android.app.Activity
 import android.content.Context
@@ -12,6 +23,10 @@ import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -57,8 +72,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -111,6 +124,16 @@ internal fun afterCallsRequest(activity: Activity, granted: Boolean) {
 private fun ignoresBattery(ctx: Context) =
     ctx.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(ctx.packageName)
 
+enum class SettingsPage(val title: String) {
+    Root("Настройки"),
+    Learning("Карточки и обучение"),
+    Themes("Тема"),
+    Lock("Экран блокировки и разрешения"),
+    Data("Данные и прогресс"),
+    Feedback("Обратная связь"),
+    About("О приложении"),
+}
+
 @Composable
 fun SettingsScreen(
     openCategories: () -> Unit,
@@ -119,6 +142,8 @@ fun SettingsScreen(
     lockGuide: Boolean = false,
     openHelp: () -> Unit = {},
     showTours: () -> Unit = {},
+    page: SettingsPage = if (lockGuide) SettingsPage.Lock else SettingsPage.Root,
+    openPage: (SettingsPage) -> Unit = {},
     openShare: () -> Unit = {},
 ) {
     Prefs.version.intValue
@@ -176,302 +201,122 @@ fun SettingsScreen(
     LaunchedEffect(Unit) { Speaker.connect() }
 
     Column(Modifier.fillMaxSize().background(p.bg).systemBarsPadding()) {
-        Header(t("Настройки"), back)
+        Header(t(page.title), back, wrap = page != SettingsPage.Root)
         val scroll = rememberScrollState()
-        // The lock screen section's place, for the steps of the lock screen offer. The settings
-        // scroll there once, not again on the way back from a screen opened from them.
-        var lockAt by remember { mutableIntStateOf(-1) }
-        var guided by rememberSaveable { mutableStateOf(false) }
-        LaunchedEffect(lockAt) {
-            if (lockGuide && !guided && lockAt >= 0) {
-                guided = true
-                scroll.animateScrollTo(lockAt)
-            }
-        }
-        Column(Modifier.weight(1f).verticalScroll(scroll)) {
-            ProgressCard()
-
-            // First, so that the help is found before the settings it explains.
-            Spacer(Modifier.height(14.dp))
-            Panel(Modifier.tourAnchor("settings.help")) {
-                NavRow(t("Как пользоваться"), t("Все неочевидные приёмы"), openHelp)
-                Line()
-                NavRow(t("Показать туры заново"), null, showTours)
-            }
-
-            GroupTitle(t("Язык"))
-            Panel {
-                val deck = Decks.current
-                MenuChoice(t("Учу"), "target", Decks.targets, deck.target, Decks::name) {
-                    Repo.switchDeck(Prefs.pickLearned(it).id)
-                }
-                Line()
-                MenuChoice(t("Перевод на"), "native", Decks.natives(deck.target), deck.native, Decks::name) {
-                    Repo.switchDeck(Decks.pick(deck.target, it).id)
-                }
-                Line()
-                if (Decks.importsEnabled) {
-                    NavRow(t("Мои колоды"), null) { ctx.startActivity(Intent(ctx, ImportActivity::class.java)) }
-                    Line()
-                }
-                MenuChoice(t("Язык интерфейса"), "uilang", Decks.uiLangs, Prefs.uiLang, Decks::uiName) {
-                    Prefs.uiLang = it
-                }
-            }
-
-            GroupTitle(t("Учёба"))
-            Panel {
-                val cats = Repo.categories
-                NavRow(
-                    t("Что учим"),
-                    (if (cats.size == 1) Labels.category(cats.first()) else t("Разделов: %d", cats.size)) + " · " + Prefs.order.label,
-                    openCategories,
-                )
-                Line()
-                Choice(t("Карточки"), listOf(t("Обучение"), t("Перевод"), t("Слово")), Prefs.cardMode) { Prefs.cardMode = it }
-                Text(
-                    when (Prefs.cardMode) {
-                        1 -> t("Видно только перевод: вспомните слово и откройте его кнопкой или ответом.")
-                        2 -> t("Видно только слово: перевод открывается по нажатию.")
-                        else -> t("Слово учится по шагам: сначала показано целиком, после «Знаю» ") +
-                            t("надо вспомнить его по переводу, после трёх «Знаю» подряд оно выучено. ") +
-                            t("«Не знаю» вернёт слово через пять карточек. Удерживайте «Знаю», если слово уже знакомо.")
-                    },
-                    fontSize = 13.sp,
-                    color = p.secondary,
-                    lineHeight = 18.sp,
-                    modifier = Modifier.padding(start = 18.dp, end = 18.dp, bottom = 12.dp),
-                )
-                Line()
-                Choice(
-                    t("Слов в работе одновременно"), listOf("10", "15", "20", "30"), listOf(10, 15, 20, 30).indexOf(Prefs.activeSize).coerceAtLeast(0),
-                    Modifier.tourAnchor("settings.activeSize"),
-                ) {
-                    Prefs.activeSize = listOf(10, 15, 20, 30)[it]
-                }
-                Line()
-                Toggle(t("Кнопки «Не знаю / Знаю»"), null, Prefs.useMarks) { Prefs.useMarks = it }
-
-                Line()
-                Toggle(
-                    t("Проверять выученные слова"),
-                    t("Через неделю, потом всё реже, до раза в год; забытые слова\u00A0— чаще"),
-                    Prefs.reviewKnown,
-                ) { Prefs.reviewKnown = it }
-                if (Decks.current.target == "sr") {
-                    Line()
-                    NavRow(t("Куда пойти учиться?"), t("Школы сербского языка"), openSchools)
-                }
-            }
-
-            Column(Modifier.onGloballyPositioned { if (lockAt < 0) lockAt = it.positionInParent().y.toInt() }) {
-                if (lockGuide) LockGuide(Prefs.lockEnabled && overlay)
-                GroupTitle(t("Экран блокировки"))
-            }
-            Panel {
-                Toggle(
-                    t("Карточка при включении экрана"), null, Prefs.lockEnabled, highlight = lockGuide && !Prefs.lockEnabled,
-                    modifier = Modifier.tourAnchor("settings.lock"),
-                ) {
-                    Prefs.lockEnabled = it
-                    if (it && !notify && Build.VERSION.SDK_INT >= 33) {
-                        notifyLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                    }
-                    LockService.sync(ctx)
-                }
-                if (Prefs.lockEnabled) {
-                    Line()
-                    Permission(t("Поверх других окон"), t("Без этого Android не покажет карточку"), overlay, highlight = lockGuide && !overlay) {
-                        ctx.startActivity(
-                            Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${ctx.packageName}"))
-                        )
-                    }
-                    if (!overlay) RestrictedHint()
-                    Line()
-                    Permission(t("Уведомления"), t("Для слов на повторение в шторке"), notify) {
-                        if (Build.VERSION.SDK_INT >= 33) notifyLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                    }
-                    Line()
-                    Permission(t("Без ограничений батареи"), t("Нужно, только если карточки пропадают"), battery) {
-                        ctx.startActivity(
-                            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${ctx.packageName}"))
-                        )
-                    }
-                    if (!battery) BatteryHint()
-                    if (Prefs.skipDuringCalls) {
-                        Line()
-                        Permission(t("Звонки"), t("Надёжнее понять, идёт ли звонок"), calls) {
-                            callsLauncher.launch(Manifest.permission.READ_PHONE_STATE)
-                        }
-                        if (!calls) CallsHint()
-                    }
-                }
-                Line()
-                Pause()
-                Line()
-                Toggle(t("Не показывать во время звонков"), null, Prefs.skipDuringCalls) { Prefs.skipDuringCalls = it }
-                Line()
-                Toggle(t("Новое слово при каждом включении"), t("Иначе слово меняется по кнопке «Готово»"), Prefs.newWordEachTime) {
-                    Prefs.newWordEachTime = it
-                }
-                Line()
-                Toggle(t("Слова на повторение в шторке"), t("Показывает слова с «Не знаю»"), Prefs.reviewNotification) {
-                    Prefs.reviewNotification = it
-                    LockService.refresh(ctx)
-                }
-                Line()
-                NavRow(t("Зачем эти разрешения"), null) { showPermissions = true }
-            }
-
-            GroupTitle(t("Оформление"))
-            Panel {
-                Themes()
-                Line()
-                WinterThemesRow()
-                Line()
-                WinterTheme.from(Prefs.themeMode)?.let { GlassBlurRow(it) }
-                if (WinterTheme.from(Prefs.themeMode) != null) Line()
-                if (Decks.hasSerbian) {
-                    Choice(t("Алфавит"), listOf(t("Кириллица"), "Latinica"), if (Prefs.latinFirst) 1 else 0) { Prefs.latinFirst = it == 1 }
-                    Line()
-                }
-                if (Decks.current.target == "sr") {
-                    Toggle(t("Подпись другим алфавитом"), null, Prefs.showBothScripts) { Prefs.showBothScripts = it }
-                    Line()
-                    // The tour names the choice with all the marks as it is shown.
-                    Choice(t("Ударения"), Decks.accentSamples, Prefs.accentMode, Modifier.tourAnchor("settings.accents", Decks.accentSamples[0])) {
-                        Prefs.accentMode = it
-                    }
-                    if (Prefs.accentMode == 0) {
-                        Line()
-                        Toggle(t("Пояснять ударения по тапу на слово"), null, Prefs.accentKey, modifier = Modifier.tourAnchor("settings.accentKey")) {
-                            Prefs.accentKey = it
+        BoxWithConstraints(Modifier.weight(1f).testTag("settingsViewport")) {
+            val previewHeight = maxHeight / 2
+            Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
+                when (page) {
+                    SettingsPage.Root -> SettingsRoot(openCategories, openHelp, showTours, openShare, openPage) { writing = true }
+                    SettingsPage.Learning -> SettingsLearning()
+                    SettingsPage.Lock -> {
+                        if (lockGuide) LockGuide(Prefs.lockEnabled && overlay)
+                        Panel {
+                            Toggle(
+                                t("Карточка при включении экрана"), null, Prefs.lockEnabled, highlight = lockGuide && !Prefs.lockEnabled,
+                            ) {
+                                Prefs.lockEnabled = it
+                                if (it && !notify && Build.VERSION.SDK_INT >= 33) {
+                                    notifyLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                }
+                                LockService.sync(ctx)
+                            }
+                            if (Prefs.lockEnabled) {
+                                Line()
+                                Permission(t("Поверх других окон"), t("Без этого Android не покажет карточку"), overlay, highlight = lockGuide && !overlay) {
+                                    ctx.startActivity(
+                                        Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${ctx.packageName}"))
+                                    )
+                                }
+                                if (!overlay) RestrictedHint()
+                                Line()
+                                Permission(t("Уведомления"), t("Для слов на повторение в шторке"), notify) {
+                                    if (Build.VERSION.SDK_INT >= 33) notifyLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                }
+                                Line()
+                                Permission(t("Без ограничений батареи"), t("Нужно, только если карточки пропадают"), battery) {
+                                    ctx.startActivity(
+                                        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${ctx.packageName}"))
+                                    )
+                                }
+                                if (!battery) BatteryHint()
+                                if (Prefs.skipDuringCalls) {
+                                    Line()
+                                    Permission(t("Звонки"), t("Надёжнее понять, идёт ли звонок"), calls) {
+                                        callsLauncher.launch(Manifest.permission.READ_PHONE_STATE)
+                                    }
+                                    if (!calls) CallsHint()
+                                }
+                            }
+                            Line()
+                            Pause()
+                            Line()
+                            Toggle(t("Не показывать во время звонков"), null, Prefs.skipDuringCalls) { Prefs.skipDuringCalls = it }
+                            Line()
+                            Toggle(t("Новое слово при каждом включении"), t("Иначе слово меняется по кнопке «Готово»"), Prefs.newWordEachTime) {
+                                Prefs.newWordEachTime = it
+                            }
+                            Line()
+                            Toggle(t("Слова на повторение в шторке"), t("Показывает слова с «Не знаю»"), Prefs.reviewNotification) {
+                                Prefs.reviewNotification = it
+                                LockService.refresh(ctx)
+                            }
+                            Line()
+                            NavRow(t("Зачем эти разрешения"), null) { showPermissions = true }
                         }
                     }
-                } else {
-                    // One kind of mark only: "with" is mode 1, "without" is mode 2.
-                    Choice(t("Ударения"), Decks.accentSamples, if (Prefs.accentMode == 2) 1 else 0) { Prefs.accentMode = it + 1 }
-                }
-                Line()
-                Column(Modifier.padding(horizontal = 18.dp, vertical = 12.dp)) {
-                    Row {
-                        Text(
-                            t("Размер шрифта: %d", Prefs.wordSize),
-                            fontSize = 16.sp,
-                            color = p.text,
-                            modifier = Modifier.weight(1f).alignByBaseline(),
-                        )
-                        Text(
-                            Decks.sample,
-                            fontFamily = Serif,
-                            fontSize = (Prefs.wordSize * 0.6f).sp,
-                            color = p.word,
-                            modifier = Modifier.alignByBaseline(),
-                        )
+                    SettingsPage.Data -> {
+                        Panel {
+                            NavRow(t("Сохранить прогресс в файл"), t("Чтобы перенести его на другое устройство")) {
+                                exportLauncher.launch("reci-progress-${LocalDate.now()}.json")
+                            }
+                            Line()
+                            NavRow(t("Загрузить прогресс из файла"), t("Заменит прогресс на этом устройстве")) {
+                                importLauncher.launch(arrayOf("application/json", "application/octet-stream", "text/plain"))
+                            }
+                            Line()
+                            for ((pos, title) in listOf("compare" to t("Снова показывать разборы"), "note" to t("Снова показывать заметки"))) {
+                                val hidden = Repo.hiddenArticles(pos)
+                                NavRow(
+                                    title,
+                                    if (hidden == 0) t("Скрытых нет") else t("Скрыто: %d", hidden),
+                                ) { if (hidden > 0) confirmArticles = pos }
+                                Line()
+                            }
+                            Text(
+                                t("Сбросить прогресс"),
+                                fontSize = 16.sp,
+                                color = MarkDontKnow,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("row:Сбросить прогресс").clickable { confirmReset = true }
+                                    .padding(horizontal = 18.dp, vertical = 15.dp),
+                            )
+                        }
                     }
-                    Slider(
-                        value = Prefs.wordSize.toFloat(),
-                        onValueChange = { Prefs.wordSize = it.toInt() },
-                        valueRange = FontSize.MIN.toFloat()..FontSize.MAX.toFloat(),
-                        colors = SliderDefaults.colors(thumbColor = p.accent, activeTrackColor = p.accent, inactiveTrackColor = p.panel),
-                    )
-                }
-            }
-
-            GroupTitle(t("Звук"))
-            Panel {
-                Toggle(t("Произносить слово сразу"), null, Prefs.autoSpeak) { Prefs.autoSpeak = it }
-                Line()
-                val voice = Speaker.voice.value?.getDisplayName(Locale.forLanguageTag(I18n.lang))
-                NavRow(
-                    t("Голос"),
-                    when {
-                        voice != null -> voice.replaceFirstChar { it.uppercase() }
-                        Speaker.failed.value -> Decks.noVoice
-                        else -> t("Проверяю…")
-                    },
-                ) { ctx.startActivity(Intent("com.android.settings.TTS_SETTINGS")) }
-            }
-
-            GroupTitle(t("Данные"))
-            Panel {
-                NavRow(t("Сохранить прогресс в файл"), t("Чтобы перенести его на другое устройство")) {
-                    exportLauncher.launch("reci-progress-${LocalDate.now()}.json")
-                }
-                Line()
-                NavRow(t("Загрузить прогресс из файла"), t("Заменит прогресс на этом устройстве")) {
-                    importLauncher.launch(arrayOf("application/json", "application/octet-stream", "text/plain"))
-                }
-                Line()
-                for ((pos, title) in listOf("compare" to t("Снова показывать разборы"), "note" to t("Снова показывать заметки"))) {
-                    val hidden = Repo.hiddenArticles(pos)
-                    NavRow(
-                        title,
-                        if (hidden == 0) t("Скрытых нет") else t("Скрыто: %d", hidden),
-                    ) { if (hidden > 0) confirmArticles = pos }
-                    Line()
-                }
-                Text(
-                    t("Сбросить прогресс"),
-                    fontSize = 16.sp,
-                    color = MarkDontKnow,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { confirmReset = true }
-                        .padding(horizontal = 18.dp, vertical = 15.dp),
-                )
-            }
-
-            GroupTitle(t("Обратная связь"))
-            Panel {
-                Column {
-                    val waiting = Telemetry.waiting
-                    NavRow(t("Написать разработчику"), if (waiting > 0) t("Ждут отправки: %d", waiting) else t("Идея, ошибка или вопрос")) {
-                        writing = true
+                    SettingsPage.Feedback -> {
+                        Panel {
+                            Toggle(
+                                t("Анонимная статистика"),
+                                t("Раз в день: сколько карточек показано и ответов дано, сколько слов выучено, разделы и настройки"),
+                                Telemetry.enabled,
+                            ) { Telemetry.enabled = it }
+                            Line()
+                            val last = Telemetry.last
+                            NavRow(t("Что отправляется"), if (last != null) t("Последний раз: %s", last.optString("day")) else t("Ещё ничего не отправлялось")) {
+                                whatSent = true
+                            }
+                            Line()
+                            NavRow(t("Помочь автору"), t("Оценить приложение") + " · " + t("Поставить звезду на GitHub")) { helping = true }
+                        }
                     }
-                    Line()
-                    Toggle(
-                        t("Анонимная статистика"),
-                        t("Раз в день: сколько карточек показано и ответов дано, сколько слов выучено, разделы и настройки"),
-                        Telemetry.enabled,
-                    ) { Telemetry.enabled = it }
-                    Line()
-                    val last = Telemetry.last
-                    NavRow(t("Что отправляется"), if (last != null) t("Последний раз: %s", last.optString("day")) else t("Ещё ничего не отправлялось")) {
-                        whatSent = true
+                    SettingsPage.About -> SettingsAbout(openSchools)
+                    SettingsPage.Themes -> {
+                        Panel { ThemePicker(previewHeight) }
                     }
-                    Line()
-                    NavRow(t("Помочь автору"), t("Поделиться, оценить, поставить звезду")) { helping = true }
                 }
+                Spacer(Modifier.height(28.dp))
             }
-
-            GroupTitle(t("О приложении"))
-            Panel {
-                val version = remember {
-                    ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName.orEmpty()
-                }
-                Column(Modifier.padding(start = 18.dp, end = 18.dp, top = 18.dp)) {
-                    Text(
-                        buildAnnotatedString {
-                            withStyle(SpanStyle(color = p.titleRed)) { append("НЕ") }
-                            append("РОДНАЯ РЕЧЬ")
-                        },
-                        fontFamily = Display,
-                        fontSize = 26.sp,
-                        color = p.word,
-                        modifier = Modifier.padding(bottom = 6.dp),
-                    )
-                    Text(t("Версия %s", version), fontSize = 14.sp, color = p.secondary)
-                    Text(t("Автор: Константин Хоренко"), fontSize = 14.sp, color = p.secondary)
-                    Text(
-                        t("Лицензии и источники"),
-                        fontSize = 14.sp,
-                        color = p.accent,
-                        modifier = Modifier.padding(top = 8.dp, bottom = 18.dp).clickable { openLink(ctx, Telemetry.LICENSES) },
-                    )
-                }
-            }
-            Spacer(Modifier.height(28.dp))
         }
     }
 
@@ -490,13 +335,7 @@ fun SettingsScreen(
     if (writing) WriteDialog { writing = false }
     if (whatSent) WhatSentDialog { whatSent = false }
     if (helping) {
-        HelpDialog(
-            onDismiss = { helping = false },
-            openShare = {
-                helping = false
-                openShare()
-            },
-        )
+        HelpDialog { helping = false }
     }
 
     if (confirmReset) {
@@ -548,6 +387,214 @@ fun SettingsScreen(
             },
             confirmButton = { TextButton(onClick = { showPermissions = false }) { Text(t("Понятно")) } },
         )
+    }
+}
+
+@Composable
+private fun SettingsLearning() {
+    val p = LocalPalette.current
+    Panel {
+        Choice(t("Карточки"), listOf(t("Обучение"), t("Перевод"), t("Слово")), Prefs.cardMode) { Prefs.cardMode = it }
+        Text(
+            when (Prefs.cardMode) {
+                1 -> t("Видно только перевод: вспомните слово и откройте его кнопкой или ответом.")
+                2 -> t("Видно только слово: перевод открывается по нажатию.")
+                else -> t("Слово учится по шагам: сначала показано целиком, после «Знаю» ") +
+                    t("надо вспомнить его по переводу, после трёх «Знаю» подряд оно выучено. ") +
+                    t("«Не знаю» вернёт слово через пять карточек. Удерживайте «Знаю», если слово уже знакомо.")
+            },
+            fontSize = 13.sp,
+            color = p.secondary,
+            lineHeight = 18.sp,
+            modifier = Modifier.padding(start = 18.dp, end = 18.dp, bottom = 12.dp),
+        )
+        Line()
+        Choice(
+            t("Слов в работе одновременно"), listOf("10", "15", "20", "30"), listOf(10, 15, 20, 30).indexOf(Prefs.activeSize).coerceAtLeast(0),
+        ) {
+            Prefs.activeSize = listOf(10, 15, 20, 30)[it]
+        }
+        Line()
+        Toggle(t("Кнопки «Не знаю / Знаю»"), null, Prefs.useMarks) { Prefs.useMarks = it }
+
+        Line()
+        Toggle(
+            t("Проверять выученные слова"),
+            t("Через неделю, потом всё реже, до раза в год; забытые слова\u00A0— чаще"),
+            Prefs.reviewKnown,
+        ) { Prefs.reviewKnown = it }
+        Line()
+        Column(Modifier.padding(horizontal = 18.dp, vertical = 12.dp)) {
+            Row {
+                Text(
+                    t("Размер шрифта: %d", Prefs.wordSize),
+                    fontSize = 16.sp,
+                    color = p.text,
+                    modifier = Modifier.weight(1f).alignByBaseline().testTag("row:wordSize"),
+                )
+                Text(
+                    Decks.sample,
+                    fontFamily = Serif,
+                    fontSize = (Prefs.wordSize * 0.6f).sp,
+                    color = p.word,
+                    modifier = Modifier.alignByBaseline(),
+                )
+            }
+            Slider(
+                value = Prefs.wordSize.toFloat(),
+                onValueChange = { Prefs.wordSize = it.toInt() },
+                valueRange = FontSize.MIN.toFloat()..FontSize.MAX.toFloat(),
+                colors = SliderDefaults.colors(thumbColor = p.accent, activeTrackColor = p.accent, inactiveTrackColor = p.panel),
+            )
+        }
+    }
+}
+
+@Composable
+private fun SettingsAbout(openSchools: () -> Unit) {
+    val p = LocalPalette.current
+    val ctx = LocalContext.current
+    Panel {
+        val version = remember {
+            ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName.orEmpty()
+        }
+        Column(Modifier.padding(start = 18.dp, end = 18.dp, top = 18.dp)) {
+            Text(
+                buildAnnotatedString {
+                    withStyle(SpanStyle(color = p.titleRed)) { append("НЕ") }
+                    append("РОДНАЯ РЕЧЬ")
+                },
+                fontFamily = Display,
+                fontSize = 26.sp,
+                color = p.word,
+                modifier = Modifier.padding(bottom = 6.dp),
+            )
+            Text(t("Версия %s", version), fontSize = 14.sp, color = p.secondary)
+            Text(t("Автор: Константин Хоренко"), fontSize = 14.sp, color = p.secondary)
+            Text(
+                t("Лицензии и источники"),
+                fontSize = 14.sp,
+                color = p.accent,
+                modifier = Modifier.testTag("row:Лицензии и источники").padding(top = 8.dp, bottom = 18.dp).clickable { openLink(ctx, Telemetry.LICENSES) },
+            )
+        }
+        if (Decks.current.target == "sr") {
+            Line()
+            NavRow(t("Куда пойти учиться?"), t("Школы сербского языка"), openSchools)
+        }
+    }
+}
+
+@Composable
+private fun SettingsRoot(
+    openCategories: () -> Unit,
+    openHelp: () -> Unit,
+    showTours: () -> Unit,
+    openShare: () -> Unit,
+    openPage: (SettingsPage) -> Unit,
+    write: () -> Unit,
+) {
+    val ctx = LocalContext.current
+    val sectionRow: @Composable (SettingsPage, String?) -> Unit = { target, summary ->
+        NavRow(t(target.title), summary) { openPage(target) }
+    }
+    ProgressCard()
+
+    // First, so that the help is found before the settings it explains.
+    Spacer(Modifier.height(14.dp))
+    Panel(Modifier.tourAnchor("settings.help")) {
+        NavRow(t("Как пользоваться"), t("Все неочевидные приёмы"), openHelp)
+        Line()
+        NavRow(t("Показать туры заново"), null, showTours)
+    }
+
+    GroupTitle(t("Язык"))
+    Panel {
+        val deck = Decks.current
+        MenuChoice(t("Учу"), "target", Decks.targets, deck.target, Decks::name) {
+            Repo.switchDeck(Prefs.pickLearned(it).id)
+        }
+        Line()
+        MenuChoice(t("Перевод на"), "native", Decks.natives(deck.target), deck.native, Decks::name) {
+            Repo.switchDeck(Decks.pick(deck.target, it).id)
+        }
+        Line()
+        MenuChoice(t("Язык интерфейса"), "uilang", Decks.uiLangs, Prefs.uiLang, Decks::uiName) {
+            Prefs.uiLang = it
+        }
+    }
+
+    GroupTitle(t("Учёба"))
+    Panel {
+        if (Decks.importsEnabled) {
+            NavRow(t("Мои колоды"), null) { ctx.startActivity(Intent(ctx, ImportActivity::class.java)) }
+            Line()
+        }
+        val cats = Repo.categories
+        NavRow(
+            t("Что учим"),
+            (if (cats.size == 1) Labels.category(cats.first()) else t("Разделов: %d", cats.size)) + " · " + Prefs.order.label,
+            openCategories,
+        )
+        Line()
+        Column(Modifier.tourAnchor("settings.activeSize")) { sectionRow(SettingsPage.Learning, null) }
+    }
+    Panel(Modifier.tourAnchor("settings.lock")) { sectionRow(SettingsPage.Lock, null) }
+    GroupTitle(t("Оформление"))
+    Panel {
+        sectionRow(SettingsPage.Themes, themeTitle(selectedThemePage()))
+        Line()
+        if (Decks.hasSerbian) {
+            Choice(t("Алфавит"), listOf(t("Кириллица"), "Latinica"), if (Prefs.latinFirst) 1 else 0) { Prefs.latinFirst = it == 1 }
+            Line()
+        }
+        if (Decks.current.target == "sr") {
+            Toggle(t("Подпись другим алфавитом"), null, Prefs.showBothScripts) { Prefs.showBothScripts = it }
+            Line()
+            // The tour names the choice with all the marks as it is shown.
+            Choice(t("Ударения"), Decks.accentSamples, Prefs.accentMode, Modifier.tourAnchor("settings.accents", Decks.accentSamples[0])) {
+                Prefs.accentMode = it
+            }
+            if (Prefs.accentMode == 0) {
+                Line()
+                Toggle(t("Пояснять ударения по тапу на слово"), null, Prefs.accentKey, modifier = Modifier.tourAnchor("settings.accentKey")) {
+                    Prefs.accentKey = it
+                }
+            }
+        } else {
+            // One kind of mark only: "with" is mode 1, "without" is mode 2.
+            Choice(t("Ударения"), Decks.accentSamples, if (Prefs.accentMode == 2) 1 else 0) { Prefs.accentMode = it + 1 }
+        }
+    }
+
+    GroupTitle(t("Звук"))
+    Panel {
+        Toggle(t("Произносить слово сразу"), null, Prefs.autoSpeak) { Prefs.autoSpeak = it }
+        Line()
+        val voice = Speaker.voice.value?.getDisplayName(Locale.forLanguageTag(I18n.lang))
+        NavRow(
+            t("Голос"),
+            when {
+                voice != null -> voice.replaceFirstChar { it.uppercase() }
+                Speaker.failed.value -> Decks.noVoice
+                else -> t("Проверяю…")
+            },
+        ) { ctx.startActivity(Intent("com.android.settings.TTS_SETTINGS")) }
+    }
+
+    Panel {
+        sectionRow(SettingsPage.Data, null)
+        Line()
+        val waiting = Telemetry.waiting
+        NavRow(t("Написать разработчику"), if (waiting > 0) t("Ждут отправки: %d", waiting) else t("Идея, ошибка или вопрос")) {
+            write()
+        }
+        Line()
+        sectionRow(SettingsPage.Feedback, null)
+        Line()
+        NavRow(t("Поделиться"), null, openShare)
+        Line()
+        sectionRow(SettingsPage.About, null)
     }
 }
 
@@ -731,7 +778,7 @@ private fun Toggle(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(title, fontSize = 16.sp, color = p.text)
+            Text(title, fontSize = 16.sp, color = p.text, modifier = Modifier.testTag("row:$title"))
             if (summary != null) Text(summary, fontSize = 13.sp, color = p.secondary, lineHeight = 17.sp)
         }
         Spacer(Modifier.width(12.dp))
@@ -754,7 +801,7 @@ private fun NavRow(title: String, summary: String?, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(title, fontSize = 16.sp, color = p.text)
+            Text(title, fontSize = 16.sp, color = p.text, modifier = Modifier.testTag("row:$title"))
             if (summary != null) Text(summary, fontSize = 13.sp, color = p.secondary)
         }
         Icon(painterResource(R.drawable.ic_arrow_forward), null, tint = p.faint, modifier = Modifier.size(18.dp))
@@ -783,7 +830,7 @@ private fun MenuChoice(
                 .padding(start = 18.dp, end = 12.dp, top = 14.dp, bottom = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(title, fontSize = 16.sp, color = p.text, modifier = Modifier.weight(1f))
+            Text(title, fontSize = 16.sp, color = p.text, modifier = Modifier.weight(1f).testTag("row:$title"))
             Spacer(Modifier.width(12.dp))
             Text(label(value), fontSize = 16.sp, color = p.secondary)
             Icon(painterResource(R.drawable.ic_expand_more), null, tint = p.faint, modifier = Modifier.size(22.dp))
@@ -815,7 +862,7 @@ private fun MenuChoice(
 private fun Choice(title: String, options: List<String>, selected: Int, modifier: Modifier = Modifier, onSelect: (Int) -> Unit) {
     val p = LocalPalette.current
     Column(modifier.padding(horizontal = 18.dp, vertical = 12.dp)) {
-        Text(title, fontSize = 16.sp, color = p.text)
+        Text(title, fontSize = 16.sp, color = p.text, modifier = Modifier.testTag("row:$title"))
         Spacer(Modifier.height(8.dp))
         Row(
             Modifier
@@ -849,24 +896,101 @@ private fun Choice(title: String, options: List<String>, selected: Int, modifier
     }
 }
 
+private fun selectedThemePage(): Int {
+    val mode = Prefs.themeMode
+    val winter = WinterTheme.from(mode)
+    return when {
+        winter != null -> 1 + Palettes.size + winter.ordinal
+        mode == "auto" -> 0
+        else -> 1 + Palettes.indexOf(themePalette(false))
+    }
+}
+
+private fun themeTitle(page: Int): String = when {
+    page == 0 -> t("Авто")
+    page <= Palettes.size -> Palettes[page - 1].name
+    else -> t(WinterTheme.entries[page - Palettes.size - 1].title)
+}
+
+@Composable
+private fun ThemePicker(height: Dp) {
+    val chosen = selectedThemePage()
+    val pager = rememberPagerState(initialPage = chosen) { 1 + Palettes.size + WinterTheme.entries.size }
+    var editing by rememberSaveable(chosen) { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    fun choose(index: Int) {
+        val winter = WinterTheme.entries.getOrNull(index - Palettes.size - 1)
+        when {
+            winter != null -> Prefs.pickTheme(winter.mode, WinterTheme.FALLBACK)
+            index == 0 -> Prefs.pickTheme("auto", 2)
+            else -> Prefs.pickTheme("palette", index - 1)
+        }
+    }
+    Box(Modifier.testTag("row:themePager")) {
+        HorizontalPager(pager, Modifier.fillMaxWidth().height(height).testTag("themePager")) { page ->
+            val winter = WinterTheme.entries.getOrNull(page - Palettes.size - 1)
+            val palette = when {
+                winter != null -> WinterPalette
+                page == 0 -> Palettes[if (isSystemInDarkTheme()) 7 else 2]
+                else -> Palettes[page - 1]
+            }
+            val backdrop = remember(winter) { WinterBackdrop() }
+            Box(Modifier.fillMaxSize().background(palette.bg), contentAlignment = Alignment.Center) {
+                if (winter != null) {
+                    // Lay out the artwork and its glass backdrop in the same portrait frame.
+                    BoxWithConstraints(Modifier.fillMaxSize().clipToBounds()) {
+                        val artHeight = maxOf(maxHeight, maxWidth * (2340f / 1080f))
+                        WinterArtwork(winter, Modifier.wrapContentSize(Alignment.TopStart, unbounded = true)
+                            .offset(y = (maxHeight - artHeight) * (winter.glassFocus / 100f))
+                            .requiredSize(maxWidth, artHeight).testTag("previewArt:${winter.mode}"),
+                                backdrop = backdrop, tagged = false)
+                    }
+                }
+                CompositionLocalProvider(LocalWinterBackdrop provides backdrop) {
+                    ThemeSample(palette, Modifier.fillMaxWidth().padding(24.dp).height(height / 3))
+                }
+            }
+        }
+    }
+    val page = pager.currentPage
+    val winter = WinterTheme.entries.getOrNull(page - Palettes.size - 1)
+    Row(Modifier.testTag("row:chooseTheme").fillMaxWidth().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(themeTitle(page), Modifier.weight(1f), color = LocalPalette.current.text, fontSize = 18.sp)
+        val label = t(if (page == chosen) "Выбрано" else "Выбрать")
+        TextButton(
+            modifier = Modifier.testTag("chooseTheme").semantics {
+                liveRegion = LiveRegionMode.Polite
+                contentDescription = "${themeTitle(page)}, $label, ${page + 1} / ${pager.pageCount}"
+            },
+            enabled = page != chosen,
+            onClick = { choose(page) },
+        ) { Text(label, color = LocalPalette.current.accent) }
+    }
+    if (page == chosen && winter != null) {
+        NavRow(t("Изменить"), null) { editing = !editing }
+        if (editing) Box(Modifier.testTag("row:glassEditor")) { GlassBlurRow(winter) }
+    }
+    Box(Modifier.testTag("row:palettes")) { Themes { index -> scope.launch { pager.scrollToPage(index) } } }
+    Box(Modifier.testTag("row:winterThemes")) {
+        WinterThemesRow { theme -> scope.launch { pager.scrollToPage(1 + Palettes.size + theme.ordinal) } }
+    }
+}
+
 // Авто first, then the palettes.
 @Composable
-private fun Themes() {
-    val p = LocalPalette.current
+private fun Themes(choose: (Int) -> Unit) {
     val mode = Prefs.themeMode
     Column(Modifier.padding(vertical = 12.dp)) {
-        Text(t("Тема"), fontSize = 16.sp, color = p.text, modifier = Modifier.padding(horizontal = 18.dp))
-        Spacer(Modifier.height(10.dp))
         val scroll = rememberScrollState()
         Row(
             Modifier.edgeFade(scroll).horizontalScroll(scroll).padding(horizontal = 14.dp).testTag("themes"),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             val auto = listOf(Palettes[2], Palettes[7])
-            ThemeSwatch(t("Авто"), mode == "auto", auto.map { it.bg }, auto.map { it.accent }) { Prefs.pickTheme("auto", 2) }
+            ThemeSwatch(t("Авто"), mode == "auto", auto.map { it.bg }, auto.map { it.accent }) { choose(0) }
             Palettes.forEachIndexed { i, pal ->
                 val on = WinterTheme.from(mode) == null && mode != "auto" && Prefs.theme == i
-                ThemeSwatch(pal.name, on, listOf(pal.bg), listOf(pal.accent)) { Prefs.pickTheme("palette", i) }
+                ThemeSwatch(pal.name, on, listOf(pal.bg), listOf(pal.accent)) { choose(i + 1) }
             }
         }
     }
@@ -877,7 +1001,7 @@ private fun Themes() {
 private fun ThemeSwatch(name: String, on: Boolean, bg: List<Color>, accent: List<Color>, onClick: () -> Unit) {
     val p = LocalPalette.current
     Column(
-        Modifier.testTag("theme:$name").clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(4.dp),
+        Modifier.testTag("theme:$name").semantics { selected = on }.clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
@@ -910,7 +1034,7 @@ private fun Permission(title: String, hint: String, granted: Boolean, highlight:
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(title, fontSize = 15.sp, color = p.text)
+            Text(title, fontSize = 15.sp, color = p.text, modifier = Modifier.testTag("row:$title"))
             Text(hint, fontSize = 12.sp, color = p.secondary)
         }
         Text(
@@ -940,7 +1064,7 @@ private fun Pause() {
     val until = Prefs.pausedUntil
     val paused = until > now
     Column(Modifier.padding(horizontal = 18.dp, vertical = 12.dp)) {
-        Text(t("Пауза"), fontSize = 16.sp, color = p.text)
+        Text(t("Пауза"), modifier = Modifier.testTag("row:Пауза"), fontSize = 16.sp, color = p.text)
         Text(
             if (paused) t("Карточки не показываются до ") + SimpleDateFormat("HH:mm", I18n.locale).format(Date(until))
             else t("Не показывать карточки:"),
