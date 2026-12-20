@@ -308,12 +308,20 @@ fun CategoriesScreen(openList: (String) -> Unit, back: () -> Unit) {
     Column(Modifier.fillMaxSize().background(p.bg).systemBarsPadding()) {
         Header(t("Что учим"), back)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-            GroupTitle(t("Уровни"))
-            Panel {
-                Labels.levels.entries.forEachIndexed { i, (level, name) ->
-                    if (i > 0) HorizontalDivider(color = p.divider)
-                    val id = "L$level"
-                    LevelRow(name, known(id), count(id), id in sel, onList = { openList(id) }, first = i == 0) { toggle(id) }
+            if (Decks.importsEnabled) {
+                val context = LocalContext.current
+                androidx.compose.material3.TextButton(onClick = {
+                    context.startActivity(android.content.Intent(context, ImportActivity::class.java))
+                }) { Text(t("Мои колоды")) }
+            }
+            if (!Decks.importsEnabled || Decks.current.words.isNotEmpty()) {
+                GroupTitle(t("Уровни"))
+                Panel {
+                    Labels.levels.entries.forEachIndexed { i, (level, name) ->
+                        if (i > 0) HorizontalDivider(color = p.divider)
+                        val id = "L$level"
+                        LevelRow(name, known(id), count(id), id in sel, onList = { openList(id) }, first = i == 0) { toggle(id) }
+                    }
                 }
             }
             GroupTitle(t("Разделы"))

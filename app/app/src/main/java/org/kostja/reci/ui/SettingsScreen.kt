@@ -210,6 +210,10 @@ fun SettingsScreen(
                     Repo.switchDeck(Decks.pick(deck.target, it).id)
                 }
                 Line()
+                if (Decks.importsEnabled) {
+                    NavRow(t("Мои колоды"), null) { ctx.startActivity(Intent(ctx, ImportActivity::class.java)) }
+                    Line()
+                }
                 MenuChoice(t("Язык интерфейса"), "uilang", Decks.uiLangs, Prefs.uiLang, Decks::uiName) {
                     Prefs.uiLang = it
                 }

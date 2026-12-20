@@ -1,0 +1,467 @@
+package org.kostja.reci.ui
+
+import android.content.Context
+import android.content.Intent
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.*
+import kotlinx.coroutines.*
+import org.kostja.reci.data.*
+import java.io.File
+import java.util.UUID
+
+internal class ImportSession(val context: Context, val coordinator: ImportCoordinator) {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    var busy by mutableStateOf(false)
+    var saving by mutableStateOf(false)
+    var message by mutableStateOf("")
+    var url by mutableStateOf("")
+    var learnedChosen = false
+    var translationChosen = false
+    var mappingChange by mutableStateOf(MappingChange.SAME)
+    val reverse get() = mappingChange != MappingChange.SAME
+    val changingPair get() = !reverse && editing?.let { it.learned != learned || it.translation != translation } == true
+    var samples by mutableStateOf(emptyList<Pair<String,Pair<Int,String>>>())
+    var unchanged by mutableIntStateOf(0)
+    private var impact by mutableStateOf<Pair<Pair<String,Long>,Triple<Int,Int,Int>>?>(null)
+    val affected get() = impact?.takeIf { it.first == (editing?.id to revision) }?.second
+    private var delivered: DeckInput? = null
+    var pendingDocument: String? = null
+    var pendingMime: String? = null
+    var families by mutableStateOf(emptyList<ImportFamily>())
+    var editing by mutableStateOf<ImportFamily?>(null)
+    var sectionNames by mutableStateOf(emptyMap<String,String>())
+    var branches by mutableStateOf(emptyMap<String,Set<String>>())
+    var examples by mutableStateOf(emptyMap<String,Pair<Int,List<String>>>())
+    var selected by mutableStateOf(emptySet<String>())
+    var textFile by mutableStateOf<File?>(null)
+    var separator by mutableStateOf<Char?>(null)
+    var header by mutableStateOf(false)
+    var source by mutableStateOf<AnkiSource?>(null)
+    var review by mutableStateOf<ImportReview?>(null)
+    var mappings by mutableStateOf(emptyMap<String,AnkiMapping?>())
+    var name by mutableStateOf("")
+    var learned by mutableStateOf("")
+    var translation by mutableStateOf("")
+    var changes by mutableStateOf(Triple(0,0,0))
+    var revision by mutableLongStateOf(0L)
+    var abandoned by mutableStateOf<File?>(null)
+    var job: File? = null
+    var family = UUID.randomUUID().toString()
+
+    private fun work(action: suspend () -> Unit) {
+        if (busy) return
+        busy = true
+        message = ""
+        scope.launch {
+            try { action() }
+            catch (cancel: CancellationException) { throw cancel }
+            catch (_: OutOfMemoryError) { message = errorText("limit") }
+            catch (e: Exception) { message = if (message == t("Изменения сохранены")) message + ". " + errorText(e.message) else errorText(e.message) }
+            finally { saving = false; busy = false; delivered?.let { delivered = null; take(it) } }
+        }
+    }
+    private suspend fun catalogue() {
+        val (version, rows) = withContext(Dispatchers.IO) { coordinator.catalogue() }
+        revision = version
+        families = rows
+    }
+    fun start(input: DeckInput?, state: Bundle?, error: String? = null) {
+        pendingMime = state?.getString("mime") ?: (input as? DeckInput.Document)?.mime
+        pendingDocument = state?.getString("document") ?: (input as? DeckInput.Document)?.uri?.toString()
+        url = state?.getString("url") ?: (input as? DeckInput.Link)?.address.orEmpty()
+        work {
+            catalogue()
+            message = error.orEmpty()
+            val orphan = withContext(Dispatchers.IO) { coordinator.abandoned() }
+            if (input == null && state == null) abandoned = orphan
+            state?.getString("family")?.let { id ->
+                choose(families.firstOrNull { it.id == id })
+                family = id
+                if (state.getBoolean("editing") && editing == null) {
+                    choose(null)
+                    message = t("Исходная колода удалена. Подтвердите новый импорт.")
+                }
+            }
+            val existing = state?.getString("job")?.let { UUID.fromString(it).toString() }
+            if (existing != null) {
+                val dir = File(File(context.cacheDir,"anki-intake"),existing)
+                withContext(Dispatchers.IO) { if (dir.isDirectory) coordinator.claim(dir) }
+                job = dir
+                if (finishPublished(dir)) return@work
+                val file = withContext(Dispatchers.IO) { job?.listFiles()?.singleOrNull { it.name.startsWith("source.") } }
+                if (file != null && withContext(Dispatchers.IO) { System.currentTimeMillis() - file.lastModified() <= 86_400_000 }) {
+                    pendingDocument = null
+                    show(file)
+                    return@work
+                }
+                if (withContext(Dispatchers.IO) { System.currentTimeMillis() - dir.lastModified() > 86_400_000 }) {
+                    discardFile()
+                    return@work
+                }
+                val pending = withContext(Dispatchers.IO) {
+                    job?.resolve("download")?.takeIf { it.isFile }?.readText()
+                }
+                if (pending != null) { url = pending; return@work }
+            }
+            when (input) {
+                is DeckInput.Link -> url = coordinator.address(input.address).toASCIIString()
+                is DeckInput.Document -> acquire(input)
+                null -> if (delivered == null) pendingDocument?.let { acquire(DeckInput.Document(android.net.Uri.parse(it),pendingMime)) } else Unit
+            }
+        }
+    }
+    fun recover(keep: Boolean) = work {
+        val dir = requireNotNull(abandoned)
+        abandoned = null
+        withContext(Dispatchers.IO) { coordinator.claim(dir) }
+        if (!keep) { withContext(Dispatchers.IO) { coordinator.discard(dir) }; return@work }
+        job = dir
+        if (finishPublished(dir)) return@work
+        val request = withContext(Dispatchers.IO) {
+            org.json.JSONObject(dir.resolve("request").readText())
+        }
+        val id = request.getString("family")
+        choose(families.firstOrNull { it.id == id })
+        family = id
+        if (request.optBoolean("editing") && editing == null) {
+            choose(null)
+            message = t("Исходная колода удалена. Подтвердите новый импорт.")
+        }
+        val staged = withContext(Dispatchers.IO) { dir.listFiles()?.singleOrNull { it.name.startsWith("source.") } }
+        if (staged != null) show(staged)
+        else url = withContext(Dispatchers.IO) { dir.resolve("download").takeIf { it.exists() }?.readText().orEmpty() }
+    }
+
+    private suspend fun finishPublished(dir: File): Boolean {
+        if (!withContext(Dispatchers.IO) { coordinator.published(dir.name) }) return false
+        discardFile()
+        choose(null)
+        message = t("Изменения сохранены")
+        catalogue()
+        return true
+    }
+
+    fun choose(f: ImportFamily?, retryImpact: Boolean = true) {
+        editing = f
+        mappingChange = MappingChange.SAME
+        loadImpact(f,retryImpact)
+        learnedChosen = f != null
+        translationChosen = f != null
+        family = f?.id ?: UUID.randomUUID().toString()
+        name = f?.name.orEmpty()
+        learned = f?.learned.orEmpty()
+        translation = f?.translation.orEmpty()
+    }
+    fun openFamily(f: ImportFamily) = work {
+        catalogue()
+        choose(families.firstOrNull { it.id == f.id })
+    }
+
+    private fun loadImpact(f: ImportFamily?, retry: Boolean = true) {
+        impact = null
+        val version = revision
+        if (f != null) scope.launch {
+            val counts = try { withContext(Dispatchers.IO) { coordinator.affected(f.id,version) } }
+            catch (e: CancellationException) { throw e }
+            catch (e: Exception) {
+                if (editing == f && revision == version) {
+                    if (retry && e.message == "staleRevision" && source == null && !saving) {
+                        val updated = try { withContext(Dispatchers.IO) { coordinator.catalogue() } }
+                        catch (cancel: CancellationException) { throw cancel }
+                        catch (failure: Exception) { message = errorText(failure.message); return@launch }
+                        if (editing != f || revision != version || source != null || saving) return@launch
+                        revision = updated.first
+                        families = updated.second
+                        choose(families.firstOrNull { it.id == f.id },retryImpact=false)
+                    }
+                    message = errorText(e.message)
+                }
+                return@launch
+            }
+            if (editing == f && revision == version) impact = (f.id to version) to counts
+        }
+    }
+    fun take(input: DeckInput) {
+        if (input is DeckInput.Document) { pendingDocument = input.uri.toString(); pendingMime = input.mime }
+        if (busy) delivered = input else work { acquire(input) }
+    }
+    private suspend fun acquire(input: DeckInput) {
+        val previous = job
+        val retry = input is DeckInput.Link && previous != null && withContext(Dispatchers.IO) {
+            previous.resolve("download").takeIf { it.isFile }?.readText() == coordinator.address(input.address).toASCIIString()
+        }
+        if (!retry) discardFile()
+        if (editing == null) {
+            name = ""
+            learned = ""
+            translation = ""
+            learnedChosen = false
+            translationChosen = false
+        }
+        val dir = if (retry) requireNotNull(previous) else withContext(Dispatchers.IO) { coordinator.newJob() }
+        job = dir
+        val file = runInterruptible(Dispatchers.IO) {
+            dir.resolve("request").writeText(org.json.JSONObject().put("family",family).put("editing",editing != null).toString())
+            when (input) {
+                is DeckInput.Document -> coordinator.document(input.uri,dir,input.mime)
+                is DeckInput.Link -> try {
+                    val address = coordinator.address(input.address).toASCIIString()
+                    dir.resolve("download").writeText(address)
+                    coordinator.download(address,dir).also { dir.resolve("download").delete() }
+                }
+                    catch (_: java.io.IOException) { throw AnkiError("network") }
+            }
+        }
+        pendingDocument = null
+        abandoned = null
+        show(file)
+        url = ""
+    }
+    private suspend fun show(file: File) {
+        source = null
+        review = null
+        textFile = file.takeIf { it.extension in listOf("txt","csv","tsv") }
+        val parsed = runInterruptible(Dispatchers.IO) { coordinator.read(file,separator,header) }
+        sectionNames = withContext(Dispatchers.Default) {
+            buildMap { for (n in parsed.notes) for (section in n.sections) { ensureActive(); put(section.id,section.name) } }
+        }
+        branches = withContext(Dispatchers.Default) {
+            val paths = sortedMapOf<String,MutableSet<String>>()
+            for ((id,name) in sectionNames) {
+                var path = name
+                while (true) {
+                    paths.getOrPut(path) { mutableSetOf() }.add(id)
+                    if ("::" !in path) break
+                    path = path.substringBeforeLast("::")
+                }
+            }
+            paths
+        }
+        examples = withContext(Dispatchers.Default) { parsed.notes.groupBy { ensureActive(); it.notetypeId }.mapValues { (_,notes) ->
+            notes.size to notes.first().fields.map { AnkiReader.clean(it,parsed.html).take(100) }
+        } }
+        selected = sectionNames.keys
+        if (editing == null && parsed.notes.firstOrNull()?.sections?.firstOrNull()?.name == "Imported deck" && name.isBlank()) name = t("Импортированная колода")
+        mappings = withContext(Dispatchers.IO) { coordinator.mappings(parsed,editing) }
+        source = parsed
+        if (editing == null && name.isBlank()) name = parsed.notes.firstOrNull()?.sections?.firstOrNull()?.name.orEmpty()
+    }
+    fun reparse() = work { show(requireNotNull(textFile)) }
+    fun preview() = work { buildPreview() }
+    private suspend fun buildPreview() {
+        val parsed = requireNotNull(source)
+        val map = mappings
+        val result = runInterruptible(Dispatchers.Default) { coordinator.review(parsed,map,selected) }
+        val f = editing
+        val (old, change) = withContext(Dispatchers.IO) {
+            if (f == null) emptyMap<String,Pair<List<String>,Map<String,String>>>() to MappingChange.SAME
+            else ImportLibrary(context).use { it.contents(f.id) to it.mappingChange(f.id,result.preview,coordinator.mappingNames(parsed,map)) }
+        }
+        if (change != mappingChange && f != null) {
+            val swapped = change == MappingChange.REVERSED
+            learned = if (swapped) f.translation else f.learned
+            translation = if (swapped) f.learned else f.translation
+        }
+        mappingChange = change
+        val diff = withContext(Dispatchers.Default) {
+            val groups = result.preview.cards.groupBy { ensureActive(); ImportLibrary.sourceKey(it) }
+            val same = groups.count { (key,cards) ->
+                ensureActive()
+                val c = cards.first()
+                val before = old[key]
+                before != null && before.first == listOf(c.word,c.meaning,c.example.orEmpty(),c.exampleTranslation.orEmpty(),c.note.orEmpty()) &&
+                    cards.all { row -> ensureActive(); row.sections.all { before.second[it.id] == it.name } }
+            }
+            if (reverse) Triple(groups.size,0,0) to 0
+            else Triple((groups.keys - old.keys).size,groups.keys.count { ensureActive(); it in old } - same,(old.keys - groups.keys).size) to same
+        }
+        changes = diff.first
+        unchanged = diff.second
+        samples = withContext(Dispatchers.Default) {
+            result.preview.cards.groupBy { ensureActive(); it.notetypeId }.map { (id,rows) ->
+                val c = rows.first()
+                parsed.types.getValue(id).name to (rows.size to (c.word.take(100) + " — " + c.meaning.take(100)))
+            }
+        }
+        review = result
+        if (!learnedChosen) learned = result.learned.tag.takeIf { result.learned.confidence == "likely" }.orEmpty()
+        if (!translationChosen) translation = result.translation.tag.takeIf { result.translation.confidence == "likely" }.orEmpty()
+    }
+    fun commit(study: (() -> Unit)? = null) = work {
+        saving = true
+        val id = if (reverse) UUID.randomUUID().toString() else family
+        try { withContext(Dispatchers.IO) {
+            val impact = if (changingPair) requireNotNull(affected) { "staleRevision" } else null
+            coordinator.commit(requireNotNull(review),name,learned,translation,id,revision,
+                coordinator.mappingNames(requireNotNull(source),mappings),requireNotNull(job).name,impact)
+        } } catch (e: Exception) {
+            if (e.message != "staleRevision") throw e
+            catalogue()
+            if (editing != null && families.none { it.id == family }) {
+                choose(null)
+                review = null
+                message = t("Исходная колода удалена. Подтвердите новый импорт.")
+            } else {
+                val latest = families.firstOrNull { it.id == family }
+                if (latest != null && !reverse) choose(latest) else {
+                    editing = latest
+                    loadImpact(latest)
+                }
+                buildPreview()
+                message = t("Колода изменилась. Проверьте обновлённый предпросмотр.")
+            }
+            return@work
+        }
+        discardFile()
+        choose(null)
+        message = t("Изменения сохранены")
+        val sections = withContext(Dispatchers.IO) { ImportLibrary(context).use { it.sectionIds(id) } }
+        val updated = withContext(Dispatchers.IO) { coordinator.catalogue() }
+        val pair = updated.second.first { it.id == id }
+        Repo.refreshLibrary()
+        if (study != null) {
+            Repo.afterLoad {
+                android.os.Handler(android.os.Looper.getMainLooper()).post {
+                    val next = Decks.pick(pair.learned,pair.translation)
+                    val ready = {
+                        Repo.setCategories(sections)
+                        if (!Prefs.intro.pairAsked) Intro.choose(context,next.id)
+                        study()
+                    }
+                    if (Prefs.deck == next.id) ready() else Repo.switchDeck(next.id,ready)
+                }
+            }
+        }
+        families = updated.second
+        revision = updated.first
+        message = t("Изменения сохранены")
+    }
+    fun confirmDeletion(show: () -> Unit) = work {
+        val family = requireNotNull(editing)
+        catalogue()
+        val latest = families.firstOrNull { it.id == family.id }
+        if (latest != family) {
+            choose(latest)
+            message = errorText("staleRevision")
+            return@work
+        }
+        impact = null
+        val counts = withContext(Dispatchers.IO) { coordinator.affected(family.id,revision) }
+        impact = (family.id to revision) to counts
+        show()
+    }
+
+    fun rename() = write { coordinator.rename(requireNotNull(editing),name,revision) }
+    fun correct() = write {
+        require(affected != null) { "staleRevision" }
+        coordinator.correct(requireNotNull(editing),learned,translation,revision,requireNotNull(affected))
+    }
+    fun delete() = write {
+        require(affected != null) { "staleRevision" }
+        coordinator.delete(requireNotNull(editing),revision,requireNotNull(affected))
+    }
+    private fun write(action: () -> Unit) = work {
+        saving = true
+        try { withContext(Dispatchers.IO) { action() } }
+        catch (e: Exception) {
+            if (e.message != "staleRevision") throw e
+            val id = editing?.id
+            catalogue()
+            choose(families.firstOrNull { it.id == id })
+            message = errorText(e.message)
+            return@work
+        }
+        Repo.refreshLibrary()
+        discardFile()
+        choose(null)
+        message = t("Изменения сохранены")
+        catalogue()
+    }
+    fun discardFile() {
+        job?.let { dir -> cleanup.launch { coordinator.discard(dir) } }
+        job = null
+        textFile = null
+        separator = null
+        header = false
+        source = null
+        review = null
+        mappings = emptyMap()
+    }
+    private val cleanup = CoroutineScope(Dispatchers.IO)
+    fun close(discard: Boolean = true) {
+        val worker = scope.coroutineContext.job
+        worker.cancel()
+        cleanup.launch {
+            coordinator.cancelRead()
+            worker.join()
+            coordinator.finishJobs(discard)
+        }
+    }
+
+    internal fun errorText(code: String?) = t(when (code) {
+        "busy" -> "Завершите или закройте другой импорт"
+        "limit" -> "Колода слишком велика. Экспортируйте меньший раздел без медиа."
+        "invalidUrl" -> "Введите прямую ссылку HTTPS без имени пользователя и пароля"
+        "network" -> "Не удалось скачать колоду. Повторите загрузку или выберите файл."
+        "collectionBackup" -> "Резервная копия Anki не поддерживается. Экспортируйте колоду."
+        "unsupportedFormat","unsupportedVersion" -> "Выберите файл APKG, CSV, TSV или TXT"
+        "invalidLanguage","invalidMapping","needsTwoColumns" -> "Проверьте языки и поля слова и перевода"
+        "staleRevision" -> "Колода изменилась. Откройте её снова."
+        "invalidArchive","invalidCollection","invalidEncoding","invalidQuoting","missingCollection" -> "Не удалось прочитать формат колоды"
+        else -> "Не удалось прочитать или сохранить колоду"
+    })
+}
+
+class ImportActivity : ComponentActivity() {
+    internal companion object {
+        var createCoordinator: (Context) -> ImportCoordinator = { ImportCoordinator(it) }
+    }
+    private lateinit var session: ImportSession
+    private val picker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null && Decks.importsEnabled) session.take(DeckInput.Document(uri))
+    }
+    override fun onCreate(state: Bundle?) {
+        super.onCreate(state)
+        if (!Decks.importsEnabled) { finish(); return }
+        session = lastCustomNonConfigurationInstance as? ImportSession ?: ImportSession(applicationContext,
+            createCoordinator(applicationContext)).also { s ->
+            try {
+                val replay = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+                val input = if (state != null || replay) null else sharedDeck(intent)
+                if (input is DeckInput.Document) {
+                    require(intent.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0 &&
+                        checkUriPermission(input.uri,android.os.Process.myPid(),android.os.Process.myUid(),
+                            Intent.FLAG_GRANT_READ_URI_PERMISSION) == android.content.pm.PackageManager.PERMISSION_GRANTED)
+                }
+                s.start(input,state)
+            } catch (e: Exception) { s.start(null,state,s.errorText(e.message)) }
+        }
+        setContent {
+            ReciTheme {
+                ImportScreen(session, { picker.launch(arrayOf("*/*")) }, { finish() }) {
+                    startActivity(Intent(this,AppActivity::class.java).putExtra("importStudy",true))
+                    finish()
+                }
+            }
+        }
+    }
+    override fun onRetainCustomNonConfigurationInstance(): Any? = if (::session.isInitialized) session else null
+    override fun onSaveInstanceState(out: Bundle) {
+        if (::session.isInitialized) {
+            out.putString("mime",session.pendingMime)
+            out.putString("document",session.pendingDocument)
+            out.putString("url",session.url)
+            out.putString("job",session.job?.name)
+            out.putBoolean("editing",session.editing != null)
+            out.putString("family",session.family)
+        }
+        super.onSaveInstanceState(out)
+    }
+    override fun onDestroy() {
+        if (!isChangingConfigurations && ::session.isInitialized) session.close(discard=isFinishing)
+        super.onDestroy()
+    }
+}

@@ -34,6 +34,51 @@
             android:launchMode="singleTask"
             android:screenOrientation="portrait" />
 
+        <activity android:name=".ui.ImportActivity" android:exported="false" />
+        <activity-alias android:name=".ui.ImportDeck"
+            android:targetActivity=".ui.ImportActivity"
+            android:exported="true" android:enabled="${ankiImportEnabled}">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/apkg" />
+                <data android:mimeType="application/vnd.anki" />
+                <data android:mimeType="application/x-apkg" />
+                <data android:mimeType="application/x-anki" />
+                <data android:mimeType="application/x-anki-package" />
+                <data android:mimeType="application/octet-stream" />
+                <data android:mimeType="application/zip" />
+                <data android:mimeType="text/plain" />
+                <data android:mimeType="text/csv" />
+                <data android:mimeType="text/tab-separated-values" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:mimeType="application/apkg" />
+                <data android:mimeType="application/vnd.anki" />
+                <data android:mimeType="application/x-apkg" />
+                <data android:mimeType="application/x-anki" />
+                <data android:mimeType="application/x-anki-package" />
+                <data android:mimeType="application/octet-stream" />
+                <data android:mimeType="application/zip" />
+                <data android:mimeType="text/plain" />
+                <data android:mimeType="text/csv" />
+                <data android:mimeType="text/tab-separated-values" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="*" android:pathPattern=".*\\.apkg" />
+                <data android:pathPattern=".*\\.colpkg" />
+                <data android:pathPattern=".*\\.csv" />
+                <data android:pathPattern=".*\\.tsv" />
+                <data android:pathPattern=".*\\.txt" />
+            </intent-filter>
+        </activity-alias>
+
         <!-- The launcher entry keeps the name the activity had: an icon on the home screen
              points at it. -->
         <activity-alias

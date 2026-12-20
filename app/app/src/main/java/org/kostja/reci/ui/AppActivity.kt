@@ -201,6 +201,10 @@ class AppActivity : ComponentActivity() {
                     }
                 },
             ) {
+                if (Decks.importsEnabled && !Repo.isLoaded) {
+                    androidx.compose.material3.CircularProgressIndicator()
+                    return@ReciTheme
+                }
                 if (Intro.showing.value == Intro.Show.PAIR) {
                     PairScreen { Intro.choose(applicationContext, it) }
                     return@ReciTheme
@@ -477,6 +481,13 @@ class AppActivity : ComponentActivity() {
         // Before Android 12, Back on the card finishes the activity, and the recent apps start it
         // again with the intent that first opened it.
         if (intent == null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        if (Decks.importsEnabled && intent.getBooleanExtra("importStudy",false)) {
+            Tours.close()
+            Tours.disarm()
+            stack.clear()
+            stack.add(Screen.Card)
+            return
+        }
         val s = Screen.fromRoute(intent.getStringExtra(EXTRA_ROUTE)) ?: return
         // A tour under way goes, not done: the screen the lock card asks for is not the one the
         // tour speaks of. It comes again on the card, or on the next visit to its screen.
