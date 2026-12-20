@@ -107,6 +107,34 @@ final class DeckHostTests: XCTestCase {
         XCTAssertEqual(model.repo.prefs.cardCount,1)
     }
 
+    func testRestoringTheSameShowingClearsItsAnswer() async throws {
+        LockDeck.loadTables()
+        let dir = try directory(), importer = DeckImporter(dir:dir)
+        let file = dir.appendingPathComponent("words.tsv")
+        try "pain\tbread".write(to:file,atomically:true,encoding:.utf8)
+        let doc = try ImportDocument(file:file)
+        let profiles = try XCTUnwrap(Bundle.main.url(forResource:"anki-languages",withExtension:"json"))
+        let preview = try importer.review(doc,mappings:doc.defaults,sections:Set(doc.sections.keys),profiles:profiles,family:nil)
+        let pub = try importer.save(preview,name:"French",learned:"fr",translation:"en",family:"f",revision:0,job:"j",impact:nil)
+        let model = AppModel(studyStore:Store(dir:dir,importsEnabled:true))
+        model.choosePair("sr-ru")
+        var started = false
+        model.studyImported("fr","en",sections:pub.sections) { started = true }
+        try await waitUntil { started }
+        let id = try XCTUnwrap(model.showing?.id)
+        // Restore selects the first card and advances this saved clock to one.
+        model.repo.prefs.cardCount -= 1
+        let image = try LibraryBackup.read(LibraryBackup.export(dir))
+        model.repo.prefs.cardCount += 1
+        model.answer(Mark.known,learned:false)
+        XCTAssertEqual(model.showing?.answered,Mark.known)
+        try LibraryBackup.restore(image,into:dir)
+        model.libraryRestored()
+        XCTAssertEqual(model.showing?.id,id)
+        XCTAssertNil(model.showing?.answered)
+        XCTAssertEqual(model.showing?.revealed,false)
+    }
+
     func testChangingThePairOfASubsetCreatesThePreviewedFamily() async throws {
         let dir = try directory(), session = DeckImportSession(dir:dir)
         let file = dir.appendingPathComponent("example.tsv")

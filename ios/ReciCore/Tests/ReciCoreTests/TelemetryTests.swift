@@ -27,6 +27,17 @@ final class TelemetryTests: XCTestCase {
         t.markNoticeShown()
     }
 
+    func testRestoredPrivateLabelsAreAbsentFromDiagnostics() async throws {
+        var prefs = Prefs()
+        prefs.uiLang = "private-sentinel"
+        prefs.categories = ["L3","T:private-sentinel"]
+        XCTAssertFalse(Env.of(prefs).values.contains("private-sentinel"))
+        _ = await t.sendPing(app:"1.8",os:"iOS",locale:"en",prefs:prefs,learned:0)
+        let ping = try XCTUnwrap(posts.last?.body)
+        XCTAssertEqual(ping["cats"] as? [String],["L3"])
+        XCTAssertEqual(ping["ui"] as? String,"")
+    }
+
     private func names(_ path: String...) -> [String] {
         var o: Any = fields
         for k in path { o = (o as! [String: Any])[k]! }

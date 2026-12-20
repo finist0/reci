@@ -50,6 +50,53 @@ final class DeckImportUITests: XCTestCase {
         XCTAssertFalse(app.buttons["myDecks"].exists)
     }
 
+    func testLibraryBackupActionsFollowTheBuildFlag() {
+        for enabled in [false,true] {
+            app.launchArguments = fresh + (enabled ? ["-ANKI_IMPORT_ENABLED"] : [])
+            app.launch()
+            app.openSettingsRoot()
+            app.enterSettings("data")
+            XCTAssertTrue(app.buttons["Сохранить прогресс в файл"].firstMatch.appears(within:uiWait))
+            XCTAssertEqual(app.buttons["Сохранить всю библиотеку"].exists,enabled)
+            XCTAssertEqual(app.buttons["Восстановить всю библиотеку"].exists,enabled)
+            if enabled {
+                for title in ["Сохранить всю библиотеку","Восстановить всю библиотеку"] {
+                    app.shown(app.buttons[title].firstMatch).tap()
+                    let cancel = app.buttons.matching(NSPredicate(format:"label IN %@",["Cancel","Отмена"] as NSArray)).firstMatch
+                    XCTAssertTrue(cancel.appears(within:uiWait),"Missing document picker for "+title)
+                    cancel.tap()
+                    XCTAssertTrue(app.buttons[title].firstMatch.appears(within:uiWait))
+                }
+            }
+            app.terminate()
+        }
+    }
+
+    func testFullLibraryDocumentCanBeSavedAndOpened() throws {
+        try launch()
+        app.openSettingsRoot()
+        app.enterSettings("data")
+        app.shown(app.buttons["Сохранить всю библиотеку"].firstMatch).tap()
+        let field = app.textFields.firstMatch
+        XCTAssertTrue(field.appears(within:uiWait))
+        let name = "exchange-" + String(UUID().uuidString.prefix(8))
+        field.tap()
+        field.typeText(String(repeating:XCUIKeyboardKey.delete.rawValue,count:(field.value as? String)?.count ?? 0) + name)
+        let save = app.buttons.matching(NSPredicate(format:"label IN %@",["Save","Сохранить"] as NSArray)).firstMatch
+        XCTAssertTrue(save.appears(within:uiWait))
+        save.tap()
+        let load = app.buttons["Восстановить всю библиотеку"].firstMatch
+        XCTAssertTrue(load.appears(within:uiWait))
+        app.shown(load).tap()
+        let file = app.descendants(matching:.any).matching(NSPredicate(format:"label BEGINSWITH %@",name)).firstMatch
+        XCTAssertTrue(file.appears(within:uiWait),"The saved library should be visible in the document picker")
+        file.tap()
+        let replace = app.alerts.buttons["Заменить"]
+        XCTAssertTrue(replace.appears(within:uiWait))
+        replace.tap()
+        XCTAssertTrue(app.staticTexts["Прогресс сохранён."].firstMatch.appears(within:uiWait))
+    }
+
     func testSettingsPickerAndPastedURL() throws {
         try launch()
         openLibrary()
