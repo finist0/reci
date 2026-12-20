@@ -2,6 +2,7 @@ package org.kostja.reci
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import java.io.Closeable
 import java.io.File
 import org.json.JSONObject
 import org.junit.Assert.*
@@ -69,6 +70,14 @@ class ImportLibraryTest {
         awaitLoad(idleMain = false)
         assertFalse(ctx.getDatabasePath("import-library.db").exists())
         assertNotNull(Repo.word("кућа"))
+    }
+
+    @Test fun libraryOwnsTheCloseableContract() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        // The API 35 superclass alone would let use() pass here and fail on API 28.
+        assertTrue(Closeable::class.java.isAssignableFrom(ImportLibrary::class.java))
+        val database = ImportLibrary(ctx).use { it.writableDatabase }
+        assertFalse(database.isOpen)
     }
 
     @Test fun opensNewerAdditiveSchema() {

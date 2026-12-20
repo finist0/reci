@@ -4,13 +4,15 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import org.json.JSONArray
+import java.io.Closeable
 import java.util.UUID
 
 internal enum class MappingChange { SAME, REVERSED, UNCERTAIN }
 
 internal data class ImportFamily(val id: String, val name: String, val learned: String, val translation: String)
 
-internal class ImportLibrary(private val context: Context) : SQLiteOpenHelper(context, "import-library.db", null, 2) {
+// SQLiteOpenHelper has close() on API 28 but only implements AutoCloseable from API 29.
+internal class ImportLibrary(private val context: Context) : SQLiteOpenHelper(context, "import-library.db", null, 2), Closeable {
     override fun onConfigure(db: SQLiteDatabase) = db.setForeignKeyConstraintsEnabled(true)
     override fun onDowngrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {}
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
