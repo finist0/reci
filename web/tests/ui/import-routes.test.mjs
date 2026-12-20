@@ -43,6 +43,33 @@ async function value(page,title,value) {
         input.dispatchEvent(new Event("input",{bubbles:true}));
     })()`);
 }
+async function mappingSample(page,expected) {
+    const fieldset = "dialog.import-dialog[open] fieldset:enabled";
+    try {
+        await page.waitFor(`[...document.querySelectorAll(${JSON.stringify(fieldset+" p")})]
+            .some(p => p.textContent === ${JSON.stringify(expected)})`);
+    } catch (error) {
+        const state = await page.eval(`(() => {
+            const dialog = document.querySelector("dialog[open]");
+            const header = Array.from(dialog?.querySelectorAll("label") ?? [])
+                .find(l => l.textContent === "Первая строка содержит названия полей")?.control;
+            return {text:dialog?.innerText,headerChecked:header?.checked,busy:dialog?.querySelector("fieldset")?.disabled};
+        })()`);
+        throw new Error(`Expected mapping sample "${expected}". Dialog: ${JSON.stringify(state)}`,{cause:error});
+    }
+}
+async function useTsvHeader(page,expected) {
+    // Continue leaves its old controls on screen while the worker reads the file.
+    await mappingSample(page,"French — Word");
+    await page.eval(`(() => {
+        const label = [...document.querySelectorAll("dialog[open] fieldset:enabled label")]
+            .find(l => l.textContent === "Первая строка содержит названия полей");
+        const input = label?.control;
+        if (!input?.matches('input[type="checkbox"]:enabled') || input.checked) throw Error("Expected unchecked TSV header");
+        input.click();
+    })()`);
+    await mappingSample(page,expected);
+}
 async function familyButton(page,name) {
     await page.waitFor(`[...document.querySelectorAll("dialog button")].some(b => b.textContent.startsWith(${JSON.stringify(name+" · ")}))`);
     await page.tap("dialog button",name);
@@ -95,10 +122,9 @@ test("picker review resumes, swaps the mapped pair and retries study without a s
     await page.waitFor('document.querySelector("dialog").textContent.includes("Поменять поля местами")');
     await page.reload();
     await button(page,"Продолжить");
-    await page.tap("dialog label","Первая строка содержит названия полей");
-    await page.waitFor('document.querySelector("dialog").textContent.includes("bread — pain")');
+    await useTsvHeader(page,"bread — pain");
     await button(page,"Поменять поля местами");
-    await page.waitFor('document.querySelector("dialog").textContent.includes("pain — bread")');
+    await mappingSample(page,"pain — bread");
     await button(page,"Предпросмотр");
     await value(page,"Название колоды","Cours");
     await value(page,"Учу","fr"); await value(page,"Перевод на","en");
@@ -129,6 +155,7 @@ test("picker review resumes, swaps the mapped pair and retries study without a s
     assert.equal(saved.families[0].id,published[0].id);
     assert.equal(saved.families[0].learned,"fr");
     assert.equal(saved.families[0].translation,"en");
+    assert.ok(saved.families[0].cards.some(c => c.fields[0] === "pain" && c.fields[1] === "bread"));
     const head = await page.eval('document.querySelector(".headword").textContent');
     assert.ok(saved.families[0].cards.some(c => c.fields[0] === head),head);
     await page.waitFor('document.body.innerText.includes("Не удалось сохранить изменения в колоде")');
@@ -160,9 +187,7 @@ test("picker review resumes, swaps the mapped pair and retries study without a s
         const dataTransfer = new DataTransfer(); dataTransfer.items.add(file);
         document.querySelector("dialog").dispatchEvent(new DragEvent("drop",{dataTransfer}));
     })()`);
-    await page.waitFor('document.querySelector("dialog").textContent.includes("Поменять поля местами")');
-    await page.tap("dialog label","Первая строка содержит названия полей");
-    await page.waitFor('document.querySelector("dialog").textContent.includes("pain — bread")');
+    await useTsvHeader(page,"pain — bread");
     await button(page,"Предпросмотр");
     await page.waitFor('document.querySelector("dialog").textContent.includes("Без изменений: 6")');
     await button(page,"Сохранить колоду");
