@@ -1,5 +1,5 @@
 {
- "_comment": "Settings → Помочь автору → Поделиться с другом: where a friend gets the app, the tiles row by row (Google Play top left, App Store top right, the APK bottom left, the web app bottom right). The Android, iPhone and web apps keep the same links; ShareAppTest.kt, ReciCore's ShareAppTests and web/tests/share.test.mjs check them against this file. shareTail: how the text with all the links ends, after the line about the deck, by the interface language.",
+ "_comment": "Settings → Поделиться: where a friend gets the app, the tiles row by row (Google Play top left, App Store top right, the APK bottom left, the web app bottom right). The Android, iPhone and web apps keep the same links; ShareAppTest.kt, ReciCore's ShareAppTests and web/tests/share.test.mjs check them against this file. shareTail: how the text with all the links ends, after the line about the deck, by the interface language.",
  "links": [
   {"id": "play", "url": "https://play.google.com/store/apps/details?id=org.kostja.reci"},
   {"id": "appstore", "url": "https://apps.apple.com/app/id6831608708"},

@@ -104,7 +104,7 @@ Then [set it up on Android](#android-setup).
 ### iPhone and iPad: App Store
 
 1. Install Nerodnaya Rech from the App Store: <https://apps.apple.com/app/id6831608708>.
-2. Open the app → Settings → "Card on the lock screen" → "Wallpaper". The card becomes the
+2. Open the app → Settings → Lock screen and permissions → "Card on the lock screen" → "Wallpaper". The card becomes the
    lock screen wallpaper: the Card Wallpaper action (НЕРодная речь) for the Shortcuts app
    draws it.
 3. Build the shortcut: the "Create the shortcut" button there opens Shortcuts.
@@ -147,7 +147,7 @@ one; the progress is kept. Then [set it up on Android](#android-setup).
 <a id="android-setup"></a>
 ### Setting up on Android
 
-1. Open the app's settings, the "Lock screen" section:
+1. Open the app's settings, the "Lock screen and permissions" section:
    - turn on "A card when the screen turns on";
    - grant "Over other windows" (Android calls it "Display over other apps"); without it
      Android shows no card.
@@ -197,9 +197,9 @@ To install the web version as an app:
 Progress is kept on the device: in the app or in the browser. It can be moved to another
 device, including between Android, iPhone and a computer:
 
-1. Settings → "Save progress to a file".
+1. Settings → Data and progress → "Save progress to a file".
 2. Get the file to the other device: cloud storage, email, a messenger.
-3. On the other device: Settings → "Load progress from a file".
+3. On the other device: Settings → Data and progress → "Load progress from a file".
 
 Favourites and the learning and appearance settings move along with the progress. Lock
 screen settings stay on the phone.
@@ -210,14 +210,14 @@ screen settings stay on the phone.
 - **Anonymous statistics.** Once a day the app sends how many cards were shown and answers
   given, how many words are learned, and which languages, sections and settings are
   chosen. No words, no answers about single words and no personal data.
-  - To turn them off: Settings, "Anonymous statistics".
-  - To see what is sent: Settings, "What is sent".
+  - To turn them off: Settings → Feedback → "Anonymous statistics".
+  - To see what is sent: Settings → Feedback → "What is sent".
   - [Privacy policy](https://finist0.github.io/reci/web/privacy.html) (in Russian).
 - **A mistake in a card:** the flag at the bottom of the card, below the text.
 - **Anything else:** Settings, "Write to the developer". Leave an email if you want a reply.
-- **Help the author:** Settings, "Help the author": share the app, rate it, star it on
+- **Help the author:** Settings → Feedback → "Help the author": rate the app, star it on
   GitHub.
-- **Share with a friend nearby:** Settings, "Help the author", "Share with a friend":
+- **Share with a friend nearby:** Settings → "Share":
   1. pick Google Play, App Store, the APK file or the web app;
   2. show your friend the QR code: their phone's camera opens the link;
   3. or send the link with the Share icon at the top right.

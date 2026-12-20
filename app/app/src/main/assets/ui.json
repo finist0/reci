@@ -48,6 +48,12 @@
  "Не определено": {"en": "Unknown", "sr": "Непознато"},
  "Название колоды": {"en": "Deck name", "sr": "Назив шпила"},
  "Язык или код BCP 47": {"en": "Language or BCP 47 tag", "sr": "Језик или ознака BCP 47"},
+ "Изменить": {"en": "Edit", "sr": "Уреди"},
+ "Выбрано": {"en": "Selected", "sr": "Изабрано"},
+ "Выбрать": {"en": "Choose", "sr": "Изабери"},
+ "Данные и прогресс": {"en": "Data and progress", "sr": "Подаци и напредак"},
+ "Экран блокировки и разрешения": {"en": "Lock screen and permissions", "sr": "Закључани екран и дозволе"},
+ "Карточки и обучение": {"en": "Cards and learning", "sr": "Картице и учење"},
   "Не удалось сохранить изменения в колоде": {"sr":"Промене у шпилу нису сачуване", "en":"Changes to this deck could not be saved"},
  "  · в рус. %s": {
   "en": "  · in Rus. %s",
@@ -1645,9 +1651,9 @@
   "en": "comparisons of similar words",
   "sr": "поређења сличних речи"
  },
- "разделы и настройки выбраны. Отключить: Настройки → «Анонимная статистика».": {
-  "en": "sections and settings are chosen. To turn it off: Settings → “Anonymous statistics”.",
-  "sr": "одељци и подешавања су изабрани. Искључивање: Подешавања → „Анонимна статистика”."
+ "разделы и настройки выбраны. Отключить: Настройки → Обратная связь → «Анонимная статистика».": {
+  "en": "sections and settings are chosen. To turn it off: Settings → Feedback → “Anonymous statistics”.",
+  "sr": "одељци и подешавања су изабрани. Искључивање: Подешавања → Повратне информације → „Анонимна статистика”."
  },
  "родительный": {
   "en": "genitive",
@@ -1853,9 +1859,9 @@
   "en": "Two steps in the settings",
   "sr": "Два корака у подешавањима"
  },
- "Можно и потом: Настройки → Экран блокировки.": {
-  "en": "Or later: Settings → Lock screen.",
-  "sr": "Може и касније: Подешавања → Закључани екран."
+ "Можно и потом: Настройки → Экран блокировки и разрешения.": {
+  "en": "Or later: Settings → Lock screen and permissions.",
+  "sr": "Може и касније: Подешавања → Закључани екран и дозволе."
  },
  "Нажмите «Поверх других окон» и включите переключатель у НЕРодной речи.": {
   "en": "Tap “Over other windows” and turn on the switch next to НЕРодная речь.",
@@ -2313,9 +2319,9 @@
   "en": "With a keyboard: Shift+F10 on “Know”.",
   "sr": "Са тастатуре: Shift+F10 на „Знам”."
  },
- "Статью читают, а не учат. «Не показывать» скроет её, вернуть можно в Настройках → Данные.": {
-  "en": "An article is read, not learned. “Don't show” hides it; bring it back in Settings → Data.",
-  "sr": "Чланак се чита, а не учи. „Не приказуј” га скрива, а вратити га можете у Подешавањима → Подаци."
+ "Статью читают, а не учат. «Не показывать» скроет её, вернуть можно в Настройках → Данные и прогресс.": {
+  "en": "An article is read, not learned. “Don't show” hides it; bring it back in Settings → Data and progress.",
+  "sr": "Чланак се чита, а не учи. „Не приказуј” га скрива, а вратити га можете у Подешавањима → Подаци и напредак."
  },
  "Проверка выученного слова. Забыли — вспомните его снова, а проверки пойдут не с нуля.": {
   "en": "A check of a learned word. Forgot it? Recall it again; its checks will not start from scratch.",
@@ -2673,9 +2679,9 @@
   "en": "**Tap the headword** to see what the stress marks mean",
   "sr": "**Додирни главну реч** — шта значе акценатски знаци"
  },
- "Статью читают, а не учат. «%s» — больше не придёт, вернуть можно в Настройках → Данные": {
-  "en": "Articles are read, not learned. “%s”: it will not come again; it comes back in Settings → Data",
-  "sr": "Чланак се чита, не учи. „%s” — више неће долазити, враћа се у Подешавања → Подаци"
+ "Статью читают, а не учат. «%s» — больше не придёт, вернуть можно в Настройках → Данные и прогресс": {
+  "en": "Articles are read, not learned. “%s”: it will not come again; it comes back in Settings → Data and progress",
+  "sr": "Чланак се чита, не учи. „%s” — више неће долазити, враћа се у Подешавања → Подаци и напредак"
  },
  "Пропустить": {
   "en": "Skip",
@@ -2777,9 +2783,9 @@
   "en": "Every trick point by point, and the **tours again**, are here",
   "sr": "Сви трикови редом и **обиласци поново** — овде"
  },
- "Сколько слов учится по кругу одновременно. Меньше — каждое приходит чаще": {
-  "en": "How many words are learned in turn at once. Fewer, and each comes more often",
-  "sr": "Колико речи се учи укруг истовремено. Мање — свака долази чешће"
+ "Здесь выбирают, сколько слов учить одновременно. Чем меньше слов, тем чаще приходит каждое": {
+  "en": "Choose how many words to study at once here. Fewer words means each comes up more often",
+  "sr": "Овде бирате колико речи учите истовремено. Што их је мање, то се свака чешће појављује"
  },
  "Карточка на экране блокировки — виджеты и обои": {
   "en": "The card on the lock screen: widgets and wallpaper",
@@ -2965,9 +2971,9 @@
   "en": "How to remove an article?",
   "sr": "Како уклонити чланак?"
  },
- "«Не показывать» на статье скроет её. Вернуть скрытые — Настройки → Данные: «Снова показывать разборы» или «Снова показывать заметки».": {
-  "en": "“Don't show” on an article hides it. To bring the hidden back: Settings → Data, “Show comparisons again” or “Show notes again”.",
-  "sr": "„Не приказуј” на чланку га скрива. Скривене враћате у Подешавања → Подаци: „Поново приказуј поређења” или „Поново приказуј белешке”."
+ "«Не показывать» на статье скроет её. Вернуть скрытые — Настройки → Данные и прогресс: «Снова показывать разборы» или «Снова показывать заметки».": {
+  "en": "“Don't show” on an article hides it. To bring the hidden back: Settings → Data and progress, “Show comparisons again” or “Show notes again”.",
+  "sr": "„Не приказуј” на чланку га скрива. Скривене враћате у Подешавања → Подаци и напредак: „Поново приказуј поређења” или „Поново приказуј белешке”."
  },
  "Где выбрать, что учить?": {
   "en": "Where to choose what to learn?",
@@ -3137,17 +3143,17 @@
   "en": "Can I learn from the translation only?",
   "sr": "Може ли да се учи само из превода?"
  },
- "Да: в Настройках → «Карточки» в режиме «Перевод» видно только перевод, в режиме «Слово» — только слово. «Обучение» ведёт слово по шагам.": {
-  "en": "Yes: in Settings → “Cards” the mode “Translation” shows only the translation, the mode “Word” only the word. “Learning” takes a word step by step.",
-  "sr": "Да: у Подешавањима → „Картице” режим „Превод” приказује само превод, режим „Реч” само реч. „Учење” води реч корак по корак."
+ "Да: в Настройках → Карточки и обучение → «Карточки» в режиме «Перевод» видно только перевод, в режиме «Слово» — только слово. «Обучение» ведёт слово по шагам.": {
+  "en": "Yes: in Settings → Cards and learning → “Cards” the mode “Translation” shows only the translation, the mode “Word” only the word. “Learning” takes a word step by step.",
+  "sr": "Да: у Подешавањима → Картице и учење → „Картице” режим „Превод” приказује само превод, режим „Реч” само реч. „Учење” води реч корак по корак."
  },
  "Можно без ответов?": {
   "en": "Can I go without answers?",
   "sr": "Може ли без одговора?"
  },
- "Да: выключите кнопки ответа в Настройках → Учёба, и карточки будут просто листаться.": {
-  "en": "Yes: turn the answer buttons off in Settings → Study, and the cards just turn.",
-  "sr": "Да: искључите дугмад за одговор у Подешавањима → Учење, и картице ће се само листати."
+ "Да: выключите кнопки ответа в Настройках → Карточки и обучение, и карточки будут просто листаться.": {
+  "en": "Yes: turn the answer buttons off in Settings → Cards and learning, and the cards just turn.",
+  "sr": "Да: искључите дугмад за одговор у Подешавањима → Картице и учење, и картице ће се само листати."
  },
  "Ответ на открытой карточке считается?": {
   "en": "Does an answer on an opened card count?",
@@ -3173,17 +3179,17 @@
   "en": "How to put a card on the lock screen?",
   "sr": "Како ставити картицу на закључани екран?"
  },
- "Настройки → «Карточка при включении экрана»; ей нужно разрешение «Поверх других окон».": {
-  "en": "Settings → “A card when the screen turns on”; it needs the permission “Over other windows”.",
-  "sr": "Подешавања → „Картица кад се екран упали”; потребна јој је дозвола „Изнад других прозора”."
+ "Настройки → Экран блокировки и разрешения → «Карточка при включении экрана»; ей нужно разрешение «Поверх других окон».": {
+  "en": "Settings → Lock screen and permissions → “A card when the screen turns on”; it needs the permission “Over other windows”.",
+  "sr": "Подешавања → Закључани екран и дозволе → „Картица кад се екран упали”; потребна јој је дозвола „Изнад других прозора”."
  },
  "После выбора языков приложение само предложит это при следующем запуске.": {
   "en": "After the languages are chosen, the app offers it itself on the next start.",
   "sr": "Пошто изаберете језике, апликација ће то сама понудити при следећем покретању."
  },
- "Настройки → «Карточка на экране блокировки»: «Виджеты» или «Обои», там же шаги.": {
-  "en": "Settings → “Card on the lock screen”: “Widgets” or “Wallpaper”, with the steps right there.",
-  "sr": "Подешавања → „Картица на закључаном екрану”: „Виџети” или „Позадина”, ту су и кораци."
+ "Настройки → Экран блокировки и разрешения → «Карточка на экране блокировки»: «Виджеты» или «Обои», там же шаги.": {
+  "en": "Settings → Lock screen and permissions → “Card on the lock screen”: “Widgets” or “Wallpaper”, with the steps right there.",
+  "sr": "Подешавања → Закључани екран и дозволе → „Картица на закључаном екрану”: „Виџети” или „Позадина”, ту су и кораци."
  },
  "Ответ виджетом «Знаю» или «Не знаю» — обычный ответ, он меняет прогресс.": {
   "en": "An answer by the widget “Know” or “Don't know” is an answer like any other: it changes the progress.",
@@ -3201,17 +3207,17 @@
   "en": "The card is in the way?",
   "sr": "Картица смета?"
  },
- "«Пауза» в Настройках отложит её на час, на три часа или до конца дня. Во время звонков её нет, пока включено «Не показывать во время звонков».": {
-  "en": "“Pause” in the Settings puts it off for an hour, three hours or the rest of the day. During calls it stays away while “Don't show during calls” is on.",
-  "sr": "„Пауза” у Подешавањима је одлаже на сат, на три сата или до краја дана. Током позива је нема док је укључено „Не приказуј током позива”."
+ "В разделе «Экран блокировки и разрешения» настройка «Пауза» отложит её на час, на три часа или до конца дня. Во время звонков её нет, пока включено «Не показывать во время звонков».": {
+  "en": "In Lock screen and permissions, Pause puts it off for an hour, three hours or the rest of the day. During calls it stays away while “Don't show during calls” is on.",
+  "sr": "У одељку „Закључани екран и дозволе”, „Пауза” је одлаже на сат, на три сата или до краја дана. Током позива је нема док је укључено „Не приказуј током позива”."
  },
  "Карточка перестала появляться?": {
   "en": "The card no longer comes up?",
   "sr": "Картица је престала да се појављује?"
  },
- "Некоторые телефоны останавливают фоновые службы: включите «Без ограничений батареи» в Настройках → Экран блокировки.": {
-  "en": "Some phones stop background services: turn on “No battery restrictions” in Settings → Lock screen.",
-  "sr": "Неки телефони заустављају позадинске услуге: укључите „Без ограничења батерије” у Подешавањима → Закључани екран."
+ "Некоторые телефоны останавливают фоновые службы: включите «Без ограничений батареи» в Настройках → Экран блокировки и разрешения.": {
+  "en": "Some phones stop background services: turn on “No battery restrictions” in Settings → Lock screen and permissions.",
+  "sr": "Неки телефони заустављају позадинске услуге: укључите „Без ограничења батерије” у Подешавањима → Закључани екран и дозволе."
  },
  "Прогресс и устройства": {
   "en": "Progress and devices",
@@ -3221,9 +3227,9 @@
   "en": "How to move the progress to another device?",
   "sr": "Како пренети напредак на други уређај?"
  },
- "Настройки → Данные → «Сохранить прогресс в файл», а на другом устройстве — «Загрузить прогресс из файла». Файл подходит для Android, iPhone и браузера.": {
-  "en": "Settings → Data → “Save progress to a file”, and on the other device “Load progress from a file”. The file suits Android, iPhone and a browser alike.",
-  "sr": "Подешавања → Подаци → „Сачувај напредак у датотеку”, а на другом уређају „Учитај напредак из датотеке”. Датотека одговара за Android, iPhone и прегледач."
+ "Настройки → Данные и прогресс → «Сохранить прогресс в файл», а на другом устройстве — «Загрузить прогресс из файла». Файл подходит для Android, iPhone и браузера.": {
+  "en": "Settings → Data and progress → “Save progress to a file”, and on the other device “Load progress from a file”. The file suits Android, iPhone and a browser alike.",
+  "sr": "Подешавања → Подаци и напредак → „Сачувај напредак у датотеку”, а на другом уређају „Учитај напредак из датотеке”. Датотека одговара за Android, iPhone и прегледач."
  },
  "Где хранится прогресс?": {
   "en": "Where is the progress kept?",
@@ -3265,9 +3271,9 @@
   "en": "What does the app send?",
   "sr": "Шта апликација шаље?"
  },
- "Раз в день — анонимную статистику. Что именно и когда ушло в последний раз — в Настройках → «Что отправляется»; там же можно удалить свои данные с сервера.": {
-  "en": "Once a day, anonymous statistics. What exactly, and when it last went, is in Settings → “What is sent”; your data can be deleted from the server there too.",
-  "sr": "Једном дневно — анонимну статистику. Шта тачно и када је последњи пут послато пише у Подешавањима → „Шта се шаље”; ту можете и да обришете своје податке са сервера."
+ "Раз в день — анонимную статистику. Что именно и когда ушло в последний раз — в Настройках → Обратная связь → «Что отправляется»; там же можно удалить свои данные с сервера.": {
+  "en": "Once a day, anonymous statistics. What exactly, and when it last went, is in Settings → Feedback → “What is sent”; your data can be deleted from the server there too.",
+  "sr": "Једном дневно — анонимну статистику. Шта тачно и када је последњи пут послато пише у Подешавањима → Повратне информације → „Шта се шаље”; ту можете и да обришете своје податке са сервера."
  },
  "Выключить статистику можно там же: «Анонимная статистика».": {
   "en": "The statistics can be turned off there too: “Anonymous statistics”.",
@@ -3397,9 +3403,9 @@
   "en": "Six winter themes for the card: snowfall, large snowflakes, a fir branch, frozen glass, snowdrifts, northern lights. To pick one: Settings, “Theme”.",
   "sr": "Шест зимских тема за картицу: снегопад, крупне пахуље, јелова грана, залеђено стакло, снежни наноси, северна светлост. Бира се у подешавањима: „Тема”."
  },
- "Поделитесь приложением с другом: Настройки → «Помочь автору» → «Поделиться с другом». Там QR-код и ссылки для Android, iPhone и компьютера.": {
-  "en": "Share the app with a friend: Settings, “Help the author”, “Share with a friend”. There are QR codes and links for Android, iPhone and a computer.",
-  "sr": "Поделите апликацију са пријатељем: Подешавања, „Помозите аутору”, „Подели са пријатељем”. Ту су QR кодови и везе за Android, iPhone и рачунар."
+ "Поделитесь приложением с другом: Настройки → «Поделиться». Там QR-код и ссылки для Android, iPhone и компьютера.": {
+  "en": "Share the app with a friend: Settings → “Share”. There are QR codes and links for Android, iPhone and a computer.",
+  "sr": "Поделите апликацију са пријатељем: Подешавања → „Подели”. Ту су QR кодови и везе за Android, iPhone и рачунар."
  },
  "Матовость стекла": {
   "en": "Glass frosting",
@@ -3409,9 +3415,9 @@
   "en": "Card shading",
   "sr": "Затамњење картице"
  },
- "Для зимних тем две новые настройки: «Матовость стекла» и «Затемнение карточки». Они появляются, когда выбрана зимняя тема: Настройки → «Тема».": {
-  "en": "Two new settings for the winter themes: “Glass frosting” and “Card shading”. They show up once a winter theme is picked: Settings → “Theme”.",
-  "sr": "Два нова подешавања за зимске теме: „Матираност стакла” и „Затамњење картице”. Појављују се кад је изабрана зимска тема: Подешавања → „Тема”."
+ "Для зимних тем две новые настройки: «Матовость стекла» и «Затемнение карточки». Настройки → «Тема» → «Изменить» на выбранной зимней теме.": {
+  "en": "Two new settings for the winter themes: “Glass frosting” and “Card shading”. Open Settings → Theme → Edit on the selected winter theme.",
+  "sr": "Два нова подешавања за зимске теме: „Матираност стакла” и „Затамњење картице”. Отворите Подешавања → Тема → Уреди на изабраној зимској теми."
  },
  "Если вы не выбирали тему, зимой включается «Еловая ветка».": {
   "en": "If you never picked a theme, the “Fir branch” is on in winter.",
