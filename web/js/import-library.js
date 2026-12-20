@@ -247,8 +247,12 @@ export class ImportLibrary {
                 if (saved.showAt === before.showAt) merged.showAt = 0;
             } else if (operation === "star") merged.fav = !saved.fav;
             else {
-                if (operation === "schedule" && ["state","phase","step","due","showAt","ivl","ease","lapses","streak"]
-                    .some(key => (saved[key] ?? 0) !== (before[key] ?? 0))) throw Error("staleSchedule");
+                if (operation === "schedule") {
+                    const fields = ["state","phase","step","due","showAt","ivl","ease","lapses","streak"];
+                    if (fields.some(key => (saved[key] ?? 0) !== (before[key] ?? 0))) throw Error("staleSchedule");
+                    // Undo can restore a schedule from before the word had an interval.
+                    for (const key of fields) if (!Object.hasOwn(progress,key)) delete merged[key];
+                }
                 for (const key of Object.keys(progress)) {
                     if (before[key] !== progress[key]) merged[key] = progress[key];
                 }
