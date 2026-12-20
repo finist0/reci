@@ -16,6 +16,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.*
 import org.junit.runner.RunWith
 import org.kostja.reci.data.Decks
+import org.kostja.reci.data.Repo
+import org.kostja.reci.data.LibraryBackup
 import org.kostja.reci.ui.AppActivity
 import org.kostja.reci.ui.ImportActivity
 import org.kostja.reci.ui.ImportCoordinator
@@ -110,6 +112,138 @@ class ImportRoutesTest {
         return uri
     }
 
+    @Test fun restartAfterProcessDeathAtEachBackupBoundary() {
+        val component = android.content.ComponentName(ctx,"org.kostja.reci.BackupCrashProvider")
+        val manager = ctx.packageManager
+        val old = manager.getComponentEnabledSetting(component)
+        val uri = Uri.parse("content://"+ctx.packageName+".backup-test")
+        val bytes = inst.context.assets.open("sample.recibackup").use { it.readBytes() }
+        val tags = (Decks.all.map { it.target } + listOf("sr","fr")).distinct()
+        val stops = listOf("marker","prepared","library","route","committed") + tags.flatMap { listOf("progress:$it","prefs:$it") }
+        try {
+            manager.setComponentEnabledSetting(component,android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+                android.content.pm.PackageManager.DONT_KILL_APP)
+            for (stop in stops) {
+                val id = java.util.UUID.randomUUID().toString()
+                val args = android.os.Bundle().apply { putByteArray("archive",bytes); putString("stop",stop) }
+                requireNotNull(ctx.contentResolver.acquireUnstableContentProviderClient(uri)).use { client ->
+                    try {
+                        client.call("interrupt",id,args)
+                        Assert.fail("writer survived $stop")
+                    } catch (_: android.os.DeadObjectException) {
+                        // The next call acquires a fresh provider in a new process.
+                    }
+                }
+                val deadline = android.os.SystemClock.elapsedRealtime() + 10000
+                var recovered: android.os.Bundle? = null
+                while (recovered == null && android.os.SystemClock.elapsedRealtime() < deadline) {
+                    try {
+                        recovered = ctx.contentResolver.acquireUnstableContentProviderClient(uri)?.use { it.call("recover",id,null) }
+                    } catch (_: android.os.DeadObjectException) { }
+                    if (recovered == null) android.os.SystemClock.sleep(50)
+                }
+                val result = requireNotNull(recovered) { "Recovery provider unavailable at $stop" }
+                Assert.assertEquals(stop,stop != "committed",result.getBoolean("before"))
+                Assert.assertEquals(stop,stop == "committed",result.getBoolean("after"))
+                Assert.assertEquals(stop,if (stop == "committed") 2 else 0,result.getInt("private"))
+                Assert.assertEquals(stop,"device",result.getString("local"))
+            }
+        } finally {
+            manager.setComponentEnabledSetting(component,old,android.content.pm.PackageManager.DONT_KILL_APP)
+        }
+    }
+
+    @Test fun exportWaitsForThePendingShowingClock() {
+        Repo.allProgress()
+        val release = java.util.concurrent.CountDownLatch(1)
+        val waiting = java.util.concurrent.CountDownLatch(1)
+        val unit = java.util.concurrent.TimeUnit.SECONDS
+        val before = org.kostja.reci.data.Prefs.cardCount
+        android.os.Handler(android.os.Looper.getMainLooper()).post {
+            waiting.countDown()
+            if (release.await(3,unit)) org.kostja.reci.data.Prefs.bumpCardCount()
+        }
+        Assert.assertTrue(waiting.await(5,unit))
+        val worker = java.util.concurrent.Executors.newSingleThreadExecutor()
+        try {
+            val snapshot = worker.submit<Int> { Repo.backupWork { app ->
+                org.kostja.reci.data.Backup.projection(app,Decks.current.target).getJSONObject("prefs").optInt("cardCount")
+            } }
+            try {
+                snapshot.get(300,java.util.concurrent.TimeUnit.MILLISECONDS)
+                Assert.fail("export overtook the pending showing")
+            } catch (_: java.util.concurrent.TimeoutException) { } finally { release.countDown() }
+            Assert.assertEquals(before+1,snapshot.get(10,unit).toInt())
+        } finally { release.countDown(); worker.shutdownNow() }
+    }
+
+    @Test fun fullBackupPickerPreviewsBeforeReplacingTheLibrary() {
+        Assume.assumeTrue(Build.VERSION.SDK_INT >= 29)
+        FakeServer.install(closeNotice = true)
+        val values = ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME,"sample.recibackup")
+            put(MediaStore.MediaColumns.MIME_TYPE,"application/zip")
+        }
+        val uri = requireNotNull(ctx.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,values))
+        document = uri
+        val prior = java.io.File.createTempFile("prior-library-",".recibackup",ctx.cacheDir)
+        Repo.backupWork { app ->
+            prior.outputStream().use { LibraryBackup.export(app,it) }
+        }
+        requireNotNull(ctx.contentResolver.openOutputStream(uri)).use { out -> inst.context.assets.open("sample.recibackup").use { it.copyTo(out) } }
+        val result = Instrumentation.ActivityResult(Activity.RESULT_OK,Intent().setData(uri))
+        val monitor = inst.addMonitor(IntentFilter(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            addDataType("*/*")
+        },result,true)
+        try {
+            ActivityScenario.launch<AppActivity>(Intent(ctx,AppActivity::class.java)).use {
+                compose.awaitCard()
+                compose.openSettings("Данные и прогресс")
+                tap("Восстановить всю библиотеку")
+                waitText("Карточек: 2")
+                compose.onNodeWithText("Отмена").performClick()
+                compose.onNodeWithText("Заменить всю библиотеку?").assertDoesNotExist()
+                tap("Восстановить всю библиотеку")
+                waitText("Карточек: 2")
+                compose.onNodeWithText("Заменить").performClick()
+                compose.waitUntil(60000) { Decks.current.id == "pair.fr.en" }
+                val destination = requireNotNull(ctx.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                    ContentValues(values).apply { put(MediaStore.MediaColumns.DISPLAY_NAME,"saved.recibackup") }))
+                val create = inst.addMonitor(IntentFilter(Intent.ACTION_CREATE_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE); addDataType("*/*")
+                },Instrumentation.ActivityResult(Activity.RESULT_OK,Intent().setData(destination)),true)
+                try {
+                    tap("Сохранить всю библиотеку")
+                    compose.waitUntil(60000) {
+                        runCatching {
+                            requireNotNull(ctx.contentResolver.openInputStream(destination)).use { input ->
+                                LibraryBackup.read(ctx,input).use { image -> image.count == 2 }
+                            }
+                        }.getOrDefault(false)
+                    }
+                } finally {
+                    inst.removeMonitor(create)
+                    ctx.contentResolver.delete(destination,null,null)
+                }
+            }
+        } finally {
+            inst.removeMonitor(monitor)
+            try {
+                prior.inputStream().use { LibraryBackup.read(ctx,it) }.use { archive ->
+                    Repo.restoreBackup(archive) { stage ->
+                        if (stage == "library") inst.runOnMainSync {
+                            val count = org.kostja.reci.data.Prefs.cardCount
+                            Assert.assertNull(Repo.current())
+                            Repo.step(1)
+                            Assert.assertEquals(count,org.kostja.reci.data.Prefs.cardCount)
+                        }
+                    }
+                }
+            } finally { prior.delete() }
+        }
+    }
+
     @Test fun chooseDocument() = pickDocument(fixture())
 
     @Test fun pickTextWithUnknownExtension() = pickDocument(fixture("pair.tsv","vocab.export"))
@@ -172,9 +306,9 @@ class ImportRoutesTest {
             tap("Сохранить и учить")
             compose.waitUntil(60000) {
                 Decks.current.target == "fr" && Decks.current.native == "en" &&
-                    org.kostja.reci.data.Repo.current()?.imported == true
+                    Repo.current()?.imported == true
             }
-            Assert.assertTrue(org.kostja.reci.data.Repo.categories.all { it.startsWith("S:") })
+            Assert.assertTrue(Repo.categories.all { it.startsWith("S:") })
             inst.runOnMainSync { androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance()
                 .getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED).filterIsInstance<AppActivity>().forEach { it.finish() } }
         } finally {
@@ -182,7 +316,7 @@ class ImportRoutesTest {
             org.kostja.reci.data.ImportLibrary(ctx).use { db ->
                 db.families().filter { it.name == "Routes fixture" }.forEach { db.delete(it.id,db.revision) }
             }
-            org.kostja.reci.data.Repo.refreshLibrary()
+            Repo.refreshLibrary()
             waitIo()
         }
     }

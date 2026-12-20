@@ -552,6 +552,25 @@ class SettingsScreenTest {
     }
 
     @Test
+    fun backupActionsDependOnTheImportFlag() {
+        val previous = Decks.importsEnabled
+        try {
+            for (enabled in listOf(false,true)) {
+                Decks.importsEnabled = enabled
+                compose.openSettings("Данные и прогресс")
+                compose.onNodeWithText("Сохранить прогресс в файл").assertExists()
+                assertEquals(enabled,exists("Сохранить всю библиотеку"))
+                assertEquals(enabled,exists("Восстановить всю библиотеку"))
+                if (!enabled) {
+                    activity.close()
+                    activity = ActivityScenario.launch(AppActivity::class.java)
+                    compose.awaitCard()
+                }
+            }
+        } finally { Decks.importsEnabled = previous }
+    }
+
+    @Test
     fun hiddenArticlesAreCountedAndShownAgain() {
         repeat(6) { if (!Repo.isArticle(word())) next() }
         val pos = word().pos

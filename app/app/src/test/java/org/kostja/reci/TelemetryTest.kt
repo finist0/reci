@@ -49,6 +49,15 @@ class TelemetryTest {
         Telemetry.now = { clock }
     }
 
+    @Test fun restoredPrivateLabelsAreAbsentFromDiagnostics() {
+        Prefs.uiLang = "private-sentinel"
+        Prefs.categories = setOf("L3","T:private-sentinel")
+        assertFalse(Env.of(app).toString().contains("private-sentinel"))
+        val ping = Telemetry.ping("2026-11-02",0)
+        assertFalse(ping.toString().contains("private-sentinel"))
+        assertEquals("[\"L3\"]",ping.getJSONArray("cats").toString())
+    }
+
     // A list from tests/telemetry.json, e.g. names("ping", "required").
     private fun names(vararg path: String): List<String> {
         var o: Any = fields
