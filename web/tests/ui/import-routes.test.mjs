@@ -242,25 +242,30 @@ test("the enabled share target stages a link before navigation and downloads onl
     assert.ok(!(await page.eval('(async () => (await (await caches.open("reci")).keys()).map(r => r.url))()')).includes(address));
 });
 
-test("cancelling a pasted link during the staging transaction also retires the signed URL",async t => {
+for (const method of ["add","put"]) test(`cancelling a pasted link during the ${method} write prevents the download`,async t => {
     const page = await app(t);
     await openSettings(page);
     await page.tap('[data-act="importdeck"]');
     await page.waitFor('document.querySelector("dialog input[type=url]")');
+    await page.waitFor('navigator.serviceWorker.controller?.scriptURL.endsWith("/sw-import.js")');
     await value(page,"Ссылка HTTPS","https://example.invalid/cards?private=1");
     await page.eval(`(() => {
-        const add = IDBObjectStore.prototype.add;
-        IDBObjectStore.prototype.add = function(row,...args) {
-            const request = add.call(this,row,...args);
-            if (this.name === "jobs" && row.link) {
-                IDBObjectStore.prototype.add = add;
+        const method = ${JSON.stringify(method)};
+        const write = IDBObjectStore.prototype[method];
+        IDBObjectStore.prototype[method] = function(row,...args) {
+            const request = write.call(this,row,...args);
+            if (this.name === "jobs" && row.link && (method === "add" || row.attempted)) {
+                IDBObjectStore.prototype[method] = write;
                 queueMicrotask(() => [...document.querySelectorAll("dialog button")].find(b => b.textContent === "Отмена").click());
             }
             return request;
         };
         const fetch = window.fetch;
         window.fetch = (...args) => {
-            if (String(args[0]).includes("private=1")) window.sentPrivateURL = true;
+            if (String(args[0]).includes("private=1")) {
+                window.sentPrivateURL = true;
+                throw Error("unexpected download");
+            }
             return fetch(...args);
         };
     })()`);
@@ -402,6 +407,18 @@ test("private HTTPS requests require the enabled controller and a retired associ
     })()`);
     assert.equal(await read("a"),"network");
     assert.deepEqual(sent,[]);
+    // The installed association can outlive the main worker that advertised it.
+    await page.waitFor('navigator.serviceWorker.getRegistration(new URL("receive-deck",location.href)).then(r => r?.active?.scriptURL.endsWith("/sw-receive.js"))');
+    await page.eval(`(() => {
+        const form = document.createElement("form");
+        Object.assign(form,{method:"POST",action:"receive-deck",enctype:"multipart/form-data"});
+        const link = document.createElement("input");
+        Object.assign(link,{name:"url",value:"https://example.invalid/old?secret=retired"});
+        form.append(link); document.body.append(form); form.submit();
+    })()`);
+    await page.waitFor('document.querySelector("dialog input[type=url]")?.value === "https://example.invalid/old?secret=retired"');
+    assert.deepEqual(sent,[]);
+    await button(page,"Закрыть");
     await page.eval('navigator.serviceWorker.register("sw-import.js")');
     await page.waitFor('navigator.serviceWorker.controller?.scriptURL.endsWith("/sw-import.js")');
     assert.equal(await read("a"),"first");

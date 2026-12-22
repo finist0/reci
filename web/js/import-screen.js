@@ -282,6 +282,7 @@ async function screen(initial,initialError,changed) {
             }
             controller.signal.throwIfAborted();
             if (!job.attempted) { await replace({...job,attempted:true}); job.attempted = true; }
+            controller.signal.throwIfAborted();
             const transfer = new AbortController();
             const abort = () => transfer.abort();
             controller.signal.addEventListener("abort",abort,{once:true});
