@@ -175,7 +175,7 @@ private struct WordFields: View {
                             }).accessibilityIdentifier("headword")
                     }
                     if covered && !hideWord { Button(t("Показать перевод"), action: onUncover) }
-                    else { Meanings(w:w,links:nil).padding(.top,12) }
+                    else { Meanings(w:w,hidden:hideWord,links:nil).padding(.top,12) }
                     if !hideWord && !covered {
                         Details(w:w,links:nil)
                     }
@@ -365,19 +365,22 @@ struct Meanings: View {
         let number: Font = .ui(12 * k, .bold)
         let meaning: Font = .serif(19 * k)
         let slots = w.imported ? w.senseNumbers() : []
+        let parts = hidden && !w.imported ? w.hiddenMeanings : w.meanings
         VStack(alignment: .leading, spacing: 8) {
-            ForEach(Array((hidden ? w.hiddenMeanings : w.meanings).enumerated()), id: \.offset) { i, m in
-                HStack(alignment: .top, spacing: 10) {
-                    let n = w.imported ? slots[i] : i + 1
-                    if n > 0 { Text("\(n)").font(number).foregroundStyle(p.accent)
-                        .frame(width: circle, height: circle).background(Circle().fill(p.highlight)) }
-                    if n == -1 { SectionLabel(text:m) }
-                    else if n == -2 { Text(verbatim:m).font(.ui(14*k)).foregroundStyle(p.secondary).padding(.leading,circle+10) }
-                    else if w.imported { Text(verbatim:m).font(meaning).foregroundStyle(p.text) } else if hidden {
-                        let shown = sh.native(model, m)
-                        Text(shown).font(meaning).foregroundStyle(p.text).traceMarks("meaning", shown)
-                    } else {
-                        LinkedText(text: m, own: false, links: links, serif: true, size: 19, place: "meaning")
+            ForEach(Array(parts.enumerated()), id: \.offset) { i, m in
+                let n = w.imported ? slots[i] : i + 1
+                if !hidden || n != -2 {
+                    HStack(alignment: .top, spacing: 10) {
+                        if n > 0 { Text("\(n)").font(number).foregroundStyle(p.accent)
+                            .frame(width: circle, height: circle).background(Circle().fill(p.highlight)) }
+                        if n == -1 { SectionLabel(text:m) }
+                        else if n == -2 { Text(verbatim:m).font(.ui(14*k)).foregroundStyle(p.secondary).padding(.leading,circle+10) }
+                        else if w.imported { Text(verbatim:m).font(meaning).foregroundStyle(p.text) } else if hidden {
+                            let shown = sh.native(model, m)
+                            Text(shown).font(meaning).foregroundStyle(p.text).traceMarks("meaning", shown)
+                        } else {
+                            LinkedText(text: m, own: false, links: links, serif: true, size: 19, place: "meaning")
+                        }
                     }
                 }
             }

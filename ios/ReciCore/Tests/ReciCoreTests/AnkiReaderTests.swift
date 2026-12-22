@@ -181,8 +181,10 @@ final class AnkiReaderTests: XCTestCase {
         word.importedLearned = "sr"
         word.importedTranslation = "en"
         XCTAssertEqual(word.senseNumbers(),[1,-1,2,-2])
+        XCTAssertEqual(word.hiddenMeanings,["water","noun","liquid"])
         word.importedTranslation = "ru"
         XCTAssertEqual(word.senseNumbers(),[1,2,3,4])
+        XCTAssertEqual(word.hiddenMeanings,word.meanings)
         var bilingual = try read("column-hints.tsv")
         let section = try XCTUnwrap(bilingual.notes.first?.sections.first?.id)
         for fields in [Set<String>(), Set(["Front"])] {

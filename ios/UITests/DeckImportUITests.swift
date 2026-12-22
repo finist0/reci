@@ -7,9 +7,10 @@ final class DeckImportUITests: XCTestCase {
 
     override func setUp() { super.setUp(); continueAfterFailure = false }
 
-    private func launch(_ handoff: String? = nil, fixture: String = "pair") throws {
+    private func launch(_ handoff: String? = nil, fixture: String = "pair", contents: String? = nil) throws {
         let source = try XCTUnwrap(Bundle(for:Self.self).url(forResource:fixture,withExtension:"tsv"))
-        app.launchEnvironment["RECI_IMPORT_FIXTURE"] = try Data(contentsOf:source).base64EncodedString()
+        let bytes = try contents.map { Data($0.utf8) } ?? Data(contentsOf:source)
+        app.launchEnvironment["RECI_IMPORT_FIXTURE"] = bytes.base64EncodedString()
         app.launchEnvironment["RECI_IMPORT_HANDOFF"] = handoff
         app.launchArguments = fresh
         app.launch()
@@ -175,6 +176,23 @@ final class DeckImportUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(disclosure.frame.height,48)
         disclosure.tap()
         XCTAssertTrue(section.appears(within:uiWait))
+    }
+
+    func testSerbianRecallKeepsTheOtherScriptBehindReveal() throws {
+        try launch("file", contents: "#columns:Front\tBack\nda\t\"conjunction\nthat\nда\"")
+        preview(learned: "sr")
+        tap("studyImport")
+        XCTAssertTrue(app.staticTexts["headword"].appears(within: uiLoad))
+        app.openSettingsRoot()
+        app.enterSettings("learning")
+        let mode = app.buttons["Перевод"].firstMatch
+        app.shown(mode).tap(.selected(mode))
+        app.backToSettings()
+        let reveal = app.buttons["Показать слово"]
+        app.buttons["Назад"].firstMatch.tap(.shows(reveal))
+        XCTAssertTrue(app.staticTexts["that"].exists)
+        XCTAssertFalse(app.staticTexts["да"].exists)
+        reveal.tap(.shows(app.staticTexts["да"]))
     }
 
     func testGermanQuestionShowsItsSensesExampleAndNote() throws {

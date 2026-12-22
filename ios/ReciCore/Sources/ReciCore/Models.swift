@@ -102,7 +102,12 @@ public struct Word: Codable, Hashable, Identifiable {
     public var id: String { key }
 
     // What a card shows for the meanings while it hides the word.
-    public var hiddenMeanings: [String] { recall.isEmpty ? meanings : recall }
+    public var hiddenMeanings: [String] {
+        if imported {
+            return zip(meanings, senseNumbers()).compactMap { $0.1 == -2 ? nil : $0.0 }
+        }
+        return recall.isEmpty ? meanings : recall
+    }
 
     enum CodingKeys: String, CodingKey {
         case key, cyr, acc, pos, gram, ruGram, ruNoun, forms, meanings, level, topic, rank, examples, syn, ant, related, note, tips
