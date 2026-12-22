@@ -11,7 +11,7 @@ final class DeckImportUITests: XCTestCase {
         let source = try XCTUnwrap(Bundle(for:Self.self).url(forResource:"pair",withExtension:"tsv"))
         app.launchEnvironment["RECI_IMPORT_FIXTURE"] = try Data(contentsOf:source).base64EncodedString()
         app.launchEnvironment["RECI_IMPORT_HANDOFF"] = handoff
-        app.launchArguments = fresh + ["-ANKI_IMPORT_ENABLED"]
+        app.launchArguments = fresh
         app.launch()
     }
     private func tap(_ id: String) {
@@ -34,41 +34,23 @@ final class DeckImportUITests: XCTestCase {
     private func preview() {
         let button = app.buttons["previewImport"]
         app.shown(button).tap()
+        let skipped = app.staticTexts.matching(NSPredicate(format:"label CONTAINS %@", "Аудио и изображения не импортируются")).firstMatch
+        XCTAssertTrue(app.shown(skipped).exists,"Preview should explain which media are left out")
         choose("learnedLanguage","fr")
         choose("translationLanguage","en")
     }
 
-    func testDefaultSettingsAndCourseHideTheEntrance() {
-        app.launchArguments = fresh
-        app.launch()
+    func testLibraryActionsOpenTheirDocumentPickers() throws {
+        try launch()
         app.openSettingsRoot()
-        app.shown(app.buttons["Что учим"]).tap()
-        XCTAssertTrue(app.buttons["learn"].appears(within:uiWait))
-        XCTAssertFalse(app.buttons["myDecks"].exists)
-        app.buttons["back"].tap()
-        XCTAssertTrue(app.staticTexts["knownCount"].appears(within:uiWait))
-        XCTAssertFalse(app.buttons["myDecks"].exists)
-    }
-
-    func testLibraryBackupActionsFollowTheBuildFlag() {
-        for enabled in [false,true] {
-            app.launchArguments = fresh + (enabled ? ["-ANKI_IMPORT_ENABLED"] : [])
-            app.launch()
-            app.openSettingsRoot()
-            app.enterSettings("data")
-            XCTAssertTrue(app.buttons["Сохранить прогресс в файл"].firstMatch.appears(within:uiWait))
-            XCTAssertEqual(app.buttons["Сохранить всю библиотеку"].exists,enabled)
-            XCTAssertEqual(app.buttons["Восстановить всю библиотеку"].exists,enabled)
-            if enabled {
-                for title in ["Сохранить всю библиотеку","Восстановить всю библиотеку"] {
-                    app.shown(app.buttons[title].firstMatch).tap()
-                    let cancel = app.buttons.matching(NSPredicate(format:"label IN %@",["Cancel","Отмена"] as NSArray)).firstMatch
-                    XCTAssertTrue(cancel.appears(within:uiWait),"Missing document picker for "+title)
-                    cancel.tap()
-                    XCTAssertTrue(app.buttons[title].firstMatch.appears(within:uiWait))
-                }
-            }
-            app.terminate()
+        app.enterSettings("data")
+        XCTAssertTrue(app.buttons["Сохранить прогресс в файл"].firstMatch.appears(within:uiWait))
+        for title in ["Сохранить всю библиотеку","Восстановить всю библиотеку"] {
+            app.shown(app.buttons[title].firstMatch).tap()
+            let cancel = app.buttons.matching(NSPredicate(format:"label IN %@",["Cancel","Отмена"] as NSArray)).firstMatch
+            XCTAssertTrue(cancel.appears(within:uiWait),"Missing document picker for "+title)
+            cancel.tap()
+            XCTAssertTrue(app.buttons[title].firstMatch.appears(within:uiWait))
         }
     }
 
@@ -100,6 +82,7 @@ final class DeckImportUITests: XCTestCase {
     func testSettingsPickerAndPastedURL() throws {
         try launch()
         openLibrary()
+        XCTAssertTrue(app.descendants(matching:.any)["importIntroduction"].firstMatch.appears(within:uiWait))
         tap("importFile")
         let field = app.textFields["importURL"]
         let cancel = app.buttons["cancelDeckPicker"]
@@ -146,7 +129,7 @@ final class DeckImportUITests: XCTestCase {
         let header = app.switches["Первая строка содержит названия полей"].firstMatch
         XCTAssertTrue(header.appears(within:uiWait))
         app.terminate()
-        app.launchArguments = ["-uitest","-AppleLanguages","(ru)","-ANKI_IMPORT_ENABLED"]
+        app.launchArguments = ["-uitest","-AppleLanguages","(ru)"]
         app.launchEnvironment.removeValue(forKey:"RECI_IMPORT_HANDOFF")
         app.launch()
         let resume = app.buttons["resumeImport"]
@@ -191,6 +174,7 @@ final class DeckImportUITests: XCTestCase {
         app.launchEnvironment["RECI_IMPORT_PICKER"] = "1"
         try launch()
         openLibrary()
+        XCTAssertTrue(app.descendants(matching:.any)["importIntroduction"].firstMatch.appears(within:uiWait))
         tap("importFile")
         preview()
         tap("saveImport")

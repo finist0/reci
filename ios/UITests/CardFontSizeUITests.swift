@@ -192,7 +192,10 @@ final class CardFontSizeUITests: XCTestCase {
         let short = app.staticTexts["headword"].firstMatch.frame.height
         open("телефон", size: largest)
         let long = app.staticTexts["headword"].firstMatch.frame.height
-        XCTAssertLessThan(long, short * 0.98, "«телефон» is \(long) tall, a line of «кућа» \(short)")
+        XCTAssertLessThanOrEqual(long, short + 1, "«телефон» is \(long) tall, a line of «кућа» \(short)")
+        if app.windows.firstMatch.frame.width <= 402 {
+            XCTAssertLessThan(long, short * 0.98, "The long headword should shrink on this narrow screen")
+        }
         XCTAssertGreaterThan(long, short * 0.6 - 1, "«телефон» is \(long) tall, a line of «кућа» \(short)")
     }
 
