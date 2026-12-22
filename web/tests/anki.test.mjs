@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { readAnki } from "../v216/anki/anki-reader.js";
-import { mapNotes, cleanField, suggestMapping, Summary } from "../v216/anki/anki-text.js";
+import { mapNotes, cleanField, suggestMapping, suggestType, Summary } from "../v216/anki/anki-text.js";
 
 const fixture = name => readFileSync(new URL("../../tests/anki/" + name, import.meta.url));
 // The readers stream notes; these tests look at them as a list.
@@ -85,18 +85,26 @@ test("field roles and inert text follow the shared cases", () => {
 });
 
 test("mapping determines learned and translation languages independently", async () => {
-    const { AnkiLanguages } = await import("../v216/anki/anki-language.js");
+    const { AnkiLanguages, Sample, Hints } = await import("../v216/anki/anki-language.js");
     const detector = new AnkiLanguages(JSON.parse(readFileSync(new URL("../../app/app/src/main/assets/anki-languages.json", import.meta.url))));
+    // The review's guess: one pass feeds the sample and the field hints.
+    const forType = (source, mapping = suggestType(source, source.types.Text), section) => {
+        const sample = new Sample(), hints = new Hints(source, { Text: mapping });
+        const select = n => section === undefined || n.sections.some(s => s.id === section) ? n : null;
+        mapNotes(source, { Text: mapping }, {}, null, { select, keep: false, each: (n, card) => {
+            hints.add(n);
+            if (card) sample.add(card);
+        } });
+        return detector.pair(sample, { learnedHint: hints.learned, translationHint: hints.translation });
+    };
     const source = await readAnki("pair.tsv", fixture("pair.tsv"), { header: true });
-    const guess = mapping => detector.forMapping(source, "Text", mapping);
-    const forward = guess({ word: 1, meaning: 0 }), reverse = guess({ word: 0, meaning: 1 });
+    const forward = forType(source, { word: 1, meaning: 0 }), reverse = forType(source, { word: 0, meaning: 1 });
     assert.deepEqual([forward.learned.tag, forward.translation.tag], ["en", "fr"]);
     assert.deepEqual([reverse.learned.tag, reverse.translation.tag], ["fr", "en"]);
-    assert.throws(() => detector.forMapping(source, "Missing"), { code: "invalidMapping" });
     assert.throws(() => new AnkiLanguages({}).guess(notesOf(source).map(n => n.fields[0])), { code: "invalidMapping" });
 
     const serbian = await readAnki("serbian-dictionary.tsv",fixture("serbian-dictionary.tsv"));
-    assert.deepEqual(detector.forMapping(serbian,"Text").learned,{tag:"sr",confidence:"possible"});
+    assert.deepEqual(forType(serbian).learned,{tag:"sr",confidence:"possible"});
     const {senseNumbers,importedSenses} = await import("../v216/repo.js");
     const parts = importedSenses(mapNotes(serbian).cards[0].meaning);
     assert.deepEqual(senseNumbers(parts,"sr","en","voda"),[1,-1,2,-2]);
@@ -105,12 +113,12 @@ test("mapping determines learned and translation languages independently", async
     const section = notesOf(bilingual)[0].sections[0].id;
     for (const filtered of [false, true]) {
         bilingual.readingFields = { Text: new Set(filtered ? ["Front"] : []) };
-        const pair = detector.forMapping(bilingual, "Text", undefined, section);
+        const pair = forType(bilingual, undefined, section);
         assert.deepEqual(pair.learned, { tag: "zh", confidence: "possible" });
         assert.deepEqual(pair.translation, { tag: "ru", confidence: "possible" });
     }
     bilingual.hints = { Text: { Front: "ja" } };
-    assert.deepEqual(detector.forMapping(bilingual, "Text").learned, { tag: "ja", confidence: "possible" });
+    assert.deepEqual(forType(bilingual).learned, { tag: "ja", confidence: "possible" });
 });
 
 test("stable source keys and private text survive discovery", async () => {

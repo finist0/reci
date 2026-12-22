@@ -131,14 +131,6 @@ export class Summary {
     }
 }
 
-// A view of source with only the notes keep() returns, reading them again on
-// every pass.
-export function filterSource(source, keep) {
-    const summary = new Summary();
-    source.scan(n => { if (keep(n)) summary.add(n); });
-    return { ...source, summary, scan: each => source.scan(n => { if (keep(n)) each(n); }) };
-}
-
 export function suggestType(source,type) {
     const rows = source.summary.rows.get(type.id) ?? [];
     return suggestMapping(type.fields,rows[0],rows);

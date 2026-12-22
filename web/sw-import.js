@@ -1,14 +1,14 @@
 // The shell and its lazy modules are an atomic install. Publish the next graph
 // under new URLs and keep the previous graph available to open documents.
-const CACHE = "reci-shell-216-b91ca8ec99a28c0b";
+const CACHE = "reci-shell-216-d81e15d0af72f411";
 const integrity = {
     "v216/anki/anki-entities.js": "sha256-5I00OUV7mXvVaRR/ypJ2TeFKZZ5bnzwGrCX4hVdkpH0=",
     "v216/anki/anki-error.js": "sha256-mgBgvZKk7e7LbwUMtWkBfvwJeWyiGoBGvjs2yWzB5CI=",
     "v216/anki/anki-html.js": "sha256-MS3u6jLxm4l4n6QVzwy7xEDzlJkBedPqowl5ukXIh9I=",
-    "v216/anki/anki-language.js": "sha256-fmF9qjIBXBE5dKTZaQbIwOr41IYkovyDi1VaqFaVqjg=",
+    "v216/anki/anki-language.js": "sha256-Ufc/kyL3X/8no95szwr3laOGs3KrNsaZCRNc9RfB1AA=",
     "v216/anki/anki-reader.js": "sha256-TXu+BYqjmBkxEg8QWF/W9gG2dL0ACLYiUyG7ZSW4jlk=",
     "v216/anki/anki-schema.js": "sha256-skxLVDeBw5Q3v2XOSVgm+a7/FltqFjc3DmhUIBxfItg=",
-    "v216/anki/anki-text.js": "sha256-pgQ9Vj0rhA19jo9CEcl7H3tzwkeneduA8UQoKIl4u8E=",
+    "v216/anki/anki-text.js": "sha256-/YQKpTHWLXW1Auxpg5kF8bwvnBuE326YB/aYmCqJLh4=",
     "v216/anki/anki-zstd.js": "sha256-jtXbKg2kgAx4Jq9PCKah9tMz6Y3Szm5hgYht2hTRVSE=",
     "v216/anki/library-backup.js": "sha256-Bbh/GeYZDf5cWvq45Q4oPx8NynVQoy9IK0AcHQMNSGc=",
     "v216/app.js": "sha256-pIEnC75AVRCrPrOq1T4mZU3FR9VLmFcRwPB6VmplXrA=",
@@ -20,7 +20,7 @@ const integrity = {
     "v216/import-library.js": "sha256-F4KMoYDf7TlqahnJyQKMKmCEl3nGpv7PfvhRK991HhY=",
     "v216/import-review.js": "sha256-lmKQZbXS52X+rw4o5POqolKnDRjMRbG26ejAAoNkinA=",
     "v216/import-screen.js": "sha256-qydd2wVUyTV3XTVKvmaQx9Ogb95a2ANJ3I13vF6y3Rw=",
-    "v216/import-worker.js": "sha256-BnbjkXXsP42obfsx+5f0tNuqQqFegoIVa8Lu37ppqPE=",
+    "v216/import-worker.js": "sha256-qjr2n8fP6tt+EFrC25ffuRDHmY5iC7Vo5V84IPYSN7I=",
     "v216/lemmas.js": "sha256-4yM2rueTkQShS35eOz2ee9wKqlMbh7WDiumo0Oi70O0=",
     "v216/picture.js": "sha256-N91vKzVRRnJKB5vWOGUvWt5dFKNHfT5Fy7asuhZDwEc=",
     "v216/qrcodegen.js": "sha256-sRqW+2nj/YcejG9Rb/ZdMWzaUvsW2/7CylxKwdfYPfY=",

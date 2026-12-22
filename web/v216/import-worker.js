@@ -1,6 +1,6 @@
 import {readAnki} from "./anki/anki-reader.js";
 import {mapNotes,cleanField,suggestType} from "./anki/anki-text.js";
-import {AnkiLanguages,Sample} from "./anki/anki-language.js";
+import {AnkiLanguages,Sample,Hints} from "./anki/anki-language.js";
 
 import {Comparison,fieldsOf} from "./import-review.js";
 let source, detector, reviewed;
@@ -59,19 +59,16 @@ export function review(mappings,selected,profiles,progress,family) {
         const sections = n.sections.filter(s => ids.has(s.id));
         return sections.length ? {...n,sections} : null;
     };
-    const names = Object.create(null), hints = [[],[]], seen = new Map(), sample = new Sample();
+    const names = Object.create(null), sample = new Sample(), hints = new Hints(from,mappings);
     const groups = new Map(), comparison = new Comparison(family,names);
     let count = 0;
     const {skipped} = mapNotes(from,mappings,{},progress,{select,keep:false,each:(note,card) => {
         const type = note.notetypeId, fields = from.types[type].fields, map = mappings[type];
-        if (!seen.has(type)) {
-            seen.set(type,0);
-            names[type] = ["word","meaning","example","exampleTranslation","note"].map(role => {
-                const i = map[role], label = fields[i];
-                return label && fields.indexOf(label) === fields.lastIndexOf(label) ? label : null;
-            });
-            for (const [side,idx] of [map.word,map.meaning].entries()) hints[side].push(fields[idx],from.hints?.[type]?.[fields[idx]] ?? "");
-        }
+        hints.add(note);
+        names[type] ??= ["word","meaning","example","exampleTranslation","note"].map(role => {
+            const i = map[role], label = fields[i];
+            return label && fields.indexOf(label) === fields.lastIndexOf(label) ? label : null;
+        });
         if (card) {
             count++;
             sample.add(card);
@@ -80,16 +77,10 @@ export function review(mappings,selected,profiles,progress,family) {
             const g = groups.get(type);
             if (++g.count <= 3) g.samples.push(fieldsOf(card).filter(Boolean).map(s => s.slice(0,160)).join(" — "));
         }
-        if (!from.html || seen.get(type) >= 200) return;
-        seen.set(type,seen.get(type)+1);
-        for (const [side,idx] of [map.word,map.meaning].entries()) {
-            const lang = /<[a-z][^<>]*?\s(?:xml:)?lang\s*=\s*["']?([a-z]{2,8})\b/i.exec(note.fields[idx] ?? "");
-            if (lang) hints[side].push(lang[1]);
-        }
     }});
     detector ??= new AnkiLanguages(profiles);
     return {count,skipped,groups:[...groups.values()],names,
-        guess:detector.pair(sample,{learnedHint:hints[0].join(" "),translationHint:hints[1].join(" ")}),
+        guess:detector.pair(sample,{learnedHint:hints.learned,translationHint:hints.translation}),
         comparison:comparison.result(),
         replay:each => mapNotes(from,mappings,{},null,{select,keep:false,each:(note,card) => card && each(card)})};
 }

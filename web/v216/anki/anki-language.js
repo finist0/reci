@@ -1,5 +1,4 @@
 import { fail } from "./anki-error.js";
-import { mapNotes, suggestType, filterSource } from "./anki-text.js";
 
 const distinctive = [["ur","ٹڈڑںے"],["fa","پچژگ"],["sr","ђћ"],["uk","їєґ"],["ru","ыэё"]];
 const aliases = {
@@ -95,6 +94,35 @@ export class Sample {
     }
 }
 
+// What the word and meaning fields say about their languages: the field names,
+// their text-to-speech languages and the lang attributes of the first 200
+// notes of each note type.
+export class Hints {
+    #source; #mappings; #tags = new Map(); #seen = new Map();
+    constructor(source, mappings) {
+        this.#source = source;
+        this.#mappings = mappings;
+    }
+    add(n) {
+        const type = n.notetypeId, m = this.#mappings[type];
+        if (!m) return;
+        if (!this.#tags.has(type)) {
+            const fields = this.#source.types[type].fields;
+            this.#tags.set(type, [m.word, m.meaning].map(i => new Set([fields[i], this.#source.hints?.[type]?.[fields[i]] ?? ""])));
+        }
+        const seen = this.#seen.get(type) ?? 0;
+        if (!this.#source.html || seen >= 200) return;
+        this.#seen.set(type, seen + 1);
+        [m.word, m.meaning].forEach((i, side) => {
+            const lang = /<[a-z][^<>]*?\s(?:xml:)?lang\s*=\s*["']?([a-z]{2,8})\b/i.exec(n.fields[i] ?? "");
+            if (lang) this.#tags.get(type)[side].add(lang[1]);
+        });
+    }
+    #joined(side) { return [...this.#tags.values()].map(tags => [...tags[side]].join(" ")).join(" "); }
+    get learned() { return this.#joined(0); }
+    get translation() { return this.#joined(1); }
+}
+
 export class AnkiLanguages {
     constructor(profiles) {
         this.profiles = new Map();
@@ -120,25 +148,6 @@ export class AnkiLanguages {
             learned: this.guess(sample.words, learnedHint, sample.sharedTitle),
             translation: this.guess(sample.meanings, translationHint),
         };
-    }
-    forMapping(source, type, mapping, section = null) {
-        if (!Object.hasOwn(source.types, type)) fail("invalidMapping");
-        const group = filterSource(source, n => n.notetypeId === type && (section === null || n.sections.some(s => s.id === section)));
-        mapping ??= suggestType(group,source.types[type]);
-        const sample = new Sample(), found = [new Set(), new Set()];
-        let seen = 0;
-        mapNotes(group, { [type]: mapping }, {}, null, { keep: false, each: (n, card) => {
-            if (card) sample.add(card);
-            if (source.html && seen++ < 200) [mapping.word, mapping.meaning].forEach((i, side) => {
-                const match = /<[a-z][^<>]*?\s(?:xml:)?lang\s*=\s*["']?([a-z]{2,8})\b/i.exec(n.fields[i] ?? "");
-                if (match) found[side].add(match[1]);
-            });
-        } });
-        const hint = (i, side) => {
-            const field = source.types[type].fields[i] ?? "";
-            return [...new Set([field, source.hints?.[type]?.[field] ?? "", ...found[side]])].join(" ");
-        };
-        return this.pair(sample, { learnedHint: hint(mapping.word, 0), translationHint: hint(mapping.meaning, 1) });
     }
     guess(values, hint = "", title = "") {
         const unique = new Set();
