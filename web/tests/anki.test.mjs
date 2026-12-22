@@ -5,6 +5,17 @@ import { readAnki } from "../v216/anki/anki-reader.js";
 import { mapNotes, cleanField, suggestMapping } from "../v216/anki/anki-text.js";
 
 const fixture = name => readFileSync(new URL("../../tests/anki/" + name, import.meta.url));
+test("a German grammar export selects its question, rule and bilingual example", async () => {
+    const source = await readAnki("german-card.tsv",fixture("german-card.tsv"));
+    const {cards} = mapNotes(source);
+    assert.equal(cards.length, 1);
+    const [card] = cards;
+    assert.equal(card.word, "Welche Form passt hier zum deutschen Satz?");
+    assert.equal(card.meaning, "1. first sense; second sense; 3. final sense");
+    assert.equal(card.example, "Dem Kind");
+    assert.equal(card.exampleTranslation, "To the child");
+    assert.equal(card.note, "Dative case");
+});
 const expected = JSON.parse(fixture("expected.json"));
 const sqlite = { wasmBinary: readFileSync(new URL("../v216/vendor/anki/sql-wasm-browser.wasm", import.meta.url)) };
 for (const name of expected.packages) test(name, async () => {
@@ -51,7 +62,7 @@ test("offline language guesses and abstentions", async () => {
 test("field roles and inert text follow the shared cases", () => {
     const f = JSON.parse(fixture("mapping.json"));
     assert.deepEqual(suggestMapping(f.fields), f.mapping);
-    for (const {fields,rows,...roles} of f.roleCases) assert.deepEqual(suggestMapping(fields,rows[0],rows),roles);
+    for (const {fields,rows,...roles} of [...f.roleCases,...JSON.parse(fixture("german-review.json")).roleCases]) assert.deepEqual(suggestMapping(fields,rows[0],rows),roles);
     for (const row of f.clean) assert.equal(cleanField(row.input, row.html), row.expected);
     for (const { raw, filtered, word } of f.mappingCases) {
         const type = { id: "A", name: "A", fields: ["word", "meaning"] };

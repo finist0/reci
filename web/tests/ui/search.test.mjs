@@ -237,16 +237,16 @@ test("arrows move the choice of direction, as in a radio group", async t => {
     await openSearch(page);
     await page.eval("document.querySelector('[role=radio][aria-checked=true]').focus()");
     for (const type of ["keyDown", "keyUp"]) await page.send("Input.dispatchKeyEvent", { type, key: "ArrowRight", code: "ArrowRight", windowsVirtualKeyCode: 39 });
-    await page.waitFor("document.activeElement?.getAttribute('aria-checked') === 'true' && document.activeElement.dataset.arg === 'sr'");
+    await page.waitFor("document.activeElement?.getAttribute('aria-checked') === 'true' && document.activeElement.dataset.arg === 'sr' && JSON.parse(localStorage.getItem('reci.prefs')).searchDir === 'sr'");
     assert.equal((await saved(page)).searchDir, "sr");
     for (const type of ["keyDown", "keyUp"]) await page.send("Input.dispatchKeyEvent", { type, key: "ArrowLeft", code: "ArrowLeft", windowsVirtualKeyCode: 37 });
-    await page.waitFor("document.activeElement?.dataset.arg === ''");
+    await page.waitFor("document.activeElement?.getAttribute('aria-checked') === 'true' && document.activeElement.dataset.arg === '' && JSON.parse(localStorage.getItem('reci.prefs')).searchDir === ''");
     assert.equal((await saved(page)).searchDir, "");
     // Round from the first chip to the last one and back.
     for (const type of ["keyDown", "keyUp"]) await page.send("Input.dispatchKeyEvent", { type, key: "ArrowLeft", code: "ArrowLeft", windowsVirtualKeyCode: 37 });
     await page.waitFor("document.activeElement?.getAttribute('aria-checked') === 'true' && document.activeElement.dataset.arg === 'ru'");
     for (const type of ["keyDown", "keyUp"]) await page.send("Input.dispatchKeyEvent", { type, key: "ArrowRight", code: "ArrowRight", windowsVirtualKeyCode: 39 });
-    await page.waitFor("document.activeElement?.dataset.arg === ''");
+    await page.waitFor("document.activeElement?.getAttribute('aria-checked') === 'true' && document.activeElement.dataset.arg === '' && JSON.parse(localStorage.getItem('reci.prefs')).searchDir === ''");
     assert.equal((await saved(page)).searchDir, "");
 });
 

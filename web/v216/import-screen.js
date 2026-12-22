@@ -66,10 +66,14 @@ async function screen(initial,initialError,changed) {
     const dialog = node("dialog"), title = node("h2",t("Мои колоды")), message = node("p");
     dialog.className = "import-dialog"; dialog.setAttribute("aria-label",title.textContent);
     message.setAttribute("role","status");
-    const body = node("fieldset"), list = node("datalist"), close = button(t("Закрыть"),leave);
+    const body = node("fieldset"), list = node("datalist"), close = button("←",leave);
     list.id = "import-language-codes";
     const cancel = button(t("Отмена"),() => controller?.abort());
-    dialog.append(title,message,body,list,cancel,close);
+    const header = node("header");
+    close.setAttribute("aria-label",t("Назад"));
+    header.className = "import-header";
+    header.append(close,title);
+    dialog.append(header,message,body,list,cancel);
     document.body.append(dialog);
     const ended = new Promise(resolve => dialog.addEventListener("close",resolve,{once:true}));
     dialog.oncancel = event => { event.preventDefault(); if (!busy) leave(); };

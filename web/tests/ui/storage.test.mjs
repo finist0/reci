@@ -28,10 +28,13 @@ test("a refused write shows a warning that saves the progress to a file; it goes
     // A tap saves the progress to a file, as Настройки → Данные и прогресс → «Сохранить прогресс в файл» does.
     await page.eval(`(() => {
         window.saved = null;
-        URL.createObjectURL = f => { window.saved = f.name; return "blob:x"; };
+        Object.defineProperty(navigator,"canShare",{value:() => false});
+        URL.createObjectURL = f => { window.saved = f.name; window.rescued = f.text().then(JSON.parse); return "blob:x"; };
         HTMLAnchorElement.prototype.click = function () {};
     })()`);
     await page.tap(".tip.warn");
+    await page.waitFor("window.saved");
+    assert.ok(await page.eval("rescued.then(f => Object.values(f.progress).some(p => p.phase === 2))"));
     assert.match(await page.eval("window.saved ?? ''"), /^reci-progress-.*\.json$/);
 
     await page.eval("Storage.prototype.setItem = window.realSetItem");
@@ -53,7 +56,8 @@ test("leaving the language learned while the progress is unsaved offers to save 
     await page.eval(`(() => {
         Storage.prototype.setItem = () => { throw new DOMException("quota", "QuotaExceededError"); };
         window.saved = null;
-        URL.createObjectURL = f => { window.saved = f.name; return "blob:x"; };
+        Object.defineProperty(navigator,"canShare",{value:() => false});
+        URL.createObjectURL = f => { window.saved = f.name; window.rescued = f.text().then(JSON.parse); return "blob:x"; };
         HTMLAnchorElement.prototype.click = function () {};
     })()`);
     await page.tap(".mark", "Знаю");
@@ -76,6 +80,8 @@ test("leaving the language learned while the progress is unsaved offers to save 
     await page.waitFor("document.querySelector('[data-act=\"switchsave\"]')");
     await page.tap('[data-act="switchsave"]');
     await page.waitFor("import('./v216/decks.js').then(D => D.current().target === 'ru')");
+    await page.waitFor("window.saved");
+    assert.ok(await page.eval("rescued.then(f => Object.values(f.progress).some(p => p.phase === 2))"));
     assert.match(await page.eval("window.saved ?? ''"), /^reci-progress-.*\.json$/);
     assert.deepEqual(page.errors, []);
 });

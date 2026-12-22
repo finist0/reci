@@ -558,7 +558,10 @@ function projectedProgress(p,offset = 0,maximum = fullClockMax,ranks) {
         {...p,showAt:Math.min(maximum,Math.max(ranks?.get(p.showAt) ?? 1,p.showAt-offset))} : p;
 }
 export function scopedBackup(scope, maximum = 2147483647, settings,ranks) {
-    const file = storedScope(scope,settings);
+    return projectScope(storedScope(scope,settings),maximum,ranks);
+}
+
+export function projectScope(file,maximum = 2147483647,ranks) {
     if (clockOffset(file.prefs.cardCount,maximum)) ranks ??= retryRanks(file);
     const offset = clockOffset(file.prefs.cardCount,maximum,ranks?.size);
     if (offset) {

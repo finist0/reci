@@ -20,15 +20,15 @@ export function cleanField(source, html) {
 }
 
 export function suggestMapping(fields, sample = [], rows = []) {
-    const names = fields.map(s => s.trim().toLowerCase());
+    const names = fields.map(s => s.trim().toLowerCase().replace(/^example1_/,"example_"));
     const find = (...aliases) => aliases.filter(Boolean).map(n => names.indexOf(n)).find(i => i >= 0) ?? -1;
-    let word = find("word", "expression", "term", "front", "palabra", "单词", "слово");
-    let meaning = find("meaning", "translation", "definition", "back", "significado", "释义", "释意", "中文", "解释", "перевод");
+    let word = find("word", "expression", "term", "question", "front", "palabra", "单词", "слово");
+    let meaning = find("meaning", "translation", "definition", "answer", "rule", "back", "significado", "释义", "释意", "中文", "解释", "перевод");
     const code = i => /^[a-z]{2}[0-9]*$/.test(names[i]) ? names[i].replace(/[0-9]+$/,"") : "";
     const usable = names.map((_,i) => i).filter(i =>
-        !/^(?:id$|guid|note.?id|card.?id|chapter|kapitel|unit|lesson|audio|pos|ipa|example|ejemplo|phon|pinyin)/.test(names[i]) &&
+        !/^(?:id$|guid|note.?id|card.?id|chapter|kapitel|tag$|tags$|source|unit|lesson|audio|pos|ipa|example|ejemplo|phon|pinyin)/.test(names[i]) &&
         !/^[a-z]+[-_]?\d{3,}$/i.test((sample[i] ?? "").trim()) &&
-        !(i !== word && i !== meaning && rows.length >= 8 && new Set(rows.map(r => r[i])).size <= rows.length / 8));
+        !(i !== word && i !== meaning && rows.length >= 8 && new Set(rows.map(r => r[i])).size <= rows.length / 4));
     if (!usable.includes(meaning)) meaning = -1;
     if (!usable.includes(word)) word = usable.find(i => i !== meaning && code(i)) ?? usable.find(i => i !== meaning) ?? -1;
     if (meaning < 0) {

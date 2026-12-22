@@ -45,6 +45,14 @@ let snapshot;
 let pending = Promise.resolve();
 let builtinWords = [];
 export let importedSections = [];
+export function importedSenses(text) {
+    const senses = text.split(/(?:(?:^|[;\s]+)\d+[.)]\s+|[;\n]+)/u).map(s => s.trim()).filter(Boolean);
+    return senses.length ? senses : [text];
+}
+export function sectionFamilies() {
+    const d = Decks.current();
+    return (snapshot?.families ?? []).filter(f => f.learned === d.target && f.translation === d.native);
+}
 const pairKey = d => JSON.stringify([d.target, d.native]);
 export function categories() {
     if (!library || !snapshot) return prefs.categories;
@@ -66,7 +74,7 @@ function projectImports(d) {
         for (const c of f.cards) {
             if (!samePair && !snapshot.progress.get(c.id)?.fav) continue;
             const [word, meaning, example, gloss, note] = c.fields;
-            extra.push({...parse({key:c.id, cyr:word, meanings:[meaning], level:-1, topic:"", pos:"imported", note}, d),
+            extra.push({...parse({key:c.id, cyr:word, meanings:importedSenses(meaning), level:-1, topic:"", pos:"imported", note}, d),
                 family:f.id, learned:f.learned, translation:f.translation, sections:samePair ? c.sections : [],
                 examples:example || gloss ? [{text:example, tr:gloss}] : []});
         }

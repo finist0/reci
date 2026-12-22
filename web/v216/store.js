@@ -475,6 +475,15 @@ const slot = (scope,name) => scope === FIRST ? name : scope+"."+name;
 export function backupSettings() {
     return JSON.parse(localStorage.getItem(PREFS)) ?? {};
 }
+export function unsavedBackup() {
+    const projection = Object.fromEntries(portable.map(key => [key,prefs[key]]));
+    projection.categories = projection.categories.filter(id => !id.startsWith("S:"));
+    const origin = stored[scoped("seedOrigin")];
+    return {app:"reci",format:1,exported:new Date().toISOString(),prefs:projection,
+        ...(origin?.value === projection.shuffleSeed ? {shuffleSeed64:origin.raw} : {}),
+        progress:Object.fromEntries(progress)};
+}
+
 export function scopedBackup(scope,saved = backupSettings()) {
     if (saveTimer) saveProgress();
     if (unsaved()) throw Error("storage");

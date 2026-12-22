@@ -6,7 +6,7 @@ import * as D from "./data.js";
 import * as R from "./repo.js";
 import * as Decks from "./decks.js";
 import { t, plural, primary, native } from "./decks.js";
-import { prefs, setPref, setPrefs, keepPref, onChange, exportData, hasProgress, unsaved, cardScale, headSize, glassFilter, glassDim, WORD_SIZE, GLASS, GLASS_DIM, DONT_KNOW, UNSURE, KNOWN } from "./store.js";
+import { prefs, setPref, setPrefs, keepPref, onChange, unsavedBackup, hasProgress, unsaved, cardScale, headSize, glassFilter, glassDim, WORD_SIZE, GLASS, GLASS_DIM, DONT_KNOW, UNSURE, KNOWN } from "./store.js";
 import { speak, voiceName, onVoices, canSpeak } from "./speech.js";
 import * as T from "./telemetry.js";
 import * as W from "./whatsnew.js";
@@ -302,7 +302,7 @@ const topicLink = (id, anchor = "") => `<button class="link" ${act("ref", id)}${
 // and their words open nothing, as a card of them would give it away too. Otherwise their words
 // open cards as those of a note do.
 const meanings = (w, hidden = false, links = null) => `<div class="meanings">${(hidden && w.recall?.length ? w.recall : w.meanings).map((m, i) =>
-    `<div class="meaning"><span class="num">${i + 1}</span><span ${langAttr(Decks.current().native)}>${hidden ? nativeHtml(m) : linkedText(m, false, links)}</span></div>`).join("")}</div>`;
+    `<div class="meaning">${w.family && w.meanings.length === 1 ? "" : `<span class="num">${i + 1}</span>`}<span ${langAttr(w.translation ?? Decks.current().native)}>${w.family ? esc(m) : hidden ? nativeHtml(m) : linkedText(m, false, links)}</span></div>`).join("")}</div>`;
 
 // The first comparison and the first topic are the targets of the tour of the card, the topic
 // unless the grammar line has one.
@@ -398,8 +398,8 @@ const relatedRow = (r, links, self = "") => `
 // An example with the speaker before it, which says it; a tap on the example itself opens the
 // cards of its words, and says nothing. The words of its translation open cards as those of a
 // note do.
-const exampleRow = (e, links, heads, cls = "", tour = null) => `
-            <div class="example ${cls}"><button class="say-ex" ${act("say", plain(e.text))} aria-label="${t("Произнести пример")}">${icon("volume")}</button><div class="ex-body"><span class="sr-text" ${langAttr(Decks.current().target)}>${linkedText(e.text, true, links, heads, tour)}</span><span class="ru" ${langAttr(Decks.current().native)}>${linkedText(e.tr, false, links)}</span></div></div>`;
+const exampleRow = (e, links, heads, cls = "", tour = null, literal = null) => `
+            <div class="example ${cls}">${literal ? "" : `<button class="say-ex" ${act("say", plain(e.text))} aria-label="${t("Произнести пример")}">${icon("volume")}</button>`}<div class="ex-body"><span class="sr-text" ${langAttr(literal?.learned ?? Decks.current().target)}>${literal ? esc(e.text) : linkedText(e.text, true, links, heads, tour)}</span><span class="ru" ${langAttr(literal?.translation ?? Decks.current().native)}>${literal ? esc(e.tr) : linkedText(e.tr, false, links)}</span></div></div>`;
 
 // The word of an example the card tour points at, on its demo card: [the example, the word].
 function tourWord(w, links) {
@@ -545,10 +545,10 @@ function wordBody(w, options) {
 function cardFields(w, { slide = false, covered = slide, hideWord = false } = {}) {
     if (w.family) {
         const learned = w.learned ?? Decks.current().target, translation = w.translation ?? w.alternateTranslation;
-        const word = hideWord ? `<button class="hidden-word" ${act("reveal")}>${t("Показать слово")}</button>` : `<div class="headword" style="font-size:var(--word-size)" ${langAttr(learned)} data-head>${esc(w.cyr)}</div>`;
-        const meaning = covered && !hideWord ? `<button class="cover" ${act("uncover")}>${t("Показать перевод")}</button>` : esc(w.meanings[0]);
+        const word = hideWord ? `<button class="hidden-word" ${act("reveal")}>${t("Показать слово")}</button>` : `<div class="headword" style="font-size:${w.cyr.trimEnd().endsWith("?") || w.cyr.trim().split(/\s+/).length >= 6 ? `calc(var(--word-size) * ${WORD_SIZE.phrase})` : "var(--word-size)"}" ${langAttr(learned)} data-head>${esc(w.cyr)}</div>`;
+        const meaning = covered && !hideWord ? `<button class="cover" ${act("uncover")}>${t("Показать перевод")}</button>` : meanings(w);
         return `<div data-imported-text dir="auto">` + word + (translation !== Decks.current().native ? esc(Decks.name(translation)) : "") + `<div class="meanings-box" dir="auto" ${langAttr(translation)}>${meaning}</div>` +
-            (hideWord || covered ? "" : w.examples.map(e => `<div class="example" dir="auto">${esc(e.text)}<div dir="auto">${esc(e.tr)}</div></div>`).join("") + esc(w.note)) + "</div>";
+            (hideWord || covered ? "" : (w.examples.length ? divider + sectionLabel(t("Примеры")) + '<div class="examples">' + w.examples.map(e => exampleRow(e,null,false,"",null,w)).join("") + "</div>" : "") + (w.note ? `<div class="useful"><div class="useful-title">${t("Полезно знать")}</div>${esc(w.note)}</div>` : "")) + "</div>";
     }
     if (R.isArticle(w)) return articleBody(w);
     if (hideWord) return recallBody(w);
@@ -736,7 +736,7 @@ function cardScreen() {
 
 // Stays while the browser refuses to store the progress; a tap saves it to a file.
 const unsavedNotice = () => `
-    <button class="tip warn" ${act("export")}><span>${t("Браузер не сохраняет прогресс: нет места или запись запрещена. Нажмите, чтобы сохранить его в файл.")}</span></button>`;
+    <button class="tip warn" ${act("rescueProgress")}><span>${t("Браузер не сохраняет прогресс: нет места или запись запрещена. Нажмите, чтобы сохранить его в файл.")}</span></button>`;
 
 // --- Statistics notice and messages to the developer ---
 
@@ -1034,7 +1034,13 @@ function categoriesScreen(e) {
             ${Decks.current().words ? groupTitle(t("Уровни")) + panel(levels) : ""}
             ${groupTitle(t("Разделы"))}
             <div class="hint">${t("Удерживайте раздел, тему или отметку — откроется список слов")}</div>
-            ${flow([...D.sections(), ...R.importedSections].filter(([id]) => count(id) > 0).map(([id, name], i) => chip(`${name} · ${count(id)}`, sel.has(id), "toggle", id, { long: "list", tour: i || id.startsWith("S:") ? "" : "cats.section" })))}
+            ${flow(D.sections().filter(([id]) => count(id) > 0).map(([id, name], i) => chip(`${name} · ${count(id)}`, sel.has(id), "toggle", id, { long: "list", tour: i || id.startsWith("S:") ? "" : "cats.section" })))}
+            ${R.sectionFamilies().map(f => {
+                const all = f.sections.every(s => sel.has(s.id)), expanded = e.openFamilies?.includes(f.id);
+                return `<div class="deck-family">${chip(f.name+" · "+f.cards.length,all,"familyToggle",f.id)}
+                    <button ${act("familyExpand",f.id)} aria-label="${t("Разделы")}" aria-expanded="${!!expanded}">${expanded ? "▾" : "▸"}</button>
+                    ${expanded ? f.sections.map(s => `<button class="deck-section" data-long="list" role="switch" aria-checked="${sel.has(s.id)}" ${act("toggle",s.id)}>${sel.has(s.id) ? "☑" : "☐"} ${esc(s.name.replace(/^.*?::/,"").replaceAll("::"," › ").replace(/[_\s]+/g," ").trim())} · ${count(s.id)}</button>`).join("") : ""}</div>`;
+            }).join("")}
             ${groupTitle(t("Мои отметки"))}
             ${flow(D.lists().map(([id, name]) => chip(`${name} · ${count(id)}`, sel.has(id), "toggle", id, { long: "list", dot: dots[id] })), ' data-tour="cats.marks"')}
             ${Decks.current().words ? groupTitle(t("Темы")) +
@@ -2235,7 +2241,8 @@ function fitHeads() {
         if (!headRuler || !size || room <= 0) continue;
         headRuler.font = `${s.fontStyle} ${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
         const widest = Math.max(0, ...el.textContent.trim().split(/\s+/).map(word => headRuler.measureText(word).width));
-        const fit = headSize(size, widest, room);
+        const span = el.classList.contains("headword") ? headRuler.measureText(el.textContent).width / 3 : 0;
+        const fit = headSize(size, Math.max(widest,span), room);
         if (fit < size) el.style.fontSize = `${fit}px`;
     }
 }
@@ -2293,7 +2300,18 @@ document.addEventListener("visibilitychange", () => document.visibilityState ===
 
 // --- Actions ---
 
-function exportProgress(data = JSON.stringify(exportData())) {
+async function saveUnsavedProgress() {
+    try {
+        const backup = await import("./anki/library-backup.js");
+        exportProgress(JSON.stringify(backup.projectScope(unsavedBackup())));
+        return true;
+    } catch {
+        showSentToast(t("Не удалось сохранить файл."));
+        return false;
+    }
+}
+
+function exportProgress(data) {
     const name = `reci-progress-${new Date().toISOString().slice(0, 10)}.json`;
     const file = new File([data], name, { type: "application/json" });
     saveBackupFile(file);
@@ -2479,6 +2497,17 @@ const actions = {
         if (prefs.autoSpeak && w && !w.family && !R.isArticle(w) && !R.asksRecall(w)) speak(w.cyr);
     },
     mark: arg => answer(Number(arg), false),
+    familyToggle: id => {
+        const ids = R.sectionFamilies().find(f => f.id === id).sections.map(s => s.id);
+        const sel = new Set(top().sel), remove = ids.every(key => sel.has(key));
+        for (const key of ids) { if (remove) sel.delete(key); else sel.add(key); }
+        top().sel = [...sel]; schedule();
+    },
+    familyExpand: id => {
+        const open = top().openFamilies ?? [];
+        top().openFamilies = open.includes(id) ? open.filter(key => key !== id) : [...open,id];
+        schedule();
+    },
     toggle: arg => {
         const e = top();
         e.sel = e.sel.includes(arg) ? e.sel.filter(x => x !== arg) : [...e.sel, arg];
@@ -2557,6 +2586,7 @@ const actions = {
     accentkey: () => setPref("accentKey", !prefs.accentKey),
     autospeak: () => setPref("autoSpeak", !prefs.autoSpeak),
     testvoice: () => speak(Decks.greeting()),
+    rescueProgress: saveUnsavedProgress,
     export: async () => {
 
         try {
@@ -2589,9 +2619,8 @@ const actions = {
         schedule();
     },
     // The file is made before the switch, from the progress in memory.
-    switchsave: () => {
-        exportProgress();
-        actions.switchdrop();
+    switchsave: async () => {
+        if (await saveUnsavedProgress()) actions.switchdrop();
     },
     switchdrop: () => {
         const d = top().switchTo;

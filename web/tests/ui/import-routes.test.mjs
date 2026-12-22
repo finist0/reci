@@ -249,7 +249,7 @@ test("the enabled share target stages a link before navigation and downloads onl
     await button(page,"Предпросмотр");
     assert.equal(calls,2);
     await page.waitFor('document.querySelector("dialog").textContent.includes("Определено автоматически")');
-    await button(page,"Закрыть");
+    await page.tap(dialog + " header button");
     assert.equal(await snapshot(page),null);
     assert.deepEqual(await page.eval('import("./v216/import-inbox.js").then(i => i.jobs())'),[]);
     assert.ok(!(await page.eval('(async () => (await (await caches.open("reci")).keys()).map(r => r.url))()')).includes(address));
@@ -431,7 +431,7 @@ test("private HTTPS requests require the enabled controller and a retired associ
     })()`);
     await page.waitFor('document.querySelector("dialog input[type=url]")?.value === "https://example.invalid/old?secret=retired"');
     assert.deepEqual(sent,[]);
-    await button(page,"Закрыть");
+    await page.tap(dialog + " header button");
     await page.eval('navigator.serviceWorker.register("sw-import.js")');
     await page.waitFor('navigator.serviceWorker.controller?.scriptURL.endsWith("/sw-import.js")');
     assert.equal(await read("a"),"first");
@@ -447,7 +447,7 @@ test("another inbox owner cannot discard a leased review and an aborted reservat
     const page = await app(t);
     await openSettings(page);
     await page.tap('[data-act="importdeck"]');
-    await button(page,"Закрыть");
+    await page.tap(dialog + " header button");
     await page.waitFor('!document.querySelector("dialog.import-dialog")');
     const result = await page.eval(`(async () => {
         const a = await import("./v216/import-inbox.js"), b = await import("./v216/import-inbox.js?other-realm");
@@ -487,7 +487,7 @@ test("another inbox owner cannot discard a leased review and an aborted reservat
 test("a resumed fallback review cannot publish or discard another owner's job",async t => {
     const page = await app(t,'Object.defineProperty(navigator,"locks",{value:undefined})');
     await openSettings(page);
-    for (const action of ["Сохранить колоду","Закрыть"]) {
+    for (const action of ["Сохранить колоду","Назад"]) {
         await page.tap('[data-act="importdeck"]');
         await page.waitFor('document.querySelector("dialog input[type=file]:enabled")');
         await page.eval(`(() => {
@@ -509,14 +509,15 @@ test("a resumed fallback review cannot publish or discard another owner's job",a
             await other.claim(job.id);
             if (${JSON.stringify(action)} === "Сохранить колоду") await other.discard(job.id);
         })()`);
-        await button(page,action);
+        if (action === "Назад") await page.tap(dialog + ' header button[aria-label="Назад"]');
+        else await button(page,action);
         if (action === "Сохранить колоду") {
             await page.waitFor('document.querySelector("dialog [role=status]")?.textContent.includes("другой импорт")');
-            await button(page,"Закрыть");
+            await page.tap(dialog + " header button");
         }
         await page.waitFor('!document.querySelector("dialog.import-dialog")');
         assert.deepEqual((await snapshot(page))?.families ?? [],[]);
-        if (action === "Закрыть") await page.eval(`(async () => {
+        if (action === "Назад") await page.eval(`(async () => {
             const other = await import("./v216/import-inbox.js?takeover");
             const [job] = await other.jobs();
             await other.discard(job.id);
@@ -717,4 +718,46 @@ test("literal field and section markup stays text through review and study",asyn
     await button(page,"Сохранить и учить");
     await page.waitFor('document.querySelector(".headword")?.textContent === "<b>Word</b>"');
     assert.equal(await page.eval('!!document.querySelector("[data-imported-text] b")'),false);
+});
+
+test("one deck pill controls its sections and its card uses the study layout",async t => {
+    const page = await app(t);
+    const senseStyle = () => page.eval(`(() => {
+        const row = getComputedStyle(document.querySelector(".meaning"));
+        const block = getComputedStyle(document.querySelector(".meanings-box"));
+        return [row.fontSize, row.lineHeight, row.gap, block.marginTop];
+    })()`);
+    await page.waitFor('document.querySelector(".meanings-box .meaning")');
+    const shipped = await senseStyle();
+    const mapping = JSON.parse(readFileSync(new URL("../../../tests/anki/german-review.json",import.meta.url)));
+    const card = {notetypeId:"grammar",guid:"rule",noteId:"1",word:"Welche Form?",
+        meaning:mapping.senses[0],example:"Dem Kind",exampleTranslation:"To the child",note:"Dativ",
+        sections:[{id:"a",name:"German::Kapitel_ 10"},{id:"b",name:"German::Kapitel_12"}]};
+    await page.eval(`(async card => {
+        const {ImportLibrary} = await import("./v216/import-library.js");
+        const db = await ImportLibrary.open();
+        try {
+            await db.commit({id:"course",name:"German",learned:"de",translation:"en"},
+                {cards:[card]},await db.revision());
+            const f = (await db.snapshot()).families.find(f => f.id === "course");
+            await (await import("./v216/repo.js")).importChanged({...f,sections:f.sections.map(s => s.id)});
+        } finally { db.channel?.close(); db.db.close(); }
+    })(${JSON.stringify(card)})`);
+    await page.waitFor('document.querySelector("[data-imported-text] .headword")?.textContent === "Welche Form?"');
+    assert.deepEqual(await senseStyle(),shipped);
+    assert.deepEqual(await page.eval('[...document.querySelectorAll(".meaning .num")].map(el => el.textContent)'),["1","2","3"]);
+    assert.equal(await page.eval('document.querySelector(".example .ru").textContent'),card.exampleTranslation);
+    assert.ok(await page.eval('document.querySelector(".useful").textContent.includes("Dativ")'));
+    await openSettings(page);
+    await page.tap('[data-act="categories"]');
+    await page.waitFor('document.querySelector("[data-act=familyToggle]")');
+    assert.equal(await page.eval('document.querySelector("[data-act=familyToggle]").textContent.trim()'),"German · 1");
+    assert.equal(await page.eval('document.querySelectorAll(".deck-section").length'),0);
+    await page.tap('[data-act="familyExpand"]');
+    await page.waitFor('document.querySelectorAll(".deck-section").length === 2');
+    assert.match(await page.eval('document.querySelector(".deck-family").innerText'),/Kapitel 10/);
+    await page.tap('[data-act="familyToggle"]');
+    await page.waitFor('[...document.querySelectorAll(".deck-section")].every(el => el.getAttribute("aria-checked") === "false")');
+    await page.tap(".deck-section");
+    await page.waitFor('document.querySelectorAll(".deck-section[aria-checked=true]").length === 1');
 });
