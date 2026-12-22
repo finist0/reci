@@ -18,6 +18,7 @@ struct AnkiNote {
     var sections: [AnkiSection]
     var cloze = false
     var noteId: String?
+    var oversized = false
 }
 
 struct AnkiSource {
@@ -53,5 +54,5 @@ struct AnkiCard {
 
 struct AnkiPreview {
     var cards = [AnkiCard]()
-    var cloze = 0, emptyAfterMedia = 0, emptyRequired = 0, mediaReferences = 0
+    var cloze = 0, emptyAfterMedia = 0, emptyRequired = 0, mediaReferences = 0, oversized = 0
 }

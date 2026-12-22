@@ -53,12 +53,29 @@ export function storageTag(tag) {
         return part.length === 2 ? part.toUpperCase() : part;
     }).join("-");
 }
-export function canonicalTag(tag) {
+export function residentIdentity(tag) {
     return storageTag(tag).replace(/^[a-z]+/,primary => primaryAliases.get(primary) ?? primary);
+}
+export function canonicalTag(tag) {
+    const normalized = residentIdentity(tag);
+    const variants = new Set(), extensions = new Set();
+    let inExtension = false;
+    for (const part of normalized.split("-").slice(normalized.startsWith("x-") ? 0 : 1)) {
+        if (part === "x") break;
+        if (part.length === 1) {
+            if (extensions.has(part)) throw Error("invalidLanguage");
+            extensions.add(part);
+            inExtension = true;
+        } else if (!inExtension && (part.length >= 5 || /^\d...$/.test(part))) {
+            if (variants.has(part)) throw Error("invalidLanguage");
+            variants.add(part);
+        }
+    }
+    return normalized;
 }
 export function separate(diff,family,learned,translation) {
     return !!family && (diff.direction !== "same" || diff.partial &&
-        (canonicalTag(family.learned) !== canonicalTag(learned.trim()) || canonicalTag(family.translation) !== canonicalTag(translation.trim())));
+        (residentIdentity(family.learned) !== canonicalTag(learned.trim()) || residentIdentity(family.translation) !== canonicalTag(translation.trim())));
 }
 export function impact(family,progress) {
     const states = family.cards.map(c => progress.get(c.id));
@@ -67,6 +84,6 @@ export function impact(family,progress) {
 
 // Twenty showings contain complete article and review cycles.
 export const fullClockMax = 2**48-1;
-export function clockOffset(n, maximum = fullClockMax) {
-    return n <= maximum-1000 ? 0 : Math.floor((n-100000)/20)*20;
+export function clockOffset(n, maximum = fullClockMax, positions = 0) {
+    return n <= maximum-1000 ? 0 : Math.floor((n-Math.max(100000,positions+1))/20)*20;
 }

@@ -21,6 +21,15 @@ class AnkiReaderTest {
     private fun read(name: String) = AnkiReader.read(File(dir, name), context.cacheDir)
     private fun strings(a: JSONArray) = (0 until a.length()).map { a.getString(it) }
 
+    @Test fun mixedVocabularySkipsOnlyTheOversizedNotes() {
+        val result = AnkiReader.map(read("mixed-vocabulary.apkg"))
+        assertEquals(2,result.oversized)
+        assertEquals(3,result.cards.size)
+        val mesa = result.cards.single { it.word == "mesa" }
+        assertEquals(listOf("桌子","Una mesa.","一张桌子。"),listOf(mesa.meaning,mesa.example,mesa.exampleTranslation))
+        assertEquals("桌子",result.cards.single { it.word == "table" }.meaning)
+    }
+
     @Test fun bothExportsCarryTheSameNotes() {
         for (name in strings(expected.getJSONArray("packages"))) {
             val source = read(name)

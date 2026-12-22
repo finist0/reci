@@ -141,8 +141,9 @@ function discover(db, modern, limits = {}) {
         const model = models.get(mid);
         if (!model) fail("invalidCollection");
         const fields = columnText.decode(raw).split("\x1f", 129);
-        if (fields.length > 128 || fields.some(s => encoder.encode(s).length > 65536)) fail("limit");
-        notes.push({ noteId: id, guid: columnText.decode(guid), notetypeId: mid, fields, cloze: model.cloze,
+        const oversized = fields.some(s => encoder.encode(s).length > 65536);
+        if (fields.length > 128) fail("limit");
+        notes.push({ noteId: id, guid: columnText.decode(guid), notetypeId: mid, fields:oversized ? [] : fields, oversized, cloze: model.cloze,
             sections: [...sections].map(id => ({ id, name: decks.get(id) })).sort((a,b) => a.name < b.name ? -1 : a.name > b.name ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0) });
     });
     return { notes, hints, readingFields, html: true, types: Object.fromEntries([...models].map(([id,m]) => [id, { id, name: m.name, fields: m.fields }])) };

@@ -312,7 +312,7 @@ internal open class ImportCoordinator(private val ctx: Context, private val limi
     fun mappings(source: AnkiSource, family: ImportFamily?): Map<String,AnkiMapping?> {
         val saved = family?.let { ImportLibrary(ctx).use { db -> db.mapping(it.id) } }?.let { JSONObject(it) }
         return source.types.mapValues { (id,type) ->
-            val fallback = AnkiReader.suggest(type.fields)
+            val fallback = AnkiReader.suggest(type.fields,source.notes.firstOrNull { it.notetypeId == id && !it.oversized }?.fields.orEmpty())
             if (saved == null || !saved.has(id)) return@mapValues fallback
             val fields = saved.optJSONArray(id) ?: return@mapValues null
             val columns = (0 until 5).map { i ->
@@ -348,4 +348,10 @@ internal open class ImportCoordinator(private val ctx: Context, private val limi
     fun correct(f: ImportFamily, learned: String, translation: String, revision: Long, impact: Triple<Int,Int,Int>? = null) =
         ImportLibrary(ctx).use { it.correct(f.id,learned.trim(),translation.trim(),revision,impact) }
     fun delete(f: ImportFamily, revision: Long, impact: Triple<Int,Int,Int>? = null) = ImportLibrary(ctx).use { it.delete(f.id,revision,impact) }
+}
+
+internal fun commonDeckName(names: Collection<String>): String {
+    val paths = names.map { it.split("::") }
+    val first = paths.firstOrNull().orEmpty()
+    return first.take(first.indices.takeWhile { i -> paths.all { it.getOrNull(i) == first[i] } }.size).joinToString("::")
 }

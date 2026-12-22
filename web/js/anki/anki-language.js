@@ -99,8 +99,8 @@ export class AnkiLanguages {
     }
     forMapping(source, type, mapping, section = null) {
         if (!Object.hasOwn(source.types, type)) fail("invalidMapping");
-        mapping ??= suggestMapping(source.types[type].fields);
         const notes = source.notes.filter(n => n.notetypeId === type && (section === null || n.sections.some(s => s.id === section)));
+        mapping ??= suggestMapping(source.types[type].fields,notes.find(n => !n.oversized)?.fields);
         const cards = mapNotes({ ...source, notes }, { [type]: mapping }).cards;
         function hint(i) {
             const field = source.types[type].fields[i] ?? "";

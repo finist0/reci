@@ -32,16 +32,31 @@ internal object AnkiReader {
         }.trimField()
     }
 
-    fun suggest(fields: List<String>): AnkiMapping {
+    fun suggest(fields: List<String>, sample: List<String> = emptyList()): AnkiMapping {
         val names = fields.map { it.trim().lowercase() }
         fun find(vararg aliases: String) = names.indexOfFirst { it in aliases }
-        var word = find("word", "expression", "term", "front", "слово")
-        var meaning = find("meaning", "translation", "definition", "back", "перевод")
+        var word = find("word", "expression", "term", "front", "palabra", "单词", "слово")
+        var meaning = find("meaning", "translation", "definition", "back", "significado", "释义", "释意", "中文", "解释", "перевод")
         if (word < 0) word = if (meaning == 0) 1 else 0
-        if (meaning < 0) meaning = if (word == 1) 0 else 1
+        if (meaning < 0) {
+            fun script(s: String) = when {
+                s.any { it in '㐀'..'鿿' } -> 2
+                s.any { it in 'Ѐ'..'ԯ' } -> 3
+                s.any { it.lowercaseChar() in 'a'..'z' } -> 1
+                else -> 0
+            }
+            val from = script(sample.getOrNull(word).orEmpty().take(256))
+            val metadata = Regex("phon|pinyin|音标|音標|拼音|posabbr|^pos|audio|example|ejemplo|ipa|pronunciation")
+            meaning = names.indices.filter { it != word }.maxByOrNull { i ->
+                val text = sample.getOrNull(i).orEmpty().take(256).trim()
+                val to = script(text)
+                if (metadata.containsMatchIn(names[i])) -1 else
+                    (if (from != 0 && to != 0 && from != to) 4 else 0) + (if (text.split(Regex("\\s+")).size > 2) 1 else 0)
+            } ?: 1
+        }
         fun extra(vararg aliases: String) = find(*aliases).takeIf { it >= 0 && it != word && it != meaning }
-        return AnkiMapping(word, meaning, extra("example", "sentence", "пример"),
-            extra("example translation", "sentence translation"), extra("note", "notes", "comment", "extra"))
+        return AnkiMapping(word, meaning, extra("example", "sentence", "ejemplo", "пример"),
+            extra("example translation", "sentence translation", "ejemplozh", "examplezh", "例句翻译"), extra("note", "notes", "comment", "extra"))
     }
 
     fun map(source: AnkiSource, mappings: Map<String, AnkiMapping?> = emptyMap(), limits: AnkiLimits = AnkiLimits()): AnkiPreview {
@@ -49,12 +64,14 @@ internal object AnkiReader {
         var cloze = 0
         var empty = 0
         var emptyRequired = 0
+        var oversized = 0
         var mediaReferences = 0
         var total = 0L
-        val defaults = source.types.mapValues { suggest(it.value.fields) }
+        val defaults = source.types.mapValues { suggest(it.value.fields,source.notes.firstOrNull { n -> n.notetypeId == it.key && !n.oversized }?.fields.orEmpty()) }
         for (n in source.notes) {
             if (Thread.currentThread().isInterrupted) throw java.util.concurrent.CancellationException()
             val m = mappings.getOrDefault(n.notetypeId, defaults[n.notetypeId]) ?: continue
+            if (n.oversized) { oversized++; continue }
             if (m.word == m.meaning || minOf(m.word, m.meaning) < 0) throw AnkiError("invalidMapping")
             fun field(i: Int?) = i?.let {
                 val text = clean(n.fields.getOrNull(it).orEmpty(), source.html)
@@ -79,7 +96,7 @@ internal object AnkiReader {
             if (cards.size >= minOf(50000, limits.cards) || total > minOf(64 * MIB, limits.cleanBytes)) throw AnkiError("limit")
             cards += card
         }
-        return AnkiPreview(cards, cloze, empty, emptyRequired, mediaReferences)
+        return AnkiPreview(cards, cloze, empty, emptyRequired, mediaReferences, oversized)
     }
 
     fun read(file: File, scratch: File, separator: Char? = null, header: Boolean = false, html: Boolean? = null, limits: AnkiLimits = AnkiLimits()): AnkiSource {
@@ -261,12 +278,28 @@ internal object AnkiReader {
             members.getOrPut(it.getLong(0)) { mutableSetOf() }.add(id)
         }
         val notes = ArrayList<AnkiNote>()
-        rows("SELECT id,CAST(guid AS BLOB),mid,CAST(flds AS BLOB) FROM notes NOT INDEXED", minOf(100000, limits.notes)) { c ->
+        // CursorWindow cannot hold an arbitrary note, even when its siblings fit.
+        val chunk = 256 * 1024
+        rows("SELECT id,CAST(guid AS BLOB),mid,coalesce(substr(CAST(flds AS BLOB),1,$chunk),x''),length(CAST(flds AS BLOB)) FROM notes NOT INDEXED", minOf(100000, limits.notes)) { c ->
             val sections = members[c.getLong(0)] ?: return@rows
             val m = models.getValue(c.getLong(2))
-            val fields = c.utf8(3).split('\u001f', limit = 129)
-            require(fields.size <= 128 && fields.all { it.toByteArray().size <= 65536 }) { "limit" }
-            notes += AnkiNote(c.utf8(1), c.getLong(2).toString(), fields, sections.map { AnkiSection(it.toString(), decks.getValue(it)) }.sortedWith(compareBy({ it.name }, { it.id })), m.cloze, c.getLong(0).toString())
+            val size = c.getInt(4)
+            val fields = if (size > 128 * 65537) emptyList() else {
+                val first = c.getBlob(3)
+                val bytes = if (size <= chunk) first else first.copyOf(size).also { all ->
+                    for (offset in chunk until size step chunk) {
+                        db.rawQuery("SELECT substr(CAST(flds AS BLOB),?,$chunk) FROM notes WHERE id=?",
+                            arrayOf((offset+1).toString(),c.getLong(0).toString())).use { part ->
+                            check(part.moveToFirst())
+                            part.getBlob(0).copyInto(all,offset)
+                        }
+                    }
+                }
+                bytes.toString(Charsets.UTF_8).split('\u001f', limit = 129)
+            }
+            val oversized = fields.isEmpty() || fields.any { it.toByteArray().size > 65536 }
+            require(fields.size <= 128) { "limit" }
+            notes += AnkiNote(c.utf8(1), c.getLong(2).toString(), if (oversized) emptyList() else fields, sections.map { AnkiSection(it.toString(), decks.getValue(it)) }.sortedWith(compareBy({ it.name }, { it.id })), m.cloze, c.getLong(0).toString(), oversized)
         }
         return AnkiSource(notes, types, true, hints, readingFields)
     }

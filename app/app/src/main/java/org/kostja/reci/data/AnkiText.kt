@@ -82,26 +82,34 @@ internal object AnkiText {
         val field = StringBuilder()
         var quoted = false
         var closed = false
+        var oversized = false
+        fun append(c: Char) {
+            if (field.length <= 65536) field.append(c)
+        }
         fun finishField() {
             val value = field.toString()
-            require(row.size < 128 && value.toByteArray().size <= 65536) { "limit" }
-            row += value
+            require(row.size < 128) { "limit" }
+            if (value.length > 65536 || value.toByteArray().size > 65536) {
+                oversized = true
+                row += ""
+            } else row += value
             field.clear()
             closed = false
         }
         fun finishRow() {
             finishField()
-            if (firstHeader) { names = row.toList(); firstHeader = false }
-            else if (row.size > 1 || row[0].isNotEmpty()) {
+            if (firstHeader) { require(!oversized) { "limit" }; names = row.toList(); firstHeader = false }
+            else if (oversized || row.size > 1 || row[0].isNotEmpty()) {
                 val type = row.getOrNull(meta.getValue("notetype")).orEmpty().ifEmpty { directives["notetype"] ?: "Text" }
                 val fields = columns(row)
                 types.getOrPut(type) { AnkiType(type, type, names?.let(::columns) ?: fields.indices.map { (it + 1).toString() }) }
                 val section = row.getOrNull(meta.getValue("deck")).orEmpty().ifEmpty { directives["deck"] ?: "Imported deck" }
                 sections.add(section)
-                notes += AnkiNote(row.getOrNull(meta.getValue("guid"))?.ifEmpty { null }, type, fields,
-                    listOf(AnkiSection(section, section)))
+                notes += AnkiNote(row.getOrNull(meta.getValue("guid"))?.ifEmpty { null }, type, if (oversized) emptyList() else fields,
+                    listOf(AnkiSection(section, section)),oversized=oversized)
                 require(notes.size <= minOf(100000, limits.notes) && types.size <= 512 && sections.size <= 512) { "limit" }
             }
+            oversized = false
             row.clear()
         }
         var lookahead = next()
@@ -109,20 +117,20 @@ internal object AnkiText {
             val c = lookahead.toChar()
             lookahead = next()
             if (quoted) {
-                if (c != '"') field.append(c)
-                else if (lookahead == '"'.code) { field.append(c); lookahead = next() }
+                if (c != '"') append(c)
+                else if (lookahead == '"'.code) { append(c); lookahead = next() }
                 else { quoted = false; closed = true }
             } else when {
                 c == sep -> finishField()
                 c == '\r' || c == '\n' -> { if (c == '\r' && lookahead == '\n'.code) lookahead = next(); finishRow() }
                 closed -> error("invalidQuoting")
                 c == '"' && field.isEmpty() -> quoted = true
-                else -> field.append(c)
+                else -> append(c)
             }
-            require(field.length <= 65536) { "limit" }
         }
         require(!quoted) { "invalidQuoting" }
         if (row.isNotEmpty() || field.isNotEmpty() || closed) finishRow()
+        require(notes.isEmpty() || notes.any { !it.oversized }) { "limit" }
         return AnkiSource(notes, types, html ?: directives["html"].equals("true", true))
     }
 }

@@ -116,6 +116,12 @@ public struct ImportDocument {
     public let fields: [String:[String]], types: [String:String], sections: [String:String]
     public let branches: [String:Set<String>]
     public let counts: [String:Int]
+    public func commonName(in selected: Set<String>) -> String? {
+        let paths = selected.compactMap { sections[$0] }.map { $0.components(separatedBy:"::") }
+        guard let first = paths.first else { return nil }
+        let parts = first.indices.prefix { i in paths.allSatisfy { $0.count > i && $0[i] == first[i] } }
+        return parts.isEmpty ? nil : first.prefix(parts.count).joined(separator:"::")
+    }
     public let samples: [String:[String]], defaults: [String:AnkiMapping]
     public init(file: URL, separator: UInt8? = nil, header: Bool = false, html: Bool? = nil) throws {
         let input = try Data(contentsOf:file,options:.mappedIfSafe)
@@ -123,12 +129,12 @@ public struct ImportDocument {
         source = parsed
         fields = parsed.types.mapValues(\.fields)
         types = parsed.types.mapValues(\.name)
-        defaults = parsed.types.mapValues { AnkiText.suggest($0.fields) }
+        defaults = parsed.types.mapValues { type in AnkiText.suggest(type.fields,sample:parsed.notes.first { !$0.oversized && $0.notetypeId == type.id }?.fields ?? []) }
         var labels = [String:String](), examples = [String:[String]]()
         for n in parsed.notes {
             try Task.checkCancellation()
             for s in n.sections { labels[s.id] = s.name }
-            if examples[n.notetypeId] == nil { examples[n.notetypeId] = try n.fields.map { String(try AnkiText.clean($0,html:parsed.html).prefix(100)) } }
+            if !n.oversized && examples[n.notetypeId] == nil { examples[n.notetypeId] = try n.fields.map { String(try AnkiText.clean($0,html:parsed.html).prefix(100)) } }
         }
         counts = Dictionary(grouping:parsed.notes,by:\.notetypeId).mapValues(\.count)
         var tree = [String:Set<String>]()
@@ -175,6 +181,7 @@ public struct DeckReview {
     public let counts: [String:Int]
     public var count: Int { preview.cards.count }
     public var skipped: [Int] { [preview.cloze,preview.emptyAfterMedia,preview.emptyRequired,preview.mediaReferences] }
+    public var oversized: Int { preview.oversized }
 }
 
 public struct DeckPublication {
@@ -186,6 +193,21 @@ public struct DeckCatalogue {
 }
 
 public struct DeckImporter {
+    // Existing backups retain the older storage grammar; new choices require unique variants and extensions.
+    public static func inputLanguageTag(_ text: String) throws -> String {
+        let tag = try ImportLibrary.canonicalTag(text)
+        var seen = Set<Substring>()
+        var inExtension = false
+        for part in tag.split(separator:"-").dropFirst(tag.hasPrefix("x-") ? 0 : 1) {
+            if part == "x" { break }
+            if part.count == 1 { inExtension = true }
+            if part.count == 1 || (!inExtension && (part.count >= 5 || part.count == 4 && part.first?.isNumber == true)) {
+                guard seen.insert(part).inserted else { throw AnkiError("invalidLanguage") }
+            }
+        }
+        return tag
+    }
+
     public let dir: URL
     public init(dir: URL) { self.dir = dir }
     private var exists: Bool { FileManager.default.fileExists(atPath:dir.appendingPathComponent("import-library.db").path) }

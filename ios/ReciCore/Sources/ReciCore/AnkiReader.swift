@@ -200,11 +200,12 @@ enum AnkiReader {
             guard let sections = memberships[sqlite3_column_int64(s, 0)] else { return }
             guard let model = models[sqlite3_column_int64(s, 2)] else { throw AnkiError("invalidCollection") }
             let fields = try text(s, 3).split(separator: "\u{1f}", maxSplits: 128, omittingEmptySubsequences: false).map(String.init)
-            guard fields.count <= 128, fields.allSatisfy({ $0.utf8.count <= 65536 }) else { throw AnkiError("limit") }
-            notes.append(try AnkiNote(guid: text(s, 1), notetypeId: String(sqlite3_column_int64(s, 2)), fields: fields, sections: sections.sorted { a, b in
+            let oversized = fields.contains { $0.utf8.count > 65536 }
+            guard fields.count <= 128 else { throw AnkiError("limit") }
+            notes.append(try AnkiNote(guid: text(s, 1), notetypeId: String(sqlite3_column_int64(s, 2)), fields: oversized ? [] : fields, sections: sections.sorted { a, b in
                 if a.name.utf16.elementsEqual(b.name.utf16) { return a.id < b.id }
                 return a.name.utf16.lexicographicallyPrecedes(b.name.utf16)
-            }, cloze: model.cloze, noteId: String(sqlite3_column_int64(s, 0))))
+            }, cloze: model.cloze, noteId: String(sqlite3_column_int64(s, 0)), oversized: oversized))
         }
         return AnkiSource(notes: notes, types: types, html: true, hints: hints, readingFields: readingFields)
     }

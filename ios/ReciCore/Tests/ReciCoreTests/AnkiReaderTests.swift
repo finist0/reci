@@ -18,6 +18,19 @@ final class AnkiReaderTests: XCTestCase {
         try AnkiReader.read(Data(contentsOf: root.appendingPathComponent(name)), name: name, scratch: FileManager.default.temporaryDirectory)
     }
 
+    func testMixedVocabularySkipsOnlyOversizedNotes() throws {
+        let result = try AnkiText.map(read("mixed-vocabulary.apkg"))
+        XCTAssertEqual(result.oversized,2)
+        XCTAssertEqual(result.cards.count,3)
+        let mesa = try XCTUnwrap(result.cards.first { $0.word == "mesa" })
+        XCTAssertEqual(mesa.meaning,"桌子")
+        XCTAssertEqual(mesa.example,"Una mesa.")
+        XCTAssertEqual(mesa.exampleTranslation,"一张桌子。")
+        XCTAssertEqual(result.cards.first { $0.word == "table" }?.meaning,"桌子")
+        let doc = try ImportDocument(file:root.appendingPathComponent("mixed-vocabulary.apkg"))
+        XCTAssertEqual(doc.commonName(in:Set(doc.sections.keys)),"Curso")
+    }
+
     func testSlicedInput() throws {
         let text = Data("x#separator:tab\ncat\tanimal".utf8).dropFirst()
         XCTAssertEqual(try AnkiText.read(text).notes.first?.fields, ["cat", "animal"])

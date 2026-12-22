@@ -19,16 +19,26 @@ export function cleanField(source, html) {
     return trimSpace(s);
 }
 
-export function suggestMapping(fields) {
+export function suggestMapping(fields, sample = []) {
     const names = fields.map(s => s.trim().toLowerCase());
     const find = (...aliases) => names.findIndex(n => aliases.includes(n));
-    let word = find("word", "expression", "term", "front", "слово");
-    let meaning = find("meaning", "translation", "definition", "back", "перевод");
+    let word = find("word", "expression", "term", "front", "palabra", "单词", "слово");
+    let meaning = find("meaning", "translation", "definition", "back", "significado", "释义", "释意", "中文", "解释", "перевод");
     if (word < 0) word = meaning === 0 ? 1 : 0;
-    if (meaning < 0) meaning = word === 1 ? 0 : 1;
+    if (meaning < 0) {
+        const script = s => /[\u3400-\u9fff]/.test(s) ? 2 : /[\u0400-\u052f]/.test(s) ? 3 : /[a-z]/i.test(s) ? 1 : 0;
+        const from = script((sample[word] ?? "").slice(0,256));
+        const rank = i => {
+            const text = (sample[i] ?? "").slice(0,256).trim();
+            if (/phon|pinyin|音标|音標|拼音|posabbr|^pos|audio|example|ejemplo|ipa|pronunciation/.test(names[i])) return -1;
+            return (from && script(text) && script(text) !== from ? 4 : 0) +
+                (text.split(/\s+/).length > 2 ? 1 : 0);
+        };
+        meaning = names.map((_,i) => i).filter(i => i !== word).sort((a,b) => rank(b)-rank(a))[0] ?? 1;
+    }
     const result = { word, meaning };
-    for (const [role, i] of [["example", find("example", "sentence", "пример")],
-        ["exampleTranslation", find("example translation", "sentence translation")],
+    for (const [role, i] of [["example", find("example", "sentence", "ejemplo", "пример")],
+        ["exampleTranslation", find("example translation", "sentence translation", "ejemplozh", "examplezh", "例句翻译")],
         ["note", find("note", "notes", "comment", "extra")]]) {
         if (i >= 0 && i !== word && i !== meaning) result[role] = i;
     }
@@ -38,10 +48,11 @@ export function suggestMapping(fields) {
 export function mapNotes(source, mappings = {}, limits = {}) {
     const cards = [], skipped = { cloze: 0, emptyAfterMedia: 0, emptyRequired: 0, mediaReferences: 0 };
     let total = 0;
-    const defaults = new Map(Object.entries(source.types).map(([type, fields]) => [type, suggestMapping(fields.fields)]));
+    const defaults = new Map(Object.entries(source.types).map(([type, fields]) => [type, suggestMapping(fields.fields,source.notes.find(n => n.notetypeId === type && n.fields.length)?.fields)]));
     for (const n of source.notes) {
         const m = Object.hasOwn(mappings, n.notetypeId) ? mappings[n.notetypeId] : defaults.get(n.notetypeId);
         if (!m) continue;
+        if (n.oversized) { skipped.oversized = (skipped.oversized ?? 0)+1; continue; }
         if (m.word < 0 || m.meaning < 0 || m.word === m.meaning || !Number.isInteger(m.word) || !Number.isInteger(m.meaning)) fail("invalidMapping");
         if (n.cloze || [m.word, m.meaning].some(i => /\{\{c\d+::/i.test(n.fields[i] ?? ""))) {
             skipped.cloze++;
@@ -104,17 +115,21 @@ export function readText(bytes, options = {}) {
     let typeCount = 0;
     let row = [], field = "", quoted = false, closed = false, header = options.header;
     let names = directives.columns?.split(sep);
+    let oversized = false;
+    function append(c) { if (field.length <= 65536) field += c; }
     function finishField() {
-        if (field.length > 65536 || row.length === 128) fail("limit");
-        if (encoder.encode(field).length > 65536) fail("limit");
-        row.push(field);
+        if (row.length === 128) fail("limit");
+        if (field.length > 65536 || encoder.encode(field).length > 65536) {
+            oversized = true;
+            row.push("");
+        } else row.push(field);
         field = "";
         closed = false;
     }
     function finishRow() {
         finishField();
-        if (header) { names = row; header = false; }
-        else if (row.length > 1 || row[0]) {
+        if (header) { if (oversized) fail("limit"); names = row; header = false; }
+        else if (oversized || row.length > 1 || row[0]) {
             const type = row[metadata.notetype] || directives.notetype || "Text", fields = columns(row);
             const section = row[metadata.deck] || directives.deck || "Imported deck";
             sections.add(section);
@@ -123,16 +138,17 @@ export function readText(bytes, options = {}) {
                 types[type] = { id: type, name: type, fields: names ? columns(names) : fields.map((_, i) => String(i + 1)) };
             }
             if (sections.size > 512) fail("limit");
-            notes.push({ noteId: null, notetypeId: type, fields, sections: [{ id: section, name: section }], guid: row[metadata.guid] || null });
+            notes.push({ noteId: null, notetypeId: type, fields:oversized ? [] : fields, oversized, sections: [{ id: section, name: section }], guid: row[metadata.guid] || null });
             if (notes.length > Math.min(100000, options.limits?.notes ?? Infinity)) fail("limit");
         }
+        oversized = false;
         row = [];
     }
     for (let i = offset; i < s.length; i++) {
         const c = s[i];
         if (quoted) {
-            if (c !== '"') field += c;
-            else if (s[i + 1] === '"') { field += c; i++; }
+            if (c !== '"') append(c);
+            else if (s[i + 1] === '"') { append(c); i++; }
             else { closed = true; quoted = false; }
         } else if (c === sep) finishField();
         else if (c === "\r" || c === "\n") {
@@ -140,10 +156,10 @@ export function readText(bytes, options = {}) {
             finishRow();
         } else if (closed) fail("invalidQuoting");
         else if (c === '"' && !field) quoted = true;
-        else field += c;
-        if (field.length > 65536) fail("limit");
+        else append(c);
     }
     if (quoted) fail("invalidQuoting");
     if (row.length || field || closed) finishRow();
+    if (notes.length && notes.every(n => n.oversized)) fail("limit");
     return { notes, types, html: options.html ?? directives.html?.toLowerCase() === "true" };
 }

@@ -112,3 +112,23 @@ test("the public reader forwards text overrides and enforces smaller budgets", a
     for (const limits of [{ input: 12 }, { collection: 4096 }, { notes: 1 }])
         await assert.rejects(readAnki("modern.apkg", fixture("modern.apkg"), { sqlite, limits }), { message: "limit" });
 });
+
+test("mixed vocabulary keeps normal notes and maps meaning and examples ahead of metadata",async () => {
+    const name = "mixed-vocabulary.apkg";
+    const {cards,skipped} = mapNotes(await readAnki(name,fixture(name),{sqlite}));
+    assert.equal(skipped.oversized,2);
+    assert.equal(cards.length,3);
+    const mesa = cards.find(c => c.word === "mesa");
+    assert.deepEqual([mesa.meaning,mesa.example,mesa.exampleTranslation],["桌子","Una mesa.","一张桌子。"]);
+    assert.equal(cards.find(c => c.word === "table").meaning,"桌子");
+});
+
+test("manual language tags reject repeated variants and extension singletons",async () => {
+    const {canonicalTag,storageTag} = await import("../js/import-review.js");
+    for (const tag of ["de-1901-1901","sl-rozaj-Rozaj","en-a-foo-A-bar"])
+        assert.throws(() => canonicalTag(tag),/invalidLanguage/);
+    assert.equal(canonicalTag("en-x-foo-foo"),"en-x-foo-foo");
+    assert.equal(storageTag("de-1901-1901"),"de-1901-1901");
+    const {separate} = await import("../js/import-review.js");
+    assert.equal(separate({direction:"same",partial:true},{learned:"de-1901-1901",translation:"en"},"de","en"),true);
+});
