@@ -123,9 +123,14 @@ class ImportLibraryTest {
         val ctx = ApplicationProvider.getApplicationContext<Context>()
         ctx.deleteDatabase("import-library.db")
         val prefs = ctx.getSharedPreferences("prefs",Context.MODE_PRIVATE)
-        val legacyDeck = Prefs.deck
-        assertEquals(legacyDeck,prefs.getString("deck",null))
-        assertFalse(prefs.contains("learned_tag"))
+        // The application may already have migrated its own defaults during startup.
+        prefs.edit().putString("deck","sr-ru").remove("learned_tag").remove("translation_tag").commit()
+        Decks.refreshPairs(emptyList())
+        repeat(2) {
+            assertEquals("sr-ru",Prefs.deck)
+            assertEquals("sr",prefs.getString("learned_tag",null))
+            assertEquals("ru",prefs.getString("translation_tag",null))
+        }
         assertFalse(ctx.getDatabasePath("import-library.db").exists())
         val cards = f.getJSONArray("cards").let { rows -> (0 until rows.length()).map { i ->
             val c = rows.getJSONObject(i)
