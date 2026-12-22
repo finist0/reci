@@ -27,6 +27,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -124,6 +125,20 @@ class CardFontSizeTest {
             }
         }
         compose.waitForIdle()
+    }
+
+    @Test
+    fun recallHidesTheOtherScriptUntilReveal() {
+        val imported = word.copy(cyr = "da", meanings = listOf("conjunction", "that", "да"),
+            importedLearned = "sr", importedTranslation = "en")
+        var hidden by mutableStateOf(true)
+        compose.setContent {
+            ReciTheme { WordBody(imported, slide = false, hideWord = hidden, onReveal = { hidden = false }) }
+        }
+        compose.onNodeWithText("that").assertIsDisplayed()
+        compose.onNodeWithText("да").assertDoesNotExist()
+        compose.onNodeWithText("Показать слово").performClick()
+        compose.onNodeWithText("да").assertIsDisplayed()
     }
 
     @Test

@@ -180,7 +180,9 @@ private fun WordText(
                 else Column(Modifier.padding(top=16.dp), verticalArrangement=Arrangement.spacedBy(8.dp)) {
                     val slots = remember(w) { org.kostja.reci.data.senseNumbers(w.meanings,w.importedLearned.orEmpty(),w.importedTranslation.orEmpty(),w.cyr) }
                     w.meanings.forEachIndexed { index,text ->
-                        when (val n = slots[index]) {
+                        val n = slots[index]
+                        if (hideWord && n == -2) return@forEachIndexed
+                        when (n) {
                             -1 -> SectionLabel(text)
                             -2 -> Text(text,Modifier.padding(start=32.dp),fontSize=14.sp.card(),color=LocalPalette.current.secondary)
                             else -> Meaning(n,text,literal=true)
