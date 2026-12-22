@@ -58,16 +58,6 @@ struct AnkiSource {
         self.summary = summary
         self.scan = scan
     }
-
-    // The notes keep() accepts, summarised again.
-    func filter(_ keep: @escaping (AnkiNote) -> Bool) throws -> AnkiSource {
-        var summary = AnkiSummary()
-        try scan { if keep($0) { summary.add($0) } }
-        let scan = self.scan
-        return AnkiSource(types: types, html: html, hints: hints, readingFields: readingFields, summary: summary) { each in
-            try scan { if keep($0) { try each($0) } }
-        }
-    }
 }
 
 // Frees the Foundation objects one note leaves behind before the next note.

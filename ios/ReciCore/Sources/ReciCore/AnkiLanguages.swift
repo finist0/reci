@@ -176,18 +176,6 @@ struct AnkiLanguages {
              guess(sample.meanings, hint: translationHint))
     }
 
-    func forMapping(_ source: AnkiSource, type: String, mapping: AnkiMapping? = nil, section: String? = nil) throws -> (learned: Guess, translation: Guess) {
-        guard let model = source.types[type] else { throw AnkiError("invalidMapping") }
-        let group = try source.filter { n in n.notetypeId == type && (section.map { id in n.sections.contains { $0.id == id } } ?? true) }
-        let m = mapping ?? AnkiText.suggestType(group,model)
-        var sample = Sample(), hints = Hints(group, [type: m])
-        _ = try AnkiText.map(group, mappings: [type: m], each: { n, card in
-            if let card { sample.add(card) }
-            hints.add(n)
-        })
-        return try pair(sample, learnedHint: hints.learned, translationHint: hints.translation)
-    }
-
     func guess(_ values: [String], hint: String = "", title: String = "") throws -> Guess {
         let n = min(200, values.count)
         var seen = Set<String>(), unique = [String]()

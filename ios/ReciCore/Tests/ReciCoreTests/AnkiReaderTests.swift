@@ -196,15 +196,24 @@ final class AnkiReaderTests: XCTestCase {
                 XCTAssertEqual(guess.confidence, row.confidence)
             }
         }
-        let source = try AnkiText.read(Data(contentsOf: root.appendingPathComponent("pair.tsv")), header: true)
-        XCTAssertThrowsError(try detector.forMapping(source, type: "Missing")) {
-            XCTAssertEqual($0 as? AnkiError, AnkiError("invalidMapping"))
+        // The review's guess: one pass feeds the sample and the field hints.
+        func guess(_ source: AnkiSource, mapping: AnkiMapping? = nil, section: String? = nil) throws -> (learned: AnkiLanguages.Guess, translation: AnkiLanguages.Guess) {
+            let m = try mapping ?? AnkiText.suggestType(source, XCTUnwrap(source.types["Text"]))
+            var sample = AnkiLanguages.Sample(), hints = AnkiLanguages.Hints(source, ["Text": m])
+            _ = try AnkiText.map(source, mappings: ["Text": m], select: { n in
+                (section.map { id in n.sections.contains { $0.id == id } } ?? true) ? n : nil
+            }, each: { n, card in
+                if let card { sample.add(card) }
+                hints.add(n)
+            })
+            return try detector.pair(sample, learnedHint: hints.learned, translationHint: hints.translation)
         }
+        let source = try AnkiText.read(Data(contentsOf: root.appendingPathComponent("pair.tsv")), header: true)
         XCTAssertThrowsError(try AnkiLanguages([:]).guess(source.notes.map { $0.fields[0] })) {
             XCTAssertEqual($0 as? AnkiError, AnkiError("invalidMapping"))
         }
         let serbian = try read("serbian-dictionary.tsv")
-        let learned = try detector.forMapping(serbian,type:"Text").learned
+        let learned = try guess(serbian).learned
         XCTAssertEqual(learned.tag,"sr")
         XCTAssertEqual(learned.confidence,"possible")
         let card = try XCTUnwrap(try AnkiText.map(serbian).cards.first)
@@ -222,18 +231,18 @@ final class AnkiReaderTests: XCTestCase {
         let section = try XCTUnwrap(bilingual.notes.first?.sections.first?.id)
         for fields in [Set<String>(), Set(["Front"])] {
             bilingual.readingFields = ["Text": fields]
-            let pair = try detector.forMapping(bilingual, type: "Text", section: section)
+            let pair = try guess(bilingual, section: section)
             XCTAssertEqual(pair.learned.tag, "zh")
             XCTAssertEqual(pair.learned.confidence, "possible")
             XCTAssertEqual(pair.translation.tag, "ru")
             XCTAssertEqual(pair.translation.confidence, "possible")
         }
         bilingual.hints = ["Text": ["Front": "ja"]]
-        let hinted = try detector.forMapping(bilingual, type: "Text")
+        let hinted = try guess(bilingual)
         XCTAssertEqual(hinted.learned.tag, "ja")
         XCTAssertEqual(hinted.learned.confidence, "possible")
         for (word, want) in [(1, ["en", "fr"]), (0, ["fr", "en"])] {
-            let pair = try detector.forMapping(source, type: "Text", mapping: AnkiMapping(word: word, meaning: 1 - word))
+            let pair = try guess(source, mapping: AnkiMapping(word: word, meaning: 1 - word))
             XCTAssertEqual([pair.learned.tag, pair.translation.tag], want)
         }
     }
