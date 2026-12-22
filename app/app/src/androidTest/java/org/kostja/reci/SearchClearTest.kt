@@ -206,8 +206,9 @@ class SearchClearTest {
     @Test
     fun aWordListComesBackWhole() {
         compose.openSettings()
-        compose.onNodeWithText("Что учим").performClick()
+        compose.enterSettingsSection("Что учим")
         compose.waitForIdle()
+        compose.waitUntil(60000) { compose.onAllNodesWithContentDescription("Список слов").fetchSemanticsNodes().isNotEmpty() }
         compose.onAllNodesWithContentDescription("Список слов")[0].performClick()
         compose.waitForIdle()
         noClear()
@@ -296,8 +297,9 @@ class SearchClearTest {
     @Test
     fun aWordListTakesTheFocusBackFromTheKeyboardsPress() {
         compose.openSettings()
-        compose.onNodeWithText("Что учим").performClick()
+        compose.enterSettingsSection("Что учим")
         compose.waitForIdle()
+        compose.waitUntil(60000) { compose.onAllNodesWithContentDescription("Список слов").fetchSemanticsNodes().isNotEmpty() }
         compose.onAllNodesWithContentDescription("Список слов")[0].performClick()
         compose.waitForIdle()
         clearFromTheKeyboard("ку")

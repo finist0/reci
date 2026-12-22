@@ -94,7 +94,7 @@ class TickListTest {
     // A list of marks opens by a hold on its chip in «Что учим».
     private fun openList(name: String, count: Int) {
         compose.openSettings()
-        compose.onNodeWithText("Что учим").performClick()
+        compose.enterSettingsSection("Что учим")
         compose.waitForIdle()
         holdChip(name, count)
     }

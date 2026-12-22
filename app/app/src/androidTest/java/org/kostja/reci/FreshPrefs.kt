@@ -51,6 +51,13 @@ fun freshPrefs(more: SharedPreferences.Editor.() -> Unit = {}) {
     val ctx = InstrumentationRegistry.getInstrumentation().targetContext
     ctx.getSharedPreferences("prefs", Context.MODE_PRIVATE).edit().clear()
         .putString("ui_lang", "ru").putString("deck", "sr-ru").also { it.more() }.commit()
+    // A private library also retains the active course in the repository.
+    if (Repo.categories != Prefs.categories) {
+        Repo.setCategories(Prefs.categories)
+        waitIo()
+    } else if (Repo.exhausted.value) {
+        Repo.resetPosition()
+    }
 }
 
 // Waits for a card on the screen. The first card of a run comes in a cold process: on the local

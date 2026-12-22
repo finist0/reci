@@ -259,8 +259,9 @@ class FavouritesListTest {
         compose.onNodeWithContentDescription("Назад").performClick()
         compose.waitForIdle()
         compose.openSettings()
-        compose.onNodeWithText("Что учим").performClick()
+        compose.enterSettingsSection("Что учим")
         compose.waitForIdle()
+        compose.waitUntil(60000) { compose.onAllNodesWithContentDescription("Список слов").fetchSemanticsNodes().isNotEmpty() }
         compose.onAllNodesWithContentDescription("Список слов")[0].performClick()
         compose.waitForIdle()
         compose.onNodeWithText("найти в списке").assertIsDisplayed()

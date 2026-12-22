@@ -172,6 +172,7 @@ class SettingsScreenTest {
                     val matcher = SemanticsMatcher("setting row") {
                         it.config.contains(SemanticsProperties.TestTag) && it.config[SemanticsProperties.TestTag].startsWith("row:")
                     }
+                    compose.waitUntil(60000) { compose.onAllNodes(matcher, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
                     val actual = compose.onAllNodes(matcher, useUnmergedTree = true).fetchSemanticsNodes()
                         .map { it.config[SemanticsProperties.TestTag].removePrefix("row:") }
                     assertEquals(screen, expected, actual)
@@ -342,6 +343,14 @@ class SettingsScreenTest {
         compose.onNodeWithText("Здесь пока пусто").assertExists()
         click("Выбрать слова")
         compose.onNodeWithText("Что учим").assertExists()
+
+        // The next fresh install in this instrumentation process must have a card.
+        activity.close()
+        freshPrefs()
+        assertEquals(Prefs.categories, Repo.categories)
+        assertFalse(Repo.exhausted.value)
+        activity = ActivityScenario.launch(AppActivity::class.java)
+        compose.awaitCard()
     }
 
     @Test
