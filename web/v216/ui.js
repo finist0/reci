@@ -1761,12 +1761,16 @@ const navRow = (title, summary, a, arg = "") => `
 
 // A choice that grows with the languages: the row shows the value, and a native menu over the
 // whole row offers the options; picking one goes to menus[name].
+// A browser that opens a menu on request gets its select over the value, where the menu then
+// opens; elsewhere the select covers the row, as a tap anywhere on it must open the menu.
+const menuAtValue = "showPicker" in (globalThis.HTMLSelectElement?.prototype ?? {});
+
 const menu = (title, values, value, label, name) => `
-    <label class="setting menu" data-row="${esc(title)}">
+    <label class="setting menu${menuAtValue ? " at-value" : ""}" data-row="${esc(title)}">
         <span class="setting-main"><span class="setting-title">${esc(title)}</span></span>
-        <span class="setting-value">${esc(label(value))}</span>${icon("expand_more", "faint")}
+        <span class="menu-value"><span class="setting-value">${esc(label(value))}</span>${icon("expand_more", "faint")}
         <select data-menu="${name}" aria-label="${esc(title)}">${values.map(v =>
-            `<option value="${esc(v)}"${v === value ? " selected" : ""}>${esc(label(v))}</option>`).join("")}</select>
+            `<option value="${esc(v)}"${v === value ? " selected" : ""}>${esc(label(v))}</option>`).join("")}</select></span>
     </label>`;
 
 const standalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
@@ -3077,6 +3081,11 @@ const menus = {
     native: v => askSwitch(Decks.pick(Decks.current().target, v)),
     uilang: v => setPref("uiLang", v),
 };
+
+root.addEventListener("click", ev => {
+    const row = ev.target.closest?.(".setting.menu.at-value");
+    if (row && ev.target.tagName !== "SELECT") row.querySelector("select").showPicker();
+});
 
 root.addEventListener("change", async ev => {
     menus[ev.target.dataset.menu]?.(ev.target.value);

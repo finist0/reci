@@ -341,3 +341,18 @@ test("ordered settings rows: " + deck, async t => {
     await settingsBack(page);
 });
 }
+
+test("a language menu opens at its value, also from a tap on its title", async t => {
+    const page = await app(t);
+    await openSettings(page);
+    const rects = await page.eval(`(() => {
+        const box = e => e.getBoundingClientRect().toJSON();
+        const select = document.querySelector('[data-menu="uilang"]'), row = select.closest(".setting");
+        return { row: box(row), select: box(select), value: box(row.querySelector(".setting-value")) };
+    })()`);
+    assert.ok(rects.select.left >= rects.value.left - 1 && rects.select.left > rects.row.left + rects.row.width / 2, JSON.stringify(rects));
+    assert.ok(rects.select.right <= rects.row.right, JSON.stringify(rects));
+    await page.eval("HTMLSelectElement.prototype.showPicker = function () { window.picked = this.dataset.menu; }");
+    await page.tap('[data-row="Язык интерфейса"] .setting-title');
+    assert.equal(await page.eval("window.picked ?? null"), "uilang");
+});
