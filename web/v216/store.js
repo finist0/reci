@@ -391,7 +391,7 @@ export const hasProgress = () => progress.size > 0;
 
 let saveTimer = 0;
 
-function saveProgress() {
+export function saveProgress() {
     clearTimeout(saveTimer);
     saveTimer = 0;
     const key = progressKey, values = Object.fromEntries(progress);

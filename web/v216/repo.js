@@ -971,6 +971,9 @@ export function markShown(w) {
     };
     if (w.family) return durable(w,p => prefs.lastShown === showing ? null : record(p),publish,"show");
     update(w,record);
+    // Saved before lastShown: the library lock runs the two writes in this order, so a page
+    // closed between them counts the showing again rather than losing it.
+    Store.saveProgress();
     publish();
     return true;
 }
