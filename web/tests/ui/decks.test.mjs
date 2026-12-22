@@ -52,9 +52,18 @@ test("the language learned chosen in the settings brings its cards; the progress
     await openSettings(page);
     assert.deepEqual(await options(page, "target"), ["Сербский", "Русский"]);
     assert.equal(await chosen(page, "target"), "Сербский");
-    // A tap anywhere on the row opens the menu.
-    assert.equal(await page.eval(`(() => { const r = ${menu("target")}.closest(".menu").getBoundingClientRect();
-        return document.elementFromPoint(r.left + 20, r.top + r.height / 2) === ${menu("target")} })()`), true);
+    // A tap anywhere on the row opens the menu: on the select where it covers
+    // the row, else through showPicker (ui.js, menuAtValue).
+    assert.equal(await page.eval(`(() => {
+        const select = ${menu("target")}, row = select.closest(".menu"), r = row.getBoundingClientRect();
+        const hit = document.elementFromPoint(r.left + 20, r.top + r.height / 2);
+        if (hit === select) return true;
+        const original = HTMLSelectElement.prototype.showPicker;
+        let picked = null;
+        HTMLSelectElement.prototype.showPicker = function () { picked = this; };
+        try { hit.click(); } finally { HTMLSelectElement.prototype.showPicker = original; }
+        return row.contains(hit) && picked === select;
+    })()`), true);
     assert.equal((await options(page, "native"))[0], "Русский");
     assert.equal(await chosen(page, "native"), "Русский");
     await choose(page, "target", "ru");
