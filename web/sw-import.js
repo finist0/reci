@@ -89,7 +89,9 @@ self.addEventListener("fetch", event => {
         return;
     }
     if (req.method !== "GET" || url.origin !== self.location.origin || req.cache === "no-store") return;
-    url.search = "";
+    // A navigation keeps its fragment in the request URL: a shared deck
+    // arrives at ./#import=<job>, which must still open this shell.
+    url.search = url.hash = "";
     // Application code is immutable within a shell. Shipped data may be
     // corrected independently and is refreshed in the background below.
     const mutable = coreURLs.has(url.href);

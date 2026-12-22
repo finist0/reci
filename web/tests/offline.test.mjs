@@ -150,3 +150,15 @@ test("data-only publications refresh the installed dictionary, UI and build meta
         assert.equal(records.get(url),"corrected");
     }
 });
+
+test("a shared deck arriving at its job fragment opens the current shell, not a released page",async () => {
+    const handlers = {}, location = new URL("https://example.org/web/sw.js");
+    const shell = new URL("./",location).href;
+    // A cache matches without the fragment, as the Cache API does.
+    const cacheOf = page => ({match:async key => (typeof key === "string" ? key : key.url).split("#")[0] === shell ? new Response(page) : undefined, put:async () => {}});
+    const caches = {open:async name => cacheOf(name === "reci" ? "released" : "current")};
+    new Function("self","caches","fetch",workerSource(true))({location,addEventListener:(name,fn) => handlers[name] = fn},caches,async () => new Response("network"));
+    let response;
+    handlers.fetch({request:new Request(shell + "#import=job"),respondWith:p => { response = p; },waitUntil:() => {}});
+    assert.equal(await (await response).text(),"current");
+});
