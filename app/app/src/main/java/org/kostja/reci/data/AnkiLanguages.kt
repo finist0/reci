@@ -111,9 +111,9 @@ internal class AnkiLanguages(profiles: Map<String, String>) {
 
     fun forMapping(source: AnkiSource, type: String, mapping: AnkiMapping? = null,
                    section: String? = null): Languages {
-        val fields = source.types[type]?.fields ?: throw AnkiError("invalidMapping")
+        val model = source.types[type] ?: throw AnkiError("invalidMapping")
         val notes = source.notes.filter { it.notetypeId == type && (section == null || it.sections.any { s -> s.id == section }) }
-        val selected = mapping ?: AnkiReader.suggest(fields,notes.firstOrNull { !it.oversized }?.fields.orEmpty())
+        val selected = mapping ?: AnkiReader.suggestType(source.copy(notes=notes),model)
         val cards = AnkiReader.map(source.copy(notes = notes), mapOf(type to selected)).cards
         return pair(cards, fieldHint(source,type,selected.word,notes),fieldHint(source,type,selected.meaning,notes))
     }

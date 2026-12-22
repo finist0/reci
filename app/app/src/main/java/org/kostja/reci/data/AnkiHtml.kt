@@ -3,7 +3,7 @@ package org.kostja.reci.data
 // Parse inert markup directly. A quoted '>' cannot close a tag or reveal
 // part of its attributes on a card.
 internal object AnkiHtml {
-    private val hidden = setOf("rt", "rp", "script", "style", "template", "iframe", "noscript", "object")
+    private val hidden = setOf("rt", "rp", "script", "style", "head", "title", "template", "iframe", "noscript", "object")
     private val breaks = setOf("p", "br", "div", "li", "tr")
     private fun letter(c: Char?) = c != null && (c in 'a'..'z' || c in 'A'..'Z')
 
@@ -18,7 +18,7 @@ internal object AnkiHtml {
             }
             val close = s.getOrNull(i + 1) == '/'
             val nameAt = i + if (close) 2 else 1
-            if (s[i] != '<' || !letter(s.getOrNull(nameAt))) {
+            if (!s.startsWith("<!",i) && (s[i] != '<' || !letter(s.getOrNull(nameAt)))) {
                 if (suppressed.isEmpty()) append(s[i])
                 i++
                 continue

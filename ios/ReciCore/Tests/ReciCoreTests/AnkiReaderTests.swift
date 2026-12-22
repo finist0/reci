@@ -113,7 +113,8 @@ final class AnkiReaderTests: XCTestCase {
             var raw: String, filtered: Bool
             var word: String?
         }
-        struct Cases: Decodable { var fields: [String], mapping: [String: Int], clean: [Sample], mappingCases: [Mapped] }
+        struct RoleCase: Decodable { var fields: [String], rows: [[String]], word: Int, meaning: Int, example: Int, exampleTranslation: Int }
+        struct Cases: Decodable { var roleCases: [RoleCase]; var fields: [String], mapping: [String: Int], clean: [Sample], mappingCases: [Mapped] }
         let cases = try JSONDecoder().decode(Cases.self, from: Data(contentsOf: root.appendingPathComponent("mapping.json")))
         let m = AnkiText.suggest(cases.fields)
         XCTAssertEqual(m.word, cases.mapping["word"])
@@ -121,13 +122,22 @@ final class AnkiReaderTests: XCTestCase {
         XCTAssertEqual(m.example, cases.mapping["example"])
         XCTAssertEqual(m.exampleTranslation, cases.mapping["exampleTranslation"])
         XCTAssertEqual(m.note, cases.mapping["note"])
+        for row in cases.roleCases {
+            let actual = AnkiText.suggest(row.fields,sample:row.rows[0],rows:row.rows)
+            XCTAssertEqual(actual.word,row.word)
+            XCTAssertEqual(actual.meaning,row.meaning)
+            XCTAssertEqual(actual.example,row.example)
+            XCTAssertEqual(actual.exampleTranslation,row.exampleTranslation)
+        }
         for row in cases.clean { XCTAssertEqual(try AnkiText.clean(row.input, html: row.html), row.expected) }
         for row in cases.mappingCases {
             let type = AnkiType(id: "A", name: "A", fields: ["word", "meaning"])
             let note = AnkiNote(notetypeId: type.id, fields: [row.raw, "meaning"], sections: [])
             let source = AnkiSource(notes: [note], types: [type.id: type], html: true,
                                     readingFields: [type.id: row.filtered ? ["word"] : []])
-            let preview = try AnkiText.map(source)
+            var counts: [[Int]] = []
+            let preview = try AnkiText.map(source) { counts.append([$0,$1]) }
+            XCTAssertEqual(counts,[[1,1]])
             XCTAssertEqual(preview.cards.first?.word, row.word)
             XCTAssertEqual(preview.cloze, row.word == nil ? 1 : 0)
         }

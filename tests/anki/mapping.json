@@ -58,6 +58,11 @@
       "input": "&#x1f;",
       "html": true,
       "expected": "\u001f"
+    },
+    {
+      "input": "<!DOCTYPE html PUBLIC \"doc>type\"><html><head><title>Index</title><style>x</style></head><body>Guten Tag<br>\n<br>hello</body></html>",
+      "html": true,
+      "expected": "Guten Tag\nhello"
     }
   ],
   "mappingCases": [
@@ -90,6 +95,110 @@
       "raw": "これは 日本語[にほんご]",
       "filtered": true,
       "word": "これは日本語"
+    }
+  ],
+  "roleCases": [
+    {
+      "fields": [
+        "note_id",
+        "de1",
+        "en1",
+        "Example_DE",
+        "Example_EN"
+      ],
+      "rows": [
+        [
+          "GPM001027",
+          "der American Football; der Football",
+          "American football",
+          "Wir spielen Football.",
+          "We play football."
+        ]
+      ],
+      "word": 1,
+      "meaning": 2,
+      "example": 3,
+      "exampleTranslation": 4
+    },
+    {
+      "fields": [
+        "Source",
+        "Vocabulary",
+        "Group",
+        "English",
+        "Example_DE",
+        "Example_EN"
+      ],
+      "rows": [
+        [
+          "LG1000",
+          "Wort 0",
+          "Kapitel 1 – Guten Tag!",
+          "meaning 0",
+          "Ein Beispiel",
+          "An example"
+        ],
+        [
+          "LG1001",
+          "Wort 1",
+          "Kapitel 1 – Guten Tag!",
+          "meaning 1",
+          "Ein Beispiel",
+          "An example"
+        ],
+        [
+          "LG1002",
+          "Wort 2",
+          "Kapitel 1 – Guten Tag!",
+          "meaning 2",
+          "Ein Beispiel",
+          "An example"
+        ],
+        [
+          "LG1003",
+          "Wort 3",
+          "Kapitel 1 – Guten Tag!",
+          "meaning 3",
+          "Ein Beispiel",
+          "An example"
+        ],
+        [
+          "LG1004",
+          "Wort 4",
+          "Kapitel 1 – Guten Tag!",
+          "meaning 4",
+          "Ein Beispiel",
+          "An example"
+        ],
+        [
+          "LG1005",
+          "Wort 5",
+          "Kapitel 1 – Guten Tag!",
+          "meaning 5",
+          "Ein Beispiel",
+          "An example"
+        ],
+        [
+          "LG1006",
+          "Wort 6",
+          "Kapitel 1 – Guten Tag!",
+          "meaning 6",
+          "Ein Beispiel",
+          "An example"
+        ],
+        [
+          "LG1007",
+          "Wort 7",
+          "Kapitel 1 – Guten Tag!",
+          "meaning 7",
+          "Ein Beispiel",
+          "An example"
+        ]
+      ],
+      "word": 1,
+      "meaning": 3,
+      "example": 4,
+      "exampleTranslation": 5
     }
   ]
 }

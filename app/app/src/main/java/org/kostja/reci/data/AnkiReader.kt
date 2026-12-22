@@ -17,6 +17,8 @@ internal object AnkiReader {
     private val deletion = Regex("""\{\{c\d+::""", RegexOption.IGNORE_CASE)
 
 
+    private val blankLines = Regex("""(?:\r?\n[ \t]*){2,}""")
+
     fun clean(value: String, html: Boolean): String {
         if (value.toByteArray().size > 65536) throw AnkiError("limit")
         val text = sound.replace(value, "")
@@ -29,15 +31,22 @@ internal object AnkiReader {
                 val n = key.drop(if (hex) 2 else 1).toIntOrNull(if (hex) 16 else 10) ?: 0
                 if (n in 1..0x10ffff && n !in 0xd800..0xdfff) String(Character.toChars(n)) else "\uFFFD"
             }
-        }.trimField()
+        }.replace(blankLines,"\n").trimField()
     }
 
-    fun suggest(fields: List<String>, sample: List<String> = emptyList()): AnkiMapping {
+    fun suggest(fields: List<String>, sample: List<String> = emptyList(), rows: List<List<String>> = emptyList()): AnkiMapping {
         val names = fields.map { it.trim().lowercase() }
-        fun find(vararg aliases: String) = names.indexOfFirst { it in aliases }
+        fun find(vararg aliases: String) = aliases.filter { it.isNotEmpty() }.firstNotNullOfOrNull { name -> names.indexOf(name).takeIf { it >= 0 } } ?: -1
         var word = find("word", "expression", "term", "front", "palabra", "单词", "слово")
         var meaning = find("meaning", "translation", "definition", "back", "significado", "释义", "释意", "中文", "解释", "перевод")
-        if (word < 0) word = if (meaning == 0) 1 else 0
+        fun code(i: Int) = names.getOrNull(i)?.takeIf { it.matches(Regex("[a-z]{2}[0-9]*")) }?.trimEnd { it.isDigit() }.orEmpty()
+        val excluded = Regex("^(id$|guid|note.?id|card.?id|chapter|kapitel|unit|lesson|audio|pos|ipa|example|ejemplo|phon|pinyin)")
+        val usable = names.indices.filter { i ->
+            !excluded.containsMatchIn(names[i]) && !sample.getOrNull(i).orEmpty().trim().matches(Regex("[A-Za-z]+[-_]?[0-9]{3,}")) &&
+                !(i != word && i != meaning && rows.size >= 8 && rows.map { it.getOrNull(i) }.distinct().size <= rows.size / 8)
+        }
+        if (meaning !in usable) meaning = -1
+        if (word !in usable) word = usable.firstOrNull { it != meaning && code(it).isNotEmpty() } ?: usable.firstOrNull { it != meaning } ?: -1
         if (meaning < 0) {
             fun script(s: String) = when {
                 s.any { it in '㐀'..'鿿' } -> 2
@@ -47,19 +56,25 @@ internal object AnkiReader {
             }
             val from = script(sample.getOrNull(word).orEmpty().take(256))
             val metadata = Regex("phon|pinyin|音标|音標|拼音|posabbr|^pos|audio|example|ejemplo|ipa|pronunciation")
-            meaning = names.indices.filter { it != word }.maxByOrNull { i ->
+            meaning = usable.filter { it != word }.maxByOrNull { i ->
                 val text = sample.getOrNull(i).orEmpty().take(256).trim()
                 val to = script(text)
                 if (metadata.containsMatchIn(names[i])) -1 else
-                    (if (from != 0 && to != 0 && from != to) 4 else 0) + (if (text.split(Regex("\\s+")).size > 2) 1 else 0)
-            } ?: 1
+                    (if (code(i).isNotEmpty()) 8 else 0) + (if (from != 0 && to != 0 && from != to) 4 else 0) + (if (text.split(Regex("\\s+")).size > 2) 1 else 0)
+            } ?: -1
         }
         fun extra(vararg aliases: String) = find(*aliases).takeIf { it >= 0 && it != word && it != meaning }
-        return AnkiMapping(word, meaning, extra("example", "sentence", "ejemplo", "пример"),
-            extra("example translation", "sentence translation", "ejemplozh", "examplezh", "例句翻译"), extra("note", "notes", "comment", "extra"))
+        val examples = names.filter { it.matches(Regex("example_[a-z]{2}")) }
+        return AnkiMapping(word, meaning, extra("example_"+code(word),"example", "sentence", "ejemplo", "пример",examples.firstOrNull { it != "example_"+code(meaning) }.orEmpty()),
+            extra("example_"+code(meaning),"example translation", "sentence translation", "ejemplozh", "examplezh", "例句翻译",examples.firstOrNull { it != (if (code(word).isEmpty()) examples.firstOrNull() else "example_"+code(word)) }.orEmpty()), extra("note", "notes", "comment", "extra"))
     }
 
-    fun map(source: AnkiSource, mappings: Map<String, AnkiMapping?> = emptyMap(), limits: AnkiLimits = AnkiLimits()): AnkiPreview {
+    fun suggestType(source: AnkiSource, type: AnkiType): AnkiMapping {
+        val rows = source.notes.asSequence().filter { !it.oversized && it.notetypeId == type.id }.take(32).map { it.fields }.toList()
+        return suggest(type.fields,rows.firstOrNull().orEmpty(),rows)
+    }
+
+    fun map(source: AnkiSource, mappings: Map<String, AnkiMapping?> = emptyMap(), limits: AnkiLimits = AnkiLimits(), progress: (Int,Int) -> Unit = { _,_ -> }): AnkiPreview {
         val cards = ArrayList<AnkiCard>()
         var cloze = 0
         var empty = 0
@@ -67,8 +82,9 @@ internal object AnkiReader {
         var oversized = 0
         var mediaReferences = 0
         var total = 0L
-        val defaults = source.types.mapValues { suggest(it.value.fields,source.notes.firstOrNull { n -> n.notetypeId == it.key && !n.oversized }?.fields.orEmpty()) }
-        for (n in source.notes) {
+        val defaults = source.types.filterKeys { it !in mappings }.mapValues { suggestType(source,it.value) }
+        for ((index,n) in source.notes.withIndex()) {
+            if ((index+1) % 256 == 0 || index+1 == source.notes.size) progress(index+1,source.notes.size)
             if (Thread.currentThread().isInterrupted) throw java.util.concurrent.CancellationException()
             val m = mappings.getOrDefault(n.notetypeId, defaults[n.notetypeId]) ?: continue
             if (n.oversized) { oversized++; continue }

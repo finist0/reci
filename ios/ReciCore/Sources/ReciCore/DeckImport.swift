@@ -129,7 +129,7 @@ public struct ImportDocument {
         source = parsed
         fields = parsed.types.mapValues(\.fields)
         types = parsed.types.mapValues(\.name)
-        defaults = parsed.types.mapValues { type in AnkiText.suggest(type.fields,sample:parsed.notes.first { !$0.oversized && $0.notetypeId == type.id }?.fields ?? []) }
+        defaults = parsed.types.mapValues { type in AnkiText.suggestType(parsed,type) }
         var labels = [String:String](), examples = [String:[String]]()
         for n in parsed.notes {
             try Task.checkCancellation()
@@ -226,7 +226,7 @@ public struct DeckImporter {
         return result
     }
     public func review(_ document: ImportDocument, mappings: [String:AnkiMapping], sections: Set<String>,
-                       profiles: URL, family: String?) throws -> DeckReview {
+                       profiles: URL, family: String?, progress: (Int,Int) -> Void = { _,_ in }) throws -> DeckReview {
         var source = document.source
         source.notes = try source.notes.compactMap { original in
             try Task.checkCancellation()
@@ -234,7 +234,7 @@ public struct DeckImporter {
             n.sections.removeAll { !sections.contains($0.id) }
             return mappings[n.notetypeId] == nil || n.sections.isEmpty ? nil : n
         }
-        let preview = try AnkiText.map(source,mappings:mappings.mapValues { Optional($0) })
+        let preview = try AnkiText.map(source,mappings:mappings.mapValues { Optional($0) },progress:progress)
         let detector = try AnkiLanguages(JSONDecoder().decode([String:String].self,from:Data(contentsOf:profiles)))
         var names = [String:[String?]](), w = [String](), m = [String]()
         for (type,notes) in Dictionary(grouping:source.notes,by:\.notetypeId) {

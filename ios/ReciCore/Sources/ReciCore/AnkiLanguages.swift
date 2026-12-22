@@ -115,10 +115,10 @@ struct AnkiLanguages {
     }
 
     func forMapping(_ source: AnkiSource, type: String, mapping: AnkiMapping? = nil, section: String? = nil) throws -> (learned: Guess, translation: Guess) {
-        guard let names = source.types[type]?.fields else { throw AnkiError("invalidMapping") }
+        guard let model = source.types[type] else { throw AnkiError("invalidMapping") }
         var group = source
         group.notes = source.notes.filter { n in n.notetypeId == type && (section.map { id in n.sections.contains { $0.id == id } } ?? true) }
-        let m = mapping ?? AnkiText.suggest(names,sample:group.notes.first { !$0.oversized }?.fields ?? [])
+        let m = mapping ?? AnkiText.suggestType(group,model)
         let cards = try AnkiText.map(group, mappings: [type: m]).cards
         return try pair(cards, learnedHint: fieldHint(source,type,group.notes,m.word),
                         translationHint: fieldHint(source,type,group.notes,m.meaning))

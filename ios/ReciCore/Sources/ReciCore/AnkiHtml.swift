@@ -1,7 +1,7 @@
 import Foundation
 
 enum AnkiHtml {
-    static let hidden: Set<String> = ["rt", "rp", "script", "style", "template", "iframe", "noscript", "object"]
+    static let hidden: Set<String> = ["rt", "rp", "script", "style", "head", "title", "template", "iframe", "noscript", "object"]
     static let breaks: Set<String> = ["p", "br", "div", "li", "tr"]
 
     // Walk the UTF-8 bytes so quoted attributes, comments and suppressed
@@ -21,7 +21,7 @@ enum AnkiHtml {
             }
             let close = i + 1 < s.count && s[i + 1] == 47
             let start = i + (close ? 2 : 1)
-            guard s[i] == 60 && letter(start) else {
+            guard s[i] == 60 && (letter(start) || (start < s.count && s[start] == 33)) else {
                 if suppressed.isEmpty { out.append(s[i]) }
                 i += 1
                 continue

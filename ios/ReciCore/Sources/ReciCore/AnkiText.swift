@@ -7,6 +7,8 @@ enum AnkiText {
     private static let deletion = try! NSRegularExpression(pattern: #"(?i)\{\{c\d+::"#)
     private static let reading = try! NSRegularExpression(pattern: #" ?([\u3400-\u9fff\u3005]+)\[[\u3041-\u30ff]+\]"#)
 
+    private static let blankLines = try! NSRegularExpression(pattern:#"(?:\r?\n[ \t]*){2,}"#)
+
     static func clean(_ value: String, html: Bool) throws -> String {
         guard value.utf8.count <= 65536 else { throw AnkiError("limit") }
         var plain = sound.stringByReplacingMatches(in: value, range: NSRange(value.startIndex..., in: value), withTemplate: "")
@@ -25,17 +27,27 @@ enum AnkiText {
                 }
                 if let replacement { result.replaceCharacters(in: match.range, with: replacement) }
             }
-            plain = result as String
+            plain = blankLines.stringByReplacingMatches(in:result as String,range:NSRange(location:0,length:result.length),withTemplate:"\n")
         }
         return plain.trimmingCharacters(in: fieldWhitespace)
     }
 
-    static func suggest(_ fields: [String], sample: [String] = []) -> AnkiMapping {
+    static func suggest(_ fields: [String], sample: [String] = [], rows: [[String]] = []) -> AnkiMapping {
         let names = fields.map { $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
-        func find(_ aliases: [String]) -> Int? { names.firstIndex(where: aliases.contains) }
+        func find(_ aliases: [String]) -> Int? { aliases.lazy.filter { !$0.isEmpty }.compactMap { names.firstIndex(of:$0) }.first }
         let first = find(["word", "expression", "term", "front", "palabra", "单词", "слово"])
-        let second = find(["meaning", "translation", "definition", "back", "significado", "释义", "释意", "中文", "解释", "перевод"])
-        let word = first ?? (second == 0 ? 1 : 0)
+        let namedMeaning = find(["meaning", "translation", "definition", "back", "significado", "释义", "释意", "中文", "解释", "перевод"])
+        func code(_ i: Int) -> String {
+            guard names.indices.contains(i), names[i].range(of:"^[a-z]{2}[0-9]*$",options:.regularExpression) != nil else { return "" }
+            return names[i].trimmingCharacters(in:.decimalDigits)
+        }
+        let usable = names.indices.filter { i in
+            names[i].range(of:"^(id$|guid|note.?id|card.?id|chapter|kapitel|unit|lesson|audio|pos|ipa|example|ejemplo|phon|pinyin)",options:.regularExpression) == nil &&
+            text(i).trimmingCharacters(in:.whitespaces).range(of:"^[A-Za-z]+[-_]?[0-9]{3,}$",options:.regularExpression) == nil &&
+            !(i != first && i != namedMeaning && rows.count >= 8 && Set(rows.map { $0.indices.contains(i) ? $0[i] : "" }).count <= rows.count / 8)
+        }
+        let second = namedMeaning.flatMap { usable.contains($0) ? $0 : nil }
+        let word = first.flatMap { usable.contains($0) ? $0 : nil } ?? usable.first { $0 != second && !code($0).isEmpty } ?? usable.first { $0 != second } ?? -1
         func text(_ index: Int) -> String { sample.indices.contains(index) ? String(sample[index].prefix(256)) : "" }
         func script(_ s: String) -> Int {
             let scalars = s.unicodeScalars
@@ -47,27 +59,34 @@ enum AnkiText {
         func rank(_ i: Int) -> Int {
             if names[i].range(of:"phon|pinyin|音标|音標|拼音|posabbr|^pos|audio|example|ejemplo|ipa|pronunciation",options:.regularExpression) != nil { return -1 }
             let value = text(i), to = script(value)
-            return (from != 0 && to != 0 && from != to ? 4 : 0) + (value.split(whereSeparator: { $0.isWhitespace }).count > 2 ? 1 : 0)
+            return (code(i).isEmpty ? 0 : 8) + (from != 0 && to != 0 && from != to ? 4 : 0) + (value.split(whereSeparator: { $0.isWhitespace }).count > 2 ? 1 : 0)
         }
-        let meaning = second ?? names.indices.filter { $0 != word }.reduce(nil as Int?) { best, i in
+        let meaning = second ?? usable.filter { $0 != word }.reduce(nil as Int?) { best, i in
             guard let best else { return i }
             return rank(i) > rank(best) ? i : best
-        } ?? 1
+        } ?? -1
         func extra(_ aliases: [String]) -> Int? {
             guard let i = find(aliases), i != word, i != meaning else { return nil }
             return i
         }
-        return AnkiMapping(word: word, meaning: meaning, example: extra(["example", "sentence", "ejemplo", "пример"]),
-                           exampleTranslation: extra(["example translation", "sentence translation", "ejemplozh", "examplezh", "例句翻译"]),
+        let examples = names.filter { $0.range(of:"^example_[a-z]{2}$",options:.regularExpression) != nil }
+        return AnkiMapping(word: word, meaning: meaning, example: extra(["example_"+code(word),"example", "sentence", "ejemplo", "пример",examples.first { $0 != "example_"+code(meaning) } ?? ""]),
+                           exampleTranslation: extra(["example_"+code(meaning),"example translation", "sentence translation", "ejemplozh", "examplezh", "例句翻译",examples.first { $0 != (code(word).isEmpty ? examples.first : "example_"+code(word)) } ?? ""]),
                            note: extra(["note", "notes", "comment", "extra"]))
     }
 
-    static func map(_ source: AnkiSource, mappings: [String: AnkiMapping?] = [:], limits: AnkiLimits = AnkiLimits()) throws -> AnkiPreview {
+    static func suggestType(_ source: AnkiSource, _ type: AnkiType) -> AnkiMapping {
+        let rows = Array(source.notes.lazy.filter { !$0.oversized && $0.notetypeId == type.id }.prefix(32).map(\.fields))
+        return suggest(type.fields,sample:rows.first ?? [],rows:rows)
+    }
+
+    static func map(_ source: AnkiSource, mappings: [String: AnkiMapping?] = [:], limits: AnkiLimits = AnkiLimits(), progress: (Int,Int) -> Void = { _,_ in }) throws -> AnkiPreview {
         var preview = AnkiPreview(), total = 0
         let mediaPattern = source.html ? #"(?i)\[sound:[^\]\n]*\]|<(?:img|video|audio)\b"# : #"(?i)\[sound:[^\]\n]*\]"#
         let mediaRegex = try NSRegularExpression(pattern: mediaPattern)
-        let defaults = source.types.mapValues { type in suggest(type.fields,sample:source.notes.first { !$0.oversized && $0.notetypeId == type.id }?.fields ?? []) }
-        for n in source.notes {
+        let defaults = source.types.filter { !mappings.keys.contains($0.key) }.mapValues { type in suggestType(source,type) }
+        for (index,n) in source.notes.enumerated() {
+            if (index+1) % 256 == 0 || index+1 == source.notes.count { progress(index+1,source.notes.count) }
             try Task.checkCancellation()
             guard let m = mappings[n.notetypeId] ?? defaults[n.notetypeId] else { continue }
             if n.oversized { preview.oversized += 1; continue }

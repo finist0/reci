@@ -102,6 +102,14 @@ class AnkiReaderTest {
         val m = fixture.getJSONObject("mapping")
         assertEquals(AnkiMapping(m.getInt("word"), m.getInt("meaning"), m.getInt("example"),
             m.getInt("exampleTranslation"), m.getInt("note")), mapping)
+        val roles = fixture.getJSONArray("roleCases")
+        for (index in 0 until roles.length()) {
+            val row = roles.getJSONObject(index)
+            val sample = row.getJSONArray("rows")
+            val rows = (0 until sample.length()).map { strings(sample.getJSONArray(it)) }
+            val actual = AnkiReader.suggest(strings(row.getJSONArray("fields")),rows.first(),rows)
+            assertEquals(AnkiMapping(row.getInt("word"),row.getInt("meaning"),row.getInt("example"),row.getInt("exampleTranslation")),actual)
+        }
         val clean = fixture.getJSONArray("clean")
         for (i in 0 until clean.length()) {
             val row = clean.getJSONObject(i)
@@ -113,7 +121,11 @@ class AnkiReaderTest {
             val t = AnkiType("A", "A", listOf("word", "meaning"))
             val note = AnkiNote(null, t.id, listOf(row.getString("raw"), "meaning"), emptyList())
             val filters = if (row.getBoolean("filtered")) setOf("word") else emptySet()
-            val preview = AnkiReader.map(AnkiSource(listOf(note), mapOf(t.id to t), true, readingFields = mapOf(t.id to filters)))
+            val counts = mutableListOf<Pair<Int,Int>>()
+            val preview = AnkiReader.map(AnkiSource(listOf(note), mapOf(t.id to t), true, readingFields = mapOf(t.id to filters))) { done,total ->
+                counts.add(done to total)
+            }
+            assertEquals(listOf(1 to 1),counts)
             val want = if (row.isNull("word")) null else row.getString("word")
             assertEquals(want, preview.cards.singleOrNull()?.word)
             assertEquals(if (want == null) 1 else 0, preview.cloze)
