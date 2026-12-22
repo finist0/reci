@@ -62,3 +62,10 @@ test("the help links to the favourites only with a starred card", () => {
     assert.ok(!shows(["marks", "reference"]).includes("favourites"));
     assert.ok(shows(["marks", "reference", "favs"]).includes("favourites"));
 });
+
+test("the general transfer answer names the file that carries imported cards",() => {
+    const card = content.help.flatMap(section => section.cards).find(c => c.title === "Как перенести прогресс на другое устройство?");
+    const key = card.lines[0].text;
+    const translated = json("app/app/src/main/assets/ui.json")[key];
+    for (const answer of [key,translated.en,translated.sr]) assert.ok(answer.includes(".recibackup"));
+});

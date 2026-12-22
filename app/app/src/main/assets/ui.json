@@ -3253,9 +3253,9 @@
   "en": "How to move the progress to another device?",
   "sr": "Како пренети напредак на други уређај?"
  },
- "Настройки → Данные и прогресс → «Сохранить прогресс в файл», а на другом устройстве — «Загрузить прогресс из файла». Файл подходит для Android, iPhone и браузера.": {
-  "en": "Settings → Data and progress → “Save progress to a file”, and on the other device “Load progress from a file”. The file suits Android, iPhone and a browser alike.",
-  "sr": "Подешавања → Подаци и напредак → „Сачувај напредак у датотеку”, а на другом уређају „Учитај напредак из датотеке”. Датотека одговара за Android, iPhone и прегледач."
+ "В настройках откройте «Данные и прогресс» → «Сохранить всю библиотеку». На другом устройстве выберите «Восстановить всю библиотеку» и откройте файл .recibackup. Файл переносит импортированные колоды, избранное и прогресс. Совместимый файл прогресса переносит только прогресс встроенных слов выбранного языка.": {
+  "en": "In Settings, open Data and progress and choose Export full library. On the other device, choose Restore full library and open the .recibackup file. It includes imported decks, favourites and progress. A compatible progress file transfers only progress for built-in words of the selected language.",
+  "sr": "У подешавањима отворите „Подаци и напредак” и изаберите „Сачувај целу библиотеку”. На другом уређају изаберите „Врати целу библиотеку” и отворите датотеку .recibackup. Она преноси и увезене шпилове, омиљене картице и напредак. Компатибилна датотека напретка преноси само напредак за уграђене речи изабраног језика."
  },
  "Где хранится прогресс?": {
   "en": "Where is the progress kept?",
