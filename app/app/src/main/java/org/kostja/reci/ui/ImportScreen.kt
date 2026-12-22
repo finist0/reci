@@ -47,13 +47,13 @@ internal fun ImportScreen(s: ImportSession, pick: () -> Unit, close: () -> Unit,
                         TextButton(onClick={ s.recover(false) }) { Text(t("Отмена")) }
                     } else if (review != null) {
                         val p = review.preview
-                        Text(t("Карточек: %d",p.cards.size))
+                        Text(t("Карточек: %d",p.count))
                         if (p.cloze > 0) Text(t("Пропущены задания с пропусками: %d",p.cloze))
                         if (p.emptyAfterMedia > 0) Text(t("Пропущены записи только с медиа: %d",p.emptyAfterMedia))
                         if (p.emptyRequired > 0) Text(t("Пропущены записи с пустыми полями: %d",p.emptyRequired))
                         if (p.oversized > 0) Text(t("Пропущены записи с очень длинным полем: %d",p.oversized))
                         Text(t("Аудио и изображения не импортируются."))
-                        p.cards.take(4).forEach { card ->
+                        p.first.forEach { card ->
                             Text(card.word.take(160) + " — " + card.meaning.take(160))
                             listOfNotNull(card.example,card.exampleTranslation,card.note).forEach { Text(it.take(160)) }
                         }
@@ -71,7 +71,7 @@ internal fun ImportScreen(s: ImportSession, pick: () -> Unit, close: () -> Unit,
                         Language(t("Перевод на"),s.translation) { s.translationChosen = true; s.translation = it }
                         if (s.changingPair)
                             s.affected?.let { Text(t("Карточек: %d, звёзд: %d, с прогрессом: %d",it.first,it.second,it.third)) }
-                        val valid = (!s.changingPair || s.affected != null) && p.cards.isNotEmpty() && s.name.isNotBlank() && s.learned.isNotBlank() && s.translation.isNotBlank()
+                        val valid = (!s.changingPair || s.affected != null) && p.count > 0 && s.name.isNotBlank() && s.learned.isNotBlank() && s.translation.isNotBlank()
                         Button(onClick = { s.commit() }, enabled = valid) { Text(t("Сохранить колоду")) }
                         TextButton(onClick = { s.commit(study) }, enabled = valid) { Text(t("Сохранить и учить")) }
                         TextButton(onClick = { s.review = null }) { Text(t("Выбор полей")) }

@@ -387,7 +387,7 @@ class ImportRoutesTest {
         val notes = words.map { org.kostja.reci.data.AnkiNote(null,"t",listOf(it,it),listOf(section)) }
         try {
             inst.runOnMainSync {
-                session.source = org.kostja.reci.data.AnkiSource(notes,mapOf("t" to type),false)
+                session.source = AnkiSource(notes,mapOf("t" to type),false)
                 session.selected = setOf(section.id)
                 session.mappings = mapOf("t" to org.kostja.reci.data.AnkiMapping())
                 session.preview()
@@ -402,7 +402,7 @@ class ImportRoutesTest {
                 compose.onNodeWithTag("languageCode").performClick()
             }
             inst.runOnMainSync {
-                session.source = org.kostja.reci.data.AnkiSource(notes.mapIndexed { i,n ->
+                session.source = AnkiSource(notes.mapIndexed { i,n ->
                     n.copy(fields=listOf("かな" + words[i],"한글" + words[i]))
                 },mapOf("t" to type),false)
                 session.preview()

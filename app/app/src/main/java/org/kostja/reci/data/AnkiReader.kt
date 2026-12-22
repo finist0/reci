@@ -4,15 +4,30 @@ import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import org.json.JSONObject
 import java.io.File
+import java.util.regex.Matcher
+import java.util.regex.Pattern
 import java.util.zip.CRC32
 import java.util.zip.ZipFile
 
 internal object AnkiReader {
     private const val MIB = 1024 * 1024
-    private val entity = Regex("""&(#x[\da-f]+|#\d+|[a-z][a-z0-9]*);""", RegexOption.IGNORE_CASE)
+    // Kotlin's findAll and replace with a transform start a new Matcher for
+    // every match, and on Android each Matcher copies the whole input. These
+    // scans use one Matcher, limited to a region of the original string.
+    private fun pattern(regex: String) = Regex(regex, RegexOption.IGNORE_CASE).toPattern()
+    private inline fun Pattern.each(s: String, from: Int = 0, to: Int = s.length, action: (Matcher) -> Unit) {
+        val m = matcher(s).region(from, to)
+        while (m.find()) action(m)
+    }
+    private fun Pattern.count(s: String): Int {
+        var n = 0
+        each(s) { n++ }
+        return n
+    }
+    private val entity = pattern("""&(#x[\da-f]+|#\d+|[a-z][a-z0-9]*);""")
 
-    private val mediaTag = Regex("""<(?:img|video|audio)\b""", RegexOption.IGNORE_CASE)
-    private val sound = Regex("""\[sound:[^\]\n]*]""", RegexOption.IGNORE_CASE)
+    private val mediaTag = pattern("""<(?:img|video|audio)\b""")
+    private val sound = pattern("""\[sound:[^\]\n]*]""")
     private val reading = Regex(""" ?([\u3400-\u9fff\u3005]+)\[[\u3041-\u30ff]+]""")
     private val deletion = Regex("""\{\{c\d+::""", RegexOption.IGNORE_CASE)
 
@@ -21,28 +36,32 @@ internal object AnkiReader {
 
     fun clean(value: String, html: Boolean): String {
         if (value.toByteArray().size > 65536) throw AnkiError("limit")
-        val text = sound.replace(value, "")
+        val text = sound.matcher(value).replaceAll("")
         if (!html) return text.trimField()
         val plain = AnkiHtml.visible(text)
-        return entity.replace(plain) {
-            val key = it.groupValues[1]
-            if (!key.startsWith("#")) AnkiEntities.named[key] ?: it.value else {
+        val decoded = StringBuilder(plain.length)
+        var last = 0
+        entity.each(plain) { m ->
+            val key = m.group(1)
+            decoded.append(plain, last, m.start()).append(if (!key.startsWith("#")) AnkiEntities.named[key] ?: m.group() else {
                 val hex = key.startsWith("#x", true)
                 val n = key.drop(if (hex) 2 else 1).toIntOrNull(if (hex) 16 else 10) ?: 0
                 if (n in 1..0x10ffff && n !in 0xd800..0xdfff) String(Character.toChars(n)) else "\uFFFD"
-            }
-        }.replace(blankLines,"\n").trimField()
+            })
+            last = m.end()
+        }
+        return decoded.append(plain, last, plain.length).toString().replace(blankLines,"\n").trimField()
     }
 
     private val lineBreak = Regex("""\s*\n\s*""")
     private fun flat(html: String) = clean(html, true).replace(lineBreak, " ")
-    private val elements = listOf("pre", "b", "ol", "li", "dd").associateWith { Regex("<$it\\b[^>]*>([\\s\\S]*?)</$it>", RegexOption.IGNORE_CASE) }
-    private fun inside(html: String, tag: String) = elements.getValue(tag).findAll(html).map { it.groupValues[1] }.toList()
+    private val elements = listOf("pre", "b", "ol", "li", "dd").associateWith { pattern("<$it\\b[^>]*>([\\s\\S]*?)</$it>") }
+    private fun inside(html: String, tag: String) = buildList { elements.getValue(tag).each(html) { add(it.group(1)) } }
     private val underline = Regex("<u\\b", RegexOption.IGNORE_CASE)
     private val cyrillic = Regex("[\u0400-\u052f]")
-    private val rule = Regex("<hr\\b", RegexOption.IGNORE_CASE)
-    private val definitionExamples = Regex("<dl\\b[\\s\\S]*?</dl>", RegexOption.IGNORE_CASE)
-    private val usage = Regex("""^(.*?\S)\s*\(([^()]+)\)\s*([.!?\u2026]*)$""")
+    private val rule = pattern("<hr\\b")
+    private val definitionExamples = pattern("<dl\\b[\\s\\S]*?</dl>")
+    private val usage = Pattern.compile("""^(.*?\S)\s*\(([^()]+)\)\s*([.!?\u2026]*)$""")
     private val quotes = Regex("""^["\u201c\u201e]\s*|\s*["\u201d]$""")
 
     // The gloss block of a dictionary export: a main gloss, then part-of-speech
@@ -84,25 +103,33 @@ internal object AnkiReader {
     // Wiktionary definitions count only without a gloss block; its second copy, in
     // the other script, is left out. Null for a field without rules or these parts.
     fun dictionaryEntry(source: String): DictionaryEntry? {
-        if (!rule.containsMatchIn(source)) return null
-        val block = inside(source, "pre").firstOrNull()
+        val rules = rule.matcher(source)
+        if (!rules.find()) return null
+        val block = elements.getValue("pre").matcher(source).let { if (it.find()) it.group(1) else null }
         val start = source.indexOf("mw-parser-output")
-        val wiki = if (start < 0) "" else source.substring(start).let { s -> rule.find(s)?.let { s.substring(0, it.range.first) } ?: s }
+        val end = if (start < 0) -1 else rule.matcher(source).region(start, source.length).let { if (it.find()) it.start() else source.length }
         val senses = (block?.let(::glosses) ?: emptyList()).ifEmpty {
-            inside(wiki, "ol").flatMap { inside(it, "li") }.map { flat(definitionExamples.replace(it, "")) }.filter { it.isNotEmpty() }
+            buildList {
+                if (start < 0) return@buildList
+                val li = elements.getValue("li").matcher(source)
+                elements.getValue("ol").each(source, start, end) { ol ->
+                    li.region(ol.start(1), ol.end(1))
+                    while (li.find()) flat(definitionExamples.matcher(li.group(1)).replaceAll("")).let { if (it.isNotEmpty()) add(it) }
+                }
+            }
         }
         if (senses.isEmpty()) return null
         val examples = ArrayList<Pair<String, String>>()
-        for (dd in inside(wiki, "dd")) {
-            val parts = flat(dd).split('\u2015').map { it.trimField() }
+        if (start >= 0) elements.getValue("dd").each(source, start, end) { dd ->
+            val parts = flat(dd.group(1)).split('\u2015').map { it.trimField() }
             val translation = parts.getOrNull(1).orEmpty()
             if (parts[0].isNotEmpty() && translation.isNotEmpty()) examples += parts[0] to translation
         }
-        val cut = rule.findAll(source).lastOrNull()?.range?.first ?: -1
-        val tail = if (cut < 0) "" else source.substring(cut)
-        if (cut >= 0 && "mw-parser-output" !in tail) for (li in inside(tail, "li")) {
-            val m = usage.find(flat(li).replace("*", "")) ?: continue
-            examples += quotes.replace(m.groupValues[1], "") to m.groupValues[2].trimField() + m.groupValues[3]
+        var cut = rules.start()
+        while (rules.find()) cut = rules.start()
+        if (source.indexOf("mw-parser-output", cut) < 0) elements.getValue("li").each(source, cut) { li ->
+            val m = usage.matcher(flat(li.group(1)).replace("*", ""))
+            if (m.find()) examples += quotes.replace(m.group(1), "") to m.group(2).trimField() + m.group(3)
         }
         return DictionaryEntry(senses, examples)
     }
@@ -143,12 +170,17 @@ internal object AnkiReader {
     }
 
     fun suggestType(source: AnkiSource, type: AnkiType): AnkiMapping {
-        val rows = source.notes.asSequence().filter { !it.oversized && it.notetypeId == type.id }.take(32).map { it.fields }.toList()
+        val rows = source.summary.rows[type.id].orEmpty()
         return suggest(type.fields,rows.firstOrNull().orEmpty(),rows)
     }
 
-    fun map(source: AnkiSource, mappings: Map<String, AnkiMapping?> = emptyMap(), limits: AnkiLimits = AnkiLimits(), progress: (Int,Int) -> Unit = { _,_ -> }): AnkiPreview {
-        val cards = ArrayList<AnkiCard>()
+    // Converts the notes of the chosen sections one at a time. Each selected note
+    // reaches each() with its card, or with null when the note is skipped.
+    fun map(source: AnkiSource, mappings: Map<String, AnkiMapping?> = emptyMap(), limits: AnkiLimits = AnkiLimits(),
+            sections: Set<String>? = null, progress: (Int,Int) -> Unit = { _,_ -> }, each: (AnkiNote, AnkiCard?) -> Unit = { _,_ -> }): AnkiPreview {
+        val first = ArrayList<AnkiCard>()
+        val types = LinkedHashMap<String, Pair<Int, MutableList<AnkiCard>>>()
+        var count = 0
         var cloze = 0
         var empty = 0
         var emptyRequired = 0
@@ -156,11 +188,9 @@ internal object AnkiReader {
         var mediaReferences = 0
         var total = 0L
         val defaults = source.types.filterKeys { it !in mappings }.mapValues { suggestType(source,it.value) }
-        for ((index,n) in source.notes.withIndex()) {
-            if ((index+1) % 256 == 0 || index+1 == source.notes.size) progress(index+1,source.notes.size)
-            if (Thread.currentThread().isInterrupted) throw java.util.concurrent.CancellationException()
-            val m = mappings.getOrDefault(n.notetypeId, defaults[n.notetypeId]) ?: continue
-            if (n.oversized) { oversized++; continue }
+        fun convert(n: AnkiNote): AnkiCard? {
+            val m = mappings.getOrDefault(n.notetypeId, defaults[n.notetypeId]) ?: return null
+            if (n.oversized) { oversized++; return null }
             if (m.word == m.meaning || minOf(m.word, m.meaning) < 0) throw AnkiError("invalidMapping")
             fun field(i: Int?) = i?.let {
                 val text = clean(n.fields.getOrNull(it).orEmpty(), source.html)
@@ -168,28 +198,50 @@ internal object AnkiReader {
                 if (name != null && source.readingFields[n.notetypeId]?.contains(name) == true)
                     reading.replace(text, "$1") else text
             }
-            if (n.cloze || listOf(m.word, m.meaning).any { deletion.containsMatchIn(n.fields.getOrNull(it).orEmpty()) }) { cloze++; continue }
+            if (n.cloze || listOf(m.word, m.meaning).any { deletion.containsMatchIn(n.fields.getOrNull(it).orEmpty()) }) { cloze++; return null }
             val word = field(m.word).orEmpty()
             val entry = if (source.html) dictionaryEntry(n.fields.getOrNull(m.meaning).orEmpty()) else null
-            val meaning = field(m.meaning).orEmpty().let { plain -> entry?.senses?.joinToString("\n") ?: plain }
+            val meaning = entry?.senses?.joinToString("\n") ?: field(m.meaning).orEmpty()
             val examples = entry?.examples?.takeIf { m.example == null && m.exampleTranslation == null && it.isNotEmpty() }
             fun media(i: Int): Int {
                 val raw = n.fields.getOrNull(i).orEmpty()
-                return sound.findAll(raw).count() + if (source.html) mediaTag.findAll(raw).count() else 0
+                return sound.count(raw) + if (source.html) mediaTag.count(raw) else 0
             }
             mediaReferences += listOfNotNull(m.word, m.meaning, m.example, m.exampleTranslation, m.note).distinct().sumOf(::media)
             if (word.isEmpty() || meaning.isEmpty()) {
                 if (word.isEmpty() && media(m.word) > 0 || meaning.isEmpty() && media(m.meaning) > 0) empty++ else emptyRequired++
-                continue
+                return null
             }
             val card = AnkiCard(n.noteId, n.notetypeId, n.guid, n.sections, word, meaning,
                 examples?.joinToString("\n") { it.first } ?: field(m.example),
                 examples?.joinToString("\n") { it.second } ?: field(m.exampleTranslation), field(m.note))
             total += listOfNotNull(word, meaning, card.example, card.exampleTranslation, card.note).sumOf { it.toByteArray().size }
-            if (cards.size >= minOf(50000, limits.cards) || total > minOf(64 * MIB, limits.cleanBytes)) throw AnkiError("limit")
-            cards += card
+            if (count >= minOf(50000, limits.cards) || total > minOf(64 * MIB, limits.cleanBytes)) throw AnkiError("limit")
+            return card
         }
-        return AnkiPreview(cards, cloze, empty, emptyRequired, mediaReferences, oversized)
+        var index = 0
+        val size = source.summary.size
+        source.forEachNote { original ->
+            if (++index % 256 == 0 || index == size) progress(index,size)
+            if (Thread.currentThread().isInterrupted) throw java.util.concurrent.CancellationException()
+            val n = if (sections == null) original else {
+                val kept = original.sections.filter { it.id in sections }
+                if (kept.isEmpty()) return@forEachNote
+                original.copy(sections = kept)
+            }
+            val card = convert(n)
+            if (card != null) {
+                count++
+                if (first.size < 4) first += card
+                val type = types.getOrPut(card.notetypeId) { 0 to ArrayList() }
+                if (type.second.size < 3) type.second += card
+                types[card.notetypeId] = type.first + 1 to type.second
+            }
+            each(n, card)
+        }
+        return AnkiPreview(count, first, types, cloze, empty, emptyRequired, mediaReferences, oversized) { sink ->
+            map(source, mappings, limits, sections) { _, card -> if (card != null) sink(card) }
+        }
     }
 
     fun read(file: File, scratch: File, separator: Char? = null, header: Boolean = false, html: Boolean? = null, limits: AnkiLimits = AnkiLimits()): AnkiSource {
@@ -220,43 +272,88 @@ internal object AnkiReader {
         require(file.length() <= minOf(64 * MIB, limits.input)) { "limit" }
         val ext = file.extension.lowercase()
         require(ext != "colpkg" && !file.name.equals("collection.apkg", true)) { "collectionBackup" }
-        if (ext in setOf("txt", "csv", "tsv")) return file.inputStream().use { AnkiText.read(it, separator, header, html, limits) }
+        if (ext in setOf("txt", "csv", "tsv")) return AnkiText.read({ file.inputStream() }, separator, header, html, limits)
         require(ext == "apkg") { "unsupportedFormat" }
         val archive = try { ZipFile(file) } catch (_: java.io.IOException) { error("invalidArchive") }
-        archive.use { zip ->
-            require(zip.size() <= 10000) { "limit" }
-            val names = HashSet<String>()
-            for (entry in zip.entries()) require(names.add(entry.name) && entry.name != ".." &&
-                entry.name.none { it == '/' || it == '\\' || it == '\u0000' }) { "invalidArchive" }
-            fun extract(name: String, limit: Int): ByteArray {
-                val e = zip.getEntry(name) ?: error("missingCollection")
-                require(e.size in 0..limit.toLong()) { "limit" }
-                val bytes = ByteArray(e.size.toInt())
-                zip.getInputStream(e).use { stream ->
-                    java.io.DataInputStream(stream).readFully(bytes)
-                    require(stream.read() == -1 && CRC32().apply { update(bytes) }.value == e.crc) { "invalidArchive" }
-                }
-                return bytes
-            }
-            val version = if ("meta" in names) protobuf(extract("meta", 4096), 1)
-                else if ("collection.anki21" in names) 2 else 1
-            val member = listOf("", "collection.anki2", "collection.anki21", "collection.anki21b")
-            require(version in 1..3) { "unsupportedVersion" }
-            val stored = extract(member[version], minOf(64 * MIB, limits.collection))
-            val bytes = if (version == 3) AnkiZstd(stored, minOf(64 * MIB, limits.collection)).decode() else stored
-            require(bytes.size >= 100 && String(bytes, 0, 16, Charsets.US_ASCII) == "SQLite format 3\u0000") { "invalidCollection" }
-            // Android exposes OPEN_READONLY but not SQLite's immutable URI flag.
-            if (bytes[18] == 2.toByte() && bytes[19] == 2.toByte()) { bytes[18] = 1; bytes[19] = 1 }
-            if (version == 3) AnkiSchema.resolveFieldCollation(bytes)
-            val copy = File.createTempFile("anki-", ".sqlite", scratch)
-            try {
-                copy.writeBytes(bytes)
-                SQLiteDatabase.openDatabase(copy.path, null, SQLiteDatabase.OPEN_READONLY or
-                    SQLiteDatabase.NO_LOCALIZED_COLLATORS, { error("invalidCollection") }).use {
-                    return discover(it, version == 3, limits)
-                }
-            } finally { copy.delete() }
+        // Later passes read the notes from this copy, so it lives as long as the job.
+        val copy = File.createTempFile("anki-", ".sqlite", scratch)
+        try {
+            val version = archive.use { zip -> collection(zip, copy, limits) }
+            return open(copy).use { discover(it, copy, version == 3, limits) }
+        } catch (e: Throwable) {
+            copy.delete()
+            throw e
         }
+    }
+
+    private fun open(copy: File) = SQLiteDatabase.openDatabase(copy.path, null, SQLiteDatabase.OPEN_READONLY or
+        SQLiteDatabase.NO_LOCALIZED_COLLATORS, { error("invalidCollection") }).apply { execSQL("PRAGMA trusted_schema=OFF") }
+
+    // Writes the collection to copy and returns its package version. Only a
+    // Zstandard collection passes through memory, because the decoder needs it whole.
+    private fun collection(zip: ZipFile, copy: File, limits: AnkiLimits): Int {
+        require(zip.size() <= 10000) { "limit" }
+        val names = HashSet<String>()
+        for (entry in zip.entries()) require(names.add(entry.name) && entry.name != ".." &&
+            entry.name.none { it == '/' || it == '\\' || it == '\u0000' }) { "invalidArchive" }
+        fun entry(name: String, limit: Int) = (zip.getEntry(name) ?: error("missingCollection")).also {
+            require(it.size in 0..limit.toLong()) { "limit" }
+        }
+        fun extract(name: String, limit: Int): ByteArray {
+            val e = entry(name, limit)
+            val bytes = ByteArray(e.size.toInt())
+            zip.getInputStream(e).use { stream ->
+                java.io.DataInputStream(stream).readFully(bytes)
+                require(stream.read() == -1 && CRC32().apply { update(bytes) }.value == e.crc) { "invalidArchive" }
+            }
+            return bytes
+        }
+        val version = if ("meta" in names) protobuf(extract("meta", 4096), 1)
+            else if ("collection.anki21" in names) 2 else 1
+        val member = listOf("", "collection.anki2", "collection.anki21", "collection.anki21b")
+        require(version in 1..3) { "unsupportedVersion" }
+        val limit = minOf(64 * MIB, limits.collection)
+        val head = ByteArray(100)
+        fun header() = require(String(head, 0, 16, Charsets.US_ASCII) == "SQLite format 3\u0000") { "invalidCollection" }
+        // Android exposes OPEN_READONLY but not SQLite's immutable URI flag.
+        val journal = 18
+        if (version == 3) {
+            val bytes = AnkiZstd(extract(member[3], limit), limit).decode()
+            require(bytes.size >= 100) { "invalidCollection" }
+            bytes.copyInto(head, 0, 0, 100)
+            header()
+            if (bytes[journal] == 2.toByte() && bytes[journal + 1] == 2.toByte()) { bytes[journal] = 1; bytes[journal + 1] = 1 }
+            AnkiSchema.resolveFieldCollation(bytes)
+            copy.writeBytes(bytes)
+            return version
+        }
+        val e = entry(member[version], limit)
+        val crc = CRC32()
+        var size = 0L
+        zip.getInputStream(e).use { input ->
+            copy.outputStream().use { out ->
+                val buffer = ByteArray(65536)
+                while (true) {
+                    val n = input.read(buffer)
+                    if (n < 0) break
+                    size += n
+                    require(size <= e.size) { "invalidArchive" }
+                    crc.update(buffer, 0, n)
+                    out.write(buffer, 0, n)
+                }
+            }
+        }
+        require(size == e.size && crc.value == e.crc) { "invalidArchive" }
+        java.io.RandomAccessFile(copy, "rw").use { f ->
+            require(f.length() >= 100) { "invalidCollection" }
+            f.readFully(head)
+            header()
+            if (head[journal] == 2.toByte() && head[journal + 1] == 2.toByte()) {
+                f.seek(journal.toLong())
+                f.write(byteArrayOf(1, 1))
+            }
+        }
+        return version
     }
 
     private fun protobuf(bytes: ByteArray, wanted: Int, visit: ((Int, String) -> Unit)? = null): Int {
@@ -297,14 +394,15 @@ internal object AnkiReader {
 
     private fun Cursor.utf8(column: Int) = getBlob(column).toString(Charsets.UTF_8)
 
-    private fun discover(db: SQLiteDatabase, modern: Boolean, limits: AnkiLimits): AnkiSource {
-        fun rows(sql: String, limit: Int, body: (Cursor) -> Unit) {
-            db.rawQuery(sql, null).use { c ->
-                var n = 0
-                while (c.moveToNext()) { if (Thread.currentThread().isInterrupted) throw java.util.concurrent.CancellationException(); require(++n <= limit) { "limit" }; body(c) }
-            }
+    private fun SQLiteDatabase.rows(sql: String, limit: Int, body: (Cursor) -> Unit) {
+        rawQuery(sql, null).use { c ->
+            var n = 0
+            while (c.moveToNext()) { if (Thread.currentThread().isInterrupted) throw java.util.concurrent.CancellationException(); require(++n <= limit) { "limit" }; body(c) }
         }
-        db.execSQL("PRAGMA trusted_schema=OFF")
+    }
+
+    private fun discover(db: SQLiteDatabase, copy: File, modern: Boolean, limits: AnkiLimits): AnkiSource {
+        fun rows(sql: String, limit: Int, body: (Cursor) -> Unit) = db.rows(sql, limit, body)
         val required = mutableSetOf("col", "notes", "cards")
         if (modern) required.addAll(listOf("decks", "notetypes", "fields", "templates"))
         rows("SELECT name,sql FROM sqlite_master WHERE type='table'", 512) {
@@ -370,12 +468,18 @@ internal object AnkiReader {
             require(id in decks) { "invalidCollection" }
             members.getOrPut(it.getLong(0)) { mutableSetOf() }.add(id)
         }
-        val notes = ArrayList<AnkiNote>()
+        val sections = members.mapValues { (_, ids) -> ids.map { AnkiSection(it.toString(), decks.getValue(it)) }.sortedWith(compareBy({ it.name }, { it.id })) }
+        val cloze = models.mapValues { it.value.cloze }
+        val summary = AnkiSummary()
+        notes(db, sections, cloze, limits, summary::add)
+        return AnkiSource(types, true, summary, hints, readingFields) { each -> open(copy).use { notes(it, sections, cloze, limits, each) } }
+    }
+
+    private fun notes(db: SQLiteDatabase, sections: Map<Long, List<AnkiSection>>, cloze: Map<Long, Boolean>, limits: AnkiLimits, each: (AnkiNote) -> Unit) {
         // CursorWindow cannot hold an arbitrary note, even when its siblings fit.
         val chunk = 256 * 1024
-        rows("SELECT id,CAST(guid AS BLOB),mid,coalesce(substr(CAST(flds AS BLOB),1,$chunk),x''),length(CAST(flds AS BLOB)) FROM notes NOT INDEXED", minOf(100000, limits.notes)) { c ->
-            val sections = members[c.getLong(0)] ?: return@rows
-            val m = models.getValue(c.getLong(2))
+        db.rows("SELECT id,CAST(guid AS BLOB),mid,coalesce(substr(CAST(flds AS BLOB),1,$chunk),x''),length(CAST(flds AS BLOB)) FROM notes NOT INDEXED", minOf(100000, limits.notes)) { c ->
+            val member = sections[c.getLong(0)] ?: return@rows
             val size = c.getInt(4)
             val fields = if (size > 128 * 65537) emptyList() else {
                 val first = c.getBlob(3)
@@ -392,8 +496,7 @@ internal object AnkiReader {
             }
             val oversized = fields.isEmpty() || fields.any { it.toByteArray().size > 65536 }
             require(fields.size <= 128) { "limit" }
-            notes += AnkiNote(c.utf8(1), c.getLong(2).toString(), if (oversized) emptyList() else fields, sections.map { AnkiSection(it.toString(), decks.getValue(it)) }.sortedWith(compareBy({ it.name }, { it.id })), m.cloze, c.getLong(0).toString(), oversized)
+            each(AnkiNote(c.utf8(1), c.getLong(2).toString(), if (oversized) emptyList() else fields, member, cloze.getValue(c.getLong(2)), c.getLong(0).toString(), oversized))
         }
-        return AnkiSource(notes, types, true, hints, readingFields)
     }
 }

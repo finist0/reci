@@ -105,30 +105,76 @@ internal class AnkiLanguages(profiles: Map<String, String>) {
 
     data class Languages(val learned: Guess, val translation: Guess)
 
-    fun pair(cards: List<AnkiCard>, learnedHint: String = "", translationHint: String = ""): Languages {
-        val title = cards.firstOrNull()?.sections?.firstOrNull()?.name.orEmpty().substringBefore("::")
-        val shared = title.isNotEmpty() && cards.all { card -> card.sections.all { it.name == title || it.name.startsWith("$title::") } }
-        return Languages(guess(cards.map { it.word }, learnedHint, if (shared) title else ""),
-            guess(cards.map { it.meaning }, translationHint))
+    // Evenly spaced cards of a pass whose length is known only at its end: every
+    // stride-th card, and the stride doubles whenever the sample fills up.
+    class Sample {
+        private var seen = 0
+        private var stride = 1
+        val words = ArrayList<String>()
+        val meanings = ArrayList<String>()
+        private var title: String? = null
+        private var shared = true
+        val sharedTitle get() = title?.takeIf { shared && it.isNotEmpty() }.orEmpty()
+
+        fun add(card: AnkiCard) {
+            val first = title ?: card.sections.firstOrNull()?.name.orEmpty().substringBefore("::").also { title = it }
+            shared = shared && card.sections.all { it.name == first || it.name.startsWith("$first::") }
+            if (seen++ % stride != 0) return
+            words += card.word
+            meanings += card.meaning
+            if (words.size < 400) return
+            for (list in listOf(words, meanings)) {
+                val kept = list.filterIndexed { i, _ -> i % 2 == 0 }
+                list.clear()
+                list.addAll(kept)
+            }
+            stride *= 2
+        }
     }
+
+    // The field names, speech hints and lang attributes of the word and meaning
+    // fields, from the first notes of each note type.
+    class Hints(private val source: AnkiSource, private val mappings: Map<String, AnkiMapping?>) {
+        private val tags = LinkedHashMap<String, Pair<LinkedHashSet<String>, LinkedHashSet<String>>>()
+        private val seen = HashMap<String, Int>()
+        private val htmlLanguage = Regex("""<[a-z][^<>]*?\s(?:xml:)?lang\s*=\s*["']?([a-z]{2,8})\b""", RegexOption.IGNORE_CASE)
+
+        fun add(note: AnkiNote) {
+            val mapping = mappings[note.notetypeId] ?: return
+            val type = note.notetypeId
+            val (word, meaning) = tags.getOrPut(type) { start(type, mapping.word) to start(type, mapping.meaning) }
+            val n = seen[type] ?: 0
+            if (!source.html || n >= 200) return
+            seen[type] = n + 1
+            htmlLanguage.find(note.fields.getOrNull(mapping.word).orEmpty())?.let { word.add(it.groupValues[1]) }
+            htmlLanguage.find(note.fields.getOrNull(mapping.meaning).orEmpty())?.let { meaning.add(it.groupValues[1]) }
+        }
+
+        private fun start(type: String, index: Int): LinkedHashSet<String> {
+            val field = source.types[type]?.fields?.getOrNull(index).orEmpty()
+            return linkedSetOf(field, source.hints[type]?.get(field).orEmpty())
+        }
+
+        val learned get() = tags.values.map { it.first.joinToString(" ") }.distinct().joinToString(" ")
+        val translation get() = tags.values.map { it.second.joinToString(" ") }.distinct().joinToString(" ")
+    }
+
+    fun pair(sample: Sample, learnedHint: String = "", translationHint: String = ""): Languages =
+        Languages(guess(sample.words, learnedHint, sample.sharedTitle), guess(sample.meanings, translationHint))
 
     fun forMapping(source: AnkiSource, type: String, mapping: AnkiMapping? = null,
                    section: String? = null): Languages {
         val model = source.types[type] ?: throw AnkiError("invalidMapping")
-        val notes = source.notes.filter { it.notetypeId == type && (section == null || it.sections.any { s -> s.id == section }) }
-        val selected = mapping ?: AnkiReader.suggestType(source.copy(notes=notes),model)
-        val cards = AnkiReader.map(source.copy(notes = notes), mapOf(type to selected)).cards
-        return pair(cards, fieldHint(source,type,selected.word,notes),fieldHint(source,type,selected.meaning,notes))
+        val group = source.filter { it.notetypeId == type && (section == null || it.sections.any { s -> s.id == section }) }
+        val selected = mapping ?: AnkiReader.suggestType(group,model)
+        val sample = Sample()
+        val hints = Hints(source, mapOf(type to selected))
+        AnkiReader.map(group, mapOf(type to selected)) { note, card ->
+            hints.add(note)
+            card?.let(sample::add)
+        }
+        return pair(sample, hints.learned, hints.translation)
     }
-
-    internal fun fieldHint(source: AnkiSource, type: String, index: Int, notes: List<AnkiNote>): String {
-        val field = source.types[type]?.fields?.getOrNull(index).orEmpty()
-        val tags = mutableSetOf(field,source.hints[type]?.get(field).orEmpty())
-        if (source.html) for (note in notes.take(200)) htmlLanguage.find(note.fields.getOrNull(index).orEmpty())?.let { tags.add(it.groupValues[1]) }
-        return tags.joinToString(" ")
-    }
-
-    private val htmlLanguage = Regex("""<[a-z][^<>]*?\s(?:xml:)?lang\s*=\s*["']?([a-z]{2,8})\b""", RegexOption.IGNORE_CASE)
 
     fun guess(values: List<String>, hint: String = "", title: String = ""): Guess {
         val n = minOf(values.size, 200)

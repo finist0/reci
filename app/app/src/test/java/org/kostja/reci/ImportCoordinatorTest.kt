@@ -136,7 +136,7 @@ class ImportCoordinatorTest {
             }
         }
         val parse = java.util.concurrent.FutureTask {
-            runCatching { AnkiText.read(input,'\t',false,null,AnkiLimits()) }.exceptionOrNull()
+            runCatching { AnkiText.read({ input },'\t',false,null,AnkiLimits()) }.exceptionOrNull()
         }
         val thread = Thread(parse).apply { start() }
         try {

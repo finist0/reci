@@ -127,9 +127,9 @@ class AnkiReaderTest {
             val note = AnkiNote(null, t.id, listOf(row.getString("raw"), "meaning"), emptyList())
             val filters = if (row.getBoolean("filtered")) setOf("word") else emptySet()
             val counts = mutableListOf<Pair<Int,Int>>()
-            val preview = AnkiReader.map(AnkiSource(listOf(note), mapOf(t.id to t), true, readingFields = mapOf(t.id to filters))) { done,total ->
+            val preview = AnkiReader.map(AnkiSource(listOf(note), mapOf(t.id to t), true, readingFields = mapOf(t.id to filters)), progress = { done,total ->
                 counts.add(done to total)
-            }
+            })
             assertEquals(listOf(1 to 1),counts)
             val want = if (row.isNull("word")) null else row.getString("word")
             assertEquals(want, preview.cards.singleOrNull()?.word)

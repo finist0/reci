@@ -67,6 +67,8 @@ android {
 
     // The test APK carries the shared fixture of the winter themes (tests/winter-themes.json).
     sourceSets.getByName("androidTest").assets.srcDir(layout.buildDirectory.get().dir("fixtures").asFile)
+    // Helpers that let the JVM and the device tests read streamed decks as lists.
+    for (set in listOf("test", "androidTest")) sourceSets.getByName(set).kotlin.srcDir("src/testShared/java")
 }
 
 val copyFixtures = tasks.register<Copy>("copyFixtures") {

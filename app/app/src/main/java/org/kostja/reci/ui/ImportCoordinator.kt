@@ -52,7 +52,8 @@ private fun sharedLink(intent: Intent): DeckInput.Link {
 }
 
 internal data class ImportReview(val preview: AnkiPreview, val learned: AnkiLanguages.Guess,
-                                 val translation: AnkiLanguages.Guess)
+                                 val translation: AnkiLanguages.Guess, val change: MappingChange,
+                                 val changes: Triple<Int,Int,Int>, val unchanged: Int)
 
 internal open class ImportCoordinator(private val ctx: Context, private val limits: AnkiLimits = AnkiLimits(),
                                  private val timeoutMillis: Long = 120_000,
@@ -290,23 +291,25 @@ internal open class ImportCoordinator(private val ctx: Context, private val limi
     fun read(file: File, separator: Char? = null, header: Boolean = false) =
         AnkiReader.read(file, requireNotNull(file.parentFile), separator, header, limits = limits)
 
-    fun review(source: AnkiSource, mappings: Map<String,AnkiMapping?>, sections: Set<String>? = null, progress: (Int,Int) -> Unit = { _,_ -> }): ImportReview {
-        val selected = if (sections == null) source else source.copy(notes = source.notes.mapNotNull { n ->
-            if (Thread.currentThread().isInterrupted) throw java.util.concurrent.CancellationException()
-            val kept = n.sections.filter { it.id in sections }
-            if (kept.isEmpty()) null else n.copy(sections = kept)
-        })
-        val preview = AnkiReader.map(selected, mappings, limits,progress)
-        val groups = selected.notes.groupBy {
-            if (Thread.currentThread().isInterrupted) throw java.util.concurrent.CancellationException()
-            it.notetypeId
-        }
-        fun hint(word: Boolean) = groups.mapNotNull { (type,notes) ->
-            val mapping = mappings[type] ?: return@mapNotNull null
-            detector.fieldHint(selected,type,if (word) mapping.word else mapping.meaning,notes)
-        }.distinct().joinToString(" ")
-        val languages = detector.pair(preview.cards,hint(true),hint(false))
-        return ImportReview(preview,languages.learned,languages.translation)
+    // One pass over the notes gathers everything the review shows, family is
+    // the deck this import updates.
+    fun review(source: AnkiSource, mappings: Map<String,AnkiMapping?>, sections: Set<String>? = null, family: String? = null,
+               progress: (Int,Int) -> Unit = { _,_ -> }): ImportReview {
+        val sample = AnkiLanguages.Sample()
+        val hints = AnkiLanguages.Hints(source, mappings)
+        val library = family?.let { ImportLibrary(ctx) }
+        try {
+            val comparison = ImportComparison(library, family.orEmpty(), mappingNames(source, mappings))
+            val preview = AnkiReader.map(source, mappings, limits, sections, progress) { note, card ->
+                hints.add(note)
+                if (card != null) {
+                    sample.add(card)
+                    comparison.add(card)
+                }
+            }
+            val languages = detector.pair(sample, hints.learned, hints.translation)
+            return ImportReview(preview, languages.learned, languages.translation, comparison.change, comparison.changes, comparison.unchanged)
+        } finally { library?.close() }
     }
 
     fun mappings(source: AnkiSource, family: ImportFamily?): Map<String,AnkiMapping?> {
@@ -337,7 +340,7 @@ internal open class ImportCoordinator(private val ctx: Context, private val limi
     }
 
     fun commit(review: ImportReview, name: String, learned: String, translation: String, family: String, revision: Long, mapping: String? = null, job: String? = null, impact: Triple<Int,Int,Int>? = null) {
-        require(name.isNotBlank() && review.preview.cards.isNotEmpty()) { "invalidMapping" }
+        require(name.isNotBlank() && review.preview.count > 0) { "invalidMapping" }
         ImportLibrary(ctx).use { it.commit(name.trim(),learned.trim(),translation.trim(),review.preview,family,revision,confirmedPair = true,mapping = mapping,job = job,impact = impact) }
     }
 

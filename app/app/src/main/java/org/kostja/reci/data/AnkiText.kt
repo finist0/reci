@@ -13,15 +13,25 @@ internal object AnkiText {
 
     fun read(bytes: ByteArray, separator: Char? = null, header: Boolean = false, html: Boolean? = null, limits: AnkiLimits = AnkiLimits()): AnkiSource {
         require(bytes.size <= minOf(limits.input,64 * 1024 * 1024)) { "limit" }
-        return read(bytes.inputStream(),separator,header,html,limits)
+        return read({ bytes.inputStream() },separator,header,html,limits)
     }
 
-    fun read(input: InputStream, separator: Char?, header: Boolean, html: Boolean?, limits: AnkiLimits): AnkiSource =
+    // The first pass checks the text and summarises it; every later pass parses
+    // it again from open() and hands over one note at a time.
+    fun read(open: () -> InputStream, separator: Char?, header: Boolean, html: Boolean?, limits: AnkiLimits): AnkiSource {
+        val summary = AnkiSummary()
+        val (types, isHtml) = parse(open, separator, header, html, limits, summary::add)
+        return AnkiSource(types, isHtml, summary) { each -> parse(open, separator, header, html, limits, each) }
+    }
+
+    private fun parse(open: () -> InputStream, separator: Char?, header: Boolean, html: Boolean?, limits: AnkiLimits,
+                      each: (AnkiNote) -> Unit): Pair<Map<String, AnkiType>, Boolean> =
         try {
-            InputStreamReader(input,Charsets.UTF_8.newDecoder()).use { parse(it,separator,header,html,limits) }
+            InputStreamReader(open(),Charsets.UTF_8.newDecoder()).use { parse(it,separator,header,html,limits,each) }
         } catch (_: java.nio.charset.CharacterCodingException) { error("invalidEncoding") }
 
-    private fun parse(reader: Reader, separator: Char?, header: Boolean, html: Boolean?, limits: AnkiLimits): AnkiSource {
+    private fun parse(reader: Reader, separator: Char?, header: Boolean, html: Boolean?, limits: AnkiLimits,
+                      each: (AnkiNote) -> Unit): Pair<Map<String, AnkiType>, Boolean> {
         val chunk = CharArray(8192)
         var offset = 0
         var size = 0
@@ -75,7 +85,8 @@ internal object AnkiText {
         fun columns(row: List<String>) = row.filterIndexed { i, _ -> i !in meta.values }
         var names = directives["columns"]?.split(requireNotNull(sep))
         var firstHeader = header
-        val notes = ArrayList<AnkiNote>()
+        var notes = 0
+        var kept = 0
         val types = mutableMapOf<String, AnkiType>()
         val sections = HashSet<String>()
         val row = ArrayList<String>()
@@ -105,9 +116,10 @@ internal object AnkiText {
                 types.getOrPut(type) { AnkiType(type, type, names?.let(::columns) ?: fields.indices.map { (it + 1).toString() }) }
                 val section = row.getOrNull(meta.getValue("deck")).orEmpty().ifEmpty { directives["deck"] ?: "Imported deck" }
                 sections.add(section)
-                notes += AnkiNote(row.getOrNull(meta.getValue("guid"))?.ifEmpty { null }, type, if (oversized) emptyList() else fields,
-                    listOf(AnkiSection(section, section)),oversized=oversized)
-                require(notes.size <= minOf(100000, limits.notes) && types.size <= 512 && sections.size <= 512) { "limit" }
+                if (!oversized) kept++
+                require(++notes <= minOf(100000, limits.notes) && types.size <= 512 && sections.size <= 512) { "limit" }
+                each(AnkiNote(row.getOrNull(meta.getValue("guid"))?.ifEmpty { null }, type, if (oversized) emptyList() else fields,
+                    listOf(AnkiSection(section, section)),oversized=oversized))
             }
             oversized = false
             row.clear()
@@ -130,7 +142,7 @@ internal object AnkiText {
         }
         require(!quoted) { "invalidQuoting" }
         if (row.isNotEmpty() || field.isNotEmpty() || closed) finishRow()
-        require(notes.isEmpty() || notes.any { !it.oversized }) { "limit" }
-        return AnkiSource(notes, types, html ?: directives["html"].equals("true", true))
+        require(notes == 0 || kept > 0) { "limit" }
+        return types to (html ?: directives["html"].equals("true", true))
     }
 }

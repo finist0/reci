@@ -229,9 +229,7 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
         review = null
         textFile = file.takeIf { it.extension in listOf("txt","csv","tsv") }
         val parsed = runInterruptible(Dispatchers.IO) { coordinator.read(file,separator,header) }
-        sectionNames = withContext(Dispatchers.Default) {
-            buildMap { for (n in parsed.notes) for (section in n.sections) { ensureActive(); put(section.id,section.name) } }
-        }
+        sectionNames = parsed.summary.sections.toMap()
         branches = withContext(Dispatchers.Default) {
             val paths = sortedMapOf<String,MutableSet<String>>()
             for ((id,name) in sectionNames) {
@@ -244,9 +242,9 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
             }
             paths
         }
-        examples = withContext(Dispatchers.Default) { parsed.notes.groupBy { ensureActive(); it.notetypeId }.mapValues { (_,notes) ->
-            notes.size to notes.firstOrNull { !it.oversized }?.fields.orEmpty().map { AnkiReader.clean(it,parsed.html).take(100) }
-        } }
+        examples = parsed.summary.notes.mapValues { (type,count) ->
+            count to parsed.summary.rows[type]?.firstOrNull().orEmpty().map { AnkiReader.clean(it,parsed.html).take(100) }
+        }
         selected = sectionNames.keys
         mappings = withContext(Dispatchers.IO) { coordinator.mappings(parsed,editing) }
         source = parsed
@@ -268,39 +266,22 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
         suggestName()
         val map = mappings
         previewCount = "0"
-        val result = runInterruptible(Dispatchers.Default) {
-            coordinator.review(parsed,map,selected) { done,total -> previewCount = "$done/$total" }
-        }
         val f = editing
-        val (old, change) = withContext(Dispatchers.IO) {
-            if (f == null) emptyMap<String,Pair<List<String>,Map<String,String>>>() to MappingChange.SAME
-            else ImportLibrary(context).use { it.contents(f.id) to it.mappingChange(f.id,result.preview,coordinator.mappingNames(parsed,map)) }
+        val result = runInterruptible(Dispatchers.Default) {
+            coordinator.review(parsed,map,selected,f?.id) { done,total -> previewCount = "$done/$total" }
         }
+        val change = result.change
         if (change != mappingChange && f != null) {
             val swapped = change == MappingChange.REVERSED
             learned = if (swapped) f.translation else f.learned
             translation = if (swapped) f.learned else f.translation
         }
         mappingChange = change
-        val diff = withContext(Dispatchers.Default) {
-            val groups = result.preview.cards.groupBy { ensureActive(); ImportLibrary.sourceKey(it) }
-            val same = groups.count { (key,cards) ->
-                ensureActive()
-                val c = cards.first()
-                val before = old[key]
-                before != null && before.first == listOf(c.word,c.meaning,c.example.orEmpty(),c.exampleTranslation.orEmpty(),c.note.orEmpty()) &&
-                    cards.all { row -> ensureActive(); row.sections.all { before.second[it.id] == it.name } }
-            }
-            if (reverse) Triple(groups.size,0,0) to 0
-            else Triple((groups.keys - old.keys).size,groups.keys.count { ensureActive(); it in old } - same,(old.keys - groups.keys).size) to same
-        }
-        changes = diff.first
-        unchanged = diff.second
-        samples = withContext(Dispatchers.Default) {
-            result.preview.cards.groupBy { ensureActive(); it.notetypeId }.map { (id,rows) ->
-                val c = rows.first()
-                parsed.types.getValue(id).name to (rows.size to (c.word.take(100) + " — " + c.meaning.take(100)))
-            }
+        changes = result.changes
+        unchanged = result.unchanged
+        samples = result.preview.types.map { (id,type) ->
+            val c = type.second.first()
+            parsed.types.getValue(id).name to (type.first to (c.word.take(100) + " — " + c.meaning.take(100)))
         }
         review = result
         if (!learnedChosen) learned = result.learned.tag.orEmpty()
