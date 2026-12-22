@@ -1,15 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {registerHooks} from "node:module";
 import {readFileSync} from "node:fs";
 
 test("two Next actions on one word advance the clock, reset the answer and preserve its retry",async t => {
-    const hooks = registerHooks({load(url,context,next) {
-        if (!url.endsWith("/web/js/decks.js")) return next(url,context);
-        const source = readFileSync(new URL(url),"utf8").replace("ANKI_IMPORT_ENABLED = false","ANKI_IMPORT_ENABLED = true");
-        return {format:"module",source,shortCircuit:true};
-    }});
-    t.after(() => hooks.deregister());
     const disk = new Map();
     globalThis.localStorage = {getItem:k => disk.get(k) ?? null,setItem:(k,v) => disk.set(k,v),removeItem:k => disk.delete(k)};
     globalThis.indexedDB = {databases:async () => []};

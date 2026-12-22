@@ -493,15 +493,13 @@ export function legacyProjection(file) {
         [key,sparse({...emptyProgress,...p})]))};
 }
 
-export function backupPair(builtins,families) {
-    const saved = JSON.parse(localStorage.getItem(PREFS)) ?? {};
+export function backupPair(builtins,families,saved = backupSettings()) {
     if (families.some(f => f.learned === saved.learnedTag && f.translation === saved.translationTag))
         return {target:saved.learnedTag,native:saved.translationTag};
     return builtins.find(d => d.id === saved.deck) ?? builtins[0];
 }
 
-export function backupTranslations(languages) {
-    const p = JSON.parse(localStorage.getItem(PREFS)) ?? {};
+export function backupTranslations(languages,p = backupSettings()) {
     return Object.fromEntries(languages.filter(l => typeof p["translationFor."+l] === "string").map(l => [l,p["translationFor."+l]]));
 }
 

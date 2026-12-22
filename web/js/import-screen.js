@@ -1,12 +1,15 @@
-import { t, locale, ANKI_IMPORT_ENABLED } from "./decks.js";
+import { t, locale } from "./decks.js";
 import { ImportLibrary, canonicalTag } from "./import-library.js";
 import { address, stage, renew, claim, jobs, discard, replace, download, limit } from "./import-inbox.js";
-import { separate, impact } from "./import-review.js";
+import * as review from "./import-review.js";
+
+const {separate,impact} = review;
+const residentIdentity = review.residentIdentity ?? canonicalTag;
 
 const cors = "Нужна прямая ссылка HTTPS. Сайт должен разрешать CORS. Если ссылка не открывается, скачайте файл и выберите его здесь.";
 const errors = {
     quota:"Недостаточно места. Освободите место и повторите импорт.",
-    limit:"Колода слишком велика. Экспортируйте меньший раздел без медиа.",
+    limit:"Колода слишком велика. Экспортируйте меньший раздел.",
     invalidURL:"Введите прямую ссылку HTTPS без имени пользователя и пароля",
     collectionBackup:"Резервная копия Anki не поддерживается. Экспортируйте колоду.",
     invalidMapping:"Проверьте языки и поля слова и перевода", invalidLanguage:"Проверьте языки и поля слова и перевода",
@@ -45,7 +48,7 @@ function toggle(title,on,change) {
 }
 
 export async function openLibraryScreen(auto,changed) {
-    if (!ANKI_IMPORT_ENABLED) return;
+
     const hash = /^#import(-error)?=([\w-]+)$/.exec(location.hash);
     if (hash) history.replaceState(history.state,"",location.pathname + location.search);
     const work = async lock => {
@@ -168,8 +171,11 @@ async function screen(initial,initialError,changed) {
         }
         options = {}; correction = null; await parse();
     }
+    const languageTags = new Map();
+    const languageValue = tag => tag ? languageName(tag) + " · " + tag : "";
+    const readLanguage = input => languageTags.get(input.value) ?? input.value.trim();
     let listingLanguages = false;
-    async function languageOptions() {
+    async function languageOptions(preferred) {
         if (listingLanguages) return;
         listingLanguages = true;
         const display = new Intl.DisplayNames([locale()],{type:"language",fallback:"none"});
@@ -180,12 +186,14 @@ async function screen(initial,initialError,changed) {
             let label, autonym;
             try {
                 label = display.of(tag);
-                if (!label) return;
+                if (!label || label === tag || tag === "und") return;
                 autonym = new Intl.DisplayNames([tag],{type:"language"}).of(tag);
             } catch { return; }
-            list.append(new Option(label === autonym ? label : label + " · " + autonym,tag));
+            const value = languageValue(tag);
+            languageTags.set(value,tag);
+            list.append(new Option(label === autonym ? label : label + " · " + autonym,value));
         };
-        for (const tag of [...navigator.languages,...families.flatMap(f => [f.learned,f.translation])]) add(tag);
+        for (const tag of [...preferred,"sr","ru","en","es","zh","de","fr","it","ja",...navigator.languages,...families.flatMap(f => [f.learned,f.translation])]) add(tag);
         const alphabet = "abcdefghijklmnopqrstuvwxyz";
         for (const a of alphabet) for (const b of alphabet) add(a+b);
         // Intl exposes display names but does not enumerate language tags.
@@ -196,10 +204,20 @@ async function screen(initial,initialError,changed) {
             for (const b of alphabet) for (const c of alphabet) add(a+b+c);
         }
     }
+    function languageName(tag) {
+        if (!tag) return "";
+        try { return new Intl.DisplayNames([locale()],{type:"language"}).of(tag); } catch { return tag; }
+    }
     function languages(a,b) {
-        void languageOptions();
-        const [la,x] = field(t("Учу"),a), [lb,y] = field(t("Перевод на"),b);
+        void languageOptions([a,b].filter(Boolean));
+        const [la,x] = field(t("Учу"),languageValue(a)), [lb,y] = field(t("Перевод на"),languageValue(b));
         for (const el of [x,y]) { el.setAttribute("list",list.id); el.placeholder = t("Язык или код BCP 47"); }
+        for (const tag of [a,b]) if (tag) languageTags.set(languageValue(tag),tag);
+        for (const input of [x,y]) input.addEventListener("focus",() => {
+            const current = Array.from(list.options).find(option => option.value === input.value);
+            if (current) list.prepend(current);
+            input.select();
+        });
         learned = x; translation = y; body.append(la,lb);
     }
     function nameField(value) {
@@ -217,7 +235,7 @@ async function screen(initial,initialError,changed) {
         else {
             if (!confirm(t(action === "delete" ? "Удалить колоду вместе с её прогрессом и избранным?" : "Изменить языки") + "\n" + impactText())) return;
             if (action === "delete") await library.delete(id,revision,counts);
-            else await library.correct(id,learned.value.trim(),translation.value.trim(),revision,counts);
+            else await library.correct(id,readLanguage(learned),readLanguage(translation),revision,counts);
         }
         family = null; families = []; libraryView();
         await changed(); await catalogue(); libraryView(); message.textContent = t("Изменения сохранены");
@@ -240,6 +258,8 @@ async function screen(initial,initialError,changed) {
         } else for (const f of families) body.append(button(f.name + " · " + f.learned + " → " + f.translation,
             () => run(async () => { await retire(); await catalogue(f.id); libraryView(); })));
         body.append(node("h3",t(family ? "Обновить эту колоду" : "Импортировать")));
+        if (!family && !families.length) body.append(node("p",t("Выберите файл Anki (.apkg), CSV, TSV или TXT либо вставьте прямую HTTPS-ссылку на файл колоды.")));
+        if (job?.link && job.attempted) body.append(node("p",t("Загрузка не завершена. Проверьте ссылку и нажмите «Скачать и проверить» ещё раз.")));
         const file = node("input");
         file.type = "file"; file.accept = ".apkg,.colpkg,.txt,.csv,.tsv,text/plain,text/csv,text/tab-separated-values,application/octet-stream,application/zip";
         const label = node("label",t("Выбрать файл")); label.append(file); body.append(label);
@@ -261,6 +281,7 @@ async function screen(initial,initialError,changed) {
                 job = await stage({link:url,target:family?.id});
             }
             controller.signal.throwIfAborted();
+            if (!job.attempted) { await replace({...job,attempted:true}); job.attempted = true; }
             const transfer = new AbortController();
             const abort = () => transfer.abort();
             controller.signal.addEventListener("abort",abort,{once:true});
@@ -353,24 +374,30 @@ async function screen(initial,initialError,changed) {
         body.replaceChildren();
         const {guess,skipped:sk} = result;
         body.append(node("h3",t("Предпросмотр")),node("p",t("Карточек: %d",result.count)),
-            node("p",t("Пропущено: пропуски %d, только медиа %d, пустые поля %d. Медиафайлов: %d.",sk.cloze,sk.emptyAfterMedia,sk.emptyRequired,sk.mediaReferences)));
+            node("p",t("Пропущено: пропуски %d, только медиа %d, пустые поля %d, слишком длинные поля %d. Аудио и изображения не импортируются.",sk.cloze,sk.emptyAfterMedia,sk.emptyRequired,sk.oversized ?? 0)));
         for (const group of result.groups) {
             const type = doc.types.find(v => v.id === group.id);
             body.append(node("h4",type.name + " · " + t("Карточек: %d",group.count)));
             for (const sample of group.samples) body.append(node("p",sample));
         }
-        const section = doc.sections.find(([id]) => selected.has(id))?.[1];
+        const paths = doc.sections.filter(([id]) => selected.has(id)).map(([,title]) => title.split("::"));
+        const common = [];
+        for (const [i,part] of (paths[0] ?? []).entries()) {
+            if (!paths.every(p => p[i] === part)) break;
+            common.push(part);
+        }
+        const section = common.join("::");
         const suggested = section && section !== "Imported deck" ? section : job.name?.replace(/\.[^.]*$/,"");
         nameField(correction?.name ?? family?.name ?? (suggested || t("Импортированная колода")).slice(0,256));
-        const defaults = [guess.learned,guess.translation].map(g => g.confidence === "likely" ? g.tag : "");
+        const defaults = [guess.learned,guess.translation].map(g => g.tag ?? "");
         if (family) defaults.splice(0,2,...(comparison.direction === "reversed" ? [family.translation,family.learned] : [family.learned,family.translation]));
         languages(correction?.learned ?? defaults[0],correction?.translation ?? defaults[1]);
-        const guesses = [guess.learned,guess.translation].map(g => (g.tag || "—") + " · " + t(({likely:"Вероятно",possible:"Возможно"})[g.confidence] || "Не определено"));
+        const guesses = [guess.learned,guess.translation].map(g => (languageName(g.tag) || "—") + " · " + t(({likely:"Вероятно",possible:"Возможно"})[g.confidence] || "Не определено"));
         body.append(node("p",t("Определено автоматически") + ": " + guesses.join(" → ")));
         const summary = node("p"); body.append(summary);
         const update = () => {
             let a,b;
-            try { a = canonicalTag(learned.value.trim()); b = canonicalTag(translation.value.trim()); }
+            try { a = canonicalTag(readLanguage(learned)); b = canonicalTag(readLanguage(translation)); }
             catch { summary.textContent = t(errors.invalidMapping); return; }
             const fresh = separate(comparison,family,a,b);
             summary.textContent = t("Новых: %d, изменено: %d, сохранено прежних: %d",fresh ? comparison.total : comparison.added,
@@ -379,8 +406,8 @@ async function screen(initial,initialError,changed) {
                 comparison.direction === "uncertain" ? "Поля изменились. Карточки будут сохранены в новой колоде без прогресса." :
                 "Выбранные разделы будут сохранены в новой колоде без прогресса.");
         };
-        learned.oninput = () => { correction = {...correction,learned:learned.value}; update(); };
-        translation.oninput = () => { correction = {...correction,translation:translation.value}; update(); };
+        learned.oninput = () => { correction = {...correction,learned:readLanguage(learned)}; update(); };
+        translation.oninput = () => { correction = {...correction,translation:readLanguage(translation)}; update(); };
         name.oninput = () => { correction = {...correction,name:name.value}; };
         update();
         for (const [label,studyNow] of [["Сохранить колоду",false],["Сохранить и учить",true]])
@@ -388,11 +415,11 @@ async function screen(initial,initialError,changed) {
         body.append(button(t("Выбор полей"),mappingView));
     }
     async function save(studyNow) {
-        const a = canonicalTag(learned.value.trim()), b = canonicalTag(translation.value.trim());
+        const a = canonicalTag(readLanguage(learned)), b = canonicalTag(readLanguage(translation));
         const title = currentName();
         if (!comparison.total) throw Error("invalidMapping");
         const fresh = separate(comparison,family,a,b);
-        if (family && !fresh && (a !== canonicalTag(family.learned) || b !== canonicalTag(family.translation)) && !confirm(impactText())) return;
+        if (family && !fresh && (a !== residentIdentity(family.learned) || b !== residentIdentity(family.translation)) && !confirm(impactText())) return;
         // A suspended fallback reviewer may have lost its bytes to another tab.
         await renew(job.id);
         library ??= await ImportLibrary.open();

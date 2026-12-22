@@ -670,9 +670,9 @@ function dateFormat(time) {
     return formats.get(key);
 }
 
-function deckChip() {
+function deckChip(word) {
     const cats = R.categories();
-    const first = [...cats].sort()[0];
+    const first = Decks.sectionOnCard ? Decks.sectionOnCard(cats,word?.sections ?? []) : [...cats].sort()[0];
     const title = first === undefined ? "—" : first.startsWith("L") ? categoryName(first).split(" ")[0] : categoryName(first);
     const more = cats.length > 1 ? `<span class="deck-more">+${cats.length - 1}</span>` : "";
     // Known words out of all words in the chosen sections, the marked ones included.
@@ -698,7 +698,7 @@ function cardScreen() {
         <header class="topbar">
             <div class="clock"><div class="time">${dateFormat(true).format(now)}</div><div class="date">${esc(dateFormat(false).format(now))}</div></div>
             <div class="bar">
-                ${deckChip()}
+                ${deckChip(demo ? null : w)}
                 <div class="icons">
                     <button ${act("search")} aria-label="${t("Поиск")}" data-tour="card.search">${icon("search")}</button>
                     <button ${act("ref")} aria-label="${t("Грамматика")}" data-tour="card.reference">${icon("book")}</button>
@@ -1029,11 +1029,11 @@ function categoriesScreen(e) {
     const flow = (items, attrs = "") => `<div class="flow"${attrs}>${items.join("")}</div>`;
     return `<div class="screen-col">${header(t("Что учим"))}
         <div class="scroll" data-scroll="cats">
-            ${Decks.ANKI_IMPORT_ENABLED ? panel(navRow(t("Мои колоды"),null,"importdeck")) : ""}
+            ${panel(navRow(t("Мои колоды"),null,"importdeck"))}
             ${Decks.current().words ? groupTitle(t("Уровни")) + panel(levels) : ""}
             ${groupTitle(t("Разделы"))}
             <div class="hint">${t("Удерживайте раздел, тему или отметку — откроется список слов")}</div>
-            ${flow([...D.sections(), ...R.importedSections].filter(([id]) => count(id) > 0).map(([id, name], i) => chip(`${name} · ${count(id)}`, sel.has(id), "toggle", id, { long: "list", tour: i ? "" : "cats.section" })))}
+            ${flow([...D.sections(), ...R.importedSections].filter(([id]) => count(id) > 0).map(([id, name], i) => chip(`${name} · ${count(id)}`, sel.has(id), "toggle", id, { long: "list", tour: i || id.startsWith("S:") ? "" : "cats.section" })))}
             ${groupTitle(t("Мои отметки"))}
             ${flow(D.lists().map(([id, name]) => chip(`${name} · ${count(id)}`, sel.has(id), "toggle", id, { long: "list", dot: dots[id] })), ' data-tour="cats.marks"')}
             ${Decks.current().words ? groupTitle(t("Темы")) +
@@ -1795,7 +1795,7 @@ function settingsRoot() {
     ${install}
     ${languages}
     ${groupTitle(t("Учёба"))}
-    ${panel((Decks.ANKI_IMPORT_ENABLED ? navRow(t("Мои колоды"),null,"importdeck") + line : "") + navRow(t("Что учим"), (cats.length === 1 ? categoryName(cats[0]) : t("Разделов: %d", cats.length)) + " · " + D.orders()[prefs.order], "categories") + line +
+    ${panel((navRow(t("Мои колоды"),null,"importdeck") + line) + navRow(t("Что учим"), (cats.length === 1 ? categoryName(cats[0]) : t("Разделов: %d", cats.length)) + " · " + D.orders()[prefs.order], "categories") + line +
         `<div data-tour="settings.activeSize">${section("learning")}</div>`)}
     ${groupTitle(t("Оформление"))}
     ${panel([section("themes", themeName),
@@ -1832,11 +1832,11 @@ function backupScope(e) {
 }
 function dataSettings(e) {
     const targets = [...new Set(Decks.all.map(d => d.target))];
-    const full = Decks.ANKI_IMPORT_ENABLED ? navRow(t("Сохранить всю библиотеку"),t("Файл содержит текст ваших колод. Для восстановления нужна версия с импортом колод."),"fullExport") + line +
+    const full = navRow(t("Сохранить всю библиотеку"),t("Файл содержит текст ваших колод. Для восстановления нужна версия с импортом колод."),"fullExport") + line +
         navRow(t("Восстановить всю библиотеку"),".recibackup","fullRestore") + line +
-        '<label>'+t("Язык совместимого файла")+' <select data-input="backupLanguage">'+targets.map(tag =>
-            '<option value="'+esc(tag)+'" '+(tag === backupScope(e) ? "selected" : "")+'>'+esc(Decks.name(tag))+'</option>').join("")+'</select></label>' : "";
-    return `${panel(full + navRow(t("Сохранить прогресс в файл"), t(Decks.ANKI_IMPORT_ENABLED ? "Только встроенные слова выбранного языка" : "Чтобы перенести его на другое устройство"), "export") + line +
+        '<label data-row="Язык совместимого файла">'+t("Язык совместимого файла")+' <select data-input="backupLanguage">'+targets.map(tag =>
+            '<option value="'+esc(tag)+'" '+(tag === backupScope(e) ? "selected" : "")+'>'+esc(Decks.name(tag))+'</option>').join("")+'</select></label>';
+    return `${panel(full + navRow(t("Сохранить прогресс в файл"), t("Только встроенные слова выбранного языка"), "export") + line +
         navRow(t("Загрузить прогресс из файла"), t("Заменит прогресс на этом устройстве"), "import") + line +
         [["compare", t("Снова показывать разборы")], ["note", t("Снова показывать заметки")]].map(([pos, title]) => {
             const hidden = R.hiddenArticles(pos);
@@ -1844,7 +1844,7 @@ function dataSettings(e) {
         }).join("") +
         `<button data-row="Сбросить прогресс" class="setting danger" ${act("reset")}>${t("Сбросить прогресс")}</button>` +
         (e.msg ? `<div class="note">${esc(e.msg)}</div>` : ""))}
-    ${Decks.ANKI_IMPORT_ENABLED ? '<input type="file" accept=".recibackup" data-input="libraryfile" hidden>' : ""}
+    ${'<input type="file" accept=".recibackup" data-input="libraryfile" hidden>'}
     <input type="file" accept="application/json,.json" data-input="importfile" hidden>`;
 }
 
@@ -2063,7 +2063,7 @@ function reachable(e) {
 }
 
 function render() {
-    if (Decks.ANKI_IMPORT_ENABLED && document.querySelector(".import-dialog[open]")) return;
+    if (document.querySelector(".import-dialog[open]")) return;
     // Drawn with the deck learned, never inside a look at a card of another deck.
     if (R.viewing) return void schedule();
     holdPaired();
@@ -2079,7 +2079,7 @@ function render() {
     document.documentElement.lang = Decks.lang();
     const winter = e.name === "card" ? Th.winterTheme(prefs) : null;
     const artwork = winter ? `<img class="winter-artwork" src="${Th.winterArtwork(winter)}" alt="" aria-hidden="true" draggable="false">` : "";
-    root.innerHTML = `<div class="screen ${e.name}${winter ? " winter" : ""}">${artwork}${drawScreen(e)}${Decks.ANKI_IMPORT_ENABLED && libraryWriteFailed && e.name !== "card" ? toast(t("Не удалось сохранить изменения в колоде")) : ""}</div>${crashDialog()}${newsDialog()}`;
+    root.innerHTML = `<div class="screen ${e.name}${winter ? " winter" : ""}">${artwork}${drawScreen(e)}${libraryWriteFailed && e.name !== "card" ? toast(t("Не удалось сохранить изменения в колоде")) : ""}</div>${crashDialog()}${newsDialog()}`;
     // The cards a word offered went with the drawing; a card of them opened holds its deck now.
     letGoOfChoice();
     markFound(e);
@@ -2340,7 +2340,7 @@ function switchDeck(d) {
 
 let importOpen = false, manualImportPending = false;
 async function openImport(auto = false) {
-    if (!Decks.ANKI_IMPORT_ENABLED) return;
+
     if (importOpen) { if (!auto) manualImportPending = true; return; }
     const incoming = /^#import(?:-error)?=/.test(location.hash);
     importOpen = true;
@@ -2451,7 +2451,7 @@ const actions = {
         // The card on screen no longer has the answer it was given: the tick replaced it. A
         // second tap that takes a slip back gives the answer back too.
         // Installed workers can serve this UI with a Repo that requires the target.
-        const on = Decks.ANKI_IMPORT_ENABLED && w.family ? undefined : R.progress(w).state !== KNOWN;
+        const on = w.family ? undefined : R.progress(w).state !== KNOWN;
         afterStudy(R.setLearned(w,on),saved => {
             if (saved && show?.key === arg) show.answered = R.answerOf(w);
         });
@@ -2557,7 +2557,7 @@ const actions = {
     autospeak: () => setPref("autoSpeak", !prefs.autoSpeak),
     testvoice: () => speak(Decks.greeting()),
     export: async () => {
-        if (!Decks.ANKI_IMPORT_ENABLED) return exportProgress();
+
         try {
             const backup = await import("./anki/library-backup.js");
             await backup.ready();
@@ -2565,13 +2565,13 @@ const actions = {
         } catch { showSentToast(t("Не удалось сохранить файл.")); }
     },
     fullExport: async () => {
-        if (!Decks.ANKI_IMPORT_ENABLED) return;
+
         try {
             const backup = await import("./anki/library-backup.js");
             offerBackupFile(new File([await backup.exportLibrary()],"reci.recibackup",{type:"application/zip"}));
         } catch { showSentToast(t("Не удалось сохранить файл.")); }
     },
-    fullRestore: () => Decks.ANKI_IMPORT_ENABLED && root.querySelector('[data-input="libraryfile"]')?.click(),
+    fullRestore: () => root.querySelector('[data-input="libraryfile"]')?.click(),
     import: () => root.querySelector('[data-input="importfile"]')?.click(),
     attach: () => root.querySelector('[data-input="picture"]')?.click(),
     unattach: form => {
@@ -2638,6 +2638,7 @@ const actions = {
         schedule();
     },
     report: arg => {
+        if (R.word(arg)?.family) return;
         top().report = { key: arg, problem: null, text: "", email: T.state.email, error: "", image: null, imageError: false };
         schedule();
     },
@@ -2648,7 +2649,7 @@ const actions = {
     sendreport: () => {
         const r = top().report;
         const w = R.word(r.key);
-        if (!r.problem || r.busy) return;
+        if (!w || w.family || !r.problem || r.busy) return;
         if (!r.text.trim()) {
             r.error = t("Напишите, что не так");
             return schedule();
@@ -3054,8 +3055,8 @@ root.addEventListener("change", async ev => {
             schedule();
         }
     }
-    if (Decks.ANKI_IMPORT_ENABLED && name === "backupLanguage") top().backupLanguage = ev.target.value;
-    if (Decks.ANKI_IMPORT_ENABLED && name === "libraryfile") {
+    if (name === "backupLanguage") top().backupLanguage = ev.target.value;
+    if (name === "libraryfile") {
         const file = ev.target.files?.[0];
         if (!file) return;
         try {
@@ -3071,21 +3072,16 @@ root.addEventListener("change", async ev => {
         const file = ev.target.files?.[0];
         if (!file) return;
         try {
-            if (Decks.ANKI_IMPORT_ENABLED && file.size > 64*1024*1024) throw Error("limit");
+            if (file.size > 64*1024*1024) throw Error("limit");
             const raw = await file.text();
-            const parsed = Decks.ANKI_IMPORT_ENABLED ? (await import("./anki/library-backup.js")).parseScope(raw) : JSON.parse(raw);
-            if (Decks.ANKI_IMPORT_ENABLED) {
-                const tag = backupScope(top());
-                if (!confirm(t("Заменит прогресс на этом устройстве")+" · "+Decks.name(tag)+" · "+
-                    t("Карточек: %d",Object.keys(parsed.progress).length))) return;
-                const backup = await import("./anki/library-backup.js");
-                await backup.restoreProjection(Decks.languageStore(tag),parsed);
-                location.reload();
-                return;
-            }
-            const n = R.importProgress(parsed);
-            R.resetPosition();
-            top().msg = t("Загружен прогресс по %d %s.", n, plural(n, "слову", "словам", "словам"));
+            const parsed = (await import("./anki/library-backup.js")).parseScope(raw);
+            const tag = backupScope(top());
+            if (!confirm(t("Заменит прогресс на этом устройстве")+" · "+Decks.name(tag)+" · "+
+                t("Карточек: %d",Object.keys(parsed.progress).length))) return;
+            const backup = await import("./anki/library-backup.js");
+            await backup.restoreProjection(Decks.languageStore(tag),parsed);
+            location.reload();
+            return;
         } catch {
             top().msg = t("Это не файл с прогрессом.");
         }
@@ -3122,15 +3118,13 @@ window.addEventListener("online", () => T.flush());
 
 export async function start() {
     // Not before: the deck picked on a first start changes the settings while the cards load.
-    if (Decks.ANKI_IMPORT_ENABLED) {
-        T.useStudyCategories(R.categories);
-        // Manual entry always scans again, including after a share in another tab.
-        if (/^#import(?:-error)?=/.test(location.hash)) void openImport(true);
-        else queueMicrotask(() => openImport(true));
-        window.addEventListener("hashchange",() => {
-            if (/^#import(?:-error)?=/.test(location.hash)) void openImport();
-        });
-    }
+    T.useStudyCategories(R.categories);
+    // Manual entry always scans again, including after a share in another tab.
+    if (/^#import(?:-error)?=/.test(location.hash)) void openImport(true);
+    else queueMicrotask(() => openImport(true));
+    window.addEventListener("hashchange",() => {
+        if (/^#import(?:-error)?=/.test(location.hash)) void openImport();
+    });
     onChange(schedule);
     history.replaceState({ depth: 1 }, "");
     crashOffer = T.pendingCrash();

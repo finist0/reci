@@ -5,7 +5,12 @@
 import { prefs, setPref, deck, useDeck, lastTranslation, setCatalogue, setStores, hasProgress, FIRST } from "./store.js";
 import { toLatin } from "./data.js";
 
-export const ANKI_IMPORT_ENABLED = false;
+// An installed app.js can still import this name while its worker refreshes modules.
+export const ANKI_IMPORT_ENABLED = true;
+
+export function sectionOnCard(selected,memberships) {
+    return memberships.filter(id => selected.includes(id)).sort()[0] ?? selected.filter(id => !id.startsWith("S:")).sort()[0];
+}
 
 export let all = [{ id: FIRST, target: "sr", native: "ru", words: "words.json", grammar: "grammar.json" }];
 
@@ -117,7 +122,7 @@ export function init(decks, ui, families) {
     }
     if (!prefs.uiLang) {
         const native = current().native;
-        setPref("uiLang", earlier && (!ANKI_IMPORT_ENABLED || ["ru","sr","en"].includes(native)) ? native : guessUi());
+        setPref("uiLang", earlier && (["ru","sr","en"].includes(native)) ? native : guessUi());
     }
 }
 

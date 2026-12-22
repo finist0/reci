@@ -1,16 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {registerHooks} from "node:module";
 import {readFileSync} from "node:fs";
 import {mergePreview} from "../js/import-library.js";
 
 test("selection, showings, answers and stars become visible only after their private writes commit",async t => {
-    const hooks = registerHooks({load(url,context,next) {
-        if (!url.endsWith("/web/js/decks.js")) return next(url,context);
-        const source = readFileSync(new URL(url),"utf8").replace("ANKI_IMPORT_ENABLED = false","ANKI_IMPORT_ENABLED = true");
-        return {format:"module",source,shortCircuit:true};
-    }});
-    t.after(() => hooks.deregister());
     const fixture = JSON.parse(readFileSync(new URL("../../tests/import-library.json",import.meta.url)));
     const family = mergePreview({...fixture,id:fixture.family,sections:[],cards:[]},fixture);
     const state = {families:[family],revision:1,progress:new Map(),selections:new Map()};
@@ -28,7 +21,6 @@ test("selection, showings, answers and stars become visible only after their pri
         selectPublication:async () => { throw Error("storage full"); }
     };
     const R = await import("../js/repo.js"), D = await import("../js/decks.js"), S = await import("../js/store.js");
-    assert.ok(D.ANKI_IMPORT_ENABLED);
     await R.load(db);
     const previous = S.deck(), route = storage.get("reci.prefs");
     const publication = {...family,sections:family.sections.map(s => s.id)};

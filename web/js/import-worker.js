@@ -15,13 +15,13 @@ export async function describe(file,name,options,history = {}) {
     source = await readAnki(name,bytes,options);
     const types = [], sections = new Map(), first = new Map();
     for (const n of source.notes) {
-        if (!first.has(n.notetypeId)) first.set(n.notetypeId,n);
+        if (!n.oversized && !first.has(n.notetypeId)) first.set(n.notetypeId,n);
         for (const s of n.sections) sections.set(s.id,s.name);
     }
     if (sections.size > 512 || Object.keys(source.types).length > 512) throw Error("limit");
     for (const type of Object.values(source.types)) {
         const fields = type.fields;
-        const mapping = suggestMapping(fields);
+        const mapping = suggestMapping(fields,first.get(type.id)?.fields);
         const old = Object.hasOwn(history,type.id) && history[type.id];
         if (old) {
             const roles = ["word","meaning","example","exampleTranslation","note"];
@@ -42,7 +42,7 @@ export async function describe(file,name,options,history = {}) {
 export function sectionSamples(selected) {
     const ids = new Set(selected), samples = Object.create(null);
     for (const n of source.notes) {
-        if (!Object.hasOwn(samples,n.notetypeId) && n.sections.some(s => ids.has(s.id)))
+        if (!n.oversized && !Object.hasOwn(samples,n.notetypeId) && n.sections.some(s => ids.has(s.id)))
             samples[n.notetypeId] = n.fields.map(s => cleanField(s,source.html).slice(0,100));
     }
     return samples;
