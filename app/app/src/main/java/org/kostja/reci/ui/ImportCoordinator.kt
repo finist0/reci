@@ -100,6 +100,7 @@ internal open class ImportCoordinator(private val ctx: Context, private val limi
     fun claim(dir: File) = synchronized(owners) {
         require(dir.isDirectory && (owners[dir] == null || owners[dir] === this)) { "busy" }
         owners[dir] = this
+        AnkiReader.dropCopies(dir)
     }
 
     fun release(dir: File) { synchronized(owners) { if (owners[dir] === this) owners.remove(dir) } }

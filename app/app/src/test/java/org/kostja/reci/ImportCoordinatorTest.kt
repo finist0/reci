@@ -72,6 +72,24 @@ class ImportCoordinatorTest {
         } finally { dir.deleteRecursively() }
     }
 
+    @Test fun aResumedJobDropsTheCollectionCopiesOfEarlierReads() {
+        val c = ImportCoordinator(ctx)
+        val dir = c.newJob()
+        try {
+            val file = File(fixtures,"modern.apkg").inputStream().use { c.stage("modern.apkg",it,dir) }
+            fun copies() = dir.list().orEmpty().count { it.endsWith(".sqlite") }
+            c.read(file)
+            c.read(file)
+            assertEquals(2,copies())
+            c.release(dir)
+            val resumed = ImportCoordinator(ctx)
+            resumed.claim(dir)
+            assertEquals(0,copies())
+            resumed.read(file)
+            assertEquals(1,copies())
+        } finally { dir.deleteRecursively() }
+    }
+
     @Test fun subsetKeepsAbsentMappingAndRenamedColumnsCannotReverseALearnedGuid() {
         val c = ImportCoordinator(ctx)
         val type = AnkiType("A","A",listOf("Term","Gloss"))

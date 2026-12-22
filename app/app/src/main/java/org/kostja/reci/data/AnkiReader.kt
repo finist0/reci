@@ -283,7 +283,7 @@ internal object AnkiReader {
         require(ext == "apkg") { "unsupportedFormat" }
         val archive = try { ZipFile(file) } catch (_: java.io.IOException) { error("invalidArchive") }
         // Later passes read the notes from this copy, so it lives as long as the job.
-        val copy = File.createTempFile("anki-", ".sqlite", scratch)
+        val copy = File.createTempFile(COPY_PREFIX, COPY_SUFFIX, scratch)
         try {
             val version = archive.use { zip -> collection(zip, copy, limits) }
             return open(copy).use { discover(it, copy, version == 3, limits) }
@@ -291,6 +291,15 @@ internal object AnkiReader {
             copy.delete()
             throw e
         }
+    }
+
+    private const val COPY_PREFIX = "anki-"
+    private const val COPY_SUFFIX = ".sqlite"
+
+    // Deletes the collection copies earlier reads left in scratch. Only for a
+    // job whose sources are gone: a resumed job reads its source again.
+    fun dropCopies(scratch: File) {
+        scratch.listFiles { f -> f.name.startsWith(COPY_PREFIX) && f.name.endsWith(COPY_SUFFIX) }?.forEach { it.delete() }
     }
 
     private fun open(copy: File) = SQLiteDatabase.openDatabase(copy.path, null, SQLiteDatabase.OPEN_READONLY or
