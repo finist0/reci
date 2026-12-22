@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { ImportLibrary, mergePreview } from "../v216/import-library.js";
+import { importedSenses } from "../v216/anki/anki-text.js";
 
 const f = JSON.parse(readFileSync(new URL("../../tests/import-library.json", import.meta.url)));
 test("opening an absent library for study never creates its database", async () => {
@@ -60,7 +61,7 @@ test("a seeded pair migrates once and the learning queue uses its sections and p
     await R.switchDeck(D.pick(f.learned,f.translation).id);
     assert.ok(D.targets().includes(f.learned));
     const [field,...senses] = JSON.parse(readFileSync(new URL("../../tests/anki/german-review.json",import.meta.url))).senses;
-    assert.deepEqual(R.importedSenses(field),senses);
+    assert.deepEqual(importedSenses(field).map(s => s.text),senses);
     assert.deepEqual(R.sectionFamilies().map(row => row.id),[family.id]);
     const section = family.sections.find(s => s.source === "15").id;
     for (const s of family.sections) assert.equal(R.counts().get(s.id)[0],f.sectionCounts[s.name]);

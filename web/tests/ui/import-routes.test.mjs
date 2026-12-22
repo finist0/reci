@@ -784,7 +784,7 @@ test("one deck pill controls its sections and its card uses the study layout",as
     await page.waitFor('document.querySelectorAll(".deck-section[aria-checked=true]").length === 1');
 });
 
-test("recalling a Serbian word hides its Cyrillic spelling until reveal",async t => {
+test("a dictionary card numbers its glosses and hides their Serbian notes until reveal",async t => {
     const page = await app(t);
     await page.eval(`(async () => {
         const {ImportLibrary} = await import("./v216/import-library.js");
@@ -792,7 +792,7 @@ test("recalling a Serbian word hides its Cyrillic spelling until reveal",async t
         S.setPref("cardMode",1);
         const db = await ImportLibrary.open();
         try {
-            const card = {guid:"da",word:"da",meaning:"conjunction\\nthat\\nда",sections:[{id:"s",name:"Dictionary"}]};
+            const card = {guid:"da",word:"da",meaning:"yes\\n\\u0001conjunction\\nthat\\u0001да",sections:[{id:"s",name:"Dictionary"}]};
             await db.commit({id:"course",name:"Dictionary",learned:"sr",translation:"en"},
                 {cards:[card]},await db.revision());
             const [family] = (await db.snapshot()).families;
@@ -801,7 +801,9 @@ test("recalling a Serbian word hides its Cyrillic spelling until reveal",async t
     })()`);
     await page.waitFor('document.querySelector("[data-imported-text] [data-act=reveal]")');
     assert.match(await page.eval('document.querySelector("[data-imported-text]").innerText'),/that/);
-    assert.equal(await page.eval('document.querySelector(".sense-synonym")'),null);
+    assert.deepEqual(await page.eval('[...document.querySelectorAll("[data-imported-text] .meanings > *")].map(el => [el.className, el.textContent])'),
+        [["meaning","1yes"],["label","conjunction"],["meaning","2that"]]);
     await page.tap('[data-act="reveal"]');
-    await page.waitFor('document.querySelector(".sense-synonym")?.textContent === "да"');
+    await page.waitFor('document.querySelector("[data-imported-text] .sense-note")?.textContent === "да"');
+    assert.deepEqual(await page.eval('[...document.querySelectorAll("[data-imported-text] .meanings > *")].map(el => el.className)'),["meaning","label","meaning","sense-note"]);
 });

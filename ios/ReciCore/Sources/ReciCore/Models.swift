@@ -61,12 +61,26 @@ public struct Related: Codable, Hashable {
     }
 }
 
+// A sense of an imported card. A dictionary entry labels the first sense of a part of speech with
+// it and can add a note, shown under the sense.
+public struct Sense: Hashable {
+    public var text: String
+    public var label = ""
+    public var note = ""
+
+    public init(text: String, label: String = "", note: String = "") {
+        (self.text, self.label, self.note) = (text, label, note)
+    }
+}
+
 // One card of a deck's dictionary (words.json for the first deck): a word, a phrase, a comparison ("compare") or a note ("note").
 public struct Word: Codable, Hashable, Identifiable {
     public var alternateTranslation: String? = nil
     public var importedLearned: String? = nil
     public var importedTranslation: String? = nil
     public var importedSections = [String]()
+    // The meanings of an imported card with the labels and notes of a dictionary entry.
+    public var senses = [Sense]()
     public var imported: Bool { importedLearned != nil }
     public var key: String
     public var cyr: String
@@ -102,49 +116,38 @@ public struct Word: Codable, Hashable, Identifiable {
     public var id: String { key }
 
     // What a card shows for the meanings while it hides the word.
-    public var hiddenMeanings: [String] {
-        if imported {
-            return zip(meanings, senseNumbers()).compactMap { $0.1 == -2 ? nil : $0.0 }
-        }
-        return recall.isEmpty ? meanings : recall
-    }
+    public var hiddenMeanings: [String] { recall.isEmpty ? meanings : recall }
 
     enum CodingKeys: String, CodingKey {
         case key, cyr, acc, pos, gram, ruGram, ruNoun, forms, meanings, level, topic, rank, examples, syn, ant, related, note, tips
         case synAcc, antAcc, recall, anim, was, formsAcc
     }
 
-    private static let partLabels = Set("noun verb adjective adverb pronoun conjunction particle preposition interjection numeral determiner article adposition auxiliary prefix suffix abbreviation phrase".components(separatedBy:" ") + ["auxiliary verb"])
+    // A meaning keeps the structure of a dictionary entry in its lines, marked by a control character
+    // no deck editor types: a line that starts with it names the part of speech of the senses below,
+    // and a sense line that has it inside ends with a note, shown under the sense. A meaning without it
+    // is split into senses at line breaks, semicolons and sense numbers.
+    static let senseMark = "\u{1}"
 
-    public func senseNumbers() -> [Int] {
-        let dictionary = importedTranslation?.components(separatedBy:"-").first == "en" &&
-            meanings.contains { Self.partLabels.contains($0.lowercased()) } && meanings.contains { !Self.partLabels.contains($0.lowercased()) }
-        let cyrillic: (Unicode.Scalar) -> Bool = { (0x400...0x52f).contains($0.value) }
-        let synonyms = importedLearned?.components(separatedBy:"-").first == "sr" &&
-            cyr.lowercased().contains(where: { "abcdefghijklmnopqrstuvwxyzčćđšž".contains($0) }) &&
-            !cyr.unicodeScalars.contains(where:cyrillic)
-        var count = 0, hasGloss = false
-        let slots = meanings.map { text -> Int in
-            if dictionary && meanings.count > 1 && Self.partLabels.contains(text.lowercased()) {
-                hasGloss = false
-                return -1
-            }
-            if dictionary && synonyms && hasGloss {
-                let letters = text.unicodeScalars.filter(CharacterSet.letters.contains)
-                if !letters.isEmpty && letters.allSatisfy(cyrillic) { return -2 }
-            }
-            count += 1
-            hasGloss = true
-            return count
+    static func importedSenses(_ text: String) -> [Sense] {
+        guard text.contains(senseMark) else {
+            let senses = text.replacingOccurrences(of:#"(?:(?:^|[;\s]+)\d+[.)]\s+|[;\n]+)"#,with:"\n",options:.regularExpression)
+                .split(separator:"\n").map { $0.trimmingCharacters(in:.whitespacesAndNewlines) }.filter { !$0.isEmpty }
+            return (senses.isEmpty ? [text] : senses).map { Sense(text: $0) }
         }
-        return count == 1 ? slots.map { $0 == 1 ? 0 : $0 } : slots
+        var label = "", senses = [Sense]()
+        for line in text.components(separatedBy: "\n") {
+            if let at = line.range(of: senseMark) {
+                if at.lowerBound == line.startIndex { label = String(line[at.upperBound...]); continue }
+                senses.append(Sense(text: String(line[..<at.lowerBound]), label: label, note: String(line[at.upperBound...])))
+            } else { senses.append(Sense(text: line, label: label)) }
+            label = ""
+        }
+        return senses
     }
 
-    static func importedSenses(_ text: String) -> [String] {
-        let senses = text.replacingOccurrences(of:#"(?:(?:^|[;\s]+)\d+[.)]\s+|[;\n]+)"#,with:"\n",options:.regularExpression)
-            .split(separator:"\n").map { $0.trimmingCharacters(in:.whitespacesAndNewlines) }.filter { !$0.isEmpty }
-        return senses.isEmpty ? [text] : senses
-    }
+    // The senses on one line, as a preview of the deck shows them.
+    static func senseLine(_ text: String) -> String { importedSenses(text).map(\.text).joined(separator: "; ") }
 
     // A reader keeps several examples as parallel lines of the example and its translation.
     static func importedExamples(_ text: String, _ tr: String) -> [Example] {
@@ -156,7 +159,8 @@ public struct Word: Codable, Hashable, Identifiable {
     init(card: LibraryCard, pair: LanguagePair) {
         key = card.id
         cyr = card.word
-        meanings = Self.importedSenses(card.meaning)
+        senses = Self.importedSenses(card.meaning)
+        meanings = senses.map(\.text)
         examples = Self.importedExamples(card.example, card.gloss)
         note = card.note
         importedLearned = pair.learned

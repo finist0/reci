@@ -281,7 +281,7 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
         unchanged = result.unchanged
         samples = result.preview.types.map { (id,type) ->
             val (count,c) = type
-            parsed.types.getValue(id).name to (count to (c.word.take(100) + " — " + c.meaning.take(100)))
+            parsed.types.getValue(id).name to (count to (c.word.take(100) + " — " + senseLine(c.meaning).take(100)))
         }
         review = result
         if (!learnedChosen) learned = result.learned.tag.orEmpty()

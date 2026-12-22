@@ -1213,8 +1213,7 @@ a.setting { color: inherit; text-decoration: none; }
 .import-dialog h2, .import-dialog h3 { font-family: var(--serif); margin: .4rem 0; }
 .import-dialog fieldset { display: grid; gap: .65rem; min-width: 0; border: 0; padding: 0 0 1rem; }
 .import-dialog p { margin: .25rem 0; }
-.sense-heading { color: var(--secondary); font-weight: 600; font-size: .85em; }
-.sense-synonym { color: var(--secondary); margin-inline-start: 2em; font-size: .9em; }
+.sense-note { color: var(--secondary); margin-inline-start: 2em; font-size: .9em; }
 .deck-family [aria-expanded] { min-width: 48px; min-height: 48px; color: var(--text); vertical-align: middle; }
 .deck-section { color: var(--text); }
 .deck-family { margin: .5rem 1rem; }

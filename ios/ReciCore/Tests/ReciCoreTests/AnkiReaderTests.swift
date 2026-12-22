@@ -151,7 +151,7 @@ final class AnkiReaderTests: XCTestCase {
         struct Cases: Decodable { var roleCases: [RoleCase]; var fields: [String], mapping: [String: Int], clean: [Sample], mappingCases: [Mapped] }
         let cases = try JSONDecoder().decode(Cases.self, from: Data(contentsOf: root.appendingPathComponent("mapping.json")))
         let german = try JSONDecoder().decode(German.self,from:Data(contentsOf:root.appendingPathComponent("german-review.json")))
-        XCTAssertEqual(Word.importedSenses(german.senses[0]),Array(german.senses.dropFirst()))
+        XCTAssertEqual(Word.importedSenses(german.senses[0]).map(\.text),Array(german.senses.dropFirst()))
         let m = AnkiText.suggest(cases.fields)
         XCTAssertEqual(m.word, cases.mapping["word"])
         XCTAssertEqual(m.meaning, cases.mapping["meaning"])
@@ -216,17 +216,6 @@ final class AnkiReaderTests: XCTestCase {
         let learned = try guess(serbian).learned
         XCTAssertEqual(learned.tag,"sr")
         XCTAssertEqual(learned.confidence,"possible")
-        let card = try XCTUnwrap(try AnkiText.map(serbian).cards.first)
-        var word = try XCTUnwrap(Fixtures.words.first)
-        word.cyr = card.word
-        word.meanings = Word.importedSenses(card.meaning)
-        word.importedLearned = "sr"
-        word.importedTranslation = "en"
-        XCTAssertEqual(word.senseNumbers(),[1,-1,2,-2])
-        XCTAssertEqual(word.hiddenMeanings,["water","noun","liquid"])
-        word.importedTranslation = "ru"
-        XCTAssertEqual(word.senseNumbers(),[1,2,3,4])
-        XCTAssertEqual(word.hiddenMeanings,word.meanings)
         var bilingual = try read("column-hints.tsv")
         let section = try XCTUnwrap(bilingual.notes.first?.sections.first?.id)
         for fields in [Set<String>(), Set(["Front"])] {
@@ -256,19 +245,28 @@ final class AnkiReaderTests: XCTestCase {
             XCTAssertEqual(cards.map(\.word).sorted(), want.keys.sorted())
             for card in cards {
                 let expected = try XCTUnwrap(want[card.word])
-                XCTAssertEqual(Word.importedSenses(card.meaning), expected["meaning"] as? [String], card.word)
+                XCTAssertEqual(card.meaning, expected["stored"] as? String, card.word)
+                let senses = try XCTUnwrap(expected["meaning"] as? [[String: String]]).map {
+                    Sense(text: $0["text"] ?? "", label: $0["label"] ?? "", note: $0["note"] ?? "")
+                }
+                XCTAssertEqual(Word.importedSenses(card.meaning), senses, card.word)
                 XCTAssertEqual(Word.importedExamples(card.example ?? "", card.exampleTranslation ?? "").map { [$0.text, $0.tr] },
                                expected["examples"] as? [[String]], card.word)
             }
         }
         let cards = try AnkiText.map(read("serbian-wiktionary.tsv")).cards
         let vrel = try XCTUnwrap(cards.first { $0.word == "vrel" })
-        var word = try XCTUnwrap(Fixtures.words.first)
-        word.cyr = vrel.word
-        word.meanings = Word.importedSenses(vrel.meaning)
-        word.importedLearned = "sr"
-        word.importedTranslation = "en"
-        XCTAssertEqual(word.senseNumbers(), [1, -1, 2, -2, -1, 3, -2])
+        XCTAssertEqual(Word.senseLine(vrel.meaning), "surely?, isn't that so; truly; lantern")
+        // A library card becomes a word as the study screens get it, for a pair its text cannot tell.
+        let word = Word(card: LibraryCard(id: "I:vrel", translation: "ru", word: vrel.word, meaning: vrel.meaning, example: "", gloss: "", note: "", progress: nil, sections: []),
+                        pair: LanguagePair(learned: "sr", translation: "ru"))
+        XCTAssertEqual(word.meanings, ["surely?, isn't that so", "truly", "lantern"])
+        XCTAssertEqual(word.senses.map(\.label), ["", "adverb", "noun"])
+        XCTAssertEqual(word.senses.map(\.note), ["", "истински, баш, врел", "фењер, врел"])
+        XCTAssertEqual(word.hiddenMeanings, word.meanings)
+        // Without the reader's marks a part of speech or a Cyrillic line is a sense like any other.
+        let plainDeck = try XCTUnwrap(try AnkiText.map(read("serbian-dictionary.tsv")).cards.first)
+        XCTAssertEqual(Word.importedSenses(plainDeck.meaning), ["water", "noun", "liquid", "вода"].map { Sense(text: $0) })
         XCTAssertEqual(Word.importedExamples("one\ntwo", "a single translation"), [Example(text: "one\ntwo", tr: "a single translation")])
         let code = "Loop: <pre>for <b>x</b> in items</pre> runs once per item"
         let plain = try XCTUnwrap(try AnkiText.map(AnkiText.read(Data("#html:true\nloop\t\(code)\n".utf8))).cards.first)

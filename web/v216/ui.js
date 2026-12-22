@@ -301,14 +301,13 @@ const topicLink = (id, anchor = "") => `<button class="link" ${act("ref", id)}${
 // The meanings shown while the word is hidden quote no Serbian that would give it away (recall),
 // and their words open nothing, as a card of them would give it away too. Otherwise their words
 // open cards as those of a note do.
+// A dictionary entry labels a sense with its part of speech and adds a note under it, hidden with
+// the word.
 function importedMeanings(w, hidden) {
-    const slots = R.senseNumbers(w.meanings,w.learned,w.translation,w.cyr);
-    return '<div class="meanings">' + w.meanings.map((text,i) => {
-        const n = slots[i];
-        if (hidden && n === -2) return "";
-        if (n < 0) return '<div class="' + (n === -1 ? "sense-heading" : "sense-synonym") + '">' + esc(text) + '</div>';
-        return '<div class="meaning">' + (n ? '<span class="num">' + n + '</span>' : "") + '<span ' + langAttr(w.translation) + '>' + esc(text) + '</span></div>';
-    }).join("") + '</div>';
+    return '<div class="meanings">' + w.senses.map(({text, label, note},i) =>
+        (label ? sectionLabel(label) : "") +
+            '<div class="meaning">' + (w.senses.length > 1 ? '<span class="num">' + (i + 1) + '</span>' : "") + '<span ' + langAttr(w.translation) + '>' + esc(text) + '</span></div>' +
+            (note && !hidden ? '<div class="sense-note">' + esc(note) + '</div>' : "")).join("") + '</div>';
 }
 
 const meanings = (w, hidden = false, links = null) => w.family ? importedMeanings(w,hidden) : `<div class="meanings">${(hidden && w.recall?.length ? w.recall : w.meanings).map((m, i) =>

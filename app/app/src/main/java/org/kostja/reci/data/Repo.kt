@@ -14,9 +14,25 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 private val senseSeparator = Regex("""(?:(?:^|[;\s]+)\d+[.)]\s+|[;\n]+)""")
-internal fun importedSenses(text: String) = text.split(senseSeparator).map { it.trim() }.filter { it.isNotEmpty() }.ifEmpty { listOf(text) }
 
-private val partLabels = "noun verb adjective adverb pronoun conjunction particle preposition interjection numeral determiner article adposition auxiliary prefix suffix abbreviation phrase".split(" ").toSet() + "auxiliary verb"
+// A meaning keeps the structure of a dictionary entry in its lines, marked by a control character
+// no deck editor types: a line that starts with it names the part of speech of the senses below,
+// and a sense line that has it inside ends with a note, shown under the sense. A meaning without it
+// is split into senses at line breaks, semicolons and sense numbers.
+internal const val SENSE_MARK = "\u0001"
+
+internal fun importedSenses(text: String): List<Sense> {
+    if (SENSE_MARK !in text) return text.split(senseSeparator).map { it.trim() }.filter { it.isNotEmpty() }.ifEmpty { listOf(text) }.map { Sense(it) }
+    var label = ""
+    return text.split('\n').mapNotNull { line ->
+        val at = line.indexOf(SENSE_MARK)
+        if (at == 0) { label = line.substring(1); return@mapNotNull null }
+        (if (at < 0) Sense(line, label) else Sense(line.substring(0, at), label, line.substring(at + 1))).also { label = "" }
+    }
+}
+
+// The senses on one line, as a preview of the deck shows them.
+internal fun senseLine(text: String) = importedSenses(text).joinToString("; ") { it.text }
 
 // A reader keeps several examples as parallel lines of the example and its translation.
 internal fun importedExamples(text: String, tr: String): List<Example> {
@@ -24,23 +40,6 @@ internal fun importedExamples(text: String, tr: String): List<Example> {
     val texts = text.split('\n')
     val trs = tr.split('\n')
     return if (texts.size > 1 && texts.size == trs.size) texts.zip(trs) { t, r -> Example(t, r) } else listOf(Example(text, tr))
-}
-
-internal fun senseNumbers(parts: List<String>, learned: String, translation: String, head: String): List<Int> {
-    val dictionary = translation.substringBefore('-') == "en" && parts.any { it.lowercase() in partLabels } && parts.any { it.lowercase() !in partLabels }
-    val synonyms = learned.substringBefore('-') == "sr" && head.lowercase().any { it in 'a'..'z' || it in "čćđšž" } &&
-        head.none { it in '\u0400'..'\u052f' }
-    var count = 0
-    var hasGloss = false
-    val slots = parts.map { text ->
-        when {
-            dictionary && parts.size > 1 && text.lowercase() in partLabels -> { hasGloss = false; -1 }
-            dictionary && synonyms && hasGloss && text.any(Char::isLetter) &&
-                text.all { !it.isLetter() || it in '\u0400'..'\u052f' } -> -2
-            else -> { hasGloss = true; ++count }
-        }
-    }
-    return if (count == 1) slots.map { if (it == 1) 0 else it } else slots
 }
 
 object Repo {
@@ -103,8 +102,9 @@ object Repo {
             val state = r.progress
             if (r.translation != d.native && state?.fav != true) return@mapNotNull null
             if (state != null) progress[r.id] = state
+            val senses = importedSenses(r.meaning)
             Word(key = r.id, cyr = r.word, acc = "", pos = "imported", gram = "", ruGram = "",
-                ruNoun = "", forms = "", meanings = importedSenses(r.meaning), level = -1, topic = "", rank = 0,
+                ruNoun = "", forms = "", meanings = senses.map { it.text }, senses = senses, level = -1, topic = "", rank = 0,
                 examples = importedExamples(r.example, r.gloss), syn = emptyList(), ant = emptyList(), related = emptyList(), note = r.note,
                 importedLearned = d.target, importedTranslation = r.translation,
                 importedSections = if (d.native == r.translation) r.sections else emptySet())

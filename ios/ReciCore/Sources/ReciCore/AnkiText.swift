@@ -71,9 +71,9 @@ enum AnkiText {
                 continue
             }
             if !plain.unicodeScalars.contains(where: { (0x400...0x52f).contains($0.value) }) {
-                groups.append([plain])
+                groups.append([Word.senseMark + plain])
                 group = groups.count - 1
-            } else if gloss, let open = group { groups[open].append(plain) }
+            } else if gloss, let open = group { groups[open][groups[open].count - 1] += Word.senseMark + plain }
             gloss = false
         }
         return (main.isEmpty ? [] : [main.joined(separator: ", ")]) + groups.filter { $0.count > 1 }.flatMap { $0 }

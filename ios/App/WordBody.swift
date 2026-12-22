@@ -360,22 +360,25 @@ struct Meanings: View {
     var links: [String: [String]]?
     var body: some View {
         let p = model.palette
-        // The circle of the number grows with the text.
-        let circle: CGFloat = 22 * k
-        let number: Font = .ui(12 * k, .bold)
         let meaning: Font = .serif(19 * k)
-        let slots = w.imported ? w.senseNumbers() : []
-        let parts = hidden && !w.imported ? w.hiddenMeanings : w.meanings
         VStack(alignment: .leading, spacing: 8) {
-            ForEach(Array(parts.enumerated()), id: \.offset) { i, m in
-                let n = w.imported ? slots[i] : i + 1
-                if !hidden || n != -2 {
+            if w.imported {
+                ForEach(Array(w.senses.enumerated()), id: \.offset) { i, sense in
+                    if !sense.label.isEmpty { SectionLabel(text: sense.label) }
                     HStack(alignment: .top, spacing: 10) {
-                        if n > 0 { Text("\(n)").font(number).foregroundStyle(p.accent)
-                            .frame(width: circle, height: circle).background(Circle().fill(p.highlight)) }
-                        if n == -1 { SectionLabel(text:m) }
-                        else if n == -2 { Text(verbatim:m).font(.ui(14*k)).foregroundStyle(p.secondary).padding(.leading,circle+10) }
-                        else if w.imported { Text(verbatim:m).font(meaning).foregroundStyle(p.text) } else if hidden {
+                        if w.senses.count > 1 { badge(i + 1) }
+                        Text(verbatim: sense.text).font(meaning).foregroundStyle(p.text)
+                    }
+                    // The note of a dictionary entry stays hidden with the word.
+                    if !hidden && !sense.note.isEmpty {
+                        Text(verbatim: sense.note).font(.ui(14 * k)).foregroundStyle(p.secondary).padding(.leading, 22 * k + 10)
+                    }
+                }
+            } else {
+                ForEach(Array((hidden ? w.hiddenMeanings : w.meanings).enumerated()), id: \.offset) { i, m in
+                    HStack(alignment: .top, spacing: 10) {
+                        badge(i + 1)
+                        if hidden {
                             let shown = sh.native(model, m)
                             Text(shown).font(meaning).foregroundStyle(p.text).traceMarks("meaning", shown)
                         } else {
@@ -386,6 +389,12 @@ struct Meanings: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    // The circle of the number grows with the text.
+    private func badge(_ n: Int) -> some View {
+        Text("\(n)").font(.ui(12 * k, .bold)).foregroundStyle(model.palette.accent)
+            .frame(width: 22 * k, height: 22 * k).background(Circle().fill(model.palette.highlight))
     }
 }
 

@@ -22,6 +22,30 @@ export function cleanField(source, html) {
 const flat = html => cleanField(html, true).replace(/\s*\n\s*/g, " ");
 const inside = (html, tag) => [...html.matchAll(new RegExp("<" + tag + "\\b[^>]*>([\\s\\S]*?)</" + tag + ">", "gi"))].map(m => m[1]);
 
+// A meaning keeps the structure of a dictionary entry in its lines, marked by
+// a control character no deck editor types: a line that starts with it names
+// the part of speech of the senses below, and a sense line that has it inside
+// ends with a note, shown under the sense. A meaning without it is split into
+// senses at line breaks, semicolons and sense numbers.
+const senseMark = "\u0001";
+export function importedSenses(text) {
+    if (!text.includes(senseMark)) {
+        const senses = text.split(/(?:(?:^|[;\s]+)\d+[.)]\s+|[;\n]+)/u).map(s => s.trim()).filter(Boolean);
+        return (senses.length ? senses : [text]).map(s => ({text:s, label:"", note:""}));
+    }
+    const senses = [];
+    let label = "";
+    for (const line of text.split("\n")) {
+        const at = line.indexOf(senseMark);
+        if (at === 0) { label = line.slice(1); continue; }
+        senses.push(at < 0 ? {text:line, label, note:""} : {text:line.slice(0, at), label, note:line.slice(at + 1)});
+        label = "";
+    }
+    return senses;
+}
+// The senses on one line, as a preview of the deck shows them.
+export const senseLine = text => importedSenses(text).map(s => s.text).join("; ");
+
 // The gloss block of a dictionary export: a main gloss, then part-of-speech
 // lines, each followed by bold glosses and a line of Cyrillic synonyms, then
 // the headword underlined and its glosses again.
@@ -37,8 +61,8 @@ function glosses(block) {
             gloss = true;
             continue;
         }
-        if (!/[\u0400-\u052f]/.test(plain)) groups.push(group = [plain]);
-        else if (gloss && group) group.push(plain);
+        if (!/[\u0400-\u052f]/.test(plain)) groups.push(group = [senseMark + plain]);
+        else if (gloss && group) group[group.length - 1] += senseMark + plain;
         gloss = false;
     }
     return [...(main.length ? [main.join(", ")] : []), ...groups.filter(g => g.length > 1).flat()];

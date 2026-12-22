@@ -49,7 +49,9 @@ import org.kostja.reci.data.FontSize
 import org.kostja.reci.data.Labels
 import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
+import org.kostja.reci.data.Sense
 import org.kostja.reci.data.Word
+import org.kostja.reci.data.importedSenses
 import org.kostja.reci.ui.CardScreen
 import org.kostja.reci.ui.CardText
 import org.kostja.reci.ui.DetailScreen
@@ -129,7 +131,8 @@ class CardFontSizeTest {
 
     @Test
     fun recallHidesTheOtherScriptUntilReveal() {
-        val imported = word.copy(cyr = "da", meanings = listOf("conjunction", "that", "да"),
+        val senses = importedSenses("\u0001conjunction\nthat\u0001да")
+        val imported = word.copy(cyr = "da", meanings = senses.map { it.text }, senses = senses,
             importedLearned = "sr", importedTranslation = "en")
         var hidden by mutableStateOf(true)
         compose.setContent {
@@ -144,7 +147,8 @@ class CardFontSizeTest {
     @Test
     fun importedPhrasesHaveRoomForEveryWrappedLine() {
         val phrase = "der American Football; der Football"
-        val imported = word.copy(cyr=phrase,meanings=listOf("first sense","second sense"),importedLearned="de",importedTranslation="en")
+        val senses = listOf(Sense("first sense"),Sense("second sense"))
+        val imported = word.copy(cyr=phrase,meanings=senses.map { it.text },senses=senses,importedLearned="de",importedTranslation="en")
         Prefs.wordSize = FontSize.MAX
         compose.setContent {
             ReciTheme {

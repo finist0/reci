@@ -104,7 +104,7 @@ class AnkiReaderTest {
             m.getInt("exampleTranslation"), m.getInt("note")), mapping)
         val german = JSONObject(File(dir,"german-review.json").readText())
         val senses = strings(german.getJSONArray("senses"))
-        assertEquals(senses.drop(1),importedSenses(senses.first()))
+        assertEquals(senses.drop(1),importedSenses(senses.first()).map { it.text })
         val rowsByType = listOf(fixture,german).flatMap { suite ->
             val roles = suite.getJSONArray("roleCases")
             (0 until roles.length()).map { roles.getJSONObject(it) }
@@ -162,9 +162,6 @@ class AnkiReaderTest {
         }.exceptionOrNull() as? AnkiError)?.code)
         val serbian = read("serbian-dictionary.tsv")
         assertEquals(AnkiLanguages.Guess("sr","possible"),guess(serbian).learned)
-        val parts = importedSenses(AnkiReader.map(serbian).cards.first().meaning)
-        assertEquals(listOf(1,-1,2,-2),senseNumbers(parts,"sr","en","voda"))
-        assertEquals(listOf(1,2,3,4),senseNumbers(parts,"sr","ru","voda"))
         val bilingual = read("column-hints.tsv")
         val section = bilingual.notes.first().sections.first().id
         for (fields in listOf(emptySet<String>(), setOf("Front"))) {
@@ -196,13 +193,18 @@ class AnkiReaderTest {
             assertEquals(want.keys().asSequence().toList(), cards.map { it.word })
             for (c in cards) {
                 val expected = want.getJSONObject(c.word)
-                assertEquals(c.word, strings(expected.getJSONArray("meaning")), importedSenses(c.meaning))
+                assertEquals(c.word, expected.getString("stored"), c.meaning)
+                val senses = expected.getJSONArray("meaning").let { a -> (0 until a.length()).map { a.getJSONObject(it) } }
+                assertEquals(c.word, senses.map { Sense(it.getString("text"), it.optString("label"), it.optString("note")) }, importedSenses(c.meaning))
                 val pairs = expected.getJSONArray("examples").let { a -> (0 until a.length()).map { strings(a.getJSONArray(it)) } }
                 assertEquals(c.word, pairs, importedExamples(c.example.orEmpty(), c.exampleTranslation.orEmpty()).map { listOf(it.text, it.tr) })
             }
         }
-        val cards = AnkiReader.map(read("serbian-wiktionary.tsv")).cards
-        assertEquals(listOf(1, -1, 2, -2, -1, 3, -2), senseNumbers(importedSenses(cards[0].meaning), "sr", "en", "vrel"))
+        val vrel = AnkiReader.map(read("serbian-wiktionary.tsv")).cards.first()
+        assertEquals("surely?, isn't that so; truly; lantern", senseLine(vrel.meaning))
+        // Without the reader's marks a part of speech or a Cyrillic line is a sense like any other.
+        val plainDeck = AnkiReader.map(read("serbian-dictionary.tsv")).cards.first()
+        assertEquals(listOf("water", "noun", "liquid", "вода").map { Sense(it) }, importedSenses(plainDeck.meaning))
         assertEquals(listOf(Example("one\ntwo", "a single translation")), importedExamples("one\ntwo", "a single translation"))
         val code = "Loop: <pre>for <b>x</b> in items</pre> runs once per item"
         val plain = AnkiReader.map(AnkiText.read("#html:true\nloop\t$code\n".toByteArray())).cards.single()

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { readAnki } from "../v216/anki/anki-reader.js";
-import { mapNotes, cleanField, suggestMapping, suggestType, Summary } from "../v216/anki/anki-text.js";
+import { mapNotes, cleanField, suggestMapping, suggestType, Summary, importedSenses, senseLine } from "../v216/anki/anki-text.js";
 
 const fixture = name => readFileSync(new URL("../../tests/anki/" + name, import.meta.url));
 // The readers stream notes; these tests look at them as a list.
@@ -105,10 +105,6 @@ test("mapping determines learned and translation languages independently", async
 
     const serbian = await readAnki("serbian-dictionary.tsv",fixture("serbian-dictionary.tsv"));
     assert.deepEqual(forType(serbian).learned,{tag:"sr",confidence:"possible"});
-    const {senseNumbers,importedSenses} = await import("../v216/repo.js");
-    const parts = importedSenses(mapNotes(serbian).cards[0].meaning);
-    assert.deepEqual(senseNumbers(parts,"sr","en","voda"),[1,-1,2,-2]);
-    assert.deepEqual(senseNumbers(parts,"sr","ru","voda"),[1,2,3,4]);
     const bilingual = await readAnki("column-hints.tsv", fixture("column-hints.tsv"));
     const section = notesOf(bilingual)[0].sections[0].id;
     for (const filtered of [false, true]) {
@@ -169,19 +165,23 @@ test("manual language tags reject repeated variants and extension singletons",as
 });
 
 test("a Wiktionary dictionary export keeps its glosses as senses and its usage lines as examples", async () => {
-    const {senseNumbers,importedSenses,importedExamples} = await import("../v216/repo.js");
+    const {importedExamples} = await import("../v216/repo.js");
     // The second deck hides markup in comments and hidden elements; none of it may count.
     for (const name of ["serbian-wiktionary", "dictionary-hidden"]) {
         const {cards} = mapNotes(await readAnki(name + ".tsv", fixture(name + ".tsv")));
         const want = JSON.parse(fixture(name + ".json")).cards;
         assert.deepEqual(cards.map(c => c.word), Object.keys(want));
         for (const c of cards) {
-            assert.deepEqual(importedSenses(c.meaning), want[c.word].meaning, c.word);
+            assert.equal(c.meaning, want[c.word].stored, c.word);
+            assert.deepEqual(importedSenses(c.meaning), want[c.word].meaning.map(s => ({label: "", note: "", ...s})), c.word);
             assert.deepEqual(importedExamples(c.example, c.exampleTranslation).map(e => [e.text, e.tr]), want[c.word].examples, c.word);
         }
     }
-    const {cards} = mapNotes(await readAnki("serbian-wiktionary.tsv", fixture("serbian-wiktionary.tsv")));
-    assert.deepEqual(senseNumbers(importedSenses(cards[0].meaning), "sr", "en", "vrel"), [1, -1, 2, -2, -1, 3, -2]);
+    const [vrel] = mapNotes(await readAnki("serbian-wiktionary.tsv", fixture("serbian-wiktionary.tsv"))).cards;
+    assert.equal(senseLine(vrel.meaning), "surely?, isn't that so; truly; lantern");
+    // Without the reader's marks a part of speech or a Cyrillic line is a sense like any other.
+    const [plainDeck] = mapNotes(await readAnki("serbian-dictionary.tsv", fixture("serbian-dictionary.tsv"))).cards;
+    assert.deepEqual(importedSenses(plainDeck.meaning), ["water", "noun", "liquid", "вода"].map(text => ({text, label: "", note: ""})));
     assert.deepEqual(importedExamples("one\ntwo", "a single translation"), [{text:"one\ntwo", tr:"a single translation"}]);
     assert.equal(mapNotes({...await readAnki("serbian-wiktionary.tsv", fixture("serbian-wiktionary.tsv")), html:false}).cards[0].example, undefined);
     const code = "Loop: <pre>for <b>x</b> in items</pre> runs once per item";

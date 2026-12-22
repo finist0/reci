@@ -2,14 +2,21 @@
  "source": "Four made-up notes with the markup of a Wiktionary dictionary export: a gloss block, the page in both scripts and a list of usage examples; the last note has no gloss block",
  "cards": {
   "vrel": {
+   "stored": "surely?, isn't that so\n\u0001adverb\ntruly\u0001истински, баш, врел\n\u0001noun\nlantern\u0001фењер, врел",
    "meaning": [
-    "surely?, isn't that so",
-    "adverb",
-    "truly",
-    "истински, баш, врел",
-    "noun",
-    "lantern",
-    "фењер, врел"
+    {
+     "text": "surely?, isn't that so"
+    },
+    {
+     "text": "truly",
+     "label": "adverb",
+     "note": "истински, баш, врел"
+    },
+    {
+     "text": "lantern",
+     "label": "noun",
+     "note": "фењер, врел"
+    }
    ],
    "examples": [
     [
@@ -47,8 +54,11 @@
    ]
   },
   "plimao": {
+   "stored": "waved, he waved",
    "meaning": [
-    "waved, he waved"
+    {
+     "text": "waved, he waved"
+    }
    ],
    "examples": [
     [
@@ -66,13 +76,20 @@
    ]
   },
   "trusiš": {
+   "stored": "you shake, You tremble\n\u0001auxiliary verb\nyou do shake\u0001тресеш се\n\u0001phrase\nshake it off",
    "meaning": [
-    "you shake, You tremble",
-    "auxiliary verb",
-    "you do shake",
-    "тресеш се",
-    "phrase",
-    "shake it off"
+    {
+     "text": "you shake, You tremble"
+    },
+    {
+     "text": "you do shake",
+     "label": "auxiliary verb",
+     "note": "тресеш се"
+    },
+    {
+     "text": "shake it off",
+     "label": "phrase"
+    }
    ],
    "examples": [
     [
@@ -86,9 +103,14 @@
    ]
   },
   "gledna": {
+   "stored": "a meadow by a river\n(figuratively) a quiet place & rest",
    "meaning": [
-    "a meadow by a river",
-    "(figuratively) a quiet place & rest"
+    {
+     "text": "a meadow by a river"
+    },
+    {
+     "text": "(figuratively) a quiet place & rest"
+    }
    ],
    "examples": [
     [

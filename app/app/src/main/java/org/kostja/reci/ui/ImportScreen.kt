@@ -54,7 +54,7 @@ internal fun ImportScreen(s: ImportSession, pick: () -> Unit, close: () -> Unit,
                         if (p.oversized > 0) Text(t("Пропущены записи с очень длинным полем: %d",p.oversized))
                         Text(t("Аудио и изображения не импортируются."))
                         p.first.forEach { card ->
-                            Text(card.word.take(160) + " — " + card.meaning.take(160))
+                            Text(card.word.take(160) + " — " + senseLine(card.meaning).take(160))
                             listOfNotNull(card.example,card.exampleTranslation,card.note).forEach { Text(it.take(160)) }
                         }
                         Text(t("Новых: %d, изменено: %d, сохранено прежних: %d",s.changes.first,s.changes.second,s.changes.third))

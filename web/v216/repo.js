@@ -8,6 +8,7 @@ import * as G from "./grammar.js";
 import * as Decks from "./decks.js";
 import * as Schedule from "./schedule.js";
 import * as Store from "./store.js";
+import { importedSenses } from "./anki/anki-text.js";
 import { prefs, setPref, setPrefs, getProgress, putProgress, dropProgress, clearProgress, emptyProgress, importData, useDeck, NEW, DONT_KNOW, UNSURE, KNOWN } from "./store.js";
 
 // A blocked browser database must not hold the dictionary on its loading screen.
@@ -45,32 +46,11 @@ let snapshot;
 let pending = Promise.resolve();
 let builtinWords = [];
 export let importedSections = [];
-export function importedSenses(text) {
-    const senses = text.split(/(?:(?:^|[;\s]+)\d+[.)]\s+|[;\n]+)/u).map(s => s.trim()).filter(Boolean);
-    return senses.length ? senses : [text];
-}
-const partLabels = new Set(["auxiliary verb", ..."noun verb adjective adverb pronoun conjunction particle preposition interjection numeral determiner article adposition auxiliary prefix suffix abbreviation phrase".split(" ")]);
-
-// Negative slots decorate a dictionary entry without advancing its sense number.
 // A reader keeps several examples as parallel lines of the example and its translation.
 export function importedExamples(text, tr) {
     if (!text && !tr) return [];
     const texts = text.split("\n"), trs = tr.split("\n");
     return texts.length > 1 && texts.length === trs.length ? texts.map((t,i) => ({text:t, tr:trs[i]})) : [{text, tr}];
-}
-
-export function senseNumbers(parts, learned, translation, head) {
-    const dictionary = translation.split("-")[0] === "en" && parts.some(s => partLabels.has(s.toLowerCase())) && parts.some(s => !partLabels.has(s.toLowerCase()));
-    const synonyms = learned.split("-")[0] === "sr" && /[a-zčćđšž]/i.test(head) && !/[\u0400-\u052f]/.test(head);
-    let number = 0, hasGloss = false;
-    const slots = parts.map(text => {
-        if (dictionary && partLabels.has(text.toLowerCase()) && parts.length > 1) { hasGloss = false; return -1; }
-        const letters = text.match(/\p{L}/gu) ?? [];
-        if (dictionary && synonyms && hasGloss && letters.length && letters.every(c => /[\u0400-\u052f]/.test(c))) return -2;
-        hasGloss = true;
-        return ++number;
-    });
-    return number === 1 ? slots.map(n => n === 1 ? 0 : n) : slots;
 }
 
 export function sectionFamilies() {
@@ -98,7 +78,8 @@ function projectImports(d) {
         for (const c of f.cards) {
             if (!samePair && !snapshot.progress.get(c.id)?.fav) continue;
             const [word, meaning, example, gloss, note] = c.fields;
-            extra.push({...parse({key:c.id, cyr:word, meanings:importedSenses(meaning), level:-1, topic:"", pos:"imported", note}, d),
+            const senses = importedSenses(meaning);
+            extra.push({...parse({key:c.id, cyr:word, meanings:senses.map(s => s.text), senses, level:-1, topic:"", pos:"imported", note}, d),
                 family:f.id, learned:f.learned, translation:f.translation, sections:samePair ? c.sections : [],
                 examples:importedExamples(example,gloss)});
         }

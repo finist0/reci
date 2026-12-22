@@ -3,6 +3,10 @@ package org.kostja.reci.data
 // text is in the language learned, with the headword in brackets; tr is its translation.
 data class Example(val text: String, val tr: String)
 
+// A sense of an imported card. A dictionary entry labels the first sense of a part of speech with
+// it and can add a note, shown under the sense.
+data class Sense(val text: String, val label: String = "", val note: String = "")
+
 // word is bare, as cards are looked up by; acc is the same word with stress marks, or empty.
 data class Related(val word: String, val tr: String, val acc: String = "")
 
@@ -45,6 +49,8 @@ data class Word(
     val importedLearned: String? = null,
     val importedTranslation: String? = null,
     val importedSections: Set<String> = emptySet(),
+    // The meanings of an imported card with the labels and notes of a dictionary entry.
+    val senses: List<Sense> = emptyList(),
 ) { val imported get() = importedLearned != null }
 
 enum class State { NEW, DONT_KNOW, UNSURE, KNOWN }

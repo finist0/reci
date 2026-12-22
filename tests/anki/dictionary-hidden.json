@@ -2,11 +2,16 @@
  "source": "A made-up dictionary export whose comments, script, template, style and noscript hold markup a card never shows",
  "cards": {
   "tinja": {
+   "stored": "glow\n\u0001noun\nlamp\u0001лампа",
    "meaning": [
-    "glow",
-    "noun",
-    "lamp",
-    "лампа"
+    {
+     "text": "glow"
+    },
+    {
+     "text": "lamp",
+     "label": "noun",
+     "note": "лампа"
+    }
    ],
    "examples": [
     [

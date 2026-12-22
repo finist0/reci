@@ -89,8 +89,8 @@ internal object AnkiReader {
                 gloss = true
                 continue
             }
-            if (!cyrillic.containsMatchIn(plain)) group = mutableListOf(plain).also { groups += it }
-            else if (gloss) group?.add(plain)
+            if (!cyrillic.containsMatchIn(plain)) group = mutableListOf(SENSE_MARK + plain).also { groups += it }
+            else if (gloss) group?.let { it[it.lastIndex] += SENSE_MARK + plain }
             gloss = false
         }
         return listOfNotNull(main.takeIf { it.isNotEmpty() }?.joinToString(", ")) + groups.filter { it.size > 1 }.flatten()

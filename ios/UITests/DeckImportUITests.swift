@@ -178,8 +178,8 @@ final class DeckImportUITests: XCTestCase {
         XCTAssertTrue(section.appears(within:uiWait))
     }
 
-    func testSerbianRecallKeepsTheOtherScriptBehindReveal() throws {
-        try launch("file", contents: "#columns:Front\tBack\nda\t\"conjunction\nthat\nда\"")
+    func testADictionaryCardLabelsItsGlossesAndKeepsTheirNotesBehindReveal() throws {
+        try launch("file", contents: "#html:true\n#columns:Front\tBack\nda\t\"<pre><b>yes</b>\n\nconjunction\n<b>    that</b>\nда\n\n<u>da</u>\n</pre><hr>\"")
         preview(learned: "sr")
         tap("studyImport")
         XCTAssertTrue(app.staticTexts["headword"].appears(within: uiLoad))
@@ -190,7 +190,8 @@ final class DeckImportUITests: XCTestCase {
         app.backToSettings()
         let reveal = app.buttons["Показать слово"]
         app.buttons["Назад"].firstMatch.tap(.shows(reveal))
-        XCTAssertTrue(app.staticTexts["that"].exists)
+        for label in ["yes", "CONJUNCTION", "that"] { XCTAssertTrue(app.staticTexts[label].exists, label) }
+        XCTAssertFalse(app.staticTexts["conjunction"].exists)
         XCTAssertFalse(app.staticTexts["да"].exists)
         reveal.tap(.shows(app.staticTexts["да"]))
     }

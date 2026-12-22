@@ -178,15 +178,11 @@ private fun WordText(
                 }
                 if (covered && !hideWord) Text(t("Показать перевод"), Modifier.clickable { covered = false })
                 else Column(Modifier.padding(top=16.dp), verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                    val slots = remember(w) { org.kostja.reci.data.senseNumbers(w.meanings,w.importedLearned.orEmpty(),w.importedTranslation.orEmpty(),w.cyr) }
-                    w.meanings.forEachIndexed { index,text ->
-                        val n = slots[index]
-                        if (hideWord && n == -2) return@forEachIndexed
-                        when (n) {
-                            -1 -> SectionLabel(text)
-                            -2 -> Text(text,Modifier.padding(start=32.dp),fontSize=14.sp.card(),color=LocalPalette.current.secondary)
-                            else -> Meaning(n,text,literal=true)
-                        }
+                    w.senses.forEachIndexed { index,sense ->
+                        if (sense.label.isNotEmpty()) SectionLabel(sense.label)
+                        Meaning(if (w.senses.size > 1) index+1 else 0,sense.text,literal=true)
+                        // The note of a dictionary entry stays hidden with the word.
+                        if (!hideWord && sense.note.isNotEmpty()) Text(sense.note,Modifier.padding(start=32.dp),fontSize=14.sp.card(),color=LocalPalette.current.secondary)
                     }
                 }
                 if (!hideWord && !covered) {
