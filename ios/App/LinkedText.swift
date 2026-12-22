@@ -637,14 +637,23 @@ struct ExampleRow: View {
     @Environment(\.shown) private var sh
     let e: Example
     let links: [String: [String]]?
+    @Environment(\.cardScale) private var k
+    var literal = false
     var heads = true
     var anchor: String?
 
     var body: some View {
         HStack(alignment: .top, spacing: 0) {
-            ExampleSpeaker(text: plain(e.text))
-            LinkedText(text: e.text, own: true, links: links, heads: heads, serif: true, size: 17, under: e.tr, anchor: anchor)
-                .padding(.top, 3)
+            if literal {
+                VStack(alignment:.leading,spacing:4) {
+                    Text(verbatim:e.text).font(.serif(17*k))
+                    Text(verbatim:e.tr).font(.ui(14*k)).foregroundStyle(model.palette.secondary)
+                }
+            } else {
+                ExampleSpeaker(text: plain(e.text))
+                LinkedText(text: e.text, own: true, links: links, heads: heads, serif: true, size: 17, under: e.tr, anchor: anchor)
+                    .padding(.top, 3)
+            }
         }
     }
 }

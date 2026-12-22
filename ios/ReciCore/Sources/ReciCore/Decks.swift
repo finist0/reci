@@ -8,7 +8,7 @@ public struct LanguagePair: Hashable, Sendable {
     public let translation: String
 }
 
-struct LibrarySection { let id, familyName, name: String }
+public struct LibrarySection { public let id, familyName, name, family: String }
 struct LibraryCard {
     let id, translation, word, meaning, example, gloss, note: String
     let progress: Progress?

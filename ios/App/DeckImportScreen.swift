@@ -55,11 +55,12 @@ struct DeckImportScreen: View {
             .navigationTitle(t("Мои колоды"))
             .toolbar {
                 ToolbarItem(placement:.cancellationAction) {
-                    Button(t("Закрыть")) { session.discard(); dismiss() }.disabled(session.busy || studying)
+                    Button { dismiss() } label: { Image(systemName:"chevron.backward") }.accessibilityLabel(t("Назад")).accessibilityIdentifier("importBack").disabled(session.busy || studying)
                 }
             }
         }
-        .interactiveDismissDisabled()
+        .interactiveDismissDisabled(session.busy || studying || picker || language != nil)
+        .onDisappear { if !session.busy && !studying && !picker && language == nil { session.discard() } }
         .task { session.start(pending) }
         .sheet(isPresented:$picker,onDismiss:{
             if !pickedDocument { session.cancelPicker() }
@@ -263,7 +264,12 @@ private struct DeckLanguagePicker: View {
             }
             .searchable(text:$query,placement:.navigationBarDrawer(displayMode:.always),prompt:t("Язык или код BCP 47"))
             .navigationTitle(t(learned ? "Учу" : "Перевод на"))
-            .toolbar { Button(t("Отмена")) { dismiss() } }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button { dismiss() } label: { Image(systemName:"chevron.backward") }
+                        .accessibilityLabel(t("Назад"))
+                }
+            }
             .task {
                 let language = locale
                 let priority = [preferred,"sr","ru","en","es","zh","de","fr","it","ja"].filter { !$0.isEmpty }

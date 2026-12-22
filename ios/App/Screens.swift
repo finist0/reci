@@ -102,6 +102,7 @@ struct CategoriesScreen: View {
     @State private var sel: Set<String> = []
     @State private var order = 0
     @State private var loaded = false
+    @State private var expandedFamilies: Set<String> = []
     @State private var editingPair = ""
 
     var body: some View {
@@ -114,6 +115,11 @@ struct CategoriesScreen: View {
             }
             editingPair = model.deck.id
         }
+    }
+
+    private var families: [LibrarySection] {
+        var seen = Set<String>()
+        return model.repo.deckSections.filter { seen.insert($0.family).inserted }
     }
 
     @ViewBuilder private var categories: some View {
@@ -144,7 +150,10 @@ struct CategoriesScreen: View {
                         Text(t("Удерживайте раздел, тему или отметку — откроется список слов"))
                             .font(.ui(12)).foregroundStyle(p.secondary).padding(.horizontal, 26).padding(.bottom, 8)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                        chips((Labels.sections + model.repo.importedSections).filter { count($0.0) > 0 }.map { ($0.0, "\($0.1) · \(count($0.0))") }, first: "cats.section")
+                        chips(Labels.sections.filter { count($0.0) > 0 }.map { ($0.0, "\($0.1) · \(count($0.0))") }, first: "cats.section")
+                    }
+                    ForEach(families,id:\.id) { first in
+                        familyRows(first)
                     }
                     Group {
                         GroupTitle(text: t("Мои отметки"))
@@ -235,6 +244,37 @@ struct CategoriesScreen: View {
     }
 
     // `first`: the target of the tour on the first chip; `whole`: on all of them.
+    private func familyRows(_ first: LibrarySection) -> some View {
+        let rows = model.repo.deckSections.filter { $0.family == first.family }
+        let ids = Set(rows.map(\.id))
+        let all = ids.isSubset(of:sel)
+        let total = model.repo.words.filter { !ids.isDisjoint(with:$0.importedSections) }.count
+        return VStack(alignment:.leading) {
+            HStack {
+                Button { if all { sel.subtract(ids) } else { sel.formUnion(ids) } } label: {
+                    chip("\(first.familyName) · \(total)",on:all)
+                }
+                Button {
+                    if expandedFamilies.contains(first.family) { expandedFamilies.remove(first.family) }
+                    else { expandedFamilies.insert(first.family) }
+                } label: { Image(systemName:expandedFamilies.contains(first.family) ? "chevron.down" : "chevron.right") }
+                .accessibilityLabel(t("Разделы")).accessibilityIdentifier("expandFamily")
+            }
+            if expandedFamilies.contains(first.family) {
+                ForEach(rows,id:\.id) { row in
+                    let path = row.name.components(separatedBy:"::")
+                    let title = (path.count > 1 ? Array(path.dropFirst()) : path).joined(separator:" › ")
+                    Toggle(title.replacingOccurrences(of:"_",with:" ").split(whereSeparator: \.isWhitespace).joined(separator:" "),
+                           isOn:Binding(get:{ sel.contains(row.id) },set:{ on in
+                               if on { sel.insert(row.id) } else { sel.remove(row.id) }
+                           })).accessibilityIdentifier(row.id)
+                        .contextMenu { Button(t("Список слов")) { router.go(.list(row.id)) } }
+                        .accessibilityAction(named:t("Список слов")) { router.go(.list(row.id)) }
+                }.padding(.leading,22)
+            }
+        }.padding(.horizontal,14)
+    }
+
     private func chips(_ items: [(String, String)], first: String? = nil, whole: String? = nil) -> some View {
         FlowLayout(spacing: 8) {
             ForEach(Array(items.enumerated()), id: \.offset) { i, item in

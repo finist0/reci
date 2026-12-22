@@ -323,9 +323,9 @@ final class ImportLibrary {
         try rows("SELECT DISTINCT learned,translation FROM families ORDER BY learned,translation").map { LanguagePair(learned: $0[0], translation: $0[1]) }
     }
     func sections(_ learned: String, _ translation: String) throws -> [LibrarySection] {
-        try rows("SELECT s.id,f.name,s.name FROM sections s JOIN families f ON f.id=s.family " +
+        try rows("SELECT s.id,f.name,s.name,f.id FROM sections s JOIN families f ON f.id=s.family " +
                  "WHERE learned=? AND translation=? ORDER BY f.rowid,s.rowid", [learned,translation])
-            .map { LibrarySection(id: $0[0],familyName: $0[1],name: $0[2]) }
+            .map { LibrarySection(id: $0[0],familyName: $0[1],name: $0[2],family:$0[3]) }
     }
     func hasFavourite(_ learned: String) throws -> Bool {
         try !rows("SELECT 1 FROM progress p JOIN cards c ON c.id=p.card JOIN families f ON f.id=c.family " +

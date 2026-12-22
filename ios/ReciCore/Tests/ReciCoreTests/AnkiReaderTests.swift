@@ -114,15 +114,18 @@ final class AnkiReaderTests: XCTestCase {
             var word: String?
         }
         struct RoleCase: Decodable { var fields: [String], rows: [[String]], word: Int, meaning: Int, example: Int, exampleTranslation: Int }
+        struct German: Decodable { var senses: [String]; var roleCases: [RoleCase] }
         struct Cases: Decodable { var roleCases: [RoleCase]; var fields: [String], mapping: [String: Int], clean: [Sample], mappingCases: [Mapped] }
         let cases = try JSONDecoder().decode(Cases.self, from: Data(contentsOf: root.appendingPathComponent("mapping.json")))
+        let german = try JSONDecoder().decode(German.self,from:Data(contentsOf:root.appendingPathComponent("german-review.json")))
+        XCTAssertEqual(Word.importedSenses(german.senses[0]),Array(german.senses.dropFirst()))
         let m = AnkiText.suggest(cases.fields)
         XCTAssertEqual(m.word, cases.mapping["word"])
         XCTAssertEqual(m.meaning, cases.mapping["meaning"])
         XCTAssertEqual(m.example, cases.mapping["example"])
         XCTAssertEqual(m.exampleTranslation, cases.mapping["exampleTranslation"])
         XCTAssertEqual(m.note, cases.mapping["note"])
-        for row in cases.roleCases {
+        for row in cases.roleCases + german.roleCases {
             let actual = AnkiText.suggest(row.fields,sample:row.rows[0],rows:row.rows)
             XCTAssertEqual(actual.word,row.word)
             XCTAssertEqual(actual.meaning,row.meaning)

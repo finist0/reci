@@ -119,6 +119,7 @@ final class ImportLibraryTests: XCTestCase {
         let oldSettings = try JSONSerialization.jsonObject(with: Data(contentsOf: dir.appendingPathComponent("prefs.json"))) as? [String: Any]
         XCTAssertEqual(oldSettings?["deck"] as? String,"sr-ru")
         let repo = Repo(store: store, words: [])
+        XCTAssertEqual(Set(repo.deckSections.map(\.family)),[f.family])
         let section = try XCTUnwrap(repo.importedSections.first { $0.1.hasSuffix("Transit") }?.0)
         for (id,title) in repo.importedSections {
             XCTAssertEqual(repo.counts()[id]?.all,f.sectionCounts[String(title.components(separatedBy:" · ").last ?? "")])

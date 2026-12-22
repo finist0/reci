@@ -183,6 +183,8 @@ targets:
         buildPhase: resources
       - path: ../tests/anki/pair.tsv
         buildPhase: resources
+      - path: ../tests/anki/german-card.tsv
+        buildPhase: resources
       - path: ../tests/settings-layout.json
         buildPhase: resources
       - path: ../tests/winter-themes.json

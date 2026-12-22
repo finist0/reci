@@ -109,10 +109,16 @@ public struct Word: Codable, Hashable, Identifiable {
         case synAcc, antAcc, recall, anim, was, formsAcc
     }
 
+    static func importedSenses(_ text: String) -> [String] {
+        let senses = text.replacingOccurrences(of:#"(?:(?:^|[;\s]+)\d+[.)]\s+|[;\n]+)"#,with:"\n",options:.regularExpression)
+            .split(separator:"\n").map { $0.trimmingCharacters(in:.whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        return senses.isEmpty ? [text] : senses
+    }
+
     init(card: LibraryCard, pair: LanguagePair) {
         key = card.id
         cyr = card.word
-        meanings = [card.meaning]
+        meanings = Self.importedSenses(card.meaning)
         examples = card.example.isEmpty && card.gloss.isEmpty ? [] : [Example(text: card.example, tr: card.gloss)]
         note = card.note
         importedLearned = pair.learned

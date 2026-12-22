@@ -165,22 +165,19 @@ private struct WordFields: View {
                     if let alternate = w.alternateTranslation ?? w.importedTranslation, alternate != model.deck.native { Text(verbatim: Decks.name(alternate)) }
                     if hideWord { Button(t("Показать слово"), action: onReveal) }
                     else {
-                        let size = CGFloat(prefs.wordSize)
+                        let phrase = w.cyr.hasSuffix("?") || w.cyr.split(whereSeparator: \.isWhitespace).count >= 6
+                        let size = CGFloat(prefs.wordSize) * (phrase ? CGFloat(FontSize.phrase) : 1)
                         let fit = CGFloat(FontSize.head(Double(size),widest:Double(Self.widest(w.cyr,size)),room:Double(headRoom)))
-                        Text(verbatim:w.cyr).font(.serif(fit,.semibold))
+                        Text(verbatim:w.cyr).font(.serif(fit,.semibold)).lineSpacing(fit * 0.15)
                             .fixedSize(horizontal:false,vertical:true).frame(maxWidth:.infinity,alignment:.leading)
                             .background(GeometryReader { g in
                                 Color.clear.onAppear { headRoom = g.size.width }.onChange(of:g.size.width) { _,width in headRoom = width }
                             }).accessibilityIdentifier("headword")
                     }
                     if covered && !hideWord { Button(t("Показать перевод"), action: onUncover) }
-                    else { Text(verbatim: w.meanings.first ?? "") }
+                    else { Meanings(w:w,links:nil).padding(.top,12) }
                     if !hideWord && !covered {
-                        ForEach(w.examples.indices, id: \.self) { i in
-                            Text(verbatim: w.examples[i].text)
-                            Text(verbatim: w.examples[i].tr)
-                        }
-                        Text(verbatim: w.note)
+                        Details(w:w,links:nil)
                     }
                 }
             } else if w.isArticle {
@@ -213,7 +210,7 @@ private struct WordFields: View {
     // The width of the widest word of a headword in its font at size; 0 where the font is missing.
     private static func widest(_ text: String, _ size: CGFloat) -> CGFloat {
         guard let font = UIFont.serif(size, .semibold) else { return 0 }
-        return text.split(whereSeparator: \.isWhitespace).map { (String($0) as NSString).size(withAttributes: [.font: font]).width }.max() ?? 0
+        return max((text as NSString).size(withAttributes:[.font:font]).width / 3,text.split(whereSeparator: \.isWhitespace).map { (String($0) as NSString).size(withAttributes: [.font: font]).width }.max() ?? 0)
     }
 
     private var wordView: some View {
@@ -235,7 +232,7 @@ private struct WordFields: View {
                     Color.clear.onAppear { headRoom = g.size.width - 40 }.onChange(of: g.size.width) { _, w in headRoom = w - 40 }
                 })
                 .accessibilityHidden(true)
-            Text(head).font(.serif(fit, .semibold)).foregroundStyle(p.word)
+            Text(head).fixedSize(horizontal:false,vertical:true).lineSpacing(fit * 0.15).font(.serif(fit, .semibold)).foregroundStyle(p.word)
                 .traceMarks("headword", head)
                 .tourAnchor("card.headword")
                 .padding(.trailing, 40)
@@ -370,9 +367,9 @@ struct Meanings: View {
         VStack(alignment: .leading, spacing: 8) {
             ForEach(Array((hidden ? w.hiddenMeanings : w.meanings).enumerated()), id: \.offset) { i, m in
                 HStack(alignment: .top, spacing: 10) {
-                    Text("\(i + 1)").font(number).foregroundStyle(p.accent)
-                        .frame(width: circle, height: circle).background(Circle().fill(p.highlight))
-                    if hidden {
+                    if !w.imported || w.meanings.count > 1 { Text("\(i + 1)").font(number).foregroundStyle(p.accent)
+                        .frame(width: circle, height: circle).background(Circle().fill(p.highlight)) }
+                    if w.imported { Text(verbatim:m).font(meaning).foregroundStyle(p.text) } else if hidden {
                         let shown = sh.native(model, m)
                         Text(shown).font(meaning).foregroundStyle(p.text).traceMarks("meaning", shown)
                     } else {
@@ -515,7 +512,7 @@ struct Details: View {
     let links: [String: [String]]?
 
     // The card tour points at a word of an example that opens another card.
-    private var touring: Bool { engine.running?.id == Tours.card }
+    private var touring: Bool { !w.imported && engine.running?.id == Tours.card }
     // The tip waits for the cards the words open, which are looked up a moment after the card shows.
     private var looking: Bool { touring && links == nil && !w.examples.isEmpty }
 
@@ -530,7 +527,7 @@ struct Details: View {
                 // The headword in an example is this card's own: no link. The words of a phrase
                 // are its parts, and open their cards.
                 ForEach(Array(w.examples.enumerated()), id: \.offset) { i, e in
-                    ExampleRow(e: e, links: links, heads: w.pos == "phrase", anchor: pick?.0 == i ? pick?.1 : nil).padding(.bottom, 10)
+                    ExampleRow(e: e, links: links, literal: w.imported, heads: w.pos == "phrase", anchor: pick?.0 == i ? pick?.1 : nil).padding(.bottom, 10)
                 }
             }
             if !w.syn.isEmpty || !w.ant.isEmpty {
@@ -560,7 +557,7 @@ struct Details: View {
                     ForEach(notes, id: \.self) { tip in
                         HStack(alignment: .top, spacing: 6) {
                             Text("•").font(.ui(15 * k)).foregroundStyle(p.text)
-                            LinkedText(text: tip, own: false, links: links, size: 15)
+                            if w.imported { Text(verbatim:tip).font(.ui(15*k)) } else { LinkedText(text: tip, own: false, links: links, size: 15) }
                         }
                     }
                 }

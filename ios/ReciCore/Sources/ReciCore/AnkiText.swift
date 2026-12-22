@@ -33,18 +33,18 @@ enum AnkiText {
     }
 
     static func suggest(_ fields: [String], sample: [String] = [], rows: [[String]] = []) -> AnkiMapping {
-        let names = fields.map { $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
+        let names = fields.map { $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased().replacingOccurrences(of:"^example1_",with:"example_",options:.regularExpression) }
         func find(_ aliases: [String]) -> Int? { aliases.lazy.filter { !$0.isEmpty }.compactMap { names.firstIndex(of:$0) }.first }
-        let first = find(["word", "expression", "term", "front", "palabra", "单词", "слово"])
-        let namedMeaning = find(["meaning", "translation", "definition", "back", "significado", "释义", "释意", "中文", "解释", "перевод"])
+        let first = find(["word", "expression", "term", "question", "front", "palabra", "单词", "слово"])
+        let namedMeaning = find(["meaning", "translation", "definition", "answer", "rule", "back", "significado", "释义", "释意", "中文", "解释", "перевод"])
         func code(_ i: Int) -> String {
             guard names.indices.contains(i), names[i].range(of:"^[a-z]{2}[0-9]*$",options:.regularExpression) != nil else { return "" }
             return names[i].trimmingCharacters(in:.decimalDigits)
         }
         let usable = names.indices.filter { i in
-            names[i].range(of:"^(id$|guid|note.?id|card.?id|chapter|kapitel|unit|lesson|audio|pos|ipa|example|ejemplo|phon|pinyin)",options:.regularExpression) == nil &&
+            names[i].range(of:"^(id$|guid|note.?id|card.?id|chapter|kapitel|tag$|tags$|source|unit|lesson|audio|pos|ipa|example|ejemplo|phon|pinyin)",options:.regularExpression) == nil &&
             text(i).trimmingCharacters(in:.whitespaces).range(of:"^[A-Za-z]+[-_]?[0-9]{3,}$",options:.regularExpression) == nil &&
-            !(i != first && i != namedMeaning && rows.count >= 8 && Set(rows.map { $0.indices.contains(i) ? $0[i] : "" }).count <= rows.count / 8)
+            !(i != first && i != namedMeaning && rows.count >= 8 && Set(rows.map { $0.indices.contains(i) ? $0[i] : "" }).count <= rows.count / 4)
         }
         let second = namedMeaning.flatMap { usable.contains($0) ? $0 : nil }
         let word = first.flatMap { usable.contains($0) ? $0 : nil } ?? usable.first { $0 != second && !code($0).isEmpty } ?? usable.first { $0 != second } ?? -1

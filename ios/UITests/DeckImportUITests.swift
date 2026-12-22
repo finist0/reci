@@ -7,8 +7,8 @@ final class DeckImportUITests: XCTestCase {
 
     override func setUp() { super.setUp(); continueAfterFailure = false }
 
-    private func launch(_ handoff: String? = nil) throws {
-        let source = try XCTUnwrap(Bundle(for:Self.self).url(forResource:"pair",withExtension:"tsv"))
+    private func launch(_ handoff: String? = nil, fixture: String = "pair") throws {
+        let source = try XCTUnwrap(Bundle(for:Self.self).url(forResource:fixture,withExtension:"tsv"))
         app.launchEnvironment["RECI_IMPORT_FIXTURE"] = try Data(contentsOf:source).base64EncodedString()
         app.launchEnvironment["RECI_IMPORT_HANDOFF"] = handoff
         app.launchArguments = fresh
@@ -31,14 +31,14 @@ final class DeckImportUITests: XCTestCase {
         tap("myDecks")
         XCTAssertTrue(app.buttons["importFile"].appears(within:uiWait))
     }
-    private func preview() {
+    private func preview(learned: String = "fr") {
         let button = app.buttons["previewImport"]
         app.shown(button).tap()
         let skipped = app.staticTexts.matching(NSPredicate(format:"label CONTAINS %@", "Аудио и изображения не импортируются")).firstMatch
         XCTAssertTrue(app.shown(skipped).exists,"Preview should explain which media are left out")
         let zeroCounts = app.staticTexts.matching(NSPredicate(format:"label BEGINSWITH %@", "Пропущ"))
         XCTAssertEqual(zeroCounts.count,0)
-        choose("learnedLanguage","fr")
+        choose("learnedLanguage",learned)
         choose("translationLanguage","en")
     }
 
@@ -113,7 +113,7 @@ final class DeckImportUITests: XCTestCase {
         XCTAssertTrue(dialog.staticTexts["Карточек: 7, звёзд: 0, с прогрессом: 0"].appears(within:uiWait))
         dialog.buttons["Изменить"].tap()
         XCTAssertTrue(eventually { family.isHittable && family.label.contains("de → en") })
-        tap("Закрыть"); tap("myDecks")
+        tap("importBack"); tap("myDecks")
         XCTAssertTrue(eventually { family.isHittable && family.label.contains("de → en") })
         family.tap()
         XCTAssertTrue(eventually { name.isHittable })
@@ -121,7 +121,7 @@ final class DeckImportUITests: XCTestCase {
         let confirm = app.alerts.buttons["Удалить колоду"]
         XCTAssertTrue(confirm.appears(within:uiWait)); confirm.tap()
         XCTAssertTrue(eventually { !name.exists && !family.exists && app.buttons["importFile"].isHittable })
-        tap("Закрыть"); tap("myDecks")
+        tap("importBack"); tap("myDecks")
         XCTAssertTrue(app.buttons["importFile"].appears(within:uiWait))
         XCTAssertFalse(family.exists)
     }
@@ -169,7 +169,21 @@ final class DeckImportUITests: XCTestCase {
         app.shown(app.buttons["Что учим"]).tap()
         XCTAssertTrue(app.buttons["myDecks"].appears(within:uiWait))
         let section = app.descendants(matching:.any).matching(NSPredicate(format:"identifier BEGINSWITH %@", "S:")).firstMatch
+        XCTAssertFalse(section.exists)
+        tap("expandFamily")
         XCTAssertTrue(section.appears(within:uiWait))
+    }
+
+    func testGermanQuestionShowsItsSensesExampleAndNote() throws {
+        try launch("file", fixture: "german-card")
+        preview(learned: "de")
+        tap("studyImport")
+        let head = app.staticTexts["headword"]
+        XCTAssertTrue(head.appears(within: uiLoad))
+        XCTAssertEqual(head.label, "Welche Form passt hier zum deutschen Satz?")
+        for label in ["first sense", "second sense", "final sense", "Dem Kind", "To the child", "Dative case"] {
+            XCTAssertTrue(app.shown(app.staticTexts[label].firstMatch).exists, label)
+        }
     }
 
     func testPickerUpdateWithReversedFieldsKeepsBothFamilies() throws {
