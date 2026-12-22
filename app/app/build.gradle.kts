@@ -11,9 +11,6 @@ android {
     compileSdk = 37
 
     defaultConfig {
-        val imports = providers.gradleProperty("ANKI_IMPORT_ENABLED").orNull == "true"
-        manifestPlaceholders["ankiImportEnabled"] = imports.toString()
-        buildConfigField("boolean", "ANKI_IMPORT_ENABLED", imports.toString())
         applicationId = "org.kostja.reci"
         minSdk = 28
         targetSdk = 37
@@ -75,7 +72,7 @@ android {
 val copyFixtures = tasks.register<Copy>("copyFixtures") {
     from("../../tests/winter-themes.json", "../../tests/glass.json", "../../tests/glass-dim.json", "../../tests/settings-layout.json")
     from("../../tests/library-backup/sample.recibackup")
-    from("../../tests/anki") { include("modern.apkg", "pair.tsv"); into("anki") }
+    from("../../tests/anki") { include("modern.apkg", "mixed-vocabulary.apkg", "pair.tsv"); into("anki") }
     into(layout.buildDirectory.dir("fixtures"))
 }
 tasks.configureEach {

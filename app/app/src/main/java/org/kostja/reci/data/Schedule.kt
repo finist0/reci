@@ -10,7 +10,7 @@ package org.kostja.reci.data
 // them: an answer to the word fills them in, and its due date is never moved before that.
 object Schedule {
     internal fun counter(value: Int, delta: Int) =
-        if (!Decks.importsEnabled) value + delta else (value.toLong() + delta).coerceIn(0, Int.MAX_VALUE.toLong()).toInt()
+        (value.toLong() + delta).coerceIn(0, Int.MAX_VALUE.toLong()).toInt()
 
     private const val DAY = 24 * 60 * 60 * 1000L
 

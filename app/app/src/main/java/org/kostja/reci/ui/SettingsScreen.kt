@@ -169,30 +169,6 @@ fun SettingsScreen(
     }
     val scope = rememberCoroutineScope()
     val toast = { text: String -> Toast.makeText(ctx, text, Toast.LENGTH_LONG).show() }
-    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
-        if (uri != null) scope.launch {
-            val ok = withContext(Dispatchers.IO) {
-                runCatching {
-                    val text = Backup.export()
-                    ctx.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(text.toByteArray()) }
-                }.isSuccess
-            }
-            toast(if (ok) t("Прогресс сохранён.") else t("Не удалось сохранить файл."))
-        }
-    }
-    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) scope.launch {
-            val n = withContext(Dispatchers.IO) {
-                runCatching {
-                    Backup.import(ctx.contentResolver.openInputStream(uri)!!.use { it.readBytes().decodeToString() })
-                }.getOrNull()
-            }
-            toast(
-                if (n == null) t("Это не файл с прогрессом.")
-                else t("Загружен прогресс по %d %s.", n, plural(n, "слову", "словам", "словам"))
-            )
-        }
-    }
     var confirmReset by remember { mutableStateOf(false) }
     var writing by remember { mutableStateOf(false) }
     var whatSent by remember { mutableStateOf(false) }
@@ -268,15 +244,7 @@ fun SettingsScreen(
                     }
                     SettingsPage.Data -> {
                         Panel {
-                            if (Decks.importsEnabled) BackupActions() else {
-                                NavRow(t("Сохранить прогресс в файл"), t("Чтобы перенести его на другое устройство")) {
-                                    exportLauncher.launch("reci-progress-${LocalDate.now()}.json")
-                                }
-                                Line()
-                                NavRow(t("Загрузить прогресс из файла"), t("Заменит прогресс на этом устройстве")) {
-                                    importLauncher.launch(arrayOf("application/json", "application/octet-stream", "text/plain"))
-                                }
-                            }
+                            BackupActions()
                             Line()
                             for ((pos, title) in listOf("compare" to t("Снова показывать разборы"), "note" to t("Снова показывать заметки"))) {
                                 val hidden = Repo.hiddenArticles(pos)
@@ -529,10 +497,8 @@ private fun SettingsRoot(
 
     GroupTitle(t("Учёба"))
     Panel {
-        if (Decks.importsEnabled) {
-            NavRow(t("Мои колоды"), null) { ctx.startActivity(Intent(ctx, ImportActivity::class.java)) }
-            Line()
-        }
+        NavRow(t("Мои колоды"), null) { ctx.startActivity(Intent(ctx, ImportActivity::class.java)) }
+        Line()
         val cats = Repo.categories
         NavRow(
             t("Что учим"),

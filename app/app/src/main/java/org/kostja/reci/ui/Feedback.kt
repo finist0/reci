@@ -304,6 +304,7 @@ private fun PictureField(state: PictureState) {
 // deck: the deck of the card, another one for a card only looked at.
 fun ReportDialog(w: Word, deck: String = Decks.current.id, onDismiss: () -> Unit) {
     if (w.imported) return
+    if (w.imported) return
     val p = LocalPalette.current
     val ctx = LocalContext.current
     val toast = sentToast()

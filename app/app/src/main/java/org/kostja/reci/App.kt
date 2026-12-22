@@ -26,7 +26,7 @@ open class App : Application() {
         Crash.init(this)
         Prefs.init(this)
         Decks.init(this)
-        if (Decks.importsEnabled) Repo.recoverBackupAtStartup(this)
+        Repo.recoverBackupAtStartup(this)
         // Before the first card stores its key, which would make a first start look like an
         // earlier user's.
         Prefs.beginIntro()

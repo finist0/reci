@@ -119,7 +119,7 @@ fun CardScreen(
 
     // Fixed for one showing of a card: answering moves the word to its next stage, but the
     // card on screen keeps the layout it was shown with. A later answer replaces the earlier one.
-    val showId: Number = if (Decks.importsEnabled) Prefs.studyClock else Prefs.cardCount
+    val showId: Number = Prefs.studyClock
     val recall = remember(w?.key, showId, demo) { demo == null && w != null && Repo.asksRecall(w) }
     val due = remember(w?.key, showId, demo) { demo == null && w != null && Repo.isDue(Repo.shownProgress(w)) }
     val stage = remember(w?.key, showId, demo) { if (demo != null) t("Новое слово") else w?.let { stageLabel(it) } }
@@ -162,7 +162,7 @@ fun CardScreen(
                     .fillMaxSize()
                     .systemBarsPadding()
             ) {
-                TopBar(onSearch, { onGrammar(null) }, onSettings, onCategories)
+                TopBar(w.takeIf { onDone == null && demo == null },onSearch, { onGrammar(null) }, onSettings, onCategories)
                 val pad = if (short()) 5.dp else 8.dp
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     Box(
@@ -355,7 +355,7 @@ private fun narrow() = LocalConfiguration.current.screenWidthDp < 400
 private fun short() = LocalConfiguration.current.screenHeightDp < 700
 
 @Composable
-private fun TopBar(onSearch: () -> Unit, onGrammar: () -> Unit, onSettings: () -> Unit, onCategories: () -> Unit) {
+private fun TopBar(word: Word?, onSearch: () -> Unit, onGrammar: () -> Unit, onSettings: () -> Unit, onCategories: () -> Unit) {
     val p = LocalPalette.current
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -403,7 +403,7 @@ private fun TopBar(onSearch: () -> Unit, onGrammar: () -> Unit, onSettings: () -
             Modifier.weight(1f, fill = false).padding(start = 8.dp, top = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            DeckChip(onCategories, Modifier.weight(1f, fill = false).height(BAR_HEIGHT).widthIn(max = 150.dp).tourAnchor("card.deck"))
+            DeckChip(word,onCategories, Modifier.weight(1f, fill = false).height(BAR_HEIGHT).widthIn(max = 150.dp).tourAnchor("card.deck"))
             Spacer(Modifier.width(8.dp))
             Row(
                 Modifier
@@ -436,10 +436,10 @@ private fun BarIcon(icon: Int, description: String, anchor: String, onClick: () 
 }
 
 @Composable
-private fun DeckChip(onCategories: () -> Unit, modifier: Modifier) {
+private fun DeckChip(word: Word?, onCategories: () -> Unit, modifier: Modifier) {
     val p = LocalPalette.current
     val cats = Repo.categories
-    val first = cats.minOrNull()
+    val first = Decks.sectionOnCard(cats,word?.importedSections.orEmpty())
     val title = when {
         first == null -> "—"
         first.startsWith("L") -> Labels.category(first).substringBefore(' ')

@@ -37,7 +37,7 @@
         <activity android:name=".ui.ImportActivity" android:exported="false" />
         <activity-alias android:name=".ui.ImportDeck"
             android:targetActivity=".ui.ImportActivity"
-            android:exported="true" android:enabled="${ankiImportEnabled}">
+            android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />

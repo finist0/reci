@@ -42,6 +42,7 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
     var source by mutableStateOf<AnkiSource?>(null)
     var review by mutableStateOf<ImportReview?>(null)
     var mappings by mutableStateOf(emptyMap<String,AnkiMapping?>())
+    private var suggestedName = ""
     var name by mutableStateOf("")
     var learned by mutableStateOf("")
     var translation by mutableStateOf("")
@@ -104,7 +105,7 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
                 val pending = withContext(Dispatchers.IO) {
                     job?.resolve("download")?.takeIf { it.isFile }?.readText()
                 }
-                if (pending != null) { url = pending; return@work }
+                if (pending != null) { url = pending; message = t("Загрузка не завершена. Проверьте ссылку и нажмите «Скачать и проверить» ещё раз."); return@work }
             }
             when (input) {
                 is DeckInput.Link -> url = coordinator.address(input.address).toASCIIString()
@@ -132,7 +133,10 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
         }
         val staged = withContext(Dispatchers.IO) { dir.listFiles()?.singleOrNull { it.name.startsWith("source.") } }
         if (staged != null) show(staged)
-        else url = withContext(Dispatchers.IO) { dir.resolve("download").takeIf { it.exists() }?.readText().orEmpty() }
+        else {
+            url = withContext(Dispatchers.IO) { dir.resolve("download").takeIf { it.exists() }?.readText().orEmpty() }
+            message = if (url.isEmpty()) t("Выберите файл APKG, CSV, TSV или TXT") else t("Загрузка не завершена. Проверьте ссылку и нажмите «Скачать и проверить» ещё раз.")
+        }
     }
 
     private suspend fun finishPublished(dir: File): Boolean {
@@ -241,18 +245,25 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
             paths
         }
         examples = withContext(Dispatchers.Default) { parsed.notes.groupBy { ensureActive(); it.notetypeId }.mapValues { (_,notes) ->
-            notes.size to notes.first().fields.map { AnkiReader.clean(it,parsed.html).take(100) }
+            notes.size to notes.firstOrNull { !it.oversized }?.fields.orEmpty().map { AnkiReader.clean(it,parsed.html).take(100) }
         } }
         selected = sectionNames.keys
-        if (editing == null && parsed.notes.firstOrNull()?.sections?.firstOrNull()?.name == "Imported deck" && name.isBlank()) name = t("Импортированная колода")
         mappings = withContext(Dispatchers.IO) { coordinator.mappings(parsed,editing) }
         source = parsed
-        if (editing == null && name.isBlank()) name = parsed.notes.firstOrNull()?.sections?.firstOrNull()?.name.orEmpty()
+        suggestName()
+    }
+
+    private fun suggestName() {
+        if (editing != null || (name.isNotBlank() && name != suggestedName)) return
+        val common = commonDeckName(selected.mapNotNull(sectionNames::get))
+        suggestedName = common.takeUnless { it.isEmpty() || it == "Imported deck" } ?: t("Импортированная колода")
+        name = suggestedName
     }
     fun reparse() = work { show(requireNotNull(textFile)) }
     fun preview() = work { buildPreview() }
     private suspend fun buildPreview() {
         val parsed = requireNotNull(source)
+        suggestName()
         val map = mappings
         val result = runInterruptible(Dispatchers.Default) { coordinator.review(parsed,map,selected) }
         val f = editing
@@ -287,8 +298,8 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
             }
         }
         review = result
-        if (!learnedChosen) learned = result.learned.tag.takeIf { result.learned.confidence == "likely" }.orEmpty()
-        if (!translationChosen) translation = result.translation.tag.takeIf { result.translation.confidence == "likely" }.orEmpty()
+        if (!learnedChosen) learned = result.learned.tag.orEmpty()
+        if (!translationChosen) translation = result.translation.tag.orEmpty()
     }
     fun commit(study: (() -> Unit)? = null) = work {
         saving = true
@@ -403,7 +414,7 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
 
     internal fun errorText(code: String?) = t(when (code) {
         "busy" -> "Завершите или закройте другой импорт"
-        "limit" -> "Колода слишком велика. Экспортируйте меньший раздел без медиа."
+        "limit" -> "Колода слишком велика. Экспортируйте меньший раздел."
         "invalidUrl" -> "Введите прямую ссылку HTTPS без имени пользователя и пароля"
         "network" -> "Не удалось скачать колоду. Повторите загрузку или выберите файл."
         "collectionBackup" -> "Резервная копия Anki не поддерживается. Экспортируйте колоду."
@@ -421,11 +432,10 @@ class ImportActivity : ComponentActivity() {
     }
     private lateinit var session: ImportSession
     private val picker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null && Decks.importsEnabled) session.take(DeckInput.Document(uri))
+        if (uri != null) session.take(DeckInput.Document(uri))
     }
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
-        if (!Decks.importsEnabled) { finish(); return }
         session = lastCustomNonConfigurationInstance as? ImportSession ?: ImportSession(applicationContext,
             createCoordinator(applicationContext)).also { s ->
             try {

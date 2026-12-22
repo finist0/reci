@@ -206,7 +206,7 @@ class AppActivity : ComponentActivity() {
                     }
                 },
             ) {
-                if (Decks.importsEnabled && !Repo.isLoaded) {
+                if (!Repo.isLoaded) {
                     androidx.compose.material3.CircularProgressIndicator()
                     return@ReciTheme
                 }
@@ -488,7 +488,7 @@ class AppActivity : ComponentActivity() {
         // Before Android 12, Back on the card finishes the activity, and the recent apps start it
         // again with the intent that first opened it.
         if (intent == null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
-        if (Decks.importsEnabled && intent.getBooleanExtra("importStudy",false)) {
+        if (intent.getBooleanExtra("importStudy",false)) {
             Tours.close()
             Tours.disarm()
             stack.clear()

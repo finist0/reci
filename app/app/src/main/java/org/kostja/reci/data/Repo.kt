@@ -18,17 +18,16 @@ object Repo {
     private var importDb: ImportLibrary? = null
     private val library get() = importDb ?: ImportLibrary(ctx).also { importDb = it }
     @Volatile private var sections: Map<String,String> = emptyMap()
-    val importedSections get() = if (Decks.importsEnabled) sections else emptyMap()
+    val importedSections get() = sections
     @Volatile private var libraryRevision = -1L
     @Volatile private var pairCategories: Set<String>? = null
-    val categories get() = if (Decks.importsEnabled) pairCategories ?: Prefs.categories else Prefs.categories
+    val categories get() = pairCategories ?: Prefs.categories
 
     val publicDeckId get() = Decks.current.let { d ->
         d.id.takeIf { d.words.isNotEmpty() && (categories.isEmpty() || categories.any { !it.startsWith("S:") }) }.orEmpty()
     }
 
     private fun attachImports(builtin: List<Word>, d: Deck): List<Word> {
-        if (!Decks.importsEnabled) return builtin
         val extra = ArrayList<Word>()
         val needed = progress.filterValues { it.fav }.keys.toMutableSet()
         needed.removeAll(builtin.map { it.key }.toSet())
@@ -201,7 +200,6 @@ object Repo {
 
     // Another component can commit to the private library while the activity is away.
     fun refreshLibrary() {
-        if (!Decks.importsEnabled) return
         io.execute {
             if (!ctx.getDatabasePath("import-library.db").exists() || library.revision == libraryRevision) return@execute
             synchronized(this) {
@@ -302,8 +300,8 @@ object Repo {
     @Synchronized
     private fun load(): List<Word> {
         loaded?.let { return it }
-        if (Decks.importsEnabled && ctx.getDatabasePath("import-library.db").exists()) LibraryBackup.recover(ctx,library)
-        if (Decks.importsEnabled && !Decks.pairsReady) {
+        if (ctx.getDatabasePath("import-library.db").exists()) LibraryBackup.recover(ctx,library)
+        if (!Decks.pairsReady) {
             Decks.refreshPairs(if (ctx.getDatabasePath("import-library.db").exists()) library.pairs() else emptyList())
             db.close()
             db = dbFor(Decks.current)
@@ -314,16 +312,14 @@ object Repo {
         progress.putAll(db.loadAll())
         val list = attachImports(builtin, d)
         adoptRenamed(list)
-        if (Decks.importsEnabled) {
-            pendingKey()?.takeIf { key -> key.startsWith("I:") && list.none { it.key == key } }?.let {
-                Prefs.pendingAnswer = ""
-                answers.remove(it)
-            }
+        pendingKey()?.takeIf { key -> key.startsWith("I:") && list.none { it.key == key } }?.let {
+            Prefs.pendingAnswer = ""
+            answers.remove(it)
         }
         restorePending()
         byKey = list.associateBy { it.key }
         loaded = list
-        val cursor = if (Decks.importsEnabled) Prefs.currentKey else null
+        val cursor = Prefs.currentKey
         if (cursor != null && cursor.startsWith("I:") && byKey[cursor]?.let { w -> categories.any { inCategory(w,it) } } != true) {
             Prefs.setCurrent(0, null, null)
             Prefs.pendingAnswer = ""
@@ -345,14 +341,26 @@ object Repo {
             afterLoad { main.post { swap(list, deck) } }
             return
         }
-        if (Decks.importsEnabled) {
-            io.execute {
-                if (deck == Prefs.deck) {
-                    val combined = attachImports(list, Decks.current)
-                    main.post { if (deck == Prefs.deck) publishPatch(combined) }
-                }
+        if (Decks.privateTargets.isEmpty()) {
+            // Publish a shipped patch immediately, including progress under old spellings.
+            // Only stars missing from this dictionary need an off-thread lookup.
+            val missing = progress.filterValues { it.fav }.keys.toMutableSet()
+            for (word in list) {
+                if (missing.isEmpty()) break
+                missing.remove(word.key)
+                missing.removeAll(word.was.toSet())
             }
-        } else publishPatch(list)
+            if (missing.isEmpty()) {
+                publishPatch(list)
+                return
+            }
+        }
+        io.execute {
+            if (deck == Prefs.deck) {
+                val combined = attachImports(list, Decks.current)
+                main.post { if (deck == Prefs.deck) publishPatch(combined) }
+            }
+        }
     }
 
     private fun publishPatch(combined: List<Word>) {
@@ -397,7 +405,6 @@ object Repo {
     private val pendingShowings = mutableSetOf<String>()
 
     private fun update(w: Word, undo: () -> Unit = {}, saved: () -> Unit = {}, rejected: () -> Unit = {}, f: (Progress) -> Progress) {
-        if (w.imported && !Decks.importsEnabled) return
         if (loaded == null) {
             afterLoad { update(w,undo,saved,rejected,f) }
             return
@@ -558,7 +565,7 @@ object Repo {
         val before = Progress(
             State.entries.getOrElse(b.optInt("state")) { State.NEW }, b.optBoolean("fav"), b.optInt("seen"), b.optLong("last"),
             b.optLong("due"), b.optInt("step"), b.optInt("phase"), b.optInt("streak"),
-            if (Decks.importsEnabled) b.optLong("showAt") else b.optInt("showAt").toLong(),
+            b.optLong("showAt"),
             b.optInt("ivl"), b.optInt("ease"), b.optInt("lapses"),
         )
         answers[key] = Answer(before, State.entries.getOrElse(o.optInt("state")) { State.NEW }, o.optBoolean("learned"))
@@ -661,7 +668,7 @@ object Repo {
             onCounted()
             return true
         }
-        if (!Decks.importsEnabled || !pendingShowings.add(showing)) return false
+        if (!pendingShowings.add(showing)) return false
         val c = Calendar.getInstance()
         val deck = Decks.current
         update(w,rejected = { pendingShowings.remove(showing) },saved = {
@@ -685,7 +692,7 @@ object Repo {
         return io.submit<Map<String, Progress>> {
             load()
             val snapshot = HashMap(progress)
-            if (Decks.importsEnabled) snapshot.filterKeys { !it.startsWith("I:") } else snapshot
+            snapshot.filterKeys { !it.startsWith("I:") }
         }.get()
     }
 
@@ -712,7 +719,7 @@ object Repo {
     fun resetAll() {
         if (restoringBackup) return
         io.execute {
-            if (Decks.importsEnabled && Decks.current.target in Decks.privateTargets) {
+            if (Decks.current.target in Decks.privateTargets) {
                 try {
                     library.clearProgress(Decks.current.target)
                 } catch (_: Exception) {
@@ -818,7 +825,7 @@ object Repo {
     private fun phaseOf(w: Word) = progress[w.key]?.phase ?: 0
 
     private fun retryAt(n: Long, delay: Int) =
-        if (Decks.importsEnabled) n + delay else (n.toInt() + delay).toLong()
+        n + delay
 
     private fun showAtOf(w: Word) = progress[w.key]?.showAt ?: 0L
 
@@ -892,7 +899,7 @@ object Repo {
 
     fun setCategories(ids: Set<String>) {
         if (restoringBackup) return
-        if (Decks.importsEnabled && pairCategories != null) {
+        if (pairCategories != null) {
             val d = Decks.current
             val previous = pairCategories
             pairCategories = ids

@@ -15,7 +15,6 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class LibraryBackupTest {
-    @org.junit.After fun restoreFlag() { Decks.importsEnabled = false }
 
     private val ctx get() = ApplicationProvider.getApplicationContext<Context>()
     private fun fixture(name: String) = File("../../tests/library-backup",name)
@@ -101,7 +100,6 @@ class LibraryBackupTest {
     }
 
     @Test fun showingAtTheBackupBoundarySurvivesExportAndRestore() {
-        Decks.importsEnabled = true
         image("after-show.recibackup").use { LibraryBackup.restore(ctx,it) }
         assertEquals(2147480001,Backup.projection(ctx,"sr").getJSONObject("progress").getJSONObject("бити").getInt("seen"))
         image("counter.recibackup").use { LibraryBackup.restore(ctx,it) }
@@ -142,8 +140,24 @@ class LibraryBackupTest {
         }
     }
 
+    @Test fun overdueOrderSpansPrivateAndShippedProgress() {
+        image("overdue-order.recibackup").use { LibraryBackup.restore(ctx,it) }
+        val bytes = ByteArrayOutputStream().also { LibraryBackup.export(ctx,it) }
+        LibraryBackup.read(ctx,bytes.toByteArray().inputStream()).use { backup ->
+            val rows = backup.scopes.getValue("fr").getJSONObject("progress")
+            LibraryBackup.restore(ctx,backup)
+            ImportLibrary(ctx).use { db ->
+                val cards = db.cards("fr").associateBy { it.id }
+                val first = requireNotNull(cards.getValue("I:2").progress).showAt
+                val last = requireNotNull(cards.getValue("I:1").progress).showAt
+                val middle = rows.getJSONObject("middle").getLong("showAt")
+                assertEquals(first,rows.getJSONObject("tied").getLong("showAt"))
+                assertTrue(first > 0 && first < middle && middle < last)
+            }
+        }
+    }
+
     @Test fun privateRetryAndSeedExtremesSurviveFullPublication() {
-        Decks.importsEnabled = true
         image("coordinate-extremes.recibackup").use { LibraryBackup.restore(ctx,it) }
         val bytes = ByteArrayOutputStream().also { LibraryBackup.export(ctx,it) }
         LibraryBackup.read(ctx,bytes.toByteArray().inputStream()).use { restored ->
@@ -160,7 +174,6 @@ class LibraryBackupTest {
     }
 
     @Test fun consecutiveNextActionsAtTheLastPortableClockStartFreshShowings() {
-        Decks.importsEnabled = true
         for ((name,start) in listOf("max-clock" to Int.MAX_VALUE.toLong(), "max-full-clock" to Backup.FULL_CLOCK_MAX)) {
             image("$name.recibackup").use { LibraryBackup.restore(ctx,it) }
             Repo.init(ctx)
@@ -193,23 +206,6 @@ class LibraryBackupTest {
         }
     }
 
-    @Test fun shippingArithmeticMatchesTheReleasedIntClock() {
-        Decks.importsEnabled = false
-        ctx.getSharedPreferences("prefs",Context.MODE_PRIVATE).edit()
-            .putInt(Decks.scoped("card_count"),Int.MAX_VALUE).commit()
-        Repo.init(ctx)
-        awaitLoad()
-        val word = requireNotNull(Repo.word("бити"))
-        Repo.replaceProgress(mapOf(word.key to Progress(fav=true)))
-        Repo.setCategories(setOf("M:fav"))
-        for (clock in listOf(Int.MIN_VALUE,Int.MIN_VALUE+1)) {
-            Repo.step(1)
-            assertEquals(word.key,Repo.current()?.key)
-            assertEquals(clock,Prefs.cardCount)
-            assertTrue(Repo.markShown(word))
-        }
-        assertEquals(Int.MIN_VALUE,Schedule.failed(Progress(lapses=Int.MAX_VALUE)).lapses)
-    }
 
     @Test fun exportRefusesUnrestorableLocalProgressBeforeWritingTheDocument() {
         Repo.replaceProgress(mapOf("stale" to Progress(seen = -1)))

@@ -71,7 +71,7 @@ internal class ImportLibrary(private val context: Context) : SQLiteOpenHelper(co
 
     fun commit(name: String, learned: String, translation: String, preview: AnkiPreview,
                family: String = UUID.randomUUID().toString(), expected: Long = revision, confirmedPair: Boolean = false, mapping: String? = null, job: String? = null, impact: Triple<Int,Int,Int>? = null): String {
-        val requested = LanguagePair(nativeLanguageTag(learned),nativeLanguageTag(translation))
+        val requested = LanguagePair(inputLanguageTag(learned),inputLanguageTag(translation))
         require(preview.cards.size in 1..50000) { "limit" }
         var moved: Pair<String,Set<String>>? = null
         change(expected,job) {
@@ -178,7 +178,7 @@ internal class ImportLibrary(private val context: Context) : SQLiteOpenHelper(co
         change(expected) {
             require(rows("SELECT id FROM families WHERE id=?", family).isNotEmpty()) { "missingFamily" }
             checkImpact(family,expected,impact)
-            val pair = residentPair(LanguagePair(nativeLanguageTag(learned),nativeLanguageTag(translation)))
+            val pair = residentPair(LanguagePair(inputLanguageTag(learned),inputLanguageTag(translation)))
             moved = rebase(family,pair.learned)
             run("UPDATE families SET learned=?,translation=? WHERE id=?", pair.learned, pair.translation, family)
             checkCatalogueSize()
@@ -328,6 +328,21 @@ internal fun languageIdentity(tag: String): String {
     val primary = tag.substringBefore('-')
     val current = when (primary) { "iw" -> "he"; "ji" -> "yi"; "in" -> "id"; "mo" -> "ro"; else -> primary }
     return current + tag.removePrefix(primary)
+}
+
+// Backups may contain a tag accepted by an earlier build. Tighten only new input.
+internal fun inputLanguageTag(value: String): String {
+    val normalized = nativeLanguageTag(value)
+    val seen = mutableSetOf<String>()
+    var inExtension = false
+    for (part in normalized.split('-').drop(if (normalized.startsWith("x-")) 0 else 1)) {
+        if (part == "x") break
+        if (part.length == 1) inExtension = true
+        if (part.length == 1 || (!inExtension && (part.length >= 5 || part.length == 4 && part[0].isDigit()))) {
+            require(seen.add(part)) { "invalidLanguage" }
+        }
+    }
+    return normalized
 }
 
 internal fun nativeLanguageTag(value: String): String {

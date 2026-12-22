@@ -56,7 +56,7 @@ object Prefs {
     var deck: String
         get() {
             version.intValue
-            if (!Decks.importsEnabled || !Decks.pairsReady) {
+            if (!Decks.pairsReady) {
                 return sp.getString("deck", null) ?: (if (sp.contains("current_key")) Decks.FIRST else Decks.guess())
                     .also { id -> sp.edit { putString("deck", id) } }
             }
@@ -66,16 +66,14 @@ object Prefs {
             // An older app can change or remove the legacy key between launches.
             if (saved != null && (sp.getString("deck", null) == if (saved.words.isEmpty()) sp.getString("last_builtin", null) else saved.id)) return saved.id
             val legacy = sp.getString("deck", null) ?: if (sp.contains("current_key")) Decks.FIRST else Decks.guess()
+            // Restore publishes route preferences before the in-memory catalogue.
+            // A settings read in that interval must leave the restored pair intact.
+            if (saved == null && learned != null && translation != null && legacy == sp.getString("last_builtin", null)) return legacy
             val d = Decks.all.firstOrNull { it.id == legacy } ?: Decks.all.first()
             sp.edit { putString("deck", d.id); putString("learned_tag", d.target); putString("translation_tag", d.native) }
             return d.id
         }
         set(v) {
-            if (!Decks.importsEnabled) {
-                sp.edit { putString("deck", v) }
-                changed()
-                return
-            }
             val d = Decks.available.firstOrNull { it.id == v } ?: return
             val previous = Decks.current
             sp.edit {
@@ -89,7 +87,6 @@ object Prefs {
         }
 
     fun pickLearned(target: String): Deck {
-        if (!Decks.importsEnabled) return Decks.pick(target,Decks.current.native)
         val saved = if (target in Decks.privateTargets) sp.getString("translation_for.$target",null) else null
         val native = saved?.takeIf { it in Decks.natives(target) } ?: Decks.current.native
         return Decks.pick(target,native)
@@ -103,7 +100,7 @@ object Prefs {
             version.intValue
             sp.getString("ui_lang", null)?.takeIf { it.isNotEmpty() }?.let { return it }
             val earlier = sp.all.keys.any { it == "current_key" || it.endsWith(".current_key") }
-            val supported = !Decks.importsEnabled || Decks.current.native in setOf("ru","sr","en")
+            val supported = Decks.current.native in setOf("ru","sr","en")
             return (if (earlier && supported) Decks.current.native else Decks.guessUi()).also { l -> sp.edit { putString("ui_lang", l) } }
         }
         set(v) {
@@ -157,10 +154,8 @@ object Prefs {
     internal val studyClock: Long get() = clock(Decks.current)
 
     internal fun clock(deck: Deck): Long {
-        if (Decks.importsEnabled) {
-            val wide = sp.getLong(Decks.scoped("wide_card_count",deck),0L)
-            if (wide > Int.MAX_VALUE) return wide
-        }
+        val wide = sp.getLong(Decks.scoped("wide_card_count",deck),0L)
+        if (wide > Int.MAX_VALUE) return wide
         return sp.getInt(Decks.scoped("card_count",deck),0).toLong()
     }
 
@@ -183,7 +178,7 @@ object Prefs {
     }
 
     fun bumpCardCount() = sp.edit {
-        if (Decks.importsEnabled && studyClock >= Int.MAX_VALUE) {
+        if (studyClock >= Int.MAX_VALUE) {
             putLong(Decks.scoped("wide_card_count"),studyClock+1)
         } else putInt(Decks.scoped("card_count"),cardCount+1)
     }

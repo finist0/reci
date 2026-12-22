@@ -17,7 +17,7 @@ import java.util.Locale
 internal fun ImportScreen(s: ImportSession, pick: () -> Unit, close: () -> Unit, study: () -> Unit) {
     androidx.activity.compose.BackHandler(enabled = s.saving) {}
     var deleting by remember { mutableStateOf(false) }
-    Surface {
+    Surface(color=LocalPalette.current.bg,contentColor=LocalPalette.current.text) {
         Column(Modifier.fillMaxSize().systemBarsPadding().imePadding().verticalScroll(rememberScrollState())
             .padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(t("Мои колоды"), style = MaterialTheme.typography.headlineSmall)
@@ -44,8 +44,8 @@ internal fun ImportScreen(s: ImportSession, pick: () -> Unit, close: () -> Unit,
             } else if (review != null) {
                 val p = review.preview
                 Text(t("Карточек: %d",p.cards.size))
-                Text(t("Пропущено: пропуски %d, только медиа %d, пустые поля %d. Медиафайлов: %d.",
-                    p.cloze,p.emptyAfterMedia,p.emptyRequired,p.mediaReferences))
+                Text(t("Пропущено: пропуски %d, только медиа %d, пустые поля %d, слишком длинные поля %d. Аудио и изображения не импортируются.",
+                    p.cloze,p.emptyAfterMedia,p.emptyRequired,p.oversized))
                 p.cards.take(4).forEach { card ->
                     Text(card.word.take(160) + " — " + card.meaning.take(160))
                     listOfNotNull(card.example,card.exampleTranslation,card.note).forEach { Text(it.take(160)) }
@@ -89,7 +89,7 @@ internal fun ImportScreen(s: ImportSession, pick: () -> Unit, close: () -> Unit,
                     Text(type.name)
                     Row {
                         Checkbox(checked = m != null, onCheckedChange = {
-                            s.mappings = s.mappings + (type.id to if (it) AnkiReader.suggest(type.fields) else null)
+                            s.mappings = s.mappings + (type.id to if (it) AnkiReader.suggest(type.fields,s.examples[type.id]?.second.orEmpty()) else null)
                         })
                         Text(t("Импортировать"))
                     }
@@ -128,6 +128,9 @@ internal fun ImportScreen(s: ImportSession, pick: () -> Unit, close: () -> Unit,
                     TextButton(onClick={ s.confirmDeletion { deleting = true } },enabled=s.affected != null) { Text(t("Удалить колоду")) }
                     Text(t("Обновить эту колоду"))
                 }
+                if (family == null && s.families.isEmpty()) ElevatedCard {
+                    Text(t("Выберите файл Anki (.apkg), CSV, TSV или TXT либо вставьте прямую HTTPS-ссылку на файл колоды."),Modifier.padding(16.dp),style=MaterialTheme.typography.bodyLarge)
+                }
                 Button(onClick=pick) { Text(t("Выбрать файл")) }
                 OutlinedTextField(s.url,{ s.url = it },singleLine=true,label={ Text(t("Ссылка HTTPS")) })
                 val host = remember(s.url) { runCatching { s.coordinator.address(s.url).host }.getOrNull() }
@@ -146,7 +149,7 @@ internal fun ImportScreen(s: ImportSession, pick: () -> Unit, close: () -> Unit,
         dismissButton={ TextButton(onClick={ deleting=false }) { Text(t("Отмена")) } })
 }
 
-private fun guess(g: AnkiLanguages.Guess) = listOfNotNull(g.tag, t(when (g.confidence) {
+private fun guess(g: AnkiLanguages.Guess) = listOfNotNull(g.tag?.let(::languageName), t(when (g.confidence) {
     "likely" -> "Вероятно"; "possible" -> "Возможно"; else -> "Не определено"
 })).joinToString(" · ")
 
@@ -167,18 +170,22 @@ private fun Field(label: String, fields: List<String>, index: Int?, optional: Bo
     }
 }
 
+private fun languageName(tag: String) = Locale.forLanguageTag(tag).getDisplayName(I18n.locale)
+
 @Composable
 private fun Language(label: String, value: String, change: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
     val locale = I18n.locale
-    TextButton(onClick={ open=true },modifier=Modifier.testTag("language-" + label)) { Text(label + " · " + value.ifEmpty { "—" }) }
+    TextButton(onClick={ open=true },modifier=Modifier.testTag("language-" + label)) { Text(label + " · " + if (value.isEmpty()) "—" else languageName(value)) }
     if (!open) return
     var query by remember { mutableStateOf("") }
-    val choices = remember(locale) {
-        (Locale.getISOLanguages().toList() + Locale.getAvailableLocales().map { it.toLanguageTag() })
-            .distinct().map { it to Locale.forLanguageTag(it).getDisplayName(locale) }.sortedBy { it.second }
+    val choices = remember(locale,value) {
+        val preferred = listOf(value,"sr","ru","en","es","zh","de","fr","it","ja").filter { it.isNotEmpty() }.distinct()
+        (preferred + Locale.getISOLanguages().toList() + Locale.getAvailableLocales().map { it.toLanguageTag() })
+            .distinct().map { it to Locale.forLanguageTag(it).getDisplayName(locale) }.filter { it.first != "und" && (it.first in preferred || !it.first.equals(it.second,true)) }
+            .sortedWith(compareBy({ preferred.indexOf(it.first).takeIf { n -> n >= 0 } ?: Int.MAX_VALUE },{ it.second }))
     }
-    val custom = runCatching { Locale.Builder().setLanguageTag(query.trim()).build().toLanguageTag() }.getOrNull()
+    val custom = runCatching { inputLanguageTag(query.trim()) }.getOrNull()
     AlertDialog(onDismissRequest={ open=false },title={ Text(label) }, text={
         Column {
             OutlinedTextField(query,{ query=it },modifier=Modifier.testTag("languageQuery"),singleLine=true,label={ Text(t("Язык или код BCP 47")) })

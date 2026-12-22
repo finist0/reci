@@ -2,12 +2,9 @@ package org.kostja.reci
 
 import android.app.Activity
 import android.app.Instrumentation
-import android.content.ContentValues
 import android.content.Intent
 import android.content.IntentFilter
 import android.net.Uri
-import android.os.Build
-import android.provider.MediaStore
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.test.core.app.ActivityScenario
@@ -25,7 +22,6 @@ import java.net.HttpURLConnection
 
 @RunWith(AndroidJUnit4::class)
 class ImportRoutesTest {
-    @get:Rule val method = org.junit.rules.TestName()
     @get:Rule val compose = createEmptyComposeRule()
     private val inst = InstrumentationRegistry.getInstrumentation()
     private val ctx = inst.targetContext
@@ -34,23 +30,9 @@ class ImportRoutesTest {
     private var scenario: ActivityScenario<ImportActivity>? = null
     private var document: Uri? = null
     private val alias get() = android.content.ComponentName(ctx, "org.kostja.reci.ui.ImportDeck")
-    private val aliasState = ctx.packageManager.getComponentEnabledSetting(alias)
-    private val originalImportsEnabled = Decks.importsEnabled
 
     @Before fun enable() {
         freshPrefs()
-        if (!BuildConfig.ANKI_IMPORT_ENABLED) {
-            for (route in listOf(Intent(Intent.ACTION_SEND).setType("text/plain"),
-                    Intent(Intent.ACTION_VIEW,Uri.parse("https://example.org/deck.apkg")))) {
-                Assert.assertFalse(ctx.packageManager.queryIntentActivities(route.setPackage(ctx.packageName),0)
-                    .any { it.activityInfo.name == alias.className })
-            }
-        }
-        if (method.methodName == "buildFlagControlsBothEntrances") return
-        Decks.importsEnabled = true
-        ctx.packageManager.setComponentEnabledSetting(alias,
-            android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
-            android.content.pm.PackageManager.DONT_KILL_APP)
         ImportActivity.createCoordinator = { context ->
             ImportCoordinator(context) { uri ->
                 requests.incrementAndGet()
@@ -69,10 +51,8 @@ class ImportRoutesTest {
     }
     @After fun restore() {
         scenario?.close()
-        ctx.packageManager.setComponentEnabledSetting(alias,aliasState,android.content.pm.PackageManager.DONT_KILL_APP)
         document?.let { ctx.contentResolver.delete(it,null,null) }
         ImportActivity.createCoordinator = oldFactory
-        Decks.importsEnabled = originalImportsEnabled
     }
     private fun launch(intent: Intent = Intent()) {
         if (intent.action == null) intent.setClass(ctx,ImportActivity::class.java)
@@ -97,13 +77,12 @@ class ImportRoutesTest {
         scenario!!.recreate()
         waitText("Сохранить колоду")
     }
+    private fun testDocument(name: String): Uri {
+        val directory = java.io.File(ctx.cacheDir,"route-fixtures").apply { mkdirs() }
+        return androidx.core.content.FileProvider.getUriForFile(ctx,ctx.packageName + ".route-fixtures",java.io.File(directory,name))
+    }
     private fun fixture(file: String = "modern.apkg", name: String = file): Uri {
-        Assume.assumeTrue(Build.VERSION.SDK_INT >= 29)
-        val values = ContentValues().apply {
-            put(MediaStore.MediaColumns.DISPLAY_NAME,name)
-            put(MediaStore.MediaColumns.MIME_TYPE,if (file.endsWith(".tsv")) "text/tab-separated-values" else "application/octet-stream")
-        }
-        val uri = requireNotNull(ctx.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,values))
+        val uri = testDocument(name)
         document = uri
         requireNotNull(ctx.contentResolver.openOutputStream(uri)).use { out ->
             inst.context.assets.open("anki/" + file).use { it.copyTo(out) }
@@ -178,13 +157,8 @@ class ImportRoutesTest {
     }
 
     @Test fun fullBackupPickerPreviewsBeforeReplacingTheLibrary() {
-        Assume.assumeTrue(Build.VERSION.SDK_INT >= 29)
         FakeServer.install(closeNotice = true)
-        val values = ContentValues().apply {
-            put(MediaStore.MediaColumns.DISPLAY_NAME,"sample.recibackup")
-            put(MediaStore.MediaColumns.MIME_TYPE,"application/zip")
-        }
-        val uri = requireNotNull(ctx.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,values))
+        val uri = testDocument("sample.recibackup")
         document = uri
         val prior = java.io.File.createTempFile("prior-library-",".recibackup",ctx.cacheDir)
         Repo.backupWork { app ->
@@ -208,8 +182,7 @@ class ImportRoutesTest {
                 waitText("Карточек: 2")
                 compose.onNodeWithText("Заменить").performClick()
                 compose.waitUntil(60000) { Decks.current.id == "pair.fr.en" }
-                val destination = requireNotNull(ctx.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,
-                    ContentValues(values).apply { put(MediaStore.MediaColumns.DISPLAY_NAME,"saved.recibackup") }))
+                val destination = testDocument("saved.recibackup")
                 val create = inst.addMonitor(IntentFilter(Intent.ACTION_CREATE_DOCUMENT).apply {
                     addCategory(Intent.CATEGORY_OPENABLE); addDataType("*/*")
                 },Instrumentation.ActivityResult(Activity.RESULT_OK,Intent().setData(destination)),true)
@@ -244,6 +217,28 @@ class ImportRoutesTest {
         }
     }
 
+    @Test fun oversizedNotesStillOpenTheDeckForReview() {
+        pickDocument(fixture("mixed-vocabulary.apkg"))
+        compose.onNodeWithText("слишком длинные поля 2",substring = true).assertExists()
+        compose.onNodeWithText("Аудио и изображения не импортируются",substring = true).assertExists()
+        compose.onNodeWithText("Curso").assertExists()
+    }
+    @Test fun interruptedLinkOffersRetryWithoutStartingAnotherDownload() {
+        val coordinator = ImportCoordinator(ctx)
+        val job = coordinator.newJob()
+        val link = "https://example.org/pair.tsv"
+        try {
+            job.resolve("request").writeText(org.json.JSONObject().put("family",java.util.UUID.randomUUID().toString()).toString())
+            job.resolve("download").writeText(link)
+            coordinator.release(job)
+            launch()
+            tap("Продолжить")
+            waitText("Загрузка не завершена. Проверьте ссылку и нажмите «Скачать и проверить» ещё раз.")
+            compose.onNodeWithText(link).assertExists()
+            Assert.assertEquals(0,requests.get())
+        } finally { coordinator.discard(job) }
+    }
+
     @Test fun chooseDocument() = pickDocument(fixture())
 
     @Test fun pickTextWithUnknownExtension() = pickDocument(fixture("pair.tsv","vocab.export"))
@@ -257,15 +252,16 @@ class ImportRoutesTest {
         try { launch(); tap("Выбрать файл"); preview() }
         finally { inst.removeMonitor(monitor) }
     }
-    @Test fun buildFlagControlsBothEntrances() {
-        Assert.assertEquals(BuildConfig.ANKI_IMPORT_ENABLED, Decks.importsEnabled)
+    @Test fun bothImportEntrancesAreAvailable() {
         fun checkEntrance() {
             val row = compose.onNodeWithText("Мои колоды")
-            if (BuildConfig.ANKI_IMPORT_ENABLED) row.assertExists() else row.assertDoesNotExist()
+            row.assertExists()
         }
         FakeServer.install(closeNotice = true)
         ActivityScenario.launch<AppActivity>(Intent(ctx,AppActivity::class.java)).use {
-            compose.awaitCard()
+            compose.waitUntil(60_000) {
+                compose.onAllNodesWithContentDescription("Настройки").fetchSemanticsNodes().isNotEmpty()
+            }
             compose.openSettings()
             checkEntrance()
             tap("Что учим")
@@ -276,7 +272,9 @@ class ImportRoutesTest {
     @Test fun settingsOpensTheLibrary() {
         FakeServer.install(closeNotice = true)
         ActivityScenario.launch<AppActivity>(Intent(ctx,AppActivity::class.java)).use {
-            compose.awaitCard()
+            compose.waitUntil(60_000) {
+                compose.onAllNodesWithContentDescription("Настройки").fetchSemanticsNodes().isNotEmpty()
+            }
             compose.openSettings()
             tap("Мои колоды")
             waitText("Выбрать файл")
@@ -349,7 +347,7 @@ class ImportRoutesTest {
         tap("Скачать и проверить")
         preview()
     }
-    @Test fun possibleGuessesNeedAChoiceAndKeepExplicitOverrides() {
+    @Test fun possibleGuessesAreSelectedAndKeepExplicitOverrides() {
         launch()
         waitText("Выбрать файл")
         lateinit var session: org.kostja.reci.ui.ImportSession
@@ -367,8 +365,8 @@ class ImportRoutesTest {
             }
             compose.waitUntil(60000) { !session.busy }
             Assert.assertEquals("possible",session.review?.learned?.confidence)
-            Assert.assertEquals("",session.learned)
-            Assert.assertEquals("",session.translation)
+            Assert.assertEquals("zh",session.learned)
+            Assert.assertEquals("zh",session.translation)
             for ((label,tag) in listOf("Учу" to "zh","Перевод на" to "ja")) {
                 compose.onNodeWithTag("language-" + label).performScrollTo().performClick()
                 compose.onNodeWithTag("languageQuery").performTextInput(tag)

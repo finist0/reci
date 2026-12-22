@@ -162,7 +162,7 @@ class SettingsScreenTest {
                 if (screen != "Настройки") compose.enterSettingsSection(screen)
                 val rows = fixture.getJSONArray(screen)
                 fun assertRows(state: Set<String>) {
-                    val conditions = if (Decks.importsEnabled) state + "ankiImport" else state
+                    val conditions = state
                     val expected = (0 until rows.length()).mapNotNull { index ->
                         val row = rows.optJSONObject(index) ?: return@mapNotNull rows.getString(index)
                         val platforms = row.optJSONArray("platforms")
@@ -221,15 +221,6 @@ class SettingsScreenTest {
         Repo.switchDeck("ru-en")
         compose.waitUntil(15_000) { Decks.current.id == "ru-en" && Repo.isLoaded }
         checkLayout(emptySet())
-        val original = Decks.importsEnabled
-        try {
-            back()
-            Decks.importsEnabled = !original
-            compose.openSettings()
-            checkLayout(emptySet())
-        } finally {
-            Decks.importsEnabled = original
-        }
     }
 
     @Test
@@ -551,24 +542,6 @@ class SettingsScreenTest {
         assertEquals(emptyList<String>(), spoken)
     }
 
-    @Test
-    fun backupActionsDependOnTheImportFlag() {
-        val previous = Decks.importsEnabled
-        try {
-            for (enabled in listOf(false,true)) {
-                Decks.importsEnabled = enabled
-                compose.openSettings("Данные и прогресс")
-                compose.onNodeWithText("Сохранить прогресс в файл").assertExists()
-                assertEquals(enabled,exists("Сохранить всю библиотеку"))
-                assertEquals(enabled,exists("Восстановить всю библиотеку"))
-                if (!enabled) {
-                    activity.close()
-                    activity = ActivityScenario.launch(AppActivity::class.java)
-                    compose.awaitCard()
-                }
-            }
-        } finally { Decks.importsEnabled = previous }
-    }
 
     @Test
     fun hiddenArticlesAreCountedAndShownAgain() {

@@ -40,8 +40,9 @@ data class Deck(val id: String, val target: String, val native: String, val word
 }
 
 object Decks {
-    val ANKI_IMPORT_ENABLED = org.kostja.reci.BuildConfig.ANKI_IMPORT_ENABLED
-    internal var importsEnabled = ANKI_IMPORT_ENABLED
+    fun sectionOnCard(selected: Set<String>, memberships: Set<String>): String? =
+        memberships.filter { it in selected }.minOrNull() ?: selected.filterNot { it.startsWith("S:") }.minOrNull()
+
     const val FIRST = "sr-ru"
     internal val cyrillic = setOf("ru", "sr")
     private lateinit var ctx: Context
@@ -77,7 +78,7 @@ object Decks {
 
     // Dictionary readers can open every deck in all from the shipped assets.
     val all: List<Deck> get() = allOverride ?: listed
-    val available: List<Deck> get() = if (importsEnabled) allOverride ?: catalogue ?: listed else all
+    val available: List<Deck> get() = allOverride ?: catalogue ?: listed
 
     // The settings choose the language learned and the language of the translations, not a deck.
     val targets: List<String>

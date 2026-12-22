@@ -308,13 +308,11 @@ fun CategoriesScreen(openList: (String) -> Unit, back: () -> Unit) {
     Column(Modifier.fillMaxSize().background(p.bg).systemBarsPadding()) {
         Header(t("Что учим"), back)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-            if (Decks.importsEnabled) {
-                val context = LocalContext.current
-                androidx.compose.material3.TextButton(onClick = {
-                    context.startActivity(android.content.Intent(context, ImportActivity::class.java))
-                }) { Text(t("Мои колоды")) }
-            }
-            if (!Decks.importsEnabled || Decks.current.words.isNotEmpty()) {
+            val context = LocalContext.current
+            androidx.compose.material3.TextButton(onClick = {
+                context.startActivity(android.content.Intent(context, ImportActivity::class.java))
+            }) { Text(t("Мои колоды")) }
+            if (Decks.current.words.isNotEmpty()) {
                 GroupTitle(t("Уровни"))
                 Panel {
                     Labels.levels.entries.forEachIndexed { i, (level, name) ->
