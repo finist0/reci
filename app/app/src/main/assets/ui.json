@@ -1,4 +1,11 @@
 {
+ "Аудио и изображения не импортируются.": {"en":"Audio and images are not imported.","sr":"Звук и слике се не увозе."},
+ "Пропущены задания с пропусками: %d": {"en": "Cloze notes skipped: %d", "sr": "Прескочени задаци за допуњавање: %d"},
+ "Пропущены записи только с медиа: %d": {"en": "Media-only notes skipped: %d", "sr": "Прескочени записи само са медијима: %d"},
+ "Пропущены записи с пустыми полями: %d": {"en": "Notes with empty fields skipped: %d", "sr": "Прескочени записи са празним пољима: %d"},
+ "Пропущены записи с очень длинным полем: %d": {"en": "Notes with an oversized field skipped: %d", "sr": "Прескочени записи са предугачким пољем: %d"},
+ "Подготовка предпросмотра…": {"en": "Preparing preview…", "sr": "Припрема прегледа…"},
+ "На iPhone или iPad выберите файл в «Мои колоды» или откройте его из приложения «Файлы». Для ссылки используйте поле загрузки.": {"en": "On iPhone or iPad, choose the file in My decks or open it from Files. For a link, use the download field.", "sr": "На iPhone или iPad уређају изаберите датотеку у одељку „Моји шпилови” или је отворите из апликације Датотеке. За везу користите поље за преузимање."},
  "Импорт колод Anki": {"en": "Import Anki decks", "sr": "Увоз Anki шпилова"},
  "Как добавить свою колоду?": {"en": "How do I add a deck?", "sr": "Како да додам свој шпил?"},
  "Откройте «Мои колоды» в настройках или в «Что учим». Выберите файл .apkg или таблицу UTF-8 (.csv, .tsv, .txt) со словом и переводом. Можно также передать файл или ссылку через меню «Поделиться».": {"en": "Open My decks from Settings or What to learn. Choose an .apkg file or a UTF-8 table (.csv, .tsv, .txt) with a word and a translation. You can also send a file or link from the Share menu.", "sr": "Отворите „Моји шпилови” из подешавања или из одељка „Шта учимо”. Изаберите .apkg датотеку или UTF-8 табелу (.csv, .tsv, .txt) са речима и преводима. Датотеку или везу можете послати и преко менија за дељење."},
