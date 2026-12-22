@@ -247,5 +247,10 @@ final class AnkiReaderTests: XCTestCase {
         let plain = try XCTUnwrap(try AnkiText.map(AnkiText.read(Data("#html:true\nloop\t\(code)\n".utf8))).cards.first)
         XCTAssertEqual(plain.meaning, try AnkiText.clean(code, html: true))
         XCTAssertNil(plain.example)
+        // A rule and bold code in <pre> make no dictionary export without an underlined headword.
+        let ruled = "What prints?<hr><pre>for x in xs:\n    <b>print</b>(x)</pre>"
+        let quiz = try XCTUnwrap(try AnkiText.map(AnkiText.read(Data("#html:true\nquiz\t\"\(ruled)\"\n".utf8))).cards.first)
+        XCTAssertEqual(quiz.meaning, try AnkiText.clean(ruled, html: true))
+        XCTAssertNil(quiz.example)
     }
 }

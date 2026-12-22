@@ -107,7 +107,10 @@ internal object AnkiReader {
         val source = AnkiHtml.visible(field, tags = true)
         val rules = rule.matcher(source)
         if (!rules.find()) return null
+        // A gloss block ends with its underlined headword; a code block between
+        // rules is no gloss block and reads as before.
         val block = elements.getValue("pre").matcher(source).let { if (it.find()) it.group(1) else null }
+            ?.takeIf { underline.containsMatchIn(it) }
         val start = source.indexOf("mw-parser-output")
         val end = if (start < 0) -1 else rule.matcher(source).region(start, source.length).let { if (it.find()) it.start() else source.length }
         val senses = (block?.let(::glosses) ?: emptyList()).ifEmpty {

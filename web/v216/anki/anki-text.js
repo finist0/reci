@@ -54,7 +54,10 @@ function dictionaryEntry(field) {
     if (!/<hr\b/i.test(field)) return null;
     const source = visibleText(field, true);
     if (!/<hr\b/i.test(source)) return null;
-    const block = inside(source, "pre")[0], start = source.indexOf("mw-parser-output");
+    // A gloss block ends with its underlined headword; a code block between
+    // rules is no gloss block and reads as before.
+    const pre = inside(source, "pre")[0], start = source.indexOf("mw-parser-output");
+    const block = pre !== undefined && /<u\b/i.test(pre) ? pre : undefined;
     let wiki = "";
     if (start >= 0) {
         const end = source.slice(start).search(/<hr\b/i);

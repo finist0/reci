@@ -197,5 +197,9 @@ class AnkiReaderTest {
         val code = "Loop: <pre>for <b>x</b> in items</pre> runs once per item"
         val plain = AnkiReader.map(AnkiText.read("#html:true\nloop\t$code\n".toByteArray())).cards.single()
         assertEquals(listOf(AnkiReader.clean(code, true), null), listOf(plain.meaning, plain.example))
+        // A rule and bold code in <pre> make no dictionary export without an underlined headword.
+        val ruled = "What prints?<hr><pre>for x in xs:\n    <b>print</b>(x)</pre>"
+        val quiz = AnkiReader.map(AnkiText.read("#html:true\nquiz\t\"$ruled\"\n".toByteArray())).cards.single()
+        assertEquals(listOf(AnkiReader.clean(ruled, true), null), listOf(quiz.meaning, quiz.example))
     }
 }

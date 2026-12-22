@@ -179,4 +179,8 @@ test("a Wiktionary dictionary export keeps its glosses as senses and its usage l
     const code = "Loop: <pre>for <b>x</b> in items</pre> runs once per item";
     const [plain] = mapNotes(await readAnki("code.tsv", Buffer.from("#html:true\nloop\t" + code + "\n"))).cards;
     assert.deepEqual([plain.meaning, plain.example], [cleanField(code, true), undefined]);
+    // A rule and bold code in <pre> make no dictionary export without an underlined headword.
+    const ruled = "What prints?<hr><pre>for x in xs:\n    <b>print</b>(x)</pre>";
+    const [quiz] = mapNotes(await readAnki("code.tsv", Buffer.from("#html:true\nquiz\t\"" + ruled + "\"\n"))).cards;
+    assert.deepEqual([quiz.meaning, quiz.example], [cleanField(ruled, true), undefined]);
 });

@@ -101,7 +101,10 @@ enum AnkiText {
                 wiki = String(rest[..<cut.lowerBound])
             } else { wiki = rest }
         }
-        var senses = try inside(source, "pre").first.map { try glosses($0) } ?? []
+        // A gloss block ends with its underlined headword; a code block between
+        // rules is no gloss block and reads as before.
+        let block = inside(source, "pre").first.flatMap { pre in underline.firstMatch(in: pre, range: NSRange(pre.startIndex..., in: pre)) == nil ? nil : pre }
+        var senses = try block.map { try glosses($0) } ?? []
         if senses.isEmpty {
             senses = try inside(wiki, "ol").flatMap { inside($0, "li") }.map { try flat(replace(definitionExamples, $0, with: "")) }.filter { !$0.isEmpty }
         }
