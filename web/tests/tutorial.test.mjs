@@ -30,7 +30,7 @@ test("Anki help covers all platforms in every interface language", () => {
         assert.ok(section,platform);
         const instructions = section.cards[0].lines.join(" ");
         assert.equal(instructions.includes("«Поделиться»"),platform !== "ios");
-        if (platform === "ios") assert.match(instructions,/приложения «Файлы»/);
+        if (platform === "ios") assert.match(instructions,/приложения Файлы/);
         const labels = [section.title,...section.cards.flatMap(c => [c.title,...c.lines])];
         for (const label of labels) for (const lang of ["en","sr"]) assert.ok(translations[label]?.[lang],label);
     }

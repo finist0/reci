@@ -77,7 +77,7 @@ class Repository(unittest.TestCase):
                         self.assertIn(f"assets/{f}\n", project)
 
     def test_the_web_app_keeps_every_reference_offline(self):
-        sw = (ROOT / "web" / "sw.js").read_text(encoding="utf-8")
+        sw = (ROOT / "web" / "sw-import.js").read_text(encoding="utf-8")
         for d in bg.decks(ROOT):
             if d["grammar"]:
                 with self.subTest(d["grammar"]):
