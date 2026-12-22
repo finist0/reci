@@ -34,7 +34,7 @@ final class ImportLibraryTests: XCTestCase {
     func testPrivateCoursePreservesAnOlderEmptyChoice() throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at:dir) }
-        let store = Store(dir:dir,importsEnabled:true)
+        let store = Store(dir:dir)
         store.prefs.categories = []
         store.publishCourse(["S:private"])
         XCTAssertTrue(store.prefs.categories.isEmpty)
@@ -46,7 +46,7 @@ final class ImportLibraryTests: XCTestCase {
     func testShippedTickInvalidatesPendingBeforePublishingProgress() throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at:dir) }
-        let store = Store(dir:dir,importsEnabled:false)
+        let store = Store(dir:dir)
         let word = try XCTUnwrap(Fixtures.words.first { !$0.isArticle })
         store.prefs.currentKey = word.key
         store.savePrefs()
@@ -56,9 +56,10 @@ final class ImportLibraryTests: XCTestCase {
         var publications = 0
         store.writeProgress = { data, url in
             try data.write(to:url,options:.atomic)
-            let reader = Store(dir:dir,importsEnabled:false,migrateSettings:false)
-            XCTAssertNil(reader.prefs.pendingAnswer)
-            XCTAssertEqual(reader.progress[word.key]?.state, publications == 0 ? Mark.known : Mark.dontKnow)
+            let prefs = try JSONSerialization.jsonObject(with:Data(contentsOf:dir.appendingPathComponent("prefs.json"))) as? [String:Any]
+            XCTAssertNil(prefs?["pendingAnswer"])
+            let published = try JSONDecoder().decode([String:ReciCore.Progress].self,from:data)
+            XCTAssertEqual(published[word.key]?.state, publications == 0 ? Mark.known : Mark.dontKnow)
             publications += 1
         }
         XCTAssertTrue(repo.setLearned(word,true))
@@ -67,6 +68,20 @@ final class ImportLibraryTests: XCTestCase {
         XCTAssertTrue(repo.setLearned(word,false))
         XCTAssertEqual(publications,2)
         XCTAssertEqual(store.prefs.pendingAnswer,pending)
+    }
+
+    func testRepeatedLanguageSubtagsAreReadableOnlyAsStoredData() throws {
+        for tag in ["de-1901-1901","sl-rozaj-ROZAJ","en-a-foo-A-bar"] {
+            XCTAssertThrowsError(try DeckImporter.inputLanguageTag(tag))
+        }
+        XCTAssertEqual(try ImportLibrary.canonicalTag("de-1901-1901"),"de-1901-1901")
+        XCTAssertEqual(try DeckImporter.inputLanguageTag("x-one-one"),"x-one-one")
+    }
+
+    func testHeaderNamesTheSectionOfTheShownCard() {
+        XCTAssertEqual(Decks.sectionOnCard(["S:first","S:next"],memberships:["S:next"]),"S:next")
+        XCTAssertEqual(Decks.sectionOnCard(["S:first","M:fav"],memberships:["S:next"]),"M:fav")
+        XCTAssertNil(Decks.sectionOnCard(["S:private"],memberships:[]))
     }
 
     func testFamilyLifecycleAndLearning() throws {
@@ -86,7 +101,7 @@ final class ImportLibraryTests: XCTestCase {
         let disabled = Store(dir:dir)
         XCTAssertNil(disabled.library)
         XCTAssertFalse(Decks.targets.contains(f.learned))
-        let store = Store(dir: dir, importsEnabled: true)
+        let store = Store(dir: dir)
         XCTAssertEqual(store.prefs.categories,f.categories)
         XCTAssertEqual(store.deck.store,"sr-ru")
         let firstCourse = Repo(store:store,words:Fixtures.words).categories
@@ -148,7 +163,7 @@ final class ImportLibraryTests: XCTestCase {
         var other = AnkiPreview()
         other.cards = [f.cards[1].mapped]
         try lib.commit(name:"Second",learned:f.learned,translation:f.otherTranslation,preview:other,family:"second",expected:lib.revision())
-        let across = Store(dir:dir, importsEnabled:true)
+        let across = Store(dir:dir)
         across.switchDeck(Decks.pick(f.learned,f.otherTranslation).id)
         XCTAssertEqual(across.deck.id,Decks.pick(f.learned,f.otherTranslation).id)
         let favourites = Repo(store:across,words:[])
@@ -180,7 +195,7 @@ final class ImportLibraryTests: XCTestCase {
         XCTAssertEqual(try lib.cards(f.correction).first?.progress?.showAt,f.progress.showAt + 10)
         try lib.delete(f.family,expected:lib.revision())
         XCTAssertTrue(try lib.pairs().isEmpty)
-        let migrated = Store(dir:dir, importsEnabled:true)
+        let migrated = Store(dir:dir)
         migrated.reload()
         XCTAssertEqual(migrated.deck.store,"sr-ru")
         XCTAssertEqual(migrated.prefs.categories,f.categories)
@@ -197,10 +212,14 @@ final class ImportLibraryTests: XCTestCase {
         mixed.setCategories([pair.builtIn,travel],order:0)
         XCTAssertNil(migrated.widgetSelection())
         XCTAssertEqual(migrated.prefs.categories,[pair.builtIn])
-        let legacyCourse = Store(dir:dir,importsEnabled:false)
-        legacyCourse.prefs.categories = ["L4"]
-        legacyCourse.savePrefs()
-        let returned = Repo(store:Store(dir:dir,importsEnabled:true),words:Fixtures.words)
+        let prefsURL = dir.appendingPathComponent("prefs.json")
+        func legacyEdit(_ values: [String:Any]) throws {
+            var prefs = try XCTUnwrap(JSONSerialization.jsonObject(with:Data(contentsOf:prefsURL)) as? [String:Any])
+            for (key,value) in values { prefs[key] = value }
+            try JSONSerialization.data(withJSONObject:prefs).write(to:prefsURL,options:.atomic)
+        }
+        try legacyEdit(["categories":["L4"]])
+        let returned = Repo(store:Store(dir:dir),words:Fixtures.words)
         XCTAssertEqual(returned.categories,["L4",travel])
         returned.store.switchDeck("sr-en")
         XCTAssertEqual(returned.store.deck.id,"sr-en")
@@ -208,12 +227,8 @@ final class ImportLibraryTests: XCTestCase {
         returned.store.switchDeck("sr-ru")
         XCTAssertEqual(returned.store.deck.id,"sr-ru")
         XCTAssertEqual(Repo(store:returned.store,words:[]).categories,["L4",travel])
-        let downgraded = Store(dir:dir,importsEnabled:false)
-        downgraded.switchDeck("sr-en")
-        XCTAssertEqual(downgraded.deck.id,"sr-en")
-        downgraded.prefs.categories = ["L3"]
-        downgraded.savePrefs()
-        let upgraded = Store(dir:dir,importsEnabled:true)
+        try legacyEdit(["deck":"sr-en","categories":["L3"]])
+        let upgraded = Store(dir:dir)
         XCTAssertEqual(upgraded.deck.id,"sr-en")
         XCTAssertEqual(Repo(store:upgraded,words:[]).categories,["L3"])
         upgraded.switchDeck("sr-ru")
@@ -231,7 +246,7 @@ final class ImportLibraryTests: XCTestCase {
             mixed.markShown(word)
         }
         mixed.setCategories([travel],order:0)
-        XCTAssertEqual(Store(dir:dir,importsEnabled:false).prefs.categories,[pair.builtIn,"X:phrase"])
+        XCTAssertEqual(Store(dir:dir).prefs.categories,[pair.builtIn,"X:phrase"])
         mixed.step(1)
         let removed = try XCTUnwrap(mixed.current())
         XCTAssertEqual(mixed.telemetryPrefs.deckId,f.publicDeck)
@@ -265,14 +280,5 @@ final class ImportLibraryTests: XCTestCase {
         migrated.reload()
         XCTAssertEqual(migrated.deck.id,"ru-sr")
         XCTAssertTrue(Decks.all.allSatisfy { !$0.words.isEmpty })
-        let legacyStore = Store(dir:dir,importsEnabled:false)
-        XCTAssertEqual(Decks.available,Decks.all)
-        XCTAssertEqual(legacyStore.deck.id,"ru-sr")
-        let shippedRepo = Repo(store:legacyStore,words:Fixtures.ruWords)
-        XCTAssertTrue(shippedRepo.importedSections.isEmpty)
-        shippedRepo.setCategories(["L3"],order:0)
-        shippedRepo.step(1)
-        XCTAssertEqual(legacyStore.prefs.categories,["L3"])
-        XCTAssertEqual(shippedRepo.current()?.level,3)
     }
 }

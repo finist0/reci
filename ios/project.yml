@@ -65,6 +65,7 @@ targets:
         buildPhase: resources
     dependencies:
       - package: ReciCore
+      - target: ReciDeckShare
       - target: ReciWidgets
     entitlements:
       path: App/Reci.entitlements
@@ -73,6 +74,34 @@ targets:
     info:
       path: App/Info.plist
       properties:
+        LSSupportsOpeningDocumentsInPlace: true
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: Anki deck
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes:
+              - rs.finist.reci.apkg
+              - rs.finist.reci.colpkg
+              - public.comma-separated-values-text
+              - public.tab-separated-values-text
+              - public.plain-text
+        UTExportedTypeDeclarations:
+          - UTTypeIdentifier: rs.finist.reci.library-backup
+            UTTypeDescription: Reci library backup
+            UTTypeConformsTo: [public.zip-archive]
+            UTTypeTagSpecification:
+              public.filename-extension: [recibackup]
+        UTImportedTypeDeclarations:
+          - UTTypeIdentifier: rs.finist.reci.apkg
+            UTTypeDescription: Anki deck package
+            UTTypeConformsTo: [public.data]
+            UTTypeTagSpecification:
+              public.filename-extension: [apkg]
+          - UTTypeIdentifier: rs.finist.reci.colpkg
+            UTTypeDescription: Anki collection backup
+            UTTypeConformsTo: [public.data]
+            UTTypeTagSpecification:
+              public.filename-extension: [colpkg]
         CFBundleDisplayName: НЕРодная речь
         # The interface languages of ui.json; the App Store lists only the ones named here.
         CFBundleLocalizations: [en, ru, sr]
@@ -95,6 +124,48 @@ targets:
         # The icons of the seasons (ReciCore Season.swift), which the app sets by the day.
         ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: AppIconSnow AppIconGarland
         TARGETED_DEVICE_FAMILY: "1,2"
+  ReciDeckShare:
+    type: app-extension
+    platform: iOS
+    sources:
+      - ShareExtension
+      - path: ../app/app/src/main/assets/ui.json
+        buildPhase: resources
+    dependencies:
+      - package: ReciCore
+    entitlements:
+      path: ShareExtension/DeckShare.entitlements
+      properties:
+        com.apple.security.application-groups: [group.rs.finist.reci]
+    info:
+      path: ShareExtension/Info.plist
+      properties:
+        CFBundleDisplayName: НЕРодная речь
+        CFBundleLocalizations: [en, ru, sr]
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareViewController
+          NSExtensionAttributes:
+            NSExtensionActivationRule: >-
+              extensionItems.@count == 1 AND
+              SUBQUERY(extensionItems, $item,
+                $item.attachments.@count == 1 AND
+                SUBQUERY($item.attachments, $attachment,
+                  ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO "public.url" OR
+                  ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO "public.plain-text" OR
+                  ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO "public.comma-separated-values-text" OR
+                  ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO "public.tab-separated-values-text" OR
+                  ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO "rs.finist.reci.apkg" OR
+                  ANY $attachment.registeredTypeIdentifiers UTI-CONFORMS-TO "rs.finist.reci.colpkg"
+                ).@count == 1
+              ).@count == 1
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: rs.finist.reci.deckshare
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SKIP_INSTALL: YES
   ReciWidgets:
     type: app-extension
     platform: iOS
@@ -177,7 +248,6 @@ schemes:
     test:
       commandLineArguments:
         "-uitest": true
-        "-ANKI_IMPORT_ENABLED": true
       targets:
         - DeckHostTests
   Reci:

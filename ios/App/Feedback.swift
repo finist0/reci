@@ -328,7 +328,7 @@ struct ReportSheet: View {
     private func send() -> Bool {
         let body = text.trimmingCharacters(in: .whitespacesAndNewlines)
         let mail = email.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let problem else { return false }
+        guard !w.imported, let problem else { return false }
         if body.isEmpty {
             error = t("Напишите, что не так")
             return false

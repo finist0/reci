@@ -19,7 +19,7 @@ public enum Renamed {
     }
 
     // cards: the key of each card in the deck and the keys it took over.
-    public static func moves(_ cards: [(String, [String])], _ progress: [String: Progress], bounded: Bool = false) -> Moves {
+    public static func moves(_ cards: [(String, [String])], _ progress: [String: Progress]) -> Moves {
         let live = Set(cards.map { $0.0 })
         var m = Moves()
         for (key, was) in cards {
@@ -28,7 +28,7 @@ public enum Renamed {
                 if live.contains(old) || m.drop.contains(old) { continue }
                 guard let p = progress[old] else { continue }
                 if let kept = m.put[key] ?? progress[key] {
-                    m.put[key] = merge(kept, p, bounded: bounded)
+                    m.put[key] = merge(kept, p)
                 } else {
                     m.put[key] = p
                 }
@@ -39,12 +39,12 @@ public enum Renamed {
     }
 
     // Both keys were studied: the record further along wins whole (order: tests/renamed.json).
-    public static func merge(_ kept: Progress, _ old: Progress, bounded: Bool = false) -> Progress {
+    public static func merge(_ kept: Progress, _ old: Progress) -> Progress {
         let a = weight(old)
         let b = weight(kept)
         var w = a.lexicographicallyPrecedes(b) || a == b ? kept : old
         w.fav = kept.fav || old.fav
-        w.seen = bounded ? Schedule.counter(kept.seen, old.seen) : kept.seen + old.seen
+        w.seen = Schedule.counter(kept.seen, old.seen)
         w.last = max(kept.last, old.last)
         return w
     }

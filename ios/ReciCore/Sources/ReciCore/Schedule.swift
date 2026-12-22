@@ -56,28 +56,28 @@ public enum Schedule {
     // «Знаю» on a learned word. Before the check is due (the word opened from a list) it proves
     // nothing. A late check adds at most the interval itself: the word may have been put off by
     // the settings or by the other language learned, not remembered for so long.
-    public static func passed(_ p: Progress, now: Int, bounded: Bool = false) -> Progress {
+    public static func passed(_ p: Progress, now: Int) -> Progress {
         if now < p.due { return p }
         let late = p.due == 0 ? 0 : (now - p.due) / day
         let i = ivl(p), e = ease(p)
         var p = p
         p.ivl = min(maxIvl, max(i + 1, (i + min(late / 2, i)) * e / 100))
         p.ease = min(easeMax, e + easePass)
-        p.step = bounded ? Schedule.counter(p.step, 1) : p.step + 1
+        p.step = Schedule.counter(p.step, 1)
         p.due = now + p.ivl * day
         return p
     }
 
     // «Не знаю» on a learned word: its interval goes a step back, two when it fails the first
     // check after it was relearned. The word is learned again and has no check until then.
-    public static func failed(_ p: Progress, bounded: Bool = false) -> Progress {
+    public static func failed(_ p: Progress) -> Progress {
         let e = max(easeMin, ease(p) - easeMiss)
         var i = ivl(p) * 100 / e
         if p.lapses > 0 && p.step == 0 { i = i * 100 / e }
         var p = p
         p.ivl = max(minRelearn, i)
         p.ease = e
-        p.lapses = bounded ? Schedule.counter(p.lapses, 1) : p.lapses + 1
+        p.lapses = Schedule.counter(p.lapses, 1)
         p.step = 0
         p.due = 0
         return p

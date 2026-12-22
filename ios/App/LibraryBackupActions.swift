@@ -46,15 +46,16 @@ struct LibraryBackupActions: View {
     private func pick(_ all: Bool) { full = all; importing = true }
     var body: some View {
         VStack(alignment:.leading,spacing:12) {
-            Button(t("Сохранить всю библиотеку")) { save(true) }
+            Button(t("Сохранить всю библиотеку")) { save(true) }.layoutRow(t("Сохранить всю библиотеку"))
             Text(t("Файл содержит текст ваших колод. Для восстановления нужна версия с импортом колод.")).font(.footnote)
-            Button(t("Восстановить всю библиотеку")) { pick(true) }
+            Button(t("Восстановить всю библиотеку")) { pick(true) }.layoutRow(t("Восстановить всю библиотеку"))
             Picker(t("Язык совместимого файла"),selection:Binding(get:{ tag },set:{ selected = $0 })) {
                 ForEach(tags,id:\.self) { tag in Text(Decks.name(tag)).tag(tag) }
             }
+            .layoutRow(t("Язык совместимого файла"))
             Text(t("Только встроенные слова выбранного языка")).font(.footnote)
-            Button(t("Сохранить прогресс в файл")) { save(false) }
-            Button(t("Загрузить прогресс из файла")) { pick(false) }
+            Button(t("Сохранить прогресс в файл")) { save(false) }.layoutRow(t("Сохранить прогресс в файл"))
+            Button(t("Загрузить прогресс из файла")) { pick(false) }.layoutRow(t("Загрузить прогресс из файла"))
             if working { ProgressView() }
             if !status.isEmpty { Text(status) }
         }

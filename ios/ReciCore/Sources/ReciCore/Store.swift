@@ -10,7 +10,6 @@ import Foundation
 // prefs.json.
 public final class Store {
     private let migrateSettings: Bool
-    let importsEnabled: Bool
     var library: ImportLibrary?
     public let dir: URL
     // The interface follows the language chosen and the script setting.
@@ -29,9 +28,8 @@ public final class Store {
     // the card numbers in it do.
     static let perLanguage: Set<String> = ["cardCount", "shuffleSeed", "currentKey", "categories", "lastShown", "pendingAnswer"]
 
-    public init(dir: URL, importsEnabled: Bool = Decks.ANKI_IMPORT_ENABLED, migrateSettings: Bool = true) {
+    public init(dir: URL, migrateSettings: Bool = true) {
         self.migrateSettings = migrateSettings
-        self.importsEnabled = importsEnabled
         self.dir = dir
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         reload()
@@ -42,7 +40,7 @@ public final class Store {
     public func widgetSelection() -> [String]? {
         guard loadedSnapshot else { return nil }
         guard !deck.words.isEmpty else { return nil }
-        guard importsEnabled, let library else { return prefs.categories }
+        guard let library else { return prefs.categories }
         do {
             let ids = try library.selection(deck.target,deck.native) ?? prefs.categories
             if prefs.currentKey?.hasPrefix("I:") == true || ids.contains(where: { $0.hasPrefix("S:") }) { return nil }
@@ -60,11 +58,10 @@ public final class Store {
 
     public func reload() {
         loadedSnapshot = false
-        if importsEnabled { try? LibraryBackup.reserved(dir) { reloadReserved() } }
-        else { reloadReserved() }
+        try? LibraryBackup.reserved(dir) { reloadReserved() }
     }
     private func reloadReserved() {
-        if importsEnabled && FileManager.default.fileExists(atPath: dir.appendingPathComponent("import-library.db").path) {
+        if FileManager.default.fileExists(atPath: dir.appendingPathComponent("import-library.db").path) {
             if library == nil { library = try? ImportLibrary(dir: dir) }
             guard let library else { return }
             // The same reservation covers SQLite and the legacy files. A widget
@@ -85,12 +82,13 @@ public final class Store {
         loadedSnapshot = true
         let dec = JSONDecoder()
         stored = (try? Data(contentsOf: prefsURL)).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
-        if importsEnabled { lastLocal = stored; reconcileCursors() }
+        lastLocal = stored
+        reconcileCursors()
         // A first start picks a deck by the phone's language. Earlier users learned the first
         // deck before there was a choice.
         let id = stored["deck"] as? String ?? (stored["currentKey"] != nil
             || FileManager.default.fileExists(atPath: progressURL(Decks.deck(nil)).path) ? Decks.first : Decks.guess(Decks.systemLanguage))
-        let pairDeck = !importsEnabled ? nil : Decks.available.first {
+        let pairDeck = Decks.available.first {
             $0.target == (stored["learnedTag"] as? String) && $0.native == (stored["translationTag"] as? String)
                 && ($0.words.isEmpty ? stored["lastBuiltin"] as? String == id : $0.id == id)
         }
@@ -106,13 +104,13 @@ public final class Store {
         if settle {
             let earlier = stored.keys.contains { $0 == "currentKey" || $0.hasSuffix(".currentKey") }
                 || FileManager.default.fileExists(atPath: progressURL(d).path)
-            let supported = !importsEnabled || ["ru","sr","en"].contains(d.native)
+            let supported = ["ru","sr","en"].contains(d.native)
             p.uiLang = earlier && supported ? d.native : Decks.guessUi(Decks.systemLanguage)
             if !earlier { p.latinFirst = Decks.guessLatin(Decks.systemTag) }
         }
         prefs = p
         progress = (try? Data(contentsOf: progressURL(d))).flatMap { try? dec.decode([String: Progress].self, from: $0) } ?? [:]
-        if migrateSettings && (settle || (importsEnabled ? pairDeck == nil : stored["deck"] as? String != d.id)) { savePrefs() }
+        if migrateSettings && (settle || pairDeck == nil) { savePrefs() }
     }
 
     var legacyCourseEdited: Bool {
@@ -136,7 +134,6 @@ public final class Store {
     }
 
     private func storePair(_ d: Deck) {
-        guard importsEnabled else { stored["deck"] = d.id; return }
         stored["learnedTag"] = d.target
         stored["translationTag"] = d.native
         if Decks.privateTargets.contains(d.target) { stored["translationFor." + d.target] = d.native }
@@ -144,7 +141,6 @@ public final class Store {
     }
 
     public func pickLearned(_ target: String) -> Deck {
-        guard importsEnabled else { return Decks.pick(target,deck.native) }
         let saved = stored["translationFor." + target] as? String
         if Decks.privateTargets.contains(target), let saved, Decks.natives(target).contains(saved) { return Decks.pick(target,saved) }
         return Decks.pick(target,deck.native)
@@ -176,7 +172,6 @@ public final class Store {
     }
 
     private func withPublishedFiles(_ write: () throws -> Void) throws {
-        guard importsEnabled else { try write(); return }
         try LibraryBackup.reserved(dir) { try writeReserved(write) }
     }
 
@@ -212,23 +207,20 @@ public final class Store {
     }
 
     private func persistStored() throws {
-        var output = stored
-        if importsEnabled {
-            reconcileCursors()
-            // A live Store owns its edits. Another process may have advanced a
-            // different language's clock since this Store read the shared file.
-            output = (try? Data(contentsOf:prefsURL)).flatMap {
-                try? JSONSerialization.jsonObject(with:$0) as? [String:Any]
-            } ?? stored
-            for key in Set(lastLocal.keys).union(stored.keys) {
-                if (lastLocal[key] as? NSObject)?.isEqual(stored[key]) != true {
-                    output[key] = stored[key]
-                }
+        reconcileCursors()
+        // A live Store owns its edits. Another process may have advanced a
+        // different language's clock since this Store read the shared file.
+        var output = (try? Data(contentsOf:prefsURL)).flatMap {
+            try? JSONSerialization.jsonObject(with:$0) as? [String:Any]
+        } ?? stored
+        for key in Set(lastLocal.keys).union(stored.keys) {
+            if (lastLocal[key] as? NSObject)?.isEqual(stored[key]) != true {
+                output[key] = stored[key]
             }
         }
         let data = try JSONSerialization.data(withJSONObject:output,options:[.sortedKeys])
         try data.write(to:prefsURL, options:.atomic)
-        if importsEnabled { lastLocal = stored }
+        lastLocal = stored
     }
 
     var writeProgress: (Data, URL) throws -> Void = { try $0.write(to:$1, options:.atomic) }

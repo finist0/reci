@@ -76,6 +76,7 @@ final class DeckImportSession: ObservableObject {
     @Published var review: DeckReview?
     @Published var maps: [String:AnkiMapping] = [:]
     @Published var selected = Set<String>()
+    private var suggestedName = ""
     @Published var name = ""
     @Published var learned = ""
     @Published var translation = ""
@@ -119,7 +120,7 @@ final class DeckImportSession: ObservableObject {
     }
     static func error(_ error: Error) -> String {
         let code = (error as? AnkiError)?.code
-        if code == "limit" || error as? IntakeFailure == .limit { return t("Колода слишком велика. Экспортируйте меньший раздел без медиа.") }
+        if code == "limit" || error as? IntakeFailure == .limit { return t("Колода слишком велика. Экспортируйте меньший раздел.") }
         if code == "collectionBackup" || error as? IntakeFailure == .backup { return t("Резервная копия Anki не поддерживается. Экспортируйте колоду.") }
         if code == "staleRevision" { return t("Колода изменилась. Откройте её снова.") }
         if code == "invalidLanguage" || code == "invalidMapping" { return t("Проверьте языки и поля слова и перевода") }
@@ -195,11 +196,11 @@ final class DeckImportSession: ObservableObject {
                 self.discard(); self.message = t("Изменения сохранены"); return
             }
             self.awaitingRecovery = false
-            try await self.restore(pending)
+            try await self.restore(pending,resuming:true)
         }
     }
 
-    private func restore(_ pending: DeckJob) async throws {
+    private func restore(_ pending: DeckJob, resuming: Bool = false) async throws {
         let target = try? String(contentsOf:pending.dir.appendingPathComponent("target"),encoding:.utf8)
         try await self.choose(self.families.first { $0.id == target })
         if target != nil && self.editing == nil { self.message = t("Исходная колода удалена. Подтвердите новый импорт.") }
@@ -208,7 +209,8 @@ final class DeckImportSession: ObservableObject {
             try await documentWorker { try pending.finishPickedFile(request:$0) }
         }
         if pending.file != nil { try await self.parse() }
-        else if pending.waitsForPicker { message = t("Выберите файл APKG, CSV, TSV или TXT") }
+        else if !link.isEmpty && resuming { message = t("Загрузка не завершена. Проверьте ссылку и нажмите «Скачать и проверить» ещё раз.") }
+        else if link.isEmpty { message = t("Выберите файл APKG, CSV, TSV или TXT") }
     }
     func preparePicker(_ show: @escaping () -> Void) {
         let base = importer.dir, target = editing?.id
@@ -290,19 +292,26 @@ final class DeckImportSession: ObservableObject {
             try (ImportDocument(file:file,separator:sep,header:head,html:html), id.map { try db.history($0) } ?? [:])
         }
         document = doc; maps = doc.mappings(history:history); selected = Set(doc.sections.keys)
-        if name.isEmpty { name = doc.sections.values.sorted().first.map { $0 == "Imported deck" ? t("Импортированная колода") : $0 } ?? t("Импортированная колода") }
+        suggestName(doc)
         review = nil
+    }
+    private func suggestName(_ doc: ImportDocument) {
+        guard editing == nil, name.isEmpty || name == suggestedName else { return }
+        let common = doc.commonName(in:selected)
+        suggestedName = (common == "Imported deck" ? nil : common) ?? t("Импортированная колода")
+        name = suggestedName
     }
     func preview() async throws {
         guard let doc = document, let profiles = Bundle.main.url(forResource:"anki-languages",withExtension:"json") else { throw IntakeFailure.read }
+        suggestName(doc)
         let db = importer, mapping = maps, sections = selected, id = editing?.id
         let r = try await intakeWorker { try db.review(doc,mappings:mapping,sections:sections,profiles:profiles,family:id) }
         if let f = editing, direction != r.comparison.direction {
             learned = r.comparison.direction == .reversed ? f.translation : f.learned
             translation = r.comparison.direction == .reversed ? f.learned : f.translation
         } else {
-            if !learnedChosen { learned = r.learned.confidence == "likely" ? r.learned.tag ?? "" : "" }
-            if !translationChosen { translation = r.translation.confidence == "likely" ? r.translation.tag ?? "" : "" }
+            if !learnedChosen { learned = r.learned.tag ?? "" }
+            if !translationChosen { translation = r.translation.tag ?? "" }
         }
         direction = r.comparison.direction
         review = r

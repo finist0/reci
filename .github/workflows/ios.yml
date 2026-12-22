@@ -133,11 +133,11 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: brew install xcodegen
-      - name: Build the opt-in document and share targets
+      - name: Build the document and share targets
         if: matrix.main && (inputs.tests == '' || contains(inputs.tests, 'DeckImport'))
         working-directory: ios
         run: |
-          xcodegen generate --spec project-anki.yml
+          xcodegen
           xcodebuild build -project Reci.xcodeproj -scheme Reci -configuration Debug \
             -sdk iphonesimulator -destination "generic/platform=iOS Simulator" \
             -derivedDataPath build/intake CODE_SIGNING_ALLOWED=NO
@@ -145,9 +145,6 @@ jobs:
           test -d "$app/PlugIns/ReciDeckShare.appex"
           test -d "$app/PlugIns/ReciWidgets.appex"
           plist=/usr/libexec/PlistBuddy
-          for info in "$app/Info.plist" "$app/PlugIns/ReciWidgets.appex/Info.plist"; do
-            test "$("$plist" -c 'Print :ANKI_IMPORT_ENABLED' "$info")" = true
-          done
           ext="$app/PlugIns/ReciDeckShare.appex/Info.plist"
           test "$("$plist" -c 'Print :NSExtension:NSExtensionPrincipalClass' "$ext")" = ReciDeckShare.ShareViewController
           rule=$("$plist" -c 'Print :NSExtension:NSExtensionAttributes:NSExtensionActivationRule' "$ext")
@@ -173,12 +170,7 @@ jobs:
             -sdk iphoneos -destination "generic/platform=iOS" -derivedDataPath build/device \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
           app=build/device/Build/Products/Release-iphoneos/Reci.app
-          test ! -e "$app/PlugIns/ReciDeckShare.appex"
-          if /usr/libexec/PlistBuddy -c 'Print :CFBundleDocumentTypes' "$app/Info.plist"; then exit 1; fi
-          for key in UTImportedTypeDeclarations ANKI_IMPORT_ENABLED; do
-            if /usr/libexec/PlistBuddy -c "Print :$key" "$app/Info.plist"; then exit 1; fi
-          done
-          if /usr/libexec/PlistBuddy -c 'Print :ANKI_IMPORT_ENABLED' "$app/PlugIns/ReciWidgets.appex/Info.plist"; then exit 1; fi
+          test -d "$app/PlugIns/ReciDeckShare.appex"
           mkdir -p build/ipa/Payload
           cp -R build/device/Build/Products/Release-iphoneos/Reci.app build/ipa/Payload/
           (cd build/ipa && zip -qry ../Reci-unsigned.ipa Payload)
@@ -399,7 +391,7 @@ jobs:
   # there. The key of the App Store Connect API in the secrets ASC_KEY_P8, ASC_KEY_ID and
   # ASC_ISSUER_ID uploads it. It is signed with the Apple Distribution certificate in
   # ASC_DIST_P12 (base64, password in ASC_DIST_P12_PASSWORD) and the App Store profiles in
-  # ASC_PROFILE_APP and ASC_PROFILE_WIDGET (base64); all of them expire after a year. Without
+  # ASC_PROFILE_APP ASC_PROFILE_WIDGET and ASC_PROFILE_SHARE (base64); all of them expire after a year. Without
   # the key nothing is uploaded.
   upload:
     name: Upload to App Store Connect
@@ -477,10 +469,11 @@ jobs:
           ASC_DIST_P12: ${{ secrets.ASC_DIST_P12 }}
           ASC_DIST_P12_PASSWORD: ${{ secrets.ASC_DIST_P12_PASSWORD }}
           ASC_PROFILE_APP: ${{ secrets.ASC_PROFILE_APP }}
+          ASC_PROFILE_SHARE: ${{ secrets.ASC_PROFILE_SHARE }}
           ASC_PROFILE_WIDGET: ${{ secrets.ASC_PROFILE_WIDGET }}
         run: |
           set -o pipefail
-          if [ -z "$ASC_DIST_P12" ] || [ -z "$ASC_PROFILE_APP" ] || [ -z "$ASC_PROFILE_WIDGET" ]; then
+          if [ -z "$ASC_DIST_P12" ] || [ -z "$ASC_PROFILE_APP" ] || [ -z "$ASC_PROFILE_WIDGET" ] || [ -z "$ASC_PROFILE_SHARE" ]; then
             echo "::error::No signing certificate or profiles in the secrets"
             exit 1
           fi
@@ -499,7 +492,7 @@ jobs:
           for d in "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles" \
                    "$HOME/Library/MobileDevice/Provisioning Profiles"; do
             mkdir -p "$d"
-            for p in "$ASC_PROFILE_APP" "$ASC_PROFILE_WIDGET"; do
+            for p in "$ASC_PROFILE_APP" "$ASC_PROFILE_WIDGET" "$ASC_PROFILE_SHARE"; do
               printf '%s' "$p" | base64 -d > "$RUNNER_TEMP/p.mobileprovision"
               uuid=$(security cms -D -i "$RUNNER_TEMP/p.mobileprovision" | plutil -extract UUID raw -)
               cp "$RUNNER_TEMP/p.mobileprovision" "$d/$uuid.mobileprovision"

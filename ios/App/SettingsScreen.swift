@@ -2,18 +2,6 @@ import ReciCore
 import SwiftUI
 import UniformTypeIdentifiers
 
-struct ProgressFile: FileDocument {
-    static var readableContentTypes: [UTType] { [.json] }
-    var data: Data
-
-    init(data: Data) { self.data = data }
-
-    init(configuration: ReadConfiguration) throws {
-        data = configuration.file.regularFileContents ?? Data()
-    }
-
-    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper { FileWrapper(regularFileWithContents: data) }
-}
 
 // The glass slider the finger holds and its last step, which the setting takes when the finger
 // lets go. An object, which keeps the rest timer below.
@@ -78,7 +66,7 @@ enum SettingsPage: String, Hashable {
     case about = "О приложении"
 }
 
-private extension View {
+extension View {
     func layoutRow(_ name: String) -> some View {
         VStack(spacing: 0) { self }
             .accessibilityElement(children: .contain)
@@ -94,9 +82,6 @@ struct SettingsScreen: View {
     var page: SettingsPage = .root
     @State private var previewTheme = 0
     @State private var editingTheme = false
-    @State private var exportFile: ProgressFile?
-    @State private var exporting = false
-    @State private var importing = false
     @State private var message: String?
     // The glass slider under the finger and its value, shown by the slider and the preview at once
     // and set when the finger lets go or the slider rests (GlassHold). Setting it at every step
@@ -145,20 +130,6 @@ struct SettingsScreen: View {
         .sheet(isPresented: $writing) { WriteSheet().environmentObject(model) }
         .sheet(isPresented: $whatSent) { WhatSentSheet().environmentObject(model) }
         .sheet(isPresented: $helping) { HelpSheet().environmentObject(model) }
-        .fileExporter(isPresented: $exporting, document: exportFile, contentType: .json, defaultFilename: "reci-progress-\(today()).json") { _ in }
-        .fileImporter(isPresented: $importing, allowedContentTypes: [.json, .data, .plainText]) { result in
-            guard case .success(let url) = result else { return }
-            let scoped = url.startAccessingSecurityScopedResource()
-            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-            do {
-                let n = try Backup.import(Data(contentsOf: url), into: model.repo)
-                message = t("Загружен прогресс по %d %s.", n, plural(n, "слову", "словам", "словам"))
-            } catch {
-                message = t("Это не файл с прогрессом.")
-            }
-            model.syncShowing()
-            model.changed()
-        }
         .alert(t("Сбросить прогресс?"), isPresented: $confirmReset) {
             Button(t("Отмена"), role: .cancel) {}
             Button(t("Сбросить"), role: .destructive) {
@@ -219,10 +190,8 @@ struct SettingsScreen: View {
         Group {
             GroupTitle(text: t("Учёба"))
             Panel {
-                if Decks.ANKI_IMPORT_ENABLED {
-                    navRow(t("Мои колоды"), nil, id: "myDecks") { DeckImportEntrance.show() }
-                    Line()
-                }
+                navRow(t("Мои колоды"), nil, id: "myDecks") { DeckImportEntrance.show() }
+                Line()
                 navRow(t("Что учим"), studySummary) { router.go(.categories) }
                 Line()
                 section(.learning).tourAnchor("settings.activeSize")
@@ -319,18 +288,7 @@ struct SettingsScreen: View {
 
     @ViewBuilder private var dataContent: some View {
         Panel {
-            if Decks.ANKI_IMPORT_ENABLED {
-                LibraryBackupActions().environmentObject(model)
-            } else {
-                navRow(t("Сохранить прогресс в файл"), t("Чтобы перенести его на другое устройство")) {
-                    if let data = try? Backup.export(model.repo) {
-                        exportFile = ProgressFile(data: data)
-                        exporting = true
-                    }
-                }
-                Line()
-                navRow(t("Загрузить прогресс из файла"), t("Заменит прогресс на этом устройстве")) { importing = true }
-            }
+            LibraryBackupActions().environmentObject(model)
             Line()
             ForEach([("compare", t("Снова показывать разборы")), ("note", t("Снова показывать заметки"))], id: \.0) { pos, title in
                 let hidden = model.repo.hiddenArticles(pos)
@@ -495,11 +453,6 @@ struct SettingsScreen: View {
         }
     }
 
-    private func today() -> String {
-        let f = DateFormatter()
-        f.dateFormat = "yyyy-MM-dd"
-        return f.string(from: Date())
-    }
 
     private var progressCard: some View {
         let p = model.palette

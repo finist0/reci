@@ -39,7 +39,7 @@ public final class Repo {
     private let shippedWords: [Word]
     private let otherWords: ((Deck) -> [Word])?
     private var pairCategories: [String]?
-    public var categories: [String] { store.importsEnabled ? pairCategories ?? prefs.categories : prefs.categories }
+    public var categories: [String] { pairCategories ?? prefs.categories }
     private var selectionWriteFailed = false
     public var onLibraryWriteError: (() -> Void)? {
         didSet {
@@ -96,7 +96,7 @@ public final class Repo {
     }
 
     public init(store: Store, words: [Word], topics: [GrammarTopic] = [], includeImports: Bool = true, selection: [String]? = nil, otherWords: ((Deck) -> [Word])? = nil) {
-        self.attachLibrary = includeImports && store.importsEnabled
+        self.attachLibrary = includeImports
         self.pairCategories = selection
         self.shippedWords = words
         self.otherWords = otherWords
@@ -123,7 +123,7 @@ public final class Repo {
     // The progress of cards merged into others goes over to the cards that took their keys.
     func adoptRenamed() {
         guard words.contains(where: { !$0.was.isEmpty }) else { return }
-        let m = Renamed.moves(words.map { ($0.key, $0.was) }, store.progress, bounded: store.importsEnabled)
+        let m = Renamed.moves(words.map { ($0.key, $0.was) }, store.progress)
         guard !m.drop.isEmpty else { return }
         store.replaceProgress(m.applied(to: store.progress))
         // A changed answer would bring back the record the card had before the move.
@@ -252,10 +252,10 @@ public final class Repo {
             guard let library = store.library, let merged = try? store.studyWrite(studyGeneration, { try library.update(w.key, before: progress(w), after: value) }) else { onLibraryWriteError?(); return false }
             importedProgress[w.key] = merged
             queueKey = ""
-        } else if store.importsEnabled {
+        } else {
             do { try store.studyWrite(studyGeneration) { store.put(w.key,value) } }
             catch { onLibraryWriteError?(); return false }
-        } else { store.put(w.key,value) }
+        }
         return true
     }
 
@@ -323,7 +323,7 @@ public final class Repo {
         var p = cur
         p.state = before.state; p.phase = before.phase; p.streak = before.streak; p.step = before.step
         p.due = before.due; p.showAt = before.showAt; p.ivl = before.ivl; p.ease = before.ease; p.lapses = before.lapses
-        let next = learned ? (p.phase == Repo.learned ? Schedule.passed(p, now: now(), bounded: store.importsEnabled) : learnedNow(p, long: true)) : advance(w, p, a)
+        let next = learned ? (p.phase == Repo.learned ? Schedule.passed(p, now: now()) : learnedNow(p, long: true)) : advance(w, p, a)
         guard put(w, next) else { return .rejected }
         ticked[w.key] = nil
         answers[w.key] = Answer(before: before, state: a, learned: learned)
@@ -387,9 +387,9 @@ public final class Repo {
         }
         // A forgotten learned word skips the introduction and is asked again a full round later.
         if p.phase == Repo.learned {
-            if a == Mark.known { return Schedule.passed(p, now: now(), bounded: store.importsEnabled) }
+            if a == Mark.known { return Schedule.passed(p, now: now()) }
             p.phase = Repo.recall; p.streak = 0; p.state = a; p.showAt = n + prefs.activeSize
-            return Schedule.failed(p, bounded: store.importsEnabled)
+            return Schedule.failed(p)
         }
         if p.phase == Repo.recall {
             if a == Mark.known {
@@ -461,7 +461,7 @@ public final class Repo {
             p.state = Mark.new; p.phase = Repo.recall; p.streak = 0; p.step = 0; p.due = 0; p.ivl = 0; p.showAt = 0
         } else if p.phase == Repo.learned {
             p.state = Mark.known
-            p = Schedule.passed(p, now: now(), bounded: store.importsEnabled)
+            p = Schedule.passed(p, now: now())
         } else {
             p = learnedNow(p, long: true)
         }
@@ -481,7 +481,6 @@ public final class Repo {
     // showing must count once. True when it counted.
     @discardableResult
     public func markShown(_ w: Word) -> Bool {
-        guard store.importsEnabled else { return recordShowing(w) }
         do { return try store.studyWrite(studyGeneration) { recordShowing(w) } }
         catch { onLibraryWriteError?(); return false }
     }
@@ -490,7 +489,7 @@ public final class Repo {
         let showing = "\(w.key)#\(prefs.cardCount)"
         if revisit || prefs.lastShown == showing { return false }
         let t = now()
-        guard update(w, { var p = $0; p.seen = self.store.importsEnabled ? Schedule.counter(p.seen, 1) : p.seen + 1; p.last = t; p.showAt = 0; return p }) else { return false }
+        guard update(w, { var p = $0; p.seen = Schedule.counter(p.seen, 1); p.last = t; p.showAt = 0; return p }) else { return false }
         var pr = prefs
         let d = today()
         pr.todayCount = pr.todayDate == d ? pr.todayCount + 1 : 1
@@ -501,7 +500,7 @@ public final class Repo {
     }
 
     public func resetAll() {
-        if store.importsEnabled && Decks.privateTargets.contains(store.deck.target), let library = store.library {
+        if Decks.privateTargets.contains(store.deck.target), let library = store.library {
             if (try? store.studyWrite(studyGeneration, { try library.clearProgress(store.deck.target) })) != nil {
                 importedProgress.removeAll()
                 queueKey = ""
@@ -716,7 +715,7 @@ public final class Repo {
 
     @discardableResult public func setCategories(_ ids: [String], order: Int) -> Bool {
         var p = prefs
-        if store.importsEnabled && (pairCategories != nil || ids.contains(where:{ $0.hasPrefix("S:") })) {
+        if (pairCategories != nil || ids.contains(where:{ $0.hasPrefix("S:") })) {
             guard let library = store.library, (try? store.studyWrite(studyGeneration, { try library.select(store.deck.target,store.deck.native,ids) })) != nil else { onLibraryWriteError?(); return false }
             if !store.deck.words.isEmpty { store.publishCourse(ids); p.categories = prefs.categories }
             pairCategories = ids

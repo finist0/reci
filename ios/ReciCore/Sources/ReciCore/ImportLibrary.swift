@@ -145,7 +145,7 @@ final class ImportLibrary {
                  family: String, expected: Int, receipt: String? = nil,
                  mapping: [String:[String?]]? = nil, impact: DeckImpact? = nil) throws -> DeckPublication {
         var ids: [String] = []
-        var pair = try LanguagePair(learned: Self.canonicalTag(learned), translation: Self.canonicalTag(translation))
+        var pair = try LanguagePair(learned: DeckImporter.inputLanguageTag(learned), translation: DeckImporter.inputLanguageTag(translation))
         guard (1...50000).contains(preview.cards.count) else { throw AnkiError("limit") }
         try change(expected,receipt:receipt) {
             pair = try residentPair(pair)
@@ -218,7 +218,7 @@ final class ImportLibrary {
         }
     }
     func correct(_ family: String, learned: String, translation: String, expected: Int, impact: DeckImpact? = nil) throws {
-        var pair = try LanguagePair(learned: Self.canonicalTag(learned), translation: Self.canonicalTag(translation))
+        var pair = try LanguagePair(learned: DeckImporter.inputLanguageTag(learned), translation: DeckImporter.inputLanguageTag(translation))
         try change(expected) {
             guard try !rows("SELECT id FROM families WHERE id=?", [family]).isEmpty else { throw AnkiError("missingFamily") }
             if let impact { try verifyImpact(family,impact) }

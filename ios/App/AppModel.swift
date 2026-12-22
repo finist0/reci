@@ -459,9 +459,7 @@ final class AppModel: ObservableObject {
     }
 
     private func observeLibraryWrites() {
-        if Decks.ANKI_IMPORT_ENABLED {
-            repo.onLibraryWriteError = { [weak self] in self?.libraryWriteFailed = true }
-        }
+        repo.onLibraryWriteError = { [weak self] in self?.libraryWriteFailed = true }
     }
 
     func changed() {
@@ -497,7 +495,7 @@ final class AppModel: ObservableObject {
     private func refreshStudyLibrary(show: Bool = true) {
         let previous = repo.store.deck
         repo.reloadFromStore()
-        if Decks.ANKI_IMPORT_ENABLED && repo.store.deck != previous {
+        if repo.store.deck != previous {
             let deck = repo.store.deck
             let data = Dict.load(deck: deck, patch: dict.stored(deck))
             repo = Repo(store: repo.store, words: data.words, topics: data.topics,

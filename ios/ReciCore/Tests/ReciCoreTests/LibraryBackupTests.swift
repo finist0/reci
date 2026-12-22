@@ -36,7 +36,7 @@ final class LibraryBackupTests: XCTestCase {
         for name in ["cross-family","alias-collision","seed-mismatch","wide-seed-mismatch","primary","duplicate-page","future","wrong-count","bad-language","bad-count","bad-schedule","bad-selection","bad-route","comma-section","case-alias","unsafe-shipped","bad-translation"] {
             XCTAssertThrowsError(try LibraryBackup.read(fixture(name+".recibackup")),name)
         }
-        let enabled = Store(dir:store.dir,importsEnabled:true)
+        let enabled = Store(dir:store.dir)
         defer { Decks.includePairs([]) }
         enabled.prefs.lockMode = 2
         enabled.savePrefs()
@@ -144,6 +144,21 @@ final class LibraryBackupTests: XCTestCase {
         }
     }
 
+    func testOverdueOrderSpansPrivateAndShippedProgress() throws {
+        let dir = Fixtures.tempStore().dir
+        try LibraryBackup.restore(LibraryBackup.read(fixture("overdue-order.recibackup")),into:dir)
+        try LibraryBackup.restore(LibraryBackup.read(LibraryBackup.export(dir)),into:dir)
+        let cards = try ImportLibrary(dir:dir).cards("fr")
+        let first = try XCTUnwrap(cards.first { $0.id == "I:2" }?.progress?.showAt)
+        let last = try XCTUnwrap(cards.first { $0.id == "I:1" }?.progress?.showAt)
+        let deck = Deck(id:"fr",target:"fr",native:"",words:"",grammar:"")
+        let data = try Data(contentsOf:dir.appendingPathComponent(deck.progressFilename))
+        let rows = try JSONDecoder().decode([String:ReciCore.Progress].self,from:data)
+        let middle = try XCTUnwrap(rows["middle"]?.showAt)
+        XCTAssertEqual(rows["tied"]?.showAt,first)
+        XCTAssertTrue(first > 0 && first < middle && middle < last)
+    }
+
     func testPrivateRetryAndSeedExtremesSurviveFullPublication() throws {
         let dir = Fixtures.tempStore().dir
         try LibraryBackup.restore(LibraryBackup.read(fixture("coordinate-extremes.recibackup")),into:dir)
@@ -163,7 +178,7 @@ final class LibraryBackupTests: XCTestCase {
         let dir = Fixtures.tempStore().dir
         for (name,start) in [("max-clock",Int(Int32.max)),("max-full-clock",LibraryBackup.fullClockMax)] {
             try LibraryBackup.restore(LibraryBackup.read(fixture(name+".recibackup")),into:dir)
-            let store = Store(dir:dir,importsEnabled:true)
+            let store = Store(dir:dir)
             let word = try XCTUnwrap(Fixtures.words.first { $0.key == "бити" })
             let repo = Repo(store:store,words:[word],includeImports:false)
             XCTAssertTrue(repo.setCategories(["L" + String(word.level)],order:0))
@@ -177,38 +192,21 @@ final class LibraryBackupTests: XCTestCase {
                 XCTAssertEqual(store.progress[word.key]?.showAt,repo.prefs.cardCount+5)
             }
             try LibraryBackup.restore(LibraryBackup.read(LibraryBackup.export(dir)),into:dir)
-            let reopened = Store(dir:dir,importsEnabled:true)
+            let reopened = Store(dir:dir)
             XCTAssertEqual(reopened.prefs.cardCount % 20,repo.prefs.cardCount % 20)
             if start == Int(Int32.max) { XCTAssertEqual(reopened.prefs.cardCount,start+2) }
             XCTAssertEqual(reopened.progress[word.key]?.showAt,reopened.prefs.cardCount+5)
         }
     }
 
-    func testShippingCountersUseReleasedArithmetic() throws {
-        var p = ReciCore.Progress()
-        p.lapses = Int(Int32.max)
-        XCTAssertEqual(Schedule.failed(p).lapses,Int(Int32.max)+1)
-        let store = Store(dir:Fixtures.tempStore().dir,importsEnabled:false)
-        let word = try XCTUnwrap(Fixtures.words.first { $0.key == "бити" })
-        let repo = Repo(store:store,words:[word])
-        XCTAssertTrue(repo.setCategories(["L" + String(word.level)],order:0))
-        repo.prefs.cardCount = Int(Int32.max)
-        for turn in 1...2 {
-            repo.step(1)
-            XCTAssertEqual(repo.current()?.key,word.key)
-            XCTAssertEqual(repo.prefs.cardCount,Int(Int32.max)+turn)
-            XCTAssertTrue(repo.markShown(word))
-        }
-    }
-
     func testShowingAtTheExchangeBoundarySurvivesExportAndRestore() throws {
         let dir = Fixtures.tempStore().dir
         try LibraryBackup.restore(LibraryBackup.read(fixture("after-show.recibackup")),into:dir)
-        XCTAssertEqual(Store(dir:dir,importsEnabled:true).progress["бити"]?.seen,2147480001)
+        XCTAssertEqual(Store(dir:dir).progress["бити"]?.seen,2147480001)
         try LibraryBackup.restore(LibraryBackup.read(fixture("counter.recibackup")),into:dir)
         let word = try XCTUnwrap(Fixtures.words.first { $0.key == "бити" })
         for start in [2147480000,Int(Int32.max)] {
-            let store = Store(dir:dir,importsEnabled:true)
+            let store = Store(dir:dir)
             if start == Int(Int32.max) {
                 var p = ReciCore.Progress()
                 p.seen = start
@@ -218,7 +216,7 @@ final class LibraryBackupTests: XCTestCase {
             let repo = Repo(store:store,words:[word])
             XCTAssertTrue(repo.markShown(word))
             try LibraryBackup.restore(LibraryBackup.read(LibraryBackup.export(dir)),into:dir)
-            XCTAssertEqual(Store(dir:dir,importsEnabled:true).progress[word.key]?.seen,min(start+1,Int(Int32.max)))
+            XCTAssertEqual(Store(dir:dir).progress[word.key]?.seen,min(start+1,Int(Int32.max)))
         }
     }
 
@@ -272,18 +270,18 @@ final class LibraryBackupTests: XCTestCase {
         let reservation = dir.appendingPathComponent("study-reservation.db")
         if FileManager.default.fileExists(atPath:reservation.path) { try FileManager.default.removeItem(at:reservation) }
         try FileManager.default.createDirectory(at:reservation,withIntermediateDirectories:false)
-        XCTAssertNil(Store(dir:dir,importsEnabled:true).widgetSelection())
+        XCTAssertNil(Store(dir:dir).widgetSelection())
     }
 
     func testOldStoreCannotWriteAfterFirstRestoreCreatesTheLibrary() throws {
-        let store = Store(dir:Fixtures.tempStore().dir,importsEnabled:true)
+        let store = Store(dir:Fixtures.tempStore().dir)
         store.switchDeck(Decks.first)
         XCTAssertNil(store.library)
         try LibraryBackup.restore(LibraryBackup.read(fixture("sample.recibackup")),into:store.dir)
         store.put("stale",ReciCore.Progress())
         store.prefs.todayCount = 171
         store.savePrefs()
-        let reopened = Store(dir:store.dir,importsEnabled:true)
+        let reopened = Store(dir:store.dir)
         XCTAssertNotEqual(reopened.prefs.todayCount,171)
         let document = try JSONSerialization.jsonObject(with:LibraryBackup.projection(store.dir,tag:"sr")) as? [String:Any]
         let progress = try XCTUnwrap(document?["progress"] as? [String:Any])
@@ -294,7 +292,7 @@ final class LibraryBackupTests: XCTestCase {
     func testPrivateWriterFromPreviousGenerationCannotStarRestoredID() throws {
         let dir = Fixtures.tempStore().dir, image = try LibraryBackup.read(fixture("sample.recibackup"))
         try LibraryBackup.restore(image,into:dir)
-        let store = Store(dir:dir,importsEnabled:true)
+        let store = Store(dir:dir)
         let repo = Repo(store:store,words:[])
         let card = try XCTUnwrap(repo.words.first { $0.key == "I:1" })
         try LibraryBackup.restore(image,into:dir)
@@ -309,12 +307,12 @@ final class LibraryBackupTests: XCTestCase {
         defer { Decks.includePairs([]) }
         for stop in ["prepared","library","prefs","committed"] + tags.map({ "progress:"+$0 }) {
             let dir = Fixtures.tempStore().dir
-            let store = Store(dir:dir,importsEnabled:true)
+            let store = Store(dir:dir)
             store.put("before",ReciCore.Progress())
             store.prefs.todayCount = 43
             store.savePrefs()
             XCTAssertThrowsError(try LibraryBackup.publish(image,into:store.dir) { if $0 == stop { throw Stop.interrupted } },stop)
-            let restarted = Store(dir:dir,importsEnabled:true)
+            let restarted = Store(dir:dir)
             XCTAssertEqual(restarted.progress["before"] == nil,stop == "committed",stop)
             let scoped = try JSONSerialization.jsonObject(with:LibraryBackup.projection(dir,tag:"sr")) as? [String:Any]
             let shipped = scoped?["progress"] as? [String:Any]
@@ -356,7 +354,7 @@ final class LibraryBackupTests: XCTestCase {
             while child.isRunning && Date() < deadline { Thread.sleep(forTimeInterval:0.05) }
             if child.isRunning { child.terminate(); XCTFail("writer timed out at "+stop); return }
             XCTAssertEqual(child.terminationStatus,87,stop)
-            let reopened = Store(dir:store.dir,importsEnabled:true)
+            let reopened = Store(dir:store.dir)
             XCTAssertEqual(try reopened.library?.cards("fr").count,stop == "committed" ? 2 : 0,stop)
             let file = try JSONSerialization.jsonObject(with:LibraryBackup.projection(store.dir,tag:"sr")) as? [String:Any]
             let rows = file?["progress"] as? [String:Any]

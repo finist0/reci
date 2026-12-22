@@ -43,12 +43,12 @@ enum LockDeck {
 
     // The repository as a widget or an intent sees it, or nil before the app ran once.
     static func repo() -> Repo? {
-        let store = Store(dir: dir, migrateSettings: !Decks.ANKI_IMPORT_ENABLED)
+        let store = Store(dir: dir, migrateSettings: false)
         let deck = store.prefs.deck
         // Until the bounded private widget snapshot is available, leave that
         // queue to the app. The widget must never construct its full library.
-        let selection = Decks.ANKI_IMPORT_ENABLED ? store.widgetSelection() : nil
-        if Decks.ANKI_IMPORT_ENABLED && selection == nil { return nil }
+        let selection = store.widgetSelection()
+        if selection == nil { return nil }
         guard let data = try? Data(contentsOf: deckURL(deck)), let words = try? Word.decode(data, deck: deck) else { return nil }
         return Repo(store: store, words: words, includeImports: false, selection: selection)
     }

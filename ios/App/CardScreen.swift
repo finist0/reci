@@ -20,7 +20,7 @@ struct CardScreen: View {
         GeometryReader { screen in
             let short = screen.size.height < 700
             VStack(spacing: 0) {
-                TopBar()
+                TopBar(word:demo == nil ? shown : nil)
                 ZStack(alignment: .topTrailing) {
                     p.surface(RoundedRectangle(cornerRadius: 28), large: true).shadow(color: .black.opacity(0.08), radius: 4, y: 2)
                     if let demo {
@@ -210,13 +210,14 @@ struct CardText<Content: View>: View {
 }
 
 struct TopBar: View {
+    let word: Word?
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var router: Router
 
     var body: some View {
         let p = model.palette
         HStack {
-            DeckChip().tourAnchor("card.deck").layoutPriority(1)
+            DeckChip(word:word).tourAnchor("card.deck").layoutPriority(1)
             Spacer()
             HStack {
                 ForEach([("magnifyingglass", t("Поиск"), Route.search, "card.search"), ("book", t("Грамматика"), Route.grammar, "card.reference"),
@@ -239,13 +240,14 @@ struct TopBar: View {
 }
 
 struct DeckChip: View {
+    let word: Word?
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var router: Router
 
     var body: some View {
         let p = model.palette
         let cats = model.repo.categories
-        let first = cats.sorted().first
+        let first = Decks.sectionOnCard(cats,memberships:word?.importedSections ?? [])
         let title = first.map { $0.hasPrefix("L") ? model.repo.categoryName($0).components(separatedBy: " ")[0] : model.repo.categoryName($0) } ?? "—"
         let more = cats.count > 1 ? " +\(cats.count - 1)" : ""
         let (known, total) = counts(cats)

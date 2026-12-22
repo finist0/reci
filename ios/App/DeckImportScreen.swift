@@ -16,6 +16,7 @@ struct DeckImportScreen: View {
     @State private var pickedDocument = false
     @State private var language: DeckLanguage?
     let pending: DeckJob?
+    @Environment(\.locale) private var locale
     let model: AppModel
     let router: Router
     @Environment(\.dismiss) private var dismiss
@@ -47,6 +48,9 @@ struct DeckImportScreen: View {
                     }
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(model.palette.bg)
+            .tint(model.palette.accent)
             .navigationTitle(t("Мои колоды"))
             .toolbar {
                 ToolbarItem(placement:.cancellationAction) {
@@ -77,7 +81,7 @@ struct DeckImportScreen: View {
             }
         }
         .sheet(item:$language) { choice in
-            DeckLanguagePicker(learned:choice.learned) { tag in
+            DeckLanguagePicker(learned:choice.learned,preferred:choice.learned ? session.learned : session.translation) { tag in
                 if choice.learned { session.learned = tag; session.learnedChosen = true }
                 else { session.translation = tag; session.translationChosen = true }
                 language = nil
@@ -106,7 +110,7 @@ struct DeckImportScreen: View {
         return Button {
             language = DeckLanguage(learned:learned)
         } label: {
-            LabeledContent(t(learned ? "Учу" : "Перевод на"), value:value.isEmpty ? "—" : value)
+            LabeledContent(t(learned ? "Учу" : "Перевод на"), value:value.isEmpty ? "—" : (locale.localizedString(forIdentifier:value) ?? value))
         }.accessibilityIdentifier(learned ? "learnedLanguage" : "translationLanguage")
     }
     private var textOptions: some View {
@@ -141,6 +145,7 @@ struct DeckImportScreen: View {
                 Button(t("Назад")) { session.discard(); session.open(nil) }
             }
         }
+        if session.editing == nil && session.families.isEmpty { Section { Label(t("Выберите файл Anki (.apkg), CSV, TSV или TXT либо вставьте прямую HTTPS-ссылку на файл колоды."),systemImage:"rectangle.stack").accessibilityIdentifier("importIntroduction") } }
         Section(t(session.editing == nil ? "Импортировать" : "Обновить эту колоду")) {
             Button(t("Выбрать файл")) {
                 session.preparePicker {
@@ -170,13 +175,13 @@ struct DeckImportScreen: View {
 
     private func detected(_ guess: (tag:String?,confidence:String)) -> String {
         let confidence = t(guess.confidence == "likely" ? "Вероятно" : guess.confidence == "possible" ? "Возможно" : "Не определено")
-        return [t("Определено автоматически"), guess.tag, confidence].compactMap { $0 }.joined(separator:" · ")
+        return [t("Определено автоматически"), guess.tag.map { locale.localizedString(forIdentifier:$0) ?? $0 }, confidence].compactMap { $0 }.joined(separator:" · ")
     }
     @ViewBuilder private func confirmation(_ r: DeckReview) -> some View {
         let counts = session.previewCounts(r)
         Section(t("Предпросмотр")) {
             Text(t("Карточек: %d",r.count))
-            Text(t("Пропущено: пропуски %d, только медиа %d, пустые поля %d. Медиафайлов: %d.",r.skipped[0],r.skipped[1],r.skipped[2],r.skipped[3]))
+            Text(t("Пропущено: пропуски %d, только медиа %d, пустые поля %d, слишком длинные поля %d. Аудио и изображения не импортируются.",r.skipped[0],r.skipped[1],r.skipped[2],r.oversized))
             ForEach(r.samples.keys.sorted(),id:\.self) { id in
                 VStack(alignment:.leading) {
                     Text(session.document?.types[id] ?? id).font(.headline)
@@ -231,6 +236,7 @@ struct DeckImportScreen: View {
 
 private struct DeckLanguagePicker: View {
     let learned: Bool
+    let preferred: String
     let choose: (String) -> Void
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
@@ -243,8 +249,8 @@ private struct DeckLanguagePicker: View {
         NavigationStack {
             List {
                 let code = query.trimmingCharacters(in:.whitespacesAndNewlines)
-                if code.utf8.count <= 255, code.range(of:#"\A[A-Za-z]{1,8}(?:-[A-Za-z0-9]{1,8})*\z"#,options:.regularExpression) != nil {
-                    Button(code) { choose(code) }.accessibilityIdentifier("languageCode")
+                if let tag = try? DeckImporter.inputLanguageTag(code) {
+                    Button(tag) { choose(tag) }.accessibilityIdentifier("languageCode")
                 }
                 ForEach(choices.filter { query.isEmpty || $0.id.localizedCaseInsensitiveContains(query) || $0.name.localizedCaseInsensitiveContains(query) }) { item in
                     Button(item.name + " · " + item.id) { choose(item.id) }
@@ -255,10 +261,15 @@ private struct DeckLanguagePicker: View {
             .toolbar { Button(t("Отмена")) { dismiss() } }
             .task {
                 let language = locale
+                let priority = [preferred,"sr","ru","en","es","zh","de","fr","it","ja"].filter { !$0.isEmpty }
                 choices = await Task.detached {
-                    let tags = Set(Locale.isoLanguageCodes + Locale.availableIdentifiers.map { Locale(identifier:$0).identifier(.bcp47) })
+                    let tags = Set(priority + Locale.isoLanguageCodes + Locale.availableIdentifiers.map { Locale(identifier:$0).identifier(.bcp47) })
                     return tags.map { Choice(id:$0,name:language.localizedString(forIdentifier:$0) ?? $0) }
-                        .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+                        .filter { $0.id != "und" && (priority.contains($0.id) || $0.name.lowercased() != $0.id.lowercased()) }
+                        .sorted { a,b in
+                            let x = priority.firstIndex(of:a.id) ?? Int.max, y = priority.firstIndex(of:b.id) ?? Int.max
+                            return x == y ? a.name.localizedStandardCompare(b.name) == .orderedAscending : x < y
+                        }
                 }.value
             }
         }

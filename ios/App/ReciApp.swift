@@ -104,11 +104,9 @@ struct AppRoot: View {
     @State private var openedAtStart = false
 
     var body: some View {
-        if Decks.ANKI_IMPORT_ENABLED {
-            content.modifier(DeckImportEntrance(model: model, router: router)).alert(t("Не удалось сохранить изменения в колоде"), isPresented: $model.libraryWriteFailed) {
-                Button(t("Понятно")) { model.libraryWriteFailed = false }
-            }
-        } else { content }
+        content.modifier(DeckImportEntrance(model: model, router: router)).alert(t("Не удалось сохранить изменения в колоде"), isPresented: $model.libraryWriteFailed) {
+            Button(t("Понятно")) { model.libraryWriteFailed = false }
+        }
     }
 
     private var content: some View {

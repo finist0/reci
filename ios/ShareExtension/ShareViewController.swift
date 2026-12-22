@@ -87,7 +87,7 @@ final class ShareViewController: UIViewController {
                     switch error as? IntakeFailure {
                     case .busy: self.status.text = t("Завершите или закройте другой импорт")
                     case .backup: self.status.text = t("Резервная копия Anki не поддерживается. Экспортируйте колоду.")
-                    case .limit: self.status.text = t("Колода слишком велика. Экспортируйте меньший раздел без медиа.")
+                    case .limit: self.status.text = t("Колода слишком велика. Экспортируйте меньший раздел.")
                     case .invalidURL: self.status.text = t("Введите прямую ссылку HTTPS без имени пользователя и пароля")
                     default: self.status.text = t("Не удалось прочитать или сохранить колоду")
                     }

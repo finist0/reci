@@ -105,17 +105,15 @@ struct CategoriesScreen: View {
     @State private var editingPair = ""
 
     var body: some View {
-        if Decks.ANKI_IMPORT_ENABLED {
-            categories.onReceive(NotificationCenter.default.publisher(for:.importedDecksChanged)) { _ in
-                let valid = Set(model.repo.importedSections.map { $0.0 })
-                sel = sel.filter { !$0.hasPrefix("S:") || valid.contains($0) }
-                if editingPair != model.deck.id || sel.isEmpty {
-                    sel = Set(model.repo.categories)
-                    order = model.prefs.order
-                }
-                editingPair = model.deck.id
+        categories.onReceive(NotificationCenter.default.publisher(for:.importedDecksChanged)) { _ in
+            let valid = Set(model.repo.importedSections.map { $0.0 })
+            sel = sel.filter { !$0.hasPrefix("S:") || valid.contains($0) }
+            if editingPair != model.deck.id || sel.isEmpty {
+                sel = Set(model.repo.categories)
+                order = model.prefs.order
             }
-        } else { categories }
+            editingPair = model.deck.id
+        }
     }
 
     @ViewBuilder private var categories: some View {
@@ -130,11 +128,9 @@ struct CategoriesScreen: View {
             Header(title: t("Что учим"))
             ScrollView {
                 VStack(spacing: 0) {
-                    if Decks.ANKI_IMPORT_ENABLED {
-                        Button(t("Мои колоды")) { DeckImportEntrance.show() }
-                            .accessibilityIdentifier("myDecks")
-                    }
-                    if !Decks.ANKI_IMPORT_ENABLED || !model.deck.words.isEmpty {
+                    Button(t("Мои колоды")) { DeckImportEntrance.show() }
+                        .accessibilityIdentifier("myDecks")
+                    if !model.deck.words.isEmpty {
                         GroupTitle(text: t("Уровни"))
                         Panel {
                             ForEach(Array(Labels.levels.enumerated()), id: \.offset) { i, item in
@@ -154,7 +150,7 @@ struct CategoriesScreen: View {
                         GroupTitle(text: t("Мои отметки"))
                         chips(Labels.lists.map { ($0.0, "\($0.1) · \(count($0.0))") }, whole: "cats.marks")
                     }
-                    if !Decks.ANKI_IMPORT_ENABLED || !model.deck.words.isEmpty {
+                    if !model.deck.words.isEmpty {
                         GroupTitle(text: t("Темы"))
                         chips(Labels.topics.filter { count("T:" + $0.0) > 0 }.map { ("T:" + $0.0, "\($0.1) · \(count("T:" + $0.0))") })
                     }
@@ -191,7 +187,7 @@ struct CategoriesScreen: View {
         .onAppear {
             if !loaded {
                 loaded = true
-                if Decks.ANKI_IMPORT_ENABLED { editingPair = model.deck.id }
+                editingPair = model.deck.id
                 sel = Set(model.repo.categories)
                 order = model.prefs.order
             }
@@ -250,7 +246,7 @@ struct CategoriesScreen: View {
                     )
                     .accessibilityAction(named: t("Список слов")) { router.go(.list(id)) }
                     .accessibilityIdentifier(id)
-                    .tourAnchor(i == 0 ? first : nil)
+                    .tourAnchor(i == 0 && !id.hasPrefix("S:") ? first : nil)
             }
         }
         .tourAnchor(whole)

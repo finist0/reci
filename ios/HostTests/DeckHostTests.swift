@@ -44,7 +44,7 @@ final class DeckHostTests: XCTestCase {
         let publication = try importer.save(preview,name:"Test",learned:"ru",translation:"sr",family:"f",revision:0,job:"j",impact:nil)
         _ = try importer.save(preview,name:"French",learned:"fr",translation:"en",family:"private",revision:1,job:"j2",impact:nil)
         LockDeck.loadTables()
-        let store = Store(dir:dir,importsEnabled:true)
+        let store = Store(dir:dir)
         store.switchDeck("ru-sr")
         let initial = Repo(store:store,words:[])
         XCTAssertTrue(initial.setCategories(["L1"],order:initial.prefs.order))
@@ -69,7 +69,7 @@ final class DeckHostTests: XCTestCase {
         XCTAssertEqual(studies,0)
         XCTAssertEqual(model.repo.store.deck.id,"pair.fr.en")
         XCTAssertEqual(try routes(),before)
-        XCTAssertEqual(Store(dir:dir,importsEnabled:false,migrateSettings:false).deck.id,"sr-ru")
+        XCTAssertEqual(try routes()["deck"],"sr-ru")
         model.repo.store.reload()
         execute(in:dir,"DROP TRIGGER reject_selections")
         model.libraryWriteFailed = false
@@ -95,7 +95,7 @@ final class DeckHostTests: XCTestCase {
         XCTAssertEqual(model.showing?.key,card.key)
         XCTAssertFalse(model.learnedToast)
         XCTAssertTrue(model.libraryWriteFailed)
-        let reader = Repo(store:Store(dir:dir,importsEnabled:true),words:[])
+        let reader = Repo(store:Store(dir:dir),words:[])
         XCTAssertEqual(reader.prefs.currentKey,card.key)
         XCTAssertEqual(reader.progress(card),previous)
         XCTAssertEqual(reader.answerOf(card),Mark.dontKnow)
@@ -116,7 +116,7 @@ final class DeckHostTests: XCTestCase {
         let profiles = try XCTUnwrap(Bundle.main.url(forResource:"anki-languages",withExtension:"json"))
         let preview = try importer.review(doc,mappings:doc.defaults,sections:Set(doc.sections.keys),profiles:profiles,family:nil)
         let pub = try importer.save(preview,name:"French",learned:"fr",translation:"en",family:"f",revision:0,job:"j",impact:nil)
-        let model = AppModel(studyStore:Store(dir:dir,importsEnabled:true))
+        let model = AppModel(studyStore:Store(dir:dir))
         model.choosePair("sr-ru")
         var started = false
         model.studyImported("fr","en",sections:pub.sections) { started = true }
@@ -198,6 +198,22 @@ final class DeckHostTests: XCTestCase {
             XCTFail("blocked provider completed")
         } catch { XCTAssertEqual(error as? IntakeFailure,.read) }
         XCTAssertLessThan(ProcessInfo.processInfo.systemUptime-start,2)
+    }
+
+    func testResumingAnOpenedLinkExplainsHowToRetry() async throws {
+        let dir = try directory()
+        let pending = try DeckJob.stage(base:dir) { job in
+            try job.stage(link:"https://example.invalid/words.apkg")
+            try Data().write(to:job.dir.appendingPathComponent("opened"))
+        }
+        let session = DeckImportSession(dir:dir)
+        session.start(pending)
+        try await waitUntil { !session.busy }
+        XCTAssertTrue(session.awaitingRecovery)
+        session.recover()
+        try await waitUntil { !session.busy }
+        XCTAssertEqual(session.link,"https://example.invalid/words.apkg")
+        XCTAssertEqual(session.message,t("Загрузка не завершена. Проверьте ссылку и нажмите «Скачать и проверить» ещё раз."))
     }
 
     func testAbandonedPickerRequiresANewChoiceAndCancelRetiresIt() async throws {
