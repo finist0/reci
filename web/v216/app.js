@@ -16,7 +16,7 @@ if ("serviceWorker" in navigator) {
             installing?.addEventListener("statechange",() => { if (installing.state === "activated") advertise(); });
             return;
         }
-        if (navigator.serviceWorker.controller?.scriptURL === worker.href)
+        if (navigator.serviceWorker.controller)
             document.querySelector('link[rel="manifest"]').href = "manifest-import.webmanifest";
     }
     receiver.catch(() => {});

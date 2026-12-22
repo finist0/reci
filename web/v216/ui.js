@@ -301,8 +301,17 @@ const topicLink = (id, anchor = "") => `<button class="link" ${act("ref", id)}${
 // The meanings shown while the word is hidden quote no Serbian that would give it away (recall),
 // and their words open nothing, as a card of them would give it away too. Otherwise their words
 // open cards as those of a note do.
-const meanings = (w, hidden = false, links = null) => `<div class="meanings">${(hidden && w.recall?.length ? w.recall : w.meanings).map((m, i) =>
-    `<div class="meaning">${w.family && w.meanings.length === 1 ? "" : `<span class="num">${i + 1}</span>`}<span ${langAttr(w.translation ?? Decks.current().native)}>${w.family ? esc(m) : hidden ? nativeHtml(m) : linkedText(m, false, links)}</span></div>`).join("")}</div>`;
+function importedMeanings(w) {
+    const slots = R.senseNumbers(w.meanings,w.learned,w.translation,w.cyr);
+    return '<div class="meanings">' + w.meanings.map((text,i) => {
+        const n = slots[i];
+        if (n < 0) return '<div class="' + (n === -1 ? "sense-heading" : "sense-synonym") + '">' + esc(text) + '</div>';
+        return '<div class="meaning">' + (n ? '<span class="num">' + n + '</span>' : "") + '<span ' + langAttr(w.translation) + '>' + esc(text) + '</span></div>';
+    }).join("") + '</div>';
+}
+
+const meanings = (w, hidden = false, links = null) => w.family ? importedMeanings(w) : `<div class="meanings">${(hidden && w.recall?.length ? w.recall : w.meanings).map((m, i) =>
+    `<div class="meaning"><span class="num">${i + 1}</span><span ${langAttr(w.translation ?? Decks.current().native)}>${hidden ? nativeHtml(m) : linkedText(m, false, links)}</span></div>`).join("")}</div>`;
 
 // The first comparison and the first topic are the targets of the tour of the card, the topic
 // unless the grammar line has one.
@@ -1038,7 +1047,7 @@ function categoriesScreen(e) {
             ${R.sectionFamilies().map(f => {
                 const all = f.sections.every(s => sel.has(s.id)), expanded = e.openFamilies?.includes(f.id);
                 return `<div class="deck-family">${chip(f.name+" · "+f.cards.length,all,"familyToggle",f.id)}
-                    <button ${act("familyExpand",f.id)} aria-label="${t("Разделы")}" aria-expanded="${!!expanded}">${expanded ? "▾" : "▸"}</button>
+                    <button ${act("familyExpand",f.id)} aria-label="${t("Разделы")}" aria-expanded="${!!expanded}">${icon(expanded ? "expand_more" : "chevron_right")}</button>
                     ${expanded ? f.sections.map(s => `<button class="deck-section" data-long="list" role="switch" aria-checked="${sel.has(s.id)}" ${act("toggle",s.id)}>${sel.has(s.id) ? "☑" : "☐"} ${esc(s.name.replace(/^.*?::/,"").replaceAll("::"," › ").replace(/[_\s]+/g," ").trim())} · ${count(s.id)}</button>`).join("") : ""}</div>`;
             }).join("")}
             ${groupTitle(t("Мои отметки"))}
@@ -2303,8 +2312,7 @@ document.addEventListener("visibilitychange", () => document.visibilityState ===
 async function saveUnsavedProgress() {
     try {
         const backup = await import("./anki/library-backup.js");
-        exportProgress(JSON.stringify(backup.projectScope(unsavedBackup())));
-        return true;
+        return await exportProgress(JSON.stringify(backup.projectScope(unsavedBackup())));
     } catch {
         showSentToast(t("Не удалось сохранить файл."));
         return false;
@@ -2314,7 +2322,7 @@ async function saveUnsavedProgress() {
 function exportProgress(data) {
     const name = `reci-progress-${new Date().toISOString().slice(0, 10)}.json`;
     const file = new File([data], name, { type: "application/json" });
-    saveBackupFile(file);
+    return saveBackupFile(file);
 }
 function offerBackupFile(file) {
     const dialog = document.createElement("dialog");
@@ -2329,13 +2337,19 @@ function offerBackupFile(file) {
     dialog.showModal();
 }
 
-function saveBackupFile(file,fallback = false) {
+async function saveBackupFile(file,fallback = false) {
     // iOS saves files through the share sheet; elsewhere a download does.
     if (navigator.canShare?.({ files: [file] })) {
-        navigator.share({ files: [file] }).catch(e => { if (fallback && e.name !== "AbortError") downloadBackup(file); });
-        return;
+        try {
+            await navigator.share({files:[file]});
+            return true;
+        } catch (error) {
+            if (error.name === "AbortError") return false;
+            if (!fallback) throw error;
+        }
     }
     downloadBackup(file);
+    return true;
 }
 function downloadBackup(file) {
     const name = file.name;
@@ -2592,7 +2606,7 @@ const actions = {
         try {
             const backup = await import("./anki/library-backup.js");
             await backup.ready();
-            exportProgress(JSON.stringify(backup.scopedBackup(Decks.languageStore(backupScope(top())))));
+            await exportProgress(JSON.stringify(backup.scopedBackup(Decks.languageStore(backupScope(top())))));
         } catch { showSentToast(t("Не удалось сохранить файл.")); }
     },
     fullExport: async () => {
@@ -2620,7 +2634,9 @@ const actions = {
     },
     // The file is made before the switch, from the progress in memory.
     switchsave: async () => {
-        if (await saveUnsavedProgress()) actions.switchdrop();
+        const screen = top(), destination = screen.switchTo;
+        if (await saveUnsavedProgress() && top() === screen && screen.switchTo === destination && destination)
+            actions.switchdrop();
     },
     switchdrop: () => {
         const d = top().switchTo;

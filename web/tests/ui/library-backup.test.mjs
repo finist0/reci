@@ -210,9 +210,26 @@ test("the upgraded root worker saves and restores compatible files offline",asyn
     assert.equal(await page.eval('import("./js/store.js").then(S => S.exportData().progress["бити"].seen)'),4);
     blockBackup = false;
     await page.eval('navigator.serviceWorker.getRegistration().then(r => r.update())');
-    await page.waitFor('fetch("module-set",{cache:"no-store"}).then(r => r.text()).then(t => t === "v216")',60000);
+    await page.waitFor('navigator.serviceWorker.getRegistration().then(r => !!r.waiting)',60000);
+    await page.eval(`(() => {
+        const frame = document.createElement("iframe");
+        frame.id = "secondClient"; frame.hidden = true; frame.src = "./";
+        document.body.append(frame);
+    })()`);
+    await page.waitFor(`document.getElementById("secondClient").contentWindow.performance.getEntriesByType("resource")
+        .some(e => new URL(e.name).pathname.endsWith("/js/app.js"))`);
+    const answered = await page.eval('import("./js/repo.js").then(R => R.current().key)');
+    await page.tap(".mark","Знаю");
+    const phase = await page.eval(`import("./js/store.js").then(S => S.exportData().progress[${JSON.stringify(answered)}].phase)`);
+    assert.ok(phase > 0);
+    assert.equal(await page.eval('navigator.serviceWorker.getRegistration().then(r => r.waiting?.state)'),"installed");
+    // Leave the scope so the browser can retire the last released writer.
+    const outside = new URL("/handover.html",server.url).href;
+    files["/handover.html"] = '<div class="screen"></div>';
+    await page.open(outside);
+    await page.waitFor(`location.pathname === "/handover.html" && navigator.serviceWorker.getRegistration(${JSON.stringify(server.url)}).then(r => r?.active?.state === "activated" && !r.waiting)`);
     await page.offline(true);
-    await page.reload();
+    await page.open(server.url);
     await openSettings(page,"data");
     await page.eval(`(() => {
         Object.defineProperty(navigator,"canShare",{value:() => false});
@@ -225,6 +242,7 @@ test("the upgraded root worker saves and restores compatible files offline",asyn
     assert.equal(saved.format,1);
     assert.equal(saved.progress["бити"].fav,true);
     assert.equal(saved.progress["бити"].seen,4);
+    assert.equal(saved.progress[answered].phase,phase,"the last legacy answer survives the handover");
     assert.equal(saved.progress["друг"],undefined);
     assert.equal(await page.eval("!!document.querySelector('[data-input=backupLanguage], [data-act=fullRestore]')"),true);
 

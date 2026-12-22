@@ -92,8 +92,10 @@ export class AnkiLanguages {
     // The preview already reflects skipped notes and the user's field mapping.
     // Supplying a different mapping can therefore swap the two suggestions.
     pair(cards, { learnedHint = "", translationHint = "" } = {}) {
+        const title = cards[0]?.sections?.[0]?.name.split("::")[0] ?? "";
+        const shared = title && cards.every(c => c.sections.every(s => s.name === title || s.name.startsWith(title+"::")));
         return {
-            learned: this.guess(cards.map(c => c.word), learnedHint),
+            learned: this.guess(cards.map(c => c.word), learnedHint, shared ? title : ""),
             translation: this.guess(cards.map(c => c.meaning), translationHint),
         };
     }
@@ -113,7 +115,7 @@ export class AnkiLanguages {
         }
         return this.pair(cards, { learnedHint: hint(mapping.word), translationHint: hint(mapping.meaning) });
     }
-    guess(values, hint = "") {
+    guess(values, hint = "", title = "") {
         const unique = new Set();
         const count = Math.min(200, values.length);
         for (let i = 0; i < count; i++) {
@@ -166,6 +168,10 @@ export class AnkiLanguages {
         // Field metadata can corroborate the text leader. Shared vocabulary alone
         // needs both a clear lead and broad lexical coverage for high confidence.
         const regional = ["bs","hr","sr"].includes(best.tag);
+        const sr = ranks.find(r => r.tag === "sr");
+        if (regional && margin < 12 && script === "la" && unique.size >= 5 && sr.matches >= 2 && best.score - sr.score < 12 &&
+            ranks.filter(r => best.score - r.score < 18).every(r => ["sr","bs","hr"].includes(r.tag)) &&
+            words(title.split("::")[0]).some(w => aliases.sr.split(" ").includes(w))) return {tag:"sr",confidence:"possible"};
         const minimum = regional ? 12 : best.hinted ? 2 : 4;
         if (ranks.some(r => r.tag.startsWith("und-") && best.score - r.score < 18) || best.score < 15 || margin < minimum ||
             (unique.size < 5 && regional)) return { tag: null, confidence: "unknown" };

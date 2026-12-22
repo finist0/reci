@@ -20,7 +20,27 @@
             if (!sw) return "./v216/app.js";
             // A previous worker can cache this HTML before it has any new modules.
             // Ask the controlling worker which complete graph it can serve.
-            if (!sw.controller) return "./v216/app.js";
+            if (!sw.controller) {
+                // A forced refresh can bypass an installed worker even while
+                // other tabs still use its store. Re-enter its scope normally.
+                const installed = await sw.getRegistration().catch(() => null);
+                if (installed?.active) {
+                    const url = new URL(location.href);
+                    if (!url.searchParams.has("controlled")) {
+                        url.searchParams.set("controlled","1");
+                        location.replace(url);
+                    } else {
+                        document.querySelector(".loading").textContent = "Закройте вкладки приложения и откройте его снова.";
+                    }
+                    return null;
+                }
+                return "./v216/app.js";
+            }
+            const page = new URL(location.href);
+            if (page.searchParams.has("controlled")) {
+                page.searchParams.delete("controlled");
+                history.replaceState(history.state,"",page);
+            }
             sw.register("./sw-import.js").catch(() => {});
             let current = false;
             try {
@@ -29,7 +49,8 @@
             } catch { /* An offline legacy worker has only its original graph. */ }
             return current ? "./v216/app.js" : "./js/app.js";
         }
-        await import(await entry());
+        const module = await entry();
+        if (module) await import(module);
     </script>
 </head>
 <body>

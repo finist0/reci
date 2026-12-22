@@ -103,5 +103,32 @@ test("both registration URLs install the complete graph before activation", asyn
     assert.equal(activated,false);
     fail = false;
     await install();
-    assert.equal(activated,true);
+    assert.equal(activated,false,"an open released tab must finish before the new worker activates");
+});
+
+test("data-only publications refresh the installed dictionary, UI and build metadata",async () => {
+    const handlers = {}, location = new URL("https://example.org/web/sw.js");
+    const self = {location,addEventListener:(name,fn) => handlers[name] = fn};
+    const records = new Map();
+    const cache = {match:async url => new Response(records.get(url)),
+        put:async (url,response) => records.set(url,await response.text())};
+    let online = true;
+    const fetch = async () => { if (!online) throw Error("offline"); return new Response("corrected"); };
+    new Function("self","caches","fetch",workerSource(true))(self,{open:async () => cache},fetch);
+    async function read(url) {
+        let response, update;
+        handlers.fetch({request:new Request(url),respondWith:p => { response = p; },waitUntil:p => { update = p; }});
+        const text = await (await response).text();
+        await update;
+        return text;
+    }
+    for (const path of ["src/main/assets/words.json","src/main/assets/ui.json","build.gradle.kts"]) {
+        const url = new URL("../app/app/"+path,location).href;
+        records.set(url,"installed");
+        online = true;
+        assert.equal(await read(url),"installed");
+        online = false;
+        assert.equal(await read(url),"corrected");
+        assert.equal(records.get(url),"corrected");
+    }
 });

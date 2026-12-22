@@ -223,7 +223,7 @@ export async function ping(app, learned, day = localDay(), c = state.counts) {
     const p = {
         id: state.id, day, platform: platform(), app, os: await osName(),
         locale: /^[\w-]{1,40}$/.test(navigator.language) ? navigator.language : "other",
-        cats: (publicDeckId() ? categories() : []).filter(c => Labels.shippedCategory?.(c) ?? (Labels.category(c) !== c)).slice(0, 100),
+        cats: (publicDeckId() ? categories() : []).filter(c => Labels.shippedCategory(c)).slice(0, 100),
         mode: prefs.cardMode, theme: statTheme(prefs), latin: prefs.latinFirst, learned, deck: publicDeckId(),
         ui: ["ru","en","sr"].includes(prefs.uiLang) ? prefs.uiLang : "",
     };

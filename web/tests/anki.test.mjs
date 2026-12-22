@@ -88,6 +88,12 @@ test("mapping determines learned and translation languages independently", async
     assert.throws(() => detector.forMapping(source, "Missing"), { code: "invalidMapping" });
     assert.throws(() => new AnkiLanguages({}).guess(source.notes.map(n => n.fields[0])), { code: "invalidMapping" });
 
+    const serbian = await readAnki("serbian-dictionary.tsv",fixture("serbian-dictionary.tsv"));
+    assert.deepEqual(detector.forMapping(serbian,"Text").learned,{tag:"sr",confidence:"possible"});
+    const {senseNumbers,importedSenses} = await import("../v216/repo.js");
+    const parts = importedSenses(mapNotes(serbian).cards[0].meaning);
+    assert.deepEqual(senseNumbers(parts,"sr","en","voda"),[1,-1,2,-2]);
+    assert.deepEqual(senseNumbers(parts,"sr","ru","voda"),[1,2,3,4]);
     const bilingual = await readAnki("column-hints.tsv", fixture("column-hints.tsv"));
     const section = bilingual.notes[0].sections[0].id;
     for (const filtered of [false, true]) {

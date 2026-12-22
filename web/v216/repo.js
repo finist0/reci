@@ -49,6 +49,23 @@ export function importedSenses(text) {
     const senses = text.split(/(?:(?:^|[;\s]+)\d+[.)]\s+|[;\n]+)/u).map(s => s.trim()).filter(Boolean);
     return senses.length ? senses : [text];
 }
+const partLabels = new Set("noun verb adjective adverb pronoun conjunction particle preposition interjection numeral determiner article adposition auxiliary prefix suffix".split(" "));
+
+// Negative slots decorate a dictionary entry without advancing its sense number.
+export function senseNumbers(parts, learned, translation, head) {
+    const dictionary = translation.split("-")[0] === "en" && parts.some(s => partLabels.has(s.toLowerCase())) && parts.some(s => !partLabels.has(s.toLowerCase()));
+    const synonyms = learned.split("-")[0] === "sr" && /[a-zčćđšž]/i.test(head) && !/[\u0400-\u052f]/.test(head);
+    let number = 0, hasGloss = false;
+    const slots = parts.map(text => {
+        if (dictionary && partLabels.has(text.toLowerCase()) && parts.length > 1) { hasGloss = false; return -1; }
+        const letters = text.match(/\p{L}/gu) ?? [];
+        if (dictionary && synonyms && hasGloss && letters.length && letters.every(c => /[\u0400-\u052f]/.test(c))) return -2;
+        hasGloss = true;
+        return ++number;
+    });
+    return number === 1 ? slots.map(n => n === 1 ? 0 : n) : slots;
+}
+
 export function sectionFamilies() {
     const d = Decks.current();
     return (snapshot?.families ?? []).filter(f => f.learned === d.target && f.translation === d.native);

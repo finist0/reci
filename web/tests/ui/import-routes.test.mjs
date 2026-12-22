@@ -753,8 +753,19 @@ test("one deck pill controls its sections and its card uses the study layout",as
     await page.waitFor('document.querySelector("[data-act=familyToggle]")');
     assert.equal(await page.eval('document.querySelector("[data-act=familyToggle]").textContent.trim()'),"German · 1");
     assert.equal(await page.eval('document.querySelectorAll(".deck-section").length'),0);
+    assert.ok(await page.eval('(() => { const r = document.querySelector("[data-act=familyExpand]").getBoundingClientRect(); return r.width >= 48 && r.height >= 48; })()'));
     await page.tap('[data-act="familyExpand"]');
     await page.waitFor('document.querySelectorAll(".deck-section").length === 2');
+    const ink = await page.eval(`(() => {
+        const group = document.querySelector(".deck-family");
+        const colours = ["rgb(30, 31, 36)", "rgb(235, 238, 243)"].map(colour => {
+            group.style.setProperty("--text",colour);
+            return getComputedStyle(group.querySelector(".deck-section")).color;
+        });
+        group.style.removeProperty("--text");
+        return colours;
+    })()`);
+    assert.deepEqual(ink,["rgb(30, 31, 36)", "rgb(235, 238, 243)"]);
     assert.match(await page.eval('document.querySelector(".deck-family").innerText'),/Kapitel 10/);
     await page.tap('[data-act="familyToggle"]');
     await page.waitFor('[...document.querySelectorAll(".deck-section")].every(el => el.getAttribute("aria-checked") === "false")');

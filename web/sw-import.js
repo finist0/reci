@@ -1,17 +1,17 @@
 // The shell and its lazy modules are an atomic install. Publish the next graph
 // under new URLs and keep the previous graph available to open documents.
-const CACHE = "reci-shell-216-40fa546a4fa35a12";
+const CACHE = "reci-shell-216-6115f829482adab7";
 const integrity = {
     "v216/anki/anki-entities.js": "sha256-5I00OUV7mXvVaRR/ypJ2TeFKZZ5bnzwGrCX4hVdkpH0=",
     "v216/anki/anki-error.js": "sha256-mgBgvZKk7e7LbwUMtWkBfvwJeWyiGoBGvjs2yWzB5CI=",
     "v216/anki/anki-html.js": "sha256-ZUqnxuojAlD9WPJH9txVO6rhL0WnG1fqvHFg44Zz/nQ=",
-    "v216/anki/anki-language.js": "sha256-KtXZlD2GC9w/bqaA1NwKF0NhL67Krm2fjiR9N1evarc=",
+    "v216/anki/anki-language.js": "sha256-uag4q5I4awjlCigTt03vyXLyKF4LdoH0cL5lI8OiH80=",
     "v216/anki/anki-reader.js": "sha256-mbWR306oloCA/FS9KooCXJFG2i2cQU+LzkV+xJ4q0y8=",
     "v216/anki/anki-schema.js": "sha256-skxLVDeBw5Q3v2XOSVgm+a7/FltqFjc3DmhUIBxfItg=",
     "v216/anki/anki-text.js": "sha256-pF1raciqZ0bDaQbkA0kSh7AX29H5+bRn8JkevlX4dQY=",
     "v216/anki/anki-zstd.js": "sha256-jtXbKg2kgAx4Jq9PCKah9tMz6Y3Szm5hgYht2hTRVSE=",
     "v216/anki/library-backup.js": "sha256-Bbh/GeYZDf5cWvq45Q4oPx8NynVQoy9IK0AcHQMNSGc=",
-    "v216/app.js": "sha256-wJD3LwaelXUUeKDx5kMpkkNaJBmCQHkcdBDyhNXf/1o=",
+    "v216/app.js": "sha256-N76h+lRkIJ+qL+aKJpu3QJFaTAV6/FGEem8V2kgbEkk=",
     "v216/data.js": "sha256-52bSW5UXYEe76nAo5WhSIPmJVeqMRii1or59OddQYA8=",
     "v216/decks.js": "sha256-Ymle2YWvf1Eeuf0r0pE/Nu3Op+ZrvtncPUypcGLe7sk=",
     "v216/forms.js": "sha256-Jb0YCOBa0oWuh4J8B5/CsxRfL4H0nU9TMhXPjvUJwxU=",
@@ -24,29 +24,29 @@ const integrity = {
     "v216/lemmas.js": "sha256-4yM2rueTkQShS35eOz2ee9wKqlMbh7WDiumo0Oi70O0=",
     "v216/picture.js": "sha256-N91vKzVRRnJKB5vWOGUvWt5dFKNHfT5Fy7asuhZDwEc=",
     "v216/qrcodegen.js": "sha256-sRqW+2nj/YcejG9Rb/ZdMWzaUvsW2/7CylxKwdfYPfY=",
-    "v216/repo.js": "sha256-OlV6UjEKHLD3UfQpeTQ5RHBaYrbgvPGOA/AESyiqD28=",
+    "v216/repo.js": "sha256-dfLPpp2cFrf8c5tsqGkC/fPDj8VOqnvcHdfhXvLEOPU=",
     "v216/schedule.js": "sha256-a4qcGu8gaYHzICHQV1pfdd4F7z7btJWrth8DCOh9rQU=",
     "v216/search.js": "sha256-LYDSYSfUJUxw/wrhUBetOVDnZVpuCX1nPMnhM2gtppk=",
     "v216/season.js": "sha256-KOjk9tkcn/IvxnZSgZzl5TE8NBLjV5S92MDQ5qLn/Aw=",
     "v216/share.js": "sha256-vhlSkfn0zprEMbYgXxOERUQyLxsK2D7D3ESH+bFDp1k=",
     "v216/speech.js": "sha256-NDxHnxaR/KggSPUGyNXI9qwO0TJ972XrPcc3Ih/62Oc=",
     "v216/store.js": "sha256-nJBZg7kyC0X/YXFf9KEupu0w7tAwpXEfRKKfJSZYQXw=",
-    "v216/telemetry.js": "sha256-OB8IM3C7kb3pNOxeeDP4CLZjaHVM05LT7boHgyNUsOw=",
+    "v216/telemetry.js": "sha256-AiH+lkBHk2GF/yRZp/UZqUuoBQF0QRnp3Kg0hLvB0Jc=",
     "v216/theme.js": "sha256-wAKX0U3KX//l1nru7Fw6ugqU4BDdc5pNKEvM41Pd0VI=",
     "v216/tour-layout.js": "sha256-YHk6iWUprKIDUePXVxmGcTVxewwy3dzsvzAA0j1xJsk=",
     "v216/tour.js": "sha256-7nbCYBdEr/NyxBBJVFYnfWFRLC3FDZAn7b+bBZRNPoI=",
     "v216/tours.js": "sha256-vc29Y6p8EvrfKD4+vJL85lL/lxLWlqv2gZlsm0x8nxM=",
     "v216/tutorial.js": "sha256-/3UdBfeVjDX/z4xFBQqNbZJr0peAuVcA5UsrcgOOIOA=",
-    "v216/ui.js": "sha256-YLBzv7aFhOq6rKq0wSjjhD9yQ+2mikdmViRxfevWmqA=",
+    "v216/ui.js": "sha256-m3MCaCf7GYUp3JitbzIZJ9lIX/bO6GkuHEG8Z6VH2fs=",
     "v216/vendor/anki/fflate.mjs": "sha256-W0gc/eMs4Dreb4jovjVh/6y1aWKuRFHaRQaw7TpsN4w=",
     "v216/vendor/anki/fzstd.mjs": "sha256-GpAfxaWMNJu9tPKqHmiGN+9WiR7FgkOp8M2GMWaw0qQ=",
     "v216/vendor/anki/sql-wasm-browser.wasm": "sha256-aRj9VMEZIBG4WvA2WoGUEShbtVebmuanMId4oXUKJ2U=",
     "v216/vendor/anki/sql-wasm.mjs": "sha256-q4N9poRLUu5qa9wxTkX4uhols1Pa5NIMoC+Eepb7VG8=",
     "v216/whatsnew.js": "sha256-8AOxL305wL4xBAt4zSpClsNBVsZY1h28CXirihMElHY=",
     "v216/word-index.js": "sha256-Q/+503KkZYCDT+5rhoBI/nR/lamihyGjIQeje2AaLPQ=",
-    "index.html": "sha256-Qkz/GoFcovtUwsMvqcmv6VLfGLsDCJCM00khLI2hfJM=",
-    "style.css": "sha256-PR3PlSkJob606UvTRB8lhmiKt0744DT+faVs4caBYRI=",
-    "./": "sha256-Qkz/GoFcovtUwsMvqcmv6VLfGLsDCJCM00khLI2hfJM="
+    "index.html": "sha256-+p9UEK13UyXB50yNjIqoAIKSljx0iELYPh7iszPkIdQ=",
+    "style.css": "sha256-FZ1sACuo3vTwQf+UqH2tyP/kmXTBCxlSklhdnfV5XSA=",
+    "./": "sha256-+p9UEK13UyXB50yNjIqoAIKSljx0iELYPh7iszPkIdQ="
 };
 const ASSETS = "../app/app/src/main/";
 const CORE = [
@@ -64,9 +64,12 @@ const CORE = [
 ];
 
 const coreURLs = new Set(CORE.map(path => new URL(path,self.location.href).href));
+const shellURLs = new Set(Object.keys(integrity).map(path => new URL(path,self.location.href).href));
+// Let activation wait for every previous client. A released tab writes
+// an entire progress map and cannot see a newer restore generation.
 self.addEventListener("install", event => {
     event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(CORE.map(path => new Request(new URL(path,self.location.href),
-        {cache:"reload",integrity:integrity[path] ?? ""})))).then(() => self.skipWaiting()));
+        {cache:"reload",integrity:integrity[path] ?? ""})))));
 });
 self.addEventListener("activate", event => event.waitUntil(self.clients.claim()));
 self.addEventListener("fetch", event => {
@@ -77,7 +80,10 @@ self.addEventListener("fetch", event => {
     }
     if (req.method !== "GET" || url.origin !== self.location.origin || req.cache === "no-store") return;
     url.search = "";
-    if (coreURLs.has(url.href)) {
+    // Application code is immutable within a shell. Shipped data may be
+    // corrected independently and is refreshed in the background below.
+    const mutable = coreURLs.has(url.href);
+    if (shellURLs.has(url.href)) {
         event.respondWith(caches.open(CACHE).then(cache => cache.match(url.href)));
         return;
     }
@@ -86,10 +92,11 @@ self.addEventListener("fetch", event => {
         return;
     }
     // Keep dictionaries cached by the previous installation available offline.
-    event.respondWith(caches.open("reci").then(async cache => {
-        const cached = await cache.match(req);
-        const fresh = fetch(req).then(async response => {
-            if (response.ok) await cache.put(req,response.clone());
+    event.respondWith(caches.open(mutable ? CACHE : "reci").then(async cache => {
+        const key = mutable ? url.href : req;
+        const cached = await cache.match(key);
+        const fresh = fetch(req, mutable ? {cache:"no-cache"} : {}).then(async response => {
+            if (response.ok) await cache.put(key,response.clone());
             return response;
         });
         if (!cached) return fresh;
