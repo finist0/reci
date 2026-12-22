@@ -23,14 +23,33 @@ enum AnkiReader {
             data = try AnkiZstd.decode(data, limit: min(limit, limits.collection))
         }
         guard data.starts(with: Data("SQLite format 3\u{0}".utf8)) else { throw AnkiError("invalidCollection") }
-        let url = scratch.appendingPathComponent(UUID().uuidString + ".sqlite")
-        do { try data.write(to: url, options: .withoutOverwriting) }
+        let copy = Scratch(scratch.appendingPathComponent(UUID().uuidString + ".sqlite"))
+        do { try data.write(to: copy.url, options: .withoutOverwriting) }
         catch { throw AnkiError("readFailed") }
-        defer { try? FileManager.default.removeItem(at: url) }
+        do {
+            let db = try open(copy.url)
+            defer { sqlite3_close(db) }
+            return try discover(db, copy: copy, modern: version == 3, limits: limits)
+        }
+        catch is CancellationError { throw CancellationError() }
+        catch let error as AnkiError { throw error }
+        catch { throw AnkiError("invalidCollection") }
+    }
+
+    // The copy of the collection every pass over the notes opens; it goes
+    // with the last source that reads it.
+    final class Scratch {
+        let url: URL
+        init(_ url: URL) { self.url = url }
+        deinit { try? FileManager.default.removeItem(at: url) }
+    }
+
+    private static func open(_ url: URL) throws -> OpaquePointer? {
         var db: OpaquePointer?
-        defer { sqlite3_close(db) }
-        guard sqlite3_open_v2(url.absoluteString + "?immutable=1", &db, SQLITE_OPEN_READONLY | SQLITE_OPEN_URI, nil) == SQLITE_OK
-        else { throw AnkiError("invalidCollection") }
+        guard sqlite3_open_v2(url.absoluteString + "?immutable=1", &db, SQLITE_OPEN_READONLY | SQLITE_OPEN_URI, nil) == SQLITE_OK else {
+            sqlite3_close(db)
+            throw AnkiError("invalidCollection")
+        }
         // Scanning Anki's WITHOUT ROWID tables requires resolving the name collation,
         // even though every lookup we perform is by numeric id.
         sqlite3_create_collation(db, "unicase", SQLITE_UTF8, nil, { _, l, a, r, b in
@@ -41,11 +60,11 @@ enum AnkiReader {
             }
             return l == r ? 0 : (l < r ? -1 : 1)
         })
-        guard sqlite3_exec(db, "PRAGMA trusted_schema=OFF", nil, nil, nil) == SQLITE_OK else { throw AnkiError("invalidCollection") }
-        do { return try discover(db, modern: version == 3, limits: limits) }
-        catch is CancellationError { throw CancellationError() }
-        catch let error as AnkiError { throw error }
-        catch { throw AnkiError("invalidCollection") }
+        guard sqlite3_exec(db, "PRAGMA trusted_schema=OFF", nil, nil, nil) == SQLITE_OK else {
+            sqlite3_close(db)
+            throw AnkiError("invalidCollection")
+        }
+        return db
     }
 
     static func integer(_ data: Data, field: Int, visit: ((String) -> Void)? = nil) throws -> Int {
@@ -89,26 +108,29 @@ enum AnkiReader {
         var fields: [Int: String] = [:]
     }
 
-    private static func discover(_ db: OpaquePointer?, modern: Bool, limits: AnkiLimits) throws -> AnkiSource {
-        func rows(_ sql: String, _ max: Int, _ visit: (OpaquePointer) throws -> Void) throws {
-            var statement: OpaquePointer?
-            defer { sqlite3_finalize(statement) }
-            guard sqlite3_prepare_v2(db, sql, -1, &statement, nil) == SQLITE_OK, let statement else { throw AnkiError("invalidCollection") }
-            var count = 0
-            while true {
-                try Task.checkCancellation()
-                let result = sqlite3_step(statement)
-                if result == SQLITE_DONE { return }
-                guard result == SQLITE_ROW else { throw AnkiError("invalidCollection") }
-                count += 1
-                guard count <= max else { throw AnkiError("limit") }
-                try visit(statement)
-            }
+    private static func rows(_ db: OpaquePointer?, _ sql: String, _ max: Int, _ visit: (OpaquePointer) throws -> Void) throws {
+        var statement: OpaquePointer?
+        defer { sqlite3_finalize(statement) }
+        guard sqlite3_prepare_v2(db, sql, -1, &statement, nil) == SQLITE_OK, let statement else { throw AnkiError("invalidCollection") }
+        var count = 0
+        while true {
+            try Task.checkCancellation()
+            let result = sqlite3_step(statement)
+            if result == SQLITE_DONE { return }
+            guard result == SQLITE_ROW else { throw AnkiError("invalidCollection") }
+            count += 1
+            guard count <= max else { throw AnkiError("limit") }
+            try visit(statement)
         }
-        func text(_ s: OpaquePointer, _ i: Int32) throws -> String {
-            guard let p = sqlite3_column_text(s, i) else { throw AnkiError("invalidCollection") }
-            return String(decoding: UnsafeBufferPointer(start: p, count: Int(sqlite3_column_bytes(s, i))), as: UTF8.self)
-        }
+    }
+
+    private static func text(_ s: OpaquePointer, _ i: Int32) throws -> String {
+        guard let p = sqlite3_column_text(s, i) else { throw AnkiError("invalidCollection") }
+        return String(decoding: UnsafeBufferPointer(start: p, count: Int(sqlite3_column_bytes(s, i))), as: UTF8.self)
+    }
+
+    private static func discover(_ db: OpaquePointer?, copy: Scratch, modern: Bool, limits: AnkiLimits) throws -> AnkiSource {
+        func rows(_ sql: String, _ max: Int, _ visit: (OpaquePointer) throws -> Void) throws { try Self.rows(db, sql, max, visit) }
         var required = Set(["col", "cards", "notes"] + (modern ? ["fields", "notetypes", "decks", "templates"] : []))
         try rows("SELECT name,sql FROM sqlite_master WHERE type='table'", 512) { s in
             let ddl = try text(s, 1).uppercased()
@@ -195,19 +217,33 @@ enum AnkiReader {
             guard let section = decks[id] else { throw AnkiError("invalidCollection") }
             memberships[sqlite3_column_int64(s, 0), default: []].insert(AnkiSection(id: String(id), name: section))
         }
-        var notes = [AnkiNote]()
-        try rows("SELECT id,guid,mid,flds FROM notes NOT INDEXED", min(100000, limits.notes)) { s in
-            guard let sections = memberships[sqlite3_column_int64(s, 0)] else { return }
-            guard let model = models[sqlite3_column_int64(s, 2)] else { throw AnkiError("invalidCollection") }
-            let fields = try text(s, 3).split(separator: "\u{1f}", maxSplits: 128, omittingEmptySubsequences: false).map(String.init)
-            let oversized = fields.contains { $0.utf8.count > 65536 }
-            guard fields.count <= 128 else { throw AnkiError("limit") }
-            notes.append(try AnkiNote(guid: text(s, 1), notetypeId: String(sqlite3_column_int64(s, 2)), fields: oversized ? [] : fields, sections: sections.sorted { a, b in
-                if a.name.utf16.elementsEqual(b.name.utf16) { return a.id < b.id }
-                return a.name.utf16.lexicographicallyPrecedes(b.name.utf16)
-            }, cloze: model.cloze, noteId: String(sqlite3_column_int64(s, 0)), oversized: oversized))
+        let sections = memberships.mapValues { list in list.sorted { a, b in
+            if a.name.utf16.elementsEqual(b.name.utf16) { return a.id < b.id }
+            return a.name.utf16.lexicographicallyPrecedes(b.name.utf16)
+        } }
+        let cloze = models.mapValues(\.cloze)
+        var summary = AnkiSummary()
+        try notes(db, sections, cloze, limits) { summary.add($0) }
+        return AnkiSource(types: types, html: true, hints: hints, readingFields: readingFields, summary: summary) { each in
+            let db = try AnkiReader.open(copy.url)
+            defer { sqlite3_close(db) }
+            try AnkiReader.notes(db, sections, cloze, limits, each)
         }
-        return AnkiSource(notes: notes, types: types, html: true, hints: hints, readingFields: readingFields)
+    }
+
+    private static func notes(_ db: OpaquePointer?, _ sections: [Int64: [AnkiSection]], _ cloze: [Int64: Bool], _ limits: AnkiLimits,
+                              _ each: (AnkiNote) throws -> Void) throws {
+        try rows(db, "SELECT id,guid,mid,flds FROM notes NOT INDEXED", min(100000, limits.notes)) { s in
+            guard let list = sections[sqlite3_column_int64(s, 0)] else { return }
+            guard let isCloze = cloze[sqlite3_column_int64(s, 2)] else { throw AnkiError("invalidCollection") }
+            try drained {
+                let fields = try text(s, 3).split(separator: "\u{1f}", maxSplits: 128, omittingEmptySubsequences: false).map(String.init)
+                let oversized = fields.contains { $0.utf8.count > 65536 }
+                guard fields.count <= 128 else { throw AnkiError("limit") }
+                try each(AnkiNote(guid: text(s, 1), notetypeId: String(sqlite3_column_int64(s, 2)), fields: oversized ? [] : fields, sections: list,
+                                  cloze: isCloze, noteId: String(sqlite3_column_int64(s, 0)), oversized: oversized))
+            }
+        }
     }
 }
 

@@ -2,6 +2,21 @@ import Foundation
 import XCTest
 @testable import ReciCore
 
+// The readers stream notes; these tests look at them as a list.
+extension AnkiSource {
+    init(notes: [AnkiNote], types: [String: AnkiType], html: Bool, readingFields: [String: Set<String>] = [:]) {
+        var summary = AnkiSummary()
+        notes.forEach { summary.add($0) }
+        self.init(types: types, html: html, readingFields: readingFields, summary: summary) { each in try notes.forEach(each) }
+    }
+
+    var notes: [AnkiNote] {
+        var list = [AnkiNote]()
+        try? scan { list.append($0) }
+        return list
+    }
+}
+
 final class AnkiReaderTests: XCTestCase {
     private let root = Fixtures.root.appendingPathComponent("tests/anki")
     private struct Expected: Decodable {
@@ -139,7 +154,7 @@ final class AnkiReaderTests: XCTestCase {
             let source = AnkiSource(notes: [note], types: [type.id: type], html: true,
                                     readingFields: [type.id: row.filtered ? ["word"] : []])
             var counts: [[Int]] = []
-            let preview = try AnkiText.map(source) { counts.append([$0,$1]) }
+            let preview = try AnkiText.map(source, progress: { counts.append([$0,$1]) })
             XCTAssertEqual(counts,[[1,1]])
             XCTAssertEqual(preview.cards.first?.word, row.word)
             XCTAssertEqual(preview.cloze, row.word == nil ? 1 : 0)

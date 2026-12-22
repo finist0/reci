@@ -1,3 +1,5 @@
+import Foundation
+
 public struct AnkiError: Error, Equatable {
     public let code: String
     init(_ code: String) { self.code = code }
@@ -21,12 +23,60 @@ struct AnkiNote {
     var oversized = false
 }
 
+// What the screens show before any note is converted: the sections, and per
+// note type the number of notes and the first rows for field suggestions.
+struct AnkiSummary {
+    var sections = [String: String]()
+    var notes = [String: Int]()
+    var rows = [String: [[String]]]()
+    var size = 0
+
+    mutating func add(_ n: AnkiNote) {
+        size += 1
+        for s in n.sections { sections[s.id] = s.name }
+        notes[n.notetypeId, default: 0] += 1
+        if !n.oversized && rows[n.notetypeId, default: []].count < 32 { rows[n.notetypeId, default: []].append(n.fields) }
+    }
+}
+
+// A deck's notes are not kept: every pass reads them again, one at a time,
+// from the package's database or from the text.
 struct AnkiSource {
-    var notes: [AnkiNote]
     var types: [String: AnkiType]
     var html: Bool
-    var hints: [String: [String: String]] = [:]
-    var readingFields: [String: Set<String>] = [:]
+    var hints: [String: [String: String]]
+    var readingFields: [String: Set<String>]
+    let summary: AnkiSummary
+    let scan: ((AnkiNote) throws -> Void) throws -> Void
+
+    init(types: [String: AnkiType], html: Bool, hints: [String: [String: String]] = [:], readingFields: [String: Set<String>] = [:],
+         summary: AnkiSummary, scan: @escaping ((AnkiNote) throws -> Void) throws -> Void) {
+        self.types = types
+        self.html = html
+        self.hints = hints
+        self.readingFields = readingFields
+        self.summary = summary
+        self.scan = scan
+    }
+
+    // The notes keep() accepts, summarised again.
+    func filter(_ keep: @escaping (AnkiNote) -> Bool) throws -> AnkiSource {
+        var summary = AnkiSummary()
+        try scan { if keep($0) { summary.add($0) } }
+        let scan = self.scan
+        return AnkiSource(types: types, html: html, hints: hints, readingFields: readingFields, summary: summary) { each in
+            try scan { if keep($0) { try each($0) } }
+        }
+    }
+}
+
+// Frees the Foundation objects one note leaves behind before the next note.
+func drained<T>(_ body: () throws -> T) rethrows -> T {
+    #if canImport(ObjectiveC)
+    return try autoreleasepool(invoking: body)
+    #else
+    return try body()
+    #endif
 }
 
 struct AnkiLimits {

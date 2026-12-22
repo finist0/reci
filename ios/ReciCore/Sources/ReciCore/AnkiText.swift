@@ -167,20 +167,23 @@ enum AnkiText {
     }
 
     static func suggestType(_ source: AnkiSource, _ type: AnkiType) -> AnkiMapping {
-        let rows = Array(source.notes.lazy.filter { !$0.oversized && $0.notetypeId == type.id }.prefix(32).map(\.fields))
+        let rows = source.summary.rows[type.id] ?? []
         return suggest(type.fields,sample:rows.first ?? [],rows:rows)
     }
 
-    static func map(_ source: AnkiSource, mappings: [String: AnkiMapping?] = [:], limits: AnkiLimits = AnkiLimits(), progress: (Int,Int) -> Void = { _,_ in }) throws -> AnkiPreview {
-        var preview = AnkiPreview(), total = 0
+    // Converts the notes one at a time. select may drop a note or narrow its
+    // sections; each sees every selected note with its card, or nil when it is
+    // skipped. Without keep the cards are only counted.
+    static func map(_ source: AnkiSource, mappings: [String: AnkiMapping?] = [:], limits: AnkiLimits = AnkiLimits(),
+                    select: (AnkiNote) -> AnkiNote? = { $0 }, each: (AnkiNote, AnkiCard?) throws -> Void = { _, _ in }, keep: Bool = true,
+                    progress: (Int,Int) -> Void = { _,_ in }) throws -> AnkiPreview {
+        var preview = AnkiPreview(), total = 0, count = 0, done = 0
         let mediaPattern = source.html ? #"(?i)\[sound:[^\]\n]*\]|<(?:img|video|audio)\b"# : #"(?i)\[sound:[^\]\n]*\]"#
         let mediaRegex = try NSRegularExpression(pattern: mediaPattern)
         let defaults = source.types.filter { !mappings.keys.contains($0.key) }.mapValues { type in suggestType(source,type) }
-        for (index,n) in source.notes.enumerated() {
-            if (index+1) % 256 == 0 || index+1 == source.notes.count { progress(index+1,source.notes.count) }
-            try Task.checkCancellation()
-            guard let m = mappings[n.notetypeId] ?? defaults[n.notetypeId] else { continue }
-            if n.oversized { preview.oversized += 1; continue }
+        func convert(_ n: AnkiNote) throws -> AnkiCard? {
+            guard let m = mappings[n.notetypeId] ?? defaults[n.notetypeId] else { return nil }
+            if n.oversized { preview.oversized += 1; return nil }
             guard m.word != m.meaning, min(m.word, m.meaning) >= 0 else { throw AnkiError("invalidMapping") }
             func field(_ i: Int?) throws -> String? {
                 guard let i else { return nil }
@@ -197,11 +200,11 @@ enum AnkiText {
                 return deletion.firstMatch(in: raw, range: NSRange(raw.startIndex..., in: raw)) != nil
             }) {
                 preview.cloze += 1
-                continue
+                return nil
             }
-            let word = try field(m.word) ?? "", plain = try field(m.meaning) ?? ""
             let entry = try source.html ? dictionaryEntry(n.fields.indices.contains(m.meaning) ? n.fields[m.meaning] : "") : nil
-            let meaning = entry?.senses.joined(separator: "\n") ?? plain
+            let word = try field(m.word) ?? ""
+            let meaning = try entry?.senses.joined(separator: "\n") ?? field(m.meaning) ?? ""
             let examples: [(sentence: String, translation: String)]? = entry.flatMap { m.example == nil && m.exampleTranslation == nil && !$0.examples.isEmpty ? $0.examples : nil }
             func media(_ i: Int) -> Int {
                 guard n.fields.indices.contains(i) else { return 0 }
@@ -213,22 +216,46 @@ enum AnkiText {
             if word.isEmpty || meaning.isEmpty {
                 if (word.isEmpty && media(m.word) > 0) || (meaning.isEmpty && media(m.meaning) > 0) { preview.emptyAfterMedia += 1 }
                 else { preview.emptyRequired += 1 }
-                continue
+                return nil
             }
             let card = try AnkiCard(noteId: n.noteId, notetypeId: n.notetypeId, guid: n.guid, sections: n.sections, word: word, meaning: meaning,
                                     example: examples.map { list in list.map { $0.sentence }.joined(separator: "\n") } ?? field(m.example),
                                     exampleTranslation: examples.map { list in list.map { $0.translation }.joined(separator: "\n") } ?? field(m.exampleTranslation),
                                     note: field(m.note))
             total += [word, meaning, card.example, card.exampleTranslation, card.note].compactMap { $0 }.reduce(0) { $0 + $1.utf8.count }
-            guard preview.cards.count < min(50000, limits.cards), total <= min(64 * 1024 * 1024, limits.cleanBytes) else { throw AnkiError("limit") }
-            preview.cards.append(card)
+            guard count < min(50000, limits.cards), total <= min(64 * 1024 * 1024, limits.cleanBytes) else { throw AnkiError("limit") }
+            count += 1
+            return card
+        }
+        let size = source.summary.size
+        try source.scan { original in
+            done += 1
+            if done % 256 == 0 || done == size { progress(done, size) }
+            try Task.checkCancellation()
+            guard let n = select(original) else { return }
+            try drained {
+                let card = try convert(n)
+                if let card, keep { preview.cards.append(card) }
+                try each(n, card)
+            }
         }
         return preview
     }
 
+    // The first pass checks the text and summarises it; every later pass parses
+    // it again and hands over one note at a time.
     static func read(_ bytes: Data, separator: UInt8? = nil, header: Bool = false, html: Bool? = nil, limits: AnkiLimits = AnkiLimits()) throws -> AnkiSource {
         guard bytes.count <= 64 * 1024 * 1024 else { throw AnkiError("limit") }
         guard String(data: bytes, encoding: .utf8) != nil else { throw AnkiError("invalidEncoding") }
+        var summary = AnkiSummary()
+        let (types, isHtml) = try parse(bytes, separator: separator, header: header, html: html, limits: limits) { summary.add($0) }
+        return AnkiSource(types: types, html: isHtml, summary: summary) { each in
+            _ = try AnkiText.parse(bytes, separator: separator, header: header, html: html, limits: limits, each)
+        }
+    }
+
+    private static func parse(_ bytes: Data, separator: UInt8?, header: Bool, html: Bool?, limits: AnkiLimits,
+                              _ each: (AnkiNote) throws -> Void) throws -> ([String: AnkiType], Bool) {
         var pos = bytes.startIndex + (bytes.starts(with: [239, 187, 191]) ? 3 : 0)
         var directives = [String: String]()
         while pos < bytes.endIndex && bytes[pos] == 35 {
@@ -258,7 +285,7 @@ enum AnkiText {
         }
         func columns(_ row: [String]) -> [String] { row.enumerated().compactMap { meta.values.contains($0.offset) ? nil : $0.element } }
         var names = directives["columns"]?.components(separatedBy: String(UnicodeScalar(delimiter)))
-        var types = [String: AnkiType](), notes = [AnkiNote]()
+        var types = [String: AnkiType](), notes = 0, kept = 0
         var sections = Set<String>()
         var row = [String](), field = [UInt8]()
         var quoted = false, closed = false, isHeader = header
@@ -275,9 +302,13 @@ enum AnkiText {
             field.removeAll(keepingCapacity: true)
             closed = false
         }
-        func finishRow() throws {
+        func finishRow() throws -> AnkiNote? {
             try Task.checkCancellation()
             try finishField()
+            defer {
+                oversized = false
+                row.removeAll(keepingCapacity: true)
+            }
             if isHeader { guard !oversized else { throw AnkiError("limit") }; names = row; isHeader = false }
             else if oversized || row.count > 1 || row[0] != "" {
                 func metadata(_ key: String) -> String? {
@@ -289,11 +320,12 @@ enum AnkiText {
                 let section = metadata("deck") ?? directives["deck"] ?? "Imported deck"
                 sections.insert(section)
                 guard sections.count <= 512 else { throw AnkiError("limit") }
-                notes.append(AnkiNote(guid: metadata("guid"), notetypeId: type, fields: oversized ? [] : fields, sections: [AnkiSection(id: section, name: section)], oversized: oversized))
-                guard notes.count <= min(100000, limits.notes), types.count <= 512 else { throw AnkiError("limit") }
+                notes += 1
+                if !oversized { kept += 1 }
+                guard notes <= min(100000, limits.notes), types.count <= 512 else { throw AnkiError("limit") }
+                return AnkiNote(guid: metadata("guid"), notetypeId: type, fields: oversized ? [] : fields, sections: [AnkiSection(id: section, name: section)], oversized: oversized)
             }
-            oversized = false
-            row.removeAll(keepingCapacity: true)
+            return nil
         }
         while pos < bytes.endIndex {
             let c = bytes[pos]
@@ -305,14 +337,14 @@ enum AnkiText {
             } else if c == delimiter { try finishField() }
             else if c == 10 || c == 13 {
                 if c == 13 && pos < bytes.endIndex && bytes[pos] == 10 { pos += 1 }
-                try finishRow()
+                if let n = try finishRow() { try each(n) }
             } else if closed { throw AnkiError("invalidQuoting") }
             else if c == 34 && field.isEmpty { quoted = true }
             else { append(c) }
         }
         guard !quoted else { throw AnkiError("invalidQuoting") }
-        if !row.isEmpty || !field.isEmpty || closed { try finishRow() }
-        guard notes.isEmpty || notes.contains(where:{ !$0.oversized }) else { throw AnkiError("limit") }
-        return AnkiSource(notes: notes, types: types, html: html ?? (directives["html"]?.lowercased() == "true"))
+        if !row.isEmpty || !field.isEmpty || closed { if let n = try finishRow() { try each(n) } }
+        guard notes == 0 || kept > 0 else { throw AnkiError("limit") }
+        return (types, html ?? (directives["html"]?.lowercased() == "true"))
     }
 }

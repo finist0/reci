@@ -110,38 +110,82 @@ struct AnkiLanguages {
         return histogram.first { $0.value * 4 >= total * 3 }?.key ?? ""
     }
 
-    func pair(_ cards: [AnkiCard], learnedHint: String = "", translationHint: String = "") throws -> (learned: Guess, translation: Guess) {
-        let title = cards.first?.sections.first?.name.components(separatedBy:"::").first ?? ""
-        let shared = !title.isEmpty && cards.allSatisfy { card in
-            card.sections.allSatisfy { $0.name == title || $0.name.hasPrefix(title + "::") }
+    // Evenly spaced cards of a pass whose length is known only at its end:
+    // every stride-th card, and the stride doubles whenever the sample fills up.
+    struct Sample {
+        private(set) var words = [String](), meanings = [String]()
+        private var seen = 0, stride = 1
+        private var title: String?, shared = true
+        var sharedTitle: String { shared ? title ?? "" : "" }
+
+        mutating func add(_ card: AnkiCard) {
+            let title = self.title ?? card.sections.first?.name.components(separatedBy: "::").first ?? ""
+            self.title = title
+            shared = shared && !title.isEmpty && card.sections.allSatisfy { $0.name == title || $0.name.hasPrefix(title + "::") }
+            defer { seen += 1 }
+            guard seen % stride == 0 else { return }
+            words.append(card.word)
+            meanings.append(card.meaning)
+            guard words.count >= 400 else { return }
+            words = words.enumerated().filter { $0.offset % 2 == 0 }.map(\.element)
+            meanings = meanings.enumerated().filter { $0.offset % 2 == 0 }.map(\.element)
+            stride *= 2
         }
-        return try (guess(cards.map(\.word), hint: learnedHint, title: shared ? title : ""),
-                    guess(cards.map(\.meaning), hint: translationHint))
+    }
+
+    // The language hints of the learned and the translation field of each note
+    // type: their names, their tts languages and the lang attributes in the
+    // first notes.
+    struct Hints {
+        private let source: AnkiSource, mappings: [String: AnkiMapping]
+        private var tags = [String: [Set<String>]](), seen = [String: Int]()
+        init(_ source: AnkiSource, _ mappings: [String: AnkiMapping]) {
+            self.source = source
+            self.mappings = mappings
+        }
+
+        mutating func add(_ n: AnkiNote) {
+            guard let m = mappings[n.notetypeId] else { return }
+            let indices = [m.word, m.meaning]
+            if tags[n.notetypeId] == nil {
+                let names = source.types[n.notetypeId]?.fields ?? []
+                tags[n.notetypeId] = indices.map { i -> Set<String> in
+                    let field = names.indices.contains(i) ? names[i] : ""
+                    return [field, source.hints[n.notetypeId]?[field] ?? ""]
+                }
+            }
+            guard source.html, seen[n.notetypeId, default: 0] < 200 else { return }
+            seen[n.notetypeId, default: 0] += 1
+            for (side, i) in indices.enumerated() where n.fields.indices.contains(i) {
+                let raw = n.fields[i] as NSString
+                if let match = AnkiLanguages.lang.firstMatch(in: raw as String, range: NSRange(location: 0, length: raw.length)) {
+                    tags[n.notetypeId]?[side].insert(raw.substring(with: match.range(at: 1)))
+                }
+            }
+        }
+
+        private func joined(_ side: Int) -> String {
+            tags.keys.sorted().compactMap { tags[$0]?[side].sorted().joined(separator: " ") }.joined(separator: " ")
+        }
+        var learned: String { joined(0) }
+        var translation: String { joined(1) }
+    }
+
+    func pair(_ sample: Sample, learnedHint: String = "", translationHint: String = "") throws -> (learned: Guess, translation: Guess) {
+        try (guess(sample.words, hint: learnedHint, title: sample.sharedTitle),
+             guess(sample.meanings, hint: translationHint))
     }
 
     func forMapping(_ source: AnkiSource, type: String, mapping: AnkiMapping? = nil, section: String? = nil) throws -> (learned: Guess, translation: Guess) {
         guard let model = source.types[type] else { throw AnkiError("invalidMapping") }
-        var group = source
-        group.notes = source.notes.filter { n in n.notetypeId == type && (section.map { id in n.sections.contains { $0.id == id } } ?? true) }
+        let group = try source.filter { n in n.notetypeId == type && (section.map { id in n.sections.contains { $0.id == id } } ?? true) }
         let m = mapping ?? AnkiText.suggestType(group,model)
-        let cards = try AnkiText.map(group, mappings: [type: m]).cards
-        return try pair(cards, learnedHint: fieldHint(source,type,group.notes,m.word),
-                        translationHint: fieldHint(source,type,group.notes,m.meaning))
-    }
-
-    func fieldHint(_ source: AnkiSource, _ type: String, _ notes: [AnkiNote], _ i: Int) throws -> String {
-        let names = source.types[type]?.fields ?? []
-        let field = names.indices.contains(i) ? names[i] : ""
-        var tags = Set([field, source.hints[type]?[field] ?? ""])
-        if source.html {
-            for n in notes.prefix(200) where n.fields.indices.contains(i) {
-                let raw = n.fields[i] as NSString
-                if let match = Self.lang.firstMatch(in: raw as String, range: NSRange(location: 0, length: raw.length)) {
-                    tags.insert(raw.substring(with: match.range(at: 1)))
-                }
-            }
-        }
-        return tags.sorted().joined(separator: " ")
+        var sample = Sample(), hints = Hints(group, [type: m])
+        _ = try AnkiText.map(group, mappings: [type: m], each: { n, card in
+            if let card { sample.add(card) }
+            hints.add(n)
+        }, keep: false)
+        return try pair(sample, learnedHint: hints.learned, translationHint: hints.translation)
     }
 
     func guess(_ values: [String], hint: String = "", title: String = "") throws -> Guess {
