@@ -1117,7 +1117,7 @@ private fun BackupActions() {
     }
     Line()
     NavRow(t("Загрузить прогресс из файла"),Decks.name(tag)) {
-        if (!busy) { full = false; load.launch(arrayOf("application/json","text/plain")) }
+        if (!busy) { full = false; load.launch(arrayOf("application/json","application/octet-stream","text/plain")) }
     }
     pending?.let { image ->
         val count = image.count

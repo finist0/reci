@@ -156,6 +156,28 @@ class ImportRoutesTest {
         } finally { release.countDown(); worker.shutdownNow() }
     }
 
+    @Test fun compatibleProgressPickerAcceptsAnUntypedDocument() {
+        FakeServer.install(closeNotice = true)
+        ActivityScenario.launch<AppActivity>(Intent(ctx,AppActivity::class.java)).use {
+            compose.awaitCard()
+            compose.openSettings("Данные и прогресс")
+            val opened = java.util.concurrent.atomic.AtomicReference<Intent>()
+            val monitor = object : Instrumentation.ActivityMonitor() {
+                override fun onStartActivity(intent: Intent): Instrumentation.ActivityResult {
+                    opened.set(intent)
+                    return Instrumentation.ActivityResult(Activity.RESULT_CANCELED,null)
+                }
+            }
+            inst.addMonitor(monitor)
+            try {
+                tap("Загрузить прогресс из файла")
+                compose.waitUntil(60000) { opened.get() != null }
+                Assert.assertEquals(Intent.ACTION_OPEN_DOCUMENT,opened.get().action)
+                Assert.assertTrue("application/octet-stream" in opened.get().getStringArrayExtra(Intent.EXTRA_MIME_TYPES).orEmpty())
+            } finally { inst.removeMonitor(monitor) }
+        }
+    }
+
     @Test fun fullBackupPickerPreviewsBeforeReplacingTheLibrary() {
         FakeServer.install(closeNotice = true)
         val uri = testDocument("sample.recibackup")
