@@ -204,4 +204,29 @@ final class AnkiReaderTests: XCTestCase {
             XCTAssertEqual([pair.learned.tag, pair.translation.tag], want)
         }
     }
+
+    func testAWiktionaryDictionaryExportKeepsGlossesAsSensesAndUsageLinesAsExamples() throws {
+        let cards = try AnkiText.map(read("serbian-wiktionary.tsv")).cards
+        let fixture = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: root.appendingPathComponent("serbian-wiktionary.json"))) as? [String: Any])
+        let want = try XCTUnwrap(fixture["cards"] as? [String: [String: Any]])
+        XCTAssertEqual(cards.map(\.word).sorted(), want.keys.sorted())
+        for card in cards {
+            let expected = try XCTUnwrap(want[card.word])
+            XCTAssertEqual(Word.importedSenses(card.meaning), expected["meaning"] as? [String], card.word)
+            XCTAssertEqual(Word.importedExamples(card.example ?? "", card.exampleTranslation ?? "").map { [$0.text, $0.tr] },
+                           expected["examples"] as? [[String]], card.word)
+        }
+        let zar = try XCTUnwrap(cards.first { $0.word == "zar" })
+        var word = try XCTUnwrap(Fixtures.words.first)
+        word.cyr = zar.word
+        word.meanings = Word.importedSenses(zar.meaning)
+        word.importedLearned = "sr"
+        word.importedTranslation = "en"
+        XCTAssertEqual(word.senseNumbers(), [1, -1, 2, -2, -1, 3, -2])
+        XCTAssertEqual(Word.importedExamples("one\ntwo", "a single translation"), [Example(text: "one\ntwo", tr: "a single translation")])
+        let code = "Loop: <pre>for <b>x</b> in items</pre> runs once per item"
+        let plain = try XCTUnwrap(try AnkiText.map(AnkiText.read(Data("#html:true\nloop\t\(code)\n".utf8))).cards.first)
+        XCTAssertEqual(plain.meaning, try AnkiText.clean(code, html: true))
+        XCTAssertNil(plain.example)
+    }
 }

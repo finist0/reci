@@ -114,7 +114,7 @@ public struct Word: Codable, Hashable, Identifiable {
         case synAcc, antAcc, recall, anim, was, formsAcc
     }
 
-    private static let partLabels = Set("noun verb adjective adverb pronoun conjunction particle preposition interjection numeral determiner article adposition auxiliary prefix suffix".components(separatedBy:" "))
+    private static let partLabels = Set("noun verb adjective adverb pronoun conjunction particle preposition interjection numeral determiner article adposition auxiliary prefix suffix abbreviation phrase".components(separatedBy:" ") + ["auxiliary verb"])
 
     public func senseNumbers() -> [Int] {
         let dictionary = importedTranslation?.components(separatedBy:"-").first == "en" &&
@@ -146,11 +146,18 @@ public struct Word: Codable, Hashable, Identifiable {
         return senses.isEmpty ? [text] : senses
     }
 
+    // A reader keeps several examples as parallel lines of the example and its translation.
+    static func importedExamples(_ text: String, _ tr: String) -> [Example] {
+        if text.isEmpty && tr.isEmpty { return [] }
+        let texts = text.components(separatedBy: "\n"), trs = tr.components(separatedBy: "\n")
+        return texts.count > 1 && texts.count == trs.count ? zip(texts, trs).map { Example(text: $0, tr: $1) } : [Example(text: text, tr: tr)]
+    }
+
     init(card: LibraryCard, pair: LanguagePair) {
         key = card.id
         cyr = card.word
         meanings = Self.importedSenses(card.meaning)
-        examples = card.example.isEmpty && card.gloss.isEmpty ? [] : [Example(text: card.example, tr: card.gloss)]
+        examples = Self.importedExamples(card.example, card.gloss)
         note = card.note
         importedLearned = pair.learned
         importedTranslation = card.translation

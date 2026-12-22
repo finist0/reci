@@ -32,6 +32,97 @@ enum AnkiText {
         return plain.trimmingCharacters(in: fieldWhitespace)
     }
 
+    private static let lineBreak = try! NSRegularExpression(pattern: #"\s*\n\s*"#)
+    private static let elements = Dictionary(uniqueKeysWithValues: ["pre", "b", "ol", "li", "dd"].map { tag in
+        (tag, try! NSRegularExpression(pattern: "(?i)<\(tag)\\b[^>]*>([\\s\\S]*?)</\(tag)>"))
+    })
+    private static let underline = try! NSRegularExpression(pattern: #"(?i)<u\b"#)
+    private static let rule = try! NSRegularExpression(pattern: #"(?i)<hr\b"#)
+    private static let definitionExamples = try! NSRegularExpression(pattern: #"(?i)<dl\b[\s\S]*?</dl>"#)
+    private static let usage = try! NSRegularExpression(pattern: #"^(.*?\S)\s*\(([^()]+)\)\s*([.!?\u2026]*)$"#)
+    private static let quotes = try! NSRegularExpression(pattern: #"^["\u201c\u201e]\s*|\s*["\u201d]$"#)
+
+    private static func replace(_ regex: NSRegularExpression, _ s: String, with template: String) -> String {
+        regex.stringByReplacingMatches(in: s, range: NSRange(s.startIndex..., in: s), withTemplate: template)
+    }
+    private static func flat(_ html: String) throws -> String { try replace(lineBreak, clean(html, html: true), with: " ") }
+    private static func inside(_ html: String, _ tag: String) -> [String] {
+        let ns = html as NSString
+        return elements[tag]!.matches(in: html, range: NSRange(location: 0, length: ns.length)).map { ns.substring(with: $0.range(at: 1)) }
+    }
+
+    // The gloss block of a dictionary export: a main gloss, then part-of-speech
+    // lines, each followed by bold glosses and a line of Cyrillic synonyms, then
+    // the headword underlined and its glosses again.
+    private static func glosses(_ block: String) throws -> [String] {
+        var main = [String](), groups = [[String]](), group: Int?, gloss = false
+        for line in block.components(separatedBy: "\n") {
+            let plain = try flat(line)
+            let bold = try inside(line, "b").map { try flat($0) }.filter { !$0.isEmpty }
+            if plain.isEmpty || underline.firstMatch(in: line, range: NSRange(line.startIndex..., in: line)) != nil && bold.isEmpty {
+                if !plain.isEmpty { group = nil }
+                gloss = false
+                continue
+            }
+            if !bold.isEmpty {
+                if let open = group { groups[open].append(plain) }
+                else { for b in bold where !main.contains(where: { $0.lowercased() == b.lowercased() }) { main.append(b) } }
+                gloss = true
+                continue
+            }
+            if !plain.unicodeScalars.contains(where: { (0x400...0x52f).contains($0.value) }) {
+                groups.append([plain])
+                group = groups.count - 1
+            } else if gloss, let open = group { groups[open].append(plain) }
+            gloss = false
+        }
+        return (main.isEmpty ? [] : [main.joined(separator: ", ")]) + groups.filter { $0.count > 1 }.flatMap { $0 }
+    }
+
+    struct DictionaryEntry {
+        let senses: [String]
+        let examples: [(sentence: String, translation: String)]
+    }
+
+    // A dictionary export (a gloss block in <pre>, a Wiktionary page, a list of
+    // "sentence (translation)" lines, parted by rules) cleaned line by line numbers
+    // every heading, headword and example as a sense. Keep the glosses as senses,
+    // the usage examples as sentence and translation and drop the rest.
+    // Wiktionary definitions count only without a gloss block; its second copy, in
+    // the other script, is left out. Nil for a field without rules or these parts.
+    static func dictionaryEntry(_ source: String) throws -> DictionaryEntry? {
+        guard rule.firstMatch(in: source, range: NSRange(source.startIndex..., in: source)) != nil else { return nil }
+        var wiki = ""
+        if let start = source.range(of: "mw-parser-output") {
+            let rest = String(source[start.lowerBound...])
+            if let end = rule.firstMatch(in: rest, range: NSRange(rest.startIndex..., in: rest)), let cut = Range(end.range, in: rest) {
+                wiki = String(rest[..<cut.lowerBound])
+            } else { wiki = rest }
+        }
+        var senses = try inside(source, "pre").first.map { try glosses($0) } ?? []
+        if senses.isEmpty {
+            senses = try inside(wiki, "ol").flatMap { inside($0, "li") }.map { try flat(replace(definitionExamples, $0, with: "")) }.filter { !$0.isEmpty }
+        }
+        guard !senses.isEmpty else { return nil }
+        var examples = [(sentence: String, translation: String)]()
+        for dd in inside(wiki, "dd") {
+            let parts = try flat(dd).components(separatedBy: "\u{2015}").map { $0.trimmingCharacters(in: fieldWhitespace) }
+            if parts.count > 1, !parts[0].isEmpty, !parts[1].isEmpty { examples.append((parts[0], parts[1])) }
+        }
+        if let last = rule.matches(in: source, range: NSRange(source.startIndex..., in: source)).last, let cut = Range(last.range, in: source) {
+            let tail = String(source[cut.lowerBound...])
+            if !tail.contains("mw-parser-output") {
+                for li in inside(tail, "li") {
+                    let text = try flat(li).replacingOccurrences(of: "*", with: ""), ns = text as NSString
+                    guard let m = usage.firstMatch(in: text, range: NSRange(location: 0, length: ns.length)) else { continue }
+                    examples.append((replace(quotes, ns.substring(with: m.range(at: 1)), with: ""),
+                                     ns.substring(with: m.range(at: 2)).trimmingCharacters(in: fieldWhitespace) + ns.substring(with: m.range(at: 3))))
+                }
+            }
+        }
+        return DictionaryEntry(senses: senses, examples: examples)
+    }
+
     static func suggest(_ fields: [String], sample: [String] = [], rows: [[String]] = []) -> AnkiMapping {
         let names = fields.map { $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased().replacingOccurrences(of:"^example1_",with:"example_",options:.regularExpression) }
         func find(_ aliases: [String]) -> Int? { aliases.lazy.filter { !$0.isEmpty }.compactMap { names.firstIndex(of:$0) }.first }
@@ -108,7 +199,10 @@ enum AnkiText {
                 preview.cloze += 1
                 continue
             }
-            let word = try field(m.word) ?? "", meaning = try field(m.meaning) ?? ""
+            let word = try field(m.word) ?? "", plain = try field(m.meaning) ?? ""
+            let entry = try source.html ? dictionaryEntry(n.fields.indices.contains(m.meaning) ? n.fields[m.meaning] : "") : nil
+            let meaning = entry?.senses.joined(separator: "\n") ?? plain
+            let examples: [(sentence: String, translation: String)]? = entry.flatMap { m.example == nil && m.exampleTranslation == nil && !$0.examples.isEmpty ? $0.examples : nil }
             func media(_ i: Int) -> Int {
                 guard n.fields.indices.contains(i) else { return 0 }
                 let raw = n.fields[i]
@@ -122,7 +216,9 @@ enum AnkiText {
                 continue
             }
             let card = try AnkiCard(noteId: n.noteId, notetypeId: n.notetypeId, guid: n.guid, sections: n.sections, word: word, meaning: meaning,
-                                    example: field(m.example), exampleTranslation: field(m.exampleTranslation), note: field(m.note))
+                                    example: examples.map { list in list.map { $0.sentence }.joined(separator: "\n") } ?? field(m.example),
+                                    exampleTranslation: examples.map { list in list.map { $0.translation }.joined(separator: "\n") } ?? field(m.exampleTranslation),
+                                    note: field(m.note))
             total += [word, meaning, card.example, card.exampleTranslation, card.note].compactMap { $0 }.reduce(0) { $0 + $1.utf8.count }
             guard preview.cards.count < min(50000, limits.cards), total <= min(64 * 1024 * 1024, limits.cleanBytes) else { throw AnkiError("limit") }
             preview.cards.append(card)
