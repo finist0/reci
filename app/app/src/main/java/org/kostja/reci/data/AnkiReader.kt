@@ -34,6 +34,79 @@ internal object AnkiReader {
         }.replace(blankLines,"\n").trimField()
     }
 
+    private val lineBreak = Regex("""\s*\n\s*""")
+    private fun flat(html: String) = clean(html, true).replace(lineBreak, " ")
+    private val elements = listOf("pre", "b", "ol", "li", "dd").associateWith { Regex("<$it\\b[^>]*>([\\s\\S]*?)</$it>", RegexOption.IGNORE_CASE) }
+    private fun inside(html: String, tag: String) = elements.getValue(tag).findAll(html).map { it.groupValues[1] }.toList()
+    private val underline = Regex("<u\\b", RegexOption.IGNORE_CASE)
+    private val cyrillic = Regex("[\u0400-\u052f]")
+    private val rule = Regex("<hr\\b", RegexOption.IGNORE_CASE)
+    private val definitionExamples = Regex("<dl\\b[\\s\\S]*?</dl>", RegexOption.IGNORE_CASE)
+    private val usage = Regex("""^(.*?\S)\s*\(([^()]+)\)\s*([.!?\u2026]*)$""")
+    private val quotes = Regex("""^["\u201c\u201e]\s*|\s*["\u201d]$""")
+
+    // The gloss block of a dictionary export: a main gloss, then part-of-speech
+    // lines, each followed by bold glosses and a line of Cyrillic synonyms, then
+    // the headword underlined and its glosses again.
+    private fun glosses(block: String): List<String> {
+        val main = ArrayList<String>()
+        val groups = ArrayList<MutableList<String>>()
+        var group: MutableList<String>? = null
+        var gloss = false
+        for (line in block.split('\n')) {
+            val plain = flat(line)
+            val bold = inside(line, "b").map(::flat).filter { it.isNotEmpty() }
+            if (plain.isEmpty() || underline.containsMatchIn(line) && bold.isEmpty()) {
+                if (plain.isNotEmpty()) group = null
+                gloss = false
+                continue
+            }
+            if (bold.isNotEmpty()) {
+                val open = group
+                if (open != null) open += plain
+                else for (b in bold) if (main.none { it.equals(b, ignoreCase = true) }) main += b
+                gloss = true
+                continue
+            }
+            if (!cyrillic.containsMatchIn(plain)) group = mutableListOf(plain).also { groups += it }
+            else if (gloss) group?.add(plain)
+            gloss = false
+        }
+        return listOfNotNull(main.takeIf { it.isNotEmpty() }?.joinToString(", ")) + groups.filter { it.size > 1 }.flatten()
+    }
+
+    class DictionaryEntry(val senses: List<String>, val examples: List<Pair<String, String>>)
+
+    // A dictionary export (a gloss block in <pre>, a Wiktionary page, a list of
+    // "sentence (translation)" lines, parted by rules) cleaned line by line numbers
+    // every heading, headword and example as a sense. Keep the glosses as senses,
+    // the usage examples as sentence and translation and drop the rest.
+    // Wiktionary definitions count only without a gloss block; its second copy, in
+    // the other script, is left out. Null for a field without rules or these parts.
+    fun dictionaryEntry(source: String): DictionaryEntry? {
+        if (!rule.containsMatchIn(source)) return null
+        val block = inside(source, "pre").firstOrNull()
+        val start = source.indexOf("mw-parser-output")
+        val wiki = if (start < 0) "" else source.substring(start).let { s -> rule.find(s)?.let { s.substring(0, it.range.first) } ?: s }
+        val senses = (block?.let(::glosses) ?: emptyList()).ifEmpty {
+            inside(wiki, "ol").flatMap { inside(it, "li") }.map { flat(definitionExamples.replace(it, "")) }.filter { it.isNotEmpty() }
+        }
+        if (senses.isEmpty()) return null
+        val examples = ArrayList<Pair<String, String>>()
+        for (dd in inside(wiki, "dd")) {
+            val parts = flat(dd).split('\u2015').map { it.trimField() }
+            val translation = parts.getOrNull(1).orEmpty()
+            if (parts[0].isNotEmpty() && translation.isNotEmpty()) examples += parts[0] to translation
+        }
+        val cut = rule.findAll(source).lastOrNull()?.range?.first ?: -1
+        val tail = if (cut < 0) "" else source.substring(cut)
+        if (cut >= 0 && "mw-parser-output" !in tail) for (li in inside(tail, "li")) {
+            val m = usage.find(flat(li).replace("*", "")) ?: continue
+            examples += quotes.replace(m.groupValues[1], "") to m.groupValues[2].trimField() + m.groupValues[3]
+        }
+        return DictionaryEntry(senses, examples)
+    }
+
     fun suggest(fields: List<String>, sample: List<String> = emptyList(), rows: List<List<String>> = emptyList()): AnkiMapping {
         val names = fields.map { it.trim().lowercase().replaceFirst(Regex("^example1_"),"example_") }
         fun find(vararg aliases: String) = aliases.filter { it.isNotEmpty() }.firstNotNullOfOrNull { name -> names.indexOf(name).takeIf { it >= 0 } } ?: -1
@@ -97,7 +170,9 @@ internal object AnkiReader {
             }
             if (n.cloze || listOf(m.word, m.meaning).any { deletion.containsMatchIn(n.fields.getOrNull(it).orEmpty()) }) { cloze++; continue }
             val word = field(m.word).orEmpty()
-            val meaning = field(m.meaning).orEmpty()
+            val entry = if (source.html) dictionaryEntry(n.fields.getOrNull(m.meaning).orEmpty()) else null
+            val meaning = field(m.meaning).orEmpty().let { plain -> entry?.senses?.joinToString("\n") ?: plain }
+            val examples = entry?.examples?.takeIf { m.example == null && m.exampleTranslation == null && it.isNotEmpty() }
             fun media(i: Int): Int {
                 val raw = n.fields.getOrNull(i).orEmpty()
                 return sound.findAll(raw).count() + if (source.html) mediaTag.findAll(raw).count() else 0
@@ -107,7 +182,9 @@ internal object AnkiReader {
                 if (word.isEmpty() && media(m.word) > 0 || meaning.isEmpty() && media(m.meaning) > 0) empty++ else emptyRequired++
                 continue
             }
-            val card = AnkiCard(n.noteId, n.notetypeId, n.guid, n.sections, word, meaning, field(m.example), field(m.exampleTranslation), field(m.note))
+            val card = AnkiCard(n.noteId, n.notetypeId, n.guid, n.sections, word, meaning,
+                examples?.joinToString("\n") { it.first } ?: field(m.example),
+                examples?.joinToString("\n") { it.second } ?: field(m.exampleTranslation), field(m.note))
             total += listOfNotNull(word, meaning, card.example, card.exampleTranslation, card.note).sumOf { it.toByteArray().size }
             if (cards.size >= minOf(50000, limits.cards) || total > minOf(64 * MIB, limits.cleanBytes)) throw AnkiError("limit")
             cards += card

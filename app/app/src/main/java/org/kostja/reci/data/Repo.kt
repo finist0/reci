@@ -16,7 +16,15 @@ import org.json.JSONObject
 private val senseSeparator = Regex("""(?:(?:^|[;\s]+)\d+[.)]\s+|[;\n]+)""")
 internal fun importedSenses(text: String) = text.split(senseSeparator).map { it.trim() }.filter { it.isNotEmpty() }.ifEmpty { listOf(text) }
 
-private val partLabels = "noun verb adjective adverb pronoun conjunction particle preposition interjection numeral determiner article adposition auxiliary prefix suffix".split(" ").toSet()
+private val partLabels = "noun verb adjective adverb pronoun conjunction particle preposition interjection numeral determiner article adposition auxiliary prefix suffix abbreviation phrase".split(" ").toSet() + "auxiliary verb"
+
+// A reader keeps several examples as parallel lines of the example and its translation.
+internal fun importedExamples(text: String, tr: String): List<Example> {
+    if (text.isEmpty() && tr.isEmpty()) return emptyList()
+    val texts = text.split('\n')
+    val trs = tr.split('\n')
+    return if (texts.size > 1 && texts.size == trs.size) texts.zip(trs) { t, r -> Example(t, r) } else listOf(Example(text, tr))
+}
 
 internal fun senseNumbers(parts: List<String>, learned: String, translation: String, head: String): List<Int> {
     val dictionary = translation.substringBefore('-') == "en" && parts.any { it.lowercase() in partLabels } && parts.any { it.lowercase() !in partLabels }
@@ -95,10 +103,9 @@ object Repo {
             val state = r.progress
             if (r.translation != d.native && state?.fav != true) return@mapNotNull null
             if (state != null) progress[r.id] = state
-            val examples = if (r.example.isEmpty() && r.gloss.isEmpty()) emptyList() else listOf(Example(r.example,r.gloss))
             Word(key = r.id, cyr = r.word, acc = "", pos = "imported", gram = "", ruGram = "",
                 ruNoun = "", forms = "", meanings = importedSenses(r.meaning), level = -1, topic = "", rank = 0,
-                examples = examples, syn = emptyList(), ant = emptyList(), related = emptyList(), note = r.note,
+                examples = importedExamples(r.example, r.gloss), syn = emptyList(), ant = emptyList(), related = emptyList(), note = r.note,
                 importedLearned = d.target, importedTranslation = r.translation,
                 importedSections = if (d.native == r.translation) r.sections else emptySet())
         }
