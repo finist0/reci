@@ -1,9 +1,14 @@
 import {directory,extract} from "./anki-reader.js";
 import {Zip,ZipDeflate} from "../../vendor/anki/fflate.mjs";
-import {clockOffset,fullClockMax,storageTag,maxCleanFieldBytes} from "../import-review.js";
-import {ImportLibrary,canonicalTag} from "../import-library.js";
+import * as review from "../import-review.js";
+import {ImportLibrary} from "../import-library.js";
 import {all,languageStore} from "../decks.js";
 import {emptyProgress,backupReservation,scopedBackup as storedScope,scopeWrites,legacyProjection,prefsWritten,backupTranslations,backupPair,storedCardCount,backupSettings} from "../store.js";
+
+const {clockOffset,fullClockMax,storageTag,maxCleanFieldBytes} = review;
+// The preceding cached module called its stored-tag normalizer canonicalTag.
+const residentIdentity = review.residentIdentity ?? review.canonicalTag;
+
 
 const encoder = new TextEncoder(), decoder = new TextDecoder("utf-8",{fatal:true});
 // JSON can expand a byte of cleaned text to a six-byte escape. Leave
@@ -131,7 +136,7 @@ async function tables(readRows,languages,builtins,stage) {
         families.set(id,f); out.families.push([id,f]);
     }
     const translations = [...new Set([...families.values()].map(f => f.translation))];
-    check(new Set(translations.map(canonicalTag)).size === translations.length);
+    check(new Set(translations.map(residentIdentity)).size === translations.length);
     const sources = new Set();
     for await (const [id,family,source,name] of readRows("sections")) {
         const key = JSON.stringify([family,source]);
@@ -212,17 +217,16 @@ export async function exportLibrary() {
     const packet = await backupReservation(async () => {
         const db = await ImportLibrary.open(indexedDB,false,true);
         try {
-            const settings = backupSettings();
-            const collect = snapshot => {
+            const collect = (snapshot,settings,ranks) => {
                 const languages = [...new Set([...all.map(d => d.target),...(snapshot?.families ?? []).map(f => f.learned)])];
-                const active = backupPair(all,snapshot?.families ?? []);
-                const translations = backupTranslations(languages);
+                const active = backupPair(all,snapshot?.families ?? [],settings);
+                const translations = backupTranslations(languages,settings);
                 for (const [l,t] of Object.entries(translations)) if (!all.some(d => d.target === l && d.native === t) &&
                     !snapshot?.families.some(f => f.learned === l && f.translation === t)) delete translations[l];
                 const route = {learned:active.target,translation:active.native,translations};
-                return {snapshot,languages,route,scopes:languages.map(l => scopedBackup(languageStore(l),fullClockMax,settings))};
+                return {snapshot,languages,route,scopes:languages.map(l => scopedBackup(languageStore(l),fullClockMax,settings,ranks?.get(l)))};
             };
-            if (!db) return collect(null);
+            if (!db) return collect(null,backupSettings());
             return await db.transaction("readonly",async stores => {
                 const parts = [], families = [], owners = new Map(), sectionPairs = new Map();
                 const emitters = new Map(), sectionIndex = new Map();
@@ -262,26 +266,44 @@ export async function exportLibrary() {
                     families.push(f); owners.set(id,JSON.stringify([f.learned,f.translation]));
                     emit("families",[id,f.name,f.learned,f.translation,JSON.stringify(f.mapping ?? {}),f.legacy || !f.mapping ? "1" : "0"]);
                 });
+                // Queued study writers have finished once the first cursor returns.
+                const settings = backupSettings();
                 await ordered("sections","ordinal",(id,s) => {
                     sectionIndex.set(id,sectionIndex.size);
                     sectionPairs.set(id,owners.get(s.family));
                     emit("sections",[id,s.family,s.source,s.name]);
                 });
-                const offsets = new Map([...owners].map(([id,pair]) => [id,clockOffset(storedCardCount(languageStore(JSON.parse(pair)[0]),settings))]));
+                const offsets = new Map(families.map(f => [f.learned,clockOffset(storedCardCount(languageStore(f.learned),settings))]));
+                const positions = new Map();
+                for (const [tag,offset] of offsets) if (offset) positions.set(tag,new Set());
                 const shiftedCards = new Map();
                 await ordered("cards","ordinal",(id,c) => {
-                    if (offsets.get(c.family)) shiftedCards.set(id,offsets.get(c.family));
+                    const tag = JSON.parse(owners.get(c.family))[0];
+                    if (offsets.get(tag)) shiftedCards.set(id,tag);
                     emit("cards",[id,c.family,c.source.startsWith("t:") ? "t:" : c.source,...c.fields]);
                     cardSections(id,c.sections,sectionIndex,row => emit("cardSections",row));
                 });
-                await visit("progress",(id,p) => emit("progress",[id,JSON.stringify(projectedProgress(p,shiftedCards.get(id)))]));
+                if (shiftedCards.size) await visit("progress",(id,p) => {
+                    if (p.showAt > 0) positions.get(shiftedCards.get(id))?.add(p.showAt);
+                });
+                const ranks = new Map();
+                for (const [tag,values] of positions) {
+                    const scope = storedScope(languageStore(tag),settings);
+                    const ordered = retryRanks(scope,values);
+                    ranks.set(tag,ordered);
+                    offsets.set(tag,clockOffset(scope.prefs.cardCount,fullClockMax,ordered.size));
+                }
+                await visit("progress",(id,p) => {
+                    const tag = shiftedCards.get(id);
+                    emit("progress",[id,JSON.stringify(projectedProgress(p,offsets.get(tag),fullClockMax,ranks.get(tag)))]);
+                });
                 await visit("selections",(pair,ids) => {
                     if (!all.some(d => d.target === pair[0] && d.native === pair[1]) && !families.some(f => f.learned === pair[0] && f.translation === pair[1])) return;
                     const kept = ids.filter(id => !id.startsWith("S:") || sectionPairs.get(id) === JSON.stringify(pair));
                     if (kept.length || !ids.length) emit("selections",[...pair,JSON.stringify(kept)]);
                 });
                 for (const emitter of emitters.values()) emitter.flush();
-                const {languages,route,scopes} = collect({families});
+                const {languages,route,scopes} = collect({families},settings,ranks);
                 return {parts,languages,route,scopes};
             });
         } finally { db?.channel?.close(); db?.db.close(); }
@@ -424,7 +446,7 @@ async function decode(bytes,builtins = all,stage = false) {
     }
     const {app,format,languages,route,groupedScopes = false} = await read("manifest.json",256*1024*1024);
     check(app === "reci-library" && format === 2 && array(languages) && languages.length &&
-        languages.every(tag => validTag(tag)) && new Set(languages.map(canonicalTag)).size === languages.length);
+        languages.every(tag => validTag(tag)) && new Set(languages.map(residentIdentity)).size === languages.length);
     const {chunks} = await read("library.json",8*1024*1024);
     check(array(chunks) && chunks.every(part => array(part) && part.length === 2 && Object.hasOwn(shape,part[0]) &&
         Number.isInteger(part[1]) && part[1] > 0 && part[1] <= 512));
@@ -527,18 +549,24 @@ export async function restoreLibrary({data,scopes,route}) {
 
 // A clock is a coordinate, not a counter that can saturate. Preserve
 // relative retries and both scheduler slots when projecting it to format 1.
-function projectedProgress(p,offset = 0,maximum = fullClockMax) {
-    return p.showAt > 0 && (offset || p.showAt > maximum) ?
-        {...p,showAt:Math.min(maximum,Math.max(1,p.showAt-offset))} : p;
+// The lowest distinct deadline gets rank one in both stores of this language.
+function retryRanks(scope,positions = new Set()) {
+    for (const p of Object.values(scope.progress)) if (p.showAt > 0) positions.add(p.showAt);
+    return new Map([...positions].sort((a,b) => a-b).map((at,i) => [at,i+1]));
 }
-export function scopedBackup(scope, maximum = 2147483647, settings) {
+function projectedProgress(p,offset = 0,maximum = fullClockMax,ranks) {
+    return p.showAt > 0 && (offset || p.showAt > maximum) ?
+        {...p,showAt:Math.min(maximum,Math.max(ranks?.get(p.showAt) ?? 1,p.showAt-offset))} : p;
+}
+export function scopedBackup(scope, maximum = 2147483647, settings,ranks) {
     const file = storedScope(scope,settings);
-    const offset = clockOffset(file.prefs.cardCount,maximum);
+    if (maximum === fullClockMax && clockOffset(file.prefs.cardCount)) ranks ??= retryRanks(file);
+    const offset = clockOffset(file.prefs.cardCount,maximum,ranks?.size);
     if (offset) {
         file.prefs.cardCount -= offset;
     }
     if (offset || maximum < fullClockMax) for (const id of Object.keys(file.progress))
-        file.progress[id] = projectedProgress(file.progress[id],offset,maximum);
+        file.progress[id] = projectedProgress(file.progress[id],offset,maximum,ranks);
     return file;
 }
 export {prefsWritten as ready};

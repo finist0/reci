@@ -92,25 +92,25 @@ public enum LibraryBackup {
     }
     // Shift both coordinates by whole review/article cycles in the copy.
     static let fullClockMax = 281474976710655
-    static func clockOffset(_ clock: Int, maximum: Int = LibraryBackup.fullClockMax) -> Int {
-        clock <= maximum - 1000 ? 0 : (clock - 100000) / 20 * 20
+    static func clockOffset(_ clock: Int, maximum: Int = LibraryBackup.fullClockMax, positions: Int = 0) -> Int {
+        clock <= maximum - 1000 ? 0 : (clock - max(100000,positions+1)) / 20 * 20
     }
-    private static func retry(_ row: Object, offset: Int, maximum: Int = LibraryBackup.fullClockMax) -> Object {
+    private static func retry(_ row: Object, offset: Int, maximum: Int = LibraryBackup.fullClockMax, ranks: [Int:Int]? = nil) -> Object {
         guard let at = row["showAt"] as? Int, at > 0, offset > 0 || at > maximum else { return row }
         var adjusted = row
-        adjusted["showAt"] = min(maximum,max(1,at-offset))
+        adjusted["showAt"] = min(maximum,max(ranks?[at] ?? 1,at-offset))
         return adjusted
     }
-    private static func scope(_ dir: URL, _ tag: String, maximum: Int = Int(Int32.max), preferences: Object? = nil) throws -> Object {
+    private static func scope(_ dir: URL, _ tag: String, maximum: Int = Int(Int32.max), preferences: Object? = nil, ranks: [Int:Int]? = nil) throws -> Object {
         let d = deck(tag), saved = try preferences ?? read(dir,"prefs.json")
         var document = try Backup.project(d,prefs:saved,progress:read(dir,d.progressFilename))
         if var settings = document["prefs"] as? Object {
             let count = settings["cardCount"] as? Int ?? 0
-            let offset = clockOffset(count,maximum:maximum)
+            let offset = clockOffset(count,maximum:maximum,positions:ranks?.count ?? 0)
             if offset > 0 || maximum < fullClockMax, let rows = document["progress"] as? [String:Object] {
                 if offset > 0 { settings["cardCount"] = count-offset }
                 document["prefs"] = settings
-                document["progress"] = rows.mapValues { retry($0,offset:offset,maximum:maximum) }
+                document["progress"] = rows.mapValues { retry($0,offset:offset,maximum:maximum,ranks:ranks) }
             }
         }
         return document
@@ -166,6 +166,22 @@ public enum LibraryBackup {
             var manifest: Object = ["app":"reci-library","format":2,"languages":tags,"route":route]
             if grouped { manifest["groupedScopes"] = true }
             try writer.add("manifest.json",data(manifest))
+            let shifted = tags.filter { clockOffset(prefs[deck($0).scoped("cardCount")] as? Int ?? 0) > 0 }
+            var positions = Dictionary(uniqueKeysWithValues:shifted.map { ($0,Set<Int>()) })
+            if !shifted.isEmpty {
+                try db?.visit("SELECT learned,value FROM progress JOIN cards ON cards.id=card JOIN families ON families.id=cards.family") { row in
+                    guard positions[row[0]] != nil else { return }
+                    if let at = try object(Data(row[1].utf8))["showAt"] as? Int, at > 0 { positions[row[0]]?.insert(at) }
+                }
+                for tag in shifted {
+                    for case let row as Object in try read(dir,deck(tag).progressFilename).values {
+                        if let at = row["showAt"] as? Int, at > 0 { positions[tag]?.insert(at) }
+                    }
+                }
+            }
+            let ranks = positions.mapValues { values in
+                Dictionary(uniqueKeysWithValues:values.sorted().enumerated().map { ($0.element,$0.offset+1) })
+            }
             var chunks = [[Any]]()
             if let db {
                 var sectionIndex = [String:Int]()
@@ -209,10 +225,10 @@ public enum LibraryBackup {
                         var row = original
                         if name == "progress" {
                             let tag = row.removeLast()
-                            let offset = clockOffset(prefs[deck(tag).scoped("cardCount")] as? Int ?? 0)
+                            let offset = clockOffset(prefs[deck(tag).scoped("cardCount")] as? Int ?? 0,positions:ranks[tag]?.count ?? 0)
                             if offset > 0 {
                                 let progress = try object(Data(row[1].utf8))
-                                row[1] = String(decoding:try data(retry(progress,offset:offset)),as:UTF8.self)
+                                row[1] = String(decoding:try data(retry(progress,offset:offset,ranks:ranks[tag])),as:UTF8.self)
                             }
                         }
                         if name == "sections" { sectionIndex[row[0]] = sectionIndex.count }
@@ -233,7 +249,7 @@ public enum LibraryBackup {
             try writer.add("library.json",data(["chunks":chunks]))
             var group = [Any]()
             for (n,tag) in tags.enumerated() {
-                var document = try scope(dir,tag,maximum:fullClockMax,preferences:prefs)
+                var document = try scope(dir,tag,maximum:fullClockMax,preferences:prefs,ranks:ranks[tag])
                 if var settings = document["prefs"] as? Object, let seed = settings["shuffleSeed"] as? Int {
                     document["shuffleSeed64"] = String(seed)
                     settings["shuffleSeed"] = seed.magnitude > 9007199254740991 ? Int(Int32(truncatingIfNeeded:seed)) : seed

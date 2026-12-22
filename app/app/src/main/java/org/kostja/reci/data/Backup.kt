@@ -29,7 +29,7 @@ object Backup {
         step = p.optInt("step"),
         phase = p.optInt("phase"),
         streak = p.optInt("streak"),
-        showAt = if (Decks.importsEnabled) p.optLong("showAt") else p.optInt("showAt").toLong(),
+        showAt = p.optLong("showAt"),
         // The schedule reads 0 as unknown; a value below it is not one.
         ivl = p.optInt("ivl").coerceAtLeast(0),
         ease = p.optInt("ease").coerceAtLeast(0),
@@ -39,19 +39,19 @@ object Backup {
     // Retry positions and the clock use the same origin. A multiple of
     // twenty preserves both the article and the review slots in the copy.
     internal const val FULL_CLOCK_MAX = 281474976710655L
-    internal fun clockOffset(clock: Long, maximum: Long = FULL_CLOCK_MAX) =
-        if (clock <= maximum - 1000L) 0L else (clock - 100000L) / 20 * 20
+    internal fun clockOffset(clock: Long, maximum: Long = FULL_CLOCK_MAX, positions: Int = 0) =
+        if (clock <= maximum - 1000L) 0L else (clock - maxOf(100000L,positions + 1L)) / 20 * 20
 
-    internal fun projectRetry(p: JSONObject, offset: Long, maximum: Long = FULL_CLOCK_MAX): JSONObject {
+    internal fun projectRetry(p: JSONObject, offset: Long, maximum: Long = FULL_CLOCK_MAX, ranks: Map<Long,Long>? = null): JSONObject {
         val at = p.optLong("showAt")
-        if (at > 0 && (offset > 0 || at > maximum)) p.put("showAt",(at-offset).coerceIn(1,maximum))
+        if (at > 0 && (offset > 0 || at > maximum)) p.put("showAt",(at-offset).coerceIn(ranks?.get(at) ?: 1L,maximum))
         return p
     }
 
-    internal fun projection(ctx: android.content.Context, tag: String, withProgress: Boolean = true, maximum: Long = Int.MAX_VALUE.toLong()): JSONObject {
+    internal fun projection(ctx: android.content.Context, tag: String, withProgress: Boolean = true, maximum: Long = Int.MAX_VALUE.toLong(), positions: Int = 0): JSONObject {
         val deck = scopeDeck(tag)
         val clock = Prefs.clock(deck)
-        val offset = clockOffset(clock,maximum)
+        val offset = clockOffset(clock,maximum,positions)
         val filename = deck.progressFilename
         val records = JSONObject()
         if (withProgress && ctx.getDatabasePath(filename).exists()) {

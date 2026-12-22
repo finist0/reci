@@ -247,3 +247,35 @@ test("the journal recovers old or committed generations at each callback",async 
         }
     }
 });
+
+test("a queued study writer publishes the exported clock and retry together",async t => {
+    const {ImportLibrary} = await import("../js/import-library.js");
+    storage.clear();
+    storage.set("reci.prefs",'{"cardCount":10}');
+    const store = {openCursor() {
+        const req = {};
+        queueMicrotask(() => {
+            storage.set("reci.prefs",'{"cardCount":11}');
+            storage.set("reci.progress",'{"queued":{"showAt":16}}');
+            req.onsuccess();
+        });
+        return req;
+    }};
+    t.mock.method(ImportLibrary,"open",async () => ({
+        db:{close() {}},transaction:(_,read) => read(Object.fromEntries(
+            ["families","sections","cards","progress","selections"].map(name => [name,store])))
+    }));
+    const image = await readLibrary(await exportLibrary());
+    const scope = image.scopes.get("sr-ru");
+    assert.equal(scope.prefs.cardCount,11);
+    assert.equal(scope.progress.queued.showAt,16);
+});
+
+test("full export keeps overdue retries ordered at the clock boundary",async () => {
+    const {fullClockMax} = await import("../js/import-review.js");
+    storage.clear();
+    storage.set("reci.prefs",JSON.stringify({cardCount:fullClockMax}));
+    storage.set("reci.progress",'{"first":{"showAt":50},"second":{"showAt":10}}');
+    const {progress} = scopedBackup("sr-ru",fullClockMax);
+    assert.ok(progress.second.showAt > 0 && progress.second.showAt < progress.first.showAt);
+});

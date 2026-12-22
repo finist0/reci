@@ -114,6 +114,18 @@ internal object LibraryBackup {
                 if (grouped) manifest.put("groupedScopes",true)
                 put("manifest.json",manifest)
                 val chunks = JSONArray()
+                val clocks = languages.associateWith { Prefs.clock(Backup.scopeDeck(it)) }
+                val positions = clocks.filterValues { Backup.clockOffset(it) > 0 }.keys.associateWith { sortedSetOf<Long>() }
+                val privateRetries = "SELECT card,value,learned FROM progress JOIN cards ON cards.id=card JOIN families ON families.id=cards.family ORDER BY progress.rowid"
+                if (positions.isNotEmpty()) db?.rows(privateRetries) { row ->
+                    positions[row[2]]?.let { values -> JSONObject(row[1]).optLong("showAt").takeIf { it > 0 }?.let(values::add) }
+                }
+                // A shared rank keeps equal retries tied across both stores.
+                val ranks = positions.mapValues { (tag,values) ->
+                    visitProgress(ctx,tag) { _,p -> if (p.showAt > 0) values.add(p.showAt) }
+                    values.withIndex().associate { it.value to it.index + 1L }
+                }
+                val offsets = clocks.mapValues { (tag,clock) -> Backup.clockOffset(clock,positions=ranks[tag]?.size ?: 0) }
                 val sectionIndex = mutableMapOf<String,Int>()
                 for ((name,fields) in columns) {
                     var list = JSONArray()
@@ -137,10 +149,9 @@ internal object LibraryBackup {
                         chars += length
                     }
                     if (name == "progress" && db != null) {
-                        val offsets = languages.associateWith { Backup.clockOffset(Prefs.clock(Backup.scopeDeck(it))) }
-                        db.rows("SELECT card,value,learned FROM progress JOIN cards ON cards.id=card JOIN families ON families.id=cards.family ORDER BY progress.rowid") { row ->
+                        db.rows(privateRetries) { row ->
                             val offset = offsets.getValue(row[2])
-                            append(if (offset == 0L) row.take(2) else listOf(row[0],Backup.projectRetry(JSONObject(row[1]),offset).toString()))
+                            append(if (offset == 0L) row.take(2) else listOf(row[0],Backup.projectRetry(JSONObject(row[1]),offset,ranks=ranks[row[2]]).toString()))
                         }
                     } else if (name == "memberships" && db != null) {
                         var card = ""
@@ -176,8 +187,8 @@ internal object LibraryBackup {
                 put("library.json",JSONObject().put("chunks",chunks))
                 var group = JSONArray()
                 languages.forEachIndexed { n,language ->
-                    val scope = Backup.projection(ctx,language,withProgress = false, maximum = Backup.FULL_CLOCK_MAX)
-                    val offset = Backup.clockOffset(Prefs.clock(Backup.scopeDeck(language)))
+                    val scope = Backup.projection(ctx,language,withProgress = false, maximum = Backup.FULL_CLOCK_MAX,positions=ranks[language]?.size ?: 0)
+                    val offset = offsets.getValue(language)
                     val seed = Prefs.scopeJson(Backup.scopeDeck(language)).opt("shuffleSeed") as? Number
                     if (seed != null) scope.put("shuffleSeed64",seed.toLong().toString())
                     var page = JSONObject()
@@ -189,7 +200,7 @@ internal object LibraryBackup {
                     }
                     visitProgress(ctx,language) { id,p ->
                         if (page.length() == 512) flushWords()
-                        page.put(id,Backup.projectRetry(Backup.encode(p),offset))
+                        page.put(id,Backup.projectRetry(Backup.encode(p),offset,ranks=ranks[language]))
                     }
                     if (count > 0) {
                         flushWords()
