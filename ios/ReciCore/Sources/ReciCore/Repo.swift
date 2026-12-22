@@ -66,7 +66,7 @@ public final class Repo {
         }
         guard let library = store.library else { return }
         libraryRevision = try library.revision()
-        importedSections = try library.sections(deck.target,deck.native).map { ($0.id, $0.familyName + " · " + $0.name) }
+        importedSections = try library.sections(deck.target,deck.native).map { ($0.id, $0.familyName == $0.name ? $0.name : $0.familyName + " · " + $0.name) }
         let initial = deck.words.isEmpty ? importedSections.map { $0.0 } : prefs.categories
         var saved = try library.selection(deck.target, deck.native)
         if saved == nil, try !library.pairs().isEmpty {

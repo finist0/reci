@@ -1565,6 +1565,10 @@ final class FeedbackUITests: XCTestCase {
         XCTAssertEqual(toggle.value as? String, "1")
         toggle.tap(at: CGVector(dx: 0.95, dy: 0.5), .value(toggle, in: ["0"]))
         XCTAssertEqual(toggle.value as? String, "0")
+        app.terminate()
+        launch(["-uitest","-AppleLanguages","(ru)"])
+        XCTAssertTrue(app.descendants(matching:.any)["headword"].firstMatch.appears(within:uiWait))
+        XCTAssertFalse(app.staticTexts["statsNotice"].waitForExistence(timeout:uiQuiet))
     }
 }
 

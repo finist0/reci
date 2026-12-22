@@ -164,7 +164,15 @@ private struct WordFields: View {
                 VStack(alignment: .leading, spacing: 8) {
                     if let alternate = w.alternateTranslation ?? w.importedTranslation, alternate != model.deck.native { Text(verbatim: Decks.name(alternate)) }
                     if hideWord { Button(t("Показать слово"), action: onReveal) }
-                    else { Text(verbatim: w.cyr).font(.title).accessibilityIdentifier("headword") }
+                    else {
+                        let size = CGFloat(prefs.wordSize)
+                        let fit = CGFloat(FontSize.head(Double(size),widest:Double(Self.widest(w.cyr,size)),room:Double(headRoom)))
+                        Text(verbatim:w.cyr).font(.serif(fit,.semibold))
+                            .fixedSize(horizontal:false,vertical:true).frame(maxWidth:.infinity,alignment:.leading)
+                            .background(GeometryReader { g in
+                                Color.clear.onAppear { headRoom = g.size.width }.onChange(of:g.size.width) { _,width in headRoom = width }
+                            }).accessibilityIdentifier("headword")
+                    }
                     if covered && !hideWord { Button(t("Показать перевод"), action: onUncover) }
                     else { Text(verbatim: w.meanings.first ?? "") }
                     if !hideWord && !covered {

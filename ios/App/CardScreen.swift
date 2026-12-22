@@ -53,7 +53,7 @@ struct CardScreen: View {
                 .padding(.horizontal, 14).padding(.vertical, short ? 5 : 8)
                 .overlay { SeasonIcons() }
                 // The strip on the statistics moves the card: it waits until the card tour is over.
-                if model.showing != nil && !model.telemetry.state.noticeClosed && !engine.holdsCard && engine.running == nil { StatsNotice() }
+                if model.showing != nil && model.telemetry.state.enabled && !model.telemetry.state.noticeClosed && !engine.holdsCard && engine.running == nil { StatsNotice() }
                 if model.prefs.useMarks, let w = shown {
                     let answered = demo == nil ? model.showing?.answered : nil
                     let check = demo == nil && model.repo.isDue(model.repo.shownProgress(w))

@@ -28,6 +28,7 @@ struct DeckImportScreen: View {
                 if studying { ProgressView() }
                 else if session.busy {
                     ProgressView()
+                    if !session.previewCount.isEmpty { Text(t("Подготовка предпросмотра…") + " " + session.previewCount) }
                     if !session.saving { Button(t("Отмена")) { session.cancel() } }
                 } else if session.awaitingRecovery {
                     Text(t("Незавершённый импорт"))
@@ -38,7 +39,7 @@ struct DeckImportScreen: View {
                     if let savedStudy { Button(t("Продолжить")) { study(savedStudy) } }
                     if session.textFile { textOptions }
                     if let document = session.document {
-                        DeckMappingForm(document:document, session:session)
+                        DeckMappingForm(document:document, session:session).listRowBackground(model.palette.panel)
                         Button(t("Предпросмотр")) { session.work { try await session.preview() } }
                             .disabled(session.selected.isEmpty || session.maps.isEmpty)
                             .accessibilityIdentifier("previewImport")
@@ -181,7 +182,11 @@ struct DeckImportScreen: View {
         let counts = session.previewCounts(r)
         Section(t("Предпросмотр")) {
             Text(t("Карточек: %d",r.count))
-            Text(t("Пропущено: пропуски %d, только медиа %d, пустые поля %d, слишком длинные поля %d. Аудио и изображения не импортируются.",r.skipped[0],r.skipped[1],r.skipped[2],r.oversized))
+            if r.skipped[0] > 0 { Text(t("Пропущены задания с пропусками: %d",r.skipped[0])) }
+            if r.skipped[1] > 0 { Text(t("Пропущены записи только с медиа: %d",r.skipped[1])) }
+            if r.skipped[2] > 0 { Text(t("Пропущены записи с пустыми полями: %d",r.skipped[2])) }
+            if r.oversized > 0 { Text(t("Пропущены записи с очень длинным полем: %d",r.oversized)) }
+            Text(t("Аудио и изображения не импортируются."))
             ForEach(r.samples.keys.sorted(),id:\.self) { id in
                 VStack(alignment:.leading) {
                     Text(session.document?.types[id] ?? id).font(.headline)
@@ -302,11 +307,11 @@ private struct DeckMappingForm: View {
                     Button(t("Поменять поля местами")) {
                         var changed = m; changed.word = m.meaning; changed.meaning = m.word; session.maps[type] = changed
                     }
-                    field("Слово",type,m.word) { value, map in
-                        if value == map.meaning { map.meaning = map.word }; map.word = value
+                    field("Слово",type,m.word,excluded:m.meaning) { value, map in
+                        map.word = value
                     }
-                    field("Перевод",type,m.meaning) { value, map in
-                        if value == map.word { map.word = map.meaning }; map.meaning = value
+                    field("Перевод",type,m.meaning,excluded:m.word) { value, map in
+                        map.meaning = value
                     }
                     field("Пример",type,m.example,optional:true) { $1.example = $0 < 0 ? nil : $0 }
                     field("Перевод примера",type,m.exampleTranslation,optional:true) { $1.exampleTranslation = $0 < 0 ? nil : $0 }
@@ -315,7 +320,7 @@ private struct DeckMappingForm: View {
             }
         }
     }
-    private func field(_ title: String, _ type: String, _ index: Int?, optional: Bool = false,
+    private func field(_ title: String, _ type: String, _ index: Int?, optional: Bool = false, excluded: Int? = nil,
                        change: @escaping (Int,inout AnkiMapping) -> Void) -> some View {
         let fields = document.fields[type] ?? []
         return Picker(t(title),selection:Binding(get:{ index ?? -1 },set:{ i in
@@ -323,7 +328,7 @@ private struct DeckMappingForm: View {
             change(i,&map); session.maps[type] = map
         })) {
             if optional { Text("—").tag(-1) }
-            ForEach(fields.indices,id:\.self) { i in Text(fields[i]).tag(i) }
+            ForEach(fields.indices.filter { $0 != excluded },id:\.self) { i in Text(fields[i]).tag(i) }
         }
     }
 }

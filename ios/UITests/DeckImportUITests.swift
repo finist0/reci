@@ -36,6 +36,8 @@ final class DeckImportUITests: XCTestCase {
         app.shown(button).tap()
         let skipped = app.staticTexts.matching(NSPredicate(format:"label CONTAINS %@", "Аудио и изображения не импортируются")).firstMatch
         XCTAssertTrue(app.shown(skipped).exists,"Preview should explain which media are left out")
+        let zeroCounts = app.staticTexts.matching(NSPredicate(format:"label BEGINSWITH %@", "Пропущ"))
+        XCTAssertEqual(zeroCounts.count,0)
         choose("learnedLanguage","fr")
         choose("translationLanguage","en")
     }
