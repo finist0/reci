@@ -1,0 +1,104 @@
+{
+ "source": "Three notes of the Serbian-en-Wiktionary-GPT Anki deck; the Back fields quote Wiktionary (CC BY-SA)",
+ "cards": {
+  "zar": {
+   "meaning": [
+    "right?, isn't it",
+    "adverb",
+    "really",
+    "стварно, заиста, заправо, зар, збиља",
+    "noun",
+    "veil",
+    "вео, зар"
+   ],
+   "examples": [
+    [
+     "Zar ne zna to?",
+     "Doesn’t he/she know that?"
+    ],
+    [
+     "Hladno je, zar ne?",
+     "It’s cold, isn’t it?"
+    ],
+    [
+     "To i nije tako loša ideja, zar ne?",
+     "That isn’t such a bad idea, right?"
+    ],
+    [
+     "Zar je on rekao da će doći?",
+     "Did he say he will come?"
+    ],
+    [
+     "Niko ne zna zar je to istina.",
+     "Nobody knows if that's true."
+    ],
+    [
+     "Šta misliš zar će to biti dobro?",
+     "What do you think if it will be good?"
+    ],
+    [
+     "Mislio sam zar ćeš doći ranije.",
+     "I thought you will come earlier."
+    ],
+    [
+     "Da li zar nećeš da probaš?",
+     "Won't you try?"
+    ]
+   ]
+  },
+  "rekao": {
+   "meaning": [
+    "said, he said"
+   ],
+   "examples": [
+    [
+     "On je rekao da će biti tu večeras.",
+     "He said he would be there tonight."
+    ],
+    [
+     "Šta je on rekao?",
+     "What did he say?"
+    ],
+    [
+     "Kako je rekao da se to radi?",
+     "How did he say to do that?"
+    ],
+    [
+     "Rekao je da će se vratiti za pet minuta.",
+     "He said he would be back in five minutes."
+    ],
+    [
+     "Šta je ona rekla?",
+     "What did she say?"
+    ],
+    [
+     "Ona je rekla da će biti tu za pola sata.",
+     "She said she would be there in half an hour."
+    ]
+   ]
+  },
+  "misliš": {
+   "meaning": [
+    "you mean, You think"
+   ],
+   "examples": [
+    [
+     "Misliš da li ćeš uspeti u tome?",
+     "Do you think you will be able to do it?"
+    ],
+    [
+     "Mislim da je najbolje da se vratim kući.",
+     "I think it's best if I go back home."
+    ],
+    [
+     "Mislio si da ćeš biti u stanju da to uradiš?",
+     "Did you think you would be able to do it?"
+    ],
+    [
+     "Mislili smo da ćemo uspeti da završimo zadatak.",
+     "We thought we would be able to finish the task."
+    ]
+   ]
+  }
+ }
+}
