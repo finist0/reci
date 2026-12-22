@@ -44,7 +44,10 @@ public final class Store {
         do {
             let ids = try library.selection(deck.target,deck.native) ?? prefs.categories
             if prefs.currentKey?.hasPrefix("I:") == true || ids.contains(where: { $0.hasPrefix("S:") }) { return nil }
-            if Decks.privateTargets.contains(deck.target) && ids.contains(where: { $0.hasPrefix("M:") }) { return nil }
+            if Decks.privateTargets.contains(deck.target) {
+                if ids.contains(where: { $0.hasPrefix("M:") && $0 != "M:fav" }) { return nil }
+                if ids.contains("M:fav"), try library.hasFavourite(deck.target) { return nil }
+            }
             return ids
         } catch { return nil }
     }
