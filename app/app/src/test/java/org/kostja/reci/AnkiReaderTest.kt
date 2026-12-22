@@ -141,17 +141,27 @@ class AnkiReaderTest {
     @Test fun languageGuesses() {
         val profiles = JSONObject(context.assets.open("anki-languages.json").bufferedReader().use { it.readText() })
         val detector = AnkiLanguages(profiles.keys().asSequence().associateWith { profiles.getString(it) })
+        // The review's guess: one pass feeds the sample and the field hints.
+        fun guess(source: AnkiSource, mapping: AnkiMapping = AnkiReader.suggestType(source, source.types.getValue("Text")),
+                  section: String? = null): AnkiLanguages.Languages {
+            val sample = AnkiLanguages.Sample()
+            val hints = AnkiLanguages.Hints(source, mapOf("Text" to mapping))
+            AnkiReader.map(source, mapOf("Text" to mapping), sections = section?.let(::setOf)) { note, card ->
+                hints.add(note)
+                card?.let(sample::add)
+            }
+            return detector.pair(sample, hints.learned, hints.translation)
+        }
         val source = AnkiText.read(File(dir, "pair.tsv").readBytes(), header = true)
         for ((word, want) in listOf(1 to listOf("en", "fr"), 0 to listOf("fr", "en"))) {
-            val pair = detector.forMapping(source, "Text", AnkiMapping(word, 1 - word))
+            val pair = guess(source, AnkiMapping(word, 1 - word))
             assertEquals(want, listOf(pair.learned.tag, pair.translation.tag))
         }
-        assertEquals("invalidMapping", (runCatching { detector.forMapping(source, "Missing") }.exceptionOrNull() as? AnkiError)?.code)
         assertEquals("invalidMapping", (runCatching {
             AnkiLanguages(emptyMap()).guess(source.notes.map { it.fields[0] })
         }.exceptionOrNull() as? AnkiError)?.code)
         val serbian = read("serbian-dictionary.tsv")
-        assertEquals(AnkiLanguages.Guess("sr","possible"),detector.forMapping(serbian,"Text").learned)
+        assertEquals(AnkiLanguages.Guess("sr","possible"),guess(serbian).learned)
         val parts = importedSenses(AnkiReader.map(serbian).cards.first().meaning)
         assertEquals(listOf(1,-1,2,-2),senseNumbers(parts,"sr","en","voda"))
         assertEquals(listOf(1,2,3,4),senseNumbers(parts,"sr","ru","voda"))
@@ -159,12 +169,12 @@ class AnkiReaderTest {
         val section = bilingual.notes.first().sections.first().id
         for (fields in listOf(emptySet<String>(), setOf("Front"))) {
             val filtered = bilingual.copy(readingFields = mapOf("Text" to fields))
-            val pair = detector.forMapping(filtered, "Text", section = section)
+            val pair = guess(filtered, section = section)
             assertEquals(AnkiLanguages.Guess("zh", "possible"), pair.learned)
             assertEquals(AnkiLanguages.Guess("ru", "possible"), pair.translation)
         }
         val hinted = bilingual.copy(hints = mapOf("Text" to mapOf("Front" to "ja")))
-        assertEquals(AnkiLanguages.Guess("ja", "possible"), detector.forMapping(hinted, "Text").learned)
+        assertEquals(AnkiLanguages.Guess("ja", "possible"), guess(hinted).learned)
         for (file in listOf("languages.json", "held-out.json", "reviewer-vocabulary.json")) {
             val cases = JSONArray(File(dir, file).readText())
             for (i in 0 until cases.length()) {

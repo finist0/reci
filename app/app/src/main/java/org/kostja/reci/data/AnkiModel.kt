@@ -32,12 +32,6 @@ internal class AnkiSource(val types: Map<String, AnkiType>, val html: Boolean, v
                           val readingFields: Map<String, Set<String>> = emptyMap(),
                           private val scan: ((AnkiNote) -> Unit) -> Unit) {
     fun forEachNote(each: (AnkiNote) -> Unit) = scan(each)
-
-    fun filter(keep: (AnkiNote) -> Boolean): AnkiSource {
-        val summary = AnkiSummary()
-        forEachNote { if (keep(it)) summary.add(it) }
-        return AnkiSource(types, html, summary, hints, readingFields) { each -> forEachNote { if (keep(it)) each(it) } }
-    }
 }
 
 internal data class AnkiMapping(val word: Int = 0, val meaning: Int = 1, val example: Int? = null,
@@ -47,7 +41,7 @@ internal data class AnkiCard(val noteId: String?, val notetypeId: String, val gu
 
 // Counts and the first cards of a conversion. Later passes convert the notes
 // again instead of keeping every card.
-internal class AnkiPreview(val count: Int, val first: List<AnkiCard>, val types: Map<String, Pair<Int, List<AnkiCard>>>,
+internal class AnkiPreview(val count: Int, val first: List<AnkiCard>, val types: Map<String, Pair<Int, AnkiCard>>,
                            val cloze: Int, val emptyAfterMedia: Int, val emptyRequired: Int, val mediaReferences: Int,
                            val oversized: Int, private val replay: ((AnkiCard) -> Unit) -> Unit) {
     fun forEachCard(each: (AnkiCard) -> Unit) = replay(each)

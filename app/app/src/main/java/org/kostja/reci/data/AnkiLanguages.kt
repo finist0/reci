@@ -162,20 +162,6 @@ internal class AnkiLanguages(profiles: Map<String, String>) {
     fun pair(sample: Sample, learnedHint: String = "", translationHint: String = ""): Languages =
         Languages(guess(sample.words, learnedHint, sample.sharedTitle), guess(sample.meanings, translationHint))
 
-    fun forMapping(source: AnkiSource, type: String, mapping: AnkiMapping? = null,
-                   section: String? = null): Languages {
-        val model = source.types[type] ?: throw AnkiError("invalidMapping")
-        val group = source.filter { it.notetypeId == type && (section == null || it.sections.any { s -> s.id == section }) }
-        val selected = mapping ?: AnkiReader.suggestType(group,model)
-        val sample = Sample()
-        val hints = Hints(source, mapOf(type to selected))
-        AnkiReader.map(group, mapOf(type to selected)) { note, card ->
-            hints.add(note)
-            card?.let(sample::add)
-        }
-        return pair(sample, hints.learned, hints.translation)
-    }
-
     fun guess(values: List<String>, hint: String = "", title: String = ""): Guess {
         val n = minOf(values.size, 200)
         val unique = (0 until n).map {

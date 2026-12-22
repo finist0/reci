@@ -17,7 +17,7 @@ internal fun AnkiSource.copy(notes: List<AnkiNote> = this.notes, types: Map<Stri
 internal val AnkiPreview.cards: List<AnkiCard> get() = buildList { forEachCard(::add) }
 
 internal fun AnkiPreview(cards: List<AnkiCard>, cloze: Int, emptyAfterMedia: Int, emptyRequired: Int, mediaReferences: Int, oversized: Int = 0) =
-    AnkiPreview(cards.size, cards.take(4), cards.groupBy { it.notetypeId }.mapValues { it.value.size to it.value.take(3) },
+    AnkiPreview(cards.size, cards.take(4), cards.groupBy { it.notetypeId }.mapValues { it.value.size to it.value.first() },
         cloze, emptyAfterMedia, emptyRequired, mediaReferences, oversized) { each -> cards.forEach(each) }
 
 internal fun AnkiPreview.copy(cards: List<AnkiCard>) = AnkiPreview(cards, cloze, emptyAfterMedia, emptyRequired, mediaReferences, oversized)

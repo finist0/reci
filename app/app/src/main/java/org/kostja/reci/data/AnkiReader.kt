@@ -186,7 +186,7 @@ internal object AnkiReader {
     fun map(source: AnkiSource, mappings: Map<String, AnkiMapping?> = emptyMap(), limits: AnkiLimits = AnkiLimits(),
             sections: Set<String>? = null, progress: (Int,Int) -> Unit = { _,_ -> }, each: (AnkiNote, AnkiCard?) -> Unit = { _,_ -> }): AnkiPreview {
         val first = ArrayList<AnkiCard>()
-        val types = LinkedHashMap<String, Pair<Int, MutableList<AnkiCard>>>()
+        val types = LinkedHashMap<String, Pair<Int, AnkiCard>>()
         var count = 0
         var cloze = 0
         var empty = 0
@@ -240,9 +240,8 @@ internal object AnkiReader {
             if (card != null) {
                 count++
                 if (first.size < 4) first += card
-                val type = types.getOrPut(card.notetypeId) { 0 to ArrayList() }
-                if (type.second.size < 3) type.second += card
-                types[card.notetypeId] = type.first + 1 to type.second
+                val type = types[card.notetypeId]
+                types[card.notetypeId] = (type?.first ?: 0) + 1 to (type?.second ?: card)
             }
             each(n, card)
         }
