@@ -7,7 +7,9 @@ internal object AnkiHtml {
     private val breaks = setOf("p", "br", "div", "li", "tr")
     private fun letter(c: Char?) = c != null && (c in 'a'..'z' || c in 'A'..'Z')
 
-    fun visible(s: String): String = buildString {
+    // With tags, the markup of the shown elements stays and only comments and
+    // hidden elements go, so that a parser of the markup sees what a card shows.
+    fun visible(s: String, tags: Boolean = false): String = buildString {
         val suppressed = ArrayList<String>()
         var i = 0
         while (i < s.length) {
@@ -23,6 +25,7 @@ internal object AnkiHtml {
                 i++
                 continue
             }
+            val at = i
             i = nameAt
             while (i < s.length && (letter(s[i]) || s[i] in '0'..'9' || s[i] in ":-")) i++
             val name = s.substring(nameAt, i).lowercase()
@@ -36,7 +39,9 @@ internal object AnkiHtml {
             if (name in hidden) {
                 if (close && suppressed.lastOrNull() == name) suppressed.removeAt(suppressed.lastIndex)
                 if (!close) suppressed.add(name)
-            } else if (suppressed.isEmpty() && name in breaks) append('\n')
+            } else if (suppressed.isEmpty()) {
+                if (tags) append(s, at, i) else if (name in breaks) append('\n')
+            }
         }
     }
 }

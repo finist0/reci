@@ -90,7 +90,9 @@ enum AnkiText {
     // the usage examples as sentence and translation and drop the rest.
     // Wiktionary definitions count only without a gloss block; its second copy, in
     // the other script, is left out. Nil for a field without rules or these parts.
-    static func dictionaryEntry(_ source: String) throws -> DictionaryEntry? {
+    static func dictionaryEntry(_ field: String) throws -> DictionaryEntry? {
+        guard rule.firstMatch(in: field, range: NSRange(field.startIndex..., in: field)) != nil else { return nil }
+        let source = AnkiHtml.visible(field, tags: true)
         guard rule.firstMatch(in: source, range: NSRange(source.startIndex..., in: source)) != nil else { return nil }
         var wiki = ""
         if let start = source.range(of: "mw-parser-output") {

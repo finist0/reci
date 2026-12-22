@@ -102,7 +102,9 @@ internal object AnkiReader {
     // the usage examples as sentence and translation and drop the rest.
     // Wiktionary definitions count only without a gloss block; its second copy, in
     // the other script, is left out. Null for a field without rules or these parts.
-    fun dictionaryEntry(source: String): DictionaryEntry? {
+    fun dictionaryEntry(field: String): DictionaryEntry? {
+        if (!rule.matcher(field).find()) return null
+        val source = AnkiHtml.visible(field, tags = true)
         val rules = rule.matcher(source)
         if (!rules.find()) return null
         val block = elements.getValue("pre").matcher(source).let { if (it.find()) it.group(1) else null }

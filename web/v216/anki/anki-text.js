@@ -50,7 +50,9 @@ function glosses(block) {
 // the usage examples as [sentence, translation] pairs and drop the rest.
 // Wiktionary definitions count only without a gloss block; its second copy, in
 // the other script, is left out. Null for a field without rules or these parts.
-export function dictionaryEntry(source) {
+function dictionaryEntry(field) {
+    if (!/<hr\b/i.test(field)) return null;
+    const source = visibleText(field, true);
     if (!/<hr\b/i.test(source)) return null;
     const block = inside(source, "pre")[0], start = source.indexOf("mw-parser-output");
     let wiki = "";

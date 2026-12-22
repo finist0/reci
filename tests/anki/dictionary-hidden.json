@@ -1,0 +1,27 @@
+{
+ "source": "A made-up dictionary export whose comments, script, template, style and noscript hold markup a card never shows",
+ "cards": {
+  "tinja": {
+   "meaning": [
+    "glow",
+    "noun",
+    "lamp",
+    "лампа"
+   ],
+   "examples": [
+    [
+     "Sija tinja.",
+     "The lamp glows."
+    ],
+    [
+     "Senka pada.",
+     "A shadow falls."
+    ],
+    [
+     "Tinja gori.",
+     "The lamp burns."
+    ]
+   ]
+  }
+ }
+}

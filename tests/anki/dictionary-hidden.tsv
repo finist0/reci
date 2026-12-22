@@ -1,0 +1,25 @@
+#html:true
+#columns:Front	Back
+"tinja"	"<div style='text-align: left'>
+<html><body><pre style=""font-family: monospace"">
+<b>glow</b><!-- <b>ghost</b> -->
+
+noun
+<b>    lamp</b>
+лампа
+<script>document.write(""<b>    spirit</b>"")</script>
+</pre></body></html>
+<hr />
+<div class=""mw-parser-output"">
+<h4><span class=""mw-headline"" id=""Noun"">Noun</span></h4>
+<ol><li>a lamp<dl><dd>Sija tinja. ― The lamp glows.</dd></dl></li></ol>
+<!-- <dl><dd>Duh je tu. ― The ghost is here.</dd></dl> -->
+<template><dl><dd>Skriven red. ― A hidden line.</dd></dl></template>
+<noscript><hr /></noscript>
+<ol><li>a shadow<dl><dd>Senka pada. ― A shadow falls.</dd></dl></li></ol>
+</div>
+<hr />
+<ol><li>*Tinja* gori. (The lamp burns.)</li>
+<style>li::after { content: ""<li>Stil je. (It is style.)</li>"" }</style>
+<!-- <li>Duh luta. (The ghost wanders.)</li> --></ol>
+</div>"

@@ -6,7 +6,9 @@ enum AnkiHtml {
 
     // Walk the UTF-8 bytes so quoted attributes, comments and suppressed
     // subtrees never enter the visible text or any HTML rendering engine.
-    static func visible(_ value: String) -> String {
+    // With tags, the markup of the shown elements stays and only comments and
+    // hidden elements go, so that a parser of the markup sees what a card shows.
+    static func visible(_ value: String, tags: Bool = false) -> String {
         let s = Array(value.utf8)
         var out = [UInt8](), suppressed = [String](), i = 0
         func letter(_ i: Int) -> Bool {
@@ -26,6 +28,7 @@ enum AnkiHtml {
                 i += 1
                 continue
             }
+            let at = i
             i = start
             while i < s.count && (letter(i) || (48...57).contains(s[i]) || s[i] == 58 || s[i] == 45) { i += 1 }
             let name = String(decoding: s[start..<i], as: UTF8.self).lowercased()
@@ -40,7 +43,9 @@ enum AnkiHtml {
             if hidden.contains(name) {
                 if close && suppressed.last == name { suppressed.removeLast() }
                 if !close { suppressed.append(name) }
-            } else if suppressed.isEmpty && breaks.contains(name) { out.append(10) }
+            } else if suppressed.isEmpty {
+                if tags { out.append(contentsOf: s[at..<i]) } else if breaks.contains(name) { out.append(10) }
+            }
         }
         return String(decoding: out, as: UTF8.self)
     }

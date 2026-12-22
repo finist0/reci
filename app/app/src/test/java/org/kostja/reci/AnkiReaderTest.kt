@@ -179,15 +179,19 @@ class AnkiReaderTest {
 
     @Test
     fun aWiktionaryDictionaryExportKeepsGlossesAsSensesAndUsageLinesAsExamples() {
-        val cards = AnkiReader.map(read("serbian-wiktionary.tsv")).cards
-        val want = JSONObject(File(dir, "serbian-wiktionary.json").readText()).getJSONObject("cards")
-        assertEquals(want.keys().asSequence().toList(), cards.map { it.word })
-        for (c in cards) {
-            val expected = want.getJSONObject(c.word)
-            assertEquals(c.word, strings(expected.getJSONArray("meaning")), importedSenses(c.meaning))
-            val pairs = expected.getJSONArray("examples").let { a -> (0 until a.length()).map { strings(a.getJSONArray(it)) } }
-            assertEquals(c.word, pairs, importedExamples(c.example.orEmpty(), c.exampleTranslation.orEmpty()).map { listOf(it.text, it.tr) })
+        // The second deck hides markup in comments and hidden elements; none of it may count.
+        for (name in listOf("serbian-wiktionary", "dictionary-hidden")) {
+            val cards = AnkiReader.map(read("$name.tsv")).cards
+            val want = JSONObject(File(dir, "$name.json").readText()).getJSONObject("cards")
+            assertEquals(want.keys().asSequence().toList(), cards.map { it.word })
+            for (c in cards) {
+                val expected = want.getJSONObject(c.word)
+                assertEquals(c.word, strings(expected.getJSONArray("meaning")), importedSenses(c.meaning))
+                val pairs = expected.getJSONArray("examples").let { a -> (0 until a.length()).map { strings(a.getJSONArray(it)) } }
+                assertEquals(c.word, pairs, importedExamples(c.example.orEmpty(), c.exampleTranslation.orEmpty()).map { listOf(it.text, it.tr) })
+            }
         }
+        val cards = AnkiReader.map(read("serbian-wiktionary.tsv")).cards
         assertEquals(listOf(1, -1, 2, -2, -1, 3, -2), senseNumbers(importedSenses(cards[0].meaning), "sr", "en", "vrel"))
         assertEquals(listOf(Example("one\ntwo", "a single translation")), importedExamples("one\ntwo", "a single translation"))
         val code = "Loop: <pre>for <b>x</b> in items</pre> runs once per item"

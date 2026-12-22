@@ -161,14 +161,18 @@ test("manual language tags reject repeated variants and extension singletons",as
 });
 
 test("a Wiktionary dictionary export keeps its glosses as senses and its usage lines as examples", async () => {
-    const {cards} = mapNotes(await readAnki("serbian-wiktionary.tsv", fixture("serbian-wiktionary.tsv")));
-    const want = JSON.parse(fixture("serbian-wiktionary.json")).cards;
     const {senseNumbers,importedSenses,importedExamples} = await import("../v216/repo.js");
-    assert.deepEqual(cards.map(c => c.word), Object.keys(want));
-    for (const c of cards) {
-        assert.deepEqual(importedSenses(c.meaning), want[c.word].meaning, c.word);
-        assert.deepEqual(importedExamples(c.example, c.exampleTranslation).map(e => [e.text, e.tr]), want[c.word].examples, c.word);
+    // The second deck hides markup in comments and hidden elements; none of it may count.
+    for (const name of ["serbian-wiktionary", "dictionary-hidden"]) {
+        const {cards} = mapNotes(await readAnki(name + ".tsv", fixture(name + ".tsv")));
+        const want = JSON.parse(fixture(name + ".json")).cards;
+        assert.deepEqual(cards.map(c => c.word), Object.keys(want));
+        for (const c of cards) {
+            assert.deepEqual(importedSenses(c.meaning), want[c.word].meaning, c.word);
+            assert.deepEqual(importedExamples(c.example, c.exampleTranslation).map(e => [e.text, e.tr]), want[c.word].examples, c.word);
+        }
     }
+    const {cards} = mapNotes(await readAnki("serbian-wiktionary.tsv", fixture("serbian-wiktionary.tsv")));
     assert.deepEqual(senseNumbers(importedSenses(cards[0].meaning), "sr", "en", "vrel"), [1, -1, 2, -2, -1, 3, -2]);
     assert.deepEqual(importedExamples("one\ntwo", "a single translation"), [{text:"one\ntwo", tr:"a single translation"}]);
     assert.equal(mapNotes({...await readAnki("serbian-wiktionary.tsv", fixture("serbian-wiktionary.tsv")), html:false}).cards[0].example, undefined);

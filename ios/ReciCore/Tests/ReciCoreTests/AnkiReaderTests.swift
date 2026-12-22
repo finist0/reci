@@ -221,16 +221,20 @@ final class AnkiReaderTests: XCTestCase {
     }
 
     func testAWiktionaryDictionaryExportKeepsGlossesAsSensesAndUsageLinesAsExamples() throws {
-        let cards = try AnkiText.map(read("serbian-wiktionary.tsv")).cards
-        let fixture = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: root.appendingPathComponent("serbian-wiktionary.json"))) as? [String: Any])
-        let want = try XCTUnwrap(fixture["cards"] as? [String: [String: Any]])
-        XCTAssertEqual(cards.map(\.word).sorted(), want.keys.sorted())
-        for card in cards {
-            let expected = try XCTUnwrap(want[card.word])
-            XCTAssertEqual(Word.importedSenses(card.meaning), expected["meaning"] as? [String], card.word)
-            XCTAssertEqual(Word.importedExamples(card.example ?? "", card.exampleTranslation ?? "").map { [$0.text, $0.tr] },
-                           expected["examples"] as? [[String]], card.word)
+        // The second deck hides markup in comments and hidden elements; none of it may count.
+        for name in ["serbian-wiktionary", "dictionary-hidden"] {
+            let cards = try AnkiText.map(read(name + ".tsv")).cards
+            let fixture = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: root.appendingPathComponent(name + ".json"))) as? [String: Any])
+            let want = try XCTUnwrap(fixture["cards"] as? [String: [String: Any]])
+            XCTAssertEqual(cards.map(\.word).sorted(), want.keys.sorted())
+            for card in cards {
+                let expected = try XCTUnwrap(want[card.word])
+                XCTAssertEqual(Word.importedSenses(card.meaning), expected["meaning"] as? [String], card.word)
+                XCTAssertEqual(Word.importedExamples(card.example ?? "", card.exampleTranslation ?? "").map { [$0.text, $0.tr] },
+                               expected["examples"] as? [[String]], card.word)
+            }
         }
+        let cards = try AnkiText.map(read("serbian-wiktionary.tsv")).cards
         let vrel = try XCTUnwrap(cards.first { $0.word == "vrel" })
         var word = try XCTUnwrap(Fixtures.words.first)
         word.cyr = vrel.word
