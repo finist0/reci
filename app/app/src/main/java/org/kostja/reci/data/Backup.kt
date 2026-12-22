@@ -51,12 +51,24 @@ object Backup {
     internal fun projection(ctx: android.content.Context, tag: String, withProgress: Boolean = true, maximum: Long = Int.MAX_VALUE.toLong(), positions: Int = 0): JSONObject {
         val deck = scopeDeck(tag)
         val clock = Prefs.clock(deck)
-        val offset = clockOffset(clock,maximum,positions)
+        val rebasing = clockOffset(clock,maximum) > 0
         val filename = deck.progressFilename
         val records = JSONObject()
         if (withProgress && ctx.getDatabasePath(filename).exists()) {
             val db = ProgressDb(ctx,filename)
-            try { db.visitRows { key,p -> records.put(key,projectRetry(encode(p),offset,maximum)) } } finally { db.close() }
+            try {
+                db.visitRows { key,p ->
+                    val row = encode(p)
+                    records.put(key,if (rebasing) row else projectRetry(row,0,maximum))
+                }
+            } finally { db.close() }
+        }
+        var offset = clockOffset(clock,maximum,positions)
+        if (rebasing && withProgress) {
+            val ranks = records.keys().asSequence().map { records.getJSONObject(it).optLong("showAt") }
+                .filter { it > 0 }.distinct().sorted().mapIndexed { index, at -> at to index + 1L }.toMap()
+            offset = clockOffset(clock,maximum,maxOf(positions,ranks.size))
+            for (key in records.keys()) projectRetry(records.getJSONObject(key),offset,maximum,ranks)
         }
         return JSONObject().put("app","reci").put("format",1).put("exported",Instant.now().toString())
             .put("prefs",Prefs.scopeJson(deck).apply {

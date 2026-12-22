@@ -144,6 +144,26 @@ final class LibraryBackupTests: XCTestCase {
         }
     }
 
+    func testCompatibleExportPreservesOverdueOrder() throws {
+        let store = Fixtures.tempStore()
+        store.switchDeck("sr-ru")
+        store.prefs.cardCount = Int(Int32.max)
+        store.savePrefs()
+        var card = ReciCore.Progress()
+        card.showAt = 10
+        store.put("early",card)
+        store.put("tied",card)
+        card.showAt = 50
+        store.put("later",card)
+        let file = try JSONSerialization.jsonObject(with:LibraryBackup.projection(store.dir,tag:"sr")) as? [String:Any]
+        let rows = try XCTUnwrap(file?["progress"] as? [String:[String:Any]])
+        let early = try XCTUnwrap(rows["early"]?["showAt"] as? Int)
+        let later = try XCTUnwrap(rows["later"]?["showAt"] as? Int)
+        XCTAssertEqual(try XCTUnwrap(rows["tied"]?["showAt"] as? Int),early)
+        XCTAssertGreaterThan(early,0)
+        XCTAssertLessThan(early,later)
+    }
+
     func testOverdueOrderSpansPrivateAndShippedProgress() throws {
         let dir = Fixtures.tempStore().dir
         try LibraryBackup.restore(LibraryBackup.read(fixture("overdue-order.recibackup")),into:dir)

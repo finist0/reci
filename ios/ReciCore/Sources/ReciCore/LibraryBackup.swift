@@ -106,6 +106,12 @@ public enum LibraryBackup {
         var document = try Backup.project(d,prefs:saved,progress:read(dir,d.progressFilename))
         if var settings = document["prefs"] as? Object {
             let count = settings["cardCount"] as? Int ?? 0
+            var ranks = ranks
+            if ranks == nil, clockOffset(count,maximum:maximum) > 0,
+               let rows = document["progress"] as? [String:Object] {
+                let positions = Set(rows.values.compactMap { $0["showAt"] as? Int }.filter { $0 > 0 })
+                ranks = Dictionary(uniqueKeysWithValues:positions.sorted().enumerated().map { ($0.element,$0.offset+1) })
+            }
             let offset = clockOffset(count,maximum:maximum,positions:ranks?.count ?? 0)
             if offset > 0 || maximum < fullClockMax, let rows = document["progress"] as? [String:Object] {
                 if offset > 0 { settings["cardCount"] = count-offset }

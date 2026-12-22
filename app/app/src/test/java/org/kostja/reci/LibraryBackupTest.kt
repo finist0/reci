@@ -140,6 +140,19 @@ class LibraryBackupTest {
         }
     }
 
+    @Test fun compatibleExportPreservesOverdueOrder() {
+        image("max-clock.recibackup").use { LibraryBackup.restore(ctx,it) }
+        ProgressDb(ctx).use { db ->
+            db.put("early",Progress(showAt=10))
+            db.put("later",Progress(showAt=50))
+            db.put("tied",Progress(showAt=10))
+        }
+        val rows = Backup.projection(ctx,"sr").getJSONObject("progress")
+        val early = rows.getJSONObject("early").getLong("showAt")
+        assertEquals(early,rows.getJSONObject("tied").getLong("showAt"))
+        assertTrue(early > 0 && early < rows.getJSONObject("later").getLong("showAt"))
+    }
+
     @Test fun overdueOrderSpansPrivateAndShippedProgress() {
         image("overdue-order.recibackup").use { LibraryBackup.restore(ctx,it) }
         val bytes = ByteArrayOutputStream().also { LibraryBackup.export(ctx,it) }

@@ -560,7 +560,7 @@ function projectedProgress(p,offset = 0,maximum = fullClockMax,ranks) {
 }
 export function scopedBackup(scope, maximum = 2147483647, settings,ranks) {
     const file = storedScope(scope,settings);
-    if (maximum === fullClockMax && clockOffset(file.prefs.cardCount)) ranks ??= retryRanks(file);
+    if (clockOffset(file.prefs.cardCount,maximum)) ranks ??= retryRanks(file);
     const offset = clockOffset(file.prefs.cardCount,maximum,ranks?.size);
     if (offset) {
         file.prefs.cardCount -= offset;

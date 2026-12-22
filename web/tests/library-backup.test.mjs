@@ -279,3 +279,12 @@ test("full export keeps overdue retries ordered at the clock boundary",async () 
     const {progress} = scopedBackup("sr-ru",fullClockMax);
     assert.ok(progress.second.showAt > 0 && progress.second.showAt < progress.first.showAt);
 });
+
+test("compatible export preserves overdue order at the signed clock limit",() => {
+    storage.clear();
+    storage.set("reci.prefs",JSON.stringify({cardCount:2147483647}));
+    storage.set("reci.progress",'{"first":{"showAt":10},"second":{"showAt":50},"tied":{"showAt":10}}');
+    const {progress} = scopedBackup("sr-ru");
+    assert.ok(progress.first.showAt > 0 && progress.first.showAt < progress.second.showAt);
+    assert.equal(progress.first.showAt,progress.tied.showAt);
+});
