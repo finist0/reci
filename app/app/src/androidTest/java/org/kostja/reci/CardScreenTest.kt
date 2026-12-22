@@ -202,9 +202,7 @@ class CardScreenTest {
         assertEquals(State.KNOWN, Repo.progress(Repo.word(second)!!).state)
         compose.onNodeWithContentDescription("Избранное").assert(longClickLabel("Список избранного"))
 
-        compose.openSettings()
-        compose.onNodeWithText("Что учим").performClick()
-        compose.waitForIdle()
+        compose.openSettings("Что учим")
         compose.onNode(hasText("По частоте") and hasClickAction()).assert(longClickLabel(null))
         compose.onNode(hasText("Избранное", substring = true) and hasClickAction()).assert(longClickLabel("Список слов"))
         compose.onAllNodes(longClickLabel("Список слов"))[0].performSemanticsAction(SemanticsActions.OnLongClick)
