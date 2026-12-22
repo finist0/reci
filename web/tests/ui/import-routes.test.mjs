@@ -209,7 +209,7 @@ test("picker review resumes, swaps the mapped pair and retries study without a s
 
 test("the enabled share target stages a link before navigation and downloads only on confirmation",async t => {
     const page = await app(t);
-    await page.waitFor('navigator.serviceWorker.controller?.scriptURL.endsWith("/sw-import.js") && document.querySelector("link[rel=manifest]").href.endsWith("/manifest-import.webmanifest")',60000);
+    await page.waitFor('navigator.serviceWorker.controller?.scriptURL.endsWith("/sw.js") && document.querySelector("link[rel=manifest]").href.endsWith("/manifest-import.webmanifest")',60000);
     const action = await page.eval('fetch(document.querySelector("link[rel=manifest]").href).then(r => r.json()).then(m => m.share_target.action)');
     assert.equal(action,"receive-deck");
     // Exercise the browser's CORS check on a second origin. Only this fresh
@@ -260,7 +260,7 @@ for (const method of ["add","put"]) test(`cancelling a pasted link during the ${
     await openSettings(page);
     await page.tap('[data-act="importdeck"]');
     await page.waitFor('document.querySelector("dialog input[type=url]")');
-    await page.waitFor('navigator.serviceWorker.controller?.scriptURL.endsWith("/sw-import.js")');
+    await page.waitFor('navigator.serviceWorker.controller?.scriptURL.endsWith("/sw.js")');
     await value(page,"Ссылка HTTPS","https://example.invalid/cards?private=1");
     await page.eval(`(() => {
         const method = ${JSON.stringify(method)};
@@ -290,7 +290,7 @@ for (const method of ["add","put"]) test(`cancelling a pasted link during the ${
 
 test("a shared package reaches the offline worker and a quota failure leaves review open for retry",async t => {
     const page = await app(t);
-    await page.waitFor('navigator.serviceWorker.controller?.scriptURL.endsWith("/sw-import.js") && document.querySelector("link[rel=manifest]").href.endsWith("/manifest-import.webmanifest")',60000);
+    await page.waitFor('navigator.serviceWorker.controller?.scriptURL.endsWith("/sw.js") && document.querySelector("link[rel=manifest]").href.endsWith("/manifest-import.webmanifest")',60000);
     const bytes = readFileSync(new URL("../../../tests/anki/modern.apkg",import.meta.url)).toString("base64");
     await page.offline(true);
     await page.eval(`(() => {
@@ -401,7 +401,9 @@ test("private HTTPS requests require the enabled controller and a retired associ
     const key = join(dir,"key"),cert = join(dir,"cert");
     execFileSync("openssl",["req","-x509","-newkey","rsa:2048","-nodes","-days","1","-subj","/CN=localhost",
         "-keyout",key,"-out",cert],{stdio:"ignore"});
-    const files = {"/web/private.php":"first"}, sent = [];
+    const released = name => readFileSync(new URL("./fixtures/"+name+"-v215.txt",import.meta.url),"utf8");
+    const files = {"/web/private.php":"first","/web/sw.js":released("sw"),
+        "/web/index.html":released("index"),"/handover.html":'<main class="screen"></main>'}, sent = [];
     const server = await serve({files,tls:{key:readFileSync(key),cert:readFileSync(cert)},onRequest:req => {
         if (req.url.startsWith("/web/private.php") || req.method === "POST" && req.url === "/web/receive-deck") sent.push(req.url);
     }});
@@ -418,9 +420,19 @@ test("private HTTPS requests require the enabled controller and a retired associ
         try { await download(job,undefined,fetch,async () => {}); return await job.file.text(); }
         catch (e) { return e.message; }
     })()`);
-    assert.equal(await read("a"),"network");
+
+    assert.equal(await read("before"),"network");
     assert.deepEqual(sent,[]);
-    // The installed association can outlive the main worker that advertised it.
+    delete files["/web/index.html"];
+    delete files["/web/sw.js"];
+    await page.eval('navigator.serviceWorker.getRegistration().then(r => r.update())');
+    await page.waitFor('navigator.serviceWorker.getRegistration().then(r => !!r.waiting)',60000);
+    await page.open(new URL("/handover.html",server.url).href);
+    await page.waitFor('navigator.serviceWorker.getRegistration("/web/").then(r => r?.active?.state === "activated" && !r.waiting)');
+    await page.open(server.url);
+    await page.waitFor('navigator.serviceWorker.controller?.scriptURL.endsWith("/sw.js")');
+
+    // A submission to the persistent target must go to its local receiver.
     await page.waitFor('navigator.serviceWorker.getRegistration(new URL("receive-deck",location.href)).then(r => r?.active?.scriptURL.endsWith("/sw-receive.js"))');
     await page.eval(`(() => {
         const form = document.createElement("form");
@@ -432,8 +444,7 @@ test("private HTTPS requests require the enabled controller and a retired associ
     await page.waitFor('document.querySelector("dialog input[type=url]")?.value === "https://example.invalid/old?secret=retired"');
     assert.deepEqual(sent,[]);
     await page.tap(dialog + " header button");
-    await page.eval('navigator.serviceWorker.register("sw-import.js")');
-    await page.waitFor('navigator.serviceWorker.controller?.scriptURL.endsWith("/sw-import.js")');
+
     assert.equal(await read("a"),"first");
     files["/web/private.php"] = "second";
     assert.equal(await read("b"),"second");
@@ -678,20 +689,20 @@ test("a stale settings writer cannot put a moved cursor or an older clock back",
             const [family] = (await a.snapshot()).families;
             const card = family.cards[0].id, src = languageStore("ja")+".", dst = languageStore("ko")+".";
             await a.put(pair.id,card,{showAt:5});
-            const prefs = JSON.parse(localStorage.getItem("reci.prefs"));
+            const prefs = JSON.parse(localStorage.getItem("reci.study.prefs"));
             Object.assign(prefs,{[src+"cardCount"]:2,[dst+"cardCount"]:3,[src+"currentKey"]:card,[src+"pendingAnswer"]:{key:card}});
-            localStorage.setItem("reci.prefs",JSON.stringify(prefs));
+            localStorage.setItem("reci.study.prefs",JSON.stringify(prefs));
             const stale = await import("./v216/store.js?second-tab");
             stale.coordinatePrefs?.(b.db);
             stale.setCatalogue([{id:"sr-ru",target:"sr",native:"ru",words:"words.json"}]);
             await b.revision();
-            const latest = JSON.parse(localStorage.getItem("reci.prefs"));
+            const latest = JSON.parse(localStorage.getItem("reci.study.prefs"));
             latest[dst+"cardCount"] = 12;
-            localStorage.setItem("reci.prefs",JSON.stringify(latest));
+            localStorage.setItem("reci.study.prefs",JSON.stringify(latest));
             await a.correct(pair.id,"ko","ru",1);
             stale.setPref("wordSize",39);
             await b.revision();
-            const saved = JSON.parse(localStorage.getItem("reci.prefs"));
+            const saved = JSON.parse(localStorage.getItem("reci.study.prefs"));
             return [saved[src+"currentKey"] ?? null,saved[src+"pendingAnswer"] ?? null,saved[dst+"cardCount"],saved.wordSize,
                 (await a.snapshot()).progress.get(card).showAt];
         } finally { for (const db of [a,b]) { db.channel?.close(); db.db.close(); } }
@@ -771,4 +782,26 @@ test("one deck pill controls its sections and its card uses the study layout",as
     await page.waitFor('[...document.querySelectorAll(".deck-section")].every(el => el.getAttribute("aria-checked") === "false")');
     await page.tap(".deck-section");
     await page.waitFor('document.querySelectorAll(".deck-section[aria-checked=true]").length === 1');
+});
+
+test("recalling a Serbian word hides its Cyrillic spelling until reveal",async t => {
+    const page = await app(t);
+    await page.eval(`(async () => {
+        const {ImportLibrary} = await import("./v216/import-library.js");
+        const S = await import("./v216/store.js");
+        S.setPref("cardMode",1);
+        const db = await ImportLibrary.open();
+        try {
+            const card = {guid:"da",word:"da",meaning:"conjunction\\nthat\\nда",sections:[{id:"s",name:"Dictionary"}]};
+            await db.commit({id:"course",name:"Dictionary",learned:"sr",translation:"en"},
+                {cards:[card]},await db.revision());
+            const [family] = (await db.snapshot()).families;
+            await (await import("./v216/repo.js")).importChanged({...family,sections:family.sections.map(s => s.id)});
+        } finally { db.channel?.close(); db.db.close(); }
+    })()`);
+    await page.waitFor('document.querySelector("[data-imported-text] [data-act=reveal]")');
+    assert.match(await page.eval('document.querySelector("[data-imported-text]").innerText'),/that/);
+    assert.equal(await page.eval('document.querySelector(".sense-synonym")'),null);
+    await page.tap('[data-act="reveal"]');
+    await page.waitFor('document.querySelector(".sense-synonym")?.textContent === "да"');
 });

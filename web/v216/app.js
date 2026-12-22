@@ -6,7 +6,7 @@ import { start } from "./ui.js";
 watchErrors();
 
 if ("serviceWorker" in navigator) {
-    const worker = new URL("sw-import.js",document.baseURI);
+    const worker = new URL("sw.js",document.baseURI);
     const action = new URL("receive-deck",document.baseURI);
     const receiver = navigator.serviceWorker.register("sw-receive.js",{scope:action.href,type:"module"});
     async function advertise() {
@@ -21,7 +21,7 @@ if ("serviceWorker" in navigator) {
     }
     receiver.catch(() => {});
     navigator.serviceWorker.addEventListener("controllerchange",() => advertise().catch(() => {}));
-    navigator.serviceWorker.register(worker).then(advertise,() => navigator.serviceWorker.register("sw.js")).catch(() => {});
+    navigator.serviceWorker.register(worker).then(advertise).catch(() => {});
 }
 
 R.load().then(start).catch(() => {

@@ -233,3 +233,35 @@ test("a card-limit text deck sends counts and bounded samples before confirmatio
     assert.equal(packet.groups[0].samples.length,3);
     assert.ok(JSON.stringify(packet).length < 4096);
 });
+
+test("a private link checks the controlling worker's behaviour before sending its URL",async t => {
+    const origin = new URL(input).origin;
+    Object.defineProperty(globalThis,"location",{configurable:true,value:{origin}});
+    const workers = {};
+    Object.defineProperty(navigator,"serviceWorker",{configurable:true,value:workers});
+    t.after(() => { delete globalThis.location; delete navigator.serviceWorker; });
+    let calls = 0;
+    const transport = async (url,options) => {
+        assert.equal(url,input);
+        assert.equal(options.cache,"no-store");
+        calls++;
+        return new Response("front\\tback");
+    };
+    for (const [script,source,allowed] of [
+        ["sw.js",asset("./ui/fixtures/sw-v215.txt"),false],
+        ["sw.js",asset("../sw-import.js"),true],
+        ["sw-import.js",asset("../sw-import.js"),true]
+    ]) {
+        const handlers = {}, location = new URL(script,origin);
+        new Function("self",source.toString())({location,addEventListener:(name,fn) => handlers[name] = fn});
+        workers.controller = {scriptURL:location.href,postMessage(data,ports) {
+            assert.ok(!JSON.stringify(data).includes(input));
+            handlers.message?.({data,ports});
+        }};
+        const before = calls, job = {link:input};
+        const result = download(job,undefined,transport,async () => {});
+        if (allowed) { await result; assert.equal(await job.file.text(),"front\\tback"); }
+        else await assert.rejects(result,/network/);
+        assert.equal(calls-before,Number(allowed));
+    }
+});

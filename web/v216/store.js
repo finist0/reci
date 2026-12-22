@@ -1,7 +1,13 @@
 // Settings and progress kept in the browser, the counterpart of Prefs and ProgressDb.
 
-const PREFS = "reci.prefs";
-const PROGRESS = "reci.progress";
+export const PREFS = "reci.study.prefs";
+const PROGRESS = "reci.study.progress";
+
+// A released tab may keep writing after an upgrade, with or without a
+// controller. Adopt its data lazily; every new save owns a separate key.
+function studyValue(key) {
+    return localStorage.getItem(key) ?? localStorage.getItem(key.replace(/reci\.study\.(prefs|progress)$/, "reci.$1"));
+}
 
 // The deck learned before there were others (decks.js).
 export const FIRST = "sr-ru";
@@ -120,7 +126,7 @@ const defaults = {
 
 function read(key) {
     try {
-        return JSON.parse(localStorage.getItem(key)) ?? {};
+        return JSON.parse(studyValue(key)) ?? {};
     } catch {
         return {};
     }
@@ -473,7 +479,7 @@ const localPrefs = new Set(["todayDate","todayCount","lastShown","pendingAnswer"
 const portable = Object.keys(defaults).filter(k => !localPrefs.has(k));
 const slot = (scope,name) => scope === FIRST ? name : scope+"."+name;
 export function backupSettings() {
-    return JSON.parse(localStorage.getItem(PREFS)) ?? {};
+    return JSON.parse(studyValue(PREFS)) ?? {};
 }
 export function unsavedBackup() {
     const projection = Object.fromEntries(portable.map(key => [key,prefs[key]]));
@@ -492,7 +498,7 @@ export function scopedBackup(scope,saved = backupSettings()) {
     projection.categories = projection.categories.filter(k => !k.startsWith("S:"));
     return {app:"reci",format:1,exported:new Date().toISOString(),prefs:projection,
         ...(saved[slot(scope,"seedOrigin")]?.value === projection.shuffleSeed ? {shuffleSeed64:saved[slot(scope,"seedOrigin")].raw} : {}),
-        progress:JSON.parse(localStorage.getItem(slot(scope,PROGRESS))) ?? {}};
+        progress:JSON.parse(studyValue(slot(scope,PROGRESS))) ?? {}};
 }
 
 export function legacyProjection(file) {
@@ -513,7 +519,7 @@ export function backupTranslations(languages,p = backupSettings()) {
 }
 
 export function scopeWrites(scopes,route) {
-    const latest = JSON.parse(localStorage.getItem(PREFS)) ?? {}, writes = [];
+    const latest = JSON.parse(studyValue(PREFS)) ?? {}, writes = [];
     for (const [scope,file] of scopes) {
         for (const k of portable) {
             const value = file.prefs?.[k];

@@ -75,7 +75,7 @@ test("0 turns the blur off, any other value blurs", () => {
 test("the setting is stored with the others and read back", () => {
     S.setPref(fixture.key, 80);
     assert.equal(S.prefs[fixture.key], 80);
-    assert.equal(JSON.parse(storage.get("reci.prefs"))[fixture.key], 80);
+    assert.equal(JSON.parse(storage.get("reci.study.prefs"))[fixture.key], 80);
     S.setPref(fixture.key, 0);
     assert.equal(S.prefs[fixture.key], 0, "0 is a setting, not an absent one");
     assert.equal(S.glassFilter(S.prefs[fixture.key]), "none");

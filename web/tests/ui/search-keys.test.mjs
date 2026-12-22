@@ -165,7 +165,7 @@ test("the search opens as it was left, after a reload too", async t => {
     await page.reload();
     await openSearch(page);
     assert.ok(await page.eval(shown), "out again after a reload");
-    const saved = JSON.parse(await page.eval("localStorage.getItem('reci.prefs')"));
+    const saved = JSON.parse(await page.eval("localStorage.getItem('reci.study.prefs')"));
     assert.equal(saved.searchKeys, true);
     assert.equal(saved.searchDir, "");
 });

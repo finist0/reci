@@ -22,7 +22,7 @@ async function app(t, storage) {
 const LIPA = "#EEF2E6", SUMA = "#111612", NOC = "#14161B";
 
 const bg = page => page.eval("getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()");
-const stored = page => page.eval("JSON.parse(localStorage.getItem('reci.prefs'))");
+const stored = page => page.eval("JSON.parse(localStorage.getItem('reci.study.prefs'))");
 const on = page => page.eval("[...document.querySelectorAll('.theme.on')].map(e => e.dataset.theme)");
 
 // Waits until the page has heard of the switch; a switch to the current theme fires nothing.

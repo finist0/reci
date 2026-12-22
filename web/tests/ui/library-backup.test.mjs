@@ -89,8 +89,8 @@ test("a fresh connection recovers every interrupted publication",async t => {
         for (const stop of stops) {
             const factory = {open:(name,v) => indexedDB.open(name+"-test-"+stop,v)};
             const db = await ImportLibrary.open(factory);
-            localStorage.setItem("reci.progress",'{"before":{"seen":1}}');
-            localStorage.setItem("reci.prefs",'{"todayCount":17}');
+            localStorage.setItem("reci.study.progress",'{"before":{"seen":1}}');
+            localStorage.setItem("reci.study.prefs",'{"todayCount":17}');
             const old = makeWrites().map(([k]) => [k,localStorage.getItem(k)]);
             let interrupted = false;
             try { await db.publishBackup(data,makeWrites,p => { if (p === stop) throw Error("interrupt"); }); }
@@ -101,13 +101,13 @@ test("a fresh connection recovers every interrupted publication",async t => {
             if (!interrupted || state.revision !== Number(done) || state.families.length !== (done ? 2 : 0))
                 throw Error("private generation at "+stop);
             if (!done && old.some(([k,v]) => localStorage.getItem(k) !== v)) throw Error("legacy generation at "+stop);
-            if (done && (!JSON.parse(localStorage.getItem("reci.progress")).stari?.fav ||
-                JSON.parse(localStorage.getItem("reci.prefs")).todayCount !== 17)) throw Error("device preferences at "+stop);
+            if (done && (!JSON.parse(localStorage.getItem("reci.study.progress")).stari?.fav ||
+                JSON.parse(localStorage.getItem("reci.study.prefs")).todayCount !== 17)) throw Error("device preferences at "+stop);
             fresh.channel?.close(); fresh.db.close();
         }
         return stops;
     })()`);
-    assert.ok(checked.includes("reci.prefs") && checked.includes("reci.progress"));
+    assert.ok(checked.includes("reci.study.prefs") && checked.includes("reci.study.progress"));
 });
 
 test("an imported expanded field survives IDB publication, export and replacement",async t => {
@@ -259,10 +259,47 @@ test("the upgraded root worker saves and restores compatible files offline",asyn
         window.confirm = text => { window.cancelledRestore = text; return false; };
         window.pickSavedFile();
     })()`);
-    await page.waitFor('window.cancelledRestore && !JSON.parse(localStorage.getItem("reci.progress"))["бити"]');
+    await page.waitFor('window.cancelledRestore && !JSON.parse(localStorage.getItem("reci.study.progress"))["бити"]');
     await page.eval("window.confirm = () => true; window.pickSavedFile()");
-    await page.waitFor('JSON.parse(localStorage.getItem("reci.progress"))["бити"]?.seen === 9');
+    await page.waitFor('JSON.parse(localStorage.getItem("reci.study.progress"))["бити"]?.seen === 9');
     assert.equal(await page.eval('JSON.parse(localStorage.getItem("ru-sr.reci.progress"))["друг"].fav'),true);
+});
+
+test("an uncontrolled released writer stays alive across activation and a restore",async t => {
+    const old = name => readFileSync(new URL("./fixtures/"+name+"-v215.txt",import.meta.url),"utf8");
+    // Outside the registration scope the released document cannot acquire a
+    // controller. Its modules and local storage are the same as a force reload.
+    const files = {"/legacy.html":old("index").replace("<head>",'<head><base href="/web/">'),
+        "/web/sw.js":old("sw")};
+    const server = await serve({files});
+    t.after(() => server.close());
+    const page = await launch({storage:{"reci.progress":JSON.stringify({"бити":{seen:4}})}});
+    t.after(() => page.close());
+    await page.open(new URL("/legacy.html",server.url).href);
+    await page.waitFor('navigator.serviceWorker.getRegistration("/web/").then(r => r?.active?.state === "activated")');
+    assert.equal(await page.eval("!!navigator.serviceWorker.controller"),false);
+    delete files["/web/sw.js"];
+    await page.eval('navigator.serviceWorker.getRegistration("/web/").then(r => r.update())');
+    files["/web/restore.html"] = `<script type=module>
+        import {restoreProjection} from "./v216/anki/library-backup.js";
+        const graph = await (await fetch("./module-set")).text();
+        if (graph === "v216") {
+            await restoreProjection("sr-ru",await (await fetch("/tests/progress-sample.json")).json());
+            parent.restored = true;
+        }
+    </script>`;
+    await page.waitFor('navigator.serviceWorker.getRegistration("/web/").then(r => !r.installing && !r.waiting && r.active.state === "activated")');
+    await page.eval('document.body.append(Object.assign(document.createElement("iframe"),{src:"/web/restore.html",hidden:true}))');
+    await page.waitFor("window.restored");
+    const before = await page.eval('import("/web/v216/store.js").then(S => S.scopedBackup("sr-ru"))');
+    assert.equal(Object.keys(before.progress).length,4);
+    assert.equal(before.progress["бити"].seen,9);
+    await page.tap(".mark","Знаю");
+    const oldCount = await page.eval('import("/web/js/store.js").then(S => S.exportData().progress["бити"].seen)');
+    assert.ok(oldCount < 9,"the released writer really saved its old map");
+    const after = await page.eval('import("/web/v216/store.js").then(S => S.scopedBackup("sr-ru"))');
+    assert.deepEqual(after.progress,before.progress);
+    assert.deepEqual(after.prefs,before.prefs);
 });
 
 test("the document actions confirm replacement and filter the two file types",async t => {
@@ -282,7 +319,7 @@ test("the document actions confirm replacement and filter the two file types",as
     await page.waitFor("window.backupQuestion?.includes('2')");
     assert.equal(await page.eval('(async () => (await indexedDB.databases()).some(d => d.name === "reci-import-library"))()'),false);
     await page.eval('window.confirm = () => true; document.querySelector("[data-input=libraryfile]").dispatchEvent(new Event("change",{bubbles:true}))');
-    await page.waitFor('!window.backupQuestion && document.querySelector(".screen") && JSON.parse(localStorage.getItem("reci.progress") ?? "{}").stari?.fav');
+    await page.waitFor('!window.backupQuestion && document.querySelector(".screen") && JSON.parse(localStorage.getItem("reci.study.progress") ?? "{}").stari?.fav');
     const durable = await page.eval(`(async () => {
         const {ImportLibrary} = await import("./v216/import-library.js");
         const db = await ImportLibrary.open();
@@ -373,9 +410,9 @@ test("closing the writer tab mid-publication leaves one recoverable generation",
     t.after(() => page.close());
     await page.open(server.url+"backup-observer.html");
     const privateScope = await page.eval('(async () => (await import("./v216/decks.js")).languageStore("fr"))()');
-    const stops = ["prepared","library","publishing","reci.progress",privateScope+".reci.progress","reci.prefs","committed"];
+    const stops = ["prepared","library","publishing","reci.study.progress",privateScope+".reci.study.progress","reci.study.prefs","committed"];
     for (const stop of stops) {
-        await page.eval('localStorage.setItem("reci.progress",\'{"before":{"seen":1}}\');localStorage.setItem("reci.prefs",\'{"todayCount":17}\')');
+        await page.eval('localStorage.setItem("reci.study.progress",\'{"before":{"seen":1}}\');localStorage.setItem("reci.study.prefs",\'{"todayCount":17}\')');
         let timer;
         const cut = new Promise((ok,fail) => {
             reached = ok;
@@ -393,9 +430,9 @@ test("closing the writer tab mid-publication leaves one recoverable generation",
             const db = await ImportLibrary.open({open:(name,v) => indexedDB.open(name+"-cut-"+stop,v)});
             try {
                 const snapshot = await db.snapshot();
-                const progress = JSON.parse(localStorage.getItem("reci.progress"));
+                const progress = JSON.parse(localStorage.getItem("reci.study.progress"));
                 return [snapshot.families.length,!!progress.before,!!progress.stari?.fav,
-                    JSON.parse(localStorage.getItem("reci.prefs")).todayCount,localStorage.getItem("reci.libraryRestore")];
+                    JSON.parse(localStorage.getItem("reci.study.prefs")).todayCount,localStorage.getItem("reci.libraryRestore")];
             } finally { db.channel?.close(); db.db.close(); }
         })(${JSON.stringify(stop)})`),new Promise((_,fail) => {
             timer = setTimeout(() => fail(Error("reopen timed out at "+stop)),20000);
@@ -442,7 +479,7 @@ test("a live tab cannot replay a buffered showing or star into a restored genera
             const {ImportLibrary} = await import("./v216/import-library.js");
             const db = await ImportLibrary.open(), s = await db.snapshot();
             db.channel?.close(); db.db.close();
-            const p = JSON.parse(localStorage.getItem("reci.progress"));
+            const p = JSON.parse(localStorage.getItem("reci.study.progress"));
             return [s.progress.get("I:1").fav,!!p.obsolete,p.stari.fav];
         })()`);
         assert.deepEqual(actual,[true,false,true]);

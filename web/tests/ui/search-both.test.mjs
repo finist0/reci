@@ -55,7 +55,7 @@ test("both ways, a Russian word finds the card of the Russian deck, which opens 
     const card = await page.eval(`({ word: document.querySelector('.headword').textContent, title: document.querySelector('.head h1').textContent,
         marks: !!document.querySelector('.marks'), star: !!document.querySelector('.star') })`);
     assert.deepEqual(card, { word: "по́мощь", title: "ru → sr", marks: false, star: false });
-    assert.equal(await page.eval("JSON.parse(localStorage.getItem('reci.prefs')).deck"), "sr-ru", "the deck learned stays");
+    assert.equal(await page.eval("JSON.parse(localStorage.getItem('reci.study.prefs')).deck"), "sr-ru", "the deck learned stays");
     // What was searched, marked in the headword and in the examples, where it stands in [ ].
     assert.equal(await page.eval("document.querySelector('.headword mark.found')?.textContent"), "по́мощь");
     assert.ok((await found(page)).every(m => m === "по́мощь"), JSON.stringify(await found(page)));

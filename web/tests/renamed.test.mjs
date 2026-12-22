@@ -75,7 +75,7 @@ test("progress under a merged key reaches its card at start and is saved there",
     const saved = S.exportData().progress;
     assert.deepEqual(saved["инјекција"], merged);
     assert.equal("ињекција" in saved, false);
-    assert.equal(JSON.parse(storage.get("reci.progress"))["ињекција"], undefined);
+    assert.equal(JSON.parse(storage.get("reci.study.progress"))["ињекција"], undefined);
 });
 
 test("a changed answer pending on the kept card cannot bring back its record before the move", () => {
@@ -108,7 +108,7 @@ test("the English deck of the same language takes the merged progress too", asyn
 test("the Russian decks move the progress of a merged key in their own store", async () => {
     const yen = { ...learned, ivl: 21, ease: 310 };
     storage.set("ru-sr.reci.progress", JSON.stringify({ "йена": yen, "иена": intro }));
-    const serbian = storage.get("reci.progress");
+    const serbian = storage.get("reci.study.progress");
     await R.switchDeck("ru-sr");
     try {
         assert.equal(D.current().id, "ru-sr");
@@ -118,10 +118,10 @@ test("the Russian decks move the progress of a merged key in their own store", a
         assert.deepEqual(S.getProgress("иена"), got);
         assert.equal(S.getProgress("йена"), undefined);
         await new Promise(r => setTimeout(r, 400)); // the save waits 300 ms for more
-        const saved = JSON.parse(storage.get("ru-sr.reci.progress"));
+        const saved = JSON.parse(storage.get("ru-sr.reci.study.progress"));
         assert.deepEqual(saved["иена"], got);
         assert.equal("йена" in saved, false);
-        assert.equal(storage.get("reci.progress"), serbian);
+        assert.equal(storage.get("reci.study.progress"), serbian);
         await R.switchDeck("ru-en");
         assert.deepEqual(R.word("иена").was, ["йена"]);
         assert.deepEqual(S.getProgress("иена"), got);

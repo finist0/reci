@@ -22,17 +22,17 @@ S.onChange(() => changes++);
 
 test("a refused write of the progress is reported until a write of it succeeds", () => {
     assert.equal(S.unsaved(), false);
-    full.add("reci.progress");
+    full.add("reci.study.progress");
     S.putProgress("да", { ...S.emptyProgress, seen: 1 });
     // Saving the file flushes the pending write first.
     S.exportData();
     assert.equal(S.unsaved(), true);
-    assert.equal(storage.has("reci.progress"), false);
+    assert.equal(storage.has("reci.study.progress"), false);
 
     // The settings still save, which does not make the progress saved.
     const before = changes;
     S.setPref("cardCount", 5);
-    assert.equal(storage.has("reci.prefs"), true);
+    assert.equal(storage.has("reci.study.prefs"), true);
     assert.equal(S.unsaved(), true);
     assert.equal(changes, before + 1, "only the setting changed");
 
@@ -40,11 +40,11 @@ test("a refused write of the progress is reported until a write of it succeeds",
     S.putProgress("да", { ...S.emptyProgress, seen: 2 });
     S.exportData();
     assert.equal(S.unsaved(), false);
-    assert.equal(JSON.parse(storage.get("reci.progress")).да.seen, 2);
+    assert.equal(JSON.parse(storage.get("reci.study.progress")).да.seen, 2);
 });
 
 test("a refused write of the settings is reported too, and the page is told at once", () => {
-    full.add("reci.prefs");
+    full.add("reci.study.prefs");
     const before = changes;
     S.setPref("cardCount", 6);
     assert.equal(S.unsaved(), true);
@@ -57,7 +57,7 @@ test("a refused write of the settings is reported too, and the page is told at o
 test("a deck of the same language keeps the unsaved progress; another language drops it", () => {
     S.setStores(id => (id === "sr-en" ? "sr-ru" : id));
     S.useDeck("sr-ru");
-    full.add("reci.progress");
+    full.add("reci.study.progress");
     S.putProgress("кућа", { ...S.emptyProgress, seen: 3 });
     S.exportData();
     assert.equal(S.unsaved(), true);

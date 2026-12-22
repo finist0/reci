@@ -75,7 +75,7 @@ test("a showing at the exchange boundary survives export and restore",async () =
 test("full export refuses local progress outside the restore domain",async () => {
     const S = await import("../v216/store.js");
     globalThis.indexedDB = {databases:async () => []};
-    localStorage.setItem("reci.progress",'{"stale":{"seen":-1}}');
+    localStorage.setItem("reci.study.progress",'{"stale":{"seen":-1}}');
     S.rereadBackup();
     await assert.rejects(exportLibrary(),/invalidBackup/);
 });
@@ -159,12 +159,12 @@ test("one private schedule can carry every counter maximum and either signed see
 
 test("scoped JSON carries shipped progress and keeps device settings on the receiving installation",async () => {
     storage.clear();
-    storage.set("reci.prefs",JSON.stringify({todayCount:7,lockMode:2,telemetryId:"device",currentKey:"old"}));
-    storage.set("ru-sr.reci.progress",'{"ru":{"fav":true}}');
+    storage.set("reci.study.prefs",JSON.stringify({todayCount:7,lockMode:2,telemetryId:"device",currentKey:"old"}));
+    storage.set("ru-sr.reci.study.progress",'{"ru":{"fav":true}}');
     const file = legacyProjection(JSON.parse(fixture("progress-schedule-broken.json")));
     file.prefs = {cardCount:19,todayCount:88,lockMode:1};
     for (const [k,v] of scopeWrites([["sr-ru",file]])) storage.set(k,v);
-    const restored = JSON.parse(storage.get("reci.prefs"));
+    const restored = JSON.parse(storage.get("reci.study.prefs"));
     assert.ok(restored.backupGeneration);
     delete restored.backupGeneration;
     assert.deepEqual(restored,{todayCount:7,lockMode:2,telemetryId:"device",cardCount:19});
@@ -186,11 +186,11 @@ test("the journal recovers old or committed generations at each callback",async 
     globalThis.IDBKeyRange ??= {bound:() => undefined};
     const {ImportLibrary} = await import("../v216/import-library.js");
     const image = await readLibrary(fixture("library-backup/sample.recibackup"));
-    for (const stop of ["prepared","library","publishing","reci.progress","reci.prefs","committed","successor"]) {
+    for (const stop of ["prepared","library","publishing","reci.study.progress","reci.study.prefs","committed","successor"]) {
         storage.clear();
-        storage.set("reci.progress",'{"before":{"seen":1}}');
-        storage.set("reci.prefs",'{"lockMode":2}');
-        for (const key of image.scopes.keys()) if (key !== "sr-ru") storage.set(key+".reci.progress",'{"before":{"fav":true}}');
+        storage.set("reci.study.progress",'{"before":{"seen":1}}');
+        storage.set("reci.study.prefs",'{"lockMode":2}');
+        for (const key of image.scopes.keys()) if (key !== "sr-ru") storage.set(key+".reci.study.progress",'{"before":{"fav":true}}');
         const names = ["families","cards","sections","progress","selections","metadata"];
         let disk = Object.fromEntries(names.map(n => [n,new Map()]));
         function connect() {
@@ -229,9 +229,9 @@ test("the journal recovers old or committed generations at each callback",async 
         const before = new Map(storage);
         await assert.rejects(connect().publishBackup(image.data,() => scopeWrites(image.scopes),
             p => { if (p === stop) throw Error("interrupted"); }),/interrupted/);
-        if (stop === "reci.prefs") {
+        if (stop === "reci.study.prefs") {
             await assert.rejects(connect().recoverReserved(key => {
-                if (key === "reci.progress") throw Error("interrupted recovery");
+                if (key === "reci.study.progress") throw Error("interrupted recovery");
             }),/interrupted recovery/);
         }
         await connect().recoverBackup();
@@ -239,8 +239,8 @@ test("the journal recovers old or committed generations at each callback",async 
         assert.equal(storage.has("reci.libraryRestore"),false,stop);
         if (stop === "committed") {
             assert.equal(disk.cards.size,2);
-            assert.ok(JSON.parse(storage.get("reci.progress")).stari.fav);
-            assert.equal(JSON.parse(storage.get("reci.prefs")).lockMode,2);
+            assert.ok(JSON.parse(storage.get("reci.study.progress")).stari.fav);
+            assert.equal(JSON.parse(storage.get("reci.study.prefs")).lockMode,2);
         } else {
             assert.deepEqual(storage,before,stop);
             assert.equal(disk.cards.size,0,stop);
@@ -251,12 +251,12 @@ test("the journal recovers old or committed generations at each callback",async 
 test("a queued study writer publishes the exported clock and retry together",async t => {
     const {ImportLibrary} = await import("../v216/import-library.js");
     storage.clear();
-    storage.set("reci.prefs",'{"cardCount":10}');
+    storage.set("reci.study.prefs",'{"cardCount":10}');
     const store = {openCursor() {
         const req = {};
         queueMicrotask(() => {
-            storage.set("reci.prefs",'{"cardCount":11}');
-            storage.set("reci.progress",'{"queued":{"showAt":16}}');
+            storage.set("reci.study.prefs",'{"cardCount":11}');
+            storage.set("reci.study.progress",'{"queued":{"showAt":16}}');
             req.onsuccess();
         });
         return req;
@@ -274,17 +274,40 @@ test("a queued study writer publishes the exported clock and retry together",asy
 test("full export keeps overdue retries ordered at the clock boundary",async () => {
     const {fullClockMax} = await import("../v216/import-review.js");
     storage.clear();
-    storage.set("reci.prefs",JSON.stringify({cardCount:fullClockMax}));
-    storage.set("reci.progress",'{"first":{"showAt":50},"second":{"showAt":10}}');
+    storage.set("reci.study.prefs",JSON.stringify({cardCount:fullClockMax}));
+    storage.set("reci.study.progress",'{"first":{"showAt":50},"second":{"showAt":10}}');
     const {progress} = scopedBackup("sr-ru",fullClockMax);
     assert.ok(progress.second.showAt > 0 && progress.second.showAt < progress.first.showAt);
 });
 
 test("compatible export preserves overdue order at the signed clock limit",() => {
     storage.clear();
-    storage.set("reci.prefs",JSON.stringify({cardCount:2147483647}));
-    storage.set("reci.progress",'{"first":{"showAt":10},"second":{"showAt":50},"tied":{"showAt":10}}');
+    storage.set("reci.study.prefs",JSON.stringify({cardCount:2147483647}));
+    storage.set("reci.study.progress",'{"first":{"showAt":10},"second":{"showAt":50},"tied":{"showAt":10}}');
     const {progress} = scopedBackup("sr-ru");
     assert.ok(progress.first.showAt > 0 && progress.first.showAt < progress.second.showAt);
     assert.equal(progress.first.showAt,progress.tied.showAt);
+});
+
+test("released whole-map writes cannot change a restored study scope",async t => {
+    storage.clear();
+    localStorage.setItem("reci.progress",'{"бити":{"seen":4}}');
+    localStorage.setItem("reci.prefs",'{"cardCount":4}');
+    const previous = globalThis.document;
+    globalThis.document = {addEventListener() {}};
+    t.after(() => { globalThis.document = previous; });
+    const released = await import("../js/store.js?before-update");
+    assert.equal(scopedBackup("sr-ru").progress["бити"].seen,4);
+    const file = JSON.parse(fixture("progress-sample.json"));
+    for (const [key,value] of scopeWrites([["sr-ru",file]])) localStorage.setItem(key,value);
+    const restored = scopedBackup("sr-ru");
+    released.putProgress("another",{seen:1});
+    released.setPref("cardCount",5);
+    released.exportData();
+    assert.ok(JSON.parse(localStorage.getItem("reci.progress")).another);
+    const after = scopedBackup("sr-ru");
+    assert.deepEqual(after.progress,restored.progress);
+    assert.deepEqual(after.prefs,restored.prefs);
+    assert.equal(Object.keys(restored.progress).length,4);
+    assert.equal(restored.progress["бити"].seen,9);
 });

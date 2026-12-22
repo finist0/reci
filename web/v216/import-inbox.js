@@ -108,6 +108,20 @@ export const replace = job => transact(async store => {
     store.put({...job,time:Date.now(),until:Date.now()+leaseMs});
 });
 
+async function bypassesPrivateRequests(controller,workers) {
+    const channel = new MessageChannel();
+    try {
+        return await new Promise(resolve => {
+            const timer = setTimeout(() => resolve(false),2000);
+            channel.port1.onmessage = ({data}) => {
+                clearTimeout(timer);
+                resolve(data === true && workers.controller === controller);
+            };
+            controller.postMessage("bypass-private-download", [channel.port2]);
+        });
+    } finally { channel.port1.close(); }
+}
+
 export async function download(job,signal,transport = fetch,persist = replace) {
     const url = address(job.link);
     async function restart() {
@@ -119,8 +133,8 @@ export async function download(job,signal,transport = fetch,persist = replace) {
         const headers = start ? {Range:"bytes=" + start + "-", "If-Range":job.etag} : {};
         headers.Accept = "application/vnd.anki";
         if (globalThis.location?.origin === new URL(url).origin) {
-            const controller = navigator.serviceWorker?.controller;
-            if (controller && controller.scriptURL !== new URL("../sw-import.js",import.meta.url).href) throw Error("network");
+            const workers = navigator.serviceWorker, controller = workers?.controller;
+            if (controller && !await bypassesPrivateRequests(controller,workers)) throw Error("network");
         }
         let response;
         try { response = await transport(url,{headers,mode:"cors",credentials:"omit",cache:"no-store",redirect:"error",referrerPolicy:"no-referrer",signal}); }

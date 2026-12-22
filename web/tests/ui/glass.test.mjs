@@ -36,7 +36,7 @@ async function app(t, prefs = { theme: 6, themeMode: "winter-fir" }) {
 const rootFilter = page => page.eval("document.documentElement.style.getPropertyValue('--glass-blur')");
 const cardFilter = page => page.eval("getComputedStyle(document.querySelector('.card-wrap')).backdropFilter");
 const mockFilter = page => page.eval("getComputedStyle(document.querySelector('.glass-row .glass-mock')).backdropFilter");
-const stored = (page, key = "glassBlur") => page.eval(`JSON.parse(localStorage.getItem('reci.prefs')).${key}`);
+const stored = (page, key = "glassBlur") => page.eval(`JSON.parse(localStorage.getItem('reci.study.prefs')).${key}`);
 
 // The slider moved to v: the input events of the drag, then the release.
 const drag = (page, v, release = true) => page.eval(`(() => {
@@ -148,7 +148,7 @@ test("the preview follows the slider as it moves, the setting is stored on relea
     await drag(page, 0, false);
     assert.equal(await mockFilter(page), "none");
     await drag(page, 30);
-    await page.waitFor(`JSON.parse(localStorage.getItem('reci.prefs')).glassBlur === 30`);
+    await page.waitFor(`JSON.parse(localStorage.getItem('reci.study.prefs')).glassBlur === 30`);
     assert.equal(await mockFilter(page), filter(30));
     assert.equal(await page.eval("document.querySelector('[data-input=glassblur]').value"), "30");
 });
@@ -159,7 +159,7 @@ test("the card uses the setting, and 0 turns the blur off on it", async t => {
     await page.tap('[data-act="edittheme"]');
     for (const v of [100, 7, 0]) {
         await drag(page, v);
-        await page.waitFor(`JSON.parse(localStorage.getItem('reci.prefs')).glassBlur === ${v}`);
+        await page.waitFor(`JSON.parse(localStorage.getItem('reci.study.prefs')).glassBlur === ${v}`);
         await page.waitFor(`document.documentElement.style.getPropertyValue('--glass-blur') === ${JSON.stringify(filter(v))}`);
         await settingsBack(page);
         await page.tap('[data-act="back"]');
@@ -181,7 +181,7 @@ test("the setting is kept over a reload", async t => {
     await page.tap('[data-act="edittheme"]');
     assert.equal(await page.eval("document.querySelector('[data-input=glassblur]').value"), "0");
     await drag(page, 64);
-    await page.waitFor(`JSON.parse(localStorage.getItem('reci.prefs')).glassBlur === 64`);
+    await page.waitFor(`JSON.parse(localStorage.getItem('reci.study.prefs')).glassBlur === 64`);
     await page.reload();
     await page.waitFor("document.querySelector('.card-wrap')");
     assert.equal(await cardFilter(page), filter(64));
@@ -219,7 +219,7 @@ test("the card follows the shading setting: its share at 50, thinner below, full
     await page.tap('[data-act="edittheme"]');
     for (const v of [0, 25, 75, 100]) {
         await dragDim(page, v);
-        await page.waitFor(`JSON.parse(localStorage.getItem('reci.prefs')).glassDim === ${v}`);
+        await page.waitFor(`JSON.parse(localStorage.getItem('reci.study.prefs')).glassDim === ${v}`);
         await settingsBack(page);
         await page.tap('[data-act="back"]');
         await page.waitFor("document.querySelector('.card-wrap')");
@@ -259,7 +259,7 @@ test("the shading is kept over a reload", async t => {
     await page.tap('[data-act="edittheme"]');
     assert.equal(await page.eval("document.querySelector('[data-input=glassdim]').value"), "0");
     await dragDim(page, 90);
-    await page.waitFor(`JSON.parse(localStorage.getItem('reci.prefs')).glassDim === 90`);
+    await page.waitFor(`JSON.parse(localStorage.getItem('reci.study.prefs')).glassDim === 90`);
     await page.reload();
     await page.waitFor("document.querySelector('.card-wrap')");
     assert.ok(Math.abs((await cardAlpha(page)) - shade(0.68, 90)) < 0.01);

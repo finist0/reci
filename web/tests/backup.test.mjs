@@ -52,7 +52,7 @@ test("a file with the hint settings of 2.8 still loads and leaves them out", () 
     for (const k of hints) assert.equal(k in S.prefs, false, k);
     const out = JSON.parse(JSON.stringify(S.exportData()));
     for (const k of hints) assert.equal(k in out.prefs, false, k);
-    assert.doesNotMatch(storage.get("reci.prefs") ?? "", /hintDone|newKnownCount|favHint/);
+    assert.doesNotMatch(storage.get("reci.study.prefs") ?? "", /hintDone|newKnownCount|favHint/);
 });
 
 test("a file of another kind is refused and changes nothing", () => {
@@ -68,7 +68,7 @@ test("the schedule of each word survives a progress file, the storage and a relo
     assert.equal(S.importData(structuredClone(scheduled)), Object.keys(scheduled.progress).length);
     for (const [key, p] of Object.entries(scheduled.progress)) assert.deepEqual(S.getProgress(key), p, key);
     // The records of the versions before stay as they were: no field added, no due moved.
-    const stored = JSON.parse(storage.get("reci.progress"));
+    const stored = JSON.parse(storage.get("reci.study.progress"));
     assert.deepEqual(stored, scheduled.progress);
     S.setStores(id => id);
     for (const [key, p] of Object.entries(scheduled.progress)) assert.deepEqual(S.getProgress(key), p, key);

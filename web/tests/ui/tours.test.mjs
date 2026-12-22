@@ -222,8 +222,8 @@ test("with the marks explained by a tap the card tour ends on the headword", asy
 // The card of the user comes first, and is counted as shown before the card tour comes over the
 // demo card; the progress is stored a moment later. What the tour must not change is that.
 const storedProgress = async page => {
-    await page.waitFor("localStorage.getItem('reci.progress') !== null");
-    return page.eval("localStorage.getItem('reci.progress')");
+    await page.waitFor("localStorage.getItem('reci.study.progress') !== null");
+    return page.eval("localStorage.getItem('reci.study.progress')");
 };
 
 test("a first start brings the card tour over a demo card, which changes no progress", async t => {
@@ -236,7 +236,7 @@ test("a first start brings the card tour over a demo card, which changes no prog
     assert.ok(await page.eval(`!!document.querySelector('#app .card-scroll[data-scroll="card-demo-${content.demo["sr-ru"]}"]')`));
     assert.equal(await page.eval("document.querySelector('#app .stage')?.textContent"), "Новое слово");
     await walk(page, "card");
-    assert.equal(await page.eval("localStorage.getItem('reci.progress')"), progress);
+    assert.equal(await page.eval("localStorage.getItem('reci.study.progress')"), progress);
     assert.equal(await page.eval("import('./v216/repo.js').then(R => R.current().key)"), current);
     assert.deepEqual(await state(page), { done: ["card"] });
     assert.deepEqual(page.errors, []);
@@ -280,12 +280,12 @@ test("a tap on the screen under a tour does nothing", async t => {
     const page = await app(t);
     await step(page);
     await storedProgress(page);
-    const before = await page.eval("JSON.stringify([localStorage.getItem('reci.progress'), location.href, history.length])");
+    const before = await page.eval("JSON.stringify([localStorage.getItem('reci.study.progress'), location.href, history.length])");
     await page.tap('#app [data-act="settings"]');
     await page.tap("#app .star");
     await page.tap("#app .mark", "Знаю");
     assert.equal(await screen(page), "card");
-    assert.equal(await page.eval("JSON.stringify([localStorage.getItem('reci.progress'), location.href, history.length])"), before);
+    assert.equal(await page.eval("JSON.stringify([localStorage.getItem('reci.study.progress'), location.href, history.length])"), before);
     assert.equal(await running(page), "card");
     // A real tap on the button of the tip goes on.
     const s = await inspect(page);
@@ -364,7 +364,7 @@ test("the test switch keeps every tour away", async t => {
 test("the state of the tour of 2.8 goes, and the card tour comes to a user of 2.8", async t => {
     const page = await app(t, { storage: {
         "reci.tutorial": JSON.stringify({ start: 1, exp: true, left: 0, done: ["links"] }),
-        "reci.progress": JSON.stringify({ "x": { state: 3 } }),
+        "reci.study.progress": JSON.stringify({ "x": { state: 3 } }),
         "reci.whatsNewSeen": VERSION,
     } });
     assert.equal((await step(page)).id, "card");
@@ -388,7 +388,7 @@ test("the card tour waits for the news of an update", async t => {
         "/app/app/src/main/assets/whatsnew.json": JSON.stringify([{ version: "9.9", items: [{ text: "Новое в 9.9" }] }]),
     } });
     t.after(() => srv.close());
-    const page = await app(t, { srv, storage: { "reci.whatsNewSeen": "9.8", "reci.progress": JSON.stringify({ "x": { state: 3 } }) } });
+    const page = await app(t, { srv, storage: { "reci.whatsNewSeen": "9.8", "reci.study.progress": JSON.stringify({ "x": { state: 3 } }) } });
     await page.waitFor("document.querySelector('.news')");
     await page.sleep(800);
     assert.equal(await running(page), null);

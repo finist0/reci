@@ -301,16 +301,17 @@ const topicLink = (id, anchor = "") => `<button class="link" ${act("ref", id)}${
 // The meanings shown while the word is hidden quote no Serbian that would give it away (recall),
 // and their words open nothing, as a card of them would give it away too. Otherwise their words
 // open cards as those of a note do.
-function importedMeanings(w) {
+function importedMeanings(w, hidden) {
     const slots = R.senseNumbers(w.meanings,w.learned,w.translation,w.cyr);
     return '<div class="meanings">' + w.meanings.map((text,i) => {
         const n = slots[i];
+        if (hidden && n === -2) return "";
         if (n < 0) return '<div class="' + (n === -1 ? "sense-heading" : "sense-synonym") + '">' + esc(text) + '</div>';
         return '<div class="meaning">' + (n ? '<span class="num">' + n + '</span>' : "") + '<span ' + langAttr(w.translation) + '>' + esc(text) + '</span></div>';
     }).join("") + '</div>';
 }
 
-const meanings = (w, hidden = false, links = null) => w.family ? importedMeanings(w) : `<div class="meanings">${(hidden && w.recall?.length ? w.recall : w.meanings).map((m, i) =>
+const meanings = (w, hidden = false, links = null) => w.family ? importedMeanings(w,hidden) : `<div class="meanings">${(hidden && w.recall?.length ? w.recall : w.meanings).map((m, i) =>
     `<div class="meaning"><span class="num">${i + 1}</span><span ${langAttr(w.translation ?? Decks.current().native)}>${hidden ? nativeHtml(m) : linkedText(m, false, links)}</span></div>`).join("")}</div>`;
 
 // The first comparison and the first topic are the targets of the tour of the card, the topic
@@ -555,7 +556,7 @@ function cardFields(w, { slide = false, covered = slide, hideWord = false } = {}
     if (w.family) {
         const learned = w.learned ?? Decks.current().target, translation = w.translation ?? w.alternateTranslation;
         const word = hideWord ? `<button class="hidden-word" ${act("reveal")}>${t("Показать слово")}</button>` : `<div class="headword" style="font-size:${w.cyr.trimEnd().endsWith("?") || w.cyr.trim().split(/\s+/).length >= 6 ? `calc(var(--word-size) * ${WORD_SIZE.phrase})` : "var(--word-size)"}" ${langAttr(learned)} data-head>${esc(w.cyr)}</div>`;
-        const meaning = covered && !hideWord ? `<button class="cover" ${act("uncover")}>${t("Показать перевод")}</button>` : meanings(w);
+        const meaning = covered && !hideWord ? `<button class="cover" ${act("uncover")}>${t("Показать перевод")}</button>` : meanings(w,hideWord);
         return `<div data-imported-text dir="auto">` + word + (translation !== Decks.current().native ? esc(Decks.name(translation)) : "") + `<div class="meanings-box" dir="auto" ${langAttr(translation)}>${meaning}</div>` +
             (hideWord || covered ? "" : (w.examples.length ? divider + sectionLabel(t("Примеры")) + '<div class="examples">' + w.examples.map(e => exampleRow(e,null,false,"",null,w)).join("") + "</div>" : "") + (w.note ? `<div class="useful"><div class="useful-title">${t("Полезно знать")}</div>${esc(w.note)}</div>` : "")) + "</div>";
     }
