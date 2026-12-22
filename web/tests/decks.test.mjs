@@ -1,6 +1,7 @@
 // Language pairs: each deck its own cards and progress, the interface in the deck's native
 // language, cards read by the deck's languages. The counterpart of DeckTest.kt.
 
+import { gunzipSync } from "node:zlib";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -490,4 +491,44 @@ test("English translations are found in Latin letters, as Serbian Latin is", asy
 test("a hidden word has its own meanings that do not give it away", () => {
     assert.deepEqual(R.word("пробудити").recall, ["разбудить", "проснуться (…)"]);
     assert.equal(R.word("мама").recall, undefined);
+});
+
+test("a partially refreshed catalogue can start with the installed 2.15 store",async () => {
+    const moduleURL = source => "data:text/javascript;base64," + Buffer.from(source).toString("base64");
+    const released = moduleURL(gunzipSync(readFileSync(resolve(WEB,"tests/ui/fixtures/store-v2.15.js.gz"))));
+    const source = readFileSync(resolve(WEB,"js/decks.js"),"utf8")
+        .replaceAll('"./store.js"',JSON.stringify(released))
+        .replaceAll('"./data.js"',JSON.stringify(new URL("../js/data.js",import.meta.url).href));
+    const catalogue = moduleURL(source);
+    const mixed = await import(catalogue);
+    mixed.init(Decks.all,{});
+    assert.ok(mixed.pickLearned("sr").words);
+    const dependencies = {"./store.js":released,"./decks.js":catalogue};
+    const repo = readFileSync(resolve(WEB,"js/repo.js"),"utf8").replace(/"(\.\/[^"]+\.js)"/g,
+        (_,path) => JSON.stringify(dependencies[path] ?? new URL("../js/" + path.slice(2),import.meta.url).href));
+    const installed = await import(moduleURL(repo));
+    await installed.load();
+    assert.ok(installed.words.length > 0);
+});
+
+test("an alias star migrates offline and a missing alternate never blocks the course",async () => {
+    await R.switchDeck("sr-ru");
+    storage.set("reci.progress",JSON.stringify({"валјда":{fav:true}}));
+    const fetch = globalThis.fetch;
+    let attempts = 0;
+    globalThis.fetch = (path,...args) => {
+        if (String(path).endsWith("words-sr-en.json")) { attempts++; throw Error("offline"); }
+        return fetch(path,...args);
+    };
+    try {
+        await R.load();
+        assert.equal(attempts,0);
+        assert.equal(R.progress(R.word("ваљда")).fav,true);
+        S.putProgress("absent-star",{...S.emptyProgress,fav:true});
+        S.exportData();
+        await R.load();
+        assert.ok(R.word("ваљда"));
+        assert.ok(attempts > 0);
+        assert.equal(S.getProgress("absent-star").fav,true);
+    } finally { globalThis.fetch = fetch; }
 });

@@ -2,7 +2,8 @@
 // language learned (target) and the user's own (native), the language of the translations.
 // Decks are listed in assets/decks.json, so a new pair needs data only.
 
-import { prefs, setPref, deck, useDeck, lastTranslation, setCatalogue, setStores, hasProgress, FIRST } from "./store.js";
+import * as Store from "./store.js";
+import { prefs, setPref, deck, useDeck, setStores, hasProgress, FIRST } from "./store.js";
 import { toLatin } from "./data.js";
 
 // An installed app.js can still import this name while its worker refreshes modules.
@@ -104,11 +105,11 @@ export function includePairs(families = []) {
         if (!available.some(d => d.target === target && d.native === native))
             available.push({id:"pair." + target + "." + native, target, native, words:"", grammar:""});
     }
-    setCatalogue(available,families);
+    Store.setCatalogue?.(available,families);
 }
 
 export function init(decks, ui, families) {
-    if (!families && available !== all) setCatalogue([]);
+    if (!families && available !== all) Store.setCatalogue?.([]);
     if (decks?.length) all = decks;
     available = all;
     if (families) includePairs(families);
@@ -216,7 +217,7 @@ export const name = code => {
 // The settings choose the language learned and the language of the translations, not a deck.
 export const targets = () => [...new Set(available.map(d => d.target))];
 export function pickLearned(target) {
-    const saved = lastTranslation(target);
+    const saved = Store.lastTranslation?.(target);
     return pick(target,natives(target).includes(saved) ? saved : current().native);
 }
 export const natives = target => available.filter(d => d.target === target).map(d => d.native);

@@ -8,7 +8,7 @@ import * as G from "./grammar.js";
 import * as Decks from "./decks.js";
 import * as Schedule from "./schedule.js";
 import * as Store from "./store.js";
-import { publishCourse, legacyCourseEdited, changed, librarySaved, prefs, setPref, setPrefs, favouriteKeys, getProgress, putProgress, dropProgress, clearProgress, emptyProgress, importData, useDeck, NEW, DONT_KNOW, UNSURE, KNOWN } from "./store.js";
+import { prefs, setPref, setPrefs, getProgress, putProgress, dropProgress, clearProgress, emptyProgress, importData, useDeck, NEW, DONT_KNOW, UNSURE, KNOWN } from "./store.js";
 
 // A blocked browser database must not hold the dictionary on its loading screen.
 async function openLibrary() {
@@ -16,6 +16,10 @@ async function openLibrary() {
     let expired = false, interrupted = false;
     try {
         try { interrupted = !!globalThis.localStorage?.getItem("reci.libraryRestore"); } catch {}
+        if (!Store.coordinatePrefs || !Decks.includePairs) {
+            if (interrupted) throw Error("restorePending");
+            return null;
+        }
         if (interrupted) {
             const {ImportLibrary} = await import("./import-library.js");
             const db = await ImportLibrary.open(indexedDB,false);
@@ -114,7 +118,7 @@ async function applyImport(publication) {
     target.selections.set(pairKey(d),publication.sections);
     snapshot = target;
     useDeck(d.id);
-    if (d.words) publishCourse(d.id,publication.sections);
+    if (d.words) Store.publishCourse(d.id,publication.sections);
     install(prepared,grammar);
     resetPosition();
     await Store.prefsWritten();
@@ -144,7 +148,7 @@ async function refreshCatalogue() {
     await migratePair(d);
     const [cards, grammar] = d.id === previous.id ? [builtinWords.filter(w => !w.alternateTranslation),topics] : await fetchDeck(d);
     install(await withFavourites(d,cards),grammar,d.id === previous.id);
-    changed();
+    Store.changed?.();
 }
 
 export const ASSETS = "../app/app/src/main/assets/";
@@ -184,7 +188,7 @@ async function loadDecks(privateLibrary) {
     verbData = forms?.verbs ?? null;
     library = privateLibrary ?? (await openLibrary());
     ownsLibrary = !!library && !privateLibrary;
-    Store.coordinatePrefs(library?.db);
+    Store.coordinatePrefs?.(library?.db);
     if (library) library.studyGeneration = Store.studyGeneration();
     globalThis.addEventListener?.("storage",invalidateRestoredStudy);
     if (!library) Decks.init(decks, ui);
@@ -205,7 +209,7 @@ async function loadDecks(privateLibrary) {
 }
 
 function invalidateRestoredStudy(event) {
-    if (event.key === "reci.prefs" && JSON.parse(event.newValue)?.backupGeneration !== Store.studyGeneration()) location.reload();
+    if (event.key === "reci.prefs" && JSON.parse(event.newValue)?.backupGeneration !== Store.studyGeneration?.()) location.reload();
 }
 
 function observeLibrary() {
@@ -229,7 +233,7 @@ function observeLibrary() {
             byKey = new Map(words.map(w => [w.key,w]));
             shuffledList = [];
             queueKey = "";
-            changed();
+            Store.changed?.();
         });
 }
 
@@ -254,13 +258,17 @@ async function fetchDeck(d) {
 }
 
 async function withFavourites(d, w) {
-    const missing = new Set(favouriteKeys(d.id));
-    for (const card of w) missing.delete(card.key);
+    const missing = new Set(Store.favouriteKeys?.(d.id));
+    for (const card of w) {
+        missing.delete(card.key);
+        for (const alias of card.was ?? []) missing.delete(alias);
+    }
     const extra = [];
     for (const other of Decks.all) {
         if (!missing.size) break;
         if (other.target !== d.target || !other.words || other.id === d.id) continue;
-        const [cards] = await fetchDeck(other);
+        // An alternate dictionary is optional in the offline cache.
+        const [cards] = await fetchDeck(other).catch(() => [[]]);
         for (const card of cards) if (missing.delete(card.key)) extra.push({...card, alternateTranslation:other.native});
     }
     return w.concat(extra);
@@ -283,19 +291,19 @@ async function migratePair(d,state = snapshot) {
     if (saved) {
         if (d.words) {
             let ids = saved;
-            if (legacyCourseEdited(d.id)) {
+            if (Store.legacyCourseEdited(d.id)) {
                 ids = [...Store.shippedCourse(d.id),...saved.filter(id => id.startsWith("S:"))];
                 await library.select(d.target,d.native,ids);
                 state.selections.set(pairKey(d),ids);
             }
-            publishCourse(d.id,ids);
+            Store.publishCourse(d.id,ids);
         }
         return;
     }
     const ids = d.words ? [...Store.shippedCourse(d.id)] : imported.flatMap(f => f.sections.map(s => s.id));
     const winner = await library.initializeSelection(d.target,d.native,ids);
     state.selections.set(pairKey(d),winner);
-    if (d.words) publishCourse(d.id,winner);
+    if (d.words) Store.publishCourse(d.id,winner);
 }
 
 function install(w,g,keepHistory = false) {
@@ -327,7 +335,7 @@ function install(w,g,keepHistory = false) {
 export const switchDeck = id => changeProjection(() => activateDeck(id));
 
 async function activateDeck(id) {
-    const d = Decks.available.find(x => x.id === id);
+    const d = (Decks.available ?? Decks.all).find(x => x.id === id);
     if (!d || d === Decks.current()) return;
     const [w, g] = await fetchDeck(d);
     if (!library) {
@@ -679,8 +687,8 @@ export function importProgress(data) {
 }
 
 function saveLibrary(write) {
-    pending = write.then(() => librarySaved(true), error => {
-        if (error.message !== "missingCard") librarySaved(false);
+    pending = write.then(() => Store.librarySaved(true), error => {
+        if (error.message !== "missingCard") Store.librarySaved(false);
         snapshot.revision = -1;
         queueMicrotask(refreshLibrary);
     });
@@ -689,10 +697,10 @@ function saveLibrary(write) {
 // Study actions can arrive while the preceding showing is still committing.
 function privateWrite(work,onFailure = false) {
     const result = pending.then(work).then(value => {
-        librarySaved(true);
+        Store.librarySaved(true);
         return value;
     }, () => {
-        librarySaved(false);
+        Store.librarySaved(false);
         return onFailure;
     });
     pending = result;
@@ -1165,7 +1173,7 @@ export function setCategories(ids, order) {
         return privateWrite(async () => {
             await library.select(d.target,d.native,ids);
             snapshot.selections.set(pairKey(d),ids);
-            if (d.words) publishCourse(d.id,ids);
+            if (d.words) Store.publishCourse(d.id,ids);
             setPref("order",order);
             resetPosition();
             return true;

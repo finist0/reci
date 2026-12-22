@@ -1,11 +1,12 @@
 // The screens, ported from the Compose UI (ui/*.kt). Each screen renders to HTML; taps are
 // dispatched through data-act attributes.
 
+import * as Store from "./store.js";
 import * as D from "./data.js";
 import * as R from "./repo.js";
 import * as Decks from "./decks.js";
 import { t, plural, primary, native } from "./decks.js";
-import { prefs, setPref, setPrefs, keepPref, onChange, exportData, hasProgress, unsaved, libraryWriteFailed, cardScale, headSize, glassFilter, glassDim, WORD_SIZE, GLASS, GLASS_DIM, DONT_KNOW, UNSURE, KNOWN } from "./store.js";
+import { prefs, setPref, setPrefs, keepPref, onChange, exportData, hasProgress, unsaved, cardScale, headSize, glassFilter, glassDim, WORD_SIZE, GLASS, GLASS_DIM, DONT_KNOW, UNSURE, KNOWN } from "./store.js";
 import { speak, voiceName, onVoices, canSpeak } from "./speech.js";
 import * as T from "./telemetry.js";
 import * as W from "./whatsnew.js";
@@ -75,7 +76,8 @@ const act = (a, arg = "") => `data-act="${a}" data-arg="${esc(arg)}"`;
 
 // --- Text helpers (Prefs.primary, native, headword, secondary) ---
 
-const categoryName = id => R.importedSections.find(([key]) => key === id)?.[1] ?? D.category(id);
+const studyCategories = () => R.categories?.() ?? prefs.categories;
+const categoryName = id => R.importedSections?.find(([key]) => key === id)?.[1] ?? D.category(id);
 
 function headword(w) {
     if (w.family) return w.cyr;
@@ -671,7 +673,7 @@ function dateFormat(time) {
 }
 
 function deckChip(word) {
-    const cats = R.categories();
+    const cats = studyCategories();
     const first = Decks.sectionOnCard ? Decks.sectionOnCard(cats,word?.sections ?? []) : [...cats].sort()[0];
     const title = first === undefined ? "—" : first.startsWith("L") ? categoryName(first).split(" ")[0] : categoryName(first);
     const more = cats.length > 1 ? `<span class="deck-more">+${cats.length - 1}</span>` : "";
@@ -724,7 +726,7 @@ function cardScreen() {
                 `<button class="star ${fav ? "on" : ""}" ${act("fav", w.key)} data-long="favorites" aria-label="${t("Избранное")}" data-tour="card.star">${icon(fav ? "star" : "star_border")}</button>`)}
             ${learnedToast ? toast(learnedToast) : sentToast ? toast(sentToast) : ""}
         </div>
-        ${libraryWriteFailed ? toast(t("Не удалось сохранить изменения в колоде")) : unsaved() ? unsavedNotice() : Tour.holds() ? "" : statsNotice()}
+        ${Store.libraryWriteFailed ? toast(t("Не удалось сохранить изменения в колоде")) : unsaved() ? unsavedNotice() : Tour.holds() ? "" : statsNotice()}
         <div class="controls">
             ${prefs.useMarks ? marksRow(s.answered, R.isArticle(w)) : ""}
             ${bottomNav()}
@@ -1003,7 +1005,7 @@ function helpScreen() {
 // --- Categories (ui/Screens.kt CategoriesScreen) ---
 
 function categoriesScreen(e) {
-    e.sel ??= [...R.categories()];
+    e.sel ??= [...studyCategories()];
     e.order ??= prefs.order;
     const sel = new Set(e.sel);
     const withKnown = sel.has("M:known");
@@ -1033,7 +1035,7 @@ function categoriesScreen(e) {
             ${Decks.current().words ? groupTitle(t("Уровни")) + panel(levels) : ""}
             ${groupTitle(t("Разделы"))}
             <div class="hint">${t("Удерживайте раздел, тему или отметку — откроется список слов")}</div>
-            ${flow([...D.sections(), ...R.importedSections].filter(([id]) => count(id) > 0).map(([id, name], i) => chip(`${name} · ${count(id)}`, sel.has(id), "toggle", id, { long: "list", tour: i || id.startsWith("S:") ? "" : "cats.section" })))}
+            ${flow([...D.sections(), ...(R.importedSections ?? [])].filter(([id]) => count(id) > 0).map(([id, name], i) => chip(`${name} · ${count(id)}`, sel.has(id), "toggle", id, { long: "list", tour: i || id.startsWith("S:") ? "" : "cats.section" })))}
             ${groupTitle(t("Мои отметки"))}
             ${flow(D.lists().map(([id, name]) => chip(`${name} · ${count(id)}`, sel.has(id), "toggle", id, { long: "list", dot: dots[id] })), ' data-tour="cats.marks"')}
             ${Decks.current().words ? groupTitle(t("Темы")) +
@@ -1763,7 +1765,7 @@ function settingsRoot() {
     const counts = [0, 0, 0, 0];
     for (const w of R.words) counts[R.progress(w).state]++;
     const all = R.words.length, knownN = counts[KNOWN];
-    const cats = R.categories();
+    const cats = studyCategories();
     const voice = voiceName();
     const serbian = Decks.current().target === "sr";
     const install = standalone() ? "" : groupTitle(t("Как приложение")) + panel(`<div class="note" data-row="Как приложение">
@@ -2079,7 +2081,7 @@ function render() {
     document.documentElement.lang = Decks.lang();
     const winter = e.name === "card" ? Th.winterTheme(prefs) : null;
     const artwork = winter ? `<img class="winter-artwork" src="${Th.winterArtwork(winter)}" alt="" aria-hidden="true" draggable="false">` : "";
-    root.innerHTML = `<div class="screen ${e.name}${winter ? " winter" : ""}">${artwork}${drawScreen(e)}${libraryWriteFailed && e.name !== "card" ? toast(t("Не удалось сохранить изменения в колоде")) : ""}</div>${crashDialog()}${newsDialog()}`;
+    root.innerHTML = `<div class="screen ${e.name}${winter ? " winter" : ""}">${artwork}${drawScreen(e)}${Store.libraryWriteFailed && e.name !== "card" ? toast(t("Не удалось сохранить изменения в колоде")) : ""}</div>${crashDialog()}${newsDialog()}`;
     // The cards a word offered went with the drawing; a card of them opened holds its deck now.
     letGoOfChoice();
     markFound(e);
@@ -3026,7 +3028,7 @@ function askSwitch(d) {
 }
 
 const menus = {
-    target: v => askSwitch(Decks.pickLearned(v)),
+    target: v => askSwitch(Decks.pickLearned?.(v) ?? Decks.pick(v,Decks.current().native)),
     native: v => askSwitch(Decks.pick(Decks.current().target, v)),
     uilang: v => setPref("uiLang", v),
 };
@@ -3118,7 +3120,7 @@ window.addEventListener("online", () => T.flush());
 
 export async function start() {
     // Not before: the deck picked on a first start changes the settings while the cards load.
-    T.useStudyCategories(R.categories);
+    T.useStudyCategories?.(studyCategories);
     // Manual entry always scans again, including after a share in another tab.
     if (/^#import(?:-error)?=/.test(location.hash)) void openImport(true);
     else queueMicrotask(() => openImport(true));
