@@ -42,7 +42,7 @@ object Repo {
         }
         if (!ctx.getDatabasePath("import-library.db").exists()) return builtin + extra
         libraryRevision = library.revision
-        sections = library.sections(d.target,d.native).associate { it.id to (it.familyName + " · " + it.name) }
+        sections = library.sections(d.target,d.native).associate { it.id to (if (it.familyName == it.name) it.name else it.familyName + " · " + it.name) }
         val initial = if (d.words.isEmpty()) importedSections.keys else Prefs.categories
         val saved = library.selection(d.target, d.native)
             ?: if (library.pairs().isEmpty()) null else try {

@@ -224,7 +224,7 @@ fun CardScreen(
                         if (learnedToast > 0) LearnedToast(checkToast, Modifier.align(Alignment.BottomCenter))
                     }
                 }
-                if (onDone == null && w != null && !quiet && !Telemetry.noticeClosed) StatsNotice()
+                if (onDone == null && w != null && !quiet && Telemetry.enabled && !Telemetry.noticeClosed) StatsNotice()
                 if (short() && Prefs.useMarks && w != null) {
                     // The lock card drops «›» here: «✓» shows the next word and closes the card.
                     OneRow(

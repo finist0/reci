@@ -241,7 +241,7 @@ class ImportRoutesTest {
 
     @Test fun oversizedNotesStillOpenTheDeckForReview() {
         pickDocument(fixture("mixed-vocabulary.apkg"))
-        compose.onNodeWithText("слишком длинные поля 2",substring = true).assertExists()
+        compose.onNodeWithText("Пропущены записи с очень длинным полем: 2",substring = true).assertExists()
         compose.onNodeWithText("Аудио и изображения не импортируются",substring = true).assertExists()
         compose.onNodeWithText("Curso").assertExists()
     }

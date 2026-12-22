@@ -61,7 +61,7 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
             catch (cancel: CancellationException) { throw cancel }
             catch (_: OutOfMemoryError) { message = errorText("limit") }
             catch (e: Exception) { message = if (message == t("Изменения сохранены")) message + ". " + errorText(e.message) else errorText(e.message) }
-            finally { saving = false; busy = false; delivered?.let { delivered = null; take(it) } }
+            finally { previewCount = ""; saving = false; busy = false; delivered?.let { delivered = null; take(it) } }
         }
     }
     private suspend fun catalogue() {
@@ -260,12 +260,17 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
         name = suggestedName
     }
     fun reparse() = work { show(requireNotNull(textFile)) }
+    var previewCount by mutableStateOf("")
+        private set
     fun preview() = work { buildPreview() }
     private suspend fun buildPreview() {
         val parsed = requireNotNull(source)
         suggestName()
         val map = mappings
-        val result = runInterruptible(Dispatchers.Default) { coordinator.review(parsed,map,selected) }
+        previewCount = "0"
+        val result = runInterruptible(Dispatchers.Default) {
+            coordinator.review(parsed,map,selected) { done,total -> previewCount = "$done/$total" }
+        }
         val f = editing
         val (old, change) = withContext(Dispatchers.IO) {
             if (f == null) emptyMap<String,Pair<List<String>,Map<String,String>>>() to MappingChange.SAME

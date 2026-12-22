@@ -18,129 +18,140 @@ internal fun ImportScreen(s: ImportSession, pick: () -> Unit, close: () -> Unit,
     androidx.activity.compose.BackHandler(enabled = s.saving) {}
     var deleting by remember { mutableStateOf(false) }
     Surface(color=LocalPalette.current.bg,contentColor=LocalPalette.current.text) {
-        Column(Modifier.fillMaxSize().systemBarsPadding().imePadding().verticalScroll(rememberScrollState())
-            .padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(t("Мои колоды"), style = MaterialTheme.typography.headlineSmall)
-            if (s.message.isNotEmpty()) Text(s.message)
-            val source = s.source
-            val review = s.review
-            if (!s.busy && s.textFile != null && review == null) {
-                val separators = listOf(null,'\t',',',';','|',' ',':')
-                Field(t("Разделитель"),listOf(t("Автоматически"),"⇥",",",";","|","␣",":"),separators.indexOf(s.separator)) {
-                    s.separator = separators[requireNotNull(it)]
-                    s.reparse()
+        Box(Modifier.fillMaxSize()) {
+            WinterTheme.from(Prefs.themeMode)?.let { WinterArtwork(it,Modifier.matchParentSize()) }
+            Column(Modifier.fillMaxSize().systemBarsPadding().imePadding().verticalScroll(rememberScrollState())
+                .padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(t("Мои колоды"), fontFamily=Serif, style = MaterialTheme.typography.headlineSmall)
+                if (s.message.isNotEmpty()) Text(s.message)
+                val source = s.source
+                val review = s.review
+                if (!s.busy && s.textFile != null && review == null) {
+                    val separators = listOf(null,'\t',',',';','|',' ',':')
+                    Field(t("Разделитель"),listOf(t("Автоматически"),"⇥",",",";","|","␣",":"),separators.indexOf(s.separator)) {
+                        s.separator = separators[requireNotNull(it)]
+                        s.reparse()
+                    }
+                    Row {
+                        Checkbox(s.header,{ s.header=it; s.reparse() })
+                        Text(t("Первая строка содержит названия полей"))
+                    }
                 }
-                Row {
-                    Checkbox(s.header,{ s.header=it; s.reparse() })
-                    Text(t("Первая строка содержит названия полей"))
-                }
-            }
-            if (s.busy) {
-                CircularProgressIndicator()
-            } else if (s.abandoned != null) {
-                Text(t("Незавершённый импорт"))
-                Button(onClick={ s.recover(true) }) { Text(t("Продолжить")) }
-                TextButton(onClick={ s.recover(false) }) { Text(t("Отмена")) }
-            } else if (review != null) {
-                val p = review.preview
-                Text(t("Карточек: %d",p.cards.size))
-                Text(t("Пропущено: пропуски %d, только медиа %d, пустые поля %d, слишком длинные поля %d. Аудио и изображения не импортируются.",
-                    p.cloze,p.emptyAfterMedia,p.emptyRequired,p.oversized))
-                p.cards.take(4).forEach { card ->
-                    Text(card.word.take(160) + " — " + card.meaning.take(160))
-                    listOfNotNull(card.example,card.exampleTranslation,card.note).forEach { Text(it.take(160)) }
-                }
-                Text(t("Новых: %d, изменено: %d, сохранено прежних: %d",s.changes.first,s.changes.second,s.changes.third))
-                Text(t("Без изменений: %d",s.unchanged))
-                if (s.mappingChange == MappingChange.REVERSED) Text(t("Обратное направление будет сохранено в новой колоде без прогресса."))
-                if (s.mappingChange == MappingChange.UNCERTAIN) Text(t("Поля изменились. Карточки будут сохранены в новой колоде без прогресса."))
-                if (s.samples.size > 1) LazyColumn(Modifier.heightIn(max=220.dp)) {
-                    items(s.samples) { (type,sample) -> Text(type + " · " + t("Карточек: %d",sample.first) + "\n" + sample.second) }
-                }
-                Name(s)
-                Text(t("Определено автоматически") + " · " + guess(review.learned))
-                Language(t("Учу"),s.learned) { s.learnedChosen = true; s.learned = it }
-                Text(t("Определено автоматически") + " · " + guess(review.translation))
-                Language(t("Перевод на"),s.translation) { s.translationChosen = true; s.translation = it }
-                if (s.changingPair)
-                    s.affected?.let { Text(t("Карточек: %d, звёзд: %d, с прогрессом: %d",it.first,it.second,it.third)) }
-                val valid = (!s.changingPair || s.affected != null) && p.cards.isNotEmpty() && s.name.isNotBlank() && s.learned.isNotBlank() && s.translation.isNotBlank()
-                Button(onClick = { s.commit() }, enabled = valid) { Text(t("Сохранить колоду")) }
-                TextButton(onClick = { s.commit(study) }, enabled = valid) { Text(t("Сохранить и учить")) }
-                TextButton(onClick = { s.review = null }) { Text(t("Выбор полей")) }
-            } else if (source != null) {
-                if (s.branches.size > 1) {
-                    Text(t("Разделы"))
-                    LazyColumn(Modifier.heightIn(max=260.dp)) {
-                        items(s.branches.keys.toList()) { title ->
-                            val subtree = s.branches.getValue(title)
-                            Row {
-                                Checkbox(subtree.all { it in s.selected },{ on ->
-                                    s.selected = if (on) s.selected + subtree else s.selected - subtree
-                                })
-                                Text(title)
+                if (s.busy) {
+                    CircularProgressIndicator()
+                    if (s.previewCount.isNotEmpty()) Text(t("Подготовка предпросмотра…") + " " + s.previewCount)
+                } else if (s.abandoned != null) {
+                    Text(t("Незавершённый импорт"))
+                    Button(onClick={ s.recover(true) }) { Text(t("Продолжить")) }
+                    TextButton(onClick={ s.recover(false) }) { Text(t("Отмена")) }
+                } else if (review != null) {
+                    val p = review.preview
+                    Text(t("Карточек: %d",p.cards.size))
+                    if (p.cloze > 0) Text(t("Пропущены задания с пропусками: %d",p.cloze))
+                    if (p.emptyAfterMedia > 0) Text(t("Пропущены записи только с медиа: %d",p.emptyAfterMedia))
+                    if (p.emptyRequired > 0) Text(t("Пропущены записи с пустыми полями: %d",p.emptyRequired))
+                    if (p.oversized > 0) Text(t("Пропущены записи с очень длинным полем: %d",p.oversized))
+                    Text(t("Аудио и изображения не импортируются."))
+                    p.cards.take(4).forEach { card ->
+                        Text(card.word.take(160) + " — " + card.meaning.take(160))
+                        listOfNotNull(card.example,card.exampleTranslation,card.note).forEach { Text(it.take(160)) }
+                    }
+                    Text(t("Новых: %d, изменено: %d, сохранено прежних: %d",s.changes.first,s.changes.second,s.changes.third))
+                    Text(t("Без изменений: %d",s.unchanged))
+                    if (s.mappingChange == MappingChange.REVERSED) Text(t("Обратное направление будет сохранено в новой колоде без прогресса."))
+                    if (s.mappingChange == MappingChange.UNCERTAIN) Text(t("Поля изменились. Карточки будут сохранены в новой колоде без прогресса."))
+                    if (s.samples.size > 1) LazyColumn(Modifier.heightIn(max=220.dp)) {
+                        items(s.samples) { (type,sample) -> Text(type + " · " + t("Карточек: %d",sample.first) + "\n" + sample.second) }
+                    }
+                    Name(s)
+                    Text(t("Определено автоматически") + " · " + guess(review.learned))
+                    Language(t("Учу"),s.learned) { s.learnedChosen = true; s.learned = it }
+                    Text(t("Определено автоматически") + " · " + guess(review.translation))
+                    Language(t("Перевод на"),s.translation) { s.translationChosen = true; s.translation = it }
+                    if (s.changingPair)
+                        s.affected?.let { Text(t("Карточек: %d, звёзд: %d, с прогрессом: %d",it.first,it.second,it.third)) }
+                    val valid = (!s.changingPair || s.affected != null) && p.cards.isNotEmpty() && s.name.isNotBlank() && s.learned.isNotBlank() && s.translation.isNotBlank()
+                    Button(onClick = { s.commit() }, enabled = valid) { Text(t("Сохранить колоду")) }
+                    TextButton(onClick = { s.commit(study) }, enabled = valid) { Text(t("Сохранить и учить")) }
+                    TextButton(onClick = { s.review = null }) { Text(t("Выбор полей")) }
+                } else if (source != null) {
+                    if (s.branches.size > 1) {
+                        Text(t("Разделы"))
+                        LazyColumn(Modifier.heightIn(max=260.dp)) {
+                            items(s.branches.keys.toList()) { title ->
+                                val subtree = s.branches.getValue(title)
+                                Row {
+                                    Checkbox(subtree.all { it in s.selected },{ on ->
+                                        s.selected = if (on) s.selected + subtree else s.selected - subtree
+                                    })
+                                    Text(title)
+                                }
                             }
                         }
                     }
-                }
-                Text(t("Выбор полей"))
-                LazyColumn(Modifier.heightIn(max=420.dp)) { items(source.types.values.toList()) { type ->
-                    val m = s.mappings[type.id]
-                    Text(type.name)
-                    Row {
-                        Checkbox(checked = m != null, onCheckedChange = {
-                            s.mappings = s.mappings + (type.id to if (it) AnkiReader.suggest(type.fields,s.examples[type.id]?.second.orEmpty()) else null)
-                        })
-                        Text(t("Импортировать"))
+                    Text(t("Выбор полей"))
+                    source.types.values.forEach { type ->
+                        Panel {
+                            val m = s.mappings[type.id]
+                            Text(type.name)
+                            Row {
+                                Checkbox(checked = m != null, onCheckedChange = {
+                                    s.mappings = s.mappings + (type.id to if (it) AnkiReader.suggestType(source,type) else null)
+                                })
+                                Text(t("Импортировать"))
+                            }
+                            if (m != null) {
+                                fun change(mapping: AnkiMapping) { s.mappings = s.mappings + (type.id to mapping) }
+                                s.examples[type.id]?.let { (count,fields) ->
+                                    Text(t("Карточек: %d",count))
+                                    Text(fields.getOrNull(m.word).orEmpty() + " — " + fields.getOrNull(m.meaning).orEmpty())
+                                }
+                                TextButton(onClick={ change(m.copy(word=m.meaning,meaning=m.word)) }) { Text(t("Поменять поля местами")) }
+                                Field(t("Слово"),type.fields,m.word,excluded=m.meaning) { index ->
+                                    val i = requireNotNull(index)
+                                    change(m.copy(word=i))
+                                }
+                                Field(t("Перевод"),type.fields,m.meaning,excluded=m.word) { index ->
+                                    val i = requireNotNull(index)
+                                    change(m.copy(meaning=i))
+                                }
+                                Field(t("Пример"),type.fields,m.example,true) { change(m.copy(example=it)) }
+                                Field(t("Перевод примера"),type.fields,m.exampleTranslation,true) { change(m.copy(exampleTranslation=it)) }
+                                Field(t("Примечание"),type.fields,m.note,true) { change(m.copy(note=it)) }
+                            }
+                        }
                     }
-                    if (m != null) {
-                        fun change(mapping: AnkiMapping) { s.mappings = s.mappings + (type.id to mapping) }
-                        s.examples[type.id]?.let { (count,fields) ->
-                            Text(t("Карточек: %d",count))
-                            Text(fields.getOrNull(m.word).orEmpty() + " — " + fields.getOrNull(m.meaning).orEmpty())
-                        }
-                        TextButton(onClick={ change(m.copy(word=m.meaning,meaning=m.word)) }) { Text(t("Поменять поля местами")) }
-                        Field(t("Слово"),type.fields,m.word) { index ->
-                            val i = requireNotNull(index)
-                            change(m.copy(word=i,meaning=if (i == m.meaning) m.word else m.meaning))
-                        }
-                        Field(t("Перевод"),type.fields,m.meaning) { index ->
-                            val i = requireNotNull(index)
-                            change(m.copy(meaning=i,word=if (i == m.word) m.meaning else m.word))
-                        }
-                        Field(t("Пример"),type.fields,m.example,true) { change(m.copy(example=it)) }
-                        Field(t("Перевод примера"),type.fields,m.exampleTranslation,true) { change(m.copy(exampleTranslation=it)) }
-                        Field(t("Примечание"),type.fields,m.note,true) { change(m.copy(note=it)) }
+                    Button(onClick=s::preview,enabled=s.selected.isNotEmpty() && s.mappings.values.any { it != null }) { Text(t("Предпросмотр")) }
+                    TextButton(onClick=s::discardFile) { Text(t("Отмена")) }
+                } else {
+                    val family = s.editing
+                    if (family != null) {
+                        Text(family.name)
+                        s.affected?.let { Text(t("Карточек: %d, звёзд: %d, с прогрессом: %d",it.first,it.second,it.third)) }
+                        Name(s)
+                        Button(onClick=s::rename,enabled=s.name.isNotBlank()) { Text(t("Переименовать")) }
+                        Language(t("Учу"),s.learned) { s.learnedChosen = true; s.learned = it }
+                        Language(t("Перевод на"),s.translation) { s.translationChosen = true; s.translation = it }
+                        Button(onClick=s::correct,enabled=s.affected != null) { Text(t("Изменить языки")) }
+                        TextButton(onClick={ s.confirmDeletion { deleting = true } },enabled=s.affected != null) { Text(t("Удалить колоду")) }
+                        Text(t("Обновить эту колоду"))
                     }
-                } }
-                Button(onClick=s::preview,enabled=s.selected.isNotEmpty() && s.mappings.values.any { it != null }) { Text(t("Предпросмотр")) }
-                TextButton(onClick=s::discardFile) { Text(t("Отмена")) }
-            } else {
-                val family = s.editing
-                if (family != null) {
-                    Text(family.name)
-                    s.affected?.let { Text(t("Карточек: %d, звёзд: %d, с прогрессом: %d",it.first,it.second,it.third)) }
-                    Name(s)
-                    Button(onClick=s::rename,enabled=s.name.isNotBlank()) { Text(t("Переименовать")) }
-                    Language(t("Учу"),s.learned) { s.learnedChosen = true; s.learned = it }
-                    Language(t("Перевод на"),s.translation) { s.translationChosen = true; s.translation = it }
-                    Button(onClick=s::correct,enabled=s.affected != null) { Text(t("Изменить языки")) }
-                    TextButton(onClick={ s.confirmDeletion { deleting = true } },enabled=s.affected != null) { Text(t("Удалить колоду")) }
-                    Text(t("Обновить эту колоду"))
+                    if (family == null && s.families.isEmpty()) ElevatedCard {
+                        Text(t("Выберите файл Anki (.apkg), CSV, TSV или TXT либо вставьте прямую HTTPS-ссылку на файл колоды."),Modifier.padding(16.dp),style=MaterialTheme.typography.bodyLarge)
+                    }
+                    Panel {
+                        Button(onClick=pick,modifier=Modifier.fillMaxWidth()) { Text(t("Выбрать файл")) }
+                        OutlinedTextField(s.url,{ s.url = it },modifier=Modifier.fillMaxWidth(),singleLine=true,label={ Text(t("Ссылка HTTPS")) })
+                        val host = remember(s.url) { runCatching { s.coordinator.address(s.url).host }.getOrNull() }
+                        if (host != null) Text(host)
+                        TextButton(onClick={ s.take(DeckInput.Link(s.url)) },enabled=s.url.isNotBlank()) { Text(t("Скачать и проверить")) }
+                    }
+                    if (family == null) s.families.forEach {
+                        TextButton(onClick={ s.openFamily(it) }) { Text(it.name + " · " + it.learned + " → " + it.translation) }
+                    } else TextButton(onClick={ s.choose(null) }) { Text(t("Мои колоды")) }
                 }
-                if (family == null && s.families.isEmpty()) ElevatedCard {
-                    Text(t("Выберите файл Anki (.apkg), CSV, TSV или TXT либо вставьте прямую HTTPS-ссылку на файл колоды."),Modifier.padding(16.dp),style=MaterialTheme.typography.bodyLarge)
-                }
-                Button(onClick=pick) { Text(t("Выбрать файл")) }
-                OutlinedTextField(s.url,{ s.url = it },singleLine=true,label={ Text(t("Ссылка HTTPS")) })
-                val host = remember(s.url) { runCatching { s.coordinator.address(s.url).host }.getOrNull() }
-                if (host != null) Text(host)
-                TextButton(onClick={ s.take(DeckInput.Link(s.url)) },enabled=s.url.isNotBlank()) { Text(t("Скачать и проверить")) }
-                if (family == null) s.families.forEach {
-                    TextButton(onClick={ s.openFamily(it) }) { Text(it.name + " · " + it.learned + " → " + it.translation) }
-                } else TextButton(onClick={ s.choose(null) }) { Text(t("Мои колоды")) }
+                TextButton(onClick=close, enabled=!s.saving) { Text(t("Закрыть")) }
             }
-            TextButton(onClick=close, enabled=!s.saving) { Text(t("Закрыть")) }
         }
     }
     val impact = s.affected
@@ -159,13 +170,13 @@ private fun Name(s: ImportSession) {
 }
 
 @Composable
-private fun Field(label: String, fields: List<String>, index: Int?, optional: Boolean = false, select: (Int?) -> Unit) {
+private fun Field(label: String, fields: List<String>, index: Int?, optional: Boolean = false, excluded: Int? = null, select: (Int?) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
         TextButton(onClick={ open=true }) { Text(label + " · " + (index?.let { fields.getOrNull(it) } ?: "—")) }
         DropdownMenu(open,{ open=false }) {
             if (optional) DropdownMenuItem(text={ Text("—") },onClick={ select(null); open=false })
-            fields.forEachIndexed { i,name -> DropdownMenuItem(text={ Text(name) },onClick={ select(i); open=false }) }
+            fields.forEachIndexed { i,name -> DropdownMenuItem(enabled=i != excluded,text={ Text(name) },onClick={ select(i); open=false }) }
         }
     }
 }

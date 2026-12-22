@@ -161,7 +161,18 @@ private fun WordText(
             Column {
                 if (w.importedTranslation != Decks.current.native) w.importedTranslation?.let { Text(Decks.name(it)) }
                 if (hideWord) Text(t("Показать слово"), Modifier.clickable(onClick = onReveal))
-                else Text(w.cyr, fontSize = Prefs.wordSize.sp)
+                else Unscaled {
+                    BoxWithConstraints(Modifier.fillMaxWidth()) {
+                        val size = Prefs.wordSize
+                        val measure = rememberTextMeasurer()
+                        val style = TextStyle(fontFamily=Serif,fontWeight=FontWeight.SemiBold,fontSize=size.sp)
+                        val widest = remember(w.cyr,size,measure) {
+                            w.cyr.split(Regex("\\s+")).maxOf { measure.measure(it,style,softWrap=false,maxLines=1).size.width }
+                        }
+                        val fit = FontSize.head(size.toFloat(),widest.toFloat(),constraints.maxWidth.toFloat())
+                        Text(w.cyr,style=style.copy(fontSize=fit.sp,lineHeight=(fit * 1.2f).sp),modifier=Modifier.testTag("headword"))
+                    }
+                }
                 if (covered && !hideWord) Text(t("Показать перевод"), Modifier.clickable { covered = false })
                 else Text(w.meanings.firstOrNull().orEmpty())
                 if (!hideWord && !covered) {

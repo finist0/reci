@@ -136,10 +136,11 @@ class FeedbackTest {
 
     @Test
     fun withStatisticsOffNothingIsSent() {
-        FakeServer.install(closeNotice = true)
+        FakeServer.install(closeNotice = false)
         Telemetry.enabled = false
         activity = ActivityScenario.launch(AppActivity::class.java)
         compose.awaitCard()
+        compose.onNodeWithTag("statsNotice").assertDoesNotExist()
         click("Дальше")
         Thread.sleep(500)
         assertEquals(emptyList<Any>(), FakeServer.posts.toList())

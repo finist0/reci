@@ -290,13 +290,13 @@ internal open class ImportCoordinator(private val ctx: Context, private val limi
     fun read(file: File, separator: Char? = null, header: Boolean = false) =
         AnkiReader.read(file, requireNotNull(file.parentFile), separator, header, limits = limits)
 
-    fun review(source: AnkiSource, mappings: Map<String,AnkiMapping?>, sections: Set<String>? = null): ImportReview {
+    fun review(source: AnkiSource, mappings: Map<String,AnkiMapping?>, sections: Set<String>? = null, progress: (Int,Int) -> Unit = { _,_ -> }): ImportReview {
         val selected = if (sections == null) source else source.copy(notes = source.notes.mapNotNull { n ->
             if (Thread.currentThread().isInterrupted) throw java.util.concurrent.CancellationException()
             val kept = n.sections.filter { it.id in sections }
             if (kept.isEmpty()) null else n.copy(sections = kept)
         })
-        val preview = AnkiReader.map(selected, mappings, limits)
+        val preview = AnkiReader.map(selected, mappings, limits,progress)
         val groups = selected.notes.groupBy {
             if (Thread.currentThread().isInterrupted) throw java.util.concurrent.CancellationException()
             it.notetypeId
@@ -312,7 +312,7 @@ internal open class ImportCoordinator(private val ctx: Context, private val limi
     fun mappings(source: AnkiSource, family: ImportFamily?): Map<String,AnkiMapping?> {
         val saved = family?.let { ImportLibrary(ctx).use { db -> db.mapping(it.id) } }?.let { JSONObject(it) }
         return source.types.mapValues { (id,type) ->
-            val fallback = AnkiReader.suggest(type.fields,source.notes.firstOrNull { it.notetypeId == id && !it.oversized }?.fields.orEmpty())
+            val fallback = AnkiReader.suggestType(source,type)
             if (saved == null || !saved.has(id)) return@mapValues fallback
             val fields = saved.optJSONArray(id) ?: return@mapValues null
             val columns = (0 until 5).map { i ->
