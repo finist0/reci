@@ -1829,7 +1829,10 @@ function learningSettings() {
             <input type="range" min="${WORD_SIZE.min}" max="${WORD_SIZE.max}" value="${prefs.wordSize}" data-input="wordsize"></div>`);
 }
 
+// A running page keeps its installed store module even after the worker updates.
+const scopedDocuments = !!(Store.backupPair && Decks.languageStore);
 function backupScope(e) {
+    if (!scopedDocuments) return Decks.current().target;
     return e.backupLanguage ?? Decks.all.find(d => d.target === Decks.current().target)?.target ?? Decks.all[0].target;
 }
 function dataSettings(e) {
@@ -1838,7 +1841,7 @@ function dataSettings(e) {
         navRow(t("Восстановить всю библиотеку"),".recibackup","fullRestore") + line +
         '<label data-row="Язык совместимого файла">'+t("Язык совместимого файла")+' <select data-input="backupLanguage">'+targets.map(tag =>
             '<option value="'+esc(tag)+'" '+(tag === backupScope(e) ? "selected" : "")+'>'+esc(Decks.name(tag))+'</option>').join("")+'</select></label>';
-    return `${panel(full + navRow(t("Сохранить прогресс в файл"), t("Только встроенные слова выбранного языка"), "export") + line +
+    return `${panel((scopedDocuments ? full : "") + navRow(t("Сохранить прогресс в файл"), t("Только встроенные слова выбранного языка"), "export") + line +
         navRow(t("Загрузить прогресс из файла"), t("Заменит прогресс на этом устройстве"), "import") + line +
         [["compare", t("Снова показывать разборы")], ["note", t("Снова показывать заметки")]].map(([pos, title]) => {
             const hidden = R.hiddenArticles(pos);
@@ -1846,7 +1849,7 @@ function dataSettings(e) {
         }).join("") +
         `<button data-row="Сбросить прогресс" class="setting danger" ${act("reset")}>${t("Сбросить прогресс")}</button>` +
         (e.msg ? `<div class="note">${esc(e.msg)}</div>` : ""))}
-    ${'<input type="file" accept=".recibackup" data-input="libraryfile" hidden>'}
+    ${scopedDocuments ? '<input type="file" accept=".recibackup" data-input="libraryfile" hidden>' : ""}
     <input type="file" accept="application/json,.json" data-input="importfile" hidden>`;
 }
 
@@ -2559,8 +2562,8 @@ const actions = {
     autospeak: () => setPref("autoSpeak", !prefs.autoSpeak),
     testvoice: () => speak(Decks.greeting()),
     export: async () => {
-
         try {
+            if (!scopedDocuments) return exportProgress();
             const backup = await import("./anki/library-backup.js");
             await backup.ready();
             exportProgress(JSON.stringify(backup.scopedBackup(Decks.languageStore(backupScope(top())))));
@@ -3076,13 +3079,22 @@ root.addEventListener("change", async ev => {
         try {
             if (file.size > 64*1024*1024) throw Error("limit");
             const raw = await file.text();
-            const parsed = (await import("./anki/library-backup.js")).parseScope(raw);
+            const backup = scopedDocuments ? await import("./anki/library-backup.js") : null;
+            const parsed = backup ? backup.parseScope(raw) : JSON.parse(raw);
+            if (parsed?.app !== "reci" || !parsed.progress || typeof parsed.progress !== "object" ||
+                Array.isArray(parsed.progress)) throw Error("invalidBackup");
             const tag = backupScope(top());
             if (!confirm(t("Заменит прогресс на этом устройстве")+" · "+Decks.name(tag)+" · "+
                 t("Карточек: %d",Object.keys(parsed.progress).length))) return;
-            const backup = await import("./anki/library-backup.js");
-            await backup.restoreProjection(Decks.languageStore(tag),parsed);
-            location.reload();
+            if (backup) {
+                await backup.restoreProjection(Decks.languageStore(tag),parsed);
+                location.reload();
+            } else {
+                const n = R.importProgress(parsed);
+                R.resetPosition();
+                top().msg = t("Загружен прогресс по %d %s.", n, plural(n, "слову", "словам", "словам"));
+                schedule();
+            }
             return;
         } catch {
             top().msg = t("Это не файл с прогрессом.");

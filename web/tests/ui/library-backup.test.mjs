@@ -1,5 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
+import {gunzipSync} from "node:zlib";
 import {readFileSync} from "node:fs";
 import {serve,launch} from "./chrome.mjs";
 import {openSettings} from "./settings-navigation.mjs";
@@ -165,6 +166,50 @@ test("shown progress survives the full IDB export and replacement",async t => {
         } finally { db.channel?.close(); db.db.close(); }
     })()`);
     assert.deepEqual(state,[2147480001,2,"limit",true]);
+});
+
+test("Settings can save and restore the active course with the installed 2.15 store",async t => {
+    const released = gunzipSync(readFileSync(new URL("./fixtures/store-v2.15.js.gz",import.meta.url)));
+    const server = await serve({files:{"/web/js/store.js":released}});
+    t.after(() => server.close());
+    const page = await launch({storage:{
+        "reci.prefs":JSON.stringify({deck:"sr-ru"}),
+        "reci.progress":JSON.stringify({"бити":{fav:true,seen:9}}),
+        "ru-sr.reci.progress":JSON.stringify({"друг":{fav:true}})
+    }});
+    t.after(() => page.close());
+    await page.open(server.url);
+    await openSettings(page,"data");
+    await page.eval(`(() => {
+        Object.defineProperty(navigator,"canShare",{value:() => false});
+        URL.createObjectURL = file => { window.savedFile = file; return "blob:test"; };
+        HTMLAnchorElement.prototype.click = function() {};
+    })()`);
+    await page.tap('[data-act="export"]');
+    await page.waitFor("window.savedFile?.name.endsWith('.json')");
+    const saved = await page.eval("window.savedFile.text().then(JSON.parse)");
+    assert.equal(saved.format,1);
+    assert.equal(saved.progress["бити"].fav,true);
+    assert.equal(saved.progress["друг"],undefined);
+    assert.equal(await page.eval("!!document.querySelector('[data-input=backupLanguage], [data-act=fullRestore]')"),false);
+
+    await page.eval(`(async () => {
+        const store = await import("./js/store.js");
+        store.dropProgress("бити");
+        store.exportData();
+        window.pickSavedFile = () => {
+            const transfer = new DataTransfer(), input = document.querySelector("[data-input=importfile]");
+            transfer.items.add(window.savedFile);
+            input.files = transfer.files;
+            input.dispatchEvent(new Event("change",{bubbles:true}));
+        };
+        window.confirm = text => { window.cancelledRestore = text; return false; };
+        window.pickSavedFile();
+    })()`);
+    await page.waitFor('window.cancelledRestore && !JSON.parse(localStorage.getItem("reci.progress"))["бити"]');
+    await page.eval("window.confirm = () => true; window.pickSavedFile()");
+    await page.waitFor('JSON.parse(localStorage.getItem("reci.progress"))["бити"]?.fav');
+    assert.equal(await page.eval('JSON.parse(localStorage.getItem("ru-sr.reci.progress"))["друг"].fav'),true);
 });
 
 test("the document actions confirm replacement and filter the two file types",async t => {
