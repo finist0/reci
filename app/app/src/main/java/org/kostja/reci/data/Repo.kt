@@ -16,6 +16,25 @@ import org.json.JSONObject
 private val senseSeparator = Regex("""(?:(?:^|[;\s]+)\d+[.)]\s+|[;\n]+)""")
 internal fun importedSenses(text: String) = text.split(senseSeparator).map { it.trim() }.filter { it.isNotEmpty() }.ifEmpty { listOf(text) }
 
+private val partLabels = "noun verb adjective adverb pronoun conjunction particle preposition interjection numeral determiner article adposition auxiliary prefix suffix".split(" ").toSet()
+
+internal fun senseNumbers(parts: List<String>, learned: String, translation: String, head: String): List<Int> {
+    val dictionary = translation.substringBefore('-') == "en" && parts.any { it.lowercase() in partLabels } && parts.any { it.lowercase() !in partLabels }
+    val synonyms = learned.substringBefore('-') == "sr" && head.lowercase().any { it in 'a'..'z' || it in "čćđšž" } &&
+        head.none { it in '\u0400'..'\u052f' }
+    var count = 0
+    var hasGloss = false
+    val slots = parts.map { text ->
+        when {
+            dictionary && parts.size > 1 && text.lowercase() in partLabels -> { hasGloss = false; -1 }
+            dictionary && synonyms && hasGloss && text.any(Char::isLetter) &&
+                text.all { !it.isLetter() || it in '\u0400'..'\u052f' } -> -2
+            else -> { hasGloss = true; ++count }
+        }
+    }
+    return if (count == 1) slots.map { if (it == 1) 0 else it } else slots
+}
+
 object Repo {
     private lateinit var ctx: Context
     private var importDb: ImportLibrary? = null

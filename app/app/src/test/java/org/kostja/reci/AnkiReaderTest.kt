@@ -150,6 +150,11 @@ class AnkiReaderTest {
         assertEquals("invalidMapping", (runCatching {
             AnkiLanguages(emptyMap()).guess(source.notes.map { it.fields[0] })
         }.exceptionOrNull() as? AnkiError)?.code)
+        val serbian = read("serbian-dictionary.tsv")
+        assertEquals(AnkiLanguages.Guess("sr","possible"),detector.forMapping(serbian,"Text").learned)
+        val parts = importedSenses(AnkiReader.map(serbian).cards.first().meaning)
+        assertEquals(listOf(1,-1,2,-2),senseNumbers(parts,"sr","en","voda"))
+        assertEquals(listOf(1,2,3,4),senseNumbers(parts,"sr","ru","voda"))
         val bilingual = read("column-hints.tsv")
         val section = bilingual.notes.first().sections.first().id
         for (fields in listOf(emptySet<String>(), setOf("Front"))) {

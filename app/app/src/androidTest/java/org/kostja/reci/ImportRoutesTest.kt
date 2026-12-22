@@ -5,6 +5,7 @@ import android.app.Instrumentation
 import android.content.Intent
 import android.content.IntentFilter
 import android.net.Uri
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.test.core.app.ActivityScenario
@@ -333,7 +334,7 @@ class ImportRoutesTest {
             compose.enterSettingsSection("Что учим")
             val section = Repo.deckSections.first().id
             compose.onNodeWithTag(section).assertDoesNotExist()
-            compose.onNodeWithContentDescription("Разделы").performScrollTo().performClick()
+            compose.onNodeWithContentDescription("Разделы").performScrollTo().assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp).performClick()
             compose.onNodeWithTag(section).assertIsOn()
             inst.runOnMainSync { androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance()
                 .getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED).filterIsInstance<AppActivity>().forEach { it.finish() } }

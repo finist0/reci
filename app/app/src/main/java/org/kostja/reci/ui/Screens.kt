@@ -67,6 +67,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
@@ -346,12 +347,13 @@ fun CategoriesScreen(openList: (String) -> Unit, back: () -> Unit) {
                 val ids = rows.map { it.id }.toSet()
                 val picked = sel.containsAll(ids)
                 val cards = Repo.words.count { word -> word.importedSections.any(ids::contains) }
-                Row(Modifier.padding(horizontal=14.dp)) {
-                    SelectChip(rows.first().familyName + " · " + cards,picked, role=Role.Checkbox) {
+                Row(Modifier.padding(horizontal=14.dp),verticalAlignment=Alignment.CenterVertically) {
+                    SelectChip(rows.first().familyName + " · " + cards,picked, modifier=Modifier.weight(1f,fill=false), role=Role.Checkbox) {
                         sel = if (picked) sel - ids else sel + ids
                     }
-                    androidx.compose.material3.TextButton(onClick={ expanded = !expanded },modifier=Modifier.semantics { contentDescription = t("Разделы") }) {
-                        Text(if (expanded) "▾" else "▸")
+                    androidx.compose.material3.IconButton(onClick={ expanded = !expanded },modifier=Modifier.size(48.dp)) {
+                        Icon(painterResource(R.drawable.ic_chevron_right), t("Разделы"), tint=p.text,
+                            modifier=Modifier.size(24.dp).rotate(if (expanded) 90f else 0f))
                     }
                 }
                 if (expanded) Column(Modifier.padding(start=32.dp)) {
@@ -362,7 +364,7 @@ fun CategoriesScreen(openList: (String) -> Unit, back: () -> Unit) {
                             Text("$label · ${count(row.id)}", Modifier.combinedClickable(
                                 onLongClickLabel = t("Список слов"), onLongClick = { openList(row.id) },
                                 onClick = { toggle(row.id) }
-                            ).padding(start=8.dp))
+                            ).padding(start=8.dp),color=p.text)
                         }
                     }
                 }

@@ -105,9 +105,12 @@ internal class AnkiLanguages(profiles: Map<String, String>) {
 
     data class Languages(val learned: Guess, val translation: Guess)
 
-    fun pair(cards: List<AnkiCard>, learnedHint: String = "", translationHint: String = "") = Languages(
-        guess(cards.map { it.word }, learnedHint), guess(cards.map { it.meaning }, translationHint)
-    )
+    fun pair(cards: List<AnkiCard>, learnedHint: String = "", translationHint: String = ""): Languages {
+        val title = cards.firstOrNull()?.sections?.firstOrNull()?.name.orEmpty().substringBefore("::")
+        val shared = title.isNotEmpty() && cards.all { card -> card.sections.all { it.name == title || it.name.startsWith("$title::") } }
+        return Languages(guess(cards.map { it.word }, learnedHint, if (shared) title else ""),
+            guess(cards.map { it.meaning }, translationHint))
+    }
 
     fun forMapping(source: AnkiSource, type: String, mapping: AnkiMapping? = null,
                    section: String? = null): Languages {
@@ -127,7 +130,7 @@ internal class AnkiLanguages(profiles: Map<String, String>) {
 
     private val htmlLanguage = Regex("""<[a-z][^<>]*?\s(?:xml:)?lang\s*=\s*["']?([a-z]{2,8})\b""", RegexOption.IGNORE_CASE)
 
-    fun guess(values: List<String>, hint: String = ""): Guess {
+    fun guess(values: List<String>, hint: String = "", title: String = ""): Guess {
         val n = minOf(values.size, 200)
         val unique = (0 until n).map {
             val sample = values[(it.toLong() * values.size / n).toInt()]
@@ -177,6 +180,10 @@ internal class AnkiLanguages(profiles: Map<String, String>) {
         // Field metadata can corroborate the text leader. Shared vocabulary alone
         // needs both a clear lead and broad lexical coverage for high confidence.
         val regional = tag in listOf("bs","hr","sr")
+        val sr = ranks.first { it.tag == "sr" }
+        if (regional && margin < 12 && script == "la" && unique.size >= 5 && sr.matches >= 2 && score - sr.score < 12 &&
+            ranks.filter { score - it.score < 18 }.all { it.tag in listOf("sr","bs","hr") } &&
+            tokens(title.substringBefore("::")).any { it in aliases.getValue("sr").split(" ") }) return Guess("sr","possible")
         val minimum = if (regional) 12 else if (best.hinted) 2 else 4
         if (ranks.any { it.tag.startsWith("und-") && score - it.score < 18 } || score < 15 || margin < minimum ||
             (unique.size < 5 && regional)) return Guess()
