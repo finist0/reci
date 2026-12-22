@@ -70,7 +70,26 @@ class ImportRoutesTest {
     private fun tap(text: String) {
         waitText(text)
         compose.waitUntil(60000) { compose.onAllNodes(hasText(text) and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText(text).performScrollTo().performClick()
+        val node = compose.onNodeWithText(text)
+        still(node)
+        node.performScrollTo()
+        still(node)
+        node.performClick()
+    }
+    // The keyboard opened by a text input slides in over several frames and the
+    // screen shrinks with it, so a button scrolled into view can leave it before
+    // the click lands. Wait until the node keeps its place over two frames.
+    private fun still(node: SemanticsNodeInteraction) {
+        var before = node.fetchSemanticsNode().boundsInWindow
+        compose.waitUntil(60000) {
+            repeat(2) {
+                val drawn = java.util.concurrent.CountDownLatch(1)
+                inst.runOnMainSync { android.view.Choreographer.getInstance().postFrameCallback { drawn.countDown() } }
+                drawn.await(5,java.util.concurrent.TimeUnit.SECONDS)
+            }
+            val after = node.fetchSemanticsNode().boundsInWindow
+            (after == before).also { before = after }
+        }
     }
     private fun preview() {
         tap("Предпросмотр")
