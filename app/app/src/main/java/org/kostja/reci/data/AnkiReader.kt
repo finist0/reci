@@ -55,7 +55,7 @@ internal object AnkiReader {
 
     // Unicode spaces, as in the other readers: a no-break space next to a line
     // break or a bracket must not stay in the text.
-    private val lineBreak = Regex("""(?U)\s*\n\s*""")
+    private val lineBreak = Regex("""[\s\p{Z}]*\n[\s\p{Z}]*""")
     private fun flat(html: String) = clean(html, true).replace(lineBreak, " ")
     private val elements = listOf("pre", "b", "ol", "li", "dd").associateWith { pattern("<$it\\b[^>]*>([\\s\\S]*?)</$it>") }
     private fun inside(html: String, tag: String) = buildList { elements.getValue(tag).each(html) { add(it.group(1)) } }
@@ -63,7 +63,7 @@ internal object AnkiReader {
     private val cyrillic = Regex("[\u0400-\u052f]")
     private val rule = pattern("<hr\\b")
     private val definitionExamples = pattern("<dl\\b[\\s\\S]*?</dl>")
-    private val usage = Pattern.compile("""^(.*?\S)\s*\(([^()]+)\)\s*([.!?\u2026]*)$""", Pattern.UNICODE_CHARACTER_CLASS)
+    private val usage = Pattern.compile("""^(.*?[^\s\p{Z}])[\s\p{Z}]*\(([^()]+)\)[\s\p{Z}]*([.!?\u2026]*)$""")
     private val quotes = Regex("""^["\u201c\u201e]\s*|\s*["\u201d]$""")
 
     // The gloss block of a dictionary export: a main gloss, then part-of-speech
