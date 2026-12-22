@@ -1,0 +1,105 @@
+{
+ "source": "Four made-up notes with the markup of a Wiktionary dictionary export: a gloss block, the page in both scripts and a list of usage examples; the last note has no gloss block",
+ "cards": {
+  "vrel": {
+   "meaning": [
+    "surely?, isn't that so",
+    "adverb",
+    "truly",
+    "истински, баш, врел",
+    "noun",
+    "lantern",
+    "фењер, врел"
+   ],
+   "examples": [
+    [
+     "Vrel je kiša pala?",
+     "Surely it rained?"
+    ],
+    [
+     "Topao je dan, vrel ne?",
+     "A warm day, isn't it?"
+    ],
+    [
+     "Vrel je on stigao?",
+     "Did he arrive after all?"
+    ],
+    [
+     "Niko ne zna vrel je tako.",
+     "Nobody knows if it is so."
+    ],
+    [
+     "Vrel nećeš da sedneš?",
+     "Won't you sit down?"
+    ],
+    [
+     "Vrel je kasno?",
+     "Is it late after all?"
+    ],
+    [
+     "Ko (vrel) zna?",
+     "Who knows, really?"
+    ],
+    [
+     "Vrel ide sutra",
+     "He goes tomorrow after all."
+    ]
+   ]
+  },
+  "plimao": {
+   "meaning": [
+    "waved, he waved"
+   ],
+   "examples": [
+    [
+     "On je plimao sa obale.",
+     "He waved from the shore."
+    ],
+    [
+     "Ko je plimao?",
+     "Who waved?"
+    ],
+    [
+     "Ona je plimala celo jutro.",
+     "She waved all morning."
+    ]
+   ]
+  },
+  "trusiš": {
+   "meaning": [
+    "you shake, You tremble",
+    "auxiliary verb",
+    "you do shake",
+    "тресеш се",
+    "phrase",
+    "shake it off"
+   ],
+   "examples": [
+    [
+     "Trusiš li se od zime?",
+     "Do you shake from the cold?"
+    ],
+    [
+     "Trusim se kad čujem grom.",
+     "I tremble when I hear thunder."
+    ]
+   ]
+  },
+  "gledna": {
+   "meaning": [
+    "a meadow by a river",
+    "(figuratively) a quiet place & rest"
+   ],
+   "examples": [
+    [
+     "Krave pasu na glednu.",
+     "The cows graze on the meadow."
+    ],
+    [
+     "Gledna je zelena.",
+     "The meadow is green."
+    ]
+   ]
+  }
+ }
+}
