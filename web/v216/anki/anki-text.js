@@ -19,6 +19,63 @@ export function cleanField(source, html) {
     return trimSpace(html ? s.replace(/(?:\r?\n[ \t]*){2,}/g,"\n") : s);
 }
 
+const flat = html => cleanField(html, true).replace(/\s*\n\s*/g, " ");
+const inside = (html, tag) => [...html.matchAll(new RegExp("<" + tag + "\\b[^>]*>([\\s\\S]*?)</" + tag + ">", "gi"))].map(m => m[1]);
+
+// The gloss block of a dictionary export: a main gloss, then part-of-speech
+// lines, each followed by bold glosses and a line of Cyrillic synonyms, then
+// the headword underlined and its glosses again.
+function glosses(block) {
+    const main = [], groups = [];
+    let group = null, gloss = false;
+    for (const line of block.split("\n")) {
+        const plain = flat(line), bold = inside(line, "b").map(flat).filter(Boolean);
+        if (!plain || /<u\b/i.test(line) && !bold.length) { if (plain) group = null; gloss = false; continue; }
+        if (bold.length) {
+            if (group) group.push(plain);
+            else for (const b of bold) if (!main.some(m => m.toLowerCase() === b.toLowerCase())) main.push(b);
+            gloss = true;
+            continue;
+        }
+        if (!/[\u0400-\u052f]/.test(plain)) groups.push(group = [plain]);
+        else if (gloss && group) group.push(plain);
+        gloss = false;
+    }
+    return [...(main.length ? [main.join(", ")] : []), ...groups.filter(g => g.length > 1).flat()];
+}
+
+// A dictionary export (a gloss block in <pre>, a Wiktionary page, a list of
+// "sentence (translation)" lines, parted by rules) cleaned line by line numbers
+// every heading, headword and example as a sense. Keep the glosses as senses,
+// the usage examples as [sentence, translation] pairs and drop the rest.
+// Wiktionary definitions count only without a gloss block; its second copy, in
+// the other script, is left out. Null for a field without rules or these parts.
+export function dictionaryEntry(source) {
+    if (!/<hr\b/i.test(source)) return null;
+    const block = inside(source, "pre")[0], start = source.indexOf("mw-parser-output");
+    let wiki = "";
+    if (start >= 0) {
+        const end = source.slice(start).search(/<hr\b/i);
+        wiki = source.slice(start, end < 0 ? source.length : start + end);
+    }
+    const senses = block === undefined ? [] : glosses(block);
+    if (!senses.length) senses.push(...inside(wiki, "ol").flatMap(ol => inside(ol, "li")).map(li => flat(li.replace(/<dl\b[\s\S]*?<\/dl>/gi, ""))).filter(Boolean));
+    if (!senses.length) return null;
+    const examples = [];
+    for (const dd of inside(wiki, "dd")) {
+        const [sentence, translation] = flat(dd).split("\u2015").map(trimSpace);
+        if (sentence && translation) examples.push([sentence, translation]);
+    }
+    const cut = [...source.matchAll(/<hr\b/gi)].at(-1)?.index ?? -1, tail = cut < 0 ? "" : source.slice(cut);
+    if (cut >= 0 && !tail.includes("mw-parser-output")) {
+        for (const li of inside(tail, "li")) {
+            const m = /^(.*?\S)\s*\(([^()]+)\)\s*([.!?\u2026]*)$/u.exec(flat(li).replaceAll("*", ""));
+            if (m) examples.push([m[1].replace(/^["\u201c\u201e]\s*|\s*["\u201d]$/gu, ""), trimSpace(m[2]) + m[3]]);
+        }
+    }
+    return {senses, examples};
+}
+
 export function suggestMapping(fields, sample = [], rows = []) {
     const names = fields.map(s => s.trim().toLowerCase().replace(/^example1_/,"example_"));
     const find = (...aliases) => aliases.filter(Boolean).map(n => names.indexOf(n)).find(i => i >= 0) ?? -1;
@@ -90,6 +147,14 @@ export function mapNotes(source, mappings = {}, limits = {}, progress) {
             const field = source.types[n.notetypeId].fields[column];
             card[role] = source.readingFields?.[n.notetypeId]?.has(field)
                 ? text.replace(/ ?([\u3400-\u9fff\u3005]+)\[[\u3041-\u30ff]+\]/gu, "$1") : text;
+        }
+        const entry = source.html ? dictionaryEntry(n.fields[m.meaning] ?? "") : null;
+        if (entry) {
+            card.meaning = entry.senses.join("\n");
+            if (m.example == null && m.exampleTranslation == null && entry.examples.length) {
+                card.example = entry.examples.map(e => e[0]).join("\n");
+                card.exampleTranslation = entry.examples.map(e => e[1]).join("\n");
+            }
         }
         if (!card.word || !card.meaning) {
             if ((!card.word && media(m.word)) || (!card.meaning && media(m.meaning))) skipped.emptyAfterMedia++;

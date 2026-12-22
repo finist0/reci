@@ -1,6 +1,6 @@
 // The shell and its lazy modules are an atomic install. Publish the next graph
 // under new URLs and keep the previous graph available to open documents.
-const CACHE = "reci-shell-216-edf0711cca292a3c";
+const CACHE = "reci-shell-216-48f9c1564a01c5fd";
 const integrity = {
     "v216/anki/anki-entities.js": "sha256-5I00OUV7mXvVaRR/ypJ2TeFKZZ5bnzwGrCX4hVdkpH0=",
     "v216/anki/anki-error.js": "sha256-mgBgvZKk7e7LbwUMtWkBfvwJeWyiGoBGvjs2yWzB5CI=",
@@ -8,7 +8,7 @@ const integrity = {
     "v216/anki/anki-language.js": "sha256-uag4q5I4awjlCigTt03vyXLyKF4LdoH0cL5lI8OiH80=",
     "v216/anki/anki-reader.js": "sha256-mbWR306oloCA/FS9KooCXJFG2i2cQU+LzkV+xJ4q0y8=",
     "v216/anki/anki-schema.js": "sha256-skxLVDeBw5Q3v2XOSVgm+a7/FltqFjc3DmhUIBxfItg=",
-    "v216/anki/anki-text.js": "sha256-pF1raciqZ0bDaQbkA0kSh7AX29H5+bRn8JkevlX4dQY=",
+    "v216/anki/anki-text.js": "sha256-h6I1aFz3B/OUKXMGhFgyh4UtnZS99x4jAsVPVdPNu3g=",
     "v216/anki/anki-zstd.js": "sha256-jtXbKg2kgAx4Jq9PCKah9tMz6Y3Szm5hgYht2hTRVSE=",
     "v216/anki/library-backup.js": "sha256-Bbh/GeYZDf5cWvq45Q4oPx8NynVQoy9IK0AcHQMNSGc=",
     "v216/app.js": "sha256-pIEnC75AVRCrPrOq1T4mZU3FR9VLmFcRwPB6VmplXrA=",
@@ -24,7 +24,7 @@ const integrity = {
     "v216/lemmas.js": "sha256-4yM2rueTkQShS35eOz2ee9wKqlMbh7WDiumo0Oi70O0=",
     "v216/picture.js": "sha256-N91vKzVRRnJKB5vWOGUvWt5dFKNHfT5Fy7asuhZDwEc=",
     "v216/qrcodegen.js": "sha256-sRqW+2nj/YcejG9Rb/ZdMWzaUvsW2/7CylxKwdfYPfY=",
-    "v216/repo.js": "sha256-dfLPpp2cFrf8c5tsqGkC/fPDj8VOqnvcHdfhXvLEOPU=",
+    "v216/repo.js": "sha256-qQ3IpTM8USP5oRBnme1NAWkHnxpKkJ1Qs8uBfDiw9X4=",
     "v216/schedule.js": "sha256-a4qcGu8gaYHzICHQV1pfdd4F7z7btJWrth8DCOh9rQU=",
     "v216/search.js": "sha256-LYDSYSfUJUxw/wrhUBetOVDnZVpuCX1nPMnhM2gtppk=",
     "v216/season.js": "sha256-KOjk9tkcn/IvxnZSgZzl5TE8NBLjV5S92MDQ5qLn/Aw=",
