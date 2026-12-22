@@ -29,7 +29,6 @@ final class CrashWatcher: NSObject, MXMetricManagerSubscriber {
         if let v = c.exceptionType { lines.append("exception type \(v)") }
         if let v = c.exceptionCode { lines.append("exception code \(v)") }
         if let v = c.signal { lines.append("signal \(v)") }
-        if let v = c.terminationReason { lines.append(v) }
         let head = lines.joined(separator: "\n")
         return head + "\n" + CrashStacks.text(c.callStackTree.jsonRepresentation(), limit: CrashReport.maxLength - head.count - 1)
     }

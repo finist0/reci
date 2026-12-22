@@ -156,7 +156,8 @@ public struct CrashReport {
     public let file: URL
 
     public init(dir: URL) {
-        file = dir.appendingPathComponent("crash.txt")
+        try? FileManager.default.removeItem(at:dir.appendingPathComponent("crash.txt"))
+        file = dir.appendingPathComponent("crash-v2.txt")
     }
 
     public var pending: String? {

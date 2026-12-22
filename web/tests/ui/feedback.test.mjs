@@ -46,7 +46,7 @@ test("the first start tells about statistics and where to turn them off", async 
 });
 
 test("an error from the last start is offered once and sent on yes", async t => {
-    const page = await app(t, { storage: { "reci.crash": "2026-11-02T10:00:00.000Z\nTypeError: w is undefined" } });
+    const page = await app(t, { storage: { "reci.crash.v2": "2026-11-02T10:00:00.000Z\nTypeError: w is undefined" } });
     assert.match(await page.text(), /В прошлый раз случилась ошибка/);
     await page.tap('[data-act="sendcrash"]');
     await waitPosts(page, "feedback");
@@ -59,11 +59,11 @@ test("an error from the last start is offered once and sent on yes", async t => 
 });
 
 test("a declined error report is dropped unsent", async t => {
-    const page = await app(t, { storage: { "reci.crash": "TypeError: w is undefined" } });
+    const page = await app(t, { storage: { "reci.crash.v2": "TypeError: w is undefined" } });
     await page.tap('[data-act="dropcrash"]');
     await page.sleep(300);
     assert.deepEqual(posts("feedback"), []);
-    assert.equal(await page.eval("localStorage.getItem('reci.crash')"), null);
+    assert.equal(await page.eval("localStorage.getItem('reci.crash.v2')"), null);
 });
 
 test("with statistics off nothing is sent", async t => {

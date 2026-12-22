@@ -24,7 +24,7 @@ public enum CrashStacks {
 
     public static func text(_ json: Data, limit: Int) -> String {
         guard let tree = try? JSONDecoder().decode(Tree.self, from: json) else {
-            return String(String(decoding: json, as: UTF8.self).prefix(limit))
+            return String("Stack unavailable".prefix(max(0, limit)))
         }
         let threads = Array(tree.callStacks.enumerated())
         let order = threads.filter { $0.element.threadAttributed == true } + threads.filter { $0.element.threadAttributed != true }

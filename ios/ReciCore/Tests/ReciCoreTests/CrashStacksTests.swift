@@ -49,7 +49,7 @@ final class CrashStacksTests: XCTestCase {
         XCTAssertTrue(t.hasSuffix("\n  ..."))
     }
 
-    func testAStackTreeInAnUnknownFormatIsKeptAsItIs() {
-        XCTAssertEqual(CrashStacks.text(Data(#"{"new":"format"}"#.utf8), limit: 8), #"{"new":""#)
+    func testAnUnknownStackDoesNotExposeItsPayload() {
+        XCTAssertEqual(CrashStacks.text(Data(#"{"reason":"Private word in https://host/Private.apkg"}"#.utf8), limit: 80), "Stack unavailable")
     }
 }

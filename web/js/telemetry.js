@@ -176,23 +176,26 @@ export function environment() {
 
 // --- Errors ---
 
-const CRASH = "reci.crash";
+const CRASH = "reci.crash.v2";
 
 // An error the page did not handle is kept, the first one only, and offered to the developer
 // at the next start. Errors of browser extensions and other sites are not ours to report.
 export function watchErrors() {
+    try { localStorage.removeItem("reci.crash"); } catch {}
     const keep = text => {
         try {
             if (!localStorage.getItem(CRASH)) localStorage.setItem(CRASH, `${new Date().toISOString()}\n${text}`.slice(0, 11000));
         } catch {}
     };
     globalThis.addEventListener("error", e => {
-        if (!e.filename?.startsWith(globalThis.location.origin)) return;
-        keep(`${e.error?.stack ?? e.message}\n    at ${e.filename}:${e.lineno}:${e.colno}`);
+        try { if (new URL(e.filename).origin !== globalThis.location.origin) return; } catch { return; }
+        const line = Number.isSafeInteger(e.lineno) ? e.lineno : 0;
+        const column = Number.isSafeInteger(e.colno) ? e.colno : 0;
+        keep(`Script error at line ${line}, column ${column}`);
     });
     globalThis.addEventListener("unhandledrejection", e => {
-        const stack = e.reason?.stack ?? String(e.reason);
-        if (stack.includes(globalThis.location.origin)) keep(`Unhandled rejection: ${stack}`);
+        if (typeof e.reason?.stack === "string" && e.reason.stack.includes(globalThis.location.origin))
+            keep("Unhandled rejection");
     });
 }
 

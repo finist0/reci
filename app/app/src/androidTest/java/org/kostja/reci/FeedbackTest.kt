@@ -147,7 +147,7 @@ class FeedbackTest {
 
     @Test
     fun theLastCrashIsOfferedOnceAndSentOnYes() {
-        File(ctx.filesDir, "crash.txt").writeText("java.lang.IllegalStateException: boom\n\tat org.kostja.reci.X")
+        File(ctx.filesDir, "crash-v2.txt").writeText("java.lang.IllegalStateException: boom\n\tat org.kostja.reci.X")
         launch()
         assertTrue(exists("Приложение закрылось с ошибкой"))
         click("Отправить")
@@ -156,7 +156,7 @@ class FeedbackTest {
         assertEquals("crash", m.getString("kind"))
         assertTrue(m.getString("text").startsWith("java.lang.IllegalStateException: boom"))
         assertTrue(m.has("env"))
-        assertFalse(File(ctx.filesDir, "crash.txt").exists())
+        assertFalse(File(ctx.filesDir, "crash-v2.txt").exists())
         activity?.close()
         launch()
         assertFalse(exists("Приложение закрылось с ошибкой"))
@@ -164,12 +164,12 @@ class FeedbackTest {
 
     @Test
     fun aDeclinedCrashReportIsDroppedUnsent() {
-        File(ctx.filesDir, "crash.txt").writeText("java.lang.IllegalStateException: boom")
+        File(ctx.filesDir, "crash-v2.txt").writeText("java.lang.IllegalStateException: boom")
         launch()
         click("Не отправлять")
         Thread.sleep(500)
         assertEquals(emptyList<Any>(), FakeServer.of("feedback"))
-        assertFalse(File(ctx.filesDir, "crash.txt").exists())
+        assertFalse(File(ctx.filesDir, "crash-v2.txt").exists())
     }
 
     @Test

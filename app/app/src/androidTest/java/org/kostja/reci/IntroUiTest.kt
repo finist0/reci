@@ -49,7 +49,7 @@ class IntroUiTest {
             Prefs.whatsNewSeen = "9.8"
             WhatsNew.check("""[{"version": "9.9", "items": [{"text": "Новое в 9.9"}]}]""", "9.9", fresh = false)
         }
-        if (crash) File(ctx.filesDir, "crash.txt").writeText("java.lang.IllegalStateException: boom")
+        if (crash) File(ctx.filesDir, "crash-v2.txt").writeText("java.lang.IllegalStateException: boom")
         Intro.showing.value = Intro.Show.NONE
         waitIo()
         activity = ActivityScenario.launch(AppActivity::class.java)
@@ -68,7 +68,7 @@ class IntroUiTest {
     @After
     fun close() {
         activity?.close()
-        File(ctx.filesDir, "crash.txt").delete()
+        File(ctx.filesDir, "crash-v2.txt").delete()
         Intro.showing.value = Intro.Show.NONE
         // A test that failed before its offer was answered leaves it due: the next class that
         // starts the app without fresh settings would show it over its screens.

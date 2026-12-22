@@ -26,6 +26,16 @@ class CrashTest {
         Thread.setDefaultUncaughtExceptionHandler(system)
     }
 
+    @Test fun privateInputIsNeverPartOfACrashDescription() {
+        Crash.init(app)
+        val link = "https://example.org/private.apkg"
+        val word = "Private vocabulary"
+        val failure = RuntimeException(link,IllegalArgumentException(word))
+        val report = Crash.report(Thread("Private deck"),failure)
+        for (text in listOf(link,word,"Private deck","private.apkg")) assertTrue(report,!report.contains(text))
+        assertTrue(report.contains("IllegalArgumentException"))
+    }
+
     @Test
     fun aCrashIsKeptForTheNextStartAndPassedOn() {
         var passed: Throwable? = null
@@ -35,7 +45,7 @@ class CrashTest {
         Thread.getDefaultUncaughtExceptionHandler()!!.uncaughtException(Thread.currentThread(), e)
         assertSame(e, passed)
         val r = Crash.pending!!
-        assertTrue(r, r.contains("java.lang.IllegalStateException: boom"))
+        assertTrue(r, r.contains("java.lang.IllegalStateException") && !r.contains("boom"))
         assertTrue(r, r.contains("CrashTest.aCrashIsKeptForTheNextStartAndPassedOn"))
         assertTrue(r, Regex("version [^ ]+ \\(\\d+\\), thread ").containsMatchIn(r))
         Crash.clear()

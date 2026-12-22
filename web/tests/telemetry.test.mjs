@@ -371,10 +371,11 @@ test("an error of the app is kept for the next start, the first one only", () =>
                      error: { stack: "TypeError: w is undefined\n    at render (ui.js:7:3)" } });
     handlers.unhandledrejection({ reason: { stack: "Error: later\n    at https://finist0.github.io/reci/web/js/repo.js:1:1" } });
     const kept = T.pendingCrash();
-    assert.match(kept, /^\d{4}-\d\d-\d\dT.*\nTypeError: w is undefined\n    at render \(ui.js:7:3\)\n    at https:\/\/finist0.github.io\/reci\/web\/js\/ui.js:7:3$/);
+    assert.match(kept, /Script error at line 7, column 3$/);
+    assert.doesNotMatch(kept, /undefined|ui\.js|https:/);
     T.clearCrash();
     handlers.unhandledrejection({ reason: { stack: "Error: later\n    at https://finist0.github.io/reci/web/js/repo.js:1:1" } });
-    assert.match(T.pendingCrash(), /Unhandled rejection: Error: later/);
+    assert.match(T.pendingCrash(), /Unhandled rejection$/);
     T.clearCrash();
 });
 

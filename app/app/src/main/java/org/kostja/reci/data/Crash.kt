@@ -17,7 +17,8 @@ object Crash {
     private var version = ""
 
     fun init(ctx: Context) {
-        file = File(ctx.filesDir, "crash.txt")
+        File(ctx.filesDir, "crash.txt").delete()
+        file = File(ctx.filesDir, "crash-v2.txt")
         val info = ctx.packageManager.getPackageInfo(ctx.packageName, 0)
         @Suppress("DEPRECATION")
         version = "${info.versionName} (${info.versionCode})"
@@ -30,7 +31,19 @@ object Crash {
 
     fun report(t: Thread, e: Throwable): String {
         val time = SimpleDateFormat("yyyy-MM-dd HH:mm:ss Z", Locale.ROOT).format(Date())
-        return "$time, version $version, thread ${t.name}\n${e.stackTraceToString()}".take(MAX)
+        return buildString {
+            appendLine("$time, version $version, thread ${t.id}")
+            val seen = java.util.Collections.newSetFromMap(java.util.IdentityHashMap<Throwable,Boolean>())
+            var cause: Throwable? = e
+            while (cause != null && length < MAX && seen.add(cause)) {
+                appendLine(cause.javaClass.name)
+                for (frame in cause.stackTrace) {
+                    if (length >= MAX) break
+                    appendLine("  at ${frame.className}.${frame.methodName}:${frame.lineNumber}")
+                }
+                cause = cause.cause
+            }
+        }.take(MAX)
     }
 
     // The report of the last crash, until it is sent or declined.
