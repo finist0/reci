@@ -109,29 +109,53 @@ export function suggestMapping(fields, sample = [], rows = []) {
     return result;
 }
 
-export function suggestType(source,type) {
-    const rows = [];
-    for (const n of source.notes) {
-        if (!n.oversized && n.notetypeId === type.id) rows.push(n.fields);
-        if (rows.length === 32) break;
+// What the review screens show before any note is converted: the sections, and
+// per note type the number of notes and the first rows for field suggestions.
+export class Summary {
+    sections = new Map();
+    notes = new Map();
+    rows = new Map();
+    size = 0;
+    add(n) {
+        this.size++;
+        for (const s of n.sections) this.sections.set(s.id, s.name);
+        this.notes.set(n.notetypeId, (this.notes.get(n.notetypeId) ?? 0) + 1);
+        if (!this.rows.has(n.notetypeId)) this.rows.set(n.notetypeId, []);
+        const rows = this.rows.get(n.notetypeId);
+        if (!n.oversized && rows.length < 32) rows.push(n.fields);
     }
+}
+
+// A view of source with only the notes keep() returns, reading them again on
+// every pass.
+export function filterSource(source, keep) {
+    const summary = new Summary();
+    source.scan(n => { if (keep(n)) summary.add(n); });
+    return { ...source, summary, scan: each => source.scan(n => { if (keep(n)) each(n); }) };
+}
+
+export function suggestType(source,type) {
+    const rows = source.summary.rows.get(type.id) ?? [];
     return suggestMapping(type.fields,rows[0],rows);
 }
 
-export function mapNotes(source, mappings = {}, limits = {}, progress) {
+// Converts the notes one at a time. select() may drop a note or narrow its
+// sections; each() sees every selected note with its card, or null when skipped.
+// Without keep the cards are not collected.
+export function mapNotes(source, mappings = {}, limits = {}, progress, { select = n => n, each, keep = true } = {}) {
     const cards = [], skipped = { cloze: 0, emptyAfterMedia: 0, emptyRequired: 0, mediaReferences: 0 };
-    let total = 0;
+    let total = 0, count = 0;
     const defaults = new Map(Object.entries(source.types).filter(([id]) => !Object.hasOwn(mappings,id)).map(([type, fields]) => [type, suggestType(source,fields)]));
     let done = 0;
-    for (const n of source.notes) {
-        if (++done % 256 === 0 || done === source.notes.length) progress?.(done,source.notes.length);
+    const size = source.summary.size;
+    function convert(n) {
         const m = Object.hasOwn(mappings, n.notetypeId) ? mappings[n.notetypeId] : defaults.get(n.notetypeId);
-        if (!m) continue;
-        if (n.oversized) { skipped.oversized = (skipped.oversized ?? 0)+1; continue; }
+        if (!m) return null;
+        if (n.oversized) { skipped.oversized = (skipped.oversized ?? 0)+1; return null; }
         if (m.word < 0 || m.meaning < 0 || m.word === m.meaning || !Number.isInteger(m.word) || !Number.isInteger(m.meaning)) fail("invalidMapping");
         if (n.cloze || [m.word, m.meaning].some(i => /\{\{c\d+::/i.test(n.fields[i] ?? ""))) {
             skipped.cloze++;
-            continue;
+            return null;
         }
         const media = i => {
             const field = n.fields[i] ?? "";
@@ -140,15 +164,15 @@ export function mapNotes(source, mappings = {}, limits = {}, progress) {
         };
         for (const i of new Set(Object.values(m))) skipped.mediaReferences += media(i);
         const card = { noteId: n.noteId, notetypeId: n.notetypeId, guid: n.guid, sections: n.sections };
+        const entry = source.html ? dictionaryEntry(n.fields[m.meaning] ?? "") : null;
         for (const role of ["word", "meaning", "example", "exampleTranslation", "note"]) {
             const column = m[role];
-            if (column == null) continue;
+            if (column == null || entry && role === "meaning") continue;
             const text = cleanField(n.fields[column] ?? "", source.html);
             const field = source.types[n.notetypeId].fields[column];
             card[role] = source.readingFields?.[n.notetypeId]?.has(field)
                 ? text.replace(/ ?([\u3400-\u9fff\u3005]+)\[[\u3041-\u30ff]+\]/gu, "$1") : text;
         }
-        const entry = source.html ? dictionaryEntry(n.fields[m.meaning] ?? "") : null;
         if (entry) {
             card.meaning = entry.senses.join("\n");
             if (m.example == null && m.exampleTranslation == null && entry.examples.length) {
@@ -159,19 +183,35 @@ export function mapNotes(source, mappings = {}, limits = {}, progress) {
         if (!card.word || !card.meaning) {
             if ((!card.word && media(m.word)) || (!card.meaning && media(m.meaning))) skipped.emptyAfterMedia++;
             else skipped.emptyRequired++;
-            continue;
+            return null;
         }
         total += encoder.encode(["word", "meaning", "example", "exampleTranslation", "note"].map(k => card[k] ?? "").join("")).length;
-        if (cards.length >= Math.min(50000, limits.cards ?? Infinity) || total > Math.min(64 * 1024 * 1024, limits.cleanBytes ?? Infinity)) fail("limit");
-        cards.push(card);
+        if (count++ >= Math.min(50000, limits.cards ?? Infinity) || total > Math.min(64 * 1024 * 1024, limits.cleanBytes ?? Infinity)) fail("limit");
+        return card;
     }
+    source.scan(original => {
+        if (++done % 256 === 0 || done === size) progress?.(done,size);
+        const n = select(original);
+        if (!n) return;
+        const card = convert(n);
+        if (card && keep) cards.push(card);
+        each?.(n, card);
+    });
     return { cards, skipped };
 }
 
+// The first pass checks the text and summarises it; every later pass parses the
+// decoded text again and hands over one note at a time.
 export function readText(bytes, options = {}) {
     if (bytes.length > 64 * 1024 * 1024) fail("limit");
     let s;
     try { s = new TextDecoder("utf-8", { fatal: true }).decode(bytes); } catch { fail("invalidEncoding"); }
+    const summary = new Summary();
+    const { types, html } = parseText(s, options, n => summary.add(n));
+    return { summary, types, html, scan: each => parseText(s, options, each) };
+}
+
+function parseText(s, options, each) {
     const directives = Object.create(null);
     let offset = 0;
     while (s[offset] === "#") {
@@ -194,8 +234,8 @@ export function readText(bytes, options = {}) {
     const metadata = {};
     for (const key of ["guid", "deck", "notetype", "tags"]) metadata[key] = /^[+]?\d+$/.test(directives[key + " column"]?.trim() ?? "") ? Number(directives[key + " column"].trim()) - 1 : -1;
     const columns = row => row.filter((_, i) => !Object.values(metadata).includes(i));
-    const notes = [], types = Object.create(null), sections = new Set();
-    let typeCount = 0;
+    const types = Object.create(null), sections = new Set();
+    let typeCount = 0, notes = 0, kept = 0;
     let row = [], field = "", quoted = false, closed = false, header = options.header;
     let names = directives.columns?.split(sep);
     let oversized = false;
@@ -221,8 +261,9 @@ export function readText(bytes, options = {}) {
                 types[type] = { id: type, name: type, fields: names ? columns(names) : fields.map((_, i) => String(i + 1)) };
             }
             if (sections.size > 512) fail("limit");
-            notes.push({ noteId: null, notetypeId: type, fields:oversized ? [] : fields, oversized, sections: [{ id: section, name: section }], guid: row[metadata.guid] || null });
-            if (notes.length > Math.min(100000, options.limits?.notes ?? Infinity)) fail("limit");
+            if (!oversized) kept++;
+            if (++notes > Math.min(100000, options.limits?.notes ?? Infinity)) fail("limit");
+            each({ noteId: null, notetypeId: type, fields:oversized ? [] : fields, oversized, sections: [{ id: section, name: section }], guid: row[metadata.guid] || null });
         }
         oversized = false;
         row = [];
@@ -243,6 +284,6 @@ export function readText(bytes, options = {}) {
     }
     if (quoted) fail("invalidQuoting");
     if (row.length || field || closed) finishRow();
-    if (notes.length && notes.every(n => n.oversized)) fail("limit");
-    return { notes, types, html: options.html ?? directives.html?.toLowerCase() === "true" };
+    if (notes && !kept) fail("limit");
+    return { types, html: options.html ?? directives.html?.toLowerCase() === "true" };
 }

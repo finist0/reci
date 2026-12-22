@@ -1,7 +1,7 @@
 import { resolveFieldCollation } from "./anki-schema.js";
 import { fail } from "./anki-error.js";
 import { unzstd } from "./anki-zstd.js";
-import { readText } from "./anki-text.js";
+import { readText, Summary } from "./anki-text.js";
 
 const encoder = new TextEncoder();
 const MiB = 1024 * 1024;
@@ -134,8 +134,8 @@ function discover(db, modern, limits = {}) {
         if (!memberships.has(nid)) memberships.set(nid, new Set());
         memberships.get(nid).add(did);
     });
-    const notes = [];
-    rows(db, "SELECT CAST(id AS TEXT),CAST(guid AS BLOB),CAST(mid AS TEXT),CAST(flds AS BLOB) FROM notes NOT INDEXED", Math.min(100000, limits.notes ?? Infinity), ([id, guid, mid, raw]) => {
+    for (const [nid, ids] of memberships) memberships.set(nid, [...ids].map(id => ({ id, name: decks.get(id) })).sort((a,b) => a.name < b.name ? -1 : a.name > b.name ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+    const scan = each => rows(db, "SELECT CAST(id AS TEXT),CAST(guid AS BLOB),CAST(mid AS TEXT),CAST(flds AS BLOB) FROM notes NOT INDEXED", Math.min(100000, limits.notes ?? Infinity), ([id, guid, mid, raw]) => {
         const sections = memberships.get(id);
         if (!sections) return;
         const model = models.get(mid);
@@ -143,10 +143,11 @@ function discover(db, modern, limits = {}) {
         const fields = columnText.decode(raw).split("\x1f", 129);
         const oversized = fields.some(s => encoder.encode(s).length > 65536);
         if (fields.length > 128) fail("limit");
-        notes.push({ noteId: id, guid: columnText.decode(guid), notetypeId: mid, fields:oversized ? [] : fields, oversized, cloze: model.cloze,
-            sections: [...sections].map(id => ({ id, name: decks.get(id) })).sort((a,b) => a.name < b.name ? -1 : a.name > b.name ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0) });
+        each({ noteId: id, guid: columnText.decode(guid), notetypeId: mid, fields:oversized ? [] : fields, oversized, cloze: model.cloze, sections });
     });
-    return { notes, hints, readingFields, html: true, types: Object.fromEntries([...models].map(([id,m]) => [id, { id, name: m.name, fields: m.fields }])) };
+    const summary = new Summary();
+    scan(n => summary.add(n));
+    return { summary, scan, close: () => db.close(), hints, readingFields, html: true, types: Object.fromEntries([...models].map(([id,m]) => [id, { id, name: m.name, fields: m.fields }])) };
 }
 
 function protoInteger(bytes, wanted, visitBytes) {
@@ -195,7 +196,9 @@ export async function readAnki(name, bytes, options = {}) {
         const { default: init } = await import("../vendor/anki/sql-wasm.mjs");
         const SQL = await init({ ...options.sqlite, locateFile: f => new URL("../vendor/anki/" + f, import.meta.url).href });
         if (version === 3) resolveFieldCollation(data);
+        // Every pass over the notes steps through this database again, so it
+        // stays open until the source is closed.
         const db = new SQL.Database(data);
-        try { return discover(db, version === 3, options.limits); } finally { db.close(); }
+        try { return discover(db, version === 3, options.limits); } catch (e) { db.close(); throw e; }
     } catch (e) { fail(["limit", "unsupportedVersion"].includes(e.message) ? e.message : "invalidCollection"); }
 }

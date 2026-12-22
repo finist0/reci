@@ -1,5 +1,5 @@
 import { fail } from "./anki-error.js";
-import { mapNotes, suggestType } from "./anki-text.js";
+import { mapNotes, suggestType, filterSource } from "./anki-text.js";
 
 const distinctive = [["ur","ٹڈڑںے"],["fa","پچژگ"],["sr","ђћ"],["uk","їєґ"],["ru","ыэё"]];
 const aliases = {
@@ -71,6 +71,30 @@ function scriptOf(text) {
     return "";
 }
 
+// Evenly spaced cards of a pass whose length is known only at its end: every
+// stride-th card, and the stride doubles whenever the sample fills up.
+export class Sample {
+    words = [];
+    meanings = [];
+    #seen = 0;
+    #stride = 1;
+    #title = null;
+    #shared = true;
+    get sharedTitle() { return this.#shared && this.#title ? this.#title : ""; }
+    add(card) {
+        this.#title ??= card.sections[0]?.name.split("::")[0] ?? "";
+        const title = this.#title;
+        this.#shared &&= card.sections.every(s => s.name === title || s.name.startsWith(title + "::"));
+        if (this.#seen++ % this.#stride) return;
+        this.words.push(card.word);
+        this.meanings.push(card.meaning);
+        if (this.words.length < 400) return;
+        this.words = this.words.filter((_, i) => i % 2 === 0);
+        this.meanings = this.meanings.filter((_, i) => i % 2 === 0);
+        this.#stride *= 2;
+    }
+}
+
 export class AnkiLanguages {
     constructor(profiles) {
         this.profiles = new Map();
@@ -91,29 +115,30 @@ export class AnkiLanguages {
     }
     // The preview already reflects skipped notes and the user's field mapping.
     // Supplying a different mapping can therefore swap the two suggestions.
-    pair(cards, { learnedHint = "", translationHint = "" } = {}) {
-        const title = cards[0]?.sections?.[0]?.name.split("::")[0] ?? "";
-        const shared = title && cards.every(c => c.sections.every(s => s.name === title || s.name.startsWith(title+"::")));
+    pair(sample, { learnedHint = "", translationHint = "" } = {}) {
         return {
-            learned: this.guess(cards.map(c => c.word), learnedHint, shared ? title : ""),
-            translation: this.guess(cards.map(c => c.meaning), translationHint),
+            learned: this.guess(sample.words, learnedHint, sample.sharedTitle),
+            translation: this.guess(sample.meanings, translationHint),
         };
     }
     forMapping(source, type, mapping, section = null) {
         if (!Object.hasOwn(source.types, type)) fail("invalidMapping");
-        const notes = source.notes.filter(n => n.notetypeId === type && (section === null || n.sections.some(s => s.id === section)));
-        mapping ??= suggestType({...source,notes},source.types[type]);
-        const cards = mapNotes({ ...source, notes }, { [type]: mapping }).cards;
-        function hint(i) {
-            const field = source.types[type].fields[i] ?? "";
-            const tags = new Set([field, source.hints?.[type]?.[field] ?? ""]);
-            if (source.html) for (const n of notes.slice(0, 200)) {
+        const group = filterSource(source, n => n.notetypeId === type && (section === null || n.sections.some(s => s.id === section)));
+        mapping ??= suggestType(group,source.types[type]);
+        const sample = new Sample(), found = [new Set(), new Set()];
+        let seen = 0;
+        mapNotes(group, { [type]: mapping }, {}, null, { keep: false, each: (n, card) => {
+            if (card) sample.add(card);
+            if (source.html && seen++ < 200) [mapping.word, mapping.meaning].forEach((i, side) => {
                 const match = /<[a-z][^<>]*?\s(?:xml:)?lang\s*=\s*["']?([a-z]{2,8})\b/i.exec(n.fields[i] ?? "");
-                if (match) tags.add(match[1]);
-            }
-            return [...tags].join(" ");
-        }
-        return this.pair(cards, { learnedHint: hint(mapping.word), translationHint: hint(mapping.meaning) });
+                if (match) found[side].add(match[1]);
+            });
+        } });
+        const hint = (i, side) => {
+            const field = source.types[type].fields[i] ?? "";
+            return [...new Set([field, source.hints?.[type]?.[field] ?? "", ...found[side]])].join(" ");
+        };
+        return this.pair(sample, { learnedHint: hint(mapping.word, 0), translationHint: hint(mapping.meaning, 1) });
     }
     guess(values, hint = "", title = "") {
         const unique = new Set();

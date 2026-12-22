@@ -1,6 +1,6 @@
 import {readAnki} from "./anki/anki-reader.js";
 import {mapNotes,cleanField,suggestType} from "./anki/anki-text.js";
-import {AnkiLanguages} from "./anki/anki-language.js";
+import {AnkiLanguages,Sample} from "./anki/anki-language.js";
 
 import {compare,fieldsOf} from "./import-review.js";
 let source, detector, reviewed;
@@ -12,12 +12,10 @@ export async function describe(file,name,options,history = {}) {
         if (!zip && bytes.includes(0)) throw Error("unsupportedFormat");
         name = zip ? "source.apkg" : "source.txt";
     }
+    source?.close?.();
+    source = null;
     source = await readAnki(name,bytes,options);
-    const types = [], sections = new Map(), first = new Map();
-    for (const n of source.notes) {
-        if (!n.oversized && !first.has(n.notetypeId)) first.set(n.notetypeId,n);
-        for (const s of n.sections) sections.set(s.id,s.name);
-    }
+    const types = [], sections = source.summary.sections;
     if (sections.size > 512 || Object.keys(source.types).length > 512) throw Error("limit");
     for (const type of Object.values(source.types)) {
         const fields = type.fields;
@@ -33,18 +31,18 @@ export async function describe(file,name,options,history = {}) {
                 }
             }
         }
-        const note = first.get(type.id);
-        types.push({...type,mapping,sample:(note?.fields ?? []).map(s => cleanField(s,source.html).slice(0,100))});
+        const row = source.summary.rows.get(type.id)?.[0] ?? [];
+        types.push({...type,mapping,sample:row.map(s => cleanField(s,source.html).slice(0,100))});
     }
     return {types,sections:[...sections],text:/\.(csv|tsv|txt)$/i.test(name)};
 }
 
 export function sectionSamples(selected) {
     const ids = new Set(selected), samples = Object.create(null);
-    for (const n of source.notes) {
+    source.scan(n => {
         if (!n.oversized && !Object.hasOwn(samples,n.notetypeId) && n.sections.some(s => ids.has(s.id)))
             samples[n.notetypeId] = n.fields.map(s => cleanField(s,source.html).slice(0,100));
-    }
+    });
     return samples;
 }
 
@@ -61,33 +59,32 @@ export function summary(reviewed,family) {
 }
 export function review(mappings,selected,profiles,progress) {
     const ids = new Set(selected);
-    const notes = source.notes.filter(n => Object.hasOwn(mappings,n.notetypeId)).map(n =>
-        ({...n,sections:n.sections.filter(s => ids.has(s.id))})).filter(n => n.sections.length);
-    const preview = mapNotes({...source,notes},mappings,{},progress);
-    const names = Object.create(null), hints = [[],[]];
-    const samples = new Map();
-    for (const note of notes) {
-        if (!samples.has(note.notetypeId)) samples.set(note.notetypeId,[]);
-        const group = samples.get(note.notetypeId);
-        if (group.length < 200) group.push(note);
-    }
-    for (const [type,sample] of samples) {
-        const fields = source.types[type].fields, map = mappings[type];
-        names[type] = ["word","meaning","example","exampleTranslation","note"].map(role => {
-            const i = map[role], label = fields[i];
-            return label && fields.indexOf(label) === fields.lastIndexOf(label) ? label : null;
-        });
-        for (const [side,idx] of [map.word,map.meaning].entries()) {
-            const field = fields[idx];
-            hints[side].push(field,source.hints?.[type]?.[field] ?? "");
-            if (source.html) for (const n of sample) {
-                const lang = /<[a-z][^<>]*?\s(?:xml:)?lang\s*=\s*["']?([a-z]{2,8})\b/i.exec(n.fields[idx] ?? "");
-                if (lang) hints[side].push(lang[1]);
-            }
+    const select = n => {
+        if (!Object.hasOwn(mappings,n.notetypeId)) return null;
+        const sections = n.sections.filter(s => ids.has(s.id));
+        return sections.length ? {...n,sections} : null;
+    };
+    const names = Object.create(null), hints = [[],[]], seen = new Map(), sample = new Sample();
+    const preview = mapNotes(source,mappings,{},progress,{select,each:(note,card) => {
+        if (card) sample.add(card);
+        const type = note.notetypeId, fields = source.types[type].fields, map = mappings[type];
+        if (!seen.has(type)) {
+            seen.set(type,0);
+            names[type] = ["word","meaning","example","exampleTranslation","note"].map(role => {
+                const i = map[role], label = fields[i];
+                return label && fields.indexOf(label) === fields.lastIndexOf(label) ? label : null;
+            });
+            for (const [side,idx] of [map.word,map.meaning].entries()) hints[side].push(fields[idx],source.hints?.[type]?.[fields[idx]] ?? "");
         }
-    }
+        if (!source.html || seen.get(type) >= 200) return;
+        seen.set(type,seen.get(type)+1);
+        for (const [side,idx] of [map.word,map.meaning].entries()) {
+            const lang = /<[a-z][^<>]*?\s(?:xml:)?lang\s*=\s*["']?([a-z]{2,8})\b/i.exec(note.fields[idx] ?? "");
+            if (lang) hints[side].push(lang[1]);
+        }
+    }});
     detector ??= new AnkiLanguages(profiles);
-    return {preview,names,guess:detector.pair(preview.cards,{learnedHint:hints[0].join(" "),translationHint:hints[1].join(" ")})};
+    return {preview,names,guess:detector.pair(sample,{learnedHint:hints[0].join(" "),translationHint:hints[1].join(" ")})};
 }
 
 if (typeof WorkerGlobalScope !== "undefined" && self instanceof WorkerGlobalScope) self.onmessage = async ({data}) => {

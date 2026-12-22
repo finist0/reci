@@ -1,14 +1,14 @@
 // The shell and its lazy modules are an atomic install. Publish the next graph
 // under new URLs and keep the previous graph available to open documents.
-const CACHE = "reci-shell-216-48f9c1564a01c5fd";
+const CACHE = "reci-shell-216-6295d65887fb125d";
 const integrity = {
     "v216/anki/anki-entities.js": "sha256-5I00OUV7mXvVaRR/ypJ2TeFKZZ5bnzwGrCX4hVdkpH0=",
     "v216/anki/anki-error.js": "sha256-mgBgvZKk7e7LbwUMtWkBfvwJeWyiGoBGvjs2yWzB5CI=",
     "v216/anki/anki-html.js": "sha256-ZUqnxuojAlD9WPJH9txVO6rhL0WnG1fqvHFg44Zz/nQ=",
-    "v216/anki/anki-language.js": "sha256-uag4q5I4awjlCigTt03vyXLyKF4LdoH0cL5lI8OiH80=",
-    "v216/anki/anki-reader.js": "sha256-mbWR306oloCA/FS9KooCXJFG2i2cQU+LzkV+xJ4q0y8=",
+    "v216/anki/anki-language.js": "sha256-fmF9qjIBXBE5dKTZaQbIwOr41IYkovyDi1VaqFaVqjg=",
+    "v216/anki/anki-reader.js": "sha256-TXu+BYqjmBkxEg8QWF/W9gG2dL0ACLYiUyG7ZSW4jlk=",
     "v216/anki/anki-schema.js": "sha256-skxLVDeBw5Q3v2XOSVgm+a7/FltqFjc3DmhUIBxfItg=",
-    "v216/anki/anki-text.js": "sha256-h6I1aFz3B/OUKXMGhFgyh4UtnZS99x4jAsVPVdPNu3g=",
+    "v216/anki/anki-text.js": "sha256-GHsOXkOTnb/HeXnwqy2TdLzi80rpLfw2PN6LrB7F+rU=",
     "v216/anki/anki-zstd.js": "sha256-jtXbKg2kgAx4Jq9PCKah9tMz6Y3Szm5hgYht2hTRVSE=",
     "v216/anki/library-backup.js": "sha256-Bbh/GeYZDf5cWvq45Q4oPx8NynVQoy9IK0AcHQMNSGc=",
     "v216/app.js": "sha256-pIEnC75AVRCrPrOq1T4mZU3FR9VLmFcRwPB6VmplXrA=",
@@ -20,7 +20,7 @@ const integrity = {
     "v216/import-library.js": "sha256-F4KMoYDf7TlqahnJyQKMKmCEl3nGpv7PfvhRK991HhY=",
     "v216/import-review.js": "sha256-1eq101W+5RkkL9Nn2PqwQCTgAXzi20C51vQFNInWt7A=",
     "v216/import-screen.js": "sha256-Zx9CdQagBf3bahzX+PKd6O96qkshgokyGKqkxGAvdaQ=",
-    "v216/import-worker.js": "sha256-MnIMQICH+piEb/+fBmZRiu0Z9rfmOOWzOzQVFNZvI0w=",
+    "v216/import-worker.js": "sha256-Q6JB8Nj+iAL3xmoCNKQmxSha5gcIXXT5rI4KDf9CWAU=",
     "v216/lemmas.js": "sha256-4yM2rueTkQShS35eOz2ee9wKqlMbh7WDiumo0Oi70O0=",
     "v216/picture.js": "sha256-N91vKzVRRnJKB5vWOGUvWt5dFKNHfT5Fy7asuhZDwEc=",
     "v216/qrcodegen.js": "sha256-sRqW+2nj/YcejG9Rb/ZdMWzaUvsW2/7CylxKwdfYPfY=",
