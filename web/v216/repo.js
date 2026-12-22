@@ -49,9 +49,16 @@ export function importedSenses(text) {
     const senses = text.split(/(?:(?:^|[;\s]+)\d+[.)]\s+|[;\n]+)/u).map(s => s.trim()).filter(Boolean);
     return senses.length ? senses : [text];
 }
-const partLabels = new Set("noun verb adjective adverb pronoun conjunction particle preposition interjection numeral determiner article adposition auxiliary prefix suffix".split(" "));
+const partLabels = new Set(["auxiliary verb", ..."noun verb adjective adverb pronoun conjunction particle preposition interjection numeral determiner article adposition auxiliary prefix suffix abbreviation phrase".split(" ")]);
 
 // Negative slots decorate a dictionary entry without advancing its sense number.
+// A reader keeps several examples as parallel lines of the example and its translation.
+export function importedExamples(text, tr) {
+    if (!text && !tr) return [];
+    const texts = text.split("\n"), trs = tr.split("\n");
+    return texts.length > 1 && texts.length === trs.length ? texts.map((t,i) => ({text:t, tr:trs[i]})) : [{text, tr}];
+}
+
 export function senseNumbers(parts, learned, translation, head) {
     const dictionary = translation.split("-")[0] === "en" && parts.some(s => partLabels.has(s.toLowerCase())) && parts.some(s => !partLabels.has(s.toLowerCase()));
     const synonyms = learned.split("-")[0] === "sr" && /[a-zčćđšž]/i.test(head) && !/[\u0400-\u052f]/.test(head);
@@ -93,7 +100,7 @@ function projectImports(d) {
             const [word, meaning, example, gloss, note] = c.fields;
             extra.push({...parse({key:c.id, cyr:word, meanings:importedSenses(meaning), level:-1, topic:"", pos:"imported", note}, d),
                 family:f.id, learned:f.learned, translation:f.translation, sections:samePair ? c.sections : [],
-                examples:example || gloss ? [{text:example, tr:gloss}] : []});
+                examples:importedExamples(example,gloss)});
         }
     }
     return extra;
