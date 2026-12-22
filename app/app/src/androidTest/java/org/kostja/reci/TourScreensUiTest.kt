@@ -37,7 +37,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -368,7 +367,11 @@ class TourScreensUiTest {
             back()
         }
         // The column of a tablet fits every table: nothing to show there.
-        assumeTrue("a table wider than the screen", wide != null || inst.targetContext.resources.configuration.smallestScreenWidthDp < 600)
+        if (wide == null && inst.targetContext.resources.configuration.smallestScreenWidthDp >= 600) {
+            assertNull(Tours.running.value)
+            assertFalse(Tours.TOPIC in Prefs.tours!!.done)
+            return
+        }
         assertNotNull("an article with a wide table", wide)
         awaitStep()
         assertEquals(Tours.TOPIC, Tours.running.value!!.id)
