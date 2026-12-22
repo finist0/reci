@@ -1,0 +1,133 @@
+{
+  "roleCases": [
+    {
+      "fields": [
+        "Chapter",
+        "Source",
+        "Question",
+        "Rule",
+        "Example1_DE",
+        "Example1_EN",
+        "Example2_DE",
+        "Example2_EN"
+      ],
+      "rows": [
+        [
+          "12",
+          "K1",
+          "Welche Form?",
+          "Der Dativ",
+          "Dem Kind",
+          "To the child",
+          "",
+          ""
+        ]
+      ],
+      "word": 2,
+      "meaning": 3,
+      "example": 4,
+      "exampleTranslation": 5
+    },
+    {
+      "fields": [
+        "Book",
+        "German",
+        "English",
+        "Example_DE",
+        "Example_EN"
+      ],
+      "rows": [
+        [
+          "K1",
+          "Baum",
+          "tree",
+          "",
+          ""
+        ],
+        [
+          "K2",
+          "Blatt",
+          "leaf",
+          "",
+          ""
+        ],
+        [
+          "K1",
+          "Heft",
+          "notebook",
+          "",
+          ""
+        ],
+        [
+          "K2",
+          "Tisch",
+          "table",
+          "",
+          ""
+        ],
+        [
+          "K1",
+          "Stuhl",
+          "chair",
+          "",
+          ""
+        ],
+        [
+          "K2",
+          "Weg",
+          "path",
+          "",
+          ""
+        ],
+        [
+          "K1",
+          "Tür",
+          "door",
+          "",
+          ""
+        ],
+        [
+          "K2",
+          "Ort",
+          "place",
+          "",
+          ""
+        ]
+      ],
+      "word": 1,
+      "meaning": 2,
+      "example": 3,
+      "exampleTranslation": 4
+    },
+    {
+      "fields": [
+        "Lesson",
+        "Question",
+        "Tag",
+        "Answer",
+        "Example1_DE",
+        "Example1_EN"
+      ],
+      "rows": [
+        [
+          "K1",
+          "Was bedeutet Bahnhof?",
+          "Reisen",
+          "station",
+          "Am Bahnhof",
+          "At the station"
+        ]
+      ],
+      "word": 1,
+      "meaning": 3,
+      "example": 4,
+      "exampleTranslation": 5
+    }
+  ],
+  "senses": [
+    "1. der Sport; das Spiel\n3. die Mannschaft",
+    "der Sport",
+    "das Spiel",
+    "die Mannschaft"
+  ]
+}
