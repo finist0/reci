@@ -1,5 +1,5 @@
 import { fail } from "./anki-error.js";
-import { mapNotes, suggestMapping } from "./anki-text.js";
+import { mapNotes, suggestType } from "./anki-text.js";
 
 const distinctive = [["ur","ٹڈڑںے"],["fa","پچژگ"],["sr","ђћ"],["uk","їєґ"],["ru","ыэё"]];
 const aliases = {
@@ -100,7 +100,7 @@ export class AnkiLanguages {
     forMapping(source, type, mapping, section = null) {
         if (!Object.hasOwn(source.types, type)) fail("invalidMapping");
         const notes = source.notes.filter(n => n.notetypeId === type && (section === null || n.sections.some(s => s.id === section)));
-        mapping ??= suggestMapping(source.types[type].fields,notes.find(n => !n.oversized)?.fields);
+        mapping ??= suggestType({...source,notes},source.types[type]);
         const cards = mapNotes({ ...source, notes }, { [type]: mapping }).cards;
         function hint(i) {
             const field = source.types[type].fields[i] ?? "";

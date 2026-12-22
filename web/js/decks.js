@@ -2,21 +2,10 @@
 // language learned (target) and the user's own (native), the language of the translations.
 // Decks are listed in assets/decks.json, so a new pair needs data only.
 
-import * as Store from "./store.js";
 import { prefs, setPref, deck, useDeck, setStores, hasProgress, FIRST } from "./store.js";
 import { toLatin } from "./data.js";
 
-// An installed app.js can still import this name while its worker refreshes modules.
-export const ANKI_IMPORT_ENABLED = true;
-
-export function sectionOnCard(selected,memberships) {
-    return memberships.filter(id => selected.includes(id)).sort()[0] ?? selected.filter(id => !id.startsWith("S:")).sort()[0];
-}
-
 export let all = [{ id: FIRST, target: "sr", native: "ru", words: "words.json", grammar: "grammar.json" }];
-
-// Asset readers enumerate all. Settings and study also see private pairs.
-export let available = all;
 
 // Russian text -> language -> translation. Russian is the key, so code reads as before.
 let table = {};
@@ -36,17 +25,11 @@ export function guess(langs = navigator.languages ?? [navigator.language]) {
 }
 
 // Progress belongs to the language learned, not to the deck: a Serbian word learned with
-// Russian translations stays learned with English ones. Keep the historical store aliases.
+// Russian translations stays learned with English ones. The decks of one language learned keep
+// it under the id of the first of them listed.
 export function store(id) {
-    const d = available.find(x => x.id === id);
-    return d ? languageStore(d.target) : id;
-}
-
-export function languageStore(tag) {
-    if (tag === "sr") return "sr-ru";
-    if (tag === "ru") return "ru-sr";
-    return all.find(x => x.target === tag && x.words)?.id
-        ?? "language-" + Array.from(new TextEncoder().encode(tag), b => b.toString(16).padStart(2, "0")).join("");
+    const d = all.find(x => x.id === id);
+    return d ? all.find(x => x.target === d.target).id : id;
 }
 
 // The interface language of a first start: the browser's, if the interface speaks it, and
@@ -97,22 +80,8 @@ export const pairChosen = () => setIntro("done");
 // Earlier users learned the first deck before there was a choice, and kept the interface in the
 // deck's native language before that was a choice. Once stored, the interface language changes
 // only in the settings.
-export function includePairs(families = []) {
-    available = [...all];
-    const ordered = [...families].sort((a,b) => a.learned < b.learned ? -1 : a.learned > b.learned ? 1 :
-        a.translation < b.translation ? -1 : a.translation > b.translation ? 1 : 0);
-    for (const {learned:target, translation:native} of ordered) {
-        if (!available.some(d => d.target === target && d.native === native))
-            available.push({id:"pair." + target + "." + native, target, native, words:"", grammar:""});
-    }
-    Store.setCatalogue?.(available,families);
-}
-
-export function init(decks, ui, families) {
-    if (!families && available !== all) Store.setCatalogue?.([]);
+export function init(decks, ui) {
     if (decks?.length) all = decks;
-    available = all;
-    if (families) includePairs(families);
     table = ui ?? {};
     setStores(store);
     const earlier = prefs.currentKey || hasProgress();
@@ -121,16 +90,13 @@ export function init(decks, ui, families) {
         if (!earlier && intro() === null) setIntro("pair");
         if (!earlier) setPref("latinFirst", guessLatin());
     }
-    if (!prefs.uiLang) {
-        const native = current().native;
-        setPref("uiLang", earlier && (["ru","sr","en"].includes(native)) ? native : guessUi());
-    }
+    if (!prefs.uiLang) setPref("uiLang", earlier ? current().native : guessUi());
 }
 
 // The deck whose card is drawn (viewAs), else the one learned.
 let viewed = null;
 // The deck learned, whatever card is drawn.
-export const learned = () => available.find(d => d.id === deck()) ?? all[0];
+export const learned = () => all.find(d => d.id === deck()) ?? all[0];
 export const current = () => viewed ?? learned();
 
 // Runs fn with deck d taken as the current one: its languages, not its progress (repo.js viewAs).
@@ -201,12 +167,7 @@ export const native = s => mixed(s, inNative, inTarget);
 // The script setting matters wherever Serbian is shown.
 export const hasSerbian = () => current().target === "sr" || current().native === "sr" || lang() === "sr";
 
-function langName(code, l) {
-    const shipped = {sr:"сербский", ru:"русский", en:"английский"};
-    if (Object.hasOwn(shipped,code)) return tIn(l,shipped[code]);
-    try { return new Intl.DisplayNames([l === "sr" && prefs.latinFirst ? "sr-Latn" : l], {type:"language"}).of(code) ?? code; }
-    catch { return code; }
-}
+const langName = (code, l) => tIn(l, code === "sr" ? "сербский" : code === "ru" ? "русский" : code === "en" ? "английский" : code);
 
 // A language as an option of the settings, named in the interface language.
 export const name = code => {
@@ -215,17 +176,13 @@ export const name = code => {
 };
 
 // The settings choose the language learned and the language of the translations, not a deck.
-export const targets = () => [...new Set(available.map(d => d.target))];
-export function pickLearned(target) {
-    const saved = Store.lastTranslation?.(target);
-    return pick(target,natives(target).includes(saved) ? saved : current().native);
-}
-export const natives = target => available.filter(d => d.target === target).map(d => d.native);
+export const targets = () => [...new Set(all.map(d => d.target))];
+export const natives = target => all.filter(d => d.target === target).map(d => d.native);
 
 // The deck of the two languages, else the first one of the language learned: a change of the
 // language learned keeps the translations where a deck has them.
 export const pick = (target, native) =>
-    available.find(d => d.target === target && d.native === native) ?? available.find(d => d.target === target);
+    all.find(d => d.target === target && d.native === native) ?? all.find(d => d.target === target);
 
 const target = () => current().target;
 

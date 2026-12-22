@@ -15,7 +15,7 @@ async function favourites(t) {
     const page = await launch();
     t.after(() => page.close());
     await page.open(server.url);
-    const keys = await page.eval(`import('./js/repo.js').then(R => {
+    const keys = await page.eval(`import('./v216/repo.js').then(R => {
         const ws = R.words.filter(w => w.pos !== "note" && w.pos !== "compare" && w.meanings.length).slice(-3);
         ws.forEach(R.toggleFav);
         return ws.map(w => w.key);
@@ -29,7 +29,7 @@ const q = (sel, key) => JSON.stringify(`${sel}[data-arg="${key}"]`);
 const title = page => page.eval("document.querySelector('.screen .head h1').textContent");
 const pressed = (page, key) => page.eval(`document.querySelector(${q(".row-star", key)})?.getAttribute("aria-pressed") ?? null`);
 const hasRow = (page, key) => page.eval(`!!document.querySelector(${q(".row", key)})`);
-const fav = (page, key) => page.eval(`import('./js/repo.js').then(R => R.progress(R.word(${JSON.stringify(key)})).fav)`);
+const fav = (page, key) => page.eval(`import('./v216/repo.js').then(R => R.progress(R.word(${JSON.stringify(key)})).fav)`);
 const icon = (page, key) => page.eval(`document.querySelector(${q(".row-star", key)}).innerHTML`);
 const has = (page, sel) => page.eval(`!!document.querySelector(${JSON.stringify(sel)})`);
 const star = (page, key) => page.tap(`.row-star[data-arg="${key}"]`);
@@ -126,8 +126,8 @@ test("Learn only these skips the word unstarred in the list", async t => {
     await star(page, b);
     await page.tap(".learn-fav");
     await page.waitFor("!!document.querySelector('.screen.card .star')");
-    assert.deepEqual(await page.eval("import('./js/store.js').then(S => S.prefs.categories)"), ["M:fav"]);
-    const shown = await page.eval(`import('./js/repo.js').then(R => {
+    assert.deepEqual(await page.eval("import('./v216/store.js').then(S => S.prefs.categories)"), ["M:fav"]);
+    const shown = await page.eval(`import('./v216/repo.js').then(R => {
         const seen = new Set();
         for (let i = 0; i < 6; i++) {
             seen.add(R.current()?.key);
@@ -141,7 +141,7 @@ test("Learn only these skips the word unstarred in the list", async t => {
 test("the search of the list finds an unstarred row", async t => {
     const { page, a, b, c } = await favourites(t);
     await star(page, b);
-    const plain = await page.eval(`import('./js/repo.js').then(R => R.word(${JSON.stringify(b)}).cyr.replace(/[\\u0300-\\u036f]/g, ""))`);
+    const plain = await page.eval(`import('./v216/repo.js').then(R => R.word(${JSON.stringify(b)}).cyr.replace(/[\\u0300-\\u036f]/g, ""))`);
     await page.tap('[data-input="list"]');
     await page.type(plain);
     assert.ok(await hasRow(page, b));
@@ -152,7 +152,7 @@ test("the search of the list finds an unstarred row", async t => {
 
 test("a word unstarred outside the list keeps its row, one starred there joins it", async t => {
     const { page, b } = await favourites(t);
-    const d = await page.eval(`import('./js/repo.js').then(R => {
+    const d = await page.eval(`import('./v216/repo.js').then(R => {
         R.toggleFav(R.word(${JSON.stringify(b)}));
         const d = R.words.find(w => w.pos !== "note" && w.pos !== "compare" && w.meanings.length);
         R.toggleFav(d);

@@ -1,7 +1,6 @@
 // Language pairs: each deck its own cards and progress, the interface in the deck's native
 // language, cards read by the deck's languages. The counterpart of DeckTest.kt.
 
-import { gunzipSync } from "node:zlib";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -24,10 +23,10 @@ globalThis.fetch = async url => {
     return { ok: true, json: async () => JSON.parse(text), text: async () => text };
 };
 
-const R = await import("../js/repo.js");
-const S = await import("../js/store.js");
-const Decks = await import("../js/decks.js");
-const D = await import("../js/data.js");
+const R = await import("../v216/repo.js");
+const S = await import("../v216/store.js");
+const Decks = await import("../v216/decks.js");
+const D = await import("../v216/data.js");
 const { t, plural } = Decks;
 await R.load();
 
@@ -267,7 +266,7 @@ test("braces keep the words of the other language in their own script", async ()
         assert.equal(Decks.native("{на мой взгляд} = по мом мишљењу"), "на мой взгляд = по мом мишљењу");
         assert.equal(Decks.primary("{ген}. взгля́да"), "ген. взгля́да");
         // The words of a comparison in braces of its translation are found as its own headwords.
-        const SC = await import("../js/search.js");
+        const SC = await import("../v216/search.js");
         const cmp = R.word("cmp:живот-жизнь");
         const hits = SC.run([SC.index(Decks.current(), [cmp])], { learn: "ru", dir: "ru" }, "жизнь").flatMap(x => x.hits);
         assert.deepEqual(hits, ["ru-sr:cmp:живот-жизнь"]);
@@ -476,7 +475,7 @@ test("the texts of the English decks", async () => {
 });
 
 test("English translations are found in Latin letters, as Serbian Latin is", async () => {
-    const SC = await import("../js/search.js");
+    const SC = await import("../v216/search.js");
     const ix = SC.index(srEn, [R.parse({ key: "реч", cyr: "реч", meanings: ["word", "speech"] }, srEn)]);
     // With «Перевод», which looks in the translations too.
     const found = (q, dir) => SC.run([ix], { learn: "sr", dir, inText: true }, q).map(s => s.lang + ":" + s.hits.join());
@@ -491,24 +490,6 @@ test("English translations are found in Latin letters, as Serbian Latin is", asy
 test("a hidden word has its own meanings that do not give it away", () => {
     assert.deepEqual(R.word("пробудити").recall, ["разбудить", "проснуться (…)"]);
     assert.equal(R.word("мама").recall, undefined);
-});
-
-test("a partially refreshed catalogue can start with the installed 2.15 store",async () => {
-    const moduleURL = source => "data:text/javascript;base64," + Buffer.from(source).toString("base64");
-    const released = moduleURL(gunzipSync(readFileSync(resolve(WEB,"tests/ui/fixtures/store-v2.15.js.gz"))));
-    const source = readFileSync(resolve(WEB,"js/decks.js"),"utf8")
-        .replaceAll('"./store.js"',JSON.stringify(released))
-        .replaceAll('"./data.js"',JSON.stringify(new URL("../js/data.js",import.meta.url).href));
-    const catalogue = moduleURL(source);
-    const mixed = await import(catalogue);
-    mixed.init(Decks.all,{});
-    assert.ok(mixed.pickLearned("sr").words);
-    const dependencies = {"./store.js":released,"./decks.js":catalogue};
-    const repo = readFileSync(resolve(WEB,"js/repo.js"),"utf8").replace(/"(\.\/[^"]+\.js)"/g,
-        (_,path) => JSON.stringify(dependencies[path] ?? new URL("../js/" + path.slice(2),import.meta.url).href));
-    const installed = await import(moduleURL(repo));
-    await installed.load();
-    assert.ok(installed.words.length > 0);
 });
 
 test("an alias star migrates offline and a missing alternate never blocks the course",async () => {

@@ -1,5 +1,5 @@
 import {readAnki} from "./anki/anki-reader.js";
-import {mapNotes,cleanField,suggestMapping} from "./anki/anki-text.js";
+import {mapNotes,cleanField,suggestType} from "./anki/anki-text.js";
 import {AnkiLanguages} from "./anki/anki-language.js";
 
 import {compare,fieldsOf} from "./import-review.js";
@@ -21,7 +21,7 @@ export async function describe(file,name,options,history = {}) {
     if (sections.size > 512 || Object.keys(source.types).length > 512) throw Error("limit");
     for (const type of Object.values(source.types)) {
         const fields = type.fields;
-        const mapping = suggestMapping(fields,first.get(type.id)?.fields);
+        const mapping = suggestType(source,type);
         const old = Object.hasOwn(history,type.id) && history[type.id];
         if (old) {
             const roles = ["word","meaning","example","exampleTranslation","note"];
@@ -59,11 +59,11 @@ export function summary(reviewed,family) {
     return {count:preview.cards.length,skipped:preview.skipped,groups:[...groups.values()],names,guess,
         comparison:compare(family,preview,names)};
 }
-export function review(mappings,selected,profiles) {
+export function review(mappings,selected,profiles,progress) {
     const ids = new Set(selected);
     const notes = source.notes.filter(n => Object.hasOwn(mappings,n.notetypeId)).map(n =>
         ({...n,sections:n.sections.filter(s => ids.has(s.id))})).filter(n => n.sections.length);
-    const preview = mapNotes({...source,notes},mappings);
+    const preview = mapNotes({...source,notes},mappings,{},progress);
     const names = Object.create(null), hints = [[],[]];
     const samples = new Map();
     for (const note of notes) {
@@ -98,7 +98,7 @@ if (typeof WorkerGlobalScope !== "undefined" && self instanceof WorkerGlobalScop
         else if (data.samples) result = sectionSamples(data.samples);
         else {
             const profiles = detector ? null : await fetch(new URL("../../app/app/src/main/assets/anki-languages.json",import.meta.url)).then(r => r.json());
-            reviewed = review(data.mappings,data.selected,profiles);
+            reviewed = review(data.mappings,data.selected,profiles,(done,total) => self.postMessage({done,total}));
             result = summary(reviewed,data.family);
         }
         self.postMessage({result});

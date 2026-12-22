@@ -48,14 +48,14 @@ async function step(page, before = null) {
 }
 
 const gone = page => page.waitFor("!document.querySelector('.tour-layer:not([hidden])')");
-const running = page => page.eval("import('./js/tour.js').then(T => T.running()?.id ?? null)");
+const running = page => page.eval("import('./v216/tour.js').then(T => T.running()?.id ?? null)");
 const state = page => page.eval("(v => (v === null || v === 'off' ? v : JSON.parse(v)))(localStorage.getItem('reci.tours'))");
 const screen = page => page.eval("document.querySelector('#app .screen')?.classList[1]");
 
 // What the layer shows, as boxes on the screen, with what the layout itself finds wrong.
 const inspect = page => page.eval(`(async () => {
-    const T = await import('./js/tour.js');
-    const L = await import('./js/tour-layout.js');
+    const T = await import('./v216/tour.js');
+    const L = await import('./v216/tour-layout.js');
     const l = document.querySelector('.tour-layer');
     const box = e => { const r = e.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom }; };
     const main = l.querySelector('.tour-main');
@@ -182,7 +182,7 @@ async function everyTour(page, tag, phone = true) {
     await walk(page, "settings", tag);
     await back(page, "card");
     // The articles of a deck bring the tour of an article the first time one is on the card.
-    await page.eval("import('./js/repo.js').then(R => R.setCategories(['X:compare']))");
+    await page.eval("import('./v216/repo.js').then(R => R.setCategories(['X:compare']))");
     await walk(page, "article", tag);
 }
 
@@ -231,13 +231,13 @@ test("a first start brings the card tour over a demo card, which changes no prog
     const s = await step(page);
     assert.equal(s.id, "card");
     const progress = await storedProgress(page);
-    const current = await page.eval("import('./js/repo.js').then(R => R.current().key)");
+    const current = await page.eval("import('./v216/repo.js').then(R => R.current().key)");
     // The demo card of the deck, whatever the card of the user.
     assert.ok(await page.eval(`!!document.querySelector('#app .card-scroll[data-scroll="card-demo-${content.demo["sr-ru"]}"]')`));
     assert.equal(await page.eval("document.querySelector('#app .stage')?.textContent"), "Новое слово");
     await walk(page, "card");
     assert.equal(await page.eval("localStorage.getItem('reci.progress')"), progress);
-    assert.equal(await page.eval("import('./js/repo.js').then(R => R.current().key)"), current);
+    assert.equal(await page.eval("import('./v216/repo.js').then(R => R.current().key)"), current);
     assert.deepEqual(await state(page), { done: ["card"] });
     assert.deepEqual(page.errors, []);
 });
@@ -255,7 +255,7 @@ test("a first visit gets the card tour once the languages are chosen", async t =
     await page.tap('[data-act="pairstart"]');
     const s = await step(page);
     assert.equal(s.id, "card");
-    assert.equal(await page.eval("import('./js/decks.js').then(D => D.current().id)"), "ru-en");
+    assert.equal(await page.eval("import('./v216/decks.js').then(D => D.current().id)"), "ru-en");
     assert.ok(await page.eval(`!!document.querySelector('#app .card-scroll[data-scroll="card-demo-${content.demo["ru-en"]}"]')`));
     const tip = s.tips.find(p => p.id === "card.reference")?.text ?? s.text.join(" ");
     assert.doesNotMatch(tip, /грамматика/);
@@ -377,7 +377,7 @@ test("the strip on the statistics waits for the card tour", async t => {
     const page = await app(t, { telemetry: { noticeShown: false, noticeClosed: false } });
     await step(page);
     assert.equal(await page.eval("!!document.querySelector('#app .tip.notice')"), false);
-    assert.equal(await page.eval("import('./js/telemetry.js').then(T => T.state.noticeShown)"), false);
+    assert.equal(await page.eval("import('./v216/telemetry.js').then(T => T.state.noticeShown)"), false);
     await walk(page, "card");
     await page.waitFor("document.querySelector('#app .tip.notice')");
 });
@@ -465,9 +465,9 @@ test("Back on the card skips the card tour and leaves the card working", async t
     await gone(page);
     await page.sleep(300);
     assert.equal(await screen(page), "card");
-    const key = await page.eval("import('./js/repo.js').then(R => R.current().key)");
+    const key = await page.eval("import('./v216/repo.js').then(R => R.current().key)");
     await page.tap('[data-act="next"]');
-    assert.notEqual(await page.eval("import('./js/repo.js').then(R => R.current().key)"), key);
+    assert.notEqual(await page.eval("import('./v216/repo.js').then(R => R.current().key)"), key);
     await openTourSettings(page);
     assert.equal((await step(page)).id, "settings");
 });

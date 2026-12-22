@@ -14,7 +14,23 @@
     <link rel="icon" href="icon-192.png">
     <link rel="manifest" href="manifest.webmanifest">
     <link rel="stylesheet" href="style.css">
-    <script type="module" src="js/app.js"></script>
+    <script type="module">
+        const sw = navigator.serviceWorker;
+        async function entry() {
+            if (!sw) return "./v216/app.js";
+            // A previous worker can cache this HTML before it has any new modules.
+            // Ask the controlling worker which complete graph it can serve.
+            if (!sw.controller) return "./v216/app.js";
+            sw.register("./sw-import.js").catch(() => {});
+            let current = false;
+            try {
+                const response = await fetch("./module-set",{cache:"no-store"});
+                current = response.ok && await response.text() === "v216";
+            } catch { /* An offline legacy worker has only its original graph. */ }
+            return current ? "./v216/app.js" : "./js/app.js";
+        }
+        await import(await entry());
+    </script>
 </head>
 <body>
     <div id="app"><div class="loading">Загружаю словарь…</div></div>

@@ -18,13 +18,13 @@ globalThis.localStorage = {
     removeItem: k => storage.delete(k),
 };
 globalThis.document = { addEventListener() {}, visibilityState: "visible" };
-// A summer day (js/season.js): in the season of snow a browser that never picked a theme gets a
+// A summer day (v216/season.js): in the season of snow a browser that never picked a theme gets a
 // winter one, and the tests that ask for the default would follow the day they run on.
 const SUMMER = "2026-07-01";
 globalThis.reciToday = SUMMER;
 
-const S = await import("../js/store.js");
-const Th = await import("../js/theme.js");
+const S = await import("../v216/store.js");
+const Th = await import("../v216/theme.js");
 
 const file = prefs => ({ app: "reci", format: 1, prefs, progress: {} });
 const shown = dark => Th.currentPalette(S.prefs, dark);

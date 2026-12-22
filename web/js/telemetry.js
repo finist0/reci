@@ -1,13 +1,9 @@
 // Anonymous daily statistics and messages to the developer, sent to the project's server.
 // Kept apart from the settings, so that a progress file never carries the install id.
 
-import * as Labels from "./data.js";
 import { prefs } from "./store.js";
 import { statTheme } from "./theme.js";
 import { learned as learnedDeck } from "./decks.js";
-
-let categories = () => prefs.categories;
-export function useStudyCategories(read) { categories = read; }
 
 const KEY = "reci.telemetry";
 const SERVER = "https://reci.finist.workers.dev";
@@ -167,7 +163,7 @@ export function environment() {
         installed: media("(display-mode: standalone)") || navigator.standalone === true,
         dark: media("(prefers-color-scheme: dark)"),
         locale: String(navigator.language).slice(0, 120),
-        deck: publicDeckId(), ui: ["ru","en","sr"].includes(prefs.uiLang) ? prefs.uiLang : "",
+        deck: learnedDeck().id, ui: prefs.uiLang,
         mode: prefs.cardMode, theme: statTheme(prefs), latin: prefs.latinFirst, both: prefs.showBothScripts,
         stress: prefs.accentMode, size: prefs.wordSize, marks: prefs.useMarks, review: prefs.reviewKnown,
         speak: prefs.autoSpeak, active: prefs.activeSize, order: prefs.order,
@@ -176,26 +172,23 @@ export function environment() {
 
 // --- Errors ---
 
-const CRASH = "reci.crash.v2";
+const CRASH = "reci.crash";
 
 // An error the page did not handle is kept, the first one only, and offered to the developer
 // at the next start. Errors of browser extensions and other sites are not ours to report.
 export function watchErrors() {
-    try { localStorage.removeItem("reci.crash"); } catch {}
     const keep = text => {
         try {
             if (!localStorage.getItem(CRASH)) localStorage.setItem(CRASH, `${new Date().toISOString()}\n${text}`.slice(0, 11000));
         } catch {}
     };
     globalThis.addEventListener("error", e => {
-        try { if (new URL(e.filename).origin !== globalThis.location.origin) return; } catch { return; }
-        const line = Number.isSafeInteger(e.lineno) ? e.lineno : 0;
-        const column = Number.isSafeInteger(e.colno) ? e.colno : 0;
-        keep(`Script error at line ${line}, column ${column}`);
+        if (!e.filename?.startsWith(globalThis.location.origin)) return;
+        keep(`${e.error?.stack ?? e.message}\n    at ${e.filename}:${e.lineno}:${e.colno}`);
     });
     globalThis.addEventListener("unhandledrejection", e => {
-        if (typeof e.reason?.stack === "string" && e.reason.stack.includes(globalThis.location.origin))
-            keep("Unhandled rejection");
+        const stack = e.reason?.stack ?? String(e.reason);
+        if (stack.includes(globalThis.location.origin)) keep(`Unhandled rejection: ${stack}`);
     });
 }
 
@@ -215,17 +208,13 @@ export function clearCrash() {
 
 // --- The daily ping ---
 
-function publicDeckId() {
-    return learnedDeck().words && (!categories().length || categories().some(c => !c.startsWith("S:"))) ? learnedDeck().id : "";
-}
-
 export async function ping(app, learned, day = localDay(), c = state.counts) {
     const p = {
         id: state.id, day, platform: platform(), app, os: await osName(),
         locale: /^[\w-]{1,40}$/.test(navigator.language) ? navigator.language : "other",
-        cats: (publicDeckId() ? categories() : []).filter(c => Labels.shippedCategory?.(c) ?? (Labels.category(c) !== c)).slice(0, 100),
-        mode: prefs.cardMode, theme: statTheme(prefs), latin: prefs.latinFirst, learned, deck: publicDeckId(),
-        ui: ["ru","en","sr"].includes(prefs.uiLang) ? prefs.uiLang : "",
+        cats: prefs.categories.filter(c => /^[\w:.-]{1,32}$/.test(c)).slice(0, 100),
+        mode: prefs.cardMode, theme: statTheme(prefs), latin: prefs.latinFirst, learned, deck: learnedDeck().id,
+        ui: prefs.uiLang,
     };
     if (c.cards) p.cards = c.cards;
     if (c.answers) p.answers = c.answers;

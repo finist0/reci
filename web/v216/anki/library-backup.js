@@ -1,13 +1,12 @@
 import {directory,extract} from "./anki-reader.js";
-import {Zip,ZipDeflate} from "../../vendor/anki/fflate.mjs";
+import {Zip,ZipDeflate} from "../vendor/anki/fflate.mjs";
 import * as review from "../import-review.js";
 import {ImportLibrary} from "../import-library.js";
 import {all,languageStore} from "../decks.js";
 import {emptyProgress,backupReservation,scopedBackup as storedScope,scopeWrites,legacyProjection,prefsWritten,backupTranslations,backupPair,storedCardCount,backupSettings} from "../store.js";
 
 const {clockOffset,fullClockMax,storageTag,maxCleanFieldBytes} = review;
-// The preceding cached module called its stored-tag normalizer canonicalTag.
-const residentIdentity = review.residentIdentity ?? review.canonicalTag;
+const {residentIdentity} = review;
 
 
 const encoder = new TextEncoder(), decoder = new TextDecoder("utf-8",{fatal:true});

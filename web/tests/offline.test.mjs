@@ -3,9 +3,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
+import {createHash} from "node:crypto";
 import { dirname, resolve, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import { winterArtwork, winterThemes } from "../js/theme.js";
+import { winterArtwork, winterThemes } from "../v216/theme.js";
 
 const WEB = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const workerSource = enabled => readFileSync(resolve(WEB, enabled ? "sw-import.js" : "sw.js"), "utf-8");
@@ -18,35 +19,44 @@ const core = (() => {
     return new Set(list.map(p => relative(WEB, resolve(WEB, p))));
 })();
 
-const modules = readdirSync(resolve(WEB, "js")).filter(f => f.endsWith(".js"));
+const modules = readdirSync(resolve(WEB, "v216"),{recursive:true}).filter(f => /\.m?js$/.test(f));
 
 // The modules a module imports, statically or on first use (import("./x.js")).
 const importsOf = file => {
-    const src = readFileSync(resolve(WEB, "js", file), "utf-8");
+    const src = readFileSync(resolve(WEB, "v216", file), "utf-8");
     return [...src.matchAll(/(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)["'](\.[^"']+)["']/g)].map(m => m[1]);
 };
 
+test("the published module bytes match their offline generation",() => {
+    const recorded = JSON.parse(workerSource(true).match(/const integrity = (\{[\s\S]*?\});/)[1]);
+    for (const path of [...core].filter(p => p.startsWith("v216/") || p === "index.html" || p === "style.css")) {
+        const hash = createHash("sha256").update(readFileSync(resolve(WEB,path))).digest("base64");
+        assert.equal(recorded[path],"sha256-"+hash,path);
+    }
+    assert.equal(recorded["./"],recorded["index.html"]);
+});
+
 test("the enabled worker includes the shipped dictionary", () => {
     assert.ok(core.has("index.html"));
-    assert.ok(core.has("js/app.js"));
+    assert.ok(core.has("v216/app.js"));
     assert.ok(core.has("../app/app/src/main/assets/decks.json"));
 });
 
 test("every module of the app is cached", () => {
     assert.ok(modules.length > 10);
-    for (const f of modules) assert.ok(core.has("js/" + f), `js/${f} is not in the enabled offline copy`);
+    for (const f of modules) assert.ok(core.has("v216/" + f), `v216/${f} is not in the enabled offline copy`);
 });
 
 test("every module imported is cached, also one loaded on first use", () => {
     const seen = new Set();
     for (const f of modules) {
         for (const spec of importsOf(f)) {
-            const path = relative(WEB, resolve(WEB, "js", spec));
+            const path = relative(WEB, resolve(WEB, "v216", dirname(f), spec));
             seen.add(path);
-            assert.ok(core.has(path), `${path}, imported by js/${f}, is not in the enabled offline copy`);
+            assert.ok(core.has(path), `${path}, imported by v216/${f}, is not in the enabled offline copy`);
         }
     }
-    assert.ok(seen.has("js/grammar.js") && seen.has("js/picture.js"), [...seen].join());
+    assert.ok(seen.has("v216/grammar.js") && seen.has("v216/picture.js"), [...seen].join());
     const page = readFileSync(resolve(WEB, "index.html"), "utf-8");
     for (const m of page.matchAll(/<script[^>]*src="([^"]+)"/g)) assert.ok(core.has(m[1]), `${m[1]} of index.html is not in CORE`);
 });
@@ -73,28 +83,25 @@ test("winter artwork is WebP and is cached on first use, not at install", () => 
     }
 });
 
-test("the service worker fetches the private library only on enabled builds", async () => {
-    let shipping;
-    for (const enabled of [false, true]) {
-        const handlers = {};
-        const files = [];
-        const worker = {
-            location: new URL(enabled ? "sw-import.js" : "sw.js", "https://example.org/"),
-            addEventListener(name, handler) { handlers[name] = handler; },
-            skipWaiting() {}
-        };
-        const caches = { async open() { return { addAll(paths) { files.push(...paths); } }; } };
-        new Function("self", "caches", workerSource(enabled))(worker, caches);
-        let installing;
-        handlers.install({waitUntil(promise) { installing = promise; }});
-        await installing;
-        assert.ok(files.includes("js/app.js"));
-        assert.equal(files.includes("js/import-library.js"), enabled);
-        if (enabled) {
-            for (const path of shipping) assert.ok(files.includes(path),path);
-        } else {
-            assert.ok(!files.some(path => /import-|vendor\/anki/.test(path)));
-            shipping = files;
-        }
-    }
+test("both registration URLs install the complete graph before activation", async () => {
+    assert.match(workerSource(false), /importScripts\("\.\/sw-import.js"\)/);
+    const handlers = {};
+    let fail = true, activated = false;
+    const worker = {location:new URL("https://example.org/web/sw.js"),
+        addEventListener:(name,fn) => handlers[name] = fn,
+        skipWaiting:() => { activated = true; }};
+    const caches = {open:async name => {
+        assert.notEqual(name,"reci");
+        return {addAll:async files => {
+            assert.ok(files.some(req => req.url.endsWith("/v216/anki/library-backup.js") && req.integrity.startsWith("sha256-")));
+            if (fail) throw Error("incomplete");
+        }};
+    }};
+    new Function("self","caches",workerSource(true))(worker,caches);
+    const install = () => new Promise((ok,no) => handlers.install({waitUntil:p => p.then(ok,no)}));
+    await assert.rejects(install(),/incomplete/);
+    assert.equal(activated,false);
+    fail = false;
+    await install();
+    assert.equal(activated,true);
 });

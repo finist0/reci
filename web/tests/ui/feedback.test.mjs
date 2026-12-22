@@ -23,7 +23,7 @@ async function app(t, opts) {
 
 const posts = kind => server.posts.filter(p => p.kind === kind).map(p => p.body);
 const has = (page, sel) => page.eval(`!!document.querySelector(${JSON.stringify(sel)})`);
-const currentKey = page => page.eval("import('./js/repo.js').then(R => R.current()?.key)");
+const currentKey = page => page.eval("import('./v216/repo.js').then(R => R.current()?.key)");
 const telemetry = page => page.eval("JSON.parse(localStorage.getItem('reci.telemetry'))");
 
 async function waitPosts(page, kind, n = 1) {
@@ -67,7 +67,8 @@ test("a declined error report is dropped unsent", async t => {
 });
 
 test("with statistics off nothing is sent", async t => {
-    const page = await app(t, { telemetry: { noticeShown: true, noticeClosed: true, enabled: false } });
+    const page = await app(t, { telemetry: { noticeShown: false, noticeClosed: false, enabled: false } });
+    assert.equal(await page.eval('!!document.querySelector(".tip.notice")'),false);
     await page.tap('[data-act="next"]');
     await page.sleep(500);
     assert.deepEqual(server.posts, []);
@@ -328,7 +329,7 @@ test("the message fields take several lines and count their characters up to the
 
 test("the privacy policy opens without network", async t => {
     const page = await app(t);
-    await page.waitFor("caches.open('reci').then(c => c.match('privacy.html'))");
+    await page.waitFor("caches.match(new URL('privacy.html',location.href))");
 });
 
 test("statistics count shown cards and answers", async t => {

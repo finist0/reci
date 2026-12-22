@@ -28,7 +28,7 @@ async function app(t, width = 390, height = 844) {
 }
 
 async function setSize(page, size) {
-    await page.eval(`import('./js/store.js').then(S => S.setPref("wordSize", ${size}))`);
+    await page.eval(`import('./v216/store.js').then(S => S.setPref("wordSize", ${size}))`);
     await page.waitFor(`document.documentElement.style.getPropertyValue('--word-size') === '${size}px'`);
 }
 
@@ -152,7 +152,7 @@ test("a card opened from the search follows the size", async t => {
 
 test("a comparison shown as a card follows the size, its title too", async t => {
     const page = await app(t);
-    await page.eval("import('./js/repo.js').then(R => R.setCategories(['X:compare']))");
+    await page.eval("import('./v216/repo.js').then(R => R.setCategories(['X:compare']))");
     await page.waitFor("document.querySelector('.card-body .article-title')");
     const base = await texts(page);
     await setSize(page, fixture.max);

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {mergePreview} from "../js/import-library.js";
+import {mergePreview} from "../v216/import-library.js";
 
 test("selection, showings, answers and stars become visible only after their private writes commit",async t => {
     const fixture = JSON.parse(readFileSync(new URL("../../tests/import-library.json",import.meta.url)));
@@ -20,7 +20,7 @@ test("selection, showings, answers and stars become visible only after their pri
         put:async (family,id,p) => { state.progress.set(id,p); },
         selectPublication:async () => { throw Error("storage full"); }
     };
-    const R = await import("../js/repo.js"), D = await import("../js/decks.js"), S = await import("../js/store.js");
+    const R = await import("../v216/repo.js"), D = await import("../v216/decks.js"), S = await import("../v216/store.js");
     await R.load(db);
     const previous = S.deck(), route = storage.get("reci.prefs");
     const publication = {...family,sections:family.sections.map(s => s.id)};
@@ -41,7 +41,7 @@ test("selection, showings, answers and stars become visible only after their pri
     const privateRoute = S.deck(), lastShipped = JSON.parse(storage.get("reci.prefs")).deck;
     await assert.rejects(R.importChanged({...publication,learned:"ru",translation:"sr"}),/selection failed/);
     assert.equal(S.deck(),privateRoute);
-    const reopened = await import("../js/store.js?shipping-after-rejection");
+    const reopened = await import("../v216/store.js?shipping-after-rejection");
     assert.equal(reopened.deck(),lastShipped);
     assert.equal(lastShipped,previous);
     assert.deepEqual(await Promise.all([R.markShown(w),R.markShown(w)]),[true,false]);

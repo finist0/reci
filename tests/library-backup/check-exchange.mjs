@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {resolve} from "node:path";
-import {readLibrary} from "../../web/js/anki/library-backup.js";
+import {readLibrary} from "../../web/v216/anki/library-backup.js";
 
-import * as Decks from "../../web/js/decks.js";
+import * as Decks from "../../web/v216/decks.js";
 const storage = new Map();
 globalThis.localStorage = {getItem:k => storage.get(k) ?? null,setItem:(k,v) => storage.set(k,v)};
 Decks.init(JSON.parse(readFileSync(new URL("../../app/app/src/main/assets/decks.json",import.meta.url))),{},[]);

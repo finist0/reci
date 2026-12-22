@@ -1214,6 +1214,7 @@ a.setting { color: inherit; text-decoration: none; }
 .import-dialog label { display: block; }
 .import-dialog input:not([type=checkbox]), .import-dialog select {
     display: block; width: 100%; min-height: 44px; font: inherit; margin-top: .2rem;
+    background: var(--panel); color: var(--text); border: 1px solid var(--divider); border-radius: .6rem; padding-inline: .6rem;
 }
 .import-dialog button { background: var(--hl); border-radius: .6rem; min-height: 44px; padding: .5rem .85rem; }
 .import-dialog button:disabled { opacity: .6; }

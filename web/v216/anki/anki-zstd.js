@@ -23,7 +23,7 @@ export async function unzstd(data, limit) {
         pos += 3 + (type === 1 ? 1 : block >> 3);
     }
     if (pos + (flags & 4 ? 4 : 0) !== data.length) fail("invalidCollection");
-    const { Decompress } = await import("../../vendor/anki/fzstd.mjs");
+    const { Decompress } = await import("../vendor/anki/fzstd.mjs");
     const chunks = [];
     let total = 0;
     try {

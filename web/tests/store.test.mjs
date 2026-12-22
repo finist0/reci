@@ -16,7 +16,7 @@ globalThis.localStorage = {
 };
 globalThis.document = { addEventListener() {}, visibilityState: "visible" };
 
-const S = await import("../js/store.js");
+const S = await import("../v216/store.js");
 let changes = 0;
 S.onChange(() => changes++);
 

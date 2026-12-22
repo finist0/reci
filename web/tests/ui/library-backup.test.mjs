@@ -1,6 +1,5 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {gunzipSync} from "node:zlib";
 import {readFileSync} from "node:fs";
 import {serve,launch} from "./chrome.mjs";
 import {openSettings} from "./settings-navigation.mjs";
@@ -19,7 +18,7 @@ async function app(t,inert = false) {
 test("export waiting behind the first restore reads one complete generation without enumeration",async t => {
     const page = await app(t,true);
     const result = await page.eval(`(async () => {
-        const B = await import("./js/anki/library-backup.js");
+        const B = await import("./v216/anki/library-backup.js");
         const bytes = await (await fetch("/tests/library-backup/sample.recibackup")).arrayBuffer();
         const image = await B.readLibrary(new Uint8Array(bytes),true);
         Object.defineProperty(indexedDB,"databases",{value:undefined});
@@ -39,8 +38,8 @@ test("export waiting behind the first restore reads one complete generation with
 test("a membership-only reimport checks the aggregate exchange budget",async t => {
     const page = await app(t,true);
     const result = await page.eval(`(async () => {
-        const B = await import("./js/anki/library-backup.js"), {ImportLibrary} = await import("./js/import-library.js");
-        const {mapNotes,readText} = await import("./js/anki/anki-text.js");
+        const B = await import("./v216/anki/library-backup.js"), {ImportLibrary} = await import("./v216/import-library.js");
+        const {mapNotes,readText} = await import("./v216/anki/anki-text.js");
         const file = async name => new Uint8Array(await (await fetch("/tests/library-backup/"+name)).arrayBuffer());
         await B.restoreLibrary(await B.readLibrary(await file("edge-budget.recibackup"),true));
         const preview = mapNotes(readText(await file("edge-update.tsv")));
@@ -60,8 +59,8 @@ test("a membership-only reimport checks the aggregate exchange budget",async t =
 test("the IDB writer groups memberships across archive pages",async t => {
     const page = await app(t,true);
     const result = await page.eval(`(async () => {
-        const B = await import("./js/anki/library-backup.js"), {ImportLibrary} = await import("./js/import-library.js");
-        const {directory,extract} = await import("./js/anki/anki-reader.js");
+        const B = await import("./v216/anki/library-backup.js"), {ImportLibrary} = await import("./v216/import-library.js");
+        const {directory,extract} = await import("./v216/anki/anki-reader.js");
         const sections = Array.from({length:21},(_,n) => ({id:String(n),name:"Week "+n}));
         const cards = Array.from({length:513},(_,n) => ({guid:String(n),word:"pain"+n,meaning:"bread",sections}));
         const db = await ImportLibrary.open();
@@ -80,9 +79,9 @@ test("the IDB writer groups memberships across archive pages",async t => {
 test("a fresh connection recovers every interrupted publication",async t => {
     const page = await app(t,true);
     const checked = await page.eval(`(async () => {
-        const {ImportLibrary} = await import("./js/import-library.js");
-        const {readLibrary} = await import("./js/anki/library-backup.js");
-        const {scopeWrites} = await import("./js/store.js");
+        const {ImportLibrary} = await import("./v216/import-library.js");
+        const {readLibrary} = await import("./v216/anki/library-backup.js");
+        const {scopeWrites} = await import("./v216/store.js");
         const bytes = await (await fetch("/tests/library-backup/sample.recibackup")).arrayBuffer();
         const {data,scopes} = await readLibrary(new Uint8Array(bytes));
         const makeWrites = () => scopeWrites(scopes);
@@ -114,9 +113,9 @@ test("a fresh connection recovers every interrupted publication",async t => {
 test("an imported expanded field survives IDB publication, export and replacement",async t => {
     const page = await app(t,true);
     const result = await page.eval(`(async () => {
-        const {mapNotes,readText} = await import("./js/anki/anki-text.js");
-        const {ImportLibrary} = await import("./js/import-library.js");
-        const B = await import("./js/anki/library-backup.js");
+        const {mapNotes,readText} = await import("./v216/anki/anki-text.js");
+        const {ImportLibrary} = await import("./v216/import-library.js");
+        const B = await import("./v216/anki/library-backup.js");
         const bytes = await (await fetch("/tests/library-backup/expanded.tsv")).arrayBuffer();
         const preview = mapNotes(readText(new Uint8Array(bytes)));
         const db = await ImportLibrary.open();
@@ -136,7 +135,7 @@ test("an imported expanded field survives IDB publication, export and replacemen
 test("a private retry at the full clock limit moves with its learned scope",async t => {
     const page = await app(t,true);
     const result = await page.eval(`(async () => {
-        const B = await import("./js/anki/library-backup.js"), D = await import("./js/decks.js");
+        const B = await import("./v216/anki/library-backup.js"), D = await import("./v216/decks.js");
         const source = await fetch("/tests/library-backup/coordinate-extremes.recibackup");
         await B.restoreLibrary(await B.readLibrary(new Uint8Array(await source.arrayBuffer()),true));
         const restored = await B.readLibrary(await B.exportLibrary());
@@ -150,14 +149,14 @@ test("a private retry at the full clock limit moves with its learned scope",asyn
 test("shown progress survives the full IDB export and replacement",async t => {
     const page = await app(t,true);
     const state = await page.eval(`(async () => {
-        const B = await import("./js/anki/library-backup.js"), S = await import("./js/store.js");
-        const R = await import("./js/repo.js");
+        const B = await import("./v216/anki/library-backup.js"), S = await import("./v216/store.js");
+        const R = await import("./v216/repo.js");
         const bytes = await (await fetch("/tests/library-backup/counter.recibackup")).arrayBuffer();
         await B.restoreLibrary(await B.readLibrary(new Uint8Array(bytes),true));
         if (!R.markShown({key:"stari",pos:"noun"})) throw Error("showing was ignored");
         const archive = await B.exportLibrary();
         await B.restoreLibrary(await B.readLibrary(archive,true));
-        const {ImportLibrary} = await import("./js/import-library.js"), db = await ImportLibrary.open();
+        const {ImportLibrary} = await import("./v216/import-library.js"), db = await ImportLibrary.open();
         try {
             const revision = await db.revision();
             let rejected;
@@ -168,17 +167,52 @@ test("shown progress survives the full IDB export and replacement",async t => {
     assert.deepEqual(state,[2147480001,2,"limit",true]);
 });
 
-test("Settings can save and restore the active course with the installed 2.15 store",async t => {
-    const released = gunzipSync(readFileSync(new URL("./fixtures/store-v2.15.js.gz",import.meta.url)));
-    const server = await serve({files:{"/web/js/store.js":released}});
+test("the upgraded root worker saves and restores compatible files offline",async t => {
+    const sample = readFileSync(new URL("../../../tests/progress-sample.json",import.meta.url),"utf8");
+    const files = {"/web/index.html":readFileSync(new URL("./fixtures/index-v215.txt",import.meta.url),"utf8"),
+        "/web/sw.js":readFileSync(new URL("./fixtures/sw-v215.txt",import.meta.url),"utf8")};
+    let blockBackup = true, rejected = 0;
+    const server = await serve({files,intercept(req,res) {
+        if (!blockBackup || req.url !== "/web/v216/anki/library-backup.js") return false;
+        rejected++;
+        res.writeHead(503); res.end();
+        return true;
+    }});
     t.after(() => server.close());
     const page = await launch({storage:{
         "reci.prefs":JSON.stringify({deck:"sr-ru"}),
-        "reci.progress":JSON.stringify({"бити":{fav:true,seen:9}}),
+        "reci.progress":JSON.stringify({"бити":{fav:true,seen:4}}),
         "ru-sr.reci.progress":JSON.stringify({"друг":{fav:true}})
     }});
     t.after(() => page.close());
     await page.open(server.url);
+    await page.eval('navigator.serviceWorker.register("sw.js")');
+    await page.waitFor('navigator.serviceWorker.controller?.scriptURL.endsWith("/sw.js")');
+    const legacy = await page.eval('import("./js/store.js").then(S => S.exportData().progress["бити"].fav)');
+    assert.equal(legacy,true);
+    delete files["/web/index.html"];
+    delete files["/web/sw.js"];
+    const state = await page.eval(`(async () => {
+        const reg = await navigator.serviceWorker.getRegistration();
+        const failed = new Promise(resolve => reg.addEventListener("updatefound",() => {
+            const worker = reg.installing;
+            const changed = () => {
+                if (worker.state === "redundant" || worker.state === "activated") resolve(worker.state);
+            };
+            worker.addEventListener("statechange",changed);
+            changed();
+        },{once:true}));
+        await reg.update();
+        return failed;
+    })()`);
+    assert.ok(rejected > 0,"the installation requested the lazy backup module");
+    assert.equal(state,"redundant");
+    assert.equal(await page.eval('import("./js/store.js").then(S => S.exportData().progress["бити"].seen)'),4);
+    blockBackup = false;
+    await page.eval('navigator.serviceWorker.getRegistration().then(r => r.update())');
+    await page.waitFor('fetch("module-set",{cache:"no-store"}).then(r => r.text()).then(t => t === "v216")',60000);
+    await page.offline(true);
+    await page.reload();
     await openSettings(page,"data");
     await page.eval(`(() => {
         Object.defineProperty(navigator,"canShare",{value:() => false});
@@ -190,16 +224,17 @@ test("Settings can save and restore the active course with the installed 2.15 st
     const saved = await page.eval("window.savedFile.text().then(JSON.parse)");
     assert.equal(saved.format,1);
     assert.equal(saved.progress["бити"].fav,true);
+    assert.equal(saved.progress["бити"].seen,4);
     assert.equal(saved.progress["друг"],undefined);
-    assert.equal(await page.eval("!!document.querySelector('[data-input=backupLanguage], [data-act=fullRestore]')"),false);
+    assert.equal(await page.eval("!!document.querySelector('[data-input=backupLanguage], [data-act=fullRestore]')"),true);
 
     await page.eval(`(async () => {
-        const store = await import("./js/store.js");
+        const store = await import("./v216/store.js");
         store.dropProgress("бити");
         store.exportData();
         window.pickSavedFile = () => {
             const transfer = new DataTransfer(), input = document.querySelector("[data-input=importfile]");
-            transfer.items.add(window.savedFile);
+            transfer.items.add(new File([JSON.stringify(${sample})],"old.json"));
             input.files = transfer.files;
             input.dispatchEvent(new Event("change",{bubbles:true}));
         };
@@ -208,7 +243,7 @@ test("Settings can save and restore the active course with the installed 2.15 st
     })()`);
     await page.waitFor('window.cancelledRestore && !JSON.parse(localStorage.getItem("reci.progress"))["бити"]');
     await page.eval("window.confirm = () => true; window.pickSavedFile()");
-    await page.waitFor('JSON.parse(localStorage.getItem("reci.progress"))["бити"]?.fav');
+    await page.waitFor('JSON.parse(localStorage.getItem("reci.progress"))["бити"]?.seen === 9');
     assert.equal(await page.eval('JSON.parse(localStorage.getItem("ru-sr.reci.progress"))["друг"].fav'),true);
 });
 
@@ -231,7 +266,7 @@ test("the document actions confirm replacement and filter the two file types",as
     await page.eval('window.confirm = () => true; document.querySelector("[data-input=libraryfile]").dispatchEvent(new Event("change",{bubbles:true}))');
     await page.waitFor('!window.backupQuestion && document.querySelector(".screen") && JSON.parse(localStorage.getItem("reci.progress") ?? "{}").stari?.fav');
     const durable = await page.eval(`(async () => {
-        const {ImportLibrary} = await import("./js/import-library.js");
+        const {ImportLibrary} = await import("./v216/import-library.js");
         const db = await ImportLibrary.open();
         try { const s = await db.snapshot(); return [s.revision,s.families.length,s.progress.get("I:1")?.fav]; }
         finally { db.channel?.close(); db.db.close(); }
@@ -245,9 +280,9 @@ test("a compatible restore keeps the private star and its relative retry",async 
     // restore. Exercise the enabled store directly against real IndexedDB.
     const page = await app(t,false);
     const retry = await page.eval(`(async () => {
-        const {ImportLibrary} = await import("./js/import-library.js");
-        const {readLibrary,exportLibrary,restoreLibrary,restoreProjection} = await import("./js/anki/library-backup.js");
-        const {scopeWrites} = await import("./js/store.js");
+        const {ImportLibrary} = await import("./v216/import-library.js");
+        const {readLibrary,exportLibrary,restoreLibrary,restoreProjection} = await import("./v216/anki/library-backup.js");
+        const {scopeWrites} = await import("./v216/store.js");
         const bytes = await (await fetch("/tests/library-backup/sample.recibackup")).arrayBuffer();
         const image = await readLibrary(new Uint8Array(bytes));
         const db = await ImportLibrary.open();
@@ -294,9 +329,9 @@ test("a rejected activated share falls back to the prepared download",async t =>
 test("closing the writer tab mid-publication leaves one recoverable generation",async t => {
     let reached, held;
     const writer = `<script type="module">
-        import {ImportLibrary} from "./js/import-library.js";
-        import {scopeWrites} from "./js/store.js";
-        import {readLibrary} from "./js/anki/library-backup.js";
+        import {ImportLibrary} from "./v216/import-library.js";
+        import {scopeWrites} from "./v216/store.js";
+        import {readLibrary} from "./v216/anki/library-backup.js";
         const stop = new URL(location.href).searchParams.get("stop");
         const factory = {open:(name,v) => indexedDB.open(name+"-cut-"+stop,v)};
         const bytes = await (await fetch("/tests/library-backup/sample.recibackup")).arrayBuffer();
@@ -319,7 +354,7 @@ test("closing the writer tab mid-publication leaves one recoverable generation",
     const page = await launch();
     t.after(() => page.close());
     await page.open(server.url+"backup-observer.html");
-    const privateScope = await page.eval('(async () => (await import("./js/decks.js")).languageStore("fr"))()');
+    const privateScope = await page.eval('(async () => (await import("./v216/decks.js")).languageStore("fr"))()');
     const stops = ["prepared","library","publishing","reci.progress",privateScope+".reci.progress","reci.prefs","committed"];
     for (const stop of stops) {
         await page.eval('localStorage.setItem("reci.progress",\'{"before":{"seen":1}}\');localStorage.setItem("reci.prefs",\'{"todayCount":17}\')');
@@ -336,7 +371,7 @@ test("closing the writer tab mid-publication leaves one recoverable generation",
             })]);
         } finally { clearTimeout(timer); }
         const state = await Promise.race([page.eval(`(async stop => {
-            const {ImportLibrary} = await import("./js/import-library.js");
+            const {ImportLibrary} = await import("./v216/import-library.js");
             const db = await ImportLibrary.open({open:(name,v) => indexedDB.open(name+"-cut-"+stop,v)});
             try {
                 const snapshot = await db.snapshot();
@@ -355,7 +390,7 @@ test("closing the writer tab mid-publication leaves one recoverable generation",
 test("a live tab cannot replay a buffered showing or star into a restored generation",async t => {
     const observer = "<main class=screen>Study writer</main>";
     const writer = `<script type=module>
-        import {restoreLibrary,readLibrary} from "./js/anki/library-backup.js";
+        import {restoreLibrary,readLibrary} from "./v216/anki/library-backup.js";
         const file = await (await fetch("/tests/library-backup/sample.recibackup")).arrayBuffer();
         await restoreLibrary(await readLibrary(new Uint8Array(file),true));
         localStorage.setItem("finished",location.search);
@@ -366,7 +401,7 @@ test("a live tab cannot replay a buffered showing or star into a restored genera
     for (const cycle of [1,2]) {
         await page.open(server.url+"observer.html?case="+cycle);
         await page.eval(`(async () => {
-            const S = await import("./js/store.js"), {ImportLibrary} = await import("./js/import-library.js");
+            const S = await import("./v216/store.js"), {ImportLibrary} = await import("./v216/import-library.js");
             window.db = await ImportLibrary.open(indexedDB,false);
             if (!!db !== ${cycle === 2}) throw Error("wrong initial library");
             S.coordinatePrefs(db?.db);
@@ -386,7 +421,7 @@ test("a live tab cannot replay a buffered showing or star into a restored genera
         await page.eval("setTimeout(flushOldShowing,0)");
         await page.waitFor("typeof window.flushOldShowing === 'undefined'");
         const actual = await page.eval(`(async () => {
-            const {ImportLibrary} = await import("./js/import-library.js");
+            const {ImportLibrary} = await import("./v216/import-library.js");
             const db = await ImportLibrary.open(), s = await db.snapshot();
             db.channel?.close(); db.db.close();
             const p = JSON.parse(localStorage.getItem("reci.progress"));
@@ -400,7 +435,7 @@ test("a live tab cannot replay a buffered showing or star into a restored genera
 test("overdue order spans private and shipped progress in the same learned scope",async t => {
     const page = await app(t,true);
     const result = await page.eval(`(async () => {
-        const B = await import("./js/anki/library-backup.js"), D = await import("./js/decks.js");
+        const B = await import("./v216/anki/library-backup.js"), D = await import("./v216/decks.js");
         const res = await fetch("/tests/library-backup/overdue-order.recibackup");
         await B.restoreLibrary(await B.readLibrary(new Uint8Array(await res.arrayBuffer()),true));
         const {scopes,data} = await B.readLibrary(await B.exportLibrary());

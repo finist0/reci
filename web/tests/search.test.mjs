@@ -12,8 +12,8 @@ globalThis.document = { addEventListener() {}, visibilityState: "visible" };
 
 const WEB = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const json = path => JSON.parse(readFileSync(resolve(WEB, path), "utf-8"));
-const S = await import("../js/search.js");
-const { parse } = await import("../js/repo.js");
+const S = await import("../v216/search.js");
+const { parse } = await import("../v216/repo.js");
 
 const text = json("../tests/search-text.json");
 const fx = json("../tests/search-decks.json");
@@ -157,7 +157,7 @@ function real(id) {
 }
 
 test("the fast folding gives the keys of the plain steps for every field of the decks the app carries", async () => {
-    const D = await import("../js/data.js");
+    const D = await import("../v216/data.js");
     const plain = (text, lang) => {
         const s = D.copied(text).normalize("NFC").toLowerCase().replaceAll("ё", "е").replace(/[[\]{}]/g, "")
             .replace(/[^\p{L}\p{Nd}\p{M}]+/gu, " ").trim();

@@ -1,12 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { readAnki } from "../js/anki/anki-reader.js";
-import { mapNotes, cleanField, suggestMapping } from "../js/anki/anki-text.js";
+import { readAnki } from "../v216/anki/anki-reader.js";
+import { mapNotes, cleanField, suggestMapping } from "../v216/anki/anki-text.js";
 
 const fixture = name => readFileSync(new URL("../../tests/anki/" + name, import.meta.url));
 const expected = JSON.parse(fixture("expected.json"));
-const sqlite = { wasmBinary: readFileSync(new URL("../vendor/anki/sql-wasm-browser.wasm", import.meta.url)) };
+const sqlite = { wasmBinary: readFileSync(new URL("../v216/vendor/anki/sql-wasm-browser.wasm", import.meta.url)) };
 for (const name of expected.packages) test(name, async () => {
     const source = await readAnki(name, fixture(name), { sqlite });
     const type = Object.values(source.types).find(t => t.name === "Vocabulary");
@@ -36,7 +36,7 @@ test("Anki text directives exclude metadata", async () => {
 });
 
 test("offline language guesses and abstentions", async () => {
-    const { AnkiLanguages } = await import("../js/anki/anki-language.js");
+    const { AnkiLanguages } = await import("../v216/anki/anki-language.js");
     const profiles = JSON.parse(readFileSync(new URL("../../app/app/src/main/assets/anki-languages.json", import.meta.url)));
     const detector = new AnkiLanguages(profiles);
     for (const file of ["languages.json", "held-out.json", "reviewer-vocabulary.json"]) {
@@ -51,12 +51,15 @@ test("offline language guesses and abstentions", async () => {
 test("field roles and inert text follow the shared cases", () => {
     const f = JSON.parse(fixture("mapping.json"));
     assert.deepEqual(suggestMapping(f.fields), f.mapping);
+    for (const {fields,rows,...roles} of f.roleCases) assert.deepEqual(suggestMapping(fields,rows[0],rows),roles);
     for (const row of f.clean) assert.equal(cleanField(row.input, row.html), row.expected);
     for (const { raw, filtered, word } of f.mappingCases) {
         const type = { id: "A", name: "A", fields: ["word", "meaning"] };
         const source = { html: true, types: { A: type }, readingFields: { A: new Set(filtered ? ["word"] : []) },
             notes: [{ notetypeId: "A", fields: [raw, "meaning"], sections: [] }] };
-        const preview = mapNotes(source);
+        const counts = [];
+        const preview = mapNotes(source,{}, {},(done,total) => counts.push([done,total]));
+        assert.deepEqual(counts,[[1,1]]);
         assert.equal(preview.cards[0]?.word ?? null, word);
         assert.equal(preview.skipped.cloze, word === null ? 1 : 0);
     }
@@ -64,7 +67,7 @@ test("field roles and inert text follow the shared cases", () => {
 });
 
 test("mapping determines learned and translation languages independently", async () => {
-    const { AnkiLanguages } = await import("../js/anki/anki-language.js");
+    const { AnkiLanguages } = await import("../v216/anki/anki-language.js");
     const detector = new AnkiLanguages(JSON.parse(readFileSync(new URL("../../app/app/src/main/assets/anki-languages.json", import.meta.url))));
     const source = await readAnki("pair.tsv", fixture("pair.tsv"), { header: true });
     const guess = mapping => detector.forMapping(source, "Text", mapping);
@@ -124,11 +127,11 @@ test("mixed vocabulary keeps normal notes and maps meaning and examples ahead of
 });
 
 test("manual language tags reject repeated variants and extension singletons",async () => {
-    const {canonicalTag,storageTag} = await import("../js/import-review.js");
+    const {canonicalTag,storageTag} = await import("../v216/import-review.js");
     for (const tag of ["de-1901-1901","sl-rozaj-Rozaj","en-a-foo-A-bar"])
         assert.throws(() => canonicalTag(tag),/invalidLanguage/);
     assert.equal(canonicalTag("en-x-foo-foo"),"en-x-foo-foo");
     assert.equal(storageTag("de-1901-1901"),"de-1901-1901");
-    const {separate} = await import("../js/import-review.js");
+    const {separate} = await import("../v216/import-review.js");
     assert.equal(separate({direction:"same",partial:true},{learned:"de-1901-1901",translation:"en"},"de","en"),true);
 });

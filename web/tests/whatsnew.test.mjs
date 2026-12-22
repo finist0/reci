@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { parse, pick, compare, BEFORE } from "../js/whatsnew.js";
+import { parse, pick, compare, BEFORE } from "../v216/whatsnew.js";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 

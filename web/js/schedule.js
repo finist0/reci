@@ -43,7 +43,7 @@ export function passed(p, now) {
     const late = p.due === 0 ? 0 : Math.floor((now - p.due) / DAY);
     const i = ivl(p), e = ease(p);
     const next = Math.min(MAX_IVL, Math.max(i + 1, Math.floor((i + Math.min(Math.floor(late / 2), i)) * e / 100)));
-    return { ...p, ivl: next, ease: Math.min(EASE_MAX, e + EASE_PASS), step: Math.min(2147483647, p.step + 1), due: now + next * DAY };
+    return { ...p, ivl: next, ease: Math.min(EASE_MAX, e + EASE_PASS), step: p.step + 1, due: now + next * DAY };
 }
 
 // «Не знаю» on a learned word: its interval goes a step back, two when it fails the first check
@@ -52,5 +52,5 @@ export function failed(p) {
     const e = Math.max(EASE_MIN, ease(p) - EASE_MISS);
     let i = Math.floor(ivl(p) * 100 / e);
     if (p.lapses > 0 && p.step === 0) i = Math.floor(i * 100 / e);
-    return { ...p, ivl: Math.max(MIN_RELEARN, i), ease: e, lapses: Math.min(2147483647, (p.lapses ?? 0) + 1), step: 0, due: 0 };
+    return { ...p, ivl: Math.max(MIN_RELEARN, i), ease: e, lapses: (p.lapses ?? 0) + 1, step: 0, due: 0 };
 }

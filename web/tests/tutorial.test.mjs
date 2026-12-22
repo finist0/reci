@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import * as Tut from "../js/tutorial.js";
+import * as Tut from "../v216/tutorial.js";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const json = path => JSON.parse(readFileSync(resolve(ROOT, path), "utf-8"));
@@ -28,6 +28,9 @@ test("Anki help covers all platforms in every interface language", () => {
     for (const platform of ["android","ios","web"]) {
         const section = Tut.page(content.help,{platform,target:"de",has:[]}).find(s => s.title === "Импорт колод Anki");
         assert.ok(section,platform);
+        const instructions = section.cards[0].lines.join(" ");
+        assert.equal(instructions.includes("«Поделиться»"),platform !== "ios");
+        if (platform === "ios") assert.match(instructions,/приложения «Файлы»/);
         const labels = [section.title,...section.cards.flatMap(c => [c.title,...c.lines])];
         for (const label of labels) for (const lang of ["en","sr"]) assert.ok(translations[label]?.[lang],label);
     }

@@ -19,7 +19,7 @@ async function app(t) {
 
 // Two words with a translation line from the end of the dictionary, so that none of them is the
 // card on screen, given the progress `setup` makes of them.
-const twoWords = (page, setup) => page.eval(`Promise.all([import('./js/repo.js'), import('./js/store.js')]).then(([R, S]) => {
+const twoWords = (page, setup) => page.eval(`Promise.all([import('./v216/repo.js'), import('./v216/store.js')]).then(([R, S]) => {
     const ws = R.words.filter(w => !R.isArticle(w) && w.pos !== "phrase" && w.meanings.length).slice(-2);
     ws.forEach(w => (${setup})(R, S, w));
     return ws.map(w => w.key);
@@ -36,7 +36,7 @@ const q = key => JSON.stringify(`.row-tick[data-arg="${key}"]`);
 const checked = (page, key) => page.eval(`document.querySelector(${q(key)})?.getAttribute("aria-checked") ?? null`);
 const tick = (page, key) => page.tap(`.row-tick[data-arg="${key}"]`);
 const hasRow = (page, key) => page.eval(`!!document.querySelector('.row[data-arg="${key}"]')`);
-const progress = (page, key) => page.eval(`import('./js/repo.js').then(R => R.progress(R.word(${JSON.stringify(key)})))`);
+const progress = (page, key) => page.eval(`import('./v216/repo.js').then(R => R.progress(R.word(${JSON.stringify(key)})))`);
 const heading = page => page.eval("document.querySelector('.screen .head h1').textContent");
 const back = page => page.tap('[data-act="back"]');
 
@@ -133,7 +133,7 @@ test("a second tap takes a slip back after a card opened from the list too", asy
     const page = await app(t);
     const [a, b] = await twoWords(page, "(R, S, w) => R.setLearned(w, true)");
     // Five days on: a word learned anew would get its check three weeks from then, not where it was.
-    await page.eval("import('./js/repo.js').then(R => { const now = R.clock.now; R.clock.now = () => now() + 5 * 864e5; })");
+    await page.eval("import('./v216/repo.js').then(R => { const now = R.clock.now; R.clock.now = () => now() + 5 * 864e5; })");
     await openList(page, "M:known", "Знаю");
     const before = await progress(page, b);
     await tick(page, b);
@@ -168,7 +168,7 @@ test("the keyboard stays on a tick it toggles", async t => {
 
 test("a tick on the card on screen drops its answer: a changed answer starts from the tick", async t => {
     const page = await app(t);
-    const key = await page.eval("import('./js/repo.js').then(R => R.current().key)");
+    const key = await page.eval("import('./v216/repo.js').then(R => R.current().key)");
     await page.tap(".star");
     await page.tap(`[data-act="mark"][data-arg="3"]`);
     assert.equal((await progress(page, key)).phase, 2);
@@ -178,7 +178,7 @@ test("a tick on the card on screen drops its answer: a changed answer starts fro
     await page.waitFor(`document.querySelector(${q(key)})?.getAttribute("aria-checked") === "true"`);
     await back(page);
     await page.waitFor("document.querySelector('.marks')");
-    assert.equal(await page.eval("import('./js/repo.js').then(R => R.current().key)"), key);
+    assert.equal(await page.eval("import('./v216/repo.js').then(R => R.current().key)"), key);
     assert.equal(await page.eval("document.querySelectorAll('.marks .mark.on').length"), 0, "no answer is shown as chosen");
     await page.tap(`[data-act="mark"][data-arg="1"]`);
     const p = await progress(page, key);
@@ -187,7 +187,7 @@ test("a tick on the card on screen drops its answer: a changed answer starts fro
 
 test("a second tap on the tick of the card on screen gives the card its answer back", async t => {
     const page = await app(t);
-    const key = await page.eval("import('./js/repo.js').then(R => R.current().key)");
+    const key = await page.eval("import('./v216/repo.js').then(R => R.current().key)");
     await page.tap(".star");
     await page.tap(`[data-act="mark"][data-arg="3"]`);
     const before = await progress(page, key);
@@ -208,7 +208,7 @@ test("a second tap on the tick of the card on screen gives the card its answer b
 test("an article has no tick and no mark, hidden or not, in a list and in the reference", async t => {
     const page = await app(t);
     // A comparison and a note hidden by «Не показывать», which makes them «learnt».
-    const hidden = await page.eval(`import('./js/repo.js').then(R => ["compare", "note"].map(pos => {
+    const hidden = await page.eval(`import('./v216/repo.js').then(R => ["compare", "note"].map(pos => {
         const w = R.words.find(w => w.pos === pos);
         R.answer(w, 3);
         return w.key;

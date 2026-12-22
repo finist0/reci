@@ -16,40 +16,58 @@ export function cleanField(source, html) {
                 return n > 0 && n <= 0x10ffff && !(n >= 0xd800 && n <= 0xdfff) ? String.fromCodePoint(n) : "\uFFFD";
             });
     }
-    return trimSpace(s);
+    return trimSpace(html ? s.replace(/(?:\r?\n[ \t]*){2,}/g,"\n") : s);
 }
 
-export function suggestMapping(fields, sample = []) {
+export function suggestMapping(fields, sample = [], rows = []) {
     const names = fields.map(s => s.trim().toLowerCase());
-    const find = (...aliases) => names.findIndex(n => aliases.includes(n));
+    const find = (...aliases) => aliases.filter(Boolean).map(n => names.indexOf(n)).find(i => i >= 0) ?? -1;
     let word = find("word", "expression", "term", "front", "palabra", "单词", "слово");
     let meaning = find("meaning", "translation", "definition", "back", "significado", "释义", "释意", "中文", "解释", "перевод");
-    if (word < 0) word = meaning === 0 ? 1 : 0;
+    const code = i => /^[a-z]{2}[0-9]*$/.test(names[i]) ? names[i].replace(/[0-9]+$/,"") : "";
+    const usable = names.map((_,i) => i).filter(i =>
+        !/^(?:id$|guid|note.?id|card.?id|chapter|kapitel|unit|lesson|audio|pos|ipa|example|ejemplo|phon|pinyin)/.test(names[i]) &&
+        !/^[a-z]+[-_]?\d{3,}$/i.test((sample[i] ?? "").trim()) &&
+        !(i !== word && i !== meaning && rows.length >= 8 && new Set(rows.map(r => r[i])).size <= rows.length / 8));
+    if (!usable.includes(meaning)) meaning = -1;
+    if (!usable.includes(word)) word = usable.find(i => i !== meaning && code(i)) ?? usable.find(i => i !== meaning) ?? -1;
     if (meaning < 0) {
         const script = s => /[\u3400-\u9fff]/.test(s) ? 2 : /[\u0400-\u052f]/.test(s) ? 3 : /[a-z]/i.test(s) ? 1 : 0;
         const from = script((sample[word] ?? "").slice(0,256));
         const rank = i => {
             const text = (sample[i] ?? "").slice(0,256).trim();
             if (/phon|pinyin|音标|音標|拼音|posabbr|^pos|audio|example|ejemplo|ipa|pronunciation/.test(names[i])) return -1;
-            return (from && script(text) && script(text) !== from ? 4 : 0) +
+            return (code(i) ? 8 : 0) + (from && script(text) && script(text) !== from ? 4 : 0) +
                 (text.split(/\s+/).length > 2 ? 1 : 0);
         };
-        meaning = names.map((_,i) => i).filter(i => i !== word).sort((a,b) => rank(b)-rank(a))[0] ?? 1;
+        meaning = usable.filter(i => i !== word).sort((a,b) => rank(b)-rank(a))[0] ?? -1;
     }
+    const examples = names.filter(n => /^example_[a-z]{2}$/.test(n));
     const result = { word, meaning };
-    for (const [role, i] of [["example", find("example", "sentence", "ejemplo", "пример")],
-        ["exampleTranslation", find("example translation", "sentence translation", "ejemplozh", "examplezh", "例句翻译")],
+    for (const [role, i] of [["example", find("example_"+code(word),"example", "sentence", "ejemplo", "пример",examples.find(n => n !== "example_"+code(meaning)))],
+        ["exampleTranslation", find("example_"+code(meaning),"example translation", "sentence translation", "ejemplozh", "examplezh", "例句翻译",examples.find(n => n !== (code(word) ? "example_"+code(word) : examples[0])))],
         ["note", find("note", "notes", "comment", "extra")]]) {
         if (i >= 0 && i !== word && i !== meaning) result[role] = i;
     }
     return result;
 }
 
-export function mapNotes(source, mappings = {}, limits = {}) {
+export function suggestType(source,type) {
+    const rows = [];
+    for (const n of source.notes) {
+        if (!n.oversized && n.notetypeId === type.id) rows.push(n.fields);
+        if (rows.length === 32) break;
+    }
+    return suggestMapping(type.fields,rows[0],rows);
+}
+
+export function mapNotes(source, mappings = {}, limits = {}, progress) {
     const cards = [], skipped = { cloze: 0, emptyAfterMedia: 0, emptyRequired: 0, mediaReferences: 0 };
     let total = 0;
-    const defaults = new Map(Object.entries(source.types).map(([type, fields]) => [type, suggestMapping(fields.fields,source.notes.find(n => n.notetypeId === type && n.fields.length)?.fields)]));
+    const defaults = new Map(Object.entries(source.types).filter(([id]) => !Object.hasOwn(mappings,id)).map(([type, fields]) => [type, suggestType(source,fields)]));
+    let done = 0;
     for (const n of source.notes) {
+        if (++done % 256 === 0 || done === source.notes.length) progress?.(done,source.notes.length);
         const m = Object.hasOwn(mappings, n.notetypeId) ? mappings[n.notetypeId] : defaults.get(n.notetypeId);
         if (!m) continue;
         if (n.oversized) { skipped.oversized = (skipped.oversized ?? 0)+1; continue; }

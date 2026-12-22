@@ -4,7 +4,7 @@ import { address, stage, renew, claim, jobs, discard, replace, download, limit }
 import * as review from "./import-review.js";
 
 const {separate,impact} = review;
-const residentIdentity = review.residentIdentity ?? canonicalTag;
+const {residentIdentity} = review;
 
 const cors = "Нужна прямая ссылка HTTPS. Сайт должен разрешать CORS. Если ссылка не открывается, скачайте файл и выберите его здесь.";
 const errors = {
@@ -140,10 +140,16 @@ async function screen(initial,initialError,changed) {
                 else ok(value);
             };
             const abort = () => finish(Error("cancelled"),null,true);
-            const timer = setTimeout(() => finish(Error("limit"),null,true),120000);
+            const deadline = () => setTimeout(() => finish(Error("limit"),null,true),120000);
+            let timer = deadline();
             signal.addEventListener("abort",abort,{once:true});
             worker.onerror = e => { e.preventDefault(); finish(Error("invalidCollection"),null,true); };
-            worker.onmessage = ({data}) => finish(data.error && Error(data.error),data.result);
+            worker.onmessage = ({data}) => {
+                if (data.total !== undefined) {
+                    message.textContent = t("Подготовка предпросмотра…") + " " + data.done + "/" + data.total;
+                    clearTimeout(timer); timer = deadline();
+                } else finish(data.error && Error(data.error),data.result);
+            };
             worker.postMessage(data);
         });
     }
@@ -355,18 +361,19 @@ async function screen(initial,initialError,changed) {
             body.append(node("p",[type.sample[m.word],type.sample[m.meaning]].join(" — ")),
                 button(t("Поменять поля местами"),() => { [m.word,m.meaning] = [m.meaning,m.word]; mappingView(); }));
             roles.forEach((role,i) => {
-                const items = type.fields.map((v,n) => [String(n),v]);
+                const items = type.fields.map((v,n) => [String(n),v]).filter(([n]) =>
+                    i >= 2 || Number(n) !== m[i === 0 ? "meaning" : "word"]);
                 if (i >= 2) items.unshift(["","—"]);
                 body.append(select(t(labels[i]),items,String(m[role] ?? ""),v => {
-                    const other = i === 0 ? "meaning" : "word";
-                    if (i < 2 && m[other] === Number(v)) m[other] = m[role];
                     if (v === "") delete m[role]; else m[role] = Number(v);
                     mappingView();
                 }));
             });
         }
         body.append(button(t("Предпросмотр"),() => run(async () => {
+            message.textContent = t("Подготовка предпросмотра…");
             result = await ask({mappings,selected:[...selected],family});
+            message.textContent = "";
             comparison = result.comparison;
             confirmView();
         },true)));
@@ -374,8 +381,12 @@ async function screen(initial,initialError,changed) {
     function confirmView() {
         body.replaceChildren();
         const {guess,skipped:sk} = result;
-        body.append(node("h3",t("Предпросмотр")),node("p",t("Карточек: %d",result.count)),
-            node("p",t("Пропущено: пропуски %d, только медиа %d, пустые поля %d, слишком длинные поля %d. Аудио и изображения не импортируются.",sk.cloze,sk.emptyAfterMedia,sk.emptyRequired,sk.oversized ?? 0)));
+        body.append(node("h3",t("Предпросмотр")),node("p",t("Карточек: %d",result.count)));
+        if (sk.cloze) body.append(node("p",t("Пропущены задания с пропусками: %d",sk.cloze)));
+        if (sk.emptyAfterMedia) body.append(node("p",t("Пропущены записи только с медиа: %d",sk.emptyAfterMedia)));
+        if (sk.emptyRequired) body.append(node("p",t("Пропущены записи с пустыми полями: %d",sk.emptyRequired)));
+        if (sk.oversized) body.append(node("p",t("Пропущены записи с очень длинным полем: %d",sk.oversized)));
+        body.append(node("p",t("Аудио и изображения не импортируются.")));
         for (const group of result.groups) {
             const type = doc.types.find(v => v.id === group.id);
             body.append(node("h4",type.name + " · " + t("Карточек: %d",group.count)));

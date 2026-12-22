@@ -52,7 +52,7 @@ export async function extract(data, entry, limit) {
     }
     if (entry.method === 0) append(input);
     else if (entry.method === 8) {
-        const { Inflate } = await import("../../vendor/anki/fflate.mjs");
+        const { Inflate } = await import("../vendor/anki/fflate.mjs");
         try {
             const stream = new Inflate(append);
             for (let i = 0; i < input.length; i += 16384) stream.push(input.subarray(i, i + 16384), i + 16384 >= input.length);
@@ -192,8 +192,8 @@ export async function readAnki(name, bytes, options = {}) {
         if (decoder.decode(data.subarray(0, 16)) !== "SQLite format 3\x00") fail("invalidCollection");
         // The package contains a checkpointed snapshot without its live WAL.
         if (data[18] === 2 && data[19] === 2) data[18] = data[19] = 1;
-        const { default: init } = await import("../../vendor/anki/sql-wasm.mjs");
-        const SQL = await init({ ...options.sqlite, locateFile: f => new URL("../../vendor/anki/" + f, import.meta.url).href });
+        const { default: init } = await import("../vendor/anki/sql-wasm.mjs");
+        const SQL = await init({ ...options.sqlite, locateFile: f => new URL("../vendor/anki/" + f, import.meta.url).href });
         if (version === 3) resolveFieldCollation(data);
         const db = new SQL.Database(data);
         try { return discover(db, version === 3, options.limits); } finally { db.close(); }

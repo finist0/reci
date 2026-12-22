@@ -1,16 +1,61 @@
-// Offline copy of the app and its data. Every request is answered from the cache at once and
-// refreshed in the background, so an update shows up on the next start.
-// The winter pictures are not listed in CORE: the handler below caches the one in use on its first fetch.
-
-const CACHE = "reci";
+// The shell and its lazy modules are an atomic install. Publish the next graph
+// under new URLs and keep the previous graph available to open documents.
+const CACHE = "reci-shell-216-2847c8dd36ab1ce6";
+const integrity = {
+    "v216/anki/anki-entities.js": "sha256-5I00OUV7mXvVaRR/ypJ2TeFKZZ5bnzwGrCX4hVdkpH0=",
+    "v216/anki/anki-error.js": "sha256-mgBgvZKk7e7LbwUMtWkBfvwJeWyiGoBGvjs2yWzB5CI=",
+    "v216/anki/anki-html.js": "sha256-ZUqnxuojAlD9WPJH9txVO6rhL0WnG1fqvHFg44Zz/nQ=",
+    "v216/anki/anki-language.js": "sha256-KtXZlD2GC9w/bqaA1NwKF0NhL67Krm2fjiR9N1evarc=",
+    "v216/anki/anki-reader.js": "sha256-mbWR306oloCA/FS9KooCXJFG2i2cQU+LzkV+xJ4q0y8=",
+    "v216/anki/anki-schema.js": "sha256-skxLVDeBw5Q3v2XOSVgm+a7/FltqFjc3DmhUIBxfItg=",
+    "v216/anki/anki-text.js": "sha256-GuoCSbvkqpHTZ4wtKU0iNgTQ3mq/jgZQzOATdsRB+mU=",
+    "v216/anki/anki-zstd.js": "sha256-jtXbKg2kgAx4Jq9PCKah9tMz6Y3Szm5hgYht2hTRVSE=",
+    "v216/anki/library-backup.js": "sha256-as7Cc3CZQ80iuFo8kER3rWk/F4V7lijwCvfba8POD1I=",
+    "v216/app.js": "sha256-wJD3LwaelXUUeKDx5kMpkkNaJBmCQHkcdBDyhNXf/1o=",
+    "v216/data.js": "sha256-52bSW5UXYEe76nAo5WhSIPmJVeqMRii1or59OddQYA8=",
+    "v216/decks.js": "sha256-Ymle2YWvf1Eeuf0r0pE/Nu3Op+ZrvtncPUypcGLe7sk=",
+    "v216/forms.js": "sha256-Jb0YCOBa0oWuh4J8B5/CsxRfL4H0nU9TMhXPjvUJwxU=",
+    "v216/grammar.js": "sha256-t9NU1HSLB4mU3XQgJcQ0mCWfhr7u76FfagiTihIfPWc=",
+    "v216/import-inbox.js": "sha256-qYA7OsVbBGaEoaN2B6cazzM6DqYVCrKyJIBVyoTe434=",
+    "v216/import-library.js": "sha256-F4KMoYDf7TlqahnJyQKMKmCEl3nGpv7PfvhRK991HhY=",
+    "v216/import-review.js": "sha256-1eq101W+5RkkL9Nn2PqwQCTgAXzi20C51vQFNInWt7A=",
+    "v216/import-screen.js": "sha256-GK8YT4z/Af2vd5zEyVovmQqj0IQFeeV7uT974T5Lvdk=",
+    "v216/import-worker.js": "sha256-MnIMQICH+piEb/+fBmZRiu0Z9rfmOOWzOzQVFNZvI0w=",
+    "v216/lemmas.js": "sha256-4yM2rueTkQShS35eOz2ee9wKqlMbh7WDiumo0Oi70O0=",
+    "v216/picture.js": "sha256-N91vKzVRRnJKB5vWOGUvWt5dFKNHfT5Fy7asuhZDwEc=",
+    "v216/qrcodegen.js": "sha256-sRqW+2nj/YcejG9Rb/ZdMWzaUvsW2/7CylxKwdfYPfY=",
+    "v216/repo.js": "sha256-RbNYwLH65cwWhXP1mi8v3U54hwNumoP5Oo5mHRjL6Zs=",
+    "v216/schedule.js": "sha256-a4qcGu8gaYHzICHQV1pfdd4F7z7btJWrth8DCOh9rQU=",
+    "v216/search.js": "sha256-LYDSYSfUJUxw/wrhUBetOVDnZVpuCX1nPMnhM2gtppk=",
+    "v216/season.js": "sha256-KOjk9tkcn/IvxnZSgZzl5TE8NBLjV5S92MDQ5qLn/Aw=",
+    "v216/share.js": "sha256-vhlSkfn0zprEMbYgXxOERUQyLxsK2D7D3ESH+bFDp1k=",
+    "v216/speech.js": "sha256-NDxHnxaR/KggSPUGyNXI9qwO0TJ972XrPcc3Ih/62Oc=",
+    "v216/store.js": "sha256-q9wiHrgpIy5HelM9LagT3Ty4+mRJ8jJjcxXdiENiSFA=",
+    "v216/telemetry.js": "sha256-OB8IM3C7kb3pNOxeeDP4CLZjaHVM05LT7boHgyNUsOw=",
+    "v216/theme.js": "sha256-wAKX0U3KX//l1nru7Fw6ugqU4BDdc5pNKEvM41Pd0VI=",
+    "v216/tour-layout.js": "sha256-YHk6iWUprKIDUePXVxmGcTVxewwy3dzsvzAA0j1xJsk=",
+    "v216/tour.js": "sha256-7nbCYBdEr/NyxBBJVFYnfWFRLC3FDZAn7b+bBZRNPoI=",
+    "v216/tours.js": "sha256-vc29Y6p8EvrfKD4+vJL85lL/lxLWlqv2gZlsm0x8nxM=",
+    "v216/tutorial.js": "sha256-/3UdBfeVjDX/z4xFBQqNbZJr0peAuVcA5UsrcgOOIOA=",
+    "v216/ui.js": "sha256-xGeZoY3LCeBdksjua987XDimkgKZDlfoBN9mvPfNPG8=",
+    "v216/vendor/anki/fflate.mjs": "sha256-W0gc/eMs4Dreb4jovjVh/6y1aWKuRFHaRQaw7TpsN4w=",
+    "v216/vendor/anki/fzstd.mjs": "sha256-GpAfxaWMNJu9tPKqHmiGN+9WiR7FgkOp8M2GMWaw0qQ=",
+    "v216/vendor/anki/sql-wasm-browser.wasm": "sha256-aRj9VMEZIBG4WvA2WoGUEShbtVebmuanMId4oXUKJ2U=",
+    "v216/vendor/anki/sql-wasm.mjs": "sha256-q4N9poRLUu5qa9wxTkX4uhols1Pa5NIMoC+Eepb7VG8=",
+    "v216/whatsnew.js": "sha256-8AOxL305wL4xBAt4zSpClsNBVsZY1h28CXirihMElHY=",
+    "v216/word-index.js": "sha256-Q/+503KkZYCDT+5rhoBI/nR/lamihyGjIQeje2AaLPQ=",
+    "index.html": "sha256-Qkz/GoFcovtUwsMvqcmv6VLfGLsDCJCM00khLI2hfJM=",
+    "style.css": "sha256-6zkN6kpAEK7qGODxde9GOfduwCunLEyiTMQrUeSLykE=",
+    "./": "sha256-Qkz/GoFcovtUwsMvqcmv6VLfGLsDCJCM00khLI2hfJM="
+};
 const ASSETS = "../app/app/src/main/";
 const CORE = [
     "./", "index.html", "privacy.html", "licenses.html", "style.css", "manifest.webmanifest", "icon-180.png", "icon-192.png", "icon-192-snow.png", "icon-192-garland.png",
-    "manifest-import.webmanifest", "js/import-screen.js", "js/import-inbox.js", "js/import-worker.js", "js/import-review.js",
-    "js/anki/library-backup.js", "js/anki/anki-reader.js", "js/anki/anki-schema.js", "js/anki/anki-error.js", "js/anki/anki-html.js",
-    "js/anki/anki-text.js", "js/anki/anki-language.js", "js/anki/anki-entities.js", "js/anki/anki-zstd.js",
-    "vendor/anki/fflate.mjs", "vendor/anki/fzstd.mjs", "vendor/anki/sql-wasm.mjs", "vendor/anki/sql-wasm-browser.wasm",
-    ASSETS + "assets/anki-languages.json", "js/import-library.js", "js/app.js", "js/data.js", "js/decks.js", "js/repo.js", "js/schedule.js", "js/search.js", "js/speech.js", "js/store.js", "js/telemetry.js", "js/ui.js", "js/whatsnew.js", "js/picture.js", "js/theme.js", "js/forms.js", "js/grammar.js", "js/tutorial.js", "js/lemmas.js", "js/word-index.js", "js/tours.js", "js/tour.js", "js/tour-layout.js", "js/season.js", "js/share.js", "js/qrcodegen.js",
+    "manifest-import.webmanifest", "v216/import-screen.js", "v216/import-inbox.js", "v216/import-worker.js", "v216/import-review.js",
+    "v216/anki/library-backup.js", "v216/anki/anki-reader.js", "v216/anki/anki-schema.js", "v216/anki/anki-error.js", "v216/anki/anki-html.js",
+    "v216/anki/anki-text.js", "v216/anki/anki-language.js", "v216/anki/anki-entities.js", "v216/anki/anki-zstd.js",
+    "v216/vendor/anki/fflate.mjs", "v216/vendor/anki/fzstd.mjs", "v216/vendor/anki/sql-wasm.mjs", "v216/vendor/anki/sql-wasm-browser.wasm",
+    ASSETS + "assets/anki-languages.json", "v216/import-library.js", "v216/app.js", "v216/data.js", "v216/decks.js", "v216/repo.js", "v216/schedule.js", "v216/search.js", "v216/speech.js", "v216/store.js", "v216/telemetry.js", "v216/ui.js", "v216/whatsnew.js", "v216/picture.js", "v216/theme.js", "v216/forms.js", "v216/grammar.js", "v216/tutorial.js", "v216/lemmas.js", "v216/word-index.js", "v216/tours.js", "v216/tour.js", "v216/tour-layout.js", "v216/season.js", "v216/share.js", "v216/qrcodegen.js",
     ASSETS + "assets/decks.json", ASSETS + "assets/ui.json", ASSETS + "assets/words.json", ASSETS + "assets/grammar.json", ASSETS + "assets/grammar-sr-en.json",
     ASSETS + "assets/whatsnew.json", ASSETS + "assets/forms.json", ASSETS + "assets/tutorial.json", ASSETS + "assets/tours.json",
     ASSETS + "assets/index-sr.txt", ASSETS + "assets/index-ru.txt",
@@ -18,27 +63,37 @@ const CORE = [
     "../app/app/build.gradle.kts",
 ];
 
-self.addEventListener("install", e => {
-    e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));
+const coreURLs = new Set(CORE.map(path => new URL(path,self.location.href).href));
+self.addEventListener("install", event => {
+    event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(CORE.map(path => new Request(new URL(path,self.location.href),
+        {cache:"reload",integrity:integrity[path] ?? ""})))).then(() => self.skipWaiting()));
 });
-
-self.addEventListener("activate", e => e.waitUntil(self.clients.claim()));
-
-self.addEventListener("fetch", e => {
-    const req = e.request;
-    // A user-chosen URL may contain a private token even on our own origin.
-    if (req.cache === "no-store" && req.headers.get("Accept") === "application/vnd.anki") return;
-    if (req.method !== "GET" || new URL(req.url).origin !== location.origin) return;
-    e.respondWith(caches.open(CACHE).then(async cache => {
-        const cached = await cache.match(req, { ignoreSearch: true });
-        const fresh = fetch(req).then(res => {
-            if (res.ok) cache.put(req, res.clone());
-            return res;
+self.addEventListener("activate", event => event.waitUntil(self.clients.claim()));
+self.addEventListener("fetch", event => {
+    const req = event.request, url = new URL(req.url);
+    if (req.method === "GET" && url.href === new URL("module-set",self.location.href).href) {
+        event.respondWith(new Response("v216"));
+        return;
+    }
+    if (req.method !== "GET" || url.origin !== self.location.origin || req.cache === "no-store") return;
+    url.search = "";
+    if (coreURLs.has(url.href)) {
+        event.respondWith(caches.open(CACHE).then(cache => cache.match(url.href)));
+        return;
+    }
+    if (/\/(?:v[0-9]+|js)\//.test(url.pathname)) {
+        event.respondWith(caches.match(req).then(hit => hit || fetch(req)));
+        return;
+    }
+    // Keep dictionaries cached by the previous installation available offline.
+    event.respondWith(caches.open("reci").then(async cache => {
+        const cached = await cache.match(req);
+        const fresh = fetch(req).then(async response => {
+            if (response.ok) await cache.put(req,response.clone());
+            return response;
         });
-        if (cached) {
-            e.waitUntil(fresh.catch(() => {}));
-            return cached;
-        }
-        return fresh;
+        if (!cached) return fresh;
+        event.waitUntil(fresh.catch(() => {}));
+        return cached;
     }));
 });

@@ -1,15 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {address,download,limit,receiveShare} from "../js/import-inbox.js";
-import {describe,review,summary,sectionSamples} from "../js/import-worker.js";
-import {compare,separate} from "../js/import-review.js";
-import {mergePreview,canonicalTag} from "../js/import-library.js";
+import {address,download,limit,receiveShare} from "../v216/import-inbox.js";
+import {describe,review,summary,sectionSamples} from "../v216/import-worker.js";
+import {compare,separate} from "../v216/import-review.js";
+import {mergePreview,canonicalTag} from "../v216/import-library.js";
 
 const asset = path => readFileSync(new URL(path,import.meta.url));
 const fixture = name => new Blob([asset("../../tests/anki/" + name)]);
 const profiles = JSON.parse(asset("../../app/app/src/main/assets/anki-languages.json"));
-const sqlite = {wasmBinary:asset("../vendor/anki/sql-wasm-browser.wasm")};
+const sqlite = {wasmBinary:asset("../v216/vendor/anki/sql-wasm-browser.wasm")};
 const input = "https://example.invalid/deck.tsv?private=key";
 const mapping = {Text:["Word","Translation",null,null,null]};
 
@@ -147,25 +147,25 @@ test("only a bounded multipart POST stages a share and redirects under the insta
     assert.equal(denied.headers.get("Location"),base+"#import-error=busy");
 });
 
-test("only the enabled worker installs the reader and bypasses private GETs",async () => {
+test("the installed worker installs the reader and bypasses private GETs",async () => {
 
-    for (const enabled of [false,true]) {
+    {
         let files,installation;
         const handlers = {};
-        const worker = {location:new URL("https://example.invalid/reci/web/sw.js"),importDecks:enabled,
+        const worker = {location:new URL("https://example.invalid/reci/web/sw.js"),
             addEventListener:(name,fn) => { handlers[name] = fn; },skipWaiting() {}};
-        const cache = {addAll:list => { files = list; }};
-        const sw = asset(enabled ? "../sw-import.js" : "../sw.js").toString();
+        const cache = {addAll:list => { files = list.map(req => new URL(req.url).pathname.replace("/reci/web/","").replace("/reci/app/","../app/")); }};
+        const sw = asset("../sw-import.js").toString();
         new Function("self","caches","location",sw)(worker,{open:async () => cache},worker.location);
         handlers.install({waitUntil:p => { installation = p; }});
         await installation;
         const optional = files.filter(path => /(?:import-|anki[-/])/.test(path));
-        assert.equal(optional.length > 0,enabled);
+        assert.ok(optional.length > 0);
         for (const file of optional) assert.ok(asset("../"+file).length,file);
         const req = new Request(new URL("private?key=secret",worker.location),{headers:{Accept:"application/vnd.anki"},cache:"no-store"});
         let intercepted = false;
         handlers.fetch({request:req,respondWith:p => { intercepted = true; p.catch(() => {}); }});
-        assert.equal(intercepted,!enabled);
+        assert.equal(intercepted,false);
     }
 });
 

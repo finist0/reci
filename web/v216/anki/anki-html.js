@@ -1,16 +1,18 @@
+const hidden = new Set(["rt", "rp", "script", "style", "head", "title", "template", "iframe", "noscript", "object"]);
+const breaks = new Set(["p", "br", "div", "li", "tr"]);
+
 // Work on the string itself. Even a detached browser document may resolve
 // resource URLs. Quoted '>' is data until its matching quote is closed.
 export function visibleText(s) {
     const out = [], suppressed = [];
-    const hidden = new Set(["rt", "rp", "script", "style", "template", "iframe", "noscript", "object"]);
-    const breaks = new Set(["p", "br", "div", "li", "tr"]);
     for (let i = 0; i < s.length;) {
         if (s.startsWith("<!--", i)) {
             const end = s.indexOf("-->", i + 4);
             i = end < 0 ? s.length : end + 3;
             continue;
         }
-        if (s[i] !== "<" || !/[a-z]/i.test(s[i + (s[i + 1] === "/" ? 2 : 1)] ?? "")) {
+        const declaration = s.startsWith("<!",i);
+        if (!declaration && (s[i] !== "<" || !/[a-z]/i.test(s[i + (s[i + 1] === "/" ? 2 : 1)] ?? ""))) {
             if (!suppressed.length) out.push(s[i]);
             i++;
             continue;

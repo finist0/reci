@@ -59,11 +59,8 @@ export function pieces(text, own, target, native) {
 // The deck a word of the user's language on a card of d opens a card of (all: the decks
 // listed): one that teaches that language, the mirror of d first (ru-sr for sr-ru). null when
 // there is none, as for English.
-export function otherDeck(d, all) {
-    if (!d.words) return null;
-    return all.find(x => x.words && x.target === d.native && x.native === d.target)
-        ?? all.find(x => x.words && x.target === d.native) ?? null;
-}
+export const otherDeck = (d, all) =>
+    all.find(x => x.target === d.native && x.native === d.target) ?? all.find(x => x.target === d.native) ?? null;
 
 // The words of the language learned outside braces in the user's text: by their script where
 // the two languages have different ones. Serbian and Russian share theirs: a word with a letter
