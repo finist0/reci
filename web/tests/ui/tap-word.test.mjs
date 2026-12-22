@@ -257,7 +257,7 @@ test("a Russian word of a note opens its card in the Russian deck for a look, an
 test("a Russian word without a card does nothing, and no deck is loaded", async t => {
     const page = await app(t);
     await starredCard(page, "велики");
-    await page.waitFor("import('./js/repo.js').then(R => !!R.wordIndex({ id: 'ru-sr', target: 'ru' }))", 60000);
+    await page.waitFor("Promise.all([import('./js/repo.js'),import('./js/decks.js')]).then(([R,D]) => !!R.wordIndex(D.all.find(d => d.id === 'ru-sr')))", 60000);
     await tapWord(page, ".useful", "выделенном");
     assert.ok(await page.stays(`Promise.all([${NOTHING_COMES}, ${HEADWORD}]).then(([none, h]) => none && h === "велики")`, 1000), "something came of the tap");
     assert.equal(await fetches(page), 0, "the deck was fetched");
@@ -417,7 +417,7 @@ test("the translation of a related word opens its card in the Russian deck, the 
 test("a word of a translation without a card does nothing, and no deck is loaded", async t => {
     const page = await app(t);
     await starredCard(page, "прљав");
-    await page.waitFor("import('./js/repo.js').then(R => !!R.wordIndex({ id: 'ru-sr', target: 'ru' }))", 60000);
+    await page.waitFor("Promise.all([import('./js/repo.js'),import('./js/decks.js')]).then(([R,D]) => !!R.wordIndex(D.all.find(d => d.id === 'ru-sr')))", 60000);
     await tapWord(page, ".related", "испачкать");
     assert.ok(await page.stays(`Promise.all([${NOTHING_COMES}, ${HEADWORD}]).then(([none, h]) => none && h === "прљав")`, 1000), "something came of the tap");
     assert.equal(await fetches(page), 0, "the deck was fetched");

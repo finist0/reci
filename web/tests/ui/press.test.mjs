@@ -154,8 +154,8 @@ test("a hold on any star opens the favourites, to be learnt on their own", async
 // The tests below make that busy moment themselves, so they wait for the real one to pass first:
 // the word indexes of the deck learned and of the other one read. Read during a test, they would
 // hold up its timers too, in an order the test does not set.
-const settled = page => page.waitFor(`import('./js/repo.js').then(R =>
-    !!R.wordIndex({ id: 'sr-ru', target: 'sr' }) && !!R.wordIndex({ id: 'ru-sr', target: 'ru' }))`, 60000);
+const settled = page => page.waitFor(`Promise.all([import('./js/repo.js'),import('./js/decks.js')]).then(([R,D]) =>
+    !!R.wordIndex(D.all.find(d => d.id === 'sr-ru')) && !!R.wordIndex(D.all.find(d => d.id === 'ru-sr')))`, 60000);
 
 test("a hold handled late by a busy page is still a hold", async t => {
     const page = await app(t);

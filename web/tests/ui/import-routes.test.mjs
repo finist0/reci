@@ -6,15 +6,13 @@ import {join} from "node:path";
 import {execFileSync} from "node:child_process";
 import {createServer} from "node:https";
 import {createHash,X509Certificate} from "node:crypto";
-import {gunzipSync} from "node:zlib";
 import {fileURLToPath} from "node:url";
 import {launch,serve} from "./chrome.mjs";
 import {openSettings} from "./settings-navigation.mjs";
 
-const decks = readFileSync(new URL("../../js/decks.js",import.meta.url),"utf8");
 const tsv = new URL("../../../tests/anki/pair.tsv",import.meta.url);
-async function app(t,enabled,preload) {
-    const files = enabled ? {"/web/js/decks.js":decks.replace("ANKI_IMPORT_ENABLED = false","ANKI_IMPORT_ENABLED = true")} : {};
+async function app(t,preload) {
+    const files = {};
     const server = await serve({files});
     t.after(() => server.close());
     const page = await launch();
@@ -81,36 +79,27 @@ const snapshot = page => page.eval(`(async () => {
     finally { db.channel?.close(); db.db.close(); }
 })()`);
 
-test("the shipping app registers its ordinary worker and has no import row, database or cached reader",async t => {
-    const page = await app(t,false,`
-        window.privateOpens = 0;
-        const open = IDBFactory.prototype.open;
-        IDBFactory.prototype.open = function(name,...args) {
-            if (name.startsWith("reci-import")) window.privateOpens++;
-            return open.call(this,name,...args);
-        };
-    `);
+
+test("review names the parent course, selects a possible language and explains skipped cards",async t => {
+    const page = await app(t);
     await openSettings(page);
-    assert.equal(await page.eval("privateOpens"),0);
-    assert.equal(await page.eval('!!document.querySelector("[data-act=importdeck]")'),false);
-    await page.waitFor('navigator.serviceWorker.controller?.scriptURL.endsWith("/sw.js")',60000);
-    const state = await page.eval(`(async () => ({
-        manifest:await fetch(document.querySelector('link[rel=manifest]').href).then(r => r.json()),
-        worker:(await navigator.serviceWorker.ready).active.scriptURL,
-        names:(await indexedDB.databases()).map(db => db.name),
-        cached:(await (await caches.open("reci")).keys()).map(r => r.url),
-        fetched:performance.getEntriesByType("resource").map(r => r.name)
-    }))()`);
-    await page.tap('[data-act="categories"]');
-    assert.equal(await page.eval('!!document.querySelector("[data-act=importdeck]")'),false);
-    assert.equal(state.manifest.share_target,undefined);
-    assert.match(state.worker,/\/sw\.js$/);
-    assert.ok(!state.names.some(n => n.startsWith("reci-import")));
-    assert.ok(![...state.cached,...state.fetched].some(url => /import-(screen|library|worker|inbox)|vendor\/anki/.test(url)));
+    await page.tap('[data-act="importdeck"]');
+    await page.waitFor('document.querySelector("dialog input[type=file]")');
+    assert.match(await page.eval('document.querySelector("dialog").innerText'),/CSV, TSV.*HTTPS/);
+    const root = (await page.send("DOM.getDocument")).root.nodeId;
+    const {nodeId} = await page.send("DOM.querySelector",{nodeId:root,selector:"dialog input[type=file]"});
+    const file = fileURLToPath(new URL("../../../tests/anki/mixed-vocabulary.apkg",import.meta.url));
+    await page.send("DOM.setFileInputFiles",{nodeId,files:[file]});
+    await button(page,"Предпросмотр");
+    await page.waitFor('document.querySelector("dialog")?.innerText.includes("слишком длинные поля 2")');
+    const fields = await page.eval('Array.from(document.querySelectorAll("dialog input"),el => el.value)');
+    assert.ok(fields.includes("Curso"),JSON.stringify(fields));
+    assert.ok(fields.some(v => /испанский.*es/i.test(v)),JSON.stringify(fields));
+    assert.match(await page.eval('document.querySelector("dialog").innerText'),/Аудио и изображения не импортируются/);
 });
 
 test("picker review resumes, swaps the mapped pair and retries study without a second publication",async t => {
-    const page = await app(t,true);
+    const page = await app(t);
     await openSettings(page);
     const order = await page.eval('[...document.querySelectorAll(".setting")].map(e => e.dataset.act)');
     assert.equal(order[order.indexOf("importdeck")+1],"categories");
@@ -206,7 +195,7 @@ test("picker review resumes, swaps the mapped pair and retries study without a s
 });
 
 test("the enabled share target stages a link before navigation and downloads only on confirmation",async t => {
-    const page = await app(t,true);
+    const page = await app(t);
     await page.waitFor('navigator.serviceWorker.controller?.scriptURL.endsWith("/sw-import.js") && document.querySelector("link[rel=manifest]").href.endsWith("/manifest-import.webmanifest")',60000);
     const action = await page.eval('fetch(document.querySelector("link[rel=manifest]").href).then(r => r.json()).then(m => m.share_target.action)');
     assert.equal(action,"receive-deck");
@@ -241,6 +230,8 @@ test("the enabled share target stages a link before navigation and downloads onl
     assert.equal(calls,0);
     await button(page,"Скачать и проверить");
     await page.waitFor('document.querySelector("dialog [role=status]").textContent.includes("CORS")');
+    await page.reload();
+    await page.waitFor('document.querySelector("dialog")?.innerText.includes("Загрузка не завершена")');
     await button(page,"Скачать и проверить");
     await button(page,"Предпросмотр");
     assert.equal(calls,2);
@@ -252,7 +243,7 @@ test("the enabled share target stages a link before navigation and downloads onl
 });
 
 test("cancelling a pasted link during the staging transaction also retires the signed URL",async t => {
-    const page = await app(t,true);
+    const page = await app(t);
     await openSettings(page);
     await page.tap('[data-act="importdeck"]');
     await page.waitFor('document.querySelector("dialog input[type=url]")');
@@ -280,7 +271,7 @@ test("cancelling a pasted link during the staging transaction also retires the s
 });
 
 test("a shared package reaches the offline worker and a quota failure leaves review open for retry",async t => {
-    const page = await app(t,true);
+    const page = await app(t);
     await page.waitFor('navigator.serviceWorker.controller?.scriptURL.endsWith("/sw-import.js") && document.querySelector("link[rel=manifest]").href.endsWith("/manifest-import.webmanifest")',60000);
     const bytes = readFileSync(new URL("../../../tests/anki/modern.apkg",import.meta.url)).toString("base64");
     await page.offline(true);
@@ -314,7 +305,7 @@ test("a shared package reaches the offline worker and a quota failure leaves rev
 });
 
 test("two connections cannot reuse a receipt or move a subset after another session stars its card",async t => {
-    const page = await app(t,true);
+    const page = await app(t);
     const result = await page.eval(`(async () => {
         const {ImportLibrary} = await import("./js/import-library.js");
         const a = await ImportLibrary.open(), b = await ImportLibrary.open();
@@ -355,7 +346,7 @@ test("two connections cannot reuse a receipt or move a subset after another sess
 });
 
 test("undoing a private tick restores the next interval and keeps a concurrent showing and star",async t => {
-    const page = await app(t,true);
+    const page = await app(t);
     await openSettings(page);
     const result = await page.eval(`(async () => {
         const R = await import("./js/repo.js"), S = await import("./js/schedule.js");
@@ -385,56 +376,6 @@ test("undoing a private tick restores the next interval and keeps a concurrent s
     assert.equal(result.next,7);
 });
 
-test("an installed shipping profile survives an update check and a partial offline module refresh",async t => {
-    // Immutable install/update responses from git show d64a008a:<path>.
-    // Keep them with the test so a shallow CI checkout can upgrade offline.
-    const files = JSON.parse(gunzipSync(readFileSync(new URL("./fixtures/upgrade-d64a008a.json.gz",import.meta.url))));
-    const baselineRepo = files["/web/js/repo.js"];
-    const installs = [];
-    const server = await serve({files,onRequest:req => { if (req.url === "/web/privacy.html") installs.push(req.url); }});
-    t.after(() => server.close());
-    const page = await launch();
-    t.after(() => page.close());
-    await page.open(server.url);
-    await page.waitFor('navigator.serviceWorker.controller?.scriptURL.endsWith("/sw.js")',60000);
-    const count = installs.length;
-    assert.ok(count > 0);
-    for (const path of Object.keys(files)) delete files[path];
-    assert.equal(await page.eval(`(async () => {
-        const reg = await navigator.serviceWorker.ready;
-        let found = false;
-        reg.onupdatefound = () => { found = true; };
-        await reg.update();
-        return found || !!reg.installing || !!reg.waiting;
-    })()`),false);
-    assert.equal(installs.length,count);
-    const cacheModule = (name,source) => page.eval(`caches.open("reci").then(c =>
-        c.put(${JSON.stringify("./js/"+name)},new Response(${JSON.stringify(source)},{headers:{"Content-Type":"text/javascript"}})))`);
-    await cacheModule("repo.js",readFileSync(new URL("../../js/repo.js",import.meta.url),"utf8"));
-    await page.offline(true);
-    assert.equal(await page.eval(`fetch("privacy.html?offline",{cache:"no-store",headers:{Accept:"application/vnd.anki"}}).then(r => r.ok)`),true);
-    await page.reload();
-    await page.waitFor('document.querySelector(".headword")');
-    assert.equal(await page.eval('import("./js/decks.js").then(d => d.ANKI_IMPORT_ENABLED)'),false);
-
-    await cacheModule("repo.js",baselineRepo);
-    await cacheModule("ui.js",readFileSync(new URL("../../js/ui.js",import.meta.url),"utf8"));
-    await page.reload();
-    await page.tap('[data-act="categories"]');
-    await page.tap('[data-act="list"][data-arg="L1"]');
-    await page.waitFor('document.querySelector(".screen.list .row-tick")');
-    const key = await page.eval(`import("./js/repo.js").then(R => [...document.querySelectorAll(".row-tick")]
-        .map(el => el.dataset.arg).find(key => !R.progress(R.word(key)).seen && !R.progress(R.word(key)).state))`);
-    assert.ok(key,"Expected a fresh shipped word");
-    const tick = ".row-tick[data-arg="+JSON.stringify(key)+"]";
-    const progress = () => page.eval(`import("./js/repo.js").then(R => R.progress(R.word(${JSON.stringify(key)})))`);
-    const before = await progress();
-    await page.tap(tick);
-    const learned = await progress();
-    assert.deepEqual([learned.state,learned.phase,learned.ivl],[3,3,21]);
-    await page.tap(tick);
-    assert.deepEqual(await progress(),before);
-});
 
 test("private HTTPS requests require the enabled controller and a retired association keeps POST local",async t => {
     const dir = mkdtempSync(join(tmpdir(),"reci-controller-"));
@@ -451,6 +392,7 @@ test("private HTTPS requests require the enabled controller and a retired associ
     const page = await launch({trustedSpki:createHash("sha256").update(publicKey).digest("base64")});
     t.after(() => page.close());
     await page.open(server.url);
+    await page.eval('navigator.serviceWorker.register("sw.js")');
     await page.waitFor('navigator.serviceWorker.controller?.scriptURL.endsWith("/sw.js")');
     const read = token => page.eval(`(async () => {
         const {download} = await import("./js/import-inbox.js");
@@ -460,7 +402,6 @@ test("private HTTPS requests require the enabled controller and a retired associ
     })()`);
     assert.equal(await read("a"),"network");
     assert.deepEqual(sent,[]);
-    files["/web/js/decks.js"] = decks.replace("ANKI_IMPORT_ENABLED = false","ANKI_IMPORT_ENABLED = true");
     await page.eval('navigator.serviceWorker.register("sw-import.js")');
     await page.waitFor('navigator.serviceWorker.controller?.scriptURL.endsWith("/sw-import.js")');
     assert.equal(await read("a"),"first");
@@ -470,31 +411,10 @@ test("private HTTPS requests require the enabled controller and a retired associ
     assert.ok(!(await page.eval('(async () => (await (await caches.open("reci")).keys()).map(r => r.url))()')).some(u => u.includes("private.php")));
     await page.reload();
     await page.waitFor('document.querySelector("link[rel=manifest]").href.endsWith("/manifest-import.webmanifest")');
-    delete files["/web/js/decks.js"];
-    await page.eval('navigator.serviceWorker.register("sw.js")');
-    await page.waitFor('navigator.serviceWorker.controller?.scriptURL.endsWith("/sw.js")');
-    // Update the installed receiver with the disabled release before using the old association.
-    await page.eval(`(async () => {
-        const reg = await navigator.serviceWorker.getRegistration("receive-deck");
-        window.enabledReceiver = reg.active;
-        await reg.update();
-    })()`);
-    await page.waitFor(`navigator.serviceWorker.getRegistration("receive-deck").then(r =>
-        r.active && r.active !== window.enabledReceiver && r.active.state === "activated")`);
-    await page.eval(`(() => {
-        const form = document.createElement("form");
-        Object.assign(form,{method:"post",action:"receive-deck",enctype:"multipart/form-data"});
-        const input = document.createElement("input");
-        Object.assign(input,{name:"url",value:"https://example.invalid/retired?token=c"});
-        form.append(input); document.body.append(form); window.beforeRollback = true; form.submit();
-    })()`);
-    await page.waitFor('!window.beforeRollback && location.pathname.endsWith("/web/")');
-    assert.ok(!sent.includes("/web/receive-deck"));
-    assert.deepEqual(await page.eval('import("./js/import-inbox.js").then(i => i.jobs())'),[]);
 });
 
 test("another inbox owner cannot discard a leased review and an aborted reservation leaves no job",async t => {
-    const page = await app(t,true);
+    const page = await app(t);
     await openSettings(page);
     await page.tap('[data-act="importdeck"]');
     await button(page,"Закрыть");
@@ -535,7 +455,7 @@ test("another inbox owner cannot discard a leased review and an aborted reservat
 });
 
 test("a resumed fallback review cannot publish or discard another owner's job",async t => {
-    const page = await app(t,true,'Object.defineProperty(navigator,"locks",{value:undefined})');
+    const page = await app(t,'Object.defineProperty(navigator,"locks",{value:undefined})');
     await openSettings(page);
     for (const action of ["Сохранить колоду","Закрыть"]) {
         await page.tap('[data-act="importdeck"]');
@@ -575,7 +495,7 @@ test("a resumed fallback review cannot publish or discard another owner's job",a
 });
 
 test("cancelling a claimed share during catalogue discovery removes its URL",async t => {
-    const page = await app(t,true);
+    const page = await app(t);
     await openSettings(page);
     await page.eval(`(async () => {
         const inbox = await import("./js/import-inbox.js");
@@ -597,7 +517,7 @@ test("cancelling a claimed share during catalogue discovery removes its URL",asy
 });
 
 test("cancelling an opened-file write retires the bytes before mapping",async t => {
-    const page = await app(t,true);
+    const page = await app(t);
     await openSettings(page);
     await page.tap('[data-act="importdeck"]');
     await page.waitFor('document.querySelector("dialog input[type=file]")');
@@ -621,7 +541,7 @@ test("cancelling an opened-file write retires the bytes before mapping",async t 
 });
 
 test("blocked inbox discovery allows study navigation and explicit entry can retry",async t => {
-    const page = await app(t,true,`
+    const page = await app(t,`
         const databases = IDBFactory.prototype.databases;
         let calls = 0;
         IDBFactory.prototype.databases = function() {
@@ -643,7 +563,7 @@ test("blocked inbox discovery allows study navigation and explicit entry can ret
 });
 
 test("a pending multipart body reserves capacity before another share can read",async t => {
-    const page = await app(t,true);
+    const page = await app(t);
     const state = await page.eval(`(async () => {
         const inbox = await import("./js/import-inbox.js");
         const slot = await inbox.stage({reserved:true});
@@ -658,7 +578,7 @@ test("a pending multipart body reserves capacity before another share can read",
 });
 
 test("a subset with padded language tags previews and saves to its original family",async t => {
-    const page = await app(t,true);
+    const page = await app(t);
     const bytes = readFileSync(new URL("../../../tests/anki/modern.apkg",import.meta.url)).toString("base64");
     const drop = () => page.eval(`(() => {
         const dataTransfer = new DataTransfer();
@@ -690,7 +610,7 @@ test("a subset with padded language tags previews and saves to its original fami
 });
 
 test("a deprecated language scope keeps its stars when another family uses the canonical name",async t => {
-    const page = await app(t,true);
+    const page = await app(t);
     const result = await page.eval(`(async () => {
         const {ImportLibrary} = await import("./js/import-library.js");
         const db = await ImportLibrary.open();
@@ -715,7 +635,7 @@ test("a deprecated language scope keeps its stars when another family uses the c
 });
 
 test("a stale settings writer cannot put a moved cursor or an older clock back",async t => {
-    const page = await app(t,true);
+    const page = await app(t);
     const result = await page.eval(`(async () => {
         const {ImportLibrary} = await import("./js/import-library.js");
         const a = await ImportLibrary.open(), b = await ImportLibrary.open();
@@ -749,7 +669,7 @@ test("a stale settings writer cannot put a moved cursor or an older clock back",
 });
 
 test("literal field and section markup stays text through review and study",async t => {
-    const page = await app(t,true);
+    const page = await app(t);
     await openSettings(page);
     await page.tap('[data-act="importdeck"]');
     await page.waitFor('document.querySelector("dialog input[type=file]")');

@@ -80,7 +80,7 @@ test("without the forms made, the index finds what Lemmas finds", () => {
 // The app carries an index per language learned, made by data/scripts/build_index.mjs: a change
 // of the cards without it would leave the taps on the old forms.
 test("the index of each deck the app carries is what the build makes", () => {
-    execFileSync(process.execPath, [resolve(ROOT, "data/scripts/build_index.mjs"), "--check"], { stdio: "pipe" });
+    execFileSync(process.execPath, [resolve(ROOT, "data/scripts/build_index.mjs"), "--check"], { stdio: "inherit" });
     for (const d of decks) assert.ok(X.read(readFileSync(resolve(ROOT, `app/app/src/main/assets/index-${d.target}.txt`), "utf-8"), d), d.id);
 });
 

@@ -23,4 +23,4 @@ assert.equal(old.getProgress("stari").fav,true);
 const before = JSON.stringify(old.exportData());
 assert.throws(() => old.importData(full.toString("utf8")),/not a progress file/);
 assert.equal(before,JSON.stringify(old.exportData()));
-console.log("Released reader matched all three flag-off exports and restored the scoped projection; ZIP refusal preserved state.");
+console.log("Released reader matched all three compatible progress exports and restored the scoped projection; ZIP refusal preserved state.");
