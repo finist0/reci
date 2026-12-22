@@ -58,6 +58,10 @@ def archive(variant):
     elif variant in ("max-clock", "max-full-clock"):
         documents["manifest.json"]["route"] = {"learned":"sr","translation":"ru"}
         documents["scope-0.json"] = {**compatible, "prefs":{**compatible["prefs"], "cardCount":2**(31 if variant == "max-clock" else 48)-1}}
+    elif variant == "overdue-order":
+        documents["scope-1.json"] = {**compatible, "prefs":{"cardCount":2**48-1},
+                                     "progress":{"middle":{"showAt":30},"tied":{"showAt":10}}}
+        tables["progress"] = [["I:1",compact({"showAt":50})],["I:2",compact({"showAt":10})]]
     elif variant == "coordinate-extremes":
         high = 2**48-1
         for n, seed in enumerate([-(2**63),2**63-1]):
@@ -159,7 +163,7 @@ if __name__ == "__main__":
             sys.exit("Regenerate expanded.tsv")
     else:
         expanded.write_bytes(text)
-    for variant in ("resident-scopes", "grouped-scopes", "coordinate-extremes", "max-clock", "max-full-clock", "wide-seed-mismatch", "seed-mismatch", "edge-budget", "primary", "single-alias", "alias-collision", "paged", "duplicate-page", "counter", "long-tag", "sample", "cross-family", "future", "wrong-count","bad-language","bad-count","bad-schedule","bad-selection","bad-route","comma-section","case-alias","unsafe-shipped","bad-translation"):
+    for variant in ("overdue-order", "resident-scopes", "grouped-scopes", "coordinate-extremes", "max-clock", "max-full-clock", "wide-seed-mismatch", "seed-mismatch", "edge-budget", "primary", "single-alias", "alias-collision", "paged", "duplicate-page", "counter", "long-tag", "sample", "cross-family", "future", "wrong-count","bad-language","bad-count","bad-schedule","bad-selection","bad-route","comma-section","case-alias","unsafe-shipped","bad-translation"):
         path = root / (variant + ".recibackup")
         expected = archive(variant)
         if "--check" in sys.argv:

@@ -80,6 +80,45 @@ def packages(folder):
         col.close()
 
 
+def mixed_vocabulary(folder):
+    """Exercise source field order, shared ancestors and per-note limits."""
+    col = Collection(str(folder / "mixed.anki2"))
+    try:
+        parent = col.decks.id("Curso")
+        lessons = [col.decks.id("Curso::01"), col.decks.id("Curso::02")]
+
+        def model(name, fields):
+            m = col.models.new(name)
+            for field in fields:
+                col.models.add_field(m, col.models.new_field(field))
+            tmpl = col.models.new_template("Vocabulary")
+            tmpl.update(qfmt="{{" + fields[0] + "}}", afmt="{{" + fields[-1] + "}}")
+            col.models.add_template(m, tmpl)
+            col.models.add(m)
+            return m
+
+        spanish = model("Spanish", ["Palabra", "PosAbbr", "PosZh", "Significado",
+                                    "Ejemplo", "EjemploZH"])
+        english = model("English", ["Word", "音标", "Gloss"])
+        for m, lesson, values in [
+            (spanish, 0, ["largo", "adj.", "长", "字" * 22000, "", ""]),
+            (spanish, 0, ["mesa", "s.", "名", "桌子", "Una mesa.", "一张桌子。"]),
+            (spanish, 1, ["pan", "s.", "名", "面包", "El pan.", "面包。"]),
+            (english, 1, ["table", "/teɪbəl/", "桌子"]),
+            (english, 1, ["large", "/lɑːdʒ/", "a" * (2 * 1024 * 1024 + 1)]),
+        ]:
+            note = col.new_note(m)
+            note.guid = "fixture-" + values[0]
+            note.fields = values
+            col.add_note(note, lessons[lesson])
+        col.export_anki_package(out_path=str(OUT / "mixed-vocabulary.apkg"),
+                                options=ExportAnkiPackageOptions(with_media=False,
+                                    with_scheduling=False, with_deck_configs=False, legacy=True),
+                                limit=DeckIdLimit(parent))
+    finally:
+        col.close()
+
+
 def damaged():
     # Early packages select schema 11 by member name without a meta record.
     with zipfile.ZipFile(OUT / "legacy.apkg") as legacy:
@@ -246,6 +285,7 @@ def main():
         raise SystemExit("Fixture exports require anki==26.11")
     with tempfile.TemporaryDirectory(dir=os.environ["TMPDIR"]) as folder:
         packages(Path(folder))
+        mixed_vocabulary(Path(folder))
     damaged()
     (OUT / "quoted.csv").write_bytes(
         '\ufeff#separator:Comma\r\n#html:false\r\n"bonjour, ami","hello\nfriend"\r\n'
