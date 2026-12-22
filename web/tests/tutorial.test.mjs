@@ -23,6 +23,16 @@ for (const c of fixture.help.pages) {
 
 const content = json("app/app/src/main/assets/tutorial.json");
 
+test("Anki help covers all platforms in every interface language", () => {
+    const translations = json("app/app/src/main/assets/ui.json");
+    for (const platform of ["android","ios","web"]) {
+        const section = Tut.page(content.help,{platform,target:"de",has:[]}).find(s => s.title === "Импорт колод Anki");
+        assert.ok(section,platform);
+        const labels = [section.title,...section.cards.flatMap(c => [c.title,...c.lines])];
+        for (const label of labels) for (const lang of ["en","sr"]) assert.ok(translations[label]?.[lang],label);
+    }
+});
+
 // The help of the web: each section with a tour links to it, as on Android, and no line of
 // another platform. The tour of 2.8, its hints and its invitation are still in the shared file;
 // no app shows them.
