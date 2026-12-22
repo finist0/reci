@@ -300,7 +300,7 @@ class ImportRoutesTest {
             compose.openSettings()
             tap("Мои колоды")
             waitText("Выбрать файл")
-            tap("Закрыть")
+            compose.onNodeWithContentDescription("Назад").performClick()
         }
     }
     private fun preparePaste(fresh: Boolean = true) {
@@ -329,6 +329,12 @@ class ImportRoutesTest {
                     Repo.current()?.imported == true
             }
             Assert.assertTrue(Repo.categories.all { it.startsWith("S:") })
+            compose.openSettings()
+            compose.enterSettingsSection("Что учим")
+            val section = Repo.deckSections.first().id
+            compose.onNodeWithTag(section).assertDoesNotExist()
+            compose.onNodeWithContentDescription("Разделы").performScrollTo().performClick()
+            compose.onNodeWithTag(section).assertIsOn()
             inst.runOnMainSync { androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance()
                 .getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED).filterIsInstance<AppActivity>().forEach { it.finish() } }
         } finally {
@@ -736,7 +742,7 @@ class ImportRoutesTest {
             preparePaste(fresh=false)
             tap("Сохранить колоду")
             waitText("Routes fixture · fr → en")
-            tap("Закрыть")
+            compose.onNodeWithContentDescription("Назад").performClick()
         } finally {
             coordinator.discard(dir)
             org.kostja.reci.data.ImportLibrary(ctx).use { db ->
@@ -750,7 +756,7 @@ class ImportRoutesTest {
         fun canRead() = ctx.checkUriPermission(uri,android.os.Process.myPid(),android.os.Process.myUid(),
             Intent.FLAG_GRANT_READ_URI_PERMISSION) == android.content.pm.PackageManager.PERMISSION_GRANTED
         Assert.assertTrue(canRead())
-        tap("Закрыть")
+        compose.onNodeWithContentDescription("Назад").performClick()
         compose.waitUntil(60000) { !canRead() }
         val session = org.kostja.reci.ui.ImportSession(ctx,ImportCoordinator(ctx))
         try {
@@ -767,12 +773,33 @@ class ImportRoutesTest {
         compose.onNodeWithText("Предпросмотр").assertDoesNotExist()
     }
 
-    @Test fun shareDocument() {
-        launch(Intent(Intent.ACTION_SEND).setType("application/octet-stream").putExtra(Intent.EXTRA_STREAM,fixture()).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
-        preview()
+    private fun grantedArchive(send: Boolean) {
+        val uri = Uri.parse("content://" + inst.context.packageName + ".export/modern.apkg")
+        val intent = if (send) Intent(Intent.ACTION_SEND).setType("application/octet-stream")
+            .putExtra(Intent.EXTRA_STREAM,uri)
+        else Intent(Intent.ACTION_VIEW).setDataAndType(uri,"application/octet-stream")
+        val routes = ctx.packageManager.queryIntentActivities(intent.setPackage(ctx.packageName),0)
+        Assert.assertTrue("A file sender must be able to find the app",routes.any { it.activityInfo.name == alias.className })
+        ctx.startActivity(Intent().setClassName(inst.context.packageName,ImportFixtureSender::class.java.name)
+            .putExtra("grant",true).putExtra("archive",true).putExtra("send",send)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        try {
+            tap("Предпросмотр")
+            waitText("Сохранить колоду")
+            inst.runOnMainSync {
+                androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance()
+                    .getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED)
+                    .filterIsInstance<ImportActivity>().single().recreate()
+            }
+            waitText("Сохранить колоду")
+        } finally {
+            inst.runOnMainSync {
+                androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance()
+                    .getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED)
+                    .filterIsInstance<ImportActivity>().forEach { it.finish() }
+            }
+        }
     }
-    @Test fun viewDocument() {
-        launch(Intent(Intent.ACTION_VIEW).setDataAndType(fixture(),"application/octet-stream").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
-        preview()
-    }
+    @Test fun shareDocument() = grantedArchive(true)
+    @Test fun viewDocument() = grantedArchive(false)
 }

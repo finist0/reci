@@ -35,15 +35,15 @@ internal object AnkiReader {
     }
 
     fun suggest(fields: List<String>, sample: List<String> = emptyList(), rows: List<List<String>> = emptyList()): AnkiMapping {
-        val names = fields.map { it.trim().lowercase() }
+        val names = fields.map { it.trim().lowercase().replaceFirst(Regex("^example1_"),"example_") }
         fun find(vararg aliases: String) = aliases.filter { it.isNotEmpty() }.firstNotNullOfOrNull { name -> names.indexOf(name).takeIf { it >= 0 } } ?: -1
-        var word = find("word", "expression", "term", "front", "palabra", "单词", "слово")
-        var meaning = find("meaning", "translation", "definition", "back", "significado", "释义", "释意", "中文", "解释", "перевод")
+        var word = find("word", "expression", "term", "question", "front", "palabra", "单词", "слово")
+        var meaning = find("meaning", "translation", "definition", "answer", "rule", "back", "significado", "释义", "释意", "中文", "解释", "перевод")
         fun code(i: Int) = names.getOrNull(i)?.takeIf { it.matches(Regex("[a-z]{2}[0-9]*")) }?.trimEnd { it.isDigit() }.orEmpty()
-        val excluded = Regex("^(id$|guid|note.?id|card.?id|chapter|kapitel|unit|lesson|audio|pos|ipa|example|ejemplo|phon|pinyin)")
+        val excluded = Regex("^(id$|guid|note.?id|card.?id|chapter|kapitel|tag$|tags$|source|unit|lesson|audio|pos|ipa|example|ejemplo|phon|pinyin)")
         val usable = names.indices.filter { i ->
             !excluded.containsMatchIn(names[i]) && !sample.getOrNull(i).orEmpty().trim().matches(Regex("[A-Za-z]+[-_]?[0-9]{3,}")) &&
-                !(i != word && i != meaning && rows.size >= 8 && rows.map { it.getOrNull(i) }.distinct().size <= rows.size / 8)
+                !(i != word && i != meaning && rows.size >= 8 && rows.map { it.getOrNull(i) }.distinct().size <= rows.size / 4)
         }
         if (meaning !in usable) meaning = -1
         if (word !in usable) word = usable.firstOrNull { it != meaning && code(it).isNotEmpty() } ?: usable.firstOrNull { it != meaning } ?: -1

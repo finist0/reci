@@ -12,15 +12,15 @@ import java.io.*;
 // This provider runs under the test APK's UID, outside the instrumentation process.
 public class ImportFixtureProvider extends ContentProvider {
     @Override public boolean onCreate() { return true; }
-    @Override public String getType(Uri uri) { return "text/tab-separated-values"; }
+    @Override public String getType(Uri uri) { return "modern.apkg".equals(uri.getLastPathSegment()) ? "application/octet-stream" : "text/tab-separated-values"; }
     @Override public Cursor query(Uri uri, String[] projection, String selection, String[] args, String order) {
         MatrixCursor cursor = new MatrixCursor(new String[] {OpenableColumns.DISPLAY_NAME});
-        cursor.addRow(new String[] {"download"});
+        cursor.addRow(new String[] {uri.getLastPathSegment()});
         return cursor;
     }
     @Override public ParcelFileDescriptor openFile(Uri uri, String mode) throws FileNotFoundException {
         File file = new File(getContext().getCacheDir(), "fixture.tsv");
-        try (InputStream input = getContext().getAssets().open("anki/pair.tsv");
+        try (InputStream input = getContext().getAssets().open("modern.apkg".equals(uri.getLastPathSegment()) ? "anki/modern.apkg" : "anki/pair.tsv");
              OutputStream output = new FileOutputStream(file)) {
             byte[] buffer = new byte[4096];
             int count;

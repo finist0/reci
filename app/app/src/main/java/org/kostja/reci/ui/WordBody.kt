@@ -163,21 +163,25 @@ private fun WordText(
                 if (hideWord) Text(t("Показать слово"), Modifier.clickable(onClick = onReveal))
                 else Unscaled {
                     BoxWithConstraints(Modifier.fillMaxWidth()) {
-                        val size = Prefs.wordSize
+                        val words = remember(w.cyr) { w.cyr.trim().split(Regex("\\s+")) }
+                        val phrase = w.cyr.trimEnd().endsWith("?") || words.size >= 6
+                        val size = if (phrase) (Prefs.wordSize * FontSize.PHRASE).toInt() else Prefs.wordSize
                         val measure = rememberTextMeasurer()
                         val style = TextStyle(fontFamily=Serif,fontWeight=FontWeight.SemiBold,fontSize=size.sp)
                         val widest = remember(w.cyr,size,measure) {
-                            w.cyr.split(Regex("\\s+")).maxOf { measure.measure(it,style,softWrap=false,maxLines=1).size.width }
+                            words.maxOf { measure.measure(it,style,softWrap=false,maxLines=1).size.width }
                         }
-                        val fit = FontSize.head(size.toFloat(),widest.toFloat(),constraints.maxWidth.toFloat())
-                        Text(w.cyr,style=style.copy(fontSize=fit.sp,lineHeight=(fit * 1.2f).sp),modifier=Modifier.testTag("headword"))
+                        val span = measure.measure(w.cyr,style,softWrap=false,maxLines=1).size.width / 3f
+                        val fit = FontSize.head(size.toFloat(),maxOf(widest.toFloat(),span),constraints.maxWidth.toFloat())
+                        Text(w.cyr,style=style.copy(fontSize=fit.sp,lineHeight=(fit * 1.35f).sp),modifier=Modifier.testTag("headword"))
                     }
                 }
                 if (covered && !hideWord) Text(t("Показать перевод"), Modifier.clickable { covered = false })
-                else Text(w.meanings.firstOrNull().orEmpty())
+                else Column(Modifier.padding(top=16.dp), verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                    w.meanings.forEachIndexed { index,text -> Meaning(if (w.meanings.size > 1) index+1 else 0,text,literal=true) }
+                }
                 if (!hideWord && !covered) {
-                    w.examples.forEach { Text(it.text); Text(it.tr) }
-                    if (w.note.isNotEmpty()) Text(w.note)
+                    Details(w,null,null)
                 }
             }
         }
@@ -221,14 +225,17 @@ private fun WordText(
                 val base = LocalTextStyle.current
                 val widest = remember(head, size, measurer, base) {
                     val style = base.merge(TextStyle(fontFamily = Serif, fontSize = size.sp, fontWeight = FontWeight.SemiBold))
-                    head.split(Regex("\\s+")).maxOfOrNull { measurer.measure(it, style, softWrap = false, maxLines = 1).size.width } ?: 0
+                    val words = head.split(Regex("\\s+"))
+                    val longest = words.maxOf { measurer.measure(it, style, softWrap = false, maxLines = 1).size.width }
+                    val phrase = measurer.measure(head, style, softWrap = false, maxLines = 1).size.width
+                    maxOf(longest, phrase / 3)
                 }
                 val fit = FontSize.head(size.toFloat(), widest.toFloat(), if (constraints.hasBoundedWidth) room.toFloat() else 0f)
                 Text(
                     found(head, if (w.pos == "note") sh.deck.native else sh.deck.target, head = true) { sh.headword(w, true) },
                     fontFamily = Serif,
                     fontSize = fit.sp,
-                    lineHeight = (fit * 1.2f).sp,
+                    lineHeight = (fit * 1.35f).sp,
                     fontWeight = FontWeight.SemiBold,
                     color = p.word,
                     modifier = Modifier.testTag("headword").tourAnchor("card.headword")
@@ -290,14 +297,14 @@ private fun WordText(
 // A meaning, in the user's language: its words open cards of the deck of that language, as those
 // of a note do (LinkedText); none on the side that hides the word.
 @Composable
-private fun Meaning(n: Int, text: String, links: Map<String, List<String>>? = null, onGrammar: ((String) -> Unit)? = null) {
+private fun Meaning(n: Int, text: String, links: Map<String, List<String>>? = null, onGrammar: ((String) -> Unit)? = null, literal: Boolean = false) {
     val p = LocalPalette.current
     // The circle is sized in sp so it grows with the system font and the card text and stays
     // centred on the first line.
     val circle = with(LocalDensity.current) { 22.sp.card().toDp() }
     val top = with(LocalDensity.current) { 1.5.sp.card().toDp() }
     Row(verticalAlignment = Alignment.Top) {
-        Box(
+        if (n > 0) Box(
             Modifier
                 .padding(top = top)
                 .size(circle)
@@ -308,8 +315,9 @@ private fun Meaning(n: Int, text: String, links: Map<String, List<String>>? = nu
             // The theme's taller line would push the digit below the centre of the circle.
             Text("$n", fontSize = 12.sp.card(), lineHeight = 12.sp.card(), fontWeight = FontWeight.Bold, color = p.accent)
         }
-        Spacer(Modifier.width(12.dp))
-        LinkedText(text, false, links, onGrammar, fontSize = 19.sp, lineHeight = 25.sp, color = p.meaning)
+        if (n > 0) Spacer(Modifier.width(12.dp))
+        if (literal) Text(text,fontSize=19.sp.card(),lineHeight=25.sp.card(),color=p.meaning)
+        else LinkedText(text, false, links, onGrammar, fontSize = 19.sp, lineHeight = 25.sp, color = p.meaning)
     }
 }
 
@@ -576,16 +584,18 @@ private fun Details(w: Word, onGrammar: ((String) -> Unit)?, links: Map<String, 
         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
             for ((i, e) in w.examples.withIndex()) {
                 Row {
-                    ExampleSpeaker(e.text)
-                    Spacer(Modifier.width(10.dp))
+                    if (!w.imported) {
+                        ExampleSpeaker(e.text)
+                        Spacer(Modifier.width(10.dp))
+                    }
                     Column(Modifier.weight(1f)) {
                         // The headword in it is this card's own: no link. The words of a phrase
                         // are its parts, and open their cards.
-                        LinkedText(
+                        if (w.imported) Text(e.text,fontFamily=Serif,fontSize=17.sp.card(),lineHeight=24.sp.card()) else LinkedText(
                             e.text, true, links, onGrammar, heads = w.pos == "phrase", fontFamily = Serif, fontSize = 17.sp, lineHeight = 24.sp,
                             anchor = tourWord?.takeIf { it.first == i }?.second,
                         )
-                        LinkedText(e.tr, false, links, onGrammar, fontSize = 14.sp, lineHeight = 19.sp, color = p.secondary)
+                        if (w.imported) Text(e.tr,fontSize=14.sp.card(),lineHeight=19.sp.card(),color=p.secondary) else LinkedText(e.tr, false, links, onGrammar, fontSize = 14.sp, lineHeight = 19.sp, color = p.secondary)
                     }
                 }
             }
@@ -629,7 +639,7 @@ private fun Details(w: Word, onGrammar: ((String) -> Unit)?, links: Map<String, 
             for (t in listOfNotNull(w.note.takeIf { it.isNotBlank() }) + w.tips) {
                 Row {
                     Text("•", fontSize = 15.sp.card(), color = p.accent, modifier = Modifier.width(14.dp * LocalCardScale.current))
-                    LinkedText(t, false, links, onGrammar, fontSize = 15.sp, lineHeight = 21.sp)
+                    if (w.imported) Text(t,fontSize=15.sp.card(),lineHeight=21.sp.card()) else LinkedText(t, false, links, onGrammar, fontSize = 15.sp, lineHeight = 21.sp)
                 }
             }
         }

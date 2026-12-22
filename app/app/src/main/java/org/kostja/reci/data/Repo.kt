@@ -13,11 +13,16 @@ import kotlin.random.Random
 import org.json.JSONArray
 import org.json.JSONObject
 
+private val senseSeparator = Regex("""(?:(?:^|[;\s]+)\d+[.)]\s+|[;\n]+)""")
+internal fun importedSenses(text: String) = text.split(senseSeparator).map { it.trim() }.filter { it.isNotEmpty() }.ifEmpty { listOf(text) }
+
 object Repo {
     private lateinit var ctx: Context
     private var importDb: ImportLibrary? = null
     private val library get() = importDb ?: ImportLibrary(ctx).also { importDb = it }
     @Volatile private var sections: Map<String,String> = emptyMap()
+    internal var deckSections = emptyList<LibrarySection>()
+        private set
     val importedSections get() = sections
     @Volatile private var libraryRevision = -1L
     @Volatile private var pairCategories: Set<String>? = null
@@ -42,7 +47,8 @@ object Repo {
         }
         if (!ctx.getDatabasePath("import-library.db").exists()) return builtin + extra
         libraryRevision = library.revision
-        sections = library.sections(d.target,d.native).associate { it.id to (if (it.familyName == it.name) it.name else it.familyName + " · " + it.name) }
+        deckSections = library.sections(d.target,d.native)
+        sections = deckSections.associate { it.id to (if (it.familyName == it.name) it.name else it.familyName + " · " + it.name) }
         val initial = if (d.words.isEmpty()) importedSections.keys else Prefs.categories
         val saved = library.selection(d.target, d.native)
             ?: if (library.pairs().isEmpty()) null else try {
@@ -72,7 +78,7 @@ object Repo {
             if (state != null) progress[r.id] = state
             val examples = if (r.example.isEmpty() && r.gloss.isEmpty()) emptyList() else listOf(Example(r.example,r.gloss))
             Word(key = r.id, cyr = r.word, acc = "", pos = "imported", gram = "", ruGram = "",
-                ruNoun = "", forms = "", meanings = listOf(r.meaning), level = -1, topic = "", rank = 0,
+                ruNoun = "", forms = "", meanings = importedSenses(r.meaning), level = -1, topic = "", rank = 0,
                 examples = examples, syn = emptyList(), ant = emptyList(), related = emptyList(), note = r.note,
                 importedLearned = d.target, importedTranslation = r.translation,
                 importedSections = if (d.native == r.translation) r.sections else emptySet())
@@ -133,6 +139,7 @@ object Repo {
         exhausted.value = false
         libraryRevision = -1L
         pairCategories = null
+        deckSections = emptyList()
         sections = emptyMap()
         Grammar.reset()
     }

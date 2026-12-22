@@ -308,9 +308,9 @@ internal class ImportLibrary(private val context: Context) : SQLiteOpenHelper(co
 
     fun pairs() = readableDatabase.rows("SELECT DISTINCT learned,translation FROM families ORDER BY learned,translation").map { LanguagePair(it[0],it[1]) }
     fun sections(learned: String, translation: String) = readableDatabase.rows(
-        "SELECT s.id,f.name,s.name FROM sections s JOIN families f ON f.id=s.family " +
+        "SELECT s.id,f.name,s.name,f.id FROM sections s JOIN families f ON f.id=s.family " +
                 "WHERE learned=? AND translation=? ORDER BY f.rowid,s.rowid", learned, translation
-    ).map { LibrarySection(it[0],it[1],it[2]) }
+    ).map { LibrarySection(it[0],it[1],it[2],it[3]) }
     fun cards(learned: String) = readableDatabase.rows("SELECT " +
                 "c.id,translation,word,meaning,example,gloss,note,coalesce(value,''),coalesce(group_concat(m.section),'' " +
                 ") FROM cards c JOIN families f ON f.id=c.family LEFT JOIN progress p ON p.card=c.id LEFT JOIN " +

@@ -8,7 +8,7 @@ import org.json.JSONObject
 // A pair of languages: the one learned (target) and the user's own (native), the language of
 // the translations. Decks are listed in assets/decks.json, so a new pair needs data only.
 data class LanguagePair(val learned: String, val translation: String)
-internal data class LibrarySection(val id: String, val familyName: String, val name: String)
+internal data class LibrarySection(val id: String, val familyName: String, val name: String, val family: String)
 internal data class LibraryCard(val id: String, val translation: String, val word: String, val meaning: String,
     val example: String, val gloss: String, val note: String, val progress: Progress?, val sections: Set<String>)
 

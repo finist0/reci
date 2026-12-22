@@ -332,12 +332,38 @@ fun CategoriesScreen(openList: (String) -> Unit, back: () -> Unit) {
             ChipFlow {
                 // The tour points at the first section: a hold opens its list.
                 val first = Labels.sections.keys.firstOrNull { count(it) > 0 }
-                for ((id, name) in Labels.sections + Repo.importedSections) {
+                for ((id, name) in Labels.sections) {
                     if (count(id) > 0) {
                         SelectChip(
                             "$name · ${count(id)}", id in sel, onLongClick = { openList(id) },
                             modifier = if (id == first) Modifier.tourAnchor("cats.section") else Modifier, role = Role.Checkbox,
                         ) { toggle(id) }
+                    }
+                }
+            }
+            for ((family,rows) in Repo.deckSections.groupBy { it.family }) {
+                var expanded by remember(family) { mutableStateOf(false) }
+                val ids = rows.map { it.id }.toSet()
+                val picked = sel.containsAll(ids)
+                val cards = Repo.words.count { word -> word.importedSections.any(ids::contains) }
+                Row(Modifier.padding(horizontal=14.dp)) {
+                    SelectChip(rows.first().familyName + " · " + cards,picked, role=Role.Checkbox) {
+                        sel = if (picked) sel - ids else sel + ids
+                    }
+                    androidx.compose.material3.TextButton(onClick={ expanded = !expanded },modifier=Modifier.semantics { contentDescription = t("Разделы") }) {
+                        Text(if (expanded) "▾" else "▸")
+                    }
+                }
+                if (expanded) Column(Modifier.padding(start=32.dp)) {
+                    for (row in rows) {
+                        val label = row.name.substringAfter("::").replace("::"," › ").replace('_',' ').trim().replace(Regex("\\s+")," ")
+                        Row(verticalAlignment=Alignment.CenterVertically) {
+                            androidx.compose.material3.Switch(row.id in sel,{ toggle(row.id) },modifier=Modifier.testTag(row.id))
+                            Text("$label · ${count(row.id)}", Modifier.combinedClickable(
+                                onLongClickLabel = t("Список слов"), onLongClick = { openList(row.id) },
+                                onClick = { toggle(row.id) }
+                            ).padding(start=8.dp))
+                        }
                     }
                 }
             }

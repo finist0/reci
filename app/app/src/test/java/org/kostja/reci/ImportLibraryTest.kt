@@ -157,6 +157,7 @@ class ImportLibraryTest {
             Repo.switchDeck(Decks.pick(learned,translation).id)
             awaitLoad(idleMain = false)
             val sections = lib.sections(learned,translation)
+            assertEquals(setOf(family),sections.map { it.family }.toSet())
             val counts = Repo.counts()
             for (s in sections) assertEquals(f.getJSONObject("sectionCounts").getInt(s.name),counts.getValue(s.id)[0])
             Prefs.order = Order.ALPHA

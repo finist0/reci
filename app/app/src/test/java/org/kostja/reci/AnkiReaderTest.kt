@@ -102,9 +102,14 @@ class AnkiReaderTest {
         val m = fixture.getJSONObject("mapping")
         assertEquals(AnkiMapping(m.getInt("word"), m.getInt("meaning"), m.getInt("example"),
             m.getInt("exampleTranslation"), m.getInt("note")), mapping)
-        val roles = fixture.getJSONArray("roleCases")
-        for (index in 0 until roles.length()) {
-            val row = roles.getJSONObject(index)
+        val german = JSONObject(File(dir,"german-review.json").readText())
+        val senses = strings(german.getJSONArray("senses"))
+        assertEquals(senses.drop(1),importedSenses(senses.first()))
+        val rowsByType = listOf(fixture,german).flatMap { suite ->
+            val roles = suite.getJSONArray("roleCases")
+            (0 until roles.length()).map { roles.getJSONObject(it) }
+        }
+        for (row in rowsByType) {
             val sample = row.getJSONArray("rows")
             val rows = (0 until sample.length()).map { strings(sample.getJSONArray(it)) }
             val actual = AnkiReader.suggest(strings(row.getJSONArray("fields")),rows.first(),rows)

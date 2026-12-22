@@ -129,14 +129,17 @@ class CardFontSizeTest {
     @Test
     fun importedPhrasesHaveRoomForEveryWrappedLine() {
         val phrase = "der American Football; der Football"
-        val imported = word.copy(cyr=phrase,importedLearned="de",importedTranslation="en")
+        val imported = word.copy(cyr=phrase,meanings=listOf("first sense","second sense"),importedLearned="de",importedTranslation="en")
         Prefs.wordSize = FontSize.MAX
         compose.setContent {
             ReciTheme {
                 Box(Modifier.size(220.dp,520.dp)) { WordBody(imported,slide=false) }
             }
         }
-        val head = texts().single { it.text == phrase }
+        val content = texts()
+        assertTrue(content.any { it.text.equals("Примеры",ignoreCase=true) })
+        assertTrue(content.any { it.text == "second sense" })
+        val head = content.single { it.text == phrase }
         assertTrue(head.lines >= 2)
         assertTrue("wrapped lines need the fitted font height",head.box.height >= head.lines * head.px)
         assertTrue(head.px < with(head.density) { FontSize.MAX.sp.toPx() })
