@@ -143,16 +143,16 @@ final class ImportLibrary {
     }
     func publish(name: String, learned: String, translation: String, preview: AnkiPreview,
                  family: String, expected: Int, receipt: String? = nil,
-                 mapping: [String:[String?]]? = nil, impact: DeckImpact? = nil) throws -> DeckPublication {
+                 mapping: [String:[String?]]? = nil, impact: DeckImpact? = nil, compared: ImportComparison? = nil) throws -> DeckPublication {
         var ids: [String] = []
         var pair = try LanguagePair(learned: DeckImporter.inputLanguageTag(learned), translation: DeckImporter.inputLanguageTag(translation))
-        guard (1...50000).contains(preview.cards.count) else { throw AnkiError("limit") }
+        guard (1...50000).contains(preview.count) else { throw AnkiError("limit") }
         try change(expected,receipt:receipt) {
             pair = try residentPair(pair)
             if let mapping {
                 let existing = try rows("SELECT learned,translation FROM families WHERE id=?",[family]).first
                 if let old = existing {
-                    let diff = try comparison(family,preview,mapping)
+                    let diff = try compared ?? comparison(family,preview,mapping)
                     guard diff.direction == .same else { throw AnkiError("invalidMapping") }
                     if old != [pair.learned,pair.translation] {
                         guard !diff.partial else { throw AnkiError("invalidMapping") }
@@ -163,7 +163,7 @@ final class ImportLibrary {
                 }
                 try rows("CREATE TABLE IF NOT EXISTS importMappings(family TEXT PRIMARY KEY REFERENCES families ON DELETE CASCADE, value TEXT NOT NULL, legacy INTEGER NOT NULL)")
                 var history = try mappings(family)
-                for type in Set(preview.cards.map(\.notetypeId)) { history[type] = mapping[type] }
+                for type in preview.counts.keys { history[type] = mapping[type] }
                 let encoder = JSONEncoder()
                 encoder.outputFormatting = .sortedKeys
                 let json = String(decoding:try encoder.encode(history),as:UTF8.self)
@@ -176,17 +176,19 @@ final class ImportLibrary {
             guard try rows("SELECT learned,translation FROM families WHERE id=?", [family]).first == [pair.learned,pair.translation] else {
                 throw AnkiError("pairMismatch")
             }
-            var seen = [String:[String]](), sections = [String:String]()
-            for c in preview.cards {
+            // Repeated notes are recognised by digests, so this map stays small.
+            var seen = [String:String](), sections = [String:String]()
+            try preview.forEachCard { c in
                 try Task.checkCancellation()
-                let fields = [c.word,c.meaning,c.example ?? "",c.exampleTranslation ?? "",c.note ?? ""]
+                let fields = Self.fields(c)
                 guard fields.allSatisfy({ $0.utf8.count <= Self.maxCleanFieldBytes }) else { throw AnkiError("limit") }
-                let source = try Self.identity(c)
+                let source = try Self.identity(c), key = Self.digest(source)
+                let signature = try Self.digest(String(decoding:JSONEncoder().encode(fields),as:UTF8.self))
                 let id = try rows("SELECT id FROM cards WHERE family=? AND source=?", [family,source]).first?.first ?? "I:" + UUID().uuidString
-                if let previous = seen[source] {
-                    guard previous == fields else { throw AnkiError("conflictingNotes") }
+                if let previous = seen[key] {
+                    guard previous == signature else { throw AnkiError("conflictingNotes") }
                 } else {
-                    seen[source] = fields
+                    seen[key] = signature
                     try rows("INSERT OR IGNORE INTO cards VALUES(?,?,?,?,?,?,?,?)", [id,family,source] + fields)
                     try rows("UPDATE cards SET word=?,meaning=?,example=?,gloss=?,note=? WHERE id=? AND (word,meaning,example,gloss,note) != (?,?,?,?,?)", fields + [id] + fields)
                 }

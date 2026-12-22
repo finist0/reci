@@ -102,7 +102,13 @@ struct AnkiCard {
     var note: String?
 }
 
+// Counts and the first cards of a conversion. A later pass converts the notes
+// again instead of keeping every card.
 struct AnkiPreview {
-    var cards = [AnkiCard]()
+    var count = 0
+    var counts = [String: Int](), first = [String: [AnkiCard]]()
     var cloze = 0, emptyAfterMedia = 0, emptyRequired = 0, mediaReferences = 0, oversized = 0
+    var replay: ((AnkiCard) throws -> Void) throws -> Void = { _ in }
+
+    func forEachCard(_ each: (AnkiCard) throws -> Void) throws { try replay(each) }
 }

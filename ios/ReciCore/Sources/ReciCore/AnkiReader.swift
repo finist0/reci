@@ -18,14 +18,17 @@ enum AnkiReader {
         else { version = archive.entries["collection.anki21"] == nil ? 1 : 2 }
         guard (1...3).contains(version) else { throw AnkiError("unsupportedVersion") }
         let nameInArchive = ["", "collection.anki2", "collection.anki21", "collection.anki21b"][version]
-        var data = try archive.extract(nameInArchive, limit: min(limit, limits.collection))
-        if version == 3 {
-            data = try AnkiZstd.decode(data, limit: min(limit, limits.collection))
-        }
-        guard data.starts(with: Data("SQLite format 3\u{0}".utf8)) else { throw AnkiError("invalidCollection") }
         let copy = Scratch(scratch.appendingPathComponent(UUID().uuidString + ".sqlite"))
-        do { try data.write(to: copy.url, options: .withoutOverwriting) }
-        catch { throw AnkiError("readFailed") }
+        if version == 3 {
+            // The Zstandard decoder needs the whole collection in memory.
+            let data = try AnkiZstd.decode(archive.extract(nameInArchive, limit: min(limit, limits.collection)), limit: min(limit, limits.collection))
+            guard data.starts(with: Data("SQLite format 3\u{0}".utf8)) else { throw AnkiError("invalidCollection") }
+            do { try data.write(to: copy.url, options: .withoutOverwriting) }
+            catch { throw AnkiError("readFailed") }
+        } else {
+            // SQLite itself rejects a copy that is no database.
+            try archive.extract(nameInArchive, limit: min(limit, limits.collection), to: copy.url)
+        }
         do {
             let db = try open(copy.url)
             defer { sqlite3_close(db) }
@@ -286,6 +289,18 @@ struct AnkiArchive {
         }
         guard pos == end else { throw AnkiError("invalidArchive") }
         entries = found
+    }
+
+    // Writes a member to a new file a block at a time.
+    func extract(_ name: String, limit: Int, to url: URL) throws {
+        guard let e = entries[name] else { throw AnkiError("missingCollection") }
+        guard e.size <= limit && e.length <= limit + 65536 else { throw AnkiError("limit") }
+        guard e.method == 0 || e.method == 8 else { throw AnkiError("invalidArchive") }
+        let result = data.withUnsafeBytes { (p: UnsafeRawBufferPointer) -> Int32 in
+            guard let base = p.bindMemory(to: UInt8.self).baseAddress else { return 0 }
+            return anki_extract(base + e.start, e.length, e.method == 8 ? 1 : 0, e.size, UInt32(e.crc), url.path)
+        }
+        guard result == 1 else { throw AnkiError(result < 0 ? "readFailed" : "invalidArchive") }
     }
 
     func extract(_ name: String, limit: Int) throws -> Data {

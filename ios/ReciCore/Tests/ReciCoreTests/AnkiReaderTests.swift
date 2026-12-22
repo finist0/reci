@@ -17,6 +17,24 @@ extension AnkiSource {
     }
 }
 
+// A preview converts its notes again for every pass; these tests look at its
+// cards as a list, or build a preview of given cards.
+extension AnkiPreview {
+    var cards: [AnkiCard] {
+        get {
+            var list = [AnkiCard]()
+            try? forEachCard { list.append($0) }
+            return list
+        }
+        set {
+            count = newValue.count
+            counts = Dictionary(grouping: newValue, by: \.notetypeId).mapValues(\.count)
+            first = Dictionary(grouping: newValue, by: \.notetypeId).mapValues { Array($0.prefix(3)) }
+            replay = { each in try newValue.forEach(each) }
+        }
+    }
+}
+
 final class AnkiReaderTests: XCTestCase {
     private let root = Fixtures.root.appendingPathComponent("tests/anki")
     private struct Expected: Decodable {

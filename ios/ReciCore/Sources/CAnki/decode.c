@@ -2,6 +2,9 @@
 #define ZSTD_STATIC_LINKING_ONLY
 #include "zstd.h"
 #include <zlib.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <unistd.h>
 
 int anki_inflate(const uint8_t *src, size_t length, uint8_t *dst, size_t size) {
     z_stream stream = {0};
@@ -16,6 +19,63 @@ int anki_inflate(const uint8_t *src, size_t length, uint8_t *dst, size_t size) {
              stream.total_out == size && stream.total_in == length;
     inflateEnd(&stream);
     return ok;
+}
+
+static int write_all(int fd, const uint8_t *p, size_t n) {
+    while (n) {
+        ssize_t done = write(fd, p, n);
+        if (done < 0 && errno == EINTR) continue;
+        if (done <= 0) return 0;
+        p += done;
+        n -= (size_t)done;
+    }
+    return 1;
+}
+
+/* Writes a stored or raw-deflated ZIP member to a new file, a block at a time,
+ * so that the collection never sits in memory whole. 1: written and its size
+ * and CRC match; 0: the member is broken; -1: the file could not be written.
+ * The file is removed unless the result is 1. */
+int anki_extract(const uint8_t *src, size_t length, int deflated, size_t size, uint32_t crc, const char *path) {
+    int fd = open(path, O_WRONLY | O_CREAT | O_EXCL, 0600);
+    if (fd < 0) return -1;
+    uint8_t block[65536];
+    uLong sum = crc32(0, Z_NULL, 0);
+    size_t total = 0;
+    int result = 0;
+    if (!deflated) {
+        for (size_t at = 0; at < length; at += sizeof block) {
+            size_t n = length - at < sizeof block ? length - at : sizeof block;
+            sum = crc32(sum, src + at, (uInt)n);
+            if (!write_all(fd, src + at, n)) { result = -1; break; }
+        }
+        total = length;
+        if (!result) result = 1;
+    } else {
+        z_stream stream = {0};
+        stream.next_in = (Bytef *)src;
+        stream.avail_in = (uInt)length;
+        if (inflateInit2(&stream, -MAX_WBITS) == Z_OK) {
+            int status;
+            do {
+                stream.next_out = block;
+                stream.avail_out = sizeof block;
+                status = inflate(&stream, Z_NO_FLUSH);
+                if (status != Z_OK && status != Z_STREAM_END) break;
+                size_t n = sizeof block - stream.avail_out;
+                total += n;
+                if (total > size) break;
+                sum = crc32(sum, block, (uInt)n);
+                if (!write_all(fd, block, n)) { result = -1; break; }
+            } while (status != Z_STREAM_END);
+            if (!result && status == Z_STREAM_END && stream.total_in == length) result = 1;
+            inflateEnd(&stream);
+        }
+    }
+    if (result == 1 && (total != size || sum != crc)) result = 0;
+    if (close(fd) != 0 && result == 1) result = -1;
+    if (result != 1) unlink(path);
+    return result;
 }
 
 uint32_t anki_crc(const uint8_t *src, size_t length) {

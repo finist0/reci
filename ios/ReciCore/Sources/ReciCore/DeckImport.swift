@@ -30,7 +30,7 @@ extension ImportLibrary {
         if let id = card.noteId { return "n:" + id }
         return "t:" + String(decoding:try JSONEncoder().encode(fields(card)),as:UTF8.self)
     }
-    private static func fields(_ c: AnkiCard) -> [String] {
+    static func fields(_ c: AnkiCard) -> [String] {
         [c.word,c.meaning,c.example ?? "",c.exampleTranslation ?? "",c.note ?? ""]
     }
     func families() throws -> [ImportedFamily] {
@@ -57,57 +57,89 @@ extension ImportLibrary {
         guard let shown, try impact(id) == shown else { throw AnkiError("staleRevision") }
     }
     func comparison(_ family: String, _ preview: AnkiPreview, _ mapping: [String:[String?]]) throws -> ImportComparison {
-        let count = try rows("SELECT count(*) FROM cards WHERE family=?",[family])[0][0]
-        guard let size = Int(count) else { throw AnkiError("libraryQuery") }
-        let history = try mappings(family)
-        // Phase B families did not record note types. A partial update cannot
-        // vouch for the direction of a type it never saw.
-        let legacy = try history.isEmpty || rows("SELECT legacy FROM importMappings WHERE family=?",[family]).first?.first == "1"
-        var result = ImportComparison(), ambiguous = Set<String>(), evidence = Set<String>()
-        for type in Set(preview.cards.map(\.notetypeId)) {
-            let a = history[type]?.prefix(2).map { $0 }, b = mapping[type]?.prefix(2).map { $0 }
-            if let a, a.count == 2, a[0] != a[1], b == Array(a.reversed()) { result.direction = .reversed }
-            let weakLabels = b?.contains { label in
-                guard let label else { return true }
-                return label.isEmpty || Int(label) != nil
-            } ?? true
-            if a != b || a?.first == a?.last || weakLabels { ambiguous.insert(type) }
-        }
-        var seen = [String:Bool](), matched = Set<String>()
-        var incoming = [String:Set<String>]()
-        for card in preview.cards {
+        var check = try Comparison(self,family)
+        try preview.forEachCard { card in
             try Task.checkCancellation()
-            incoming[try Self.identity(card),default:[]].formUnion(card.sections.map(\.id))
+            try check.add(card,mapping[card.notetypeId])
         }
-        for c in preview.cards {
-            try Task.checkCancellation()
-            let key = try Self.identity(c), fields = Self.fields(c)
-            // A small update may touch only one card in a large installed family.
-            guard let row = try rows("SELECT id,word,meaning,example,gloss,note FROM cards WHERE family=? AND source=?",[family,key]).first else {
-                seen[key] = false
-                continue
+        return check.finish()
+    }
+
+    static func digest(_ text: String) -> String {
+        var hash = SHA256()
+        hash.update(Data(text.utf8))
+        return hash.finish()
+    }
+
+    // Compares converted cards one at a time with the family they update. It
+    // keeps digests of the identities, not the cards.
+    struct Comparison {
+        let db: ImportLibrary
+        private let family: String, size: Int, history: [String:[String?]], legacy: Bool
+        private var result = ImportComparison(), ambiguous = [String:Bool](), evidence = Set<String>()
+        // Per identity: whether the card is unchanged so far, false for a new one.
+        private var seen = [String:Bool](), matched = Set<String>()
+        // Per matched identity: the stored sections no incoming card has named yet.
+        private var uncovered = [String:Set<String>]()
+
+        init(_ db: ImportLibrary, _ family: String) throws {
+            self.db = db
+            self.family = family
+            let count = try db.rows("SELECT count(*) FROM cards WHERE family=?",[family])[0][0]
+            guard let size = Int(count) else { throw AnkiError("libraryQuery") }
+            self.size = size
+            history = try db.mappings(family)
+            // Phase B families did not record note types. A partial update cannot
+            // vouch for the direction of a type it never saw.
+            legacy = try history.isEmpty || db.rows("SELECT legacy FROM importMappings WHERE family=?",[family]).first?.first == "1"
+        }
+
+        // mapping holds the field names of the card's note type.
+        mutating func add(_ c: AnkiCard, _ mapping: [String?]?) throws {
+            let weak: Bool
+            if let known = ambiguous[c.notetypeId] { weak = known }
+            else {
+                let a = history[c.notetypeId]?.prefix(2).map { $0 }, b = mapping?.prefix(2).map { $0 }
+                if let a, a.count == 2, a[0] != a[1], b == Array(a.reversed()) { result.direction = .reversed }
+                let weakLabels = b?.contains { label in
+                    guard let label else { return true }
+                    return label.isEmpty || Int(label) != nil
+                } ?? true
+                weak = a != b || a?.first == a?.last || weakLabels
+                ambiguous[c.notetypeId] = weak
             }
-            matched.insert(key)
+            let source = try ImportLibrary.identity(c), key = ImportLibrary.digest(source), fields = ImportLibrary.fields(c)
+            // A small update may touch only one card in a large installed family.
+            guard let row = try db.rows("SELECT id,word,meaning,example,gloss,note FROM cards WHERE family=? AND source=?",[family,source]).first else {
+                seen[key] = false
+                return
+            }
             let before = Array(row.dropFirst())
-            let edges = Set(try rows("SELECT s.source,s.name FROM memberships m JOIN sections s ON s.id=m.section WHERE m.card=?",[row[0]]))
+            let edges = Set(try db.rows("SELECT s.source,s.name FROM memberships m JOIN sections s ON s.id=m.section WHERE m.card=?",[row[0]]))
+            if matched.insert(key).inserted { uncovered[key] = Set(edges.map { $0[0] }) }
+            uncovered[key]?.subtract(c.sections.map(\.id))
             if before[0] != before[1] && before[0] == c.meaning && before[1] == c.word { result.direction = .reversed }
-            if !Set(edges.map { $0[0] }).isSubset(of:incoming[key] ?? []) { result.partial = true }
-            if ambiguous.contains(c.notetypeId) {
+            if weak {
                 if before[0] != before[1] && before.prefix(2) == fields.prefix(2) { evidence.insert(c.notetypeId) }
                 if before.prefix(2) != fields.prefix(2), result.direction == .same { result.direction = .uncertain }
             }
             seen[key] = (seen[key] ?? true) && before == fields && c.sections.allSatisfy { edges.contains([$0.id,$0.name]) }
         }
-        if size > 0 && result.direction == .same && ambiguous.subtracting(evidence).contains(where:{ legacy || history[$0] != nil }) {
-            result.direction = .uncertain
+
+        func finish() -> ImportComparison {
+            var result = self.result
+            let weakTypes = Set(ambiguous.filter { $0.value }.keys)
+            if size > 0 && result.direction == .same && weakTypes.subtracting(evidence).contains(where:{ legacy || history[$0] != nil }) {
+                result.direction = .uncertain
+            }
+            result.added = seen.count - matched.count
+            result.unchanged = seen.values.filter { $0 }.count
+            result.changed = seen.count - result.added - result.unchanged
+            result.retained = size - matched.count
+            result.partial = uncovered.values.contains { !$0.isEmpty } || result.retained > 0
+            if result.direction != .same { result.added = seen.count; result.changed = 0; result.retained = 0; result.unchanged = 0 }
+            return result
         }
-        result.added = seen.count - matched.count
-        result.unchanged = seen.values.filter { $0 }.count
-        result.changed = seen.count - result.added - result.unchanged
-        result.retained = size - matched.count
-        result.partial = result.partial || result.retained > 0
-        if result.direction != .same { result.added = seen.count; result.changed = 0; result.retained = 0; result.unchanged = 0 }
-        return result
     }
 }
 
@@ -175,9 +207,12 @@ public struct DeckReview {
     fileprivate var preview: AnkiPreview, names: [String:[String?]]
     public let learned, translation: (tag:String?, confidence:String)
     public let comparison: ImportComparison
+    // The family and the library revision the comparison was made for; nil
+    // when the library changed during the review.
+    fileprivate let family: String?, revision: Int?
     public let samples: [String:[String]]
     public let counts: [String:Int]
-    public var count: Int { preview.cards.count }
+    public var count: Int { preview.count }
     public var skipped: [Int] { [preview.cloze,preview.emptyAfterMedia,preview.emptyRequired,preview.mediaReferences] }
     public var oversized: Int { preview.oversized }
 }
@@ -228,35 +263,44 @@ public struct DeckImporter {
         let source = document.source
         let detector = try AnkiLanguages(JSONDecoder().decode([String:String].self,from:Data(contentsOf:profiles)))
         var names = [String:[String?]](), sample = AnkiLanguages.Sample(), hints = AnkiLanguages.Hints(source,mappings)
+        var check = try family.map { try ImportLibrary.Comparison(ImportLibrary(dir:dir,create:false),$0) }
+        var identities = Set<String>()
+        let start = try check?.db.revision()
         let preview = try AnkiText.map(source,mappings:mappings.mapValues { Optional($0) },select:{ original in
             var n = original
             n.sections.removeAll { !sections.contains($0.id) }
             return mappings[n.notetypeId] == nil || n.sections.isEmpty ? nil : n
         },each:{ n, card in
-            if let card { sample.add(card) }
             hints.add(n)
-            guard names[n.notetypeId] == nil, let map = mappings[n.notetypeId], let fields = document.fields[n.notetypeId] else { return }
-            let indices: [Int?] = [map.word,map.meaning,map.example,map.exampleTranslation,map.note]
-            names[n.notetypeId] = indices.map { index in
-                guard let index, fields.indices.contains(index) else { return nil }
-                let label = fields[index]
-                return fields.filter { $0 == label }.count == 1 ? label : nil
+            if names[n.notetypeId] == nil, let map = mappings[n.notetypeId], let fields = document.fields[n.notetypeId] {
+                let indices: [Int?] = [map.word,map.meaning,map.example,map.exampleTranslation,map.note]
+                names[n.notetypeId] = indices.map { index in
+                    guard let index, fields.indices.contains(index) else { return nil }
+                    let label = fields[index]
+                    return fields.filter { $0 == label }.count == 1 ? label : nil
+                }
             }
+            guard let card else { return }
+            sample.add(card)
+            if check == nil { try identities.insert(ImportLibrary.digest(ImportLibrary.identity(card))) }
+            else { try check?.add(card,names[card.notetypeId]) }
         },progress:progress)
         let guesses = try detector.pair(sample,learnedHint:hints.learned,translationHint:hints.translation)
-        var diff = ImportComparison()
-        if let family {
-            let db = try ImportLibrary(dir:dir,create:false)
-            try db.transaction(readOnly:true) { diff = try db.comparison(family,preview,names) }
-        } else { diff.added = try Set(preview.cards.map(ImportLibrary.identity)).count }
-        let samples = Dictionary(grouping:preview.cards,by:\.notetypeId).mapValues { rows in
-            rows.prefix(3).map { card in
+        var diff = ImportComparison(), revision: Int?
+        if let check {
+            diff = check.finish()
+            let end = try check.db.revision()
+            revision = start == end ? end : nil
+        } else { diff.added = identities.count }
+        let samples = preview.first.mapValues { rows in
+            rows.map { card in
                 let fields: [String?] = [card.word,card.meaning,card.example,card.exampleTranslation,card.note]
                 return fields.compactMap { $0 }.filter { !$0.isEmpty }.map { String($0.prefix(120)) }.joined(separator:" — ")
             }
         }
         return DeckReview(preview:preview,names:names,learned:(guesses.learned.tag,guesses.learned.confidence),
-                          translation:(guesses.translation.tag,guesses.translation.confidence),comparison:diff,samples:samples,counts:Dictionary(grouping:preview.cards,by:\.notetypeId).mapValues(\.count))
+                          translation:(guesses.translation.tag,guesses.translation.confidence),comparison:diff,family:family,revision:revision,
+                          samples:samples,counts:preview.counts)
     }
     public func published(_ job: String) throws -> Bool {
         guard exists else { return false }
@@ -268,8 +312,10 @@ public struct DeckImporter {
                      revision: Int, job: String, impact: DeckImpact?) throws -> DeckPublication {
         guard !name.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty else { throw AnkiError("invalidMapping") }
         let db = try ImportLibrary(dir:dir)
+        // The review's comparison still holds if the library has not changed since.
+        let compared = review.family == family && review.revision == revision ? review.comparison : nil
         return try db.publish(name:name,learned:learned,translation:translation,preview:review.preview,family:family,
-                      expected:revision,receipt:job,mapping:review.names,impact:impact)
+                      expected:revision,receipt:job,mapping:review.names,impact:impact,compared:compared)
     }
     public func rename(_ id: String, name: String, revision: Int) throws {
         guard !name.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty else { throw AnkiError("invalidMapping") }

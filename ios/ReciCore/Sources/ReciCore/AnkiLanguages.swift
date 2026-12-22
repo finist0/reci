@@ -184,7 +184,7 @@ struct AnkiLanguages {
         _ = try AnkiText.map(group, mappings: [type: m], each: { n, card in
             if let card { sample.add(card) }
             hints.add(n)
-        }, keep: false)
+        })
         return try pair(sample, learnedHint: hints.learned, translationHint: hints.translation)
     }
 

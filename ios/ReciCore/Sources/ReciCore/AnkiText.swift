@@ -178,9 +178,9 @@ enum AnkiText {
 
     // Converts the notes one at a time. select may drop a note or narrow its
     // sections; each sees every selected note with its card, or nil when it is
-    // skipped. Without keep the cards are only counted.
+    // skipped. The preview keeps the first three cards of each note type.
     static func map(_ source: AnkiSource, mappings: [String: AnkiMapping?] = [:], limits: AnkiLimits = AnkiLimits(),
-                    select: (AnkiNote) -> AnkiNote? = { $0 }, each: (AnkiNote, AnkiCard?) throws -> Void = { _, _ in }, keep: Bool = true,
+                    select: @escaping (AnkiNote) -> AnkiNote? = { $0 }, each: (AnkiNote, AnkiCard?) throws -> Void = { _, _ in },
                     progress: (Int,Int) -> Void = { _,_ in }) throws -> AnkiPreview {
         var preview = AnkiPreview(), total = 0, count = 0, done = 0
         let mediaPattern = source.html ? #"(?i)\[sound:[^\]\n]*\]|<(?:img|video|audio)\b"# : #"(?i)\[sound:[^\]\n]*\]"#
@@ -240,9 +240,18 @@ enum AnkiText {
             guard let n = select(original) else { return }
             try drained {
                 let card = try convert(n)
-                if let card, keep { preview.cards.append(card) }
+                if let card {
+                    preview.counts[card.notetypeId, default: 0] += 1
+                    if preview.first[card.notetypeId, default: []].count < 3 { preview.first[card.notetypeId, default: []].append(card) }
+                }
                 try each(n, card)
             }
+        }
+        preview.count = count
+        preview.replay = { visit in
+            _ = try AnkiText.map(source, mappings: mappings, limits: limits, select: select, each: { _, card in
+                if let card { try visit(card) }
+            })
         }
         return preview
     }
