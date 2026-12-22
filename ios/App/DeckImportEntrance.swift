@@ -48,7 +48,7 @@ struct DeckImportEntrance: ViewModifier {
                 Task {
                     #if DEBUG
                     if ProcessInfo.processInfo.environment["RECI_IMPORT_HANDOFF"] == "late" {
-                        do { try DeckImportUITest.seed(LockDeck.dir) }
+                        do { try DeckImportUITest.seed(DeckImportSession.intakeDirectory) }
                         catch { self.error = DeckImportSession.error(error); return }
                     }
                     #endif
@@ -58,7 +58,7 @@ struct DeckImportEntrance: ViewModifier {
             .task {
                 #if DEBUG
                 do {
-                    let base = LockDeck.dir
+                    let base = DeckImportSession.intakeDirectory
                     if let file = try await intakeWorker({ try DeckImportUITest.openIn(base) }) {
                         await receive(file)
                         try FileManager.default.removeItem(at:file)
@@ -86,7 +86,7 @@ struct DeckImportEntrance: ViewModifier {
 
     @MainActor private func receive(_ url: URL) async {
         do {
-            let base = LockDeck.dir
+            let base = DeckImportSession.intakeDirectory
             let job = try await documentWorker { request in
                 try DeckJob.stage(base:base) { try $0.stage(file:url,request:request) }
             }
@@ -97,7 +97,7 @@ struct DeckImportEntrance: ViewModifier {
     @MainActor private func next(manual: Bool = false) async {
         guard showing == nil else { return }
         do {
-            let base = LockDeck.dir
+            let base = DeckImportSession.intakeDirectory
             try await scan.run(manual:manual,claim:{ try await intakeWorker { try DeckJob.acquire(base:base,create:false) } }) { job in
                 if showing == nil { showing = ImportPresentation(job:job) }
             }

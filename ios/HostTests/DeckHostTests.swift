@@ -6,6 +6,10 @@ import XCTest
 
 @MainActor
 final class DeckHostTests: XCTestCase {
+    func testIntakeStagesOutsideTheWidgetLibrary() {
+        XCTAssertNotEqual(DeckImportSession.intakeDirectory.standardizedFileURL,LockDeck.dir.standardizedFileURL)
+    }
+
     private func directory() throws -> URL {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at:dir,withIntermediateDirectories:true)

@@ -41,10 +41,14 @@ final class DeckImportSession: ObservableObject {
     let stageLink: @MainActor (URL,String?,String) async throws -> DeckJob
     let download: @MainActor (DeckJob) async throws -> Void
 
-    init(dir: URL = LockDeck.dir, catalogue: (@MainActor () async throws -> DeckCatalogue)? = nil,
+    static let intakeDirectory = FileManager.default.urls(for:.applicationSupportDirectory,in:.userDomainMask)[0]
+    private let jobBase: URL
+
+    init(dir: URL? = nil, catalogue: (@MainActor () async throws -> DeckCatalogue)? = nil,
          stageLink: @escaping @MainActor (URL,String?,String) async throws -> DeckJob = DeckImportSession.stageAddress,
          download: @escaping @MainActor (DeckJob) async throws -> Void = DeckImportSession.fetch) {
-        let db = DeckImporter(dir:dir)
+        jobBase = dir ?? Self.intakeDirectory
+        let db = DeckImporter(dir:dir ?? LockDeck.dir)
         importer = db
         readCatalogue = catalogue ?? { try await intakeWorker { try db.catalogue() } }
         self.stageLink = stageLink
@@ -213,7 +217,7 @@ final class DeckImportSession: ObservableObject {
         else if link.isEmpty { message = t("Выберите файл APKG, CSV, TSV или TXT") }
     }
     func preparePicker(_ show: @escaping () -> Void) {
-        let base = importer.dir, target = editing?.id
+        let base = jobBase, target = editing?.id
         work {
             let existing = self.job
             self.job = try await intakeWorker {
@@ -245,7 +249,7 @@ final class DeckImportSession: ObservableObject {
     func acquire(file: URL?) {
         let address = link
         work {
-            let existing = self.job, base = self.importer.dir
+            let existing = self.job, base = self.jobBase
             if self.awaitingRecovery, let existing {
                 let stored = try? String(contentsOf:existing.dir.appendingPathComponent("target"),encoding:.utf8)
                 try await self.choose(self.families.first { $0.id == stored })
@@ -301,11 +305,18 @@ final class DeckImportSession: ObservableObject {
         suggestedName = (common == "Imported deck" ? nil : common) ?? t("Импортированная колода")
         name = suggestedName
     }
+    @Published var previewCount = ""
     func preview() async throws {
         guard let doc = document, let profiles = Bundle.main.url(forResource:"anki-languages",withExtension:"json") else { throw IntakeFailure.read }
         suggestName(doc)
         let db = importer, mapping = maps, sections = selected, id = editing?.id
-        let r = try await intakeWorker { try db.review(doc,mappings:mapping,sections:sections,profiles:profiles,family:id) }
+        previewCount = "0"
+        defer { previewCount = "" }
+        let r = try await intakeWorker {
+            try db.review(doc,mappings:mapping,sections:sections,profiles:profiles,family:id) { done,total in
+                Task { @MainActor in guard !self.previewCount.isEmpty else { return }; self.previewCount = "\(done)/\(total)" }
+            }
+        }
         if let f = editing, direction != r.comparison.direction {
             learned = r.comparison.direction == .reversed ? f.translation : f.learned
             translation = r.comparison.direction == .reversed ? f.learned : f.translation

@@ -2,8 +2,7 @@
 import Foundation
 import ReciCore
 
-// A simulator runner has neither a signed Files provider nor a share-extension
-// entitlement. Only the provider response comes from the runner; the host still
+// A simulator runner has no signed Files provider. Only the provider response comes from the runner; the host still
 // claims, reads, reviews and publishes the document through the ordinary paths.
 enum DeckImportUITest {
     private static let address = "https://deck.invalid/pair.tsv"
@@ -14,6 +13,7 @@ enum DeckImportUITest {
 
     static func openIn(_ dir: URL) throws -> URL? {
         guard ProcessInfo.processInfo.environment["RECI_IMPORT_HANDOFF"] == "open-in", let bytes = fixture else { return nil }
+        try FileManager.default.createDirectory(at:dir,withIntermediateDirectories:true)
         let file = dir.appendingPathComponent(UUID().uuidString + ".tsv")
         try bytes.write(to:file)
         return file

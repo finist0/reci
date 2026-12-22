@@ -16,8 +16,6 @@
 	<dict>
 		<key>rs.finist.reci</key>
 		<string>Reci App Store CI</string>
-		<key>rs.finist.reci.deckshare</key>
-		<string>Reci Deck Share App Store CI</string>
 		<key>rs.finist.reci.widget</key>
 		<string>Reci Widget App Store CI</string>
 	</dict>
