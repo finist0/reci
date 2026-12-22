@@ -3084,7 +3084,10 @@ const menus = {
 
 root.addEventListener("click", ev => {
     const row = ev.target.closest?.(".setting.menu.at-value");
-    if (row && ev.target.tagName !== "SELECT") row.querySelector("select").showPicker();
+    if (!row || ev.target.tagName === "SELECT") return;
+    // Without a user activation or with a picker already open it throws; the
+    // tap then does nothing, as a tap beside a select would.
+    try { row.querySelector("select").showPicker(); } catch { /* no picker */ }
 });
 
 root.addEventListener("change", async ev => {
