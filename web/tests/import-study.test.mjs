@@ -8,7 +8,7 @@ test("selection, showings, answers and stars become visible only after their pri
     const family = mergePreview({...fixture,id:fixture.family,sections:[],cards:[]},fixture);
     const state = {families:[family],revision:1,progress:new Map(),selections:new Map()};
     const storage = new Map([["reci.prefs",JSON.stringify({deck:"sr-ru",categories:["L2"]})]]);
-    globalThis.localStorage = {getItem:key => storage.get(key) ?? null,setItem:(key,v) => storage.set(key,v)};
+    globalThis.localStorage = {getItem:key => storage.get(key),setItem:(key,v) => storage.set(key,v)};
     globalThis.fetch = async url => {
         const text = readFileSync(new URL("../"+url,import.meta.url),"utf8");
         return {json:async () => JSON.parse(text),text:async () => text};
@@ -22,11 +22,11 @@ test("selection, showings, answers and stars become visible only after their pri
     };
     const R = await import("../v216/repo.js"), D = await import("../v216/decks.js"), S = await import("../v216/store.js");
     await R.load(db);
-    const previous = S.deck(), route = storage.get("reci.study.prefs");
+    const previous = S.deck(), route = storage.get("reci.prefs");
     const publication = {...family,sections:family.sections.map(s => s.id)};
     await assert.rejects(R.importChanged(publication),/storage full/);
     assert.equal(S.deck(),previous);
-    assert.equal(storage.get("reci.study.prefs"),route);
+    assert.equal(storage.get("reci.prefs"),route);
     let starts = 0;
     db.selectPublication = async p => {
         starts++;
@@ -38,7 +38,7 @@ test("selection, showings, answers and stars become visible only after their pri
     const w = R.current();
     assert.equal(w.family,family.id);
     db.selectPublication = async () => { throw Error("selection failed"); };
-    const privateRoute = S.deck(), lastShipped = JSON.parse(storage.get("reci.study.prefs")).deck;
+    const privateRoute = S.deck(), lastShipped = JSON.parse(storage.get("reci.prefs")).deck;
     await assert.rejects(R.importChanged({...publication,learned:"ru",translation:"sr"}),/selection failed/);
     assert.equal(S.deck(),privateRoute);
     const reopened = await import("../v216/store.js?shipping-after-rejection");
@@ -64,14 +64,14 @@ test("selection, showings, answers and stars become visible only after their pri
     assert.deepEqual(S.prefs.pendingAnswer,pending);
     assert.ok(S.libraryWriteFailed);
     // Another tab moved this family and cleared its cursor after this Store loaded.
-    const persisted = JSON.parse(storage.get("reci.study.prefs"));
+    const persisted = JSON.parse(storage.get("reci.prefs"));
     const prefix = D.languageStore(family.learned) + ".";
     delete persisted[prefix+"currentKey"];
     persisted[prefix+"cardCount"] = 91;
-    storage.set("reci.study.prefs",JSON.stringify(persisted));
+    storage.set("reci.prefs",JSON.stringify(persisted));
     S.setPref("wordSize",38);
-    const merged = JSON.parse(storage.get("reci.study.prefs"));
+    const merged = JSON.parse(storage.get("reci.prefs"));
     assert.equal(merged[prefix+"currentKey"],undefined);
     assert.equal(merged[prefix+"cardCount"],91);
-    assert.deepEqual(JSON.parse(storage.get("reci.study.prefs")).categories,["L2"]);
+    assert.deepEqual(JSON.parse(storage.get("reci.prefs")).categories,["L2"]);
 });

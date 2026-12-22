@@ -213,6 +213,13 @@ export async function launch({ telemetry = { noticeShown: true, noticeClosed: tr
             }
             await sleep(150);
         },
+        // Shift+reload: the new document skips the installed worker.
+        async forceReload() {
+            await page.eval("window.reciOld = true");
+            const errs = errors.length;
+            await send("Page.reload", { ignoreCache: true });
+            await page.started(errs, "!window.reciOld");
+        },
         async offline(on) {
             await send("Network.emulateNetworkConditions", { offline: on, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
         },

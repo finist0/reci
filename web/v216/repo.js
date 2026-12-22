@@ -230,7 +230,7 @@ async function loadDecks(privateLibrary) {
 }
 
 function invalidateRestoredStudy(event) {
-    if (event.key === Store.PREFS && JSON.parse(event.newValue)?.backupGeneration !== Store.studyGeneration()) location.reload();
+    if (event.key === "reci.prefs" && JSON.parse(event.newValue)?.backupGeneration !== Store.studyGeneration()) location.reload();
 }
 
 function observeLibrary() {

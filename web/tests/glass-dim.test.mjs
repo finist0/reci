@@ -76,7 +76,7 @@ test("a value outside the range is clamped, and one that is no number is the def
 
 test("the setting is stored with the others, and 0 is a setting", () => {
     S.setPref(fixture.key, 80);
-    assert.equal(JSON.parse(storage.get("reci.study.prefs"))[fixture.key], 80);
+    assert.equal(JSON.parse(storage.get("reci.prefs"))[fixture.key], 80);
     S.setPref(fixture.key, 0);
     assert.equal(S.prefs[fixture.key], 0);
     assert.equal(S.glassDim(S.prefs[fixture.key]).mul, 0);

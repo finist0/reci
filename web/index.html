@@ -16,20 +16,42 @@
     <link rel="stylesheet" href="style.css">
     <script type="module">
         const sw = navigator.serviceWorker;
-        async function entry() {
-            if (!sw) return "./v216/app.js";
-            // A previous worker can cache this HTML before it has any new modules.
-            // Ask the controlling worker which complete graph it can serve.
-            if (!sw.controller) return "./v216/app.js";
-            sw.register("./sw.js").catch(() => {});
-            let current = false;
+        // A previous worker can cache this HTML before it has any new modules.
+        // Ask the controlling worker which complete graph it can serve.
+        async function servesCurrent() {
             try {
                 const response = await fetch("./module-set",{cache:"no-store"});
-                current = response.ok && await response.text() === "v216";
-            } catch { /* An offline legacy worker has only its original graph. */ }
-            return current ? "./v216/app.js" : "./js/app.js";
+                return response.ok && await response.text() === "v216";
+            } catch { return false; /* An offline legacy worker has only its original graph. */ }
         }
-        await import(await entry());
+        async function entry() {
+            if (!sw) return "./v216/app.js";
+            const page = new URL(location.href);
+            if (!sw.controller) {
+                // A forced refresh bypasses the installed worker, which may be the
+                // released one with its tabs still open. Re-enter its scope.
+                const installed = await sw.getRegistration().catch(() => null);
+                if (!installed?.active) {
+                    // A worker installing at this moment may still be the released one.
+                    sw.addEventListener("controllerchange",async () => { if (!await servesCurrent()) location.reload(); });
+                    return "./v216/app.js";
+                }
+                if (!page.searchParams.has("controlled")) {
+                    page.searchParams.set("controlled","1");
+                    location.replace(page);
+                } else {
+                    document.querySelector(".loading").textContent = "Закройте вкладки приложения и откройте его снова.";
+                }
+                return null;
+            }
+            if (page.searchParams.has("controlled")) {
+                page.searchParams.delete("controlled");
+                history.replaceState(history.state,"",page);
+            }
+            return await servesCurrent() ? "./v216/app.js" : "./js/app.js";
+        }
+        const module = await entry();
+        if (module) await import(module);
     </script>
 </head>
 <body>

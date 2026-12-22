@@ -41,7 +41,7 @@ test("a refused write shows a warning that saves the progress to a file; it goes
     await page.tap('[data-act="next"]');
     await page.waitFor("!document.querySelector('.tip.warn')");
     // The answer given while writes failed is stored now: the word moved on to recall.
-    assert.ok(await page.eval("Object.values(JSON.parse(localStorage.getItem('reci.study.progress'))).some(p => p.phase === 2)"));
+    assert.ok(await page.eval("Object.values(JSON.parse(localStorage.getItem('reci.progress'))).some(p => p.phase === 2)"));
     assert.deepEqual(page.errors, []);
 });
 

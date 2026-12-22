@@ -73,9 +73,9 @@ test("switching decks brings the other cards and keeps the progress of each apar
     assert.notEqual(S.getProgress(ru.key)?.state, S.DONT_KNOW);
 
     // The first deck keeps the names it had before there were others.
-    assert.ok(JSON.parse(storage.get("reci.study.progress"))[sr.key]);
-    assert.ok(JSON.parse(storage.get("ru-sr.reci.study.progress"))[ru.key]);
-    const prefs = JSON.parse(storage.get("reci.study.prefs"));
+    assert.ok(JSON.parse(storage.get("reci.progress"))[sr.key]);
+    assert.ok(JSON.parse(storage.get("ru-sr.reci.progress"))[ru.key]);
+    const prefs = JSON.parse(storage.get("reci.prefs"));
     assert.equal(prefs.currentKey, sr.key);
     assert.equal(prefs["ru-sr.currentKey"], ru.key);
     assert.equal(prefs.deck, "sr-ru");
@@ -337,7 +337,7 @@ test("the decks of one language learned share the progress and the place in the 
         await R.switchDeck("sr-ru");
         assert.equal(R.progress(R.word("вода")).state, S.DONT_KNOW);
         assert.ok(![...storage.keys()].some(k => k.startsWith("sr-en.") || k.startsWith("ru-en.")));
-        assert.ok(!Object.keys(JSON.parse(storage.get("reci.study.prefs"))).some(k => k.startsWith("sr-en.") || k.startsWith("ru-en.")));
+        assert.ok(!Object.keys(JSON.parse(storage.get("reci.prefs"))).some(k => k.startsWith("sr-en.") || k.startsWith("ru-en.")));
         S.setPref("categories", ["L3", "L4", "X:phrase", "X:compare", "X:note"]);
     });
 });
@@ -494,7 +494,7 @@ test("a hidden word has its own meanings that do not give it away", () => {
 
 test("an alias star migrates offline and a missing alternate never blocks the course",async () => {
     await R.switchDeck("sr-ru");
-    storage.set("reci.study.progress",JSON.stringify({"валјда":{fav:true}}));
+    storage.set("reci.progress",JSON.stringify({"валјда":{fav:true}}));
     const fetch = globalThis.fetch;
     let attempts = 0;
     globalThis.fetch = (path,...args) => {

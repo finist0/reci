@@ -1,6 +1,6 @@
 // The shell and its lazy modules are an atomic install. Publish the next graph
 // under new URLs and keep the previous graph available to open documents.
-const CACHE = "reci-shell-216-ffe97f2a82299e9c";
+const CACHE = "reci-shell-216-03c8267c480ccfde";
 const integrity = {
     "v216/anki/anki-entities.js": "sha256-5I00OUV7mXvVaRR/ypJ2TeFKZZ5bnzwGrCX4hVdkpH0=",
     "v216/anki/anki-error.js": "sha256-mgBgvZKk7e7LbwUMtWkBfvwJeWyiGoBGvjs2yWzB5CI=",
@@ -17,20 +17,20 @@ const integrity = {
     "v216/forms.js": "sha256-Jb0YCOBa0oWuh4J8B5/CsxRfL4H0nU9TMhXPjvUJwxU=",
     "v216/grammar.js": "sha256-t9NU1HSLB4mU3XQgJcQ0mCWfhr7u76FfagiTihIfPWc=",
     "v216/import-inbox.js": "sha256-mb6c5c2qPLMADpCD0Md5OnVHxA9Zc1bD55Ly0BphEz0=",
-    "v216/import-library.js": "sha256-AodhTjn/1UvJkKUe3h45dgwxUiCBOehhjRUJDjxXqOk=",
+    "v216/import-library.js": "sha256-F4KMoYDf7TlqahnJyQKMKmCEl3nGpv7PfvhRK991HhY=",
     "v216/import-review.js": "sha256-1eq101W+5RkkL9Nn2PqwQCTgAXzi20C51vQFNInWt7A=",
     "v216/import-screen.js": "sha256-Zx9CdQagBf3bahzX+PKd6O96qkshgokyGKqkxGAvdaQ=",
     "v216/import-worker.js": "sha256-MnIMQICH+piEb/+fBmZRiu0Z9rfmOOWzOzQVFNZvI0w=",
     "v216/lemmas.js": "sha256-4yM2rueTkQShS35eOz2ee9wKqlMbh7WDiumo0Oi70O0=",
     "v216/picture.js": "sha256-N91vKzVRRnJKB5vWOGUvWt5dFKNHfT5Fy7asuhZDwEc=",
     "v216/qrcodegen.js": "sha256-sRqW+2nj/YcejG9Rb/ZdMWzaUvsW2/7CylxKwdfYPfY=",
-    "v216/repo.js": "sha256-0yM3YSHLlF53gCZt5nNNri7LA8FX5iY0GSI8dzfC1J4=",
+    "v216/repo.js": "sha256-dfLPpp2cFrf8c5tsqGkC/fPDj8VOqnvcHdfhXvLEOPU=",
     "v216/schedule.js": "sha256-a4qcGu8gaYHzICHQV1pfdd4F7z7btJWrth8DCOh9rQU=",
     "v216/search.js": "sha256-LYDSYSfUJUxw/wrhUBetOVDnZVpuCX1nPMnhM2gtppk=",
     "v216/season.js": "sha256-KOjk9tkcn/IvxnZSgZzl5TE8NBLjV5S92MDQ5qLn/Aw=",
     "v216/share.js": "sha256-vhlSkfn0zprEMbYgXxOERUQyLxsK2D7D3ESH+bFDp1k=",
     "v216/speech.js": "sha256-NDxHnxaR/KggSPUGyNXI9qwO0TJ972XrPcc3Ih/62Oc=",
-    "v216/store.js": "sha256-nAVg923cjbsDsM2Mq0/eOCQy+bGxQ9OcaGVWKGbI2Uw=",
+    "v216/store.js": "sha256-nJBZg7kyC0X/YXFf9KEupu0w7tAwpXEfRKKfJSZYQXw=",
     "v216/telemetry.js": "sha256-AiH+lkBHk2GF/yRZp/UZqUuoBQF0QRnp3Kg0hLvB0Jc=",
     "v216/theme.js": "sha256-wAKX0U3KX//l1nru7Fw6ugqU4BDdc5pNKEvM41Pd0VI=",
     "v216/tour-layout.js": "sha256-YHk6iWUprKIDUePXVxmGcTVxewwy3dzsvzAA0j1xJsk=",
@@ -44,9 +44,9 @@ const integrity = {
     "v216/vendor/anki/sql-wasm.mjs": "sha256-q4N9poRLUu5qa9wxTkX4uhols1Pa5NIMoC+Eepb7VG8=",
     "v216/whatsnew.js": "sha256-8AOxL305wL4xBAt4zSpClsNBVsZY1h28CXirihMElHY=",
     "v216/word-index.js": "sha256-Q/+503KkZYCDT+5rhoBI/nR/lamihyGjIQeje2AaLPQ=",
-    "index.html": "sha256-RHcR3c3AAyqrX9ADc77BqHek3/XWAvgmdqVCORVRdsI=",
+    "index.html": "sha256-bdQP3aJP+0jV4ElpVvfdPkORFtkB3K4ymQSk+8+z8h4=",
     "style.css": "sha256-FZ1sACuo3vTwQf+UqH2tyP/kmXTBCxlSklhdnfV5XSA=",
-    "./": "sha256-RHcR3c3AAyqrX9ADc77BqHek3/XWAvgmdqVCORVRdsI="
+    "./": "sha256-bdQP3aJP+0jV4ElpVvfdPkORFtkB3K4ymQSk+8+z8h4="
 };
 const ASSETS = "../app/app/src/main/";
 const CORE = [
@@ -70,7 +70,15 @@ self.addEventListener("install", event => {
     event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(CORE.map(path => new Request(new URL(path,self.location.href),
         {cache:"reload",integrity:integrity[path] ?? ""})))));
 });
-self.addEventListener("activate", event => event.waitUntil(self.clients.claim()));
+// A released page opened by a forced refresh holds no worker and keeps its
+// whole progress map in memory. Reload every page claimed on an upgrade so
+// it cannot save that map over the new graph's answers. The navigation is
+// not awaited: it waits for this activation to finish.
+self.addEventListener("activate", event => event.waitUntil((async () => {
+    await self.clients.claim();
+    if (!await caches.match(new URL("js/app.js",self.location.href).href,{cacheName:"reci"})) return;
+    for (const client of await self.clients.matchAll({type:"window"})) client.navigate(client.url).catch(() => {});
+})()));
 self.addEventListener("message", event => {
     if (event.data === "bypass-private-download") event.ports[0]?.postMessage(true);
 });

@@ -12,7 +12,7 @@ globalThis.localStorage = {
 globalThis.document = { addEventListener() {}, visibilityState: "visible" };
 
 const S = await import("../v216/store.js");
-const saved = () => JSON.parse(storage.get("reci.study.prefs"));
+const saved = () => JSON.parse(storage.get("reci.prefs"));
 
 let redraws = 0;
 S.onChange(() => redraws++);

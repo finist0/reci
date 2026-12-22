@@ -32,16 +32,16 @@ test("IndexedDB publishes a mapped family, its progress and corrections atomical
         await db.rename(id,"Updated",await rev());
         const {languageStore} = await import("./v216/decks.js");
         const store = await import("./v216/store.js");
-        const oldPrefs = JSON.parse(localStorage.getItem("reci.study.prefs") ?? "{}");
+        const oldPrefs = JSON.parse(localStorage.getItem("reci.prefs") ?? "{}");
         oldPrefs[languageStore(f.learned) + ".currentKey"] = card;
         oldPrefs[languageStore(f.learned) + ".pendingAnswer"] = {key:card};
         oldPrefs[languageStore(f.learned) + ".cardCount"] = 2;
         oldPrefs[languageStore(f.correction) + ".cardCount"] = 12;
-        localStorage.setItem("reci.study.prefs",JSON.stringify(oldPrefs));
+        localStorage.setItem("reci.prefs",JSON.stringify(oldPrefs));
         await db.correct(id,f.correction,f.translation,await rev());
-        if (JSON.parse(localStorage.getItem("reci.study.prefs"))[languageStore(f.learned) + ".currentKey"]) throw Error("stale cursor");
+        if (JSON.parse(localStorage.getItem("reci.prefs"))[languageStore(f.learned) + ".currentKey"]) throw Error("stale cursor");
         store.setPref("autoSpeak",true);
-        const prefs = JSON.parse(localStorage.getItem("reci.study.prefs"));
+        const prefs = JSON.parse(localStorage.getItem("reci.prefs"));
         if (prefs[languageStore(f.learned) + ".currentKey"] || prefs[languageStore(f.learned) + ".pendingAnswer"] ||
             prefs[languageStore(f.correction) + ".cardCount"] !== 12) throw Error("stale correction preferences");
         const saved = await db.snapshot();

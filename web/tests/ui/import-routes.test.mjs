@@ -689,20 +689,20 @@ test("a stale settings writer cannot put a moved cursor or an older clock back",
             const [family] = (await a.snapshot()).families;
             const card = family.cards[0].id, src = languageStore("ja")+".", dst = languageStore("ko")+".";
             await a.put(pair.id,card,{showAt:5});
-            const prefs = JSON.parse(localStorage.getItem("reci.study.prefs"));
+            const prefs = JSON.parse(localStorage.getItem("reci.prefs"));
             Object.assign(prefs,{[src+"cardCount"]:2,[dst+"cardCount"]:3,[src+"currentKey"]:card,[src+"pendingAnswer"]:{key:card}});
-            localStorage.setItem("reci.study.prefs",JSON.stringify(prefs));
+            localStorage.setItem("reci.prefs",JSON.stringify(prefs));
             const stale = await import("./v216/store.js?second-tab");
             stale.coordinatePrefs?.(b.db);
             stale.setCatalogue([{id:"sr-ru",target:"sr",native:"ru",words:"words.json"}]);
             await b.revision();
-            const latest = JSON.parse(localStorage.getItem("reci.study.prefs"));
+            const latest = JSON.parse(localStorage.getItem("reci.prefs"));
             latest[dst+"cardCount"] = 12;
-            localStorage.setItem("reci.study.prefs",JSON.stringify(latest));
+            localStorage.setItem("reci.prefs",JSON.stringify(latest));
             await a.correct(pair.id,"ko","ru",1);
             stale.setPref("wordSize",39);
             await b.revision();
-            const saved = JSON.parse(localStorage.getItem("reci.study.prefs"));
+            const saved = JSON.parse(localStorage.getItem("reci.prefs"));
             return [saved[src+"currentKey"] ?? null,saved[src+"pendingAnswer"] ?? null,saved[dst+"cardCount"],saved.wordSize,
                 (await a.snapshot()).progress.get(card).showAt];
         } finally { for (const db of [a,b]) { db.channel?.close(); db.db.close(); } }

@@ -106,6 +106,24 @@ test("both registration URLs install the complete graph before activation", asyn
     assert.equal(activated,false,"an open released tab must finish before the new worker activates");
 });
 
+test("activation reloads the pages it claims from a released installation",async () => {
+    for (const released of [true,false]) {
+        const handlers = {}, location = new URL("https://example.org/web/sw.js"), navigated = [];
+        let claimed = false;
+        // The navigation waits for activation, so activation must not wait for it.
+        const page = {url:"https://example.org/web/?controlled=1",navigate:url => { navigated.push(url); return new Promise(() => {}); }};
+        const clients = {claim:async () => { claimed = true; },matchAll:async options => {
+            assert.deepEqual(options,{type:"window"});
+            return claimed ? [page] : [];
+        }};
+        const caches = {match:async (url,{cacheName}) =>
+            released && cacheName === "reci" && url === "https://example.org/web/js/app.js" ? new Response("") : undefined};
+        new Function("self","caches",workerSource(true))({location,clients,addEventListener:(name,fn) => handlers[name] = fn},caches);
+        await new Promise((ok,no) => handlers.activate({waitUntil:p => p.then(ok,no)}));
+        assert.deepEqual(navigated,released ? [page.url] : []);
+    }
+});
+
 test("data-only publications refresh the installed dictionary, UI and build metadata",async () => {
     const handlers = {}, location = new URL("https://example.org/web/sw.js");
     const self = {location,addEventListener:(name,fn) => handlers[name] = fn};

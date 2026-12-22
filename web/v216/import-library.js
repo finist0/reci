@@ -2,7 +2,6 @@
 // edited headword, renamed section or corrected language preserves the answer.
 import { maxCleanFieldBytes, fullClockMax, clockOffset, canonicalTag, compare, fieldsOf, identity, impact, separate } from "./import-review.js";
 
-
 const utf8 = new TextEncoder();
 const publishing = "reci.libraryRestore";
 const uid = prefix => prefix + crypto.randomUUID();
@@ -404,11 +403,10 @@ export class ImportLibrary {
         });
     }
     async studyWrite(fn) {
-        const {backupSettings} = await import("./store.js");
         const result = await this.transaction("readwrite",async s => {
             await request(s.metadata.get("revision"));
             if (Object.hasOwn(this,"studyGeneration") &&
-                (backupSettings().backupGeneration !== this.studyGeneration ||
+                (JSON.parse(localStorage.getItem("reci.prefs"))?.backupGeneration !== this.studyGeneration ||
                 localStorage.getItem(publishing) !== null)) throw Error("staleRevision");
             return fn(s);
         });
