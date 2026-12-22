@@ -3,42 +3,73 @@
 export const maxCleanFieldBytes = 2 * 65536;
 export const fieldsOf = c => [c.word,c.meaning,c.example ?? "",c.exampleTranslation ?? "",c.note ?? ""];
 export const identity = c => c.guid != null ? "g:" + c.guid : c.noteId != null ? "n:" + c.noteId : "t:" + JSON.stringify(fieldsOf(c));
-export function compare(family, preview, mapping) {
-    const prior = new Map(family?.cards.map(c => [c.source,c]));
-    const section = new Map(family?.sections.map(s => [s.id,s.source]));
-    const seen = new Map(), evidence = new Set(), weak = new Set();
-    let direction = "same", added = 0, changed = 0, unchanged = 0, partial = false;
-    for (const c of preview.cards) {
-        const key = identity(c), fields = fieldsOf(c), old = prior.get(key), type = c.notetypeId;
+// A 64-bit hash, so that the comparison of a large deck keeps no cleaned text
+// per card.
+function hash(text) {
+    let a = 0xdeadbeef, b = 0x41c6ce57;
+    for (let i = 0; i < text.length; i++) {
+        const c = text.charCodeAt(i);
+        a = Math.imul(a ^ c, 2654435761);
+        b = Math.imul(b ^ c, 1597334677);
+    }
+    a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
+    b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+    return (b >>> 0).toString(36) + "." + (a >>> 0).toString(36);
+}
+
+// Compares converted cards one at a time with the family they update. mapping
+// gives the field names of a type no later than its first card.
+export class Comparison {
+    #family; #prior; #section; #mapping;
+    #seen = new Map(); #evidence = new Set(); #weak = new Set();
+    #direction = "same";
+    constructor(family, mapping) {
+        this.#family = family;
+        this.#mapping = mapping;
+        this.#prior = new Map(family?.cards.map(c => [c.source,c]));
+        this.#section = new Map(family?.sections.map(s => [s.id,s.source]));
+    }
+    add(c) {
+        const family = this.#family, key = identity(c), fields = fieldsOf(c), old = this.#prior.get(key), type = c.notetypeId;
         const names = family?.mapping && Object.hasOwn(family.mapping,type) ? family.mapping[type].slice(0,2) : null;
-        const next = mapping[type].slice(0,2);
+        const next = this.#mapping[type].slice(0,2);
         const ambiguous = !names || names[0] === names[1] || names.some((n,i) => !n || /^\d+$/.test(n) || n !== next[i]);
-        if (ambiguous && (names || !family?.mapping || family.legacy)) weak.add(type);
-        if (names && names[0] !== names[1] && names[0] === next[1] && names[1] === next[0]) direction = "reversed";
+        if (ambiguous && (names || !family?.mapping || family.legacy)) this.#weak.add(type);
+        if (names && names[0] !== names[1] && names[0] === next[1] && names[1] === next[0]) this.#direction = "reversed";
         if (old) {
             const [a,b] = old.fields;
-            if (a !== b && a === c.meaning && b === c.word) direction = "reversed";
-            else if (a !== b && a === c.word && b === c.meaning) evidence.add(type);
-            else if (ambiguous && direction === "same") direction = "uncertain";
+            if (a !== b && a === c.meaning && b === c.word) this.#direction = "reversed";
+            else if (a !== b && a === c.word && b === c.meaning) this.#evidence.add(type);
+            else if (ambiguous && this.#direction === "same") this.#direction = "uncertain";
         }
-        if (!seen.has(key)) seen.set(key,{fields,sections:new Map()});
-        const entry = seen.get(key);
-        if (JSON.stringify(entry.fields) !== JSON.stringify(fields)) throw Error("conflictingNotes");
+        // A text card's identity is its whole text.
+        const id = key.startsWith("t:") ? hash(key) : key, signature = hash(JSON.stringify(fields));
+        if (!this.#seen.has(id)) this.#seen.set(id,{old,signature,sections:new Map()});
+        const entry = this.#seen.get(id);
+        if (entry.signature !== signature) throw Error("conflictingNotes");
         for (const s of c.sections) entry.sections.set(s.id,s.name);
     }
-    const labels = new Map(family?.sections.map(s => [s.source,s.name]));
-    for (const [key,entry] of seen) {
-        const old = prior.get(key);
-        if (!old) { added++; continue; }
-        const edges = new Set(old.sections.map(id => section.get(id)));
-        if ([...edges].some(id => !entry.sections.has(id))) partial = true;
-        if (JSON.stringify(old.fields) === JSON.stringify(entry.fields) &&
-            [...entry.sections].every(([id,name]) => edges.has(id) && labels.get(id) === name)) unchanged++;
-        else changed++;
+    result() {
+        const family = this.#family, labels = new Map(family?.sections.map(s => [s.source,s.name]));
+        let direction = this.#direction, added = 0, changed = 0, unchanged = 0, partial = false;
+        for (const {old,signature,sections} of this.#seen.values()) {
+            if (!old) { added++; continue; }
+            const edges = new Set(old.sections.map(id => this.#section.get(id)));
+            if ([...edges].some(id => !sections.has(id))) partial = true;
+            if (hash(JSON.stringify(old.fields)) === signature &&
+                [...sections].every(([id,name]) => edges.has(id) && labels.get(id) === name)) unchanged++;
+            else changed++;
+        }
+        if (family && direction === "same" && [...this.#weak].some(type => !this.#evidence.has(type))) direction = "uncertain";
+        const retained = this.#prior.size - changed - unchanged;
+        return {added,changed,unchanged,retained,total:this.#seen.size,partial:partial || retained > 0,direction};
     }
-    if (family && direction === "same" && [...weak].some(type => !evidence.has(type))) direction = "uncertain";
-    const retained = prior.size - changed - unchanged;
-    return {added,changed,unchanged,retained,total:seen.size,partial:partial || retained > 0,direction};
+}
+
+export function compare(family, preview, mapping) {
+    const comparison = new Comparison(family,mapping);
+    for (const c of preview.cards) comparison.add(c);
+    return comparison.result();
 }
 const primaryAliases = new Map([["iw","he"],["in","id"],["ji","yi"],["mo","ro"]]);
 // Storage keys must survive changes to the host's locale database.

@@ -1,6 +1,6 @@
 // The shell and its lazy modules are an atomic install. Publish the next graph
 // under new URLs and keep the previous graph available to open documents.
-const CACHE = "reci-shell-216-d18e7a255bcf2f83";
+const CACHE = "reci-shell-216-b91ca8ec99a28c0b";
 const integrity = {
     "v216/anki/anki-entities.js": "sha256-5I00OUV7mXvVaRR/ypJ2TeFKZZ5bnzwGrCX4hVdkpH0=",
     "v216/anki/anki-error.js": "sha256-mgBgvZKk7e7LbwUMtWkBfvwJeWyiGoBGvjs2yWzB5CI=",
@@ -18,9 +18,9 @@ const integrity = {
     "v216/grammar.js": "sha256-t9NU1HSLB4mU3XQgJcQ0mCWfhr7u76FfagiTihIfPWc=",
     "v216/import-inbox.js": "sha256-mb6c5c2qPLMADpCD0Md5OnVHxA9Zc1bD55Ly0BphEz0=",
     "v216/import-library.js": "sha256-F4KMoYDf7TlqahnJyQKMKmCEl3nGpv7PfvhRK991HhY=",
-    "v216/import-review.js": "sha256-1eq101W+5RkkL9Nn2PqwQCTgAXzi20C51vQFNInWt7A=",
-    "v216/import-screen.js": "sha256-Zx9CdQagBf3bahzX+PKd6O96qkshgokyGKqkxGAvdaQ=",
-    "v216/import-worker.js": "sha256-Q6JB8Nj+iAL3xmoCNKQmxSha5gcIXXT5rI4KDf9CWAU=",
+    "v216/import-review.js": "sha256-lmKQZbXS52X+rw4o5POqolKnDRjMRbG26ejAAoNkinA=",
+    "v216/import-screen.js": "sha256-qydd2wVUyTV3XTVKvmaQx9Ogb95a2ANJ3I13vF6y3Rw=",
+    "v216/import-worker.js": "sha256-BnbjkXXsP42obfsx+5f0tNuqQqFegoIVa8Lu37ppqPE=",
     "v216/lemmas.js": "sha256-4yM2rueTkQShS35eOz2ee9wKqlMbh7WDiumo0Oi70O0=",
     "v216/picture.js": "sha256-N91vKzVRRnJKB5vWOGUvWt5dFKNHfT5Fy7asuhZDwEc=",
     "v216/qrcodegen.js": "sha256-sRqW+2nj/YcejG9Rb/ZdMWzaUvsW2/7CylxKwdfYPfY=",

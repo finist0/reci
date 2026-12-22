@@ -2,7 +2,7 @@ import {readAnki} from "./anki/anki-reader.js";
 import {mapNotes,cleanField,suggestType} from "./anki/anki-text.js";
 import {AnkiLanguages,Sample} from "./anki/anki-language.js";
 
-import {compare,fieldsOf} from "./import-review.js";
+import {Comparison,fieldsOf} from "./import-review.js";
 let source, detector, reviewed;
 export async function describe(file,name,options,history = {}) {
     if (file.size > 64*1024*1024) throw Error("limit");
@@ -13,7 +13,7 @@ export async function describe(file,name,options,history = {}) {
         name = zip ? "source.apkg" : "source.txt";
     }
     source?.close?.();
-    source = null;
+    source = reviewed = null;
     source = await readAnki(name,bytes,options);
     const types = [], sections = source.summary.sections;
     if (sections.size > 512 || Object.keys(source.types).length > 512) throw Error("limit");
@@ -46,37 +46,41 @@ export function sectionSamples(selected) {
     return samples;
 }
 
-export function summary(reviewed,family) {
-    const {preview,names,guess} = reviewed;
-    const groups = new Map();
-    for (const c of preview.cards) {
-        if (!groups.has(c.notetypeId)) groups.set(c.notetypeId,{id:c.notetypeId,count:0,samples:[]});
-        const g = groups.get(c.notetypeId);
-        if (++g.count <= 3) g.samples.push(fieldsOf(c).filter(Boolean).map(s => s.slice(0,160)).join(" — "));
-    }
-    return {count:preview.cards.length,skipped:preview.skipped,groups:[...groups.values()],names,guess,
-        comparison:compare(family,preview,names)};
+// What the page shows before saving; the cards are converted again to save them.
+export function summary({replay,...packet}) {
+    return packet;
 }
-export function review(mappings,selected,profiles,progress) {
-    const ids = new Set(selected);
+// One pass keeps the counts, the first cards of each type, the language sample
+// and the comparison with the family it updates, not the cards.
+export function review(mappings,selected,profiles,progress,family) {
+    const ids = new Set(selected), from = source;
     const select = n => {
         if (!Object.hasOwn(mappings,n.notetypeId)) return null;
         const sections = n.sections.filter(s => ids.has(s.id));
         return sections.length ? {...n,sections} : null;
     };
     const names = Object.create(null), hints = [[],[]], seen = new Map(), sample = new Sample();
-    const preview = mapNotes(source,mappings,{},progress,{select,each:(note,card) => {
-        if (card) sample.add(card);
-        const type = note.notetypeId, fields = source.types[type].fields, map = mappings[type];
+    const groups = new Map(), comparison = new Comparison(family,names);
+    let count = 0;
+    const {skipped} = mapNotes(from,mappings,{},progress,{select,keep:false,each:(note,card) => {
+        const type = note.notetypeId, fields = from.types[type].fields, map = mappings[type];
         if (!seen.has(type)) {
             seen.set(type,0);
             names[type] = ["word","meaning","example","exampleTranslation","note"].map(role => {
                 const i = map[role], label = fields[i];
                 return label && fields.indexOf(label) === fields.lastIndexOf(label) ? label : null;
             });
-            for (const [side,idx] of [map.word,map.meaning].entries()) hints[side].push(fields[idx],source.hints?.[type]?.[fields[idx]] ?? "");
+            for (const [side,idx] of [map.word,map.meaning].entries()) hints[side].push(fields[idx],from.hints?.[type]?.[fields[idx]] ?? "");
         }
-        if (!source.html || seen.get(type) >= 200) return;
+        if (card) {
+            count++;
+            sample.add(card);
+            comparison.add(card);
+            if (!groups.has(type)) groups.set(type,{id:type,count:0,samples:[]});
+            const g = groups.get(type);
+            if (++g.count <= 3) g.samples.push(fieldsOf(card).filter(Boolean).map(s => s.slice(0,160)).join(" — "));
+        }
+        if (!from.html || seen.get(type) >= 200) return;
         seen.set(type,seen.get(type)+1);
         for (const [side,idx] of [map.word,map.meaning].entries()) {
             const lang = /<[a-z][^<>]*?\s(?:xml:)?lang\s*=\s*["']?([a-z]{2,8})\b/i.exec(note.fields[idx] ?? "");
@@ -84,19 +88,33 @@ export function review(mappings,selected,profiles,progress) {
         }
     }});
     detector ??= new AnkiLanguages(profiles);
-    return {preview,names,guess:detector.pair(sample,{learnedHint:hints[0].join(" "),translationHint:hints[1].join(" ")})};
+    return {count,skipped,groups:[...groups.values()],names,
+        guess:detector.pair(sample,{learnedHint:hints[0].join(" "),translationHint:hints[1].join(" ")}),
+        comparison:comparison.result(),
+        replay:each => mapNotes(from,mappings,{},null,{select,keep:false,each:(note,card) => card && each(card)})};
 }
 
 if (typeof WorkerGlobalScope !== "undefined" && self instanceof WorkerGlobalScope) self.onmessage = async ({data}) => {
     try {
         let result;
         if (data.file) result = await describe(data.file,data.name,data.options,data.history);
-        else if (data.page !== undefined) result = reviewed.preview.cards.slice(data.page,data.page+256);
+        else if (data.cards) {
+            // The page holds the cards for its one library transaction; here only a batch.
+            let batch = [];
+            reviewed.replay(card => {
+                batch.push(card);
+                if (batch.length < 256) return;
+                self.postMessage({cards:batch});
+                batch = [];
+            });
+            if (batch.length) self.postMessage({cards:batch});
+            result = reviewed.count;
+        }
         else if (data.samples) result = sectionSamples(data.samples);
         else {
             const profiles = detector ? null : await fetch(new URL("../../app/app/src/main/assets/anki-languages.json",import.meta.url)).then(r => r.json());
-            reviewed = review(data.mappings,data.selected,profiles,(done,total) => self.postMessage({done,total}));
-            result = summary(reviewed,data.family);
+            reviewed = review(data.mappings,data.selected,profiles,(done,total) => self.postMessage({done,total}),data.family);
+            result = summary(reviewed);
         }
         self.postMessage({result});
     } catch (e) { self.postMessage({error:e.code || e.message}); }

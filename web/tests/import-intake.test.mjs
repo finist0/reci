@@ -12,6 +12,7 @@ const profiles = JSON.parse(asset("../../app/app/src/main/assets/anki-languages.
 const sqlite = {wasmBinary:asset("../v216/vendor/anki/sql-wasm-browser.wasm")};
 const input = "https://example.invalid/deck.tsv?private=key";
 const mapping = {Text:["Word","Translation",null,null,null]};
+const cardsOf = reviewed => { const list = []; reviewed.replay(c => list.push(c)); return list; };
 
 test("mapping, sample and confidence follow the corrected order of the shared TSV",async () => {
     const {types,sections} = await describe(fixture("pair.tsv"),"pair.tsv",{header:true});
@@ -21,8 +22,9 @@ test("mapping, sample and confidence follow the corrected order of the shared TS
     const original = read(first), swapped = read({...first,word:first.meaning,meaning:first.word});
     assert.deepEqual([original.guess.learned.tag,original.guess.translation.tag],["en","fr"]);
     assert.deepEqual([swapped.guess.learned.tag,swapped.guess.translation.tag],["fr","en"]);
-    assert.equal(swapped.preview.cards[0].word,"pain");
-    assert.deepEqual(read(first).preview.cards.length,6);
+    assert.equal(cardsOf(swapped)[0].word,"pain");
+    assert.equal(original.count,6);
+    assert.equal(cardsOf(original).length,6);
     const reordered = await describe(fixture("pair.tsv"),"pair.tsv",{header:true},swapped.names);
     assert.equal(reordered.types[0].mapping.word,0);
 });
@@ -30,23 +32,24 @@ test("modern package subdecks retain stable ids and report skipped media and clo
     const {types,sections} = await describe(fixture("modern.apkg"),"modern.apkg",{sqlite});
     const maps = Object.fromEntries(types.map(v => [v.id,v.mapping]));
     const full = review(maps,sections.map(([id]) => id),profiles);
-    assert.ok(full.preview.skipped.cloze);
-    assert.ok(full.preview.skipped.mediaReferences);
+    assert.ok(full.skipped.cloze);
+    assert.ok(full.skipped.mediaReferences);
     const section = sections.find(([,n]) => n.endsWith("Japanese"))[0];
     const selected = review(maps,[section],profiles);
-    assert.ok(selected.preview.cards.some(c => c.word === "ねこ"));
+    const cards = cardsOf(selected);
+    assert.ok(cards.some(c => c.word === "ねこ"));
     const compact = summary(selected);
-    assert.equal(compact.count,selected.preview.cards.length);
+    assert.equal(compact.count,cards.length);
     assert.equal(compact.groups.reduce((n,g) => n + g.count,0),compact.count);
-    assert.equal(compact.preview,undefined);
+    assert.equal(compact.replay,undefined);
     for (const group of compact.groups) {
-        const matching = selected.preview.cards.filter(c => c.notetypeId === group.id);
+        const matching = cards.filter(c => c.notetypeId === group.id);
         assert.equal(group.count,matching.length);
         assert.ok(group.samples[0].includes(matching[0].word));
     }
     assert.ok(Object.values(sectionSamples([section])).some(fields => fields.some(s => s.includes("ねこ"))));
     assert.deepEqual(Object.keys(sectionSamples([])),[]);
-    assert.ok(selected.preview.cards.every(c => c.sections.every(s => s.id === section)));
+    assert.ok(cards.every(c => c.sections.every(s => s.id === section)));
     await assert.rejects(describe(fixture("modern.apkg"),"backup.colpkg",{}),/collectionBackup/);
     assert.equal((await describe(fixture("pair.tsv"),"words.export",{header:true})).types[0].sample[0],"pain");
     await assert.rejects(describe(new Blob(["binary\x00\tbytes"]),"binary.export",{}),/unsupportedFormat/);

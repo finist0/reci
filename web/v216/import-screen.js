@@ -132,7 +132,7 @@ async function screen(initial,initialError,changed) {
             busy = false; body.disabled = close.disabled = false; cancel.hidden = true; controller = null;
         }
     }
-    function ask(data) {
+    function ask(data,each) {
         const signal = controller.signal;
         signal.throwIfAborted();
         worker ??= new Worker(new URL("./import-worker.js",import.meta.url),{type:"module"});
@@ -151,6 +151,9 @@ async function screen(initial,initialError,changed) {
             worker.onmessage = ({data}) => {
                 if (data.total !== undefined) {
                     message.textContent = t("Подготовка предпросмотра…") + " " + data.done + "/" + data.total;
+                    clearTimeout(timer); timer = deadline();
+                } else if (data.cards) {
+                    each(data.cards);
                     clearTimeout(timer); timer = deadline();
                 } else finish(data.error && Error(data.error),data.result);
             };
@@ -440,7 +443,7 @@ async function screen(initial,initialError,changed) {
         await renew(job.id);
         library ??= await ImportLibrary.open();
         const cards = [];
-        for (let page=0; page<result.count; page+=256) cards.push(...await ask({page}));
+        await ask({cards:true},batch => cards.push(...batch));
         await renew(job.id);
         publication = await library.commit({id:fresh ? undefined : family?.id,name:title,learned:a,translation:b},{cards},revision,
             {job:job.id,mapping:result.names,impact:counts});

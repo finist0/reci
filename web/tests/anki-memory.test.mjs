@@ -4,15 +4,17 @@ import {execFileSync} from "node:child_process";
 import {readFileSync} from "node:fs";
 import {fileURLToPath} from "node:url";
 
-const notes = 1500, heap = 48;
+const notes = 1000, heap = 48;
 
-// A made-up dictionary export shaped like a Wiktionary page, about 30 KB.
+// A made-up dictionary export shaped like a Wiktionary page, about 50 KB, made
+// mostly of usage examples that stay in the cleaned card.
 function back(i) {
     let s = `<html><body><pre style="x"><b>wobble ${i}</b>\n\nnoun\n    <b>a small drum</b>\n    тамбур\n<u>vrel${i}</u> <b>wobble</b></pre><hr />` +
         `<div class="mw-parser-output"><h3>Noun</h3><p><b>vrel${i}</b> (Cyrillic spelling врел)</p>` +
-        `<ol><li>a small drum<dl><dd>Vrel zvoni. ― The drum rings.</dd></dl></li></ol>`;
-    while (s.length < 30000) s += `<p>filler ${i} about nothing in particular &amp; more</p>\n\n`;
-    return s + `</div><hr /><ol><li>*Vrel* je mali. (The drum is small.)</li></ol>`;
+        `<ol><li>a small drum<dl><dd>Vrel zvoni. ― The drum rings.</dd></dl></li></ol></div><hr /><ol>`;
+    for (let k = 0; k < 250; k++) s += `<li>*Vrel* ${i}.${k} stoji na stolu pored prozora dok pada kisa i duva vetar preko polja i reke. ` +
+        `(The drum ${i}.${k} stands on the table by the window while rain falls and wind blows over the field.)</li>`;
+    return s + `</ol>`;
 }
 
 async function child() {
@@ -36,14 +38,18 @@ async function child() {
     db.close();
     const {types,sections} = await describe(new Blob([deck]),"synthetic.apkg",{sqlite});
     const profiles = JSON.parse(asset("../../app/app/src/main/assets/anki-languages.json"));
-    const {preview} = review({[types[0].id]:types[0].mapping},sections.map(([id]) => id),profiles);
-    assert.equal(preview.cards.length,notes);
-    assert.equal(preview.cards[0].meaning.split("\n")[0],"wobble 1");
+    const reviewed = review({[types[0].id]:types[0].mapping},sections.map(([id]) => id),profiles);
+    assert.equal(reviewed.count,notes);
+    let first, count = 0;
+    reviewed.replay(card => { first ??= card; count++; });
+    assert.equal(count,notes);
+    assert.equal(first.meaning.split("\n")[0],"wobble 1");
+    assert.equal(first.example.split("\n").length,251);
 }
 
 if (process.env.RECI_ANKI_MEMORY) await child();
 else test("a deck larger than the heap imports because the reader keeps one note at a time",() => {
-    // The raw fields alone take more than this heap; held as a list they run out of it.
+    // The raw fields alone take more than this heap, and so do the cleaned cards.
     execFileSync(process.execPath,[`--max-old-space-size=${heap}`,fileURLToPath(import.meta.url)],
         {env:{...process.env,RECI_ANKI_MEMORY:"1"},stdio:"inherit"});
 });
