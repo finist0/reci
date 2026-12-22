@@ -364,12 +364,16 @@ struct Meanings: View {
         let circle: CGFloat = 22 * k
         let number: Font = .ui(12 * k, .bold)
         let meaning: Font = .serif(19 * k)
+        let slots = w.imported ? w.senseNumbers() : []
         VStack(alignment: .leading, spacing: 8) {
             ForEach(Array((hidden ? w.hiddenMeanings : w.meanings).enumerated()), id: \.offset) { i, m in
                 HStack(alignment: .top, spacing: 10) {
-                    if !w.imported || w.meanings.count > 1 { Text("\(i + 1)").font(number).foregroundStyle(p.accent)
+                    let n = w.imported ? slots[i] : i + 1
+                    if n > 0 { Text("\(n)").font(number).foregroundStyle(p.accent)
                         .frame(width: circle, height: circle).background(Circle().fill(p.highlight)) }
-                    if w.imported { Text(verbatim:m).font(meaning).foregroundStyle(p.text) } else if hidden {
+                    if n == -1 { SectionLabel(text:m) }
+                    else if n == -2 { Text(verbatim:m).font(.ui(14*k)).foregroundStyle(p.secondary).padding(.leading,circle+10) }
+                    else if w.imported { Text(verbatim:m).font(meaning).foregroundStyle(p.text) } else if hidden {
                         let shown = sh.native(model, m)
                         Text(shown).font(meaning).foregroundStyle(p.text).traceMarks("meaning", shown)
                     } else {

@@ -257,7 +257,8 @@ struct CategoriesScreen: View {
                 Button {
                     if expandedFamilies.contains(first.family) { expandedFamilies.remove(first.family) }
                     else { expandedFamilies.insert(first.family) }
-                } label: { Image(systemName:expandedFamilies.contains(first.family) ? "chevron.down" : "chevron.right") }
+                } label: { Image(systemName:expandedFamilies.contains(first.family) ? "chevron.down" : "chevron.right")
+                    .foregroundStyle(model.palette.text).frame(width:48,height:48).contentShape(Rectangle()) }
                 .accessibilityLabel(t("Разделы")).accessibilityIdentifier("expandFamily")
             }
             if expandedFamilies.contains(first.family) {
@@ -267,7 +268,7 @@ struct CategoriesScreen: View {
                     Toggle(title.replacingOccurrences(of:"_",with:" ").split(whereSeparator: \.isWhitespace).joined(separator:" "),
                            isOn:Binding(get:{ sel.contains(row.id) },set:{ on in
                                if on { sel.insert(row.id) } else { sel.remove(row.id) }
-                           })).accessibilityIdentifier(row.id)
+                           })).foregroundStyle(model.palette.text).accessibilityIdentifier(row.id)
                         .contextMenu { Button(t("Список слов")) { router.go(.list(row.id)) } }
                         .accessibilityAction(named:t("Список слов")) { router.go(.list(row.id)) }
                 }.padding(.leading,22)

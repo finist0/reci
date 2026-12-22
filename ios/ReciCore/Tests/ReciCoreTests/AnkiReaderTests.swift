@@ -170,6 +170,19 @@ final class AnkiReaderTests: XCTestCase {
         XCTAssertThrowsError(try AnkiLanguages([:]).guess(source.notes.map { $0.fields[0] })) {
             XCTAssertEqual($0 as? AnkiError, AnkiError("invalidMapping"))
         }
+        let serbian = try read("serbian-dictionary.tsv")
+        let learned = try detector.forMapping(serbian,type:"Text").learned
+        XCTAssertEqual(learned.tag,"sr")
+        XCTAssertEqual(learned.confidence,"possible")
+        let card = try XCTUnwrap(try AnkiText.map(serbian).cards.first)
+        var word = try XCTUnwrap(Fixtures.words.first)
+        word.cyr = card.word
+        word.meanings = Word.importedSenses(card.meaning)
+        word.importedLearned = "sr"
+        word.importedTranslation = "en"
+        XCTAssertEqual(word.senseNumbers(),[1,-1,2,-2])
+        word.importedTranslation = "ru"
+        XCTAssertEqual(word.senseNumbers(),[1,2,3,4])
         var bilingual = try read("column-hints.tsv")
         let section = try XCTUnwrap(bilingual.notes.first?.sections.first?.id)
         for fields in [Set<String>(), Set(["Front"])] {

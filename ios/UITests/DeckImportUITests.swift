@@ -170,7 +170,10 @@ final class DeckImportUITests: XCTestCase {
         XCTAssertTrue(app.buttons["myDecks"].appears(within:uiWait))
         let section = app.descendants(matching:.any).matching(NSPredicate(format:"identifier BEGINSWITH %@", "S:")).firstMatch
         XCTAssertFalse(section.exists)
-        tap("expandFamily")
+        let disclosure = app.shown(app.buttons["expandFamily"])
+        XCTAssertGreaterThanOrEqual(disclosure.frame.width,48)
+        XCTAssertGreaterThanOrEqual(disclosure.frame.height,48)
+        disclosure.tap()
         XCTAssertTrue(section.appears(within:uiWait))
     }
 

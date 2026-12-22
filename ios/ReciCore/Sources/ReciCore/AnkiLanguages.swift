@@ -111,7 +111,12 @@ struct AnkiLanguages {
     }
 
     func pair(_ cards: [AnkiCard], learnedHint: String = "", translationHint: String = "") throws -> (learned: Guess, translation: Guess) {
-        try (guess(cards.map(\.word), hint: learnedHint), guess(cards.map(\.meaning), hint: translationHint))
+        let title = cards.first?.sections.first?.name.components(separatedBy:"::").first ?? ""
+        let shared = !title.isEmpty && cards.allSatisfy { card in
+            card.sections.allSatisfy { $0.name == title || $0.name.hasPrefix(title + "::") }
+        }
+        return try (guess(cards.map(\.word), hint: learnedHint, title: shared ? title : ""),
+                    guess(cards.map(\.meaning), hint: translationHint))
     }
 
     func forMapping(_ source: AnkiSource, type: String, mapping: AnkiMapping? = nil, section: String? = nil) throws -> (learned: Guess, translation: Guess) {
@@ -139,7 +144,7 @@ struct AnkiLanguages {
         return tags.sorted().joined(separator: " ")
     }
 
-    func guess(_ values: [String], hint: String = "") throws -> Guess {
+    func guess(_ values: [String], hint: String = "", title: String = "") throws -> Guess {
         let n = min(200, values.count)
         var seen = Set<String>(), unique = [String]()
         for i in 0..<n {
@@ -190,6 +195,12 @@ struct AnkiLanguages {
         // Field metadata can corroborate the text leader. Shared vocabulary alone
         // needs both a clear lead and broad lexical coverage for high confidence.
         let regional = ["bs","hr","sr"].contains(best.tag)
+        if regional, margin < 12, script == "la", unique.count >= 5, let sr = ranks.first(where: { $0.tag == "sr" }),
+           sr.matches >= 2, best.score - sr.score < 12,
+           ranks.filter({ best.score - $0.score < 18 }).allSatisfy({ ["bs","hr","sr"].contains($0.tag) }),
+           Self.tokens(title.components(separatedBy:"::")[0]).contains(where: { word in
+               Self.aliases["sr"]?.split(separator:" ").contains(Substring(word)) == true
+           }) { return Guess(tag:"sr",confidence:"possible") }
         let minimum = regional ? 12 : (best.hinted ? 2 : 4)
         if ranks.contains(where: { $0.tag.hasPrefix("und-") && best.score - $0.score < 18 }) || best.score < 15 || margin < minimum ||
             (unique.count < 5 && regional) { return Guess() }

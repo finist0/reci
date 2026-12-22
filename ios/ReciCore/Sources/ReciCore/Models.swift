@@ -109,6 +109,32 @@ public struct Word: Codable, Hashable, Identifiable {
         case synAcc, antAcc, recall, anim, was, formsAcc
     }
 
+    private static let partLabels = Set("noun verb adjective adverb pronoun conjunction particle preposition interjection numeral determiner article adposition auxiliary prefix suffix".components(separatedBy:" "))
+
+    public func senseNumbers() -> [Int] {
+        let dictionary = importedTranslation?.components(separatedBy:"-").first == "en" &&
+            meanings.contains { Self.partLabels.contains($0.lowercased()) } && meanings.contains { !Self.partLabels.contains($0.lowercased()) }
+        let cyrillic: (Unicode.Scalar) -> Bool = { (0x400...0x52f).contains($0.value) }
+        let synonyms = importedLearned?.components(separatedBy:"-").first == "sr" &&
+            cyr.lowercased().contains(where: { "abcdefghijklmnopqrstuvwxyzčćđšž".contains($0) }) &&
+            !cyr.unicodeScalars.contains(where:cyrillic)
+        var count = 0, hasGloss = false
+        let slots = meanings.map { text -> Int in
+            if dictionary && meanings.count > 1 && Self.partLabels.contains(text.lowercased()) {
+                hasGloss = false
+                return -1
+            }
+            if dictionary && synonyms && hasGloss {
+                let letters = text.unicodeScalars.filter(CharacterSet.letters.contains)
+                if !letters.isEmpty && letters.allSatisfy(cyrillic) { return -2 }
+            }
+            count += 1
+            hasGloss = true
+            return count
+        }
+        return count == 1 ? slots.map { $0 == 1 ? 0 : $0 } : slots
+    }
+
     static func importedSenses(_ text: String) -> [String] {
         let senses = text.replacingOccurrences(of:#"(?:(?:^|[;\s]+)\d+[.)]\s+|[;\n]+)"#,with:"\n",options:.regularExpression)
             .split(separator:"\n").map { $0.trimmingCharacters(in:.whitespacesAndNewlines) }.filter { !$0.isEmpty }
