@@ -121,7 +121,8 @@ internal class AnkiLanguages(profiles: Map<String, String>) {
             shared = shared && card.sections.all { it.name == first || it.name.startsWith("$first::") }
             if (seen++ % stride != 0) return
             words += card.word
-            meanings += card.meaning
+            // The notes of a dictionary entry are in the learned language.
+            meanings += importedSenses(card.meaning).joinToString("\n") { it.text }
             if (words.size < 400) return
             for (list in listOf(words, meanings)) {
                 val kept = list.filterIndexed { i, _ -> i % 2 == 0 }

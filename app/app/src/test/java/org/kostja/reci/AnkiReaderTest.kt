@@ -202,6 +202,8 @@ class AnkiReaderTest {
         }
         val vrel = AnkiReader.map(read("serbian-wiktionary.tsv")).cards.first()
         assertEquals("surely?, isn't that so; truly; lantern", senseLine(vrel.meaning))
+        // The translation guess reads the glosses, not the Serbian notes.
+        assertEquals(listOf("surely?, isn't that so\ntruly\nlantern"), AnkiLanguages.Sample().apply { add(vrel) }.meanings)
         // Without the reader's marks a part of speech or a Cyrillic line is a sense like any other.
         val plainDeck = AnkiReader.map(read("serbian-dictionary.tsv")).cards.first()
         assertEquals(listOf("water", "noun", "liquid", "вода").map { Sense(it) }, importedSenses(plainDeck.meaning))

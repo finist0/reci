@@ -257,6 +257,10 @@ final class AnkiReaderTests: XCTestCase {
         let cards = try AnkiText.map(read("serbian-wiktionary.tsv")).cards
         let vrel = try XCTUnwrap(cards.first { $0.word == "vrel" })
         XCTAssertEqual(Word.senseLine(vrel.meaning), "surely?, isn't that so; truly; lantern")
+        // The translation guess reads the glosses, not the Serbian notes.
+        var sample = AnkiLanguages.Sample()
+        sample.add(vrel)
+        XCTAssertEqual(sample.meanings, ["surely?, isn't that so\ntruly\nlantern"])
         // A library card becomes a word as the study screens get it, for a pair its text cannot tell.
         let word = Word(card: LibraryCard(id: "I:vrel", translation: "ru", word: vrel.word, meaning: vrel.meaning, example: "", gloss: "", note: "", progress: nil, sections: []),
                         pair: LanguagePair(learned: "sr", translation: "ru"))

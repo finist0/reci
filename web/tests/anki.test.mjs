@@ -179,6 +179,11 @@ test("a Wiktionary dictionary export keeps its glosses as senses and its usage l
     }
     const [vrel] = mapNotes(await readAnki("serbian-wiktionary.tsv", fixture("serbian-wiktionary.tsv"))).cards;
     assert.equal(senseLine(vrel.meaning), "surely?, isn't that so; truly; lantern");
+    // The translation guess reads the glosses, not the Serbian notes.
+    const {Sample} = await import("../v216/anki/anki-language.js");
+    const sample = new Sample();
+    sample.add(vrel);
+    assert.deepEqual(sample.meanings, ["surely?, isn't that so\ntruly\nlantern"]);
     // Without the reader's marks a part of speech or a Cyrillic line is a sense like any other.
     const [plainDeck] = mapNotes(await readAnki("serbian-dictionary.tsv", fixture("serbian-dictionary.tsv"))).cards;
     assert.deepEqual(importedSenses(plainDeck.meaning), ["water", "noun", "liquid", "вода"].map(text => ({text, label: "", note: ""})));

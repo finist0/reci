@@ -125,7 +125,8 @@ struct AnkiLanguages {
             defer { seen += 1 }
             guard seen % stride == 0 else { return }
             words.append(card.word)
-            meanings.append(card.meaning)
+            // The notes of a dictionary entry are in the learned language.
+            meanings.append(Word.importedSenses(card.meaning).map(\.text).joined(separator: "\n"))
             guard words.count >= 400 else { return }
             words = words.enumerated().filter { $0.offset % 2 == 0 }.map(\.element)
             meanings = meanings.enumerated().filter { $0.offset % 2 == 0 }.map(\.element)
