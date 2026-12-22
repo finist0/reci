@@ -78,6 +78,8 @@ final class AppModel: ObservableObject {
         }
         LockDeck.loadTables()
         dict = Dict.updater()
+        // Loading the shipped tables also clears the process-wide private pairs.
+        studyStore?.reload()
         let store = studyStore ?? Store(dir: LockDeck.dir)
         let deck = store.prefs.deck
         let (words, topics) = Dict.load(deck: deck, patch: dict.stored(deck))

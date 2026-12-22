@@ -120,7 +120,10 @@ final class DeckHostTests: XCTestCase {
         let profiles = try XCTUnwrap(Bundle.main.url(forResource:"anki-languages",withExtension:"json"))
         let preview = try importer.review(doc,mappings:doc.defaults,sections:Set(doc.sections.keys),profiles:profiles,family:nil)
         let pub = try importer.save(preview,name:"French",learned:"fr",translation:"en",family:"f",revision:0,job:"j",impact:nil)
-        let model = AppModel(studyStore:Store(dir:dir))
+        let store = Store(dir:dir)
+        store.switchDeck("sr-ru")
+        let model = AppModel(studyStore:store)
+        XCTAssertTrue(Decks.available.contains { $0.target == "fr" && $0.native == "en" })
         model.choosePair("sr-ru")
         var started = false
         model.studyImported("fr","en",sections:pub.sections) { started = true }
