@@ -94,8 +94,9 @@ function problemsOf({ id, target: t, native: n }, cards) {
         translated(c, "note", c.note, true);
         for (const s of c.tips ?? []) translated(c, "tips", s, true);
         if (c.gram && !GRAM[n].includes(c.gram)) report(c, "gram", c.gram, `not a label of ${n}`);
-        if (c.ruGram && !GRAM.ru.includes(c.ruGram)) report(c, "ruGram", c.ruGram, "not a Russian label");
-        if (c.ruNoun && foreign(c.ruNoun, alphabet.ru)) report(c, "ruNoun", c.ruNoun, foreign(c.ruNoun, alphabet.ru));
+        // The gender of the main translation, where it differs, is a word and a label of the native language.
+        if (c.ruGram && !GRAM[n].includes(c.ruGram)) report(c, "ruGram", c.ruGram, `not a label of ${n}`);
+        if (c.ruNoun && foreign(c.ruNoun, alphabet[n])) report(c, "ruNoun", c.ruNoun, foreign(c.ruNoun, alphabet[n]));
         // Forms are words of the language learned with labels in the native one.
         const bad = foreign(c.forms, ch => alphabet[t](ch) || alphabet[n](ch));
         if (bad) report(c, "forms", c.forms, bad);
