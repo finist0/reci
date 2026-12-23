@@ -277,7 +277,7 @@ struct GramLine: View {
     var links = false
 
     // The name of the way to the table of forms, by the part of speech.
-    static let formsLink = ["noun": "склонение", "adj": "формы", "verb": "спряжение"]
+    static let formsLink = ["noun": "склонение", "adj": "формы", "verb": "спряжение", "pron": "склонение", "num": "склонение"]
 
     var body: some View {
         let text = Text(line()).font(.ui(14 * k)).foregroundStyle(model.palette.secondary)
