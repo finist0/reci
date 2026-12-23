@@ -178,6 +178,7 @@ class TextToolbar(private val activity: ActivityScenario<out Activity>, private 
         val all = automation.windows.filter { !it.isActive }.mapNotNull { w -> w.root?.let { w to it } }
             .flatMap { (w, r) -> walk(r).filter { it.text != null || it.contentDescription != null }.map { n -> "${w.title}: ${n.text ?: n.contentDescription} at ${Rect().also { n.getBoundsInScreen(it) }}" } }
         note("on screen $all")
+        note("accessibility windows ${automation.windows.map { w -> "${w.id} «${w.title}» type ${w.type} at ${Rect().also { w.getBoundsInScreen(it) }}, ${if (w.root == null) "no root" else "root"}" }}")
         note("popup windows ${inputWindows().filter { "PopupWindow" in it.name }}")
         lastTap?.let { (x, y) -> note("input windows at the last tap $x, $y: ${inputWindowsAt(x, y)}") }
     }
