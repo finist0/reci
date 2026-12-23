@@ -20,6 +20,7 @@ import * as Tours from "./tours.js";
 import * as Tour from "./tour.js";
 import * as Season from "./season.js";
 import * as S from "./share.js";
+import { createNoteView } from "./note-view.js";
 
 const esc = D.esc;
 
@@ -357,13 +358,18 @@ function linksOf(w) {
     const lem = R.cardLookup(lookupDone);
     drawnWithoutLinks ||= !lem;
     if (!lem) return null;
-    const d = Decks.current(), heads = R.isArticle(w) || w.pos === "phrase";
+    const heads = R.isArticle(w) || w.pos === "phrase";
     const texts = [...w.examples.map(e => [e.text, true]),
         ...[...w.meanings, ...w.examples.map(e => e.tr), w.note, ...w.tips, ...glosses(w)].filter(Boolean).map(s => [s, false])];
-    const asked = new Set(texts.flatMap(([text, own]) =>
-        Lm.pieces(text, own, d.target, d.native).filter(p => p.learned && (heads || !p.head)).map(p => p.text)));
-    cardLinks = { key: w.key, words: R.words, links: lem.resolve(asked, w.key) };
+    cardLinks = { key: w.key, words: R.words, links: lem.resolve(learnedWords(texts, heads), w.key) };
     return cardLinks.links;
+}
+
+// The words of the language learned in the texts of a card, each [text, own].
+function learnedWords(texts, heads) {
+    const d = Decks.current();
+    return new Set(texts.flatMap(([text, own]) =>
+        Lm.pieces(text, own, d.target, d.native).filter(p => p.learned && (heads || !p.head)).map(p => p.text)));
 }
 
 // The translations of the words a card lists after a dash (relatedRow): their words open cards
@@ -407,9 +413,33 @@ const relatedRow = (r, links, self = "") => `
 
 // An example with the speaker before it, which says it; a tap on the example itself opens the
 // cards of its words, and says nothing. The words of its translation open cards as those of a
-// note do.
-const exampleRow = (e, links, heads, cls = "", tour = null, literal = null) => `
-            <div class="example ${cls}">${literal ? "" : `<button class="say-ex" ${act("say", plain(e.text))} aria-label="${t("Произнести пример")}">${icon("volume")}</button>`}<div class="ex-body"><span class="sr-text" ${langAttr(literal?.learned ?? Decks.current().target)}>${literal ? highlighted(e.text) : linkedText(e.text, true, links, heads, tour)}</span><span class="ru" ${langAttr(literal?.translation ?? Decks.current().native)}>${literal ? esc(e.tr) : linkedText(e.tr, false, links)}</span></div></div>`;
+// note do. key: the card, where the example may have a note of its own.
+const exampleRow = (e, links, heads, cls = "", tour = null, literal = null, key = null) => `
+            <div class="example ${cls}"${key === null ? "" : ` data-card="${esc(key)}" data-example="${esc(e.text)}"`}>${literal ? "" : `<button class="say-ex" ${act("say", plain(e.text))} aria-label="${t("Произнести пример")}">${icon("volume")}</button>`}<div class="ex-body"><span class="sr-text" ${langAttr(literal?.learned ?? Decks.current().target)}>${literal ? highlighted(e.text) : linkedText(e.text, true, links, heads, tour)}</span><span class="ru" ${langAttr(literal?.translation ?? Decks.current().native)}>${literal ? esc(e.tr) : linkedText(e.tr, false, links)}</span>${key === null ? "" : `<div class="ex-note" aria-live="polite" ${langAttr(Decks.current().native)}>${noteView.note(key, e.text)}</div>`}</div>${
+                key === null ? "" : `<span class="ex-ask">${noteView.button(Decks.current(), key, e.text)}</span>`}</div>`;
+
+// The notes on the examples of the card on screen (note-view.js). The words of a note open cards
+// as those of a note of the card do.
+const noteView = createNoteView({ act, redraw: redrawNotes, linked(key, text) {
+    const lem = R.cardLookup(lookupDone);
+    drawnWithoutLinks ||= !lem;
+    return linkedText(text, false, lem?.resolve(learnedWords([[text, false]], true), key));
+} });
+
+function redrawNotes(sentence) {
+    onShownDeck(() => {
+        for (const row of root.querySelectorAll("[data-example]")) {
+            const { card, example } = row.dataset;
+            if (sentence !== undefined && sentence !== example) continue;
+            const ask = row.querySelector(".ex-ask"), note = row.querySelector(".ex-note");
+            const focused = row.contains(document.activeElement) && document.activeElement.matches(".ask-ex, .retry-ex");
+            ask.innerHTML = noteView.button(Decks.current(), card, example);
+            note.innerHTML = noteView.note(card, example);
+            if (focused) ask.firstElementChild?.focus();
+        }
+    });
+    fit();
+}
 
 // The word of an example the card tour points at, on its demo card: [the example, the word].
 function tourWord(w, links) {
@@ -523,9 +553,10 @@ function details(w) {
     let out = "";
     const links = linksOf(w);
     const word = tourWord(w, links);
+    noteView.show(Decks.current(), w.key);
     if (w.examples.length) {
         out += divider + sectionLabel(t("Примеры")) + '<div class="examples">' +
-            w.examples.map((e, i) => exampleRow(e, links, w.pos === "phrase", "", word?.[0] === i ? word[1] : null)).join("") + "</div>";
+            w.examples.map((e, i) => exampleRow(e, links, w.pos === "phrase", "", word?.[0] === i ? word[1] : null, null, w.key)).join("") + "</div>";
     }
     if (w.syn.length || w.ant.length) {
         out += divider;
@@ -591,6 +622,7 @@ function articleBody(w) {
     const compare = w.pos === "compare";
     const links = linksOf(w);
     const d = Decks.current();
+    noteView.show(d, w.key);
     // A comparison is titled by its meaning, else by the words it compares.
     const title = compare && !native(w.meanings[0] ?? "") ? `<div class="article-title" ${langAttr(d.target)} data-head>${esc(primary(w.cyr))}</div>`
         : `<div class="article-title" ${langAttr(d.native)} data-head>${nativeHtml(compare ? w.meanings[0] : w.cyr)}</div>`;
@@ -609,7 +641,7 @@ function articleBody(w) {
     }
     // The words in [ ] are those the article compares: links to their cards.
     if (w.examples.length) {
-        out += divider + sectionLabel(t("Примеры")) + '<div class="examples">' + w.examples.map(e => exampleRow(e, links, true, "plain")).join("") + "</div>";
+        out += divider + sectionLabel(t("Примеры")) + '<div class="examples">' + w.examples.map(e => exampleRow(e, links, true, "plain", null, null, w.key)).join("") + "</div>";
     }
     return out;
 }
@@ -2156,7 +2188,7 @@ function render() {
     if (rendered === e) saveScroll(e);
     const focused = document.activeElement?.dataset?.input;
     // Restore focus after a toggle or the theme editor redraws the settings.
-    const toggle = document.activeElement?.matches?.("[aria-pressed][data-act], [aria-checked][data-act], [data-act=edittheme]") ? document.activeElement.dataset : null;
+    const toggle = document.activeElement?.matches?.("[aria-pressed][data-act], [aria-checked][data-act], [data-act=edittheme], [data-act=examplenote]") ? document.activeElement.dataset : null;
     drawnWithoutLinks = false;
     applyTheme();
     Season.showIcon(Season.current());
@@ -2230,7 +2262,7 @@ function markFound(e) {
     for (const area of areas) {
         const walk = document.createTreeWalker(area, NodeFilter.SHOW_TEXT);
         for (let n = walk.nextNode(); n; n = walk.nextNode()) {
-            if (!n.nodeValue || n.parentElement.closest(".next-topic, .cover, .reveal")) continue;
+            if (!n.nodeValue || n.parentElement.closest(".next-topic, .cover, .reveal, .ex-ask, .ex-note")) continue;
             let b = n.parentElement;
             while (b !== area && getComputedStyle(b).display === "inline") b = b.parentElement;
             if (!blocks.has(b)) blocks.set(b, []);
@@ -2531,6 +2563,8 @@ const actions = {
     "learned-card": arg => go("detail", arg, null, null),
     list: arg => go("list", arg),
     say: arg => speak(arg),
+    examplenote: (arg, el) => noteView.toggle(Decks.current(), el.closest("[data-card]").dataset.card, arg),
+    retrynote: (arg, el) => noteView.load(Decks.current(), el.closest("[data-card]").dataset.card, arg),
     word: arg => {
         const e = top();
         openWord(arg, e.name === "detail" ? e.arg : R.current()?.key);
@@ -3084,12 +3118,16 @@ root.addEventListener("click", ev => {
     const sel = getSelection();
     if (ev.detail > 0 && !sel.isCollapsed && el.contains(sel.anchorNode) &&
         (ev.detail > 1 || sel.toString() !== selectedAtPress)) return;
-    // On a card of another deck the actions see its cards and languages.
+    onShownDeck(() => actions[el.dataset.act]?.(el.dataset.arg, el));
+});
+
+// Runs with the deck of the card on screen: on a card of another deck, with its cards and its
+// languages.
+function onShownDeck(run) {
     const o = top().deck && R.heldDeck(top().deck);
-    const run = () => actions[el.dataset.act]?.(el.dataset.arg, el);
     if (o) R.viewAs(o, run);
     else run();
-});
+}
 
 // The field keeps its focus: only the line of what goes along follows it.
 function reportPart(key, v) {

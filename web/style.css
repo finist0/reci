@@ -527,6 +527,16 @@ input { font: inherit; color: var(--text); }
 .ex-body { display: flex; flex-direction: column; min-width: 0; }
 .say-ex { width: calc(30px * var(--k, 1)); height: calc(30px * var(--k, 1)); border-radius: 50%; background: var(--hl); color: var(--accent); display: grid; place-items: center; flex: none; }
 .say-ex .ic { width: calc(16px * var(--k, 1)); height: calc(16px * var(--k, 1)); }
+/* The "?" after an example with a note, and the note under its translation. */
+.ex-ask { flex: none; margin-left: auto; }
+.ex-ask:empty { display: none; }
+.ask-ex { position: relative; width: calc(30px * var(--k, 1)); height: calc(30px * var(--k, 1)); border-radius: 50%; background: var(--hl); color: var(--accent); display: grid; place-items: center; font-size: calc(16px * var(--k, 1)); font-weight: 700; -webkit-user-select: none; user-select: none; }
+.ask-ex::after { content: ""; position: absolute; inset: -7px; }
+.ask-ex[aria-expanded="true"] { background: var(--accent); color: var(--card); }
+.ex-note { margin-top: 8px; padding: 10px 12px; border-radius: 10px; background: var(--panel); color: var(--text); font-size: calc(14px * var(--k, 1)); line-height: calc(20px * var(--k, 1)); overflow-wrap: anywhere; }
+/* Empty, it takes no room but stays in the tree: a screen reader tells what comes into it. */
+.ex-note:empty { margin: 0; padding: 0; }
+.retry-ex { padding: 6px; margin: -6px 0; color: var(--accent); font-weight: 600; }
 .lw, .fw { cursor: pointer; }
 .lw:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: 3px; }
 .card-choice {

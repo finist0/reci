@@ -42,6 +42,13 @@ export function serve({ files = {}, onRequest, intercept, tls } = {}) {
             res.end(files[path]);
             return;
         }
+        // The notes on examples come only from `files`: they change with the site, and a test of
+        // something else must not depend on which examples have one.
+        if (path.startsWith("/dict/notes/")) {
+            res.writeHead(404);
+            res.end();
+            return;
+        }
         const file = join(ROOT, path);
         try {
             if (!file.startsWith(ROOT) || !statSync(file).isFile()) throw new Error();
