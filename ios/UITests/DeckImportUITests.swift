@@ -410,6 +410,81 @@ final class DeckImportUITests: XCTestCase {
         XCTAssertEqual(head.label,"pospanko")
     }
 
+    // Opens an exercise of a list just made.
+    private func openDrill(_ title: String) {
+        openColumns("Задания","kuća, ćerka, džep, molim",last:"молим")
+        let first = app.buttons["drill:meaning"]
+        app.buttons["Задания"].tap(.shows(first))
+        XCTAssertTrue(first.label.contains("Вопросов: 4"),first.label)
+        app.buttons.matching(NSPredicate(format:"label CONTAINS %@",title)).firstMatch.tap(.shows(app.staticTexts["drillPrompt"]))
+    }
+    private func nextQuestion(_ count: String) {
+        app.shown(app.buttons["Дальше"]).tap(.shows(app.staticTexts.matching(NSPredicate(format:"identifier == 'drillCount' AND label == %@",count)).firstMatch))
+    }
+
+    func testAnExerciseCountsTheFirstAnswerAndAsksTheMistakesAgain() throws {
+        try launch()
+        let words = ["кућа":["дом","здание"],"ћерка":["дочь"],"џеп":["карман"],"молим":["пожалуйста (в ответ на «хвала»)","прошу","что? (переспрос)"]]
+        openDrill("Слово → перевод")
+        let prompt = app.staticTexts["drillPrompt"], verdict = app.staticTexts["drillVerdict"]
+        for i in 1...4 {
+            if i > 1 { nextQuestion("\(i) / 4") }
+            let senses = try XCTUnwrap(words[prompt.label])
+            let options = app.buttons.matching(identifier:"drillOption").allElementsBoundByIndex.map(\.label)
+            XCTAssertEqual(options.count,4)
+            XCTAssertEqual(options.filter(senses.contains).count,1,"one right option for \(prompt.label): \(options)")
+            let right = try XCTUnwrap(options.first(where:senses.contains))
+            let pick = i == 1 ? try XCTUnwrap(options.first { $0 != right }) : right
+            app.shown(app.buttons[pick]).tap(.shows(verdict))
+            XCTAssertEqual(verdict.label,i == 1 ? "Ошибка" : "Верно")
+            if i == 1 {
+                XCTAssertEqual(app.buttons[right].value as? String,"Верно")
+                app.shown(app.buttons[right]).tap(.stays(verdict))
+            }
+        }
+        let result = app.staticTexts["drillResult"]
+        app.shown(app.buttons["Дальше"]).tap(.shows(result))
+        XCTAssertEqual(result.label,"Правильно: 3 из 4")
+        app.buttons["Повторить ошибки"].tap(.shows(prompt))
+        XCTAssertEqual(app.staticTexts["drillCount"].label,"1 / 1")
+    }
+
+    func testAMissingWordIsAskedWithTheTranslationOfItsSentence() throws {
+        try launch()
+        openDrill("Пропущенное слово")
+        let words = ["Наш дом недалеко от моря.":"кућа","У них сын и две дочери.":"ћерке","Ключи у меня в кармане.":"џепу","- Спасибо за кофе! - Пожалуйста.":"молим"]
+        let translation = app.staticTexts["drillTranslation"], verdict = app.staticTexts["drillVerdict"]
+        let shown = translation.label
+        app.shown(app.buttons[try XCTUnwrap(words[shown])]).tap(.shows(verdict))
+        XCTAssertEqual(verdict.label,"Верно")
+        XCTAssertEqual(translation.label,shown)
+        XCTAssertFalse(app.staticTexts["drillPrompt"].label.contains("…"),"the whole sentence after the answer")
+    }
+
+    func testASnakeOfLettersIsWalkedFromTheMarkedCell() throws {
+        try launch()
+        let words = ["дом; здание":"кућа","дочь":"ћерка","карман":"џеп","пожалуйста (в ответ на «хвала»); прошу; что? (переспрос)":"молим"]
+        openDrill("Змейка из букв")
+        let word = try XCTUnwrap(words[app.staticTexts["drillPrompt"].label])
+        let letters = word.map { String($0) }
+        let cells = app.buttons.matching(identifier:"snakeCell"), grid = cells.allElementsBoundByIndex.map(\.label)
+        let size = Int(Double(grid.count).squareRoot())
+        let start = try XCTUnwrap(cells.allElementsBoundByIndex.firstIndex { $0.value as? String == "Начало слова" })
+        func walk(_ path: [Int]) -> [Int]? {
+            if path.count == letters.count { return path }
+            let last = path[path.count - 1]
+            for i in grid.indices where !path.contains(i) && grid[i] == letters[path.count] {
+                if abs(last / size - i / size) + abs(last % size - i % size) == 1, let done = walk(path + [i]) { return done }
+            }
+            return nil
+        }
+        XCTAssertEqual(grid[start],letters[0])
+        let path = try XCTUnwrap(walk([start]),"\(word): \(grid)"), verdict = app.staticTexts["drillVerdict"]
+        for i in path.dropLast() { app.shown(cells.element(boundBy:i)).tap(.selected(cells.element(boundBy:i))) }
+        app.shown(cells.element(boundBy:path[path.count - 1])).tap(.shows(verdict))
+        XCTAssertEqual(verdict.label,"Верно: " + word)
+    }
+
     func testAnUnsavedListIsLeftOnlyAfterAQuestion() throws {
         try launch()
         openMyDecks()

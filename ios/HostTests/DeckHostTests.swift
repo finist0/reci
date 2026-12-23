@@ -171,6 +171,35 @@ final class DeckHostTests: XCTestCase {
         XCTAssertEqual(session.families.count,2)
     }
 
+    func testTheExercisesFollowAnUpdateOfTheirDeck() async throws {
+        let dir = try directory(), importer = DeckImporter(dir:dir)
+        let profiles = try XCTUnwrap(Bundle.main.url(forResource:"anki-languages",withExtension:"json"))
+        func save(_ text: String, revision: Int) throws {
+            let file = dir.appendingPathComponent("words\(revision).tsv")
+            try ("#guid column:1\n" + text).write(to:file,atomically:true,encoding:.utf8)
+            let doc = try ImportDocument(file:file)
+            let review = try importer.review(doc,mappings:doc.defaults,sections:Set(doc.sections.keys),profiles:profiles,family:nil)
+            _ = try importer.save(review,name:"Test",learned:"sr",translation:"ru",family:"f",revision:revision,job:"j\(revision)",impact:nil)
+        }
+        try save("a\tkuća\tдом\nb\tprozor\tокно",revision:0)
+        LockDeck.loadTables()
+        let store = Store(dir:dir)
+        store.switchDeck("sr-ru")
+        let model = AppModel(studyStore:store), repo = model.repo
+        func asked() async -> Set<String> {
+            var run = SchoolExercises.Run(await model.drillDecks.deck("f",model),.spelling,seed:1), out = Set<String>()
+            while let q = run.question { out.insert(q.prompt); run.next() }
+            return out
+        }
+        let before = await asked()
+        XCTAssertEqual(before,["дом","окно"])
+        try save("a\tkuća\tдом\nb\tprozor\tокно\nc\tmačka\tкошка",revision:1)
+        model.importedDecksChanged()
+        XCTAssertTrue(model.repo === repo,"the repository is the same object")
+        let after = await asked()
+        XCTAssertEqual(after,["дом","окно","кошка"])
+    }
+
     func testManualScanAfterAnEmptyClaimChecksAgain() async throws {
         let dir = try directory()
         let scan = DeckInboxScan()
