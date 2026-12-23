@@ -10,10 +10,10 @@ public enum SchoolList {
         public let meanings: [String]
     }
 
-    // Where the translation of a row comes from: our dictionary, the user, a private card of the
-    // pair, or nowhere yet.
+    // Where the translation of a row comes from: our dictionary, the user, Wiktionary, a private
+    // card of the pair, or nowhere yet.
     public enum Origin: String {
-        case untranslated = "", deck, own
+        case untranslated = "", deck, own, wiki
         case privateCard = "private"
     }
 
@@ -28,7 +28,7 @@ public enum SchoolList {
     private static let pairMark = #"\t| [-–—] "#
 
     // JavaScript parts the text by UTF-16 units, so the separators are scalars here, not characters.
-    private static func squeeze(_ text: String) -> String {
+    static func squeeze(_ text: String) -> String {
         text.components(separatedBy: .whitespacesAndNewlines).filter { !$0.isEmpty }.joined(separator: " ")
     }
     private static func parts(_ text: String, _ separators: String) -> [String] {
@@ -111,6 +111,13 @@ public enum SchoolList {
         next.meanings = parts(text, ";")
         next.origin = next.meanings.isEmpty ? .untranslated : .own
         return next
+    }
+
+    // A row with what Wiktionary gave for its word. Its text is under a licence that asks to name
+    // the source, so the card keeps the address of the article.
+    public static func found(_ row: Row, _ hit: Wiktionary.Found, url: String) -> Row {
+        Row(word: row.word, meanings: hit.senses, example: hit.example, exampleTr: hit.exampleTr,
+            note: "Wiktionary (CC BY-SA 4.0): " + url, origin: .wiki)
     }
 
     public static func needsTranslation(_ rows: [Row]) -> Int { rows.filter { $0.meanings.isEmpty }.count }
