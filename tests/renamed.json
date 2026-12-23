@@ -1,5 +1,5 @@
 {
- "comment": "Cards merged into others: the progress kept under an old key moves to the card that names it in \"was\". cards: [key, keys it took over] in deck order; progress before, expect after. Further along means: a later phase; then the interval of the schedule (ivl, or for a learned record without it the old ladder [7, 21, 60, 180, 365] at its step; a word being learned again keeps its ivl); then the later due of a learned word; then fewer lapses; then a longer streak; then the later last view; on a tie the card's own. The winner goes over as it is, ivl, ease and lapses left out when it has none. fav is or-ed, seen added up, last the later one. Checked by web/tests/renamed.test.mjs, RenamedTest.kt and RenamedTests.swift. forget: the keys whose pending answer the app drops after the move (those it moved or replaced), since a changed answer rebuilds the record from the one shown before the move. Every runner also feeds expect back in: a second run changes nothing. deck: the cards of the case are those of that deck, and every runner also checks the deck: each card is there with that was and no card is left under a key in was, so the case fails when a merge is rolled back in the data.",
+ "comment": "Cards merged into others: the progress kept under an old key moves to the card that names it in \"was\". cards: [key, keys it took over] in deck order; progress before, expect after. Further along means: a later phase; then the interval of the schedule (ivl, or for a learned record without it the old ladder [7, 21, 60, 180, 365] at its step; a word being learned again keeps its ivl); then the later due of a learned word; then fewer lapses; then a longer streak; then the later last view; on a tie the card's own. The winner goes over as it is, ivl, ease and lapses left out when it has none. fav is or-ed, and so is the star of each translation in favs (tests/pair-stars.json), seen added up, last the later one. Checked by web/tests/renamed.test.mjs, RenamedTest.kt and RenamedTests.swift. forget: the keys whose pending answer the app drops after the move (those it moved or replaced), since a changed answer rebuilds the record from the one shown before the move. Every runner also feeds expect back in: a second run changes nothing. deck: the cards of the case are those of that deck, and every runner also checks the deck: each card is there with that was and no card is left under a key in was, so the case fails when a merge is rolled back in the data.",
  "cases": [
   {
    "name": "a word studied under the old key moves to the card that took it over, its schedule with it",
@@ -566,6 +566,68 @@
      "phase": 0,
      "streak": 0,
      "showAt": 0
+    }
+   },
+   "forget": [
+    "инјекција",
+    "ињекција"
+   ]
+  },
+  {
+   "name": "the star of each translation goes over on its own, and a star of 2.15 counts in every translation without one",
+   "cards": [
+    [
+     "инјекција",
+     [
+      "ињекција"
+     ]
+    ]
+   ],
+   "progress": {
+    "инјекција": {
+     "state": 0,
+     "seen": 0,
+     "last": 0,
+     "due": 0,
+     "step": 0,
+     "phase": 0,
+     "streak": 0,
+     "showAt": 0,
+     "fav": false,
+     "favs": {
+      "ru": true
+     }
+    },
+    "ињекција": {
+     "state": 0,
+     "seen": 2,
+     "last": 5,
+     "due": 0,
+     "step": 0,
+     "phase": 0,
+     "streak": 0,
+     "showAt": 0,
+     "fav": true,
+     "favs": {
+      "en": false
+     }
+    }
+   },
+   "expect": {
+    "инјекција": {
+     "state": 0,
+     "seen": 2,
+     "last": 5,
+     "due": 0,
+     "step": 0,
+     "phase": 0,
+     "streak": 0,
+     "showAt": 0,
+     "fav": true,
+     "favs": {
+      "en": false,
+      "ru": true
+     }
     }
    },
    "forget": [

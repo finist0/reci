@@ -1,0 +1,16 @@
+{
+  "comment": "Each language pair keeps its own favourites. The decks of one language learned share one progress record per word, and the record keeps the star of each translation in favs. A record without an entry for a translation, as 2.15 saved them all, has the star of fav there. A star set or taken off on a card writes the entry of the current translation only; fav stays. Imported cards belong to one pair and keep the plain fav. read: the star each translation sees; toggles: the record after a tap on the star with that translation; deck: a run through two decks of one language learned. Checked by web/tests/decks.test.mjs, PairStarsTest.kt and PairStarsTests.swift.",
+  "read": [
+    {"name": "no star", "record": {"fav": false}, "stars": {"ru": false, "en": false}},
+    {"name": "a star of 2.15 is in every pair", "record": {"fav": true}, "stars": {"ru": true, "en": true}},
+    {"name": "a star set with English stays with English", "record": {"fav": false, "favs": {"en": true}}, "stars": {"ru": false, "en": true}},
+    {"name": "a star of 2.15 taken off with Russian stays with English", "record": {"fav": true, "favs": {"ru": false}}, "stars": {"ru": false, "en": true}}
+  ],
+  "toggles": [
+    {"name": "a first star is set for this translation only", "record": {"fav": false}, "native": "en", "expect": {"fav": false, "favs": {"en": true}}},
+    {"name": "a star of 2.15 is taken off for this translation only", "record": {"fav": true}, "native": "ru", "expect": {"fav": true, "favs": {"ru": false}}},
+    {"name": "a star of this translation is taken off", "record": {"fav": false, "favs": {"en": true}}, "native": "en", "expect": {"fav": false, "favs": {"en": false}}},
+    {"name": "the entry of the other translation stays", "record": {"fav": false, "favs": {"en": true}}, "native": "ru", "expect": {"fav": false, "favs": {"en": true, "ru": true}}}
+  ],
+  "deck": {"key": "кућа", "first": "sr-ru", "second": "sr-en", "legacyKey": "вода"}
+}
