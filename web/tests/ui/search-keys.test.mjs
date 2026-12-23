@@ -363,6 +363,27 @@ test("the keyboard put away in the search stays away the next time, until it is 
     assert.deepEqual(page.errors, []);
 });
 
+test("a chip or «Ещё» tapped with the keyboard up leaves it up, and it counts as not put away", async t => {
+    const page = await phone(t);
+    await openSearch(page);
+    for (const chip of ['[data-act="dir"][data-arg="ru"]', '[data-act="kind"][data-arg="words"]', '[data-act="intext"]']) {
+        await page.eval("viewport(420)");
+        await page.tap(chip);
+        assert.equal(await page.eval(focused), true, chip);
+    }
+    // The button for more results goes from the screen at its tap, and the focus with it.
+    await page.tap('[data-act="dir"][data-arg=""]');
+    await page.tap('[data-act="kind"][data-arg="words"]');
+    await page.type("п");
+    await page.waitFor("document.querySelector('[data-act=more]')");
+    const rows = await page.eval("document.querySelectorAll('.hits .row').length");
+    await page.tap('[data-act="more"]');
+    await page.waitFor(`document.querySelectorAll('.hits .row').length > ${rows}`);
+    assert.equal(await page.eval(focused), true, "more");
+    assert.notEqual(await ime(page), false);
+    assert.deepEqual(page.errors, []);
+});
+
 test("the keyboard gone with the search left for a card is not one put away", async t => {
     const page = await phone(t);
     await openSearch(page);

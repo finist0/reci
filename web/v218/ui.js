@@ -3417,6 +3417,8 @@ root.addEventListener("pointerdown", ev => {
     selectedAtPress = getSelection().toString();
     // A letter button must not take the focus from the search field and close the keyboard.
     if (ev.target.closest(".letter, .keys-toggle, .field-clear")) ev.preventDefault();
+    // Nor a chip or «Ещё» of the search while the keyboard is up: the user did not put it away.
+    if (keyboardUp && ev.target.closest("[data-act=dir], [data-act=kind], [data-act=intext], [data-act=more]")) ev.preventDefault();
     // A drag that starts on a focusable word selects nothing in Chrome: the word leaves the
     // keyboard's order for the press only, so the drag selects as on any other text.
     const word = ev.target.closest(".lw[tabindex]");
