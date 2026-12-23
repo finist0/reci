@@ -21,6 +21,7 @@ import * as Tour from "./tour.js";
 import * as Season from "./season.js";
 import * as S from "./share.js";
 import * as List from "./school-list.js";
+import * as Drill from "./school-exercises.js";
 import { importedSenses } from "./anki/anki-text.js";
 
 const esc = D.esc;
@@ -142,7 +143,7 @@ function saveScroll(entry) {
 
 // The help is not counted in the statistics.
 // The server counts only the screens it knows.
-const UNCOUNTED = new Set(["howto", "columns"]);
+const UNCOUNTED = new Set(["howto", "columns", "drills", "drill"]);
 
 // The tour of a screen, if it has one (tours.js). The tour of the forms tells a tap on a case,
 // which only the table of a noun has: on an adjective or a verb it would wait for a target that
@@ -2150,7 +2151,7 @@ function columnsScreen(e) {
     const cell = (text, hidden) => (hidden ? '<span class="col-hidden"></span>' : esc(text));
     return `<div class="screen-col">${header(f.name)}
         <div class="flow tabs" role="radiogroup" aria-label="${esc(t("Столбики"))}">${COLUMN_SIDES.map(side).join("")}</div>
-        <div class="flow"><button class="chip" ${act("colshuffle")}>${esc(t("Перемешать"))}</button></div>
+        <div class="flow"><button class="chip" ${act("colshuffle")}>${esc(t("Перемешать"))}</button><button class="chip" ${act("drills", f.id)}>${esc(t("Задания"))}</button></div>
         <div class="scroll list columns" data-scroll="columns">${e.order.map(i => {
             const r = rows[i], open = e.shown.has(r.key);
             const word = primary(r.word), meaning = native(r.meanings.join("; "));
@@ -2161,7 +2162,79 @@ function columnsScreen(e) {
     </div>`;
 }
 
+// --- The exercises over a private deck (school-exercises.js) ---
+
+// An answer counts once: a second tap on an option or a cell does nothing.
+function settleDrill(run, ok) {
+    run.answered = true;
+    run.ok = ok;
+    if (ok) run.right++;
+    else run.wrong.push(run.items[run.i].key);
+    render();
+}
+
+const DRILLS = {meaning:"Слово → перевод", word:"Перевод → слово", spelling:"Как пишется", snake:"Змейка из букв", blank:"Пропущенное слово"};
+let drillPool = null;
+// The headwords of the pair's dictionary, for misspellings that are real words and for answers a
+// short list lacks.
+function dictionaryPool() {
+    if (drillPool?.words !== R.words) {
+        const heads = R.words.filter(w => !w.family && !w.alternateTranslation && !R.isArticle(w)).map(w => w.cyr);
+        drillPool = {words:R.words, pool:Drill.poolOf(heads, Decks.current().target)};
+    }
+    return drillPool.pool;
+}
+
+function drillsScreen(e) {
+    const f = columnFamily(e);
+    if (!f) return `<div class="screen-col">${header("")}</div>`;
+    const rows = columnRows(f), pool = dictionaryPool(), lang = Decks.current().target;
+    return `<div class="screen-col">${header(t("Задания"))}<div class="scroll list" data-scroll="drills">${Drill.TYPES.map(type => {
+        const n = Drill.questions(type, rows, lang, 1, pool).items.length;
+        return n ? `<button class="row" ${act("drill", type + "|" + f.id)}><span class="row-word">${esc(t(DRILLS[type]))}</span><span class="row-sub">${esc(t("Вопросов: %d", n))}</span></button>`
+            : `<div class="row" aria-disabled="true"><span class="row-word">${esc(t(DRILLS[type]))}</span><span class="row-sub">${esc(t("Не подходит для этого списка"))}</span></div>`;
+    }).join("")}</div></div>`;
+}
+
+// One pass over the questions; only keys, if given, are asked again (the mistakes). The answers
+// stay in the session: the schedule of ordinary study does not change.
+function startDrill(type, f, keys) {
+    const seed = crypto.getRandomValues(new Uint32Array(1))[0];
+    const items = Drill.questions(type, columnRows(f), Decks.current().target, seed, dictionaryPool()).items.filter(q => !keys || keys.has(q.key));
+    return {items, i:0, answered:false, ok:false, picked:null, right:0, wrong:[], chosen:[], miss:null, missed:false};
+}
+
+function drillScreen(e) {
+    const [type, id] = e.arg.split("|");
+    const f = columnFamily({arg:id});
+    if (!f) return `<div class="screen-col">${header("")}</div>`;
+    const run = e.run ??= startDrill(type, f), q = run.items[run.i];
+    if (!q) return `<div class="screen-col">${header(t(DRILLS[type]))}<div class="drill">
+        <p class="drill-prompt" role="status">${esc(t("Правильно: %d из %d", run.right, run.items.length))}</p>
+        ${run.wrong.length ? `<button class="primary wide" ${act("drillagain", "wrong")}>${esc(t("Повторить ошибки"))}</button>` : ""}
+        <button class="primary wide" ${act("drillagain", "all")}>${esc(t("Ещё раз"))}</button></div></div>`;
+    const target = q.type === "meaning" || q.type === "blank";
+    const prompt = q.type === "meaning" ? primary(q.prompt) : q.type === "blank" ? primary(run.answered ? q.sentence : q.prompt) : native(q.prompt);
+    let body;
+    if (q.type === "snake") {
+        body = `<p class="drill-hint">${esc(t("Найдите слово: начните с выделенной буквы и идите по соседним клеткам"))}</p>
+            <div class="snake" style="--size:${q.size}">${q.cells.map((c, i) => `<button class="snake-cell${i === q.start ? " start" : ""}${run.chosen.includes(i) ? " on" : ""}${run.miss === i ? " miss" : ""}"
+                ${act("snaketap", i)} aria-pressed="${run.chosen.includes(i)}"${run.answered ? " disabled" : ""}>${esc(primary(c))}</button>`).join("")}</div>
+            ${run.chosen.length && !run.answered ? `<button class="chip" ${act("snakeundo")}>${esc(t("Убрать букву"))}</button>` : ""}`;
+    } else {
+        body = `<div class="drill-options">${q.options.map((o, i) => `<button class="drill-option${run.answered && i === q.answer ? " right" : ""}${run.answered && i === run.picked && i !== q.answer ? " wrong" : ""}"
+            ${act("drillpick", i)}${run.answered ? " disabled" : ""}>${esc(q.type === "meaning" ? native(o) : primary(o))}</button>`).join("")}</div>`;
+    }
+    const verdict = run.answered ? `<p class="drill-verdict ${run.ok ? "right" : "wrong"}" role="status">${esc(t(run.ok ? "Верно" : "Ошибка"))}${
+        q.type === "snake" ? ": " + esc(primary(q.letters.join(""))) : ""}${q.type === "blank" && q.translation ? "<br>" + esc(native(q.translation)) : ""}</p>
+        <button class="primary wide" ${act("drillnext")} autofocus>${esc(t("Дальше"))}</button>` : "";
+    return `<div class="screen-col">${header(t(DRILLS[type]), "", {action:`<span class="drill-count">${run.i + 1} / ${run.items.length}</span>`})}
+        <div class="drill"><p class="drill-prompt${target ? " target" : ""}">${esc(prompt)}</p>${body}${verdict}</div></div>`;
+}
+
 const screens = {
+    drills: drillsScreen,
+    drill: drillScreen,
     columns: columnsScreen,
     pair: pairScreen,
     schools: schoolsScreen,
@@ -2559,6 +2632,42 @@ const actions = {
         render();
     },
     detail: arg => go("detail", arg),
+    drills: id => go("drills", id),
+    drill: arg => go("drill", arg),
+    drillpick: i => {
+        const run = top().run, q = run.items[run.i];
+        if (run.answered) return;
+        run.picked = Number(i);
+        settleDrill(run, run.picked === q.answer);
+    },
+    snaketap: i => {
+        const run = top().run, q = run.items[run.i], cell = Number(i);
+        if (run.answered) return;
+        if (Drill.snakeStep(q, run.chosen, cell)) {
+            run.chosen.push(cell);
+            run.miss = null;
+            if (run.chosen.length === q.letters.length) return void settleDrill(run, !run.missed);
+        } else {
+            run.missed = true;
+            run.miss = cell;
+        }
+        render();
+    },
+    snakeundo: () => {
+        const run = top().run;
+        if (!run.answered) run.chosen.pop();
+        render();
+    },
+    drillnext: () => {
+        const run = top().run;
+        Object.assign(run, {i:run.i + 1, answered:false, ok:false, picked:null, chosen:[], miss:null, missed:false});
+        render();
+    },
+    drillagain: which => {
+        const e = top(), [type, id] = e.arg.split("|");
+        e.run = startDrill(type, columnFamily({arg:id}), which === "wrong" ? new Set(e.run.wrong) : null);
+        render();
+    },
     colhide: side => {
         const e = top();
         e.hide = side;

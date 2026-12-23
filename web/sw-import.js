@@ -1,6 +1,6 @@
 // The shell and its lazy modules are an atomic install. Publish the next graph
 // under new URLs and keep the previous graph available to open documents.
-const CACHE = "reci-shell-216-0d998d1e501fd193";
+const CACHE = "reci-shell-216-1b9d43c437bf1537";
 const integrity = {
     "v216/anki/anki-entities.js": "sha256-5I00OUV7mXvVaRR/ypJ2TeFKZZ5bnzwGrCX4hVdkpH0=",
     "v216/anki/anki-error.js": "sha256-mgBgvZKk7e7LbwUMtWkBfvwJeWyiGoBGvjs2yWzB5CI=",
@@ -26,7 +26,8 @@ const integrity = {
     "v216/qrcodegen.js": "sha256-sRqW+2nj/YcejG9Rb/ZdMWzaUvsW2/7CylxKwdfYPfY=",
     "v216/repo.js": "sha256-9IimsUtRP9N5dkp10IjSSw4vQqNWecEgG/do2q9i2wI=",
     "v216/schedule.js": "sha256-a4qcGu8gaYHzICHQV1pfdd4F7z7btJWrth8DCOh9rQU=",
-    "v216/school-list.js": "sha256-l+mQ37hWZ4tK4DY9DC804bX9lVwKFhFw6U0xMhyOeJE=",
+    "v216/school-exercises.js": "sha256-PTF3nJ4b2FVLBQuLs9sWFdX6VhgZU0gwLqRu06z+KbY=",
+    "v216/school-list.js": "sha256-JK0rahyryG644GzKvwqg5ZO+GTpRYPdD7aUDzmfLPXU=",
     "v216/search.js": "sha256-U/k8q5CGNkxLetW+84x3+32S1akdRSZK20OYBPKbDGw=",
     "v216/season.js": "sha256-KOjk9tkcn/IvxnZSgZzl5TE8NBLjV5S92MDQ5qLn/Aw=",
     "v216/share.js": "sha256-vhlSkfn0zprEMbYgXxOERUQyLxsK2D7D3ESH+bFDp1k=",
@@ -38,7 +39,7 @@ const integrity = {
     "v216/tour.js": "sha256-7nbCYBdEr/NyxBBJVFYnfWFRLC3FDZAn7b+bBZRNPoI=",
     "v216/tours.js": "sha256-vc29Y6p8EvrfKD4+vJL85lL/lxLWlqv2gZlsm0x8nxM=",
     "v216/tutorial.js": "sha256-/3UdBfeVjDX/z4xFBQqNbZJr0peAuVcA5UsrcgOOIOA=",
-    "v216/ui.js": "sha256-VBrd9B7ucbdFsY0CFdVW91BfEd+5i6OK+7XeU/gfai8=",
+    "v216/ui.js": "sha256-oVDyvMWIy0aIs4GKVy3VO5tJ80aMYmsWyOChW5JcFz0=",
     "v216/vendor/anki/fflate.mjs": "sha256-W0gc/eMs4Dreb4jovjVh/6y1aWKuRFHaRQaw7TpsN4w=",
     "v216/vendor/anki/fzstd.mjs": "sha256-GpAfxaWMNJu9tPKqHmiGN+9WiR7FgkOp8M2GMWaw0qQ=",
     "v216/vendor/anki/sql-wasm-browser.wasm": "sha256-aRj9VMEZIBG4WvA2WoGUEShbtVebmuanMId4oXUKJ2U=",
@@ -60,7 +61,7 @@ const integrity = {
     "v216/wiktionary.js": "sha256-HLoAVbUFIJKULIaQ58uA5ef01oKVUn2r0mEqGPoB9h0=",
     "v216/word-index.js": "sha256-UhMjqT08fg5CfcMocPusrTbN6bOENmp1rlZ5NPEDQMg=",
     "index.html": "sha256-bdQP3aJP+0jV4ElpVvfdPkORFtkB3K4ymQSk+8+z8h4=",
-    "style.css": "sha256-3ORdVkVf2UdLiCVNarliYl5PZxcX2hIwqIg3GJILHEo=",
+    "style.css": "sha256-1jLfPlDcFOAIeg2jDMSE5b61dzFL3DsvdkmFKH1IpiQ=",
     "./": "sha256-bdQP3aJP+0jV4ElpVvfdPkORFtkB3K4ymQSk+8+z8h4="
 };
 const ASSETS = "../app/app/src/main/";
@@ -79,6 +80,7 @@ const CORE = [
     "v216/vendor/snowball/base-stemmer.js", "v216/vendor/snowball/danish-stemmer.js", "v216/vendor/snowball/dutch-stemmer.js", "v216/vendor/snowball/english-stemmer.js", "v216/vendor/snowball/french-stemmer.js", "v216/vendor/snowball/german-stemmer.js", "v216/vendor/snowball/italian-stemmer.js", "v216/vendor/snowball/norwegian-stemmer.js", "v216/vendor/snowball/portuguese-stemmer.js", "v216/vendor/snowball/russian-stemmer.js", "v216/vendor/snowball/spanish-stemmer.js", "v216/vendor/snowball/swedish-stemmer.js", "v216/vendor/snowball/turkish-stemmer.js",
     "v216/school-list.js",
     "v216/wiktionary.js",
+    "v216/school-exercises.js",
 ];
 
 const coreURLs = new Set(CORE.map(path => new URL(path,self.location.href).href));

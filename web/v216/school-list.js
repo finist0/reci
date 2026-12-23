@@ -99,8 +99,10 @@ export function previewOf(rows, name, guid = () => crypto.randomUUID()) {
         exampleTranslation:r.exampleTr, note:r.note, sections:[{id:"list", name}]}))};
 }
 
-// The rows of a private deck studied in columns: {key, word, meanings}, in the deck's order.
-export const columnRows = (family, senses) => family.cards.map(c => ({key:c.id, word:c.fields[0], meanings:senses(c.fields[1])}));
+// The rows of a private deck studied in columns and in the exercises: {key, word, meanings,
+// example, exampleTr}, in the deck's order.
+export const columnRows = (family, senses) => family.cards.map(c => ({key:c.id, word:c.fields[0], meanings:senses(c.fields[1]),
+    example:c.fields[2], exampleTr:c.fields[3]}));
 
 // The card a long press opens for a row: the dictionary's card of the headword, else the row's own.
 export const cardKey = (row, index, lang) => index.get(fold(row.word, lang))?.key ?? row.key;
