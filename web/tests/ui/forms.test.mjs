@@ -464,8 +464,7 @@ test("the table of forms has a tour of its own, once, with a tip on the first ca
     // Once is enough: the next table comes without it.
     await home(page);
     await forms(page, "град");
-    await page.sleep(800);
-    assert.equal(await tourOn(page), null);
+    assert.ok(await page.stays("import('./v216/tour.js').then(T => !T.running())", 800), "the tour came again");
 });
 
 // An adjective or a verb has no case to tap: its table starts no tour, which would wait for a

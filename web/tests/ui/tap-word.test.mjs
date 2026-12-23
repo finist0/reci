@@ -159,8 +159,7 @@ test("a word low on the screen offers its cards whole in the window", async t =>
     assert.ok(box.top >= 0 && box.bottom <= box.h, `the list runs past the window: ${JSON.stringify(box)}`);
     assert.ok(box.scrolls, `the list does not scroll: ${JSON.stringify(box)}`);
     await page.eval("(m => { m.scrollTop = m.scrollHeight; m.dispatchEvent(new Event('scroll')); })(document.querySelector('.card-choice'))");
-    await page.sleep(100);
-    assert.ok(await page.eval("!!document.querySelector('.card-choice')"), "a scroll of the list closed it");
+    assert.ok(await page.stays("document.querySelector('.card-choice')", 100), "a scroll of the list closed it");
     assert.equal(await page.eval("document.querySelector('.card-choice').scrollTop > 0"), true);
 });
 
@@ -195,9 +194,8 @@ test("a selection over a word opens nothing", async t => {
     await mouse("mouseMoved", (box.from + box.to) / 2);
     await mouse("mouseMoved", box.to);
     await mouse("mouseReleased", box.to);
-    await page.sleep(300);
-    assert.ok((await page.eval("getSelection().toString()")).length > 1, "nothing selected");
-    assert.equal(await headword(page), "велики");
+    await page.waitFor("getSelection().toString().length > 1");
+    assert.ok(await page.stays(`${HEADWORD}.then(h => h === "велики")`, 300), "the end of a selection opened a card");
     // The word is back in the keyboard's order after the drag.
     assert.equal(await page.eval("[...document.querySelectorAll('.example .lw')].find(e => e.textContent === 'кућу').tabIndex"), 0);
     // What a copy takes: the words, not the speaker.
@@ -327,8 +325,7 @@ test("an English word of a card opens nothing: no deck teaches English", async t
     const page = await app(t, { deck: "sr-en" });
     await starredCard(page, "велики");
     await tapWord(page, ".useful", "form");
-    await page.sleep(500);
-    assert.equal(await headword(page), "велики");
+    assert.ok(await page.stays(`${HEADWORD}.then(h => h === "велики")`, 500), "an English word opened a card");
     assert.equal(await page.eval("document.querySelector('.useful .fw')"), null, "an English word waits for a tap");
     assert.equal(await page.eval("performance.getEntriesByType('resource').filter(r => /words-ru-/.test(r.name)).length"), 0);
 });

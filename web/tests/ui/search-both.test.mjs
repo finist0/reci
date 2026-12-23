@@ -271,8 +271,7 @@ test("nothing found is not told while the cards of the deck searched along are o
     await page.waitFor("typeof window.letRuIn === 'function'");
     // Only the deck searched along has the Russian word.
     await page.type("помощь");
-    await page.sleep(2000);
-    assert.equal(await page.eval("document.querySelector('[data-live]').textContent"), "");
+    assert.ok(await page.stays("document.querySelector('[data-live]').textContent === ''", 2000), "told before the cards came");
     await page.eval("window.letRuIn()");
     await page.waitFor("document.querySelector('[data-live]').textContent !== ''");
     assert.match(await page.eval("document.querySelector('[data-live]').textContent"), /^Найдено: \d+$/);

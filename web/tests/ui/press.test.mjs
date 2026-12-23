@@ -121,9 +121,7 @@ test("toasts are read out by a screen reader, and Know brings no hint", async t 
     const page = await app(t);
     assert.equal(await page.eval("document.querySelector('[data-announcer]').getAttribute('aria-live')"), "polite");
     await page.tap(".mark", "Знаю");
-    await page.sleep(300);
-    assert.equal(await page.eval("!!document.querySelector('.tip, .toast')"), false);
-    assert.equal(await announced(page), "");
+    assert.ok(await page.stays("!document.querySelector('.tip, .toast') && !document.querySelector('[data-announcer]').textContent", 300), "a hint came");
     await page.tap('[data-act="next"]');
     await page.longPress(".mark", "Знаю");
     await page.waitFor("document.querySelector('[data-announcer]').textContent === 'Слово отмечено выученным'");
@@ -270,8 +268,6 @@ test("a press elsewhere before the finger on the star lifts is no hold", async t
             ok();
         }, 100));
     })()`);
-    await page.sleep(1000);
-    assert.ok(!(await page.eval("/Избранное · /.test(document.body.innerText)")), "the favourites did not open");
-    assert.ok(await page.eval("!!document.querySelector('.screen.card .star')"), "the card stays");
+    assert.ok(await page.stays("document.querySelector('.screen.card .star')", 1000), "the card went: the favourites opened");
     assert.deepEqual(page.errors, []);
 });
