@@ -20,9 +20,11 @@ const L = await import("../v216/lemmas.js");
 const forms = JSON.parse(readFileSync(new URL("../../app/app/src/main/assets/forms.json", import.meta.url), "utf8")).nouns;
 await R.load();
 
-// Waits for ok() a turn of the event loop at a time, up to a cap.
+// Waits for ok() a turn of the event loop at a time, for two minutes at most. The slices run on a
+// message channel that repo.js unrefs, which keeps no Node process alive: the turns of this wait do.
 async function until(ok, what) {
-    for (let i = 0; i < 20000 && !ok(); i++) await new Promise(r => setImmediate(r));
+    const end = Date.now() + 120_000;
+    while (!ok() && Date.now() < end) await new Promise(r => setImmediate(r));
     assert.ok(ok(), what);
 }
 
@@ -38,7 +40,9 @@ test("the lookup of a deck held made in slices is the one made in one go", async
     await new Promise(r => R.holdDeck("ru-sr", "test", r));
     try {
         const o = R.heldDeck("ru-sr");
-        const got = await new Promise(r => R.heldLemmas(o, r));
+        let got = null;
+        R.heldLemmas(o, lem => { got = lem; });
+        await until(() => got, "the lookup never came");
         const asked = ["грязи", "столом", "домами"];
         assert.deepEqual(got.resolve(asked), L.resolve(L.prepare(o.words, "ru", null), asked));
         assert.equal(o.lemThens, null);
