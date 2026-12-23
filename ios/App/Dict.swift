@@ -36,11 +36,12 @@ enum Dict {
     // it is never called on the main actor.
     static func baseId(_ deck: Deck) -> String { DeckFiles.baseId(deck, resource: resource) }
 
-    // The word lists of the noun, adjective and verb forms, the same for every deck that teaches
-    // Serbian.
+    // The word lists of the noun, adjective and verb forms and the stored tables of pronouns and
+    // numerals, the same for every deck that teaches Serbian.
     static let forms: Forms.Data? = bundled("forms").flatMap { try? Forms.Data.parse($0) }
     static let adjForms: Forms.AdjData? = bundled("forms").flatMap { try? Forms.AdjData.parse($0) }
     static let verbForms: Forms.VerbData? = bundled("forms").flatMap { try? Forms.VerbData.parse($0) }
+    static let storedForms: Forms.StoredData? = bundled("forms").flatMap { try? Forms.StoredData.parse($0) }
 
     // A deck that teaches Serbian has the tables of forms; the others have none.
     @MainActor
@@ -49,6 +50,7 @@ enum Dict {
         repo.forms = sr ? forms : nil
         repo.adjForms = sr ? adjForms : nil
         repo.verbForms = sr ? verbForms : nil
+        repo.storedForms = sr ? storedForms : nil
     }
 
     // UI tests: "-uitest-noref" stands for a deck without a reference, whichever the app carries.

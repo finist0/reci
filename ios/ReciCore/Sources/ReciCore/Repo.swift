@@ -235,10 +235,18 @@ public final class Repo {
     // The word lists of the adjective and the verb forms, set with forms.
     public var adjForms: Forms.AdjData?
     public var verbForms: Forms.VerbData?
+    // The tables of pronouns and numerals stored whole, set with forms.
+    public var storedForms: Forms.StoredData?
 
-    // The forms of an adjective or a verb, or nil where it has no table (data/Forms.kt).
+    // The forms of an adjective or a verb, or nil where it has no table (data/Forms.kt). An
+    // ordinal numeral (трећи) is declined as an adjective.
     public func adjFormsOf(_ w: Word) -> Forms.Adjective? {
-        adjForms.flatMap { Forms.adjective(pos: w.pos, cyr: w.cyr, forms: w.forms, data: $0) }
+        adjForms.flatMap { Forms.adjective(pos: w.pos == "num" ? "adj" : w.pos, cyr: w.cyr, forms: w.forms, data: $0) }
+    }
+
+    // The table of a pronoun or a numeral stored whole, or nil.
+    public func storedOf(_ w: Word) -> Forms.StoredTable? {
+        storedForms.flatMap { Forms.pronounTable(pos: w.pos, cyr: w.cyr, data: $0) }
     }
 
     public func verbFormsOf(_ w: Word) -> Forms.Verb? {
@@ -260,14 +268,17 @@ public final class Repo {
         case "noun": formsOf(w) != nil
         case "adj": adjFormsOf(w) != nil
         case "verb": verbFormsOf(w) != nil
+        case "num": adjFormsOf(w) != nil || storedOf(w) != nil
+        case "pron": storedOf(w) != nil
         default: false
         }
     }
 
-    // The topics of the reference a card links to, by the rules of the language learned.
-    private func links(_ w: Word) -> Grammar.Links {
+    // The topics of the reference a card links to, by the rules of the language learned; table,
+    // whether they are those of a card with a table of forms (by default, whether it has one).
+    private func links(_ w: Word, table: Bool? = nil) -> Grammar.Links {
         Grammar.links(target: prefs.deck.target, key: w.key, cyr: w.cyr, pos: w.pos, gram: w.gram,
-                      table: hasTable(w), has: { self.topic($0) != nil })
+                      table: table ?? hasTable(w), has: { self.topic($0) != nil })
     }
 
     // The topic shown on the grammar line itself, next to the part of speech.
@@ -275,6 +286,9 @@ public final class Repo {
 
     // The topics under the table of forms of a noun: its declension, the cases and the prepositions.
     public func formsLinksFor(_ w: Word) -> [String] { links(w).formsLinks }
+
+    // The topics under a stored table (a pronoun, a numeral): those its card would link without one.
+    public func storedLinksFor(_ w: Word) -> [String] { links(w, table: false).links }
 
     // Topics worth opening from a word card, most specific first. A noun, an adjective or бити with
     // a table of forms links them from there.
