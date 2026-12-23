@@ -555,6 +555,19 @@ export function pairedDeck(d, all) {
 
 const mirror = (d, all) => all.find(x => x.target === d.native && x.native === d.target);
 
+// The decks a search looks in, the pair of languages searched first and always: its cards are
+// found from either side. The query in the language learned (dir pair.target) is looked up in
+// the pair alone; in the other one in its mirror too, the dictionary of that direction; in
+// either ("") in the deck searched along with it too.
+export function searchedDecks(pair, dir, all) {
+    const other = dir === pair.target ? null : dir === pair.native ? mirror(pair, all) : pairedDeck(pair, all);
+    return other ? [pair, other] : [pair];
+}
+
+// The pair of languages searched: the deck stored (searchPair), the deck learned when none is or
+// the one stored is no longer listed.
+export const searchPair = (stored, learned, all) => all.find(x => x.id === stored) ?? learned;
+
 // Characters of a text with the marks that follow each, as the folding sees them.
 const CLUSTERS = /\P{M}\p{M}*|\p{M}+/gu;
 const BRACKETS = new Set(["[", "]", "{", "}"]);

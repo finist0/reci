@@ -109,6 +109,21 @@ class SearchCoreTest {
         }
     }
 
+    @Test
+    fun aDirectionLooksInThePairAndTheOtherOneInItsMirrorToo() {
+        val listed = text.getJSONObject("paired").getJSONArray("decks").let { a ->
+            List(a.length()) { a.getJSONObject(it) }.map { Deck(it.getString("id"), it.getString("target"), it.getString("native"), "", "") }
+        }
+        for (r in rows("searched")) {
+            val pair = listed.first { it.id == r.getString(0) }
+            assertEquals(r.toString(), strings(r.getJSONArray(2)), SearchCore.searchedDecks(pair, r.getString(1), listed).map { it.id })
+        }
+        for (r in rows("pair")) {
+            val stored = if (r.isNull(0)) null else r.getString(0)
+            assertEquals(r.toString(), r.getString(2), SearchCore.searchPair(stored, listed.first { it.id == r.getString(1) }, listed).id)
+        }
+    }
+
     // The text with ⟦ ⟧ around the spans of marks().
     private fun marked(text: String, spans: List<IntRange>) = buildString {
         var at = 0
@@ -192,13 +207,16 @@ class SearchCoreTest {
         }
     }
 
-    // Runs the search cases of a fixture over the small decks.
+    // Runs the search cases of a fixture over the small decks: the decks of a case listed, or
+    // those the screen looks in for its pair and direction.
     private fun runCases(cases: JSONArray) {
         for (i in 0 until cases.length()) {
             val c = cases.getJSONObject(i)
             val s = c.getJSONObject("settings")
             val settings = SearchCore.Settings(s.getString("learn"), s.getString("dir"), strings(s.getJSONArray("off")).toSet(), s.getBoolean("inText"), s.optBoolean("skipText"))
-            val got = SearchCore.run(strings(c.getJSONArray("decks")).map { indexes.getValue(it) }, settings, c.getString("query"))
+            val ids = if (c.has("pair")) SearchCore.searchedDecks(decks.first { it.id == c.getString("pair") }, settings.dir, decks).map { it.id }
+            else strings(c.getJSONArray("decks"))
+            val got = SearchCore.run(ids.map { indexes.getValue(it) }, settings, c.getString("query"))
                 .map { listOf(it.lang, it.type, it.total, it.hits) }
             val expect = c.getJSONArray("expect").let { a ->
                 List(a.length()) { a.getJSONArray(it) }.map { listOf(it.getString(0), it.getString(1), it.getInt(2), strings(it.getJSONArray(3))) }

@@ -61,6 +61,16 @@ test("each deck is searched along with its mirror, else with the deck of the sam
     }
 });
 
+test("a direction looks in the deck of that direction, either in the pair and the deck searched along", () => {
+    const { decks } = text.paired;
+    for (const [pair, dir, ids] of text.searched) assert.deepEqual(S.searchedDecks(decks.find(d => d.id === pair), dir, decks).map(d => d.id), ids, `${pair} ${dir}`);
+});
+
+test("the pair searched, the deck learned when none or one no longer listed is stored", () => {
+    const { decks } = text.paired;
+    for (const [stored, learned, pair] of text.pair) assert.equal(S.searchPair(stored, decks.find(d => d.id === learned), decks).id, pair, `${stored} ${learned}`);
+});
+
 // The text with ⟦ ⟧ around the spans of marks().
 const marked = (text, spans) => {
     let out = "", at = 0;
@@ -138,11 +148,14 @@ test("plain Latin finds both words of a pair by frequency, a word typed as writt
 
 const indexes = Object.fromEntries(fx.decks.map(d => [d.id, S.index(d, fx.words[d.id].map(x => parse(x, d)), fx.grammar[d.id] ?? [])]));
 
+// The decks of a case: listed, or those the screen looks in for its pair and direction.
+const caseDecks = c => (c.pair ? S.searchedDecks(fx.decks.find(d => d.id === c.pair), c.settings.dir, fx.decks).map(d => d.id) : c.decks);
+
 test("the search cases over the small decks", () => {
     const { cases } = json("../tests/search.json");
     assert.ok(cases.length > 30);
     for (const c of cases) {
-        const got = S.run(c.decks.map(id => indexes[id]), c.settings, c.query).map(s => [s.lang, s.type, s.total, s.hits]);
+        const got = S.run(caseDecks(c).map(id => indexes[id]), c.settings, c.query).map(s => [s.lang, s.type, s.total, s.hits]);
         assert.deepEqual(got, c.expect, c.name);
     }
 });

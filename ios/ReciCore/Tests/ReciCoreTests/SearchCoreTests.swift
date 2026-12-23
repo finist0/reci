@@ -72,6 +72,18 @@ final class SearchCoreTests: XCTestCase {
         }
     }
 
+    func testADirectionLooksInThePairAndTheOtherOneInItsMirrorToo() {
+        let listed = ((text["paired"] as! [String: Any])["decks"] as! [[String: String]]).map { Deck(id: $0["id"]!, target: $0["target"]!, native: $0["native"]!, words: "", grammar: "") }
+        for r in rows("searched") {
+            let pair = listed.first { $0.id == r[0] as! String }!
+            XCTAssertEqual(SearchCore.searchedDecks(pair, r[1] as! String, listed).map(\.id), r[2] as! [String], "\(r)")
+        }
+        for r in rows("pair") {
+            let learned = listed.first { $0.id == r[1] as! String }!
+            XCTAssertEqual(SearchCore.searchPair(r[0] as? String, learned, listed).id, r[2] as! String, "\(r)")
+        }
+    }
+
     // The text with ⟦ ⟧ around the spans of marks(), in UTF-16 units.
     private func marked(_ text: String, _ spans: [Range<Int>]) -> String {
         let u = Array(text.utf16)
@@ -156,15 +168,19 @@ final class SearchCoreTests: XCTestCase {
         }
     }
 
-    // Runs the search cases of a fixture over the small decks.
+    // Runs the search cases of a fixture over the small decks: the decks of a case listed, or
+    // those the screen looks in for its pair and direction.
     private func runCases(_ cases: [[String: Any]]) {
+        let decks = self.decks
         let indexes = Dictionary(uniqueKeysWithValues: decks.map { ($0.id, index($0)) })
         for c in cases {
             let s = c["settings"] as! [String: Any]
             let settings = SearchCore.Settings(learn: s["learn"] as! String, dir: s["dir"] as! String,
                                                off: Set(s["off"] as! [String]), inText: s["inText"] as! Bool,
                                                skipText: s["skipText"] as? Bool ?? false)
-            let got = SearchCore.run((c["decks"] as! [String]).map { indexes[$0]! }, settings, c["query"] as! String)
+            let ids = (c["pair"] as? String).map { pair in SearchCore.searchedDecks(decks.first { $0.id == pair }!, settings.dir, decks).map(\.id) }
+                ?? c["decks"] as! [String]
+            let got = SearchCore.run(ids.map { indexes[$0]! }, settings, c["query"] as! String)
                 .map { "\($0.lang) \($0.type) \($0.total) \($0.hits)" }
             let expect = (c["expect"] as! [[Any]]).map { "\($0[0] as! String) \($0[1] as! String) \($0[2] as! Int) \($0[3] as! [String])" }
             XCTAssertEqual(got, expect, c["name"] as! String)
