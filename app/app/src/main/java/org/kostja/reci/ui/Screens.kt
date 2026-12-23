@@ -557,6 +557,8 @@ fun SearchScreen(open: (key: String, deck: String?, query: String) -> Unit, open
     val held = searched.filter { it.id != own.id }.mapNotNull { OtherDecks.held(it.id) }
     val made = remember { mutableStateMapOf<OtherDecks.Held, SearchCore.Index>() }
     LaunchedEffect(held) {
+        // The decks of a pair picked before go with their cards.
+        made.keys.retainAll(held.toSet())
         for (h in held) if (h !in made) made[h] = withContext(Dispatchers.Default) { h.index() }
     }
     val indexOf = { s: Deck -> if (s.id == own.id) ix else OtherDecks.held(s.id)?.let { made[it] ?: it.searchIndex } }
