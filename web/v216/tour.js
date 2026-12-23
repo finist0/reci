@@ -511,19 +511,22 @@ function draw(p) {
     svg.setAttribute("width", W);
     svg.setAttribute("height", H);
     svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
-    const radius = b => Math.min(Math.min(b.w, b.h) / 2, 22);
+    const radius = b => Math.min(Math.min(b.w, b.h) / 2, L.CORNER);
     const rings = p?.rings ?? [];
+    const arrows = p?.arrows ?? [];
     const rect = (b, extra) => `<rect x="${b.l}" y="${b.t}" width="${b.w}" height="${b.h}" rx="${radius(b)}" ${extra}/>`;
-    const heads = (p?.arrows ?? []).map(a => {
+    // An open head along the end of the curve.
+    const heads = arrows.map(a => {
         const dx = a.to.x - a.via.x, dy = a.to.y - a.via.y, len = Math.hypot(dx, dy);
         if (len <= 0.01) return "";
-        const ux = dx / len, uy = dy / len, back = 9, half = 5;
-        return `<polygon class="tour-head" points="${a.to.x},${a.to.y} ${a.to.x - ux * back - uy * half},${a.to.y - uy * back + ux * half} ${a.to.x - ux * back + uy * half},${a.to.y - uy * back - ux * half}"/>`;
+        const ux = dx / len, uy = dy / len, back = 8, half = 5;
+        return `<path class="tour-head" d="M${a.to.x - ux * back - uy * half},${a.to.y - uy * back + ux * half} L${a.to.x},${a.to.y} L${a.to.x - ux * back + uy * half},${a.to.y - uy * back - ux * half}"/>`;
     });
     svg.innerHTML = `<defs><mask id="tour-holes"><rect width="${W}" height="${H}" fill="#fff"/>${rings.map(b => rect(b, 'fill="#000"')).join("")}</mask></defs>
         <rect class="tour-dim" width="${W}" height="${H}" mask="url(#tour-holes)"/>
+        ${rings.map(b => rect(b, 'class="tour-glow"')).join("")}
         ${rings.map((b, n) => rect(b, `class="tour-ring" data-ring="${esc(p.ids[n])}"`)).join("")}
-        ${(p?.arrows ?? []).map(a => `<path class="tour-arrow" d="M${a.from.x},${a.from.y} Q${a.via.x},${a.via.y} ${a.to.x},${a.to.y}"/>`).join("")}${heads.join("")}`;
+        ${arrows.map(a => `<path class="tour-arrow" d="M${a.from.x},${a.from.y} Q${a.via.x},${a.via.y} ${a.to.x},${a.to.y}"/>`).join("")}${heads.join("")}`;
     if (!p) {
         layer.querySelector(".tour-tips").innerHTML = "";
         layer.querySelector(".tour-main").hidden = true;
