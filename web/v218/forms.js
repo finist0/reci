@@ -782,7 +782,7 @@ function caseRows(columns, cases) {
     return cases.flatMap((c, i) => {
         const row = cells.map((col, k) => {
             const forms = col[i] ?? [];
-            // A masculine accusative that tells a thing from a living being shows both.
+            // An accusative that tells a thing from a living being shows both.
             const living = c === "acc" ? columns[k].living : null;
             return { lines: !forms.length ? [] : living ? [line(forms, living.notes[0]), line(living.forms, living.notes[1])] : [line(forms)], span: 1 };
         });
@@ -804,26 +804,48 @@ function merged(rows) {
     }));
 }
 
+// The sections of a Russian word beside its cases: the rows of its entry, each a section of one
+// column, a row for each cell labelled with a UI string (labels "ui"), a word of the language
+// ("words") or nothing.
+const SHORT_ROWS = ["м. р.", "ж. р.", "ср. р.", "мн. ч."];
+const OTHER_ROWS = [
+    ["short", "Краткая форма", "ui", () => SHORT_ROWS],
+    ["comp", "Сравнительная степень", "ui", () => [""]],
+    ["pres", "Настоящее время", "words", lang => lang.persons],
+    ["past", "Прошедшее время", "words", lang => lang.past],
+    ["fut", "Будущее время", "words", lang => lang.persons],
+    ["imp", "Повелительное наклонение", "words", lang => lang.imperative],
+    ["ger", "Деепричастие", "ui", () => [""]],
+];
+
 // The table of a word stored whole: e, its entry; lang, the cases of the language in the order of
-// its rows, the nouns shown after the masculine accusative of a thing and of a living being
-// ("(град)", "(брата)") and the examples of the remarks. A word declined by number has the rows
-// "sg" and "pl", either may be missing; one declined by gender too has "m", "n", "f" for the
-// singular, "mPl", "nPl", "fPl" for the plural, either may be missing, and the accusative of a
-// living being in "living". Its sections: id, title (a UI string, or null for the only one), the
-// heads of the columns (UI strings, none for a word of one number without a gender), the rows
-// (label: a case; cells: each its lines, text and the note after it, and the columns it spans);
-// note: the id of a remark under the table and its example.
-export function storedTable(e, lang) {
+// its rows, the nouns shown after the accusative of a thing and of a living being ("(град)",
+// "(брата)") by number and the examples of the remarks; inf, the infinitive with its stress. A word
+// declined by number has the rows "sg" and "pl", either may be missing; one declined by gender too
+// has "m", "n", "f" for the singular and "mPl", "nPl", "fPl" for the plural, or "pl" where its
+// genders are alike there, and the accusative of a living being in "living" and "plLiving". A
+// Russian word has the rows of OTHER_ROWS too; the future of an imperfective is made here.
+// Its sections: id, title (a UI string, or null for the only one), the heads of the columns (UI
+// strings, none for a single one), labels (what the labels of the rows are: "cases", "ui" or
+// "words"), the rows (label; cells: each its lines, text and the note after it, and the columns it
+// spans); note: the id of a remark under the table and its example.
+export function storedTable(e, lang, inf) {
     const sections = [];
-    const add = (id, title, head, rows) => sections.push({ id, title, head, rows });
-    if (e.m || e.mPl) {
-        const both = !!e.m && !!e.mPl;
-        const living = e.living && { forms: e.living.split("/"), notes: lang.nouns.map(n => `(${n})`) };
-        if (e.m) add("sg", both ? "Единственное число" : null, GENDER_HEADS, merged(caseRows([{ row: e.m, living }, { row: e.n }, { row: e.f }], lang.cases)));
-        if (e.mPl) add("pl", both ? "Множественное число" : null, GENDER_HEADS, merged(caseRows([{ row: e.mPl }, { row: e.nPl }, { row: e.fPl }], lang.cases)));
-    } else {
+    const add = (id, title, head, rows, labels = "cases") => sections.push({ id, title, head, labels, rows });
+    const living = (row, number) => row && { forms: row.split("/"), notes: lang.nouns[number].map(n => `(${n})`) };
+    const genders = (a, b, c, of) => merged(caseRows([{ row: a, living: of }, { row: b }, { row: c }], lang.cases));
+    const both = !!e.m && !!(e.mPl || e.pl);
+    if (e.m) add("sg", both ? "Единственное число" : null, GENDER_HEADS, genders(e.m, e.n, e.f, living(e.living, "sg")));
+    if (e.mPl) add("pl", both ? "Множественное число" : null, GENDER_HEADS, genders(e.mPl, e.nPl, e.fPl));
+    else if (e.m && e.pl) add("pl", "Множественное число", [], caseRows([{ row: e.pl, living: living(e.plLiving, "pl") }], lang.cases));
+    else if (!e.m && (e.sg || e.pl)) {
         const cols = ["sg", "pl"].filter(n => e[n]);
-        add("cases", null, cols.length > 1 ? cols.map(n => NUMBERS[n]) : [], caseRows(cols.map(n => ({ row: e[n] })), lang.cases));
+        add("cases", null, cols.length > 1 ? cols.map(n => NUMBERS[n]) : [],
+            caseRows(cols.map(n => ({ row: e[n], living: n === "pl" ? living(e.plLiving, n) : null })), lang.cases));
+    }
+    for (const [id, title, labels, names] of OTHER_ROWS) {
+        const cells = e[id]?.split(" ") ?? (id === "fut" && e.pres ? lang.future.map(b => `${b} ${inf}`) : null);
+        if (cells) add(id, title, [], cells.flatMap((c, i) => (c === "-" ? [] : [{ label: names(lang)[i], cells: [{ lines: [line(c.split("/"))], span: 1 }] }])), labels);
     }
     return { sections, note: e.note ? { id: e.note, example: lang.notes[e.note] } : null };
 }
@@ -836,5 +858,12 @@ export function pronounTable(w, data) {
     const e = set?.[strip(w.cyr)];
     if (!e) return null;
     const t = data.adjectives.table;
-    return storedTable(e, { cases: CASES, nouns: [t.m[0], t.living], notes: data.stored.notes });
+    return storedTable(e, { cases: CASES, nouns: { sg: [t.m[0], t.living] }, notes: data.stored.notes });
+}
+
+// The stored table of a card of a deck that teaches Russian (assets/forms-ru.json, all of which is
+// data), or null for a word without one.
+export function russianTable(w, data) {
+    const e = data.words[w.key];
+    return e ? storedTable(e, data.lang, w.acc || w.cyr) : null;
 }

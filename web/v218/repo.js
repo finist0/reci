@@ -1,7 +1,7 @@
 // The dictionary and the learning rules, ported from data/Repo.kt; keep the two in step.
 
 import { lists, strip } from "./data.js";
-import { nounForms, nounTable, adjForms, adjTable, verbForms, verbTable, pronounTable } from "./forms.js";
+import { nounForms, nounTable, adjForms, adjTable, verbForms, verbTable, pronounTable, russianTable } from "./forms.js";
 import * as Lemmas from "./lemmas.js";
 import * as WordIndex from "./word-index.js";
 import { serbian as teachesSerbian } from "./search.js";
@@ -185,6 +185,7 @@ let adjData = null;
 let verbData = null;
 // The whole of forms.json, which the tables of pronouns and numerals come from.
 let allForms = null;
+let russianForms = null;
 
 export const load = privateLibrary => changeProjection(() => loadDecks(privateLibrary));
 
@@ -280,6 +281,8 @@ async function fetchDeck(d) {
     const [w, g] = await Promise.all([
         fetch(ASSETS + d.words).then(r => r.json()),
         d.grammar ? fetch(ASSETS + d.grammar).then(r => r.json()).catch(() => []) : [],
+        // The tables of a deck that teaches Russian, large, are read for such a deck only.
+        d.target === "ru" && !russianForms ? fetch(ASSETS + "forms-ru.json").then(r => r.json()).then(f => { russianForms = f; }).catch(() => {}) : null,
     ]);
     return [w.map(x => parse(x, d)), g];
 }
@@ -666,12 +669,12 @@ export const adjFormsOf = w => (adjData && serbian() ? adjForms(w.pos === "num" 
 export const verbFormsOf = w => (verbData && serbian() ? verbForms(w, verbData) : null);
 export const adjTableOf = a => adjTable(a, adjData);
 export const verbTableOf = (v, w) => verbTable(v, verbData, strip(w.cyr).replace(/ се$/, ""));
-// The table of a pronoun or a numeral stored whole, or null.
-export const storedOf = w => (allForms?.stored && serbian() ? pronounTable(w, allForms) : null);
+// The table stored whole of a Serbian pronoun or numeral or of a Russian word, or null.
+export const storedOf = w => (viewing ? null : serbian() ? allForms?.stored && pronounTable(w, allForms)
+    : Decks.current().target === "ru" && russianForms ? russianTable(w, russianForms) : null);
 
 // Whether the word has a table of forms, and so a way to it from its card.
-export const hasTable = w => !!(w.pos === "noun" ? formsOf(w) : w.pos === "adj" ? adjFormsOf(w) : w.pos === "verb" ? verbFormsOf(w)
-    : w.pos === "num" ? adjFormsOf(w) ?? storedOf(w) : storedOf(w));
+export const hasTable = w => !!(formsOf(w) ?? adjFormsOf(w) ?? verbFormsOf(w) ?? storedOf(w));
 
 // The topics of a word card by the rules of the language learned (grammar.js, Grammar.kt), only
 // those the deck's reference has.
