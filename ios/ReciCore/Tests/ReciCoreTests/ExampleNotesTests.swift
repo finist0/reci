@@ -39,6 +39,17 @@ final class ExampleNotesTests: XCTestCase {
         for (s, text) in fixture["shards"] as! [String: String] { site["notes/sr-ru/\(s).json"] = Data(text.utf8) }
     }
 
+    // The notes published anew with the shard of «бити» changed; the new index.
+    @discardableResult
+    private func republish() -> String {
+        let shards = fixture["shards"] as! [String: String]
+        let d8 = shards["d8"]!.replacingOccurrences(of: "Пояснение", with: "Новое пояснение")
+        site["notes/sr-ru/d8.json"] = Data(d8.utf8)
+        let index = (fixture["index"] as! String).replacingOccurrences(of: SHA256.hex(Data(shards["d8"]!.utf8)), with: SHA256.hex(Data(d8.utf8)))
+        site["notes/sr-ru/index.json"] = Data(index.utf8)
+        return index
+    }
+
     private var lookups: [(key: String, sentence: String, note: String?)] {
         (fixture["lookups"] as! [[String: Any]]).map { ($0["key"] as! String, $0["sentence"] as! String, $0["note"] as? String) }
     }
@@ -111,6 +122,41 @@ final class ExampleNotesTests: XCTestCase {
         publish()
         note = await store.note(deck, key: c.key, sentence: c.sentence)
         XCTAssertEqual(note, c.note)
+    }
+
+    func testNotesPublishedAnewAfterTheIndexWasReadAreReadAtTheFirstTap() async {
+        publish()
+        await store.check(deck)
+        republish()
+        let c = lookups[0]
+        let note = await store.note(deck, key: c.key, sentence: c.sentence)
+        XCTAssertEqual(note, c.note!.replacingOccurrences(of: "Пояснение", with: "Новое пояснение"))
+        // The shard that came is the one the new index names.
+        XCTAssertEqual(gets, ["notes/sr-ru/index.json", "notes/sr-ru/d8.json", "notes/sr-ru/index.json"])
+        // A second tap has it on disk.
+        _ = await store.note(deck, key: c.key, sentence: c.sentence)
+        XCTAssertEqual(gets.count, 3)
+    }
+
+    func testANoteGoneFromTheSiteIsNoFailure() async {
+        publish()
+        await store.check(deck)
+        let c = lookups[0]
+        let index = republish().replacingOccurrences(of: ExampleNotes.id(key: c.key, sentence: c.sentence), with: "00000000")
+        site["notes/sr-ru/index.json"] = Data(index.utf8)
+        let note = await store.note(deck, key: c.key, sentence: c.sentence)
+        XCTAssertNil(note)
+        XCTAssertFalse(store.has(deck, key: c.key, sentence: c.sentence))
+    }
+
+    func testEveryCallMadeWhileACheckRunsGetsItsAnswer() async {
+        publish()
+        async let first = store.check(deck)
+        async let second = store.check(deck)
+        async let third = store.check(deck)
+        let answers = await [first, second, third]
+        XCTAssertEqual(answers, [true, true, true])
+        XCTAssertEqual(gets, ["notes/sr-ru/index.json"])
     }
 
     func testTheIndexIsFetchedOnceADay() async {

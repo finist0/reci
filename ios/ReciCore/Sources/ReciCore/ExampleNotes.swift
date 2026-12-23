@@ -82,7 +82,8 @@ public final class ExampleNotesStore {
 
     let dir: URL
     private var indexes: [String: ExampleNotes.Index] = [:]
-    private var checking: Set<String> = []
+    // The checks running, by deck.
+    private var checking: [String: Task<Bool, Never>] = [:]
     // The body of a 200 answer, or nil on anything else.
     public var get: @MainActor (String) async -> Data?
     public var now: () -> Date = Date.init
@@ -119,26 +120,34 @@ public final class ExampleNotesStore {
 
     // Reads the index kept for the deck and, once a local day, fetches the site's; a failed fetch
     // is tried again an hour later at the earliest. True when has() may answer otherwise than
-    // before.
+    // before; a call made while a check runs gets the answer of that check.
     @discardableResult
     public func check(_ deck: Deck) async -> Bool {
+        if let running = checking[deck.id] { return await running.value }
         let t = now()
-        var s = state(deck)
+        let s = state(deck)
         let due = !(s.checked > 0 && calendar.isDate(t, inSameDayAs: Date(timeIntervalSince1970: s.checked)))
             && t.timeIntervalSince1970 - s.triedAt >= Self.retry
-        if checking.contains(deck.id) || !due && indexes[deck.id] != nil { return false }
-        checking.insert(deck.id)
-        defer { checking.remove(deck.id) }
+        if !due && indexes[deck.id] != nil { return false }
+        // A task of its own: the card that asked may be gone before the answer comes.
+        let task = Task { await read(deck, due: due, at: t.timeIntervalSince1970, s) }
+        checking[deck.id] = task
+        defer { checking[deck.id] = nil }
+        return await task.value
+    }
+
+    private func read(_ deck: Deck, due: Bool, at t: Double, _ state: ExampleNotesState) async -> Bool {
+        var s = state
         let before = indexes[deck.id]
         if before == nil {
             let f = file(deck, "index.json")
             indexes[deck.id] = await Task.detached { (try? Data(contentsOf: f)).flatMap(ExampleNotes.parseIndex) }.value
         }
         if due {
-            s.triedAt = t.timeIntervalSince1970
+            s.triedAt = t
             save(deck, s)
             if await fetchIndex(deck) {
-                s.checked = t.timeIntervalSince1970
+                s.checked = t
                 save(deck, s)
             }
         }
@@ -156,17 +165,33 @@ public final class ExampleNotesStore {
     }
 
     // The note on an example, from the shard kept if the index names its hash, else from the
-    // site; nil when the example has none or the shard did not come whole.
+    // site; nil when it did not come, and when the example has none, or none any more by an index
+    // read anew here: has() tells which. The site may have published other notes since the index
+    // was read, and its shard is then not the one the index names: the index is read once more,
+    // whenever it was read last.
     public func note(_ deck: Deck, key: String, sentence: String) async -> String? {
-        let s = ExampleNotes.shard(key)
-        guard let index = indexes[deck.id], index.ids.contains(ExampleNotes.id(key: key, sentence: sentence)),
-              let sha = index.shards[s] else { return nil }
-        let f = file(deck, s + ".json")
-        var data = await Task.detached { (try? Data(contentsOf: f)).flatMap { SHA256.hex($0) == sha ? $0 : nil } }.value
-        if data == nil, let got = await get(url(deck, s + ".json")), got.count <= Self.maxSize, SHA256.hex(got) == sha {
-            keep(f, got)
-            data = got
+        let name = ExampleNotes.shard(key) + ".json"
+        guard let sha = named(deck, key, sentence) else { return nil }
+        let f = file(deck, name)
+        let kept = await Task.detached { (try? Data(contentsOf: f)).flatMap { SHA256.hex($0) == sha ? $0 : nil } }.value
+        if let kept { return Self.text(kept, deck, key, sentence) }
+        var came = await get(url(deck, name))
+        if came.map(SHA256.hex) != sha {
+            guard await fetchIndex(deck), let newer = named(deck, key, sentence), newer != sha else { return nil }
+            if came.map(SHA256.hex) != newer { came = await get(url(deck, name)) }
+            if came.map(SHA256.hex) != newer { return nil }
         }
-        return data.flatMap { ExampleNotes.parseShard($0, target: deck.target) }.flatMap { ExampleNotes.find($0, key: key, sentence: sentence) }
+        guard let data = came, data.count <= Self.maxSize else { return nil }
+        keep(f, data)
+        return Self.text(data, deck, key, sentence)
+    }
+
+    // The hash the index names for the shard with the note on an example, or nil when it has none.
+    private func named(_ deck: Deck, _ key: String, _ sentence: String) -> String? {
+        has(deck, key: key, sentence: sentence) ? indexes[deck.id]?.shards[ExampleNotes.shard(key)] : nil
+    }
+
+    private static func text(_ shard: Data, _ deck: Deck, _ key: String, _ sentence: String) -> String? {
+        ExampleNotes.parseShard(shard, target: deck.target).flatMap { ExampleNotes.find($0, key: key, sentence: sentence) }
     }
 }
