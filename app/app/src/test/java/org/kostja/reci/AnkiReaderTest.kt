@@ -184,6 +184,21 @@ class AnkiReaderTest {
         }
     }
 
+    @Test fun aPossibleGuessAmongCloseLanguagesOfOneScriptGivesWayToTheCourse() {
+        val profiles = JSONObject(context.assets.open("anki-languages.json").bufferedReader().use { it.readText() })
+        val detector = AnkiLanguages(profiles.keys().asSequence().associateWith { profiles.getString(it) })
+        val cases = JSONArray(File(dir, "course-languages.json").readText())
+        for (i in 0 until cases.length()) {
+            val row = cases.getJSONObject(i)
+            val sample = AnkiLanguages.Sample()
+            for ((word, meaning) in strings(row.getJSONArray("words")).zip(strings(row.getJSONArray("meanings"))))
+                sample.add(AnkiCard(null, "T", null, emptyList(), word, meaning, null, null, null))
+            fun want(key: String) = row.getJSONObject(key).let { AnkiLanguages.Guess(it.getString("tag"), it.getString("confidence")) }
+            assertEquals(row.getString("name"), AnkiLanguages.Languages(want("learned"), want("translation")),
+                detector.pair(sample, course = strings(row.getJSONArray("course"))))
+        }
+    }
+
     @Test
     fun examplesMarkTheStudiedWordAsBuiltInCardsDoAndEscapeTheDecksOwnBrackets() {
         val cards = AnkiReader.map(read("example-marks.tsv")).cards

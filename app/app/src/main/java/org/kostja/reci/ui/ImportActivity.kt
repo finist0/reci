@@ -267,8 +267,9 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
         val map = mappings
         previewCount = "0"
         val f = editing
+        val course = listOf(Decks.current.target, Decks.current.native)
         val result = runInterruptible(Dispatchers.Default) {
-            coordinator.review(parsed,map,selected,f?.id) { done,total -> previewCount = "$done/$total" }
+            coordinator.review(parsed,map,selected,f?.id,course) { done,total -> previewCount = "$done/$total" }
         }
         val change = result.change
         if (change != mappingChange && f != null) {
