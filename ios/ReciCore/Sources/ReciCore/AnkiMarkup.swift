@@ -115,6 +115,9 @@ public enum AnkiMarkup {
     // link is never cut, and a style open at the end of a sense goes on in the next one. Each sense
     // closes its styles.
     static func splitRich(_ s: String, _ separator: String) -> [String] {
+        // Earlier versions stored a deck's own U+0012, which is no link here.
+        var s = s
+        s.unicodeScalars.removeAll { $0 == Self.masked }
         let ns = s as NSString
         var links = [String](), masked = "", last = 0
         for m in wholeLink.matches(in: s, range: NSRange(location: 0, length: ns.length)) {

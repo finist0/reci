@@ -1,5 +1,5 @@
 {
- "source": "Made-up notes of a deck with bold, italic, line breaks, lists, links between its notes and markup to drop. Each reader converts them with the fields mapped as Front, Back, Example and Notes; cards lists what it stores and what a card shows. updates holds cards stored without marks, the same notes read again under other field names, and what the review says of them: the direction and the new, changed and unchanged cards. repeated is a note a deck holds twice, whose links lead to notes before and after it.",
+ "source": "Made-up notes of a deck with bold, italic, line breaks, lists, links between its notes and markup to drop. Each reader converts them with the fields mapped as Front, Back, Example and Notes; cards lists what it stores and what a card shows. updates holds cards stored without marks, the same notes read again under other field names, and what the review says of them: the direction and the new, changed and unchanged cards. repeated is a note a deck holds twice, whose links lead to notes before and after it. stored holds texts of earlier versions, which kept the control characters of a deck.",
  "fields": [
   "Front",
   "Back",
@@ -431,5 +431,27 @@
    }
   ]
  },
- "repeated": "1700000000002"
+ "repeated": "1700000000002",
+ "stored": [
+  {
+   "text": "a\u0012b \u0002c\u0003; d",
+   "senses": [
+    "ab \u0002c\u0003",
+    "d"
+   ]
+  },
+  {
+   "text": "\u0012 \u0006stan\u001fflat\u0007; \u0012\u0002x",
+   "senses": [
+    "\u0006stan\u001fflat\u0007",
+    "\u0002x\u0003"
+   ]
+  },
+  {
+   "text": "\u0006 \u0012;\u0007\u001f\u0011\u0002x",
+   "senses": [
+    "\u0007\u001f\u0011\u0002x\u0003"
+   ]
+  }
+ ]
 }

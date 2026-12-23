@@ -102,6 +102,11 @@ class AnkiMarkupTest {
             assertEquals(AnkiMarkup.plain(c.example.orEmpty()), c.example.orEmpty())
     }
 
+    @Test fun aStoredTextWithTheControlCharactersOfItsDeckIsRead() {
+        for (o in objects(fixture.getJSONArray("stored")))
+            assertEquals(o.toString(), strings(o, "senses"), importedSenses(o.getString("text")).map { it.text })
+    }
+
     @Test fun aLineOfACardSplitsIntoItsRunsOfTextStyleAndLink() {
         for (o in objects(fixture.getJSONArray("runs"))) {
             val want = objects(o.getJSONArray("runs")).map { r ->

@@ -96,7 +96,8 @@ export function withoutBlankMarks(s) {
 export function splitRich(s, separator) {
     if (!MARKERS.test(s)) return s.split(separator);
     const links = [];
-    const masked = s.replace(/\u0006[^\u001f]*\u001f[^\u0007]*\u0007/g, link => { links.push(link); return "\u0012"; });
+    // Earlier versions stored a deck's own U+0012, which is no link here.
+    const masked = s.replaceAll("\u0012", "").replace(/\u0006[^\u001f]*\u001f[^\u0007]*\u0007/g, link => { links.push(link); return "\u0012"; });
     let next = 0, bold = false, italic = false;
     return masked.split(separator).map(part => {
         const piece = (bold ? BOLD : "") + (italic ? ITALIC : "") + part.replace(/\u0012/g, () => links[next++]);
