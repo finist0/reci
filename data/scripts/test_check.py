@@ -63,5 +63,51 @@ class WasCheckTest(unittest.TestCase):
         self.assertEqual(build_json.check_was({"а": {"key": "а", "was": [""]}}), 1)
 
 
+def ru_card(note="", forms="", **fields):
+    """A card of the deck for Serbs as mark_languages() leaves it: its Russian quotes braced."""
+    return {"key": "живот", "cyr": "живот", "pos": "noun", "meanings": ["стомак"], "note": note, "forms": forms,
+            "examples": [{"ru": "У меня болит [живо́т].", "sr": "Боли ме стомак."}], "related": [], **fields}
+
+
+class QuoteCheckTest(unittest.TestCase):
+    """Every Russian word of two syllables or more that a card for Serbs quotes carries its stress."""
+
+    def test_a_stressed_quote_passes(self):
+        for note in ["лажни пријатељ: {живо́т} није живот", "{что ты де́лаешь}? - шта радиш?", "{ещё} и {всё}",
+                     "{кому́-то}, {по-ру́сски}", "без наглашених: {в дом}"]:
+            self.assertEqual(build_json.quote_errors(ru_card(note)), [], note)
+
+    def test_a_bare_quote_is_refused(self):
+        self.assertEqual(build_json.quote_errors(ru_card("+ инстр.: {заниматься спо́ртом}")),
+                         ["stress missing or misplaced in the Russian 'заниматься' of '+ инстр.: {заниматься спо́ртом}'"])
+        self.assertTrue(build_json.quote_errors(ru_card("", meanings=["{живот} или {жизнь}?"])))
+        self.assertTrue(build_json.quote_errors(ru_card("", examples=[{"ru": "[Я]", "sr": "{пожалуйста}"}])))
+        self.assertTrue(build_json.quote_errors(ru_card("", related=[{"ru": "дом", "sr": "кућа — {домашний}"}])))
+        self.assertTrue(build_json.quote_errors(ru_card("", tips=["{здравствуйте}"])))
+        self.assertTrue(build_json.quote_errors({**ru_card(""), "pos": "note", "cyr": "Ићи: {идти} или {е́хать}"}))
+
+    def test_a_misplaced_or_double_mark_is_refused(self):
+        self.assertTrue(build_json.quote_errors(ru_card("{рабо́́та}")))
+        self.assertTrue(build_json.quote_errors(ru_card("{ры́ба́}")))
+        self.assertTrue(build_json.quote_errors(ru_card("{ещё́}")))
+
+    def test_endings_prefixes_and_proclitic_prepositions_take_no_mark(self):
+        for note in ["наставци {-ого} и {-его}", "не {полу}-, него примити", "{кое}-: говорник зна", "{обо мне}"]:
+            self.assertEqual(build_json.quote_errors(ru_card(note)), [], note)
+
+    def test_a_serbian_word_in_braces_is_refused(self):
+        self.assertEqual(build_json.quote_errors(ru_card("у српском ж. р. {хемикалија}")),
+                         ["Serbian word 'хемикалија' braced as Russian in 'у српском ж. р. {хемикалија}'"])
+        # A Russian word spelt out in Serbian letters keeps the letters only Russian has.
+        self.assertEqual(build_json.quote_errors(ru_card("чита се {об-ја́вить}")), [])
+
+    def test_the_russian_of_forms_is_outside_the_braces(self):
+        self.assertEqual(build_json.quote_errors(ru_card(forms="{ген}. живота́; {мн}. животы́")), [])
+        self.assertEqual(build_json.quote_errors(ru_card(forms="живётся, жи́лось ({безлично})")), [])
+        self.assertEqual(build_json.quote_errors(ru_card(forms="{ген}. шторма")),
+                         ["stress missing or misplaced in the Russian 'шторма' of '{ген}. шторма'"])
+        self.assertTrue(build_json.quote_errors(ru_card(forms="живётся (безлично)")))
+
+
 if __name__ == "__main__":
     unittest.main()

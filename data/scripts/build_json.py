@@ -294,6 +294,40 @@ def check_ru(e):
     return errs
 
 
+def morpheme(text, m):
+    """Whether a word of the text is an ending (-его) or a prefix (полу-), braced or not."""
+    before, after = text[:m.start()].rstrip("{"), text[m.end():].lstrip("}")
+    return before.endswith("-") and not before[-2:-1].isalpha() or after.startswith("-") and not after[1:2].isalpha()
+
+
+# Prepositions of two syllables that lean on the next word and take no stress of their own: обо мне.
+PROCLITICS = {"обо", "изо", "ото", "подо", "передо", "предо"}
+
+
+def quote_errors(e):
+    """The Russian a card of the deck for Serbs quotes, once mark_languages() has told it from
+    the Serbian: the braced words of its Serbian texts and the unbraced words of its forms. A
+    learner sees the stress of a Russian word nowhere else, so each word of two syllables or more
+    carries its mark. A braced word spelt in Serbian letters alone is a Serbian word the app
+    would leave in Cyrillic when it shows Serbian in Latin."""
+    serbian = e["meanings"] + [e.get("note", "")] + e.get("tips", [])
+    serbian += [x["sr"] for x in e.get("examples", []) + e.get("related", [])]
+    if e["pos"] == "note":
+        serbian.append(e["cyr"])
+    errs = []
+    for text, braced in [(t, True) for t in serbian] + [(e.get("forms", ""), False)]:
+        spans = [range(b.start(), b.end()) for b in re.finditer(r"\{[^}]*\}", text)]
+        for m in mixed_text.WORD.finditer(text):
+            w = m.group()
+            if any(m.start() in s for s in spans) != braced or morpheme(text, m) or w.lower() in PROCLITICS:
+                continue
+            if braced and SR_ONLY.search(w) and not CYR_RU_ONLY_WORD.search(w):
+                errs.append(f"Serbian word {w!r} braced as Russian in {text!r}")
+            elif not ru_stress_ok(w):
+                errs.append(f"stress missing or misplaced in the Russian {w!r} of {text!r}")
+    return errs
+
+
 def split_stress(e):
     """Related words, synonyms and antonyms carry stress marks in the sources. The app gets them
     bare, which it looks cards up by, and the stressed form beside: acc, synAcc, antAcc."""
@@ -638,7 +672,7 @@ def check_was(words):
 
 
 def main():
-    words = {}
+    words, where = {}, {}
     bad = 0
     en = load_en() if "en" in DECK else {}
     untranslated = {}
@@ -670,6 +704,7 @@ def main():
                     continue
             split_stress(e)
             words[e["key"]] = e
+            where[e["key"]] = f"{path.name}:{n}"
     bad += check_was(words)
     accents = ROOT / "data" / "accents.tsv"
     if accents.exists() and DECK["target"] == "sr":
@@ -715,6 +750,13 @@ def main():
         sys.exit("pymorphy3 missing (see data/requirements.txt): it checks the genders and tells the Russian words "
                  "from the forms a card hides")
     mark_languages(out)
+    if DECK["native"] == "sr":
+        rejected = {e["key"]: errs for e in out if (errs := quote_errors(e))}
+        for key, errs in rejected.items():
+            for err in errs:
+                print(f"{where[key]}: {key}: {err}", file=sys.stderr)
+        out = [e for e in out if e["key"] not in rejected]
+        bad += len(rejected)
     # After the braces, which the Russian words of a Serbian translation keep in "recall" too.
     # A check of the cards alone can do without it.
     if MORPH:
