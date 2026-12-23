@@ -1,0 +1,126 @@
+package org.kostja.reci
+
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
+import java.io.File
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.kostja.reci.data.Deck
+import org.kostja.reci.data.Example
+import org.kostja.reci.data.ImportLibrary
+import org.kostja.reci.data.LanguagePair
+import org.kostja.reci.data.SchoolList
+import org.kostja.reci.data.Word
+import org.kostja.reci.data.WordJson
+import org.kostja.reci.data.importedSenses
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+// Word lists for a lesson over tests/school-lists.json: ./gradlew testDebugUnitTest --tests '*SchoolListTest'.
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class SchoolListTest {
+    private val fx = JSONObject(File("../../tests/school-lists.json").readText())
+    private val deck = fx.getJSONObject("deck").let { Deck(it.getString("id"), it.getString("target"), it.getString("native"), "", "") }
+    private val lang = deck.target
+    private val words = fx.getJSONArray("words").let { a -> List(a.length()) { WordJson.parse(a.getJSONObject(it).toString(), deck)!! } }
+    private val index = SchoolList.dictionaryIndex(words, lang)
+
+    private fun objects(a: JSONArray) = List(a.length()) { a.getJSONObject(it) }
+    private fun strings(a: JSONArray) = List(a.length()) { a.getString(it) }
+    private fun rowsOf(text: String) = SchoolList.rowsOf(SchoolList.splitWords(text, lang), index, lang)
+    private fun flat(r: SchoolList.Row) = listOf(r.word, r.meanings, r.example, r.exampleTr, r.origin)
+    private fun expected(a: JSONArray) = List(a.length()) { i ->
+        val r = a.getJSONArray(i)
+        listOf(r.getString(0), strings(r.getJSONArray(1)), r.getString(2), r.getString(3), r.getString(4))
+    }
+
+    @Test
+    fun aPastedTextPartsIntoWordsADashOrATabGivesAWordItsTranslation() {
+        val cases = fx.getJSONArray("split")
+        for (i in 0 until cases.length()) {
+            val c = cases.getJSONArray(i)
+            val entries = c.getJSONArray(2).let { a -> List(a.length()) { a.getJSONArray(it).let { e -> e.getString(0) to strings(e.getJSONArray(1)) } } }
+            assertEquals(c.getString(1), entries, SchoolList.splitWords(c.getString(1), c.getString(0)).map { it.word to it.meanings })
+        }
+    }
+
+    @Test
+    fun aWordTakesTheFirstCardOfOurDictionaryWithItsHeadwordATypedTranslationWins() {
+        for (c in objects(fx.getJSONArray("rows"))) assertEquals(c.getString("text"), expected(c.getJSONArray("rows")), rowsOf(c.getString("text")).map(::flat))
+    }
+
+    @Test
+    fun theStarredCardsBecomeRowsThoseOfAnotherPairOnlyWhenThisPairHasTheWord() {
+        val f = fx.getJSONObject("favourites")
+        val byKey = words.associateBy { it.key }
+        val favourites = objects(f.getJSONArray("items")).map { item ->
+            val p = item.optJSONObject("private")
+            if (p != null) {
+                val json = JSONObject().put("key", "I:" + p.getString("cyr")).put("cyr", p.getString("cyr"))
+                    .put("meanings", p.getJSONArray("meanings")).put("pos", "imported").put("level", -1)
+                WordJson.parse(json.toString(), deck)!!.copy(importedLearned = p.getString("learned"), importedTranslation = p.getString("translation"),
+                    examples = listOf(Example(p.getString("example"), p.getString("exampleTr"))))
+            } else {
+                val w: Word = byKey[item.optString("key")] ?: WordJson.parse(JSONObject().put("key", "other:" + item.getString("cyr"))
+                    .put("cyr", item.getString("cyr")).put("meanings", item.getJSONArray("meanings")).toString(), deck)!!
+                if (item.has("alternate")) w.copy(alternateTranslation = item.getString("alternate")) else w
+            }
+        }
+        val pair = f.getJSONObject("pair").let { LanguagePair(it.getString("learned"), it.getString("translation")) }
+        val (rows, skipped) = SchoolList.favouriteRows(favourites, index, pair, lang)
+        assertEquals(expected(f.getJSONArray("expect")), rows.map(::flat))
+        assertEquals(f.getInt("skipped"), skipped)
+    }
+
+    @Test
+    fun rowsAddedToADraftSkipTheWordsItHas() {
+        val m = fx.getJSONObject("merge")
+        val merged = SchoolList.merge(rowsOf(m.getString("draft")), rowsOf(m.getString("added")), lang)
+        assertEquals(strings(m.getJSONArray("words")), merged.map { it.word })
+    }
+
+    @Test
+    fun aTranslationTypedIntoARowPartsItsSensesBySemicolons() {
+        val row = rowsOf("nepoznato").single()
+        val cases = fx.getJSONArray("retyped")
+        for (i in 0 until cases.length()) {
+            val c = cases.getJSONArray(i)
+            val next = SchoolList.retyped(row, c.getString(0))
+            assertEquals(c.getString(0), strings(c.getJSONArray(1)) to c.getString(2), next.meanings to next.origin)
+            assertEquals(row.word, next.word)
+        }
+        assertEquals(1, SchoolList.needsTranslation(listOf(row, SchoolList.retyped(row, "x"))))
+    }
+
+    @Test
+    fun aSavedListIsADeckOfOneSectionWhoseCardsKeepTheirIdentityWhenARowChanges() {
+        val p = fx.getJSONObject("preview")
+        val name = p.getString("name")
+        var n = 0
+        val preview = SchoolList.previewOf(rowsOf(p.getString("text")), name) { (++n).toString() }
+        val expected = p.getJSONArray("cards").let { a -> List(a.length()) { strings(a.getJSONArray(it)) } }
+        assertEquals(expected, preview.cards.map { listOf(it.guid, it.word, it.meaning, it.example, it.exampleTranslation, it.note) })
+
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        ctx.deleteDatabase("import-library.db")
+        ImportLibrary(ctx).use { lib ->
+            val family = lib.commit(name, deck.target, deck.native, preview)
+            assertEquals(listOf(name), lib.sections(deck.target, deck.native).map { it.name })
+            val cards = expected.map { requireNotNull(lib.card(family, "g:" + it[0])) }
+            assertEquals(expected.map { it[1] }, cards.map { it[1] })
+            assertEquals(listOf(listOf("list" to name)), cards.map { lib.memberships(it[0]).toList() }.distinct())
+            assertEquals(expected.map { it[1] }, lib.cards(deck.target).map { it.word })
+            assertEquals(listOf("neznano", "nikako"), importedSenses(cards[1][2]).map { it.text })
+
+            val second = preview.cards[1]
+            lib.commit(name, deck.target, deck.native, preview.copy(cards = listOf(second.copy(meaning = "neznano"))), family, lib.revision)
+            val edited = requireNotNull(lib.card(family, "g:" + second.guid))
+            assertEquals(cards[1][0], edited[0])
+            assertEquals("neznano", edited[2])
+        }
+    }
+}
