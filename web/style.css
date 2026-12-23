@@ -237,6 +237,8 @@ input { font: inherit; color: var(--text); }
     font-weight: 600;
 }
 
+.empty .primary + .primary { margin-top: 10px; }
+
 .primary.wide {
     margin: 14px;
     height: 54px;

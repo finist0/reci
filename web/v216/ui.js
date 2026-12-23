@@ -759,6 +759,7 @@ function cardScreen() {
             <div class="card-wrap"><div class="empty">
                 <div class="empty-title">${t("Здесь пока пусто")}</div>
                 <div class="empty-text">${t("В выбранных разделах не осталось слов")}</div>
+                ${R.favSaved().length ? `<button class="primary" ${act("favback")}>${t("Вернуть прежние слова")}</button>` : ""}
                 <button class="primary" ${act("categories")}>${t("Выбрать слова")}</button>
             </div></div>` + bottomNav();
     }
@@ -1521,8 +1522,16 @@ function listScreen(e) {
     return `<div class="screen-col">${header(`${categoryName(e.arg)} · ${n}`)}
         ${searchField("list", t("найти в списке"), e.q, "inset")}
         <div class="scroll list" data-scroll="list" data-results>${listResults(e)}</div>
-        ${e.arg === "M:fav" && n ? `<button class="primary wide learn-fav" ${act("learnfav")} data-tour="fav.learn">${t("Учить только их")}</button>` : ""}
+        ${e.arg === "M:fav" ? learnFavButton(n) : ""}
     </div>`;
+}
+
+// While the favourites alone are learned, the button is the way back to the sections before them,
+// even with no favourite left. Chosen by hand they replaced nothing that was kept.
+function learnFavButton(n) {
+    const [action,title] = R.favSaved().length ? ["favback",t("Вернуть прежние слова")]
+        : R.learnsFavOnly() ? ["categories",t("Выбрать слова")] : ["learnfav",t("Учить только их")];
+    return n || action === "favback" ? `<button class="primary wide learn-fav" ${act(action)} data-tour="fav.learn">${title}</button>` : "";
 }
 
 // --- Grammar (ui/GrammarScreens.kt) ---
@@ -2788,11 +2797,8 @@ const actions = {
         });
     },
     // The starred cards are a list of one's own: it is learnt on its own straight from the list.
-    learnfav: () => {
-        afterStudy(R.setCategories(["M:fav"],prefs.order),saved => {
-            if (saved !== false) history.go(1 - stack.length);
-        });
-    },
+    learnfav: () => afterStudy(R.learnFavOnly(),toCard),
+    favback: () => afterStudy(R.learnFavSaved(),toCard),
     reveal: () => {
         if (show) show.revealed = true;
         schedule();
@@ -3128,6 +3134,11 @@ const actions = {
 function countAnswer(w, a, learnedNow) {
     if (R.isArticle(w)) T.count("answers", a === KNOWN ? "hide" : "later");
     else T.count("answers", learnedNow ? "long" : a === KNOWN ? "know" : "dontknow");
+}
+
+// history.go(0) would reload the page on the card screen.
+function toCard(saved) {
+    if (saved !== false && stack.length > 1) history.go(1 - stack.length);
 }
 
 function afterStudy(result,complete) {

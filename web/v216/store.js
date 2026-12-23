@@ -336,10 +336,39 @@ export function legacyCourseEdited(id) {
         JSON.stringify(stored[scoped("courseSnapshot", id)]) !== JSON.stringify(shippedCourse(id));
 }
 
-export function publishCourse(id, ids) {
+// What «Учить только их» in the favourites replaced: the sections learned before, for each pair
+// under its native language. A course that all pairs of a language share has its own under "".
+// A key for each: tabs with different pairs open write whole keys.
+export const favBefore = (id, native) => stored[scoped("favBefore."+native,id)] ?? [];
+
+export function keepFavBefore(id, native, ids) {
+    stored[scoped("favBefore."+native,id)] = ids;
+    writePrefs();
+}
+
+const favBeforeKeys = (o, prefix) => Object.keys(o).filter(k => k.startsWith(prefix+"favBefore."));
+
+// Takes up what another tab kept; true when it was not known here.
+export function rereadFavBefore() {
+    const latest = read(PREFS), id = deck(), prefix = scoped("",id);
+    let dirty = false;
+    for (const key of new Set([...favBeforeKeys(stored,prefix),...favBeforeKeys(latest,prefix)])) {
+        if (retryPrefs.has(key) || JSON.stringify(stored[key]) === JSON.stringify(latest[key])) continue;
+        for (const o of [stored,previousPrefs]) {
+            if (key in latest) o[key] = latest[key]; else delete o[key];
+        }
+        dirty = true;
+    }
+    return dirty;
+}
+
+export function publishCourse(id, ids, before = []) {
     const key = scoped("categories", id);
     const shipped = ids.filter(s => !s.startsWith("S:"));
-    if (shipped.length || !ids.length) stored[key] = shipped;
+    if (shipped.length || !ids.length) {
+        stored[key] = shipped;
+        keepFavBefore(id,"",before);
+    }
     stored[scoped("courseSnapshot", id)] = stored[key] ?? defaults.categories;
     writePrefs();
 }
@@ -490,8 +519,10 @@ export function importData(data) {
     progress.clear();
     for (const [k, v] of Object.entries(data.progress)) progress.set(k, sparse({ ...emptyProgress, ...v }));
     saveProgress();
-    if (data.prefs) setPrefs({ ...defaults, ...data.prefs, currentKey: null, lastShown: "", pendingAnswer: null });
-    else changed();
+    if (data.prefs) {
+        for (const key of favBeforeKeys(stored,scoped(""))) delete stored[key];
+        setPrefs({ ...defaults, ...data.prefs, currentKey: null, lastShown: "", pendingAnswer: null });
+    } else changed();
     return progress.size;
 }
 
@@ -552,6 +583,7 @@ export function scopeWrites(scopes,route) {
         if (file.shuffleSeed64 != null) latest[slot(scope,"seedOrigin")] = {raw:file.shuffleSeed64,value:file.prefs.shuffleSeed};
         else delete latest[slot(scope,"seedOrigin")];
         for (const k of ["lastShown","pendingAnswer","currentKey","courseSnapshot"]) delete latest[slot(scope,k)];
+        for (const key of favBeforeKeys(latest,slot(scope,""))) delete latest[key];
         writes.push([slot(scope,PROGRESS),JSON.stringify(legacyProjection({app:"reci",progress:file.progress}).progress)]);
     }
     if (route) {

@@ -61,14 +61,19 @@ export function sectionFamilies() {
     return (snapshot?.families ?? []).filter(f => f.learned === d.target && f.translation === d.native);
 }
 const pairKey = d => JSON.stringify([d.target, d.native]);
-export function categories() {
-    if (!library || !snapshot) return prefs.categories;
-    const d = Decks.current();
-    const saved = snapshot?.selections.get(pairKey(d));
-    if (!saved) return prefs.categories;
+const ownSelection = d => !!library && !!snapshot?.selections.has(pairKey(d));
+
+// The selection of the pair, or null when it has none or its decks are all gone.
+function pairCategories(d) {
+    if (!ownSelection(d)) return null;
+    const saved = snapshot.selections.get(pairKey(d));
     const available = new Set(importedSections.map(([id]) => id));
     const valid = saved.filter(id => !id.startsWith("S:") || available.has(id));
-    return saved.length && !valid.length ? (d.words ? prefs.categories : [...available]) : valid;
+    return saved.length && !valid.length ? null : valid;
+}
+export function categories() {
+    const d = Decks.current();
+    return pairCategories(d) ?? (d.words || !ownSelection(d) ? prefs.categories : importedSections.map(([id]) => id));
 }
 
 function projectImports(d) {
@@ -199,7 +204,7 @@ async function loadDecks(privateLibrary) {
     ownsLibrary = !!library && !privateLibrary;
     Store.coordinatePrefs(library?.db);
     if (library) library.studyGeneration = Store.studyGeneration();
-    globalThis.addEventListener?.("storage",invalidateRestoredStudy);
+    globalThis.addEventListener?.("storage",prefsStored);
     if (!library) Decks.init(decks, ui);
     else await readLibrary(families => {
         Decks.init(decks, ui, families);
@@ -217,8 +222,10 @@ async function loadDecks(privateLibrary) {
     if (library) observeLibrary();
 }
 
-function invalidateRestoredStudy(event) {
-    if (event.key === "reci.prefs" && JSON.parse(event.newValue)?.backupGeneration !== Store.studyGeneration()) location.reload();
+function prefsStored(event) {
+    if (event.key !== "reci.prefs") return;
+    if (JSON.parse(event.newValue)?.backupGeneration !== Store.studyGeneration()) location.reload();
+    else pending.then(() => { if (Store.rereadFavBefore()) Store.changed(); });
 }
 
 function observeLibrary() {
@@ -228,8 +235,9 @@ function observeLibrary() {
         changeProjection(async () => {
             if (library !== source) return;
             if (event.data === "restored") { location.reload(); return; }
-            if (event.data !== "study") return refresh();
             await pending;
+            Store.rereadFavBefore();
+            if (event.data !== "study") return refresh();
             const d = Decks.current();
             if (await library.revision() !== snapshot.revision) return refresh();
             const revision = snapshot.revision;
@@ -287,15 +295,18 @@ async function migratePair(d,state = snapshot) {
                 ids = [...Store.shippedCourse(d.id),...saved.filter(id => id.startsWith("S:"))];
                 await library.select(d.target,d.native,ids);
                 state.selections.set(pairKey(d),ids);
+                Store.keepFavBefore(d.id,d.native,Store.favBefore(d.id,""));
             }
-            Store.publishCourse(d.id,ids);
+            Store.publishCourse(d.id,ids,Store.favBefore(d.id,d.native));
         }
         return;
     }
     const ids = d.words ? [...Store.shippedCourse(d.id)] : imported.flatMap(f => f.sections.map(s => s.id));
     const winner = await library.initializeSelection(d.target,d.native,ids);
     state.selections.set(pairKey(d),winner);
-    if (d.words) Store.publishCourse(d.id,winner);
+    if (!d.words) return;
+    Store.keepFavBefore(d.id,d.native,Store.favBefore(d.id,""));
+    Store.publishCourse(d.id,winner,Store.favBefore(d.id,d.native));
 }
 
 function install(w,g,keepHistory = false) {
@@ -1178,18 +1189,64 @@ let revisit = false;
 // Set when nothing is left to show for the chosen sections.
 export let exhausted = false;
 
-export function setCategories(ids, order) {
+const onlyFav = ids => ids.length === 1 && ids[0] === "M:fav";
+// Where the selection of the pair is the shared course, so is what the favourites replaced.
+const favSlot = d => (pairCategories(d) ? d.native : "");
+
+// True while the favourites alone are learned.
+export const learnsFavOnly = () => onlyFav(categories());
+
+// The sections «Учить только их» replaced, without those of decks deleted since; empty when there
+// is nothing to go back to.
+export function favSaved() {
+    if (!learnsFavOnly()) return [];
+    const d = Decks.current(), available = new Set(importedSections.map(([id]) => id));
+    return Store.favBefore(d.id,favSlot(d)).filter(id => !id.startsWith("S:") || available.has(id));
+}
+
+// «Учить только их»: the favourites become the whole selection, the one they replace is kept.
+export const learnFavOnly = () => setCategories(["M:fav"],prefs.order,true);
+
+// The words being learned then come back too: only their sections were left out meanwhile.
+// A second tap finds nothing kept any more.
+export function learnFavSaved() {
+    const ids = favSaved();
+    return ids.length > 0 && setCategories(ids,prefs.order);
+}
+
+// What the favourites replaced stays only while they alone are learned: a new order of them keeps
+// it, other sections drop it.
+function nextFavBefore(d, ids, keep) {
+    if (!onlyFav(ids)) return [];
+    if (learnsFavOnly()) return Store.favBefore(d.id,favSlot(d));
+    return keep ? categories() : [];
+}
+
+// keepReplaced: the sections learned now can be brought back (learnFavSaved).
+export function setCategories(ids, order, keepReplaced = false) {
     const d = Decks.current();
-    if (library && snapshot?.selections.has(pairKey(d))) {
+    if (ownSelection(d)) {
         return privateWrite(async () => {
+            const before = nextFavBefore(d,ids,keepReplaced);
+            // On disk before the selection, which other tabs hear of: they read it then. Kept
+            // without the favourites alone being learned, it counts for nothing.
+            if (before.length) {
+                Store.keepFavBefore(d.id,d.native,before);
+                await Store.prefsWritten();
+            }
             await library.select(d.target,d.native,ids);
             snapshot.selections.set(pairKey(d),ids);
-            if (d.words) Store.publishCourse(d.id,ids);
+            Store.keepFavBefore(d.id,d.native,before);
+            if (d.words) Store.publishCourse(d.id,ids,before);
             setPref("order",order);
             resetPosition();
             return true;
         });
-    } else setPrefs({ categories: ids, order });
+    }
+    const before = nextFavBefore(d,ids,keepReplaced);
+    if (before.length) Store.keepFavBefore(d.id,"",before);
+    setPrefs({ categories: ids, order });
+    Store.keepFavBefore(d.id,"",before);
     resetPosition();
 }
 
