@@ -27,8 +27,10 @@ ROOT = Path(__file__).resolve().parents[2]
 ASSETS = ROOT / "app" / "app" / "src" / "main" / "assets"
 # What one learns -> from which native language: sources and the asset the apps load.
 DECKS = {
-    "sr-ru": {"src": ROOT / "data" / "words", "out": ASSETS / "words.json", "target": "sr", "native": "ru"},
-    "ru-sr": {"src": ROOT / "data" / "ru-sr" / "words", "out": ASSETS / "words-ru-sr.json", "target": "ru", "native": "sr"},
+    "sr-ru": {"src": ROOT / "data" / "words", "out": ASSETS / "words.json", "target": "sr", "native": "ru",
+              "tips": ROOT / "data" / "tips.jsonl"},
+    "ru-sr": {"src": ROOT / "data" / "ru-sr" / "words", "out": ASSETS / "words-ru-sr.json", "target": "ru", "native": "sr",
+              "tips": ROOT / "data" / "ru-sr" / "tips.jsonl"},
     "sr-en": {"src": ROOT / "data" / "words", "en": ROOT / "data" / "en" / "sr", "out": ASSETS / "words-sr-en.json",
               "target": "sr", "native": "en"},
     "ru-en": {"src": ROOT / "data" / "ru-sr" / "words", "en": ROOT / "data" / "en" / "ru", "out": ASSETS / "words-ru-en.json",
@@ -741,6 +743,23 @@ def check_stress(paths):
         sys.exit("wrong stresses, see above: the deck is not built")
 
 
+def add_tips(words, lines):
+    """The tips of a deck go to their cards; the English decks take theirs from their own side
+    (to_en)."""
+    errs = 0
+    for n, line in enumerate(lines, 1):
+        t = json.loads(line)
+        if t["key"] not in words:
+            print(f"tips:{n}: no card {t['key']!r}", file=sys.stderr)
+        elif DECK["native"] == "sr" and LATIN.search(t["tip"]):
+            print(f"tips:{n}: {t['key']}: latin letters in {t['tip']!r}", file=sys.stderr)
+        else:
+            words[t["key"]].setdefault("tips", []).append(t["tip"])
+            continue
+        errs += 1
+    return errs
+
+
 def main():
     words, where = {}, {}
     bad = 0
@@ -748,7 +767,8 @@ def main():
     untranslated = {}
     files = [Path(f) for f in sys.argv[sys.argv.index("--files") + 1:]] if "--files" in sys.argv else sorted(SRC.glob("*.jsonl"))
     if DECK["target"] == "ru":
-        check_stress(files if "--files" in sys.argv else sorted(DECK.get("en", SRC).glob("*.jsonl")))
+        texts = [*sorted(DECK.get("en", SRC).glob("*.jsonl")), *([DECK["tips"]] if "tips" in DECK else [])]
+        check_stress(files if "--files" in sys.argv else [p for p in texts if p.exists()])
     for path in files:
         for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
             if not line.strip():
@@ -792,12 +812,9 @@ def main():
                 print(f"accents.tsv:{n}: {acc!r} does not match {e['cyr']!r}", file=sys.stderr)
             elif acc != e["cyr"]:
                 e["acc"] = unicodedata.normalize("NFC", acc)
-    tips = ROOT / "data" / "tips.jsonl"
-    if tips.exists() and DECK["target"] == "sr" and DECK["native"] == "ru":
-        for line in tips.read_text(encoding="utf-8").splitlines():
-            t = json.loads(line)
-            if t["key"] in words:
-                words[t["key"]].setdefault("tips", []).append(t["tip"])
+    # A check of some files only has not got the cards of all tips.
+    if "tips" in DECK and DECK["tips"].exists() and "--files" not in sys.argv:
+        bad += add_tips(words, DECK["tips"].read_text(encoding="utf-8").splitlines())
     out = sorted(words.values(), key=lambda e: (e["rank"], e["key"]))
     mismatches = 0
     nouns = serbian_nouns() if DECK["native"] == "sr" else None
