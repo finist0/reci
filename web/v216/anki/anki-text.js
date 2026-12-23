@@ -461,6 +461,10 @@ const isRich = (source, n) => source.html && (n.guid != null || n.noteId != null
 const withoutReadings = (source, n, column, text) =>
     source.readingFields?.[n.notetypeId]?.has(source.types[n.notetypeId].fields[column])
         ? text.replace(/ ?([\u3400-\u9fff\u3005]+)\[[\u3041-\u30ff]+\]/gu, "$1") : text;
+// German textbooks mark an umlaut plural as "der Bahnhof, ¨-e"; decks typed
+// without the ¨ key put a straight quote there.
+const headword = (source, n, column) =>
+    withoutReadings(source, n, column, cleanField(n.fields[column] ?? "", source.html)).replace(/(,[ \t]*)"-/g, "$1\u00a8-");
 
 // The headwords of the notes other notes link to by their id ([title|nid…] of
 // Note Linker, nidd… of the add-on that previews linked notes). They are found
@@ -480,7 +484,7 @@ export function linkedWords(source, mappings = {}, select = n => n) {
     if (ids.size) each((n, m) => {
         const id = String(n.noteId);
         if (!ids.has(id)) return;
-        const word = withoutReadings(source, n, m.word, cleanField(n.fields[m.word] ?? "", true));
+        const word = headword(source, n, m.word);
         if (word) words.set(id, word);
     });
     return words;
@@ -517,6 +521,7 @@ export function mapNotes(source, mappings = {}, limits = {}, progress, { select 
         for (const role of ["word", "meaning", "example", "exampleTranslation", "note"]) {
             const column = m[role];
             if (column == null || entry && role === "meaning") continue;
+            if (role === "word") { card.word = headword(source, n, column); continue; }
             const raw = n.fields[column] ?? "";
             const text = rich && (role === "meaning" || role === "note")
                 ? richField(raw, {list: role === "note", noteWord: id => noteWords.get(id)}) : cleanField(raw, source.html, role === "example");
