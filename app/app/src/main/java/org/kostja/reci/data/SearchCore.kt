@@ -192,17 +192,126 @@ object SearchCore {
         return nfc(sb.toString())
     }
 
+    private fun isRussian(lang: String) = lang.substringBefore('-') == "ru"
+
+    // A Russian field as a Serbian keyboard types it, the way Pravopis transcribes Russian: ь and
+    // ъ dropped, э as е, ы as и, щ as шч. Its loose key.
+    fun ruSoft(key: String): String {
+        if (key.none { it == 'ь' || it == 'ъ' || it == 'э' || it == 'ы' || it == 'щ' }) return key
+        val sb = StringBuilder(key.length + 2)
+        for (c in key) {
+            when (c) {
+                'ь', 'ъ' -> {}
+                'э' -> sb.append('е')
+                'ы' -> sb.append('и')
+                'щ' -> sb.append("шч")
+                else -> sb.append(c)
+            }
+        }
+        return sb.toString()
+    }
+
+    // A soft key as plain Latin letters type it: ш ж ч as с з ц.
+    private fun roughOf(c: Char) = when (c) {
+        'ш' -> 'с'
+        'ж' -> 'з'
+        'ч' -> 'ц'
+        else -> c
+    }
+
+    private fun ruRough(key: String) = if (key.none { it == 'ш' || it == 'ж' || it == 'ч' }) key else String(CharArray(key.length) { roughOf(key[it]) })
+
+    private val RU_LETTERS: Map<Char, String> = mapOf(
+        'a' to "а", 'b' to "б", 'c' to "ц", 'č' to "ч", 'ć' to "ч", 'd' to "д", 'đ' to "дж", 'e' to "е", 'f' to "ф", 'g' to "г",
+        'h' to "х", 'i' to "и", 'k' to "к", 'l' to "л", 'm' to "м", 'n' to "н", 'o' to "о", 'p' to "п", 'r' to "р", 's' to "с",
+        'š' to "ш", 't' to "т", 'u' to "у", 'v' to "в", 'y' to "и", 'z' to "з", 'ž' to "ж",
+    )
+
+    // The vowel a j before it makes: ja я, je and jo е (ё folds to е), ju ю; ji is ьи, soft и.
+    private val J_VOWELS = mapOf('a' to 'я', 'e' to 'е', 'o' to 'е', 'u' to 'ю')
+
+    // Letters a Russian word is typed with on a Serbian keyboard and not on a Russian one.
+    private fun serbianLetter(c: Char) = c in 'a'..'z' || c in "čćđšžјљњћђџ"
+
+    // Letters only a Russian keyboard types: a query with one is looked up as written.
+    private fun russianOnly(c: Char) = c in "ьъэыщ"
+
+    // A folded Russian key with the Serbian letters of either alphabet in it as Russian ones,
+    // soft. The Cyrillic ones go into Latin letters first, so that ја is ja.
+    private fun asRussian(key: String): String {
+        val s = StringBuilder(key.length + 4).also { sb -> for (c in key) sb.latin(c) }
+        val out = StringBuilder(s.length)
+        var i = 0
+        while (i < s.length) {
+            val c = s[i]
+            val next = s.getOrNull(i + 1)
+            when {
+                c == 'd' && next == 'ž' -> {
+                    out.append("дж")
+                    i++
+                }
+                (c == 'l' || c == 'n') && next == 'j' && s.getOrNull(i + 2)?.let { J_VOWELS[it] } == null -> {
+                    out.append(RU_LETTERS.getValue(c))
+                    i++
+                }
+                c == 'j' -> {
+                    val v = next?.let { J_VOWELS[it] }
+                    if (v != null) {
+                        out.append(v)
+                        i++
+                    } else if (next != 'i') {
+                        out.append('й')
+                    }
+                }
+                else -> out.append(RU_LETTERS[c] ?: c.toString())
+            }
+            i++
+        }
+        return ruSoft(out.toString())
+    }
+
+    // The Russian key of a query typed on a Serbian keyboard; in plain Latin letters, rough.
+    fun ruQuery(query: String): String {
+        val key = asRussian(fold(query, "ru"))
+        return if (isPlain(query)) ruRough(key) else key
+    }
+
+    // The key of a field a query is matched against: strict, loose (the
+    // soft one of a Russian field) or rough.
+    private enum class Mode { STRICT, LOOSE, ROUGH }
+
+    private class Query(val q: String, val mode: Mode) {
+        val sq = " $q"
+    }
+
+    // The keys a query is looked up by in one language, each with the key of a field it is
+    // matched against. learn: the language learned. A query in plain Latin letters is loose. In
+    // a Russian pair a Russian field is also looked up by the letters of a Serbian keyboard: a
+    // query with them as Russian, soft or, in plain Latin letters, rough; one without them soft,
+    // unless it has a letter only a Russian keyboard types, so that a word typed as written
+    // finds only itself.
+    private fun queryKeys(query: String, lang: String, plain: Boolean, learn: String): List<Query> {
+        val key = fold(query, lang)
+        return when {
+            key.isEmpty() -> emptyList()
+            // Plain Turkish I folds to ı: loosened as a loose key is.
+            !isRussian(lang) || !isRussian(learn) ->
+                listOf(if (plain) Query(if (serbian(lang)) loose(key) else loosen(key), Mode.LOOSE) else Query(key, Mode.STRICT))
+            key.any(::serbianLetter) -> listOf(Query(key, Mode.STRICT), Query(ruQuery(query), if (plain) Mode.ROUGH else Mode.LOOSE))
+            else -> listOf(Query(key, if (key.any(::russianOnly)) Mode.STRICT else Mode.LOOSE))
+        }
+    }
+
+    private fun Field.key(mode: Mode) = when (mode) {
+        Mode.STRICT -> strict
+        Mode.LOOSE -> loose
+        Mode.ROUGH -> ruRough(loose)
+    }
+
     // A query in plain Latin letters says nothing of the marks it lacks: it is looked up loosely,
     // and frequency alone tells кућа from куца. One with marks or in Cyrillic is looked up as
     // written.
     fun isPlain(query: String) = nfc(Accents.copied(query)).lowercase().all { it.code < 128 }
-
-    // A query ready for one language, null when nothing of it is left.
-    private fun queryKey(query: String, lang: String, plain: Boolean): String? {
-        val key = fold(query, lang)
-        // Plain Turkish I folds to ı: loosened as a loose key is.
-        return if (key.isEmpty()) null else if (!plain) key else if (serbian(lang)) loose(key) else loosen(key)
-    }
 
     // How well a field matches: 0 all of it, 1 its start, 2 the start of a word in it; text only
     // by the start of a word, 3. -1 when it does not.
@@ -337,14 +446,13 @@ object SearchCore {
 
     // The keys of fields: a literal one as written in lower case; else folded, the loose key of
     // Serbian without the letters with marks, of an imported card in another language loosened,
-    // while our cards in Russian and English need none.
+    // while our cards in English need none; that of Russian soft.
     private fun fields(raw: List<Pair<String, String>>, literal: Boolean = false, imported: Boolean = false) = raw.mapNotNull { (lang, text) ->
         val strict = if (literal) literalKey(text) else fold(text, lang)
         val lo = when {
             literal -> strict
             serbian(lang) -> loose(strict)
-            imported -> loosen(strict)
-            else -> strict
+            else -> (if (imported) loosen(strict) else strict).let { if (isRussian(lang)) ruSoft(it) else it }
         }
         if (strict.isEmpty()) null else Field(lang, strict, lo)
     }
@@ -440,20 +548,20 @@ object SearchCore {
         val plain = isPlain(query)
         // The text needs two letters typed: љ is one letter, though lj in a Serbian key.
         val typed = fold(query, "").let { it.codePointCount(0, it.length) }
-        val qs = HashMap<String, Pair<String, String>>()
+        val qs = HashMap<String, List<Query>>()
         for (l in langs) {
-            val q = queryKey(query, l, plain) ?: continue
-            qs[l] = q to " $q"
+            val keys = queryKeys(query, l, plain, settings.learn)
+            if (keys.isNotEmpty()) qs[l] = keys
         }
         val literal = literalKey(query)
-        val privateQueries = if (literal.isEmpty()) emptyMap() else langs.associateWith { literal to " $literal" }
+        val privateQueries = if (literal.isEmpty()) emptyMap() else langs.associateWith { listOf(Query(literal, Mode.STRICT)) }
         val hits = ArrayList<Hit>()
         indexes.forEachIndexed { di, ix ->
             val all = if (settings.inText && !settings.skipText) ix.texts else null
             // An imported card a whole form of its headword or the stem of a word finds, by two
             // letters at least as a translation: one letter is a form of many words.
             val own = ix.deck.target
-            val whole = qs[own]?.first?.takeIf { typed >= TEXT_MIN }
+            val whole = qs[own]?.first()?.q?.takeIf { typed >= TEXT_MIN }
             val formed = whole?.let { (if (plain) ix.looseForms else ix.forms)[it] }.orEmpty().toHashSet()
             // A stemmer takes the query with its marks: isPlain() reads é as a stress mark.
             val word = if (whole != null && ix.stemmer != null) fold(query, own) else ""
@@ -471,22 +579,19 @@ object SearchCore {
                     if (tier >= 0 && (best[lang]?.let { score < it } != false)) best[lang] = score
                 }
                 for (f in doc.titles) {
-                    val q = queries[f.lang] ?: continue
-                    take(f.lang, titleTier(if (plain) f.loose else f.strict, q.first, q.second), 0)
+                    for (q in queries[f.lang].orEmpty()) take(f.lang, titleTier(f.key(q.mode), q.q, q.sq), 0)
                 }
                 if (i in formed) take(own, 0, 1)
                 // A stem may be another word's: such a hit comes after a headword with a word the query starts.
                 if (i in stemmed) take(own, 2, 1)
                 if (settings.inText && typed >= TEXT_MIN) {
                     for (f in doc.trans) {
-                        val q = queries[f.lang] ?: continue
-                        take(f.lang, titleTier(if (plain) f.loose else f.strict, q.first, q.second), 1)
+                        for (q in queries[f.lang].orEmpty()) take(f.lang, titleTier(f.key(q.mode), q.q, q.sq), 1)
                     }
                 }
-                if (all != null) {
+                if (all != null && typed >= TEXT_MIN) {
                     for (f in all[i]) {
-                        val q = queries[f.lang] ?: continue
-                        if (typed >= TEXT_MIN) take(f.lang, textTier(if (plain) f.loose else f.strict, q.first, q.second), 0)
+                        for (q in queries[f.lang].orEmpty()) take(f.lang, textTier(f.key(q.mode), q.q, q.sq), 0)
                     }
                 }
                 for ((lang, score) in best) hits += Hit(lang, doc.type, score, di, doc.order, doc.rank, doc.key, "${ix.deck.id}:${doc.key}")
@@ -507,8 +612,9 @@ object SearchCore {
     // other way round (sr-ru and ru-sr), else the first deck of the same translations and another
     // language learned (sr-en and ru-en). null when there is none.
     fun pairedDeck(d: Deck, all: List<Deck>): Deck? =
-        all.firstOrNull { it.target == d.native && it.native == d.target }
-            ?: all.firstOrNull { it.native == d.native && it.target != d.target }
+        mirror(d, all) ?: all.firstOrNull { it.native == d.native && it.target != d.target }
+
+    private fun mirror(d: Deck, all: List<Deck>) = all.firstOrNull { it.target == d.native && it.native == d.target }
 
     // A character of a text with the marks that follow it, as the folding sees them.
     private val cluster = Regex("""\P{M}\p{M}*|\p{M}+""")
@@ -518,7 +624,7 @@ object SearchCore {
     // the text in that language (away(at) true) parts words, as a space does.
     private class Spans(val out: String, val from: IntArray, val to: IntArray)
 
-    private fun foldedSpans(text: String, lang: String, plain: Boolean, away: (Int) -> Boolean = { false }): Spans {
+    private fun foldedSpans(text: String, lang: String, mode: Mode, away: (Int) -> Boolean = { false }): Spans {
         val out = StringBuilder()
         val from = ArrayList<Int>()
         val to = ArrayList<Int>()
@@ -529,7 +635,7 @@ object SearchCore {
             val e = m.range.last + 1
             if (c == "[" || c == "]" || c == "{" || c == "}") continue
             // A plain query looks a language other than Serbian up loosened, as fields() keeps it.
-            val f = if (away(s)) "" else fold(c, lang).let { if (plain && !serbian(lang)) loosen(it) else it }
+            val f = if (away(s)) "" else fold(c, lang).let { if (mode != Mode.STRICT && !serbian(lang)) loosen(it) else it }
             if (f.isEmpty()) {
                 gap = true
                 continue
@@ -546,7 +652,21 @@ object SearchCore {
                 to += e
             }
         }
-        if (!plain || !serbian(lang)) return Spans(out.toString(), from.toIntArray(), to.toIntArray())
+        if (mode == Mode.STRICT || !serbian(lang) && !isRussian(lang)) return Spans(out.toString(), from.toIntArray(), to.toIntArray())
+        if (isRussian(lang)) {
+            // The soft key, and the rough one: a letter gone takes no unit, щ takes two.
+            val ro = StringBuilder()
+            val rf = ArrayList<Int>()
+            val rt = ArrayList<Int>()
+            for (i in out.indices) {
+                for (ch in ruSoft(out[i].toString())) {
+                    ro.append(if (mode == Mode.ROUGH) roughOf(ch) else ch)
+                    rf += from[i]
+                    rt += to[i]
+                }
+            }
+            return Spans(ro.toString(), rf.toIntArray(), rt.toIntArray())
+        }
         // The loose key: the letters a keyboard without Serbian lacks, and dj as d.
         val lo = StringBuilder()
         val lf = ArrayList<Int>()
@@ -607,9 +727,10 @@ object SearchCore {
     // not shown: the spans leave them out. dir: the language of the query, "" for either; a part
     // in another language is not marked, as the search did not look there. A shown text may be in
     // Latin letters or without stress marks: the folding makes no matter of it. The text needs two
-    // letters typed, as in the search, but a headword (head) any. The spans [start, end) in UTF-16
-    // units of the text without its braces, in order and apart.
-    fun marks(text: String, query: String, langs: List<String>, head: Boolean = false, dir: String = ""): List<IntRange> {
+    // letters typed, as in the search, but a headword (head) any. learn: the language learned,
+    // which makes a Russian query on a Serbian keyboard as the search does. The spans
+    // [start, end) in UTF-16 units of the text without its braces, in order and apart.
+    fun marks(text: String, query: String, langs: List<String>, head: Boolean = false, dir: String = "", learn: String = ""): List<IntRange> {
         val typed = fold(query, "").let { it.codePointCount(0, it.length) }
         if (typed == 0 || text.isEmpty() || (!head && typed < TEXT_MIN)) return emptyList()
         val plain = isPlain(query)
@@ -618,12 +739,14 @@ object SearchCore {
         for (k in 0 until minOf(2, langs.size)) {
             val lang = langs[k]
             if (lang.isEmpty() || (dir.isNotEmpty() && lang != dir)) continue
-            val q = queryKey(query, lang, plain) ?: continue
-            val f = foldedSpans(shown, lang, plain) { quoted[it] != (k == 1) }
-            var p = f.out.indexOf(q)
-            while (p >= 0) {
-                if (p == 0 || f.out[p - 1] == ' ') spans += intArrayOf(f.from[p], f.to[p + q.length - 1])
-                p = f.out.indexOf(q, p + 1)
+            for (key in queryKeys(query, lang, plain, learn)) {
+                val q = key.q
+                val f = foldedSpans(shown, lang, key.mode) { quoted[it] != (k == 1) }
+                var p = f.out.indexOf(q)
+                while (p >= 0) {
+                    if (p == 0 || f.out[p - 1] == ' ') spans += intArrayOf(f.from[p], f.to[p + q.length - 1])
+                    p = f.out.indexOf(q, p + 1)
+                }
             }
         }
         spans.sortWith(compareBy<IntArray>({ it[0] }, { it[1] }))

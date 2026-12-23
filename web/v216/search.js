@@ -145,12 +145,79 @@ export function loosen(key) {
 // frequency alone tells кућа from куца. One with marks or in Cyrillic is looked up as written.
 export const isPlain = query => [...unmarked(query.normalize("NFD")).normalize("NFC").toLowerCase()].every(ch => ch.charCodeAt(0) < 128);
 
-// A query ready for one language, or null when nothing of it is left.
-function queryKey(query, lang, plain) {
-    const key = fold(query, lang);
-    // Plain Turkish I folds to ı: loosened as a loose key is.
-    return key ? (!plain ? key : serbian(lang) ? loose(key) : loosen(key)) : null;
+const isRussian = lang => lang.split("-")[0] === "ru";
+
+// A Russian field as a Serbian keyboard types it, the way Pravopis transcribes Russian: ь and ъ
+// dropped, э as е, ы as и, щ as шч. Its loose key.
+const RU_SOFT = { "ь": "", "ъ": "", "э": "е", "ы": "и", "щ": "шч" };
+export const ruSoft = key => key.replace(/[ьъэыщ]/g, ch => RU_SOFT[ch]);
+
+// A soft key as plain Latin letters type it: ш ж ч as с з ц.
+const RU_ROUGH = { "ш": "с", "ж": "з", "ч": "ц" };
+const ruRough = key => key.replace(/[шжч]/g, ch => RU_ROUGH[ch]);
+
+const RU_LETTERS = {
+    a: "а", b: "б", c: "ц", "č": "ч", "ć": "ч", d: "д", "đ": "дж", e: "е", f: "ф", g: "г", h: "х", i: "и", k: "к",
+    l: "л", m: "м", n: "н", o: "о", p: "п", r: "р", s: "с", "š": "ш", t: "т", u: "у", v: "в", y: "и", z: "з", "ž": "ж",
+};
+// The vowel a j before it makes: ja я, je and jo е (ё folds to е), ju ю; ji is ьи, soft и.
+const J_VOWELS = { a: "я", e: "е", o: "е", u: "ю" };
+// Letters a Russian word is typed with on a Serbian keyboard and not on a Russian one.
+const SERBIAN = /[a-zčćđšžјљњћђџ]/;
+// Letters only a Russian keyboard types: a query with one is looked up as written.
+const RUSSIAN_ONLY = /[ьъэыщ]/;
+
+// A folded Russian key with the Serbian letters of either alphabet in it as Russian ones, soft.
+// The Cyrillic ones go into Latin letters first, so that ја is ja.
+function asRussian(key) {
+    const s = latin(key);
+    let out = "";
+    for (let i = 0; i < s.length; i++) {
+        const c = s[i], next = s[i + 1];
+        if (c === "d" && next === "ž") {
+            out += "дж";
+            i++;
+        } else if ((c === "l" || c === "n") && next === "j" && !J_VOWELS[s[i + 2]]) {
+            out += RU_LETTERS[c];
+            i++;
+        } else if (c === "j") {
+            if (J_VOWELS[next]) {
+                out += J_VOWELS[next];
+                i++;
+            } else if (next !== "i") {
+                out += "й";
+            }
+        } else {
+            out += RU_LETTERS[c] ?? c;
+        }
+    }
+    return ruSoft(out);
 }
+
+// The Russian key of a query typed on a Serbian keyboard; in plain Latin letters, rough.
+export function ruQuery(query) {
+    const key = asRussian(fold(query, "ru"));
+    return isPlain(query) ? ruRough(key) : key;
+}
+
+// The keys a query is looked up by in one language, each with the key of a field it is matched
+// against: strict, loose (the soft one of a Russian field) or rough. learn: the
+// language learned. A query in plain Latin letters is loose. In a Russian pair a Russian field is
+// also looked up by the letters of a Serbian keyboard: a query with them as Russian, soft or, in
+// plain Latin letters, rough; one without them soft, unless it has a letter only a Russian
+// keyboard types, so that a word typed as written finds only itself.
+function queryKeys(query, lang, plain, learn) {
+    const key = fold(query, lang);
+    if (!key) return [];
+    if (!isRussian(lang) || !isRussian(learn)) {
+        // Plain Turkish I folds to ı: loosened as a loose key is.
+        return [plain ? [serbian(lang) ? loose(key) : loosen(key), "loose"] : [key, "strict"]];
+    }
+    if (SERBIAN.test(key)) return [[key, "strict"], [ruQuery(query), plain ? "rough" : "loose"]];
+    return [[key, RUSSIAN_ONLY.test(key) ? "strict" : "loose"]];
+}
+
+const fieldKey = (f, mode) => (mode === "strict" ? f.strict : mode === "loose" ? f.loose : ruRough(f.loose));
 
 // How well a field matches: 0 all of it, 1 its start, 2 the start of a word in it; text only by
 // the start of a word, 3. -1 when it does not. sq is the query after a space, passed in by a
@@ -281,10 +348,11 @@ const literalKey = s => s.trim().toLowerCase().normalize("NFC");
 
 // The keys of fields: a literal one as written in lower case; else folded, the loose key of
 // Serbian without the letters with marks, of an imported card in another language loosened, while
-// our cards in Russian and English need none.
+// our cards in English need none; that of Russian soft.
 const folded = (fields, literal = false, imported = false) => fields.map(([lang, text]) => {
     const strict = literal ? literalKey(text) : fold(text, lang);
-    return { lang, strict, loose: literal ? strict : serbian(lang) ? loose(strict) : imported ? loosen(strict) : strict };
+    const lo = literal ? strict : serbian(lang) ? loose(strict) : imported ? loosen(strict) : strict;
+    return { lang, strict, loose: !literal && isRussian(lang) ? ruSoft(lo) : lo };
 }).filter(f => f.strict);
 
 // The search index of a deck: its cards and the sections of its reference with their headwords
@@ -389,11 +457,11 @@ export function start(indexes, settings, query) {
     const typed = [...fold(query, "")].length;
     const qs = new Map();
     for (const l of langs) {
-        const q = queryKey(query, l, plain);
-        if (q) qs.set(l, [q, " " + q]);
+        const keys = queryKeys(query, l, plain, learn);
+        if (keys.length) qs.set(l, keys.map(([q, mode]) => [q, " " + q, mode]));
     }
     const literal = literalKey(query);
-    const privateQueries = new Map(literal ? langs.map(l => [l,[literal," " + literal]]) : []);
+    const privateQueries = new Map(literal ? langs.map(l => [l,[[literal," " + literal,"strict"]]]) : []);
     const hits = [];
     let di = 0, i = 0;
     const step = ms => {
@@ -404,7 +472,7 @@ export function start(indexes, settings, query) {
             // An imported card a whole form of its headword or the stem of a word finds, by two
             // letters at least as a translation: one letter is a form of many words.
             const own = { lang: ix.deck.target };
-            const whole = typed >= TEXT_MIN ? qs.get(own.lang)?.[0] : undefined;
+            const whole = typed >= TEXT_MIN ? qs.get(own.lang)?.[0][0] : undefined;
             const formed = new Set(whole && (plain ? ix.looseForms : ix.forms).get(whole));
             // A stemmer takes the query with its marks: isPlain() reads é as a stress mark.
             const word = whole && ix.stemmer ? fold(query, own.lang) : "";
@@ -423,22 +491,19 @@ export function start(indexes, settings, query) {
                     if (tier >= 0 && (!best.has(f.lang) || score < best.get(f.lang))) best.set(f.lang, score);
                 };
                 for (const f of doc.titles) {
-                    const q = queries.get(f.lang);
-                    if (q) take(f, titleTier(plain ? f.loose : f.strict, q[0], q[1]), 0);
+                    for (const q of queries.get(f.lang) ?? []) take(f, titleTier(fieldKey(f, q[2]), q[0], q[1]), 0);
                 }
                 if (formed.has(i)) take(own, 0, 1);
                 // A stem may be another word's: such a hit comes after a headword with a word the query starts.
                 if (stemmed.has(i)) take(own, 2, 1);
                 if (inText && typed >= TEXT_MIN) {
                     for (const f of doc.trans) {
-                        const q = queries.get(f.lang);
-                        if (q) take(f, titleTier(plain ? f.loose : f.strict, q[0], q[1]), 1);
+                        for (const q of queries.get(f.lang) ?? []) take(f, titleTier(fieldKey(f, q[2]), q[0], q[1]), 1);
                     }
                 }
-                if (all) {
+                if (all && typed >= TEXT_MIN) {
                     for (const f of all[i]) {
-                        const q = queries.get(f.lang);
-                        if (q && typed >= TEXT_MIN) take(f, textTier(plain ? f.loose : f.strict, q[0], q[1]), 0);
+                        for (const q of queries.get(f.lang) ?? []) take(f, textTier(fieldKey(f, q[2]), q[0], q[1]), 0);
                     }
                 }
                 for (const [lang, score] of best) hits.push({ lang, type: doc.type, score, di, order: doc.order, rank: doc.rank, key: doc.key, id: ix.deck.id + ":" + doc.key });
@@ -485,9 +550,10 @@ export async function stemmer(tag) {
 // way round (sr-ru and ru-sr), else the first deck of the same translations and another language
 // learned (sr-en and ru-en). null when there is none.
 export function pairedDeck(d, all) {
-    return all.find(x => x.target === d.native && x.native === d.target)
-        ?? all.find(x => x.native === d.native && x.target !== d.target) ?? null;
+    return mirror(d, all) ?? all.find(x => x.native === d.native && x.target !== d.target) ?? null;
 }
+
+const mirror = (d, all) => all.find(x => x.target === d.native && x.native === d.target);
 
 // Characters of a text with the marks that follow each, as the folding sees them.
 const CLUSTERS = /\P{M}\p{M}*|\p{M}+/gu;
@@ -496,7 +562,7 @@ const BRACKETS = new Set(["[", "]", "{", "}"]);
 // The folded text of one language with, for each of its UTF-16 units, the span of the text it
 // comes from: what fold() makes, one character at a time. A character away from the part of the
 // text in that language (away(at) true) parts words, as a space does.
-function foldedSpans(text, lang, plain, away = () => false) {
+function foldedSpans(text, lang, mode, away = () => false) {
     let out = "";
     const from = [], to = [];
     let gap = false;
@@ -504,7 +570,7 @@ function foldedSpans(text, lang, plain, away = () => false) {
         const c = m[0], s = m.index, e = s + c.length;
         if (BRACKETS.has(c)) continue;
         // A plain query looks a language other than Serbian up loosened, as folded() keeps it.
-        const f = away(s) ? "" : plain && !serbian(lang) ? loosen(fold(c, lang)) : fold(c, lang);
+        const f = away(s) ? "" : mode !== "strict" && !serbian(lang) ? loosen(fold(c, lang)) : fold(c, lang);
         if (!f) {
             gap = true;
             continue;
@@ -521,7 +587,21 @@ function foldedSpans(text, lang, plain, away = () => false) {
             to.push(e);
         }
     }
-    if (!plain || !serbian(lang)) return { out, from, to };
+    if (mode === "strict" || !serbian(lang) && !isRussian(lang)) return { out, from, to };
+    if (isRussian(lang)) {
+        // The soft key, and the rough one: a letter gone takes no unit, щ takes two.
+        let ro = "";
+        const rf = [], rt = [];
+        for (let i = 0; i < out.length; i++) {
+            const soft = RU_SOFT[out[i]] ?? out[i];
+            for (const ch of soft) {
+                ro += mode === "rough" ? RU_ROUGH[ch] ?? ch : ch;
+                rf.push(from[i]);
+                rt.push(to[i]);
+            }
+        }
+        return { out: ro, from: rf, to: rt };
+    }
     // The loose key: the letters a keyboard without Serbian lacks, and dj as d.
     let lo = "";
     const lf = [], lt = [];
@@ -571,9 +651,10 @@ function unbraced(text) {
 // shown: the spans leave them out. dir: the language of the query, "" for either; a part in
 // another language is not marked, as the search did not look there. A shown text may be in Latin
 // letters or without stress marks: the folding makes no matter of it. The text needs two letters
-// typed, as in the search, but a headword (head) any. The spans [start, end) in UTF-16 units of
-// the text without its braces, in order and apart.
-export function marks(text, query, langs, head = false, dir = "") {
+// typed, as in the search, but a headword (head) any. learn: the language learned, which makes a
+// Russian query on a Serbian keyboard as the search does. The spans [start, end) in UTF-16 units
+// of the text without its braces, in order and apart.
+export function marks(text, query, langs, head = false, dir = "", learn = "") {
     const typed = [...fold(query, "")].length;
     if (!typed || !text || (!head && typed < TEXT_MIN)) return [];
     const plain = isPlain(query);
@@ -582,11 +663,11 @@ export function marks(text, query, langs, head = false, dir = "") {
     for (let k = 0; k < 2; k++) {
         const lang = langs[k];
         if (!lang || (dir && lang !== dir)) continue;
-        const q = queryKey(query, lang, plain);
-        if (!q) continue;
-        const { out, from, to } = foldedSpans(shown, lang, plain, at => quoted[at] !== (k === 1));
-        for (let p = out.indexOf(q); p >= 0; p = out.indexOf(q, p + 1)) {
-            if (p === 0 || out[p - 1] === " ") spans.push([from[p], to[p + q.length - 1]]);
+        for (const [q, mode] of queryKeys(query, lang, plain, learn)) {
+            const { out, from, to } = foldedSpans(shown, lang, mode, at => quoted[at] !== (k === 1));
+            for (let p = out.indexOf(q); p >= 0; p = out.indexOf(q, p + 1)) {
+                if (p === 0 || out[p - 1] === " ") spans.push([from[p], to[p + q.length - 1]]);
+            }
         }
     }
     spans.sort((a, b) => a[0] - b[0] || a[1] - b[1]);

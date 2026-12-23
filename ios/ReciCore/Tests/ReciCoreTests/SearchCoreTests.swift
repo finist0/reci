@@ -112,11 +112,11 @@ final class SearchCoreTests: XCTestCase {
                 fields += meanings.map { ($0, both, false) }
                 for e in w.examples { fields += [(e.text, [d.target], false), (e.tr, both, false)] }
                 fields.append((w.note, both, false))
-                for q in ["kuc", "кућ", "дом", "sam", "ко", "к", "k", "д", "doma", "cizm"] {
+                for q in ["kuc", "кућ", "дом", "sam", "ко", "к", "k", "д", "doma", "cizm", "malc", "малч", "ti", "šč", "eto"] {
                     for dir in ["", d.target, d.native] {
                         let settings = SearchCore.Settings(learn: d.target, dir: dir, inText: true)
                         let found = !SearchCore.run([SearchCore.index(d, [w])], settings, q).isEmpty
-                        let marked = fields.filter { !SearchCore.marks($0.0, q, $0.1, head: $0.2, dir: dir).isEmpty }
+                        let marked = fields.filter { !SearchCore.marks($0.0, q, $0.1, head: $0.2, dir: dir, learn: d.target).isEmpty }
                         XCTAssertEqual(!marked.isEmpty, found, "\(w.key) / \(q) / \(dir)")
                         if q.unicodeScalars.count == 1 { XCTAssertTrue(marked.allSatisfy(\.2), "\(w.key) / \(q): the headword only") }
                     }
@@ -156,10 +156,9 @@ final class SearchCoreTests: XCTestCase {
         }
     }
 
-    func testTheSearchCasesOverTheSmallDecks() {
+    // Runs the search cases of a fixture over the small decks.
+    private func runCases(_ cases: [[String: Any]]) {
         let indexes = Dictionary(uniqueKeysWithValues: decks.map { ($0.id, index($0)) })
-        let cases = (Fixtures.json("tests/search.json") as! [String: Any])["cases"] as! [[String: Any]]
-        XCTAssertGreaterThan(cases.count, 30)
         for c in cases {
             let s = c["settings"] as! [String: Any]
             let settings = SearchCore.Settings(learn: s["learn"] as! String, dir: s["dir"] as! String,
@@ -169,6 +168,30 @@ final class SearchCoreTests: XCTestCase {
                 .map { "\($0.lang) \($0.type) \($0.total) \($0.hits)" }
             let expect = (c["expect"] as! [[Any]]).map { "\($0[0] as! String) \($0[1] as! String) \($0[2] as! Int) \($0[3] as! [String])" }
             XCTAssertEqual(got, expect, c["name"] as! String)
+        }
+    }
+
+    func testTheSearchCasesOverTheSmallDecks() {
+        let cases = (Fixtures.json("tests/search.json") as! [String: Any])["cases"] as! [[String: Any]]
+        XCTAssertGreaterThan(cases.count, 30)
+        runCases(cases)
+    }
+
+    private var ru: [String: Any] { Fixtures.json("tests/search-ru.json") as! [String: Any] }
+
+    func testRussianOnASerbianKeyboardTheSoftKeyOfAFieldAndTheRussianKeyOfAQuery() {
+        for r in ru["soft"] as! [[String]] { XCTAssertEqual(SearchCore.ruSoft(r[0]), r[1], r[0]) }
+        for r in ru["query"] as! [[String]] { XCTAssertEqual(SearchCore.ruQuery(r[0]), r[1], r[0]) }
+    }
+
+    func testRussianOnASerbianKeyboardTheSearchCases() { runCases(ru["cases"] as! [[String: Any]]) }
+
+    func testRussianOnASerbianKeyboardIsMarkedWhereTheSearchFindsIt() {
+        for r in ru["marks"] as! [[Any]] {
+            let input = r[0] as! String
+            let spans = SearchCore.marks(input, r[1] as! String, r[2] as! [String], head: r[4] as! Bool, dir: r[3] as! String, learn: r[5] as! String)
+            let shown = input.replacingOccurrences(of: "\\{([^}]*)\\}", with: "$1", options: .regularExpression)
+            XCTAssertEqual(marked(shown, spans), r[6] as! String, "\(r)")
         }
     }
 
