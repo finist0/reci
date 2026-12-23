@@ -29,7 +29,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
@@ -78,8 +77,6 @@ fun TypingField(w: Word, focused: Boolean, onCheck: (String) -> Unit) {
     val style = TextStyle(fontFamily = Serif, fontSize = 22.sp.card(), fontWeight = FontWeight.SemiBold, color = p.text)
     Column(Modifier.fillMaxWidth().padding(end = 40.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Box(Modifier.fillMaxWidth().border(1.dp, p.accent, RoundedCornerShape(14.dp)).padding(horizontal = 14.dp, vertical = 10.dp)) {
-            val hint = t("Напишите слово")
-            if (text.isEmpty()) Text(hint, style = style.copy(color = p.faint))
             BasicTextField(
                 value = text,
                 onValueChange = { text = it },
@@ -93,7 +90,12 @@ fun TypingField(w: Word, focused: Boolean, onCheck: (String) -> Unit) {
                     hintLocales = LocaleList(Locale(w.learnedTag)),
                 ),
                 keyboardActions = KeyboardActions(onDone = { onCheck(text) }),
-                modifier = Modifier.fillMaxWidth().focusRequester(focus).testTag("typedWord").semantics { contentDescription = hint },
+                modifier = Modifier.fillMaxWidth().focusRequester(focus).testTag("typedWord"),
+                // Inside the field, so that TalkBack names an empty one by it and reads what is typed after.
+                decorationBox = { field ->
+                    if (text.isEmpty()) Text(t("Напишите слово"), style = style.copy(color = p.faint))
+                    field()
+                },
             )
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
