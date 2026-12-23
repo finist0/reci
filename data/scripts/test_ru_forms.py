@@ -1,0 +1,49 @@
+"""The forms of the Russian headwords in data/ru-forms.tsv (build_ru_forms.py), which the word index
+of a deck teaching Russian opens cards by.
+
+Run: cd data/scripts && python -m unittest test_ru_forms   (the venv of data/requirements.txt)
+"""
+import unittest
+from pathlib import Path
+
+TSV = Path(__file__).resolve().parents[1] / "ru-forms.tsv"
+
+
+def cards_of():
+    """Each form and the headwords it opens."""
+    out = {}
+    for line in TSV.read_text(encoding="utf-8").splitlines():
+        if line and not line.startswith("#"):
+            head, _pos, forms = line.split("\t")
+            for f in [head] + forms.split():
+                out.setdefault(f, set()).add(head)
+    return out
+
+
+class DerivedWordsTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.cards = cards_of()
+
+    def test_a_derived_word_without_a_card_opens_its_noun(self):
+        self.assertEqual(self.cards["дьявольский"], {"дьявол"})
+        self.assertEqual(self.cards["столового"], {"стол"})
+
+    def test_a_form_of_another_card_opens_that_card_alone(self):
+        for word, card in [("столовой", "столовая"), ("столовую", "столовая"), ("мастерской", "мастерская"),
+                           ("сборной", "сборная")]:
+            self.assertEqual(self.cards[word], {card}, word)
+
+    def test_an_adverb_with_a_card_keeps_it_alone(self):
+        # The adverb has no forms and so no line: the index opens its card by the headword.
+        self.assertNotIn("абсурдно", self.cards)
+        self.assertEqual(self.cards["абсурдный"], {"абсурд"})
+
+    def test_comparatives_with_po_of_a_derived_word_are_left_out(self):
+        self.assertEqual(self.cards["победнее"], {"бедный"})
+        self.assertEqual(self.cards["пояснее"], {"ясный"})
+        self.assertNotIn("постоловее", self.cards)
+
+
+if __name__ == "__main__":
+    unittest.main()
