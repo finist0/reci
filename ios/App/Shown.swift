@@ -263,7 +263,7 @@ struct Shown {
         guard let q = found, !q.isEmpty else { return a }
         let d = deck(m)
         let langs = [own, own == d.target ? d.native : d.target]
-        markSpans(&a, shown, SearchCore.marks(braced ?? shown, q, langs, head: head, dir: dir(m)), m.palette.highlight)
+        markSpans(&a, shown, SearchCore.marks(braced ?? shown, q, langs, head: head, dir: dir(m), learn: m.deck.target), m.palette.highlight)
         return a
     }
 
