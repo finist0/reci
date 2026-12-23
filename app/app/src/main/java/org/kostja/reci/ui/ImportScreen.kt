@@ -98,7 +98,7 @@ internal fun ImportScreen(s: ImportSession, pick: () -> Unit, close: () -> Unit,
                             s.affected?.let { Text(t("Карточек: %d, звёзд: %d, с прогрессом: %d",it.first,it.second,it.third)) }
                         val valid = (!s.changingPair || s.affected != null) && p.count > 0 && s.name.isNotBlank() && s.learned.isNotBlank() && s.translation.isNotBlank()
                         Button(onClick = { s.commit() }, enabled = valid) { Text(t("Сохранить колоду")) }
-                        TextButton(onClick = { leave { s.commit(study) } }, enabled = valid) { Text(t("Сохранить и учить")) }
+                        TextButton(onClick = { s.commit(study) }, enabled = valid) { Text(t("Сохранить и учить")) }
                         TextButton(onClick = { s.review = null }) { Text(t("Выбор полей")) }
                     } else if (source != null) {
                         if (s.branches.size > 1) {
