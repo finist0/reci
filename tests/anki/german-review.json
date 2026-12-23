@@ -122,6 +122,297 @@
       "meaning": 3,
       "example": 4,
       "exampleTranslation": 5
+    },
+    {
+      "fields": [
+        "ID",
+        "Level",
+        "Gender",
+        "WordDE",
+        "Forms",
+        "Extra",
+        "RU",
+        "ExDE",
+        "ExRU",
+        "ExPairs",
+        "ExPairsSilent",
+        "WordAudio"
+      ],
+      "rows": [
+        [
+          "noun:tisch:der",
+          "A1",
+          "der",
+          "der Tisch",
+          "die Tische · des Tisches",
+          "",
+          "стол",
+          "Der Tisch ist neu.",
+          "Стол новый.",
+          "Der Tisch ist neu.\nСтол новый.",
+          "Der Tisch ist neu.\nСтол новый.",
+          ""
+        ]
+      ],
+      "word": 3,
+      "meaning": 6,
+      "example": 7,
+      "exampleTranslation": 8,
+      "note": 5
+    },
+    {
+      "fields": [
+        "ID",
+        "Level",
+        "Gender",
+        "WordDE",
+        "Forms",
+        "Extra",
+        "RU",
+        "ExDE",
+        "ExRU",
+        "ExPairs",
+        "ExPairsSilent",
+        "WordAudio"
+      ],
+      "rows": [
+        [
+          "other:oft",
+          "A1",
+          "",
+          "oft",
+          "",
+          "",
+          "часто",
+          "Ich gehe oft ins Kino. \nWir sehen uns oft am Wochenende.",
+          "Я часто хожу в кино.\nМы часто видимся по выходным.",
+          "",
+          "",
+          ""
+        ]
+      ],
+      "word": 3,
+      "meaning": 6,
+      "example": 7,
+      "exampleTranslation": 8,
+      "note": 5
+    },
+    {
+      "fields": [
+        "Russian",
+        "Hint",
+        "German",
+        "Example",
+        "ExampleRU",
+        "Plural"
+      ],
+      "rows": [
+        [
+          "стол",
+          "сущ.",
+          "der Tisch",
+          "Der Tisch ist neu.",
+          "Стол новый.",
+          "die Tische"
+        ]
+      ],
+      "word": 2,
+      "meaning": 0,
+      "example": 3,
+      "exampleTranslation": 4
+    },
+    {
+      "fields": [
+        "English",
+        "German",
+        "Infinitive",
+        "CEFR Level",
+        "German Example",
+        "English Translation"
+      ],
+      "rows": [
+        [
+          "to swim - Infinitive",
+          "schwimmen",
+          "schwimmen",
+          "A2",
+          "Wir schwimmen im See.",
+          "We swim in the lake."
+        ]
+      ],
+      "word": 1,
+      "meaning": 0,
+      "example": 4,
+      "exampleTranslation": 5
+    },
+    {
+      "fields": [
+        "Infinitive",
+        "English",
+        "Prompt",
+        "Forms",
+        "Example_DE",
+        "Example_EN",
+        "Group",
+        "Note",
+        "Audio"
+      ],
+      "rows": [
+        [
+          "lesen",
+          "to read",
+          "3rd person · past · perfect",
+          "liest · las · hat gelesen",
+          "Sie liest ein Buch.",
+          "She reads a book.",
+          "e → ie (strong)",
+          "",
+          ""
+        ]
+      ],
+      "word": 0,
+      "meaning": 1,
+      "example": 4,
+      "exampleTranslation": 5,
+      "note": 7
+    },
+    {
+      "fields": [
+        "Front",
+        "Back",
+        "Audio",
+        "Present",
+        "Praeteritum",
+        "Perfekt",
+        "Example",
+        "ExampleEN",
+        "ExampleAudio",
+        "Hint"
+      ],
+      "rows": [
+        [
+          "kaufen",
+          "to buy",
+          "",
+          "ich kaufe · du kaufst",
+          "er kaufte",
+          "er hat gekauft",
+          "Ich kaufe Brot.",
+          "I buy bread.",
+          "",
+          "regular"
+        ]
+      ],
+      "word": 0,
+      "meaning": 1,
+      "example": 6,
+      "exampleTranslation": 7
+    },
+    {
+      "fields": [
+        "word",
+        "pos",
+        "english_translation",
+        "example_sentence_de",
+        "example_sentence_en",
+        "sentence_breakdown"
+      ],
+      "rows": [
+        [
+          "heute",
+          "adverb",
+          "today",
+          "Heute ist es kalt.",
+          "It is cold today.",
+          "heute = today"
+        ]
+      ],
+      "word": 0,
+      "meaning": 2,
+      "example": 3,
+      "exampleTranslation": 4
+    },
+    {
+      "fields": [
+        "Word",
+        "Plural",
+        "IPA",
+        "WordAudio",
+        "POS",
+        "Level",
+        "Meaning",
+        "Grammar",
+        "Conjugation",
+        "Example",
+        "ExampleEN",
+        "ExampleAudio",
+        "Lemma",
+        "Gender"
+      ],
+      "rows": [
+        [
+          "der Hund",
+          "die Hunde",
+          "/hʊnt/",
+          "",
+          "Nomen",
+          "A1.1",
+          "dog",
+          "",
+          "",
+          "Der Hund schläft.",
+          "The dog is sleeping.",
+          "",
+          "der Hund",
+          "m"
+        ]
+      ],
+      "word": 0,
+      "meaning": 6,
+      "example": 9,
+      "exampleTranslation": 10
+    },
+    {
+      "fields": [
+        "Rank",
+        "Category",
+        "Word",
+        "Synonym",
+        "Preposition",
+        "Case",
+        "Case_Type",
+        "Meaning_EN",
+        "Sentence_Cloze",
+        "Sentence_Full",
+        "Sentence_EN",
+        "Question_Structure",
+        "Other_Prepositions",
+        "Grammar_Notes",
+        "Prompt_Text",
+        "Level"
+      ],
+      "rows": [
+        [
+          "V-010",
+          "Verb",
+          "warten",
+          "",
+          "auf",
+          "+ Akk.",
+          "acc",
+          "to wait for",
+          "Ich warte [ … ] den Bus.",
+          "Ich warte auf den Bus.",
+          "I am waiting for the bus.",
+          "Worauf?",
+          "",
+          "",
+          "Which preposition?",
+          "A1"
+        ]
+      ],
+      "word": 2,
+      "meaning": 7
     }
   ],
   "senseCases": [

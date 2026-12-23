@@ -49,22 +49,6 @@ internal class AnkiLanguages(profiles: Map<String, String>) {
         else -> null
     }
     private val distinctive = listOf("ur" to "ٹڈڑںے", "fa" to "پچژگ", "sr" to "ђћ", "uk" to "їєґ", "ru" to "ыэё")
-    private val aliases = mapOf(
-        "en" to "english engleski английский",
-        "fr" to "french français francuski французский",
-        "de" to "german deutsch nemački немецкий",
-        "ru" to "russian русский ruski",
-        "sr" to "serbian српски srpski сербский",
-        "bs" to "bosnian bosanski боснийский",
-        "hr" to "croatian hrvatski хорватский",
-        "bg" to "bulgarian български болгарский",
-        "uk" to "ukrainian українська украинский",
-        "es" to "spanish español španski испанский",
-        "it" to "italian italiano итальянский",
-        "pt" to "portuguese português португальский",
-        "pl" to "polish polski польский",
-        "tr" to "turkish türkçe турецкий",
-    )
     private val endings = mapOf("und-sl" to listOf("ški", "ška", "ško"),
         "und-nl" to listOf("en", "lijk", "heid", "tje", "baar"),
         "und-sv" to listOf("ning", "het", "ande", "igt"), "fr" to listOf("er", "oir", "eux", "euse", "ement", "ique"),
@@ -222,5 +206,26 @@ internal class AnkiLanguages(profiles: Map<String, String>) {
             (unique.size < 5 && regional)) return Guess()
         val likely = unique.size >= 5 && margin >= 60 && best.matches * 3 >= words.size * 2
         return Guess(tag, if (likely) "likely" else "possible")
+    }
+
+    companion object {
+        // Language names by tag, in English, German, Serbian, Russian and the language
+        // itself: they name a field, a deck or a text-to-speech hint.
+        val aliases = mapOf(
+            "en" to "english englisch engleski английский",
+            "fr" to "french français francuski французский",
+            "de" to "german deutsch nemački немецкий",
+            "ru" to "russian russisch русский ruski",
+            "sr" to "serbian српски srpski сербский",
+            "bs" to "bosnian bosanski боснийский",
+            "hr" to "croatian hrvatski хорватский",
+            "bg" to "bulgarian български болгарский",
+            "uk" to "ukrainian українська украинский",
+            "es" to "spanish español španski испанский",
+            "it" to "italian italiano итальянский",
+            "pt" to "portuguese português португальский",
+            "pl" to "polish polski польский",
+            "tr" to "turkish türkçe турецкий",
+        )
     }
 }

@@ -66,11 +66,13 @@ struct AnkiLanguages {
         }
     }
     private static let distinctive = [("ur", "ٹڈڑںے"), ("fa", "پچژگ"), ("sr", "ђћ"), ("uk", "їєґ"), ("ru", "ыэё")]
-    private static let aliases = [
-        "en": "english engleski английский",
+    // Language names by tag, in English, German, Serbian, Russian and the language
+    // itself: they name a field, a deck or a text-to-speech hint.
+    static let aliases = [
+        "en": "english englisch engleski английский",
         "fr": "french français francuski французский",
         "de": "german deutsch nemački немецкий",
-        "ru": "russian русский ruski",
+        "ru": "russian russisch русский ruski",
         "sr": "serbian српски srpski сербский",
         "bs": "bosnian bosanski боснийский",
         "hr": "croatian hrvatski хорватский",

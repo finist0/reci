@@ -146,7 +146,7 @@ final class AnkiReaderTests: XCTestCase {
             var raw: String, filtered: Bool
             var word: String?
         }
-        struct RoleCase: Decodable { var fields: [String], rows: [[String]], word: Int, meaning: Int, example: Int, exampleTranslation: Int }
+        struct RoleCase: Decodable { var fields: [String], rows: [[String]], word: Int, meaning: Int, example: Int?, exampleTranslation: Int?, note: Int? }
         struct German: Decodable { var senseCases: [[String]]; var roleCases: [RoleCase] }
         struct Cases: Decodable { var roleCases: [RoleCase]; var fields: [String], mapping: [String: Int], clean: [Sample], mappingCases: [Mapped] }
         let cases = try JSONDecoder().decode(Cases.self, from: Data(contentsOf: root.appendingPathComponent("mapping.json")))
@@ -164,6 +164,7 @@ final class AnkiReaderTests: XCTestCase {
             XCTAssertEqual(actual.meaning,row.meaning)
             XCTAssertEqual(actual.example,row.example)
             XCTAssertEqual(actual.exampleTranslation,row.exampleTranslation)
+            XCTAssertEqual(actual.note,row.note)
         }
         for row in cases.clean { XCTAssertEqual(try AnkiText.clean(row.input, html: row.html), row.expected) }
         for row in cases.mappingCases {
