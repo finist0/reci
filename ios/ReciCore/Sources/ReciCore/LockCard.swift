@@ -16,7 +16,9 @@ public struct LockCard: Equatable {
             return LockCard(title: nil, subtitle: t("Слова закончились: выберите другие в приложении"), recall: false)
         }
         let prefs = repo.prefs
-        let meanings = prefs.native(w.meanings.prefix(2).joined(separator: ", "))
+        // An imported card keeps the text of its deck, as on the card screen.
+        let native: (String) -> String = w.imported ? { $0 } : { prefs.native($0) }
+        let meanings = native(w.meanings.prefix(2).joined(separator: ", "))
         if w.isArticle {
             return LockCard(title: w.pos == "compare" ? prefs.native(w.meanings.first ?? w.cyr) : prefs.native(w.cyr),
                             subtitle: w.pos == "compare" ? t("похожие слова") : t("заметка"), recall: false)
@@ -24,10 +26,10 @@ public struct LockCard: Equatable {
         // A word to recall shows its translation; the word itself opens with the app.
         let first = w.examples.first
         if repo.asksRecall(w) {
-            return LockCard(title: prefs.native(w.hiddenMeanings.prefix(2).joined(separator: ", ")), subtitle: t("вспомните слово"),
-                            recall: true, example: first.map { "«\(prefs.native($0.tr))»" })
+            return LockCard(title: native(w.hiddenMeanings.prefix(2).joined(separator: ", ")), subtitle: t("вспомните слово"),
+                            recall: true, example: first.map { "«\(native($0.tr))»" })
         }
-        let text = first.map { prefs.primary(prefs.marked(Word.plainExample($0.text))) }
+        let text = first.map { w.imported ? Word.plainExample($0.text) : prefs.primary(prefs.marked(Word.plainExample($0.text))) }
         return LockCard(title: prefs.headword(w), subtitle: meanings, recall: false, example: text)
     }
 }

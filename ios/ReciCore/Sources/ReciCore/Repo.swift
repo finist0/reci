@@ -101,6 +101,44 @@ public final class Repo {
         restorePending()
     }
 
+    // A widget's repository: the short copy of the shipped cards and the imported cards the app
+    // named for it (WidgetCards), with their progress from the library.
+    convenience init(store: Store, words: [Word], imported: [LibraryCard], selection: [String]) {
+        self.init(store: store, words: words, includeImports: false, selection: selection)
+        for card in imported where card.translation == store.deck.native {
+            let w = Word(card: card, pair: store.deck.pair)
+            importedProgress[w.key] = card.progress
+            self.words.append(w)
+            byKey[w.key] = byKey[w.key] ?? w
+        }
+    }
+
+    // The imported cards the next answers on the lock screen can reach: the card on screen, the
+    // words being learned, the checks due first and the next new words. Only the new words are
+    // cut short, because the widget tops the words being learned up from them; nil without a
+    // library or when even the rest would not fit.
+    public func widgetCards() -> Data? {
+        guard attachLibrary, store.library != nil, let revision = libraryRevision else { return nil }
+        var keys = Set<String>(), due = [(key: String, due: Int)](), fresh = 0, more = false
+        if let key = prefs.currentKey, byKey[key]?.imported == true { keys.insert(key) }
+        for w in queue() where w.imported {
+            let p = progressOf(w.key)
+            switch p?.phase ?? 0 {
+            case Repo.intro, Repo.recall: keys.insert(w.key)
+            case Repo.learned: if let p, p.due >= 1 { due.append((key: w.key, due: p.due)) }
+            default:
+                if p?.state == Mark.known { continue }
+                if fresh < WidgetCards.fresh { keys.insert(w.key); fresh += 1 } else { more = true }
+            }
+        }
+        due.sort { $0.due < $1.due }
+        if due.count > WidgetCards.due { more = true }
+        for d in due.prefix(WidgetCards.due) { keys.insert(d.key) }
+        guard keys.count <= WidgetCards.limit else { return nil }
+        let cards = words.filter { $0.imported && keys.contains($0.key) }.map(\.key)
+        return try? WidgetCards(deck: store.deck.id, revision: revision, selection: categories, cards: cards, more: more).encoded()
+    }
+
     private func reconcileCursor() {
         guard let key = prefs.currentKey, key.hasPrefix("I:") else { return }
         if let w = byKey[key], categories.contains(where: { inCategory(w,$0) }) { return }
@@ -345,6 +383,10 @@ public final class Repo {
             shuffledList = []
             queueKey = ""
             answers.removeAll()
+        } else if attachLibrary, let library = store.library, let fresh = try? library.progress(store.deck.target, store.deck.native) {
+            // The lock screen widget answers imported cards too.
+            importedProgress = fresh
+            queueKey = ""
         }
         if prefs.currentKey != old {
             if let old {
@@ -356,10 +398,8 @@ public final class Repo {
             revisit = false
             exhausted = false
         }
-        // Widgets can change shipped answers while the app is away.
-        if attachLibrary {
-            ticked = ticked.filter { importedProgress[$0.key] != nil && byKey[$0.key] != nil }
-        } else { ticked.removeAll() }
+        // Widgets can change answers while the app is away.
+        ticked.removeAll()
         restorePending()
     }
 

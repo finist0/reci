@@ -216,8 +216,10 @@ function withPrefsLock(apply,db = prefsDatabase) {
 }
 
 const retryPrefs = new Map();
-function writePrefs() {
-    if (!privatePreferences && !catalogue.length) { write(PREFS,stored); return; }
+// A write under the library lock: apply runs in its turn, failed when the lock is refused. Null
+// when the write is done at once.
+function prefsWrite() {
+    if (!privatePreferences && !catalogue.length) { write(PREFS,stored); return null; }
     const patch = new Map();
     for (const key of new Set([...Object.keys(previousPrefs),...Object.keys(stored)])) {
         if (JSON.stringify(previousPrefs[key]) !== JSON.stringify(stored[key])) patch.set(key,stored[key]);
@@ -239,7 +241,11 @@ function writePrefs() {
         write(PREFS,latest);
         if (!refused.has(PREFS)) retryPrefs.clear();
     };
-    lastPrefsWrite = withPrefsLock(apply)?.catch(() => { remember(); refused.add(PREFS); changed(); });
+    return {apply,failed:() => { remember(); refused.add(PREFS); changed(); }};
+}
+function writePrefs() {
+    const w = prefsWrite();
+    if (w) lastPrefsWrite = withPrefsLock(w.apply)?.catch(w.failed);
 }
 // The hints went with the tours, and the switch of the seasonal look of 2.11..2.14 and the colours
 // of Своя тема of 2.14 went too: what an older version kept of them goes with the next write. A
@@ -349,6 +355,15 @@ export function setPrefs(values) {
     changed();
 }
 
+// The progress, then the settings, in one turn of the library lock: a page closed between two
+// turns keeps what one says without the other (repo.js markShown).
+export function setPrefsWithProgress(values) {
+    for (const [k, v] of Object.entries(values)) if (k in defaults) prefs[k] = v;
+    const writes = [progressWrite(),prefsWrite()].filter(Boolean);
+    if (writes.length) lastPrefsWrite = lastProgressWrite = withPrefsLock(() => { for (const w of writes) w.apply(); })?.catch(() => { for (const w of writes) w.failed(); });
+    changed();
+}
+
 // key -> {state, fav, seen, last, due, step, phase, streak, showAt} and the schedule of a word
 // (schedule.js) when it has one; only words that were touched. Each
 // language learned keeps its own: Russian вода and Serbian вода are different cards, Serbian
@@ -374,6 +389,9 @@ export const emptyProgress = { state: NEW, fav: false, seen: 0, last: 0, due: 0,
 // favs. A record without one for this translation, as 2.15 saved them all, has the star of fav.
 export const starOf = (p, native) => p?.favs?.[native] ?? p?.fav === true;
 export const withStar = (p, native, on) => ({ ...p, favs: { ...p.favs, [native]: on } });
+// What a progress file or a backup may hold as favs: a star, true or false, for each translation.
+export const validStars = favs => favs !== null && typeof favs === "object" && !Array.isArray(favs) &&
+    Object.values(favs).every(v => typeof v === "boolean");
 export const getProgress = key => progress.get(key);
 
 // The schedule fields at 0 are left out: most words never get them, and the storage is small.
@@ -391,15 +409,19 @@ export const hasProgress = () => progress.size > 0;
 
 let saveTimer = 0;
 
-export function saveProgress() {
+// The write of the progress, as prefsWrite.
+function progressWrite() {
     clearTimeout(saveTimer);
     saveTimer = 0;
     const key = progressKey, values = Object.fromEntries(progress);
-    if (!privatePreferences) { write(key,values); return; }
+    if (!privatePreferences) { write(key,values); return null; }
     const generation = studyGeneration();
-    lastProgressWrite = withPrefsLock(() => {
-        if (localStorage.getItem("reci.libraryRestore") === null && currentGeneration(generation)) write(key,values);
-    })?.catch(() => { refused.add(key); changed(); });
+    return {apply:() => { if (localStorage.getItem("reci.libraryRestore") === null && currentGeneration(generation)) write(key,values); },
+        failed:() => { refused.add(key); changed(); }};
+}
+export function saveProgress() {
+    const w = progressWrite();
+    if (w) lastProgressWrite = withPrefsLock(w.apply)?.catch(w.failed);
 }
 
 // Switches the settings of the cards and the progress to another deck.
@@ -458,7 +480,8 @@ export function exportData() {
 }
 
 export function importData(data) {
-    if (data?.app !== "reci" || typeof data.progress !== "object") throw new Error("not a progress file");
+    if (data?.app !== "reci" || typeof data.progress !== "object" ||
+        Object.values(data.progress).some(p => p?.favs !== undefined && !validStars(p.favs))) throw new Error("not a progress file");
     progress.clear();
     for (const [k, v] of Object.entries(data.progress)) progress.set(k, sparse({ ...emptyProgress, ...v }));
     saveProgress();

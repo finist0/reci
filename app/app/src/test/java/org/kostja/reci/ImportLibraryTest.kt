@@ -9,6 +9,7 @@ import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.kostja.reci.data.*
+import org.kostja.reci.ui.importedPrefill
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
@@ -158,6 +159,23 @@ class ImportLibraryTest {
         assertEquals(listOf("Voda", "Text"), Repo.importedReport(card)?.let { listOf(it.deck, it.note?.type) })
         ImportNotes(ctx).use { it.writableDatabase.execSQL("UPDATE notes SET fields='['") }
         assertNull(Repo.importedReport(card))
+    }
+
+    @Test fun aNoteWithMoreFieldsThanRolesOrACardThatCannotBeDrawnLeavesItsPartOutOfTheReport() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        ctx.deleteDatabase("import-library.db")
+        ctx.deleteDatabase(ImportNotes.FILE)
+        Repo.init(ctx)
+        val preview = AnkiReader.map(AnkiText.read("#columns:Word\tMeaning\nvoda\twater\n".toByteArray()), mapOf("Text" to AnkiMapping(0, 1)))
+        val card = ImportLibrary(ctx).use { it.commit("Voda", "sr", "en", preview, expected = it.revision); it.cards("sr").single().id }
+        val jpeg = byteArrayOf(1)
+        val (report, type, picture) = importedPrefill(card) { jpeg }
+        assertEquals(listOf("Voda", "Text"), listOf(report?.deck, report?.note?.type))
+        assertTrue(type, type.startsWith("Text · "))
+        assertSame(jpeg, picture)
+        // Only a damaged notes file holds more fields than the five roles of a card.
+        ImportNotes(ctx).use { it.writableDatabase.execSQL("""UPDATE notes SET fields='["a","b","c","d","e","f"]'""") }
+        assertEquals(Triple(null, "", null), importedPrefill(card) { error("cannot draw") })
     }
 
     @Test fun familyLifecycleAndLegacySettings() {

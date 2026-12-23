@@ -1,0 +1,445 @@
+[
+ {
+  "name": "Serbian verbs read as Ukrainian, with Russian infinitives, on sr-ru",
+  "words": [
+   "читати",
+   "писати",
+   "говорити",
+   "слушати",
+   "гледати",
+   "спавати",
+   "трчати",
+   "пливати",
+   "певати",
+   "играти",
+   "куповати",
+   "радити"
+  ],
+  "meanings": [
+   "читать",
+   "писать",
+   "говорить",
+   "слушать",
+   "смотреть",
+   "спать",
+   "бегать",
+   "плавать",
+   "петь",
+   "играть",
+   "покупать",
+   "работать"
+  ],
+  "course": [
+   "sr",
+   "ru"
+  ],
+  "learned": {
+   "tag": "sr",
+   "confidence": "possible"
+  },
+  "translation": {
+   "tag": "ru",
+   "confidence": "possible"
+  }
+ },
+ {
+  "name": "the same on sr-en: the translation never takes the learned language",
+  "words": [
+   "читати",
+   "писати",
+   "говорити",
+   "слушати",
+   "гледати",
+   "спавати",
+   "трчати",
+   "пливати",
+   "певати",
+   "играти",
+   "куповати",
+   "радити"
+  ],
+  "meanings": [
+   "читать",
+   "писать",
+   "говорить",
+   "слушать",
+   "смотреть",
+   "спать",
+   "бегать",
+   "плавать",
+   "петь",
+   "играть",
+   "покупать",
+   "работать"
+  ],
+  "course": [
+   "sr",
+   "en"
+  ],
+  "learned": {
+   "tag": "sr",
+   "confidence": "possible"
+  },
+  "translation": {
+   "tag": "uk",
+   "confidence": "possible"
+  }
+ },
+ {
+  "name": "Serbian furniture read as Russian on sr-ru; English is never replaced",
+  "words": [
+   "сто",
+   "столица",
+   "прозор",
+   "врата",
+   "кревет",
+   "орман",
+   "огледало",
+   "лампа",
+   "тепих",
+   "зид",
+   "под",
+   "плафон"
+  ],
+  "meanings": [
+   "to eat",
+   "to drink",
+   "to go",
+   "to come",
+   "to see",
+   "to hear",
+   "to speak",
+   "to read",
+   "to write",
+   "to walk",
+   "to eat",
+   "to drink"
+  ],
+  "course": [
+   "sr",
+   "ru"
+  ],
+  "learned": {
+   "tag": "sr",
+   "confidence": "possible"
+  },
+  "translation": {
+   "tag": "en",
+   "confidence": "possible"
+  }
+ },
+ {
+  "name": "Russian infinitives read as Ukrainian on ru-en",
+  "words": [
+   "читать",
+   "писать",
+   "говорить",
+   "слушать",
+   "смотреть",
+   "спать",
+   "бегать",
+   "плавать",
+   "петь",
+   "играть",
+   "покупать",
+   "работать"
+  ],
+  "meanings": [
+   "to eat",
+   "to drink",
+   "to go",
+   "to come",
+   "to see",
+   "to hear",
+   "to speak",
+   "to read",
+   "to write",
+   "to walk",
+   "to eat",
+   "to drink"
+  ],
+  "course": [
+   "ru",
+   "en"
+  ],
+  "learned": {
+   "tag": "ru",
+   "confidence": "possible"
+  },
+  "translation": {
+   "tag": "en",
+   "confidence": "possible"
+  }
+ },
+ {
+  "name": "Latin Serbian read as Croatian on sr-ru",
+  "words": [
+   "pas",
+   "mačka",
+   "konj",
+   "krava",
+   "svinja",
+   "ovca",
+   "koza",
+   "kokoška",
+   "patka",
+   "zec",
+   "medved",
+   "vuk",
+   "lisica",
+   "miš",
+   "ptica",
+   "riba"
+  ],
+  "meanings": [
+   "читать",
+   "писать",
+   "говорить",
+   "слушать",
+   "смотреть",
+   "спать",
+   "бегать",
+   "плавать",
+   "петь",
+   "играть",
+   "покупать",
+   "работать",
+   "читать",
+   "писать",
+   "говорить",
+   "слушать"
+  ],
+  "course": [
+   "sr",
+   "ru"
+  ],
+  "learned": {
+   "tag": "sr",
+   "confidence": "possible"
+  },
+  "translation": {
+   "tag": "ru",
+   "confidence": "possible"
+  }
+ },
+ {
+  "name": "Latin Serbian stays Serbian on ru-en: Russian is not written in Latin",
+  "words": [
+   "voleti",
+   "videti",
+   "želeti",
+   "živeti",
+   "sedeti",
+   "leteti",
+   "trpeti",
+   "smeti",
+   "umeti",
+   "hteti",
+   "vrteti",
+   "stideti se"
+  ],
+  "meanings": [
+   "to eat",
+   "to drink",
+   "to go",
+   "to come",
+   "to see",
+   "to hear",
+   "to speak",
+   "to read",
+   "to write",
+   "to walk",
+   "to eat",
+   "to drink"
+  ],
+  "course": [
+   "ru",
+   "en"
+  ],
+  "learned": {
+   "tag": "sr",
+   "confidence": "possible"
+  },
+  "translation": {
+   "tag": "en",
+   "confidence": "possible"
+  }
+ },
+ {
+  "name": "Cyrillic Serbian gives way to Russian on ru-en",
+  "words": [
+   "кућа",
+   "прозор",
+   "град",
+   "вода",
+   "хлеб",
+   "млеко",
+   "сто",
+   "столица",
+   "пас",
+   "мачка",
+   "дете",
+   "река"
+  ],
+  "meanings": [
+   "to eat",
+   "to drink",
+   "to go",
+   "to come",
+   "to see",
+   "to hear",
+   "to speak",
+   "to read",
+   "to write",
+   "to walk",
+   "to eat",
+   "to drink"
+  ],
+  "course": [
+   "ru",
+   "en"
+  ],
+  "learned": {
+   "tag": "ru",
+   "confidence": "possible"
+  },
+  "translation": {
+   "tag": "en",
+   "confidence": "possible"
+  }
+ },
+ {
+  "name": "a possible Polish list gives way to Serbian on sr-en",
+  "words": [
+   "jeść",
+   "pić",
+   "spać",
+   "mówić",
+   "czytać",
+   "pisać",
+   "słuchać",
+   "widzieć",
+   "chodzić",
+   "biegać",
+   "pływać",
+   "gotować"
+  ],
+  "meanings": [
+   "to eat",
+   "to drink",
+   "to go",
+   "to come",
+   "to see",
+   "to hear",
+   "to speak",
+   "to read",
+   "to write",
+   "to walk",
+   "to eat",
+   "to drink"
+  ],
+  "course": [
+   "sr",
+   "en"
+  ],
+  "learned": {
+   "tag": "sr",
+   "confidence": "possible"
+  },
+  "translation": {
+   "tag": "en",
+   "confidence": "possible"
+  }
+ },
+ {
+  "name": "a likely guess stays",
+  "words": [
+   "усміхатися",
+   "позичати",
+   "пояснити",
+   "вчитися",
+   "відповісти",
+   "спізнитися",
+   "їхати",
+   "поїздка",
+   "одиниця",
+   "сила",
+   "оберт",
+   "місяця",
+   "типографських",
+   "паскаль",
+   "калорій",
+   "фатомів"
+  ],
+  "meanings": [
+   "читать",
+   "писать",
+   "говорить",
+   "слушать",
+   "смотреть",
+   "спать",
+   "бегать",
+   "плавать",
+   "петь",
+   "играть",
+   "покупать",
+   "работать",
+   "читать",
+   "писать",
+   "говорить",
+   "слушать"
+  ],
+  "course": [
+   "sr",
+   "ru"
+  ],
+  "learned": {
+   "tag": "uk",
+   "confidence": "likely"
+  },
+  "translation": {
+   "tag": "ru",
+   "confidence": "possible"
+  }
+ },
+ {
+  "name": "without a course nothing changes",
+  "words": [
+   "читати",
+   "писати",
+   "говорити",
+   "слушати",
+   "гледати",
+   "спавати",
+   "трчати",
+   "пливати",
+   "певати",
+   "играти",
+   "куповати",
+   "радити"
+  ],
+  "meanings": [
+   "читать",
+   "писать",
+   "говорить",
+   "слушать",
+   "смотреть",
+   "спать",
+   "бегать",
+   "плавать",
+   "петь",
+   "играть",
+   "покупать",
+   "работать"
+  ],
+  "course": [],
+  "learned": {
+   "tag": "uk",
+   "confidence": "possible"
+  },
+  "translation": {
+   "tag": "uk",
+   "confidence": "possible"
+  }
+ }
+]

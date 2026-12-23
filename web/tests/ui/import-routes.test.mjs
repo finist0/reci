@@ -110,6 +110,8 @@ test("picker review resumes, swaps the mapped pair and retries study without a s
     await page.send("DOM.setFileInputFiles",{nodeId,files:[fileURLToPath(tsv)]});
     await page.waitFor('document.querySelector("dialog").textContent.includes("Поменять поля местами")');
     await page.reload();
+    await openSettings(page);
+    await page.tap('[data-act="importdeck"]');
     await button(page,"Продолжить");
     await useTsvHeader(page,"bread — pain");
     const options = await page.eval(`["Слово","Перевод"].map(name => {
@@ -244,6 +246,8 @@ test("the enabled share target stages a link before navigation and downloads onl
     await button(page,"Скачать и проверить");
     await page.waitFor('document.querySelector("dialog [role=status]").textContent.includes("CORS")');
     await page.reload();
+    await openSettings(page);
+    await page.tap('[data-act="importdeck"]');
     await page.waitFor('document.querySelector("dialog")?.innerText.includes("Загрузка не завершена")');
     await button(page,"Скачать и проверить");
     await button(page,"Предпросмотр");
@@ -582,7 +586,26 @@ test("cancelling an opened-file write retires the bytes before mapping",async t 
     assert.ok(!(await page.eval('document.querySelector("dialog").innerText')).includes("Поменять поля местами"));
 });
 
-test("blocked inbox discovery allows study navigation and explicit entry can retry",async t => {
+test("an import left over opens only from «Мои колоды», where «Отмена» drops it",async t => {
+    const page = await app(t);
+    await openSettings(page);
+    await page.tap('[data-act="importdeck"]');
+    await page.waitFor('document.querySelector("dialog input[type=file]")');
+    const root = (await page.send("DOM.getDocument")).root.nodeId;
+    const {nodeId} = await page.send("DOM.querySelector",{nodeId:root,selector:"dialog input[type=file]"});
+    await page.send("DOM.setFileInputFiles",{nodeId,files:[fileURLToPath(tsv)]});
+    await page.waitFor('document.querySelector("dialog").textContent.includes("Поменять поля местами")');
+    await page.reload();
+    assert.ok(await page.stays('!document.querySelector("dialog.import-dialog")',2000));
+    await openSettings(page);
+    await page.tap('[data-act="importdeck"]');
+    await page.waitFor('document.querySelector("dialog")?.innerText.includes("Незавершённый импорт")');
+    await button(page,"Отмена");
+    await page.waitFor('!document.querySelector("dialog").innerText.includes("Незавершённый импорт") && document.querySelector("dialog input[type=file]:enabled")');
+    assert.deepEqual(await page.eval('import("./v216/import-inbox.js").then(i => i.jobs())'),[]);
+});
+
+test("start leaves the inbox alone and a blocked discovery on entry can be retried",async t => {
     const page = await app(t,`
         const databases = IDBFactory.prototype.databases;
         let calls = 0;
@@ -594,10 +617,10 @@ test("blocked inbox discovery allows study navigation and explicit entry can ret
         window.restoreProbe = () => { IDBFactory.prototype.databases = databases; };
         window.alert = msg => { window.alertText = msg; };
     `);
-    await page.waitFor("window.probing");
     await openSettings(page);
-    assert.ok(await page.eval('!!document.querySelector("[data-act=importdeck]")'));
+    assert.ok(await page.eval('!!document.querySelector("[data-act=importdeck]") && !window.probing'));
     await page.tap('[data-act="importdeck"]');
+    await page.waitFor("window.probing");
     await page.waitFor('window.alertText?.includes("Не удалось")');
     await page.eval("restoreProbe()");
     await page.tap('[data-act="importdeck"]');

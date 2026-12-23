@@ -1,4 +1,4 @@
-import { t, locale } from "./decks.js";
+import { t, locale, current } from "./decks.js";
 import { ImportLibrary, canonicalTag } from "./import-library.js";
 import { address, stage, renew, claim, jobs, discard, replace, download, limit } from "./import-inbox.js";
 import * as review from "./import-review.js";
@@ -47,15 +47,14 @@ function toggle(title,on,change) {
     label.append(el,document.createTextNode(title)); return label;
 }
 
-export async function openLibraryScreen(auto,changed) {
+export async function openLibraryScreen(changed) {
 
     const hash = /^#import(-error)?=([\w-]+)$/.exec(location.hash);
     if (hash) history.replaceState(history.state,"",location.pathname + location.search);
     const work = async lock => {
-        if (!lock) { if (!auto || hash) alert(t(errors.busy)); return; }
+        if (!lock) { alert(t(errors.busy)); return; }
         const queued = (await jobs()).filter(row => !row.reserved);
         const initial = hash ? queued.find(j => j.id === hash[2]) : queued[0];
-        if (auto && !initial && !hash) return;
         await screen(initial && await claim(initial.id,!!navigator.locks),hash && !initial && (hash[1] ? hash[2] : "staleRevision"),changed);
     };
     if (navigator.locks) await navigator.locks.request("reci-import-review",{ifAvailable:true},work);
@@ -307,7 +306,7 @@ async function screen(initial,initialError,changed) {
         },true)));
         if (job?.file) {
             body.append(node("p",t("Незавершённый импорт")));
-            textOptions(); body.append(button(t("Продолжить"),() => run(parse,true)));
+            textOptions(); body.append(button(t("Продолжить"),() => run(parse,true)),button(t("Отмена"),() => run(async () => { await retire(); libraryView(); })));
         }
     }
     function textOptions() {
@@ -379,7 +378,7 @@ async function screen(initial,initialError,changed) {
         }
         body.append(button(t("Предпросмотр"),() => run(async () => {
             message.textContent = t("Подготовка предпросмотра…");
-            result = await ask({mappings,selected:[...selected],family});
+            result = await ask({mappings,selected:[...selected],family,course:[current().target,current().native]});
             message.textContent = "";
             comparison = result.comparison;
             confirmView();

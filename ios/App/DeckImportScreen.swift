@@ -62,7 +62,10 @@ struct DeckImportScreen: View {
         }
         .interactiveDismissDisabled(session.busy || studying || picker || language != nil)
         .onDisappear { if !session.busy && !studying && !picker && language == nil { session.discard() } }
-        .task { session.start(pending) }
+        .task {
+            session.course = [model.deck.target, model.deck.native]
+            session.start(pending)
+        }
         .sheet(isPresented:$picker,onDismiss:{
             if !pickedDocument { session.cancelPicker() }
         }) {

@@ -306,14 +306,16 @@ final class DeckImportSession: ObservableObject {
         name = suggestedName
     }
     @Published var previewCount = ""
+    // The pair learned now, [learned, translation], which the language guess leans to.
+    var course = [String]()
     func preview() async throws {
         guard let doc = document, let profiles = Bundle.main.url(forResource:"anki-languages",withExtension:"json") else { throw IntakeFailure.read }
         suggestName(doc)
-        let db = importer, mapping = maps, sections = selected, id = editing?.id
+        let db = importer, mapping = maps, sections = selected, id = editing?.id, course = self.course
         previewCount = "0"
         defer { previewCount = "" }
         let r = try await intakeWorker {
-            try db.review(doc,mappings:mapping,sections:sections,profiles:profiles,family:id) { done,total in
+            try db.review(doc,mappings:mapping,sections:sections,profiles:profiles,family:id,course:course) { done,total in
                 Task { @MainActor in guard !self.previewCount.isEmpty else { return }; self.previewCount = "\(done)/\(total)" }
             }
         }

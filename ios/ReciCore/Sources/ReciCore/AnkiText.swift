@@ -91,9 +91,6 @@ enum AnkiText {
         return Unicode.Scalar(value).map(isWord) ?? false
     }
 
-    // An example marks the headword as built-in cards do, "[x]": where the deck made it bold,
-    // underlined or *starred*, and in a line without such marks where the headword stands as it
-    // is, a whole word in any case. The deck's own brackets and backslashes are escaped.
     // The note as the deck holds it, for a report of a card read wrong: each field after its name,
     // without the control characters the feedback server refuses. A longer note keeps its start and
     // its end, where a dictionary export has its glosses and its examples. Counted in UTF-16 units,
@@ -110,6 +107,9 @@ enum AnkiText {
         return String(decoding: head, as: UTF16.self) + "\n\u{2026}\n" + String(decoding: tail, as: UTF16.self)
     }
 
+    // An example marks the headword as built-in cards do, "[x]": where the deck made it bold,
+    // underlined or *starred*, and in a line without such marks where the headword stands as it
+    // is, a whole word in any case. The deck's own brackets and backslashes are escaped.
     static func markExamples(_ text: String, _ head: String) -> String {
         var escaped = String.UnicodeScalarView()
         for c in head.unicodeScalars { escape(c, into: &escaped) }

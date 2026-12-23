@@ -10,22 +10,22 @@ private struct ImportPresentation: Identifiable {
     let job: DeckJob?
 }
 
+// «Мои колоды» opened: claims the import waiting in the inbox, if any. A request that comes
+// while a claim found nothing checks again, since a file may have arrived meanwhile.
 @MainActor
 final class DeckInboxScan: ObservableObject {
     private var scanning = false
-    private var manualRequested = false
+    private var requested = false
 
-    func run(manual: Bool, claim: () async throws -> DeckJob?, present: (DeckJob?) -> Void) async throws {
-        if manual { manualRequested = true }
+    func run(claim: () async throws -> DeckJob?, present: (DeckJob?) -> Void) async throws {
+        requested = true
         guard !scanning else { return }
         scanning = true
-        defer { scanning = false; manualRequested = false }
+        defer { scanning = false; requested = false }
         while true {
-            let opening = manualRequested
-            manualRequested = false
+            requested = false
             let job = try await claim()
-            if job != nil || opening && !manualRequested { present(job); return }
-            if !manualRequested { return }
+            if job != nil || !requested { present(job); return }
         }
     }
 }
@@ -36,6 +36,9 @@ struct DeckImportEntrance: ViewModifier {
     let router: Router
     @State private var showing: ImportPresentation?
     @StateObject private var scan = DeckInboxScan()
+    // Files opened in the app while the sheet is up: each opens when the sheet before it closes.
+    // An import left over from before waits for «Мои колоды».
+    @State private var arrivals = [DeckJob]()
     @State private var error = ""
     private static let requested = Notification.Name("ReciDeckImportRequested")
 
@@ -51,7 +54,7 @@ struct DeckImportEntrance: ViewModifier {
                         catch { self.error = DeckImportSession.error(error); return }
                     }
                     #endif
-                    await next(manual:true)
+                    await next()
                 }
             }
             .task {
@@ -75,7 +78,7 @@ struct DeckImportEntrance: ViewModifier {
                     await receive(url)
                 }
             }
-            .sheet(item:$showing,onDismiss:{ Task { await next() } }) { item in
+            .sheet(item:$showing,onDismiss:{ if !arrivals.isEmpty { showing = ImportPresentation(job:arrivals.removeFirst()) } }) { item in
                 DeckImportScreen(pending:item.job,model:model,router:router).environment(\.locale,model.locale)
             }
             .alert(error,isPresented:Binding(get:{ !error.isEmpty },set:{ if !$0 { error = "" } })) { Button(t("Понятно")) {} }
@@ -87,15 +90,15 @@ struct DeckImportEntrance: ViewModifier {
             let job = try await documentWorker { request in
                 try DeckJob.stage(base:base) { try $0.stage(file:url,request:request) }
             }
-            if showing == nil { showing = ImportPresentation(job:job) }
+            if showing == nil { showing = ImportPresentation(job:job) } else { arrivals.append(job) }
         } catch { self.error = DeckImportSession.error(error) }
     }
 
-    @MainActor private func next(manual: Bool = false) async {
+    @MainActor private func next() async {
         guard showing == nil else { return }
         do {
             let base = DeckImportSession.intakeDirectory
-            try await scan.run(manual:manual,claim:{ try await intakeWorker { try DeckJob.acquire(base:base,create:false) } }) { job in
+            try await scan.run(claim:{ try await intakeWorker { try DeckJob.acquire(base:base,create:false) } }) { job in
                 if showing == nil { showing = ImportPresentation(job:job) }
             }
         } catch { self.error = DeckImportSession.error(error) }
