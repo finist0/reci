@@ -29,6 +29,9 @@ internal object AnkiReader {
     private val mediaTag = pattern("""<(?:img|video|audio)\b""")
     private val sound = pattern("""\[sound:[^\]\n]*]""")
     private val reading = Regex(""" ?([\u3400-\u9fff\u3005]+)\[[\u3041-\u30ff]+]""")
+    // German textbooks mark an umlaut plural as "der Bahnhof, ¨-e"; decks typed
+    // without the ¨ key put a straight quote there.
+    private val umlautPlural = Regex("""(,[ \t]*)"-""")
     private val deletion = Regex("""\{\{c\d+::""", RegexOption.IGNORE_CASE)
 
 
@@ -361,7 +364,7 @@ internal object AnkiReader {
                     reading.replace(text, "$1") else text
             }
             if (n.cloze || listOf(m.word, m.meaning).any { deletion.containsMatchIn(n.fields.getOrNull(it).orEmpty()) }) { cloze++; return null }
-            val word = field(m.word).orEmpty()
+            val word = field(m.word).orEmpty().replace(umlautPlural, "$1\u00a8-")
             val entry = if (source.html) dictionaryEntry(n.fields.getOrNull(m.meaning).orEmpty()) else null
             val meaning = entry?.senses?.joinToString("\n") ?: field(m.meaning).orEmpty()
             val examples = entry?.examples?.takeIf { m.example == null && m.exampleTranslation == null && it.isNotEmpty() }

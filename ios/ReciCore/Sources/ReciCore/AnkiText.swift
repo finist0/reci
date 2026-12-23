@@ -404,7 +404,9 @@ enum AnkiText {
                 return nil
             }
             let entry = try source.html ? dictionaryEntry(n.fields.indices.contains(m.meaning) ? n.fields[m.meaning] : "") : nil
-            let word = try field(m.word) ?? ""
+            // German textbooks mark an umlaut plural as "der Bahnhof, ¨-e"; decks typed
+            // without the ¨ key put a straight quote there.
+            let word = try (field(m.word) ?? "").replacingOccurrences(of: #"(,[ \t]*)"-"#, with: "$1\u{a8}-", options: .regularExpression)
             let meaning = try entry?.senses.joined(separator: "\n") ?? field(m.meaning) ?? ""
             let examples: [(sentence: String, translation: String)]? = entry.flatMap { m.example == nil && m.exampleTranslation == nil && !$0.examples.isEmpty ? $0.examples : nil }
             func media(_ i: Int) -> Int {

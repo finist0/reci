@@ -105,6 +105,21 @@
       "raw": "これは 日本語[にほんご]",
       "filtered": true,
       "word": "これは日本語"
+    },
+    {
+      "raw": "der Schlauch, \"-e",
+      "filtered": false,
+      "word": "der Schlauch, ¨-e"
+    },
+    {
+      "raw": "der Vogel,\"-",
+      "filtered": false,
+      "word": "der Vogel,¨-"
+    },
+    {
+      "raw": "\"-ish\" means \"somewhat\"",
+      "filtered": false,
+      "word": "\"-ish\" means \"somewhat\""
     }
   ],
   "roleCases": [

@@ -382,6 +382,9 @@ export function mapNotes(source, mappings = {}, limits = {}, progress, { select 
             card[role] = source.readingFields?.[n.notetypeId]?.has(field)
                 ? text.replace(/ ?([\u3400-\u9fff\u3005]+)\[[\u3041-\u30ff]+\]/gu, "$1") : text;
         }
+        // German textbooks mark an umlaut plural as "der Bahnhof, ¨-e"; decks typed
+        // without the ¨ key put a straight quote there.
+        card.word = card.word.replace(/(,[ \t]*)"-/g, "$1\u00a8-");
         if (entry) {
             card.meaning = entry.senses.join("\n");
             if (m.example == null && m.exampleTranslation == null && entry.examples.length) {
