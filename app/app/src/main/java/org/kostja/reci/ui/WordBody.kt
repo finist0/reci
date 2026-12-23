@@ -122,10 +122,13 @@ fun WordBody(
     // The Serbian side is hidden until onReveal, so the user can recall it from the translation.
     hideWord: Boolean = false,
     onReveal: () -> Unit = {},
-    // Off on the lock screen card: a dialog over the keyguard would lead into the locked app.
+    // Off on the lock screen card: a dialog over the keyguard would lead into the locked app. The
+    // notes on the examples are off there with it.
     explainMarks: Boolean = true,
 ) {
-    CardTextScale { WordText(w, slide, onGrammar, hideWord, onReveal, explainMarks) }
+    CompositionLocalProvider(LocalExampleNotes provides explainMarks) {
+        CardTextScale { WordText(w, slide, onGrammar, hideWord, onReveal, explainMarks) }
+    }
 }
 
 @Composable
@@ -569,6 +572,7 @@ private fun Details(w: Word, onGrammar: ((String) -> Unit)?, links: Map<String, 
         SectionLabel(t("Примеры"))
         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
             for ((i, e) in w.examples.withIndex()) {
+                val note = rememberExampleNote(w, e)
                 Row {
                     if (!w.imported) {
                         ExampleSpeaker(e.text)
@@ -582,7 +586,9 @@ private fun Details(w: Word, onGrammar: ((String) -> Unit)?, links: Map<String, 
                             anchor = tourWord?.takeIf { it.first == i }?.second,
                         )
                         if (w.imported) Text(e.tr,fontSize=14.sp.card(),lineHeight=19.sp.card(),color=p.secondary) else LinkedText(e.tr, false, links, onGrammar, fontSize = 14.sp, lineHeight = 19.sp, color = p.secondary)
+                        if (note != null) ExampleNoteText(w, note, onGrammar)
                     }
+                    if (note != null) ExampleNoteButton(note)
                 }
             }
         }
@@ -664,13 +670,14 @@ private fun linkTexts(w: Word): List<Pair<String, Boolean>> =
 // The cards the words of a card open, by Lemmas.lookupKey, in the deck of the card; null until
 // they are found, off the main thread, and where words open nothing. A word card's own headword in
 // its examples opens none; the words of a phrase in its examples are its parts and open theirs.
+// note: the cards of the words of a note on an example instead (ExampleNote).
 @Composable
-private fun wordLinks(w: Word, on: Boolean): Map<String, List<String>>? {
+internal fun wordLinks(w: Word, on: Boolean, note: String? = null): Map<String, List<String>>? {
     val sh = LocalShown.current
     val other = sh.other
     val words = other?.words ?: Repo.words
     val d = sh.deck
-    val found by produceState<Map<String, List<String>>?>(null, w, words, d, on) {
+    val found by produceState<Map<String, List<String>>?>(null, w, words, d, on, note) {
         value = null
         if (!on || words.isEmpty()) return@produceState
         // A card of another deck is looked up in the index of its deck; without one, in its cards
@@ -681,7 +688,7 @@ private fun wordLinks(w: Word, on: Boolean): Map<String, List<String>>? {
         value = withContext(Dispatchers.Default) {
             val look = if (other == null) LemmaCache.of(d, words) else LemmaCache.shipped(d) ?: if (whole) LemmaCache.of(d, words) else null
             val heads = Repo.isArticle(w) || w.pos == "phrase"
-            val asked = linkTexts(w).flatMap { (text, own) ->
+            val asked = (if (note == null) linkTexts(w) else listOf(note to false)).flatMap { (text, own) ->
                 Lemmas.pieces(text, own, d.target, d.native).filter { it.learned && (heads || !it.head) }.map { it.text }
             }.toSet()
             look?.resolve(asked, w.key)
@@ -712,7 +719,7 @@ private fun shown(sh: Shown, p: Lemmas.Piece, own: Boolean) = Prefs.marked(p.tex
 // card. The text itself watches for taps instead and takes nothing from a press; a screen reader
 // gets an action for each card the text opens.
 @Composable
-private fun LinkedText(
+internal fun LinkedText(
     text: String,
     own: Boolean,
     links: Map<String, List<String>>?,
@@ -1033,6 +1040,7 @@ private fun ArticleBody(w: Word, onGrammar: ((String) -> Unit)?, links: Map<Stri
             SectionLabel(t("Примеры"))
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 for (e in w.examples) {
+                    val note = rememberExampleNote(w, e)
                     Row {
                         ExampleSpeaker(e.text)
                         Spacer(Modifier.width(10.dp))
@@ -1040,7 +1048,9 @@ private fun ArticleBody(w: Word, onGrammar: ((String) -> Unit)?, links: Map<Stri
                         Column(Modifier.weight(1f)) {
                             LinkedText(e.text, true, links, onGrammar, fontFamily = Serif, fontSize = 17.sp)
                             LinkedText(e.tr, false, links, onGrammar, fontSize = 14.sp, color = p.secondary)
+                            if (note != null) ExampleNoteText(w, note, onGrammar)
                         }
+                        if (note != null) ExampleNoteButton(note)
                     }
                 }
             }
