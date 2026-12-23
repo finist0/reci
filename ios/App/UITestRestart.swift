@@ -2,6 +2,7 @@ import ReciCore
 import SwiftUI
 import UIKit
 
+#if DEBUG
 // UI tests: the app made anew in place, as a new start with the same arguments makes it, so that
 // a test that follows one with the same arguments needs no new process: the launch is a good part
 // of a UI test on a simulator of the CI. Only in a debug build started with "-uitest-reset", the
@@ -17,11 +18,7 @@ import UIKit
 // defaults, each file of the app and the state of the singletons.
 @MainActor
 enum UITestRestart {
-    #if DEBUG
     static let on = ProcessInfo.processInfo.arguments.contains("-uitest-reset")
-    #else
-    static let on = false
-    #endif
     static let restartName = "rs.finist.reci.uitest-restart"
     static let stateName = "rs.finist.reci.uitest-state"
 
@@ -31,7 +28,6 @@ enum UITestRestart {
     private static var label = "none"
 
     static func listen() {
-        #if DEBUG
         guard on else { return }
         let center = CFNotificationCenterGetDarwinNotifyCenter()
         CFNotificationCenterAddObserver(center, nil, uitestRestartAsked, restartName as CFString, nil, .deliverImmediately)
@@ -39,10 +35,8 @@ enum UITestRestart {
         NotificationCenter.default.addObserver(forName: UIWindow.didBecomeKeyNotification, object: nil, queue: .main) { note in
             MainActor.assumeIsolated { install(note.object as? UIWindow) }
         }
-        #endif
     }
 
-    #if DEBUG
     fileprivate static func restart() {
         for scene in UIApplication.shared.connectedScenes {
             guard let scene = scene as? UIWindowScene else { continue }
@@ -169,10 +163,8 @@ enum UITestRestart {
         }
         return String(h, radix: 16)
     }
-    #endif
 }
 
-#if DEBUG
 // The Darwin notifications come on a thread of their own, to a C function.
 private func uitestRestartAsked(_: CFNotificationCenter?, _: UnsafeMutableRawPointer?, _: CFNotificationName?,
                                 _: UnsafeRawPointer?, _: CFDictionary?) {

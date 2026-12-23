@@ -12,7 +12,9 @@ struct ReciApp: App {
         Season.today = { SeasonDay.today }
         Timing.start = ProcessInfo.processInfo.systemUptime
         TouchLog.start()
+        #if DEBUG
         UITestRestart.listen()
+        #endif
         GlassCopy.evictInBackgroundForUITest()
     }
 
