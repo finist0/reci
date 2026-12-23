@@ -21,7 +21,7 @@ internal object SchoolList {
 
     // Trimmed, inner runs of whitespace one space. Whitespace by Char.isWhitespace, as JS \s:
     // a regex \s is ASCII on the JVM and Unicode under ICU.
-    private fun squeeze(text: String): String {
+    fun squeeze(text: String): String {
         val out = StringBuilder(text.length)
         var gap = false
         for (c in text) {

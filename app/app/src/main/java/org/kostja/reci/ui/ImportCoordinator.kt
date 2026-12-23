@@ -160,6 +160,23 @@ internal open class ImportCoordinator(private val ctx: Context, private val limi
         } finally { cancelTransfer = null; timeout.cancel(false) }
     }
 
+    // One Wiktionary request: the status and, for a success, the body. The connection sends no
+    // cookies, as the app sets no cookie handler, and is cut at the deadline of its word.
+    fun wiktionary(url: String, deadline: Long): Pair<Int,String> {
+        val connection = connect(URI(url))
+        cancelTransfer = connection::disconnect
+        val timer = deadlines.schedule({ connection.disconnect() },
+            (deadline - android.os.SystemClock.elapsedRealtime()).coerceAtLeast(1),java.util.concurrent.TimeUnit.MILLISECONDS)
+        try {
+            if (Thread.currentThread().isInterrupted) throw java.io.InterruptedIOException()
+            connection.connectTimeout = 10000
+            connection.readTimeout = 15000
+            connection.useCaches = false
+            val status = connection.responseCode
+            return status to if (status in 200..299) connection.inputStream.bufferedReader().use { it.readText() } else ""
+        } finally { cancelTransfer = null; timer.cancel(false); connection.disconnect() }
+    }
+
     fun address(text: String): URI {
         val uri = try { URI(text.substringBefore('#')) } catch (_: Exception) { throw AnkiError("invalidUrl") }
         require(uri.scheme.equals("https",true) && uri.host != null && uri.rawUserInfo == null) { "invalidUrl" }
