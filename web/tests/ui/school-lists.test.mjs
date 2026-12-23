@@ -230,6 +230,7 @@ test("a letter snake is walked from the marked cell through neighbours",async t 
             return walk([cells.findIndex(c => c.classList.contains("start"))]);
         })()`);
         assert.ok(path,"the word can be walked");
+        assert.deepEqual(await page.eval('[...document.querySelectorAll(".snake-cell[aria-label]")].map(c => c.ariaLabel)'),[word[0] + ", Начало слова"]);
         if (i === 0) {
             const wrong = await page.eval(`[...document.querySelectorAll(".snake-cell")].findIndex((c,k) => k !== ${path[0]})`);
             await page.tap(`.snake-cell:nth-child(${wrong + 1})`);

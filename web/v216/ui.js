@@ -2255,7 +2255,7 @@ function drillScreen(e) {
     if (q.type === "snake") {
         body = `<p class="drill-hint">${esc(t("Найдите слово: начните с выделенной буквы и идите по соседним клеткам"))}</p>
             <div class="snake" style="--size:${q.size}">${q.cells.map((c, i) => `<button class="snake-cell${i === q.start ? " start" : ""}${run.chosen.includes(i) ? " on" : ""}${run.miss === i ? " miss" : ""}"
-                ${act("snaketap", i)} aria-pressed="${run.chosen.includes(i)}"${run.answered ? " disabled" : ""}>${esc(primary(c))}</button>`).join("")}</div>
+                ${i === q.start ? `aria-label="${esc(primary(c))}, ${esc(t("Начало слова"))}"` : ""} ${act("snaketap", i)} aria-pressed="${run.chosen.includes(i)}"${run.answered ? " disabled" : ""}>${esc(primary(c))}</button>`).join("")}</div>
             ${run.chosen.length && !run.answered ? `<button class="chip" ${act("snakeundo")}>${esc(t("Убрать букву"))}</button>` : ""}`;
     } else {
         body = `<div class="drill-options">${q.options.map((o, i) => `<button class="drill-option${run.answered && i === q.answer ? " right" : ""}${run.answered && i === run.picked && i !== q.answer ? " wrong" : ""}"
