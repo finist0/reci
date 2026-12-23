@@ -139,6 +139,25 @@ notes, each unique.
 {"key":"note:идти-ехать","cyr":"Ићи на руском: идти или ехать","pos":"note","gram":"","forms":"","meanings":[],"topic":"transport","rank":300000,"examples":[{"ru":"Я [иду́] в магазин.","sr":"Идем (пешке) у продавницу."},{"ru":"Завтра мы [е́дем] в Москву.","sr":"Сутра путујемо у Москву."}],"syn":[],"ant":[],"related":[{"ru":"идти́","sr":"ићи пешке"},{"ru":"е́хать","sr":"ићи превозом: колима, возом, аутобусом"}],"note":"Српском ићи у руском одговарају два глагола:\n• идти́ - пешке\n• е́хать - било којим превозом\n\nЗато „идем у Београд“ возом није я иду́ в Белгра́д, него я е́ду в Белгра́д.\n\nИсто важи за ходи́ть и е́здить: „често путујем“ је я ча́сто е́зжу."}
 ```
 
+## Phrases (`words/phrases.jsonl`)
+
+Russian idioms and set phrases a Serb would not guess or would translate word for word
+(`ве́шать лапшу́ на у́ши`, `пе́рвый блин ко́мом`). One that Serbian says the same way
+(`медве́жья услу́га`) needs no card.
+
+- `key` `phr:<the phrase in lower case, without stress and final punctuation>`, `pos` `phrase`,
+  `gram` empty; `cyr` the phrase as shown, `acc` the same with stress marks on every word of
+  two syllables or more;
+- `forms`: `дословно: <word-for-word Serbian translation>`; the build checks it as Serbian;
+- `meanings`: the Serbian equivalent, best a Serbian idiom of the same sense (`први мачићи се у
+  воду бацају`), then a plain gloss;
+- one example or two, the whole phrase in one pair of brackets, stressed;
+- `note`: usage or origin in Serbian, Russian words stressed; `rank` 100000 and up, unique.
+
+```
+{"key":"phr:первый блин комом","cyr":"первый блин комом","acc":"пе́рвый блин ко́мом","pos":"phrase","gram":"","forms":"дословно: прва палачинка грудва","meanings":["први мачићи се у воду бацају"],"topic":"food","rank":100014,"examples":[{"ru":"Ничего, [пе́рвый блин ко́мом], в следующий раз получится.","sr":"Није страшно, први мачићи се у воду бацају, следећи пут ће успети."}],"syn":[],"ant":[],"related":[],"note":"Прва палачинка у тигању често испадне као грудва, а тако и први покушај."}
+```
+
 ## Gold examples
 
 ```
