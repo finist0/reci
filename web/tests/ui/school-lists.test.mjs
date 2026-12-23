@@ -129,3 +129,38 @@ test("Wiktionary is asked only for the confirmed words without a translation",as
     })`);
     assert.deepEqual(card,["pospanko","любовь","","","Wiktionary (CC BY-SA 4.0): https://ru.wiktionary.org/wiki/ljubav"]);
 });
+
+test("a list in columns hides a side, shows one row on a tap and opens the full card on a hold",async t => {
+    const page = await app(t);
+    await openSettings(page);
+    await page.tap('[data-act="importdeck"]');
+    await button(page,"Создать список");
+    await type(page,labelled("Название списка"),"Столбик");
+    await type(page,'document.querySelector("dialog textarea")',"kuća\nmolim\npospanko – соня");
+    await button(page,"Добавить слова");
+    await button(page,"Сохранить список");
+    await button(page,"Учить столбиком");
+    await page.waitFor('!document.querySelector("dialog") && document.querySelector(".screen.columns .col-row")');
+    const cells = () => page.eval(`[...document.querySelectorAll(".col-row")].map(r => [r.querySelector(".col-word").textContent,r.querySelector(".col-meaning").textContent])`);
+    const molim = "пожалуйста (в ответ на «хвала»); прошу; что? (переспрос)";
+    assert.deepEqual(await cells(),[["кућа","дом; здание"],["молим",molim],["pospanko","соня"]]);
+    await page.tap('[data-act="colhide"]',"Скрыть переводы");
+    assert.deepEqual(await cells(),[["кућа",""],["молим",""],["pospanko",""]]);
+    await page.tap(".col-row","pospanko");
+    assert.deepEqual(await cells(),[["кућа",""],["молим",""],["pospanko","соня"]]);
+    await page.tap('[data-act="colhide"]',"Скрыть слова");
+    assert.deepEqual(await cells(),[["","дом; здание"],["",molim],["","соня"]],"another side starts hidden again");
+    await page.tap('[data-act="colshuffle"]');
+    const shuffled = await cells();
+    assert.deepEqual([...shuffled].sort(),[["","дом; здание"],["",molim],["","соня"]].sort());
+
+    await page.longPress(".col-row","дом; здание");
+    await page.waitFor('document.querySelector(".screen.detail")');
+    assert.match(await page.eval('document.querySelector(".screen.detail").innerText'),/идем кући/,"the dictionary's card of the headword");
+    await page.tap('[data-act="back"]');
+    await page.waitFor('document.querySelector(".screen.columns")');
+    assert.deepEqual(await cells(),shuffled,"the order and the hidden side stay");
+    await page.longPress(".col-row","соня");
+    await page.waitFor('document.querySelector(".screen.detail")');
+    assert.match(await page.eval('document.querySelector(".screen.detail").innerText'),/pospanko/);
+});

@@ -72,3 +72,15 @@ test("a saved list is a deck of one section whose cards keep their identity when
     assert.equal(edited.cards[1].id, family.cards[1].id);
     assert.equal(edited.cards[1].fields[1], "neznano");
 });
+
+test("a deck in columns shows each card's senses and opens the dictionary's card of its headword", () => {
+    const family = {cards:fx.columns.cards.map(([id, word, meaning]) => ({id, fields:[word, meaning, "", "", ""]}))};
+    const rows = L.columnRows(family, text => importedSenses(text).map(s => s.text));
+    assert.deepEqual(rows.map(r => [r.key, r.word, r.meanings, L.cardKey(r, index, deck.target)]), fx.columns.rows);
+});
+
+test("a shuffle moves every row once", () => {
+    const numbers = [...fx.shuffle.random];
+    assert.deepEqual(L.shuffled(fx.shuffle.order, () => numbers.shift()), fx.shuffle.expect);
+    assert.deepEqual(fx.shuffle.order, [0, 1, 2, 3]);
+});
