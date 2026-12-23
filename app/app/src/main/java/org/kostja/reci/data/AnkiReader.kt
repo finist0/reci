@@ -34,13 +34,18 @@ internal object AnkiReader {
 
     private val blankLines = Regex("""(?:\r?\n[ \t]*){2,}""")
 
-    // With marks, the bold and underlined words stay between AnkiHtml.MARK_OPEN and MARK_CLOSE.
-    fun clean(value: String, html: Boolean, marks: Boolean = false): String {
+    // The reader's own control characters, which no deck may bring in, not even by a character
+    // reference: SENSE_MARK marks the structure of a dictionary entry (importedSenses), the others
+    // the formatting of a card (AnkiMarkup) and, while an example is read, its marked words.
+    private fun own(c: Int) = c in 1..7 || c in 0x10..0x12 || c == 0x1f
+
+    // A field without its sounds and the reader's own characters.
+    private fun shown(value: String): String {
         if (value.toByteArray().size > 65536) throw AnkiError("limit")
-        val text = sound.matcher(value).replaceAll("").let { if (marks) it.replace(unmark, "") else it }
-        // SENSE_MARK marks the structure of a dictionary entry (importedSenses): only the reader writes it.
-        if (!html) return text.replace(SENSE_MARK, "").trimField()
-        val plain = AnkiHtml.visible(text, marks = marks)
+        return sound.matcher(value).replaceAll("").filterNot { own(it.code) }
+    }
+
+    private fun decoded(plain: String): String {
         val decoded = StringBuilder(plain.length)
         var last = 0
         entity.each(plain) { m ->
@@ -48,12 +53,186 @@ internal object AnkiReader {
             decoded.append(plain, last, m.start()).append(if (!key.startsWith("#")) AnkiEntities.named[key] ?: m.group() else {
                 val hex = key.startsWith("#x", true)
                 val n = key.drop(if (hex) 2 else 1).toIntOrNull(if (hex) 16 else 10) ?: 0
-                // U+0001 to U+0003 are the reader's own marks.
-                if (n in 1..3) "" else if (n in 1..0x10ffff && n !in 0xd800..0xdfff) String(Character.toChars(n)) else "\uFFFD"
+                if (own(n)) "" else if (n in 1..0x10ffff && n !in 0xd800..0xdfff) String(Character.toChars(n)) else "\uFFFD"
             })
             last = m.end()
         }
-        return decoded.append(plain, last, plain.length).toString().replace(SENSE_MARK, "").replace(blankLines,"\n").trimField()
+        return decoded.append(plain, last, plain.length).toString()
+    }
+    private fun tidy(s: String) = s.replace(blankLines,"\n").trimField()
+
+    // With marks, the bold and underlined words stay between AnkiHtml.MARK_OPEN and MARK_CLOSE.
+    fun clean(value: String, html: Boolean, marks: Boolean = false): String {
+        val text = shown(value)
+        if (!html) return text.trimField()
+        return tidy(decoded(AnkiHtml.visible(text, mark = if (marks) AnkiHtml.emphasized else null)))
+    }
+
+    private inline fun Pattern.replaceEach(s: String, f: (Matcher) -> String): String {
+        val m = matcher(s)
+        if (!m.find()) return s
+        val out = StringBuilder(s.length)
+        var last = 0
+        do {
+            out.append(s, last, m.start()).append(f(m))
+            last = m.end()
+        } while (m.find())
+        return out.append(s, last, s.length).toString()
+    }
+
+    // As \s and \p{Cc} of the web reader: java.util.regex and ICU disagree on \s.
+    private fun spaceOrControl(c: Char) = Character.isWhitespace(c) || Character.isSpaceChar(c) || c == '\uFEFF' ||
+        Character.getType(c) == Character.CONTROL.toInt()
+
+    // A percent-encoded part of an address as UTF-8, or null where it is no valid UTF-8.
+    private fun percentDecoded(s: String): String? {
+        if ('%' !in s) return s
+        val out = StringBuilder(s.length)
+        var i = 0
+        while (i < s.length) {
+            if (s[i] != '%') { out.append(s[i++]); continue }
+            val bytes = java.io.ByteArrayOutputStream()
+            while (i < s.length && s[i] == '%') {
+                if (i + 2 >= s.length) return null
+                val hex = s.substring(i + 1, i + 3)
+                if (!hex.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }) return null
+                bytes.write(hex.toInt(16))
+                i += 3
+            }
+            out.append(try {
+                Charsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(bytes.toByteArray()))
+            } catch (_: java.nio.charset.CharacterCodingException) { return null })
+        }
+        return out.toString()
+    }
+
+    private val href = Pattern.compile("[ \\t\\n\\f\\r]href[ \\t\\n\\f\\r]*=[ \\t\\n\\f\\r]*(?:\"([^\"]*)\"|'([^']*)'|([^ \\t\\n\\f\\r>]+))", Pattern.CASE_INSENSITIVE)
+
+    // The target of a link: the last part of the path of its address when that can be a headword,
+    // as a dictionary's /wiki/kuća; else empty, and the text of the link is its target.
+    private fun linkTarget(markup: String): String {
+        val m = href.matcher(markup)
+        val value = if (m.find()) m.group(1) ?: m.group(2) ?: m.group(3) else ""
+        val path = value.split('?', '#')[0].trimEnd('/')
+        val part = percentDecoded(path.substringAfterLast('/'))?.replace('_', ' ') ?: return ""
+        return if (part.any { it != ' ' && (it == '.' || it == ':' || spaceOrControl(it)) }) "" else part.trimField()
+    }
+
+    private val noteLink = Pattern.compile("\\[((?:[^\\[\\n]|\\\\\\[)*)\\|nid([0-9]{13})\\]")
+    private val noteToken = Pattern.compile("(?<![A-Za-z0-9])nidd([0-9]{13})(?![0-9])")
+    private val wikiLink = Pattern.compile("\\[\\[([^\\[\\]|\\n]+)(?:\\|([^\\[\\]\\n]+))?\\]\\]")
+    private val linkedId = Pattern.compile("\\|nid([0-9]{13})\\]|nidd([0-9]{13})")
+
+    // The notes other notes link to by their id ([title|nid…] of Note Linker, nidd… of the add-on
+    // that previews linked notes) and their headwords. A pass collects the ids it meets and the
+    // headwords of the notes collected so far; the next pass knows every id and finds the headword
+    // of each before any link to it is written, whether the link comes before its note or after it.
+    class NoteLinks {
+        internal val referenced = HashSet<String>()
+        internal val words = HashMap<String, String>()
+
+        internal fun note(n: AnkiNote, fields: List<String>, word: String) {
+            for (field in fields) {
+                val m = linkedId.matcher(field)
+                while (m.find()) if (referenced.size < 10000) referenced += m.group(1) ?: m.group(2)
+            }
+            val id = n.noteId
+            if (id != null && word.isNotEmpty() && id in referenced) words[id] = AnkiMarkup.plain(word)
+        }
+    }
+
+    private fun linked(target: String, text: String): String {
+        val spaced = StringBuilder(target.length)
+        for (c in target) if (!spaceOrControl(c)) spaced.append(c) else if (spaced.lastOrNull() != ' ') spaced.append(' ')
+        return AnkiMarkup.LINK + spaced.toString().trimField() + AnkiMarkup.LINK_TEXT + text + AnkiMarkup.LINK_END
+    }
+
+    // Keeps a link only when it stays on one line and inside no other one, with its text for its
+    // target when it has none, and every style closed at the end of its line.
+    private fun balancedLinks(s: String): String {
+        val links = StringBuilder(s.length)
+        var i = 0
+        while (i < s.length) {
+            val c = s[i]
+            if (c == AnkiMarkup.LINK) {
+                val mid = s.indexOf(AnkiMarkup.LINK_TEXT, i + 1)
+                val end = s.indexOf(AnkiMarkup.LINK_END, mid + 1)
+                val body = if (end < 0) "" else s.substring(mid + 1, end)
+                val text = AnkiMarkup.plain(body).trimField()
+                if (end >= 0 && text.isNotEmpty() && body.none { it == '\n' || it == '\u0001' || it == AnkiMarkup.LINK || it == AnkiMarkup.LINK_TEXT }) {
+                    links.append(linked(s.substring(i + 1, mid).trimField().ifEmpty { text }, body))
+                    i = end + 1
+                } else i = maxOf(mid, i) + 1
+                continue
+            }
+            if (c != AnkiMarkup.LINK_TEXT && c != AnkiMarkup.LINK_END) links.append(c)
+            i++
+        }
+        val out = StringBuilder(links.length)
+        var bold = 0
+        var italic = 0
+        var reopen = false
+        for (c in links) {
+            if (reopen && c != AnkiMarkup.BULLET && c != AnkiMarkup.NUMBERED) {
+                if (bold > 0) out.append(AnkiMarkup.BOLD)
+                if (italic > 0) out.append(AnkiMarkup.ITALIC)
+                reopen = false
+            }
+            when (c) {
+                AnkiMarkup.BOLD -> if (bold++ == 0) out.append(c)
+                AnkiMarkup.UNBOLD -> if (bold > 0 && --bold == 0) out.append(c)
+                AnkiMarkup.ITALIC -> if (italic++ == 0) out.append(c)
+                AnkiMarkup.UNITALIC -> if (italic > 0 && --italic == 0) out.append(c)
+                '\n' -> {
+                    if (italic > 0) out.append(AnkiMarkup.UNITALIC)
+                    if (bold > 0) out.append(AnkiMarkup.UNBOLD)
+                    out.append(c)
+                    reopen = true
+                }
+                else -> out.append(c)
+            }
+        }
+        if (italic > 0) out.append(AnkiMarkup.UNITALIC)
+        if (bold > 0) out.append(AnkiMarkup.UNBOLD)
+        return out.toString()
+    }
+
+    private val emptyStyles = Regex("\\u0002\\u0003|\\u0004\\u0005|\\u0003\\u0002|\\u0005\\u0004")
+
+    // The meaning or the note of a card with its bold, italic, links and, in a note (list), the
+    // items of its lists: the text of clean() with these marks among it. noteWord gives the
+    // headword of a note by its id.
+    fun richField(source: String, list: Boolean = false, noteWord: (String) -> String? = { null }): String {
+        val lists = ArrayList<String>()
+        var s = AnkiHtml.visible(shown(source), mark = { name, close, markup ->
+            when (name) {
+                "b", "strong" -> (if (close) AnkiMarkup.UNBOLD else AnkiMarkup.BOLD).toString()
+                "i", "em" -> (if (close) AnkiMarkup.UNITALIC else AnkiMarkup.ITALIC).toString()
+                "ul", "ol" -> { if (close) lists.removeLastOrNull() else lists += name; "" }
+                "li" -> if (!close && list && lists.isNotEmpty()) (if (lists.last() == "ol") AnkiMarkup.NUMBERED else AnkiMarkup.BULLET).toString() else ""
+                "a" -> if (close) AnkiMarkup.LINK_END.toString() else AnkiMarkup.LINK + linkTarget(markup) + AnkiMarkup.LINK_TEXT
+                else -> ""
+            }
+        })
+        s = decoded(s)
+        s = noteLink.replaceEach(s) { m ->
+            val head = noteWord(m.group(2))
+            val title = m.group(1).replace("\\[", "[")
+            if (head != null) linked(head, if (AnkiMarkup.plain(title).trimField().isNotEmpty()) title else head) else title
+        }
+        s = noteToken.replaceEach(s) { m -> noteWord(m.group(1))?.let { linked(it, it) } ?: "" }
+        s = wikiLink.replaceEach(s) { m ->
+            val head = AnkiMarkup.plain(m.group(1)).trimField()
+            if (head.isNotEmpty()) linked(head, m.group(2) ?: m.group(1)) else m.group()
+        }
+        s = balancedLinks(s)
+        s = AnkiMarkup.keepShown(s, tidy(AnkiMarkup.plain(s)))
+        while (true) {
+            val next = emptyStyles.replace(s, "")
+            if (next == s) break
+            s = next
+        }
+        return if (s.toByteArray().size > 65536) clean(source, true) else s
     }
 
     // Unicode spaces, as in the other readers: a no-break space next to a line
@@ -263,9 +442,11 @@ internal object AnkiReader {
     }
 
     // Converts the notes of the chosen sections one at a time. Each selected note
-    // reaches each() with its card, or with null when the note is skipped.
+    // reaches each() with its card, or with null when the note is skipped. The
+    // replay of the preview shares links with this pass (NoteLinks).
     fun map(source: AnkiSource, mappings: Map<String, AnkiMapping?> = emptyMap(), limits: AnkiLimits = AnkiLimits(),
-            sections: Set<String>? = null, progress: (Int,Int) -> Unit = { _,_ -> }, each: (AnkiNote, AnkiCard?) -> Unit = { _,_ -> }): AnkiPreview {
+            sections: Set<String>? = null, progress: (Int,Int) -> Unit = { _,_ -> }, links: NoteLinks = NoteLinks(),
+            each: (AnkiNote, AnkiCard?) -> Unit = { _,_ -> }): AnkiPreview {
         val first = ArrayList<AnkiCard>()
         val types = LinkedHashMap<String, Pair<Int, AnkiCard>>()
         var count = 0
@@ -280,16 +461,24 @@ internal object AnkiReader {
             val m = mappings.getOrDefault(n.notetypeId, defaults[n.notetypeId]) ?: return null
             if (n.oversized) { oversized++; return null }
             if (m.word == m.meaning || minOf(m.word, m.meaning) < 0) throw AnkiError("invalidMapping")
-            fun field(i: Int?, marks: Boolean = false) = i?.let {
-                val text = clean(n.fields.getOrNull(it).orEmpty(), source.html, marks)
+            // A note without an id of its own is known by its text (ImportLibrary.sourceKey),
+            // which must stay what earlier versions kept.
+            val rich = source.html && (n.guid != null || n.noteId != null)
+            // role: the meaning and the note keep their formatting (richField), the example its
+            // marked words (marks).
+            fun field(i: Int?, role: String? = null) = i?.let {
+                val raw = n.fields.getOrNull(it).orEmpty()
+                val text = if (rich && (role == "meaning" || role == "note")) richField(raw, role == "note") { id -> links.words[id] }
+                    else clean(raw, source.html, role == "example")
                 val name = source.types[n.notetypeId]?.fields?.getOrNull(it)
                 if (name != null && source.readingFields[n.notetypeId]?.contains(name) == true)
                     reading.replace(text, "$1") else text
             }
             if (n.cloze || listOf(m.word, m.meaning).any { deletion.containsMatchIn(n.fields.getOrNull(it).orEmpty()) }) { cloze++; return null }
             val word = field(m.word).orEmpty()
+            if (rich) links.note(n, listOfNotNull(m.meaning, m.note).map { n.fields.getOrNull(it).orEmpty() }, word)
             val entry = if (source.html) dictionaryEntry(n.fields.getOrNull(m.meaning).orEmpty()) else null
-            val meaning = entry?.senses?.joinToString("\n") ?: field(m.meaning).orEmpty()
+            val meaning = entry?.senses?.joinToString("\n") ?: field(m.meaning, "meaning").orEmpty()
             val examples = entry?.examples?.takeIf { m.example == null && m.exampleTranslation == null && it.isNotEmpty() }
             fun media(i: Int): Int {
                 val raw = n.fields.getOrNull(i).orEmpty()
@@ -301,8 +490,8 @@ internal object AnkiReader {
                 return null
             }
             val card = AnkiCard(n.noteId, n.notetypeId, n.guid, n.sections, word, meaning,
-                (examples?.joinToString("\n") { it.first } ?: field(m.example, true))?.let { markExamples(it, word) },
-                examples?.joinToString("\n") { it.second } ?: field(m.exampleTranslation), field(m.note))
+                (examples?.joinToString("\n") { it.first } ?: field(m.example, "example"))?.let { markExamples(it, word) },
+                examples?.joinToString("\n") { it.second } ?: field(m.exampleTranslation), field(m.note, "note"))
             total += listOfNotNull(word, meaning, card.example, card.exampleTranslation, card.note).sumOf { it.toByteArray().size }
             if (count >= minOf(50000, limits.cards) || total > minOf(64 * MIB, limits.cleanBytes)) throw AnkiError("limit")
             return card
@@ -327,7 +516,7 @@ internal object AnkiReader {
             each(n, card)
         }
         return AnkiPreview(count, first, types, cloze, empty, emptyRequired, mediaReferences, oversized) { sink ->
-            map(source, mappings, limits, sections) { note, card ->
+            map(source, mappings, limits, sections, links = links) { note, card ->
                 if (card != null) {
                     val type = source.types[note.notetypeId]
                     val m = mappings.getOrDefault(note.notetypeId, defaults[note.notetypeId])

@@ -134,7 +134,7 @@ internal class AnkiLanguages(profiles: Map<String, String>) {
             if (seen++ % stride != 0) return
             words += card.word
             // The notes of a dictionary entry are in the learned language.
-            meanings += importedSenses(card.meaning).joinToString("\n") { it.text }
+            meanings += importedSenses(card.meaning).joinToString("\n") { AnkiMarkup.plain(it.text) }
             if (words.size < 400) return
             for (list in listOf(words, meanings)) {
                 val kept = list.filterIndexed { i, _ -> i % 2 == 0 }

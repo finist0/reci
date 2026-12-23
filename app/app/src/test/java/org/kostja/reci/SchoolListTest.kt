@@ -8,6 +8,7 @@ import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.kostja.reci.data.AnkiMarkup
 import org.kostja.reci.data.Deck
 import org.kostja.reci.data.Example
 import org.kostja.reci.data.ImportLibrary
@@ -94,7 +95,7 @@ class SchoolListTest {
         val c = fx.getJSONObject("columns")
         val cards = c.getJSONArray("cards").let { a -> List(a.length()) { strings(a.getJSONArray(it)) } }.map { (id, word, meaning) ->
             WordJson.parse(JSONObject().put("key", id).put("cyr", word).toString(), deck)!!
-                .copy(meanings = importedSenses(meaning).map { it.text }, importedLearned = deck.target, importedTranslation = deck.native)
+                .copy(meanings = importedSenses(meaning).map { AnkiMarkup.plain(it.text) }, importedLearned = deck.target, importedTranslation = deck.native)
         }
         val expected = c.getJSONArray("rows").let { a -> List(a.length()) { a.getJSONArray(it) } }
             .map { listOf(it.getString(0), it.getString(1), strings(it.getJSONArray(2)), it.getString(3)) }

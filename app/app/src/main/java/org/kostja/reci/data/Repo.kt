@@ -22,7 +22,8 @@ private val senseSeparator = Regex("""(?:(?:^|[;\s]+)\d+[.)]\s+|[;\n]+)""")
 internal const val SENSE_MARK = "\u0001"
 
 internal fun importedSenses(text: String): List<Sense> {
-    if (SENSE_MARK !in text) return text.split(senseSeparator).map { it.trim() }.filter { it.isNotEmpty() }.ifEmpty { listOf(text) }.map { Sense(it) }
+    if (SENSE_MARK !in text) return AnkiMarkup.splitRich(text, senseSeparator).map { AnkiMarkup.keepShown(it, AnkiMarkup.plain(it).trim()) }
+        .filter { AnkiMarkup.plain(it).isNotEmpty() }.ifEmpty { listOf(text) }.map { Sense(it) }
     var label = ""
     return text.split('\n').mapNotNull { line ->
         val at = line.indexOf(SENSE_MARK)
@@ -32,7 +33,7 @@ internal fun importedSenses(text: String): List<Sense> {
 }
 
 // The senses on one line, as a preview of the deck shows them.
-internal fun senseLine(text: String) = importedSenses(text).joinToString("; ") { it.text }
+internal fun senseLine(text: String) = importedSenses(text).joinToString("; ") { AnkiMarkup.plain(it.text) }
 
 // A reader keeps several examples as parallel lines of the example and its translation.
 internal fun importedExamples(text: String, tr: String): List<Example> {
@@ -131,9 +132,11 @@ object Repo {
             if (r.translation != d.native) return@mapNotNull null
             if (state != null) progress[r.id] = state
             val senses = importedSenses(r.meaning)
+            // Search, the lists and the lock screen read the plain text; only the card shows the marks.
             Word(key = r.id, cyr = r.word, acc = "", pos = "imported", gram = "", ruGram = "",
-                ruNoun = "", forms = "", meanings = senses.map { it.text }, senses = senses, level = -1, topic = "", rank = 0,
-                examples = importedExamples(r.example, r.gloss), syn = emptyList(), ant = emptyList(), related = emptyList(), note = r.note,
+                ruNoun = "", forms = "", meanings = senses.map { AnkiMarkup.plain(it.text) }, senses = senses, level = -1, topic = "", rank = 0,
+                examples = importedExamples(r.example, r.gloss), syn = emptyList(), ant = emptyList(), related = emptyList(),
+                note = AnkiMarkup.plain(r.note), richNote = r.note, importedFamily = r.family,
                 importedLearned = d.target, importedTranslation = r.translation, importedSections = r.sections)
         }
     }
