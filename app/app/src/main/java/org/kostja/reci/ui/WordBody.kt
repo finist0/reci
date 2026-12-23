@@ -72,6 +72,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.TextStyle
@@ -82,6 +83,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.kostja.reci.R
 import org.kostja.reci.data.Accents
+import org.kostja.reci.data.AnkiMarkup
+import org.kostja.reci.data.ImportedIndex
 import org.kostja.reci.data.Decks
 import org.kostja.reci.data.FontSize
 import org.kostja.reci.data.Tours
@@ -195,13 +198,14 @@ private fun WordText(
                 else Column(Modifier.padding(top=16.dp), verticalArrangement=Arrangement.spacedBy(8.dp)) {
                     w.senses.forEachIndexed { index,sense ->
                         if (sense.label.isNotEmpty()) SectionLabel(sense.label)
-                        Meaning(if (w.senses.size > 1) index+1 else 0,sense.text,literal=true)
+                        // While the word is hidden its links open nothing, as on the cards of the app.
+                        Meaning(if (w.senses.size > 1) index+1 else 0,sense.text,onGrammar=onGrammar.takeIf { !hideWord },imported=w)
                         // The note of a dictionary entry stays hidden with the word.
-                        if (!hideWord && sense.note.isNotEmpty()) Text(sense.note,Modifier.padding(start=32.dp),fontSize=14.sp.card(),color=LocalPalette.current.secondary)
+                        if (!hideWord && sense.note.isNotEmpty()) ImportedText(w,sense.note,onGrammar,14.sp,modifier=Modifier.padding(start=32.dp),color=LocalPalette.current.secondary)
                     }
                 }
                 if (!hideWord && !covered) {
-                    Details(w,null,null)
+                    Details(w,onGrammar,null)
                 }
             }
         }
@@ -306,7 +310,7 @@ private fun WordText(
 // A meaning, in the user's language: its words open cards of the deck of that language, as those
 // of a note do (LinkedText); none on the side that hides the word.
 @Composable
-private fun Meaning(n: Int, text: String, links: Map<String, List<String>>? = null, onGrammar: ((String) -> Unit)? = null, literal: Boolean = false) {
+private fun Meaning(n: Int, text: String, links: Map<String, List<String>>? = null, onGrammar: ((String) -> Unit)? = null, imported: Word? = null) {
     val p = LocalPalette.current
     // The circle is sized in sp so it grows with the system font and the card text and stays
     // centred on the first line.
@@ -325,7 +329,7 @@ private fun Meaning(n: Int, text: String, links: Map<String, List<String>>? = nu
             Text("$n", fontSize = 12.sp.card(), lineHeight = 12.sp.card(), fontWeight = FontWeight.Bold, color = p.accent)
         }
         if (n > 0) Spacer(Modifier.width(12.dp))
-        if (literal) Text(text,fontSize=19.sp.card(),lineHeight=25.sp.card(),color=p.meaning)
+        if (imported != null) ImportedText(imported, text, onGrammar, 19.sp, 25.sp, p.meaning)
         else LinkedText(text, false, links, onGrammar, fontSize = 19.sp, lineHeight = 25.sp, color = p.meaning)
     }
 }
@@ -580,7 +584,7 @@ private fun Details(w: Word, onGrammar: ((String) -> Unit)?, links: Map<String, 
     } else {
         null
     }
-    if (touring() && onGrammar != null && w.examples.isNotEmpty()) {
+    if (touring() && onGrammar != null && !w.imported && w.examples.isNotEmpty()) {
         val busy = links == null
         DisposableEffect(busy) {
             if (busy) TourAnchors.pending["card.word"] = Unit
@@ -601,7 +605,7 @@ private fun Details(w: Word, onGrammar: ((String) -> Unit)?, links: Map<String, 
                     Column(Modifier.weight(1f)) {
                         // The headword in it is this card's own: no link. The words of a phrase
                         // are its parts, and open their cards.
-                        if (w.imported) Text(highlighted(e.text, p.accent),fontFamily=Serif,fontSize=17.sp.card(),lineHeight=24.sp.card()) else LinkedText(
+                        if (w.imported) ImportedText(w,e.text,onGrammar,17.sp,24.sp,fontFamily=Serif,example=true) else LinkedText(
                             e.text, true, links, onGrammar, heads = w.pos == "phrase", fontFamily = Serif, fontSize = 17.sp, lineHeight = 24.sp,
                             anchor = tourWord?.takeIf { it.first == i }?.second,
                         )
@@ -651,7 +655,7 @@ private fun Details(w: Word, onGrammar: ((String) -> Unit)?, links: Map<String, 
             for (t in listOfNotNull(w.note.takeIf { it.isNotBlank() }) + w.tips) {
                 Row {
                     Text("•", fontSize = 15.sp.card(), color = p.accent, modifier = Modifier.width(14.dp * LocalCardScale.current))
-                    if (w.imported) Text(t,fontSize=15.sp.card(),lineHeight=21.sp.card()) else LinkedText(t, false, links, onGrammar, fontSize = 15.sp, lineHeight = 21.sp)
+                    if (w.imported) ImportedText(w,AnkiMarkup.listed(w.richNote),onGrammar,15.sp,21.sp) else LinkedText(t, false, links, onGrammar, fontSize = 15.sp, lineHeight = 21.sp)
                 }
             }
         }
@@ -885,6 +889,79 @@ private var wordTaps = 0
 
 // The last tap that held the deck: an earlier one leaves it to that one to let the deck go.
 private var holdingTap = 0
+
+// The cards of the imported decks by their headwords (ImportedIndex), made off the main thread;
+// null until then and where nothing opens cards.
+@Composable
+private fun importedIndex(on: Boolean): ImportedIndex? {
+    val words = Repo.words
+    val lang = LocalShown.current.deck.target
+    val found by produceState<ImportedIndex?>(null, words, lang, on) {
+        value = if (on && words.isNotEmpty()) withContext(Dispatchers.Default) { ImportedIndex.of(words, lang) } else null
+    }
+    return found
+}
+
+// A text of an imported card with the formatting of its deck (AnkiMarkup): bold, italic and line
+// breaks, and its links to the cards of the deck, in the link colour, which open them where
+// onGrammar opens cards. A link to a word the deck has no card of is text. In an example
+// (example) a word opens the card of the deck it is the headword of, unmarked, as the words of
+// the built-in examples do, and the studied word is highlighted. The taps are watched as in
+// LinkedText, so a press still selects.
+@Composable
+private fun ImportedText(
+    w: Word,
+    text: String,
+    onGrammar: ((String) -> Unit)?,
+    fontSize: TextUnit,
+    lineHeight: TextUnit = TextUnit.Unspecified,
+    color: Color = Color.Unspecified,
+    modifier: Modifier = Modifier,
+    fontFamily: FontFamily? = null,
+    example: Boolean = false,
+) {
+    val p = LocalPalette.current
+    val sh = LocalShown.current
+    val index = importedIndex(onGrammar != null)
+    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+    val words = ArrayList<Pair<IntRange, List<String>>>()
+    val annotated = buildAnnotatedString {
+        if (example) for ((part, marked) in markedParts(text)) {
+            withStyle(if (marked) SpanStyle(color = p.accent, fontWeight = FontWeight.SemiBold) else SpanStyle()) {
+                var at = 0
+                for (token in AnkiMarkup.words(part)) {
+                    val key = index?.open(w.importedFamily, token.word, w.key) ?: continue
+                    append(part, at, token.start)
+                    words += (length until length + token.word.length) to listOf(key)
+                    append(token.word)
+                    at = token.end
+                }
+                append(part, at, part.length)
+            }
+        } else text.split('\n').forEachIndexed { i, line ->
+            if (i > 0) append('\n')
+            for (r in AnkiMarkup.runs(line)) {
+                val key = r.link?.let { index?.open(w.importedFamily, it, w.key) }
+                if (key != null) words += (length until length + r.text.length) to listOf(key)
+                withStyle(SpanStyle(fontWeight = if (r.bold) FontWeight.Bold else null, fontStyle = if (r.italic) FontStyle.Italic else null,
+                    color = if (key != null) p.link else Color.Unspecified)) { append(r.text) }
+            }
+        }
+    }
+    val tapped by rememberUpdatedState { at: Offset ->
+        val hit = layout?.let { wordAt(it, words, at) }
+        if (hit != null) onGrammar?.invoke("w:" + hit.first[0])
+    }
+    val opens = if (onGrammar == null || words.isEmpty()) Modifier else Modifier
+        .pointerInput(Unit) { awaitTaps { tapped(it) } }
+        .semantics {
+            customActions = words.map { it.second[0] }.distinct().mapNotNull { k ->
+                sh.word(k)?.let { c -> CustomAccessibilityAction(t("Открыть карточку: %s", c.cyr)) { onGrammar("w:$k"); true } }
+            }
+        }
+    Text(annotated, modifier.then(opens).semantics { this[WordCards] = words.map { (r, keys) -> AnnotatedString.Range(keys.joinToString(" "), r.first, r.last + 1) } },
+        fontFamily = fontFamily, fontSize = fontSize.card(), lineHeight = lineHeight.card(), color = color.takeOrElse { p.text }, onTextLayout = { layout = it })
+}
 
 // The card a word of the user's language opens in the deck of that language (id), the word looked
 // up as a word of the language learned is in the deck learned (LemmaCache). The index the app
