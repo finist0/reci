@@ -234,7 +234,7 @@ python3 -m venv /path/to/venv
 | `app/app/src/test/…/TutorialTest.kt`, `ios/ReciCore/Tests/…/TutorialTests.swift` | сценарии `tests/tutorial.json`; подсказки общего файла `assets/tutorial.json` |
 | `web/tests/tutorial.test.mjs` | фильтры и страницы справки из `tests/tutorial.json`; справка веба: ссылки на туры, ничего с других платформ (подсказок и тура 2.8 в вебе больше нет) |
 | `web/tests/ui/tutorial.test.mjs` | справка «Как пользоваться» в вебе: вопросы на карточках по разделам, по платформе, колоде и настройкам |
-| `web/tests/tour-layout.test.mjs` | раскладка подсказок тура на случаях `tests/tour-layout.json`, те же, что у `TourLayoutTest.kt` |
+| `web/tests/tour-layout.test.mjs` | раскладка подсказок тура на случаях `tests/tour-layout.json`, те же, что у `TourLayoutTest.kt` и `TourLayoutTests.swift`: ничего не перекрыто, одиночная подсказка рядом со своей целью, почти все стрелки почти прямые и кончаются на прямом участке кольца |
 | `web/tests/tours.test.mjs` | сценарии `tests/tours.json`, те же, что у `ToursTest.kt`; что веб показывает из `assets/tours.json`: цели, одна подсказка на цель, без шага об экране блокировки, удержание — правая кнопка и Shift+F10 |
 | `web/tests/ui/tours.test.mjs` | туры веба: все туры подряд на 320x568, 360x640, 411x914, 1280x800 и со шрифтом x1.3 — каждая цель в кольце, ничего не перекрыто; тур карточки после выбора языков, на демо-карточке, прогресс не меняется; каждый тур один раз; «Пропустить», Escape и «Назад»; «Показать туры заново» и ссылки справки; что слышит экранный диктор; снимки шагов с `SHOTS=<папка>` |
 | `app/app/src/androidTest/…/TutorialUiTest.kt` | то же на Android: справка, подсказки, приглашение и тур; подсказка, приглашение и шаг тура остаются после другого экрана и поворота |
