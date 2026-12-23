@@ -225,7 +225,7 @@ class TourScreensFitTest(private val width: Int, private val height: Int, privat
     fun theFavourites() {
         val picked = Repo.words.asReversed().filter { !Repo.isArticle(it) && it.meanings.isNotEmpty() }.take(3)
         inst.runOnMainSync { picked.forEach(Repo::toggleFav) }
-        run(Tours.FAVOURITES, listHas("M:fav")) { WordListScreen("M:fav", open = {}, back = {}, learn = {}) }
+        run(Tours.FAVOURITES, listHas("M:fav")) { WordListScreen("M:fav", open = {}, back = {}, home = {}) }
     }
 
     @Test

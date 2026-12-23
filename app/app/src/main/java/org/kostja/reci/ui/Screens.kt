@@ -1229,7 +1229,7 @@ private fun DetailBody(key: String, back: () -> Unit, report: Boolean, onSchools
 }
 
 @Composable
-fun WordListScreen(category: String, open: (String) -> Unit, back: () -> Unit, learn: (() -> Unit)? = null) {
+fun WordListScreen(category: String, open: (String) -> Unit, back: () -> Unit, home: (() -> Unit)? = null, choose: () -> Unit = {}) {
     Repo.version.intValue
     Prefs.version.intValue
     TicksOpened()
@@ -1366,22 +1366,40 @@ fun WordListScreen(category: String, open: (String) -> Unit, back: () -> Unit, l
                 HorizontalDivider(Modifier.padding(horizontal = 26.dp), color = p.divider)
             }
         }
-        if (learn != null && count > 0) {
-            Row(
-                Modifier
-                    .padding(14.dp)
-                    .tourAnchor("fav.learn")
-                    .fillMaxWidth()
-                    .height(54.dp)
-                    .clip(RoundedCornerShape(27.dp))
-                    .background(p.buttonFill)
-                    .clickable(onClick = learn),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(t("Учить только их"), color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+        // While the favourites alone are learned, the button is the way back to the sections before
+        // them, even with no favourite left. Chosen by hand they replaced nothing that was kept.
+        if (home != null) {
+            when {
+                Repo.favSaved().isNotEmpty() -> LearnFavButton(t("Вернуть прежние слова")) {
+                    Repo.learnFavSaved()
+                    home()
+                }
+                count == 0 -> {}
+                Repo.learnsFavOnly() -> LearnFavButton(t("Выбрать слова"), choose)
+                else -> LearnFavButton(t("Учить только их")) {
+                    Repo.learnFavOnly()
+                    home()
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun LearnFavButton(text: String, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .padding(14.dp)
+            .tourAnchor("fav.learn")
+            .fillMaxWidth()
+            .height(54.dp)
+            .clip(RoundedCornerShape(27.dp))
+            .background(LocalPalette.current.buttonFill)
+            .clickable(onClick = onClick),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(text, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 

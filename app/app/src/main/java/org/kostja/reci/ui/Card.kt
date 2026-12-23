@@ -337,6 +337,14 @@ private fun Empty(onCategories: () -> Unit) {
         Spacer(Modifier.height(8.dp))
         Text(t("В выбранных разделах не осталось слов"), fontSize = 15.sp, color = p.secondary)
         Spacer(Modifier.height(20.dp))
+        if (Repo.favSaved().isNotEmpty()) {
+            Button(
+                onClick = { Repo.learnFavSaved() },
+                shape = RoundedCornerShape(16.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = p.buttonFill, contentColor = Color.White),
+            ) { Text(t("Вернуть прежние слова")) }
+            Spacer(Modifier.height(10.dp))
+        }
         Button(
             onClick = onCategories,
             shape = RoundedCornerShape(16.dp),

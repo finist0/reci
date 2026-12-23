@@ -290,7 +290,8 @@ class AppActivity : ComponentActivity() {
                     is Screen.Words -> key(if (s.category == "M:fav") favouritesReopened.intValue else 0) {
                         WordListScreen(
                             s.category, open = { go(Screen.Detail(it)) }, back = back,
-                            learn = if (s.category == "M:fav") ({ Repo.setCategories(setOf("M:fav")); home() }) else null,
+                            home = if (s.category == "M:fav") ({ home() }) else null,
+                            choose = { go(Screen.Categories) },
                         )
                     }
                     Screen.Search -> SearchScreen(
