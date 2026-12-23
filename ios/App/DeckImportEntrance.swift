@@ -78,7 +78,7 @@ struct DeckImportEntrance: ViewModifier {
                     await receive(url)
                 }
             }
-            .sheet(item:$showing,onDismiss:{ if !arrivals.isEmpty { showing = ImportPresentation(job:arrivals.removeFirst()) } }) { item in
+            .sheet(item:$showing,onDismiss:{ presentArrival() }) { item in
                 DeckImportScreen(pending:item.job,model:model,router:router).environment(\.locale,model.locale)
             }
             .alert(error,isPresented:Binding(get:{ !error.isEmpty },set:{ if !$0 { error = "" } })) { Button(t("Понятно")) {} }
@@ -90,8 +90,14 @@ struct DeckImportEntrance: ViewModifier {
             let job = try await documentWorker { request in
                 try DeckJob.stage(base:base) { try $0.stage(file:url,request:request) }
             }
-            if showing == nil { showing = ImportPresentation(job:job) } else { arrivals.append(job) }
+            arrivals.append(job)
+            presentArrival()
         } catch { self.error = DeckImportSession.error(error) }
+    }
+
+    @MainActor private func presentArrival() {
+        guard showing == nil, !arrivals.isEmpty else { return }
+        showing = ImportPresentation(job:arrivals.removeFirst())
     }
 
     @MainActor private func next() async {
