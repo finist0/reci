@@ -1127,8 +1127,8 @@ final class ReciUITests: XCTestCase {
         XCTAssertFalse(mark("markKnow").waitForExistence(timeout: uiQuiet))
     }
 
-    // The mode «Перевод» with «Вводить слово с клавиатуры» on, and the word кућа on the card.
-    private func typing(_ more: String...) {
+    // The mode «Перевод» and «Вводить слово с клавиатуры» turned on, and the switches of [more] turned over.
+    private func turnTypingOn(_ more: [String] = []) {
         openSettings()
         app.enterSettings("learning")
         reach(app.buttons["Перевод"].firstMatch).tap(.selected(app.buttons["Перевод"].firstMatch))
@@ -1139,10 +1139,17 @@ final class ReciUITests: XCTestCase {
         }
         app.backToSettings()
         back(toTheCard)
+    }
+
+    private func start(with word: String) {
         app.terminate()
-        app.launchArguments = ["-uitest", "-AppleLanguages", "(ru)", "-uitest-current", "кућа"]
+        app.launchArguments = ["-uitest", "-AppleLanguages", "(ru)", "-uitest-current", word]
         app.launch()
-        XCTAssertTrue(app.firstScreen())
+    }
+
+    private func typing(_ more: String..., word: String = "кућа") {
+        turnTypingOn(more)
+        start(with: word)
         XCTAssertTrue(typed.appears(within: uiWait))
         XCTAssertFalse(app.buttons["Показать слово"].exists)
         XCTAssertFalse(mark("markKnow").exists)
@@ -1174,6 +1181,29 @@ final class ReciUITests: XCTestCase {
         XCTAssertFalse(app.shown(mark("markKnow")).isSelected)
         XCTAssertFalse(mark("markDontKnow").isSelected)
         mark("markKnow").tap(.selected(mark("markKnow")))
+    }
+
+    func testTheWordOfAnotherCardWithTheSameTranslationWaitsForTheButtons() {
+        typing(word: "пријатељ")
+        typed.takeFocus()
+        typed.typeText("drugar")
+        app.buttons["checkTyped"].tap(.shows(app.staticTexts["verdict"]))
+        XCTAssertEqual(app.staticTexts["verdict"].label, "Тоже верно, но на этой карточке другое слово")
+        XCTAssertFalse(app.staticTexts["compared"].exists)
+        XCTAssertTrue(app.staticTexts["headword"].exists)
+        XCTAssertFalse(app.shown(mark("markKnow")).isSelected)
+        XCTAssertFalse(mark("markDontKnow").isSelected)
+    }
+
+    // The card was turned to while it had no field: the switch must not bring up the keyboard.
+    func testTheFieldIsNotInFocusOnTheWayBackFromTheSettings() {
+        start(with: "кућа")
+        XCTAssertTrue(app.firstScreen())
+        nextCard()
+        app.buttons["Предыдущее слово"].tap(.nextCard(app))
+        turnTypingOn()
+        XCTAssertTrue(typed.appears(within: uiWait))
+        XCTAssertFalse(eventually(uiQuiet) { Effect.focus(typed).holds() })
     }
 
     func testDontRememberShowsTheWord() {
