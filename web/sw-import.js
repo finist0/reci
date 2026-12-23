@@ -90,11 +90,33 @@ self.addEventListener("install", event => {
     event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(CORE.map(path => new Request(new URL(path,self.location.href),
         {cache:"reload",integrity:integrity[path] ?? ""})))));
 });
+// An earlier shell serves only the pages alive at this activation, which may
+// still load its modules through caches.match. Once they are gone, drop the
+// other shells of this scope found at activation: a shell made later is that
+// of a newer worker waiting to take over. "reci" keeps the released
+// installation's dictionaries. The pages and shells wait in the cache: the
+// browser stops an idle worker, and its variables with it.
+const scope = new URL("./",self.location.href).href, waitingShells = new URL("shell-pages",self.location.href).href;
+const pages = async () => (await self.clients.matchAll({type:"all",includeUncontrolled:true})).map(client => client.id);
+async function dropShellsOnceAlone() {
+    const cache = await caches.open(CACHE), waiting = await cache.match(waitingShells);
+    if (!waiting) return;
+    const {ids,shells} = await waiting.json(), alive = new Set(await pages());
+    if (ids.some(id => alive.has(id))) return;
+    for (const name of shells) await caches.delete(name);
+    await cache.delete(waitingShells);
+}
 // A released page opened by a forced refresh holds no worker and keeps its
 // whole progress map in memory. Reload every page claimed on an upgrade so
 // it cannot save that map over the new graph's answers. The navigation is
 // not awaited: it waits for this activation to finish.
 self.addEventListener("activate", event => event.waitUntil((async () => {
+    const shells = [];
+    for (const name of await caches.keys())
+        if (name !== CACHE && name.startsWith("reci-shell-") && await (await caches.open(name)).match(scope)) shells.push(name);
+    const ids = await pages();
+    if (!ids.length) for (const name of shells) await caches.delete(name);
+    else if (shells.length) await (await caches.open(CACHE)).put(waitingShells,new Response(JSON.stringify({ids,shells})));
     await self.clients.claim();
     if (!await caches.match(new URL("js/app.js",self.location.href).href,{cacheName:"reci"})) return;
     for (const client of await self.clients.matchAll({type:"window"})) client.navigate(client.url).catch(() => {});
@@ -104,6 +126,7 @@ self.addEventListener("message", event => {
 });
 self.addEventListener("fetch", event => {
     const req = event.request, url = new URL(req.url);
+    if (req.mode === "navigate") event.waitUntil(dropShellsOnceAlone());
     if (req.method === "GET" && url.href === new URL("module-set",self.location.href).href) {
         event.respondWith(new Response("v216"));
         return;
