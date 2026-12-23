@@ -70,6 +70,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.json.JSONObject
 import org.kostja.reci.R
+import org.kostja.reci.data.AnkiMarkup
 import org.kostja.reci.data.AnkiNoteInfo
 import org.kostja.reci.data.Crash
 import org.kostja.reci.data.Env
@@ -217,8 +218,8 @@ private fun cardSnapshot(w: Word, p: Palette): ByteArray? {
     val blocks = mutableListOf(Picture.Block(listOf(Picture.Run(w.cyr, 40, p.word.toArgb(), bold = true, serif = true)), 12))
     for ((i, s) in w.senses.withIndex()) {
         if (s.label.isNotEmpty()) blocks += Picture.Block(small(s.label), 2)
-        blocks += Picture.Block(listOf(Picture.Run((if (w.senses.size > 1) "${i + 1}. " else "") + s.text, 22, text)), if (s.note.isNotEmpty()) 0 else 6)
-        if (s.note.isNotEmpty()) blocks += Picture.Block(listOf(Picture.Run(s.note, 17, secondary)), 6)
+        blocks += Picture.Block(listOf(Picture.Run((if (w.senses.size > 1) "${i + 1}. " else "") + AnkiMarkup.plain(s.text), 22, text)), if (s.note.isNotEmpty()) 0 else 6)
+        if (s.note.isNotEmpty()) blocks += Picture.Block(listOf(Picture.Run(AnkiMarkup.plain(s.note), 17, secondary)), 6)
     }
     if (w.examples.isNotEmpty()) blocks += Picture.Block(small(t("Примеры")), 4)
     for (e in w.examples) {

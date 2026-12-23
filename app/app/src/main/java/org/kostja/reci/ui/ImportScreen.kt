@@ -55,7 +55,7 @@ internal fun ImportScreen(s: ImportSession, pick: () -> Unit, close: () -> Unit,
                         Text(t("Аудио и изображения не импортируются."))
                         p.first.forEach { card ->
                             Text(card.word.take(160) + " — " + senseLine(card.meaning).take(160))
-                            listOfNotNull(card.example?.let(::plainExample),card.exampleTranslation,card.note).forEach { Text(it.take(160)) }
+                            listOfNotNull(card.example?.let(::plainExample),card.exampleTranslation,card.note?.let(AnkiMarkup::plain)).forEach { Text(it.take(160)) }
                         }
                         Text(t("Новых: %d, изменено: %d, сохранено прежних: %d",s.changes.first,s.changes.second,s.changes.third))
                         Text(t("Без изменений: %d",s.unchanged))
