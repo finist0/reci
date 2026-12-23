@@ -242,26 +242,30 @@ public extension Deck {
         switch target {
         case "ru": return t("Нет русского голоса")
         case "en": return t("Нет английского голоса")
-        default: return t("Нет сербского, хорватского или боснийского голоса")
+        case "sr": return t("Нет сербского, хорватского или боснийского голоса")
+        default: return t("Нет голоса этого языка на устройстве")
         }
     }
 
-    // Said by the voice row of the settings.
+    // Said by the voice row of the settings: in the language of an imported deck, its name.
     var voiceSample: String {
         switch target {
         case "ru": return "Добрый день"
         case "en": return "Good afternoon"
-        default: return "Добар дан"
+        case "sr": return "Добар дан"
+        default: return Locale(identifier: target).localizedString(forIdentifier: target) ?? target
         }
     }
 
     // Voices to try, by language code, and whether the voice reads Latin text only. Croatian
-    // and Bosnian voices read Serbian Latin text well enough.
+    // and Bosnian voices read Serbian Latin text well enough. None for the language of an imported
+    // deck, which only a voice of the device says (Voices).
     var voices: [(String, Bool)] {
         switch target {
         case "ru": return [("ru", false)]
         case "en": return [("en", false)]
-        default: return [("sr", false), ("hr", true), ("bs", true)]
+        case "sr": return [("sr", false), ("hr", true), ("bs", true)]
+        default: return []
         }
     }
 

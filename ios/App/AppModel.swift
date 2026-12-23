@@ -497,6 +497,7 @@ final class AppModel: ObservableObject {
     // The widgets may have answered cards while the app was in the background.
     func reload() {
         TouchLog.note("reload on return")
+        speech.refresh()
         refreshStudyLibrary()
         sendStats()
         checkDictionary()
@@ -628,8 +629,8 @@ final class AppModel: ObservableObject {
         repo.step(delta)
         syncShowing()
         // Speech has to start from the tap; a word to recall would be given away.
-        if delta > 0, prefs.autoSpeak, let w = repo.current(), !w.imported, !w.isArticle, !repo.asksRecall(w) {
-            speech.speak(w.cyr)
+        if delta > 0, prefs.autoSpeak, let w = repo.current(), !w.isArticle, !repo.asksRecall(w) {
+            if w.imported { speech.speakImported(w) } else { speech.speak(w.cyr) }
         }
         changed()
     }
