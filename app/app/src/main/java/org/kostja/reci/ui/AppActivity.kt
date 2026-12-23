@@ -67,9 +67,11 @@ sealed interface Screen {
     // Settings → Поделиться: the tiles, then the QR code of one of them.
     data object ShareApp : Screen
     data class ShareQr(val id: String) : Screen
+    // A private deck in columns, by the id of its family.
+    data class Columns(val family: String) : Screen
 
-    // The screen's name in the statistics of opened screens; none for the help, which the
-    // statistics do not count.
+    // The screen's name in the statistics of opened screens; none for a screen the statistics do
+    // not count: the server knows only the names it was given.
     val statName: String?
         get() = when (this) {
             Card -> "card"
@@ -85,6 +87,7 @@ sealed interface Screen {
             Help -> null
             ShareApp -> "shareapp"
             is ShareQr -> "qr"
+            is Columns -> null
         }
 
     // The route back to this screen, which fromSaved reads: a recreated activity keeps the stack.
@@ -111,6 +114,7 @@ sealed interface Screen {
             Help -> "help"
             ShareApp -> "share"
             is ShareQr -> "share:$id"
+            is Columns -> "columns:$family"
         }
 
     companion object {
@@ -149,6 +153,7 @@ sealed interface Screen {
             route == "help" -> Help
             route == "share" -> ShareApp
             route.startsWith("share:") -> ShareQr(route.removePrefix("share:"))
+            route.startsWith("columns:") -> Columns(route.removePrefix("columns:"))
             route.startsWith("list:") -> Words(route.removePrefix("list:"))
             route.startsWith("detail:") -> JSONObject(route.removePrefix("detail:")).let {
                 Detail(it.getString("key"), deck = it.optString("deck").ifEmpty { null }, found = it.optString("found").ifEmpty { null })
@@ -334,6 +339,7 @@ class AppActivity : ComponentActivity() {
                     )
                     Screen.ShareApp -> ShareAppScreen(open = { go(Screen.ShareQr(it)) }, back = back)
                     is Screen.ShareQr -> ShareQrScreen(s.id, back)
+                    is Screen.Columns -> ColumnsScreen(s.family, open = { go(Screen.Detail(it)) }, back = back)
                     Screen.Schools -> SchoolsScreen(back)
                     // A card of another deck links to cards of that deck, unless the link names
                     // the deck ("o:"): a word of the current deck's language on it.
@@ -496,7 +502,7 @@ class AppActivity : ComponentActivity() {
             stack.add(Screen.Card)
             return
         }
-        val s = Screen.fromRoute(intent.getStringExtra(EXTRA_ROUTE)) ?: return
+        val s = intent.getStringExtra(EXTRA_COLUMNS)?.let { Screen.Columns(it) } ?: Screen.fromRoute(intent.getStringExtra(EXTRA_ROUTE)) ?: return
         // A tour under way goes, not done: the screen the lock card asks for is not the one the
         // tour speaks of. It comes again on the card, or on the next visit to its screen.
         Tours.close()
@@ -508,6 +514,8 @@ class AppActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_ROUTE = "route"
+        // From My decks: the family to study in columns.
+        const val EXTRA_COLUMNS = "importColumns"
         private const val STACK = "stack"
         private const val REOPENED = "favouritesReopened"
     }

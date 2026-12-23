@@ -284,7 +284,7 @@ fun SelectChip(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ChipFlow(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+internal fun ChipFlow(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     FlowRow(
         Modifier.padding(horizontal = 14.dp).then(modifier),
         horizontalArrangement = Arrangement.spacedBy(8.dp),

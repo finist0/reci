@@ -122,4 +122,25 @@ internal object SchoolList {
         }
         return AnkiPreview(cards.size, cards, emptyMap(), 0, 0, 0, 0, 0) { each -> cards.forEach { each(it, null) } }
     }
+
+    // A card of a private deck as the columns and the exercises take it.
+    data class ColumnRow(val key: String, val word: String, val meanings: List<String>, val example: String, val exampleTr: String)
+
+    fun columnRows(cards: List<Word>) = cards.map { w ->
+        ColumnRow(w.key, w.cyr, w.meanings, w.examples.joinToString("\n") { it.text }, w.examples.joinToString("\n") { it.tr })
+    }
+
+    // The card a long press opens for a row: the dictionary's card of the headword, else the row's
+    // own.
+    fun cardKey(row: ColumnRow, index: Map<String, Word>, lang: String) = index[SearchCore.fold(row.word, lang)]?.key ?: row.key
+
+    // The row order shuffled (Fisher-Yates); random gives a number in [0, 1).
+    fun shuffled(order: List<Int>, random: () -> Double = Math::random): List<Int> {
+        val out = order.toMutableList()
+        for (i in out.lastIndex downTo 1) {
+            val j = (random() * (i + 1)).toInt()
+            out[i] = out[j].also { out[j] = out[i] }
+        }
+        return out
+    }
 }

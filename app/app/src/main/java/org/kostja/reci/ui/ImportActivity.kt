@@ -54,6 +54,8 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
     var family = UUID.randomUUID().toString()
     var draft by mutableStateOf<ListDraft?>(null)
     var listing by mutableStateOf(false)
+    // The list just saved, offered for study until the next action.
+    var savedList by mutableStateOf<String?>(null)
     private var lookup: Pair<List<Word>,Map<String,Word>>? = null
     // The words a confirmation asks to send to Wiktionary, while it is open.
     var wikiWords by mutableStateOf<List<String>?>(null)
@@ -63,6 +65,7 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
         if (busy) return
         busy = true
         message = ""
+        savedList = null
         scope.launch {
             try { action() }
             catch (cancel: CancellationException) { throw cancel }
@@ -496,7 +499,7 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
         if (problem != null) { message = t(problem); return@work }
         val preview = SchoolList.previewOf(d.rows,title)
         writing {
-            coordinator.commitList(title,d.pair,preview)
+            savedList = coordinator.commitList(title,d.pair,preview)
             // On the main thread, where the draft is kept, or it could be written again after the
             // deletion; also when the screen is closed meanwhile, as the list is saved by now.
             withContext(NonCancellable + Dispatchers.Main) { dropDraft() }
@@ -562,12 +565,15 @@ class ImportActivity : ComponentActivity() {
         }
         setContent {
             ReciTheme {
-                ImportScreen(session, { picker.launch(arrayOf("*/*")) }, { finish() }) {
-                    startActivity(Intent(this,AppActivity::class.java).putExtra("importStudy",true))
-                    finish()
-                }
+                ImportScreen(session, { picker.launch(arrayOf("*/*")) }, { finish() },
+                    study = { leaveFor(Intent(this,AppActivity::class.java).putExtra("importStudy",true)) },
+                    columns = { leaveFor(Intent(this,AppActivity::class.java).putExtra(AppActivity.EXTRA_COLUMNS,it)) })
             }
         }
+    }
+    private fun leaveFor(app: Intent) {
+        startActivity(app)
+        finish()
     }
     override fun onRetainCustomNonConfigurationInstance(): Any? = if (::session.isInitialized) session else null
     override fun onSaveInstanceState(out: Bundle) {

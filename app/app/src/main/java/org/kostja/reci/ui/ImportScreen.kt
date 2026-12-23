@@ -18,7 +18,7 @@ import org.kostja.reci.data.*
 import java.util.Locale
 
 @Composable
-internal fun ImportScreen(s: ImportSession, pick: () -> Unit, close: () -> Unit, study: () -> Unit) {
+internal fun ImportScreen(s: ImportSession, pick: () -> Unit, close: () -> Unit, study: () -> Unit, columns: (String) -> Unit) {
     var deleting by remember { mutableStateOf(false) }
     // What to do once the unsaved list may be lost, while that is asked.
     var losing by remember { mutableStateOf<(() -> Unit)?>(null) }
@@ -143,9 +143,13 @@ internal fun ImportScreen(s: ImportSession, pick: () -> Unit, close: () -> Unit,
                         TextButton(onClick=s::discardFile) { Text(t("Отмена")) }
                     } else {
                         val family = s.editing
+                        val saved = s.savedList
+                        if (family == null && saved != null) StudyColumns { leave { columns(saved) } }
                         if (family != null) {
                             Text(family.name)
                             s.affected?.let { Text(t("Карточек: %d, звёзд: %d, с прогрессом: %d",it.first,it.second,it.third)) }
+                            // The columns read the cards the app has loaded, which are of the pair learned.
+                            if (Decks.current.pair == LanguagePair(family.learned,family.translation)) StudyColumns { leave { columns(family.id) } }
                             Name(s)
                             Button(onClick=s::rename,enabled=s.name.isNotBlank()) { Text(t("Переименовать")) }
                             Language(t("Учу"),s.learned) { s.learnedChosen = true; s.learned = it }
@@ -185,6 +189,9 @@ internal fun ImportScreen(s: ImportSession, pick: () -> Unit, close: () -> Unit,
         confirmButton={ TextButton(onClick={ deleting=false; s.delete() }) { Text(t("Удалить колоду")) } },
         dismissButton={ TextButton(onClick={ deleting=false }) { Text(t("Отмена")) } })
 }
+
+@Composable
+private fun StudyColumns(open: () -> Unit) = Button(onClick=open) { Text(t("Учить столбиком")) }
 
 @Composable
 private fun ListDraftView(s: ImportSession, d: ListDraft) {
