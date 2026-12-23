@@ -73,12 +73,24 @@ self.addEventListener("install", event => {
 // An earlier shell serves only the pages alive at this activation, which may
 // still load its modules through caches.match. Once they are gone, drop the
 // other shells of this scope found at activation: a shell made later is that
-// of a newer worker waiting to take over. "reci" keeps the released
-// installation's dictionaries. The pages and shells wait in the cache: the
-// browser stops an idle worker, and its variables with it.
+// of a newer worker. That worker may also reuse a shell found here, when an
+// earlier build is published again, so nothing goes while one is on its way.
+// "reci" keeps the released installation's dictionaries. The pages and shells
+// wait in the cache: the browser stops an idle worker, and its variables
+// with it.
 const scope = new URL("./",self.location.href).href, waitingShells = new URL("shell-pages",self.location.href).href;
+const newerWorker = () => self.registration.installing || self.registration.waiting;
 const pages = async () => (await self.clients.matchAll({type:"all",includeUncontrolled:true})).map(client => client.id);
+async function settleShells() {
+    const shells = [];
+    for (const name of await caches.keys())
+        if (name !== CACHE && name.startsWith("reci-shell-") && await (await caches.open(name)).match(scope)) shells.push(name);
+    const ids = await pages();
+    if (!ids.length && !newerWorker()) for (const name of shells) await caches.delete(name);
+    else if (shells.length) await (await caches.open(CACHE)).put(waitingShells,new Response(JSON.stringify({ids,shells})));
+}
 async function dropShellsOnceAlone() {
+    if (newerWorker()) return;
     const cache = await caches.open(CACHE), waiting = await cache.match(waitingShells);
     if (!waiting) return;
     const {ids,shells} = await waiting.json(), alive = new Set(await pages());
@@ -91,22 +103,18 @@ async function dropShellsOnceAlone() {
 // it cannot save that map over the new graph's answers. The navigation is
 // not awaited: it waits for this activation to finish.
 self.addEventListener("activate", event => event.waitUntil((async () => {
-    const shells = [];
-    for (const name of await caches.keys())
-        if (name !== CACHE && name.startsWith("reci-shell-") && await (await caches.open(name)).match(scope)) shells.push(name);
-    const ids = await pages();
-    if (!ids.length) for (const name of shells) await caches.delete(name);
-    else if (shells.length) await (await caches.open(CACHE)).put(waitingShells,new Response(JSON.stringify({ids,shells})));
     await self.clients.claim();
-    if (!await caches.match(new URL("js/app.js",self.location.href).href,{cacheName:"reci"})) return;
-    for (const client of await self.clients.matchAll({type:"window"})) client.navigate(client.url).catch(() => {});
+    if (await caches.match(new URL("js/app.js",self.location.href).href,{cacheName:"reci"}))
+        for (const client of await self.clients.matchAll({type:"window"})) client.navigate(client.url).catch(() => {});
+    // Last, and allowed to fail: a full storage must not undo the lines above.
+    await settleShells().catch(() => {});
 })()));
 self.addEventListener("message", event => {
     if (event.data === "bypass-private-download") event.ports[0]?.postMessage(true);
 });
 self.addEventListener("fetch", event => {
     const req = event.request, url = new URL(req.url);
-    if (req.mode === "navigate") event.waitUntil(dropShellsOnceAlone());
+    if (req.mode === "navigate") event.waitUntil(dropShellsOnceAlone().catch(() => {}));
     if (req.method === "GET" && url.href === new URL("module-set",self.location.href).href) {
         event.respondWith(new Response("v216"));
         return;
@@ -119,7 +127,7 @@ self.addEventListener("fetch", event => {
     // corrected independently and is refreshed in the background below.
     const mutable = coreURLs.has(url.href);
     if (shellURLs.has(url.href)) {
-        event.respondWith(caches.open(CACHE).then(cache => cache.match(url.href)));
+        event.respondWith(caches.open(CACHE).then(cache => cache.match(url.href)).then(hit => hit ?? fetch(req)));
         return;
     }
     if (/\/(?:v[0-9]+|js)\//.test(url.pathname)) {

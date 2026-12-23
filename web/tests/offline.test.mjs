@@ -117,9 +117,9 @@ function cacheStorage(stored) {
         match:async (request,{cacheName}) => stored[cacheName] && cacheOf(cacheName).match(request)};
 }
 
-test("activation reloads the pages it claims from a released installation",async () => {
-    for (const released of [true,false]) {
-        const handlers = {}, location = new URL("https://example.org/web/sw.js"), navigated = [];
+test("activation reloads the pages it claims from a released installation, also on a full storage",async () => {
+    for (const [released,full] of [[true,false],[false,false],[true,true]]) {
+        const handlers = {}, registration = {}, location = new URL("https://example.org/web/sw.js"), navigated = [];
         let claimed = false;
         // The navigation waits for activation, so activation must not wait for it.
         const page = {id:"page",url:"https://example.org/web/?controlled=1",navigate:url => { navigated.push(url); return new Promise(() => {}); }};
@@ -127,9 +127,12 @@ test("activation reloads the pages it claims from a released installation",async
             if (!options.includeUncontrolled) assert.deepEqual(options,{type:"window"});
             return options.includeUncontrolled || claimed ? [page] : [];
         }};
-        const caches = cacheStorage(released ? {reci:new Map([["https://example.org/web/js/app.js",""]])} : {});
-        new Function("self","caches",workerSource(true))({location,clients,addEventListener:(name,fn) => handlers[name] = fn},caches);
+        const caches = cacheStorage({"reci-shell-216-0000000000000000":new Map([["https://example.org/web/","earlier"]]),
+            ...(released ? {reci:new Map([["https://example.org/web/js/app.js",""]])} : {})});
+        if (full) caches.open = async () => { throw new DOMException("full","QuotaExceededError"); };
+        new Function("self","caches",workerSource(true))({location,clients,registration,addEventListener:(name,fn) => handlers[name] = fn},caches);
         await new Promise((ok,no) => handlers.activate({waitUntil:p => p.then(ok,no)}));
+        assert.ok(claimed);
         assert.deepEqual(navigated,released ? [page.url] : []);
     }
 });
@@ -145,21 +148,21 @@ function shells(location) {
 }
 
 test("an activation with no page alive drops the earlier shells of its own scope only",async () => {
-    const handlers = {}, location = new URL("https://example.org/web/sw.js");
+    const handlers = {}, registration = {}, location = new URL("https://example.org/web/sw.js");
     const {current,stored} = shells(location);
     const clients = {claim:async () => {},matchAll:async () => []};
-    new Function("self","caches",workerSource(true))({location,clients,addEventListener:(name,fn) => handlers[name] = fn},cacheStorage(stored));
+    new Function("self","caches",workerSource(true))({location,clients,registration,addEventListener:(name,fn) => handlers[name] = fn},cacheStorage(stored));
     await new Promise((ok,no) => handlers.activate({waitUntil:p => p.then(ok,no)}));
     assert.deepEqual(Object.keys(stored).sort(),[current,"other","reci","reci-shell-216-1111111111111111"].sort());
 });
 
 test("the pages alive at activation keep the earlier shells until a navigation finds them gone",async () => {
-    const handlers = {}, location = new URL("https://example.org/web/sw.js");
+    const handlers = {}, registration = {}, location = new URL("https://example.org/web/sw.js");
     const {current,stored} = shells(location);
     // A page opened by a forced refresh is alive but not controlled.
     let alive = [{id:"old",url:"https://example.org/web/"}];
     const clients = {claim:async () => {},matchAll:async options => options.includeUncontrolled ? alive : []};
-    new Function("self","caches","fetch",workerSource(true))({location,clients,addEventListener:(name,fn) => handlers[name] = fn},
+    new Function("self","caches","fetch",workerSource(true))({location,clients,registration,addEventListener:(name,fn) => handlers[name] = fn},
         cacheStorage(stored),async () => new Response("network"));
     await new Promise((ok,no) => handlers.activate({waitUntil:p => p.then(ok,no)}));
     const earlier = Object.keys(stored).sort();
@@ -173,9 +176,16 @@ test("the pages alive at activation keep the earlier shells until a navigation f
     alive = [...alive,{id:"new",url:"https://example.org/web/"}];
     await navigate("https://example.org/web/");
     assert.deepEqual(Object.keys(stored).sort(),earlier);
-    // A newer worker installs its shell and waits while those pages live.
+    // A newer worker installs its shell while those pages live. The site went back to the earlier
+    // build, so the shell of that build is one the waiting worker needs too.
     stored["reci-shell-216-2222222222222222"] = new Map([[new URL("./",location).href,"newer"]]);
     alive = alive.slice(1);
+    for (const state of ["installing","waiting"]) {
+        registration[state] = {};
+        await navigate("https://example.org/web/");
+        assert.ok(stored["reci-shell-216-0000000000000000"],state);
+        delete registration[state];
+    }
     await navigate("https://example.org/web/#import=job");
     assert.deepEqual(Object.keys(stored).sort(),
         [current,"other","reci","reci-shell-216-1111111111111111","reci-shell-216-2222222222222222"].sort());
@@ -219,4 +229,30 @@ test("a shared deck arriving at its job fragment opens the current shell, not a 
     let response;
     handlers.fetch({request:new Request(shell + "#import=job"),respondWith:p => { response = p; },waitUntil:() => {}});
     assert.equal(await (await response).text(),"current");
+});
+
+test("an activation overtaken by a newer worker leaves the earlier shells to a later navigation",async () => {
+    const handlers = {}, registration = {installing:{}}, location = new URL("https://example.org/web/sw.js");
+    const {stored} = shells(location);
+    const clients = {claim:async () => {},matchAll:async () => []};
+    new Function("self","caches","fetch",workerSource(true))({location,clients,registration,addEventListener:(name,fn) => handlers[name] = fn},
+        cacheStorage(stored),async () => new Response("network"));
+    await new Promise((ok,no) => handlers.activate({waitUntil:p => p.then(ok,no)}));
+    assert.ok(stored["reci-shell-216-0000000000000000"]);
+    delete registration.installing;
+    let work;
+    handlers.fetch({request:{url:"https://example.org/web/",method:"GET",mode:"navigate",cache:"default"},respondWith:() => {},waitUntil:p => { work = p; }});
+    await work;
+    assert.ok(!stored["reci-shell-216-0000000000000000"]);
+});
+
+test("a page or module missing from the shell comes from the network",async () => {
+    const handlers = {}, location = new URL("https://example.org/web/sw.js");
+    new Function("self","caches","fetch",workerSource(true))({location,addEventListener:(name,fn) => handlers[name] = fn},
+        cacheStorage({}),async () => new Response("network"));
+    for (const path of ["./","v216/app.js"]) {
+        let response;
+        handlers.fetch({request:new Request(new URL(path,location)),respondWith:p => { response = p; },waitUntil:() => {}});
+        assert.equal(await (await response).text(),"network",path);
+    }
 });
