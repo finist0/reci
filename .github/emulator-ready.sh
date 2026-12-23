@@ -39,7 +39,10 @@ package_service
 if adb shell dumpsys window | grep -q 'mCurrentFocus=.*Application Not Responding'; then
 	echo 'An ANR dialog holds the focus, closing it'
 	adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null
-	sleep 2
+	for i in $(seq 20); do
+		adb shell dumpsys window | grep -q 'mCurrentFocus=.*Application Not Responding' || break
+		sleep 0.5
+	done
 fi
 adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp'
 # The runner fails the step on a line that fails; what is printed above only informs.

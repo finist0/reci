@@ -175,7 +175,20 @@ jobs:
             sh ../.github/emulator-ready.sh
             for i in $(seq 180); do [ -e prebuild.exit ] && break; sleep 5; done; [ -e prebuild.exit ] || { echo 'The APKs still build after 15 minutes: a second build of the same project would run beside it'; tail -30 prebuild.log; exit 1; }; echo "The APKs built while the emulator started: exit $(cat prebuild.exit)"; tail -3 prebuild.log
             { if [ -n "$TESTS" ]; then echo "-Pandroid.testInstrumentationRunnerArguments.only=$(echo $TESTS | tr ' ' :)"; fi; if [ "$SHARDS" -gt 1 ]; then echo "-Pandroid.testInstrumentationRunnerArguments.numShards=$SHARDS -Pandroid.testInstrumentationRunnerArguments.shardIndex=$SHARD"; fi; } > only.arg
-            ./gradlew connectedDebugAndroidTest $(cat only.arg); s=$?; if ! grep -rqs '<testcase' app/build/outputs/androidTest-results/connected; then echo 'No test ran on the device, once more'; sleep 30; ./gradlew connectedDebugAndroidTest $(cat only.arg) --info; s=$?; fi; grep -rqs '<testcase' app/build/outputs/androidTest-results/connected || { echo 'No test ran on the device'; adb shell pm list packages org.kostja; adb shell pm list instrumentation; adb logcat -d | grep -E 'TestRunner|AndroidRuntime|FATAL|Abort message|Watchdog|lowmemorykiller|ActivityManager: (Start|Force)|PackageManager: [^g]|installd' | tail -150; exit 1; }; adb pull /data/local/tmp/reci-shots shots > /dev/null 2>&1 || true; exit $s
+            ./gradlew connectedDebugAndroidTest $(cat only.arg); s=$?; if ! grep -rqs '<testcase' app/build/outputs/androidTest-results/connected; then echo 'No test ran on the device, once more'; sh ../.github/emulator-ready.sh; ./gradlew connectedDebugAndroidTest $(cat only.arg) --info; s=$?; fi; grep -rqs '<testcase' app/build/outputs/androidTest-results/connected || { echo 'No test ran on the device'; adb shell pm list packages org.kostja; adb shell pm list instrumentation; adb logcat -d | grep -E 'TestRunner|AndroidRuntime|FATAL|Abort message|Watchdog|lowmemorykiller|ActivityManager: (Start|Force)|PackageManager: [^g]|installd' | tail -150; exit 1; }; adb pull /data/local/tmp/reci-shots shots > /dev/null 2>&1 || true; exit $s
+      # Gradle names the failed tests in its report only, which goes with the results after a week.
+      - name: Failed tests
+        if: failure()
+        run: |
+          python3 - <<'EOF'
+          import glob
+          import xml.etree.ElementTree as ET
+          for path in sorted(glob.glob("app/app/build/outputs/androidTest-results/connected/**/*.xml", recursive=True)):
+              for case in ET.parse(path).iter("testcase"):
+                  for f in case.findall("failure"):
+                      print(f"FAILED {case.get('classname')}.{case.get('name')}")
+                      print("\n".join("    " + line for line in (f.text or "").splitlines()[:15]))
+          EOF
       # The timings TapTimingTest logs, in the summary of the run, by device.
       - name: Timings
         if: always()
