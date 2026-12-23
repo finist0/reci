@@ -150,6 +150,10 @@ class ToursTest {
         assertEquals(listOf("dir", "types", "keys"), ids(Tours.SEARCH, all).map { it.first })
         assertEquals(listOf("dir", "types"), ids(Tours.SEARCH, all - "letters").map { it.first })
         assertEquals(listOf("tabs" to listOf("ref.tabs")), ids(Tours.REFERENCE, all))
+        // The phrases are named only where the deck has them.
+        val tabs = { has: Set<String> -> Tours.steps(content.tours.first { it.id == Tours.REFERENCE }, has).single().tips.single().text }
+        assertTrue(tabs(all).contains("выражения"))
+        assertTrue(!tabs(all - "phrases").contains("выражения"))
         // The decks without grammar have two tabs, which say what they are.
         assertEquals(emptyList<Pair<String, List<String>>>(), ids(Tours.REFERENCE, all - "reference"))
         assertEquals(listOf("table" to listOf("topic.table")), ids(Tours.TOPIC, emptySet()))

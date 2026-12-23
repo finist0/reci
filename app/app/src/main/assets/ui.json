@@ -2728,6 +2728,10 @@
   "en": "Not only grammar here: similar words compared, notes, phrases",
   "sr": "Овде није само граматика: поређења сличних речи, белешке, изрази"
  },
+ "Здесь не только грамматика: разборы похожих слов и заметки": {
+  "en": "Not only grammar here: similar words compared and notes",
+  "sr": "Овде није само граматика: поређења сличних речи и белешке"
+ },
  "Таблица шире экрана — листай её вбок": {
   "en": "The table is wider than the screen: scroll it sideways",
   "sr": "Табела је шира од екрана — листај је у страну"
@@ -3076,9 +3080,13 @@
   "en": "What is in the reference?",
   "sr": "Шта има у приручнику?"
  },
- "Правила грамматики, разборы похожих слов, заметки и выражения.": {
-  "en": "Grammar rules, comparisons of similar words, notes and phrases.",
-  "sr": "Граматичка правила, поређења сличних речи, белешке и изрази."
+ "Правила грамматики.": {
+  "en": "Grammar rules.",
+  "sr": "Граматичка правила."
+ },
+ "Выражения.": {
+  "en": "Phrases.",
+  "sr": "Изрази."
  },
  "Разборы похожих слов и заметки.": {
   "en": "Comparisons of similar words and notes.",

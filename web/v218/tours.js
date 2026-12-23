@@ -54,6 +54,7 @@ export const ANCHORS = new Set([
 export const NEEDS = new Set([
     "reference", "topic", "compare", "forms", "word", "marks", "review", "accents", "reader",
     "sr", "fullAccents", "accentKey", "letters", "listDone", "listWord", "favs", "favWord", "otherDeck",
+    "phrases",
 ]);
 
 export const PLATFORM = "web";

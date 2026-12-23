@@ -325,6 +325,7 @@ extension AppModel {
         var s = Tours.Settings()
         let d = deck
         s.reference = repo.hasReference
+        s.phrases = repo.words.contains { $0.pos == "phrase" }
         s.marks = prefs.useMarks
         s.review = prefs.reviewKnown
         s.reader = reader

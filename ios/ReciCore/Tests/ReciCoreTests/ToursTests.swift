@@ -131,6 +131,10 @@ final class ToursTests: XCTestCase {
         XCTAssertEqual(ids(Tours.search, all), ["dir", "types", "keys"])
         XCTAssertEqual(ids(Tours.search, all.subtracting(["letters"])), ["dir", "types"])
         XCTAssertEqual(anchors(Tours.reference, all), [["ref.tabs"]])
+        // The phrases are named only where the deck has them.
+        let tabs = { (has: Set<String>) in Tours.steps(self.tour(Tours.reference), has).flatMap { $0.tips.map(\.text) } }
+        XCTAssertEqual(tabs(all).map { $0.contains("выражения") }, [true])
+        XCTAssertEqual(tabs(all.subtracting(["phrases"])).map { $0.contains("выражения") }, [false])
         XCTAssertEqual(ids(Tours.reference, all.subtracting(["reference"])), [])
         XCTAssertEqual(anchors(Tours.topic, []), [["topic.table"]])
         XCTAssertEqual(anchors(Tours.forms, all), [["forms.case"]])
@@ -178,7 +182,7 @@ final class ToursTests: XCTestCase {
     func testEveryTextOfTheToursOfTheIPhoneIsTranslated() {
         var texts = [Self.content.skip]
         for t in Self.content.tours {
-            for has in [Tours.needs, Tours.needs.subtracting(["reader"])] {
+            for has in [Tours.needs, Tours.needs.subtracting(["reader"]), Tours.needs.subtracting(["phrases"])] {
                 for s in Tours.steps(t, has) {
                     if let m = s.main { texts.append(m) }
                     for p in s.tips {

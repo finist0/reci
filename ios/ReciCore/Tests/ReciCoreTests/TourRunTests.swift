@@ -160,6 +160,9 @@ final class TourRunTests: XCTestCase {
         s.otherDeck = true
         XCTAssertTrue(Tours.has(s, card: nil).contains("otherDeck"))
         s.otherDeck = false
+        s.phrases = true
+        XCTAssertTrue(Tours.has(s, card: nil).contains("phrases"))
+        s.phrases = false
         // The key of the stress marks only with full accentuation, the key on, in Serbian.
         s.accentMode = 1
         XCTAssertFalse(Tours.has(s, card: c).contains("accents"))

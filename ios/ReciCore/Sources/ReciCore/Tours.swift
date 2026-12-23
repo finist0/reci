@@ -50,11 +50,12 @@ public enum Tours {
     // settings: marks (the answer buttons), review (checks of learned words), sr (Serbian
     // learned), fullAccents, accentKey (a tap on the headword explains the marks), letters (the
     // search offers the letters a keyboard lacks), listDone (the tour of a list was seen). The
-    // screen: listWord (a list with a word, not only articles), favs (a starred card), favWord (a
+    // deck: phrases (its reference has them). The screen: listWord (a list with a word, not only articles), favs (a starred card), favWord (a
     // starred word). reader: VoiceOver runs.
     public static let needs: Set<String> = [
         "reference", "topic", "compare", "forms", "word", "marks", "review", "accents", "reader",
         "sr", "fullAccents", "accentKey", "letters", "listDone", "listWord", "favs", "favWord", "otherDeck",
+        "phrases",
     ]
 
     public static let platform = "ios"

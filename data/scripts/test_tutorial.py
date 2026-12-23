@@ -20,7 +20,7 @@ DATA = ROOT / "app" / "app" / "src" / "main" / "java" / "org" / "kostja" / "reci
 PLATFORMS = {"android", "ios", "web"}
 TARGETS = {"sr", "ru"}
 # What a deck or the settings may have; each app tells which of them it has.
-NEEDS = {"reference", "forms", "marks", "review", "lock", "articles", "favs", "otherDeck"}
+NEEDS = {"reference", "phrases", "forms", "marks", "review", "lock", "articles", "favs", "otherDeck"}
 # The platforms that have the tours of assets/tours.json: only there a section of the help links
 # to its tour («Показать на экране ›»). Add a platform here when its tours land.
 TOURS_ON = {"android", "ios", "web"}

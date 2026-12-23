@@ -57,11 +57,13 @@ object Tours {
     // The card: reference, topic, compare, forms, word, accents. The settings: marks (the answer
     // buttons), review (checks of learned words), sr (Serbian learned), fullAccents, accentKey
     // (a tap on the headword explains the marks), letters (the search offers the letters a
-    // keyboard lacks), listDone (the tour of a list was seen). The screen: listWord (a list
+    // keyboard lacks), listDone (the tour of a list was seen). The deck: phrases (its reference
+    // has them). The screen: listWord (a list
     // with a word, not only articles), favs (a starred card), favWord (a starred word).
     val NEEDS = setOf(
         "reference", "topic", "compare", "forms", "word", "marks", "review", "accents", "reader",
         "sr", "fullAccents", "accentKey", "letters", "listDone", "listWord", "favs", "favWord", "otherDeck",
+        "phrases",
     )
 
     // A tip of a step: the target it points at, its text with **bold** parts, the text a screen
@@ -204,6 +206,7 @@ object Tours {
     fun has(w: Word?, reader: Boolean): Set<String> = buildSet {
         val d = Decks.current
         if (Grammar.available()) add("reference")
+        if (Repo.words.any { it.pos == "phrase" }) add("phrases")
         if (Prefs.useMarks) add("marks")
         if (Prefs.reviewKnown) add("review")
         if (reader) add("reader")

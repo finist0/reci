@@ -143,6 +143,7 @@ extension Tours {
     // What the deck and the settings have, for the needs of the tips (see `needs`).
     public struct Settings {
         public var reference = false
+        public var phrases = false
         public var marks = false
         public var review = false
         public var reader = false
@@ -172,6 +173,7 @@ extension Tours {
     public static func has(_ s: Settings, card: CardHas?) -> Set<String> {
         var out: Set<String> = []
         if s.reference { out.insert("reference") }
+        if s.phrases { out.insert("phrases") }
         if s.marks { out.insert("marks") }
         if s.review { out.insert("review") }
         if s.reader { out.insert("reader") }

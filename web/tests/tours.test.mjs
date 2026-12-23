@@ -97,7 +97,8 @@ test("a tip of the web that asks for a hold names the right button and Shift+F10
 // The texts the web shows are in ui.json in every language of the interface.
 test("every text of the tours of the web is translated", () => {
     const texts = [content.skip];
-    for (const t of content.tours) for (const s of Tours.steps(t, all)) texts.push(...[s.main, ...s.tips.map(p => p.text)].filter(Boolean));
+    const bare = new Set([...all].filter(n => n !== "phrases"));
+    for (const t of content.tours) for (const s of [...Tours.steps(t, all), ...Tours.steps(t, bare)]) texts.push(...[s.main, ...s.tips.map(p => p.text)].filter(Boolean));
     for (const s of ["Пропустить", "Дальше", "Готово", "Понятно", "Тур по экрану", "Показать туры заново", "Показать на экране"]) texts.push(s);
     for (const x of texts) for (const l of ["en", "sr"]) assert.ok(ui[x]?.[l], `${x} (${l})`);
 });
@@ -111,6 +112,10 @@ test("the card tour and the screen tours have the steps of Android", () => {
     assert.deepEqual(ids(Tours.FAVOURITES, has("favs")), ["row", "learn"]);
     assert.deepEqual(ids(Tours.SEARCH, has()), ["dir", "types"]);
     assert.deepEqual(ids(Tours.REFERENCE, has()), []);
+    // The phrases are named only where the deck has them.
+    const tabs = h => Tours.steps(tour(Tours.REFERENCE), h).flatMap(s => s.tips.map(p => p.text));
+    assert.deepEqual(tabs(has("reference", "phrases")).map(x => /выражения/.test(x)), [true]);
+    assert.deepEqual(tabs(has("reference")).map(x => /выражения/.test(x)), [false]);
     assert.deepEqual(ids(Tours.TOPIC, has()), ["table"]);
     assert.deepEqual(ids(Tours.FORMS, has()), ["case"]);
     // The tip on a case tells of the article only where the deck has a reference.

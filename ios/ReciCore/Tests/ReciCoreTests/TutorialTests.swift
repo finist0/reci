@@ -37,6 +37,20 @@ final class TutorialTests: XCTestCase {
         }
     }
 
+    // The reference tells what the deck has in it: the rules and the phrases only where they are.
+    func testTheHelpNamesWhatTheReferenceOfTheDeckHas() throws {
+        let c = Tutorial.parse(try Data(contentsOf: Fixtures.assets.appendingPathComponent("tutorial.json")))
+        func lines(_ target: String, _ has: Set<String>) -> [String]? {
+            Tutorial.page(c.help, Tutorial.Context(platform: "ios", target: target, has: has))
+                .flatMap(\.cards).first { $0.title == "Что есть в справочнике?" }?.lines
+        }
+        let rules = "Правила грамматики.", articles = "Разборы похожих слов и заметки."
+        XCTAssertEqual(lines("sr", ["reference", "phrases"]), [rules, articles, "Выражения."])
+        XCTAssertEqual(lines("ru", ["reference", "phrases"]), [rules, articles, "Выражения."])
+        XCTAssertEqual(lines("ru", ["reference"]), [rules, articles])
+        XCTAssertEqual(lines("ru", []), [articles])
+    }
+
     // The help of the iPhone app: a link to the tour of each screen that has one, «Показать туры
     // заново», the tap on a word of an example; its own lines only.
     func testTheHelpOfTheIPhoneKeepsToIt() throws {

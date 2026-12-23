@@ -90,8 +90,23 @@ class HelpTest {
         assertEquals(titles.size, titles.toSet().size)
     }
 
-    // A Russian deck has no grammar reference: no link to the reference tour, which has nothing
-    // to show there; and no starred card, no link to the favourites.
+    // The reference tells what the deck has in it: the rules and the phrases only where they are.
+    @Test
+    fun theHelpNamesWhatTheReferenceOfTheDeckHas() {
+        val lines = { target: String, has: Set<String> ->
+            Tutorial.page(content.help, Tutorial.Context("android", target, has))
+                .flatMap { it.cards }.first { it.title == "Что есть в справочнике?" }.lines
+        }
+        val rules = "Правила грамматики."
+        val articles = "Разборы похожих слов и заметки."
+        assertEquals(listOf(rules, articles, "Выражения."), lines("sr", setOf("reference", "phrases")))
+        assertEquals(listOf(rules, articles, "Выражения."), lines("ru", setOf("reference", "phrases")))
+        assertEquals(listOf(rules, articles), lines("ru", setOf("reference")))
+        assertEquals(listOf(articles), lines("ru", emptySet()))
+    }
+
+    // A deck without a grammar reference has no link to the reference tour, which has nothing to
+    // show there; and with no starred card there is no link to the favourites.
     @Test
     fun aLinkGoesWhereItsTourHasNothingToShow() {
         val page = Tutorial.page(content.help, Tutorial.Context("android", "ru", setOf("marks", "lock")))

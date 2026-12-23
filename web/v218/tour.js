@@ -115,6 +115,7 @@ function listHas(category, s) {
 function has(w, screen) {
     const d = Decks.current(), s = new Set();
     if (R.topics.length) s.add("reference");
+    if (R.words.some(w => w.pos === "phrase")) s.add("phrases");
     if (prefs.useMarks) s.add("marks");
     if (prefs.reviewKnown) s.add("review");
     if (d.target === "sr") s.add("sr");

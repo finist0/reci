@@ -1164,6 +1164,7 @@ let tutorial = { help: [] };
 function tutorialContext() {
     const has = [];
     if (R.topics.length > 0) has.push("reference");
+    if (R.words.some(w => w.pos === "phrase")) has.push("phrases");
     if (Lm.otherDeck(Decks.current(), Decks.all)) has.push("otherDeck");
     if (Decks.current().target === "sr") has.push("forms");
     if (prefs.useMarks) has.push("marks");

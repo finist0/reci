@@ -49,6 +49,19 @@ test("the help of the web links to the tours of its screens and keeps to the web
     assert.doesNotMatch(text, /«Скопировать»|Поверх других окон|Виджеты/);
 });
 
+// The rules and the phrases only where the deck has them.
+test("the help names what the reference of the deck has", () => {
+    const lines = (target, has) => Tut.page(content.help, { platform: "web", target, has }).flatMap(s => s.cards)
+        .find(c => c.title === "Что есть в справочнике?").lines;
+    const rules = "Правила грамматики.", articles = "Разборы похожих слов и заметки.", phrases = "Выражения.";
+    assert.deepEqual(lines("sr", ["reference", "phrases"]), [rules, articles, phrases]);
+    assert.deepEqual(lines("ru", ["reference", "phrases"]), [rules, articles, phrases]);
+    assert.deepEqual(lines("ru", ["reference"]), [rules, articles]);
+    assert.deepEqual(lines("ru", []), [articles]);
+    const ui = json("app/app/src/main/assets/ui.json");
+    for (const x of [rules, articles, phrases]) for (const l of ["en", "sr"]) assert.ok(ui[x]?.[l], `${x} (${l})`);
+});
+
 // A word of the user's language opens a card only where a deck teaches that language; a screen
 // reader is told it has no action for it.
 test("the help tells of a word of the user's language only where a deck teaches it", () => {
