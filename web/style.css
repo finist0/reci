@@ -585,6 +585,20 @@ mark.found { background: var(--hl); color: inherit; border-radius: 3px; box-shad
 
 .hidden-word { font: 600 calc(26px * var(--k, 1)) var(--serif); color: var(--faint); margin-bottom: 8px; }
 .hidden-word + .gram { margin-bottom: 18px; }
+.typing { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-bottom: 14px; padding-right: 40px; }
+.typing input {
+    flex: 1 1 100%; min-width: 0; box-sizing: border-box; padding: 10px 14px; border: 1px solid var(--accent); border-radius: 14px;
+    background: none; color: var(--text); font: 600 calc(22px * var(--k, 1)) var(--serif);
+}
+.typing .reveal { margin: 0; }
+.verdict { margin-bottom: 14px; padding-right: 40px; color: var(--accent); }
+.verdict.right, .verdict.loose { color: var(--known); }
+.verdict.wrong { color: var(--red); }
+.verdict .note { padding: 4px 0 0; }
+.compared { font: 600 calc(22px * var(--k, 1)) var(--serif); color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }
+.compared u { text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: 4px; }
+.compared del { color: var(--red); }
+.compared ins { color: var(--secondary); }
 .hints { display: flex; flex-direction: column; gap: 10px; font-size: calc(16px * var(--k, 1)); line-height: calc(22px * var(--k, 1)); }
 
 .reveal {
