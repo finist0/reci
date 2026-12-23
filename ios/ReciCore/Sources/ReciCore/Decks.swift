@@ -13,6 +13,7 @@ struct LibraryCard {
     let id, translation, word, meaning, example, gloss, note: String
     let progress: Progress?
     let sections: [String]
+    var family = ""
 }
 
 public struct Deck: Codable, Hashable, Sendable {

@@ -78,8 +78,13 @@ public struct Word: Codable, Hashable, Identifiable {
     public var importedLearned: String? = nil
     public var importedTranslation: String? = nil
     public var importedSections = [String]()
-    // The meanings of an imported card with the labels and notes of a dictionary entry.
+    // The meanings of an imported card with the labels and notes of a dictionary entry, and the
+    // formatting of its deck (AnkiMarkup), as its card shows them.
     public var senses = [Sense]()
+    // The note of an imported card with its formatting; note is its plain text.
+    public var richNote = ""
+    // The imported deck of the card, whose cards its links and the words of its examples open.
+    public var importedFamily: String? = nil
     public var imported: Bool { importedLearned != nil }
     public var key: String
     public var cyr: String
@@ -130,8 +135,12 @@ public struct Word: Codable, Hashable, Identifiable {
 
     static func importedSenses(_ text: String) -> [Sense] {
         guard text.contains(senseMark) else {
-            let senses = text.replacingOccurrences(of:#"(?:(?:^|[;\s]+)\d+[.)]\s+|[;\n]+)"#,with:"\n",options:.regularExpression)
-                .split(separator:"\n").map { $0.trimmingCharacters(in:.whitespacesAndNewlines) }.filter { !$0.isEmpty }
+            let separator = #"(?:(?:^|[;\s]+)\d+[.)]\s+|[;\n]+)"#
+            let senses = AnkiMarkup.hasMarkers(text)
+                ? AnkiMarkup.splitRich(text, separator).map { AnkiMarkup.keepShown($0, AnkiMarkup.plain($0).trimmingCharacters(in: .whitespacesAndNewlines)) }
+                    .filter { !AnkiMarkup.plain($0).isEmpty }
+                : text.replacingOccurrences(of:separator,with:"\n",options:.regularExpression)
+                    .split(separator:"\n").map { $0.trimmingCharacters(in:.whitespacesAndNewlines) }.filter { !$0.isEmpty }
             return (senses.isEmpty ? [text] : senses).map { Sense(text: $0) }
         }
         var label = "", senses = [Sense]()
@@ -146,7 +155,7 @@ public struct Word: Codable, Hashable, Identifiable {
     }
 
     // The senses on one line, as a preview of the deck shows them.
-    static func senseLine(_ text: String) -> String { importedSenses(text).map(\.text).joined(separator: "; ") }
+    static func senseLine(_ text: String) -> String { importedSenses(text).map { AnkiMarkup.plain($0.text) }.joined(separator: "; ") }
 
     // A reader keeps several examples as parallel lines of the example and its translation.
     static func importedExamples(_ text: String, _ tr: String) -> [Example] {
@@ -190,9 +199,12 @@ public struct Word: Codable, Hashable, Identifiable {
         key = card.id
         cyr = card.word
         senses = Self.importedSenses(card.meaning)
-        meanings = senses.map(\.text)
+        // Search, the lists, the widgets and the lock screen read the plain text; only the card shows the marks.
+        meanings = senses.map { AnkiMarkup.plain($0.text) }
         examples = Self.importedExamples(card.example, card.gloss)
-        note = card.note
+        note = AnkiMarkup.plain(card.note)
+        richNote = card.note
+        importedFamily = card.family
         importedLearned = pair.learned
         importedTranslation = card.translation
         importedSections = card.sections
