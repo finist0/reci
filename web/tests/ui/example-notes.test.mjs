@@ -84,8 +84,9 @@ test("a Serbian word of a note opens its card, and the note is still open on the
     assert.equal(await expanded(page), "true");
 });
 
+// A start without a deck is a first one, which picks the alphabet by the languages of the browser.
 test("a note is in the script of the cards", async t => {
-    const { page } = await app(t, { prefs: { latinFirst: true } });
+    const { page } = await app(t, { prefs: { deck: "sr-ru", latinFirst: true } });
     await card(page, HEAD, "veliki");
     await asks(page);
     await page.tap(ASK);
