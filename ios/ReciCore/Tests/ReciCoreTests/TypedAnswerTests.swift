@@ -1,0 +1,32 @@
+import XCTest
+@testable import ReciCore
+
+// The check of a typed word over the fixture all three ports run.
+final class TypedAnswerTests: XCTestCase {
+    private let fx = Fixtures.json("tests/typed-answer.json") as! [String: [[Any]]]
+
+    func testATypedWordIsCheckedAgainstTheWordOfTheCard() {
+        for r in fx["check"]! {
+            let (lang, answer, typed) = (r[0] as! String, r[1] as! String, r[2] as! String)
+            let what = "\(lang) \(answer) <- \(typed)"
+            let v = TypedAnswer.check(typed, answer, lang: lang)
+            XCTAssertEqual(v.kind.rawValue, r[3] as! String, what)
+            XCTAssertEqual(v.hint?.rawValue, r[4] as? String, what)
+            if r.count > 5 {
+                XCTAssertEqual(v.diff.map { [$0.kind.rawValue, $0.text] }, r[5] as! [[String]], what)
+            }
+        }
+    }
+
+    func testANearMissLeavesTheAnswerToTheUser() {
+        for r in fx["knows"]! {
+            XCTAssertEqual(TypedAnswer.knows(TypedAnswer.Kind(rawValue: r[0] as! String)!), r[1] as? Bool, "\(r[0])")
+        }
+    }
+
+    func testOnlyWordsOfThreeWordsAtMostAreTyped() {
+        for r in fx["typeable"]! {
+            XCTAssertEqual(TypedAnswer.typeable(r[1] as! String, pos: r[2] as! String, lang: r[0] as! String), r[3] as! Bool, "\(r[1])")
+        }
+    }
+}
