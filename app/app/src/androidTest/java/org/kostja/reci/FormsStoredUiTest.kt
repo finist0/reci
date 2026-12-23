@@ -18,6 +18,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.After
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -25,8 +26,10 @@ import org.junit.runner.RunWith
 import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
 import org.kostja.reci.ui.AppActivity
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
-// The stored tables of pronouns and numerals on a device or emulator:
+// The stored tables of pronouns, numerals and Russian words on a device or emulator:
 // ./gradlew connectedDebugAndroidTest. The rows themselves are checked by FormsStoredTest; these
 // check the way to them, what is shown and where it leads (web/tests/ui/forms-stored.test.mjs).
 @RunWith(AndroidJUnit4::class)
@@ -111,6 +114,45 @@ class FormsStoredUiTest {
     @Test
     fun aNumeralWithoutFormsHasNoWayToATable() {
         card("неколико")
+        compose.onAllNodesWithTag("forms-link").assertCountEquals(0)
+    }
+
+    // Learns the deck for the length of the block.
+    private fun learning(id: String, block: () -> Unit) {
+        switchTo(id)
+        try {
+            block()
+        } finally {
+            switchTo("sr-ru")
+        }
+    }
+
+    private fun switchTo(id: String) {
+        val switched = CountDownLatch(1)
+        Repo.switchDeck(id) { switched.countDown() }
+        assertTrue(switched.await(60, TimeUnit.SECONDS))
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun aRussianNounShowsBothNumbersWithTheirStress() = learning("ru-sr") {
+        forms("дом")
+        tag("forms-stored-cases-gen").assert(hasText("до\u0301ма", substring = true))
+            .assert(hasContentDescription("мн. ч.: домо\u0301в", substring = true))
+        tag("forms-stored-cases-prep").assert(hasContentDescription("предложный", substring = true))
+    }
+
+    @Test
+    fun aRussianVerbShowsItsPersonsAndItsFuture() = learning("ru-sr") {
+        forms("читать")
+        tag("forms-stored-pres-он / она / оно").assert(hasText("чита\u0301ет", substring = true))
+        tag("forms-stored-fut-я").assert(hasText("бу\u0301ду чита\u0301ть", substring = true))
+        tag("forms-stored-ger-").assert(hasText("чита\u0301я", substring = true))
+    }
+
+    @Test
+    fun aRussianWordNotDeclinedHasNoWayToATable() = learning("ru-sr") {
+        card("кофе")
         compose.onAllNodesWithTag("forms-link").assertCountEquals(0)
     }
 
