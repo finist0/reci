@@ -76,12 +76,7 @@ async function tapWord(page, sel, word, hold = 0, block = "center") {
         return null;
     })()`);
     assert.ok(p, `no «${word}» in ${sel}`);
-    // The times of the finger, not those of a page that may be busy: chrome.mjs's tap.
-    const start = Date.now() / 1000;
-    await page.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [p], timestamp: start });
-    await page.sleep(hold || 40);
-    await page.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [], timestamp: start + (hold || 40) / 1000 });
-    await page.sleep(300);
+    await page.touch(p, hold);
 }
 
 const links = (page, sel) => page.eval(`[...document.querySelectorAll(${JSON.stringify(sel + " .lw")})].map(e => e.textContent)`);

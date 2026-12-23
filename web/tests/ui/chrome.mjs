@@ -195,9 +195,9 @@ export async function launch({ telemetry = { noticeShown: true, noticeClosed: tr
         // A real touch, so the page sees the same events as from a finger. The page tells a tap
         // from a hold by the times of the events too, and a busy page acks the start of a touch
         // late: the times are given, or a tap would last as long as the page was busy.
-        async tap(sel, text = "", hold = 0) {
+        tap: async (sel, text = "", hold = 0) => page.touch(await page.point(sel, text), hold),
+        async touch({ x, y }, hold = 0) {
             await page.eval("window.reciClicked = false");
-            const { x, y } = await page.point(sel, text);
             const start = Date.now() / 1000;
             await send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }], timestamp: start });
             await sleep(hold || 40);

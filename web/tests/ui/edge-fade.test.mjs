@@ -86,10 +86,7 @@ test("a chip under the fade takes a tap", async t => {
         return null;
     })()`);
     assert.ok(hit, "no chip under the faded edge");
-    const start = Date.now() / 1000;
-    await page.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: hit.x, y: hit.y }], timestamp: start });
-    await page.sleep(40);
-    await page.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [], timestamp: start + 0.04 });
+    await page.touch(hit);
     const chip = `document.querySelector('.search-kinds [data-act="${hit.act}"]${hit.arg === null ? "" : `[data-arg="${hit.arg}"]`}')`;
     await page.waitFor(`${chip}.getAttribute("aria-pressed") !== ${JSON.stringify(hit.pressed)}`);
 });
