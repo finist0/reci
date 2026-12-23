@@ -1,0 +1,249 @@
+# Hand corrections of the tables build_ru_tables.py takes from the dump: the card's key, a row,
+# its value. The row "entry" names the table to take, counted from 1, where the dump has several
+# words of that spelling; "living" whether the accusative is that of a living being, where the
+# dump gives both; "loc" drops a locative said in set phrases only (на корню́); "none" leaves the
+# word without a table; any other row of a table is replaced by the value, - drops it. Stress and forms were checked against Zaliznyak's grammatical
+# dictionary; where the norm is in doubt the row or the table is dropped.
+авторитет	living	no
+актив	living	no
+американка	entry	1
+баба	living	yes
+бабка	entry	1
+бабочка	living	yes
+байка	entry	1
+бактерия	living	no
+бег	pl	-
+безнаказанный	short	-
+битый	short	-
+бич	entry	1
+благословенный	short	-
+болеть	entry	1
+борец	living	yes
+бронь	entry	1
+бунт	entry	1
+бургер	living	no
+бык	living	yes
+быть	fut	бу́ду бу́дешь бу́дет бу́дем бу́дете бу́дут
+быть	ger	бу́дучи
+быть	imp	будь бу́дьте
+быть	pres	-
+верх	entry	1
+вес	entry	1
+винный	entry	1
+вирус	living	no
+военный	short	-
+воздух	entry	1
+возлюбленный	short	-
+волна	entry	1
+вольт	entry	1
+вооружённый	short	-
+вор	entry	1
+временный	short	-
+газ	entry	1
+газ	loc	-
+генерал	living	yes
+гений	living	yes
+гибрид	living	no
+глава	entry	1
+главный	short	-
+глазок	entry	2
+глодать	entry	2
+год	pl	го́ды лет года́м го́ды года́ми года́х
+голова	entry	1
+гольф	entry	1
+господний	short	-
+государственный	short	-
+граф	entry	1
+график	living	no
+грош	pl	гроши́ гроше́й гроша́м гроши́ гроша́ми гроша́х
+грош	sg	грош гроша́ грошу́ грош грошо́м гроше́
+губа	entry	1
+декан	entry	1
+демон	entry	1
+день	loc	-
+деньги	pl	де́ньги де́нег деньга́м де́ньги деньга́ми деньга́х
+деревянный	short	-
+детектив	living	yes
+дипломат	living	yes
+дитя	pl	-
+добрый	short	добр добра́ до́бро добры́
+дочка	living	yes
+друг	entry	1
+дрянь	living	no
+дуб	living	no
+дубина	living	no
+дух	living	no
+дух	loc	-
+жертва	living	yes
+жучок	living	yes
+жёсткий	short	жёсток жестка́ жёстко жёстки
+заболеть	entry	1
+зайчик	living	yes
+зараза	living	no
+знаменитость	living	yes
+зубок	entry	2
+иностранный	short	-
+искатель	living	yes
+истечь	entry	1
+истребитель	living	no
+каменный	short	-
+кекс	living	no
+киса	entry	1
+кит	entry	1
+клок	none	-
+клон	living	yes
+кобра	entry	1
+козёл	living	yes
+конёк	living	no
+корень	loc	-
+корм	loc	-
+кость	loc	-
+котик	living	yes
+кошка	living	yes
+крепость	entry	2
+крест	living	no
+крокодил	living	yes
+крошка	living	no
+кукла	living	yes
+куколка	living	yes
+кулак	entry	1
+курица	pl	ку́ры кур ку́рам кур ку́рами ку́рах
+лак	entry	1
+лапочка	living	yes
+ласка	entry	1
+лев	entry	1
+левый	short	-
+лето	pl	-
+лист	entry	2
+лицо	living	no
+мазь	loc	-
+малец	none	-
+мама	living	yes
+марионетка	living	yes
+мат	entry	2
+матка	living	no
+мечта	pl	мечты́ - мечта́м мечты́ мечта́ми мечта́х
+мир	loc	-
+многий	short	-
+модель	living	no
+молоток	living	no
+моряк	living	yes
+муж	entry	1
+муравей	living	yes
+мусор	entry	1
+мушка	living	no
+мышка	living	yes
+наводить	pres	навожу́ наво́дишь наво́дит наво́дим наво́дите наво́дят
+наушник	living	no
+новичок	living	yes
+носитель	living	yes
+определённый	short	-
+оригинал	living	no
+особенный	short	-
+панк	entry	1
+папа	entry	1
+папка	entry	2
+папочка	entry	1
+патрон	entry	1
+переводчик	living	yes
+передатчик	living	no
+переполненный	short	-
+пешка	living	no
+пластик	entry	1
+пленный	short	-
+плоть	loc	-
+пожизненный	short	-
+пол	entry	1
+полгода	pl	-
+полдень	sg	по́лдень полу́дня полу́дню по́лдень полу́днем полу́дне
+полдюжины	pl	-
+полчаса	pl	-
+пончик	living	no
+поп	entry	1
+попка	entry	1
+попугай	living	yes
+пост	entry	1
+потерянный	short	-
+правительственный	short	-
+премьер-министр	none	-
+проводник	living	yes
+пустышка	living	no
+пух	pl	-
+рак	living	no
+ребёнок	pl	де́ти дете́й де́тям дете́й детьми́ де́тях
+редактор	living	yes
+роль	entry	1
+романтик	none	-
+рыба	living	yes
+рыбалка	living	no
+сахар	pl	-
+сбой	pl	сбо́и сбо́ев сбо́ям сбо́и сбо́ями сбо́ях
+свет	entry	1
+свинка	living	yes
+связанный	entry	2
+связанный	short	свя́зан свя́зана свя́зано свя́заны
+север	pl	-
+сенсор	living	no
+симпатия	living	no
+синяк	living	no
+сирена	living	no
+скот	entry	1
+след	loc	-
+слой	loc	-
+слух	loc	-
+смерть	living	no
+собачка	living	yes
+сокол	entry	1
+солнышко	living	no
+соль	entry	1
+спалить	none	-
+спутник	entry	2
+среда	entry	1
+старина	entry	1
+строй	entry	2
+стул	entry	1
+сучок	entry	1
+счётчик	living	no
+сыр	loc	-
+талант	living	no
+тень	entry	1
+тик	entry	2
+тип	living	no
+ток	entry	1
+транс	entry	1
+тряпка	living	no
+туз	entry	1
+тур	entry	1
+тьма	pl	-
+умный	short	умён умна́ умно́ умны́
+устроенный	short	-
+фактор	living	no
+фирменный	comp	-
+флот	pl	фло́ты флото́в флота́м фло́ты флота́ми флота́х
+франк	living	no
+ход	entry	2
+холм	loc	-
+худой	entry	1
+хулиган	entry	1
+цвет	entry	1
+чайник	living	no
+чек	entry	1
+человек	pl	лю́ди люде́й лю́дям люде́й людьми́ лю́дях
+червь	living	yes
+честь	loc	-
+чин	living	no
+чиновник	entry	1
+член	living	yes
+чудной	short	-
+чудный	short	-
+чулок	entry	1
+шар	loc	-
+шах	entry	2
+шишка	living	no
+шурин	none	-
+щит	loc	-
+экстренный	short	-
+элемент	living	no
+юбка	living	no
+юг	pl	-
+язык	living	no
