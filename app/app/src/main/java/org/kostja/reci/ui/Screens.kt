@@ -90,6 +90,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.ObserverModifierNode
@@ -680,18 +681,12 @@ fun SearchScreen(open: (key: String, deck: String?, query: String) -> Unit, open
                 }
             }
         }
-        // The letters slide in from the right, and the results make room below them. One row:
-        // the alphabet of the last letter typed; in an empty field that of the keyboard, read
-        // again at each change of the text; with a keyboard of unknown language, the row shown
-        // last.
+        // One row of letters: the alphabet of the last letter typed; in an empty field that of the
+        // keyboard, read again at each change of the text; with a keyboard of unknown language,
+        // the row shown last.
         val layout = remember(text) { KeyboardLanguage.of(context) }
         val alphabet = SearchCore.keyAlphabet(layout, text, KeyboardLanguage.last)
         SideEffect { KeyboardLanguage.last = alphabet }
-        SearchKeys(letters && Prefs.searchKeys, alphabet) { letter ->
-            query.typeAtCursor(letter)
-            // A keyboard put away stays away: the letters can be typed without it.
-            if (Prefs.searchIme) focus.requestFocus()
-        }
         // How many were found, shown and told by TalkBack once typing has paused, not at each
         // letter: each query or setting puts it off, the same count too.
         val total = sections.sumOf { it.total }
@@ -725,6 +720,16 @@ fun SearchScreen(open: (key: String, deck: String?, query: String) -> Unit, open
         val ids = sections.map { "${it.lang}:${it.type}" }
         val list = rememberSaveable(typed, settings, inText, ids, saver = LazyListState.Saver) { LazyListState() }
         LazyColumn(Modifier.weight(1f), state = list) {
+            // The letters slide in from the right over the results and stay at the top while the
+            // results scroll under them. At the top of the list the results start below them, so
+            // none is covered for good; the room they leave grows and shrinks as they slide.
+            stickyHeader(key = "searchKeys") { _ ->
+                SearchKeys(letters && Prefs.searchKeys, alphabet, list.canScrollBackward) { letter ->
+                    query.typeAtCursor(letter)
+                    // A keyboard put away stays away: the letters can be typed without it.
+                    if (Prefs.searchIme) focus.requestFocus()
+                }
+            }
             for (s in sections) {
                 val id = "${s.lang}:${s.type}"
                 val type = t(TYPE_NAMES.getValue(s.type))
@@ -1040,9 +1045,10 @@ private fun HitRow(
 }
 
 // The letters a phone keyboard lacks. They grow in height as they slide, so the results below
-// glide down and up with them.
+// glide down and up with them. Their ground hides the results scrolled under them, with a line
+// below it then (over), and keeps a tap beside the letters from reaching one.
 @Composable
-private fun SearchKeys(visible: Boolean, shown: String, type: (String) -> Unit) {
+private fun SearchKeys(visible: Boolean, shown: String, over: Boolean, type: (String) -> Unit) {
     val p = LocalPalette.current
     AnimatedVisibility(
         visible,
@@ -1055,6 +1061,9 @@ private fun SearchKeys(visible: Boolean, shown: String, type: (String) -> Unit) 
             Modifier
                 .fillMaxWidth()
                 .testTag("searchKeys")
+                .background(p.bg)
+                .drawBehind { if (over) drawLine(p.divider, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx()) }
+                .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }
                 .padding(start = 14.dp, end = 14.dp, top = 2.dp, bottom = 10.dp)
                 .shadow(3.dp, RoundedCornerShape(16.dp))
                 .background(lerp(p.bg, p.card, 0.45f), RoundedCornerShape(16.dp))
