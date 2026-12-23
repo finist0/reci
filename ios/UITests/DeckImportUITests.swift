@@ -255,6 +255,23 @@ final class DeckImportUITests: XCTestCase {
         }
     }
 
+    // RECI_VOICES stands for the voices of the device: the speaker of an imported card comes only
+    // with one for the language of its deck, and the settings name it or say there is none.
+    func testAnImportedCardHasASpeakerOnlyWithAVoiceOfTheDevice() throws {
+        for (voices, speaks) in [("fr-FR", false), ("fr-FR,de-DE", true)] {
+            app.launchEnvironment["RECI_VOICES"] = voices
+            try launch("file", fixture: "german-card")
+            openMyDecks()
+            preview(learned: "de")
+            tap("studyImport")
+            XCTAssertTrue(app.staticTexts["headword"].appears(within: uiLoad))
+            XCTAssertEqual(app.buttons["word-speaker"].exists, speaks, voices)
+            app.openSettingsRoot()
+            let row = app.shown(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Голос")).firstMatch)
+            XCTAssertTrue(row.label.contains(speaks ? "Немецкий" : "Нет голоса этого языка на устройстве"), row.label)
+        }
+    }
+
     func testPickerUpdateWithReversedFieldsKeepsBothFamilies() throws {
         app.launchEnvironment["RECI_IMPORT_PICKER"] = "1"
         try launch()
