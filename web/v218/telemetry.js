@@ -363,6 +363,9 @@ async function forgetNow() {
     return true;
 }
 
+// The policy is in Russian and in Serbian; the English interface links the Russian one.
+export const privacyPage = lang => (lang === "sr" ? "privacy-sr.html" : "privacy.html");
+
 // The server's check, so that a mistyped address is caught before the message is queued.
 export const isEmail = s => /^[^\s@<>"]{1,64}@[^\s@<>"]{1,128}\.[^\s@<>"]{2,32}$/.test(s);
 

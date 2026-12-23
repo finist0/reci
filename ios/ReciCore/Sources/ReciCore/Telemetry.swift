@@ -249,7 +249,9 @@ public final class Telemetry {
     nonisolated public static let noNetwork = -1
     nonisolated public static let timedOut = -2
     static let pictureTries = 3
-    public static let privacy = "https://finist0.github.io/reci/web/privacy.html"
+    // The policy is in Russian and in Serbian; the English interface links the Russian one.
+    nonisolated public static func privacyPage(_ lang: String) -> String { lang == "sr" ? "privacy-sr.html" : "privacy.html" }
+    nonisolated public static var privacy: String { "https://finist0.github.io/reci/web/" + privacyPage(I18n.lang) }
     public static let licenses = "https://finist0.github.io/reci/web/licenses.html"
     static let retry: TimeInterval = 60 * 60
 

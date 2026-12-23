@@ -612,7 +612,7 @@ fun WhatSentDialog(onDismiss: () -> Unit) {
                 Text(
                     t("Политика конфиденциальности"),
                     color = p.accent,
-                    modifier = Modifier.clickable { openLink(ctx, Telemetry.PRIVACY) },
+                    modifier = Modifier.clickable { openLink(ctx, Telemetry.privacy) },
                 )
                 Text(
                     t("Удалить мои данные с сервера"),

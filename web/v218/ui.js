@@ -1089,7 +1089,7 @@ function whatSentDialog(e) {
             <div class="setting-sub">${t("Номер для сообщений разработчику")}</div>
             <code data-id="feedback">${esc(T.state.feedbackId)}</code>
         </div>
-        <a class="policy" href="privacy.html" target="_blank" rel="noopener">${t("Политика конфиденциальности")}</a>
+        <a class="policy" href="${T.privacyPage(Decks.lang())}" target="_blank" rel="noopener">${t("Политика конфиденциальности")}</a>
         <button class="forget-link" ${act("forgetask")}>${t("Удалить мои данные с сервера")}</button>
         <div class="dialog-buttons"><button ${act("closeform")}>${t("Закрыть")}</button></div>
     </div></div>${e.forget ? forgetDialog() : ""}`;
