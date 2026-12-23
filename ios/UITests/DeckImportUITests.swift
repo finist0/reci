@@ -54,17 +54,25 @@ final class DeckImportUITests: XCTestCase {
         choose("translationLanguage","en")
     }
 
+    // The system document picker, with the same identifier on iOS 18 and 26.
+    private var documentPicker: XCUIElement { app.otherElements["Browse View (Picker)"] }
+    // It opens in a folder under «Обзор», with no Cancel there: a swipe down closes the sheet.
+    private func closeDocumentPicker() {
+        let title = app.shown(documentPicker.navigationBars.staticTexts.firstMatch)
+        let from = title.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.5))
+        from.press(forDuration:0.1,thenDragTo:from.withOffset(CGVector(dx:0,dy:app.windows.firstMatch.frame.height * 0.6)),
+                   withVelocity:.fast,thenHoldForDuration:0)
+        XCTAssertTrue(eventually { !documentPicker.exists },"The document picker should close")
+    }
+
     func testLibraryActionsOpenTheirDocumentPickers() throws {
         try launch()
         app.openSettingsRoot()
         app.enterSettings("data")
         XCTAssertTrue(app.buttons["Сохранить прогресс в файл"].firstMatch.appears(within:uiWait))
         for title in ["Сохранить всю библиотеку","Восстановить всю библиотеку"] {
-            app.shown(app.buttons[title].firstMatch).tap()
-            let cancel = app.buttons.matching(NSPredicate(format:"label IN %@",["Cancel","Отмена"] as NSArray)).firstMatch
-            XCTAssertTrue(cancel.appears(within:uiWait),"Missing document picker for "+title)
-            cancel.tap()
-            XCTAssertTrue(app.buttons[title].firstMatch.appears(within:uiWait))
+            app.shown(app.buttons[title].firstMatch).tap(.shows(documentPicker))
+            closeDocumentPicker()
         }
     }
 
@@ -72,23 +80,20 @@ final class DeckImportUITests: XCTestCase {
         try launch()
         app.openSettingsRoot()
         app.enterSettings("data")
-        app.shown(app.buttons["Сохранить всю библиотеку"].firstMatch).tap()
-        let field = app.textFields.firstMatch
+        app.shown(app.buttons["Сохранить всю библиотеку"].firstMatch).tap(.shows(documentPicker))
+        let field = documentPicker.textFields.firstMatch
         XCTAssertTrue(field.appears(within:uiWait))
         let name = "exchange-" + String(UUID().uuidString.prefix(8))
-        field.tap()
+        app.shown(field).takeFocus()
         field.typeText(String(repeating:XCUIKeyboardKey.delete.rawValue,count:(field.value as? String)?.count ?? 0) + name)
-        let save = app.buttons.matching(NSPredicate(format:"label IN %@",["Save","Сохранить"] as NSArray)).firstMatch
-        XCTAssertTrue(save.appears(within:uiWait))
-        save.tap()
-        let load = app.buttons["Восстановить всю библиотеку"].firstMatch
-        XCTAssertTrue(load.appears(within:uiWait))
-        app.shown(load).tap()
-        let file = app.descendants(matching:.any).matching(NSPredicate(format:"label BEGINSWITH %@",name)).firstMatch
+        // The button that saves is «Переместить» on iOS 18 and «Сохранить» on iOS 26.
+        let save = documentPicker.navigationBars.buttons.matching(NSPredicate(format:"label IN %@",["Переместить","Сохранить"] as NSArray)).firstMatch
+        app.shown(save).tap(.hides(documentPicker))
+        app.shown(app.buttons["Восстановить всю библиотеку"].firstMatch).tap(.shows(documentPicker))
+        let file = documentPicker.descendants(matching:.any).matching(NSPredicate(format:"label BEGINSWITH %@",name)).firstMatch
         XCTAssertTrue(file.appears(within:uiWait),"The saved library should be visible in the document picker")
-        file.tap()
         let replace = app.alerts.buttons["Заменить"]
-        XCTAssertTrue(replace.appears(within:uiWait))
+        app.shown(file).tap(.shows(replace))
         replace.tap()
         XCTAssertTrue(app.staticTexts["Прогресс сохранён."].firstMatch.appears(within:uiWait))
     }
