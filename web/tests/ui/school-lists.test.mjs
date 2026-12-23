@@ -293,6 +293,31 @@ test("an unsaved list is not lost by Back or Escape, nor the words still in the 
     assert.equal(await page.eval("window.confirmed.length"),asked,"a saved list is left without a question");
 });
 
+test("an unsaved list outlives a reload of the page, a saved one does not come back",async t => {
+    const page = await app(t);
+    await openSettings(page);
+    await page.tap('[data-act="importdeck"]');
+    await button(page,"Создать список");
+    await type(page,labelled("Название списка"),"Черновик");
+    await type(page,'document.querySelector("dialog textarea")',"кућа");
+    await button(page,"Добавить слова");
+    await type(page,'document.querySelector("dialog textarea")',"pospanko – соня");
+    const again = async () => {
+        await page.reload();
+        await openSettings(page);
+        await page.tap('[data-act="importdeck"]');
+        await button(page,"Создать список");
+    };
+    await again();
+    assert.equal(await page.eval(labelled("Название списка") + ".value"),"Черновик");
+    assert.deepEqual((await rows(page)).map(r => r[0]),["кућа"]);
+    assert.equal(await page.eval('document.querySelector("dialog textarea").value'),"pospanko – соня");
+    await button(page,"Сохранить список");
+    await page.waitFor(`[...document.querySelectorAll("dialog button")].some(b => b.textContent === "Черновик · sr → ru")`);
+    await again();
+    assert.deepEqual(await rows(page),[]);
+});
+
 test("a list is forgotten when its loss is confirmed",async t => {
     const page = await app(t);
     await openSettings(page);

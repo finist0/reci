@@ -3,6 +3,7 @@ import { ImportLibrary, canonicalTag } from "./import-library.js";
 import { address, stage, renew, claim, jobs, discard, replace, download, limit } from "./import-inbox.js";
 import * as review from "./import-review.js";
 import * as List from "./school-list.js";
+import * as Drafts from "./list-drafts.js";
 import * as Wiki from "./wiktionary.js";
 
 const {separate,impact} = review;
@@ -68,10 +69,6 @@ export async function openLibraryScreen(changed,school) {
     return navigator.locks ? navigator.locks.request("reci-import-review",{ifAvailable:true},work) : work(true);
 }
 
-// The unsaved list of each pair of languages. It outlives the dialog, which a second Escape or Back
-// closes whatever the page says.
-const drafts = new Map();
-
 async function screen(initial,initialError,changed,school) {
     const dialog = node("dialog"), title = node("h2",t("Мои колоды")), message = node("p");
     dialog.className = "import-dialog"; dialog.setAttribute("aria-label",title.textContent);
@@ -103,13 +100,14 @@ async function screen(initial,initialError,changed,school) {
         counts = family && impact(family,progress);
     }
     function openDraft() {
-        const {target,native} = school.deck(), pair = target + "\n" + native;
-        draft = drafts.get(pair) ?? {pair,name:"",text:"",rows:[]};
-        drafts.set(pair,draft);
+        const {target,native} = school.deck();
+        keepDraft();
+        draft = Drafts.open(target + "_" + native);
         listView();
     }
+    function keepDraft() { if (draft) Drafts.keep(draft); }
     function forgetDraft() {
-        drafts.delete(draft.pair);
+        Drafts.drop(draft.pair);
         draft = null;
     }
     function forgetJob() {
@@ -120,7 +118,8 @@ async function screen(initial,initialError,changed,school) {
         if (job) await discard(job.id);
         forgetJob();
     }
-    // An unsaved list is lost only by a yes; when the dialog closes without asking it stays.
+    // An unsaved list is lost only by a yes. A second Escape or Back closes the dialog whatever the
+    // page says; the list then stays.
     function leave(study,forced = false) {
         if (!forced && draft) {
             if ((draft.rows.length || draft.text.trim()) && !confirm(t("Список не сохранён. Закрыть и потерять его?"))) return;
@@ -584,6 +583,9 @@ async function screen(initial,initialError,changed,school) {
     dialog.ondragover = e => e.preventDefault();
     dialog.ondrop = e => { e.preventDefault(); if (!publication && e.dataTransfer.files.length === 1) run(() => accept(e.dataTransfer.files[0]),true); };
     dialog.showModal();
+    // A page that goes away tells no more than this.
+    document.addEventListener("visibilitychange",keepDraft);
+    addEventListener("pagehide",keepDraft);
     const heartbeat = setInterval(() => { if (job) renew(job.id).catch(() => {}); },30000);
     try {
         await run(async () => {
@@ -600,5 +602,10 @@ async function screen(initial,initialError,changed,school) {
         },true);
         await ended;
         return columns;
-    } finally { clearInterval(heartbeat); worker?.terminate(); library?.channel?.close(); library?.db.close(); dialog.remove(); }
+    } finally {
+        keepDraft();
+        document.removeEventListener("visibilitychange",keepDraft);
+        removeEventListener("pagehide",keepDraft);
+        clearInterval(heartbeat); worker?.terminate(); library?.channel?.close(); library?.db.close(); dialog.remove();
+    }
 }
