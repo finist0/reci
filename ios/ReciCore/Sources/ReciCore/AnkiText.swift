@@ -29,8 +29,11 @@ enum AnkiText {
                 }
                 if let replacement { result.replaceCharacters(in: match.range, with: replacement) }
             }
-            plain = blankLines.stringByReplacingMatches(in:result as String,range:NSRange(location:0,length:result.length),withTemplate:"\n")
+            plain = result as String
         }
+        // U+0001 marks the structure of a dictionary entry (Word.importedSenses): only the reader writes it.
+        plain.unicodeScalars.removeAll { $0 == "\u{1}" }
+        if html { plain = replace(blankLines, plain, with: "\n") }
         return plain.trimmingCharacters(in: fieldWhitespace)
     }
 

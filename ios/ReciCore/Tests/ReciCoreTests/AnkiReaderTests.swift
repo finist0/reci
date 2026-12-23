@@ -270,6 +270,13 @@ final class AnkiReaderTests: XCTestCase {
         XCTAssertEqual(Array(AnkiText.markExamples("a\u{323}\u{301} b", "a\u{301}\u{323}").unicodeScalars), Array("a\u{323}\u{301} b".unicodeScalars))
     }
 
+    func testADecksOwnU0001MarksNoStructureOfAMeaning() throws {
+        let preview = try AnkiText.map(read("control-mark.tsv"))
+        let want = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: root.appendingPathComponent("control-mark.json"))) as? [String: Any])
+        XCTAssertEqual(Dictionary(uniqueKeysWithValues: preview.cards.map { ($0.word, $0.meaning) }), want["cards"] as? [String: String])
+        XCTAssertEqual(preview.emptyRequired, want["emptyRequired"] as? Int)
+    }
+
     func testAWiktionaryDictionaryExportKeepsGlossesAsSensesAndUsageLinesAsExamples() throws {
         // The second deck hides markup in comments and hidden elements; none of it may count.
         for name in ["serbian-wiktionary", "dictionary-hidden"] {
