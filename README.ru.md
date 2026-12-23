@@ -281,6 +281,7 @@
   Hermit Dave по субтитрам OpenSubtitles, CC BY-SA 4.0;
 - ударения: [Викисловарь](https://en.wiktionary.org/) через выгрузки
   [kaikki.org](https://kaikki.org/), CC BY-SA; где их нет, ударение поставлено моделью;
+- таблицы форм русских слов: Викисловарь через те же выгрузки, с исправлениями;
 - ложные друзья в русской колоде: [False Friends of the Slavist](https://en.wikibooks.org/wiki/False_Friends_of_the_Slavist)
   в Викиучебнике, CC BY-SA;
 - формы русских слов, по которым тап по слову находит карточку: морфологический словарь

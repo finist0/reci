@@ -280,6 +280,7 @@
   Hermit Dave-а, из титлова OpenSubtitles, CC BY-SA 4.0;
 - акценти: [Викиречник](https://en.wiktionary.org/) преко извоза
   [kaikki.org](https://kaikki.org/), CC BY-SA; где их нема, акценат је поставио модел;
+- табеле облика руских речи: Викиречник преко истих извоза, с исправкама;
 - лажни пријатељи у руском делу: [False Friends of the Slavist](https://en.wikibooks.org/wiki/False_Friends_of_the_Slavist)
   на Викикњигама, CC BY-SA;
 - облици руских речи по којима додир на реч налази њену картицу: морфолошки речник
