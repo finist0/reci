@@ -375,4 +375,30 @@ final class TapWordUITests: XCTestCase {
             XCTAssertTrue(linkedRow(word).appears(within: uiWait), "«\(word)» is no link on the card read alone")
         }
     }
+
+    // The deck of ru-sr comes in while a finger is on a word of «грязь» read alone
+    // ("-uitest-decks-on-touch"): the tap still opens the card of the word. Before, the words had
+    // no cards for the moment the whole deck took their place, and the tap was lost.
+    // TapWordUiTest.kt aTapOnAWordAsTheDeckOfItsCardComesInOpensItsCard on Android.
+    func testATapOnAWordAsTheDeckOfItsCardComesInOpensItsCard() {
+        app.terminate()
+        app.launchArguments = fresh + ["-uitest-decks-on-touch", "-uitest-open", "w:прљав"]
+        app.launch()
+        onCard("прљав")
+        let gloss = foreign("грязь")
+        XCTAssertTrue(gloss.appears(within: uiWait), "«грязь» of the related row is no word of its own")
+        app.shown(gloss).tap(.shows(app.staticTexts["ru → sr"]))
+        onCard("грязь")
+        // The cards its rows name come after the card, and redraw it too.
+        XCTAssertTrue(linkedRow("чистота").appears(within: uiWait), "«чистота» is no link on the card read alone")
+        let w = word("Машина")
+        XCTAssertTrue(w.appears(within: uiWait), "«Машина» of a card only looked at opens no card")
+        let target = app.shown(w)
+        XCTAssertTrue(eventually { (touchLog() ?? "").contains("deck ru-sr waits for a touch") }, "the deck of ru-sr was not read")
+        XCTAssertFalse((touchLog() ?? "").contains("deck ru-sr came in"), "the deck of ru-sr came in before the touch")
+        // Long enough for the deck to take its place, shorter than the hold that copies.
+        target.press(forDuration: 0.2, .shows(card("машина")))
+        XCTAssertTrue((touchLog() ?? "").contains("deck ru-sr came in"), "the deck of ru-sr did not come in with the touch")
+        onCard("машина")
+    }
 }

@@ -95,6 +95,13 @@ enum TouchLog {
         note("set " + (changed.isEmpty ? "nothing" : changed.map { "\($0) \(a[$0] ?? "-") to \(b[$0] ?? "-")" }.joined(separator: ", ")))
     }
 
+    // Returns once the next touch begins.
+    static func nextTouch() async {
+        await withCheckedContinuation { waiting.append($0) }
+    }
+
+    private static var waiting: [CheckedContinuation<Void, Never>] = []
+
     private static func add(_ line: String) {
         lines.append(line)
         lines = Array(lines.suffix(24))
@@ -151,6 +158,8 @@ enum TouchLog {
                 starts.setObject(Start(kind(t.view), t.view, t.window, kind(h), h), forKey: t)
             }
             note("began", touches)
+            TouchLog.waiting.forEach { $0.resume() }
+            TouchLog.waiting = []
         }
 
         private func hit(_ t: UITouch, in window: UIWindow?) -> UIView? {

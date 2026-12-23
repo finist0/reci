@@ -62,6 +62,9 @@ final class OtherDecks: ObservableObject {
     // UI tests: "-uitest-decks-wait" keeps the cards of a deck held from coming in, so that a test
     // sees what shows of it before them: the cards read alone.
     static let decksWait = ProcessInfo.processInfo.arguments.contains("-uitest-decks-wait")
+    // UI tests: "-uitest-decks-on-touch" lets them in only as the next touch begins, once they are
+    // read, which a note in the touch log tells: a deck that comes in under a finger.
+    static let decksOnTouch = ProcessInfo.processInfo.arguments.contains("-uitest-decks-on-touch")
     // Bumped when the cards of a deck come in or go, so that the screens are drawn again.
     @Published private(set) var version = 0
 
@@ -82,6 +85,13 @@ final class OtherDecks: ObservableObject {
         let kept = patch(d)
         Task {
             let words = await Task.detached(priority: .userInitiated) { Dict.load(deck: d, patch: kept).words }.value
+            #if DEBUG
+            if Self.decksOnTouch {
+                TouchLog.note("deck \(id) waits for a touch")
+                await TouchLog.nextTouch()
+                TouchLog.note("deck \(id) came in")
+            }
+            #endif
             guard self.entries[id] === e else { return }
             e.held = Held(deck: d, words: words)
             self.version += 1
