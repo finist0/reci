@@ -42,6 +42,7 @@ internal fun ImportScreen(s: ImportSession, pick: () -> Unit, close: () -> Unit,
                     if (s.busy) {
                         CircularProgressIndicator()
                         if (s.previewCount.isNotEmpty()) Text(t("Подготовка предпросмотра…") + " " + s.previewCount)
+                        if (s.wikiJob != null) TextButton(onClick=s::stopWiktionary) { Text(t("Отмена")) }
                     } else if (s.abandoned != null) {
                         Text(t("Незавершённый импорт"))
                         Button(onClick={ s.recover(true) }) { Text(t("Продолжить")) }
@@ -177,6 +178,18 @@ private fun ListDraftView(s: ImportSession, d: ListDraft) {
     OutlinedTextField(d.text,{ d.text = it },modifier=Modifier.fillMaxWidth(),minLines=5,label={ Text(t("Слова")) })
     Button(onClick=s::addWords) { Text(t("Добавить слова")) }
     TextButton(onClick=s::addFavourites) { Text(t("Добавить избранное")) }
+    val wiki = Wiktionary.source(deck.target,deck.native)
+    val missing = SchoolList.needsTranslation(d.rows)
+    if (wiki != null && missing > 0) {
+        Text(t("Слова без перевода можно поискать в Викисловаре: по кнопке они будут отправлены на %s.",wiki.host))
+        TextButton(onClick=s::askWiktionary) { Text(t("Найти в Викисловаре: %d",missing)) }
+        s.wikiWords?.let { words ->
+            AlertDialog(onDismissRequest={ s.wikiWords = null },
+                text={ Text(t("Отправить эти слова на %s?",wiki.host) + "\n\n" + words.joinToString("\n"),Modifier.verticalScroll(rememberScrollState())) },
+                confirmButton={ TextButton(onClick=s::findMissing) { Text(t("Отправить")) } },
+                dismissButton={ TextButton(onClick={ s.wikiWords = null }) { Text(t("Отмена")) } })
+        }
+    }
     if (d.rows.isNotEmpty()) Text(t("Слов: %d",d.rows.size),style=MaterialTheme.typography.titleSmall)
     for (row in d.rows) key(row.word) {
         // The word stays above the field: a label inside it would hide the placeholder until focused.
@@ -188,6 +201,7 @@ private fun ListDraftView(s: ImportSession, d: ListDraft) {
                 "deck" -> "Из словаря"
                 "own" -> "Свой перевод"
                 "private" -> "Из моей колоды"
+                "wiki" -> "Викисловарь"
                 else -> null
             }?.let { Text(t(it),Modifier.weight(1f),style=MaterialTheme.typography.bodySmall) }
             TextButton(onClick={ d.remove(row) }) { Text(t("Убрать")) }
