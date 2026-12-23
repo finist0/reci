@@ -551,6 +551,37 @@ class TapWordUiTest {
         }
     }
 
+    // The deck of ru-sr comes in while a finger is on a word of «грязь» read alone: the tap still
+    // opens the card of the word. Before, the words had no cards for the moment the whole deck
+    // took their place, and the tap was lost.
+    @Test
+    fun aTapOnAWordAsTheDeckOfItsCardComesInOpensItsCard() {
+        val gate = CountDownLatch(1)
+        OtherDecks.io.execute { gate.await() }
+        try {
+            lookAtDirt()
+            // The cards its rows name come after the card, and redraw it too.
+            compose.waitUntil(20_000) { linked("чистота") }
+            val shown = shownStarting("Машина")
+            awaitLinks(shown)
+            val at = middle(shown, "Машина")
+            assertTrue("the deck of ru-sr came in before the touch", OtherDecks.held("ru-sr") == null)
+            textOf(shown).performTouchInput { down(at) }
+            gate.countDown()
+            // The clock of Compose stands still meanwhile: the touch must not become a long press.
+            val end = SystemClock.elapsedRealtime() + 20_000
+            while (OtherDecks.held("ru-sr") == null) {
+                assertTrue("the deck of ru-sr did not come in", SystemClock.elapsedRealtime() < end)
+                SystemClock.sleep(50)
+            }
+            compose.mainClock.advanceTimeBy(100)
+            textOf(shown).performTouchInput { up() }
+            compose.waitUntil(20_000) { exists("ru → sr") && shownPlain("машина") }
+        } finally {
+            gate.countDown()
+        }
+    }
+
     // On «грязь» looked at, «стоит» of its example offers стоить and стоять, both as soon as the
     // menu is up, and стоять picked opens for a look.
     private fun pickStandOnDirt() {
