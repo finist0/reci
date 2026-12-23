@@ -40,15 +40,17 @@ async function app(t, { size = [390, 844], mobile = true, storage = {}, tours = 
 
 const SHOWN = "document.querySelector('.tour-layer:not([hidden])')?.dataset.shown";
 
-// The next screen of a step, once its targets are measured and its tips placed.
+// The next screen of a step, once its tips are placed and it is read out, the last thing it does.
 async function step(page, before = null) {
     await page.waitFor(`(s => !!s && s !== ${JSON.stringify(before)})(${SHOWN})`);
-    await page.sleep(120);
+    await page.waitFor("document.querySelector('[data-tour-live]').textContent");
     return inspect(page);
 }
 
 const gone = page => page.waitFor("!document.querySelector('.tour-layer:not([hidden])')");
 const running = page => page.eval("import('./v216/tour.js').then(T => T.running()?.id ?? null)");
+// No tour comes for that long.
+const noTour = async (page, why, ms = 800) => assert.ok(await page.stays("import('./v216/tour.js').then(T => !T.running())", ms), why ?? "a tour came");
 const state = page => page.eval("(v => (v === null || v === 'off' ? v : JSON.parse(v)))(localStorage.getItem('reci.tours'))");
 const screen = page => page.eval("document.querySelector('#app .screen')?.classList[1]");
 
@@ -247,8 +249,7 @@ test("a first start brings the card tour over a demo card, which changes no prog
 test("a first visit gets the card tour once the languages are chosen", async t => {
     const page = await app(t, { intro: true });
     await page.waitFor("document.querySelector('#app .screen.pair')");
-    await page.sleep(1000);
-    assert.equal(await running(page), null, "no tour over the choice of the languages");
+    await noTour(page, "no tour over the choice of the languages", 1000);
     await page.tap('.pair-option[data-code="ru"]');
     await page.tap('.pair-chip[data-code="en"]');
     if (await page.eval("!!document.querySelector('.pair-ui[data-code=\"ru\"]')")) await page.tap('.pair-ui[data-code="ru"]');
@@ -295,18 +296,15 @@ test("a tap on the screen under a tour does nothing", async t => {
 
 test("each tour comes once, and not after a reload", async t => {
     const page = await app(t, { storage: { "reci.tours": allBut("categories") } });
-    await page.sleep(800);
-    assert.equal(await running(page), null, "the card tour is done");
+    await noTour(page, "the card tour is done");
     await click(page, '[data-act="categories"]');
     await walk(page, "categories");
     await back(page, "card");
     await click(page, '[data-act="categories"]');
     await page.waitFor("document.querySelector('#app .screen.categories')");
-    await page.sleep(800);
-    assert.equal(await running(page), null);
+    await noTour(page);
     await page.reload();
-    await page.sleep(800);
-    assert.equal(await running(page), null);
+    await noTour(page);
 });
 
 test("a screen opened before the card tour gets no tour", async t => {
@@ -343,19 +341,16 @@ test("a screen opened before the tours came gets its tour once they come", async
     await page.eval("history.back()");
     await page.waitFor("document.querySelector('#app .screen')?.classList[1] === 'card'");
     await page.eval("window.letToursIn()");
-    await page.sleep(800);
-    assert.equal(await running(page), null);
+    await noTour(page);
     assert.deepEqual(page.errors, []);
 });
 
 test("the test switch keeps every tour away", async t => {
     const page = await app(t, { tours: false });
-    await page.sleep(800);
-    assert.equal(await running(page), null);
+    await noTour(page);
     for (const act of ["categories", "search", "settings"]) {
         await click(page, `[data-act="${act}"]`);
-        await page.sleep(600);
-        assert.equal(await running(page), null, act);
+        await noTour(page, act, 600);
         await back(page, "card");
     }
     assert.equal(await state(page), "off");
@@ -390,8 +385,7 @@ test("the card tour waits for the news of an update", async t => {
     t.after(() => srv.close());
     const page = await app(t, { srv, storage: { "reci.whatsNewSeen": "9.8", "reci.progress": JSON.stringify({ "x": { state: 3 } }) } });
     await page.waitFor("document.querySelector('.news')");
-    await page.sleep(800);
-    assert.equal(await running(page), null);
+    await noTour(page);
     await page.tap(".news button", "Понятно");
     assert.equal((await step(page)).id, "card");
 });
@@ -416,8 +410,7 @@ test("Skip ends the tour and tells on the gear how to see it again", async t => 
     await gone(page);
     assert.equal(await page.eval("document.getElementById('app').inert"), false);
     await page.reload();
-    await page.sleep(800);
-    assert.equal(await running(page), null);
+    await noTour(page);
 });
 
 test("Escape skips a tour, and closes the tip that follows; the screen stays", async t => {
@@ -449,8 +442,7 @@ test("Back skips a tour, and closes the tip that follows; the screen stays", asy
     assert.equal(await screen(page), "categories");
     await page.eval("history.back()");
     await gone(page);
-    await page.sleep(300);
-    assert.equal(await screen(page), "categories");
+    assert.ok(await page.stays(`document.querySelector('#app .screen.categories')`, 300), "the screen went with the tour");
     // The next Back leaves the screen, as it does without a tour.
     await back(page, "card");
     assert.deepEqual(page.errors, []);
@@ -463,8 +455,7 @@ test("Back on the card skips the card tour and leaves the card working", async t
     await step(page, s.key);
     await page.eval("history.back()");
     await gone(page);
-    await page.sleep(300);
-    assert.equal(await screen(page), "card");
+    assert.ok(await page.stays(`document.querySelector('#app .screen.card')`, 300), "the screen went with the tour");
     const key = await page.eval("import('./v216/repo.js').then(R => R.current().key)");
     await page.tap('[data-act="next"]');
     assert.notEqual(await page.eval("import('./v216/repo.js').then(R => R.current().key)"), key);
