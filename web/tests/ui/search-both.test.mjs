@@ -205,7 +205,7 @@ test("the rows found mark what is typed, as the cards do, in the language and th
     const page = await app(t);
     await openSearch(page);
     // Both ways: the Serbian дом and the Russian дом of ru-sr by their headwords; a headword is
-    // marked by its start only.
+    // marked by the start of each of its words.
     await type(page, "дом");
     await page.waitFor(`[...document.querySelectorAll('.row-deck')].some(d => d.textContent === 'ru → sr')`);
     let rows = await rowMarks(page);
@@ -213,7 +213,7 @@ test("the rows found mark what is typed, as the cards do, in the language and th
     assert.deepEqual(sr?.[1], ["дом:sr"], JSON.stringify(rows));
     const ru = await page.eval(`[...document.querySelectorAll('.hits .row')].filter(r => r.querySelector('.row-deck')?.textContent === 'ru → sr')
         .map(r => [...r.querySelectorAll('.row-word mark.found')].map(m => m.textContent + ":" + m.closest('[data-l]')?.dataset.l))`);
-    assert.ok(ru.length > 0 && ru.every(m => m.length === 1 && /^дом:ru$/.test(m[0].normalize("NFD").replace(/\p{M}/gu, ""))), JSON.stringify(ru));
+    assert.ok(ru.length > 0 && ru.every(marks => marks.length > 0 && marks.every(m => /^дом:ru$/.test(m.normalize("NFD").replace(/\p{M}/gu, "")))), JSON.stringify(ru));
     // Russian only, with «Перевод»: the Serbian кућа, found by its translation, is marked there,
     // not in its headword.
     await page.tap('[data-act="dir"][data-arg="ru"]');
