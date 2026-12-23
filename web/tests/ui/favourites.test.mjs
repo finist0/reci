@@ -29,7 +29,7 @@ const q = (sel, key) => JSON.stringify(`${sel}[data-arg="${key}"]`);
 const title = page => page.eval("document.querySelector('.screen .head h1').textContent");
 const pressed = (page, key) => page.eval(`document.querySelector(${q(".row-star", key)})?.getAttribute("aria-pressed") ?? null`);
 const hasRow = (page, key) => page.eval(`!!document.querySelector(${q(".row", key)})`);
-const fav = (page, key) => page.eval(`import('./v216/repo.js').then(R => R.progress(R.word(${JSON.stringify(key)})).fav)`);
+const fav = (page, key) => page.eval(`import('./v216/repo.js').then(R => R.starred(R.word(${JSON.stringify(key)})))`);
 const icon = (page, key) => page.eval(`document.querySelector(${q(".row-star", key)}).innerHTML`);
 const has = (page, sel) => page.eval(`!!document.querySelector(${JSON.stringify(sel)})`);
 const star = (page, key) => page.tap(`.row-star[data-arg="${key}"]`);
