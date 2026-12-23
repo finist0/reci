@@ -49,7 +49,7 @@ private fun sharedLink(intent: Intent): DeckInput.Link {
     val text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
         ?: intent.clipData?.getItemAt(0)?.text?.toString().orEmpty()
     val urls = text.split(Regex("\\s+")).filter { it.startsWith("https://",true) }
-    return DeckInput.Link(urls.singleOrNull() ?: throw AnkiError("invalidUrl"))
+    return DeckInput.Link(urls.singleOrNull() ?: throw AnkiError("invalidURL"))
 }
 
 internal data class ImportReview(val preview: AnkiPreview, val learned: AnkiLanguages.Guess,
@@ -124,7 +124,7 @@ internal open class ImportCoordinator(private val ctx: Context, private val limi
     @Volatile private var cancelTransfer: (() -> Unit)? = null
     fun cancelRead() { cancelTransfer?.invoke() }
 
-    fun document(uri: Uri, dir: File, mime: String? = null): File {
+    fun document(uri: Uri, dir: File, mime: String? = null, known: (String?, Long?) -> Unit = { _,_ -> }): File {
         require(uri.scheme == "content") { "unsupportedFormat" }
         val resolver = ctx.contentResolver
         val signal = android.os.CancellationSignal()
@@ -142,6 +142,14 @@ internal open class ImportCoordinator(private val ctx: Context, private val limi
                     if (it.moveToFirst()) it.getString(0) else null
                 }
             } catch (_: UnsupportedOperationException) { null }
+            // The size is for a report only: a provider that knows no such column still gives the file.
+            val size = runCatching {
+                resolver.query(uri,arrayOf(OpenableColumns.SIZE),null,null,null,signal)?.use {
+                    val column = it.getColumnIndex(OpenableColumns.SIZE)
+                    if (column >= 0 && it.moveToFirst() && !it.isNull(column)) it.getLong(column) else null
+                }
+            }.getOrNull()
+            known(display,size)
             val basename = display ?: uri.lastPathSegment.orEmpty()
             // The last path segment of a document is the provider's id for it, which can hold the
             // folders above the file or only a number: a report names the file by its display name.
@@ -181,8 +189,8 @@ internal open class ImportCoordinator(private val ctx: Context, private val limi
     }
 
     fun address(text: String): URI {
-        val uri = try { URI(text.substringBefore('#')) } catch (_: Exception) { throw AnkiError("invalidUrl") }
-        require(uri.scheme.equals("https",true) && uri.host != null && uri.rawUserInfo == null) { "invalidUrl" }
+        val uri = try { URI(text.substringBefore('#')) } catch (_: Exception) { throw AnkiError("invalidURL") }
+        require(uri.scheme.equals("https",true) && uri.host != null && uri.rawUserInfo == null) { "invalidURL" }
         return uri
     }
 
@@ -316,8 +324,11 @@ internal open class ImportCoordinator(private val ctx: Context, private val limi
         return File(dir,"source." + ext).also { check(part.renameTo(it)) }
     }
 
-    fun read(file: File, separator: Char? = null, header: Boolean = false) =
-        AnkiReader.read(file, requireNotNull(file.parentFile), separator, header, limits = limits)
+    // The name of the picked file or the link, without query or fragment.
+    fun origin(dir: File) = dir.resolve(ORIGIN).takeIf(File::isFile)?.readText()
+
+    fun read(file: File, separator: Char? = null, header: Boolean = false, facts: AnkiFacts = AnkiFacts()) =
+        AnkiReader.read(file, requireNotNull(file.parentFile), separator, header, limits = limits, facts = facts)
 
     // One pass over the notes gathers everything the review shows, family is
     // the deck this import updates and course the pair learned now.
@@ -369,7 +380,7 @@ internal open class ImportCoordinator(private val ctx: Context, private val limi
 
     fun commit(review: ImportReview, name: String, learned: String, translation: String, family: String, revision: Long, mapping: String? = null, job: String? = null, impact: Triple<Int,Int,Int>? = null) {
         require(name.isNotBlank() && review.preview.count > 0) { "invalidMapping" }
-        val origin = job?.let { root.resolve(it).resolve(ORIGIN).takeIf(File::isFile)?.readText() }
+        val origin = job?.let { origin(root.resolve(it)) }
         ImportLibrary(ctx).use { it.commit(name.trim(),learned.trim(),translation.trim(),review.preview,family,revision,confirmedPair = true,mapping = mapping,job = job,impact = impact,origin = origin) }
     }
 

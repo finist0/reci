@@ -20,6 +20,15 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
     var saving by mutableStateOf(false)
     var message by mutableStateOf("")
     var url by mutableStateOf("")
+    // The draft of a mail about the import that failed.
+    var mail by mutableStateOf<String?>(null)
+        private set
+    // The file of this import, and the step an action takes with it: null for any other action.
+    private var triedName: String? = null
+    private var triedSize: Long? = null
+    private var triedLink: String? = null
+    private var facts = AnkiFacts()
+    private var step: String? = null
     var learnedChosen = false
     var translationChosen = false
     var mappingChange by mutableStateOf(MappingChange.SAME)
@@ -67,13 +76,24 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
         busy = true
         message = ""
         savedList = null
+        mail = null
+        step = null
         scope.launch {
             try { action() }
             catch (cancel: CancellationException) { throw cancel }
-            catch (_: OutOfMemoryError) { message = errorText("limit") }
-            catch (e: Exception) { message = if (message == t("Изменения сохранены")) message + ". " + errorText(e.message) else errorText(e.message) }
+            catch (_: OutOfMemoryError) { message = errorText("limit"); offerMail("limit") }
+            catch (e: Exception) {
+                val code = ImportMail.errorCode(e)
+                message = if (message == t("Изменения сохранены")) message + ". " + errorText(code) else errorText(code)
+                offerMail(code)
+            }
             finally { previewCount = ""; saving = false; busy = false; delivered?.let { delivered = null; take(it) } }
         }
+    }
+    private fun offerMail(error: String) {
+        val at = step?.takeIf { ImportMail.offered(it,error) } ?: return
+        mail = ImportMail.draft(ImportMail.Report(triedName,triedSize,triedLink,at,error,
+            Telemetry.appVersion,"android, " + Telemetry.osName,facts))
     }
     private suspend fun catalogue() {
         val (version, rows) = withContext(Dispatchers.IO) { coordinator.catalogue() }
@@ -86,7 +106,12 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
         url = state?.getString("url") ?: (input as? DeckInput.Link)?.address.orEmpty()
         work {
             catalogue()
-            message = error.orEmpty()
+            if (error != null) {
+                message = errorText(error)
+                step = "open"
+                offerMail(error)
+                step = null
+            }
             if (state?.getBoolean("list") == true) {
                 openDraft()
                 listing = true
@@ -207,7 +232,17 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
         if (input is DeckInput.Document) { pendingDocument = input.uri.toString(); pendingMime = input.mime }
         if (busy) delivered = input else work { acquire(input) }
     }
+    private fun nameLink(link: String) {
+        triedLink = link
+        triedName = java.net.URI(link).path?.substringAfterLast('/')
+    }
     private suspend fun acquire(input: DeckInput) {
+        triedSize = null
+        facts = AnkiFacts()
+        when (input) {
+            is DeckInput.Document -> { triedName = null; triedLink = null; step = "open" }
+            is DeckInput.Link -> { nameLink(coordinator.address(input.address).toASCIIString()); step = "download" }
+        }
         val previous = job
         val retry = input is DeckInput.Link && previous != null && withContext(Dispatchers.IO) {
             previous.resolve("download").takeIf { it.isFile }?.readText() == coordinator.address(input.address).toASCIIString()
@@ -225,13 +260,13 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
         val file = runInterruptible(Dispatchers.IO) {
             dir.resolve("request").writeText(org.json.JSONObject().put("family",family).put("editing",editing != null).toString())
             when (input) {
-                is DeckInput.Document -> coordinator.document(input.uri,dir,input.mime)
+                is DeckInput.Document -> coordinator.document(input.uri,dir,input.mime) { name,size -> triedName = name; triedSize = size }
                 is DeckInput.Link -> try {
                     val address = coordinator.address(input.address).toASCIIString()
                     dir.resolve("download").writeText(address)
                     coordinator.download(address,dir).also { dir.resolve("download").delete() }
                 }
-                    catch (_: java.io.IOException) { throw AnkiError("network") }
+                    catch (e: java.io.IOException) { throw AnkiError(if (diskFull(e)) "quota" else "network") }
             }
         }
         pendingDocument = null
@@ -243,7 +278,14 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
         source = null
         review = null
         textFile = file.takeIf { it.extension in listOf("txt","csv","tsv") }
-        val parsed = runInterruptible(Dispatchers.IO) { coordinator.read(file,separator,header) }
+        step = "read"
+        val known = AnkiFacts()
+        facts = known
+        if (triedLink == null && triedName == null) withContext(Dispatchers.IO) { coordinator.origin(requireNotNull(file.parentFile)) }?.let {
+            if (it.startsWith("https://",true)) nameLink(it) else triedName = it
+        }
+        triedSize = withContext(Dispatchers.IO) { file.length() }
+        val parsed = runInterruptible(Dispatchers.IO) { coordinator.read(file,separator,header,known) }
         sectionNames = parsed.summary.sections.toMap()
         branches = withContext(Dispatchers.Default) {
             val paths = sortedMapOf<String,MutableSet<String>>()
@@ -278,6 +320,7 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
     fun preview() = work { buildPreview() }
     private suspend fun buildPreview() {
         val parsed = requireNotNull(source)
+        step = "preview"
         suggestName()
         val map = mappings
         previewCount = "0"
@@ -305,6 +348,7 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
     }
     fun commit(study: (() -> Unit)? = null) = work {
         saving = true
+        step = "save"
         val id = if (reverse) UUID.randomUUID().toString() else family
         try { withContext(Dispatchers.IO) {
             val impact = if (changingPair) requireNotNull(affected) { "staleRevision" } else null
@@ -328,6 +372,7 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
             }
             return@work
         }
+        step = null
         discardFile()
         choose(null)
         message = t("Изменения сохранены")
@@ -532,11 +577,12 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
     internal fun errorText(code: String?) = t(when (code) {
         "busy" -> "Завершите или закройте другой импорт"
         "limit" -> "Колода слишком велика. Экспортируйте меньший раздел."
-        "invalidUrl" -> "Введите прямую ссылку HTTPS без имени пользователя и пароля"
+        "invalidURL" -> "Введите прямую ссылку HTTPS без имени пользователя и пароля"
         "network" -> "Не удалось скачать колоду. Повторите загрузку или выберите файл."
         "collectionBackup" -> "Резервная копия Anki не поддерживается. Экспортируйте колоду."
         "unsupportedFormat","unsupportedVersion" -> "Выберите файл APKG, CSV, TSV или TXT"
         "invalidLanguage","invalidMapping","needsTwoColumns" -> "Проверьте языки и поля слова и перевода"
+        "quota" -> "Недостаточно места. Освободите место и повторите импорт."
         "staleRevision" -> "Колода изменилась. Откройте её снова."
         "invalidArchive","invalidCollection","invalidEncoding","invalidQuoting","missingCollection" -> "Не удалось прочитать формат колоды"
         else -> "Не удалось прочитать или сохранить колоду"
@@ -564,7 +610,7 @@ class ImportActivity : ComponentActivity() {
                             Intent.FLAG_GRANT_READ_URI_PERMISSION) == android.content.pm.PackageManager.PERMISSION_GRANTED)
                 }
                 s.start(input,state)
-            } catch (e: Exception) { s.start(null,state,s.errorText(e.message)) }
+            } catch (e: Exception) { s.start(null,state,ImportMail.errorCode(e)) }
         }
         setContent {
             ReciTheme {

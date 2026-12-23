@@ -14,6 +14,7 @@ public class ImportFixtureProvider extends ContentProvider {
     @Override public boolean onCreate() { return true; }
     @Override public String getType(Uri uri) { return "modern.apkg".equals(uri.getLastPathSegment()) ? "application/octet-stream" : "text/tab-separated-values"; }
     @Override public Cursor query(Uri uri, String[] projection, String selection, String[] args, String order) {
+        if (projection != null && OpenableColumns.SIZE.equals(projection[0])) throw new IllegalArgumentException("Unknown column");
         MatrixCursor cursor = new MatrixCursor(new String[] {OpenableColumns.DISPLAY_NAME});
         cursor.addRow(new String[] {uri.getLastPathSegment()});
         return cursor;

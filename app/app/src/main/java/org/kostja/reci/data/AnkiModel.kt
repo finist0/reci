@@ -7,6 +7,16 @@ internal data class AnkiType(val id: String, val name: String, val fields: List<
 internal data class AnkiNote(val guid: String?, val notetypeId: String, val fields: List<String>,
                              val sections: List<AnkiSection>, val cloze: Boolean = false, val noteId: String? = null, val oversized: Boolean = false)
 
+// What a reader learned of a file on the way, for a report of its failure (ImportMail). A text
+// tells the number of its columns only: with a wrong header setting their names are the first card.
+internal class AnkiFacts {
+    var format: String? = null
+    var schema: Long? = null
+    var notes: Int? = null
+    var columns: Int? = null
+    var types: List<List<String>>? = null
+}
+
 // What the review screens show before any note is converted: the sections, and
 // per note type the number of notes and the first rows for field suggestions.
 internal class AnkiSummary {

@@ -373,8 +373,8 @@ class ImportCoordinatorTest {
         }
         try {
             fails("network") { c.download("https://example.org/deck",dir) }
-            fails("invalidUrl") { c.download("http://example.org/deck",dir) }
-            fails("invalidUrl") { c.download("https://user@example.org",dir) }
+            fails("invalidURL") { c.download("http://example.org/deck",dir) }
+            fails("invalidURL") { c.download("https://user@example.org",dir) }
             fails("limit") { c.stage("a.tsv",ByteArray(33).inputStream(),dir) }
             fails("unsupportedFormat") { c.stage("data.pdf","file".byteInputStream(),dir) }
             fails("invalidArchive") { c.read(c.stage("bad.apkg","bad".byteInputStream(),dir)) }

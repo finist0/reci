@@ -1,8 +1,14 @@
 package org.kostja.reci.ui
 
+import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
@@ -10,6 +16,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -41,6 +48,7 @@ internal fun ImportScreen(s: ImportSession, pick: () -> Unit, close: () -> Unit,
                 else Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(18.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (s.message.isNotEmpty()) Text(s.message)
+                    s.mail?.let { MailOffer(it) }
                     val source = s.source
                     val review = s.review
                     if (!s.busy && s.textFile != null && review == null) {
@@ -250,6 +258,25 @@ private fun DraftRow(d: ListDraft, row: SchoolList.Row) = Column(verticalArrange
         val remove = t("Убрать")
         TextButton(onClick={ d.remove(row.word) },modifier=Modifier.semantics { contentDescription = remove + ": " + row.word }) { Text(remove) }
     }
+}
+
+@Composable
+private fun MailOffer(text: String) {
+    val ctx = LocalContext.current
+    var note by remember(text) { mutableStateOf("") }
+    Text(t("Расскажите нам, что не получилось: откроется черновик письма с названием файла, диагностикой и ссылкой на колоду, если она известна. В ссылке может быть ключ доступа. Прочитайте черновик, поправьте и отправьте сами. Файл колоды к письму не прикладывается."))
+    Button(onClick={
+        note = try {
+            ctx.startActivity(Intent(Intent.ACTION_SENDTO,Uri.parse(ImportMail.mailto(text))))
+            ""
+        } catch (_: ActivityNotFoundException) { t("Нет почтовой программы. Скопируйте текст письма и отправьте его на адрес ниже.") }
+    }) { Text(t("Написать нам письмо")) }
+    if (note.isNotEmpty()) Text(note)
+    SelectionContainer { Text(ImportMail.ADDRESS) }
+    TextButton(onClick={
+        ctx.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("text",text))
+        note = t("Текст письма скопирован")
+    }) { Text(t("Скопировать текст письма")) }
 }
 
 private fun guess(g: AnkiLanguages.Guess) = listOfNotNull(g.tag?.let(::languageName), t(when (g.confidence) {
