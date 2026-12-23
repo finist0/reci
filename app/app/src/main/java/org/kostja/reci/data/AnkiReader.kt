@@ -393,7 +393,7 @@ internal object AnkiReader {
 
     private val languageNames = AnkiLanguages.aliases.flatMap { (tag, names) -> names.split(" ").map { it to tag } }.toMap()
     private val roleWords = mapOf("word" to "word", "wort" to "word", "term" to "word", "vocab" to "word", "vocabulary" to "word",
-        "meaning" to "meaning", "translation" to "meaning", "definition" to "meaning",
+        "meaning" to "meaning", "translation" to "meaning", "definition" to "definition",
         "ex" to "example", "example" to "example", "examples" to "example", "sentence" to "example", "sentences" to "example", "satz" to "example", "beispiel" to "example")
     private class FieldLanguage(val lang: String, val role: String)
     private class StatedRoles(val word: Int, val meaning: Int, val example: Int, val exampleTranslation: Int)
@@ -426,21 +426,22 @@ internal object AnkiReader {
     // Roles from the languages field names state. The learned language is the one
     // of a word field, else the other one of a meaning field, else the other one of
     // the only tagged example beside an untagged one, else the first of several
-    // tagged examples, else the first of several tagged plain fields. A tagged
+    // tagged plain fields, else the first of several tagged examples. A definition
+    // names no side: a dictionary defines a word in its own language. A tagged
     // meaning field beside a plain one of its language translates the example.
     private fun languageRoles(fields: List<String>, usable: List<Int>): StatedRoles {
         val info = fields.map(::fieldLanguage)
         val tagged = info.indices.filter { !info[it]?.lang.isNullOrEmpty() }
         fun langs(list: List<Int>) = list.map { info[it]!!.lang }.distinct()
         val examples = tagged.filter { info[it]!!.role == "example" }
-        val plain = tagged.filter { info[it]!!.role != "example" }
+        val plain = tagged.filter { info[it]!!.role !in listOf("example", "definition") }
         val untagged = info.indexOfFirst { it != null && it.lang.isEmpty() && it.role == "example" }
         var learned = tagged.firstOrNull { info[it]!!.role == "word" }?.let { info[it]!!.lang }.orEmpty()
         var native = tagged.firstOrNull { info[it]!!.role == "meaning" }?.let { info[it]!!.lang }.orEmpty()
         if (learned.isEmpty() && native.isEmpty()) {
             if (langs(examples).size == 1 && untagged >= 0) native = langs(examples)[0]
-            else if (langs(examples).size > 1) learned = langs(examples)[0]
             else if (langs(plain).size > 1) learned = langs(plain)[0]
+            else if (langs(examples).size > 1) learned = langs(examples)[0]
         }
         if (learned == native) native = ""
         if (learned.isEmpty() && native.isNotEmpty()) learned = langs(tagged).firstOrNull { it != native }.orEmpty()
@@ -451,7 +452,7 @@ internal object AnkiReader {
             return -1
         }
         val word = find(learned, listOf("word", "")) { it in usable }
-        val meaning = find(native, listOf("", "meaning")) { it in usable }
+        val meaning = find(native, listOf("", "meaning", "definition")) { it in usable }
         var example = find(learned, listOf("example"))
         var translation = find(native, listOf("example"))
         if (example < 0 && translation >= 0) example = untagged
@@ -491,12 +492,12 @@ internal object AnkiReader {
                     (if (code(i).isNotEmpty()) 8 else 0) + (if (from != 0 && to != 0 && from != to) 4 else 0) + (if (text.split(Regex("\\s+")).size > 2) 1 else 0)
             } ?: -1
         }
-        fun extra(vararg aliases: String) = find(*aliases).takeIf { it >= 0 && it != word && it != meaning }
-        val examples = names.filter { it.matches(Regex("example_[a-z]{2}")) }
         val named = stated.example >= 0 && stated.example != word && stated.example != meaning
+        fun extra(vararg aliases: String) = find(*aliases).takeIf { it >= 0 && it != word && it != meaning && !(named && it == stated.example) }
+        val examples = names.filter { it.matches(Regex("example_[a-z]{2}")) }
         return AnkiMapping(word, meaning,
             if (named) stated.example else extra("example_"+code(word),"example", "sentence", "ejemplo", "пример",examples.firstOrNull { it != "example_"+code(meaning) }.orEmpty()),
-            if (named) stated.exampleTranslation.takeIf { it >= 0 && it != word && it != meaning }
+            if (named && stated.exampleTranslation >= 0) stated.exampleTranslation.takeIf { it != word && it != meaning }
             else extra("example_"+code(meaning),"example translation", "sentence translation", "ejemplozh", "examplezh", "例句翻译",examples.firstOrNull { it != (if (code(word).isEmpty()) examples.firstOrNull() else "example_"+code(word)) }.orEmpty()), extra("note", "notes", "comment", "extra"))
     }
 
