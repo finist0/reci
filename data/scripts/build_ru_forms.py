@@ -37,6 +37,8 @@ POS = {
     "pron": {"NPRO", "ADJF"},
     "num": {"NUMR", "ADJF"},
 }
+# Forms pymorphy3 gives wrong: it has the short forms of the participle for the adjective.
+ADDED = {("напряжённый", "adj"): ["напряжённа", "напряжённо", "напряжённы"]}
 # Participles are words of their own.
 LEFT_OUT = {"PRTF", "PRTS"}
 STRESS = "́̀"
@@ -91,7 +93,7 @@ def derived():
 def table():
     morph = pymorphy3.MorphAnalyzer()
     words = sorted(headwords())
-    own = {(w, pos): forms_of(morph, w, pos) for w, pos in words}
+    own = {(w, pos): sorted({*forms_of(morph, w, pos), *ADDED.get((w, pos), [])}) for w, pos in words}
     # The cards each word is the headword or a form of.
     cards = {}
     for card, forms in own.items():

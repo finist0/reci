@@ -110,8 +110,18 @@ class QuoteCheckTest(unittest.TestCase):
         self.assertTrue(build_json.quote_errors(ru_card(forms="живётся (безлично)")))
 
 
-if __name__ == "__main__":
-    unittest.main()
+class PhraseCheckTest(unittest.TestCase):
+    """A phrase for Serbs gives its word-for-word Serbian translation after "дословно:"."""
+
+    def errors(self, forms):
+        return build_json.check_ru(ru_card(forms=forms, acc="живо́т", pos="phrase", gram="", topic="body"))
+
+    def test_the_literal_translation_is_serbian(self):
+        self.assertFalse([e for e in self.errors("дословно: качити резанце на уши") if "letters" in e])
+        self.assertTrue([e for e in self.errors("дословно: вешать лапшу на уши") if "non-Serbian" in e])
+
+    def test_serbian_before_it_is_refused(self):
+        self.assertTrue([e for e in self.errors("ђак; дословно: ђак") if "non-Russian" in e])
 
 
 class TipsTest(unittest.TestCase):
@@ -143,3 +153,6 @@ class TipsTest(unittest.TestCase):
     def test_the_english_decks_take_no_tips_of_these(self):
         self.assertTrue(all("tips" not in build_json.DECKS[d] for d in ("sr-en", "ru-en")))
         self.assertNotEqual(build_json.DECKS["sr-ru"]["tips"], build_json.DECKS["ru-sr"]["tips"])
+
+if __name__ == "__main__":
+    unittest.main()

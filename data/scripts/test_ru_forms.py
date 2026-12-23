@@ -34,6 +34,10 @@ class DerivedWordsTest(unittest.TestCase):
                            ("сборной", "сборная")]:
             self.assertEqual(self.cards[word], {card}, word)
 
+    def test_the_short_forms_of_an_adjective_like_a_participle_open_it(self):
+        for word in ["напряжённа", "напряжённы", "напряжён"]:
+            self.assertIn("напряжённый", self.cards[word], word)
+
     def test_an_adverb_with_a_card_keeps_it_alone(self):
         # The adverb has no forms and so no line: the index opens its card by the headword.
         self.assertNotIn("абсурдно", self.cards)
