@@ -210,7 +210,7 @@ object Tours {
         if (d.target == "sr") add("sr")
         if (Prefs.accentMode == 0) add("fullAccents")
         if (Prefs.accentKey) add("accentKey")
-        if (Decks.searchLetters.isNotEmpty() && SearchCore.effectiveDir(Prefs.searchDir, Prefs.searchByMeaning, d.target, d.native) != d.native) {
+        if (Decks.searchLetters.isNotEmpty() && Decks.searched.let { SearchCore.effectiveDir(Prefs.searchDir, Prefs.searchByMeaning, it.target, it.native) != it.native }) {
             add("letters")
         }
         if (Prefs.tours?.done?.contains(LIST) == true) add("listDone")

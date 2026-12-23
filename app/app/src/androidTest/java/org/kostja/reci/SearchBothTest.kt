@@ -193,6 +193,33 @@ class SearchBothTest {
     }
 
     @Test
+    fun anotherPairOfLanguagesIsSearchedWithoutChangingTheDeckLearned() {
+        openSearch()
+        compose.onNodeWithTag("searchPair").performClick()
+        for (id in listOf("sr-ru", "sr-en", "ru-sr")) compose.onNodeWithTag("searchPair:$id").assertExists()
+        compose.onNodeWithTag("searchPair:ru-en").performClick()
+        compose.waitUntil(10_000) { Prefs.searchPair == "ru-en" }
+        compose.waitForIdle()
+        compose.onNodeWithTag("letters:кириллица").assertExists()
+        // Its own direction looks in that deck alone; a card of it is only looked at.
+        compose.onNodeWithContentDescription("Русский → Английский").performClick()
+        field.performTextInput("помощь")
+        compose.waitUntil(30_000) { "помощь" in words() }
+        assertTrue(exists("ru → en"))
+        openRow("помощь")
+        awaitMarks()
+        assertTrue("no answers on a card only looked at", !exists("Знаю"))
+        assertEquals("the deck learned stays", "sr-ru", Prefs.deck)
+        activity.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
+        // The deck learned is no choice of a pair: the search follows it again.
+        compose.onNodeWithTag("searchPair").performScrollTo().performClick()
+        compose.onNodeWithTag("searchPair:sr-ru").performClick()
+        compose.waitUntil(10_000) { Prefs.searchPair == null }
+        compose.waitUntil(10_000) { OtherDecks.held("ru-en") == null }
+    }
+
+    @Test
     fun aCardOfTheRussianDeckIsReportedAsACardOfThatDeck() {
         openSearch()
         type("помощь")

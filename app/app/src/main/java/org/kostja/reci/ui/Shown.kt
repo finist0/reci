@@ -64,9 +64,9 @@ const val FOUND = "found"
 // of the deck, that of its parts in { }.
 fun Deck.langsOf(own: String) = listOf(own, if (own == target) native else target)
 
-// The language the search looked in, "" for both: the direction chosen for the deck learned,
+// The language the search looked in, "" for both: the direction chosen for the pair searched,
 // which a card of the deck searched along goes by too.
-fun foundDir(): String = Decks.current.let { SearchCore.effectiveDir(Prefs.searchDir, Prefs.searchByMeaning, it.target, it.native) }
+fun foundDir(): String = Decks.searched.let { SearchCore.effectiveDir(Prefs.searchDir, Prefs.searchByMeaning, it.target, it.native) }
 
 // Marks in text what the search would find there (SearchCore.marks): folded as the search folds,
 // at the start of a word, in the language and the direction the search looked in; a headword or
@@ -76,7 +76,7 @@ fun foundDir(): String = Decks.current.let { SearchCore.effectiveDir(Prefs.searc
 // FOUND.
 fun AnnotatedString.Builder.markFound(found: String?, langs: List<String>, color: Color, head: Boolean = false, braced: String? = null) {
     if (found.isNullOrEmpty()) return
-    for (r in SearchCore.marks(braced ?: toAnnotatedString().text, found, langs, head, foundDir(), Decks.current.target)) {
+    for (r in SearchCore.marks(braced ?: toAnnotatedString().text, found, langs, head, foundDir(), Decks.searched.target)) {
         addStyle(SpanStyle(background = color), r.first, r.last + 1)
         addStringAnnotation(FOUND, "", r.first, r.last + 1)
     }
