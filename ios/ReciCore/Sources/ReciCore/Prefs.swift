@@ -24,6 +24,8 @@ public struct Prefs: Codable, Equatable {
     public var activeSize = 20
     public var cardCount = 0
     public var useMarks = true
+    // Where a card hides the word, a field to type it instead of the button that shows it.
+    public var typeAnswer = false
     public var reviewKnown = true
     // 0: full accentuation (ку̏ћа), 1: stressed syllable only (ку́ћа), 2: none.
     public var accentMode = 1
@@ -70,7 +72,7 @@ public struct Prefs: Codable, Equatable {
 
     enum CodingKeys: String, CodingKey, CaseIterable {
         case deckId = "deck"
-        case uiLang, latinFirst, showBothScripts, autoSpeak, cardMode, activeSize, cardCount, useMarks, reviewKnown, accentMode, accentKey
+        case uiLang, latinFirst, showBothScripts, autoSpeak, cardMode, activeSize, cardCount, useMarks, typeAnswer, reviewKnown, accentMode, accentKey
         case theme, wordSize, order, shuffleSeed, currentKey, categories, todayDate, todayCount
         case lockMode, lastShown, pendingAnswer
         case themeMode
@@ -90,6 +92,7 @@ public struct Prefs: Codable, Equatable {
         activeSize = try c.decodeIfPresent(Int.self, forKey: .activeSize) ?? d.activeSize
         cardCount = try c.decodeIfPresent(Int.self, forKey: .cardCount) ?? d.cardCount
         useMarks = try c.decodeIfPresent(Bool.self, forKey: .useMarks) ?? d.useMarks
+        typeAnswer = try c.decodeIfPresent(Bool.self, forKey: .typeAnswer) ?? d.typeAnswer
         reviewKnown = try c.decodeIfPresent(Bool.self, forKey: .reviewKnown) ?? d.reviewKnown
         accentMode = try c.decodeIfPresent(Int.self, forKey: .accentMode) ?? d.accentMode
         accentKey = try c.decodeIfPresent(Bool.self, forKey: .accentKey) ?? d.accentKey
