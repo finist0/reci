@@ -6,12 +6,17 @@ const emphasis = new Set(["b", "strong", "u"]);
 // resource URLs. Quoted '>' is data until its matching quote is closed.
 // With tags, the markup of the shown elements stays and only comments and
 // hidden elements go, so that a parser of the markup sees what a card shows.
-// mark(name, close, markup) adds what it returns after each shown element.
+// Without tags, the cells of a table row stay apart: a conjugation table would
+// otherwise read "ichbinwar".
+// mark(name, close, markup) adds what it returns after each shown element; in a
+// new cell it waits for the text of the cell, so that the dot stays out of it.
 export const markOpen = "\u0002", markClose = "\u0003";
 // The mark that puts bold and underlined text between markOpen and markClose.
 export const emphasized = (name, close) => emphasis.has(name) ? (close ? markClose : markOpen) : "";
 export function visibleText(s, tags = false, mark = null) {
     const out = [], suppressed = [];
+    // The places of the whitespace since the last text, and the marks of a cell without text yet.
+    let cell = false, written = false, spaces = [], held = [];
     for (let i = 0; i < s.length;) {
         if (s.startsWith("<!--", i)) {
             const end = s.indexOf("-->", i + 4);
@@ -20,7 +25,16 @@ export function visibleText(s, tags = false, mark = null) {
         }
         const declaration = s.startsWith("<!",i);
         if (!declaration && (s[i] !== "<" || !/[a-z]/i.test(s[i + (s[i + 1] === "/" ? 2 : 1)] ?? ""))) {
-            if (!suppressed.length) out.push(s[i]);
+            if (!suppressed.length) {
+                if (!"\t\n\f\r ".includes(s[i])) {
+                    if (cell) out.push(" \u00b7 ", ...held);
+                    cell = false;
+                    written = true;
+                    spaces = [];
+                    held = [];
+                    out.push(s[i]);
+                } else if (!cell) spaces.push(out.push(s[i]) - 1);
+            }
             i++;
             continue;
         }
@@ -41,9 +55,20 @@ export function visibleText(s, tags = false, mark = null) {
             if (!close) suppressed.push(name);
         } else if (!suppressed.length) {
             if (tags) out.push(s.slice(at, i));
-            else if (breaks.has(name)) out.push("\n");
-            if (mark) out.push(mark(name, close, s.slice(at, i)));
+            else if (breaks.has(name)) {
+                out.push(...held, "\n");
+                cell = written = false;
+                spaces = [];
+                held = [];
+            } else if (!close && (name === "td" || name === "th") && written) {
+                // The indentation between the cells of a pretty-printed row goes.
+                for (const space of spaces.reverse()) out.splice(space, 1);
+                spaces = [];
+                cell = true;
+            }
+            const text = mark?.(name, close, s.slice(at, i));
+            if (text) (cell && (!close || held.length) ? held : out).push(text);
         }
     }
-    return out.join("");
+    return out.concat(held).join("");
 }

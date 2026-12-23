@@ -86,6 +86,16 @@
     "",
     "<i><b><ul><li>tilted</li></ul></b></i>"
    ]
+  },
+  {
+   "id": "1700000000009",
+   "guid": "fmt-ici",
+   "fields": [
+    "ići",
+    "to go",
+    "",
+    "<table>\n <tr>\n  <td><b>ja </b></td>\n  <td> <b>idem</b></td>\n  <td><b></b></td>\n  <td><i>išao</i></td>\n </tr>\n <tr><td>ti</td><td><a href=\"/wiki/kuća\">ideš</a></td></tr>\n</table>"
+   ]
   }
  ],
  "mapping": [
@@ -305,6 +315,19 @@
    ],
    "plainNote": "tilted",
    "shownNote": "• \u0002\u0004tilted\u0005\u0003"
+  },
+  "ići": {
+   "meaning": "to go",
+   "example": "",
+   "note": "\u0002ja\u0003 · \u0002idem\u0003 · \u0004išao\u0005\nti · \u0006kuća\u001fideš\u0007",
+   "senses": [
+    "to go"
+   ],
+   "meanings": [
+    "to go"
+   ],
+   "plainNote": "ja · idem · išao\nti · ideš",
+   "shownNote": "\u0002ja\u0003 · \u0002idem\u0003 · \u0004išao\u0005\nti · \u0006kuća\u001fideš\u0007"
   }
  },
  "runs": [
