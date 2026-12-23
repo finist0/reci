@@ -8,8 +8,10 @@ marks, its part of speech, and its forms in small letters, as pymorphy3 gives th
 those of the paradigm whose normal form is the headword and whose part of speech is that of the
 card; the participles are left out, as words of their own. A noun also gets the words derived
 from it that data/ru-derived.tsv lists and their forms, so that a tap on "дьявольский" opens
-"дьявол"; one that has a card of its own is left out. A headword pymorphy3 does not know as such
-and with no derived words has no line.
+"дьявол". A form of a derived word that is a word of another card is left out (столовой of
+столовая, абсурдно the adverb), as a derived word that has a card of its own is, and so are its
+comparatives with по- (победнее). A headword pymorphy3 does not know as such and with no derived
+words has no line.
 
 Usage: python data/scripts/build_ru_forms.py [--check]
 --check: exit 1 if data/ru-forms.tsv is not what it would write.
@@ -47,7 +49,9 @@ def plain(s):
     return "".join(c for c in s if c not in STRESS).lower().replace("ё", "е")
 
 
-def forms_of(morph, word, pos):
+def forms_of(morph, word, pos, derived=False):
+    """derived: a word derived from a noun, whose comparatives with по- (победнее of победный) are
+    those of another word (бедный)."""
     want = POS[pos]
     out = set()
     key = plain(word)
@@ -55,7 +59,7 @@ def forms_of(morph, word, pos):
         if p.tag.POS not in want or plain(p.normal_form) != key:
             continue
         for f in p.lexeme:
-            if f.tag.POS not in LEFT_OUT:
+            if f.tag.POS not in LEFT_OUT and not (derived and "Cmp2" in f.tag):
                 out.add(f.word)
     out.discard(word.lower())
     return sorted(out)
@@ -87,15 +91,23 @@ def derived():
 def table():
     morph = pymorphy3.MorphAnalyzer()
     words = sorted(headwords())
-    heads = {plain(w) for w, _ in words}
+    own = {(w, pos): forms_of(morph, w, pos) for w, pos in words}
+    # The cards each word is the headword or a form of.
+    cards = {}
+    for card, forms in own.items():
+        for f in [card[0].lower()] + forms:
+            cards.setdefault(plain(f), set()).add(card)
     more = derived()
     lines = []
     for word, pos in words:
-        forms = forms_of(morph, word, pos)
+        forms = own[(word, pos)]
         if pos == "noun":
             for d in more.get(word, []):
-                if d not in heads:
-                    forms = sorted(set(forms) | {d} | set(forms_of(morph, d, "adj")))
+                # A word of another card keeps opening that card alone: столовой of столовая,
+                # абсурдно the adverb.
+                dforms = {f for f in [d] + forms_of(morph, d, "adj", derived=True)
+                          if not cards.get(plain(f), set()) - {(word, pos)}}
+                forms = sorted(set(forms) | dforms)
         if forms:
             lines.append(f"{word}\t{pos}\t{' '.join(forms)}\n")
     return HEADER + "".join(lines)
