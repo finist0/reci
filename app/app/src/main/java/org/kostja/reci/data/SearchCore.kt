@@ -570,7 +570,7 @@ object SearchCore {
             val stemmed = stemKey?.let { ix.stems[it] }.orEmpty().toHashSet()
             ix.docs.forEachIndexed { i, doc ->
                 if (i % 256 == 255) check()
-                if (doc.type in settings.off) return@forEachIndexed
+                if (doc.type in settings.off || doc.imported && own != settings.learn) return@forEachIndexed
                 // The score of a hit: a headword by its tier, an item of a translation just after a
                 // headword of the same tier, the text after both; at each place what only the soft
                 // key matches comes after what is as typed.

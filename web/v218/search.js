@@ -482,7 +482,7 @@ export function start(indexes, settings, query) {
             for (; i < ix.docs.length; i++) {
                 if (i % 256 === 255 && performance.now() > end) return false;
                 const doc = ix.docs[i];
-                if (off.includes(doc.type)) continue;
+                if (off.includes(doc.type) || (doc.imported && own.lang !== learn)) continue;
                 // The score of a hit: a headword by its tier, an item of a translation just after
                 // a headword of the same tier, the text after both; at each place what only the
                 // soft key matches comes after what is as typed.

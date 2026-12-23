@@ -654,7 +654,7 @@ public enum SearchCore {
                     stemmed = Set(ix.stems[k] ?? [])
                 }
             }
-            for (i, doc) in ix.docs.enumerated() where !settings.off.contains(doc.type) {
+            for (i, doc) in ix.docs.enumerated() where !settings.off.contains(doc.type) && (!doc.imported || own == settings.learn) {
                 if i % 256 == 255 && cancelled() { return [] }
                 // The score of a hit: a headword by its tier, an item of a translation just after a
                 // headword of the same tier, the text after both; at each place what only the soft

@@ -76,7 +76,7 @@ test("a seeded pair migrates once and the learning queue uses its sections and p
     assert.equal(R.current()?.cyr,f.transitQueue[0]);
     const search = await import("../v218/search.js");
     const ix = search.index(D.current(),R.words);
-    assert.deepEqual(search.run([ix],{inText:true},f.cards[0].note)[0].hits,[D.current().id + ":" + R.current().key]);
+    assert.deepEqual(search.run([ix],{learn:f.learned,inText:true},f.cards[0].note)[0].hits,[D.current().id + ":" + R.current().key]);
     assert.ok(await R.answer(R.current(),3));
     assert.equal(R.progress(R.current()).phase,R.RECALL);
     await R.refreshLibrary();

@@ -233,7 +233,7 @@ class ImportLibraryTest {
             val showing = requireNotNull(Repo.current())
             assertEquals(first.id, showing.key)
             val ix = SearchCore.index(Decks.current,Repo.words)
-            val hits = SearchCore.run(listOf(ix),SearchCore.Settings(inText = true),showing.note)
+            val hits = SearchCore.run(listOf(ix),SearchCore.Settings(learn = Decks.current.target,inText = true),showing.note)
             assertEquals(listOf(Decks.current.id + ":" + first.id),hits.single().hits)
             assertTrue(Repo.answer(showing,State.KNOWN))
             assertEquals(Repo.RECALL,Repo.progress(showing).phase)

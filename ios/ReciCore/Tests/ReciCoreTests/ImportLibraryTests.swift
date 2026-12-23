@@ -177,7 +177,7 @@ final class ImportLibraryTests: XCTestCase {
         repo.step(1)
         let first = try XCTUnwrap(repo.current())
         let query = try XCTUnwrap(f.cards.first?.note)
-        let matches = SearchCore.run([SearchCore.index(store.deck,repo.words)],SearchCore.Settings(inText:true),query)
+        let matches = SearchCore.run([SearchCore.index(store.deck,repo.words)],SearchCore.Settings(learn:store.deck.target,inText:true),query)
         XCTAssertEqual(matches.first?.hits,[store.deck.id + ":" + first.key])
         XCTAssertTrue(repo.answer(first,Mark.known))
         XCTAssertEqual(repo.progress(first).phase,Repo.recall)
