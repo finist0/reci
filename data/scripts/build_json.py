@@ -87,10 +87,27 @@ def ru_noun(meaning):
     return None, None
 
 
+# Nouns in -а a man takes masculine words with ("тај будала", "он је варалица"): the feminine label
+# of their cards is only half of their gender, and no Russian gender differs from it.
+SR_COMMON_GENDER = {"битанга", "будала", "будалица", "варалица", "добрица", "избеглица", "издајица", "кукавица", "луталица",
+                    "маза", "незналица", "пијандура", "пијаница", "пропалица", "самоубица", "сањалица", "свађалица",
+                    "свезналица", "скитница", "спаваљица", "улизица", "хуља", "шкртица"}
+SR_PREPOSITIONS = {"без", "до", "за", "због", "из", "између", "испод", "изнад", "код", "на", "над", "о", "об", "од", "око",
+                   "по", "под", "поред", "после", "пре", "при", "против", "са", "с", "у", "уз", "кроз"}
+
+
+def adjective_stem(word):
+    """The stem an adjective keeps in its three genders: добар, добра, добро and добри give добр."""
+    if word[-1] in "аоеи":
+        return word[:-1]
+    return word[:-2] + word[-1] if word[-2:-1] == "а" else word
+
+
 def serbian_nouns():
-    """The gender of each Serbian noun of the sr-ru cards, by its spelling, and whether the spelling
-    is a noun only. A noun whose cards disagree or name a plural ("ж. р. мн.") has no gender."""
-    genders, other = {}, set()
+    """What the sr-ru cards say of Serbian words: the gender of each noun by its spelling, the words
+    that are not nouns, and the stems of the adjectives. A noun of common gender, or one whose cards
+    disagree or name a plural ("ж. р. мн."), has no gender."""
+    genders, other, adjectives = {}, set(), set()
     for path in sorted(DECKS["sr-ru"]["src"].glob("*.jsonl")):
         for line in path.read_text(encoding="utf-8").splitlines():
             if not line.strip():
@@ -98,29 +115,38 @@ def serbian_nouns():
             e = json.loads(line)
             if e["pos"] != "noun":
                 other.add(e["cyr"])
+                if e["pos"] == "adj":
+                    adjectives.add(adjective_stem(e["cyr"]))
                 continue
-            g = SR_GENDER.get(e.get("gram", ""))
+            g = None if e["cyr"] in SR_COMMON_GENDER else SR_GENDER.get(e.get("gram", ""))
             genders[e["cyr"]] = g if genders.get(e["cyr"], g) == g else None
-    return genders, {w: w not in other for w in genders}
+    return genders, other, adjectives
 
 
-def sr_noun(meaning, genders, noun_only):
-    """The Serbian noun a meaning names and its gender: the meaning itself when it is one word,
-    else its first noun ("железничка станица"), unless that word is something else too."""
-    words = SR_WORD.findall(meaning.split("(")[0].lower())
+def sr_noun(meaning, genders, other, adjectives):
+    """The Serbian noun that heads a meaning and its gender. Synonyms after a comma and what follows
+    a preposition ("кутијица за накит") are left out. Only adjectives the cards know may stand before
+    the noun ("железничка станица"): any other word may be the head itself, with no card of its own."""
+    words = SR_WORD.findall(re.split(r"[(,;]", meaning)[0].lower())
+    words = words[:next((i for i, w in enumerate(words) if i and w in SR_PREPOSITIONS), len(words))]
     if len(words) == 1:
         return words[0], genders.get(words[0])
-    w = next((w for w in words if w in genders), None)
-    return (w, genders[w]) if w and noun_only[w] else (None, None)
+    for i, w in enumerate(words):
+        if adjective_stem(w) in adjectives and i + 1 < len(words):
+            continue
+        return (w, genders[w]) if w in genders and w not in other else (None, None)
+    return None, None
 
 
 SR_TO_RU = str.maketrans({"ј": "й", "ћ": "ч", "ђ": "дж", "џ": "дж", "љ": "ль", "њ": "нь"})
 
 
 def looks_alike(sr, ru):
-    """True for cognates such as бол/боль, проблем/проблема, кафа/кофе."""
+    """True for cognates such as бол/боль, проблем/проблема, кафа/кофе. A looser likeness counts only
+    with the same beginning: доказ/доказательство, but not чело/лоб."""
     a = sr.lower().translate(SR_TO_RU)
-    if difflib.SequenceMatcher(None, a, ru).ratio() >= 0.55 or (len(a) >= 4 and ru.startswith(a[:4])):
+    ratio = difflib.SequenceMatcher(None, a, ru).ratio()
+    if ratio >= 0.65 or (len(a) >= 4 and ru.startswith(a[:4])) or (ratio >= 0.55 and ru.startswith(a[:3])):
         return True
     skeleton = lambda w: re.sub(r"[аеиоуыэюяьйъ]", "", w)
     return len(skeleton(a)) >= 2 and skeleton(a) == skeleton(ru)
