@@ -1,8 +1,8 @@
 // Speech through the browser's voices; the counterpart of data/Speaker.kt.
 
 import { toLatin } from "./data.js";
-import { current, locale } from "./decks.js";
-import { pickVoice, spokenHeadword } from "./voices.js";
+import { current, locale, noVoice as noVoiceOfDeck, t } from "./decks.js";
+import { pickVoice, spokenHeadword, tellsDeviceVoices } from "./voices.js";
 
 const synth = window.speechSynthesis;
 let voice = null;
@@ -18,8 +18,9 @@ const fallback = { ru: "ru-RU", en: "en-US", sr: "sr-RS" };
 // A voice of the device for the language tag, which the text of an imported deck never leaves
 // for a speech server: {voice, latin}, else null.
 function onDevice(tag) {
-    if (!synth) return null;
-    const picked = pickVoice(tag, synth.getVoices().map(v => ({ v, name: v.name, lang: v.lang, local: v.localService === true })));
+    const voices = synth?.getVoices() ?? [];
+    if (!tellsDeviceVoices(voices, navigator.userAgent)) return null;
+    const picked = pickVoice(tag, voices.map(v => ({ v, name: v.name, lang: v.lang, local: v.localService === true })));
     return picked && { voice: picked.voice.v, latin: picked.latin };
 }
 
@@ -69,6 +70,10 @@ export function voiceName() {
         return v.lang;
     }
 }
+
+// What the settings say without a voice.
+export const noVoice = () => (candidates[current().target] || tellsDeviceVoices(synth.getVoices(), navigator.userAgent) ? noVoiceOfDeck()
+    : t("В этом браузере слова импортированных колод не произносятся"));
 
 export const canSpeak = () => !!synth;
 

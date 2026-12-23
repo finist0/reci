@@ -8,7 +8,7 @@ import * as R from "./repo.js";
 import * as Decks from "./decks.js";
 import { t, plural, primary, native } from "./decks.js";
 import { prefs, setPref, setPrefs, keepPref, onChange, unsavedBackup, hasProgress, unsaved, cardScale, headSize, glassFilter, glassDim, WORD_SIZE, GLASS, GLASS_DIM, DONT_KNOW, UNSURE, KNOWN } from "./store.js";
-import { speak, voiceName, onVoices, canSpeak, importedVoice, sayImported } from "./speech.js";
+import { speak, voiceName, noVoice, onVoices, canSpeak, importedVoice, sayImported } from "./speech.js";
 import * as T from "./telemetry.js";
 import * as W from "./whatsnew.js";
 import * as Th from "./theme.js";
@@ -1894,7 +1894,7 @@ function settingsRoot() {
     ${groupTitle(t("Звук"))}
     ${panel(toggle(t("Произносить слово сразу"), null, prefs.autoSpeak, "autospeak") + line +
         navRow(t("Голос"), !canSpeak() ? t("Браузер не умеет озвучивать")
-            : voice ? t("%s · нажмите, чтобы послушать", voice[0].toUpperCase() + voice.slice(1)) : Decks.noVoice(), "testvoice"))}
+            : voice ? t("%s · нажмите, чтобы послушать", voice[0].toUpperCase() + voice.slice(1)) : noVoice(), "testvoice"))}
     ${panel(section("data") + line +
         navRow(t("Написать разработчику"), T.state.queue.length ? t("Ждут отправки: %d", T.state.queue.length) : t("Идея, ошибка или вопрос"), "write") + line +
         section("feedback") + line + navRow(t("Поделиться"), null, "shareapp") + line + section("about"))}`;

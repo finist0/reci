@@ -24,6 +24,12 @@ function parse(tag, wanted) {
     return { lang, script, region };
 }
 
+// Whether the browser tells the voices of the device from those of a server. Browsers on Android do
+// not: Chromium there calls every voice local and speaks in whichever voice the engine has for the
+// language. A page asked for as the desktop site hides Android in the user agent, but the voices
+// still come as "de_DE", where other systems write "de-DE".
+export const tellsDeviceVoices = (voices, ua) => !/Android/.test(ua) && !voices.some(v => v.lang.includes("_"));
+
 // voices: [{name, lang, local}]. The voice picked and whether it reads Latin only, else null.
 export function pickVoice(tag, voices) {
     const want = parse(tag, true);

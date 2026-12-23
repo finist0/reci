@@ -725,6 +725,10 @@
   "en": "No Serbian, Croatian or Bosnian voice",
   "sr": "Нема српског, хрватског ни босанског гласа"
  },
+ "В этом браузере слова импортированных колод не произносятся": {
+  "en": "This browser does not read out words of imported decks",
+  "sr": "У овом прегледачу речи увезених шпилова се не изговарају"
+ },
  "Нет голоса этого языка на устройстве": {
   "en": "No voice for this language on the device",
   "sr": "Нема гласа за овај језик на уређају"
