@@ -4,9 +4,10 @@ import SwiftUI
 import UIKit
 
 // The tours over the real screens (Tours, TourRun.swift and TourLayout.swift in ReciCore): the
-// screen dimmed, a white ring around each target, a white arrow to it from its tip, and the main
-// tip with the buttons. The screen under it takes no touch and is hidden from VoiceOver; the
-// escape gesture skips the tour. The counterpart of ui/Tour.kt and web/js/tour.js.
+// screen dimmed, a white ring in a soft halo around each target, a thin white arrow to it from
+// its tip, and the main tip with the buttons. The tips take the card, text and link colours of
+// the theme. The screen under it takes no touch and is hidden from VoiceOver; the escape gesture
+// skips the tour. The counterpart of ui/Tour.kt and web/js/tour.js.
 
 // The tours of the app: their state, kept on this device only, the one on screen, and where the
 // targets of the screens are.
@@ -393,8 +394,7 @@ enum TipText {
     static let padH: CGFloat = 14
     static let padV: CGFloat = 10
     static let between: CGFloat = 8
-    static let text = Color(hex: 0x1F2420)
-    static let faint = Color(hex: 0x7A7F78)
+    static let corner: CGFloat = 16
 
     private static let regular = UIFont.systemFont(ofSize: size)
     private static let bold = UIFont.systemFont(ofSize: size, weight: .semibold)
@@ -407,7 +407,7 @@ enum TipText {
         return out
     }
 
-    static func styled(_ s: String, accent: Color) -> AttributedString {
+    static func styled(_ s: String, accent: Color, text: Color) -> AttributedString {
         var out = AttributedString()
         for part in Tours.bold(s) {
             var a = AttributedString(part.text)
@@ -623,7 +623,7 @@ private struct TourLayer: View {
     @ViewBuilder
     private func content(_ s: (key: String, inView: [String], gone: [String])?) -> some View {
         let _ = engine.moved
-        let accent = model.palette.winter ? model.palette.buttonFill : model.palette.link
+        let accent = model.palette.link
         let found = s.map { s in ids.indices.filter { s.inView.contains(ids[$0]) && engine.anchors.seen(ids[$0], within: screen)?.shown != nil } } ?? []
         let boxes = found.map { box(engine.anchors.seen(ids[$0], within: screen)!.shown!) }
         let skipText = t(TourEngine.content.skip)
@@ -649,11 +649,12 @@ private struct TourLayer: View {
                     .accessibilityIdentifier("tour.frame:" + id)
                     .accessibilityHidden(reader || !TourEngine.tracing)
                 if let tip = shown.tips[n] {
-                    Text(TipText.styled(tips[target], accent: accent))
+                    Text(TipText.styled(tips[target], accent: accent, text: model.palette.text))
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.horizontal, TipText.padH).padding(.vertical, TipText.padV)
                         .frame(width: tip.w, height: tip.h, alignment: .topLeading)
-                        .background(RoundedRectangle(cornerRadius: 14).fill(.white).shadow(color: .black.opacity(0.25), radius: 8, y: 2))
+                        .background(RoundedRectangle(cornerRadius: TipText.corner).fill(model.palette.card).shadow(color: .black.opacity(0.25), radius: 9, y: 3))
+                        .overlay(RoundedRectangle(cornerRadius: TipText.corner).strokeBorder(model.palette.divider, lineWidth: 1))
                         .position(x: tip.cx, y: tip.cy)
                         // VoiceOver hears it with the main tip, which says the whole step.
                         .accessibilityElement(children: .ignore)
@@ -705,7 +706,7 @@ private struct TourLayer: View {
         let b = shown.main
         let texts = VStack(alignment: .leading, spacing: TipText.between) {
             ForEach(Array(paragraphs.enumerated()), id: \.offset) { _, p in
-                Text(TipText.styled(p, accent: accent)).fixedSize(horizontal: false, vertical: true)
+                Text(TipText.styled(p, accent: accent, text: model.palette.text)).fixedSize(horizontal: false, vertical: true)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -730,7 +731,8 @@ private struct TourLayer: View {
         }
         .padding(.horizontal, TipText.padH).padding(.vertical, TipText.padV)
         .frame(width: b.w, height: b.h, alignment: .topLeading)
-        .background(RoundedRectangle(cornerRadius: 14).fill(.white).shadow(color: .black.opacity(0.3), radius: 10, y: 3))
+        .background(RoundedRectangle(cornerRadius: TipText.corner).fill(model.palette.card).shadow(color: .black.opacity(0.3), radius: 12, y: 4))
+        .overlay(RoundedRectangle(cornerRadius: TipText.corner).strokeBorder(model.palette.divider, lineWidth: 1))
         .position(x: b.cx, y: b.cy)
         .id("\(run.id)|\(stepAt)|\(run.group)|\(run.part)|\(run.skipped)")
         .onAppear {
@@ -746,13 +748,13 @@ private struct TourLayer: View {
             // again.
             if !run.skipped {
                 Button { engine.skip() } label: {
-                    Text(t("Пропустить")).font(font).foregroundStyle(TipText.faint).lineLimit(1)
+                    Text(t("Пропустить")).font(font).foregroundStyle(model.palette.secondary).lineLimit(1)
                 }
                 .accessibilityIdentifier("tour.skip")
             }
             Spacer(minLength: 0)
             if count && !run.skipped && steps.count > 1 {
-                Text("\(stepAt + 1) / \(steps.count)").font(.system(size: 13 * uiScale)).foregroundStyle(TipText.faint).lineLimit(1)
+                Text("\(stepAt + 1) / \(steps.count)").font(.system(size: 13 * uiScale)).foregroundStyle(model.palette.secondary).lineLimit(1)
                     .fixedSize()
                     .accessibilityIdentifier("tour.count")
                 Spacer(minLength: 0)
@@ -776,7 +778,8 @@ private struct TourLayer: View {
     }
 }
 
-// The dimmed screen with a hole and a white ring at each target, and the arrows.
+// The dimmed screen with a hole at each target, a white ring in a soft halo round it, and the
+// arrows with open heads.
 private struct Scrim: View {
     let shown: TourLayout.Placement?
 
@@ -785,24 +788,27 @@ private struct Scrim: View {
             var dim = Path(CGRect(origin: .zero, size: size))
             let rings = shown?.rings ?? []
             for b in rings { dim.addPath(Self.ring(b)) }
-            ctx.fill(dim, with: .color(Color(hex: 0x101410).opacity(0.5)), style: FillStyle(eoFill: true))
-            for b in rings { ctx.stroke(Self.ring(b), with: .color(.white), lineWidth: 2.5) }
+            ctx.fill(dim, with: .color(Color(hex: 0x0C110E).opacity(0.58)), style: FillStyle(eoFill: true))
+            let line = StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round)
+            for b in rings {
+                ctx.stroke(Self.ring(b), with: .color(Color.white.opacity(0.28)), lineWidth: 7)
+                ctx.stroke(Self.ring(b), with: .color(.white), style: line)
+            }
             for a in shown?.arrows ?? [] {
                 var path = Path()
                 path.move(to: CGPoint(x: a.from.x, y: a.from.y))
                 path.addQuadCurve(to: CGPoint(x: a.to.x, y: a.to.y), control: CGPoint(x: a.via.x, y: a.via.y))
-                ctx.stroke(path, with: .color(.white), style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                ctx.stroke(path, with: .color(.white), style: line)
                 // The head points along the end of the curve.
                 let dx = a.to.x - a.via.x, dy = a.to.y - a.via.y
                 let len = (dx * dx + dy * dy).squareRoot()
                 guard len > 0.01 else { continue }
-                let ux = dx / len, uy = dy / len, back = 9.0, half = 5.0
+                let ux = dx / len, uy = dy / len, back = 8.0, half = 5.0
                 var head = Path()
-                head.move(to: CGPoint(x: a.to.x, y: a.to.y))
-                head.addLine(to: CGPoint(x: a.to.x - ux * back - uy * half, y: a.to.y - uy * back + ux * half))
+                head.move(to: CGPoint(x: a.to.x - ux * back - uy * half, y: a.to.y - uy * back + ux * half))
+                head.addLine(to: CGPoint(x: a.to.x, y: a.to.y))
                 head.addLine(to: CGPoint(x: a.to.x - ux * back + uy * half, y: a.to.y - uy * back - ux * half))
-                head.closeSubpath()
-                ctx.fill(head, with: .color(.white))
+                ctx.stroke(head, with: .color(.white), style: line)
             }
         }
         .allowsHitTesting(false)
@@ -810,7 +816,7 @@ private struct Scrim: View {
     }
 
     private static func ring(_ b: TourLayout.Box) -> Path {
-        let r = min(min(b.w, b.h) / 2, 22)
+        let r = min(min(b.w, b.h) / 2, TourLayout.corner)
         return Path(roundedRect: CGRect(x: b.l, y: b.t, width: b.w, height: b.h), cornerRadius: r)
     }
 }
