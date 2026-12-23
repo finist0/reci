@@ -3,7 +3,7 @@ import XCTest
 @testable import ReciCore
 
 // The help: which questions, lines and links to the tours a page shows, by tests/tutorial.json,
-// which web/tests/tutorial.test.mjs and TutorialTest.kt run too; and the help of this app.
+// which web/tests/tutorial.test.mjs and HelpTest.kt run too; and the help of this app.
 final class TutorialTests: XCTestCase {
     private let fixture = Fixtures.json("tests/tutorial.json") as! [String: Any]
 
