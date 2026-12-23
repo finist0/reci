@@ -2680,6 +2680,14 @@
   "en": "“Show letters”: letters your keyboard lacks. You can do without them: kuca finds кућа",
   "sr": "„Прикажи слова” — слова којих нема на тастатури. Може и без њих: kuca налази кућа"
  },
+ "Буквы, которых нет на клавиатуре. Можно и без них: jabloko найдёт яблоко": {
+  "en": "Letters your keyboard lacks. You can do without them: jabloko finds яблоко",
+  "sr": "Слова којих нема на тастатури. Може и без њих: jabloko налази яблоко"
+ },
+ "«Показать буквы» — буквы, которых нет на клавиатуре. Можно и без них: jabloko найдёт яблоко": {
+  "en": "“Show letters”: letters your keyboard lacks. You can do without them: jabloko finds яблоко",
+  "sr": "„Прикажи слова” — слова којих нема на тастатури. Може и без њих: jabloko налази яблоко"
+ },
  "Здесь не только грамматика: разборы похожих слов, заметки, выражения": {
   "en": "Not only grammar here: similar words compared, notes, phrases",
   "sr": "Овде није само граматика: поређења сличних речи, белешке, изрази"
