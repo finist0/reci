@@ -121,6 +121,24 @@ test("a browser that never picked gets the fir branch in winter", t => {
     assert.equal(Th.themeMode(S.prefs), "auto");
 });
 
+// Своя тема of 2.14 left its colours in the storage: the next write leaves them out, and the
+// palette it stored stays.
+test("the colours of Своя тема of 2.14 go from the storage", async () => {
+    const before = storage.get("reci.prefs");
+    const custom = fixture.choice.find(o => o.prefs.themeMode === "custom" && "customBg" in o.prefs);
+    storage.set("reci.prefs", JSON.stringify(custom.prefs));
+    try {
+        const old = await import("../v216/store.js?custom");
+        old.setPrefs({ wordSize: old.prefs.wordSize });
+        const kept = JSON.parse(storage.get("reci.prefs"));
+        for (const k of Object.keys(custom.prefs).filter(k => k.startsWith("custom"))) assert.equal(k in kept, false, k);
+        assert.equal(kept.themeMode, "custom");
+        assert.equal(kept.theme, custom.prefs.theme);
+    } finally {
+        if (before === undefined) storage.delete("reci.prefs"); else storage.set("reci.prefs", before);
+    }
+});
+
 test("the choice a progress file carries", () => {
     for (const o of fixture.choice) {
         S.importData(file(structuredClone(o.prefs)));
