@@ -380,6 +380,12 @@ private fun SettingsLearning() {
             modifier = Modifier.padding(start = 18.dp, end = 18.dp, bottom = 12.dp),
         )
         Line()
+        Toggle(
+            t("Вводить слово с клавиатуры"),
+            if (Prefs.cardMode == 2) t("В режиме «Слово» вводить нечего") else t("Поле для ввода вместо кнопки «Показать слово»"),
+            Prefs.typeAnswer,
+        ) { Prefs.typeAnswer = it }
+        Line()
         Choice(
             t("Слов в работе одновременно"), listOf("10", "15", "20", "30"), listOf(10, 15, 20, 30).indexOf(Prefs.activeSize).coerceAtLeast(0),
         ) {
