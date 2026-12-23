@@ -76,7 +76,7 @@ class FormsStoredUiTest {
         compose.onNodeWithTag("forms-link").performClick()
         compose.waitForIdle()
         tag("forms-stored-cases-gen").assert(hasText("мене / ме", substring = true)).assert(hasContentDescription("родительный", substring = true))
-        tag("forms-stored-cases-ins").assert(hasText("мном / мноме", substring = true))
+        tag("forms-stored-cases-ins").assert(hasText("мном", substring = true)).assert(hasText("мноме", substring = true).not())
         compose.onAllNodesWithTag("forms-stored-cases-voc").assertCountEquals(0)
         tag("forms-stored-note").assert(hasText("без мене, према њему", substring = true))
         tag("forms-topic-pronouns")
