@@ -147,6 +147,27 @@ test("the search cases over the small decks", () => {
     }
 });
 
+test("the search cases over the cards of imported decks, Serbian folded and found by our forms, others as written", async () => {
+    const WI = await import("../v216/word-index.js");
+    const { importedExamples } = await import("../v216/repo.js");
+    const { importedSenses } = await import("../v216/anki/anki-text.js");
+    const im = json("../tests/search-imported.json");
+    const wix = WI.read(im.index, im.listed);
+    const by = WI.lookup(wix);
+    const forms = k => WI.forms(wix, by, k);
+    // The cards as projectImports in repo.js makes them.
+    const indexes = Object.fromEntries(im.decks.map(d => [d.id, S.index(d, im.cards[d.id].map(c => {
+        const senses = importedSenses(c.meaning);
+        return {...parse({key:c.id, cyr:c.word, meanings:senses.map(x => x.text), senses, level:-1, topic:"", pos:"imported", note:c.note}, d),
+            family:"f", learned:d.target, translation:c.translation, sections:[], examples:importedExamples(c.example, c.gloss)};
+    }), [], forms)]));
+    assert.ok(im.cases.length > 20);
+    for (const c of im.cases) {
+        const got = S.run([indexes[c.deck]], c.settings, c.query).map(s => [s.lang, s.type, s.total, s.hits]);
+        assert.deepEqual(got, c.expect, c.name);
+    }
+});
+
 // The decks the app carries: the data change, so no exact order, only what must hold.
 const Decks = json("../app/app/src/main/assets/decks.json");
 function real(id) {

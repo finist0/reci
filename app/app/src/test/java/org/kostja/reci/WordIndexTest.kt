@@ -163,6 +163,8 @@ class WordIndexTest {
             for (c in ix.cards.filterIndexed { i, _ -> i % 97 == 0 }) {
                 assertEquals("${d.id}: ${c.key}", WordIndex.resolve(ix, WordIndex.lookup(ix), c.forms, c.key), finder.resolve(c.forms, c.key))
             }
+            // The forms of a headword, homonyms together, as the search takes them.
+            for ((h, cs) in ix.cards.groupBy { it.head }) assertEquals("${d.id}: $h", cs.flatMap { it.forms }.toSet(), finder.forms(h).toSet())
         }
         for (c in cases()) same(c.index, c.deck)
         val shared = fixture.getJSONObject("shared")

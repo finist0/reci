@@ -172,6 +172,32 @@ final class SearchCoreTests: XCTestCase {
         }
     }
 
+    func testTheSearchCasesOverTheCardsOfImportedDecksSerbianFoldedAndFoundByOurFormsOthersAsWritten() {
+        let im = Fixtures.json("tests/search-imported.json") as! [String: Any]
+        func deck(_ o: [String: String]) -> Deck { Deck(id: o["id"]!, target: o["target"]!, native: o["native"]!, words: "", grammar: "") }
+        let finder = WordIndex.finder(im["index"] as! String, deck: deck(im["listed"] as! [String: String]))!
+        var indexes: [String: SearchCore.Index] = [:]
+        for d in (im["decks"] as! [[String: String]]).map(deck) {
+            // The cards as the import library gives them to the repo.
+            let words = ((im["cards"] as! [String: Any])[d.id] as! [[String: String]]).map { c in
+                Word(card: LibraryCard(id: c["id"]!, translation: c["translation"]!, word: c["word"]!, meaning: c["meaning"]!,
+                                       example: c["example"]!, gloss: c["gloss"]!, note: c["note"]!, progress: nil, sections: []), pair: d.pair)
+            }
+            indexes[d.id] = SearchCore.index(d, words, forms: { finder.forms($0) })
+        }
+        let cases = im["cases"] as! [[String: Any]]
+        XCTAssertGreaterThan(cases.count, 20)
+        for c in cases {
+            let s = c["settings"] as! [String: Any]
+            let settings = SearchCore.Settings(learn: s["learn"] as! String, dir: s["dir"] as! String,
+                                               off: Set(s["off"] as! [String]), inText: s["inText"] as! Bool)
+            let got = SearchCore.run([indexes[c["deck"] as! String]!], settings, c["query"] as! String)
+                .map { "\($0.lang) \($0.type) \($0.total) \($0.hits)" }
+            let expect = (c["expect"] as! [[Any]]).map { "\($0[0] as! String) \($0[1] as! String) \($0[2] as! Int) \($0[3] as! [String])" }
+            XCTAssertEqual(got, expect, c["name"] as! String)
+        }
+    }
+
     // The decks the app carries: the data change, so no exact order, only what must hold.
     private func real(_ id: String) -> SearchCore.Index {
         let all = try! JSONDecoder().decode([Deck].self, from: Data(contentsOf: Fixtures.assets.appendingPathComponent("decks.json")))
