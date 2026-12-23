@@ -10,12 +10,13 @@ const voices = `window.fakeVoices = []; window.spoken = [];
     window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
     speechSynthesis.speak = u => window.spoken.push([u.text, u.voice?.name ?? null]);`;
 
-async function app(t) {
+async function app(t,prepare = () => {}) {
     const server = await serve();
     t.after(() => server.close());
     const page = await launch();
     t.after(() => page.close());
     await page.send("Page.addScriptToEvaluateOnNewDocument",{source:voices});
+    await prepare(page);
     await page.open(server.url);
     return page;
 }
@@ -49,7 +50,7 @@ test("an imported card has a speaker only with a voice of the device for its lan
     assert.match(await page.eval('document.getElementById("app").innerText'),/Нет голоса этого языка на устройстве/);
     await page.tap('[data-act="back"]');
 
-    await setVoices(page,[{name:"de-net",lang:"de-DE",localService:false},{name:"de-loc",lang:"de_DE",localService:true}]);
+    await setVoices(page,[{name:"de-net",lang:"de-DE",localService:false},{name:"de-loc",lang:"de-DE",localService:true}]);
     await page.waitFor(`document.querySelector(${JSON.stringify(speaker)})`);
     await page.tap(speaker);
     assert.deepEqual(await page.eval("window.spoken.at(-1)"),[await page.eval(head),"de-loc"]);
@@ -102,4 +103,67 @@ test("an imported card of a shipped language needs a voice of the device too",as
     await page.waitFor(`document.querySelector(${JSON.stringify(speaker)})`);
     await page.tap(speaker);
     assert.deepEqual(await page.eval("window.spoken.at(-1)"),["kuća","hr-loc"]);
+});
+
+// Browsers on Android call every voice local, so none of them says the text of an imported deck.
+test("in a browser on Android an imported card has no speaker and is not said",async t => {
+    const page = await app(t,async page => {
+        const {userAgent} = await page.send("Browser.getVersion");
+        await page.send("Emulation.setUserAgentOverride",{userAgent:userAgent.replace(/\([^)]*\)/,"(Linux; Android 10; K)"),acceptLanguage:"ru-RU"});
+    });
+    await importGerman(page);
+    await setVoices(page,[{name:"German Germany",lang:"de_DE",localService:true}]);
+    assert.equal(await page.eval(`!!document.querySelector(${JSON.stringify(speaker)})`),false);
+    await page.eval('(async () => (await import("./v216/store.js")).setPref("autoSpeak",true))()');
+    const before = await page.eval(head);
+    await page.tap('[data-act="next"]');
+    await page.waitFor(`${head} !== ${JSON.stringify(before)}`);
+    await openSettings(page);
+    assert.match(await page.eval('document.getElementById("app").innerText'),/В этом браузере слова импортированных колод не произносятся/);
+    await page.tap('[data-act="testvoice"]');
+    assert.deepEqual(await page.eval("window.spoken"),[]);
+});
+
+// The voices come while the page reads its first file: nothing is there to draw yet.
+test("the voices of the browser may come before the cards are loaded",async t => {
+    const page = await app(t,page => page.send("Page.addScriptToEvaluateOnNewDocument",{source:`{
+        const load = window.fetch;
+        window.fetch = async (...args) => {
+            if (!window.voicesCame) {
+                window.voicesCame = true;
+                speechSynthesis.dispatchEvent(new Event("voiceschanged"));
+                await new Promise(done => setTimeout(done));
+            }
+            return load(...args);
+        };
+    }`}));
+    await page.waitFor('document.querySelector(".meanings-box .meaning")');
+    assert.equal(await page.eval("window.voicesCame"),true);
+    assert.deepEqual(page.errors,[]);
+});
+
+// The nodes stay the same ones, so that a press or a selection on them lives on.
+test("voices that come late change only the speaker of an imported card",async t => {
+    const page = await app(t);
+    const german = [{name:"de-loc",lang:"de-DE",localService:true}];
+    const mark = selector => page.eval(`{ window.kept = document.querySelector(${JSON.stringify(selector)}); }`);
+    const kept = selector => page.eval(`window.kept === document.querySelector(${JSON.stringify(selector)})`);
+    await page.waitFor('document.querySelector(".meanings-box .meaning")');
+    await mark(".card-scroll");
+    await setVoices(page,german);
+    assert.equal(await kept(".card-scroll"),true);
+    await setVoices(page,[]);
+
+    await importGerman(page);
+    await mark("[data-imported-text] .headword");
+    await setVoices(page,german);
+    assert.equal(await page.eval(`document.querySelectorAll(${JSON.stringify(speaker)}).length`),1);
+    assert.equal(await kept("[data-imported-text] .headword"),true);
+    await mark(speaker);
+    await setVoices(page,[...german,{name:"fr-loc",lang:"fr-FR",localService:true}]);
+    assert.equal(await kept(speaker),true);
+    await page.tap(speaker);
+    assert.deepEqual(await page.eval("window.spoken.at(-1)"),[await page.eval(head),"de-loc"]);
+    await setVoices(page,[]);
+    assert.equal(await page.eval(`!!document.querySelector(${JSON.stringify(speaker)})`),false);
 });
