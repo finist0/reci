@@ -258,8 +258,9 @@ public struct DeckImporter {
         guard try db.revision() == revision else { throw AnkiError("staleRevision") }
         return result
     }
+    // course is the pair learned now, which a guess among close languages leans to.
     public func review(_ document: ImportDocument, mappings: [String:AnkiMapping], sections: Set<String>,
-                       profiles: URL, family: String?, progress: (Int,Int) -> Void = { _,_ in }) throws -> DeckReview {
+                       profiles: URL, family: String?, course: [String] = [], progress: (Int,Int) -> Void = { _,_ in }) throws -> DeckReview {
         let source = document.source
         let detector = try AnkiLanguages(JSONDecoder().decode([String:String].self,from:Data(contentsOf:profiles)))
         var names = [String:[String?]](), sample = AnkiLanguages.Sample(), hints = AnkiLanguages.Hints(source,mappings)
@@ -285,7 +286,7 @@ public struct DeckImporter {
             if check == nil { try identities.insert(ImportLibrary.digest(ImportLibrary.identity(card))) }
             else { try check?.add(card,names[card.notetypeId]) }
         },progress:progress)
-        let guesses = try detector.pair(sample,learnedHint:hints.learned,translationHint:hints.translation)
+        let guesses = try detector.pair(sample,learnedHint:hints.learned,translationHint:hints.translation,course:course)
         var diff = ImportComparison(), revision: Int?
         if let check {
             diff = check.finish()
