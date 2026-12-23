@@ -2,8 +2,9 @@
 # its value. The row "entry" names the table to take, counted from 1, where the dump has several
 # words of that spelling; "living" whether the accusative is that of a living being, where the
 # dump gives both; "loc" drops a locative said in set phrases only (на корню́); "none" leaves the
-# word without a table; any other row of a table is replaced by the value, - drops it. Stress and forms were checked against Zaliznyak's grammatical
-# dictionary; where the norm is in doubt the row or the table is dropped.
+# word without a table; any other row of a table is replaced by the value, - drops it. Stress and
+# forms were checked against Zaliznyak's grammatical dictionary; where the norm is in doubt the row
+# or the table is dropped.
 авторитет	living	no
 актив	living	no
 американка	entry	1
