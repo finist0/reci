@@ -176,12 +176,9 @@ export async function launch({ telemetry = { noticeShown: true, noticeClosed: tr
         // The opposite wait, for what must not change: whether `expr` holds at every look through
         // `ms`; false at the first look it does not.
         async stays(expr, ms) {
-            const end = Date.now() + ms;
-            do {
-                if (!await page.eval(`(async () => !!(await (${expr})))()`).catch(() => false)) return false;
-                await sleep(50);
-            } while (Date.now() < end);
-            return true;
+            const holds = () => page.eval(`(async () => !!(await (${expr})))()`).catch(() => false);
+            for (const end = Date.now() + ms; Date.now() < end; await sleep(50)) if (!await holds()) return false;
+            return holds();
         },
         // Centre of the first element matching the selector whose text includes `text`.
         async point(sel, text = "") {
