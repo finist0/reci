@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
@@ -170,6 +171,9 @@ fun CardScreen(
                 Modifier
                     .fillMaxSize()
                     .systemBarsPadding()
+                    // The field is above the translation it asks by, which can be scrolled to only
+                    // if the card ends where the keyboard starts.
+                    .then(if (typing) Modifier.imePadding() else Modifier)
             ) {
                 TopBar(w.takeIf { onDone == null && demo == null },onSearch, { onGrammar(null) }, onSettings, onCategories)
                 val pad = if (short()) 5.dp else 8.dp
