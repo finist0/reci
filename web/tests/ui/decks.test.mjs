@@ -249,6 +249,8 @@ test("in Latin the Russian words of a Serbian text stay in Cyrillic", async t =>
     assert.equal(await deck(page), "ru-sr");
     const tiles = () => page.eval("[...document.querySelectorAll('.tile')].map(e => e.textContent)");
     await page.tap('[data-act="ref"]');
+    // The reference opens on the grammar of ru-sr; the comparisons are the next tab.
+    await page.tap('[data-act="tab"][data-arg="1"]');
     const compares = await tiles();
     for (const s of ["живот ili жизнь?", "надеть ili одеть?", "вредный ili трудолюбивый?"]) assert.ok(compares.includes(s), s);
     await page.tap('[data-act="tab"][data-arg="2"]');
