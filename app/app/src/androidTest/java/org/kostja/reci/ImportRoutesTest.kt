@@ -871,6 +871,13 @@ class ImportRoutesTest {
                 Assert.assertTrue(sources.toString(),sources.size == 3 && sources.all { it.startsWith("g:") })
             }
             compose.waitUntil(60000) { Repo.deckSections.any { it.name == "К пятнице" } }
+
+            tap("Учить столбиком")
+            waitText("Скрыть переводы")
+            compose.onNodeWithText("К пятнице").assertExists()
+            for (word in listOf("кућа","молим","nepoznato")) compose.onNodeWithTag("column:$word").assertExists()
+            inst.runOnMainSync { androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance()
+                .getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED).filterIsInstance<AppActivity>().forEach { it.finish() } }
         } finally {
             org.kostja.reci.data.ImportLibrary(ctx).use { db ->
                 db.families().filter { it.name == "К пятнице" }.forEach { db.delete(it.id,db.revision) }
