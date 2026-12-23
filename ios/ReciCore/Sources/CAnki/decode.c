@@ -34,18 +34,22 @@ static int write_all(int fd, const uint8_t *p, size_t n) {
 
 /* Writes a stored or raw-deflated ZIP member to a new file, a block at a time,
  * so that the collection never sits in memory whole. 1: written and its size
- * and CRC match; 0: the member is broken; -1: the file could not be written.
- * The file is removed unless the result is 1. */
+ * and CRC match; 0: the member is broken; -1: the file could not be written
+ * or memory ran out. The file is removed unless the result is 1. */
 int anki_extract(const uint8_t *src, size_t length, int deflated, size_t size, uint32_t crc, const char *path) {
+    enum { BLOCK = 65536 };
     int fd = open(path, O_WRONLY | O_CREAT | O_EXCL, 0600);
     if (fd < 0) return -1;
-    uint8_t block[65536];
+    /* Off the stack: a secondary thread may have only 512 KiB of it. */
+    uint8_t *block = malloc(BLOCK);
     uLong sum = crc32(0, Z_NULL, 0);
     size_t total = 0;
     int result = 0;
-    if (!deflated) {
-        for (size_t at = 0; at < length; at += sizeof block) {
-            size_t n = length - at < sizeof block ? length - at : sizeof block;
+    if (!block) {
+        result = -1;
+    } else if (!deflated) {
+        for (size_t at = 0; at < length; at += BLOCK) {
+            size_t n = length - at < BLOCK ? length - at : BLOCK;
             sum = crc32(sum, src + at, (uInt)n);
             if (!write_all(fd, src + at, n)) { result = -1; break; }
         }
@@ -59,10 +63,11 @@ int anki_extract(const uint8_t *src, size_t length, int deflated, size_t size, u
             int status;
             do {
                 stream.next_out = block;
-                stream.avail_out = sizeof block;
+                stream.avail_out = BLOCK;
                 status = inflate(&stream, Z_NO_FLUSH);
+                if (status == Z_MEM_ERROR) result = -1;
                 if (status != Z_OK && status != Z_STREAM_END) break;
-                size_t n = sizeof block - stream.avail_out;
+                size_t n = BLOCK - stream.avail_out;
                 total += n;
                 if (total > size) break;
                 sum = crc32(sum, block, (uInt)n);
@@ -70,8 +75,11 @@ int anki_extract(const uint8_t *src, size_t length, int deflated, size_t size, u
             } while (status != Z_STREAM_END);
             if (!result && status == Z_STREAM_END && stream.total_in == length) result = 1;
             inflateEnd(&stream);
+        } else {
+            result = -1;
         }
     }
+    free(block);
     if (result == 1 && (total != size || sum != crc)) result = 0;
     if (close(fd) != 0 && result == 1) result = -1;
     if (result != 1) unlink(path);
