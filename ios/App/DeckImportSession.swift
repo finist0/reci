@@ -123,14 +123,16 @@ final class DeckImportSession: ObservableObject {
     private var deliveredFile: URL?
     private var operation: Task<Void,Never>?
 
-    // A word list being made: it stays while the screen lives, also when the user goes back to
-    // the catalogue. Each row keeps the translation as typed, as the senses drop its spaces.
+    // A word list being made: it stays when the user goes back to the catalogue, and the screen
+    // hands it over to the model when it closes. Each row keeps the translation as typed, as the senses drop its spaces.
     struct ListRow: Identifiable {
         let id = UUID()
         var row: SchoolList.Row
         var text: String
     }
     struct ListDraft {
+        // The pair it is made for; nil until a list is begun.
+        var pair: LanguagePair?
         var name = "", text = ""
         var rows = [ListRow]()
         var pending: Bool { !text.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty }

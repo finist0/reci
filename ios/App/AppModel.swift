@@ -38,6 +38,8 @@ final class AppModel: ObservableObject {
     private var toastShown = 0
     let speech = Speech()
     let drillDecks = DrillDecks()
+    // The unsaved word list of each pair of languages, kept while My decks is closed.
+    var listDrafts: [LanguagePair:DeckImportSession.ListDraft] = [:]
     // The voice of a card of another deck only looked at (Shown.speak).
     let lookSpeech = Speech()
     let telemetry: Telemetry

@@ -69,12 +69,19 @@ struct DeckImportScreen: View {
             }
         }
         .interactiveDismissDisabled(session.busy || session.draft.unsaved || studying || picker || language != nil)
-        .onDisappear { if !session.busy && !studying && !picker && language == nil { session.discard() } }
+        .onDisappear {
+            // Saving and studying an import closes the screen over an unsaved list too.
+            if let pair = session.draft.pair, session.draft.unsaved { model.listDrafts[pair] = session.draft }
+            if !session.busy && !studying && !picker && language == nil { session.discard() }
+        }
         .task {
             session.course = [model.deck.target, model.deck.native]
             session.start(pending)
         }
-        .modifier(ListAlerts(session:session,source:source,lang:model.deck.target,asking:$confirmWiktionary,leaving:$confirmLeaving,leave:close))
+        .modifier(ListAlerts(session:session,source:source,lang:model.deck.target,asking:$confirmWiktionary,leaving:$confirmLeaving) {
+            session.draft = DeckImportSession.ListDraft()
+            close()
+        })
         .sheet(isPresented:$picker,onDismiss:{
             if !pickedDocument { session.cancelPicker() }
         }) {
@@ -116,6 +123,13 @@ struct DeckImportScreen: View {
     private var impact: String {
         guard let n = session.impact else { return "" }
         return t("Карточек: %d, звёзд: %d, с прогрессом: %d",n.cards,n.stars,n.studied)
+    }
+    private func openList() {
+        let pair = model.deck.pair
+        if session.draft.pair == nil {
+            session.draft = model.listDrafts.removeValue(forKey:pair) ?? DeckImportSession.ListDraft(pair:pair)
+        }
+        session.listing = true
     }
     private func leave(for family: String? = nil) {
         leavingFor = family
@@ -198,7 +212,7 @@ struct DeckImportScreen: View {
                 }.accessibilityLabel(family.name + " · " + family.learned + " → " + family.translation)
                 .accessibilityIdentifier("importFamily")
             }
-            if session.job == nil { Button(t("Создать список")) { session.listing = true }.accessibilityIdentifier("makeList") }
+            if session.job == nil { Button(t("Создать список"),action:openList).accessibilityIdentifier("makeList") }
         }
     }
 
