@@ -62,7 +62,7 @@ struct GrammarScreen: View {
     // A deck without a reference has the comparisons and the notes only; a patch may bring one.
     private var withGrammar: Bool { model.repo.hasReference }
     private var tab: Int {
-        // A tab chosen in another deck may have no place in this one (no phrases in the Russian decks).
+        // A tab chosen in another deck may have no place in this one (a deck may have no phrases).
         guard let chosen, chosen == 0 ? withGrammar : chosen < 3 || model.repo.words.contains(where: { $0.pos == "phrase" }) else {
             return withGrammar ? 0 : 1
         }
@@ -81,7 +81,7 @@ struct GrammarScreen: View {
                     if withGrammar { tabChip(t("Грамматика"), 0) }
                     tabChip(t("Похожие") + " · \(n("compare"))", 1)
                     tabChip(t("Заметки") + " · \(n("note"))", 2)
-                    // The Russian decks have no phrases: no empty tab for them.
+                    // A deck may have no phrases: no empty tab for them.
                     if n("phrase") > 0 { tabChip(t("Выражения") + " · \(n("phrase"))", 3) }
                 }
                 .tourAnchor("ref.tabs")

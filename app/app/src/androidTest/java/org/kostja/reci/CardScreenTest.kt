@@ -440,10 +440,15 @@ class CardScreenTest {
         compose.onNodeWithContentDescription("Грамматика").performClick()
         compose.onNodeWithText("Выражения", substring = true).performClick()
         compose.waitForIdle()
-        // The settings, opened over the reference, switch to the Russian deck, which has no phrases.
+        // The settings, opened over the reference, switch to the Russian deck. Each deck has phrases
+        // of its own, so they are taken out of this one: the tab is shown by the cards of the deck.
         val switched = CountDownLatch(1)
         Repo.switchDeck("ru-sr") { switched.countDown() }
         assertTrue(switched.await(60, TimeUnit.SECONDS))
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            Repo.swap(Repo.words.filter { it.pos != "phrase" })
+        }
+        compose.waitUntil(10_000) { Repo.words.none { it.pos == "phrase" } }
         compose.waitForIdle()
         compose.onAllNodesWithText("Выражения", substring = true).assertCountEquals(0)
         compose.onNodeWithText("живо́т или жизнь?").performScrollTo().assertIsDisplayed()

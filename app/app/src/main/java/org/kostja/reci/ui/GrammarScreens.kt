@@ -118,7 +118,7 @@ fun GrammarIndexScreen(open: (String) -> Unit, openCard: (String) -> Unit, back:
         Repo.words.filter { it.pos in REFERENCE_CARDS }.groupBy { it.pos }
     }
     val counts = listOf(all.size) + REFERENCE_CARDS.map { articles[it].orEmpty().size }
-    // The Russian decks have no phrases: no empty tab for them.
+    // A deck may have no phrases: no empty tab for them.
     val shown = { i: Int -> if (i == 0) withGrammar else i < 3 || counts[i] > 0 }
     // A tab chosen in another deck may have no place in this one.
     val tab = chosen.takeIf { it >= 0 && shown(it) } ?: if (withGrammar) 0 else 1

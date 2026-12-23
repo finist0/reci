@@ -330,8 +330,8 @@ class StoreScreenshots {
                 storeShots(theme)
             }
 
-            // The Russian decks have no phrases: their lock screen shows a word with much to
-            // read, not the first word of the level.
+            // The lock screen of the Russian decks shows a word with much to read, not an idiom
+            // and not the first word of the level.
             if (deck.startsWith("ru-")) {
                 Repo.setCategories(setOf("L3"))
                 val w = Repo.word("ерунда") ?: error("no card ерунда in $deck")

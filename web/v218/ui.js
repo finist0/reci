@@ -1715,7 +1715,7 @@ function grammarScreen(e) {
     if (e.tab === undefined || (e.tab === 0 && !withGrammar)) e.tab = withGrammar ? 0 : 1;
     const n = REFERENCE_CARDS.map(pos => R.words.filter(w => w.pos === pos).length);
     const names = [t("Похожие"), t("Заметки"), t("Выражения")];
-    // The Russian decks have no phrases: no empty tab for them.
+    // A deck may have no phrases: no empty tab for them.
     const tabs = [withGrammar ? chip(t("Грамматика"), e.tab === 0, "tab", 0) : "",
         ...names.map((name, i) => (i < 2 || n[i] ? chip(`${name} · ${n[i]}`, e.tab === i + 1, "tab", i + 1) : ""))];
     return `<div class="screen-col">${header(t("Справочник"))}
