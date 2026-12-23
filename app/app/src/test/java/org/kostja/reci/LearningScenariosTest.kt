@@ -55,6 +55,8 @@ class LearningScenariosTest(private val name: String, private val index: Int) {
 
     private fun waitIo() = awaitLoad(idleMain = false)
 
+    private fun strings(a: JSONArray) = List(a.length()) { a.getString(it) }.toSet()
+
     private fun current(): Word = Repo.current() ?: error("no card on screen")
 
     private fun kind(w: Word) = when {
@@ -115,6 +117,13 @@ class LearningScenariosTest(private val name: String, private val index: Int) {
                 Prefs.pendingAnswer = o.toString()
             }
             "showArticlesAgain" -> Repo.showArticlesAgain(step.getString("pos"))
+            // «Учить только их» in the favourites, the way back from it, and the choice of sections.
+            "favOnly" -> Repo.learnFavOnly()
+            "favOff" -> Repo.learnFavSaved()
+            "choose" -> {
+                Prefs.order = Order.entries[step.getInt("order")]
+                Repo.setCategories(strings(step.getJSONArray("categories")))
+            }
             "pick" -> {
                 val level = step.getInt("level")
                 val pool = Repo.words.filter { it.level == level }
@@ -160,7 +169,7 @@ class LearningScenariosTest(private val name: String, private val index: Int) {
     private val known = setOf(
         "word", "phase", "streak", "state", "fav", "seen", "dueInDays", "step", "ivl", "ease", "lapses", "current",
         "currentNot", "distance", "cardNumber", "activeCount", "distinctWords", "hidden", "articleSlots", "articlesAlternate",
-        "kindsAt", "keyAt", "notSeen", "sameAs", "answered",
+        "kindsAt", "keyAt", "notSeen", "sameAs", "answered", "categories", "favSaved", "order", "exhausted",
     )
 
     private fun expect(e: JSONObject) {
@@ -202,6 +211,10 @@ class LearningScenariosTest(private val name: String, private val index: Int) {
         if (e.has("distinctWords")) {
             assertEquals("different words", e.getInt("distinctWords"), collected.filter { it.third != "compare" && it.third != "note" }.map { it.second }.toSet().size)
         }
+        if (e.has("categories")) assertEquals("sections learned", strings(e.getJSONArray("categories")), Repo.categories)
+        if (e.has("favSaved")) assertEquals("sections the favourites replaced", strings(e.getJSONArray("favSaved")), Repo.favSaved())
+        if (e.has("order")) assertEquals("order", e.getInt("order"), Prefs.order.ordinal)
+        if (e.has("exhausted")) assertEquals("nothing left to show", e.getBoolean("exhausted"), Repo.exhausted.value)
         if (e.has("hidden")) {
             val h = e.getJSONObject("hidden")
             for (pos in h.keys()) assertEquals("hidden $pos", h.getInt(pos), Repo.hiddenArticles(pos))
@@ -243,7 +256,7 @@ class LearningScenariosTest(private val name: String, private val index: Int) {
         Prefs.reviewKnown = s.optBoolean("reviewKnown", true)
         Prefs.cardMode = 0
         val cats = s.optJSONArray("categories")
-        Repo.setCategories(if (cats == null) setOf("L3") else List(cats.length()) { cats.getString(it) }.toSet())
+        Repo.setCategories(if (cats == null) setOf("L3") else strings(cats))
         val steps = scenario.getJSONArray("steps")
         for (i in 0 until steps.length()) {
             try {

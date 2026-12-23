@@ -138,6 +138,51 @@ test("Learn only these skips the word unstarred in the list", async t => {
     assert.deepEqual(shown, [a, c].sort());
 });
 
+const learnt = page => page.eval("import('./v216/repo.js').then(R => R.categories())");
+const learnButton = page => page.eval("document.querySelector('.learn-fav')?.textContent ?? null");
+const onCard = page => page.waitFor("!!document.querySelector('.deck') && !document.querySelector('.learn-fav')");
+
+test("Learn only these turns into the way back to the sections learned before, after a reload too", async t => {
+    const { page } = await favourites(t);
+    const before = await learnt(page);
+    assert.equal(await learnButton(page), "Учить только их");
+    await page.tap(".learn-fav");
+    await onCard(page);
+    assert.deepEqual(await learnt(page), ["M:fav"]);
+    await page.open(server.url);
+    await page.waitFor("!!document.querySelector('.star')");
+    await page.longPress(".star");
+    await countIs(page, 3);
+    assert.equal(await learnButton(page), "Вернуть прежние слова");
+    await page.tap(".learn-fav");
+    await onCard(page);
+    assert.deepEqual(await learnt(page), before);
+    assert.deepEqual(page.errors, []);
+});
+
+test("the empty card screen offers the way back when no favourite is left", async t => {
+    const { page, a, b, c } = await favourites(t);
+    const before = await learnt(page);
+    await page.tap(".learn-fav");
+    await onCard(page);
+    await page.eval(`import('./v216/repo.js').then(R => {
+        for (const key of ${JSON.stringify([a, b, c])}) R.toggleFav(R.word(key));
+        R.step(1);
+    })`);
+    await page.waitFor("!!document.querySelector('.empty')");
+    await page.tap('.empty [data-act="favback"]');
+    await page.waitFor("!!document.querySelector('.star')");
+    assert.deepEqual(await learnt(page), before);
+});
+
+test("favourites chosen as the whole set by hand lead to the choice of sections", async t => {
+    const { page } = await favourites(t);
+    await page.eval("import('./v216/repo.js').then(R => R.setCategories(['M:fav'], 0))");
+    await page.waitFor("document.querySelector('.learn-fav')?.textContent === 'Выбрать слова'");
+    await page.tap(".learn-fav");
+    await page.waitFor("!!document.querySelector('[data-act=\"learn\"]')");
+});
+
 test("the search of the list finds an unstarred row", async t => {
     const { page, a, b, c } = await favourites(t);
     await star(page, b);
