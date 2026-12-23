@@ -36,6 +36,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -95,6 +96,7 @@ import org.kostja.reci.data.plainExample
 import org.kostja.reci.data.Repo
 import org.kostja.reci.data.Speaker
 import org.kostja.reci.data.Word
+import org.kostja.reci.data.spokenHeadword
 import org.kostja.reci.data.t
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -128,6 +130,33 @@ fun WordBody(
     CardTextScale { WordText(w, slide, onGrammar, hideWord, onReveal, explainMarks) }
 }
 
+// The speaker under the headword, which says it; it grows with the text beside it.
+@Composable
+private fun WordSpeaker(modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val p = LocalPalette.current
+    val k = LocalCardScale.current
+    Box(
+        modifier
+            .size(38.dp * k)
+            .clip(CircleShape)
+            .background(p.highlight)
+            .clickable(onClick = onClick)
+            .testTag("word-speaker"),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(painterResource(R.drawable.ic_volume), t("Произнести"), tint = p.accent, modifier = Modifier.size(20.dp * k))
+    }
+}
+
+// An imported card has the speaker only where a voice of the device speaks the language of its
+// deck (Speaker.onDevice), which the engine tells once bound.
+@Composable
+private fun ImportedSpeaker(w: Word) {
+    LaunchedEffect(Unit) { Speaker.connect() }
+    if (spokenHeadword(w.cyr).isEmpty() || Speaker.onDevice(w.importedLearned!!) == null) return
+    WordSpeaker(Modifier.padding(top = 10.dp)) { Speaker.speakImported(w) }
+}
+
 @Composable
 private fun WordText(
     w: Word,
@@ -157,6 +186,7 @@ private fun WordText(
                         Text(w.cyr,style=style.copy(fontSize=fit.sp,lineHeight=(fit * 1.35f).sp),modifier=Modifier.testTag("headword"))
                     }
                 }
+                if (!hideWord) ImportedSpeaker(w)
                 if (covered && !hideWord) Text(t("Показать перевод"), Modifier.clickable { covered = false })
                 else Column(Modifier.padding(top=16.dp), verticalArrangement=Arrangement.spacedBy(8.dp)) {
                     w.senses.forEachIndexed { index,sense ->
@@ -235,19 +265,8 @@ private fun WordText(
         // font the grammar and the forms take several lines, and in their middle it was far from
         // the word it says.
         // The speaker grows with the text beside it.
-        val k = LocalCardScale.current
         Row(verticalAlignment = Alignment.Top) {
-            Box(
-                Modifier
-                    .size(38.dp * k)
-                    .clip(CircleShape)
-                    .background(p.highlight)
-                    .clickable { sh.speak(w.cyr) }
-                    .testTag("word-speaker"),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(painterResource(R.drawable.ic_volume), t("Произнести"), tint = p.accent, modifier = Modifier.size(20.dp * k))
-            }
+            WordSpeaker { sh.speak(w.cyr) }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.testTag("word-grammar")) {
                 Grammar(w, onGrammar)
