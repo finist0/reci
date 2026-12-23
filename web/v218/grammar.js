@@ -98,13 +98,13 @@ function russian(w, table) {
     switch (w.pos) {
         case "noun": return table ? [] : [nounTopic("ru", w), "gen-plural"];
         case "verb": {
-            if (w.key === "быть") return ["byt", "past"];
+            if (w.key === "быть") return table ? [] : ["byt", "past"];
             const cyr = w.cyr ?? "";
             return [...(MOTION.has(w.key) ? ["motion"] : []), ...(cyr.endsWith("ся") || cyr.endsWith("сь") ? ["reflexive"] : [])];
         }
         case "prep": return ["prepositions", "cases"];
-        case "pron": return ["pronouns", "possessive"];
-        case "adj": return ["adjectives", "comparison"];
+        case "pron": return table ? [] : ["pronouns", "possessive"];
+        case "adj": return table ? [] : ["adjectives", "comparison"];
         case "num": return ["numbers"];
         case "part": case "conj": return w.key === "не" || w.key === "ни" ? ["negation"] : w.key === "ли" ? ["questions"] : [];
         default: return [];
@@ -113,8 +113,8 @@ function russian(w, table) {
 
 // The topics a word card links to, by the language learned: inline on the grammar line itself
 // (the aspect of a verb), links under it, most specific first, and formsLinks under the table
-// of forms of a noun. A word with a table (a noun, an adjective, a pronoun, бити) links its topics
-// from there. Only the topics the deck's reference has (has); a language with no rules links nothing.
+// of forms of a noun. A word with a table (a noun, an adjective, a pronoun, бити, быть) links its
+// topics from there. Only the topics the deck's reference has (has); a language with no rules links nothing.
 export function links(target, w, table, has) {
     if (target !== "sr" && target !== "ru") return { inline: null, links: [], formsLinks: [] };
     const be = target === "sr" ? "бити" : "быть";

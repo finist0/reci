@@ -149,7 +149,7 @@ public enum Grammar {
             switch pos {
             case "verb":
                 if key == "быть" {
-                    ids = ["byt", "past"]
+                    ids = table ? [] : ["byt", "past"]
                 } else {
                     inline = "aspect"
                     if motion.contains(key) {
@@ -160,8 +160,8 @@ public enum Grammar {
                 }
             case "noun": ids = table ? [] : [nounTopic, "gen-plural"]
             case "prep": ids = ["prepositions", "cases"]
-            case "pron": ids = ["pronouns", "possessive"]
-            case "adj": ids = ["adjectives", "comparison"]
+            case "pron": ids = table ? [] : ["pronouns", "possessive"]
+            case "adj": ids = table ? [] : ["adjectives", "comparison"]
             case "num": ids = ["numbers"]
             case "part", "conj": ids = key == "не" || key == "ни" ? ["negation"] : key == "ли" ? ["questions"] : []
             default: break

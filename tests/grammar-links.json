@@ -1131,26 +1131,6 @@
    ]
   },
   {
-   "name": "ru: an adjective links its topics whatever it is told of a table",
-   "target": "ru",
-   "word": {
-    "key": "новый",
-    "cyr": "новый",
-    "pos": "adj",
-    "gram": ""
-   },
-   "table": true,
-   "inline": null,
-   "links": [
-    "adjectives",
-    "comparison"
-   ],
-   "formsLinks": [
-    "cases",
-    "prepositions"
-   ]
-  },
-  {
    "name": "ru: a numeral",
    "target": "ru",
    "word": {
@@ -1272,6 +1252,113 @@
    "table": false,
    "inline": null,
    "links": [],
+   "formsLinks": [
+    "cases",
+    "prepositions"
+   ]
+  },
+  {
+   "name": "ru: a noun with a table of forms links from the table only",
+   "target": "ru",
+   "word": {
+    "key": "стол",
+    "cyr": "стол",
+    "pos": "noun",
+    "gram": "м. р."
+   },
+   "table": true,
+   "inline": null,
+   "links": [],
+   "formsLinks": [
+    "noun-m-n",
+    "cases",
+    "prepositions"
+   ]
+  },
+  {
+   "name": "ru: a pronoun with a table of forms links its topics from the table only",
+   "target": "ru",
+   "word": {
+    "key": "мой",
+    "cyr": "мой",
+    "pos": "pron",
+    "gram": ""
+   },
+   "table": true,
+   "inline": null,
+   "links": [],
+   "formsLinks": [
+    "cases",
+    "prepositions"
+   ]
+  },
+  {
+   "name": "ru: an adjective with a table of forms links its topics from the table only",
+   "target": "ru",
+   "word": {
+    "key": "новый",
+    "cyr": "новый",
+    "pos": "adj",
+    "gram": ""
+   },
+   "table": true,
+   "inline": null,
+   "links": [],
+   "formsLinks": [
+    "cases",
+    "prepositions"
+   ]
+  },
+  {
+   "name": "ru: byt with a table of forms links its topics from the table only",
+   "target": "ru",
+   "word": {
+    "key": "быть",
+    "cyr": "быть",
+    "pos": "verb",
+    "gram": "несвр."
+   },
+   "table": true,
+   "inline": null,
+   "links": [],
+   "formsLinks": [
+    "cases",
+    "prepositions"
+   ]
+  },
+  {
+   "name": "ru: a verb of motion keeps its topic with a table of forms",
+   "target": "ru",
+   "word": {
+    "key": "идти",
+    "cyr": "идти",
+    "pos": "verb",
+    "gram": "несвр."
+   },
+   "table": true,
+   "inline": "aspect",
+   "links": [
+    "motion"
+   ],
+   "formsLinks": [
+    "cases",
+    "prepositions"
+   ]
+  },
+  {
+   "name": "ru: a numeral keeps its topic with a table of forms",
+   "target": "ru",
+   "word": {
+    "key": "два",
+    "cyr": "два",
+    "pos": "num",
+    "gram": ""
+   },
+   "table": true,
+   "inline": null,
+   "links": [
+    "numbers"
+   ],
    "formsLinks": [
     "cases",
     "prepositions"
