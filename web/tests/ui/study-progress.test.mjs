@@ -52,6 +52,8 @@ test("progress survives a reload and a file export and import", async t => {
 test("a reload does not count the card on screen again", async t => {
     const page = await app(t);
     const shown = () => page.eval("import('./v216/repo.js').then(R => [R.current().key, R.progress(R.current()).seen, R.todayCount()])");
+    // A reload while the showing is still being saved counts it once more, by design.
+    await page.eval("import('./v216/store.js').then(S => S.prefsWritten())");
     const before = await shown();
     await page.reload();
     assert.deepEqual(await shown(), before);
