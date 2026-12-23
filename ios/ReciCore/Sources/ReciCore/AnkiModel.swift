@@ -5,6 +5,18 @@ public struct AnkiError: Error, Equatable {
     init(_ code: String) { self.code = code }
 }
 
+// Foundation reports a full disk by its own code or by the POSIX one, which may be inside another error.
+public func diskFull(_ error: Error) -> Bool {
+    #if canImport(Darwin)
+    let e = error as NSError
+    if e.domain == NSCocoaErrorDomain && e.code == CocoaError.Code.fileWriteOutOfSpace.rawValue { return true }
+    if e.domain == NSPOSIXErrorDomain && e.code == Int(ENOSPC) { return true }
+    return (e.userInfo[NSUnderlyingErrorKey] as? Error).map(diskFull) ?? false
+    #else
+    return false
+    #endif
+}
+
 struct AnkiSection: Hashable {
     var id: String, name: String
 }
@@ -21,6 +33,13 @@ struct AnkiNote {
     var cloze = false
     var noteId: String?
     var oversized = false
+}
+
+// What a reader learned of a file on the way, for a report of its failure (ImportMail). A text
+// tells the number of its columns only: with a wrong header setting their names are the first card.
+public final class AnkiFacts {
+    var format: String?, schema: Int64?, notes: Int?, columns: Int?, types: [[String]]?
+    public init() {}
 }
 
 // What the screens show before any note is converted: the sections, and per

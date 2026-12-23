@@ -2,7 +2,22 @@
 import Darwin
 import Foundation
 
-public enum IntakeFailure: Error { case limit, busy, invalidURL, unsupported, backup, network, read }
+public enum IntakeFailure: Error {
+    case limit, busy, invalidURL, unsupported, backup, network, read
+
+    // The name the readers and the other platforms give the same failure.
+    public var code: String {
+        switch self {
+        case .limit: "limit"
+        case .busy: "busy"
+        case .invalidURL: "invalidURL"
+        case .unsupported: "unsupportedFormat"
+        case .backup: "collectionBackup"
+        case .network: "network"
+        case .read: "readFailed"
+        }
+    }
+}
 
 // Provider delivery and coordinated copying share one deadline. A late callback
 // must observe cancellation before it can leave a claimable document.

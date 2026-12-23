@@ -224,6 +224,37 @@ final class DeckHostTests: XCTestCase {
         XCTAssertFalse(last.draft.unsaved)
     }
 
+    func testAFailureOfTheDeckOffersAMailAndAFailureAfterSavingDoesNot() async throws {
+        let dir = try directory()
+        let broken = dir.appendingPathComponent("Spanish & Co.apkg"), good = dir.appendingPathComponent("words.tsv")
+        try "PK broken".write(to:broken,atomically:true,encoding:.utf8)
+        try "chat\tcat".write(to:good,atomically:true,encoding:.utf8)
+        let db = DeckImporter(dir:dir)
+        var saved = false
+        let session = DeckImportSession(dir:dir,catalogue:{
+            if saved { throw IntakeFailure.read }
+            return try db.catalogue()
+        })
+        session.start(nil)
+        try await waitUntil { !session.busy }
+        session.receive(broken)
+        try await waitUntil { !session.busy }
+        let draft = try XCTUnwrap(session.mail)
+        XCTAssertTrue(draft.hasPrefix(t("Файл: %s","Spanish & Co.apkg, 1 KB") + "\n" + t("Вставьте ссылку на колоду, если она есть:") + "\n\n" + t("Диагностика:") + "\nstep: read\nerror: invalidArchive\napp: "),draft)
+        XCTAssertTrue(draft.contains("\nsystem: ios, iOS ") && draft.hasSuffix("\nformat: apkg"),draft)
+        session.receive(good)
+        try await waitUntil { !session.busy }
+        XCTAssertNotNil(session.document)
+        XCTAssertNil(session.mail)
+        try await session.preview()
+        session.learned = "fr"; session.translation = "en"
+        saved = true
+        session.save { _ in }
+        try await waitUntil { !session.busy }
+        XCTAssertTrue(session.message.contains(t("Изменения сохранены")))
+        XCTAssertNil(session.mail)
+    }
+
     func testManualScanAfterAnEmptyClaimChecksAgain() async throws {
         let dir = try directory()
         let scan = DeckInboxScan()
@@ -349,6 +380,29 @@ final class DeckHostTests: XCTestCase {
         XCTAssertNil(try DeckJob.acquire(base:dir,create:false))
     }
 
+    func testAFullDiskIsNamedAndAnotherFailureToKeepTheLinkOffersAMail() async throws {
+        let dir = try directory()
+        var failure = CocoaError.Code.fileWriteOutOfSpace
+        let session = DeckImportSession(dir:dir,stageLink:{ _,_,_ in throw CocoaError(failure) })
+        session.start(nil)
+        try await waitUntil { !session.busy }
+        session.link = "https://example.invalid/deck.apkg?key=private"
+        session.acquire(file:nil)
+        try await waitUntil { !session.busy }
+        XCTAssertEqual(session.message,t("Недостаточно места. Освободите место и повторите импорт."))
+        XCTAssertNil(session.mail)
+        failure = .fileWriteNoPermission
+        session.acquire(file:nil)
+        try await waitUntil { !session.busy }
+        let draft = try XCTUnwrap(session.mail)
+        XCTAssertTrue(draft.hasPrefix(t("Файл: %s","deck.apkg") + "\n" + t("Ссылка на колоду: %s","https://example.invalid/deck.apkg?key=private") + "\n"),draft)
+        XCTAssertTrue(draft.contains("\nstep: download\nerror: NSCocoaErrorDomain 513\n"),draft)
+        session.link = "http://example.invalid/deck.apkg"
+        session.acquire(file:nil)
+        try await waitUntil { !session.busy }
+        XCTAssertNil(session.mail,"A bad link is for the user to mend")
+    }
+
     func testSharedURLWaitsAndExplicitCancelRetiresTheJob() async throws {
         let dir = try directory()
         let pending = try DeckJob.stage(base:dir) { try $0.stage(link:"https://example.invalid/deck?key=private") }
@@ -365,11 +419,15 @@ final class DeckHostTests: XCTestCase {
         try await waitUntil { !session.busy }
         XCTAssertEqual(calls,1)
         XCTAssertNotNil(pending.link)
+        let draft = try XCTUnwrap(session.mail)
+        XCTAssertTrue(draft.hasPrefix(t("Файл: %s","deck") + "\n" + t("Ссылка на колоду: %s","https://example.invalid/deck?key=private") + "\n"),draft)
+        XCTAssertTrue(draft.contains("\nstep: download\nerror: network\n"),draft)
         session.acquire(file:nil)
         try await waitUntil { calls == 2 }
         session.cancel()
         try await waitUntil { !session.busy }
         XCTAssertNil(session.job)
+        XCTAssertNil(session.mail,"A cancelled import is no failure")
         XCTAssertEqual(session.link,"")
         XCTAssertFalse(FileManager.default.fileExists(atPath:pending.dir.path))
     }

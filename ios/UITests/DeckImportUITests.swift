@@ -212,6 +212,22 @@ final class DeckImportUITests: XCTestCase {
         tap("importBack"); tap("myDecks")
         XCTAssertTrue(importFile.appears(within:uiWait))
         XCTAssertFalse(app.buttons["resumeImport"].exists)
+        XCTAssertFalse(app.buttons["importMail"].exists)
+    }
+
+    // The draft is read from the button: a tap would leave for the mail program.
+    func testADamagedDeckOffersAMailWithItsDiagnostics() throws {
+        try launch("file",contents:"word,\"unfinished")
+        openMyDecks()
+        let mail = app.buttons["importMail"]
+        XCTAssertTrue(mail.appears(within:uiWait))
+        XCTAssertTrue(app.staticTexts["reci.serbian.app@gmail.com"].exists)
+        let link = try XCTUnwrap(URLComponents(string:mail.value as? String ?? ""))
+        XCTAssertEqual(link.scheme,"mailto")
+        XCTAssertEqual(link.path,"reci.serbian.app@gmail.com")
+        let body = try XCTUnwrap(link.queryItems?.first { $0.name == "body" }?.value).replacingOccurrences(of:"\r\n",with:"\n")
+        XCTAssertTrue(body.hasPrefix("Файл: provider.tsv, 1 KB\nВставьте ссылку на колоду, если она есть:\n\nДиагностика:\nstep: read\nerror: invalidQuoting\napp: "),body)
+        XCTAssertTrue(body.contains("\nsystem: ios, iOS ") && body.hasSuffix("\nformat: text"),body)
     }
 
     func testAFreshStartForgetsTheImportLeftByTheTestBefore() throws {

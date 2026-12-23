@@ -43,6 +43,8 @@ struct DeckImportEntrance: ViewModifier {
     // The deck to study in columns when the sheet closed for it: pushed once the sheet is gone,
     // as a push under a sheet going away may be lost.
     @State private var columns: String?
+    @State private var mail: String?
+    @Environment(\.openURL) private var openURL
     private static let requested = Notification.Name("ReciDeckImportRequested")
 
     static func show() { NotificationCenter.default.post(name:requested,object:nil) }
@@ -54,7 +56,7 @@ struct DeckImportEntrance: ViewModifier {
                     #if DEBUG
                     if ProcessInfo.processInfo.environment["RECI_IMPORT_HANDOFF"] == "late" {
                         do { try DeckImportUITest.seed(DeckImportSession.intakeDirectory) }
-                        catch { self.error = DeckImportSession.error(error); return }
+                        catch { fail(error); return }
                     }
                     #endif
                     await next()
@@ -70,7 +72,7 @@ struct DeckImportEntrance: ViewModifier {
                     } else if ProcessInfo.processInfo.environment["RECI_IMPORT_HANDOFF"] != "late" {
                         try await intakeWorker { try DeckImportUITest.seed(base) }
                     }
-                } catch { self.error = DeckImportSession.error(error) }
+                } catch { fail(error) }
                 #endif
             }
             .onOpenURL { url in
@@ -87,7 +89,18 @@ struct DeckImportEntrance: ViewModifier {
             }) { item in
                 DeckImportScreen(pending:item.job,model:model,router:router,columns:{ columns = $0 }).environment(\.locale,model.locale)
             }
-            .alert(error,isPresented:Binding(get:{ !error.isEmpty },set:{ if !$0 { error = "" } })) { Button(t("Понятно")) {} }
+            .alert(error,isPresented:Binding(get:{ !error.isEmpty },set:{ if !$0 { error = "" } })) {
+                if let mail {
+                    Button(t("Написать нам письмо")) { openURL(ImportMail.mailto(mail)) { if !$0 { error = ImportMail.noProgram } } }
+                    Button(t("Скопировать текст письма")) { UIPasteboard.general.string = mail }
+                }
+                Button(t("Понятно")) {}
+            } message: { if mail != nil { Text(ImportMail.invitation + "\n" + ImportMail.address) } }
+    }
+
+    @MainActor private func fail(_ failure: Error, mail draft: String? = nil) {
+        mail = draft
+        error = DeckImportSession.error(failure)
     }
 
     @MainActor private func receive(_ url: URL) async {
@@ -98,7 +111,9 @@ struct DeckImportEntrance: ViewModifier {
             }
             arrivals.append(job)
             presentArrival()
-        } catch { self.error = DeckImportSession.error(error) }
+        } catch {
+            fail(error,mail:DeckImportSession.draft(url.lastPathComponent,size:DeckImportSession.size(url),link:nil,step:"open",error:error))
+        }
     }
 
     @MainActor private func presentArrival() {
@@ -113,6 +128,6 @@ struct DeckImportEntrance: ViewModifier {
             try await scan.run(claim:{ try await intakeWorker { try DeckJob.acquire(base:base,create:false) } }) { job in
                 if showing == nil { showing = ImportPresentation(job:job) }
             }
-        } catch { self.error = DeckImportSession.error(error) }
+        } catch { fail(error) }
     }
 }

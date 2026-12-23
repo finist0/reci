@@ -65,6 +65,7 @@ final class ImportLibrary {
                 try body((0..<sqlite3_column_count(s)).map { i in
                     String(decoding: UnsafeBufferPointer(start: sqlite3_column_text(s, i), count: Int(sqlite3_column_bytes(s, i))), as: UTF8.self)
                 })
+            case SQLITE_FULL: throw AnkiError("quota")
             default: throw AnkiError("libraryQuery")
             }
         }

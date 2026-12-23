@@ -76,6 +76,7 @@ final class ImportNotes {
             switch sqlite3_step(s) {
             case SQLITE_DONE: return
             case SQLITE_ROW: try each(s)
+            case SQLITE_FULL: throw AnkiError("quota")
             default: throw AnkiError("libraryQuery")
             }
         }
