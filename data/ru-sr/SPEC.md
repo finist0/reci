@@ -64,6 +64,11 @@ Examples:
 - `ё` is always stressed and takes no mark: `ещё`, `[пришёл]`.
 - Words of one syllable take no mark: `дом`, `[был]`. Every word of two or more syllables in
   `acc`, the brackets, `syn`, `ant`, `related.ru` and `forms` has exactly one mark.
+- So has every Russian word the Serbian text quotes: in a note, a title, a meaning, a translation,
+  `{по отноше́нию к}`. The build rejects a card with a Russian word of two syllables or more
+  left bare there, once it has told the Russian words from the Serbian (see Notes). An ending
+  (`-ого`), a prefix (`полу-`) and a preposition that leans on the next word (`обо мне`) take
+  none.
 - Use the standard dictionary stress (Зализняк); where two are allowed, the more common one.
 
 ## Notes
@@ -82,7 +87,8 @@ meaning (`вода`, `брат`) need no note; keep their cards short.
 The Serbian text may quote Russian freely: the build finds the Russian words and wraps them in
 braces, `{на мой взгляд} = по мом мишљењу`, so the app keeps them in Cyrillic when it shows
 Serbian in Latin (see `data/scripts/mixed_text.py`). Where it guesses wrong, wrap the Russian words
-in braces yourself: a text with braces is taken as it is. A Serbian word the build takes for
+in braces yourself: a text with braces is taken as it is. The build rejects a braced word in
+Serbian letters alone (`{хемикалија}`). A Serbian word the build takes for
 Russian (`замке`, also a Russian form of `замок`) is kept in Latin by empty braces anywhere in the
 text, `Бројеви и падежи: замке иза 2-4 и 5+{}`: the build drops them and marks nothing.
 
@@ -123,8 +129,8 @@ The text of both is written to be read on a phone:
 notes, each unique.
 
 ```
-{"key":"cmp:живот-жизнь","cyr":"живот · жизнь","pos":"compare","gram":"","forms":"","meanings":["живот или жизнь?"],"topic":"body","rank":200000,"examples":[{"ru":"У меня болит [живо́т].","sr":"Боли ме стомак."},{"ru":"Такова [жизнь].","sr":"Такав је живот."}],"syn":[],"ant":[],"related":[{"ru":"живо́т","sr":"стомак, трбух"},{"ru":"жизнь","sr":"живот"}],"note":"Лажни пријатељ: руски живо́т је стомак, а српском животу одговара жизнь."}
-{"key":"cmp:надеть-одеть","cyr":"надеть · одеть","pos":"compare","gram":"","forms":"","meanings":["надеть или одеть?"],"topic":"clothes","rank":200001,"examples":[{"ru":"[Наде́нь] шапку, на улице холодно.","sr":"Стави капу, напољу је хладно."},{"ru":"Мама [оде́ла] ребёнка.","sr":"Мама је обукла дете."}],"syn":[],"ant":[],"related":[{"ru":"наде́ть","sr":"обући нешто на себе — надеть пальто"},{"ru":"оде́ть","sr":"обући некога — одеть ребёнка"}],"note":"Збуњују и саме Русе. За памћење: наде́ть оде́жду, оде́ть Наде́жду."}
+{"key":"cmp:живот-жизнь","cyr":"живот · жизнь","pos":"compare","gram":"","forms":"","meanings":["живо́т или жизнь?"],"topic":"body","rank":200000,"examples":[{"ru":"У меня болит [живо́т].","sr":"Боли ме стомак."},{"ru":"Такова [жизнь].","sr":"Такав је живот."}],"syn":[],"ant":[],"related":[{"ru":"живо́т","sr":"стомак, трбух"},{"ru":"жизнь","sr":"живот"}],"note":"Лажни пријатељ: руски живо́т је стомак, а српском животу одговара жизнь."}
+{"key":"cmp:надеть-одеть","cyr":"надеть · одеть","pos":"compare","gram":"","forms":"","meanings":["наде́ть или оде́ть?"],"topic":"clothes","rank":200001,"examples":[{"ru":"[Наде́нь] шапку, на улице холодно.","sr":"Стави капу, напољу је хладно."},{"ru":"Мама [оде́ла] ребёнка.","sr":"Мама је обукла дете."}],"syn":[],"ant":[],"related":[{"ru":"наде́ть","sr":"обући нешто на себе — наде́ть пальто́"},{"ru":"оде́ть","sr":"обући некога — оде́ть ребёнка"}],"note":"Збуњују и саме Русе. За памћење: наде́ть оде́жду, оде́ть Наде́жду."}
 {"key":"note:идти-ехать","cyr":"Ићи на руском: идти или ехать","pos":"note","gram":"","forms":"","meanings":[],"topic":"transport","rank":300000,"examples":[{"ru":"Я [иду́] в магазин.","sr":"Идем (пешке) у продавницу."},{"ru":"Завтра мы [е́дем] в Москву.","sr":"Сутра путујемо у Москву."}],"syn":[],"ant":[],"related":[{"ru":"идти́","sr":"ићи пешке"},{"ru":"е́хать","sr":"ићи превозом: колима, возом, аутобусом"}],"note":"Српском ићи у руском одговарају два глагола:\n• идти́ - пешке\n• е́хать - било којим превозом\n\nЗато „идем у Београд“ возом није я иду́ в Белгра́д, него я е́ду в Белгра́д.\n\nИсто важи за ходи́ть и е́здить: „често путујем“ је я ча́сто е́зжу."}
 ```
 
@@ -132,7 +138,7 @@ notes, each unique.
 
 ```
 {"key":"дом","cyr":"дом","acc":"дом","pos":"noun","gram":"м. р.","forms":"мн. дома́","meanings":["кућа","дом"],"topic":"home","rank":120,"examples":[{"ru":"Наш [дом] недалеко от моря.","sr":"Наша кућа је близу мора."},{"ru":"Я иду [домо́й], я устал.","sr":"Идем кући, уморан сам."}],"syn":[],"ant":[],"related":[{"ru":"дома́шний","sr":"кућни"},{"ru":"домохозя́йка","sr":"домаћица"}],"note":"мн. дома́ с нагласком на крају"}
-{"key":"работать","cyr":"работать","acc":"рабо́тать","pos":"verb","gram":"несвр.","forms":"рабо́таю, рабо́таешь; свр. порабо́тать","meanings":["радити"],"topic":"work","rank":45,"examples":[{"ru":"Где ты сейчас [рабо́таешь]?","sr":"Где сада радиш?"},{"ru":"Лифт опять не [рабо́тает].","sr":"Лифт опет не ради."}],"syn":["труди́ться"],"ant":["отдыха́ть"],"related":[{"ru":"рабо́та","sr":"посао, рад"},{"ru":"рабо́чий","sr":"радник; радни"}],"note":"«делать» је радити нешто: что ты делаешь? - шта радиш?"}
+{"key":"работать","cyr":"работать","acc":"рабо́тать","pos":"verb","gram":"несвр.","forms":"рабо́таю, рабо́таешь; свр. порабо́тать","meanings":["радити"],"topic":"work","rank":45,"examples":[{"ru":"Где ты сейчас [рабо́таешь]?","sr":"Где сада радиш?"},{"ru":"Лифт опять не [рабо́тает].","sr":"Лифт опет не ради."}],"syn":["труди́ться"],"ant":["отдыха́ть"],"related":[{"ru":"рабо́та","sr":"посао, рад"},{"ru":"рабо́чий","sr":"радник; радни"}],"note":"«де́лать» је радити нешто: что ты де́лаешь? - шта радиш?"}
 {"key":"живот","cyr":"живот","acc":"живо́т","pos":"noun","gram":"м. р.","forms":"ген. живота́","meanings":["стомак","трбух"],"topic":"body","rank":2100,"examples":[{"ru":"У меня болит [живо́т].","sr":"Боли ме стомак."},{"ru":"Он лёг на [живо́т].","sr":"Легао је на стомак."}],"syn":[],"ant":[],"related":[{"ru":"живо́тный","sr":"животињски; трбушни"}],"note":"лажни пријатељ: није «живот» (то је «жизнь»), него стомак"}
 {"key":"хороший","cyr":"хороший","acc":"хоро́ший","pos":"adj","gram":"","forms":"комп. лу́чше; кратко: хоро́ш, хороша́","meanings":["добар","леп"],"topic":"qualities","rank":88,"examples":[{"ru":"Он [хоро́ший] человек.","sr":"Он је добар човек."},{"ru":"Сегодня [хоро́шая] погода.","sr":"Данас је лепо време."}],"syn":["до́брый"],"ant":["плохо́й"],"related":[{"ru":"хорошо́","sr":"добро"}],"note":""}
 {"key":"очень","cyr":"очень","acc":"о́чень","pos":"adv","gram":"","forms":"","meanings":["веома","врло","много"],"topic":"basic","rank":300,"examples":[{"ru":"Это [о́чень] важно.","sr":"Ово је веома важно."},{"ru":"Я тебя [о́чень] люблю.","sr":"Много те волим."}],"syn":["весьма́"],"ant":[],"related":[],"note":""}
