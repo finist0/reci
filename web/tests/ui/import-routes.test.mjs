@@ -605,7 +605,38 @@ test("an import left over opens only from «Мои колоды», where «От�
     assert.deepEqual(await page.eval('import("./v216/import-inbox.js").then(i => i.jobs())'),[]);
 });
 
-test("start leaves the inbox alone and a blocked discovery on entry can be retried",async t => {
+test("start drops an import older than a day and keeps a fresh one, opening neither",async t => {
+    const page = await app(t);
+    const ids = `new Promise((ok,no) => {
+        const open = indexedDB.open("reci-import-inbox");
+        open.onerror = () => no(open.error);
+        open.onsuccess = () => {
+            const all = open.result.transaction("jobs").objectStore("jobs").getAllKeys();
+            all.onsuccess = () => { open.result.close(); ok(all.result); };
+        };
+    })`;
+    const fresh = await page.eval(`(async () => {
+        const {stage} = await import("./v216/import-inbox.js");
+        const job = await stage({file:new File(["one\\ttwo"],"fresh.tsv")},false);
+        await new Promise((ok,no) => {
+            const open = indexedDB.open("reci-import-inbox");
+            open.onsuccess = () => {
+                const tx = open.result.transaction("jobs","readwrite");
+                tx.objectStore("jobs").put({...job,id:"old",time:Date.now()-2*86400000});
+                tx.oncomplete = () => { open.result.close(); ok(); };
+                tx.onabort = () => no(tx.error);
+            };
+        });
+        return job.id;
+    })()`);
+    assert.equal((await page.eval(ids)).length,2);
+    await page.reload();
+    await page.waitFor(`${ids}.then(all => all.length === 1)`);
+    assert.deepEqual(await page.eval(ids),[fresh]);
+    assert.ok(await page.stays('!document.querySelector("dialog.import-dialog")',1000));
+});
+
+test("a blocked inbox stays quiet at start and can be retried on entry",async t => {
     const page = await app(t,`
         const databases = IDBFactory.prototype.databases;
         let calls = 0;
@@ -618,9 +649,10 @@ test("start leaves the inbox alone and a blocked discovery on entry can be retri
         window.alert = msg => { window.alertText = msg; };
     `);
     await openSettings(page);
-    assert.ok(await page.eval('!!document.querySelector("[data-act=importdeck]") && !window.probing'));
-    await page.tap('[data-act="importdeck"]');
     await page.waitFor("window.probing");
+    // Longer than the inbox waits for the list.
+    assert.ok(await page.stays('!window.alertText && !document.querySelector("dialog.import-dialog")',5000));
+    await page.tap('[data-act="importdeck"]');
     await page.waitFor('window.alertText?.includes("Не удалось")');
     await page.eval("restoreProbe()");
     await page.tap('[data-act="importdeck"]');

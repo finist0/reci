@@ -3452,6 +3452,8 @@ export async function start() {
     T.useStudyCategories(R.categories);
     // Only an arriving deck opens «Мои колоды» by itself; an import left over waits there.
     if (/^#import(?:-error)?=/.test(location.hash)) void openImport();
+    // Listing the imports drops those older than a day, files of many megabytes.
+    import("./import-inbox.js").then(inbox => inbox.jobs()).catch(() => {});
     window.addEventListener("hashchange",() => {
         if (/^#import(?:-error)?=/.test(location.hash)) void openImport();
     });
