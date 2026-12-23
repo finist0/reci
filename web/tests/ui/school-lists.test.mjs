@@ -164,3 +164,80 @@ test("a list in columns hides a side, shows one row on a tap and opens the full 
     await page.waitFor('document.querySelector(".screen.detail")');
     assert.match(await page.eval('document.querySelector(".screen.detail").innerText'),/pospanko/);
 });
+
+async function columnsOf(page,name,text) {
+    await openSettings(page);
+    await page.tap('[data-act="importdeck"]');
+    await button(page,"Создать список");
+    await type(page,labelled("Название списка"),name);
+    await type(page,'document.querySelector("dialog textarea")',text);
+    await button(page,"Добавить слова");
+    await button(page,"Сохранить список");
+    await button(page,"Учить столбиком");
+    await page.waitFor('!document.querySelector("dialog") && document.querySelector(".screen.columns .col-row")');
+}
+
+test("the exercises of a list count an answer once and repeat the mistakes",async t => {
+    const page = await app(t);
+    await columnsOf(page,"Задания","kuća, ćerka, džep, molim");
+    await page.tap('[data-act="drills"]');
+    await page.waitFor('document.querySelector(".screen.drills")');
+    const kinds = await page.eval(`[...document.querySelectorAll(".screen.drills .row")].map(r => r.innerText.replace(/\\s+/g," "))`);
+    assert.deepEqual(kinds,["Слово → перевод Вопросов: 4","Перевод → слово Вопросов: 4","Как пишется Вопросов: 4","Змейка из букв Вопросов: 4","Пропущенное слово Вопросов: 4"]);
+    await page.tap('[data-act="drill"]',"Слово → перевод");
+    const senses = {"кућа":["дом","здание"],"ћерка":["дочь"],"џеп":["карман"],"молим":["пожалуйста (в ответ на «хвала»)","прошу","что? (переспрос)"]};
+    for (let i = 0; i < 4; i++) {
+        await page.waitFor(`document.querySelector(".drill-count")?.textContent === "${i + 1} / 4"`);
+        const [prompt,options] = await page.eval(`[document.querySelector(".drill-prompt").textContent,[...document.querySelectorAll(".drill-option")].map(o => o.textContent)]`);
+        assert.equal(options.length,4);
+        assert.equal(options.filter(o => senses[prompt].includes(o)).length,1,`one right option for ${prompt}: ${options}`);
+        // The first word is answered wrong, the others right; a second tap changes nothing.
+        const pick = i === 0 ? options.find(o => !senses[prompt].includes(o)) : options.find(o => senses[prompt].includes(o));
+        await page.tap(".drill-option",pick);
+        await page.tap(".drill-option",options.find(o => o !== pick));
+        assert.equal(await page.eval('document.querySelector(".drill-verdict").textContent'),i === 0 ? "Ошибка" : "Верно");
+        assert.equal(await page.eval('document.querySelectorAll(".drill-option.wrong").length'),i === 0 ? 1 : 0);
+        await page.tap('[data-act="drillnext"]');
+    }
+    await page.waitFor('document.querySelector(".drill-prompt")?.textContent === "Правильно: 3 из 4"');
+    await page.tap('[data-act="drillagain"]',"Повторить ошибки");
+    await page.waitFor('document.querySelector(".drill-count")?.textContent === "1 / 1"');
+});
+
+test("a letter snake is walked from the marked cell through neighbours",async t => {
+    const page = await app(t);
+    await columnsOf(page,"Змейка","kuća, ćerka, džep");
+    await page.tap('[data-act="drills"]');
+    await page.tap('[data-act="drill"]',"Змейка из букв");
+    const words = {"дом; здание":"кућа","дочь":"ћерка","карман":"џеп"};
+    for (let i = 0; i < 3; i++) {
+        await page.waitFor(`document.querySelector(".drill-count")?.textContent === "${i + 1} / 3"`);
+        const path = await page.eval(`(() => {
+            const letters = [...${JSON.stringify(words)}[document.querySelector(".drill-prompt").textContent]];
+            const cells = [...document.querySelectorAll(".snake-cell")], size = Math.round(Math.sqrt(cells.length));
+            const walk = trail => {
+                if (trail.length === letters.length) return trail;
+                const at = trail.at(-1);
+                for (const next of [at - size, at + 1, at + size, at - 1]) {
+                    if (next < 0 || next >= cells.length || Math.abs(next % size - at % size) + Math.abs(Math.floor(next / size) - Math.floor(at / size)) !== 1) continue;
+                    if (trail.includes(next) || cells[next].textContent !== letters[trail.length]) continue;
+                    const done = walk([...trail, next]);
+                    if (done) return done;
+                }
+                return null;
+            };
+            return walk([cells.findIndex(c => c.classList.contains("start"))]);
+        })()`);
+        assert.ok(path,"the word can be walked");
+        if (i === 0) {
+            const wrong = await page.eval(`[...document.querySelectorAll(".snake-cell")].findIndex((c,k) => k !== ${path[0]})`);
+            await page.tap(`.snake-cell:nth-child(${wrong + 1})`);
+            assert.equal(await page.eval('document.querySelectorAll(".snake-cell.miss").length'),1);
+        }
+        for (const cell of path) await page.tap(`.snake-cell:nth-child(${cell + 1})`);
+        await page.waitFor('document.querySelector(".drill-verdict")');
+        assert.match(await page.eval('document.querySelector(".drill-verdict").textContent'),i === 0 ? /^Ошибка/ : /^Верно/);
+        await page.tap('[data-act="drillnext"]');
+    }
+    await page.waitFor('document.querySelector(".drill-prompt")?.textContent === "Правильно: 2 из 3"');
+});
