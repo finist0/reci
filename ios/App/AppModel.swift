@@ -652,7 +652,7 @@ final class AppModel: ObservableObject {
     // The word is shown and the verdict answers for the user; a near miss waits for the buttons.
     func checkTyped(_ typed: String) {
         guard let s = showing, let w = repo.word(s.key) else { return }
-        let v = TypedAnswer.check(typed, w.cyr, lang: w.importedLearned ?? deck.target)
+        let v = TypedAnswer.check(typed, w.cyr, lang: w.importedLearned ?? deck.target) { TypedAnswer.synonyms(w, repo.words) }
         showing?.verdict = v
         reveal()
         if let knows = TypedAnswer.knows(v.kind) { answer(knows ? Mark.known : Mark.dontKnow, learned: false) }
