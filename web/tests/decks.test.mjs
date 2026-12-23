@@ -260,6 +260,8 @@ test("braces keep the words of the other language in their own script", async ()
         await R.switchDeck("ru-sr");
         assert.equal(Decks.native("{на мой взгляд} = по мом мишљењу"), "на мой взгляд = po mom mišljenju");
         assert.equal(Decks.native("{живот} или {жизнь}?"), "живот ili жизнь?");
+        assert.equal(Decks.native("{живо́т} или {жизнь}?"), "живо́т ili жизнь?", "stress marks stay with the Russian");
+        assert.equal(Decks.native("обући нешто на себе — {наде́ть пальто́}"), "obući nešto na sebe — наде́ть пальто́");
         assert.equal(Decks.primary("{ген}. взгля́да"), "gen. взгля́да");
         assert.equal(Decks.native("{ничего"), "{ničego", "an unclosed brace is text");
         S.setPref("latinFirst", false);
