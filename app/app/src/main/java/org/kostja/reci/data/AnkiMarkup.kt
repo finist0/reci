@@ -3,7 +3,8 @@ package org.kostja.reci.data
 // The simple formatting an imported card keeps (anki-markup.js, AnkiMarkup.swift). The meaning
 // and the note of a card store it as control characters no deck editor types: bold and italic
 // open and close, a link is its target, its text and an end, and a line of the note may start as
-// an item of a list. Only the card itself shows them; everything else reads plain().
+// an item of a list: BULLET, or the number of the item in binary, NUMBERED for 1 and BULLET for 0.
+// Only the card itself shows them; everything else reads plain().
 internal object AnkiMarkup {
     const val BOLD = '\u0002'
     const val UNBOLD = '\u0003'
@@ -77,16 +78,27 @@ internal object AnkiMarkup {
         return runs
     }
 
+    private fun itemMark(line: String) = line.takeWhile { it == BULLET || it == NUMBERED }
+    fun numbered(n: Int) = n.toString(2).replace('1', NUMBERED).replace('0', BULLET)
+
     // The items of the lists of a note with their bullets and numbers as text.
-    fun listed(s: String): String {
-        var n = 0
+    fun listed(s: String): String = s.split('\n').joinToString("\n") { line ->
+        val item = itemMark(line)
+        if (item.isEmpty()) return@joinToString line
+        val n = item.fold(0) { bits, c -> bits * 2 + if (c == NUMBERED) 1 else 0 }
+        (if (item[0] == BULLET) "• " else "$n. ") + line.substring(item.length).trimStart(' ', '\t')
+    }
+
+    // s, whose styles close in each line, with the marks of its blank lines gone, but for that of
+    // an item whose text starts in a line below, as <li><p> does.
+    fun withoutBlankMarks(s: String): String {
+        var item = ""
         return s.split('\n').joinToString("\n") { line ->
-            val kind = line.firstOrNull()
-            if (kind != NUMBERED) n = 0
-            if (kind != BULLET && kind != NUMBERED) return@joinToString line
-            var i = 1
-            while (i < line.length && (line[i] == ' ' || line[i] == '\t')) i++
-            (if (kind == BULLET) "• " else "${++n}. ") + line.substring(i)
+            val own = itemMark(line)
+            val plain = plain(line)
+            if (own.isNotEmpty()) item = own
+            if (plain.trimField().isEmpty()) return@joinToString plain
+            (item + line.substring(own.length)).also { item = "" }
         }
     }
 

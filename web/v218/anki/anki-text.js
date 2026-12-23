@@ -1,7 +1,7 @@
 import { entities } from "./anki-entities.js";
 import { visibleText, markOpen, markClose, emphasized } from "./anki-html.js";
 import { fail } from "./anki-error.js";
-import { BOLD, UNBOLD, ITALIC, UNITALIC, LINK, LINK_TEXT, LINK_END, BULLET, NUMBERED, plainText, keepShown, splitRich } from "./anki-markup.js";
+import { BOLD, UNBOLD, ITALIC, UNITALIC, LINK, LINK_TEXT, LINK_END, BULLET, NUMBERED, numbered, withoutBlankMarks, plainText, keepShown, splitRich } from "./anki-markup.js";
 const encoder = new TextEncoder();
 
 const trimSpace = s => s.replace(/^\p{White_Space}+|\p{White_Space}+$/gu, "");
@@ -89,15 +89,18 @@ function balancedLinks(s) {
 // note (list), the items of its lists: the text of cleanField() with these
 // marks among it. noteWord gives the headword of a note by its id.
 export function richField(source, {list = false, noteWord = () => undefined} = {}) {
+    // The open lists, each with the number of its last item, null without numbers.
     const lists = [];
     let s = visibleText(shown(source), false, (name, close, markup) => {
         switch (name) {
         case "b": case "strong": return close ? UNBOLD : BOLD;
         case "i": case "em": return close ? UNITALIC : ITALIC;
         case "ul": case "ol":
-            if (close) lists.pop(); else lists.push(name);
+            if (close) lists.pop(); else lists.push(name === "ol" ? 0 : null);
             return "";
-        case "li": return !close && list && lists.length ? (lists.at(-1) === "ol" ? NUMBERED : BULLET) : "";
+        case "li":
+            if (close || !list || !lists.length) return "";
+            return lists.at(-1) === null ? BULLET : numbered(++lists[lists.length - 1]);
         case "a": return close ? LINK_END : LINK + linkTarget(markup) + LINK_TEXT;
         }
         return "";
@@ -113,7 +116,7 @@ export function richField(source, {list = false, noteWord = () => undefined} = {
         const head = trimSpace(plainText(target));
         return head ? linked(head, label ?? target) : all;
     });
-    s = balancedLinks(s);
+    s = withoutBlankMarks(balancedLinks(s));
     s = keepShown(s, tidy(plainText(s)));
     let before;
     do {

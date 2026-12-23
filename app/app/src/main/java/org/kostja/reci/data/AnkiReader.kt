@@ -185,13 +185,18 @@ internal object AnkiReader {
     // items of its lists: the text of clean() with these marks among it. noteWord gives the
     // headword of a note by its id.
     fun richField(source: String, list: Boolean = false, noteWord: (String) -> String? = { null }): String {
-        val lists = ArrayList<String>()
+        // The open lists, each with the number of its last item, null without numbers.
+        val lists = ArrayList<Int?>()
         var s = AnkiHtml.visible(shown(source), mark = { name, close, markup ->
             when (name) {
                 "b", "strong" -> (if (close) AnkiMarkup.UNBOLD else AnkiMarkup.BOLD).toString()
                 "i", "em" -> (if (close) AnkiMarkup.UNITALIC else AnkiMarkup.ITALIC).toString()
-                "ul", "ol" -> { if (close) lists.removeLastOrNull() else lists += name; "" }
-                "li" -> if (!close && list && lists.isNotEmpty()) (if (lists.last() == "ol") AnkiMarkup.NUMBERED else AnkiMarkup.BULLET).toString() else ""
+                "ul", "ol" -> { if (close) lists.removeLastOrNull() else lists.add(if (name == "ol") 0 else null); "" }
+                "li" -> if (close || !list || lists.isEmpty()) "" else {
+                    val n = lists.last()?.plus(1)
+                    lists[lists.lastIndex] = n
+                    if (n == null) AnkiMarkup.BULLET.toString() else AnkiMarkup.numbered(n)
+                }
                 "a" -> if (close) AnkiMarkup.LINK_END.toString() else AnkiMarkup.LINK + linkTarget(markup) + AnkiMarkup.LINK_TEXT
                 else -> ""
             }
@@ -207,7 +212,7 @@ internal object AnkiReader {
             val head = AnkiMarkup.plain(m.group(1)).trimField()
             if (head.isNotEmpty()) linked(head, m.group(2) ?: m.group(1)) else m.group()
         }
-        s = balancedLinks(s)
+        s = AnkiMarkup.withoutBlankMarks(balancedLinks(s))
         s = AnkiMarkup.keepShown(s, tidy(AnkiMarkup.plain(s)))
         while (true) {
             val next = emptyStyles.replace(s, "")

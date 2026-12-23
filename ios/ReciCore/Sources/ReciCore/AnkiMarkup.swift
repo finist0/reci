@@ -3,7 +3,8 @@ import Foundation
 // The simple formatting an imported card keeps (anki-markup.js, AnkiMarkup.kt). The meaning and
 // the note of a card store it as control characters no deck editor types: bold and italic open
 // and close, a link is its target, its text and an end, and a line of the note may start as an
-// item of a list. Only the card itself shows them; everything else reads plain().
+// item of a list: bullet, or the number of the item in binary, numbered for 1 and bullet for 0.
+// Only the card itself shows them; everything else reads plain().
 //
 // The texts are walked by Unicode scalars, as the other two walk their UTF-16 units: a Character
 // may join several ("\r\n" is one), and would not match the plain text it is compared with.
@@ -74,18 +75,37 @@ public enum AnkiMarkup {
         return runs
     }
 
+    private static func lines(_ s: String) -> [Substring.UnicodeScalarView] {
+        Substring(s).unicodeScalars.split(separator: "\n", omittingEmptySubsequences: false)
+    }
+    private static func itemMark(_ line: Substring.UnicodeScalarView) -> Substring.UnicodeScalarView { line.prefix { $0 == bullet || $0 == numbered } }
+    static func number(_ n: Int) -> String {
+        var out = String.UnicodeScalarView()
+        for digit in String(n, radix: 2) { out.append(digit == "1" ? numbered : bullet) }
+        return String(out)
+    }
+
     // The items of the lists of a note with their bullets and numbers as text.
     public static func listed(_ s: String) -> String {
-        var n = 0
-        return s.components(separatedBy: "\n").map { line -> String in
-            let u = Array(line.unicodeScalars)
-            let kind = u.first
-            if kind != numbered { n = 0 }
-            guard kind == bullet || kind == numbered else { return line }
-            var i = 1
-            while i < u.count && (u[i] == " " || u[i] == "\t") { i += 1 }
-            if kind == numbered { n += 1 }
-            return (kind == bullet ? "• " : "\(n). ") + String(String.UnicodeScalarView(u[i...]))
+        lines(s).map { line -> String in
+            let item = itemMark(line)
+            guard let first = item.first else { return String(line) }
+            // A stored text may start with more marks than a number has digits.
+            let n = item.reduce(0) { $0 &* 2 &+ ($1 == numbered ? 1 : 0) }
+            return (first == bullet ? "• " : "\(n). ") + String(line[item.endIndex...].drop { $0 == " " || $0 == "\t" })
+        }.joined(separator: "\n")
+    }
+
+    // s, whose styles close in each line, with the marks of its blank lines gone, but for that of
+    // an item whose text starts in a line below, as <li><p> does.
+    static func withoutBlankMarks(_ s: String) -> String {
+        var item = ""
+        return lines(s).map { line -> String in
+            let own = itemMark(line), shown = plain(String(line))
+            if !own.isEmpty { item = String(own) }
+            if shown.unicodeScalars.allSatisfy(\.properties.isWhitespace) { return shown }
+            defer { item = "" }
+            return item + String(line[own.endIndex...])
         }.joined(separator: "\n")
     }
 

@@ -147,15 +147,20 @@ enum AnkiText {
     // items of its lists: the text of clean() with these marks among it. noteWord gives the
     // headword of a note by its id.
     static func richField(_ source: String, list: Bool = false, noteWord: (String) -> String? = { _ in nil }) throws -> String {
-        var lists = [String]()
+        // The open lists, each with the number of its last item, nil without numbers.
+        var lists = [Int?]()
         var s = AnkiHtml.visible(try shown(source)) { name, close, markup in
             switch name {
             case "b", "strong": return String(close ? AnkiMarkup.unbold : AnkiMarkup.bold)
             case "i", "em": return String(close ? AnkiMarkup.unitalic : AnkiMarkup.italic)
             case "ul", "ol":
-                if close { _ = lists.popLast() } else { lists.append(name) }
+                if close { _ = lists.popLast() } else { lists.append(name == "ol" ? 0 : nil) }
                 return ""
-            case "li": return !close && list && !lists.isEmpty ? String(lists.last == "ol" ? AnkiMarkup.numbered : AnkiMarkup.bullet) : ""
+            case "li":
+                guard !close, list, let last = lists.last else { return "" }
+                guard let before = last else { return String(AnkiMarkup.bullet) }
+                lists[lists.count - 1] = before + 1
+                return AnkiMarkup.number(before + 1)
             case "a": return close ? String(AnkiMarkup.linkEnd) : String(AnkiMarkup.link) + linkTarget(markup) + String(AnkiMarkup.linkText)
             default: return ""
             }
@@ -171,7 +176,7 @@ enum AnkiText {
             let head = AnkiMarkup.plain(g[1]!).trimmingCharacters(in: fieldWhitespace)
             return head.isEmpty ? g[0]! : linked(head, g[2] ?? g[1]!)
         }
-        s = balancedLinks(s)
+        s = AnkiMarkup.withoutBlankMarks(balancedLinks(s))
         s = AnkiMarkup.keepShown(s, tidy(AnkiMarkup.plain(s)))
         while true {
             let next = emptyStyles.stringByReplacingMatches(in: s, range: NSRange(location: 0, length: (s as NSString).length), withTemplate: "")
