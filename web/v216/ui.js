@@ -676,6 +676,8 @@ let show = null;
 async function recordImpression(w) {
     const counted = await R.markShown(w);
     if (counted) T.count("cards");
+    // They count the cards of the day.
+    if (counted && top().name === "settings") schedule();
     return counted !== null;
 }
 

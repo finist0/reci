@@ -704,9 +704,10 @@ function saveLibrary(write) {
 }
 
 // Study actions can arrive while the preceding showing is still committing.
-function privateWrite(work,onFailure = false) {
+// A quiet write changes nothing on the screen, unless it ends the notice of a failed one.
+function privateWrite(work,onFailure = false,quiet = false) {
     const result = pending.then(work).then(value => {
-        Store.librarySaved(true);
+        if (!quiet || Store.libraryWriteFailed) Store.librarySaved(true);
         return value;
     }, () => {
         Store.librarySaved(false);
@@ -739,7 +740,7 @@ function durable(w, transform, publish,operation = "schedule") {
         publish?.();
         await Store.prefsWritten();
         return true;
-    },operation === "show" ? null : false);
+    },operation === "show" ? null : false,operation === "show");
 }
 
 function update(w, f) {
@@ -941,7 +942,9 @@ function today() {
 
 export const todayCount = () => (prefs.todayDate === today() ? prefs.todayCount : 0);
 
-// A reload shows the same card again, and a showing must count once. True when it counted.
+// A reload shows the same card again, and a showing must count once. True when it counted. That of
+// an imported card is saved some time after the card is drawn, which is not drawn anew for it: a
+// press or a selection begun meanwhile would be lost.
 export function markShown(w) {
     const showing = `${w.key}#${prefs.cardCount}`;
     if (revisit || prefs.lastShown === showing) return false;
@@ -950,7 +953,7 @@ export function markShown(w) {
         const t = today();
         return {todayDate:t,todayCount:prefs.todayDate === t ? prefs.todayCount+1 : 1,lastShown:showing};
     };
-    if (w.family) return durable(w,p => prefs.lastShown === showing ? null : record(p),() => setPrefs(counted()),"show");
+    if (w.family) return durable(w,p => prefs.lastShown === showing ? null : record(p),() => Store.keepPrefs(counted()),"show");
     update(w,record);
     Store.setPrefsWithProgress(counted());
     return true;

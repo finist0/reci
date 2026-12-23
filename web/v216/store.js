@@ -350,9 +350,14 @@ export function setPref(name, value) {
 }
 
 export function setPrefs(values) {
+    keepPrefs(values);
+    changed();
+}
+
+// As keepPref, for several at once.
+export function keepPrefs(values) {
     for (const [k, v] of Object.entries(values)) if (k in defaults) prefs[k] = v;
     writePrefs();
-    changed();
 }
 
 // The progress, then the settings, in one turn of the library lock: a page closed between two
