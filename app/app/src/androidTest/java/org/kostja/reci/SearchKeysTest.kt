@@ -26,6 +26,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.test.performTouchInput
@@ -401,8 +402,7 @@ class SearchKeysTest {
     }
 
     @Test
-    fun aDeckLearningRussianHasNoLettersToPullOutOneLearningSerbianHas() {
-        // The same checks find the icon and the letters on the Serbian deck first.
+    fun aDeckLearningRussianHasARowOfItsLettersWhichStaysWhateverIsTyped() {
         val icons = { compose.onAllNodes(hasContentDescription("Скрыть буквы") or hasContentDescription("Показать буквы")) }
         openSearch()
         compose.onNode(hasSetTextAction()).assertIsDisplayed()
@@ -419,6 +419,23 @@ class SearchKeysTest {
         openSearch()
         compose.onNode(hasSetTextAction()).assertIsDisplayed()
         compose.onNodeWithContentDescription("Оба направления").assertIsDisplayed()
+        icons().assertCountEquals(1)
+        val row = compose.onNodeWithTag("letters:кириллица")
+        row.assertIsDisplayed()
+        compose.onAllNodesWithTag("letter:ћ").assertCountEquals(0)
+        // Latin letters find the Russian word; the row stays, though they are of another alphabet.
+        field.performTextInput("jabloko")
+        compose.waitUntil(30_000) {
+            compose.onAllNodes(hasTestTag("hitWord") and hasText("яблоко"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        row.assertIsDisplayed()
+        field.performTextClearance()
+        compose.onNodeWithTag("letter:я").performScrollTo().performClick()
+        field.assert(hasText("я"))
+        row.assertIsDisplayed()
+        // A Serbian query is not of the language learned: no letters for it.
+        compose.onNodeWithContentDescription("Сербский → Русский").performClick()
+        compose.waitForIdle()
         icons().assertCountEquals(0)
         compose.onAllNodesWithTag("searchKeys").assertCountEquals(0)
     }

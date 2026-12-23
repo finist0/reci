@@ -995,9 +995,11 @@ private fun SearchKeys(visible: Boolean, shown: String, type: (String) -> Unit) 
                 .background(lerp(p.bg, p.card, 0.45f), RoundedCornerShape(16.dp))
                 .padding(top = 5.dp, bottom = 3.dp),
         ) {
-            for ((alphabet, letters) in Decks.searchLetters) {
-                if (shown.isNotEmpty() && ROW_ALPHABET[alphabet] != shown) continue
-                // The Cyrillic row is wider than a 360dp phone: it scrolls there.
+            // A single row is not one of two alphabets to choose from: it stays.
+            val rows = Decks.searchLetters
+            for ((alphabet, letters) in rows) {
+                if (rows.size > 1 && shown.isNotEmpty() && ROW_ALPHABET[alphabet] != shown) continue
+                // A Cyrillic row is wider than a 360dp phone: it scrolls there.
                 val scroll = rememberScrollState()
                 Row(
                     Modifier.edgeFade(scroll).horizontalScroll(scroll).padding(horizontal = 10.dp, vertical = 3.dp).testTag("letters:$alphabet"),
