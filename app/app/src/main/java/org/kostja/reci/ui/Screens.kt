@@ -535,14 +535,15 @@ fun SearchScreen(open: (key: String, deck: String?, query: String) -> Unit, open
     val ix by produceState(SearchCache.peek(d, words, topics), d, words, topics) {
         value = withContext(Dispatchers.Default) { SearchCache.of(d, words, topics) }
     }
-    // The deck searched along (AppActivity holds it): searched once its cards and its index
-    // are in, the deck learned first. Its index, of its cards only, goes with its cards.
-    val paired = SearchCore.pairedDeck(d, Decks.all)
+    // The deck searched along, if the direction looks there (AppActivity holds it): searched once
+    // its cards and its index are in, the deck learned first. Its index, of its cards only, goes
+    // with its cards.
+    val paired = SearchCore.searchedDecks(d, dir, Decks.all).getOrNull(1)
     val other = paired?.let { OtherDecks.held(it.id) }
     val pix by produceState(other?.searchIndex, other) {
         value = other?.let { o -> withContext(Dispatchers.Default) { o.index() } }
     }
-    val indexes = listOfNotNull(ix, pix).takeIf { ix != null }.orEmpty()
+    val indexes = listOfNotNull(ix, pix.takeIf { other != null }).takeIf { ix != null }.orEmpty()
     // The headwords and, with «Перевод», the translations are searched at once; the text, after
     // a pause and off the main thread, its hits replacing these when they come. A newer query or
     // setting cancels an older search.
