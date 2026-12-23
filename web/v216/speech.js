@@ -25,6 +25,7 @@ function onDevice(tag) {
 
 function pick() {
     voice = null;
+    latinOnly = false;
     voiceFor = current().target;
     if (!synth) return null;
     const list = candidates[voiceFor];
