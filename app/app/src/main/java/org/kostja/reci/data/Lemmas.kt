@@ -34,7 +34,7 @@ object Lemmas {
 
     private fun cyrillicLang(lang: String) = lang == "sr" || lang == "ru"
 
-    private fun isLetter(cp: Int) = when (Character.getType(cp).toByte()) {
+    internal fun isLetter(cp: Int) = when (Character.getType(cp).toByte()) {
         Character.UPPERCASE_LETTER, Character.LOWERCASE_LETTER, Character.TITLECASE_LETTER, Character.MODIFIER_LETTER,
         Character.OTHER_LETTER, Character.NON_SPACING_MARK, Character.ENCLOSING_MARK, Character.COMBINING_SPACING_MARK -> true
         else -> false

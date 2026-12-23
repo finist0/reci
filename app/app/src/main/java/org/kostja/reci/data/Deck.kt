@@ -10,7 +10,7 @@ import org.json.JSONObject
 data class LanguagePair(val learned: String, val translation: String)
 internal data class LibrarySection(val id: String, val familyName: String, val name: String, val family: String)
 internal data class LibraryCard(val id: String, val translation: String, val word: String, val meaning: String,
-    val example: String, val gloss: String, val note: String, val progress: Progress?, val sections: Set<String>)
+    val example: String, val gloss: String, val note: String, val progress: Progress?, val sections: Set<String>, val family: String)
 
 data class Deck(val id: String, val target: String, val native: String, val words: String, val grammar: String) {
     val pair get() = LanguagePair(target, native)
