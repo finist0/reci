@@ -104,4 +104,37 @@ final class TourLayoutTests: XCTestCase {
         XCTAssertEqual(TourLayout.problems(ar, all[0]), [])
         XCTAssertEqual(all[0].main.b, 640 - 24 - TourLayout.margin)
     }
+
+    // How far the middle of an arrow is from the straight line between its ends.
+    private static func bulge(_ a: TourLayout.Arrow) -> Double {
+        hypot(a.via.x - (a.from.x + a.to.x) / 2, a.via.y - (a.from.y + a.to.y) / 2) / 2
+    }
+
+    func testALoneTipToldInTheMainTipSitsNextToItsTarget() {
+        for c in Self.cases {
+            let name = c["name"] as! String
+            for p in Self.placed[name]! where p.rings.count == 1 && p.tips[0] == nil {
+                let r = p.rings[0]
+                XCTAssertTrue(abs(p.main.t - r.b - TourLayout.gap) < 0.01 || abs(r.t - p.main.b - TourLayout.gap) < 0.01, name)
+            }
+        }
+    }
+
+    func testNearlyEveryArrowGoesAlmostStraight() {
+        let arrows = Self.placed.values.flatMap { $0.flatMap(\.arrows) }
+        XCTAssertGreaterThanOrEqual(Double(arrows.filter { Self.bulge($0) <= 5.01 }.count), 0.9 * Double(arrows.count))
+    }
+
+    func testAnArrowWithNothingInItsWayGoesAlmostStraightOntoTheFlatEdgeOfTheRing() {
+        let ar = TourLayout.Area(w: 390, h: 844)
+        for (x, y) in [(40.0, 60.0), (250.0, 60.0), (40.0, 700.0), (300.0, 700.0)] {
+            let all = TourLayout.place(ar, [TourLayout.Box(x, y, x + 60, y + 44)], tip: { _, _ in .init(0, 0) }, main: { w, _ in .init(w, 120) }, lone: true)
+            XCTAssertEqual(all.count, 1)
+            let a = all[0].arrows[0], r = all[0].rings[0]
+            let inset = min(TourLayout.corner, r.h / 2)
+            XCTAssertLessThanOrEqual(Self.bulge(a), 5.01, "\(x),\(y)")
+            XCTAssertTrue(a.to.x >= r.l + inset - 0.01 && a.to.x <= r.r - inset + 0.01, "\(x),\(y)")
+            XCTAssertEqual(TourLayout.problems(ar, all[0]), [])
+        }
+    }
 }
