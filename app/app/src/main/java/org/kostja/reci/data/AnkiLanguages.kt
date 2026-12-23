@@ -243,6 +243,13 @@ internal class AnkiLanguages(profiles: Map<String, String>) {
         if (regional && margin < 12 && script == "la" && unique.size >= 5 && sr.matches >= 2 && score - sr.score < 12 &&
             ranks.filter { score - it.score < 18 }.all { it.tag in listOf("sr","bs","hr") } &&
             tokens(title.substringBefore("::")).any { it in aliases.getValue("sr").split(" ") }) return Guess("sr","possible")
+        // A deck title that names one language outweighs a close language we do not
+        // support: a list of German infinitives reads almost as well as Dutch.
+        val titleWords = tokens(title.substringBefore("::"))
+        val titled = ranks.filter { r -> aliases[r.tag]?.split(" ").orEmpty().any { it in titleWords } }
+        if (titled.size == 1 && titled[0].score >= 15 && score - titled[0].score < 18 &&
+            ranks.any { it.tag.startsWith("und-") && score - it.score < 18 } &&
+            ranks.filter { score - it.score < 18 }.all { it.tag == titled[0].tag || it.tag.startsWith("und-") }) return Guess(titled[0].tag, "possible")
         val minimum = if (regional) 12 else if (best.hinted) 2 else 4
         if (ranks.any { it.tag.startsWith("und-") && score - it.score < 18 } || score < 15 || margin < minimum ||
             (unique.size < 5 && regional)) return Guess()
