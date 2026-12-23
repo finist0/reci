@@ -48,7 +48,7 @@ test("a personal pronoun's grammar line leads to its cases instead of the topic 
     await page.waitFor("document.querySelector('.stored-table')");
     assert.deepEqual(await rows(page, "cases"), [
         ["им.", [[1, "ја"]]], ["род.", [[1, "мене / ме"]]], ["дат.", [[1, "мени / ми"]]], ["вин.", [[1, "мене / ме"]]],
-        ["твор.", [[1, "мном / мноме"]]], ["местн.", [[1, "мени"]]],
+        ["твор.", [[1, "мном"]]], ["местн.", [[1, "мени"]]],
     ]);
     assert.equal(await page.eval("document.querySelector('.stored-table thead')"), null, "one number, no heads");
     assert.equal(await page.eval("document.querySelector('.stored-table tr[data-case=gen] th').getAttribute('aria-label')"), "родительный");
@@ -85,6 +85,21 @@ test("оба shows only its plural, the masculine and the neuter as one", async 
     assert.deepEqual((await rows(page, "pl"))[1], ["родительный", [[2, "обају"], [1, "обеју"]]]);
     assert.equal(await page.eval("document.querySelector('[data-note=numerals] .sr-text').textContent"), "са оба брата");
 });
+
+for (const width of [320, 390]) {
+    for (const word of ["мој", "никакав", "његов"]) {
+        test(`every form of ${word} stays in its cell on a screen of ${width} px`, async t => {
+            const page = await app(t);
+            await page.send("Emulation.setDeviceMetricsOverride", { width, height: 700, deviceScaleFactor: 2, mobile: true });
+            await forms(page, word);
+            assert.deepEqual(await page.eval(`[...document.querySelectorAll('.stored-table td')].flatMap(td => {
+                const cell = td.getBoundingClientRect();
+                return [...td.querySelectorAll('.nw')].filter(e => [...e.getClientRects()].some(r => r.left < cell.left || r.right > cell.right + 0.5)).map(e => e.textContent);
+            })`), []);
+            assert.ok(await page.eval("[...document.querySelectorAll('.stored-table')].every(g => g.scrollWidth <= g.clientWidth)"));
+        });
+    }
+}
 
 test("the table follows the Latin setting", async t => {
     const page = await app(t, { storage: { "reci.prefs": JSON.stringify({ deck: "sr-ru", latinFirst: true }) } });
