@@ -42,7 +42,10 @@ public final class Store {
     public func widgetRepo(words: [Word], cards: Data?) -> Repo? {
         guard loadedSnapshot else { return nil }
         guard let library else { return deck.words.isEmpty ? nil : Repo(store: self, words: words, includeImports: false, selection: prefs.categories) }
-        guard let cards, let named = try? JSONDecoder().decode(WidgetCards.self, from: cards) else { return nil }
+        guard let cards else {
+            return shippedSelection(library).map { Repo(store: self, words: words, includeImports: false, selection: $0) }
+        }
+        guard let named = try? JSONDecoder().decode(WidgetCards.self, from: cards) else { return nil }
         var revision = 0, imported = [LibraryCard]()
         do {
             try library.transaction(readOnly: true) {
@@ -55,6 +58,16 @@ public final class Store {
         if let key = prefs.currentKey, repo.word(key) == nil { return nil }
         if named.more && repo.current() == nil { return nil }
         return repo
+    }
+
+    // The selection of the pair when it can reach no imported card, so that the widget goes on
+    // after an update that the app has not run since to name the cards.
+    private func shippedSelection(_ library: ImportLibrary) -> [String]? {
+        guard !deck.words.isEmpty, prefs.currentKey?.hasPrefix("I:") != true,
+              let saved = try? library.selection(deck.target, deck.native) ?? prefs.categories else { return nil }
+        // A list by mark holds imported cards of the pair too.
+        let imports = Decks.privateTargets.contains(deck.target)
+        return saved.contains { $0.hasPrefix("S:") || imports && $0.hasPrefix("M:") } ? nil : saved
     }
 
     private var prefsURL: URL { dir.appendingPathComponent("prefs.json") }

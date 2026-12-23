@@ -121,6 +121,30 @@ final class WidgetCardsTests: XCTestCase {
         XCTAssertNil(app.widgetCards())
     }
 
+    func testABuiltInSelectionGoesOnUntilTheAppNamesTheCardsAfterAnUpdate() throws {
+        let lib = try importDeck(3, family: "a", learned: "sr")
+        let store = Store(dir: dir)
+        store.switchDeck(Decks.pick("sr", "ru").id)
+        let app = Repo(store: store, words: Fixtures.words)
+        func widget() -> Repo? { Store(dir: dir, migrateSettings: false).widgetRepo(words: Fixtures.words, cards: nil) }
+        let builtIn = store.prefs.categories
+        app.setCategories(builtIn, order: 0)
+        app.step(1)
+        let shown = try XCTUnwrap(widget())
+        XCTAssertEqual(shown.current()?.key, try XCTUnwrap(app.current()).key)
+        XCTAssertEqual(shown.categories, builtIn)
+        XCTAssertFalse(shown.words.contains { $0.imported })
+        app.setCategories(["M:fav"], order: 0)
+        XCTAssertNil(widget())
+        let section = try XCTUnwrap(app.words.first { $0.imported }?.importedSections.first)
+        app.setCategories([section], order: 0)
+        XCTAssertNil(widget())
+        // Nothing imported is left for a list by mark.
+        app.setCategories(["M:fav"], order: 0)
+        try lib.delete("a", expected: lib.revision())
+        XCTAssertEqual(widget()?.categories, ["M:fav"])
+    }
+
     func testAShippedDeckWithoutALibraryNeedsNoNamedCards() throws {
         let store = Store(dir: dir)
         let repo = try XCTUnwrap(Store(dir: dir, migrateSettings: false).widgetRepo(words: Fixtures.words, cards: nil))
