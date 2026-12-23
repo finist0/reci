@@ -13,8 +13,12 @@ internal object AnkiHtml {
     // With tags, the markup of the shown elements stays and only comments and
     // hidden elements go, so that a parser of the markup sees what a card shows.
     // With marks, bold and underlined text is put between MARK_OPEN and MARK_CLOSE.
+    // Without tags, the cells of a table row stay apart: a conjugation table would
+    // otherwise read "ichbinwar".
     fun visible(s: String, tags: Boolean = false, marks: Boolean = false): String = buildString {
         val suppressed = ArrayList<String>()
+        var cell = false
+        var written = false
         var i = 0
         while (i < s.length) {
             if (s.startsWith("<!--", i)) {
@@ -25,7 +29,12 @@ internal object AnkiHtml {
             val close = s.getOrNull(i + 1) == '/'
             val nameAt = i + if (close) 2 else 1
             if (!s.startsWith("<!",i) && (s[i] != '<' || !letter(s.getOrNull(nameAt)))) {
-                if (suppressed.isEmpty()) append(s[i])
+                if (suppressed.isEmpty() && !(cell && s[i] in "\t\n\u000c\r ")) {
+                    if (cell) append(" \u00b7 ")
+                    cell = false
+                    append(s[i])
+                    if (s[i] !in "\t\n\u000c\r ") written = true
+                }
                 i++
                 continue
             }
@@ -44,8 +53,17 @@ internal object AnkiHtml {
                 if (close && suppressed.lastOrNull() == name) suppressed.removeAt(suppressed.lastIndex)
                 if (!close) suppressed.add(name)
             } else if (suppressed.isEmpty()) {
-                if (tags) append(s, at, i) else if (name in breaks) append('\n')
-                else if (marks && name in emphasis) append(if (close) MARK_CLOSE else MARK_OPEN)
+                if (tags) append(s, at, i)
+                else if (name in breaks) { append('\n'); cell = false; written = false }
+                else if (!close && (name == "td" || name == "th") && written) {
+                    // The indentation between the cells of a pretty-printed row goes.
+                    while (last() in "\t\n\u000c\r ") deleteCharAt(lastIndex)
+                    cell = true
+                } else if (marks && name in emphasis) {
+                    // A cell that starts in bold keeps its separator out of the mark.
+                    if (!close && cell) { append(" \u00b7 "); cell = false }
+                    append(if (close) MARK_CLOSE else MARK_OPEN)
+                }
             }
         }
     }

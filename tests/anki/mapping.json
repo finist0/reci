@@ -63,6 +63,16 @@
       "input": "<!DOCTYPE html PUBLIC \"doc>type\"><html><head><title>Index</title><style>x</style></head><body>Guten Tag<br>\n<br>hello</body></html>",
       "html": true,
       "expected": "Guten Tag\nhello"
+    },
+    {
+      "input": "<table class=\"conj\"><tr><th></th><th>Präsens</th><th>Präteritum</th></tr><tr><td class=\"pr\">ich</td><td> lerne</td><td></td><td>lernte</td></tr></table><div class=\"perf\"><span class=\"lbl\">Perfekt:</span> er hat gelernt</div>",
+      "html": true,
+      "expected": "Präsens · Präteritum\nich · lerne · lernte\nPerfekt: er hat gelernt"
+    },
+    {
+      "input": "<table>\n  <tr>\n    <td>wir</td>\n    <td>lernen</td>\n  </tr>\n  <tr>\n    <td>ihr</td>\n    <td>lernt</td>\n  </tr>\n</table>",
+      "html": true,
+      "expected": "wir · lernen\nihr · lernt"
     }
   ],
   "mappingCases": [
