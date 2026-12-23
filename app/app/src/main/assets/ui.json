@@ -3492,6 +3492,30 @@
   "en": "You can add your own Anki deck: an .apkg file, a text table or a link to one. Open “My decks” in Settings or in “What to learn”; the deck's sections appear in “What to learn”.",
   "sr": "Можете да додате свој Anki шпил: датотеку .apkg, текстуалну табелу или везу до њих. Отворите „Моји шпилови” у подешавањима или у „Шта учимо”, одељци шпила ће се појавити у „Шта учимо”."
  },
+ "В школьных списках можно собрать свой список слов, найти недостающие переводы в Викисловаре и учить его столбиком и упражнениями. Откройте «Мои колоды» и нажмите «Создать список».": {
+  "en": "Make your own word list, look up missing translations in Wiktionary, and study it as a column or with exercises. Open “My decks” and tap “Make a list”.",
+  "sr": "Направите свој списак речи, потражите преводе који недостају у Викиречнику и учите га у колони или кроз вежбе. Отворите „Моји шпилови” и додирните „Направи списак”."
+ },
+ "Поиск находит карточки из ваших колод, а слова из них можно слушать.": {
+  "en": "Search finds the cards of your own decks, and you can listen to their words.",
+  "sr": "Претрага налази картице из ваших шпилова, а њихове речи можете да слушате."
+ },
+ "Если колода не загрузилась, можно написать нам письмо: приложение само добавит, что пошло не так.": {
+  "en": "If a deck fails to import, you can write to us by e-mail: the app adds what went wrong.",
+  "sr": "Ако се шпил не учита, можете да нам пишете имејлом: апликација сама додаје шта није успело."
+ },
+ "Можно вводить ответ с клавиатуры. Режим включается в настройках.": {
+  "en": "You can type the answer on the keyboard. Turn the mode on in Settings.",
+  "sr": "Одговор можете да откуцате на тастатури. Режим се укључује у подешавањима."
+ },
+ "Кнопка «?» у примера поясняет трудное место.": {
+  "en": "The “?” button next to an example explains its difficult part.",
+  "sr": "Дугме „?” поред примера објашњава тежи део."
+ },
+ "После «Учить только их» в «Избранном» можно вернуть прежние разделы одной кнопкой.": {
+  "en": "After “Learn only these” in Favourites, one button brings back your earlier sections.",
+  "sr": "После учења само омиљених речи једним дугметом враћате претходне одељке."
+ },
  "В примерах из своих колод изучаемое слово выделено.": {
   "en": "In the examples of your own decks, the word you are learning is highlighted.",
   "sr": "У примерима из ваших шпилова истакнута је реч коју учите."
