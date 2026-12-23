@@ -16,5 +16,16 @@
     {"why": "a web file without a mode picked: null", "prefs": {"theme": 2, "themeMode": null, "customBg": null}, "systemDark": true, "palette": 7},
     {"why": "a web file without a mode picked: null", "prefs": {"theme": 6, "themeMode": null}, "systemDark": false, "palette": 6},
     {"why": "a mode of a later version: the palette that version left for this one", "prefs": {"theme": 4, "themeMode": "gradient"}, "systemDark": true, "palette": 4}
+  ],
+  "tour": [
+    {"name": "Кајмак", "fill": "#C2502D", "label": "#FFFFFF", "edge": "#EAE3D8"},
+    {"name": "Дунав", "fill": "#1F7A8C", "label": "#FFFFFF", "edge": "#EAE3D8"},
+    {"name": "Липа", "fill": "#4F7F34", "label": "#FFFFFF", "edge": "#EAE3D8"},
+    {"name": "Шљива", "fill": "#8A3D6E", "label": "#FFFFFF", "edge": "#EAE3D8"},
+    {"name": "Сунцокрет", "fill": "#8A5C00", "label": "#FFFFFF", "edge": "#EAE3D8"},
+    {"name": "Ноћ", "fill": "#D48F4E", "label": "#14161B", "edge": "#6F737B"},
+    {"name": "Мастило", "fill": "#66AAC9", "label": "#0E1626", "edge": "#6F737B"},
+    {"name": "Шума", "fill": "#7EAF63", "label": "#111612", "edge": "#6F737B"},
+    {"name": "Зимняя ночь", "fill": "#2879AF", "label": "#FFFFFF", "edge": "#6F737B"}
   ]
 }

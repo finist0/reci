@@ -89,10 +89,29 @@ export function currentPalette(prefs, systemDark) {
     return palettes[prefs.theme] ?? palettes[2];
 }
 
+// WCAG 2 relative luminance.
+function luminance(c) {
+    const [r, g, b] = channels(c).map(v => v / 255).map(v => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+// The main button of a tour, whose label must read at 4.5:1: a dark one on the pale accents of the
+// dark palettes, a white one elsewhere, on the link shade where the accent is too light. And the
+// edge of a tip: the divider of a dark theme is lost on the dimmed screen.
+function tour(palette, button, link) {
+    const [, bg, , accent, , , dark] = palette;
+    const { faint, divider } = base(dark);
+    return {
+        "tour-fill": dark || 1.05 / (luminance(accent) + 0.05) >= 4.5 ? button : link,
+        "tour-label": dark && palette !== winterPalette ? bg : "#FFFFFF",
+        "tour-edge": dark ? faint : divider,
+    };
+}
+
 // The CSS colours of a palette.
 export function colors(palette) {
     const [, bg, card, accent, word, hl, dark, link = accent] = palette;
     const button = palette === winterPalette ? "#2879AF" : accent;
     const panel = palette === winterPalette ? { panel: "#142B44" } : {};
-    return { bg, card, accent, button, word, hl, link, known: known(accent, dark), ...base(dark), ...panel };
+    return { bg, card, accent, button, word, hl, link, known: known(accent, dark), ...base(dark), ...panel, ...tour(palette, button, link) };
 }

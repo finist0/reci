@@ -47,6 +47,20 @@ test("winter accents read on the card and white labels on buttons", () => {
     for (const p of Th.palettes) assert.equal(Th.colors(p).button, p[3]);
 });
 
+// The dimmed screen under a tip, as .tour-dim in style.css leaves it.
+const dimmed = c => "#" + channels(c).map((v, i) => Math.round(0.42 * v + 0.58 * [12, 17, 14][i]).toString(16).padStart(2, "0")).join("");
+
+test("the main button of a tour reads in every theme and the edge of a tip stands out in the dark ones", () => {
+    const all = [...Th.palettes, Th.currentPalette({ themeMode: "winter-snow" }, false)];
+    assert.deepEqual(all.map(p => p[0]), fixture.tour.map(o => o.name));
+    all.forEach((p, i) => {
+        const v = Th.colors(p), o = fixture.tour[i];
+        assert.deepEqual([v["tour-fill"], v["tour-label"], v["tour-edge"]], [o.fill, o.label, o.edge], o.name);
+        assert.ok(contrast(v["tour-label"], v["tour-fill"]) >= 4.5, o.name);
+        if (p[6]) for (const under of [v.bg, v.card]) assert.ok(contrast(v["tour-edge"], dimmed(under)) >= 3, o.name);
+    });
+});
+
 // The faint text (a mark that is off, a hint) on the dark card of the winter themes.
 test("winter faint text reads on the card", () => {
     const v = Th.colors(Th.currentPalette({ themeMode: "winter-snow" }, false));
