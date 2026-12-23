@@ -16,6 +16,17 @@ test("a typed word is checked against the word of the card", () => {
     }
 });
 
+test("the word of another card with the same translation is not a mistake", () => {
+    const { cards, of, check } = fx.synonyms;
+    const others = key => A.synonyms(cards.find(c => c.key === key), cards);
+    for (const [key, words] of of) assert.deepEqual(others(key), words, key);
+    for (const [key, typed, kind, hint] of check) {
+        const v = A.check(typed, key, "sr", () => others(key));
+        assert.deepEqual([v.kind, v.hint], [kind, hint], `${key} <- ${typed}`);
+        if (hint === A.SYNONYM) assert.deepEqual(v.diff, []);
+    }
+});
+
 test("a near miss leaves the answer to the user", () => {
     for (const [kind, knows] of fx.knows) assert.equal(A.knows(kind), knows, kind);
 });

@@ -6,6 +6,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.kostja.reci.data.TypedAnswer
+import org.kostja.reci.data.Word
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.File
@@ -32,6 +33,29 @@ class TypedAnswerTest {
             assertEquals(what, kind(r.getString(3)), v.kind)
             assertEquals(what, if (r.isNull(4)) null else TypedAnswer.Hint.valueOf(r.getString(4).uppercase()), v.hint)
             if (r.length() > 5) assertEquals(what, runs(r.getJSONArray(5)), v.diff)
+        }
+    }
+
+    private fun word(key: String, pos: String, meanings: List<String>) = Word(
+        key = key, cyr = key, acc = "", pos = pos, gram = "", ruGram = "", ruNoun = "", forms = "", meanings = meanings, level = 1, topic = "",
+        rank = 0, examples = emptyList(), syn = emptyList(), ant = emptyList(), related = emptyList(), note = "",
+    )
+
+    @Test
+    fun theWordOfAnotherCardWithTheSameTranslationIsNotAMistake() {
+        val s = fx.getJSONObject("synonyms")
+        fun JSONObject.rows(name: String) = getJSONArray(name).let { a -> List(a.length()) { a.getJSONArray(it) } }
+        fun strings(a: JSONArray) = List(a.length()) { a.getString(it) }
+        val cards = s.getJSONArray("cards").let { a -> List(a.length()) { a.getJSONObject(it) } }
+            .map { word(it.getString("key"), it.getString("pos"), strings(it.getJSONArray("meanings"))) }
+        fun others(key: String) = TypedAnswer.synonyms(cards.first { it.key == key }, cards)
+        for (r in s.rows("of")) assertEquals(r.getString(0), strings(r.getJSONArray(1)), others(r.getString(0)))
+        for (r in s.rows("check")) {
+            val what = "${r.getString(0)} <- ${r.getString(1)}"
+            val v = TypedAnswer.check(r.getString(1), r.getString(0), "sr") { others(r.getString(0)) }
+            assertEquals(what, kind(r.getString(2)), v.kind)
+            assertEquals(what, if (r.isNull(3)) null else TypedAnswer.Hint.valueOf(r.getString(3).uppercase()), v.hint)
+            if (v.hint == TypedAnswer.Hint.SYNONYM) assertEquals(what, emptyList<TypedAnswer.Run>(), v.diff)
         }
     }
 
