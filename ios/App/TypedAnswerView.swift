@@ -57,6 +57,8 @@ private func verdictText(_ v: TypedAnswer.Verdict) -> String? {
         case .se: return t("Почти: посмотрите на возвратную частицу")
         case .article: return t("Почти: посмотрите на артикль")
         case .marks: return t("Почти: посмотрите на буквы")
+        case .part: return t("Почти: это одно из слов карточки")
+        case .synonym: return t("Тоже верно, но на этой карточке другое слово")
         default: return t("Почти: похоже на опечатку")
         }
     }
@@ -75,7 +77,7 @@ struct VerdictBox: View {
                 Text(title).font(.ui(16 * k, .semibold))
                     .foregroundStyle(verdict.kind == .wrong ? markDontKnow : verdict.kind == .near ? p.accent : p.known)
                     .accessibilityIdentifier("verdict")
-                if verdict.kind != .right {
+                if verdict.kind != .right && !verdict.diff.isEmpty {
                     verdict.diff.reduce(Text(verbatim: "")) { $0 + run($1) }
                         .font(.serif(22 * k, .semibold)).foregroundStyle(p.text)
                         .fixedSize(horizontal: false, vertical: true)
