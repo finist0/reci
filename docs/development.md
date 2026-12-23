@@ -231,7 +231,7 @@ python3 -m venv /path/to/venv
 | `app/app/src/test/…/WhatsNewTest.kt` | окно «Что нового»: какие версии и пункты показать, формат `whatsnew.json` |
 | `app/app/src/androidTest/…/WhatsNewUiTest.kt` | окно «Что нового» показывается один раз и не пропадает при повороте экрана |
 | `app/app/src/test/…/IntroTest.kt` | сценарии `tests/intro.json`: пара языков, предложение карточки, «Позже» на три дня |
-| `app/app/src/test/…/TutorialTest.kt`, `ios/ReciCore/Tests/…/TutorialTests.swift` | сценарии `tests/tutorial.json`; подсказки общего файла `assets/tutorial.json` |
+| `ios/ReciCore/Tests/…/TutorialTests.swift` | сценарии `tests/tutorial.json`; подсказки общего файла `assets/tutorial.json` |
 | `web/tests/tutorial.test.mjs` | фильтры и страницы справки из `tests/tutorial.json`; справка веба: ссылки на туры, ничего с других платформ (подсказок и тура 2.8 в вебе больше нет) |
 | `web/tests/ui/tutorial.test.mjs` | справка «Как пользоваться» в вебе: вопросы на карточках по разделам, по платформе, колоде и настройкам |
 | `web/tests/tour-layout.test.mjs` | раскладка подсказок тура на случаях `tests/tour-layout.json`, те же, что у `TourLayoutTest.kt` |

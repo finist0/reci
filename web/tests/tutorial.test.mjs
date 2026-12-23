@@ -1,4 +1,4 @@
-// What the help shows, by the filters and pages of tests/tutorial.json, which TutorialTest.kt and
+// What the help shows, by the filters and pages of tests/tutorial.json, which HelpTest.kt and
 // ReciCore's TutorialTests.swift run too; and the help of the web in the shared texts.
 // Usage: node --test web/tests/
 
