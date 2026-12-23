@@ -146,10 +146,15 @@ export async function lookUp(word, learned, translation, signal, get = fetch) {
         let response;
         try { response = await get(requestURL(src, title), {signal, credentials:"omit", referrerPolicy:"no-referrer"}); }
         catch (error) { if (signal?.aborted) throw error; throw Error("network"); }
-        if (response.status === 404) continue;
+        // 400 is a title the site cannot have, as one with a bracket or too long.
+        if (response.status === 404 || response.status === 400) continue;
         if (response.status === 429) throw Error("busy");
         if (!response.ok) throw Error("network");
         const json = await response.json();
+        // The Russian edition tells of an error in an answer of status 200.
+        const code = json.error?.code;
+        if (code === "missingtitle" || code === "invalidtitle") continue;
+        if (code) throw Error(code === "ratelimited" ? "busy" : "network");
         const found = src.kind === "rest" ? parseRest(json, learned) : parseWikitext(json, learned);
         if (found) return {...found, url:articleURL(src, json.parse?.title ?? title)};
     }
