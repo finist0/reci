@@ -629,7 +629,7 @@ final class AppModel: ObservableObject {
     func step(_ delta: Int) {
         repo.step(delta)
         syncShowing()
-        turnedTo = showing?.id
+        turnedTo = asksTyping ? showing?.id : nil
         // Speech has to start from the tap; a word to recall would be given away.
         if delta > 0, prefs.autoSpeak, let w = repo.current(), !w.isArticle, !repo.asksRecall(w) {
             if w.imported { speech.speakImported(w) } else { speech.speak(w.cyr) }
