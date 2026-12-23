@@ -153,6 +153,21 @@ class Marker:
         b = bare(word)
         return self.spelled(word) or ("ru" if RU_SPELLING.search(b) else self.lex.lang(b))
 
+    def joins(self, text, found, i, out):
+        """Whether word i joins two quotes and belongs to the explanation, not to them. "или" with
+        no stress mark is Serbian, as the Russian one carries it. "а" and "и" after a comma or a
+        bracket go on with the explanation: "вкус, а уку́с је угриз"; so does "не" after such "а".
+        A Russian sentence with a comma there is marked by hand."""
+        w = found[i].group().lower()
+        if w == "или":
+            return True
+        if not i:
+            return False
+        if w == "не":
+            return found[i - 1].group().lower() == "а" and out[-1][1] != self.stress
+        gap = text[found[i - 1].end():found[i].start()]
+        return w in ("а", "и") and ("," in gap or ")" in gap)
+
     def langs(self, text, base, other_words=None, lexical=True):
         """(match, language) of each word of text, base where nothing tells."""
         other = "ru" if base == "sr" else "sr"
@@ -175,6 +190,8 @@ class Marker:
         out = []
         for i, m in enumerate(found):
             lang = known[i]
+            if lang is None and self.stress and base != self.stress and self.joins(text, found, i, out):
+                lang = base
             if lang is None:
                 left = next((known[j] for j in range(i - 1, -1, -1) if clause[j] == clause[i] and known[j]), None)
                 right = next((known[j] for j in range(i + 1, len(found)) if clause[j] == clause[i] and known[j]), None)
