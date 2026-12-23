@@ -21,6 +21,8 @@ enum UITestRestart {
     static let on = ProcessInfo.processInfo.arguments.contains("-uitest-reset")
     static let restartName = "rs.finist.reci.uitest-restart"
     static let stateName = "rs.finist.reci.uitest-state"
+    // Not of the restart: the next touch is the one a test waits for (TouchLog.arm).
+    static let touchName = "rs.finist.reci.uitest-touch"
 
     private(set) static var restarts = 0
     private static var requests = 0
@@ -32,6 +34,7 @@ enum UITestRestart {
         let center = CFNotificationCenterGetDarwinNotifyCenter()
         CFNotificationCenterAddObserver(center, nil, uitestRestartAsked, restartName as CFString, nil, .deliverImmediately)
         CFNotificationCenterAddObserver(center, nil, uitestStateAsked, stateName as CFString, nil, .deliverImmediately)
+        CFNotificationCenterAddObserver(center, nil, uitestTouchAsked, touchName as CFString, nil, .deliverImmediately)
         NotificationCenter.default.addObserver(forName: UIWindow.didBecomeKeyNotification, object: nil, queue: .main) { note in
             MainActor.assumeIsolated { install(note.object as? UIWindow) }
         }
@@ -174,5 +177,10 @@ private func uitestRestartAsked(_: CFNotificationCenter?, _: UnsafeMutableRawPoi
 private func uitestStateAsked(_: CFNotificationCenter?, _: UnsafeMutableRawPointer?, _: CFNotificationName?,
                               _: UnsafeRawPointer?, _: CFDictionary?) {
     DispatchQueue.main.async { MainActor.assumeIsolated { UITestRestart.tell() } }
+}
+
+private func uitestTouchAsked(_: CFNotificationCenter?, _: UnsafeMutableRawPointer?, _: CFNotificationName?,
+                              _: UnsafeRawPointer?, _: CFDictionary?) {
+    DispatchQueue.main.async { MainActor.assumeIsolated { TouchLog.arm() } }
 }
 #endif

@@ -95,6 +95,20 @@ enum TouchLog {
         note("set " + (changed.isEmpty ? "nothing" : changed.map { "\($0) \(a[$0] ?? "-") to \(b[$0] ?? "-")" }.joined(separator: ", ")))
     }
 
+    // Returns once a touch begins after arm(): the touches a test needs to get there, such as the
+    // drags of a scroll, are not the one it waits for.
+    static func armedTouch() async {
+        await withCheckedContinuation { waiting.append($0) }
+    }
+
+    static func arm() {
+        armed = true
+        note("armed")
+    }
+
+    private static var armed = false
+    private static var waiting: [CheckedContinuation<Void, Never>] = []
+
     private static func add(_ line: String) {
         lines.append(line)
         lines = Array(lines.suffix(24))
@@ -151,6 +165,10 @@ enum TouchLog {
                 starts.setObject(Start(kind(t.view), t.view, t.window, kind(h), h), forKey: t)
             }
             note("began", touches)
+            guard TouchLog.armed else { return }
+            TouchLog.armed = false
+            TouchLog.waiting.forEach { $0.resume() }
+            TouchLog.waiting = []
         }
 
         private func hit(_ t: UITouch, in window: UIWindow?) -> UIView? {

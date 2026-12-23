@@ -461,7 +461,7 @@ enum Reuse {
         XCTestObservationCenter.shared.addTestObserver(o)
     }
 
-    fileprivate static func post(_ name: String) {
+    static func post(_ name: String) {
         CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), CFNotificationName(name as CFString), nil, nil, true)
     }
 

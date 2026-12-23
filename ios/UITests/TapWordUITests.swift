@@ -375,4 +375,39 @@ final class TapWordUITests: XCTestCase {
             XCTAssertTrue(linkedRow(word).appears(within: uiWait), "«\(word)» is no link on the card read alone")
         }
     }
+
+    // The deck of ru-sr comes in while a finger is on a word of «грязь» read alone
+    // ("-uitest-decks-on-touch"): the tap still opens the card of the word. Before, the words had
+    // no cards for the moment the whole deck took their place, and the tap was lost.
+    // TapWordUiTest.kt aTapOnAWordAsTheDeckOfItsCardComesInOpensItsCard on Android.
+    func testATapOnAWordAsTheDeckOfItsCardComesInOpensItsCard() {
+        app.terminate()
+        app.launchArguments = fresh + ["-uitest-decks-on-touch", "-uitest-open", "w:прљав"]
+        app.launch()
+        onCard("прљав")
+        let gloss = foreign("грязь")
+        XCTAssertTrue(gloss.appears(within: uiWait), "«грязь» of the related row is no word of its own")
+        app.shown(gloss).tap(.shows(app.staticTexts["ru → sr"]))
+        onCard("грязь")
+        // The cards its rows name come after the card, and redraw it too.
+        XCTAssertTrue(linkedRow("чистота").appears(within: uiWait), "«чистота» is no link on the card read alone")
+        let w = word("Машина")
+        XCTAssertTrue(w.appears(within: uiWait), "«Машина» of a card only looked at opens no card")
+        // The word is in view, and the drags that brought it there are over, before the touch that
+        // lets the deck in is asked for.
+        let target = app.shown(w)
+        XCTAssertTrue(eventually { (touchLog() ?? "").contains("deck ru-sr is read") }, "the deck of ru-sr was not read")
+        Reuse.post("rs.finist.reci.uitest-touch")
+        XCTAssertTrue(eventually { (touchLog() ?? "").contains("app: armed") }, "the app did not hear that the next touch lets the deck in")
+        // Long enough for the deck to take its place, shorter than the hold that copies.
+        target.press(forDuration: 0.2, .shows(card("машина")))
+        // One touch since, and the deck came in before its lift: neither a drag nor a second tap
+        // let it in.
+        let log = touchLog() ?? ""
+        let since = log.components(separatedBy: "app: armed").last ?? ""
+        let down = since.components(separatedBy: "ended (").first ?? ""
+        XCTAssertTrue(since.components(separatedBy: " began (").count == 2 && down.contains("deck ru-sr came in"),
+                      "the moment under test was missed: the deck of ru-sr did not come in under the finger that tapped the word: \(log)")
+        onCard("машина")
+    }
 }
