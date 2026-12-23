@@ -88,6 +88,8 @@ const defaults = {
     activeSize: 20,
     cardCount: 0,
     useMarks: true,
+    // Where a card hides the word, a field to type it instead of the button that shows it.
+    typeAnswer: false,
     reviewKnown: true,
     accentMode: 1,
     accentKey: true,

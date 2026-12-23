@@ -105,7 +105,7 @@ export function validateScope(file, clockMax = fullClockMax) {
         else if (["cardMode","activeSize","cardCount","accentMode","theme","wordSize","order","shuffleSeed"].includes(key)) check(Number.isSafeInteger(value));
         else if (["uiLang","themeMode","searchDir","searchOff"].includes(key)) check(value === null || typeof value === "string");
         else if (["glassDim","glassBlur"].includes(key)) check(Number.isFinite(value));
-        else if (["latinFirst","showBothScripts","autoSpeak","useMarks","reviewKnown","accentKey","searchKeys","searchInText","searchByMeaning"].includes(key)) check(typeof value === "boolean");
+        else if (["latinFirst","showBothScripts","autoSpeak","useMarks","typeAnswer","reviewKnown","accentKey","searchKeys","searchInText","searchByMeaning"].includes(key)) check(typeof value === "boolean");
     }
 }
 
