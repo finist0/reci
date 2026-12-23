@@ -414,6 +414,8 @@ private struct LinkedWord: View {
     // On a card only looked at before its deck is in, the cards offered read alone: the few
     // cards read for the card itself have none of them.
     @State private var read: OtherDecks.Held?
+    // Their read under way: a new tap on the word gives it up.
+    @State private var reading: Task<Void, Never>?
 
     var body: some View {
         text
@@ -421,15 +423,17 @@ private struct LinkedWord: View {
             .onTapGesture(coordinateSpace: .global) { at in
                 TouchLog.note("tap on the word of \(keys.joined(separator: ", "))")
                 edge = choiceEdge(at)
+                reading?.cancel()
                 if keys.count == 1 {
                     router.go(.detail(keys[0], deck: sh.other?.deck.id))
                 } else if let o = sh.other, keys.contains(where: { o.byKey[$0] == nil }) {
                     // Kept here, not with the cards of the deck read alone: those changed would
                     // draw the card anew, this word with it, and the choice would be lost.
-                    let d = o.deck, want = keys, kept = model.dict.stored(o.deck)
-                    Task {
+                    let d = o.deck, want = keys, kept = model.dict.stored(o.deck), from = router.path
+                    reading = Task {
                         let words = await Task.detached(priority: .userInitiated) { Dict.cards(deck: d, keys: want, patch: kept) }.value
-                        guard !words.isEmpty else { return }
+                        // The user may have left the card meanwhile: nothing opens over the next screen.
+                        guard !Task.isCancelled, router.path == from, !words.isEmpty else { return }
                         read = OtherDecks.Held(deck: d, words: words)
                         choosing = true
                     }
