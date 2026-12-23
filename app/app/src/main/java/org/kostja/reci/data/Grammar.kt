@@ -265,8 +265,8 @@ object Grammar {
 
     // By the language learned: the topics of a Serbian reference are not those of a Russian
     // one, and a language without rules links nothing. Only the topics `has` knows are kept. A noun,
-    // or a Serbian adjective or бити, with a table of forms (hasTable) links the topics of its forms
-    // from the table, not the card.
+    // or a Serbian adjective, pronoun or бити, with a table of forms (hasTable) links the topics of
+    // its forms from the table, not the card.
     fun linksOf(target: String, w: Word, hasTable: Boolean, has: (String) -> Boolean): GrammarLinks {
         if (target != "sr" && target != "ru") return GrammarLinks(null, emptyList(), emptyList())
         val sr = target == "sr"
@@ -286,7 +286,7 @@ object Grammar {
                 else -> emptyList()
             }
             "prep" -> listOf("prepositions", "cases")
-            "pron" -> listOf("pronouns", if (sr) "clitics" else "possessive")
+            "pron" -> if (sr && hasTable) emptyList() else listOf("pronouns", if (sr) "clitics" else "possessive")
             "adj" -> if (sr && hasTable) emptyList() else listOf("adjectives", "comparison")
             "num" -> listOf("numbers")
             "part", "conj" -> when {
@@ -308,6 +308,9 @@ object Grammar {
 
     // The topics under the table of forms of a noun: its declension, the cases and the prepositions.
     fun formsLinksFor(w: Word): List<String> = linksOf(Decks.current.target, w, true, ::has).formsLinks
+
+    // The topics under a stored table (a pronoun, a numeral): those its card would link without one.
+    fun storedLinksFor(w: Word): List<String> = linksOf(Decks.current.target, w, false, ::has).links
 
     // Topics worth opening from a word card, most specific first. A noun, an adjective or бити with
     // a table of forms links them from there.

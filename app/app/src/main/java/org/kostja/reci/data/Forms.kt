@@ -1012,6 +1012,119 @@ object Forms {
         return out
     }
 
+    // --- Stored tables: pronouns, numerals and the words of a Russian deck ---
+
+    // A table of a word stored whole (storedTable in web/v218/forms.js): its sections and the remark
+    // under them. A section: id, title (a UI string, or null for the only one), the heads of its
+    // columns (UI strings, none for a word of one number without a gender) and its rows; a row: a
+    // case and its cells; a cell: its lines, each the forms and the note after them, and the
+    // columns it spans.
+    data class StoredLine(val text: String, val note: String = "")
+    data class StoredCell(val lines: List<StoredLine>, val span: Int = 1)
+    data class StoredRow(val label: String, val cells: List<StoredCell>)
+    data class StoredSection(val id: String, val title: String?, val head: List<String>, val rows: List<StoredRow>)
+    data class StoredNote(val id: String, val example: String)
+    data class StoredTable(val sections: List<StoredSection>, val note: StoredNote?)
+
+    // The cases of a language in the order of its rows, the nouns after the masculine accusative of
+    // a thing and of a living being ("град", "брата") and the examples of the remarks.
+    class StoredLang(val cases: List<String>, val nouns: List<String>, val notes: Map<String, String>)
+
+    // The "stored" of assets/forms.json, an entry a word: its rows by name (sg, pl, m, n, f, mPl,
+    // nPl, fPl, living, note), and the lang of Serbian.
+    class StoredData(val pronouns: Map<String, Map<String, String>>, val numerals: Map<String, Map<String, String>>, val lang: StoredLang) {
+        companion object {
+            fun parse(json: String): StoredData {
+                val all = JSONObject(json)
+                val o = all.getJSONObject("stored")
+                fun strings(m: JSONObject) = m.keys().asSequence().associateWith { m.getString(it) }
+                fun entries(name: String) = o.getJSONObject(name).let { m -> m.keys().asSequence().associateWith { strings(m.getJSONObject(it)) } }
+                val t = all.getJSONObject("adjectives").getJSONObject("table")
+                val lang = StoredLang(CASES, listOf(t.getJSONArray("m").getString(0), t.getString("living")), strings(o.getJSONObject("notes")))
+                return StoredData(entries("pronouns"), entries("numerals"), lang)
+            }
+        }
+    }
+
+    private val GENDER_HEADS = listOf("м. р.", "ср. р.", "ж. р.")
+    private val NUMBER_HEADS = mapOf("sg" to "ед. ч.", "pl" to "мн. ч.")
+
+    // A row of a stored table: a cell for each case of the language, "-" for none, variants joined
+    // by "/".
+    private fun storedRow(s: String) = s.split(" ").map { if (it == "-") emptyList() else it.split("/") }
+
+    // A column of the rows of the cases, and for the masculine the forms of a living being in the
+    // accusative with the notes after both.
+    private class Column(val row: String, val living: List<String>? = null, val notes: List<String> = emptyList())
+
+    // The rows of the cases: a row for each case some column has a form in.
+    private fun caseRows(columns: List<Column>, cases: List<String>): List<StoredRow> {
+        val cells = columns.map { storedRow(it.row) }
+        return cases.mapIndexedNotNull { i, c ->
+            val row = cells.mapIndexed { k, col ->
+                val forms = col.getOrElse(i) { emptyList() }
+                // A masculine accusative that tells a thing from a living being shows both.
+                val living = columns[k].living?.takeIf { c == "acc" }
+                val lines = when {
+                    forms.isEmpty() -> emptyList()
+                    living != null -> listOf(StoredLine(forms.joinToString(" / "), columns[k].notes[0]), StoredLine(living.joinToString(" / "), columns[k].notes[1]))
+                    else -> listOf(StoredLine(forms.joinToString(" / ")))
+                }
+                StoredCell(lines)
+            }
+            if (row.any { it.lines.isNotEmpty() }) StoredRow(c, row) else null
+        }
+    }
+
+    // Neighbouring cells with the same forms become one, as the genders an adjective's form is the
+    // same in.
+    private fun merged(rows: List<StoredRow>) = rows.map { r ->
+        val out = mutableListOf<StoredCell>()
+        for (c in r.cells) {
+            val prev = out.lastOrNull()
+            if (prev != null && prev.lines == c.lines) out[out.size - 1] = prev.copy(span = prev.span + 1) else out += c
+        }
+        r.copy(cells = out)
+    }
+
+    // The table of a word stored whole: e, its entry; a word declined by number has the rows "sg"
+    // and "pl", either may be missing; one declined by gender too has "m", "n", "f" for the
+    // singular, "mPl", "nPl", "fPl" for the plural, either may be missing, and the accusative of a
+    // living being in "living".
+    fun storedTable(e: Map<String, String>, lang: StoredLang): StoredTable {
+        val sections = mutableListOf<StoredSection>()
+        val m = e["m"]
+        val mPl = e["mPl"]
+        if (m != null || mPl != null) {
+            val both = m != null && mPl != null
+            val notes = lang.nouns.map { "($it)" }
+            val living = e["living"]?.split("/")
+            if (m != null) {
+                val cols = listOf(Column(m, living, notes), Column(e.getValue("n")), Column(e.getValue("f")))
+                sections += StoredSection("sg", if (both) "Единственное число" else null, GENDER_HEADS, merged(caseRows(cols, lang.cases)))
+            }
+            if (mPl != null) {
+                val cols = listOf(Column(mPl), Column(e.getValue("nPl")), Column(e.getValue("fPl")))
+                sections += StoredSection("pl", if (both) "Множественное число" else null, GENDER_HEADS, merged(caseRows(cols, lang.cases)))
+            }
+        } else {
+            val nums = listOf("sg", "pl").filter { e[it] != null }
+            val head = if (nums.size > 1) nums.map { NUMBER_HEADS.getValue(it) } else emptyList()
+            sections += StoredSection("cases", null, head, caseRows(nums.map { Column(e.getValue(it)) }, lang.cases))
+        }
+        return StoredTable(sections, e["note"]?.let { StoredNote(it, lang.notes.getValue(it)) })
+    }
+
+    // The stored table of a Serbian pronoun or numeral card, or null for a word without one.
+    fun pronounTable(pos: String, cyr: String, data: StoredData): StoredTable? {
+        val set = when (pos) {
+            "pron" -> data.pronouns
+            "num" -> data.numerals
+            else -> return null
+        }
+        return set[Accents.strip(cyr)]?.let { storedTable(it, data.lang) }
+    }
+
     private lateinit var ctx: Context
 
     fun init(c: Context) {
@@ -1032,10 +1145,16 @@ object Forms {
 
     // The forms of an adjective or a verb of a deck that teaches Serbian, or null where it has no
     // table.
-    fun adjOf(w: Word): Adjective? = if (Decks.current.target == "sr") adjective(w.pos, w.cyr, w.forms, adjData) else null
+    // An ordinal numeral (трећи) is declined as an adjective.
+    fun adjOf(w: Word): Adjective? = if (Decks.current.target == "sr") adjective(if (w.pos == "num") "adj" else w.pos, w.cyr, w.forms, adjData) else null
     fun verbOf(w: Word): Verb? = if (Decks.current.target == "sr") verb(w.pos, w.cyr, w.gram, w.forms, verbData) else null
 
     fun adjTableOf(a: Adjective): AdjTable = adjTable(a, adjData)
+
+    private val storedData by lazy { StoredData.parse(ctx.assets.open("forms.json").bufferedReader().use { it.readText() }) }
+
+    // The table of a pronoun or a numeral stored whole, or null.
+    fun storedOf(w: Word): StoredTable? = if (Decks.current.target == "sr") pronounTable(w.pos, w.cyr, storedData) else null
 
     // The sections of the table of a verb, by its card.
     fun verbTableOf(v: Verb, w: Word): List<VerbSection> = verbTable(v, verbData, Accents.strip(w.cyr).removeSuffix(" се"))
@@ -1045,6 +1164,8 @@ object Forms {
         "noun" -> of(w) != null
         "adj" -> adjOf(w) != null
         "verb" -> verbOf(w) != null
+        "num" -> adjOf(w) != null || storedOf(w) != null
+        "pron" -> storedOf(w) != null
         else -> false
     }
 }
