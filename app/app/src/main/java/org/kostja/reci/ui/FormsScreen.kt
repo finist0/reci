@@ -304,8 +304,6 @@ private val STORED_NOTES = mapOf(
     "numerals" to "Падежные формы книжные; после предлога обычно говорят без них:",
 )
 
-private val STORED_LABEL = 56.dp
-
 // The forms of a word stored whole (a pronoun, a numeral): its sections, the remark under them
 // and the topics its card would link.
 @Composable
@@ -340,6 +338,7 @@ private fun StoredForms(w: Word, tb: Forms.StoredTable, open: (String) -> Unit) 
 private fun StoredSection(s: Forms.StoredSection) {
     val p = LocalPalette.current
     val wide = s.head.size > 2
+    val label = caseColumnWidth(s.rows.map { it.label }, rememberTextMeasurer())
     Column(
         Modifier
             .fillMaxWidth()
@@ -349,10 +348,12 @@ private fun StoredSection(s: Forms.StoredSection) {
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (s.head.isNotEmpty()) {
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                if (!wide) Spacer(Modifier.width(STORED_LABEL))
-                for (h in s.head) {
-                    Text(t(h), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = p.secondary, modifier = Modifier.weight(1f).padding(horizontal = 6.dp))
+            Row {
+                if (!wide) Spacer(Modifier.width(label))
+                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    for (h in s.head) {
+                        Text(t(h), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = p.secondary, modifier = Modifier.weight(1f).padding(horizontal = 6.dp))
+                    }
                 }
             }
         }
@@ -370,7 +371,8 @@ private fun StoredSection(s: Forms.StoredSection) {
                 Row(Modifier.testTag(tag).semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         t(CASE_SHORT.getValue(r.label)), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = p.secondary,
-                        modifier = Modifier.width(STORED_LABEL).semantics { contentDescription = full },
+                        maxLines = 1, softWrap = false,
+                        modifier = Modifier.width(label).semantics { contentDescription = full },
                     )
                     StoredCells(r, s.head, Modifier.weight(1f))
                 }
@@ -600,6 +602,18 @@ fun caseQuestions(q: String): String {
     return if (own == null || own == q) Prefs.primary(q) else Prefs.primary(q) + " — " + own
 }
 
+// The width of the column of the cases: that of its widest short name, at least CASE_COLUMN; the
+// names grow with the font of the system, a column in dp does not.
+@Composable
+private fun caseColumnWidth(cases: List<String>, measurer: TextMeasurer): Dp {
+    val density = LocalDensity.current
+    val names = cases.map { t(CASE_SHORT.getValue(it)) }
+    return remember(names, density) {
+        val w = names.maxOfOrNull { measurer.measure(it, CASE_STYLE, softWrap = false, maxLines = 1).size.width } ?: 0
+        maxOf(CASE_COLUMN, with(density) { w.toDp() } + CELL_PAD * 2 + 1.dp)
+    }
+}
+
 // The cases in both numbers. The noun stands out on a line of its own, each of its variants
 // unbroken: a form longer than its column, such as градовима on a small phone, makes the forms of
 // the table smaller, all alike, down to FORM_MIN_SP; one too long even then breaks where it must.
@@ -619,13 +633,7 @@ private fun FormsTable(key: String, forms: Forms.Paradigm, open: (String) -> Uni
             .padding(vertical = 8.dp, horizontal = 6.dp),
     ) {
         val numbers = listOfNotNull(forms.sg, forms.pl).size
-        // The column of the cases is as wide as its widest short name, at least CASE_COLUMN: the
-        // names grow with the font of the system, the column in dp does not.
-        val names = rows.map { t(CASE_SHORT.getValue(it.case)) }
-        val caseColumn = remember(names, density) {
-            val w = names.maxOfOrNull { measurer.measure(it, CASE_STYLE, softWrap = false, maxLines = 1).size.width } ?: 0
-            maxOf(CASE_COLUMN, with(density) { w.toDp() } + CELL_PAD * 2 + 1.dp)
-        }
+        val caseColumn = caseColumnWidth(rows.map { it.case }, measurer)
         val room = with(density) { ((maxWidth - caseColumn) / numbers - CELL_PAD * 2).toPx() }
         // Measured as Text draws it: over the style of the theme, whose letter spacing widens a form.
         val style = LocalTextStyle.current.merge(TextStyle(fontFamily = Serif, fontSize = FORM_SP.sp, fontWeight = FontWeight.SemiBold))
