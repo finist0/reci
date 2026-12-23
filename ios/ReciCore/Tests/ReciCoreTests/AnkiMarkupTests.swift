@@ -59,17 +59,26 @@ final class AnkiMarkupTests: XCTestCase {
     }
 
     func testTheFormattingOfATextDoesNotChangeTheDirectionAStoredDeckTeaches() throws {
-        let updates = fixture["updates"] as! [String: Any], stored = updates["stored"] as! [[String]]
+        let updates = fixture["updates"] as! [String: Any]
         func preview(_ rows: [[String]], _ each: (AnkiCard) throws -> Void = { _ in }) throws -> AnkiPreview {
             let source = AnkiSource(notes: rows.map { AnkiNote(guid: $0[0], notetypeId: "t", fields: Array($0.dropFirst()), sections: [AnkiSection(id: "s", name: "Deck")]) },
                                     types: ["t": AnkiType(id: "t", name: "t", fields: ["1", "2"])], html: true)
             return try AnkiText.map(source, mappings: ["t": AnkiMapping(word: 0, meaning: 1)], each: { _, card in try each(XCTUnwrap(card)) })
         }
         let library = try self.library()
-        _ = try library.publish(name: "Deck", learned: "sr", translation: "en", preview: preview(stored), family: "F", expected: 0,
-                                mapping: ["t": ["Front", "Back"]])
-        for c in updates["cases"] as! [[String: Any]] {
-            var comparison = try ImportLibrary.Comparison(library, "F")
+        for (i, c) in (updates["cases"] as! [[String: Any]]).enumerated() {
+            let stored = (c["stored"] ?? updates["stored"]) as! [[String]]
+            // The stored texts are those of the fixture, not as this version reads them.
+            var cards = [AnkiCard]()
+            var older = try preview(stored) { card in
+                var old = card
+                (old.word, old.meaning) = (stored[cards.count][1], stored[cards.count][2])
+                cards.append(old)
+            }
+            older.replay = { [cards] each in for card in cards { try each(card, nil) } }
+            _ = try library.publish(name: "Deck \(i)", learned: "sr", translation: "en", preview: older, family: "F\(i)",
+                                    expected: library.revision(), mapping: ["t": ["Front", "Back"]])
+            var comparison = try ImportLibrary.Comparison(library, "F\(i)")
             let front = c["front"] as! [String], back = c["back"] as! [String]
             _ = try preview(stored.indices.map { [stored[$0][0], front[$0], back[$0]] }) { try comparison.add($0, ["Word", "Meaning"]) }
             let result = comparison.finish()

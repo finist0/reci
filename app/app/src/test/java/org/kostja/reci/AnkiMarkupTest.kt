@@ -67,13 +67,18 @@ class AnkiMarkupTest {
 
     @Test fun theFormattingOfATextDoesNotChangeTheDirectionAStoredDeckTeaches() {
         val updates = fixture.getJSONObject("updates")
-        val stored = updates.getJSONArray("stored").let { a -> (0 until a.length()).map { strings(a.getJSONArray(it)) } }
+        fun rows(a: JSONArray) = (0 until a.length()).map { strings(a.getJSONArray(it)) }
         fun preview(rows: List<List<String>>, each: (AnkiCard) -> Unit = {}) = AnkiReader.map(AnkiSource(
             rows.map { AnkiNote(it[0], "t", it.drop(1), listOf(AnkiSection("s", "Deck"))) },
             mapOf("t" to AnkiType("t", "t", listOf("1", "2"))), true), mapOf("t" to AnkiMapping(0, 1))) { _, card -> each(card!!) }
         ImportLibrary(ApplicationProvider.getApplicationContext<Context>()).use { library ->
-            val family = library.commit("Deck", "sr", "en", preview(stored), expected = library.revision, mapping = """{"t":["Front","Back"]}""")
-            for (c in objects(updates.getJSONArray("cases"))) {
+            for ((i, c) in objects(updates.getJSONArray("cases")).withIndex()) {
+                val stored = rows(c.optJSONArray("stored") ?: updates.getJSONArray("stored"))
+                // The stored texts are those of the fixture, not as this version reads them.
+                val cards = ArrayList<AnkiCard>()
+                val read = preview(stored) { card -> stored[cards.size].let { cards += card.copy(word = it[1], meaning = it[2]) } }
+                val older = AnkiPreview(cards.size, cards, read.types, 0, 0, 0, 0, 0) { each -> cards.forEach { each(it, null) } }
+                val family = library.commit("Deck $i", "sr", "en", older, expected = library.revision, mapping = """{"t":["Front","Back"]}""")
                 val comparison = ImportComparison(library, family, """{"t":["Word","Meaning"]}""")
                 val front = strings(c, "front")
                 val back = strings(c, "back")

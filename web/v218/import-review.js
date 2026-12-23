@@ -41,11 +41,12 @@ export class Comparison {
         if (ambiguous && (names || !family?.mapping || family.legacy)) this.#weak.add(type);
         if (names && names[0] !== names[1] && names[0] === next[1] && names[1] === next[0]) this.#direction = "reversed";
         if (old) {
-            // A family of an earlier version has the same texts without their formatting.
+            // An earlier version stored some texts otherwise: without their formatting, or a table
+            // without its dots. One equal side is enough to see that the sides were not exchanged.
             const [a,b] = old.fields.map(plainText), meaning = plainText(c.meaning);
             if (a !== b && a === meaning && b === c.word) this.#direction = "reversed";
-            else if (a !== b && a === c.word && b === meaning) this.#evidence.add(type);
-            else if (ambiguous && this.#direction === "same") this.#direction = "uncertain";
+            else if (a !== c.word && b !== meaning) { if (ambiguous && this.#direction === "same") this.#direction = "uncertain"; }
+            else if (a !== b) this.#evidence.add(type);
         }
         // A text card's identity is its whole text.
         const id = key.startsWith("t:") ? hash(key) : key, signature = hash(JSON.stringify(fields));

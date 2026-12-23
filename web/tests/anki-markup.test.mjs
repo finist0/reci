@@ -45,13 +45,16 @@ test("the same deck read again leaves every card unchanged, a note it holds twic
 });
 
 test("the formatting of a text does not change the direction a stored deck teaches", () => {
-    const {stored, cases} = fixture.updates;
+    const {cases} = fixture.updates;
     const deck = rows => ({types: {t: {id: "t", name: "t", fields: ["1", "2"]}}, html: true, summary: {size: rows.length},
         scan: each => rows.forEach(([guid, ...fields]) => each({guid, noteId: null, notetypeId: "t", fields, sections: [{id: "s", name: "Deck"}]}))});
     const columns = {t: {word: 0, meaning: 1}};
-    const family = {...mergePreview({id: "F", name: "Deck", learned: "sr", translation: "en", sections: [], cards: []}, mapNotes(deck(stored), columns)),
-        mapping: {t: ["Front", "Back"]}};
     for (const c of cases) {
+        const stored = c.stored ?? fixture.updates.stored;
+        // The stored texts are those of the fixture, not as this version reads them.
+        const cards = mapNotes(deck(stored), columns).cards.map((card, i) => ({...card, word: stored[i][1], meaning: stored[i][2]}));
+        const family = {...mergePreview({id: "F", name: "Deck", learned: "sr", translation: "en", sections: [], cards: []}, {cards}),
+            mapping: {t: ["Front", "Back"]}};
         const comparison = new Comparison(family, {t: ["Word", "Meaning"]});
         mapNotes(deck(stored.map(([guid], i) => [guid, c.front[i], c.back[i]])), columns, {}, null, {each: (_, card) => comparison.add(card)});
         const result = comparison.result();

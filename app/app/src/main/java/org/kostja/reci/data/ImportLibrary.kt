@@ -338,12 +338,13 @@ internal class ImportComparison(private val library: ImportLibrary?, private val
         val row = library?.card(family, source)
         val before = row?.drop(1)
         if (weak && before != null) {
-            // A family of an earlier version has the same texts without their formatting.
+            // An earlier version stored some texts otherwise: without their formatting, or a table
+            // without its dots. One equal side is enough to see that the sides were not exchanged.
             val (word, meaning) = before.map(AnkiMarkup::plain)
             val incoming = AnkiMarkup.plain(card.meaning)
             if (word != meaning) needsEvidence.remove(type)
             if (word != meaning && word == incoming && meaning == card.word) reversedCard = true
-            if (word != card.word || meaning != incoming) mismatch = true
+            if (word != card.word && meaning != incoming) mismatch = true
         }
         val key = ImportLibrary.digest(source)
         if (row == null) { keys.putIfAbsent(key, null); return }
