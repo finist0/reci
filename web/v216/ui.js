@@ -2452,10 +2452,10 @@ function fit() {
         if (row.querySelector("[data-brief]") && cut()) row.classList.add("tight");
         if (cut()) row.classList.add("nodot");
     }
+    fitHeads();
     for (const el of root.querySelectorAll(".card-scroll")) fade(el);
     for (const el of root.querySelectorAll(SIDE_ROWS)) edges(el);
     fitForms();
-    fitHeads();
 }
 
 // The headword is smaller where its widest word would not fit its line, rather than broken inside
