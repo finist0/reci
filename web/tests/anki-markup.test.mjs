@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {mapNotes, importedSenses, senseLine, cleanField, richField, NoteLinks} from "../v218/anki/anki-text.js";
+import {mapNotes, importedSenses, senseLine, cleanField, richField} from "../v218/anki/anki-text.js";
 import {plainText, listed, textRuns, textWords, ImportedIndex} from "../v218/anki/anki-markup.js";
 import {Comparison} from "../v218/import-review.js";
 import {mergePreview} from "../v218/import-library.js";
@@ -10,15 +10,11 @@ import {fold} from "../v218/search.js";
 const fixture = JSON.parse(readFileSync(new URL("../../tests/anki/markup.json", import.meta.url), "utf8"));
 const roles = ["word", "meaning", "example", "exampleTranslation", "note"];
 const mapping = {t: Object.fromEntries(roles.map((role, i) => [role, fixture.mapping[i]]).filter(([, i]) => i !== null))};
-const source = {types: {t: {id: "t", name: "t", fields: fixture.fields}}, html: true, summary: {size: fixture.notes.length},
-    scan: each => fixture.notes.forEach(n => each({guid: n.guid, noteId: n.id, notetypeId: "t", fields: n.fields, sections: [{id: "s", name: "Deck"}]}))};
+const deckOf = notes => ({types: {t: {id: "t", name: "t", fields: fixture.fields}}, html: true, summary: {size: notes.length},
+    scan: each => notes.forEach(n => each({guid: n.guid, noteId: n.id, notetypeId: "t", fields: n.fields, sections: [{id: "s", name: "Deck"}]}))});
+const source = deckOf(fixture.notes);
 
-// The review pass and the import share the links, as import-worker.js runs them.
-function convert() {
-    const links = new NoteLinks();
-    mapNotes(source, mapping, {}, null, {keep: false, links});
-    return mapNotes(source, mapping, {}, null, {links}).cards;
-}
+const convert = () => mapNotes(source, mapping).cards;
 
 test("an imported card keeps bold, italic, line breaks, lists and links to its deck, and drops the rest", () => {
     const cards = convert();
@@ -37,11 +33,15 @@ test("an imported card keeps bold, italic, line breaks, lists and links to its d
     }
 });
 
-test("a link to a note by its id finds the note before or after it only once both passes ran", () => {
-    const first = mapNotes(source, mapping, {}, null, {links: new NoteLinks()}).cards;
-    // In a single pass a note met before its target keeps the title, or nothing without one.
-    assert.equal(plainText(first.find(c => c.word === "stan").note), "one room\ntwo rooms\nNext to dom and .");
-    assert.equal(convert().find(c => c.word === "stan").note, fixture.cards.stan.note);
+test("the same deck read again leaves every card unchanged, a note it holds twice included", () => {
+    // stan links to a note after it: the first pass over the deck already knows its headword.
+    const names = {t: fixture.mapping.map(i => i === null ? null : fixture.fields[i])};
+    const family = {...mergePreview({id: "F", name: "Deck", learned: "sr", translation: "en", sections: [], cards: []}, {cards: convert()}), mapping: names};
+    const comparison = new Comparison(family, names);
+    const twice = deckOf([...fixture.notes, fixture.notes.find(n => n.id === fixture.repeated)]);
+    mapNotes(twice, mapping, {}, null, {keep: false, each: (_, card) => comparison.add(card)});
+    const {direction, added, changed, unchanged} = comparison.result();
+    assert.deepEqual({direction, added, changed, unchanged}, {direction: "same", added: 0, changed: 0, unchanged: fixture.notes.length});
 });
 
 test("the formatting of a text does not change the direction a stored deck teaches", () => {

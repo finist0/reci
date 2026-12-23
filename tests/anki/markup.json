@@ -1,5 +1,5 @@
 {
- "source": "Made-up notes of a deck with bold, italic, line breaks, lists, links between its notes and markup to drop. Each reader converts them with the fields mapped as Front, Back, Example and Notes; cards lists what it stores and what a card shows. updates holds cards stored without marks, the same notes read again under other field names, and what the review says of them: the direction and the new, changed and unchanged cards.",
+ "source": "Made-up notes of a deck with bold, italic, line breaks, lists, links between its notes and markup to drop. Each reader converts them with the fields mapped as Front, Back, Example and Notes; cards lists what it stores and what a card shows. updates holds cards stored without marks, the same notes read again under other field names, and what the review says of them: the direction and the new, changed and unchanged cards. repeated is a note a deck holds twice, whose links lead to notes before and after it.",
  "fields": [
   "Front",
   "Back",
@@ -384,5 +384,6 @@
     "direction": "uncertain"
    }
   ]
- }
+ },
+ "repeated": "1700000000002"
 }

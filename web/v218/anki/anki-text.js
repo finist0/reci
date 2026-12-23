@@ -46,22 +46,6 @@ function linkTarget(markup) {
 const noteLink = /\[((?:[^\[\n]|\\\[)*)\|nid(\d{13})\]/g, noteToken = /(?<![A-Za-z0-9])nidd(\d{13})(?![0-9])/g;
 const wikiLink = /\[\[([^\[\]|\n]+)(?:\|([^\[\]\n]+))?\]\]/g;
 
-// The notes other notes link to by their id ([title|nid…] of Note Linker,
-// nidd… of the add-on that previews linked notes) and their headwords. A pass
-// collects the ids it meets and the headwords of the notes collected so far;
-// the next pass knows every id and finds the headword of each before any link
-// to it is written, whether the link comes before its note or after it.
-export class NoteLinks {
-    referenced = new Set();
-    words = new Map();
-    note(n, fields, word) {
-        for (const field of fields) for (const m of field.matchAll(/\|nid(\d{13})\]|nidd(\d{13})/g))
-            if (this.referenced.size < 10000) this.referenced.add(m[1] ?? m[2]);
-        const id = n.noteId == null ? null : String(n.noteId);
-        if (id != null && word && this.referenced.has(id)) this.words.set(id, plainText(word));
-    }
-}
-
 const linked = (target, text) => LINK + trimSpace(target.replace(/[\s\p{Cc}]+/gu, " ")) + LINK_TEXT + text + LINK_END;
 
 // Keeps a link only when it stays on one line and inside no other one, with
@@ -375,22 +359,59 @@ export function suggestType(source,type) {
     return suggestMapping(type.fields,rows[0],rows);
 }
 
+// The fields of a note mapped to the roles of a card: as chosen, else as suggested for its type.
+function fieldMappings(source, mappings) {
+    const defaults = new Map(Object.entries(source.types).filter(([id]) => !Object.hasOwn(mappings,id)).map(([type, fields]) => [type, suggestType(source,fields)]));
+    return n => Object.hasOwn(mappings, n.notetypeId) ? mappings[n.notetypeId] : defaults.get(n.notetypeId);
+}
+const isCloze = (n, m) => n.cloze || [m.word, m.meaning].some(i => /\{\{c\d+::/i.test(n.fields[i] ?? ""));
+// A note without an id of its own is known by its text (identity in
+// import-review.js), which must stay what earlier versions kept.
+const isRich = (source, n) => source.html && (n.guid != null || n.noteId != null);
+const withoutReadings = (source, n, column, text) =>
+    source.readingFields?.[n.notetypeId]?.has(source.types[n.notetypeId].fields[column])
+        ? text.replace(/ ?([\u3400-\u9fff\u3005]+)\[[\u3041-\u30ff]+\]/gu, "$1") : text;
+
+// The headwords of the notes other notes link to by their id ([title|nid…] of
+// Note Linker, nidd… of the add-on that previews linked notes). They are found
+// before any note is converted, as a link may come before its note. A deck
+// without such links is read once for it.
+export function linkedWords(source, mappings = {}, select = n => n) {
+    const ids = new Set(), words = new Map(), mappingOf = fieldMappings(source, mappings);
+    if (!source.html) return words;
+    const each = visit => source.scan(original => {
+        const n = select(original), m = n && mappingOf(n);
+        if (m && !n.oversized && isRich(source, n) && !isCloze(n, m)) visit(n, m);
+    });
+    each((n, m) => {
+        for (const i of [m.meaning, m.note]) for (const link of (n.fields[i] ?? "").matchAll(/\|nid(\d{13})\]|nidd(\d{13})/g))
+            if (ids.size < 10000) ids.add(link[1] ?? link[2]);
+    });
+    if (ids.size) each((n, m) => {
+        const id = String(n.noteId);
+        if (!ids.has(id)) return;
+        const word = withoutReadings(source, n, m.word, cleanField(n.fields[m.word] ?? "", true));
+        if (word) words.set(id, word);
+    });
+    return words;
+}
+
 // Converts the notes one at a time. select() may drop a note or narrow its
 // sections; each() sees every selected note with its card, or null when skipped.
 // Without keep the cards are not collected. The passes over one import share
-// links (NoteLinks).
-export function mapNotes(source, mappings = {}, limits = {}, progress, { select = n => n, each, keep = true, links = new NoteLinks() } = {}) {
+// noteWords (linkedWords).
+export function mapNotes(source, mappings = {}, limits = {}, progress, { select = n => n, each, keep = true, noteWords = linkedWords(source, mappings, select) } = {}) {
     const cards = [], skipped = { cloze: 0, emptyAfterMedia: 0, emptyRequired: 0, mediaReferences: 0 };
     let total = 0, count = 0;
-    const defaults = new Map(Object.entries(source.types).filter(([id]) => !Object.hasOwn(mappings,id)).map(([type, fields]) => [type, suggestType(source,fields)]));
+    const mappingOf = fieldMappings(source, mappings);
     let done = 0;
     const size = source.summary.size;
     function convert(n) {
-        const m = Object.hasOwn(mappings, n.notetypeId) ? mappings[n.notetypeId] : defaults.get(n.notetypeId);
+        const m = mappingOf(n);
         if (!m) return null;
         if (n.oversized) { skipped.oversized = (skipped.oversized ?? 0)+1; return null; }
         if (m.word < 0 || m.meaning < 0 || m.word === m.meaning || !Number.isInteger(m.word) || !Number.isInteger(m.meaning)) fail("invalidMapping");
-        if (n.cloze || [m.word, m.meaning].some(i => /\{\{c\d+::/i.test(n.fields[i] ?? ""))) {
+        if (isCloze(n, m)) {
             skipped.cloze++;
             return null;
         }
@@ -402,19 +423,14 @@ export function mapNotes(source, mappings = {}, limits = {}, progress, { select 
         for (const i of new Set(Object.values(m))) skipped.mediaReferences += media(i);
         const card = { noteId: n.noteId, notetypeId: n.notetypeId, guid: n.guid, sections: n.sections };
         const entry = source.html ? dictionaryEntry(n.fields[m.meaning] ?? "") : null;
-        // A note without an id of its own is known by its text (identity in
-        // import-review.js), which must stay what earlier versions kept.
-        const rich = source.html && (n.guid != null || n.noteId != null);
+        const rich = isRich(source, n);
         for (const role of ["word", "meaning", "example", "exampleTranslation", "note"]) {
             const column = m[role];
             if (column == null || entry && role === "meaning") continue;
             const raw = n.fields[column] ?? "";
             const text = rich && (role === "meaning" || role === "note")
-                ? richField(raw, {list: role === "note", noteWord: id => links.words.get(id)}) : cleanField(raw, source.html, role === "example");
-            const field = source.types[n.notetypeId].fields[column];
-            card[role] = source.readingFields?.[n.notetypeId]?.has(field)
-                ? text.replace(/ ?([\u3400-\u9fff\u3005]+)\[[\u3041-\u30ff]+\]/gu, "$1") : text;
-            if (role === "word" && rich) links.note(n, [m.meaning, m.note].map(i => n.fields[i] ?? ""), card.word);
+                ? richField(raw, {list: role === "note", noteWord: id => noteWords.get(id)}) : cleanField(raw, source.html, role === "example");
+            card[role] = withoutReadings(source, n, column, text);
         }
         if (entry) {
             card.meaning = entry.senses.join("\n");

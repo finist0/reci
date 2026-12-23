@@ -123,24 +123,6 @@ internal object AnkiReader {
     private val wikiLink = Pattern.compile("\\[\\[([^\\[\\]|\\n]+)(?:\\|([^\\[\\]\\n]+))?\\]\\]")
     private val linkedId = Pattern.compile("\\|nid([0-9]{13})\\]|nidd([0-9]{13})")
 
-    // The notes other notes link to by their id ([title|nid…] of Note Linker, nidd… of the add-on
-    // that previews linked notes) and their headwords. A pass collects the ids it meets and the
-    // headwords of the notes collected so far; the next pass knows every id and finds the headword
-    // of each before any link to it is written, whether the link comes before its note or after it.
-    class NoteLinks {
-        internal val referenced = HashSet<String>()
-        internal val words = HashMap<String, String>()
-
-        internal fun note(n: AnkiNote, fields: List<String>, word: String) {
-            for (field in fields) {
-                val m = linkedId.matcher(field)
-                while (m.find()) if (referenced.size < 10000) referenced += m.group(1) ?: m.group(2)
-            }
-            val id = n.noteId
-            if (id != null && word.isNotEmpty() && id in referenced) words[id] = AnkiMarkup.plain(word)
-        }
-    }
-
     private fun linked(target: String, text: String): String {
         val spaced = StringBuilder(target.length)
         for (c in target) if (!spaceOrControl(c)) spaced.append(c) else if (spaced.lastOrNull() != ' ') spaced.append(' ')
@@ -441,12 +423,65 @@ internal object AnkiReader {
         return suggest(type.fields,rows.firstOrNull().orEmpty(),rows)
     }
 
+    private fun fieldMappings(source: AnkiSource, mappings: Map<String, AnkiMapping?>): (AnkiNote) -> AnkiMapping? {
+        val defaults = source.types.filterKeys { it !in mappings }.mapValues { suggestType(source,it.value) }
+        return { n -> mappings.getOrDefault(n.notetypeId, defaults[n.notetypeId]) }
+    }
+    private fun chosen(n: AnkiNote, sections: Set<String>?): AnkiNote? {
+        if (sections == null) return n
+        val kept = n.sections.filter { it.id in sections }
+        return if (kept.isEmpty()) null else n.copy(sections = kept)
+    }
+    private fun isCloze(n: AnkiNote, m: AnkiMapping) =
+        n.cloze || listOf(m.word, m.meaning).any { deletion.containsMatchIn(n.fields.getOrNull(it).orEmpty()) }
+    // A note without an id of its own is known by its text (ImportLibrary.sourceKey), which must
+    // stay what earlier versions kept.
+    private fun isRich(source: AnkiSource, n: AnkiNote) = source.html && (n.guid != null || n.noteId != null)
+    private fun withoutReadings(source: AnkiSource, n: AnkiNote, column: Int, text: String): String {
+        val name = source.types[n.notetypeId]?.fields?.getOrNull(column)
+        return if (name != null && source.readingFields[n.notetypeId]?.contains(name) == true) reading.replace(text, "$1") else text
+    }
+
+    // The headwords of the notes other notes link to by their id ([title|nid…] of Note Linker,
+    // nidd… of the add-on that previews linked notes). They are found before any note is
+    // converted, as a link may come before its note. A deck without such links is read once for it.
+    private fun linkedWords(source: AnkiSource, mappings: Map<String, AnkiMapping?>, sections: Set<String>?): Map<String, String> {
+        val ids = HashSet<String>()
+        val words = HashMap<String, String>()
+        if (!source.html) return words
+        val mappingOf = fieldMappings(source, mappings)
+        fun each(visit: (AnkiNote, AnkiMapping) -> Unit) = source.forEachNote { original ->
+            if (Thread.currentThread().isInterrupted) throw java.util.concurrent.CancellationException()
+            val n = chosen(original, sections)
+            val m = n?.let(mappingOf)
+            if (n != null && m != null && !n.oversized && isRich(source, n) && !isCloze(n, m)) visit(n, m)
+        }
+        each { n, m ->
+            for (i in listOfNotNull(m.meaning, m.note)) {
+                val link = linkedId.matcher(n.fields.getOrNull(i).orEmpty())
+                while (link.find()) if (ids.size < 10000) ids += link.group(1) ?: link.group(2)
+            }
+        }
+        if (ids.isNotEmpty()) each { n, m ->
+            val id = n.noteId
+            if (id != null && id in ids) {
+                val word = withoutReadings(source, n, m.word, clean(n.fields.getOrNull(m.word).orEmpty(), true))
+                if (word.isNotEmpty()) words[id] = word
+            }
+        }
+        return words
+    }
+
     // Converts the notes of the chosen sections one at a time. Each selected note
-    // reaches each() with its card, or with null when the note is skipped. The
-    // replay of the preview shares links with this pass (NoteLinks).
+    // reaches each() with its card, or with null when the note is skipped.
     fun map(source: AnkiSource, mappings: Map<String, AnkiMapping?> = emptyMap(), limits: AnkiLimits = AnkiLimits(),
-            sections: Set<String>? = null, progress: (Int,Int) -> Unit = { _,_ -> }, links: NoteLinks = NoteLinks(),
-            each: (AnkiNote, AnkiCard?) -> Unit = { _,_ -> }): AnkiPreview {
+            sections: Set<String>? = null, progress: (Int,Int) -> Unit = { _,_ -> },
+            each: (AnkiNote, AnkiCard?) -> Unit = { _,_ -> }): AnkiPreview =
+        pass(source, mappings, limits, sections, linkedWords(source, mappings, sections), progress, each)
+
+    // The replay of the preview is a pass of its own with the same linked words.
+    private fun pass(source: AnkiSource, mappings: Map<String, AnkiMapping?>, limits: AnkiLimits, sections: Set<String>?,
+                     noteWords: Map<String, String>, progress: (Int,Int) -> Unit, each: (AnkiNote, AnkiCard?) -> Unit): AnkiPreview {
         val first = ArrayList<AnkiCard>()
         val types = LinkedHashMap<String, Pair<Int, AnkiCard>>()
         var count = 0
@@ -456,27 +491,22 @@ internal object AnkiReader {
         var oversized = 0
         var mediaReferences = 0
         var total = 0L
-        val defaults = source.types.filterKeys { it !in mappings }.mapValues { suggestType(source,it.value) }
+        val mappingOf = fieldMappings(source, mappings)
         fun convert(n: AnkiNote): AnkiCard? {
-            val m = mappings.getOrDefault(n.notetypeId, defaults[n.notetypeId]) ?: return null
+            val m = mappingOf(n) ?: return null
             if (n.oversized) { oversized++; return null }
             if (m.word == m.meaning || minOf(m.word, m.meaning) < 0) throw AnkiError("invalidMapping")
-            // A note without an id of its own is known by its text (ImportLibrary.sourceKey),
-            // which must stay what earlier versions kept.
-            val rich = source.html && (n.guid != null || n.noteId != null)
+            val rich = isRich(source, n)
             // role: the meaning and the note keep their formatting (richField), the example its
             // marked words (marks).
             fun field(i: Int?, role: String? = null) = i?.let {
                 val raw = n.fields.getOrNull(it).orEmpty()
-                val text = if (rich && (role == "meaning" || role == "note")) richField(raw, role == "note") { id -> links.words[id] }
+                val text = if (rich && (role == "meaning" || role == "note")) richField(raw, role == "note") { id -> noteWords[id] }
                     else clean(raw, source.html, role == "example")
-                val name = source.types[n.notetypeId]?.fields?.getOrNull(it)
-                if (name != null && source.readingFields[n.notetypeId]?.contains(name) == true)
-                    reading.replace(text, "$1") else text
+                withoutReadings(source, n, it, text)
             }
-            if (n.cloze || listOf(m.word, m.meaning).any { deletion.containsMatchIn(n.fields.getOrNull(it).orEmpty()) }) { cloze++; return null }
+            if (isCloze(n, m)) { cloze++; return null }
             val word = field(m.word).orEmpty()
-            if (rich) links.note(n, listOfNotNull(m.meaning, m.note).map { n.fields.getOrNull(it).orEmpty() }, word)
             val entry = if (source.html) dictionaryEntry(n.fields.getOrNull(m.meaning).orEmpty()) else null
             val meaning = entry?.senses?.joinToString("\n") ?: field(m.meaning, "meaning").orEmpty()
             val examples = entry?.examples?.takeIf { m.example == null && m.exampleTranslation == null && it.isNotEmpty() }
@@ -501,11 +531,7 @@ internal object AnkiReader {
         source.forEachNote { original ->
             if (++index % 256 == 0 || index == size) progress(index,size)
             if (Thread.currentThread().isInterrupted) throw java.util.concurrent.CancellationException()
-            val n = if (sections == null) original else {
-                val kept = original.sections.filter { it.id in sections }
-                if (kept.isEmpty()) return@forEachNote
-                original.copy(sections = kept)
-            }
+            val n = chosen(original, sections) ?: return@forEachNote
             val card = convert(n)
             if (card != null) {
                 count++
@@ -516,10 +542,10 @@ internal object AnkiReader {
             each(n, card)
         }
         return AnkiPreview(count, first, types, cloze, empty, emptyRequired, mediaReferences, oversized) { sink ->
-            map(source, mappings, limits, sections, links = links) { note, card ->
+            pass(source, mappings, limits, sections, noteWords, { _,_ -> }) { note, card ->
                 if (card != null) {
                     val type = source.types[note.notetypeId]
-                    val m = mappings.getOrDefault(note.notetypeId, defaults[note.notetypeId])
+                    val m = mappingOf(note)
                     sink(card, if (type == null || m == null) null else AnkiNoteInfo(type.name,
                         listOf(m.word, m.meaning, m.example, m.exampleTranslation, m.note).map { it?.let { i -> type.fields.getOrNull(i) } },
                         rawNote(type.fields, note.fields)))

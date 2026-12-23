@@ -84,26 +84,8 @@ enum AnkiText {
     private static let noteLink = try! NSRegularExpression(pattern: #"\[((?:[^\[\n]|\\\[)*)\|nid([0-9]{13})\]"#)
     private static let noteToken = try! NSRegularExpression(pattern: #"(?<![A-Za-z0-9])nidd([0-9]{13})(?![0-9])"#)
     private static let wikiLink = try! NSRegularExpression(pattern: #"\[\[([^\[\]|\n]+)(?:\|([^\[\]\n]+))?\]\]"#)
+    private static let linkedId = try! NSRegularExpression(pattern: #"\|nid([0-9]{13})\]|nidd([0-9]{13})"#)
     private static let emptyStyles = try! NSRegularExpression(pattern: #"\u0002\u0003|\u0004\u0005|\u0003\u0002|\u0005\u0004"#)
-
-    // The notes other notes link to by their id ([title|nid…] of Note Linker, nidd… of the add-on
-    // that previews linked notes) and their headwords. A pass collects the ids it meets and the
-    // headwords of the notes collected so far; the next pass knows every id and finds the headword
-    // of each before any link to it is written, whether the link comes before its note or after it.
-    final class NoteLinks {
-        var referenced = Set<String>(), words = [String: String]()
-        private static let linkedId = try! NSRegularExpression(pattern: #"\|nid([0-9]{13})\]|nidd([0-9]{13})"#)
-
-        func note(_ n: AnkiNote, _ fields: [String], _ word: String) {
-            for field in fields {
-                let ns = field as NSString
-                for m in Self.linkedId.matches(in: field, range: NSRange(location: 0, length: ns.length)) where referenced.count < 10000 {
-                    referenced.insert(ns.substring(with: m.range(at: m.range(at: 1).location != NSNotFound ? 1 : 2)))
-                }
-            }
-            if let id = n.noteId, !word.isEmpty, referenced.contains(id) { words[id] = AnkiMarkup.plain(word) }
-        }
-    }
 
     private static func linked(_ target: String, _ text: String) -> String {
         var spaced = String.UnicodeScalarView()
@@ -456,55 +438,97 @@ enum AnkiText {
         return suggest(type.fields,sample:rows.first ?? [],rows:rows)
     }
 
+    private static func fieldMappings(_ source: AnkiSource, _ mappings: [String: AnkiMapping?]) -> (AnkiNote) -> AnkiMapping? {
+        let defaults = source.types.filter { !mappings.keys.contains($0.key) }.mapValues { type in suggestType(source,type) }
+        return { n in mappings[n.notetypeId] ?? defaults[n.notetypeId] }
+    }
+    private static func raw(_ n: AnkiNote, _ i: Int) -> String { n.fields.indices.contains(i) ? n.fields[i] : "" }
+    private static func isCloze(_ n: AnkiNote, _ m: AnkiMapping) -> Bool {
+        n.cloze || [m.word, m.meaning].contains { i in
+            let field = raw(n, i)
+            return deletion.firstMatch(in: field, range: NSRange(field.startIndex..., in: field)) != nil
+        }
+    }
+    // A note without an id of its own is known by its text (ImportLibrary.sourceKey), which must
+    // stay what earlier versions kept.
+    private static func isRich(_ source: AnkiSource, _ n: AnkiNote) -> Bool { source.html && (n.guid != nil || n.noteId != nil) }
+    private static func withoutReadings(_ source: AnkiSource, _ n: AnkiNote, _ column: Int, _ text: String) -> String {
+        guard let names = source.types[n.notetypeId]?.fields, names.indices.contains(column),
+              source.readingFields[n.notetypeId]?.contains(names[column]) == true else { return text }
+        return replace(reading, text, with: "$1")
+    }
+
+    // The headwords of the notes other notes link to by their id ([title|nid…] of Note Linker,
+    // nidd… of the add-on that previews linked notes). They are found before any note is
+    // converted, as a link may come before its note. A deck without such links is read once for it.
+    private static func linkedWords(_ source: AnkiSource, _ mappings: [String: AnkiMapping?], _ select: (AnkiNote) -> AnkiNote?) throws -> [String: String] {
+        var ids = Set<String>(), words = [String: String]()
+        guard source.html else { return words }
+        let mappingOf = fieldMappings(source, mappings)
+        func each(_ visit: (AnkiNote, AnkiMapping) throws -> Void) throws {
+            try source.scan { original in
+                try Task.checkCancellation()
+                guard let n = select(original), let m = mappingOf(n), !n.oversized, isRich(source, n) else { return }
+                try drained {
+                    guard !isCloze(n, m) else { return }
+                    try visit(n, m)
+                }
+            }
+        }
+        try each { n, m in
+            for i in [m.meaning, m.note].compactMap({ $0 }) {
+                let field = raw(n, i) as NSString
+                for link in linkedId.matches(in: field as String, range: NSRange(location: 0, length: field.length)) where ids.count < 10000 {
+                    ids.insert(field.substring(with: link.range(at: link.range(at: 1).location != NSNotFound ? 1 : 2)))
+                }
+            }
+        }
+        if !ids.isEmpty {
+            try each { n, m in
+                guard let id = n.noteId, ids.contains(id) else { return }
+                let word = try withoutReadings(source, n, m.word, clean(raw(n, m.word), html: true))
+                if !word.isEmpty { words[id] = word }
+            }
+        }
+        return words
+    }
+
     // Converts the notes one at a time. select may drop a note or narrow its
     // sections; each sees every selected note with its card, or nil when it is
     // skipped. The preview keeps the first three cards of each note type.
-    // The replay of the preview shares links with this pass (NoteLinks).
+    // The replay of the preview shares noteWords (linkedWords) with this pass.
     static func map(_ source: AnkiSource, mappings: [String: AnkiMapping?] = [:], limits: AnkiLimits = AnkiLimits(),
-                    select: @escaping (AnkiNote) -> AnkiNote? = { $0 }, links: NoteLinks = NoteLinks(),
+                    select: @escaping (AnkiNote) -> AnkiNote? = { $0 }, noteWords: [String: String]? = nil,
                     each: (AnkiNote, AnkiCard?) throws -> Void = { _, _ in },
                     progress: (Int,Int) -> Void = { _,_ in }) throws -> AnkiPreview {
         var preview = AnkiPreview(), total = 0, count = 0, done = 0
         let mediaPattern = source.html ? #"(?i)\[sound:[^\]\n]*\]|<(?:img|video|audio)\b"# : #"(?i)\[sound:[^\]\n]*\]"#
         let mediaRegex = try NSRegularExpression(pattern: mediaPattern)
-        let defaults = source.types.filter { !mappings.keys.contains($0.key) }.mapValues { type in suggestType(source,type) }
+        let mappingOf = fieldMappings(source, mappings), noteWords = try noteWords ?? linkedWords(source, mappings, select)
         func convert(_ n: AnkiNote) throws -> AnkiCard? {
-            guard let m = mappings[n.notetypeId] ?? defaults[n.notetypeId] else { return nil }
+            guard let m = mappingOf(n) else { return nil }
             if n.oversized { preview.oversized += 1; return nil }
             guard m.word != m.meaning, min(m.word, m.meaning) >= 0 else { throw AnkiError("invalidMapping") }
-            // A note without an id of its own is known by its text (ImportLibrary.sourceKey),
-            // which must stay what earlier versions kept.
-            let rich = source.html && (n.guid != nil || n.noteId != nil)
+            let rich = isRich(source, n)
             // role: the meaning and the note keep their formatting (richField), the example its
             // marked words (marks).
             func field(_ i: Int?, _ role: String? = nil) throws -> String? {
                 guard let i else { return nil }
-                let raw = n.fields.indices.contains(i) ? n.fields[i] : ""
-                let text = try rich && (role == "meaning" || role == "note") ? richField(raw, list: role == "note", noteWord: { links.words[$0] })
-                    : clean(raw, html: source.html, marks: role == "example")
-                if let names = source.types[n.notetypeId]?.fields, names.indices.contains(i),
-                   source.readingFields[n.notetypeId]?.contains(names[i]) == true {
-                    return reading.stringByReplacingMatches(in: text, range: NSRange(text.startIndex..., in: text), withTemplate: "$1")
-                }
-                return text
+                let text = try rich && (role == "meaning" || role == "note") ? richField(raw(n, i), list: role == "note", noteWord: { noteWords[$0] })
+                    : clean(raw(n, i), html: source.html, marks: role == "example")
+                return withoutReadings(source, n, i, text)
             }
-            if n.cloze || [m.word, m.meaning].contains(where: { i in
-                guard n.fields.indices.contains(i) else { return false }
-                let raw = n.fields[i]
-                return deletion.firstMatch(in: raw, range: NSRange(raw.startIndex..., in: raw)) != nil
-            }) {
+            if isCloze(n, m) {
                 preview.cloze += 1
                 return nil
             }
-            let entry = try source.html ? dictionaryEntry(n.fields.indices.contains(m.meaning) ? n.fields[m.meaning] : "") : nil
+            let entry = try source.html ? dictionaryEntry(raw(n, m.meaning)) : nil
             let word = try field(m.word) ?? ""
-            if rich { links.note(n, [m.meaning, m.note].compactMap { $0 }.map { n.fields.indices.contains($0) ? n.fields[$0] : "" }, word) }
             let meaning = try entry?.senses.joined(separator: "\n") ?? field(m.meaning, "meaning") ?? ""
             let examples: [(sentence: String, translation: String)]? = entry.flatMap { m.example == nil && m.exampleTranslation == nil && !$0.examples.isEmpty ? $0.examples : nil }
             func media(_ i: Int) -> Int {
-                guard n.fields.indices.contains(i) else { return 0 }
-                let raw = n.fields[i]
-                return mediaRegex.numberOfMatches(in: raw, range: NSRange(raw.startIndex..., in: raw))
+                let field = raw(n, i)
+                return mediaRegex.numberOfMatches(in: field, range: NSRange(field.startIndex..., in: field))
             }
             let selected = Set([m.word, m.meaning, m.example, m.exampleTranslation, m.note].compactMap { $0 })
             preview.mediaReferences += selected.reduce(0) { $0 + media($1) }
@@ -540,9 +564,9 @@ enum AnkiText {
         }
         preview.count = count
         preview.replay = { visit in
-            _ = try AnkiText.map(source, mappings: mappings, limits: limits, select: select, links: links, each: { n, card in
+            _ = try AnkiText.map(source, mappings: mappings, limits: limits, select: select, noteWords: noteWords, each: { n, card in
                 guard let card else { return }
-                guard let type = source.types[n.notetypeId], let m = mappings[n.notetypeId] ?? defaults[n.notetypeId] else { return try visit(card, nil) }
+                guard let type = source.types[n.notetypeId], let m = mappingOf(n) else { return try visit(card, nil) }
                 let fields = [m.word, m.meaning, m.example, m.exampleTranslation, m.note].map { i in i.flatMap { type.fields.indices.contains($0) ? type.fields[$0] : nil } }
                 try visit(card, AnkiNoteInfo(type: type.name, fields: fields, raw: rawNote(type.fields, n.fields)))
             })
