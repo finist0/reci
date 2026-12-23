@@ -91,9 +91,8 @@ object Speaker : TextToSpeech.OnInitListener {
         named = null
         val target = Decks.current.target
         val v = if (target in candidates) voiceFor(t, target) else onDevice(target)?.let { (sv, latin) -> Locale.forLanguageTag(sv.tag) to latin }
-        if (v == null) {
-            failed.value = true
-        } else {
+        failed.value = v == null
+        if (v != null) {
             if (target in candidates) {
                 t.language = v.first
                 speaking = v.first
