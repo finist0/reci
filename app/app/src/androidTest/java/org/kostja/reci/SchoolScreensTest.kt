@@ -2,13 +2,19 @@ package org.kostja.reci
 
 import android.content.Intent
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -23,6 +29,7 @@ import org.kostja.reci.data.ImportLibrary
 import org.kostja.reci.data.Repo
 import org.kostja.reci.data.SchoolList
 import org.kostja.reci.ui.AppActivity
+import kotlin.math.abs
 
 // Studying a word list: ./gradlew connectedDebugAndroidTest
 //   -Pandroid.testInstrumentationRunnerArguments.class=org.kostja.reci.SchoolScreensTest
@@ -107,5 +114,94 @@ class SchoolScreensTest {
         row("pospanko").performTouchInput { longClick() }
         compose.waitUntil(60_000) { compose.onAllNodesWithText("Скрыть переводы").fetchSemanticsNodes().isEmpty() }
         waitText("pospanko")
+    }
+
+    private fun text(tag: String): String {
+        compose.waitUntil(60_000) { compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
+        return compose.onNodeWithTag(tag).fetchSemanticsNode().config[SemanticsProperties.Text].single().text
+    }
+
+    private fun press(tag: String) {
+        compose.onNodeWithTag(tag).performScrollTo().performClick()
+        compose.waitForIdle()
+    }
+
+    private fun waitCount(count: String) = compose.waitUntil(60_000) {
+        compose.onAllNodes(hasTestTag("drillCount") and hasText(count)).fetchSemanticsNodes().isNotEmpty()
+    }
+
+    private fun next() {
+        compose.onNodeWithText("Дальше").performScrollTo().performClick()
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun theExercisesOfAListCountAnAnswerOnceAndRepeatTheMistakes() {
+        columns("kuća, ćerka, džep, molim")
+        tap("Задания")
+        waitText("Вопросов: 4")
+        for ((type, name) in listOf("meaning" to "Слово → перевод", "word" to "Перевод → слово", "spelling" to "Как пишется",
+            "snake" to "Змейка из букв", "blank" to "Пропущенное слово")) {
+            compose.onNodeWithTag("drill:$type").assertTextEquals(name, "Вопросов: 4")
+        }
+        press("drill:meaning")
+        val senses = mapOf("кућа" to listOf("дом", "здание"), "ћерка" to listOf("дочь"), "џеп" to listOf("карман"),
+            "молим" to listOf("пожалуйста (в ответ на «хвала»)", "прошу", "что? (переспрос)"))
+        for (i in 0..3) {
+            waitCount("${i + 1} / 4")
+            val own = senses.getValue(text("drillPrompt"))
+            val options = List(4) { text("drillOption:$it") }
+            val right = options.indices.single { options[it] in own }
+            // The first word is answered wrong, the others right; a second tap changes nothing.
+            val pick = if (i == 0) (right + 1) % 4 else right
+            press("drillOption:$pick")
+            assertEquals(if (i == 0) "Ошибка" else "Верно", text("drillVerdict"))
+            press("drillOption:${(pick + 1) % 4}")
+            assertEquals(if (i == 0) "Ошибка" else "Верно", text("drillVerdict"))
+            if (i == 1) {
+                activity.recreate()
+                waitCount("2 / 4")
+                assertEquals("the answer stays in an activity made again", "Верно", text("drillVerdict"))
+                assertEquals(options, List(4) { text("drillOption:$it") })
+            }
+            next()
+        }
+        waitText("Правильно: 3 из 4")
+        tap("Повторить ошибки")
+        waitCount("1 / 1")
+    }
+
+    @Test
+    fun aLetterSnakeIsWalkedFromTheMarkedCellThroughNeighbours() {
+        columns("kuća, ćerka, džep")
+        tap("Задания")
+        waitText("Вопросов: 3")
+        press("drill:snake")
+        val words = mapOf("дом; здание" to "кућа", "дочь" to "ћерка", "карман" to "џеп")
+        for (i in 0..2) {
+            waitCount("${i + 1} / 3")
+            val letters = words.getValue(text("drillPrompt")).map(Char::toString)
+            val size = if (letters.size == 5) 4 else 3
+            val cells = List(size * size) { text("snake:$it") }
+            fun walk(trail: List<Int>): List<Int>? = if (trail.size == letters.size) trail else cells.indices.firstNotNullOfOrNull { cell ->
+                val last = trail.last()
+                val near = abs(last / size - cell / size) + abs(last % size - cell % size) == 1
+                if (near && cell !in trail && cells[cell] == letters[trail.size]) walk(trail + cell) else null
+            }
+            // A walk from another cell that looks like the start fails at its first letter.
+            val taken = { compose.onAllNodes(isSelected()).fetchSemanticsNodes().size }
+            val start = cells.indices.filter { cells[it] == letters[0] }.first { press("snake:$it"); taken() == 1 }
+            var slipped = cells.indexOf(letters[0]) != start
+            if (i == 0 && !slipped) {
+                press("snake:${cells.indices.first { cells[it] != letters[1] }}")
+                slipped = true
+            }
+            val path = checkNotNull(walk(listOf(start))) { "$cells holds no $letters from $start" }
+            for (cell in path.drop(1)) press("snake:$cell")
+            val verdict = if (slipped) "Ошибка" else "Верно"
+            assertEquals("$verdict: ${letters.joinToString("")}", text("drillVerdict"))
+            next()
+        }
+        waitText("Правильно: ")
     }
 }
