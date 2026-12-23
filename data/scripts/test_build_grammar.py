@@ -189,7 +189,8 @@ class Topics(unittest.TestCase):
         self.assertIn("topic stress twice", bg.check(SR_RU, topics))
 
     def test_a_language_with_no_list_needs_the_topics_the_apps_link_to(self):
-        errs = bg.check(RU_SR, [topic("aspect", p("Текст."))], linked=["aspect", "motion"])
+        de_ru = {"id": "de-ru", "target": "de", "native": "ru"}
+        errs = bg.check(de_ru, [topic("aspect", p("Текст."))], linked=["aspect", "motion"])
         self.assertEqual(errs, ["missing topic motion, the apps link to it"])
 
     def test_the_shape_of_the_blocks(self):
@@ -246,12 +247,13 @@ class Build(unittest.TestCase):
     def test_each_deck_with_a_file_gets_its_asset(self):
         self.decks({**RU_SR, "words": "w.json", "grammar": "grammar-ru-sr.json"},
                    {**RU_EN, "words": "w2.json", "grammar": ""})
-        self.source("ru-sr", [topic("aspect", p("Текст {вид}."))])
-        self.source("ru-en", [topic("aspect", p("Text {вид} here."), title="T", group="G")])
+        ru_sr = ref(RU_SR, "aspect", p("Текст {вид}."))
+        self.source("ru-sr", ru_sr)
+        self.source("ru-en", ref(RU_EN, "aspect", p("Text {вид} here.")))
         files, errs, _ = bg.build(self.root)
         self.assertEqual(errs, [])
         self.assertEqual(list(files), ["grammar-ru-sr.json"])
-        self.assertEqual(files["grammar-ru-sr.json"], bg.dump([topic("aspect", p("Текст {вид}."))]))
+        self.assertEqual(files["grammar-ru-sr.json"], bg.dump(ru_sr))
 
     def test_a_source_of_a_deck_without_a_reference_is_still_checked(self):
         self.decks({**RU_EN, "words": "w.json", "grammar": ""})

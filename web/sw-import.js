@@ -56,7 +56,7 @@ const CORE = [
     "v216/anki/anki-text.js", "v216/anki/anki-language.js", "v216/anki/anki-entities.js", "v216/anki/anki-zstd.js",
     "v216/vendor/anki/fflate.mjs", "v216/vendor/anki/fzstd.mjs", "v216/vendor/anki/sql-wasm.mjs", "v216/vendor/anki/sql-wasm-browser.wasm",
     ASSETS + "assets/anki-languages.json", "v216/import-library.js", "v216/app.js", "v216/data.js", "v216/decks.js", "v216/repo.js", "v216/schedule.js", "v216/search.js", "v216/speech.js", "v216/store.js", "v216/telemetry.js", "v216/ui.js", "v216/whatsnew.js", "v216/picture.js", "v216/theme.js", "v216/forms.js", "v216/grammar.js", "v216/tutorial.js", "v216/lemmas.js", "v216/word-index.js", "v216/tours.js", "v216/tour.js", "v216/tour-layout.js", "v216/season.js", "v216/share.js", "v216/qrcodegen.js",
-    ASSETS + "assets/decks.json", ASSETS + "assets/ui.json", ASSETS + "assets/words.json", ASSETS + "assets/grammar.json", ASSETS + "assets/grammar-sr-en.json",
+    ASSETS + "assets/decks.json", ASSETS + "assets/ui.json", ASSETS + "assets/words.json", ASSETS + "assets/grammar.json", ASSETS + "assets/grammar-sr-en.json", ASSETS + "assets/grammar-ru-sr.json",
     ASSETS + "assets/whatsnew.json", ASSETS + "assets/forms.json", ASSETS + "assets/tutorial.json", ASSETS + "assets/tours.json",
     ASSETS + "assets/index-sr.txt", ASSETS + "assets/index-ru.txt",
     ASSETS + "res/font/literata.ttf", ASSETS + "res/font/ruslan_display.ttf",

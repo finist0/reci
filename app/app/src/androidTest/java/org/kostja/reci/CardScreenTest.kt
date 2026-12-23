@@ -441,13 +441,15 @@ class CardScreenTest {
         compose.onNodeWithContentDescription("Грамматика").performClick()
         compose.onNodeWithText("Выражения", substring = true).performClick()
         compose.waitForIdle()
-        // The settings, opened over the reference, switch to the Russian deck, which has no phrases.
+        // The settings, opened over the reference, switch to the Russian deck, which has no phrases
+        // and opens on its own grammar instead.
         val switched = CountDownLatch(1)
         Repo.switchDeck("ru-sr") { switched.countDown() }
         assertTrue(switched.await(60, TimeUnit.SECONDS))
         compose.waitForIdle()
         compose.onAllNodesWithText("Выражения", substring = true).assertCountEquals(0)
-        compose.onNodeWithText("живот или жизнь?").performScrollTo().assertIsDisplayed()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Азбука и читање").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Азбука и читање").assertIsDisplayed()
         val back = CountDownLatch(1)
         Repo.switchDeck("sr-ru") { back.countDown() }
         assertTrue(back.await(60, TimeUnit.SECONDS))

@@ -42,9 +42,15 @@ IDS = {
         "da-present", "modal", "imperative", "conditional", "questions", "negation", "adjectives",
         "comparison", "numbers", "false-friends",
     ],
+    "ru": [
+        "alphabet", "stress", "gender", "cases", "noun-m-n", "noun-f", "gen-plural", "prepositions",
+        "pronouns", "possessive", "adjectives", "comparison", "numbers", "byt", "present", "past",
+        "future", "aspect", "motion", "reflexive", "imperative", "conditional", "impersonal",
+        "negation", "questions",
+    ],
 }
 # The reference the others of a language learned translate.
-ORIGINAL = {"sr": "sr-ru"}
+ORIGINAL = {"sr": "sr-ru", "ru": "ru-sr"}
 # The table of letters of an alphabet has the letters of both scripts outside the braces.
 LETTERS = "alphabet"
 

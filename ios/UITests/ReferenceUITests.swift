@@ -153,7 +153,9 @@ final class PatchedReferenceUITests: XCTestCase {
     private func openReference() {
         XCTAssertTrue(app.buttons["grammar"].appears(within: uiWait))
         app.buttons["grammar"].tap(.shows(app.buttons["tab:1"]))
-        XCTAssertTrue(app.buttons["tab:0"].appears(within: uiWait), "the patch brought no reference")
+        XCTAssertTrue(app.buttons["tab:0"].appears(within: uiWait), "no reference")
+        // ru-sr carries a reference of its own, shown until the patch replaces it.
+        XCTAssertTrue(tile.appears(within: uiWait), "the patch brought no reference")
     }
 
     // A setting is changed once the patch is in. The patch replaces the cards of the model, which
@@ -171,7 +173,8 @@ final class PatchedReferenceUITests: XCTestCase {
         XCTAssertTrue(app.buttons["grammar"].appears(within: uiWait))
     }
 
-    private var tile: XCUIElement { app.buttons.matching(label(beginning: "Глаголски вид")).firstMatch }
+    // The colon is the patched topic's: the built-in one is titled "Глаголски вид" alone.
+    private var tile: XCUIElement { app.buttons.matching(label(beginning: "Глаголски вид:")).firstMatch }
 
     // The example: Russian first, the language learned, and its Serbian translation under it.
     private func example(_ translation: String) -> String {
