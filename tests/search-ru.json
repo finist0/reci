@@ -45,6 +45,8 @@
   {"name": "Russian typed as written", "query": "мальчик", "decks": ["ru-sr", "sr-ru"], "settings": {"learn": "ru", "dir": "", "off": [], "inText": false}, "expect": [["ru", "words", 1, ["ru-sr:мальчик"]]]},
   {"name": "э as e", "query": "eto", "decks": ["ru-sr", "sr-ru"], "settings": {"learn": "ru", "dir": "", "off": [], "inText": false}, "expect": [["ru", "words", 1, ["ru-sr:это"]]]},
   {"name": "э as е in Cyrillic", "query": "ето", "decks": ["ru-sr", "sr-ru"], "settings": {"learn": "ru", "dir": "", "off": [], "inText": false}, "expect": [["ru", "words", 1, ["ru-sr:это"]]]},
+  {"name": "a word as typed before a more frequent one only its soft key equals", "query": "брат", "decks": ["ru-sr", "sr-ru"], "settings": {"learn": "ru", "dir": "", "off": [], "inText": false}, "expect": [["ru", "words", 2, ["ru-sr:брат", "ru-sr:брать"]]]},
+  {"name": "ь typed is looked up as written", "query": "брать", "decks": ["ru-sr", "sr-ru"], "settings": {"learn": "ru", "dir": "", "off": [], "inText": false}, "expect": [["ru", "words", 1, ["ru-sr:брать"]]]},
   {"name": "э typed is looked up as written", "query": "эт", "decks": ["ru-sr", "sr-ru"], "settings": {"learn": "ru", "dir": "", "off": [], "inText": false}, "expect": [["ru", "words", 1, ["ru-sr:это"]]]},
   {"name": "ы as y", "query": "ty", "decks": ["ru-sr", "sr-ru"], "settings": {"learn": "ru", "dir": "", "off": [], "inText": false}, "expect": [["ru", "words", 1, ["ru-sr:ты"]]]},
   {"name": "ы as i, as Pravopis writes it", "query": "ti", "decks": ["ru-sr", "sr-ru"], "settings": {"learn": "ru", "dir": "", "off": [], "inText": false}, "expect": [["ru", "words", 1, ["ru-sr:ты"]]]},

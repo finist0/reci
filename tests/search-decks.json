@@ -35,6 +35,8 @@
       {"key": "дом", "cyr": "дом", "pos": "noun", "meanings": ["кућа, дом"], "rank": 50, "examples": [{"ru": "Мой [дом] там.", "sr": "Моја кућа је тамо."}]},
       {"key": "любовь", "cyr": "любовь", "pos": "noun", "meanings": ["љубав"], "rank": 300},
       {"key": "помощь", "cyr": "помощь", "pos": "noun", "meanings": ["помоћ"], "rank": 800},
+      {"key": "брать", "cyr": "брать", "pos": "verb", "meanings": ["узимати"], "rank": 250},
+      {"key": "брат", "cyr": "брат", "pos": "noun", "meanings": ["рођак"], "rank": 600},
       {"key": "сто", "cyr": "сто", "pos": "num", "meanings": ["сто"], "rank": 400},
       {"key": "собака", "cyr": "собака", "pos": "noun", "meanings": ["пас"], "rank": 900, "examples": [{"ru": "[Собака] лает.", "sr": "Пас лаје."}]},
       {"key": "карман", "cyr": "карман", "pos": "noun", "meanings": ["џеп"], "rank": 2000},

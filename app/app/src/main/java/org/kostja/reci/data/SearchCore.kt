@@ -280,16 +280,16 @@ object SearchCore {
     // soft one of a Russian field) or rough.
     private enum class Mode { STRICT, LOOSE, ROUGH }
 
-    private class Query(val q: String, val mode: Mode) {
+    // soft: what only this key finds comes after what is as typed.
+    private class Query(val q: String, val mode: Mode, val soft: Int = 0) {
         val sq = " $q"
     }
 
     // The keys a query is looked up by in one language, each with the key of a field it is
     // matched against. learn: the language learned. A query in plain Latin letters is loose. In
     // a Russian pair a Russian field is also looked up by the letters of a Serbian keyboard: a
-    // query with them as Russian, soft or, in plain Latin letters, rough; one without them soft,
-    // unless it has a letter only a Russian keyboard types, so that a word typed as written
-    // finds only itself.
+    // query with them as Russian, soft or, in plain Latin letters, rough; one without them as
+    // typed and then soft. One with a letter only a Russian keyboard types finds only itself.
     private fun queryKeys(query: String, lang: String, plain: Boolean, learn: String): List<Query> {
         val key = fold(query, lang)
         return when {
@@ -298,7 +298,8 @@ object SearchCore {
             !isRussian(lang) || !isRussian(learn) ->
                 listOf(if (plain) Query(if (serbian(lang)) loose(key) else loosen(key), Mode.LOOSE) else Query(key, Mode.STRICT))
             key.any(::serbianLetter) -> listOf(Query(key, Mode.STRICT), Query(ruQuery(query), if (plain) Mode.ROUGH else Mode.LOOSE))
-            else -> listOf(Query(key, if (key.any(::russianOnly)) Mode.STRICT else Mode.LOOSE))
+            key.any(::russianOnly) -> listOf(Query(key, Mode.STRICT))
+            else -> listOf(Query(key, Mode.STRICT), Query(key, Mode.LOOSE, soft = 1))
         }
     }
 
@@ -571,27 +572,28 @@ object SearchCore {
                 if (i % 256 == 255) check()
                 if (doc.type in settings.off) return@forEachIndexed
                 // The score of a hit: a headword by its tier, an item of a translation just after a
-                // headword of the same tier, the text after both.
+                // headword of the same tier, the text after both; at each place what only the soft
+                // key matches comes after what is as typed.
                 val queries = if (doc.literal) privateQueries else qs
                 val best = LinkedHashMap<String, Int>()
-                fun take(lang: String, tier: Int, then: Int) {
-                    val score = tier * 2 + then
+                fun take(lang: String, tier: Int, then: Int, soft: Int = 0) {
+                    val score = (tier * 2 + then) * 2 + soft
                     if (tier >= 0 && (best[lang]?.let { score < it } != false)) best[lang] = score
                 }
                 for (f in doc.titles) {
-                    for (q in queries[f.lang].orEmpty()) take(f.lang, titleTier(f.key(q.mode), q.q, q.sq), 0)
+                    for (q in queries[f.lang].orEmpty()) take(f.lang, titleTier(f.key(q.mode), q.q, q.sq), 0, q.soft)
                 }
                 if (i in formed) take(own, 0, 1)
                 // A stem may be another word's: such a hit comes after a headword with a word the query starts.
                 if (i in stemmed) take(own, 2, 1)
                 if (settings.inText && typed >= TEXT_MIN) {
                     for (f in doc.trans) {
-                        for (q in queries[f.lang].orEmpty()) take(f.lang, titleTier(f.key(q.mode), q.q, q.sq), 1)
+                        for (q in queries[f.lang].orEmpty()) take(f.lang, titleTier(f.key(q.mode), q.q, q.sq), 1, q.soft)
                     }
                 }
                 if (all != null && typed >= TEXT_MIN) {
                     for (f in all[i]) {
-                        for (q in queries[f.lang].orEmpty()) take(f.lang, textTier(f.key(q.mode), q.q, q.sq), 0)
+                        for (q in queries[f.lang].orEmpty()) take(f.lang, textTier(f.key(q.mode), q.q, q.sq), 0, q.soft)
                     }
                 }
                 for ((lang, score) in best) hits += Hit(lang, doc.type, score, di, doc.order, doc.rank, doc.key, "${ix.deck.id}:${doc.key}")

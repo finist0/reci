@@ -350,18 +350,18 @@ public enum SearchCore {
     // field) or rough.
     private enum Mode { case strict, loose, rough }
 
+    // soft: what only this key finds comes after what is as typed.
     private struct Query {
-        let q: String, sq: String, mode: Mode
+        let q: String, sq: String, mode: Mode, soft: Int
 
-        init(_ q: String, _ mode: Mode) { (self.q, self.sq, self.mode) = (q, " " + q, mode) }
+        init(_ q: String, _ mode: Mode, soft: Int = 0) { (self.q, self.sq, self.mode, self.soft) = (q, " " + q, mode, soft) }
     }
 
     // The keys a query is looked up by in one language, each with the key of a field it is
     // matched against. learn: the language learned. A query in plain Latin letters is loose. In
     // a Russian pair a Russian field is also looked up by the letters of a Serbian keyboard: a
-    // query with them as Russian, soft or, in plain Latin letters, rough; one without them soft,
-    // unless it has a letter only a Russian keyboard types, so that a word typed as written
-    // finds only itself.
+    // query with them as Russian, soft or, in plain Latin letters, rough; one without them as
+    // typed and then soft. One with a letter only a Russian keyboard types finds only itself.
     private static func queryKeys(_ query: String, _ lang: String, _ plain: Bool, _ learn: String) -> [Query] {
         let key = fold(query, lang)
         if key.isEmpty { return [] }
@@ -372,7 +372,8 @@ public enum SearchCore {
         if key.unicodeScalars.contains(where: serbianLetters.contains) {
             return [Query(key, .strict), Query(ruQuery(query), plain ? .rough : .loose)]
         }
-        return [Query(key, key.unicodeScalars.contains(where: russianOnly.contains) ? .strict : .loose)]
+        if key.unicodeScalars.contains(where: russianOnly.contains) { return [Query(key, .strict)] }
+        return [Query(key, .strict), Query(key, .loose, soft: 1)]
     }
 
     private static func key(_ f: Field, _ mode: Mode) -> String {
@@ -656,27 +657,28 @@ public enum SearchCore {
             for (i, doc) in ix.docs.enumerated() where !settings.off.contains(doc.type) {
                 if i % 256 == 255 && cancelled() { return [] }
                 // The score of a hit: a headword by its tier, an item of a translation just after a
-                // headword of the same tier, the text after both.
+                // headword of the same tier, the text after both; at each place what only the soft
+                // key matches comes after what is as typed.
                 let queries = doc.literal ? privateQueries : qs
                 var best: [String: Int] = [:]
-                func take(_ lang: String, _ tier: Int, _ then: Int) {
-                    let score = tier * 2 + then
+                func take(_ lang: String, _ tier: Int, _ then: Int, _ soft: Int = 0) {
+                    let score = (tier * 2 + then) * 2 + soft
                     if tier >= 0 && score < (best[lang] ?? Int.max) { best[lang] = score }
                 }
                 for f in doc.titles {
-                    for q in queries[f.lang] ?? [] { take(f.lang, titleTier(key(f, q.mode), q.q, q.sq), 0) }
+                    for q in queries[f.lang] ?? [] { take(f.lang, titleTier(key(f, q.mode), q.q, q.sq), 0, q.soft) }
                 }
                 if formed.contains(i) { take(own, 0, 1) }
                 // A stem may be another word's: such a hit comes after a headword with a word the query starts.
                 if stemmed.contains(i) { take(own, 2, 1) }
                 if settings.inText && typed >= textMin {
                     for f in doc.trans {
-                        for q in queries[f.lang] ?? [] { take(f.lang, titleTier(key(f, q.mode), q.q, q.sq), 1) }
+                        for q in queries[f.lang] ?? [] { take(f.lang, titleTier(key(f, q.mode), q.q, q.sq), 1, q.soft) }
                     }
                 }
                 if let all, typed >= textMin {
                     for f in all[i] {
-                        for q in queries[f.lang] ?? [] { take(f.lang, textTier(key(f, q.mode), q.q, q.sq), 0) }
+                        for q in queries[f.lang] ?? [] { take(f.lang, textTier(key(f, q.mode), q.q, q.sq), 0, q.soft) }
                     }
                 }
                 for (lang, score) in best {
@@ -846,7 +848,7 @@ public enum SearchCore {
             for key in queryKeys(query, lang, plain, learn) {
                 let q = Array(key.q.utf16)
                 let f = foldedSpans(shown, lang, key.mode) { quoted[$0] != (k == 1) }
-                guard !q.isEmpty, q.count <= f.out.count else { continue }
+                guard q.count <= f.out.count else { continue }
                 for p in 0...(f.out.count - q.count) where (p == 0 || f.out[p - 1] == 0x20) && f.out[p..<(p + q.count)].elementsEqual(q) {
                     spans.append((f.from[p], f.to[p + q.count - 1]))
                 }

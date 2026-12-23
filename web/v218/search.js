@@ -204,8 +204,9 @@ export function ruQuery(query) {
 // against: strict, loose (the soft one of a Russian field) or rough. learn: the
 // language learned. A query in plain Latin letters is loose. In a Russian pair a Russian field is
 // also looked up by the letters of a Serbian keyboard: a query with them as Russian, soft or, in
-// plain Latin letters, rough; one without them soft, unless it has a letter only a Russian
-// keyboard types, so that a word typed as written finds only itself.
+// plain Latin letters, rough; one without them as typed and then soft (1: what only this key
+// finds comes after what is as typed). One with a letter only a Russian keyboard types finds only
+// itself.
 function queryKeys(query, lang, plain, learn) {
     const key = fold(query, lang);
     if (!key) return [];
@@ -214,7 +215,7 @@ function queryKeys(query, lang, plain, learn) {
         return [plain ? [serbian(lang) ? loose(key) : loosen(key), "loose"] : [key, "strict"]];
     }
     if (SERBIAN.test(key)) return [[key, "strict"], [ruQuery(query), plain ? "rough" : "loose"]];
-    return [[key, RUSSIAN_ONLY.test(key) ? "strict" : "loose"]];
+    return RUSSIAN_ONLY.test(key) ? [[key, "strict"]] : [[key, "strict"], [key, "loose", 1]];
 }
 
 const fieldKey = (f, mode) => (mode === "strict" ? f.strict : mode === "loose" ? f.loose : ruRough(f.loose));
@@ -458,10 +459,10 @@ export function start(indexes, settings, query) {
     const qs = new Map();
     for (const l of langs) {
         const keys = queryKeys(query, l, plain, learn);
-        if (keys.length) qs.set(l, keys.map(([q, mode]) => [q, " " + q, mode]));
+        if (keys.length) qs.set(l, keys.map(([q, mode, soft = 0]) => [q, " " + q, mode, soft]));
     }
     const literal = literalKey(query);
-    const privateQueries = new Map(literal ? langs.map(l => [l,[[literal," " + literal,"strict"]]]) : []);
+    const privateQueries = new Map(literal ? langs.map(l => [l,[[literal," " + literal,"strict",0]]]) : []);
     const hits = [];
     let di = 0, i = 0;
     const step = ms => {
@@ -483,27 +484,28 @@ export function start(indexes, settings, query) {
                 const doc = ix.docs[i];
                 if (off.includes(doc.type)) continue;
                 // The score of a hit: a headword by its tier, an item of a translation just after
-                // a headword of the same tier, the text after both.
+                // a headword of the same tier, the text after both; at each place what only the
+                // soft key matches comes after what is as typed.
                 const queries = doc.literal ? privateQueries : qs;
                 const best = new Map();
-                const take = (f, tier, then) => {
-                    const score = tier * 2 + then;
+                const take = (f, tier, then, soft = 0) => {
+                    const score = (tier * 2 + then) * 2 + soft;
                     if (tier >= 0 && (!best.has(f.lang) || score < best.get(f.lang))) best.set(f.lang, score);
                 };
                 for (const f of doc.titles) {
-                    for (const q of queries.get(f.lang) ?? []) take(f, titleTier(fieldKey(f, q[2]), q[0], q[1]), 0);
+                    for (const q of queries.get(f.lang) ?? []) take(f, titleTier(fieldKey(f, q[2]), q[0], q[1]), 0, q[3]);
                 }
                 if (formed.has(i)) take(own, 0, 1);
                 // A stem may be another word's: such a hit comes after a headword with a word the query starts.
                 if (stemmed.has(i)) take(own, 2, 1);
                 if (inText && typed >= TEXT_MIN) {
                     for (const f of doc.trans) {
-                        for (const q of queries.get(f.lang) ?? []) take(f, titleTier(fieldKey(f, q[2]), q[0], q[1]), 1);
+                        for (const q of queries.get(f.lang) ?? []) take(f, titleTier(fieldKey(f, q[2]), q[0], q[1]), 1, q[3]);
                     }
                 }
                 if (all && typed >= TEXT_MIN) {
                     for (const f of all[i]) {
-                        for (const q of queries.get(f.lang) ?? []) take(f, textTier(fieldKey(f, q[2]), q[0], q[1]), 0);
+                        for (const q of queries.get(f.lang) ?? []) take(f, textTier(fieldKey(f, q[2]), q[0], q[1]), 0, q[3]);
                     }
                 }
                 for (const [lang, score] of best) hits.push({ lang, type: doc.type, score, di, order: doc.order, rank: doc.rank, key: doc.key, id: ix.deck.id + ":" + doc.key });
