@@ -546,14 +546,17 @@ function details(w) {
     return out;
 }
 
+// Only a voice of the device says the word of an imported card, else there is no speaker (speech.js).
+const importedSpeaker = w => importedVoice(w)
+    ? `<div class="gramrow"><button class="speak" ${act("sayimported", w.key)} aria-label="${t("Произнести")}">${icon("volume")}</button></div>` : "";
+
 function wordBody(w, { slide = false, covered = slide, hideWord = false } = {}) {
     if (w.family) {
         const learned = w.learned, translation = w.translation;
         const word = hideWord ? `<button class="hidden-word" ${act("reveal")}>${t("Показать слово")}</button>` : `<div class="headword" style="font-size:${w.cyr.trimEnd().endsWith("?") || w.cyr.trim().split(/\s+/).length >= 6 ? `calc(var(--word-size) * ${WORD_SIZE.phrase})` : "var(--word-size)"}" ${langAttr(learned)} data-head>${esc(w.cyr)}</div>`;
         const meaning = covered && !hideWord ? `<button class="cover" ${act("uncover")}>${t("Показать перевод")}</button>` : meanings(w,hideWord);
-        // Only a voice of the device says the word, else there is no speaker (speech.js).
-        const speaker = !hideWord && importedVoice(w) ? `<div class="gramrow"><button class="speak" ${act("sayimported", w.key)} aria-label="${t("Произнести")}">${icon("volume")}</button></div>` : "";
-        return `<div data-imported-text dir="auto">` + word + speaker + `<div class="meanings-box" dir="auto" ${langAttr(translation)}>${meaning}</div>` +
+        const speaker = hideWord ? "" : importedSpeaker(w);
+        return `<div data-imported-text ${hideWord ? "" : `data-speaks="${esc(w.key)}"`} dir="auto">` + word + speaker + `<div class="meanings-box" dir="auto" ${langAttr(translation)}>${meaning}</div>` +
             (hideWord || covered ? "" : (w.examples.length ? divider + sectionLabel(t("Примеры")) + '<div class="examples">' + w.examples.map(e => exampleRow(e,null,false,"",null,w)).join("") + "</div>" : "") + (w.note ? `<div class="useful"><div class="useful-title">${t("Полезно знать")}</div>${esc(w.note)}</div>` : "")) + "</div>";
     }
     if (R.isArticle(w)) return articleBody(w);
@@ -2362,8 +2365,17 @@ function schedule() {
     });
 }
 
-// The speaker of an imported card waits for the voices too.
-onVoices(() => ["settings", "card", "detail"].includes(top().name) && schedule());
+// The browser may bring its voices at any time: before the cards are loaded, or under a finger on
+// the card. So the card is not drawn anew: only the speaker of an imported one comes or goes.
+onVoices(() => {
+    if (top().name === "settings") schedule();
+    for (const body of root.querySelectorAll("[data-speaks]")) {
+        const shown = body.querySelector(":scope > .gramrow"), speaker = importedSpeaker(R.word(body.dataset.speaks));
+        if (!speaker) shown?.remove();
+        else if (!shown) body.querySelector(":scope > .headword").insertAdjacentHTML("afterend", speaker);
+    }
+    fit();
+});
 systemDark.addEventListener("change", schedule);
 
 // The clock on the card ticks once a minute while the page is visible.
