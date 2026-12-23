@@ -103,7 +103,7 @@ test("database discovery without enumeration already owns the file reservation",
         assert.ok(reserved,"discovered the library before obtaining the reservation");
         opens++;
         const req = {transaction:{abort() { queueMicrotask(() => req.onerror()); }}};
-        queueMicrotask(() => req.onupgradeneeded());
+        queueMicrotask(() => req.onupgradeneeded({oldVersion:0}));
         return req;
     }};
     storage.clear();
@@ -191,7 +191,7 @@ test("the journal recovers old or committed generations at each callback",async 
         storage.set("reci.progress",'{"before":{"seen":1}}');
         storage.set("reci.prefs",'{"lockMode":2}');
         for (const key of image.scopes.keys()) if (key !== "sr-ru") storage.set(key+".reci.progress",'{"before":{"fav":true}}');
-        const names = ["families","cards","sections","progress","selections","metadata"];
+        const names = ["families","cards","sections","progress","selections","metadata","notes"];
         let disk = Object.fromEntries(names.map(n => [n,new Map()]));
         function connect() {
             const db = Object.create(ImportLibrary.prototype);
