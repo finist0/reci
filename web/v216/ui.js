@@ -8,7 +8,7 @@ import * as R from "./repo.js";
 import * as Decks from "./decks.js";
 import { t, plural, primary, native } from "./decks.js";
 import { prefs, setPref, setPrefs, keepPref, onChange, unsavedBackup, hasProgress, unsaved, cardScale, headSize, glassFilter, glassDim, WORD_SIZE, GLASS, GLASS_DIM, DONT_KNOW, UNSURE, KNOWN } from "./store.js";
-import { speak, voiceName, onVoices, canSpeak } from "./speech.js";
+import { speak, voiceName, noVoice, onVoices, canSpeak, importedVoice, sayImported } from "./speech.js";
 import * as T from "./telemetry.js";
 import * as W from "./whatsnew.js";
 import * as Th from "./theme.js";
@@ -581,12 +581,17 @@ function details(w) {
     return out;
 }
 
+// Only a voice of the device says the word of an imported card, else there is no speaker (speech.js).
+const importedSpeaker = w => importedVoice(w)
+    ? `<div class="gramrow"><button class="speak" ${act("sayimported", w.key)} aria-label="${t("Произнести")}">${icon("volume")}</button></div>` : "";
+
 function wordBody(w, { slide = false, covered = slide, hideWord = false } = {}) {
     if (w.family) {
         const learned = w.learned, translation = w.translation;
         const word = hideWord ? `<button class="hidden-word" ${act("reveal")}>${t("Показать слово")}</button>` : `<div class="headword" style="font-size:${w.cyr.trimEnd().endsWith("?") || w.cyr.trim().split(/\s+/).length >= 6 ? `calc(var(--word-size) * ${WORD_SIZE.phrase})` : "var(--word-size)"}" ${langAttr(learned)} data-head>${esc(w.cyr)}</div>`;
         const meaning = covered && !hideWord ? `<button class="cover" ${act("uncover")}>${t("Показать перевод")}</button>` : meanings(w,hideWord);
-        return `<div data-imported-text dir="auto">` + word + `<div class="meanings-box" dir="auto" ${langAttr(translation)}>${meaning}</div>` +
+        const speaker = hideWord ? "" : importedSpeaker(w);
+        return `<div data-imported-text ${hideWord ? "" : `data-speaks="${esc(w.key)}"`} dir="auto">` + word + speaker + `<div class="meanings-box" dir="auto" ${langAttr(translation)}>${meaning}</div>` +
             (hideWord || covered ? "" : (w.examples.length ? divider + sectionLabel(t("Примеры")) + '<div class="examples">' + w.examples.map(e => exampleRow(e,null,false,"",null,w)).join("") + "</div>" : "") + (w.note ? `<div class="useful"><div class="useful-title">${t("Полезно знать")}</div>${esc(w.note)}</div>` : "")) + "</div>";
     }
     if (R.isArticle(w)) return articleBody(w);
@@ -1931,7 +1936,7 @@ function settingsRoot() {
     ${groupTitle(t("Звук"))}
     ${panel(toggle(t("Произносить слово сразу"), null, prefs.autoSpeak, "autospeak") + line +
         navRow(t("Голос"), !canSpeak() ? t("Браузер не умеет озвучивать")
-            : voice ? t("%s · нажмите, чтобы послушать", voice[0].toUpperCase() + voice.slice(1)) : Decks.noVoice(), "testvoice"))}
+            : voice ? t("%s · нажмите, чтобы послушать", voice[0].toUpperCase() + voice.slice(1)) : noVoice(), "testvoice"))}
     ${panel(section("data") + line +
         navRow(t("Написать разработчику"), T.state.queue.length ? t("Ждут отправки: %d", T.state.queue.length) : t("Идея, ошибка или вопрос"), "write") + line +
         section("feedback") + line + navRow(t("Поделиться"), null, "shareapp") + line + section("about"))}`;
@@ -2514,7 +2519,19 @@ function schedule() {
     });
 }
 
-onVoices(() => top().name === "settings" && schedule());
+// The browser may bring its voices at any time: before the cards are loaded, or under a finger on
+// the card. So the card is not drawn anew: only the speaker of an imported one comes or goes.
+onVoices(() => {
+    if (top().name === "settings") schedule();
+    for (const body of root.querySelectorAll("[data-speaks]")) {
+        // The deck of a card under the open import dialog may have just been deleted.
+        const w = R.word(body.dataset.speaks);
+        const shown = body.querySelector(":scope > .gramrow"), speaker = w && importedSpeaker(w);
+        if (!speaker) shown?.remove();
+        else if (!shown) body.querySelector(":scope > .headword").insertAdjacentHTML("afterend", speaker);
+    }
+    fit();
+});
 systemDark.addEventListener("change", schedule);
 
 // The clock on the card ticks once a minute while the page is visible.
@@ -2740,6 +2757,7 @@ const actions = {
     say: arg => speak(arg),
     examplenote: (arg, el) => noteView.toggle(Decks.current(), el.closest("[data-card]").dataset.card, arg),
     retrynote: (arg, el) => noteView.load(Decks.current(), el.closest("[data-card]").dataset.card, arg),
+    sayimported: key => sayImported(R.word(key)),
     word: arg => {
         const e = top();
         openWord(arg, e.name === "detail" ? e.arg : R.current()?.key);
@@ -2785,7 +2803,10 @@ const actions = {
         R.step(1);
         const w = R.current();
         // Speech has to start inside the tap.
-        if (prefs.autoSpeak && w && !w.family && !R.isArticle(w) && !R.asksRecall(w)) speak(w.cyr);
+        if (prefs.autoSpeak && w && !R.isArticle(w) && !R.asksRecall(w)) {
+            if (w.family) sayImported(w);
+            else speak(w.cyr);
+        }
     },
     mark: arg => answer(Number(arg), false),
     familyToggle: id => {
