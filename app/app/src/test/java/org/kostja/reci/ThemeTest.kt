@@ -96,6 +96,24 @@ class ThemeTest {
         assertTrue(contrast(WinterPalette.accent.rgb, WinterPalette.card.rgb) >= 4.5)
     }
 
+    // The dimmed screen under a tip, as SCRIM in ui/Tour.kt leaves it.
+    private fun dimmed(c: Int): Int = listOf(16 to 0x0C, 8 to 0x11, 0 to 0x0E)
+        .sumOf { (shift, scrim) -> Math.round(0.42 * (c shr shift and 0xFF) + 0.58 * scrim).toInt() shl shift }
+
+    @Test
+    fun theMainButtonOfATourReadsInEveryThemeAndTheEdgeOfATipStandsOutInTheDarkOnes() {
+        val all = Palettes + WinterPalette
+        val tour = fixture.getJSONArray("tour")
+        assertEquals(all.size, tour.length())
+        all.forEachIndexed { i, p ->
+            val o = tour.getJSONObject(i)
+            assertEquals(o.getString("name"), p.name)
+            assertEquals(p.name, listOf("fill", "label", "edge").map(o::getString), listOf(p.tourFill, p.tourLabel, p.tourEdge).map { hex(it.rgb) })
+            assertTrue(p.name, contrast(p.tourLabel.rgb, p.tourFill.rgb) >= 4.5)
+            if (p.dark) for (under in listOf(p.bg, p.card)) assertTrue(p.name, contrast(p.tourEdge.rgb, dimmed(under.rgb)) >= 3.0)
+        }
+    }
+
     // The faint text (a mark that is off, a hint) on the dark card of the winter themes.
     @Test
     fun winterFaintTextReadsOnTheCard() {

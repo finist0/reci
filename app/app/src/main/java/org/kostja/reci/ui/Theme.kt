@@ -17,6 +17,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
@@ -45,6 +46,12 @@ data class Palette(
 ) {
     // The pale winter accent reads on the card, but white labels need a deeper blue.
     val buttonFill get() = if (winter) Color(0xFF2879AF) else accent
+    // The main button of a tour, whose label must read at 4.5:1: a dark one on the pale accents of
+    // the dark palettes, a white one elsewhere, on the link shade where the accent is too light.
+    val tourFill get() = if (dark || 1.05f / (accent.luminance() + 0.05f) >= 4.5f) buttonFill else link
+    val tourLabel get() = if (dark && !winter) bg else Color.White
+    // The edge of a tip of a tour: the divider of a dark theme is lost on the dimmed screen.
+    val tourEdge get() = if (dark) faint else divider
     val band get() = bg
     val content get() = bg
     val text get() = if (dark) Color(0xFFF1EFEC) else Color(0xFF1E1F24)

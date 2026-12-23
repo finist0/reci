@@ -337,7 +337,7 @@ fun TourOverlay(word: Word?, extra: Set<String> = emptySet()) {
                     .place(tip)
                     .shadow(8.dp, TIP_SHAPE)
                     .background(p.card, TIP_SHAPE)
-                    .border(1.dp, p.divider, TIP_SHAPE)
+                    .border(1.dp, p.tourEdge, TIP_SHAPE)
                     .padding(horizontal = PAD_H, vertical = PAD_V)
                     // TalkBack hears it with the main tip, which says the whole step.
                     .semantics { hideFromAccessibility() }
@@ -357,7 +357,7 @@ fun TourOverlay(word: Word?, extra: Set<String> = emptySet()) {
                     .place(shown.main)
                     .shadow(10.dp, TIP_SHAPE)
                     .background(p.card, TIP_SHAPE)
-                    .border(1.dp, p.divider, TIP_SHAPE)
+                    .border(1.dp, p.tourEdge, TIP_SHAPE)
                     .padding(horizontal = PAD_H, vertical = PAD_V)
                     // Read out as soon as it changes: the next step is heard after «Дальше» even
                     // where the focus stays where it was. On the main tip, which is there and
@@ -394,7 +394,7 @@ fun TourOverlay(word: Word?, extra: Set<String> = emptySet()) {
                             }
                         },
                         shape = RoundedCornerShape(50),
-                        colors = ButtonDefaults.buttonColors(containerColor = p.buttonFill, contentColor = Color.White),
+                        colors = ButtonDefaults.buttonColors(containerColor = p.tourFill, contentColor = p.tourLabel),
                         modifier = Modifier.testTag("tour.next"),
                     ) {
                         Text(if (run.skipped) t("Понятно") else if (last) t("Готово") else t("Дальше"), style = buttonStyle, maxLines = 1)
