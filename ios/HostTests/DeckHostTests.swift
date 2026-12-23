@@ -198,6 +198,10 @@ final class DeckHostTests: XCTestCase {
         XCTAssertTrue(model.repo === repo,"the repository is the same object")
         let after = await asked()
         XCTAssertEqual(after,["дом","окошко","кошка"])
+        try save("a\tkuća\tздание\nb\tprozor\tокошко\nc\tmačka\tкошка",revision:2)
+        model.importedDecksChanged()
+        let corrected = await asked()
+        XCTAssertEqual(corrected,["здание","окошко","кошка"],"the same cards, one translation changed")
     }
 
     func testAnUnsavedListIsReadByTheNextSessionUntilItIsSaved() async throws {
