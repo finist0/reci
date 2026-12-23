@@ -1,0 +1,102 @@
+{
+ "comment": "Example notes (data/scripts/build_example_notes.py): the ids and shards every app computes, an index with its shards as the site serves them, and what each app must find in them.",
+ "normalize": [
+  [
+   "Где си [би̏о] јуче?",
+   "Где си био јуче?"
+  ],
+  [
+   "[Ко̑ј] ти је {брат}?",
+   "Кој ти је брат?"
+  ],
+  [
+   "Нѐ знам.",
+   "Не знам."
+  ],
+  [
+   "Мо̄ј до̂м",
+   "Мој дом"
+  ],
+  [
+   "Йод и ёж",
+   "Йод и ёж"
+  ]
+ ],
+ "ids": [
+  {
+   "key": "бити",
+   "sentence": "Где си [би̏о] јуче?",
+   "id": "d6b0518f",
+   "shard": "d8"
+  },
+  {
+   "key": "бити",
+   "sentence": "Сутра ће [би̏ти] лепо време.",
+   "id": "e14c75a9",
+   "shard": "d8"
+  },
+  {
+   "key": "да",
+   "sentence": "Хоћу [да] идем кући.",
+   "id": "e96c77cf",
+   "shard": "c0"
+  },
+  {
+   "key": "кључ#2",
+   "sentence": "Изгубио сам [кључ].",
+   "id": "9b53f355",
+   "shard": "5c"
+  }
+ ],
+ "deck": "sr-ru",
+ "index": "{\n \"format\": 1,\n \"shards\": {\n  \"c0\": \"c1b7de5ff2ec28141b7e5a58333d3dc0d5e03ce52515f96b17e29be10af2a6f4\",\n  \"d8\": \"829d4d4fa639b53e6b240d2ed0bf8262057d3af6f5b56c822d7243c60dafe837\"\n },\n \"ids\": [\n  \"d6b0518f\",\n  \"e14c75a9\",\n  \"e96c77cf\"\n ]\n}\n",
+ "shards": {
+  "c0": "{\n \"format\": 1,\n \"notes\": {\n  \"да\": [\n   {\n    \"sr\": \"Хоћу [да] идем кући.\",\n    \"note\": \"Пояснение к «{Хоћу}».\"\n   }\n  ]\n }\n}\n",
+  "d8": "{\n \"format\": 1,\n \"notes\": {\n  \"бити\": [\n   {\n    \"sr\": \"Где си [би̏о] јуче?\",\n    \"note\": \"Пояснение к «{Где}».\"\n   },\n   {\n    \"sr\": \"Сутра ће [би̏ти] лепо време.\",\n    \"note\": \"Пояснение к «{Сутра}».\"\n   }\n  ]\n }\n}\n"
+ },
+ "lookups": [
+  {
+   "key": "бити",
+   "sentence": "Где си био јуче?",
+   "note": "Пояснение к «{Где}»."
+  },
+  {
+   "key": "бити",
+   "sentence": "Сутра ће [би́ти] лепо време.",
+   "note": "Пояснение к «{Сутра}»."
+  },
+  {
+   "key": "да",
+   "sentence": "Хоћу [да] идем кући.",
+   "note": "Пояснение к «{Хоћу}»."
+  },
+  {
+   "key": "бити",
+   "sentence": "Ја [сам] студент.",
+   "note": null
+  },
+  {
+   "key": "да",
+   "sentence": "Где си [би̏о] јуче?",
+   "note": null
+  },
+  {
+   "key": "кључ#2",
+   "sentence": "Изгубио сам [кључ].",
+   "note": null
+  }
+ ],
+ "badIndexes": [
+  "{\"format\": 2, \"shards\": {}, \"ids\": []}",
+  "{\"format\": 1, \"ids\": []}",
+  "{\"format\": 1, \"shards\": {}}",
+  "{\"format\": 1, \"shards\": {\"ab\": 5}, \"ids\": []}",
+  "not json"
+ ],
+ "badShards": [
+  "{\"format\": 2, \"notes\": {}}",
+  "{\"format\": 1}",
+  "{\"format\": 1, \"notes\": {\"да\": [{\"sr\": \"Да.\"}]}}",
+  "[]"
+ ]
+}
