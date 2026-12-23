@@ -453,10 +453,11 @@ struct SearchScreen: View {
             .padding(.bottom, 8)
             // The letters slide in from the right, and the results make room below them. They
             // fade as they go, so the list rising over them does not cover them half gone. One
-            // row: the alphabet of the last letter typed; in an empty field that of the keyboard.
+            // row: the alphabet of the last letter typed; in an empty field that of the keyboard. A
+            // single row is not one of two alphabets to choose from: it stays.
             if !rows.isEmpty && model.prefs.searchKeys {
                 let shown = SearchCore.keyAlphabet(layout, q, last: alphabet)
-                keys(rows.filter { shown.isEmpty || rowAlphabet[$0.alphabet] == shown })
+                keys(rows.filter { rows.count == 1 || shown.isEmpty || rowAlphabet[$0.alphabet] == shown })
                     .transition(.move(edge: .trailing).combined(with: .opacity))
                     .onChange(of: shown, initial: true) { _, now in alphabet = now }
             }
@@ -701,7 +702,7 @@ struct SearchScreen: View {
         let p = model.palette
         return VStack(spacing: 0) {
             // SwiftUI gives no cursor position, so a letter goes at the end, where the typing is.
-            // The Cyrillic row takes 368pt: it scrolls on a phone with Display Zoom.
+            // A Cyrillic row is as wide as a phone, or wider: it scrolls.
             ForEach(rows, id: \.alphabet) { row in
                 SideScroll(id: "letters:\(row.alphabet)") {
                     HStack(spacing: 6) {

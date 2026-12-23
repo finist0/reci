@@ -87,11 +87,11 @@ final class DeckMatrixUITests: XCTestCase {
         XCTAssertNil(all.range(of: "[ђјљњћџ]", options: .regularExpression), "a Serbian word: \(words)")
     }
 
-    // The Serbian letters of the search are for Serbian only: the same checks find them on the
+    // The letters of the search are those of the language learned: the same checks find them on the
     // Serbian deck first. The counterpart of
-    // SearchKeysTest.aDeckLearningRussianHasNoLettersToPullOutOneLearningSerbianHas and
+    // SearchKeysTest.aDeckLearningRussianHasARowOfItsLettersWhichStaysWhateverIsTyped and
     // web/tests/ui/search-keys.test.mjs.
-    func testADeckLearningRussianHasNoLettersToPullOutOneLearningSerbianHas() {
+    func testADeckLearningRussianHasARowOfItsLettersWhichStaysWhateverIsTyped() {
         XCTAssertTrue(app.buttons["Поиск"].appears(within: uiWait))
         app.buttons["Поиск"].tap(.shows(app.textFields["searchField"]))
         XCTAssertTrue(app.textFields["searchField"].appears(within: uiWait))
@@ -108,8 +108,18 @@ final class DeckMatrixUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Поиск"].appears(within: uiWait))
         app.buttons["Поиск"].tap(.shows(app.textFields["searchField"]))
         XCTAssertTrue(app.textFields["searchField"].appears(within: uiWait))
-        XCTAssertFalse(app.buttons["keysToggle"].exists)
-        XCTAssertFalse(app.element("searchKeys").exists)
+        XCTAssertTrue(app.buttons["keysToggle"].exists)
+        XCTAssertTrue(app.buttons["letter:ё"].exists)
         XCTAssertFalse(app.buttons["letter:ћ"].exists)
+        // Latin letters find the Russian word; the row stays, though they are of another alphabet.
+        let field = app.textFields["searchField"]
+        field.takeFocus()
+        field.typeText("jabloko")
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'яблоко'")).firstMatch.appears(within: uiWait))
+        XCTAssertTrue(app.buttons["letter:ё"].exists)
+        // A Serbian query is not of the language learned: no letters for it.
+        app.buttons["dir:sr"].tap(.selected(app.buttons["dir:sr"]))
+        XCTAssertTrue(app.buttons["keysToggle"].waitForNonExistence(timeout: uiWait))
+        XCTAssertFalse(app.buttons["letter:ё"].exists)
     }
 }

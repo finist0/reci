@@ -94,12 +94,4 @@ final class SearchPrefsTests: XCTestCase {
         XCTAssertNil(p.searchDir)
         XCTAssertEqual(SearchCore.effectiveDir(p.searchDir, p.searchByMeaning, p.deck.target, p.deck.native), "ru")
     }
-
-    func testTheLettersAreOfferedOnlyForSerbian() {
-        Fixtures.loadTables()
-        XCTAssertEqual(Decks.deck("sr-ru").searchLetters(latinFirst: false).map(\.alphabet), ["ћирилица", "latinica"])
-        XCTAssertEqual(Decks.deck("sr-en").searchLetters(latinFirst: true).map(\.alphabet), ["latinica", "ћирилица"])
-        XCTAssertTrue(Decks.deck("ru-sr").searchLetters(latinFirst: false).isEmpty)
-        XCTAssertTrue(Decks.deck("ru-en").searchLetters(latinFirst: false).isEmpty)
-    }
 }
