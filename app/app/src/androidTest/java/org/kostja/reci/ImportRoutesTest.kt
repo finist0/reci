@@ -14,11 +14,14 @@ import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.*
 import org.junit.runner.RunWith
 import org.kostja.reci.data.Decks
+import org.kostja.reci.data.LanguagePair
 import org.kostja.reci.data.Repo
 import org.kostja.reci.data.LibraryBackup
 import org.kostja.reci.ui.AppActivity
 import org.kostja.reci.ui.ImportActivity
 import org.kostja.reci.ui.ImportCoordinator
+import org.kostja.reci.ui.ImportSession
+import org.kostja.reci.ui.ListDrafts
 import java.net.HttpURLConnection
 
 @RunWith(AndroidJUnit4::class)
@@ -54,6 +57,7 @@ class ImportRoutesTest {
         scenario?.close()
         document?.let { ctx.contentResolver.delete(it,null,null) }
         ImportActivity.createCoordinator = oldFactory
+        for (deck in listOf("ru","en")) ListDrafts.delete(ctx,LanguagePair("sr",deck))
     }
     private fun launch(intent: Intent = Intent()) {
         if (intent.action == null) intent.setClass(ctx,ImportActivity::class.java)
@@ -90,6 +94,29 @@ class ImportRoutesTest {
             val after = node.fetchSemanticsNode().boundsInWindow
             (after == before).also { before = after }
         }
+    }
+    // The draft of a word list is a lazy list: a node below the screen exists once scrolled to.
+    private fun reach(what: SemanticsMatcher): SemanticsNodeInteraction {
+        compose.waitUntil(60000) { runCatching { compose.onNode(hasScrollToIndexAction()).performScrollToNode(what) }.isSuccess }
+        return compose.onNode(what)
+    }
+    private fun translation(word: String) = reach(hasTestTag("translation-$word"))
+    private fun remove(word: String) {
+        val button = reach(hasContentDescription("Убрать: $word"))
+        still(button)
+        button.performClick()
+    }
+    private fun saveList() {
+        reach(hasText("Сохранить список"))
+        tap("Сохранить список")
+    }
+    private fun draftRows(): List<Pair<String,String>> {
+        val rows = ArrayList<Pair<String,String>>()
+        scenario!!.onActivity { activity ->
+            val session = activity.onRetainCustomNonConfigurationInstance() as ImportSession
+            requireNotNull(session.draft).rows.mapTo(rows) { it.word to it.origin }
+        }
+        return rows
     }
     private fun preview() {
         tap("Предпросмотр")
@@ -822,4 +849,185 @@ class ImportRoutesTest {
     }
     @Test fun shareDocument() = grantedArchive(true)
     @Test fun viewDocument() = grantedArchive(false)
+
+    private fun typed(node: SemanticsNodeInteraction) =
+        node.fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.EditableText].text
+
+    @Test fun aListMadeFromPastedWordsAndTheFavouritesIsSavedAsAPrivateDeckOfThePair() {
+        Repo.resetAll()
+        waitIo()
+        inst.runOnMainSync { Repo.toggleFav(requireNotNull(Repo.word("молим"))) }
+        try {
+            launch()
+            tap("Создать список")
+            compose.onNodeWithText("Название списка").performTextInput("К пятнице")
+            compose.onNodeWithText("Слова").performTextInput("kuća, molim\nnepoznato – neznano\nnepoznato drugo")
+            tap("Добавить слова")
+            reach(hasText("Слов: 4"))
+            Assert.assertEquals("",typed(reach(hasText("Слова"))))
+            tap("Добавить избранное")
+            reach(hasText("Слов: 4"))
+            val rows = listOf("кућа" to "дом; здание","молим" to "пожалуйста (в ответ на «хвала»); прошу; что? (переспрос)",
+                "nepoznato" to "neznano","nepoznato drugo" to "")
+            for ((word,translation) in rows) Assert.assertEquals(word,translation,typed(translation(word)))
+            Assert.assertEquals(listOf("кућа" to "deck","молим" to "deck","nepoznato" to "own","nepoznato drugo" to ""),draftRows())
+            reach(hasText("Свой перевод"))
+            // A screen reader hears the word as the label of the field, and the text typed in it.
+            translation("nepoznato").assert(hasText("nepoznato") and hasText("neznano") and
+                SemanticsMatcher.keyNotDefined(androidx.compose.ui.semantics.SemanticsProperties.ContentDescription))
+            translation("nepoznato drugo").assert(hasText("Нужен перевод"))
+
+            saveList()
+            waitText("Впишите перевод или уберите слова без перевода")
+            translation("nepoznato drugo").performTextReplacement("  ")
+            remove("nepoznato drugo")
+            reach(hasText("Слов: 3"))
+            translation("кућа").performTextReplacement("дом;  кућа-здание")
+            saveList()
+            waitText("К пятнице · sr → ru")
+            waitText("Изменения сохранены")
+
+            org.kostja.reci.data.ImportLibrary(ctx).use { db ->
+                val family = db.families().single { it.name == "К пятнице" }
+                Assert.assertEquals("sr" to "ru",family.learned to family.translation)
+                val section = db.sections("sr","ru").single { it.family == family.id }
+                Assert.assertEquals("К пятнице",section.name)
+                Assert.assertEquals(listOf("кућа" to "дом; кућа-здание",rows[1],"nepoznato" to "neznano"),
+                    db.cards("sr").filter { section.id in it.sections }.map { it.word to it.meaning })
+                val sources = db.readableDatabase.rawQuery("SELECT source FROM cards WHERE family=?",arrayOf(family.id)).use { c ->
+                    buildList { while (c.moveToNext()) add(c.getString(0)) }
+                }
+                Assert.assertTrue(sources.toString(),sources.size == 3 && sources.all { it.startsWith("g:") })
+            }
+            compose.waitUntil(60000) { Repo.deckSections.any { it.name == "К пятнице" } }
+        } finally {
+            org.kostja.reci.data.ImportLibrary(ctx).use { db ->
+                db.families().filter { it.name == "К пятнице" }.forEach { db.delete(it.id,db.revision) }
+            }
+            Repo.resetAll()
+            Repo.refreshLibrary()
+            waitIo()
+        }
+    }
+
+    @Test fun aListKeepsItsNameAndWordsWhenItCannotBeSavedYet() {
+        Repo.resetAll()
+        waitIo()
+        launch()
+        tap("Создать список")
+        saveList()
+        waitText("Введите название списка")
+        reach(hasText("Название списка")).performTextInput("Пусто")
+        saveList()
+        waitText("Добавьте в список хотя бы одно слово")
+        reach(hasText("Добавить избранное"))
+        tap("Добавить избранное")
+        waitText("В избранном нет слов для этой пары языков")
+        reach(hasText("Слова")).performTextInput("ђак")
+        tap("Добавить слова")
+        reach(hasText("Слов: 1"))
+        toDecks()
+        tap("Создать список")
+        Assert.assertEquals("Пусто",typed(reach(hasText("Название списка"))))
+        Assert.assertEquals("школьник; ученик",typed(translation("ђак")))
+        reach(hasText("Из словаря"))
+    }
+
+    private fun toDecks() {
+        val button = reach(hasText("Мои колоды") and hasClickAction())
+        still(button)
+        button.performClick()
+    }
+
+    @Test fun anUnsavedListOutlivesTheScreenAndTheProcessAndStaysInItsPair() {
+        Repo.resetAll()
+        waitIo()
+        launch()
+        tap("Создать список")
+        compose.onNodeWithText("Название списка").performTextInput("Черновик")
+        compose.onNodeWithText("Слова").performTextInput("кућа, pospanko")
+        tap("Добавить слова")
+        translation("pospanko").performTextInput("соня")
+        reach(hasText("Слова")).performTextInput("ђак")
+        // As the launcher icon does: the screen is finished without a question.
+        scenario!!.close()
+        launch()
+        tap("Создать список")
+        Assert.assertEquals("Черновик",typed(reach(hasText("Название списка"))))
+        Assert.assertEquals("ђак",typed(reach(hasText("Слова"))))
+        Assert.assertEquals("соня",typed(translation("pospanko")))
+        Assert.assertEquals(listOf("кућа" to "deck","pospanko" to "own"),draftRows())
+
+        // After the end of the process only the saved state and the files are left.
+        val state = android.os.Bundle()
+        scenario!!.onActivity { inst.callActivityOnSaveInstanceState(it,state) }
+        scenario!!.close()
+        lateinit var restored: ImportSession
+        inst.runOnMainSync { restored = ImportSession(ctx,ImportCoordinator(ctx)).also { it.start(null,state) } }
+        try {
+            compose.waitUntil(60000) { !restored.busy }
+            Assert.assertTrue(restored.listing)
+            Assert.assertEquals(listOf("кућа","pospanko"),requireNotNull(restored.draft).rows.map { it.word })
+        } finally { inst.runOnMainSync { restored.close() } }
+
+        // The pair changes while My decks is open, as it does when its last deck is deleted.
+        fun switch(deck: String) {
+            val switched = java.util.concurrent.CountDownLatch(1)
+            Repo.switchDeck(deck) { switched.countDown() }
+            Assert.assertTrue(switched.await(60,java.util.concurrent.TimeUnit.SECONDS))
+        }
+        launch()
+        try {
+            tap("Создать список")
+            toDecks()
+            switch("sr-en")
+            tap("Создать список")
+            waitText("sr → en")
+            Assert.assertEquals(emptyList<Pair<String,String>>(),draftRows())
+            toDecks()
+        } finally { switch("sr-ru") }
+        tap("Создать список")
+        waitText("sr → ru")
+        Assert.assertEquals(2,draftRows().size)
+
+        compose.onNodeWithContentDescription("Назад").performClick()
+        waitText("Список не сохранён. Закрыть и потерять его?")
+        compose.onNodeWithText("Закрыть").performClick()
+        compose.waitUntil(60000) { scenario!!.state == androidx.lifecycle.Lifecycle.State.DESTROYED }
+        launch()
+        tap("Создать список")
+        waitText("sr → ru")
+        Assert.assertEquals(emptyList<Pair<String,String>>(),draftRows())
+    }
+
+    @Test fun aListBeingSavedCannotBeGivenUp() {
+        Repo.resetAll()
+        waitIo()
+        launch()
+        tap("Создать список")
+        compose.onNodeWithText("Название списка").performTextInput("Сохраняемый")
+        compose.onNodeWithText("Слова").performTextInput("кућа")
+        reach(hasText("Сохранить список"))
+        // The save waits for the dictionary behind this.
+        val dictionary = java.util.concurrent.CountDownLatch(1)
+        Repo.afterLoad { dictionary.await(60,java.util.concurrent.TimeUnit.SECONDS) }
+        try {
+            tap("Сохранить список")
+            compose.onNodeWithContentDescription("Назад").performClick()
+            scenario!!.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+            compose.waitForIdle()
+            compose.onNodeWithText("Список не сохранён. Закрыть и потерять его?").assertDoesNotExist()
+            dictionary.countDown()
+            waitText("Сохраняемый · sr → ru")
+            scenario!!.onActivity { (it.onRetainCustomNonConfigurationInstance() as ImportSession).dropDraft() }
+            tap("Создать список")
+            waitText("sr → ru")
+            Assert.assertEquals("a saved list is no draft",emptyList<Pair<String,String>>(),draftRows())
+        } finally {
+            dictionary.countDown()
+            org.kostja.reci.data.ImportLibrary(ctx).use { db -> db.families().filter { it.name == "Сохраняемый" }.forEach { db.delete(it.id,db.revision) } }
+            Repo.refreshLibrary()
+            waitIo()
+        }
+    }
 }
