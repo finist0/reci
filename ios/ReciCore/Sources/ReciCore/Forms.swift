@@ -1092,9 +1092,10 @@ extension Forms {
 extension Forms {
     // A table of a word stored whole (storedTable in web/v218/forms.js): its sections and the
     // remark under them. A section: id, title (a UI string, or nil for the only one), the heads of
-    // its columns (UI strings, none for a word of one number without a gender) and its rows; a row:
-    // a case and its cells; a cell: its lines, each the forms and the note after them, and the
-    // columns it spans.
+    // its columns (UI strings, none for a single one), its rows and what their labels are ("cases",
+    // "ui" for UI strings, "words" for words of the language); a row: its label, which may be empty,
+    // and its cells; a cell: its lines, each the forms and the note after them, and the columns it
+    // spans.
     public struct StoredLine: Equatable {
         public let text: String
         public var note = ""
@@ -1115,6 +1116,7 @@ extension Forms {
         public let title: String?
         public let head: [String]
         public let rows: [StoredRow]
+        public var labels = "cases"
     }
 
     public struct StoredNote: Equatable {
@@ -1127,12 +1129,31 @@ extension Forms {
         public let note: StoredNote?
     }
 
-    // The cases of a language in the order of its rows, the nouns after the masculine accusative
-    // of a thing and of a living being ("град", "брата") and the examples of the remarks.
+    // The cases of a language in the order of its rows, the nouns after the accusative of a thing
+    // and of a living being ("град", "брата") by number, the examples of the remarks and, for
+    // Russian, the labels of the rows of a verb (persons, past, imperative) and its auxiliary
+    // (future).
     struct StoredLang {
         let cases: [String]
-        let nouns: [String]
+        let nouns: [String: [String]]
         let notes: [String: String]
+        var verb: [String: [String]] = [:]
+    }
+
+    // assets/forms-ru.json: the tables of the words of the decks that teach Russian, by the key of
+    // the card.
+    public struct RussianData {
+        let words: [String: [String: String]]
+        let lang: StoredLang
+
+        public static func parse(_ json: Foundation.Data) throws -> RussianData {
+            let root = try JSONSerialization.jsonObject(with: json) as! [String: Any]
+            let l = root["lang"] as! [String: Any]
+            let verb = ["persons", "past", "imperative", "future"].reduce(into: [String: [String]]()) { $0[$1] = (l[$1] as! [String]) }
+            return RussianData(words: root["words"] as! [String: [String: String]],
+                               lang: StoredLang(cases: l["cases"] as! [String], nouns: l["nouns"] as! [String: [String]],
+                                                notes: l["notes"] as! [String: String], verb: verb))
+        }
     }
 
     // The "stored" of assets/forms.json, an entry a word: its rows by name (sg, pl, m, n, f, mPl,
@@ -1146,7 +1167,7 @@ extension Forms {
             let root = try JSONSerialization.jsonObject(with: json) as! [String: Any]
             let o = root["stored"] as! [String: Any]
             let t = (root["adjectives"] as! [String: Any])["table"] as! [String: Any]
-            let lang = StoredLang(cases: Forms.cases, nouns: [(t["m"] as! [String])[0], t["living"] as! String],
+            let lang = StoredLang(cases: Forms.cases, nouns: ["sg": [(t["m"] as! [String])[0], t["living"] as! String]],
                                   notes: o["notes"] as! [String: String])
             return StoredData(pronouns: o["pronouns"] as! [String: [String: String]],
                               numerals: o["numerals"] as! [String: [String: String]], lang: lang)
@@ -1162,12 +1183,17 @@ extension Forms {
         s.split(separator: " ").map { $0 == "-" ? [] : $0.split(separator: "/").map(String.init) }
     }
 
-    // A column of the rows of the cases, and for the masculine the forms of a living being in the
-    // accusative with the notes after both.
+    // The forms of a living being in the accusative, with the notes after those of a thing and
+    // after them.
+    private struct Living {
+        let forms: String
+        let notes: [String]
+    }
+
+    // A column of the rows of the cases, and the forms of a living being where it tells them apart.
     private struct Column {
         let row: String
-        var living: [String]?
-        var notes: [String] = []
+        var living: Living?
     }
 
     // The rows of the cases: a row for each case some column has a form in.
@@ -1176,12 +1202,12 @@ extension Forms {
         return cases.enumerated().compactMap { i, c -> StoredRow? in
             let row = cells.enumerated().map { k, col -> StoredCell in
                 let forms = i < col.count ? col[i] : []
-                // A masculine accusative that tells a thing from a living being shows both.
+                // An accusative that tells a thing from a living being shows both.
                 let living = c == "acc" ? columns[k].living : nil
                 if forms.isEmpty { return StoredCell(lines: []) }
                 if let living {
-                    return StoredCell(lines: [StoredLine(text: forms.joined(separator: " / "), note: columns[k].notes[0]),
-                                              StoredLine(text: living.joined(separator: " / "), note: columns[k].notes[1])])
+                    return StoredCell(lines: [StoredLine(text: forms.joined(separator: " / "), note: living.notes[0]),
+                                              StoredLine(text: living.forms, note: living.notes[1])])
                 }
                 return StoredCell(lines: [StoredLine(text: forms.joined(separator: " / "))])
             }
@@ -1201,29 +1227,68 @@ extension Forms {
         }
     }
 
-    // The table of a word stored whole: e, its entry; a word declined by number has the rows "sg"
-    // and "pl", either may be missing; one declined by gender too has "m", "n", "f" for the
-    // singular, "mPl", "nPl", "fPl" for the plural, either may be missing, and the accusative of a
-    // living being in "living".
-    static func storedTable(_ e: [String: String], lang: StoredLang) -> StoredTable {
+    // The sections of a Russian word beside its cases: the rows of its entry, each a section of one
+    // column, a row for each cell; labels as in StoredSection, names those of its rows.
+    private struct OtherRow {
+        let id: String
+        let title: String
+        let labels: String
+        let names: (StoredLang) -> [String]
+    }
+
+    private static let otherRows: [OtherRow] = [
+        OtherRow(id: "short", title: "Краткая форма", labels: "ui") { _ in ["м. р.", "ж. р.", "ср. р.", "мн. ч."] },
+        OtherRow(id: "comp", title: "Сравнительная степень", labels: "ui") { _ in [""] },
+        OtherRow(id: "pres", title: "Настоящее время", labels: "words") { $0.verb["persons"]! },
+        OtherRow(id: "past", title: "Прошедшее время", labels: "words") { $0.verb["past"]! },
+        OtherRow(id: "fut", title: "Будущее время", labels: "words") { $0.verb["persons"]! },
+        OtherRow(id: "imp", title: "Повелительное наклонение", labels: "words") { $0.verb["imperative"]! },
+        OtherRow(id: "ger", title: "Деепричастие", labels: "ui") { _ in [""] },
+    ]
+
+    // The table of a word stored whole: e, its entry; inf, the infinitive with its stress. A word
+    // declined by number has the rows "sg" and "pl", either may be missing; one declined by gender
+    // too has "m", "n", "f" for the singular and "mPl", "nPl", "fPl" for the plural, or "pl" where
+    // its genders are alike there, and the accusative of a living being in "living" and "plLiving".
+    // A Russian word has the rows of otherRows too; the future of an imperfective is made here.
+    static func storedTable(_ e: [String: String], lang: StoredLang, inf: String) -> StoredTable {
         var sections: [StoredSection] = []
-        if e["m"] != nil || e["mPl"] != nil {
-            let both = e["m"] != nil && e["mPl"] != nil
-            if let m = e["m"] {
-                let cols = [Column(row: m, living: e["living"]?.split(separator: "/").map(String.init), notes: lang.nouns.map { "(\($0))" }),
-                            Column(row: e["n"]!), Column(row: e["f"]!)]
-                sections.append(StoredSection(id: "sg", title: both ? "Единственное число" : nil, head: genderHeads,
-                                              rows: merged(caseRows(cols, lang.cases))))
-            }
-            if let mPl = e["mPl"] {
-                let cols = [Column(row: mPl), Column(row: e["nPl"]!), Column(row: e["fPl"]!)]
-                sections.append(StoredSection(id: "pl", title: both ? "Множественное число" : nil, head: genderHeads,
-                                              rows: merged(caseRows(cols, lang.cases))))
-            }
+        func living(_ row: String, _ number: String) -> Living? {
+            e[row].map { Living(forms: $0.replacingOccurrences(of: "/", with: " / "), notes: lang.nouns[number]!.map { "(\($0))" }) }
+        }
+        func genders(_ names: [String], _ of: Living?) -> [StoredRow] {
+            let columns = names.enumerated().map { i, n in Column(row: e[n]!, living: i == 0 ? of : nil) }
+            return merged(caseRows(columns, lang.cases))
+        }
+        let both = e["m"] != nil && (e["mPl"] != nil || e["pl"] != nil)
+        if e["m"] != nil {
+            sections.append(StoredSection(id: "sg", title: both ? "Единственное число" : nil, head: genderHeads,
+                                          rows: genders(["m", "n", "f"], living("living", "sg"))))
+        }
+        if e["mPl"] != nil {
+            sections.append(StoredSection(id: "pl", title: both ? "Множественное число" : nil, head: genderHeads,
+                                          rows: genders(["mPl", "nPl", "fPl"], nil)))
+        } else if both {
+            sections.append(StoredSection(id: "pl", title: "Множественное число", head: [],
+                                          rows: caseRows([Column(row: e["pl"]!, living: living("plLiving", "pl"))], lang.cases)))
         } else {
             let nums = ["sg", "pl"].filter { e[$0] != nil }
-            sections.append(StoredSection(id: "cases", title: nil, head: nums.count > 1 ? nums.map { numberHeads[$0]! } : [],
-                                          rows: caseRows(nums.map { Column(row: e[$0]!) }, lang.cases)))
+            if e["m"] == nil && !nums.isEmpty {
+                let columns = nums.map { Column(row: e[$0]!, living: $0 == "pl" ? living("plLiving", $0) : nil) }
+                sections.append(StoredSection(id: "cases", title: nil, head: nums.count > 1 ? nums.map { numberHeads[$0]! } : [],
+                                              rows: caseRows(columns, lang.cases)))
+            }
+        }
+        for o in otherRows {
+            var cells = e[o.id]?.split(separator: " ").map(String.init) ?? []
+            if cells.isEmpty && o.id == "fut" && e["pres"] != nil { cells = lang.verb["future"]!.map { $0 + " " + inf } }
+            if cells.isEmpty { continue }
+            let names = o.names(lang)
+            let rows = cells.enumerated().compactMap { i, c -> StoredRow? in
+                if c == "-" { return nil }
+                return StoredRow(label: names[i], cells: [StoredCell(lines: [StoredLine(text: c.replacingOccurrences(of: "/", with: " / "))])])
+            }
+            sections.append(StoredSection(id: o.id, title: o.title, head: [], rows: rows, labels: o.labels))
         }
         return StoredTable(sections: sections, note: e["note"].map { StoredNote(id: $0, example: lang.notes[$0]!) })
     }
@@ -1231,6 +1296,12 @@ extension Forms {
     // The stored table of a Serbian pronoun or numeral card, or nil for a word without one.
     public static func pronounTable(pos: String, cyr: String, data: StoredData) -> StoredTable? {
         let set = pos == "pron" ? data.pronouns : pos == "num" ? data.numerals : [:]
-        return set[Translit.strip(cyr)].map { storedTable($0, lang: data.lang) }
+        return set[Translit.strip(cyr)].map { storedTable($0, lang: data.lang, inf: cyr) }
+    }
+
+    // The stored table of a card of a deck that teaches Russian, or nil for a word without one;
+    // inf, the word with its stress.
+    public static func russianTable(key: String, inf: String, data: RussianData) -> StoredTable? {
+        data.words[key].map { storedTable($0, lang: data.lang, inf: inf) }
     }
 }
