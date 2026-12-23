@@ -724,6 +724,10 @@
   "en": "No Serbian, Croatian or Bosnian voice",
   "sr": "Нема српског, хрватског ни босанског гласа"
  },
+ "Нет голоса этого языка на устройстве": {
+  "en": "No voice for this language on the device",
+  "sr": "Нема гласа за овај језик на уређају"
+ },
  "Новое слово": {
   "en": "New word",
   "sr": "Нова реч"

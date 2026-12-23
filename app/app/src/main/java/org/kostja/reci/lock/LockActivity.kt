@@ -87,6 +87,7 @@ class LockActivity : ComponentActivity() {
         super.onResume()
         // Also resumed briefly when started on screen-off; speak only on a screen the user sees.
         if (!getSystemService(PowerManager::class.java).isInteractive) return
+        Speaker.refresh()
         val w = Repo.current() ?: return
         if (spokenKey != w.key) {
             spokenKey = w.key
