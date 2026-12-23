@@ -176,7 +176,7 @@ final class DeckHostTests: XCTestCase {
         let profiles = try XCTUnwrap(Bundle.main.url(forResource:"anki-languages",withExtension:"json"))
         func save(_ text: String, revision: Int) throws {
             let file = dir.appendingPathComponent("words\(revision).tsv")
-            try ("#guid column:1\n" + text).write(to:file,atomically:true,encoding:.utf8)
+            try ("#guid column:1\n#columns:GUID\tWord\tMeaning\n" + text).write(to:file,atomically:true,encoding:.utf8)
             let doc = try ImportDocument(file:file)
             let review = try importer.review(doc,mappings:doc.defaults,sections:Set(doc.sections.keys),profiles:profiles,family:nil)
             _ = try importer.save(review,name:"Test",learned:"sr",translation:"ru",family:"f",revision:revision,job:"j\(revision)",impact:nil)
@@ -193,11 +193,11 @@ final class DeckHostTests: XCTestCase {
         }
         let before = await asked()
         XCTAssertEqual(before,["дом","окно"])
-        try save("a\tkuća\tдом\nb\tprozor\tокно\nc\tmačka\tкошка",revision:1)
+        try save("a\tkuća\tдом\nb\tprozor\tокошко\nc\tmačka\tкошка",revision:1)
         model.importedDecksChanged()
         XCTAssertTrue(model.repo === repo,"the repository is the same object")
         let after = await asked()
-        XCTAssertEqual(after,["дом","окно","кошка"])
+        XCTAssertEqual(after,["дом","окошко","кошка"])
     }
 
     func testAnUnsavedListIsReadByTheNextSessionUntilItIsSaved() async throws {
