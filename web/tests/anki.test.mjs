@@ -58,8 +58,8 @@ test("offline language guesses and abstentions", async () => {
     const profiles = JSON.parse(readFileSync(new URL("../../app/app/src/main/assets/anki-languages.json", import.meta.url)));
     const detector = new AnkiLanguages(profiles);
     for (const file of ["languages.json", "held-out.json", "reviewer-vocabulary.json"]) {
-        for (const { language, values, tag, confidence, hint } of JSON.parse(fixture(file))) {
-            const actual = detector.guess(values, hint);
+        for (const { language, values, tag, confidence, hint, title } of JSON.parse(fixture(file))) {
+            const actual = detector.guess(values, hint, title);
             if (actual.confidence === "likely") assert.equal(actual.tag, language, values.join(" "));
             assert.deepEqual(actual, { tag, confidence }, values.join(" "));
         }

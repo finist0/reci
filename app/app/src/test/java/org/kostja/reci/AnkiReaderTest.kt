@@ -180,7 +180,7 @@ class AnkiReaderTest {
             val cases = JSONArray(File(dir, file).readText())
             for (i in 0 until cases.length()) {
                 val row = cases.getJSONObject(i)
-                val guess = detector.guess(strings(row.getJSONArray("values")), row.optString("hint", ""))
+                val guess = detector.guess(strings(row.getJSONArray("values")), row.optString("hint", ""), row.optString("title", ""))
                 if (guess.confidence == "likely") assertEquals(row.getJSONArray("values").toString(), row.getString("language"), guess.tag)
                 assertEquals(if (row.isNull("tag")) null else row.getString("tag"), guess.tag)
                 assertEquals(row.getString("confidence"), guess.confidence)

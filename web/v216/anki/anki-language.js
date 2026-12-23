@@ -192,6 +192,13 @@ export class AnkiLanguages {
         if (regional && margin < 12 && script === "la" && unique.size >= 5 && sr.matches >= 2 && best.score - sr.score < 12 &&
             ranks.filter(r => best.score - r.score < 18).every(r => ["sr","bs","hr"].includes(r.tag)) &&
             words(title.split("::")[0]).some(w => aliases.sr.split(" ").includes(w))) return {tag:"sr",confidence:"possible"};
+        // A deck title that names one language outweighs a close language we do not
+        // support: a list of German infinitives reads almost as well as Dutch.
+        const titleWords = words(title.split("::")[0]);
+        const named = ranks.filter(r => (aliases[r.tag] ?? "").split(" ").some(name => titleWords.includes(name)));
+        if (named.length === 1 && named[0].score >= 15 && best.score - named[0].score < 18 &&
+            ranks.some(r => r.tag.startsWith("und-") && best.score - r.score < 18) &&
+            ranks.filter(r => best.score - r.score < 18).every(r => r.tag === named[0].tag || r.tag.startsWith("und-"))) return {tag:named[0].tag,confidence:"possible"};
         const minimum = regional ? 12 : best.hinted ? 2 : 4;
         if (ranks.some(r => r.tag.startsWith("und-") && best.score - r.score < 18) || best.score < 15 || margin < minimum ||
             (unique.size < 5 && regional)) return { tag: null, confidence: "unknown" };

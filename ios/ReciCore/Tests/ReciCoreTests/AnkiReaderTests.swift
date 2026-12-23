@@ -184,14 +184,14 @@ final class AnkiReaderTests: XCTestCase {
     func testDetector() throws {
         struct Example: Decodable {
             var language: String, values: [String], confidence: String
-            var tag: String?, hint: String?
+            var tag: String?, hint: String?, title: String?
         }
         let profiles = try JSONDecoder().decode([String: String].self, from: Data(contentsOf: Fixtures.assets.appendingPathComponent("anki-languages.json")))
         let detector = AnkiLanguages(profiles)
         for file in ["languages.json", "held-out.json", "reviewer-vocabulary.json"] {
             let cases = try JSONDecoder().decode([Example].self, from: Data(contentsOf: root.appendingPathComponent(file)))
             for row in cases {
-                let guess = try detector.guess(row.values, hint: row.hint ?? "")
+                let guess = try detector.guess(row.values, hint: row.hint ?? "", title: row.title ?? "")
                 if guess.confidence == "likely" { XCTAssertEqual(guess.tag, row.language, row.values.joined(separator: " ")) }
                 XCTAssertEqual(guess.tag, row.tag, row.values.joined(separator: " "))
                 XCTAssertEqual(guess.confidence, row.confidence)
