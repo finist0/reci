@@ -196,6 +196,13 @@ test("a report keeps the note as the deck holds it, without control characters, 
     assert.ok(emoji.length <= rawLimit && !/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/.test(emoji));
 });
 
+test("a deck's own U+0001 marks no structure of a meaning", async () => {
+    const want = JSON.parse(fixture("control-mark.json"));
+    const {cards, skipped} = mapNotes(await readAnki("control-mark.tsv", fixture("control-mark.tsv")));
+    assert.deepEqual(Object.fromEntries(cards.map(c => [c.word, c.meaning])), want.cards);
+    assert.equal(skipped.emptyRequired, want.emptyRequired);
+});
+
 test("a Wiktionary dictionary export keeps its glosses as senses and its usage lines as examples", async () => {
     const {importedExamples} = await import("../v216/repo.js");
     // The second deck hides markup in comments and hidden elements; none of it may count.

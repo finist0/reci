@@ -18,6 +18,8 @@ export function cleanField(source, html, marks = false) {
                 return n > 0 && n <= 0x10ffff && !(n >= 0xd800 && n <= 0xdfff) ? String.fromCodePoint(n) : "\uFFFD";
             });
     }
+    // U+0001 marks the structure of a dictionary entry (importedSenses): only the reader writes it.
+    s = s.replaceAll("\u0001", "");
     return trimSpace(html ? s.replace(/(?:\r?\n[ \t]*){2,}/g,"\n") : s);
 }
 

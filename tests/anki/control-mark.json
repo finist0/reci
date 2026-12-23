@@ -1,0 +1,8 @@
+{
+ "source": "Made-up notes whose fields hold U+0001, the mark of a dictionary entry's structure, as a character or an HTML reference; the reader drops it, so a field of it alone is empty",
+ "cards": {
+  "kuca": "house",
+  "sto": "abc"
+ },
+ "emptyRequired": 1
+}
