@@ -38,7 +38,8 @@ internal object AnkiReader {
     fun clean(value: String, html: Boolean, marks: Boolean = false): String {
         if (value.toByteArray().size > 65536) throw AnkiError("limit")
         val text = sound.matcher(value).replaceAll("").let { if (marks) it.replace(unmark, "") else it }
-        if (!html) return text.trimField()
+        // SENSE_MARK marks the structure of a dictionary entry (importedSenses): only the reader writes it.
+        if (!html) return text.replace(SENSE_MARK, "").trimField()
         val plain = AnkiHtml.visible(text, marks = marks)
         val decoded = StringBuilder(plain.length)
         var last = 0
@@ -51,7 +52,7 @@ internal object AnkiReader {
             })
             last = m.end()
         }
-        return decoded.append(plain, last, plain.length).toString().replace(blankLines,"\n").trimField()
+        return decoded.append(plain, last, plain.length).toString().replace(SENSE_MARK, "").replace(blankLines,"\n").trimField()
     }
 
     // Unicode spaces, as in the other readers: a no-break space next to a line

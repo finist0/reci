@@ -220,6 +220,15 @@ class AnkiReaderTest {
     }
 
     @Test
+    fun aDecksOwnU0001MarksNoStructureOfAMeaning() {
+        val want = JSONObject(File(dir, "control-mark.json").readText())
+        val preview = AnkiReader.map(read("control-mark.tsv"))
+        val cards = want.getJSONObject("cards")
+        assertEquals(cards.keys().asSequence().associateWith { cards.getString(it) }, preview.cards.associate { it.word to it.meaning })
+        assertEquals(want.getInt("emptyRequired"), preview.emptyRequired)
+    }
+
+    @Test
     fun aWiktionaryDictionaryExportKeepsGlossesAsSensesAndUsageLinesAsExamples() {
         // The second deck hides markup in comments and hidden elements; none of it may count.
         for (name in listOf("serbian-wiktionary", "dictionary-hidden")) {
