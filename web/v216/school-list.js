@@ -33,7 +33,7 @@ export function splitWords(text, lang) {
 export function dictionaryIndex(words, lang) {
     const index = new Map();
     for (const w of words) {
-        if (w.family || w.alternateTranslation || w.pos === "compare" || w.pos === "note") continue;
+        if (w.family || w.pos === "compare" || w.pos === "note") continue;
         const key = fold(w.cyr, lang);
         if (key && !index.has(key)) index.set(key, w);
     }
@@ -54,23 +54,12 @@ export function rowsOf(entries, index, lang) {
     });
 }
 
-// The starred cards of the deck as rows: {rows, skipped}, skipped the comparisons and notes, and
-// the cards of another pair whose headword this pair lacks.
-export function favouriteRows(favourites, index, pair, lang) {
-    const rows = [];
-    let skipped = 0;
-    for (const w of favourites) {
-        if (w.pos === "compare" || w.pos === "note") skipped++;
-        else if (w.family) {
-            if (w.learned === pair.learned && w.translation === pair.translation) rows.push(ownRow(w, "private"));
-            else skipped++;
-        } else {
-            const own = w.alternateTranslation ? index.get(fold(w.cyr, lang)) : w;
-            if (own) rows.push(ownRow(own, "deck"));
-            else skipped++;
-        }
-    }
-    return {rows, skipped};
+// The starred cards of the pair as rows: {rows, skipped}, skipped the comparisons and notes. A
+// private card keeps its note, where text of Wiktionary names its source and licence.
+export function favouriteRows(favourites) {
+    const words = favourites.filter(w => w.pos !== "compare" && w.pos !== "note");
+    return {rows:words.map(w => w.family ? {...ownRow(w, "private"), note:w.note} : ownRow(w, "deck")),
+        skipped:favourites.length - words.length};
 }
 
 // Rows added to a draft: a word already in it stays as it is.

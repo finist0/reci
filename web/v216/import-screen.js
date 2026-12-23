@@ -107,7 +107,9 @@ async function screen(initial,initialError,changed,school) {
         if (job) await discard(job.id);
         forgetJob();
     }
+    // The words of an unsaved list are gone with the dialog.
     function leave(study) {
+        if (draft && (draft.rows.length || draft.text.trim()) && !confirm(t("Список не сохранён. Закрыть и потерять его?"))) return;
         run(async () => {
             await pickerMarker;
             try { await retire(); }
@@ -336,6 +338,7 @@ async function screen(initial,initialError,changed,school) {
         const d = school.deck(), lang = d.target;
         const index = () => dictionary ??= List.dictionaryIndex(school.words(),lang);
         const add = rows => { draft.rows = List.merge(draft.rows,rows,lang); listView(); };
+        const addTyped = () => { const typed = draft.text; draft.text = ""; add(List.rowsOf(List.splitWords(typed,lang),index(),lang)); };
         const [nameLabel,title] = field(t("Название списка"),draft.name);
         title.maxLength = 256;
         title.oninput = () => { draft.name = title.value; };
@@ -345,11 +348,11 @@ async function screen(initial,initialError,changed,school) {
         textLabel.append(text);
         body.append(node("h3",t("Новый список")),node("p",d.target + " → " + d.native),nameLabel,
             node("p",t("По слову в строке или через запятую. Перевод можно дать после тире.")),textLabel,
-            button(t("Добавить слова"),() => { draft.text = ""; add(List.rowsOf(List.splitWords(text.value,lang),index(),lang)); }),
+            button(t("Добавить слова"),addTyped),
             button(t("Добавить избранное"),() => {
-                const {rows,skipped} = List.favouriteRows(school.favourites(),index(),{learned:d.target,translation:d.native},lang);
+                const {rows,skipped} = List.favouriteRows(school.favourites());
                 add(rows);
-                message.textContent = rows.length ? skipped ? t("Не подошли к этой паре языков: %d",skipped) : "" : t("В избранном нет слов для этой пары языков");
+                message.textContent = rows.length ? skipped ? t("Пропущены сравнения и заметки: %d",skipped) : "" : t("В избранном нет слов для этой пары языков");
             }));
         const missing = List.needsTranslation(draft.rows), wiki = Wiki.source(d.target,d.native);
         if (wiki && missing) body.append(node("p",t("Слова без перевода можно поискать в Викисловаре: по кнопке они будут отправлены на %s.",wiki.host)),
@@ -366,7 +369,7 @@ async function screen(initial,initialError,changed,school) {
             item.append(button(t("Убрать"),() => { draft.rows.splice(i,1); listView(); }));
             body.append(item);
         });
-        body.append(button(t("Сохранить список"),saveList),button(t("Мои колоды"),libraryView));
+        body.append(button(t("Сохранить список"),() => { if (draft.text.trim()) addTyped(); saveList(); }),button(t("Мои колоды"),libraryView));
     }
     // Only the words listed in the confirmation leave the device, one request each. Found rows keep
     // their place when a later word fails.
@@ -407,7 +410,10 @@ async function screen(initial,initialError,changed,school) {
             library ??= await ImportLibrary.open();
             const id = await library.commit({name:title,learned:d.target,translation:d.native},List.previewOf(draft.rows,title));
             draft = null; listing = false;
-            await changed(); await catalogue(); libraryView(); message.textContent = t("Изменения сохранены");
+            // The list is saved whatever happens now: the view says so and offers to read it again.
+            try { await changed(); await catalogue(); }
+            catch { publication = id; libraryView(); return; }
+            libraryView(); message.textContent = t("Изменения сохранены");
             body.prepend(studyColumns(id));
         });
     }
