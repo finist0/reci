@@ -48,8 +48,13 @@ data class Word(
     val importedLearned: String? = null,
     val importedTranslation: String? = null,
     val importedSections: Set<String> = emptySet(),
-    // The meanings of an imported card with the labels and notes of a dictionary entry.
+    // The meanings of an imported card with the labels and notes of a dictionary entry, and the
+    // formatting of its deck (AnkiMarkup), as its card shows them.
     val senses: List<Sense> = emptyList(),
+    // The note of an imported card with its formatting; note is its plain text.
+    val richNote: String = "",
+    // The imported deck of the card, whose cards its links and the words of its examples open.
+    val importedFamily: String? = null,
 ) { val imported get() = importedLearned != null }
 
 enum class State { NEW, DONT_KNOW, UNSURE, KNOWN }

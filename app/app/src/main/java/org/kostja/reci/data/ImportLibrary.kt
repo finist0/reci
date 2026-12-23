@@ -296,10 +296,10 @@ internal class ImportLibrary(private val context: Context) : SQLiteOpenHelper(co
     ).map { LibrarySection(it[0],it[1],it[2],it[3]) }
     fun cards(learned: String) = readableDatabase.rows("SELECT " +
                 "c.id,translation,word,meaning,example,gloss,note,coalesce(value,''),coalesce(group_concat(m.section),'' " +
-                ") FROM cards c JOIN families f ON f.id=c.family LEFT JOIN progress p ON p.card=c.id LEFT JOIN " +
+                "),c.family FROM cards c JOIN families f ON f.id=c.family LEFT JOIN progress p ON p.card=c.id LEFT JOIN " +
                 "memberships m ON m.card=c.id WHERE learned=? GROUP BY c.id ORDER BY f.rowid,c.rowid", learned).map { r ->
         LibraryCard(r[0],r[1],r[2],r[3],r[4],r[5],r[6],r[7].takeIf(String::isNotEmpty)?.let { Backup.decode(org.json.JSONObject(it)) },
-            r[8].split(',').filter(String::isNotEmpty).toSet())
+            r[8].split(',').filter(String::isNotEmpty).toSet(), r[9])
     }
 }
 
