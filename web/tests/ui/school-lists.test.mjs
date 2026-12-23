@@ -212,6 +212,7 @@ test("a letter snake is walked from the marked cell through neighbours",async t 
     const words = {"дом; здание":"кућа","дочь":"ћерка","карман":"џеп"};
     for (let i = 0; i < 3; i++) {
         await page.waitFor(`document.querySelector(".drill-count")?.textContent === "${i + 1} / 3"`);
+        const word = await page.eval(`${JSON.stringify(words)}[document.querySelector(".drill-prompt").textContent]`);
         const path = await page.eval(`(() => {
             const letters = [...${JSON.stringify(words)}[document.querySelector(".drill-prompt").textContent]];
             const cells = [...document.querySelectorAll(".snake-cell")], size = Math.round(Math.sqrt(cells.length));
@@ -236,8 +237,72 @@ test("a letter snake is walked from the marked cell through neighbours",async t 
         }
         for (const cell of path) await page.tap(`.snake-cell:nth-child(${cell + 1})`);
         await page.waitFor('document.querySelector(".drill-verdict")');
-        assert.match(await page.eval('document.querySelector(".drill-verdict").textContent'),i === 0 ? /^Ошибка/ : /^Верно/);
+        assert.equal(await page.eval('document.querySelector(".drill-verdict").textContent.trim()'),(i === 0 ? "Ошибка" : "Верно") + ": " + word);
         await page.tap('[data-act="drillnext"]');
     }
     await page.waitFor('document.querySelector(".drill-prompt")?.textContent === "Правильно: 2 из 3"');
+});
+
+test("a missing word is asked with the translation of its sentence",async t => {
+    const page = await app(t);
+    await columnsOf(page,"Пропуск","kuća, ćerka, džep, molim");
+    await page.tap('[data-act="drills"]');
+    await page.tap('[data-act="drill"]',"Пропущенное слово");
+    const asked = {"Наш дом недалеко от моря.":"кућа","У них сын и две дочери.":"ћерке","Ключи у меня в кармане.":"џепу","- Спасибо за кофе! - Пожалуйста.":"молим"};
+    for (let i = 0; i < 4; i++) {
+        await page.waitFor(`document.querySelector(".drill-count")?.textContent === "${i + 1} / 4"`);
+        const translation = await page.eval('document.querySelector(".drill-hint").textContent');
+        assert.ok(asked[translation],`shown before the answer: ${translation}`);
+        await page.tap(".drill-option",asked[translation]);
+        assert.equal(await page.eval('document.querySelector(".drill-verdict").textContent.trim()'),"Верно");
+        assert.equal(await page.eval('document.querySelector(".drill-hint").textContent'),translation);
+        await page.tap('[data-act="drillnext"]');
+    }
+});
+
+test("an unsaved list is not lost by Back or Escape, nor the words still in the box by Save",async t => {
+    const page = await app(t);
+    await openSettings(page);
+    await page.tap('[data-act="importdeck"]');
+    await button(page,"Создать список");
+    await type(page,labelled("Название списка"),"Черновик");
+    await type(page,'document.querySelector("dialog textarea")',"кућа");
+    await button(page,"Добавить слова");
+    await type(page,'document.querySelector("dialog textarea")',"pospanko – соня");
+    await page.eval('window.confirmed = []; window.confirm = text => { window.confirmed.push(text); return false; }');
+    await button(page,"←");
+    await page.eval('document.querySelector("dialog").dispatchEvent(new Event("cancel",{cancelable:true}))');
+    assert.deepEqual(await page.eval("window.confirmed"),Array(2).fill("Список не сохранён. Закрыть и потерять его?"));
+    assert.deepEqual((await rows(page)).map(r => r[0]),["кућа"]);
+    await button(page,"Сохранить список");
+    await button(page,"Учить столбиком");
+    await page.waitFor('!document.querySelector("dialog") && document.querySelector(".screen.columns .col-row")');
+    assert.deepEqual(await page.eval('[...document.querySelectorAll(".col-word")].map(w => w.textContent)'),["кућа","pospanko"]);
+    assert.equal(await page.eval("window.confirmed.length"),2,"a saved list is left without a question");
+});
+
+test("a list saved is said to be saved when the decks cannot be read after it",async t => {
+    const page = await app(t);
+    await openSettings(page);
+    await page.tap('[data-act="importdeck"]');
+    await button(page,"Создать список");
+    await type(page,labelled("Название списка"),"Сохранён");
+    await type(page,'document.querySelector("dialog textarea")',"кућа");
+    await button(page,"Добавить слова");
+    await page.eval(`(() => {
+        const real = IDBDatabase.prototype.transaction;
+        let written = false;
+        IDBDatabase.prototype.transaction = function (stores,mode,...rest) {
+            if (written && mode !== "readwrite") throw new DOMException("closed","InvalidStateError");
+            written ||= mode === "readwrite" && [stores].flat().includes("families");
+            return real.call(this,stores,mode,...rest);
+        };
+        window.readAgain = () => { IDBDatabase.prototype.transaction = real; };
+    })()`);
+    await button(page,"Сохранить список");
+    await page.waitFor('document.querySelector("dialog fieldset").textContent.includes("Изменения сохранены")');
+    assert.equal(await status(page),"");
+    await page.eval("window.readAgain()");
+    await button(page,"Мои колоды");
+    await page.waitFor(`[...document.querySelectorAll("dialog button")].filter(b => b.textContent === "Сохранён · sr → ru").length === 1`);
 });

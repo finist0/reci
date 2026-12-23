@@ -28,20 +28,15 @@ test("a word takes the first cards of our dictionary with its headword, a typed 
     for (const c of fx.rows) assert.deepEqual(rowsOf(c.text).map(flat), c.rows, c.text);
 });
 
-test("the starred cards become rows, those of another pair only when this pair has the word", () => {
+test("the starred cards become rows, a private one with its note", () => {
     const byKey = new Map(words.map(w => [w.key, w]));
-    const favourites = fx.favourites.items.map(item => {
-        if (item.private) {
-            const p = item.private;
-            return {...parse({key:"I:" + p.cyr, cyr:p.cyr, meanings:p.meanings, pos:"imported", level:-1}, deck),
-                family:"F", learned:p.learned, translation:p.translation, examples:[{text:p.example, tr:p.exampleTr}]};
-        }
-        const w = byKey.get(item.key) ?? parse({key:"other:" + item.cyr, cyr:item.cyr, meanings:item.meanings}, deck);
-        return item.alternate ? {...w, alternateTranslation:item.alternate} : w;
-    });
-    const {rows, skipped} = L.favouriteRows(favourites, index, fx.favourites.pair, deck.target);
-    assert.deepEqual(rows.map(flat), fx.favourites.expect);
+    const favourites = fx.favourites.items.map(({key, private:p}) => key ? byKey.get(key) :
+        {...parse({key:"I:" + p.cyr, cyr:p.cyr, meanings:p.meanings, pos:"imported", level:-1, note:p.note}, deck),
+            family:"F", examples:[{text:p.example, tr:p.exampleTr}]});
+    const {rows, skipped} = L.favouriteRows(favourites);
+    assert.deepEqual(rows.map(r => [...flat(r), r.note]), fx.favourites.expect);
     assert.equal(skipped, fx.favourites.skipped);
+    assert.equal(L.previewOf(rows, "x").cards[1].note, fx.favourites.items[2].private.note, "the saved card names the source");
 });
 
 test("rows added to a draft skip the words it has", () => {

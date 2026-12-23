@@ -23,21 +23,55 @@ test("a word parts into the cells of a grid, Serbian digraphs in one cell", () =
 });
 
 test("misspellings follow the slips of the language, then swaps, drops and doubles", () => {
-    for (const [word, lang, list] of fx.misspellings) assert.deepEqual(E.misspellings(word, lang), list, word);
+    for (const [word, lang, list] of fx.misspellings) assert.deepEqual([...E.misspellings(word, lang)], list, word);
+});
+
+const deckOf = set => E.deckOf(set.rows, set.lang, E.poolOf(set.pool, set.lang));
+function questions(deck, type, seed, only) {
+    const pass = E.pass(deck, type, seed, only);
+    return {items:Array.from({length:pass.total}, () => pass.next()), skipped:deck.rows.length - pass.total};
+}
+
+test("a sense is compared by its parts without remarks", () => {
+    for (const [text, parts] of fx.parts) assert.deepEqual(E.senseParts(text), parts, text);
 });
 
 test("a seed makes the same questions as the fixture", () => {
     for (const set of fx.sets) for (const {seed, exercises} of set.seeds) for (const type of E.TYPES)
-        assert.deepEqual(E.questions(type, set.rows, set.lang, seed, E.poolOf(set.pool, set.lang)), exercises[type], `${set.lang} ${seed} ${type}`);
+        assert.deepEqual(questions(deckOf(set), type, seed), exercises[type], `${set.lang} ${seed} ${type}`);
 });
+
+test("the mistakes are asked again without the other words", () => {
+    const deck = deckOf(fx.sets[0]), only = new Set(["кућа", "џеп"]);
+    for (const type of E.TYPES) assert.deepEqual(questions(deck, type, 5, only).items.map(q => q.key).sort(), ["кућа", "џеп"], type);
+});
+
+function noSynonym(q, row, senses) {
+    const own = new Set(row.meanings.flatMap(E.senseParts));
+    q.options.forEach((o, i) => {
+        if (i !== q.answer) assert.ok(![...senses(o)].some(p => own.has(p)), `${q.type} ${q.key}: ${o} would be right too`);
+    });
+}
 
 // What must hold whatever the seed.
 test("every question has one right option, all options told apart, and a walkable snake", () => {
     for (const set of fx.sets) {
-        const pool = E.poolOf(set.pool, set.lang), known = new Set(pool.map(p => p[1]));
+        const deck = deckOf(set), known = new Set(deck.pool.byKey.keys());
+        // What a word means, over all its cards in the list and the dictionary.
+        const meant = new Map(), learn = (word, meanings) => {
+            const key = fold(word, set.lang);
+            meant.set(key, new Set([...meant.get(key) ?? [], ...meanings.flatMap(E.senseParts)]));
+        };
+        for (const [word, meanings] of set.pool) learn(word, meanings);
+        for (const r of set.rows) {
+            learn(r.word, r.meanings);
+            const form = r.example.match(/(?<!\\)\[(.*?)(?<!\\)\]/)?.[1];
+            if (form && fold(form, set.lang) !== fold(r.word, set.lang)) learn(form, r.meanings);
+        }
+        const senses = word => meant.get(fold(word, set.lang));
         const rows = new Map(set.rows.map(r => [r.key, r]));
         for (let seed = 1; seed <= 200; seed++) for (const type of E.TYPES) {
-            const {items, skipped} = E.questions(type, set.rows, set.lang, seed, pool);
+            const {items, skipped} = questions(deck, type, seed);
             assert.equal(items.length + skipped, set.rows.length);
             assert.equal(new Set(items.map(q => q.key)).size, items.length, "a row is asked once");
             for (const q of items) {
@@ -61,19 +95,19 @@ test("every question has one right option, all options told apart, and a walkabl
                 const right = q.options[q.answer];
                 if (type === "meaning") {
                     assert.ok(row.meanings.includes(right));
-                    const own = new Set(row.meanings.map(m => m.toLowerCase()));
-                    assert.ok(q.options.every((o, i) => i === q.answer || !own.has(o.toLowerCase())));
+                    const own = senses(row.word);
+                    assert.ok(q.options.every((o, i) => i === q.answer || !E.senseParts(o).some(p => own.has(p))), `${q.key} ${seed}: ${q.options}`);
                 } else if (type === "word") {
                     assert.equal(right, row.word);
-                    const own = new Set(row.meanings.map(m => m.toLowerCase()));
-                    for (const o of q.options) if (o !== right)
-                        assert.ok(!set.rows.find(r => r.word === o).meanings.some(m => own.has(m.toLowerCase())), "no synonym as a wrong option");
+                    noSynonym(q, row, senses);
                 } else if (type === "spelling") {
                     assert.equal(right, row.word);
                     assert.equal(q.options.length, 4);
                     assert.ok(q.options.every((o, i) => i === q.answer || !known.has(fold(o, set.lang))), "a real word is no misspelling");
                 } else {
                     assert.equal(q.options.length, 4);
+                    assert.ok(q.translation, "the translation tells which of the fitting words is meant");
+                    noSynonym(q, row, senses);
                     assert.equal(q.sentence.toLowerCase().replace(right.toLowerCase(), "…"), q.prompt.toLowerCase());
                 }
             }
@@ -84,7 +118,7 @@ test("every question has one right option, all options told apart, and a walkabl
 test("a later sense of a word is asked too", () => {
     const set = fx.sets[0], molim = set.rows.find(r => r.key === "молим"), asked = new Set();
     for (let seed = 1; seed <= 100; seed++) {
-        const q = E.questions("meaning", set.rows, set.lang, seed, E.poolOf(set.pool, set.lang)).items.find(x => x.key === "молим");
+        const q = questions(deckOf(set), "meaning", seed).items.find(x => x.key === "молим");
         asked.add(q.options[q.answer]);
     }
     assert.deepEqual([...asked].sort(), [...molim.meanings].sort());
@@ -98,4 +132,51 @@ test("a snake takes any path through the right letters, not only the one it was 
     assert.ok(E.snakeStep(q, [0, 3], 4));
     assert.equal(E.snakeStep(q, [0, 1], 3), false, "a diagonal is no neighbour");
     assert.equal(E.snakeStep(q, [0, 1], 5), false, "a wrong letter");
+});
+
+// A deck of made-up words: every word its own sense and example but for one sense they all share
+// when shared is set, as in a deck whose part of speech was taken for the translation.
+function largeDeck(n, shared) {
+    const syllables = ["ba", "ce", "di", "fo", "gu", "ka", "le", "mi", "no", "pu"];
+    const name = i => [...String(i).padStart(5, "0")].map(d => syllables[d]).join("");
+    return Array.from({length:n}, (_, i) => ({key:"k" + i, word:name(i), meanings:shared ? [shared] : ["смысл " + i, "значение " + i],
+        example:`Ovo je [${name(i)}a] ovde.`, exampleTr:"Это " + i}));
+}
+
+// The steps a piece of work takes, seen in the calls it makes to strings, lists, sets and maps; a
+// set made of a list adds its items one by one.
+function steps(work) {
+    const spied = [[String.prototype, "toLowerCase"], [String.prototype, "normalize"], [String.prototype, Symbol.iterator], [String.prototype, "slice"],
+        [Set.prototype, "has"], [Set.prototype, "add"], [Map.prototype, "get"], [Map.prototype, "has"], [Array.prototype, "push"], [Array.prototype, "flat"], [Array.prototype, "findIndex"]];
+    const real = spied.map(([proto, name]) => proto[name]);
+    let count = 0;
+    spied.forEach(([proto, name], i) => { proto[name] = function (...args) {
+        const result = Reflect.apply(real[i], this, args);
+        count += name === "flat" ? result.length : name === "findIndex" ? (result < 0 ? this.length : result + 1) : 1;
+        return result;
+    }; });
+    try { work(); } finally { spied.forEach(([proto, name], i) => { proto[name] = real[i]; }); }
+    return count;
+}
+
+test("the list of exercises of a large deck takes work in step with its size", () => {
+    const pool = E.poolOf(fx.sets[0].pool, "sr");
+    for (const shared of [null, "сущ."]) {
+        const open = n => steps(() => {
+            const deck = E.deckOf(largeDeck(n, shared), "sr", pool);
+            for (const type of E.TYPES) assert.equal(E.asked(deck, type).length, shared && type !== "spelling" && type !== "snake" ? 0 : n, type);
+        });
+        const small = open(500), large = open(4000);
+        assert.ok(large < 9 * small, `${shared}: ${small} steps for 500 cards, ${large} for 4000`);
+    }
+});
+
+test("a question of a large deck is made when it is asked", () => {
+    const deck = E.deckOf(largeDeck(4000), "sr", E.poolOf([], "sr"));
+    for (const type of E.TYPES) {
+        const pass = E.pass(deck, type, 3);
+        assert.equal(pass.total, 4000);
+        const taken = steps(() => { for (let i = 0; i < 10; i++) pass.next(); });
+        assert.ok(taken < 10 * 4000, `${type}: ${taken} steps for ten questions`);
+    }
 });

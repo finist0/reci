@@ -43,13 +43,21 @@ test("a word missing in one script is asked in the other, and only the words giv
     assert.deepEqual(found, {...fx.wikitext.find(c => c.title === "kuća").expect, url:"https://ru.wiktionary.org/wiki/ku%C4%87a"});
 });
 
-test("the English edition answers a missing page with 404 and a busy site with 429", async () => {
+test("a title the site lacks or cannot have is no failure, a busy site and a broken one are", async () => {
+    for (const [learned, translation, status, body, outcome] of fx.failures) {
+        let asked = 0;
+        const found = W.lookUp("кућа", learned, translation, undefined, async () => { asked++; return answer(status, body); });
+        if (outcome === "none") assert.equal(await found, null, `${translation} ${status}`);
+        else await assert.rejects(found, {message:outcome}, `${translation} ${status} ${JSON.stringify(body)}`);
+        assert.equal(asked, outcome === "none" ? 2 : 1, "a failure stops the lookup, a missing title does not");
+    }
+});
+
+test("the English edition is asked under both spellings and gives the address of the article", async () => {
     const asked = [];
     assert.equal(await W.lookUp("кућа", "sr", "en", undefined, async url => { asked.push(url); return answer(404, {}); }), null);
     assert.deepEqual(asked, ["https://en.wiktionary.org/api/rest_v1/page/definition/%D0%BA%D1%83%D1%9B%D0%B0",
         "https://en.wiktionary.org/api/rest_v1/page/definition/ku%C4%87a"]);
-    await assert.rejects(W.lookUp("kuća", "sr", "en", undefined, async () => answer(429, {})), /busy/);
-    await assert.rejects(W.lookUp("kuća", "sr", "en", undefined, async () => answer(500, {})), /network/);
     await assert.rejects(W.lookUp("kuća", "sr", "en", undefined, async () => { throw TypeError("offline"); }), /network/);
     const kuca = fx.rest.find(c => c.title === "kuća");
     assert.deepEqual(await W.lookUp("kuća", "sr", "en", undefined, async () => answer(200, kuca.response)),
