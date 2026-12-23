@@ -102,9 +102,10 @@ fun FormsScreen(key: String, open: (String) -> Unit, back: () -> Unit) {
     val w = Repo.word(key)
     val adj = w?.let { Forms.adjOf(it) }
     val verb = if (adj == null) w?.let { Forms.verbOf(it) } else null
-    val noun = if (adj == null && verb == null) w?.let { Forms.of(it) } else null
+    val stored = if (adj == null && verb == null) w?.let { Forms.storedOf(it) } else null
+    val noun = if (adj == null && verb == null && stored == null) w?.let { Forms.of(it) } else null
     Column(Modifier.fillMaxSize().background(p.card).systemBarsPadding()) {
-        Header(if (w != null && (adj != null || verb != null || noun != null)) Prefs.primary(w.cyr) else "", back)
+        Header(if (w != null && (adj != null || verb != null || stored != null || noun != null)) Prefs.primary(w.cyr) else "", back)
         if (w == null) return@Column
         Column(
             Modifier
@@ -116,6 +117,7 @@ fun FormsScreen(key: String, open: (String) -> Unit, back: () -> Unit) {
             when {
                 adj != null -> AdjForms(w, adj, open)
                 verb != null -> VerbForms(w, verb, open)
+                stored != null -> StoredForms(w, stored, open)
                 noun != null -> NounForms(w, noun, open)
             }
             Spacer(Modifier.height(24.dp))
@@ -126,7 +128,6 @@ fun FormsScreen(key: String, open: (String) -> Unit, back: () -> Unit) {
 // The forms of a noun: its cases in both numbers with нов in agreement, the question of each case
 // and the word that typically governs it, the forms after the numbers, and the topics of the
 // reference that explain them.
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun NounForms(w: Word, forms: Forms.Paradigm, open: (String) -> Unit) {
     val p = LocalPalette.current
@@ -147,12 +148,17 @@ private fun NounForms(w: Word, forms: Forms.Paradigm, open: (String) -> Unit) {
         if (c.collective) CountRow("2 / 3 / 4", "двојица / тројица / четворица " + c.few) else CountRow("2–4", c.few)
         CountRow("5+", c.many)
     }
-    val links = Grammar.formsLinksFor(w)
-    if (links.isNotEmpty()) {
-        Spacer(Modifier.height(16.dp))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            for (id in links) TopicChip(id, open)
-        }
+    TopicLinks(Grammar.formsLinksFor(w), open)
+}
+
+// The topics of the reference under a whole table.
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TopicLinks(links: List<String>, open: (String) -> Unit) {
+    if (links.isEmpty()) return
+    Spacer(Modifier.height(16.dp))
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        for (id in links) Box(Modifier.testTag("forms-topic-$id")) { TopicChip(id, open) }
     }
 }
 
@@ -284,6 +290,121 @@ private fun AdjNumber(num: String, title: String, rows: List<Forms.AdjRow>, noun
                     }
                 }
             }
+        }
+    }
+}
+
+// --- Stored tables of a pronoun and a numeral (storedScreen in web/v216/ui.js) ---
+
+// The remarks under a stored table, by the id its entry gives; an example in the language learned
+// follows each.
+private val STORED_NOTES = mapOf(
+    "clitics" to "Краткие формы не ставят после предлога и в начале фразы:",
+    "negative" to "С предлогом отрицательное местоимение распадается:",
+    "numerals" to "Падежные формы книжные; после предлога обычно говорят без них:",
+)
+
+private val STORED_LABEL = 56.dp
+
+// The forms of a word stored whole (a pronoun, a numeral): its sections, the remark under them
+// and the topics its card would link.
+@Composable
+private fun StoredForms(w: Word, tb: Forms.StoredTable, open: (String) -> Unit) {
+    val p = LocalPalette.current
+    Text(Labels.pos(w.pos), fontSize = 14.sp, color = p.secondary)
+    for (s in tb.sections) {
+        Spacer(Modifier.height(16.dp))
+        s.title?.let {
+            SectionLabel(t(it))
+            Spacer(Modifier.height(6.dp))
+        }
+        StoredSection(s)
+    }
+    tb.note?.let { n ->
+        Spacer(Modifier.height(12.dp))
+        Text(
+            buildAnnotatedString {
+                append(t(STORED_NOTES.getValue(n.id)) + " ")
+                withStyle(SpanStyle(fontFamily = Serif)) { append(Prefs.primary(n.example)) }
+            },
+            fontSize = 15.sp, color = p.secondary, modifier = Modifier.testTag("forms-stored-note"),
+        )
+    }
+    TopicLinks(Grammar.storedLinksFor(w), open)
+}
+
+// A section of a stored table: with the three genders, the name of the case on a line of its own
+// above its forms, as in an adjective's table; with one or two columns, its short name before
+// them, the full one for TalkBack. Each row is read whole.
+@Composable
+private fun StoredSection(s: Forms.StoredSection) {
+    val p = LocalPalette.current
+    val wide = s.head.size > 2
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(p.highlight.copy(alpha = 0.5f), RoundedCornerShape(14.dp))
+            .padding(10.dp)
+            .testTag("forms-stored-${s.id}"),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (s.head.isNotEmpty()) {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (!wide) Spacer(Modifier.width(STORED_LABEL))
+                for (h in s.head) {
+                    Text(t(h), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = p.secondary, modifier = Modifier.weight(1f).padding(horizontal = 6.dp))
+                }
+            }
+        }
+        for (r in s.rows) {
+            val tag = "forms-stored-${s.id}-${r.label}"
+            val full = t(CASE_NAMES.getValue(r.label))
+            RowLine("$tag-line")
+            if (wide) {
+                Column(Modifier.testTag(tag).semantics(mergeDescendants = true) {}) {
+                    Text(full, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = p.secondary)
+                    Spacer(Modifier.height(4.dp))
+                    StoredCells(r, s.head, Modifier)
+                }
+            } else {
+                Row(Modifier.testTag(tag).semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        t(CASE_SHORT.getValue(r.label)), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = p.secondary,
+                        modifier = Modifier.width(STORED_LABEL).semantics { contentDescription = full },
+                    )
+                    StoredCells(r, s.head, Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+// The cells of a row, each as wide as the columns it spans, its lines one under another with the
+// note after the forms; TalkBack hears the heads of its columns first.
+@Composable
+private fun StoredCells(r: Forms.StoredRow, head: List<String>, modifier: Modifier) {
+    val p = LocalPalette.current
+    Row(modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        var at = 0
+        for (c in r.cells) {
+            val heads = head.drop(at).take(c.span).joinToString(", ") { t(it) }
+            at += c.span
+            val text = buildAnnotatedString {
+                c.lines.forEachIndexed { i, l ->
+                    if (i > 0) append("\n")
+                    append(Prefs.primary(l.text))
+                    if (l.note.isNotEmpty()) withStyle(SpanStyle(color = p.secondary)) { append(" " + Prefs.primary(l.note)) }
+                }
+            }
+            Text(
+                text, fontFamily = Serif, fontSize = 16.sp, color = p.text,
+                modifier = Modifier
+                    .weight(c.span.toFloat())
+                    .fillMaxHeight()
+                    .background(p.card, RoundedCornerShape(8.dp))
+                    .padding(horizontal = 6.dp, vertical = 4.dp)
+                    .semantics { contentDescription = (if (heads.isEmpty()) "" else "$heads: ") + text.text.replace("\n", ", ") },
+            )
         }
     }
 }
