@@ -76,10 +76,11 @@ public final class DeckJob {
         if c.fragment != nil { var clean = c; clean.fragment = nil; if let stripped = clean.url { url = stripped } }
         return url
     }
+    public static func inbox(base: URL) -> URL { base.appendingPathComponent("intake",isDirectory:true) }
     // A directory lock bounds allocations across the containing app and extension.
     // Each owner lock is released by the kernel on process termination.
     public static func acquire(base: URL, create: Bool) throws -> DeckJob? {
-        var root = base.appendingPathComponent("intake",isDirectory:true)
+        var root = inbox(base:base)
         let fm = FileManager.default
         if !create && !fm.fileExists(atPath:root.path) { return nil }
         try fm.createDirectory(at:root,withIntermediateDirectories:true)

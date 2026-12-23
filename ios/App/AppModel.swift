@@ -68,6 +68,7 @@ final class AppModel: ObservableObject {
             try? FileManager.default.removeItem(at: LockDeck.dir)
             LockDeck.wallpaperDrawn = nil
             try? FileManager.default.removeItem(at: Dict.dir)
+            try? FileManager.default.removeItem(at: DeckJob.inbox(base: DeckImportSession.intakeDirectory))
             UserDefaults.standard.removeObject(forKey: Self.newsSeen)
             for k in Self.introKeys { UserDefaults.standard.removeObject(forKey: k) }
             crash.clear()

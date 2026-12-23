@@ -178,6 +178,14 @@ final class DeckImportUITests: XCTestCase {
         XCTAssertTrue(section.appears(within:uiWait))
     }
 
+    func testAFreshStartForgetsTheImportLeftByTheTestBefore() throws {
+        try launch("file")
+        XCTAssertTrue(app.switches["Первая строка содержит названия полей"].firstMatch.appears(within:uiWait))
+        try launch()
+        openLibrary()
+        XCTAssertFalse(app.buttons["resumeImport"].exists)
+    }
+
     func testADictionaryCardLabelsItsGlossesAndKeepsTheirNotesBehindReveal() throws {
         try launch("file", contents: "#html:true\n#columns:Front\tBack\nda\t\"<pre><b>yes</b>\n\nconjunction\n<b>    that</b>\nда\n\n<u>da</u>\n</pre><hr>\"")
         preview(learned: "sr")
