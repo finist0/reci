@@ -946,16 +946,13 @@ export function markShown(w) {
     const showing = `${w.key}#${prefs.cardCount}`;
     if (revisit || prefs.lastShown === showing) return false;
     const record = p => ({...p,seen:Math.min(2147483647, p.seen+1),last:clock.now(),showAt:0});
-    const publish = () => {
+    const counted = () => {
         const t = today();
-        setPrefs({todayDate:t,todayCount:prefs.todayDate === t ? prefs.todayCount+1 : 1,lastShown:showing});
+        return {todayDate:t,todayCount:prefs.todayDate === t ? prefs.todayCount+1 : 1,lastShown:showing};
     };
-    if (w.family) return durable(w,p => prefs.lastShown === showing ? null : record(p),publish,"show");
+    if (w.family) return durable(w,p => prefs.lastShown === showing ? null : record(p),() => setPrefs(counted()),"show");
     update(w,record);
-    // Saved before lastShown: the library lock runs the two writes in this order, so a page
-    // closed between them counts the showing again rather than losing it.
-    Store.saveProgress();
-    publish();
+    Store.setPrefsWithProgress(counted());
     return true;
 }
 

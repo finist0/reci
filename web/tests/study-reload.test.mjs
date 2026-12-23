@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 
 // The prefs and the progress are written in library transactions that an unloading page never
-// finishes; a reload must not find the card's lastShown saved and its showing lost.
-test("a showing is saved no later than the lastShown that marks it",async () => {
+// finishes; a reload must find both the showing and the lastShown that marks it, or neither.
+test("a showing and the lastShown that marks it are saved in one write",async () => {
     const disk = new Map();
     globalThis.localStorage = {getItem:k => disk.get(k) ?? null,setItem:(k,v) => disk.set(k,v),removeItem:k => disk.delete(k)};
     globalThis.fetch = async url => {
@@ -26,9 +26,11 @@ test("a showing is saved no later than the lastShown that marks it",async () => 
     while (queue.length) queue.shift()();
     R.step(1);
     const w = R.current();
+    while (queue.length) queue.shift()();
     assert.ok(R.markShown(w));
-    // The page lives on long enough for the writes opened so far, and no longer.
-    for (const run of queue.splice(0)) run();
+    // A page closed between two transactions would keep one write without the other.
+    assert.equal(queue.length,1);
+    queue.shift()();
     assert.ok(JSON.parse(disk.get("reci.prefs")).lastShown.startsWith(w.key+"#"));
     assert.equal(JSON.parse(disk.get("reci.progress") ?? "{}")[w.key]?.seen,1);
 });
