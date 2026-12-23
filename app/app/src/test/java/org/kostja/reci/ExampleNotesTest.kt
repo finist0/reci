@@ -21,6 +21,8 @@ import org.robolectric.annotation.Config
 import java.io.File
 import java.util.Calendar
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 // Notes on examples: the shared cases of tests/example-notes.json, which
 // data/scripts/test_build_example_notes.py, the iPhone and the web tests run too, and the loader
@@ -80,6 +82,15 @@ class ExampleNotesTest {
         site["notes/sr-ru/index.json"] = fixture.getString("index").toByteArray()
         val shards = fixture.getJSONObject("shards")
         for (s in shards.keys()) site["notes/sr-ru/$s.json"] = shards.getString(s).toByteArray()
+    }
+
+    // The notes published anew with the shard of «бити» changed.
+    private fun republish(): String {
+        val d8 = fixture.getJSONObject("shards").getString("d8").replace("Пояснение", "Новое пояснение").toByteArray()
+        site["notes/sr-ru/d8.json"] = d8
+        val index = JSONObject(fixture.getString("index"))
+        index.getJSONObject("shards").put("d8", DictUpdate.sha(d8))
+        return index.toString().also { site["notes/sr-ru/index.json"] = it.toByteArray() }
     }
 
     private fun lookups() = fixture.getJSONArray("lookups").let { a -> List(a.length()) { a.getJSONObject(it) } }
@@ -155,6 +166,79 @@ class ExampleNotesTest {
         // Once the site serves the right one, it is taken.
         publish()
         assertEquals(expected(c), note(c.getString("key"), c.getString("sentence")))
+    }
+
+    @Test
+    fun notesPublishedAnewAfterTheIndexWasReadAreReadAtTheFirstTap() {
+        publish()
+        check()
+        republish()
+        val c = lookups()[0]
+        assertEquals(expected(c)!!.replace("Пояснение", "Новое пояснение"), note(c.getString("key"), c.getString("sentence")))
+        assertEquals(2, gets.count { it.endsWith("index.json") })
+        assertEquals("the shard that came is the one the new index names", 1, gets.count { it.endsWith("d8.json") })
+        // A second tap has it on disk.
+        note(c.getString("key"), c.getString("sentence"))
+        assertEquals(3, gets.size)
+    }
+
+    @Test
+    fun aNoteGoneFromTheSiteIsNoFailure() {
+        publish()
+        check()
+        val c = lookups()[0]
+        val index = republish().replace(ExampleNotes.id(c.getString("key"), c.getString("sentence")), "00000000")
+        site["notes/sr-ru/index.json"] = index.toByteArray()
+        assertNull(note(c.getString("key"), c.getString("sentence")))
+        assertFalse(ExampleNotes.has(deck, c.getString("key"), c.getString("sentence")))
+    }
+
+    // The site holds the request for the index until the returned latch is let go; the latch of the
+    // pair tells that the request has begun.
+    private fun holdTheIndex(): Pair<CountDownLatch, CountDownLatch> {
+        val asked = CountDownLatch(1)
+        val go = CountDownLatch(1)
+        val get = DictUpdate.get
+        DictUpdate.get = { url ->
+            if (url.endsWith("index.json")) {
+                asked.countDown()
+                go.await(10, TimeUnit.SECONDS)
+            }
+            get(url)
+        }
+        return asked to go
+    }
+
+    @Test
+    fun aTapDoesNotWaitForTheIndexWhenItsShardIsKept() {
+        publish()
+        check()
+        val c = lookups()[0]
+        note(c.getString("key"), c.getString("sentence"))
+        clock += 24 * 3600_000
+        val (asked, go) = holdTheIndex()
+        val checked = ArrayList<Boolean>()
+        ExampleNotes.check(deck) { checked += it }
+        assertTrue(asked.await(10, TimeUnit.SECONDS))
+        assertEquals(expected(c), note(c.getString("key"), c.getString("sentence")))
+        assertTrue("the index has not come yet", checked.isEmpty())
+        go.countDown()
+        settle()
+        assertEquals(listOf(false), checked)
+    }
+
+    @Test
+    fun everyCallMadeWhileACheckRunsGetsItsAnswer() {
+        publish()
+        val (asked, go) = holdTheIndex()
+        val answers = ArrayList<Boolean>()
+        repeat(3) { ExampleNotes.check(deck) { answers += it } }
+        assertTrue(asked.await(10, TimeUnit.SECONDS))
+        assertTrue(answers.isEmpty())
+        go.countDown()
+        settle()
+        assertEquals(listOf(true, true, true), answers)
+        assertEquals(1, gets.size)
     }
 
     @Test
