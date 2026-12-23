@@ -340,12 +340,12 @@ final class DeckImportSession: ObservableObject {
         guard let r = review, let job else { return }
         guard !busy else { return }
         let id = needsSeparateFamily ? UUID().uuidString : family
-        let db = importer, rev = revision, title = name, a = learned, b = translation, counts = impact
+        let db = importer, rev = revision, title = name, a = learned, b = translation, counts = impact, origin = job.origin
         work {
             self.saving = true
             defer { self.saving = false }
             do {
-                let publication = try await intakeWorker { try db.save(r,name:title,learned:a,translation:b,family:id,revision:rev,job:job.id,impact:counts) }
+                let publication = try await intakeWorker { try db.save(r,name:title,learned:a,translation:b,family:id,revision:rev,job:job.id,impact:counts,origin:origin) }
                 self.discard()
                 try await self.choose(nil)
                 self.message = t("Изменения сохранены")

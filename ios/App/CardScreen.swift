@@ -171,7 +171,7 @@ struct CardText<Content: View>: View {
                     HStack(spacing: 0) {
                         Spacer()
                         SchoolsButton()
-                        if !w.imported { FlagButton(action: onReport).tourAnchor("card.flag") }
+                        FlagButton(action: onReport).tourAnchor("card.flag")
                     }
                     .padding(8)
                 }

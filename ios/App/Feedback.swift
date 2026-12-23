@@ -81,6 +81,65 @@ private var wordProblems: [(String, String)] {
     [("translation", t("Перевод")), ("stress", t("Ударение")), ("example", t("Пример")), ("forms", t("Род или формы")), ("other", t("Другое"))]
 }
 private var articleProblems: [(String, String)] { [("text", t("Ошибка в тексте")), ("other", t("Другое"))] }
+private var importedProblems: [(String, String)] {
+    [("parse", t("Карточка разобрана с ошибкой")), ("translation", t("Перевод")), ("example", t("Пример")), ("other", t("Другое"))]
+}
+
+// The picture of an imported card a report starts with, drawn from its text in the colours of the
+// theme, as the web app and Android draw it: no screenshot and no permission to ask for.
+private struct CardSnapshot: View {
+    let w: Word
+    let p: Palette
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(verbatim: w.cyr).font(.serif(40, .semibold)).foregroundStyle(p.word).padding(.bottom, 12)
+            ForEach(Array(w.senses.enumerated()), id: \.offset) { i, s in
+                if !s.label.isEmpty { small(s.label).padding(.bottom, 2) }
+                Text(verbatim: (w.senses.count > 1 ? "\(i + 1). " : "") + s.text).font(.ui(22)).foregroundStyle(p.text)
+                    .padding(.bottom, s.note.isEmpty ? 6 : 0)
+                if !s.note.isEmpty { Text(verbatim: s.note).font(.ui(17)).foregroundStyle(p.secondary).padding(.bottom, 6) }
+            }
+            if !w.examples.isEmpty { small(t("Примеры")).padding(.bottom, 4) }
+            ForEach(Array(w.examples.enumerated()), id: \.offset) { _, e in
+                Word.markedParts(e.text).reduce(Text(verbatim: "")) { line, part in
+                    line + Text(verbatim: part.text).font(.serif(21, part.marked ? .semibold : .regular)).foregroundStyle(part.marked ? p.accent : p.text)
+                }
+                Text(verbatim: e.tr).font(.ui(17)).foregroundStyle(p.secondary).padding(.bottom, 10)
+            }
+            if !w.note.isEmpty { Text(verbatim: t("Полезно знать") + ": " + w.note).font(.ui(17)).foregroundStyle(p.text) }
+        }
+        .padding(36)
+        .frame(width: 720, alignment: .leading)
+        .frame(maxHeight: CGFloat(Picture.maxSide), alignment: .top)
+        .clipped()
+        .background(p.card)
+    }
+
+    private func small(_ s: String) -> some View { Text(verbatim: s.uppercased()).font(.ui(14, .semibold)).foregroundStyle(p.secondary) }
+
+    @MainActor static func picture(_ w: Word, _ p: Palette) -> Picture? {
+        let renderer = ImageRenderer(content: CardSnapshot(w: w, p: p))
+        renderer.scale = 1
+        return renderer.uiImage?.pngData().flatMap(PictureField.jpeg).map(Picture.init(jpeg:))
+    }
+}
+
+// What a report of an imported card starts with, each part editable or removable before it goes.
+private struct ImportedForm {
+    let key: String
+    var deck: String, source: String, type: String
+    let raw: String?
+    var rawOn = true, rawOpen = false
+
+    init(_ r: ImportedReport?, key: String) {
+        self.key = r?.key ?? key
+        deck = (r?.deck ?? "").prefix(units: 256)
+        source = (r?.origin ?? "").prefix(units: 1024)
+        type = (r?.typeLine ?? "").prefix(units: 2000)
+        raw = r?.raw.flatMap { $0.isEmpty ? nil : $0 }
+    }
+}
 
 // The layout of the forms below: a title, the fields, Cancel and Send.
 private struct FormFrame<Content: View>: View {
@@ -219,6 +278,12 @@ private struct PictureField: View {
             item = nil
             take { try? await now.loadTransferable(type: Data.self) }
         }
+        // The thumbnail of whatever picture goes, the one picked or the one the form starts with.
+        .task(id: picture) {
+            let data = picture.flatMap { Data(base64Encoded: $0.data) }
+            size = data?.count ?? 0
+            thumb = data.flatMap { Self.scaled($0, 168) }.flatMap(UIImage.init(data:))
+        }
     }
 
     private var icon: some View {
@@ -232,13 +297,7 @@ private struct PictureField: View {
         failed = false
         Task {
             let made = await Task.detached { await load().flatMap { Self.jpeg($0) } }.value
-            if let made, let small = Self.scaled(made, 168).flatMap(UIImage.init(data:)) {
-                picture = Picture(jpeg: made)
-                size = made.count
-                thumb = small
-            } else {
-                failed = true
-            }
+            if let made { picture = Picture(jpeg: made) } else { failed = true }
             busy = false
         }
     }
@@ -294,13 +353,16 @@ struct ReportSheet: View {
     @State private var preparing = false
     @State private var error = ""
     @State private var started = false
+    // An imported card: what the form starts with, nil until it is read, and the picture drawn.
+    @State private var form: ImportedForm?
+    @State private var snapshot: Picture?
 
     var body: some View {
         let p = model.palette
-        FormFrame(title: t("Что не так?"), sendTitle: t("Отправить"), canSend: problem != nil && !preparing, onSend: send) {
-            Text(w.pos == "note" ? model.prefs.native(w.cyr) : model.prefs.primary(w.cyr)).foregroundStyle(p.secondary)
+        FormFrame(title: t("Что не так?"), sendTitle: t("Отправить"), canSend: problem != nil && !preparing && (!w.imported || form != nil), onSend: send) {
+            Text(w.imported ? w.cyr : w.pos == "note" ? model.prefs.native(w.cyr) : model.prefs.primary(w.cyr)).foregroundStyle(p.secondary)
             FlowLayout(spacing: 8) {
-                ForEach(w.isArticle ? articleProblems : wordProblems, id: \.0) { k, title in
+                ForEach(w.imported ? importedProblems : w.isArticle ? articleProblems : wordProblems, id: \.0) { k, title in
                     Button { problem = k } label: {
                         Text(title).font(.ui(14, .medium)).foregroundStyle(problem == k ? .white : p.text)
                             .padding(.horizontal, 14).padding(.vertical, 8)
@@ -314,6 +376,7 @@ struct ReportSheet: View {
             Field(placeholder: t("Что именно не так"), text: $text, lines: 4, limit: 2000) {
                 AnyView(PictureField(picture: $picture, busy: $preparing, count: $0))
             }
+            if w.imported { importedFields }
             Field(placeholder: t("Почта для ответа, если нужен ответ"), text: $email, email: true)
             if !error.isEmpty { Text(error).foregroundStyle(markDontKnow).font(.ui(14)) }
         }
@@ -321,15 +384,73 @@ struct ReportSheet: View {
             if !started {
                 started = true
                 email = model.telemetry.state.email
+                if w.imported { prefill() }
             }
+        }
+    }
+
+    private func prefill() {
+        preparing = true
+        let key = w.key
+        Task {
+            // The library may be busy for a moment: the form goes on without it.
+            let report = await Task.detached { try? DeckImporter(dir: LockDeck.dir).report(key) }.value
+            form = ImportedForm(report, key: key)
+            snapshot = CardSnapshot.picture(w, model.palette)
+            picture = picture ?? snapshot
+            preparing = false
+        }
+    }
+
+    @ViewBuilder private var importedFields: some View {
+        let p = model.palette
+        if let form = Binding($form) {
+            part(t("Колода"), form.deck, limit: 256, id: "reportDeck")
+            part(t("Откуда колода"), form.source, limit: 1024, id: "reportSource")
+            part(t("Тип записи и поля"), form.type, limit: 2000, id: "reportType", lines: 2)
+            if let raw = form.wrappedValue.raw {
+                Toggle(t("Приложить исходную запись (%d КБ)", (raw.utf8.count + 1023) / 1024), isOn: form.rawOn)
+                    .font(.ui(15)).accessibilityIdentifier("reportRaw")
+                Button(form.wrappedValue.rawOpen ? t("Скрыть запись") : t("Показать запись")) { form.wrappedValue.rawOpen.toggle() }
+                    .font(.ui(15)).accessibilityIdentifier("reportRawOpen")
+                if form.wrappedValue.rawOpen {
+                    ScrollView {
+                        Text(verbatim: raw).font(.system(size: 12, design: .monospaced)).foregroundStyle(p.text)
+                            .frame(maxWidth: .infinity, alignment: .leading).accessibilityIdentifier("reportRawText")
+                    }
+                    .frame(maxHeight: 240).padding(10).background(RoundedRectangle(cornerRadius: 12).fill(p.panel))
+                }
+            }
+            let f = form.wrappedValue
+            Text(ImportedReport.sent(picture: picture != nil, snapshot: picture != nil && picture == snapshot, deck: f.deck, source: f.source,
+                                     type: f.type, raw: f.raw != nil && f.rawOn))
+                .font(.ui(12)).foregroundStyle(p.secondary).accessibilityIdentifier("reportSent")
+        } else {
+            Text(t("Готовлю сведения о карточке…")).font(.ui(14)).foregroundStyle(p.secondary).accessibilityIdentifier("reportLoading")
+        }
+    }
+
+    private func part(_ label: String, _ text: Binding<String>, limit: Int, id: String, lines: Int = 1) -> some View {
+        let p = model.palette
+        return VStack(alignment: .leading, spacing: 4) {
+            Text(label).font(.ui(13)).foregroundStyle(p.secondary)
+            TextField(label, text: text, axis: lines > 1 ? .vertical : .horizontal).lineLimit(lines...lines + 4)
+                .padding(12)
+                .background(RoundedRectangle(cornerRadius: 12).fill(p.bg))
+                .overlay(RoundedRectangle(cornerRadius: 12).stroke(p.divider))
+                .accessibilityIdentifier(id)
+                .onChange(of: text.wrappedValue) { old, now in
+                    if now.utf16.count > limit { text.wrappedValue = MessageLimit.fit(old: old, new: now, limit: limit) }
+                }
         }
     }
 
     private func send() -> Bool {
         let body = text.trimmingCharacters(in: .whitespacesAndNewlines)
         let mail = email.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !w.imported, let problem else { return false }
-        if body.isEmpty {
+        guard let problem else { return false }
+        // The parts sent along say what is wrong with an imported card.
+        if body.isEmpty && !w.imported {
             error = t("Напишите, что не так")
             return false
         }
@@ -337,9 +458,11 @@ struct ReportSheet: View {
             error = t("Проверьте адрес почты")
             return false
         }
-        let card = CardInfo(key: String(w.key.prefix(120)), word: String(Translit.plain(w.cyr).prefix(120)), problem: problem,
-                            latin: model.prefs.latinFirst, stress: model.prefs.accentMode,
-                            deck: w.alternateTranslation.map { Decks.pick(model.deck.target,$0).id } ?? deck ?? model.prefs.deckId)
+        let card = form.map { f in
+            CardInfo(key: f.key, word: w.cyr, problem: problem, deck: f.deck, source: f.source, type: f.type, raw: f.rawOn ? f.raw : nil)
+        } ?? CardInfo(key: String(w.key.prefix(120)), word: String(Translit.plain(w.cyr).prefix(120)), problem: problem,
+                      latin: model.prefs.latinFirst, stress: model.prefs.accentMode,
+                      deck: w.alternateTranslation.map { Decks.pick(model.deck.target,$0).id } ?? deck ?? model.prefs.deckId)
         model.sendFeedback(kind: "card", text: body, card: card, email: mail, image: picture)
         return true
     }
