@@ -1,0 +1,140 @@
+// The simple formatting an imported card keeps (AnkiMarkup.kt, AnkiMarkup.swift).
+// The meaning and the note of a card store it as control characters no deck
+// editor types: bold and italic open and close, a link is its target, its text
+// and an end, and a line of the note may start as an item of a list. Only the
+// card itself shows them; everything else reads plainText().
+export const BOLD = "\u0002", UNBOLD = "\u0003", ITALIC = "\u0004", UNITALIC = "\u0005";
+export const LINK = "\u0006", LINK_TEXT = "\u001f", LINK_END = "\u0007", BULLET = "\u0010", NUMBERED = "\u0011";
+export const MARKERS = /[\u0002-\u0007\u0010\u0011\u001f]/;
+
+const isMarker = c => MARKERS.test(c);
+
+// The text a card shows, without its marks and link targets.
+export function plainText(s) {
+    if (!MARKERS.test(s)) return s;
+    let out = "", target = false;
+    for (let i = 0; i < s.length; i++) {
+        const c = s[i];
+        if (c === LINK) target = true;
+        else if (c === LINK_TEXT) target = false;
+        else if (!target && !isMarker(c)) out += c;
+    }
+    return out;
+}
+
+// s with only the shown characters of want left, want being what is left of
+// its plain text once characters are taken out of it. The marks stay where they
+// were among the characters kept.
+export function keepShown(s, want) {
+    let out = "", j = 0, target = false;
+    for (let i = 0; i < s.length; i++) {
+        const c = s[i];
+        if (c === LINK) target = true;
+        else if (c === LINK_TEXT) target = false;
+        if (target || isMarker(c)) out += c;
+        else if (j < want.length && want[j] === c) { out += c; j++; }
+    }
+    return out;
+}
+
+// The runs of one line: each with its text, its style and the target of its link.
+export function textRuns(s) {
+    const runs = [];
+    let bold = false, italic = false, link = null, target = null, text = "";
+    const flush = () => {
+        if (text) runs.push({text, bold, italic, link});
+        text = "";
+    };
+    for (let i = 0; i < s.length; i++) {
+        const c = s[i];
+        if (target !== null && c !== LINK_TEXT) { target += c; continue; }
+        switch (c) {
+        case BOLD: case UNBOLD: flush(); bold = c === BOLD; break;
+        case ITALIC: case UNITALIC: flush(); italic = c === ITALIC; break;
+        case LINK: flush(); target = ""; break;
+        case LINK_TEXT: link = target; target = null; break;
+        case LINK_END: flush(); link = null; break;
+        case BULLET: case NUMBERED: break;
+        default: text += c;
+        }
+    }
+    flush();
+    return runs;
+}
+
+// The items of the lists of a note with their bullets and numbers as text.
+export function listed(s) {
+    let n = 0;
+    return s.split("\n").map(line => {
+        const kind = line[0];
+        if (kind !== NUMBERED) n = 0;
+        if (kind !== BULLET && kind !== NUMBERED) return line;
+        let i = 1;
+        while (line[i] === " " || line[i] === "\t") i++;
+        return (kind === BULLET ? "• " : ++n + ". ") + line.slice(i);
+    }).join("\n");
+}
+
+// Splits a meaning into its senses as split() would its plain text: a link is
+// never cut, and a style open at the end of a sense goes on in the next one.
+// Each sense closes its styles.
+export function splitRich(s, separator) {
+    if (!MARKERS.test(s)) return s.split(separator);
+    const links = [];
+    const masked = s.replace(/\u0006[^\u001f]*\u001f[^\u0007]*\u0007/g, link => { links.push(link); return "\u0012"; });
+    let next = 0, bold = false, italic = false;
+    return masked.split(separator).map(part => {
+        const piece = (bold ? BOLD : "") + (italic ? ITALIC : "") + part.replace(/\u0012/g, () => links[next++]);
+        for (const c of piece) {
+            if (c === BOLD || c === UNBOLD) bold = c === BOLD;
+            else if (c === ITALIC || c === UNITALIC) italic = c === ITALIC;
+        }
+        return piece + (italic ? UNITALIC : "") + (bold ? UNBOLD : "");
+    });
+}
+
+// The key a word is found by among the headwords of an imported deck: the
+// headword up to a comma, a semicolon, a bracket or a slash, folded. An
+// inflected form or a word without the article of its headword is no match.
+export const headKey = (word, lang, fold) => fold(word.split(/[,;(/]/)[0], lang);
+
+// The words of an example: letters with their marks and the hyphens inside a
+// word, as Lemmas.pieces takes them, each with where it is in the text.
+export function textWords(s) {
+    const out = [], letter = /[\p{L}\p{M}]/u;
+    let start = -1;
+    for (let i = 0; i < s.length;) {
+        const cp = s.codePointAt(i), size = cp > 0xffff ? 2 : 1, ch = s.slice(i, i + size);
+        const inside = letter.test(ch) || ch === "-" && start >= 0 && letter.test(String.fromCodePoint(s.codePointAt(i + 1) ?? 32));
+        if (inside && start < 0) start = i;
+        if (!inside && start >= 0) { out.push({start, end: i, word: s.slice(start, i)}); start = -1; }
+        i += size;
+    }
+    if (start >= 0) out.push({start, end: s.length, word: s.slice(start)});
+    return out;
+}
+
+// The cards of each imported deck by headKey, for its links and the words of
+// its examples. A word opens the first card it is the headword of, never the
+// card it is on.
+export class ImportedIndex {
+    #decks = new Map();
+    constructor(words, lang, fold) {
+        this.lang = lang;
+        this.fold = fold;
+        for (const w of words) {
+            if (!w.family) continue;
+            const key = headKey(w.cyr, lang, fold);
+            if (!key) continue;
+            let deck = this.#decks.get(w.family);
+            if (!deck) this.#decks.set(w.family, deck = new Map());
+            const keys = deck.get(key);
+            if (keys) { if (keys.length < 2) keys.push(w.key); } else deck.set(key, [w.key]);
+        }
+    }
+
+    open(family, word, self) {
+        const keys = this.#decks.get(family)?.get(headKey(word, this.lang, this.fold));
+        return keys?.find(k => k !== self) ?? null;
+    }
+}
