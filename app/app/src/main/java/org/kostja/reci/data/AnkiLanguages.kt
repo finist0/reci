@@ -6,8 +6,14 @@ import java.util.Locale
 internal class AnkiLanguages(profiles: Map<String, String>) {
     data class Guess(val tag: String? = null, val confidence: String = "unknown")
     // Close languages of one script that a short list mixes up: a few Serbian verbs read as
-    // Ukrainian more often than as Serbian. Serbian is written in both scripts.
-    private val confusable = mapOf("cy" to listOf("ru", "uk", "bg", "sr"), "la" to listOf("sr", "hr", "bs", "pl"))
+    // Ukrainian more often than as Serbian. Each has the letters of the others that it lacks: a
+    // sample with one of them is not in that language (a hard sign is Bulgarian: Russian has it
+    // too rarely to count). Serbian is written in both scripts.
+    private val confusable = mapOf(
+        "cy" to mapOf("ru" to "ъіїєґђјљњћџ", "uk" to "ыэёъђјљњћџ", "bg" to "ыэёіїєґђјљњћџ", "sr" to "ыэёъьйщюяіїєґ"),
+        "la" to mapOf("sr" to "ąęłńóśźżwy", "hr" to "ąęłńóśźżwy", "bs" to "ąęłńóśźżwy", "pl" to "čđšžv"),
+    )
+    private fun named(tag: String, labels: List<String>) = tag in labels || aliases[tag]?.split(" ")?.any { it in labels } == true
     private val word = Regex("""\p{L}[\p{L}\p{M}]*""")
     private val url = Regex("""https?://[^\s\p{Z}\u0085]+""", RegexOption.IGNORE_CASE)
     private val cyrillicStress = Regex("""([\u0400-\u052f])[\u0300\u0301]+""")
@@ -164,20 +170,24 @@ internal class AnkiLanguages(profiles: Map<String, String>) {
     }
 
     // course is the pair learned now, [learned, translation]: within a confusable group a
-    // "possible" guess gives way to its language of the same role, else to the other one,
-    // but never to the language of the other column.
+    // "possible" guess gives way to its language of the same role, else to the other one, but
+    // never to the language of the other column or one the letters rule out. A guess that a
+    // field or the deck names stays: many right guesses are only "possible".
     fun pair(sample: Sample, learnedHint: String = "", translationHint: String = "", course: List<String> = emptyList()): Languages {
         val word = guess(sample.words, learnedHint, sample.sharedTitle)
         val meaning = guess(sample.meanings, translationHint)
-        val learned = preferCourse(word, sample.words, course, meaning.tag)
-        return Languages(learned, preferCourse(meaning, sample.meanings, course.reversed(), learned.tag))
+        val learned = preferCourse(word, sample.words, learnedHint + " " + sample.sharedTitle, course, meaning.tag)
+        return Languages(learned, preferCourse(meaning, sample.meanings, translationHint, course.reversed(), learned.tag))
     }
 
-    private fun preferCourse(guess: Guess, values: List<String>, order: List<String>, other: String?): Guess {
-        if (guess.confidence != "possible") return guess
-        val group = sampled(values)?.script?.let { confusable[it] }.orEmpty()
-        val tag = order.firstOrNull { it in group && it != other }?.takeIf { guess.tag in group }
-        return if (tag != null) Guess(tag, "possible") else guess
+    private fun preferCourse(guess: Guess, values: List<String>, hint: String, order: List<String>, other: String?): Guess {
+        if (guess.confidence != "possible" || guess.tag == null || named(guess.tag, tokens(hint))) return guess
+        val sample = sampled(values) ?: return guess
+        val lacks = confusable[sample.script].orEmpty()
+        if (guess.tag !in lacks) return guess
+        val letters = sample.words.joinToString("").toSet()
+        val tag = order.firstOrNull { c -> c != other && lacks[c]?.none { it in letters } == true } ?: return guess
+        return Guess(tag, "possible")
     }
 
     private data class Sampled(val unique: List<String>, val words: List<String>, val script: String)
@@ -226,7 +236,7 @@ internal class AnkiLanguages(profiles: Map<String, String>) {
             val matches = words.count { it in p.words }
             val morphology = words.count { w -> endings[tag].orEmpty().any { w.endsWith(it) } }
             val distinctiveRoots = words.count { stems[it.take(4)]?.singleOrNull() == tag }
-            val hinted = tag in labels || aliases[tag]?.split(" ")?.any { it in labels } == true
+            val hinted = named(tag, labels)
             val score = 180 * distinctiveRoots / words.size + 90 * morphology / words.size +
                 (100 * weighted / evidence).toInt() + 180 * matches / words.size + (if (bonus) 16 else 0)
             Rank(tag, score, matches, hinted)

@@ -191,11 +191,12 @@ class AnkiReaderTest {
         for (i in 0 until cases.length()) {
             val row = cases.getJSONObject(i)
             val sample = AnkiLanguages.Sample()
+            val sections = if (row.has("title")) listOf(AnkiSection("s", row.getString("title"))) else emptyList()
             for ((word, meaning) in strings(row.getJSONArray("words")).zip(strings(row.getJSONArray("meanings"))))
-                sample.add(AnkiCard(null, "T", null, emptyList(), word, meaning, null, null, null))
+                sample.add(AnkiCard(null, "T", null, sections, word, meaning, null, null, null))
             fun want(key: String) = row.getJSONObject(key).let { AnkiLanguages.Guess(it.getString("tag"), it.getString("confidence")) }
             assertEquals(row.getString("name"), AnkiLanguages.Languages(want("learned"), want("translation")),
-                detector.pair(sample, course = strings(row.getJSONArray("course"))))
+                detector.pair(sample, row.optString("learnedHint"), row.optString("translationHint"), strings(row.getJSONArray("course"))))
         }
     }
 
