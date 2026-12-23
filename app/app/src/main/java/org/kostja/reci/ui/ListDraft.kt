@@ -3,6 +3,8 @@ package org.kostja.reci.ui
 import android.content.Context
 import androidx.compose.runtime.*
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONException
@@ -35,6 +37,9 @@ internal class ListDraft(val pair: LanguagePair) {
 internal object ListDrafts {
     private val io = Executors.newSingleThreadExecutor()
     private val order = io.asCoroutineDispatcher()
+    // Held while a list goes into the library and its draft is deleted: another My decks opened
+    // meanwhile must not read the draft of a list about to be saved.
+    val saving = Mutex()
 
     private fun file(ctx: Context, pair: LanguagePair) =
         File(ctx.noBackupFilesDir,"list-drafts/" + pair.learned + "_" + pair.translation + ".json")
@@ -59,10 +64,12 @@ internal object ListDrafts {
 
     // The list left in this pair, or a new one: also for a file a power loss left empty or another
     // version wrote.
-    suspend fun read(ctx: Context, pair: LanguagePair): ListDraft = withContext(order) {
-        try { parsed(file(ctx,pair).readText(),pair) }
-        catch (_: IOException) { ListDraft(pair) }
-        catch (_: JSONException) { ListDraft(pair) }
+    suspend fun read(ctx: Context, pair: LanguagePair): ListDraft = saving.withLock {
+        withContext(order) {
+            try { parsed(file(ctx,pair).readText(),pair) }
+            catch (_: IOException) { ListDraft(pair) }
+            catch (_: JSONException) { ListDraft(pair) }
+        }
     }
 
     private fun parsed(text: String, pair: LanguagePair): ListDraft {

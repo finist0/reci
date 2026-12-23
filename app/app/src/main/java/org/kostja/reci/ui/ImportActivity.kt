@@ -8,6 +8,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.*
 import kotlinx.coroutines.*
+import kotlinx.coroutines.sync.withLock
 import org.kostja.reci.data.*
 import java.io.File
 import java.util.UUID
@@ -499,10 +500,12 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
         if (problem != null) { message = t(problem); return@work }
         val preview = SchoolList.previewOf(d.rows,title)
         writing {
-            savedList = coordinator.commitList(title,d.pair,preview)
-            // On the main thread, where the draft is kept, or it could be written again after the
-            // deletion; also when the screen is closed meanwhile, as the list is saved by now.
-            withContext(NonCancellable + Dispatchers.Main) { dropDraft() }
+            ListDrafts.saving.withLock {
+                savedList = coordinator.commitList(title,d.pair,preview)
+                // On the main thread, where the draft is kept, or it could be written again after
+                // the deletion; also when the screen is closed meanwhile, as the list is saved by now.
+                withContext(NonCancellable + Dispatchers.Main) { dropDraft() }
+            }
         }
     }
     fun discardFile() {
