@@ -95,6 +95,12 @@ final class AnkiMarkupTests: XCTestCase {
         }
     }
 
+    func testAStoredTextWithTheControlCharactersOfItsDeckIsRead() {
+        for o in fixture["stored"] as! [[String: Any]] {
+            XCTAssertEqual(Word.importedSenses(o["text"] as! String).map(\.text), o["senses"] as? [String], "\(o)")
+        }
+    }
+
     func testALineOfACardSplitsIntoItsRunsOfTextStyleAndLink() {
         for o in fixture["runs"] as! [[String: Any]] {
             let line = o["line"] as! String

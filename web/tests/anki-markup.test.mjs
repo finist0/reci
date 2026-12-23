@@ -73,6 +73,10 @@ test("a field without formatting is stored as before, and one without a note id 
     for (const c of convert()) assert.equal(plainText(c.example ?? ""), c.example ?? "");
 });
 
+test("a stored text with the control characters of its deck is read", () => {
+    for (const {text, senses} of fixture.stored) assert.deepEqual(importedSenses(text).map(s => s.text), senses, JSON.stringify(text));
+});
+
 test("a line of a card splits into its runs of text, style and link", () => {
     for (const {line, runs} of fixture.runs) {
         assert.deepEqual(textRuns(line).map(r => ({text: r.text, ...(r.bold ? {bold: true} : {}), ...(r.italic ? {italic: true} : {}),

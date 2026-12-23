@@ -109,7 +109,8 @@ internal object AnkiMarkup {
     fun splitRich(s: String, separator: Regex): List<String> {
         if (!hasMarkers(s)) return s.split(separator)
         val links = ArrayList<String>()
-        val masked = wholeLink.replace(s) { links += it.value; "\u0012" }
+        // Earlier versions stored a deck's own U+0012, which is no link here.
+        val masked = wholeLink.replace(s.replace("\u0012", "")) { links += it.value; "\u0012" }
         var next = 0
         var bold = false
         var italic = false
