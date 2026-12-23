@@ -44,7 +44,11 @@ test("selection, showings, answers and stars become visible only after their pri
     const reopened = await import("../v216/store.js?shipping-after-rejection");
     assert.equal(reopened.deck(),lastShipped);
     assert.equal(lastShipped,previous);
+    // A showing is saved after its card is drawn, which stays under the finger.
+    let drawn = 0;
+    S.onChange(() => drawn++);
     assert.deepEqual(await Promise.all([R.markShown(w),R.markShown(w)]),[true,false]);
+    assert.equal(drawn,0);
     assert.equal(R.progress(w).seen,1);
     assert.equal(await R.answer(w,3),true);
     const graded = {...R.progress(w)};
@@ -74,4 +78,11 @@ test("selection, showings, answers and stars become visible only after their pri
     assert.equal(merged[prefix+"currentKey"],undefined);
     assert.equal(merged[prefix+"cardCount"],91);
     assert.deepEqual(JSON.parse(storage.get("reci.prefs")).categories,["L2"]);
+    // A showing that is saved after a failed write takes the notice of it off the screen.
+    db.put = async () => {};
+    S.prefs.lastShown = "";
+    drawn = 0;
+    assert.equal(await R.markShown(w),true);
+    assert.ok(!S.libraryWriteFailed);
+    assert.ok(drawn);
 });

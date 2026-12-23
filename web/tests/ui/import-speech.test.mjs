@@ -168,3 +168,30 @@ test("voices that come late change only the speaker of an imported card",async t
     await setVoices(page,[]);
     assert.equal(await page.eval(`!!document.querySelector(${JSON.stringify(speaker)})`),false);
 });
+
+// The showing is saved some time after the card is drawn. In one turn, so that the card is looked at
+// before the save ends; refreshLibrary waits for it.
+test("the saved showing of an imported card does not draw it anew",async t => {
+    const page = await app(t);
+    await importGerman(page);
+    const [counted,same,shown,settings] = await page.eval(`(async () => {
+        const R = await import("./v216/repo.js");
+        await R.refreshLibrary();
+        const before = R.todayCount(), word = () => document.querySelector("[data-imported-text] .headword");
+        document.querySelector('[data-act="next"]').click();
+        await null;
+        const drawn = word();
+        await R.refreshLibrary();
+        const same = !!drawn && drawn === word(), counted = R.todayCount() - before;
+        // The settings count the cards of the day, and are drawn anew.
+        document.querySelector('[data-act="next"]').click();
+        await null;
+        document.querySelector('[data-act="settings"]').click();
+        await R.refreshLibrary();
+        await null;
+        return [counted,same,R.todayCount(),document.getElementById("app").innerText];
+    })()`);
+    assert.equal(counted,1);
+    assert.equal(same,true);
+    assert.match(settings,new RegExp("(^|\\D)" + shown + " сегодня"));
+});
