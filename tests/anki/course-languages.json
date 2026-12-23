@@ -266,7 +266,7 @@
   }
  },
  {
-  "name": "Cyrillic Serbian gives way to Russian on ru-en",
+  "name": "Serbian letters keep a Serbian list on ru-en",
   "words": [
    "кућа",
    "прозор",
@@ -300,7 +300,7 @@
    "en"
   ],
   "learned": {
-   "tag": "ru",
+   "tag": "sr",
    "confidence": "possible"
   },
   "translation": {
@@ -309,7 +309,7 @@
   }
  },
  {
-  "name": "a possible Polish list gives way to Serbian on sr-en",
+  "name": "Polish letters keep a Polish list on sr-en",
   "words": [
    "jeść",
    "pić",
@@ -343,7 +343,7 @@
    "en"
   ],
   "learned": {
-   "tag": "sr",
+   "tag": "pl",
    "confidence": "possible"
   },
   "translation": {
@@ -435,6 +435,335 @@
   "course": [],
   "learned": {
    "tag": "uk",
+   "confidence": "possible"
+  },
+  "translation": {
+   "tag": "uk",
+   "confidence": "possible"
+  }
+ },
+ {
+  "name": "Polish on sr-ru",
+  "words": [
+   "być",
+   "mieć",
+   "robić",
+   "dom",
+   "kobieta",
+   "mężczyzna",
+   "dziecko",
+   "woda",
+   "chleb",
+   "mleko",
+   "dzień",
+   "noc",
+   "jutro",
+   "wczoraj",
+   "dzisiaj",
+   "pies",
+   "kot",
+   "książka",
+   "szkoła",
+   "praca",
+   "miasto",
+   "ulica"
+  ],
+  "meanings": [
+   "читать",
+   "писать",
+   "говорить",
+   "слушать",
+   "смотреть",
+   "спать",
+   "бегать",
+   "плавать",
+   "петь",
+   "играть",
+   "покупать",
+   "работать",
+   "читать",
+   "писать",
+   "говорить",
+   "слушать",
+   "смотреть",
+   "спать",
+   "бегать",
+   "плавать",
+   "петь",
+   "играть"
+  ],
+  "course": [
+   "sr",
+   "ru"
+  ],
+  "learned": {
+   "tag": "pl",
+   "confidence": "possible"
+  },
+  "translation": {
+   "tag": "ru",
+   "confidence": "possible"
+  }
+ },
+ {
+  "name": "Bulgarian on sr-ru",
+  "words": [
+   "съм",
+   "имам",
+   "правя",
+   "къща",
+   "жена",
+   "мъж",
+   "дете",
+   "вода",
+   "хляб",
+   "мляко",
+   "ден",
+   "нощ",
+   "утре",
+   "вчера",
+   "днес",
+   "куче",
+   "котка",
+   "книга",
+   "училище",
+   "работа",
+   "град",
+   "улица"
+  ],
+  "meanings": [
+   "читать",
+   "писать",
+   "говорить",
+   "слушать",
+   "смотреть",
+   "спать",
+   "бегать",
+   "плавать",
+   "петь",
+   "играть",
+   "покупать",
+   "работать",
+   "читать",
+   "писать",
+   "говорить",
+   "слушать",
+   "смотреть",
+   "спать",
+   "бегать",
+   "плавать",
+   "петь",
+   "играть"
+  ],
+  "course": [
+   "sr",
+   "ru"
+  ],
+  "learned": {
+   "tag": "bg",
+   "confidence": "possible"
+  },
+  "translation": {
+   "tag": "ru",
+   "confidence": "possible"
+  }
+ },
+ {
+  "name": "Ukrainian on sr-ru",
+  "words": [
+   "бути",
+   "мати",
+   "робити",
+   "дім",
+   "жінка",
+   "чоловік",
+   "дитина",
+   "вода",
+   "хліб",
+   "молоко",
+   "день",
+   "ніч",
+   "завтра",
+   "вчора",
+   "сьогодні",
+   "собака",
+   "кіт",
+   "книга",
+   "школа",
+   "робота",
+   "місто",
+   "вулиця"
+  ],
+  "meanings": [
+   "читать",
+   "писать",
+   "говорить",
+   "слушать",
+   "смотреть",
+   "спать",
+   "бегать",
+   "плавать",
+   "петь",
+   "играть",
+   "покупать",
+   "работать",
+   "читать",
+   "писать",
+   "говорить",
+   "слушать",
+   "смотреть",
+   "спать",
+   "бегать",
+   "плавать",
+   "петь",
+   "играть"
+  ],
+  "course": [
+   "sr",
+   "ru"
+  ],
+  "learned": {
+   "tag": "uk",
+   "confidence": "possible"
+  },
+  "translation": {
+   "tag": "ru",
+   "confidence": "possible"
+  }
+ },
+ {
+  "name": "a field that names Ukrainian keeps a list without a letter of its own",
+  "words": [
+   "читати",
+   "писати",
+   "говорити",
+   "слушати",
+   "гледати",
+   "спавати",
+   "трчати",
+   "пливати",
+   "певати",
+   "играти",
+   "куповати",
+   "радити"
+  ],
+  "meanings": [
+   "читать",
+   "писать",
+   "говорить",
+   "слушать",
+   "смотреть",
+   "спать",
+   "бегать",
+   "плавать",
+   "петь",
+   "играть",
+   "покупать",
+   "работать"
+  ],
+  "course": [
+   "sr",
+   "ru"
+  ],
+  "learnedHint": "Ukrainian uk",
+  "learned": {
+   "tag": "uk",
+   "confidence": "possible"
+  },
+  "translation": {
+   "tag": "ru",
+   "confidence": "possible"
+  }
+ },
+ {
+  "name": "a deck that names Croatian keeps it",
+  "words": [
+   "pas",
+   "mačka",
+   "konj",
+   "krava",
+   "svinja",
+   "ovca",
+   "koza",
+   "kokoška",
+   "patka",
+   "zec",
+   "medved",
+   "vuk",
+   "lisica",
+   "miš",
+   "ptica",
+   "riba"
+  ],
+  "meanings": [
+   "читать",
+   "писать",
+   "говорить",
+   "слушать",
+   "смотреть",
+   "спать",
+   "бегать",
+   "плавать",
+   "петь",
+   "играть",
+   "покупать",
+   "работать",
+   "читать",
+   "писать",
+   "говорить",
+   "слушать"
+  ],
+  "course": [
+   "sr",
+   "ru"
+  ],
+  "title": "Croatian words::Animals",
+  "learned": {
+   "tag": "hr",
+   "confidence": "possible"
+  },
+  "translation": {
+   "tag": "ru",
+   "confidence": "possible"
+  }
+ },
+ {
+  "name": "the same column names count for the translation",
+  "words": [
+   "читати",
+   "писати",
+   "говорити",
+   "слушати",
+   "гледати",
+   "спавати",
+   "трчати",
+   "пливати",
+   "певати",
+   "играти",
+   "куповати",
+   "радити"
+  ],
+  "meanings": [
+   "читать",
+   "писать",
+   "говорить",
+   "слушать",
+   "смотреть",
+   "спать",
+   "бегать",
+   "плавать",
+   "петь",
+   "играть",
+   "покупать",
+   "работать"
+  ],
+  "course": [
+   "sr",
+   "ru"
+  ],
+  "translationHint": "Ukrainian",
+  "learned": {
+   "tag": "sr",
    "confidence": "possible"
   },
   "translation": {

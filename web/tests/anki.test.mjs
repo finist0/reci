@@ -69,10 +69,11 @@ test("offline language guesses and abstentions", async () => {
 test("a possible guess among close languages of one script gives way to the course", async () => {
     const { AnkiLanguages, Sample } = await import("../v216/anki/anki-language.js");
     const detector = new AnkiLanguages(JSON.parse(readFileSync(new URL("../../app/app/src/main/assets/anki-languages.json", import.meta.url))));
-    for (const { name, words, meanings, course, learned, translation } of JSON.parse(fixture("course-languages.json"))) {
+    for (const { name, words, meanings, course, title, learnedHint, translationHint, learned, translation } of JSON.parse(fixture("course-languages.json"))) {
         const sample = new Sample();
-        words.forEach((word, i) => sample.add({ sections: [], word, meaning: meanings[i] }));
-        assert.deepEqual(detector.pair(sample, { course }), { learned, translation }, name);
+        const sections = title ? [{ id: "s", name: title }] : [];
+        words.forEach((word, i) => sample.add({ sections, word, meaning: meanings[i] }));
+        assert.deepEqual(detector.pair(sample, { course, learnedHint, translationHint }), { learned, translation }, name);
     }
 });
 

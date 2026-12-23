@@ -34,8 +34,14 @@ const endings = {
 const latin = [["de","ßäöü"],["es","ñ¿¡"],["pt","ãõ"],["fr","œèêë"],["it","ìò"],["pl","łśźżęą"],["tr","ğşı"],["bs hr sr","đčć"]];
 
 // Close languages of one script that a short list mixes up: a few Serbian verbs read as
-// Ukrainian more often than as Serbian. Serbian is written in both scripts.
-const confusable = { cy: ["ru", "uk", "bg", "sr"], la: ["sr", "hr", "bs", "pl"] };
+// Ukrainian more often than as Serbian. Each has the letters of the others that it lacks: a
+// sample with one of them is not in that language (a hard sign is Bulgarian: Russian has it too
+// rarely to count). Serbian is written in both scripts.
+const confusable = {
+    cy: { ru: "ъіїєґђјљњћџ", uk: "ыэёъђјљњћџ", bg: "ыэёіїєґђјљњћџ", sr: "ыэёъьйщюяіїєґ" },
+    la: { sr: "ąęłńóśźżwy", hr: "ąęłńóśźżwy", bs: "ąęłńóśźżwy", pl: "čđšžv" },
+};
+const named = (tag, labels) => labels.has(tag) || (aliases[tag] ?? "").split(" ").some(name => labels.has(name));
 
 // Russian learning material often marks stress. Keep accents in other scripts.
 const cyrillicStress = /([\u0400-\u052f])[\u0300\u0301]+/gu;
@@ -89,10 +95,10 @@ function sampled(values) {
     return { unique, tokens, script: scriptOf(tokens.join("")) };
 }
 
-function preferCourse(guess, values, order, other) {
-    if (guess.confidence !== "possible") return guess;
-    const group = confusable[sampled(values).script] ?? [];
-    const tag = group.includes(guess.tag) && order.find(c => group.includes(c) && c !== other);
+function preferCourse(guess, values, hint, order, other) {
+    if (guess.confidence !== "possible" || named(guess.tag, new Set(words(hint)))) return guess;
+    const { tokens, script } = sampled(values), lacks = confusable[script] ?? {}, letters = new Set(tokens.join(""));
+    const tag = guess.tag in lacks && order.find(c => c in lacks && c !== other && ![...lacks[c]].some(l => letters.has(l)));
     return tag ? { tag, confidence: "possible" } : guess;
 }
 
@@ -171,12 +177,13 @@ export class AnkiLanguages {
     // The preview already reflects skipped notes and the user's field mapping.
     // Supplying a different mapping can therefore swap the two suggestions.
     // course is the pair learned now, [learned, translation]: within a confusable group a
-    // "possible" guess gives way to its language of the same role, else to the other one,
-    // but never to the language of the other column.
+    // "possible" guess gives way to its language of the same role, else to the other one, but
+    // never to the language of the other column or one the letters rule out. A guess that a
+    // field or the deck names stays: many right guesses are only "possible".
     pair(sample, { learnedHint = "", translationHint = "", course = [] } = {}) {
         const word = this.guess(sample.words, learnedHint, sample.sharedTitle), meaning = this.guess(sample.meanings, translationHint);
-        const learned = preferCourse(word, sample.words, course, meaning.tag);
-        return { learned, translation: preferCourse(meaning, sample.meanings, [...course].reverse(), learned.tag) };
+        const learned = preferCourse(word, sample.words, learnedHint + " " + sample.sharedTitle, course, meaning.tag);
+        return { learned, translation: preferCourse(meaning, sample.meanings, translationHint, [...course].reverse(), learned.tag) };
     }
     guess(values, hint = "", title = "") {
         const sample = sampled(values);
@@ -215,7 +222,7 @@ export class AnkiLanguages {
                 const owners = this.stems.get(t.slice(0, 4));
                 return owners?.size === 1 && owners.has(tag);
             }).length;
-            const hinted = labels.has(tag) || (aliases[tag] ?? "").split(" ").some(name => labels.has(name));
+            const hinted = named(tag, labels);
             const score = Math.floor(180 * distinctiveRoots / tokens.length) + Math.floor(90 * morphology / tokens.length)
                 + Math.floor(100 * weighted / evidence) + Math.floor(180 * matches / tokens.length) + bonus;
             return {tag, score, matches, hinted};
