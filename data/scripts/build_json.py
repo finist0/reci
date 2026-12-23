@@ -58,7 +58,11 @@ FIELDS = ("tips", "cyr", "acc", "pos", "gram", "ruGram", "ruNoun", "forms", "ani
           "examples", "syn", "synAcc", "ant", "antAcc", "related", "note", "recall", "was", "formsAcc")
 SR_GENDER = {"м. р.": "masc", "ж. р.": "femn", "ср. р.": "neut"}
 RU_GENDER = {"masc": "м. р.", "femn": "ж. р.", "neut": "ср. р."}
+# The same genders in the Serbian labels of the deck for Serbian speakers learning Russian.
+SR_LABEL_GENDER = {"м. р.": "masc", "ж. р.": "femn", "с. р.": "neut"}
+SR_GENDER_LABEL = {g: label for label, g in SR_LABEL_GENDER.items()}
 WORD = re.compile(r"[а-яё-]+", re.I)
+SR_WORD = re.compile(r"[а-яђјљњћџ-]+", re.I)
 
 try:
     import pymorphy3
@@ -81,6 +85,33 @@ def ru_noun(meaning):
             if parse.tag.POS == "NOUN" and parse.tag.case == "nomn":
                 return token.lower(), parse.tag.gender if parse.tag.number == "sing" else None
     return None, None
+
+
+def serbian_nouns():
+    """The gender of each Serbian noun of the sr-ru cards, by its spelling, and whether the spelling
+    is a noun only. A noun whose cards disagree or name a plural ("ж. р. мн.") has no gender."""
+    genders, other = {}, set()
+    for path in sorted(DECKS["sr-ru"]["src"].glob("*.jsonl")):
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if not line.strip():
+                continue
+            e = json.loads(line)
+            if e["pos"] != "noun":
+                other.add(e["cyr"])
+                continue
+            g = SR_GENDER.get(e.get("gram", ""))
+            genders[e["cyr"]] = g if genders.get(e["cyr"], g) == g else None
+    return genders, {w: w not in other for w in genders}
+
+
+def sr_noun(meaning, genders, noun_only):
+    """The Serbian noun a meaning names and its gender: the meaning itself when it is one word,
+    else its first noun ("железничка станица"), unless that word is something else too."""
+    words = SR_WORD.findall(meaning.split("(")[0].lower())
+    if len(words) == 1:
+        return words[0], genders.get(words[0])
+    w = next((w for w in words if w in genders), None)
+    return (w, genders[w]) if w and noun_only[w] else (None, None)
 
 
 SR_TO_RU = str.maketrans({"ј": "й", "ћ": "ч", "ђ": "дж", "џ": "дж", "љ": "ль", "њ": "нь"})
@@ -743,6 +774,7 @@ def main():
                 words[t["key"]].setdefault("tips", []).append(t["tip"])
     out = sorted(words.values(), key=lambda e: (e["rank"], e["key"]))
     mismatches = 0
+    nouns = serbian_nouns() if DECK["native"] == "sr" else None
     # Phrases live in their own section and do not take slots in the frequency levels.
     i = 0
     for e in out:
@@ -759,6 +791,15 @@ def main():
             if sg and rg and sg != rg:
                 e["ruGram"] = RU_GENDER[rg]
                 if looks_alike(e["cyr"], noun):
+                    e["ruNoun"] = noun
+                mismatches += 1
+        # In the deck for Serbian speakers the same fields name the gender of the Serbian translation.
+        elif e["pos"] == "noun" and nouns:
+            noun, sg = sr_noun(e["meanings"][0], *nouns)
+            rg = SR_LABEL_GENDER.get(e["gram"])
+            if sg and rg and sg != rg:
+                e["ruGram"] = SR_GENDER_LABEL[sg]
+                if looks_alike(noun, e["cyr"]):
                     e["ruNoun"] = noun
                 mismatches += 1
     if MORPH is None and "--check" not in sys.argv:
@@ -780,7 +821,7 @@ def main():
     if "--check" not in sys.argv:
         OUT.parent.mkdir(parents=True, exist_ok=True)
         OUT.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-    print(f"{len(out)} words ok, {bad} rejected, {mismatches} nouns differ in gender from Russian")
+    print(f"{len(out)} words ok, {bad} rejected, {mismatches} nouns differ in gender from their translation")
     for why, n in sorted(untranslated.items()):
         print(f"left out: {n} cards: {why}", file=sys.stderr)
     if "--check" not in sys.argv and DECK["target"] == "sr" and DECK["native"] == "ru":
