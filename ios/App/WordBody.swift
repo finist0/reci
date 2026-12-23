@@ -133,8 +133,15 @@ private struct WordFields: View {
     @State private var legend = false
     // The width of the line of the headword, for it to shrink to (FontSize.head); 0 until laid out.
     @State private var headRoom: CGFloat = 0
-    // The cards the words of its texts open; nil while they are looked up.
-    @State private var links: [String: [String]]?
+    // The cards the words of its texts open, with the card and the deck they were looked up for.
+    @State private var linked: (w: Word, deck: String, links: [String: [String]]?)?
+
+    // nil until they are looked up. Those of the same card, its texts included, and the same deck
+    // stay while they are looked up anew: on a card only looked at its deck comes in under it, and
+    // a tap in the moment without links would be lost.
+    private var links: [String: [String]]? {
+        linked.flatMap { $0.w == w && $0.deck == sh.deck(model).id ? $0.links : nil }
+    }
 
     private var withLegend: Bool { sh.deck(model).target == "sr" && prefs.accentMode == 0 && prefs.accentKey && !w.acc.isEmpty }
 
@@ -174,15 +181,15 @@ private struct WordFields: View {
         // Looked up again for another card, a newer dictionary or another deck. A card of another
         // deck is looked up in that deck, again once its whole deck is in.
         .task(id: "\(w.key)|\(ObjectIdentifier(model.repo).hashValue)|\(model.deck.id)|\(sh.other.map { "\(ObjectIdentifier($0).hashValue)" } ?? "")") {
-            links = nil
             guard !w.imported else { return }
+            let deck = sh.deck(model).id
             let found: [String: [String]]?
             if let o = sh.other {
                 found = await model.wordLinks(w, of: o)
             } else {
                 found = await model.wordLinks(w)
             }
-            if !Task.isCancelled { links = found }
+            if !Task.isCancelled { linked = (w, deck, found) }
         }
     }
 
