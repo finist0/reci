@@ -1144,8 +1144,7 @@ object Forms {
     private val verbData by lazy { VerbData.parse(ctx.assets.open("forms.json").bufferedReader().use { it.readText() }) }
 
     // The forms of an adjective or a verb of a deck that teaches Serbian, or null where it has no
-    // table.
-    // An ordinal numeral (трећи) is declined as an adjective.
+    // table. An ordinal numeral (трећи) is declined as an adjective.
     fun adjOf(w: Word): Adjective? = if (Decks.current.target == "sr") adjective(if (w.pos == "num") "adj" else w.pos, w.cyr, w.forms, adjData) else null
     fun verbOf(w: Word): Verb? = if (Decks.current.target == "sr") verb(w.pos, w.cyr, w.gram, w.forms, verbData) else null
 
