@@ -220,6 +220,8 @@ python3 -m venv /path/to/venv
 | `app/app/src/test/…/GrammarDeckTest.kt` | справочник каждой колоды: есть ли вкладка, справочник из поправки, ru-sr никогда не получает сербский справочник, тема, которой нет в колоде |
 | `app/app/src/androidTest/…/GrammarUiTest.kt` | вкладка, заголовки, текст и примеры на языках колоды, латиница, тема, которой нет, открывает оглавление |
 | `app/app/src/androidTest/…/DictUpdateUiTest.kt` | исправление с сайта появляется на открытой карточке |
+| `app/app/src/test/…/ExampleNotesTest.kt` | пояснения к примерам: общие случаи `tests/example-notes.json`, что и когда скачивается, что остаётся на устройстве, новый выпуск пояснений после чтения индекса |
+| `app/app/src/androidTest/…/ExampleNoteUiTest.kt` | «?» у примера: пояснение открывается под ним и остаётся открытым после поворота, «Повторить» после неудачи, опоздавший ответ не попадает на другую карточку, на экране блокировки «?» нет |
 | `app/app/src/androidTest/…/FeedbackTest.kt` | уведомление о статистике, флажок, сообщения, «Помочь автору»; форма с карточки на экране блокировки после поворота экрана |
 | `app/app/src/test/…/QrTest.kt`, `ShareAppTest.kt` | ссылки `tests/share-app.json` в порядке плиток, текст со всеми ссылками; QR-код каждой ссылки читается обратно декодером ZXing, коды `tests/qr.json` совпадают с кодами ZXing |
 | `app/app/src/androidTest/…/ShareAppUiTest.kt`, `ShareAppLayoutTest.kt` | «Поделиться приложением»: четыре плитки на своих местах, QR-код каждой ссылки со снимка экрана читается обратно, «Поделиться» отправляет одну ссылку или все, «Назад», тёмная тема (код чёрный на белом), английский; плитки и код на экранах 320, 360 и 411 dp со шрифтом x1, x1.5 и x2 |
@@ -261,6 +263,8 @@ python3 -m venv /path/to/venv
 | `web/tests/font-size.test.mjs`, `web/tests/ui/font-size.test.mjs` | «Размер шрифта» по `tests/font-size.json`: весь текст карточки с высотой строк растёт в размер / 42 раз, заголовок остаётся размером настройки, остальное приложение не меняется; карточка из поиска и сравнение; при 72 на экранах 320, 277 и 240 px ничего не торчит и не наезжает, карточка прокручивается |
 | `web/tests/ui/edge-fade.test.mjs` | то же, что `EdgeFadeTest.kt`: затухание края у рядов, которые прокручиваются вбок, на узком и обычном экране; плашка под затуханием нажимается |
 | `web/tests/telemetry.test.mjs` | статистика и очередь сообщений: поля, раз в день, без сети; каждая зимняя тема считается отдельно (`statBase` + место в списке) |
+| `web/tests/example-notes.test.mjs` | то же, что `ExampleNotesTest.kt`, и ещё: старые копии в кеше браузера, каждое пояснение из `data/example-notes` находится на сайте |
+| `web/tests/note-view.test.mjs`, `web/tests/ui/example-notes.test.mjs` | то же, что `ExampleNoteUiTest.kt`: состояния «?» и пояснения без браузера и на карточке в Chrome |
 | `web/tests/ui/feedback.test.mjs` | уведомление о статистике, флажок, сообщения, «Помочь автору» |
 | `web/tests/share.test.mjs` | ссылки `tests/share-app.json`, текст со всеми ссылками; QR-код каждой ссылки читается обратно, с маской ZXing он совпадает с кодом `tests/qr.json` модуль в модуль |
 | `web/tests/ui/share-app.test.mjs` | «Поделиться приложением» в браузере: плитки на своих местах, QR-код читается со страницы, `navigator.share` или копирование ссылки, «Назад», тёмная тема, узкий экран с крупным шрифтом, английский |
@@ -283,10 +287,13 @@ python3 -m venv /path/to/venv
 | `ios/ReciCore/Tests/…/SharedStoreTests.swift` | приложение и виджеты над общими файлами: подсчёт показов, история |
 | `ios/ReciCore/Tests/…/LockCardTests.swift` | что показывает карточка на экране блокировки |
 | `ios/ReciCore/Tests/…/DictUpdateTests.swift` | поправки словаря на iPhone: те же случаи, SHA-256; поправка каждой колоды отдельно, со своим днём проверки |
+| `ios/ReciCore/Tests/…/ExampleNotesTests.swift` | то же, что `ExampleNotesTest.kt` |
 | `ios/ReciCore/Tests/…/GrammarTextTests.swift`, `GrammarLinksTests.swift` | сценарии `tests/grammar-text.json` и `tests/grammar-links.json` |
 | `ios/UITests/ReferenceUITests.swift` | справочник колоды в симуляторе: вкладка, текст на языках колоды, справочник из поправки, колода без справочника |
+| `ios/UITests/ExampleNoteUITests.swift` | то же, что `ExampleNoteUiTest.kt`, без поворота и экрана блокировки |
 | `ios/UITests/CardFadeUITests.swift` | затухание низа длинной карточки, как в `layout.test.mjs`: есть, пока ниже ещё текст, и нет в конце текста и у короткой карточки |
 | `data/scripts/test_build_patches.py` | сборка поправок: общие случаи, выбор выпусков, поправки каждой колоды, `--check` |
+| `data/scripts/test_build_example_notes.py` | сборка пояснений к примерам: общие случаи, проверка исходных строк, `--check` |
 | `data/scripts/test_build_grammar.py` | сборка справочников: буквы в скобках и вне их по языкам, ударения в русском, поля примеров, темы, сверка перевода с оригиналом, `--check` |
 | `data/scripts/test_mixed_text.py` | русские слова в сербском тексте и подписи форм: что сборка берёт в фигурные скобки |
 | `ios/ReciCore/Tests/…/TelemetryTests.swift` | статистика и очередь сообщений: поля, раз в день, без сети; каждая зимняя тема считается отдельно (`statBase` + место в списке) |
@@ -406,7 +413,7 @@ python3 -m venv /path/to/venv
 |---|---|---|---|
 | `android.yml` | push тега `v*` | тесты на JVM, отладочный APK; тесты интерфейса на эмуляторах Android 9, 13, 15 и 17 и на планшете с Android 15 | `reci-debug-apk`, отчёты при ошибке |
 | `web.yml` | каждый push | правила обучения и файл прогресса в Node, интерфейс в Chrome | — |
-| `dict.yml` | каждый push | тесты сборки поправок; `dict/` совпадает со словарём и выпусками | — |
+| `dict.yml` | каждый push | тесты сборки поправок; `dict/` совпадает со словарём и выпусками, `dict/notes/` — с пояснениями и примерами колод | — |
 | `ios.yml` | push тега `v*` | логика на Linux; на macOS сборка, `.ipa`, тесты интерфейса в симуляторах четырёх iPhone и iPad; подписанная сборка в App Store Connect ([docs/ios.md](ios.md)) | `reci-unsigned-ipa`, `ios-test-results-<телефон>`, снимки экранов `ios-screenshots-<телефон>` |
 
 Android и iOS идут только по тегу: эмуляторы долгие, а минуты macOS дорогие. Веб и словарь
