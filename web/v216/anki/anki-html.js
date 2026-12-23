@@ -1,11 +1,14 @@
 const hidden = new Set(["rt", "rp", "script", "style", "head", "title", "template", "iframe", "noscript", "object"]);
 const breaks = new Set(["p", "br", "div", "li", "tr"]);
+const emphasis = new Set(["b", "strong", "u"]);
 
 // Work on the string itself. Even a detached browser document may resolve
 // resource URLs. Quoted '>' is data until its matching quote is closed.
 // With tags, the markup of the shown elements stays and only comments and
 // hidden elements go, so that a parser of the markup sees what a card shows.
-export function visibleText(s, tags = false) {
+// With marks, bold and underlined text is put between markOpen and markClose.
+export const markOpen = "\u0002", markClose = "\u0003";
+export function visibleText(s, tags = false, marks = false) {
     const out = [], suppressed = [];
     for (let i = 0; i < s.length;) {
         if (s.startsWith("<!--", i)) {
@@ -37,6 +40,7 @@ export function visibleText(s, tags = false) {
         } else if (!suppressed.length) {
             if (tags) out.push(s.slice(at, i));
             else if (breaks.has(name)) out.push("\n");
+            else if (marks && emphasis.has(name)) out.push(close ? markClose : markOpen);
         }
     }
     return out.join("");

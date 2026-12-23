@@ -234,3 +234,11 @@ test("a search in slices finds what one at once does, the card that ends a slice
         performance.now = now;
     }
 });
+
+test("an imported example is found by its text, without the marks of the studied word", () => {
+    const d = { id: "sr-en", target: "sr", native: "en" };
+    const w = { key: "I:1", family: "f", learned: "sr", translation: "en", cyr: "vrel", meanings: ["surely"], rank: 0, note: "",
+        examples: [{ text: "[Vrel] je \\[1\\] pala", tr: "Surely it fell" }] };
+    for (const q of ["vrel je [1] pala", "je [1]"])
+        assert.equal(S.run([S.index(d, [w])], { learn: "sr", dir: "", inText: true }, q).length, 1, q);
+});

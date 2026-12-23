@@ -1,5 +1,5 @@
 import {readAnki} from "./anki/anki-reader.js";
-import {mapNotes,cleanField,suggestType,senseLine} from "./anki/anki-text.js";
+import {mapNotes,cleanField,suggestType,senseLine,plainExample} from "./anki/anki-text.js";
 import {AnkiLanguages,Sample,Hints} from "./anki/anki-language.js";
 
 import {Comparison,fieldsOf} from "./import-review.js";
@@ -75,7 +75,7 @@ export function review(mappings,selected,profiles,progress,family) {
             comparison.add(card);
             if (!groups.has(type)) groups.set(type,{id:type,count:0,samples:[]});
             const g = groups.get(type);
-            if (++g.count <= 3) g.samples.push(fieldsOf({...card,meaning:senseLine(card.meaning)}).filter(Boolean).map(s => s.slice(0,160)).join(" — "));
+            if (++g.count <= 3) g.samples.push(fieldsOf({...card,meaning:senseLine(card.meaning),example:card.example && plainExample(card.example)}).filter(Boolean).map(s => s.slice(0,160)).join(" — "));
         }
     }});
     detector ??= new AnkiLanguages(profiles);

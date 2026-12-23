@@ -20,35 +20,35 @@
    ],
    "examples": [
     [
-     "Vrel je kiša pala?",
+     "[Vrel] je kiša pala?",
      "Surely it rained?"
     ],
     [
-     "Topao je dan, vrel ne?",
+     "Topao je dan, [vrel] ne?",
      "A warm day, isn't it?"
     ],
     [
-     "Vrel je on stigao?",
+     "[Vrel] je on stigao?",
      "Did he arrive after all?"
     ],
     [
-     "Niko ne zna vrel je tako.",
+     "[Niko] ne zna [vrel] je tako.",
      "Nobody knows if it is so."
     ],
     [
-     "Vrel nećeš da sedneš?",
+     "[Vrel] nećeš da sedneš?",
      "Won't you sit down?"
     ],
     [
-     "Vrel je kasno?",
+     "[Vrel] je kasno?",
      "Is it late after all?"
     ],
     [
-     "Ko (vrel) zna?",
+     "[Ko] (vrel) zna?",
      "Who knows, really?"
     ],
     [
-     "Vrel ide sutra",
+     "[Vrel] ide sutra",
      "He goes tomorrow after all."
     ]
    ]
@@ -62,11 +62,11 @@
    ],
    "examples": [
     [
-     "On je plimao sa obale.",
+     "On je [plimao] sa obale.",
      "He waved from the shore."
     ],
     [
-     "Ko je plimao?",
+     "Ko je [plimao]?",
      "Who waved?"
     ],
     [
@@ -93,11 +93,11 @@
    ],
    "examples": [
     [
-     "Trusiš li se od zime?",
+     "[Trusiš] li se od zime?",
      "Do you shake from the cold?"
     ],
     [
-     "Trusim se kad čujem grom.",
+     "[Trusim] se kad čujem grom.",
      "I tremble when I hear thunder."
     ]
    ]
@@ -114,7 +114,7 @@
    ],
    "examples": [
     [
-     "Krave pasu na glednu.",
+     "Krave pasu na [glednu].",
      "The cows graze on the meadow."
     ],
     [
@@ -122,11 +122,11 @@
      "The grass grows fast."
     ],
     [
-     "Gledna je zelena.",
+     "[Gledna] je zelena.",
      "The meadow is green."
     ],
     [
-     "Gledna je široka",
+     "[Gledna] je široka",
      "The meadow is wide."
     ]
    ]

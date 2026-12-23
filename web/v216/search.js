@@ -2,6 +2,8 @@
 // folding, the fields of a card, match tiers, order and sections. The same as SearchCore.kt and
 // SearchCore.swift; tests/search-text.json and tests/search.json hold the cases all three run.
 
+import { plainExample } from "./anki/anki-text.js";
+
 // Characters NFC and NFD leave alone: ASCII and Latin-1 up to the accented letters, đ, the
 // Serbian and Russian Cyrillic letters but й, ё and those with marks, and the punctuation of
 // U+2010-U+205E. Text of them only needs neither, the common case: a deck has tens of thousands
@@ -252,7 +254,7 @@ export function index(deck, words, topics = []) {
             const translations = w.meanings.map(m => [w.translation,m]);
             return {key:w.key, type:"words", order:0, rank:w.rank, literal:true,
                 titles:folded([[w.learned,w.cyr]],true), trans:folded(translations,true),
-                raw:() => [...translations,...w.examples.flatMap(e => [[w.learned,e.text],[w.translation,e.tr]]),[w.translation,w.note]]};
+                raw:() => [...translations,...w.examples.flatMap(e => [[w.learned,plainExample(e.text)],[w.translation,e.tr]]),[w.translation,w.note]]};
         }
         return { key: w.key, type: typeOf(w), order: 0, rank: w.rank, titles: folded(cardTitles(w, deck)),
             trans: folded(cardTranslations(w, deck)), raw: () => cardTexts(w, deck) };

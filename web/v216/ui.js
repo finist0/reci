@@ -3,6 +3,7 @@
 
 import * as Store from "./store.js";
 import * as D from "./data.js";
+import { markedParts, plainExample } from "./anki/anki-text.js";
 import * as R from "./repo.js";
 import * as Decks from "./decks.js";
 import { t, plural, primary, native } from "./decks.js";
@@ -95,8 +96,8 @@ const secondary = cyr =>
     (prefs.showBothScripts && Decks.current().target === "sr" ? (prefs.latinFirst ? cyr : D.toLatin(cyr)) : null);
 
 // "[x]" marks the headword inside an example sentence.
-const highlighted = text => esc(text).replace(/\[([^\]]*)\]/g, '<b class="hl">$1</b>');
-const plain = text => D.strip(text.replace(/[[\]]/g, ""));
+const highlighted = text => markedParts(text).map(([s, marked]) => (marked ? `<b class="hl">${esc(s)}</b>` : esc(s))).join("");
+const plain = text => D.strip(plainExample(text));
 
 // The language of a text of a card, for the marks of the search (markFound): an element in
 // one, and the words of the language learned in a text in the user's own language, {...} in it,
@@ -408,7 +409,7 @@ const relatedRow = (r, links, self = "") => `
 // cards of its words, and says nothing. The words of its translation open cards as those of a
 // note do.
 const exampleRow = (e, links, heads, cls = "", tour = null, literal = null) => `
-            <div class="example ${cls}">${literal ? "" : `<button class="say-ex" ${act("say", plain(e.text))} aria-label="${t("Произнести пример")}">${icon("volume")}</button>`}<div class="ex-body"><span class="sr-text" ${langAttr(literal?.learned ?? Decks.current().target)}>${literal ? esc(e.text) : linkedText(e.text, true, links, heads, tour)}</span><span class="ru" ${langAttr(literal?.translation ?? Decks.current().native)}>${literal ? esc(e.tr) : linkedText(e.tr, false, links)}</span></div></div>`;
+            <div class="example ${cls}">${literal ? "" : `<button class="say-ex" ${act("say", plain(e.text))} aria-label="${t("Произнести пример")}">${icon("volume")}</button>`}<div class="ex-body"><span class="sr-text" ${langAttr(literal?.learned ?? Decks.current().target)}>${literal ? highlighted(e.text) : linkedText(e.text, true, links, heads, tour)}</span><span class="ru" ${langAttr(literal?.translation ?? Decks.current().native)}>${literal ? esc(e.tr) : linkedText(e.tr, false, links)}</span></div></div>`;
 
 // The word of an example the card tour points at, on its demo card: [the example, the word].
 function tourWord(w, links) {

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { readAnki } from "../v216/anki/anki-reader.js";
-import { mapNotes, cleanField, suggestMapping, suggestType, Summary, importedSenses, senseLine } from "../v216/anki/anki-text.js";
+import { mapNotes, cleanField, suggestMapping, suggestType, Summary, importedSenses, senseLine, markedParts, plainExample } from "../v216/anki/anki-text.js";
 
 const fixture = name => readFileSync(new URL("../../tests/anki/" + name, import.meta.url));
 // The readers stream notes; these tests look at them as a list.
@@ -150,7 +150,7 @@ test("mixed vocabulary keeps normal notes and maps meaning and examples ahead of
     assert.equal(skipped.oversized,2);
     assert.equal(cards.length,3);
     const mesa = cards.find(c => c.word === "mesa");
-    assert.deepEqual([mesa.meaning,mesa.example,mesa.exampleTranslation],["桌子","Una mesa.","一张桌子。"]);
+    assert.deepEqual([mesa.meaning,mesa.example,mesa.exampleTranslation],["桌子","Una [mesa].","一张桌子。"]);
     assert.equal(cards.find(c => c.word === "table").meaning,"桌子");
 });
 
@@ -162,6 +162,27 @@ test("manual language tags reject repeated variants and extension singletons",as
     assert.equal(storageTag("de-1901-1901"),"de-1901-1901");
     const {separate} = await import("../v216/import-review.js");
     assert.equal(separate({direction:"same",partial:true},{learned:"de-1901-1901",translation:"en"},"de","en"),true);
+});
+
+test("examples mark the studied word as built-in cards do and escape the deck's own brackets", async () => {
+    const {importedExamples} = await import("../v216/repo.js");
+    const {cards} = mapNotes(await readAnki("example-marks.tsv", fixture("example-marks.tsv")));
+    const want = JSON.parse(fixture("example-marks.json")).cards;
+    assert.deepEqual(cards.map(c => c.word), Object.keys(want));
+    for (const c of cards)
+        assert.deepEqual(importedExamples(c.example, c.exampleTranslation).map(e => [e.text, e.tr]), want[c.word].examples, c.word);
+    // The escaped brackets show as they are; only the mark is highlighted.
+    const reka = want.reka.examples[0][0];
+    assert.deepEqual(markedParts(reka), [["Reka", true], [" [1] teče \\ brzo.", false]]);
+    assert.equal(plainExample(reka), "Reka [1] teče \\ brzo.");
+    // Built-in examples read as before: an unclosed bracket is text.
+    assert.deepEqual(markedParts("[Ja] sam [tu"), [["Ja", true], [" sam [tu", false]]);
+    assert.deepEqual(markedParts("a]b [c[d] e"), [["a]b ", false], ["c[d", true], [" e", false]]);
+    // A text deck without HTML marks only its starred words; a translation keeps its marks as text.
+    const note = Buffer.from("molim\tplease\t<b>Hvala</b> *molim*\t*please*\n");
+    const map = { Text: { word: 0, meaning: 1, example: 2, exampleTranslation: 3 } };
+    const [text] = mapNotes(await readAnki("marks.tsv", note, {html: false}), map).cards;
+    assert.deepEqual([text.example, text.exampleTranslation], ["<b>Hvala</b> [molim]", "*please*"]);
 });
 
 test("a Wiktionary dictionary export keeps its glosses as senses and its usage lines as examples", async () => {

@@ -1,0 +1,81 @@
+{
+ "source": "Made-up notes whose examples mark the studied word with bold, strong, underlined, nested or starred text, or not at all, and hold brackets and backslashes of their own",
+ "cards": {
+  "molim": {
+   "examples": [
+    [
+     "[Molim] vas, sedite.",
+     "Please, sit down."
+    ]
+   ]
+  },
+  "kuća": {
+   "examples": [
+    [
+     "Velika [kuća] i [dvorište].",
+     "A big house and a yard."
+    ]
+   ]
+  },
+  "grad": {
+   "examples": [
+    [
+     "Idem u [grad] danas.",
+     "I am going to town today."
+    ]
+   ]
+  },
+  "reka": {
+   "examples": [
+    [
+     "[Reka] \\[1\\] teče \\\\ brzo.",
+     "The river [1] flows fast."
+    ]
+   ]
+  },
+  "sat": {
+   "examples": [
+    [
+     "Satovi i sati; [SAT] je tu.",
+     "Clocks and hours; the hour is here."
+    ]
+   ]
+  },
+  "voda": {
+   "examples": [
+    [
+     "Nema vode.",
+     "There is no water."
+    ]
+   ]
+  },
+  "most": {
+   "examples": [
+    [
+     "Vidim [novi]",
+     "I see the new"
+    ],
+    [
+     "[veliki] most.",
+     "big bridge."
+    ]
+   ]
+  },
+  "hvala": {
+   "examples": [
+    [
+     "[Hvala] lepo, 2 * 3 je 6.",
+     "Thanks a lot, 2 * 3 is 6."
+    ]
+   ]
+  },
+  "dan": {
+   "examples": [
+    [
+     "[Dan] \\[dan\\] je lep.",
+     "The day is nice."
+    ]
+   ]
+  }
+ }
+}

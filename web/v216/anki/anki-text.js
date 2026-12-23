@@ -1,15 +1,17 @@
 import { entities } from "./anki-entities.js";
-import { visibleText } from "./anki-html.js";
+import { visibleText, markOpen, markClose } from "./anki-html.js";
 import { fail } from "./anki-error.js";
 const encoder = new TextEncoder();
 
 const trimSpace = s => s.replace(/^\p{White_Space}+|\p{White_Space}+$/gu, "");
 
-export function cleanField(source, html) {
+// With marks, the bold and underlined words stay between markOpen and markClose.
+export function cleanField(source, html, marks = false) {
     if (source.length > 65536 || encoder.encode(source).length > 65536) fail("limit");
     let s = source.replace(/\[sound:[^\]\n]*\]/gi, "");
+    if (marks) s = s.replace(unmark, "");
     if (html) {
-        s = visibleText(s)
+        s = visibleText(s, false, marks)
             .replace(/&(#x[\da-f]+|#\d+|[a-z][a-z0-9]*);/gi, (all, name) => {
                 if (!name.startsWith("#")) return entities.get(name) ?? all;
                 const n = name[1].toLowerCase() === "x" ? parseInt(name.slice(2), 16) : Number(name.slice(1));
@@ -19,7 +21,45 @@ export function cleanField(source, html) {
     return trimSpace(html ? s.replace(/(?:\r?\n[ \t]*){2,}/g,"\n") : s);
 }
 
-const flat = html => cleanField(html, true).replace(/\s*\n\s*/g, " ");
+const flat = (html, marks = false) => cleanField(html, true, marks).replace(/\s*\n\s*/g, " ");
+const unmark = /[\u0002\u0003]/g;
+const starred = s => s.replace(/\*([^*\s](?:[^*]*[^*\s])?)\*/g, markOpen + "$1" + markClose);
+const escapeMarks = s => s.replace(/[\\[\]]/g, "\\$&");
+const wordChar = /[\p{L}\p{M}\p{N}]/u;
+const wordAt = (s, i) => i >= 0 && i < s.length && wordChar.test(String.fromCodePoint(s.codePointAt(i)));
+
+// An example marks the headword as built-in cards do, "[x]": where the deck made it bold,
+// underlined or *starred*, and in a line without such marks where the headword stands as it is,
+// a whole word in any case. The deck's own brackets and backslashes are escaped.
+export function markExamples(text, head) {
+    const word = escapeMarks(head).toLowerCase();
+    // A mark across a line break goes on in the next line: an example a line.
+    let depth = 0;
+    return text.split("\n").map(line => {
+        let out = "", inner = "", marked = false;
+        const flush = () => {
+            const core = trimSpace(inner), at = inner.indexOf(core);
+            out += core ? inner.slice(0, at) + "[" + core + "]" + inner.slice(at + core.length) : inner;
+            marked ||= !!core;
+            inner = "";
+        };
+        for (const c of starred(line)) {
+            if (c === markOpen) depth++;
+            else if (c === markClose) { if (depth && !--depth) flush(); }
+            else if (depth) inner += escapeMarks(c);
+            else out += escapeMarks(c);
+        }
+        if (depth) flush();
+        if (marked || !word) return out;
+        for (let i = 0; i + word.length <= out.length; i++) {
+            const before = i > 0 && wordAt(out, i - (i > 1 && /[\udc00-\udfff]/.test(out[i - 1]) ? 2 : 1));
+            if (!before && !wordAt(out, i + word.length) && out.slice(i, i + word.length).toLowerCase() === word)
+                return out.slice(0, i) + "[" + out.slice(i, i + word.length) + "]" + out.slice(i + word.length);
+        }
+        return out;
+    }).join("\n");
+}
+
 const inside = (html, tag) => [...html.matchAll(new RegExp("<" + tag + "\\b[^>]*>([\\s\\S]*?)</" + tag + ">", "gi"))].map(m => m[1]);
 
 // A meaning keeps the structure of a dictionary entry in its lines, marked by
@@ -43,6 +83,33 @@ export function importedSenses(text) {
     }
     return senses;
 }
+// "[x]" marks the headword inside an example sentence, as [text, marked] parts. A backslash keeps
+// the next character as it is: an imported example escapes its own brackets so.
+export function markedParts(text) {
+    const parts = [];
+    let part = "", marked = false;
+    const close = from => {
+        for (let i = from; i < text.length; i++) {
+            if (text[i] === "\\") i++;
+            else if (text[i] === "]") return true;
+        }
+        return false;
+    };
+    for (let i = 0; i < text.length; i++) {
+        const c = text[i];
+        if (c === "\\" && i + 1 < text.length) part += text[++i];
+        else if (!marked && c === "[" && close(i + 1) || marked && c === "]") {
+            if (part || marked) parts.push([part, marked]);
+            part = "";
+            marked = !marked;
+        } else part += c;
+    }
+    if (part) parts.push([part, false]);
+    return parts;
+}
+
+export const plainExample = text => markedParts(text).map(p => p[0]).join("");
+
 // The senses on one line, as a preview of the deck shows them.
 export const senseLine = text => importedSenses(text).map(s => s.text).join("; ");
 
@@ -92,14 +159,14 @@ function dictionaryEntry(field) {
     if (!senses.length) return null;
     const examples = [];
     for (const dd of inside(wiki, "dd")) {
-        const [sentence, translation] = flat(dd).split("\u2015").map(trimSpace);
-        if (sentence && translation) examples.push([sentence, translation]);
+        const [sentence, translation] = flat(dd, true).split("\u2015").map(trimSpace);
+        if (sentence && translation) examples.push([sentence, translation.replace(unmark, "")]);
     }
     const cut = [...source.matchAll(/<hr\b/gi)].at(-1)?.index ?? -1, tail = cut < 0 ? "" : source.slice(cut);
     if (cut >= 0 && !tail.includes("mw-parser-output")) {
         for (const li of inside(tail, "li")) {
-            const m = /^(.*?\S)\s*\(([^()]+)\)\s*([.!?\u2026]*)$/u.exec(flat(li).replaceAll("*", ""));
-            if (m) examples.push([m[1].replace(/^["\u201c\u201e]\s*|\s*["\u201d]$/gu, ""), trimSpace(m[2]) + m[3]]);
+            const m = /^(.*?\S)\s*\(([^()]+)\)\s*([.!?\u2026]*)$/u.exec(starred(flat(li, true)).replaceAll("*", ""));
+            if (m) examples.push([m[1].replace(/^(\u0002?)["\u201c\u201e]\s*|\s*["\u201d](\u0003?)$/gu, "$1$2"), trimSpace(m[2].replace(unmark, "")) + m[3]]);
         }
     }
     return {senses, examples};
@@ -189,7 +256,7 @@ export function mapNotes(source, mappings = {}, limits = {}, progress, { select 
         for (const role of ["word", "meaning", "example", "exampleTranslation", "note"]) {
             const column = m[role];
             if (column == null || entry && role === "meaning") continue;
-            const text = cleanField(n.fields[column] ?? "", source.html);
+            const text = cleanField(n.fields[column] ?? "", source.html, role === "example");
             const field = source.types[n.notetypeId].fields[column];
             card[role] = source.readingFields?.[n.notetypeId]?.has(field)
                 ? text.replace(/ ?([\u3400-\u9fff\u3005]+)\[[\u3041-\u30ff]+\]/gu, "$1") : text;
@@ -201,6 +268,7 @@ export function mapNotes(source, mappings = {}, limits = {}, progress, { select 
                 card.exampleTranslation = entry.examples.map(e => e[1]).join("\n");
             }
         }
+        if (card.example) card.example = markExamples(card.example, card.word);
         if (!card.word || !card.meaning) {
             if ((!card.word && media(m.word)) || (!card.meaning && media(m.meaning))) skipped.emptyAfterMedia++;
             else skipped.emptyRequired++;

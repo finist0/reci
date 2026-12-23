@@ -15,7 +15,7 @@
    ],
    "examples": [
     [
-     "Sija tinja.",
+     "Sija [tinja].",
      "The lamp glows."
     ],
     [
@@ -23,7 +23,7 @@
      "A shadow falls."
     ],
     [
-     "Tinja gori.",
+     "[Tinja] gori.",
      "The lamp burns."
     ]
    ]
