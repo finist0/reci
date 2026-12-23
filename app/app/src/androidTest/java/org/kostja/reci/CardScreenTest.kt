@@ -447,7 +447,7 @@ class CardScreenTest {
         assertTrue(switched.await(60, TimeUnit.SECONDS))
         compose.waitForIdle()
         compose.onAllNodesWithText("Выражения", substring = true).assertCountEquals(0)
-        compose.onNodeWithText("живот или жизнь?").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("живо́т или жизнь?").performScrollTo().assertIsDisplayed()
         val back = CountDownLatch(1)
         Repo.switchDeck("sr-ru") { back.countDown() }
         assertTrue(back.await(60, TimeUnit.SECONDS))

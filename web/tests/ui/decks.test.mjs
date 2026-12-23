@@ -250,18 +250,18 @@ test("in Latin the Russian words of a Serbian text stay in Cyrillic", async t =>
     const tiles = () => page.eval("[...document.querySelectorAll('.tile')].map(e => e.textContent)");
     await page.tap('[data-act="ref"]');
     const compares = await tiles();
-    for (const s of ["живот ili жизнь?", "надеть ili одеть?", "вредный ili трудолюбивый?"]) assert.ok(compares.includes(s), s);
+    for (const s of ["живо́т ili жизнь?", "наде́ть ili оде́ть?", "вре́дный ili трудолюби́вый?"]) assert.ok(compares.includes(s), s);
     await page.tap('[data-act="tab"][data-arg="2"]');
     const notes = await tiles();
     for (const s of ["Что́бы tamo gde srpski ima „da“", "Imati: у меня́ есть и у меня́ нет"]) assert.ok(notes.includes(s), s);
 
     await page.tap('[data-act="tab"][data-arg="1"]');
-    await page.tap(".tile", "живот ili жизнь?");
-    assert.equal(await textOf(page, ".article-title"), "живот ili жизнь?");
+    await page.tap(".tile", "живо́т ili жизнь?");
+    assert.equal(await textOf(page, ".article-title"), "живо́т ili жизнь?");
     assert.match(await textOf(page, ".article-text"), /^Lažni prijatelj: ruski живо́т je stomak, a srpskom životu odgovara жизнь\.$/);
     await page.tap('[data-act="back"]');
-    await page.tap(".tile", "надеть ili одеть?");
-    assert.match(await page.text(), /obući nešto na sebe — надеть пальто/);
+    await page.tap(".tile", "наде́ть ili оде́ть?");
+    assert.match(await page.text(), /obući nešto na sebe — наде́ть пальто́/);
     await page.tap('[data-act="back"]');
     await page.tap('[data-act="back"]');
 
