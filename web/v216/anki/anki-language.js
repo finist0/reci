@@ -1,23 +1,7 @@
 import { fail } from "./anki-error.js";
-import { importedSenses } from "./anki-text.js";
+import { importedSenses, aliases } from "./anki-text.js";
 
 const distinctive = [["ur","ٹڈڑںے"],["fa","پچژگ"],["sr","ђћ"],["uk","їєґ"],["ru","ыэё"]];
-const aliases = {
-    en: "english engleski английский",
-    fr: "french français francuski французский",
-    de: "german deutsch nemački немецкий",
-    ru: "russian русский ruski",
-    sr: "serbian српски srpski сербский",
-    bs: "bosnian bosanski боснийский",
-    hr: "croatian hrvatski хорватский",
-    bg: "bulgarian български болгарский",
-    uk: "ukrainian українська украинский",
-    es: "spanish español španski испанский",
-    it: "italian italiano итальянский",
-    pt: "portuguese português португальский",
-    pl: "polish polski польский",
-    tr: "turkish türkçe турецкий",
-};
 const endings = {
     "und-sl": ["ški", "ška", "ško"],
     "und-nl": ["en", "lijk", "heid", "tje", "baar"],
@@ -228,6 +212,13 @@ export class AnkiLanguages {
         if (regional && margin < 12 && script === "la" && unique.size >= 5 && sr.matches >= 2 && best.score - sr.score < 12 &&
             ranks.filter(r => best.score - r.score < 18).every(r => ["sr","bs","hr"].includes(r.tag)) &&
             words(title.split("::")[0]).some(w => aliases.sr.split(" ").includes(w))) return {tag:"sr",confidence:"possible"};
+        // A deck title that names one language outweighs a close language we do not
+        // support: a list of German infinitives reads almost as well as Dutch.
+        const titleWords = words(title.split("::")[0]);
+        const named = ranks.filter(r => (aliases[r.tag] ?? "").split(" ").some(name => titleWords.includes(name)));
+        if (named.length === 1 && named[0].score >= 15 && best.score - named[0].score < 18 &&
+            ranks.some(r => r.tag.startsWith("und-") && best.score - r.score < 18) &&
+            ranks.filter(r => best.score - r.score < 18).every(r => r.tag === named[0].tag || r.tag.startsWith("und-"))) return {tag:named[0].tag,confidence:"possible"};
         const minimum = regional ? 12 : best.hinted ? 2 : 4;
         if (ranks.some(r => r.tag.startsWith("und-") && best.score - r.score < 18) || best.score < 15 || margin < minimum ||
             (unique.size < 5 && regional)) return { tag: null, confidence: "unknown" };

@@ -103,8 +103,11 @@ class AnkiReaderTest {
         assertEquals(AnkiMapping(m.getInt("word"), m.getInt("meaning"), m.getInt("example"),
             m.getInt("exampleTranslation"), m.getInt("note")), mapping)
         val german = JSONObject(File(dir,"german-review.json").readText())
-        val senses = strings(german.getJSONArray("senses"))
-        assertEquals(senses.drop(1),importedSenses(senses.first()).map { it.text })
+        val senseCases = german.getJSONArray("senseCases")
+        for (i in 0 until senseCases.length()) {
+            val senses = strings(senseCases.getJSONArray(i))
+            assertEquals(senses.drop(1),importedSenses(senses.first()).map { it.text })
+        }
         val rowsByType = listOf(fixture,german).flatMap { suite ->
             val roles = suite.getJSONArray("roleCases")
             (0 until roles.length()).map { roles.getJSONObject(it) }
@@ -113,7 +116,8 @@ class AnkiReaderTest {
             val sample = row.getJSONArray("rows")
             val rows = (0 until sample.length()).map { strings(sample.getJSONArray(it)) }
             val actual = AnkiReader.suggest(strings(row.getJSONArray("fields")),rows.first(),rows)
-            assertEquals(AnkiMapping(row.getInt("word"),row.getInt("meaning"),row.getInt("example"),row.getInt("exampleTranslation")),actual)
+            fun role(name: String) = if (row.has(name)) row.getInt(name) else null
+            assertEquals(AnkiMapping(row.getInt("word"),row.getInt("meaning"),role("example"),role("exampleTranslation"),role("note")),actual)
         }
         val clean = fixture.getJSONArray("clean")
         for (i in 0 until clean.length()) {
@@ -176,7 +180,7 @@ class AnkiReaderTest {
             val cases = JSONArray(File(dir, file).readText())
             for (i in 0 until cases.length()) {
                 val row = cases.getJSONObject(i)
-                val guess = detector.guess(strings(row.getJSONArray("values")), row.optString("hint", ""))
+                val guess = detector.guess(strings(row.getJSONArray("values")), row.optString("hint", ""), row.optString("title", ""))
                 if (guess.confidence == "likely") assertEquals(row.getJSONArray("values").toString(), row.getString("language"), guess.tag)
                 assertEquals(if (row.isNull("tag")) null else row.getString("tag"), guess.tag)
                 assertEquals(row.getString("confidence"), guess.confidence)

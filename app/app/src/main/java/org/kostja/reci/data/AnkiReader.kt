@@ -29,6 +29,9 @@ internal object AnkiReader {
     private val mediaTag = pattern("""<(?:img|video|audio)\b""")
     private val sound = pattern("""\[sound:[^\]\n]*]""")
     private val reading = Regex(""" ?([\u3400-\u9fff\u3005]+)\[[\u3041-\u30ff]+]""")
+    // German textbooks mark an umlaut plural as "der Bahnhof, ¨-e"; decks typed
+    // without the ¨ key put a straight quote there.
+    private val umlautPlural = Regex("""(,[ \t]*)"-""")
     private val deletion = Regex("""\{\{c\d+::""", RegexOption.IGNORE_CASE)
 
 
@@ -222,6 +225,74 @@ internal object AnkiReader {
         return head + "\n\u2026\n" + tail
     }
 
+    private val languageNames = AnkiLanguages.aliases.flatMap { (tag, names) -> names.split(" ").map { it to tag } }.toMap()
+    private val roleWords = mapOf("word" to "word", "wort" to "word", "term" to "word", "vocab" to "word", "vocabulary" to "word",
+        "meaning" to "meaning", "translation" to "meaning", "definition" to "meaning",
+        "ex" to "example", "example" to "example", "examples" to "example", "sentence" to "example", "sentences" to "example", "satz" to "example", "beispiel" to "example")
+    private class FieldLanguage(val lang: String, val role: String)
+    private class StatedRoles(val word: Int, val meaning: Int, val example: Int, val exampleTranslation: Int)
+
+    // The language and role a field name states: "de1", "German", "WordDE",
+    // "Example_EN", "English Translation". Null when a word of the name is neither.
+    private fun fieldLanguage(name: String): FieldLanguage? {
+        val tokens = ArrayList<String>()
+        var token = StringBuilder()
+        var lower = false
+        for (c in name.trim()) {
+            if (c in "\t\n\r _-") { tokens.add(token.toString()); token = StringBuilder(); lower = false; continue }
+            if (c.isUpperCase() && lower) { tokens.add(token.toString()); token = StringBuilder() }
+            token.append(c)
+            lower = c.isLowerCase()
+        }
+        tokens.add(token.toString())
+        var lang = ""
+        var role = ""
+        for (t in tokens.map { it.lowercase().trimEnd { c -> c in '0'..'9' } }.filter { it.isNotEmpty() }) {
+            val l = languageNames[t] ?: if (t in AnkiLanguages.aliases) t else ""
+            val r = roleWords[t]
+            if (l.isNotEmpty() && lang.isEmpty()) lang = l
+            else if (r != null && (role.isEmpty() || role == r)) role = r
+            else return null
+        }
+        return if (lang.isNotEmpty() || role.isNotEmpty()) FieldLanguage(lang, role) else null
+    }
+
+    // Roles from the languages field names state. The learned language is the one
+    // of a word field, else the other one of a meaning field, else the other one of
+    // the only tagged example beside an untagged one, else the first of several
+    // tagged examples, else the first of several tagged plain fields. A tagged
+    // meaning field beside a plain one of its language translates the example.
+    private fun languageRoles(fields: List<String>, usable: List<Int>): StatedRoles {
+        val info = fields.map(::fieldLanguage)
+        val tagged = info.indices.filter { !info[it]?.lang.isNullOrEmpty() }
+        fun langs(list: List<Int>) = list.map { info[it]!!.lang }.distinct()
+        val examples = tagged.filter { info[it]!!.role == "example" }
+        val plain = tagged.filter { info[it]!!.role != "example" }
+        val untagged = info.indexOfFirst { it != null && it.lang.isEmpty() && it.role == "example" }
+        var learned = tagged.firstOrNull { info[it]!!.role == "word" }?.let { info[it]!!.lang }.orEmpty()
+        var native = tagged.firstOrNull { info[it]!!.role == "meaning" }?.let { info[it]!!.lang }.orEmpty()
+        if (learned.isEmpty() && native.isEmpty()) {
+            if (langs(examples).size == 1 && untagged >= 0) native = langs(examples)[0]
+            else if (langs(examples).size > 1) learned = langs(examples)[0]
+            else if (langs(plain).size > 1) learned = langs(plain)[0]
+        }
+        if (learned == native) native = ""
+        if (learned.isEmpty() && native.isNotEmpty()) learned = langs(tagged).firstOrNull { it != native }.orEmpty()
+        if (native.isEmpty() && learned.isNotEmpty()) native = langs(tagged).firstOrNull { it != learned }.orEmpty()
+        fun find(lang: String, roles: List<String>, ok: (Int) -> Boolean = { true }): Int {
+            if (lang.isEmpty()) return -1
+            for (role in roles) tagged.firstOrNull { info[it]!!.lang == lang && info[it]!!.role == role && ok(it) }?.let { return it }
+            return -1
+        }
+        val word = find(learned, listOf("word", "")) { it in usable }
+        val meaning = find(native, listOf("", "meaning")) { it in usable }
+        var example = find(learned, listOf("example"))
+        var translation = find(native, listOf("example"))
+        if (example < 0 && translation >= 0) example = untagged
+        if (translation < 0) translation = find(native, listOf("meaning")) { it != meaning }
+        return StatedRoles(word, meaning, example, if (example < 0) -1 else translation)
+    }
+
     fun suggest(fields: List<String>, sample: List<String> = emptyList(), rows: List<List<String>> = emptyList()): AnkiMapping {
         val names = fields.map { it.trim().lowercase().replaceFirst(Regex("^example1_"),"example_") }
         fun find(vararg aliases: String) = aliases.filter { it.isNotEmpty() }.firstNotNullOfOrNull { name -> names.indexOf(name).takeIf { it >= 0 } } ?: -1
@@ -234,6 +305,9 @@ internal object AnkiReader {
                 !(i != word && i != meaning && rows.size >= 8 && rows.map { it.getOrNull(i) }.distinct().size <= rows.size / 4)
         }
         if (meaning !in usable) meaning = -1
+        val stated = languageRoles(fields, usable)
+        if (word !in usable && stated.word >= 0 && stated.word != meaning) word = stated.word
+        if (meaning < 0 && stated.meaning >= 0 && stated.meaning != word) meaning = stated.meaning
         if (word !in usable) word = usable.firstOrNull { it != meaning && code(it).isNotEmpty() } ?: usable.firstOrNull { it != meaning } ?: -1
         if (meaning < 0) {
             fun script(s: String) = when {
@@ -253,8 +327,11 @@ internal object AnkiReader {
         }
         fun extra(vararg aliases: String) = find(*aliases).takeIf { it >= 0 && it != word && it != meaning }
         val examples = names.filter { it.matches(Regex("example_[a-z]{2}")) }
-        return AnkiMapping(word, meaning, extra("example_"+code(word),"example", "sentence", "ejemplo", "пример",examples.firstOrNull { it != "example_"+code(meaning) }.orEmpty()),
-            extra("example_"+code(meaning),"example translation", "sentence translation", "ejemplozh", "examplezh", "例句翻译",examples.firstOrNull { it != (if (code(word).isEmpty()) examples.firstOrNull() else "example_"+code(word)) }.orEmpty()), extra("note", "notes", "comment", "extra"))
+        val named = stated.example >= 0 && stated.example != word && stated.example != meaning
+        return AnkiMapping(word, meaning,
+            if (named) stated.example else extra("example_"+code(word),"example", "sentence", "ejemplo", "пример",examples.firstOrNull { it != "example_"+code(meaning) }.orEmpty()),
+            if (named) stated.exampleTranslation.takeIf { it >= 0 && it != word && it != meaning }
+            else extra("example_"+code(meaning),"example translation", "sentence translation", "ejemplozh", "examplezh", "例句翻译",examples.firstOrNull { it != (if (code(word).isEmpty()) examples.firstOrNull() else "example_"+code(word)) }.orEmpty()), extra("note", "notes", "comment", "extra"))
     }
 
     fun suggestType(source: AnkiSource, type: AnkiType): AnkiMapping {
@@ -287,7 +364,7 @@ internal object AnkiReader {
                     reading.replace(text, "$1") else text
             }
             if (n.cloze || listOf(m.word, m.meaning).any { deletion.containsMatchIn(n.fields.getOrNull(it).orEmpty()) }) { cloze++; return null }
-            val word = field(m.word).orEmpty()
+            val word = field(m.word).orEmpty().replace(umlautPlural, "$1\u00a8-")
             val entry = if (source.html) dictionaryEntry(n.fields.getOrNull(m.meaning).orEmpty()) else null
             val meaning = entry?.senses?.joinToString("\n") ?: field(m.meaning).orEmpty()
             val examples = entry?.examples?.takeIf { m.example == null && m.exampleTranslation == null && it.isNotEmpty() }

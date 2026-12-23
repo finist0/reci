@@ -69,11 +69,13 @@ struct AnkiLanguages {
         }
     }
     private static let distinctive = [("ur", "ٹڈڑںے"), ("fa", "پچژگ"), ("sr", "ђћ"), ("uk", "їєґ"), ("ru", "ыэё")]
-    private static let aliases = [
-        "en": "english engleski английский",
+    // Language names by tag, in English, German, Serbian, Russian and the language
+    // itself: they name a field, a deck or a text-to-speech hint.
+    static let aliases = [
+        "en": "english englisch engleski английский",
         "fr": "french français francuski французский",
         "de": "german deutsch nemački немецкий",
-        "ru": "russian русский ruski",
+        "ru": "russian russisch русский ruski",
         "sr": "serbian српски srpski сербский",
         "bs": "bosnian bosanski боснийский",
         "hr": "croatian hrvatski хорватский",
@@ -256,6 +258,15 @@ struct AnkiLanguages {
            Self.tokens(title.components(separatedBy:"::")[0]).contains(where: { word in
                Self.aliases["sr"]?.split(separator:" ").contains(Substring(word)) == true
            }) { return Guess(tag:"sr",confidence:"possible") }
+        // A deck title that names one language outweighs a close language we do not
+        // support: a list of German infinitives reads almost as well as Dutch.
+        let titleWords = Self.tokens(title.components(separatedBy:"::")[0])
+        let named = ranks.filter { r in Self.aliases[r.tag]?.split(separator:" ").contains(where: { titleWords.contains(String($0)) }) == true }
+        if named.count == 1, named[0].score >= 15, best.score - named[0].score < 18,
+           ranks.contains(where: { $0.tag.hasPrefix("und-") && best.score - $0.score < 18 }),
+           ranks.filter({ best.score - $0.score < 18 }).allSatisfy({ $0.tag == named[0].tag || $0.tag.hasPrefix("und-") }) {
+            return Guess(tag: named[0].tag, confidence: "possible")
+        }
         let minimum = regional ? 12 : (best.hinted ? 2 : 4)
         if ranks.contains(where: { $0.tag.hasPrefix("und-") && best.score - $0.score < 18 }) || best.score < 15 || margin < minimum ||
             (unique.count < 5 && regional) { return Guess() }

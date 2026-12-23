@@ -146,12 +146,12 @@ final class AnkiReaderTests: XCTestCase {
             var raw: String, filtered: Bool
             var word: String?
         }
-        struct RoleCase: Decodable { var fields: [String], rows: [[String]], word: Int, meaning: Int, example: Int, exampleTranslation: Int }
-        struct German: Decodable { var senses: [String]; var roleCases: [RoleCase] }
+        struct RoleCase: Decodable { var fields: [String], rows: [[String]], word: Int, meaning: Int, example: Int?, exampleTranslation: Int?, note: Int? }
+        struct German: Decodable { var senseCases: [[String]]; var roleCases: [RoleCase] }
         struct Cases: Decodable { var roleCases: [RoleCase]; var fields: [String], mapping: [String: Int], clean: [Sample], mappingCases: [Mapped] }
         let cases = try JSONDecoder().decode(Cases.self, from: Data(contentsOf: root.appendingPathComponent("mapping.json")))
         let german = try JSONDecoder().decode(German.self,from:Data(contentsOf:root.appendingPathComponent("german-review.json")))
-        XCTAssertEqual(Word.importedSenses(german.senses[0]).map(\.text),Array(german.senses.dropFirst()))
+        for senses in german.senseCases { XCTAssertEqual(Word.importedSenses(senses[0]).map(\.text),Array(senses.dropFirst())) }
         let m = AnkiText.suggest(cases.fields)
         XCTAssertEqual(m.word, cases.mapping["word"])
         XCTAssertEqual(m.meaning, cases.mapping["meaning"])
@@ -164,6 +164,7 @@ final class AnkiReaderTests: XCTestCase {
             XCTAssertEqual(actual.meaning,row.meaning)
             XCTAssertEqual(actual.example,row.example)
             XCTAssertEqual(actual.exampleTranslation,row.exampleTranslation)
+            XCTAssertEqual(actual.note,row.note)
         }
         for row in cases.clean { XCTAssertEqual(try AnkiText.clean(row.input, html: row.html), row.expected) }
         for row in cases.mappingCases {
@@ -204,14 +205,14 @@ final class AnkiReaderTests: XCTestCase {
     func testDetector() throws {
         struct Example: Decodable {
             var language: String, values: [String], confidence: String
-            var tag: String?, hint: String?
+            var tag: String?, hint: String?, title: String?
         }
         let profiles = try JSONDecoder().decode([String: String].self, from: Data(contentsOf: Fixtures.assets.appendingPathComponent("anki-languages.json")))
         let detector = AnkiLanguages(profiles)
         for file in ["languages.json", "held-out.json", "reviewer-vocabulary.json"] {
             let cases = try JSONDecoder().decode([Example].self, from: Data(contentsOf: root.appendingPathComponent(file)))
             for row in cases {
-                let guess = try detector.guess(row.values, hint: row.hint ?? "")
+                let guess = try detector.guess(row.values, hint: row.hint ?? "", title: row.title ?? "")
                 if guess.confidence == "likely" { XCTAssertEqual(guess.tag, row.language, row.values.joined(separator: " ")) }
                 XCTAssertEqual(guess.tag, row.tag, row.values.joined(separator: " "))
                 XCTAssertEqual(guess.confidence, row.confidence)

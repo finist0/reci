@@ -247,6 +247,76 @@ enum AnkiText {
         return DictionaryEntry(senses: senses, examples: examples)
     }
 
+    private static let languageNames: [String: String] = Dictionary(AnkiLanguages.aliases.flatMap { tag, names in names.split(separator: " ").map { (String($0), tag) } }, uniquingKeysWith: { first, _ in first })
+    private static let roleWords = ["word": "word", "wort": "word", "term": "word", "vocab": "word", "vocabulary": "word",
+        "meaning": "meaning", "translation": "meaning", "definition": "meaning",
+        "ex": "example", "example": "example", "examples": "example", "sentence": "example", "sentences": "example", "satz": "example", "beispiel": "example"]
+    private struct FieldLanguage { var lang: String, role: String }
+
+    // The language and role a field name states: "de1", "German", "WordDE",
+    // "Example_EN", "English Translation". Nil when a word of the name is neither.
+    private static func fieldLanguage(_ name: String) -> FieldLanguage? {
+        var tokens = [String](), token = "", lower = false
+        for c in name.trimmingCharacters(in: .whitespacesAndNewlines) {
+            if "\t\n\r _-".contains(c) { tokens.append(token); token = ""; lower = false; continue }
+            if c.isUppercase && lower { tokens.append(token); token = "" }
+            token.append(c)
+            lower = c.isLowercase
+        }
+        tokens.append(token)
+        var lang = "", role = ""
+        for raw in tokens {
+            var t = raw.lowercased()
+            while let last = t.last, ("0"..."9").contains(last) { t.removeLast() }
+            if t.isEmpty { continue }
+            let l = languageNames[t] ?? (AnkiLanguages.aliases[t] != nil ? t : "")
+            if !l.isEmpty && lang.isEmpty { lang = l }
+            else if let r = roleWords[t], role.isEmpty || role == r { role = r }
+            else { return nil }
+        }
+        return lang.isEmpty && role.isEmpty ? nil : FieldLanguage(lang: lang, role: role)
+    }
+
+    // Roles from the languages field names state. The learned language is the one
+    // of a word field, else the other one of a meaning field, else the other one of
+    // the only tagged example beside an untagged one, else the first of several
+    // tagged examples, else the first of several tagged plain fields. A tagged
+    // meaning field beside a plain one of its language translates the example.
+    private static func languageRoles(_ fields: [String], usable: [Int]) -> (word: Int, meaning: Int, example: Int, exampleTranslation: Int) {
+        let info = fields.map(fieldLanguage)
+        let tagged = info.indices.filter { !(info[$0]?.lang ?? "").isEmpty }
+        func lang(_ i: Int) -> String { info[i]?.lang ?? "" }
+        func role(_ i: Int) -> String { info[i]?.role ?? "" }
+        func langs(_ list: [Int]) -> [String] {
+            var seen = [String]()
+            for i in list where !seen.contains(lang(i)) { seen.append(lang(i)) }
+            return seen
+        }
+        let examples = tagged.filter { role($0) == "example" }, plain = tagged.filter { role($0) != "example" }
+        let untagged = info.indices.first { info[$0] != nil && lang($0).isEmpty && role($0) == "example" } ?? -1
+        var learned = tagged.first { role($0) == "word" }.map(lang) ?? ""
+        var native = tagged.first { role($0) == "meaning" }.map(lang) ?? ""
+        if learned.isEmpty && native.isEmpty {
+            if langs(examples).count == 1 && untagged >= 0 { native = langs(examples)[0] }
+            else if langs(examples).count > 1 { learned = langs(examples)[0] }
+            else if langs(plain).count > 1 { learned = langs(plain)[0] }
+        }
+        if learned == native { native = "" }
+        if learned.isEmpty && !native.isEmpty { learned = langs(tagged).first { $0 != native } ?? "" }
+        if native.isEmpty && !learned.isEmpty { native = langs(tagged).first { $0 != learned } ?? "" }
+        func find(_ language: String, _ roles: [String], _ ok: (Int) -> Bool = { _ in true }) -> Int {
+            if language.isEmpty { return -1 }
+            for r in roles { if let i = tagged.first(where: { lang($0) == language && role($0) == r && ok($0) }) { return i } }
+            return -1
+        }
+        let word = find(learned, ["word", ""]) { usable.contains($0) }
+        let meaning = find(native, ["", "meaning"]) { usable.contains($0) }
+        var example = find(learned, ["example"]), translation = find(native, ["example"])
+        if example < 0 && translation >= 0 { example = untagged }
+        if translation < 0 { translation = find(native, ["meaning"]) { $0 != meaning } }
+        return (word, meaning, example, example < 0 ? -1 : translation)
+    }
+
     static func suggest(_ fields: [String], sample: [String] = [], rows: [[String]] = []) -> AnkiMapping {
         let names = fields.map { $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased().replacingOccurrences(of:"^example1_",with:"example_",options:.regularExpression) }
         func find(_ aliases: [String]) -> Int? { aliases.lazy.filter { !$0.isEmpty }.compactMap { names.firstIndex(of:$0) }.first }
@@ -261,8 +331,12 @@ enum AnkiText {
             text(i).trimmingCharacters(in:.whitespaces).range(of:"^[A-Za-z]+[-_]?[0-9]{3,}$",options:.regularExpression) == nil &&
             !(i != first && i != namedMeaning && rows.count >= 8 && Set(rows.map { $0.indices.contains(i) ? $0[i] : "" }).count <= rows.count / 4)
         }
-        let second = namedMeaning.flatMap { usable.contains($0) ? $0 : nil }
-        let word = first.flatMap { usable.contains($0) ? $0 : nil } ?? usable.first { $0 != second && !code($0).isEmpty } ?? usable.first { $0 != second } ?? -1
+        let stated = languageRoles(fields, usable: usable)
+        var second = namedMeaning.flatMap { usable.contains($0) ? $0 : nil }
+        var named = first.flatMap { usable.contains($0) ? $0 : nil }
+        if named == nil && stated.word >= 0 && stated.word != second { named = stated.word }
+        if second == nil && stated.meaning >= 0 && stated.meaning != named { second = stated.meaning }
+        let word = named ?? usable.first { $0 != second && !code($0).isEmpty } ?? usable.first { $0 != second } ?? -1
         func text(_ index: Int) -> String { sample.indices.contains(index) ? String(sample[index].prefix(256)) : "" }
         func script(_ s: String) -> Int {
             let scalars = s.unicodeScalars
@@ -285,8 +359,11 @@ enum AnkiText {
             return i
         }
         let examples = names.filter { $0.range(of:"^example_[a-z]{2}$",options:.regularExpression) != nil }
-        return AnkiMapping(word: word, meaning: meaning, example: extra(["example_"+code(word),"example", "sentence", "ejemplo", "пример",examples.first { $0 != "example_"+code(meaning) } ?? ""]),
-                           exampleTranslation: extra(["example_"+code(meaning),"example translation", "sentence translation", "ejemplozh", "examplezh", "例句翻译",examples.first { $0 != (code(word).isEmpty ? examples.first : "example_"+code(word)) } ?? ""]),
+        let statedExample = stated.example >= 0 && stated.example != word && stated.example != meaning
+        let statedTranslation = stated.exampleTranslation >= 0 && stated.exampleTranslation != word && stated.exampleTranslation != meaning ? stated.exampleTranslation : nil
+        return AnkiMapping(word: word, meaning: meaning,
+                           example: statedExample ? stated.example : extra(["example_"+code(word),"example", "sentence", "ejemplo", "пример",examples.first { $0 != "example_"+code(meaning) } ?? ""]),
+                           exampleTranslation: statedExample ? statedTranslation : extra(["example_"+code(meaning),"example translation", "sentence translation", "ejemplozh", "examplezh", "例句翻译",examples.first { $0 != (code(word).isEmpty ? examples.first : "example_"+code(word)) } ?? ""]),
                            note: extra(["note", "notes", "comment", "extra"]))
     }
 
@@ -327,7 +404,9 @@ enum AnkiText {
                 return nil
             }
             let entry = try source.html ? dictionaryEntry(n.fields.indices.contains(m.meaning) ? n.fields[m.meaning] : "") : nil
-            let word = try field(m.word) ?? ""
+            // German textbooks mark an umlaut plural as "der Bahnhof, ¨-e"; decks typed
+            // without the ¨ key put a straight quote there.
+            let word = try (field(m.word) ?? "").replacingOccurrences(of: #"(,[ \t]*)"-"#, with: "$1\u{a8}-", options: .regularExpression)
             let meaning = try entry?.senses.joined(separator: "\n") ?? field(m.meaning) ?? ""
             let examples: [(sentence: String, translation: String)]? = entry.flatMap { m.example == nil && m.exampleTranslation == nil && !$0.examples.isEmpty ? $0.examples : nil }
             func media(_ i: Int) -> Int {

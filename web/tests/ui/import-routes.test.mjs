@@ -765,7 +765,7 @@ test("one deck pill controls its sections and its card uses the study layout",as
     const shipped = await senseStyle();
     const mapping = JSON.parse(readFileSync(new URL("../../../tests/anki/german-review.json",import.meta.url)));
     const card = {notetypeId:"grammar",guid:"rule",noteId:"1",word:"Welche Form?",
-        meaning:mapping.senses[0],example:"Dem Kind",exampleTranslation:"To the child",note:"Dativ",
+        meaning:mapping.senseCases[0][0],example:"Dem Kind",exampleTranslation:"To the child",note:"Dativ",
         sections:[{id:"a",name:"German::Kapitel_ 10"},{id:"b",name:"German::Kapitel_12"}]};
     await page.eval(`(async card => {
         const {ImportLibrary} = await import("./v216/import-library.js");

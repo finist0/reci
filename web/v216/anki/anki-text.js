@@ -85,11 +85,14 @@ const inside = (html, tag) => [...html.matchAll(new RegExp("<" + tag + "\\b[^>]*
 // a control character no deck editor types: a line that starts with it names
 // the part of speech of the senses below, and a sense line that has it inside
 // ends with a note, shown under the sense. A meaning without it is split into
-// senses at line breaks, semicolons and sense numbers.
+// senses at line breaks, semicolons and sense numbers. Numbers count only in a
+// list that starts with "1." or "1)" on a line of its own: "Pos. 2)" or a year
+// inside a rule or sentence is text.
 const senseMark = "\u0001";
 export function importedSenses(text) {
     if (!text.includes(senseMark)) {
-        const senses = text.split(/(?:(?:^|[;\s]+)\d+[.)]\s+|[;\n]+)/u).map(s => s.trim()).filter(Boolean);
+        const separator = /(?:^|\n)[ \t]*1[.)]\s/.test(text) ? /(?:(?:^|[;\s]+)\d{1,2}[.)]\s+|[;\n]+)/u : /[;\n]+/u;
+        const senses = text.split(separator).map(s => s.trim()).filter(Boolean);
         return (senses.length ? senses : [text]).map(s => ({text:s, label:"", note:""}));
     }
     const senses = [];
@@ -206,6 +209,87 @@ function dictionaryEntry(field) {
     return {senses, examples};
 }
 
+// Language names by tag, in English, German, Serbian, Russian and the language
+// itself: they name a field, a deck or a text-to-speech hint.
+export const aliases = {
+    en: "english englisch engleski английский",
+    fr: "french français francuski французский",
+    de: "german deutsch nemački немецкий",
+    ru: "russian russisch русский ruski",
+    sr: "serbian српски srpski сербский",
+    bs: "bosnian bosanski боснийский",
+    hr: "croatian hrvatski хорватский",
+    bg: "bulgarian български болгарский",
+    uk: "ukrainian українська украинский",
+    es: "spanish español španski испанский",
+    it: "italian italiano итальянский",
+    pt: "portuguese português португальский",
+    pl: "polish polski польский",
+    tr: "turkish türkçe турецкий",
+};
+const languageNames = new Map(Object.entries(aliases).flatMap(([tag, names]) => names.split(" ").map(name => [name, tag])));
+const roleWords = new Map(Object.entries({word: "word", wort: "word", term: "word", vocab: "word", vocabulary: "word",
+    meaning: "meaning", translation: "meaning", definition: "meaning",
+    ex: "example", example: "example", examples: "example", sentence: "example", sentences: "example", satz: "example", beispiel: "example"}));
+
+// The language and role a field name states: "de1", "German", "WordDE",
+// "Example_EN", "English Translation". Null when a word of the name is neither.
+function fieldLanguage(name) {
+    const tokens = [];
+    let token = "", lower = false;
+    for (const c of name.trim()) {
+        if ("\t\n\r _-".includes(c)) { tokens.push(token); token = ""; lower = false; continue; }
+        const upper = c !== c.toLowerCase();
+        if (upper && lower) { tokens.push(token); token = ""; }
+        token += c;
+        lower = c !== c.toUpperCase();
+    }
+    tokens.push(token);
+    let lang = "", role = "";
+    for (const t of tokens.map(t => t.toLowerCase().replace(/[0-9]+$/, "")).filter(Boolean)) {
+        const l = languageNames.get(t) ?? (Object.hasOwn(aliases, t) ? t : "");
+        if (l && !lang) lang = l;
+        else if (roleWords.has(t) && (!role || role === roleWords.get(t))) role = roleWords.get(t);
+        else return null;
+    }
+    return lang || role ? {lang, role} : null;
+}
+
+// Roles from the languages field names state. The learned language is the one
+// of a word field, else the other one of a meaning field, else the other one of
+// the only tagged example beside an untagged one, else the first of several
+// tagged examples, else the first of several tagged plain fields. A tagged
+// meaning field beside a plain one of its language translates the example.
+function languageRoles(fields, usable) {
+    const info = fields.map(fieldLanguage);
+    const tagged = info.flatMap((f, i) => f?.lang ? [i] : []);
+    const langs = list => [...new Set(list.map(i => info[i].lang))];
+    const examples = tagged.filter(i => info[i].role === "example"), plain = tagged.filter(i => info[i].role !== "example");
+    const untagged = info.findIndex(f => f && !f.lang && f.role === "example");
+    let learned = info[tagged.find(i => info[i].role === "word")]?.lang ?? "";
+    let native = info[tagged.find(i => info[i].role === "meaning")]?.lang ?? "";
+    if (!learned && !native) {
+        if (langs(examples).length === 1 && untagged >= 0) native = langs(examples)[0];
+        else if (langs(examples).length > 1) learned = langs(examples)[0];
+        else if (langs(plain).length > 1) learned = langs(plain)[0];
+    }
+    if (learned === native) native = "";
+    learned ||= native ? langs(tagged).find(l => l !== native) ?? "" : "";
+    native ||= learned ? langs(tagged).find(l => l !== learned) ?? "" : "";
+    const find = (lang, roles, ok = () => true) => {
+        for (const role of roles) {
+            const i = lang ? tagged.find(i => info[i].lang === lang && info[i].role === role && ok(i)) : undefined;
+            if (i !== undefined) return i;
+        }
+        return -1;
+    };
+    const word = find(learned, ["word", ""], i => usable.includes(i)), meaning = find(native, ["", "meaning"], i => usable.includes(i));
+    let example = find(learned, ["example"]), translation = find(native, ["example"]);
+    if (example < 0 && translation >= 0) example = untagged;
+    if (translation < 0) translation = find(native, ["meaning"], i => i !== meaning);
+    return {word, meaning, example, exampleTranslation: example < 0 ? -1 : translation};
+}
+
 export function suggestMapping(fields, sample = [], rows = []) {
     const names = fields.map(s => s.trim().toLowerCase().replace(/^example1_/,"example_"));
     const find = (...aliases) => aliases.filter(Boolean).map(n => names.indexOf(n)).find(i => i >= 0) ?? -1;
@@ -217,6 +301,9 @@ export function suggestMapping(fields, sample = [], rows = []) {
         !/^[a-z]+[-_]?\d{3,}$/i.test((sample[i] ?? "").trim()) &&
         !(i !== word && i !== meaning && rows.length >= 8 && new Set(rows.map(r => r[i])).size <= rows.length / 4));
     if (!usable.includes(meaning)) meaning = -1;
+    const stated = languageRoles(fields, usable);
+    if (!usable.includes(word) && stated.word >= 0 && stated.word !== meaning) word = stated.word;
+    if (meaning < 0 && stated.meaning >= 0 && stated.meaning !== word) meaning = stated.meaning;
     if (!usable.includes(word)) word = usable.find(i => i !== meaning && code(i)) ?? usable.find(i => i !== meaning) ?? -1;
     if (meaning < 0) {
         const script = s => /[\u3400-\u9fff]/.test(s) ? 2 : /[\u0400-\u052f]/.test(s) ? 3 : /[a-z]/i.test(s) ? 1 : 0;
@@ -230,9 +317,9 @@ export function suggestMapping(fields, sample = [], rows = []) {
         meaning = usable.filter(i => i !== word).sort((a,b) => rank(b)-rank(a))[0] ?? -1;
     }
     const examples = names.filter(n => /^example_[a-z]{2}$/.test(n));
-    const result = { word, meaning };
-    for (const [role, i] of [["example", find("example_"+code(word),"example", "sentence", "ejemplo", "пример",examples.find(n => n !== "example_"+code(meaning)))],
-        ["exampleTranslation", find("example_"+code(meaning),"example translation", "sentence translation", "ejemplozh", "examplezh", "例句翻译",examples.find(n => n !== (code(word) ? "example_"+code(word) : examples[0])))],
+    const result = { word, meaning }, named = stated.example >= 0 && stated.example !== word && stated.example !== meaning;
+    for (const [role, i] of [["example", named ? stated.example : find("example_"+code(word),"example", "sentence", "ejemplo", "пример",examples.find(n => n !== "example_"+code(meaning)))],
+        ["exampleTranslation", named ? stated.exampleTranslation : find("example_"+code(meaning),"example translation", "sentence translation", "ejemplozh", "examplezh", "例句翻译",examples.find(n => n !== (code(word) ? "example_"+code(word) : examples[0])))],
         ["note", find("note", "notes", "comment", "extra")]]) {
         if (i >= 0 && i !== word && i !== meaning) result[role] = i;
     }
@@ -295,6 +382,9 @@ export function mapNotes(source, mappings = {}, limits = {}, progress, { select 
             card[role] = source.readingFields?.[n.notetypeId]?.has(field)
                 ? text.replace(/ ?([\u3400-\u9fff\u3005]+)\[[\u3041-\u30ff]+\]/gu, "$1") : text;
         }
+        // German textbooks mark an umlaut plural as "der Bahnhof, ¨-e"; decks typed
+        // without the ¨ key put a straight quote there.
+        card.word = card.word.replace(/(,[ \t]*)"-/g, "$1\u00a8-");
         if (entry) {
             card.meaning = entry.senses.join("\n");
             if (m.example == null && m.exampleTranslation == null && entry.examples.length) {

@@ -11,9 +11,11 @@ enum AnkiHtml {
     // With tags, the markup of the shown elements stays and only comments and
     // hidden elements go, so that a parser of the markup sees what a card shows.
     // With marks, bold and underlined text is put between markOpen and markClose.
+    // Without tags, the cells of a table row stay apart: a conjugation table would
+    // otherwise read "ichbinwar".
     static func visible(_ value: String, tags: Bool = false, marks: Bool = false) -> String {
         let s = Array(value.utf8)
-        var out = [UInt8](), suppressed = [String](), i = 0
+        var out = [UInt8](), suppressed = [String](), i = 0, cell = false, written = false
         func letter(_ i: Int) -> Bool {
             i < s.count && ((65...90).contains(s[i]) || (97...122).contains(s[i]))
         }
@@ -27,7 +29,12 @@ enum AnkiHtml {
             let close = i + 1 < s.count && s[i + 1] == 47
             let start = i + (close ? 2 : 1)
             guard s[i] == 60 && (letter(start) || (start < s.count && s[start] == 33)) else {
-                if suppressed.isEmpty { out.append(s[i]) }
+                if suppressed.isEmpty && !(cell && [9, 10, 12, 13, 32].contains(s[i])) {
+                    if cell { out.append(contentsOf: Array(" \u{b7} ".utf8)) }
+                    cell = false
+                    out.append(s[i])
+                    if ![9, 10, 12, 13, 32].contains(s[i]) { written = true }
+                }
                 i += 1
                 continue
             }
@@ -47,8 +54,17 @@ enum AnkiHtml {
                 if close && suppressed.last == name { suppressed.removeLast() }
                 if !close { suppressed.append(name) }
             } else if suppressed.isEmpty {
-                if tags { out.append(contentsOf: s[at..<i]) } else if breaks.contains(name) { out.append(10) }
-                else if marks && emphasis.contains(name) { out.append(UInt8((close ? markClose : markOpen).value)) }
+                if tags { out.append(contentsOf: s[at..<i]) }
+                else if breaks.contains(name) { out.append(10); cell = false; written = false }
+                else if !close && (name == "td" || name == "th") && written {
+                    // The indentation between the cells of a pretty-printed row goes.
+                    while let last = out.last, [9, 10, 12, 13, 32].contains(last) { out.removeLast() }
+                    cell = true
+                } else if marks && emphasis.contains(name) {
+                    // A cell that starts in bold keeps its separator out of the mark.
+                    if !close && cell { out.append(contentsOf: Array(" \u{b7} ".utf8)); cell = false }
+                    out.append(UInt8((close ? markClose : markOpen).value))
+                }
             }
         }
         return String(decoding: out, as: UTF8.self)
