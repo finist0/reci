@@ -1105,6 +1105,43 @@ class ImportRoutesTest {
         }
     }
 
+    @Test fun aListSavedWhileMyDecksIsClosedAndOpenedAgainIsNoDraft() {
+        Repo.resetAll()
+        waitIo()
+        val committing = java.util.concurrent.CountDownLatch(1)
+        val resume = java.util.concurrent.CountDownLatch(1)
+        ImportActivity.createCoordinator = { context -> object : ImportCoordinator(context) {
+            override fun commitList(name: String, pair: LanguagePair, preview: org.kostja.reci.data.AnkiPreview): String {
+                committing.countDown()
+                check(resume.await(60,java.util.concurrent.TimeUnit.SECONDS))
+                return super.commitList(name,pair,preview)
+            }
+        } }
+        launch()
+        tap("Создать список")
+        compose.onNodeWithText("Название списка").performTextInput("Закрытый")
+        compose.onNodeWithText("Слова").performTextInput("кућа")
+        try {
+            saveList()
+            Assert.assertTrue(committing.await(60,java.util.concurrent.TimeUnit.SECONDS))
+            scenario!!.close()
+            launch()
+            tap("Создать список")
+            waitIo()
+            compose.waitForIdle()
+            compose.onNodeWithText("Новый список").assertDoesNotExist()
+            resume.countDown()
+            waitText("Новый список")
+            Assert.assertEquals(emptyList<Pair<String,String>>(),draftRows())
+            org.kostja.reci.data.ImportLibrary(ctx).use { db -> Assert.assertEquals(1,db.families().count { it.name == "Закрытый" }) }
+        } finally {
+            resume.countDown()
+            org.kostja.reci.data.ImportLibrary(ctx).use { db -> db.families().filter { it.name == "Закрытый" }.forEach { db.delete(it.id,db.revision) } }
+            Repo.refreshLibrary()
+            waitIo()
+        }
+    }
+
     @Test fun anUnsavedListIsNotLostByBackNorTheWordsStillInTheFieldBySave() {
         Repo.resetAll()
         waitIo()
