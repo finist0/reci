@@ -34,6 +34,12 @@ public final class Repo {
     public func categoryName(_ id: String) -> String {
         importedSections.first { $0.0 == id }?.1 ?? Labels.category(id)
     }
+    // The sections of a private deck of the pair, and its cards.
+    public func sections(of family: String) -> [LibrarySection] { deckSections.filter { $0.family == family } }
+    public func words(of family: String) -> [Word] {
+        let ids = Set(sections(of: family).map(\.id))
+        return words.filter { !ids.isDisjoint(with: $0.importedSections) }
+    }
     private let studyGeneration: String?
     private var libraryRevision: Int?
     private let attachLibrary: Bool

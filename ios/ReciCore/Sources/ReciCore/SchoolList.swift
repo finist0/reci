@@ -134,14 +134,44 @@ public enum SchoolList {
         preview.replay = { each in for c in cards { try each(c, nil) } }
         return preview
     }
+
+    // A row of a private deck studied in columns and in the exercises. The example is the text of
+    // the card, its lines not parted into examples.
+    public struct ColumnRow: Equatable, Sendable {
+        public let key, word: String
+        public let meanings: [String]
+        public let example, exampleTr: String
+    }
+
+    // The cards of a private deck as rows, in the deck's order.
+    public static func columnRows(_ cards: [Word]) -> [ColumnRow] {
+        cards.map { w in
+            ColumnRow(key: w.key, word: w.cyr, meanings: w.meanings, example: w.examples.map(\.text).joined(separator: "\n"),
+                      exampleTr: w.examples.map(\.tr).joined(separator: "\n"))
+        }
+    }
+
+    // The card a long press opens for a row: the dictionary's card of the headword, else the
+    // row's own.
+    public static func cardKey(_ row: ColumnRow, _ index: [String: Word], _ lang: String) -> String {
+        index[SearchCore.fold(row.word, lang)]?.key ?? row.key
+    }
+
+    // The row order shuffled (Fisher-Yates); random gives a number in 0..<1.
+    public static func shuffled(_ order: [Int], random: () -> Double = { Double.random(in: 0..<1) }) -> [Int] {
+        var out = order
+        for i in stride(from: out.count - 1, to: 0, by: -1) { out.swapAt(i, Int(random() * Double(i + 1))) }
+        return out
+    }
 }
 
 extension DeckImporter {
     // A list is a new family, which no other change can conflict with, so it is written against
     // the library as it is now rather than the catalogue the screen read.
-    public func saveList(_ rows: [SchoolList.Row], name: String, pair: LanguagePair) throws {
+    // Gives the id of its family.
+    @discardableResult public func saveList(_ rows: [SchoolList.Row], name: String, pair: LanguagePair) throws -> String {
         let db = try ImportLibrary(dir: dir)
-        try db.commit(name: name, learned: pair.learned, translation: pair.translation,
+        return try db.commit(name: name, learned: pair.learned, translation: pair.translation,
                       preview: SchoolList.previewOf(rows, name: name), expected: db.revision())
     }
 }

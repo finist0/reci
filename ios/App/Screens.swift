@@ -245,10 +245,10 @@ struct CategoriesScreen: View {
 
     // `first`: the target of the tour on the first chip; `whole`: on all of them.
     private func familyRows(_ first: LibrarySection) -> some View {
-        let rows = model.repo.deckSections.filter { $0.family == first.family }
+        let rows = model.repo.sections(of: first.family)
         let ids = Set(rows.map(\.id))
         let all = ids.isSubset(of:sel)
-        let total = model.repo.words.filter { !ids.isDisjoint(with:$0.importedSections) }.count
+        let total = model.repo.words(of: first.family).count
         return VStack(alignment:.leading) {
             HStack {
                 Button { if all { sel.subtract(ids) } else { sel.formUnion(ids) } } label: {
