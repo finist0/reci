@@ -34,7 +34,6 @@ final class DeckInboxScan: ObservableObject {
 struct DeckImportEntrance: ViewModifier {
     let model: AppModel
     let router: Router
-    @Environment(\.scenePhase) private var phase
     @State private var showing: ImportPresentation?
     @StateObject private var scan = DeckInboxScan()
     @State private var error = ""
@@ -67,9 +66,7 @@ struct DeckImportEntrance: ViewModifier {
                     }
                 } catch { self.error = DeckImportSession.error(error) }
                 #endif
-                await next()
             }
-            .onChange(of:phase) { if phase == .active { Task { await next() } } }
             .onOpenURL { url in
                 guard url.isFileURL else { return }
                 let access = url.startAccessingSecurityScopedResource()

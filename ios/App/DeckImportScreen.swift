@@ -33,6 +33,7 @@ struct DeckImportScreen: View {
                 } else if session.awaitingRecovery {
                     Text(t("Незавершённый импорт"))
                     Button(t("Продолжить")) { session.recover() }.accessibilityIdentifier("resumeImport")
+                    Button(t("Отмена")) { session.discard() }.accessibilityIdentifier("dropImport")
                 } else if let review = session.review {
                     confirmation(review)
                 } else {

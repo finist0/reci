@@ -15,6 +15,13 @@ final class DeckImportUITests: XCTestCase {
         app.launchArguments = fresh
         app.launch()
     }
+    // A new start that keeps the files of the app, without a new arrival.
+    private func relaunchKeepingTheImport() {
+        app.terminate()
+        app.launchArguments = ["-uitest","-AppleLanguages","(ru)"]
+        app.launchEnvironment.removeValue(forKey:"RECI_IMPORT_HANDOFF")
+        app.launch()
+    }
     private func tap(_ id: String) {
         let button = app.buttons[id].firstMatch
         app.shown(button).tap()
@@ -27,9 +34,13 @@ final class DeckImportUITests: XCTestCase {
         let code = app.buttons["languageCode"]
         XCTAssertTrue(code.appears(within:uiWait)); code.tap()
     }
-    private func openLibrary() {
+    // "Мои колоды" takes up the import waiting in the inbox: the app does not present it by itself.
+    private func openMyDecks() {
         app.openSettingsRoot()
         tap("myDecks")
+    }
+    private func openLibrary() {
+        openMyDecks()
         XCTAssertTrue(app.buttons["importFile"].appears(within:uiWait))
     }
     private func preview(learned: String = "fr") {
@@ -129,12 +140,11 @@ final class DeckImportUITests: XCTestCase {
 
     func testSharedFileReviewSurvivesTerminationAndStudiesTheChosenFields() throws {
         try launch("file")
+        openMyDecks()
         let header = app.switches["Первая строка содержит названия полей"].firstMatch
         XCTAssertTrue(header.appears(within:uiWait))
-        app.terminate()
-        app.launchArguments = ["-uitest","-AppleLanguages","(ru)"]
-        app.launchEnvironment.removeValue(forKey:"RECI_IMPORT_HANDOFF")
-        app.launch()
+        relaunchKeepingTheImport()
+        openMyDecks()
         let resume = app.buttons["resumeImport"]
         XCTAssertTrue(resume.appears(within:uiWait)); resume.tap()
         XCTAssertTrue(header.appears(within:uiWait))
@@ -178,8 +188,23 @@ final class DeckImportUITests: XCTestCase {
         XCTAssertTrue(section.appears(within:uiWait))
     }
 
+    func testAnUnfinishedImportWaitsInMyDecksAndCanBeCancelled() throws {
+        try launch("file")
+        openMyDecks()
+        XCTAssertTrue(app.switches["Первая строка содержит названия полей"].firstMatch.appears(within:uiWait))
+        relaunchKeepingTheImport()
+        openMyDecks()
+        XCTAssertTrue(app.staticTexts["Незавершённый импорт"].appears(within:uiWait))
+        let importFile = app.buttons["importFile"]
+        app.shown(app.buttons["dropImport"]).tap(.shows(importFile))
+        tap("importBack"); tap("myDecks")
+        XCTAssertTrue(importFile.appears(within:uiWait))
+        XCTAssertFalse(app.buttons["resumeImport"].exists)
+    }
+
     func testAFreshStartForgetsTheImportLeftByTheTestBefore() throws {
         try launch("file")
+        openMyDecks()
         XCTAssertTrue(app.switches["Первая строка содержит названия полей"].firstMatch.appears(within:uiWait))
         try launch()
         openLibrary()
@@ -188,6 +213,7 @@ final class DeckImportUITests: XCTestCase {
 
     func testADictionaryCardLabelsItsGlossesAndKeepsTheirNotesBehindReveal() throws {
         try launch("file", contents: "#html:true\n#columns:Front\tBack\nda\t\"<pre><b>yes</b>\n\nconjunction\n<b>    that</b>\nда\n\n<u>da</u>\n</pre><hr>\"")
+        openMyDecks()
         preview(learned: "sr")
         tap("studyImport")
         XCTAssertTrue(app.staticTexts["headword"].appears(within: uiLoad))
@@ -206,6 +232,7 @@ final class DeckImportUITests: XCTestCase {
 
     func testGermanQuestionShowsItsSensesExampleAndNote() throws {
         try launch("file", fixture: "german-card")
+        openMyDecks()
         preview(learned: "de")
         tap("studyImport")
         let head = app.staticTexts["headword"]
@@ -250,14 +277,14 @@ final class DeckImportUITests: XCTestCase {
 
     func testManualOpeningClaimsAnArrivalWhileAlreadyActive() throws {
         try launch("late")
-        app.openSettingsRoot()
-        tap("myDecks")
+        openMyDecks()
         XCTAssertTrue(app.switches["Первая строка содержит названия полей"].appears(within:uiWait))
         XCTAssertFalse(app.buttons["importFile"].exists)
     }
 
     func testSharedLinkNeedsAnExplicitDownload() throws {
         try launch("link")
+        openMyDecks()
         let field = app.textFields["importURL"]
         XCTAssertTrue(field.appears(within:uiWait))
         XCTAssertEqual(field.value as? String,url)
