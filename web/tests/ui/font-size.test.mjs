@@ -10,6 +10,7 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { serve, launch } from "./chrome.mjs";
+import { DONT_KNOW, KNOWN } from "../../v216/store.js";
 
 const fixture = JSON.parse(readFileSync(new URL("../../../tests/font-size.json", import.meta.url), "utf-8"));
 const scale = size => Math.min(Math.max(size, fixture.min), fixture.max) / fixture.default;
@@ -217,7 +218,7 @@ for (const [width, height] of [[320, 568], [277, 492], [240, 427]]) {
             assert.deepEqual(r.out, [], where);
             assert.equal(r.sideways, false, `${where}: the card scrolls sideways`);
             // Its end scrolls into view: the flag of the card. Scrolled at each look, as the card is
-            // drawn anew once the lookup of its words is in, which may move its text.
+            // drawn anew once the lookup of its words is in.
             await page.waitFor(`(f => { const s = document.querySelector('.card-scroll'); s.scrollTop = s.scrollHeight;
                 const r = f.getBoundingClientRect(), c = document.querySelector('.card-wrap').getBoundingClientRect();
                 return r.bottom <= c.bottom + 1 && r.top >= c.top - 1; })(document.querySelector('[data-act="report"]'))`);
@@ -262,4 +263,36 @@ test("the headword shrinks so that its widest word fits its line", async t => {
         const e = document.querySelector(".screen.detail .headword"), s = getComputedStyle(e);
         return { size: parseFloat(s.fontSize), fills: ${fills}(e) };
     })()`), { size: fixture.max, fills: false });
+});
+
+// The card is drawn with the headword at full size, gets its scroll back, and only then shrinks
+// the headword: the text the user reads must not move with it.
+test("a scrolled card with a shrunk headword keeps its place when it is drawn anew", async t => {
+    const page = await app(t, 390, 568);
+    await setSize(page, fixture.max);
+    await openFromSearch(page, "телефон");
+    const place = () => page.eval(`(() => {
+        const s = document.querySelector(".screen.detail .card-scroll"), box = s.getBoundingClientRect();
+        const head = s.querySelector(".headword"), flag = s.querySelector('[data-act="report"]');
+        return { top: s.scrollTop, flag: flag.getBoundingClientRect().top, more: s.parentElement.classList.contains("more"),
+            shrunk: parseFloat(getComputedStyle(head).fontSize) < ${fixture.max}, gone: head.getBoundingClientRect().bottom < box.top };
+    })()`);
+    for (const where of ["past the headword", "at the end"]) {
+        await page.eval(`(() => {
+            const s = document.querySelector(".screen.detail .card-scroll");
+            s.scrollTop = ${where === "at the end"} ? s.scrollHeight
+                : s.scrollTop + s.querySelector(".headword").getBoundingClientRect().bottom - s.getBoundingClientRect().top + 20;
+        })()`);
+        await page.waitFor(`document.querySelector(".screen.detail .card-wrap").classList.contains("more") === ${where !== "at the end"}`);
+        const before = await place();
+        assert.ok(before.shrunk && before.gone, `${where}: ${JSON.stringify(before)}`);
+        for (const answer of [DONT_KNOW, KNOWN]) {
+            await page.eval('document.querySelector(".screen.detail").dataset.old = ""');
+            await page.tap(`.mark[data-arg="${answer}"]`);
+            await page.waitFor(`!!document.querySelector('.screen.detail:not([data-old]) .mark.on[data-arg="${answer}"]')`);
+            const after = await place();
+            assert.ok(Math.abs(after.top - before.top) <= 1 && Math.abs(after.flag - before.flag) <= 1 && after.more === before.more,
+                `${where}, after the answer ${answer}: ${JSON.stringify(after)}, not ${JSON.stringify(before)}`);
+        }
+    }
 });
