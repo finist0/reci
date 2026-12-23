@@ -748,7 +748,7 @@ final class ReciUITests: XCTestCase {
         XCTAssertFalse(star.isSelected, "the star says the card is not starred")
         star.press(forDuration: 1.0, .shows(app.staticTexts["Избранное · 0"]))
         XCTAssertTrue(app.staticTexts["Избранное · 0"].appears(within: uiWait))
-        XCTAssertFalse(app.buttons["learnFav"].exists, "nothing to learn in an empty list")
+        XCTAssertEqual(app.buttons["learnFav"].label, "Вернуть прежние слова", "nothing to learn in an empty list, but the way back")
     }
 
     // Stars the card on screen and the next ones; the headwords of the `n` words starred.
@@ -930,6 +930,39 @@ final class ReciUITests: XCTestCase {
             app.buttons["next"].tap(.unseen("the next of the two cards learned, or the same one again"))
         }
         XCTAssertEqual(seen, [words[0], words[2]])
+    }
+
+    // The sets themselves are checked by ReciCore's LearningScenariosTests and FavPairsTests.
+    func testLearnOnlyTheseTurnsIntoTheWayBackAfterARestartToo() {
+        _ = starWords(1)
+        let chip = app.buttons["deckChip"]
+        XCTAssertFalse(chip.label.hasPrefix("Избранное"), chip.label)
+        openFavourites(1)
+        XCTAssertEqual(app.buttons["learnFav"].label, "Учить только их")
+        app.buttons["learnFav"].tap(toTheCard)
+        XCTAssertTrue(app.staticTexts["headword"].appears(within: uiWait))
+        XCTAssertTrue(chip.label.hasPrefix("Избранное"), chip.label)
+        restart()
+        openFavourites(1)
+        XCTAssertEqual(app.buttons["learnFav"].label, "Вернуть прежние слова")
+        app.buttons["learnFav"].tap(toTheCard)
+        XCTAssertTrue(chip.appears(within: uiWait))
+        XCTAssertFalse(chip.label.hasPrefix("Избранное"), chip.label)
+    }
+
+    func testTheEmptyCardScreenOffersTheWayBackWhenNoFavouriteIsLeft() {
+        _ = starWords(1)
+        openFavourites(1)
+        app.buttons["learnFav"].tap(toTheCard)
+        XCTAssertTrue(app.staticTexts["headword"].appears(within: uiWait))
+        let star = app.descendants(matching: .any)["favStar"]
+        star.tap(.turned(star))
+        let back = app.buttons["favBack"]
+        app.buttons["next"].tap(.shows(back))
+        XCTAssertTrue(back.appears(within: uiWait))
+        back.tap(.hides(back))
+        let chip = app.buttons["deckChip"]
+        XCTAssertFalse(chip.label.hasPrefix("Избранное"), chip.label)
     }
 
     func testTheFlagComesAfterTheTextAndTheStarScrollsAway() {

@@ -191,6 +191,49 @@ class FavouritesListTest {
     }
 
     @Test
+    fun learningOnlyThemTurnsIntoTheWayBack() {
+        val before = Repo.categories
+        compose.onNodeWithText("Учить только их").performClick()
+        compose.awaitCard()
+        assertEquals(setOf("M:fav"), Repo.categories)
+        activity.close()
+        activity = ActivityScenario.launch(favourites())
+        compose.waitForIdle()
+        compose.onNodeWithText("Вернуть прежние слова").performClick()
+        compose.awaitCard()
+        assertEquals(before, Repo.categories)
+    }
+
+    @Test
+    fun withNoFavouriteLeftTheWayBackIsInTheListAndOnTheEmptyCardScreen() {
+        val before = Repo.categories
+        compose.onNodeWithText("Учить только их").performClick()
+        compose.awaitCard()
+        InstrumentationRegistry.getInstrumentation().runOnMainSync { listOf(a, b, c).forEach(Repo::toggleFav) }
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Избранное").performTouchInput { longClick() }
+        compose.waitForIdle()
+        compose.onNodeWithText("Избранное · 0").assertIsDisplayed()
+        compose.onNodeWithText("Вернуть прежние слова").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Назад").performClick()
+        InstrumentationRegistry.getInstrumentation().runOnMainSync { Repo.step(1) }
+        compose.waitForIdle()
+        compose.onNodeWithText("Здесь пока пусто").assertIsDisplayed()
+        compose.onNodeWithText("Вернуть прежние слова").performClick()
+        compose.awaitCard()
+        assertEquals(before, Repo.categories)
+    }
+
+    @Test
+    fun favouritesChosenAsTheWholeSetByHandLeadToTheChoiceOfSections() {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync { Repo.setCategories(setOf("M:fav")) }
+        compose.waitForIdle()
+        compose.onNodeWithText("Выбрать слова").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Что учим").assertIsDisplayed()
+    }
+
+    @Test
     fun theSearchFindsAnUnstarredRow() {
         star(b).performClick()
         compose.waitForIdle()
