@@ -353,6 +353,10 @@ internal open class ImportCoordinator(private val ctx: Context, private val limi
         ImportLibrary(ctx).use { it.commit(name.trim(),learned.trim(),translation.trim(),review.preview,family,revision,confirmedPair = true,mapping = mapping,job = job,impact = impact,origin = origin) }
     }
 
+    // A new family cannot collide with a change of another one, so no revision is checked.
+    fun commitList(name: String, pair: LanguagePair, preview: AnkiPreview) =
+        ImportLibrary(ctx).use { it.commit(name,pair.learned,pair.translation,preview) }
+
     fun rename(f: ImportFamily, name: String, revision: Long) {
         require(name.isNotBlank()) { "invalidMapping" }
         ImportLibrary(ctx).use { it.rename(f.id,name.trim(),revision) }

@@ -11,6 +11,26 @@ import kotlinx.coroutines.*
 import org.kostja.reci.data.*
 import java.io.File
 import java.util.UUID
+import kotlin.coroutines.resume
+
+// A word list being made in My decks, kept while the screen lives.
+internal class ListDraft {
+    var name by mutableStateOf("")
+    var text by mutableStateOf("")
+    var rows by mutableStateOf(emptyList<SchoolList.Row>())
+    // A translation as typed: the row keeps it parted into senses, so a field showing the row
+    // would drop a separator or a space the moment it is typed.
+    var typed by mutableStateOf(emptyMap<String,String>())
+
+    fun retype(row: SchoolList.Row, text: String) {
+        typed = typed + (row.word to text)
+        rows = rows.map { if (it.word == row.word) SchoolList.retyped(it,text) else it }
+    }
+    fun remove(row: SchoolList.Row) {
+        typed = typed - row.word
+        rows = rows.filter { it.word != row.word }
+    }
+}
 
 internal class ImportSession(val context: Context, val coordinator: ImportCoordinator) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -51,6 +71,9 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
     var abandoned by mutableStateOf<File?>(null)
     var job: File? = null
     var family = UUID.randomUUID().toString()
+    var draft by mutableStateOf<ListDraft?>(null)
+    var listing by mutableStateOf(false)
+    private var lookup: Pair<List<Word>,Map<String,Word>>? = null
 
     private fun work(action: suspend () -> Unit) {
         if (busy) return
@@ -376,6 +399,54 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
         choose(null)
         message = t("Изменения сохранены")
         catalogue()
+    }
+    fun openList() {
+        if (draft == null) draft = ListDraft()
+        listing = true
+    }
+    // A shared file can open the screen before the dictionary is loaded.
+    private suspend fun loadedWords() = suspendCancellableCoroutine<List<Word>> { c -> Repo.afterLoad { c.resume(Repo.words) } }
+    private suspend fun dictionary(): Map<String,Word> {
+        val words = loadedWords()
+        val cached = lookup
+        if (cached != null && cached.first === words) return cached.second
+        val lang = Decks.current.target
+        return withContext(Dispatchers.Default) { SchoolList.dictionaryIndex(words,lang) }.also { lookup = words to it }
+    }
+    fun addWords() = work {
+        val d = requireNotNull(draft)
+        val lang = Decks.current.target
+        val rows = SchoolList.rowsOf(SchoolList.splitWords(d.text,lang),dictionary(),lang)
+        d.text = ""
+        d.rows = SchoolList.merge(d.rows,rows,lang)
+    }
+    fun addFavourites() = work {
+        val d = requireNotNull(draft)
+        val deck = Decks.current
+        val index = dictionary()
+        val (rows,skipped) = SchoolList.favouriteRows(Repo.words.filter { Repo.inCategory(it,"M:fav") },index,deck.pair,deck.target)
+        d.rows = SchoolList.merge(d.rows,rows,deck.target)
+        message = if (rows.isEmpty()) t("В избранном нет слов для этой пары языков")
+            else if (skipped > 0) t("Не подошли к этой паре языков: %d",skipped) else ""
+    }
+    // A draft the library would refuse stays on screen with the reason.
+    fun saveList() {
+        val d = requireNotNull(draft)
+        val title = d.name.trim()
+        val problem = when {
+            title.isEmpty() -> "Введите название списка"
+            d.rows.isEmpty() -> "Добавьте в список хотя бы одно слово"
+            SchoolList.needsTranslation(d.rows) > 0 -> "Впишите перевод или уберите слова без перевода"
+            else -> null
+        }
+        if (problem != null) { message = t(problem); return }
+        val pair = Decks.current.pair
+        val preview = SchoolList.previewOf(d.rows,title)
+        write {
+            coordinator.commitList(title,pair,preview)
+            listing = false
+            draft = null
+        }
     }
     fun discardFile() {
         job?.let { dir -> cleanup.launch { coordinator.discard(dir) } }
