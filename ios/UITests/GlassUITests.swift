@@ -77,23 +77,35 @@ final class GlassUITests: XCTestCase {
     }
 
     // How far two shots of the preview are apart: the mean difference of their RGB bytes, 0 to
-    // 255, over the part both cover. The preview draws its own picture, so it looks the same
-    // wherever the settings are scrolled, but the shots of two openings may differ by a row of
-    // pixels where its frame falls between pixels. Nil if a shot does not decode.
+    // 255. The preview draws its own picture, so it looks the same wherever the settings are
+    // scrolled, but where its frame falls between pixels the shot of another opening may begin or
+    // end a pixel off: the least difference with one shot moved by up to a pixel each way counts.
+    // Every third pixel of every third row is enough for a mean. Nil if a shot does not decode
+    // or the sizes are further apart than that.
     private func distance(_ a: Data, _ b: Data) -> Double? {
         guard let a = rgb(a), let b = rgb(b) else { return nil }
+        guard abs(a.width - b.width) <= 2, abs(a.height - b.height) <= 2 else { return nil }
         let w = min(a.width, b.width), h = min(a.height, b.height)
-        guard w > 0, h > 0 else { return nil }
-        var sum = 0
+        guard w > 2, h > 2 else { return nil }
+        var least = Double.infinity
         a.bytes.withUnsafeBufferPointer { p in
             b.bytes.withUnsafeBufferPointer { q in
-                for y in 0..<h {
-                    let i = y * a.width * 4, j = y * b.width * 4
-                    for x in 0..<(w * 4) where x % 4 != 3 { sum += abs(Int(p[i + x]) - Int(q[j + x])) }
+                for dy in -1...1 {
+                    for dx in -1...1 {
+                        var sum = 0, count = 0
+                        for y in stride(from: 1, to: h - 1, by: 3) {
+                            for x in stride(from: 1, to: w - 1, by: 3) {
+                                let i = ((y + dy) * a.width + x + dx) * 4, j = (y * b.width + x) * 4
+                                for c in 0..<3 { sum += abs(Int(p[i + c]) - Int(q[j + c])) }
+                                count += 3
+                            }
+                        }
+                        least = min(least, Double(sum) / Double(count))
+                    }
                 }
             }
         }
-        return Double(sum) / Double(w * h * 3)
+        return least
     }
 
     // The pixels of a shot, four bytes each, the fourth unused.
