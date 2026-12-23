@@ -47,6 +47,15 @@ enum LemmaCache {
         return await task.value
     }
 
+    // The index whose forms SearchCore.index of deck d, whose cards are words, finds imported
+    // cards by: that of our deck that teaches Serbian, d itself, else the first one listed, as a
+    // deck of imported cards has no index. nil when no imported card needs it, or there is none.
+    static func searchForms(_ d: Deck, _ words: [Word], dict: DictUpdate) async -> WordIndex.Finder? {
+        guard SearchCore.serbian(d.target), words.contains(where: \.imported),
+              let from = d.target == "sr" && !d.words.isEmpty ? Optional(d) : Decks.all.first(where: { $0.target == "sr" }) else { return nil }
+        return await index(from, kept: dict.kept(from))
+    }
+
 
     // Reads the index of the deck a word of the user's language opens a card of
     // (Lemmas.otherDeck) once the first card has its links, at a low priority, so that a first

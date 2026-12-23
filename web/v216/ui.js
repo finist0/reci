@@ -1140,9 +1140,15 @@ const searchIx = () => (searchIndex?.words === R.words && searchIndex?.topics ==
 // searches what was typed meanwhile.
 function makeIndex(e) {
     if (searchIx()) return;
+    // The forms of our Serbian deck and a stemmer, whose file loads on demand, serve only the
+    // cards of an imported deck.
     setTimeout(() => {
-        if (!searchIx()) searchIndex = { words: R.words, topics: R.topics, ix: SC.index(Decks.current(), R.words, R.topics) };
-        searchAgain(e);
+        const [d, words, topics] = [Decks.current(), R.words, R.topics];
+        R.searchForms(d, words, async forms => {
+            const stemmer = words.some(w => w.family) ? await SC.stemmer(d.target) : null;
+            if (!searchIx()) searchIndex = { words, topics, ix: SC.index(d, words, topics, forms, stemmer) };
+            searchAgain(e);
+        });
     }, 0);
 }
 

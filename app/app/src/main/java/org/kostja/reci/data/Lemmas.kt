@@ -283,6 +283,9 @@ object LemmaCache {
         // The cards whose headword is one of the words (WordIndex.Finder.headed); null without an
         // index.
         fun headed(words: Collection<String>): List<String>? = finder?.headed(words)
+
+        // The forms of the headword k folded (WordIndex.Finder.forms); none without an index.
+        fun forms(k: String): List<String> = finder?.forms(k).orEmpty()
     }
 
     // How long the index of each deck took to read, for the timing test.
@@ -327,6 +330,16 @@ object LemmaCache {
         readingAhead = true
         val other = Lemmas.otherDeck(Decks.current, Decks.all) ?: return
         Thread({ runCatching { shipped(other) } }, "index-ahead").apply { priority = Thread.MIN_PRIORITY }.start()
+    }
+
+    // The forms of a headword for SearchCore.index of deck d, from the index of our deck that
+    // teaches Serbian: d itself, else the first one listed, as a deck of imported cards has no
+    // index. Read on the first headword asked for; none for a deck of another language.
+    fun searchForms(d: Deck): (String) -> List<String> {
+        if (!SearchCore.serbian(d.target)) return { emptyList() }
+        val from = if (d.target == "sr" && d.words.isNotEmpty()) d else Decks.all.firstOrNull { it.target == "sr" }
+        val look by lazy { from?.let(::shipped) }
+        return { look?.forms(it).orEmpty() }
     }
 
     // The lookup of deck d, whose cards are words.

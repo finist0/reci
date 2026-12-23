@@ -147,6 +147,64 @@ test("the search cases over the small decks", () => {
     }
 });
 
+test("the search cases over the cards of imported decks, Serbian by our forms, others by stems or as written", async () => {
+    const WI = await import("../v216/word-index.js");
+    const { importedExamples } = await import("../v216/repo.js");
+    const { importedSenses } = await import("../v216/anki/anki-text.js");
+    const im = json("../tests/search-imported.json");
+    const wix = WI.read(im.index, im.listed);
+    const by = WI.lookup(wix);
+    const forms = k => WI.forms(wix, by, k);
+    // The cards as projectImports in repo.js makes them.
+    const indexes = {};
+    for (const d of im.decks) indexes[d.id] = S.index(d, im.cards[d.id].map(c => {
+        const senses = importedSenses(c.meaning);
+        return {...parse({key:c.id, cyr:c.word, meanings:senses.map(x => x.text), senses, level:-1, topic:"", pos:"imported", note:c.note}, d),
+            family:"f", learned:d.target, translation:c.translation, sections:[], examples:importedExamples(c.example, c.gloss)};
+    }), [], forms, await S.stemmer(d.target));
+    assert.ok(im.cases.length > 20);
+    for (const c of im.cases) {
+        const got = S.run([indexes[c.deck]], c.settings, c.query).map(s => [s.lang, s.type, s.total, s.hits]);
+        assert.deepEqual(got, c.expect, c.name);
+    }
+});
+
+test("a key of an imported card loosens to what a keyboard without its marks types", () => {
+    const { loosen } = json("../tests/search-imported.json");
+    assert.ok(loosen.length > 10);
+    for (const [key, want] of loosen) assert.equal(S.loosen(key), want, key);
+});
+
+test("the stemmers give the stems of the shared fixture", async () => {
+    const { stems } = json("../tests/search-imported.json");
+    const langs = [...new Set(stems.map(x => x[0]))];
+    assert.equal(langs.length, 12);
+    for (const lang of langs) {
+        const stem = (await S.stemmer(lang))();
+        for (const [l, word, want] of stems) if (l === lang) assert.equal(stem(word), want, `${lang} ${word}`);
+    }
+    assert.equal(await S.stemmer("pl"), null);
+    assert.equal(await S.stemmer("sr"), null);
+});
+
+test("an imported deck of 5000 cards is indexed with stems in time", async () => {
+    const d = { id: "pair.de.ru", target: "de", native: "ru" };
+    const nouns = ["Haus", "Baum", "Straße", "Kind", "Tisch", "Stuhl", "Mädchen", "Bücher"];
+    const words = Array.from({ length: 5000 }, (_, i) => ({...parse({key:"k" + i, cyr:(i % 3 ? "das " : "") + nouns[i % 8] + (i % 5 ? "" : "es"),
+        meanings:["слово " + i], level:-1, topic:"", pos:"imported", note:""}, d), family:"f", learned:"de", translation:"ru", examples:[]}));
+    const stemmer = await S.stemmer("de");
+    let t = performance.now();
+    S.index(d, words);
+    const plain = performance.now() - t;
+    t = performance.now();
+    const ix = S.index(d, words, [], undefined, stemmer);
+    const stemmed = performance.now() - t;
+    console.log(`index of 5000 imported cards: ${plain.toFixed(0)} ms as written, ${stemmed.toFixed(0)} ms with stems`);
+    t = performance.now();
+    assert.equal(S.run([ix], { learn: "de" }, "Häuser")[0].total, 625);
+    console.log(`a search in them: ${(performance.now() - t).toFixed(0)} ms`);
+});
+
 // The decks the app carries: the data change, so no exact order, only what must hold.
 const Decks = json("../app/app/src/main/assets/decks.json");
 function real(id) {

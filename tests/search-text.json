@@ -1,6 +1,13 @@
 {
  "_comment": "Folding of search text and match tiers, shared by Android SearchCoreTest, web search.test.mjs and iOS SearchCoreTests. fold: [lang, text, strict key, the loose form of it, which only Serbian fields and queries use]. plain: [query, looked up loosely]. items: [translation, its items as headwords]. tiers: [folded field, folded query, title tier, text tier], -1 for no match. dir: [stored searchDir or null, stored searchByMeaning of older versions or null, target, native, the direction searched: the language of the query, empty for either]. off: [stored searchOff, the types left out]. pairs: Serbian headwords of sr-ru that only the marks of č ć š ž đ tell apart: [loose key, word, word]; a query in plain Latin finds both, each word typed with its marks or in Cyrillic finds only itself. paired: {decks: the decks listed, cases: [deck, the deck searched along with it, null for none]}: its mirror, else the deck of the same translations and another language learned. marks: [text as shown on a card, the parts of it in the other language of its deck between { and } (not shown), query, languages of the text and of its parts in braces, the direction searched (the language of the query, empty for either), a headword (any number of letters), the text without its braces with what the search would find in it between ⟦ and ⟧]: folded as the search folds, at the start of a word, in a language the search looked in. keys: [layout of the keyboard (a language tag, empty or null when unknown), query, alphabet shown before, the search letters to show: cyr, lat or empty for both]: the last letter typed, else the layout, else the alphabet shown before.",
  "fold": [
+  ["fr", "Élève", "élève", "élève"],
+  ["fr", "ру́сский", "русский", "русский"],
+  ["de", "Straße", "straße", "straße"],
+  ["tr", "IŞIK", "ışık", "ışık"],
+  ["tr", "İstanbul", "istanbul", "istanbul"],
+  ["tr-TR", "Iı", "ıı", "ıı"],
+  ["de", "Iı", "iı", "iı"],
   ["sr", "кућа", "kuća", "kuca"],
   ["sr", "КУЋА", "kuća", "kuca"],
   ["sr", "kuća", "kuća", "kuca"],
@@ -140,6 +147,12 @@
  ],
  "paired": {"decks": [{"id": "sr-ru", "target": "sr", "native": "ru"}, {"id": "ru-sr", "target": "ru", "native": "sr"}, {"id": "sr-en", "target": "sr", "native": "en"}, {"id": "ru-en", "target": "ru", "native": "en"}, {"id": "sr-de", "target": "sr", "native": "de"}], "cases": [["sr-ru", "ru-sr"], ["ru-sr", "sr-ru"], ["sr-en", "ru-en"], ["ru-en", "sr-en"], ["sr-de", null]]},
  "marks": [
+  ["Die Häuser sind alt.", "hauser", ["de"], "", false, "Die ⟦Häuser⟧ sind alt."],
+  ["Die Häuser sind alt.", "Häu", ["de"], "", false, "Die ⟦Häu⟧ser sind alt."],
+  ["Die Straße", "strasse", ["de"], "", false, "Die ⟦Straße⟧"],
+  ["L'élève lit.", "élève", ["fr"], "", false, "L'⟦élève⟧ lit."],
+  ["L'élève lit.", "eleve", ["fr"], "", false, "L'⟦élève⟧ lit."],
+  ["Işık yok.", "ISIK", ["tr"], "", false, "⟦Işık⟧ yok."],
   ["Имамо малу ку̏ћу.", "kuc", ["sr"], "", false, "Имамо малу ⟦ку̏ћ⟧у."],
   ["Имамо малу ку̏ћу.", "кућ", ["sr"], "", false, "Имамо малу ⟦ку̏ћ⟧у."],
   ["Имамо малу ку̏ћу.", "КУЋ", ["sr"], "", false, "Имамо малу ⟦ку̏ћ⟧у."],

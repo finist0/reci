@@ -245,6 +245,7 @@ possible; corrections are welcome, most easily through the flag on the card.
 | fflate (ZIP) | MIT, `licenses/fflate-0.8.4.txt` |
 | fzstd (JS, Kotlin) | MIT, `licenses/fzstd-0.1.1.txt` |
 | Zstandard (iOS) | BSD, `licenses/zstd-1.5.7.txt` |
+| Snowball stemmers (search in imported decks) | BSD, `licenses/snowball-3.2.1.txt` |
 | Python html.entities | PSF, `licenses/python-entities.txt` |
 | Unicode CLDR | Unicode, `licenses/unicode-cldr.txt` |
 | [QR Code generator library](https://www.nayuki.io/page/qr-code-generator-library) by Project Nayuki (`web/js/qrcodegen.js`, web version) | MIT, the notice in the file header |

@@ -8,7 +8,10 @@ let package = Package(
     products: [.library(name: "ReciCore", targets: ["ReciCore"])],
     targets: [
         .target(name: "CAnki", linkerSettings: [.linkedLibrary("sqlite3"), .linkedLibrary("z")]),
-        .target(name: "ReciCore", dependencies: ["CAnki"]),
+        // The Snowball stemmers of libstemmer_c (BSD, licenses/snowball-3.2.1.txt), only the
+        // languages Stem.swift names.
+        .target(name: "CSnowball"),
+        .target(name: "ReciCore", dependencies: ["CAnki", "CSnowball"]),
         .testTarget(name: "ReciCoreTests", dependencies: ["ReciCore"]),
     ]
 )
