@@ -3504,5 +3504,12 @@
  "Сохранить список": {"en": "Save list", "sr": "Сачувај списак"},
  "Введите название списка": {"en": "Enter a name for the list", "sr": "Унесите назив списка"},
  "Добавьте в список хотя бы одно слово": {"en": "Add at least one word to the list", "sr": "Додајте бар једну реч у списак"},
- "Впишите перевод или уберите слова без перевода": {"en": "Type a translation or remove the words without one", "sr": "Упишите превод или уклоните речи без превода"}
+ "Впишите перевод или уберите слова без перевода": {"en": "Type a translation or remove the words without one", "sr": "Упишите превод или уклоните речи без превода"},
+ "Слова без перевода можно поискать в Викисловаре: по кнопке они будут отправлены на %s.": {"en": "Words without a translation can be looked up in Wiktionary: the button sends them to %s.", "sr": "Речи без превода могу да се потраже у Викиречнику: дугме их шаље на %s."},
+ "Найти в Викисловаре: %d": {"en": "Look up in Wiktionary: %d", "sr": "Потражи у Викиречнику: %d"},
+ "Отправить эти слова на %s?": {"en": "Send these words to %s?", "sr": "Послати ове речи на %s?"},
+ "Нашлось в Викисловаре: %d из %d": {"en": "Found in Wiktionary: %d of %d", "sr": "Нађено у Викиречнику: %d од %d"},
+ "Викисловарь": {"en": "Wiktionary", "sr": "Викиречник"},
+ "Викисловарь не ответил. Проверьте интернет и повторите или впишите перевод сами.": {"en": "Wiktionary did not answer. Check the connection and try again, or type the translation yourself.", "sr": "Викиречник није одговорио. Проверите интернет и покушајте поново или упишите превод сами."},
+ "Викисловарь просит подождать. Повторите позже или впишите перевод сами.": {"en": "Wiktionary asks to wait. Try again later or type the translation yourself.", "sr": "Викиречник тражи да сачекате. Покушајте касније или упишите превод сами."}
 }

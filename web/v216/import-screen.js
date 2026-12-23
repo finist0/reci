@@ -3,6 +3,7 @@ import { ImportLibrary, canonicalTag } from "./import-library.js";
 import { address, stage, renew, claim, jobs, discard, replace, download, limit } from "./import-inbox.js";
 import * as review from "./import-review.js";
 import * as List from "./school-list.js";
+import * as Wiki from "./wiktionary.js";
 
 const {separate,impact} = review;
 const {residentIdentity} = review;
@@ -17,7 +18,9 @@ const errors = {
     staleRevision:"Колода изменилась. Откройте её снова.", network:cors, busy:"Завершите или закройте другой импорт",
     unsupportedFormat:"Выберите файл APKG, CSV, TSV или TXT",
     listName:"Введите название списка", listEmpty:"Добавьте в список хотя бы одно слово",
-    listMissing:"Впишите перевод или уберите слова без перевода"
+    listMissing:"Впишите перевод или уберите слова без перевода",
+    wikiNetwork:"Викисловарь не ответил. Проверьте интернет и повторите или впишите перевод сами.",
+    wikiBusy:"Викисловарь просит подождать. Повторите позже или впишите перевод сами."
 };
 const roles = ["word","meaning","example","exampleTranslation","note"];
 const labels = review.roleLabels;
@@ -84,7 +87,7 @@ async function screen(initial,initialError,changed,school) {
     let job = initial, worker, controller, busy = false, library, family, revision = 0, families = [], progress;
     let doc, mappings, selected, editingType, options, result, comparison, counts, publication, retryStudy = false;
     let name, learned, translation, pickerMarker, correction;
-    let draft = null, dictionary;
+    let draft = null, dictionary, listing = false;
     async function catalogue(id) {
         library ??= await ImportLibrary.open(indexedDB,false);
         const snapshot = await library?.snapshot(families => families.find(f => f.id === id)?.learned ?? "");
@@ -118,7 +121,7 @@ async function screen(initial,initialError,changed,school) {
         catch (error) {
             let failure = error;
             try {
-                if (controller.signal.aborted) { await retire(); libraryView(); return; }
+                if (controller.signal.aborted) { await retire(); if (listing) listView(); else libraryView(); return; }
                 if (error.message === "staleRevision" && !publication) {
                     await catalogue(job?.target ?? family?.id);
                     if (doc) { result = null; mappingView(); } else libraryView();
@@ -259,6 +262,7 @@ async function screen(initial,initialError,changed,school) {
         await changed(); await catalogue(); libraryView(); message.textContent = t("Изменения сохранены");
     }
     function libraryView() {
+        listing = false;
         body.replaceChildren();
         if (publication) {
             body.append(node("p",t("Изменения сохранены")));
@@ -319,6 +323,7 @@ async function screen(initial,initialError,changed,school) {
         }
     }
     function listView() {
+        listing = true;
         body.replaceChildren();
         const d = school.deck(), lang = d.target;
         const index = () => dictionary ??= List.dictionaryIndex(school.words(),lang);
@@ -338,8 +343,11 @@ async function screen(initial,initialError,changed,school) {
                 add(rows);
                 message.textContent = rows.length ? skipped ? t("Не подошли к этой паре языков: %d",skipped) : "" : t("В избранном нет слов для этой пары языков");
             }));
+        const missing = List.needsTranslation(draft.rows), wiki = Wiki.source(d.target,d.native);
+        if (wiki && missing) body.append(node("p",t("Слова без перевода можно поискать в Викисловаре: по кнопке они будут отправлены на %s.",wiki.host)),
+            button(t("Найти в Викисловаре: %d",missing),() => findMissing(wiki.host)));
         if (draft.rows.length) body.append(node("h4",t("Слов: %d",draft.rows.length)));
-        const origins = {deck:"Из словаря",own:"Свой перевод",private:"Из моей колоды"};
+        const origins = {deck:"Из словаря",own:"Свой перевод",private:"Из моей колоды",wiki:"Викисловарь"};
         draft.rows.forEach((row,i) => {
             const item = node("div"), [label,input] = field(row.word,row.meanings.join("; "));
             item.className = "list-row";
@@ -351,6 +359,35 @@ async function screen(initial,initialError,changed,school) {
             body.append(item);
         });
         body.append(button(t("Сохранить список"),saveList),button(t("Мои колоды"),libraryView));
+    }
+    // Only the words listed in the confirmation leave the device, one request each. Found rows keep
+    // their place when a later word fails.
+    function findMissing(host) {
+        const d = school.deck(), words = draft.rows.filter(r => !r.meanings.length).map(r => r.word);
+        if (!confirm(t("Отправить эти слова на %s?",host) + "\n\n" + words.join("\n"))) return;
+        run(async () => {
+            let found = 0, failure = null;
+            for (const word of words) {
+                const each = new AbortController(), stop = () => each.abort();
+                controller.signal.addEventListener("abort",stop,{once:true});
+                const timer = setTimeout(stop,15000);
+                let hit;
+                try { hit = await Wiki.lookUp(word,d.target,d.native,each.signal); }
+                catch (error) {
+                    controller.signal.throwIfAborted();
+                    failure = error.message === "busy" ? "wikiBusy" : "wikiNetwork";
+                    break;
+                } finally { clearTimeout(timer); controller.signal.removeEventListener("abort",stop); }
+                const i = draft.rows.findIndex(r => r.word === word);
+                if (hit) {
+                    draft.rows[i] = {...draft.rows[i],meanings:hit.senses,example:hit.example,exampleTr:hit.exampleTr,
+                        note:"Wiktionary (CC BY-SA 4.0): " + hit.url,origin:"wiki"};
+                    found++;
+                }
+            }
+            listView();
+            message.textContent = (failure ? t(errors[failure]) + " " : "") + t("Нашлось в Викисловаре: %d из %d",found,words.length);
+        },true);
     }
     // A draft the library would refuse stays on screen with the reason.
     function saveList() {
@@ -374,6 +411,7 @@ async function screen(initial,initialError,changed,school) {
             toggle(t("Первая строка содержит названия полей"),!!options.header,v => reparse("header",v)));
     }
     function mappingView() {
+        listing = false;
         body.replaceChildren(); textOptions();
         if (job?.target && !family) body.append(node("p",t("Исходная колода удалена. Подтвердите новый импорт.")));
         const branches = new Map();
