@@ -122,7 +122,7 @@ public enum SearchCore {
     private static func noMarks(_ v: UInt32) -> Bool { stable(v) || v == 0x401 || v == 0x419 || v == 0x439 || v == 0x451 }
 
     // Letters, decimal digits and combining marks stay in a key.
-    private static func kept(_ u: Unicode.Scalar) -> Bool {
+    static func kept(_ u: Unicode.Scalar) -> Bool {
         let v = u.value
         if v < 0x80 { return (0x61...0x7A).contains(v) || (0x30...0x39).contains(v) || (0x41...0x5A).contains(v) }
         if (0x400...0x4FF).contains(v) { return v != 0x482 }
@@ -404,7 +404,7 @@ public enum SearchCore {
         return out
     }
 
-    private static func literalKey(_ text: String) -> String {
+    static func literalKey(_ text: String) -> String {
         text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased().precomposedStringWithCanonicalMapping
     }
 
