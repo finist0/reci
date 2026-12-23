@@ -1087,7 +1087,13 @@ class ImportRoutesTest {
             compose.onNodeWithText("Список не сохранён. Закрыть и потерять его?").assertDoesNotExist()
             dictionary.countDown()
             waitText("Сохраняемый · sr → ru")
-            scenario!!.onActivity { (it.onRetainCustomNonConfigurationInstance() as ImportSession).dropDraft() }
+            scenario!!.onActivity {
+                val session = it.onRetainCustomNonConfigurationInstance() as ImportSession
+                Assert.assertNull("the save drops the draft",session.draft)
+                session.dropDraft()
+            }
+            scenario!!.close()
+            launch()
             tap("Создать список")
             waitText("sr → ru")
             Assert.assertEquals("a saved list is no draft",emptyList<Pair<String,String>>(),draftRows())
