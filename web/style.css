@@ -1232,3 +1232,9 @@ a.setting { color: inherit; text-decoration: none; }
 }
 .import-dialog button { background: var(--hl); border-radius: .6rem; min-height: 44px; padding: .5rem .85rem; }
 .import-dialog button:disabled { opacity: .6; }
+.import-dialog textarea {
+    display: block; width: 100%; font: inherit; margin-top: .2rem; resize: vertical;
+    background: var(--panel); color: var(--text); border: 1px solid var(--divider); border-radius: .6rem; padding: .5rem .6rem;
+}
+.import-dialog .list-row { display: grid; gap: .3rem; padding-block: .4rem; border-top: 1px solid var(--divider); }
+.import-dialog .list-row small { color: var(--secondary); }
