@@ -7,6 +7,7 @@
 // short list lacks.
 import { fold } from "./search.js";
 import { copied } from "./data.js";
+import { markedParts, plainExample } from "./anki/anki-text.js";
 
 export const TYPES = ["meaning", "word", "spelling", "snake", "blank"];
 
@@ -33,7 +34,7 @@ const length = text => [...text].length;
 const lower = text => text.toLowerCase();
 const plain = text => copied(text).normalize("NFC");
 // A word that starts a sentence is shown as the other options are, in small letters.
-const opening = (example, text) => /(?:^|[.!?…])[^\p{L}\p{N}]*$/u.test(example.slice(0, example.indexOf("[")))
+const opening = (before, text) => /(?:^|[.!?…])[^\p{L}\p{N}]*$/u.test(before)
     ? lower(text.slice(0, 1)) + text.slice(1) : text;
 
 // Up to three of the six candidates nearest by the score, ties in their given order.
@@ -206,22 +207,26 @@ export function snakeStep(q, chosen, cell) {
     return dr + dc === 1;
 }
 
-const MARK = /\[([^\]]+)\]/g;
-const marked = text => [...(text ?? "").matchAll(MARK)].map(m => m[1]);
+// The marked word of an example that has exactly one, else null.
+function gap(example) {
+    const parts = markedParts(example), at = parts.findIndex(p => p[1]);
+    if (at < 0 || parts.some((p, i) => p[1] && i !== at)) return null;
+    return opening(parts.slice(0, at).map(p => p[0]).join(""), plain(parts[at][0]));
+}
 
 // 5. An example with its marked word left out, and four words to put in: the marked forms of the
 // other words' examples, then the other words, then dictionary headwords of about its length.
 function blank(row, rows, lang, next, known, pool) {
-    const marks = marked(row.example);
-    if (marks.length !== 1) return null;
-    const answer = opening(row.example, plain(marks[0])), seen = new Set([fold(answer, lang)]);
+    const answer = gap(row.example);
+    if (!answer) return null;
+    const seen = new Set([fold(answer, lang)]);
     const take = (text, key = fold(text, lang)) => {
         if (!key || seen.has(key)) return false;
         seen.add(key);
         return true;
     };
     const others = rows.filter(r => r !== row);
-    const forms = others.flatMap(r => marked(r.example).length === 1 ? [opening(r.example, plain(marked(r.example)[0]))] : []);
+    const forms = others.map(r => gap(r.example)).filter(Boolean);
     const candidates = [...forms, ...others.map(r => r.word)].filter(w => take(w));
     for (const [w, key] of pool) {
         if (candidates.length >= 3) break;
@@ -230,8 +235,8 @@ function blank(row, rows, lang, next, known, pool) {
     if (candidates.length < 3) return null;
     const near = candidates.slice(0, 6), wrong = [];
     while (wrong.length < 3) wrong.push(near.splice(next(near.length), 1)[0]);
-    const q = choice("blank", row, plain(row.example.replace(MARK, "…")), answer, wrong, next);
-    return {...q, sentence:plain(row.example.replace(MARK, "$1")), translation:row.exampleTr};
+    const q = choice("blank", row, plain(markedParts(row.example).map(([text, mark]) => mark ? "…" : text).join("")), answer, wrong, next);
+    return {...q, sentence:plain(plainExample(row.example)), translation:row.exampleTr};
 }
 
 const MAKERS = {meaning, word, spelling, snake, blank};
