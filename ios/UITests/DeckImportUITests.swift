@@ -7,12 +7,12 @@ final class DeckImportUITests: XCTestCase {
 
     override func setUp() { super.setUp(); continueAfterFailure = false }
 
-    private func launch(_ handoff: String? = nil, fixture: String = "pair", contents: String? = nil) throws {
+    private func launch(_ handoff: String? = nil, fixture: String = "pair", contents: String? = nil, arguments: [String] = []) throws {
         let source = try XCTUnwrap(Bundle(for:Self.self).url(forResource:fixture,withExtension:"tsv"))
         let bytes = try contents.map { Data($0.utf8) } ?? Data(contentsOf:source)
         app.launchEnvironment["RECI_IMPORT_FIXTURE"] = bytes.base64EncodedString()
         app.launchEnvironment["RECI_IMPORT_HANDOFF"] = handoff
-        app.launchArguments = fresh
+        app.launchArguments = fresh + arguments
         app.launch()
     }
     // A new start that keeps the files of the app, without a new arrival.
@@ -292,6 +292,79 @@ final class DeckImportUITests: XCTestCase {
         openMyDecks()
         XCTAssertTrue(app.switches["Первая строка содержит названия полей"].appears(within:uiWait))
         XCTAssertFalse(app.buttons["importFile"].exists)
+    }
+
+    // A field of the list draft with the text typed after what it holds; the return key of a
+    // one-line field puts the keyboard away.
+    private func type(_ field: XCUIElement, _ text: String, clear: Bool = false) {
+        app.shown(field).tap(at:CGVector(dx:0.95,dy:0.5),.focus(field))
+        let old = clear ? (field.value as? String ?? "").count : 0
+        field.typeText(String(repeating:XCUIKeyboardKey.delete.rawValue,count:old) + text)
+    }
+    private func listMessage(_ text: String) -> Bool {
+        let message = app.staticTexts["importMessage"]
+        return eventually { message.exists && message.label == text }
+    }
+    // A row of the draft: the translation field shows the senses or its placeholder.
+    private func checkRow(_ word: String, _ meanings: String, _ origin: String?) {
+        let field = app.shown(app.textFields["listMeaning-" + word])
+        XCTAssertEqual(field.value as? String, meanings, word)
+        let label = app.staticTexts["listOrigin-" + word]
+        XCTAssertEqual(label.exists ? label.label : nil, origin, word)
+    }
+
+    func testAListOfPastedWordsAndFavouritesIsSavedAsAPrivateDeckOfThePair() throws {
+        try launch(arguments:["-uitest-current","молим"])
+        let star = app.descendants(matching:.any)["favStar"]
+        XCTAssertTrue(star.appears(within:uiLoad))
+        star.tap(.turned(star))
+        openMyDecks()
+        let words = app.descendants(matching:.any)["listWords"].firstMatch
+        app.shown(app.buttons["makeList"]).tap(.shows(words))
+        type(words,"kuća, molim\nnepoznato - neznano\nnepoznato drugo")
+        type(app.textFields["listName"],"К пятнице\n")
+        let last = app.textFields["listMeaning-nepoznato drugo"]
+        app.shown(app.buttons["addListWords"]).tap(.shows(last))
+        XCTAssertEqual(words.value as? String ?? "","")
+        app.shown(app.buttons["addListFavourites"]).tap(.unseen("the starred молим is in the draft already"))
+        XCTAssertTrue(app.shown(app.staticTexts["Слов: 4"]).exists)
+        checkRow("кућа","дом; здание","Из словаря")
+        type(app.textFields["listMeaning-кућа"],"дом; кућа-здание\n",clear:true)
+        checkRow("кућа","дом; кућа-здание","Свой перевод")
+        checkRow("молим","пожалуйста (в ответ на «хвала»); прошу; что? (переспрос)","Из словаря")
+        checkRow("nepoznato","neznano","Свой перевод")
+        checkRow("nepoznato drugo","Нужен перевод",nil)
+
+        tap("saveList")
+        XCTAssertTrue(listMessage("Впишите перевод или уберите слова без перевода"))
+        app.shown(app.buttons["listRemove-nepoznato drugo"]).tap(.hides(last))
+        let family = app.buttons["importFamily"]
+        app.shown(app.buttons["saveList"]).tap(.shows(family))
+        XCTAssertTrue(eventually { family.label == "К пятнице · sr → ru" }, family.label)
+        XCTAssertTrue(listMessage("Изменения сохранены"))
+        app.shown(family).tap(.shows(app.staticTexts["Карточек: 3, звёзд: 0, с прогрессом: 0"]))
+    }
+
+    func testAListKeepsItsNameAndWordsWhenItCannotBeSavedYet() throws {
+        try launch()
+        openMyDecks()
+        let name = app.textFields["listName"]
+        app.shown(app.buttons["makeList"]).tap(.shows(name))
+        tap("saveList")
+        XCTAssertTrue(listMessage("Введите название списка"))
+        type(name,"Пусто\n")
+        tap("saveList")
+        XCTAssertTrue(listMessage("Добавьте в список хотя бы одно слово"))
+        tap("addListFavourites")
+        XCTAssertTrue(listMessage("В избранном нет слов для этой пары языков"))
+        type(app.descendants(matching:.any)["listWords"].firstMatch,"ђак")
+        type(name,"\n")
+        let row = app.textFields["listMeaning-ђак"]
+        app.shown(app.buttons["addListWords"]).tap(.shows(row))
+        app.shown(app.buttons["listBack"]).tap(.hides(row))
+        app.shown(app.buttons["makeList"]).tap(.shows(name))
+        XCTAssertEqual(name.value as? String,"Пусто")
+        checkRow("ђак","школьник; ученик","Из словаря")
     }
 
     func testSharedLinkNeedsAnExplicitDownload() throws {
