@@ -2626,7 +2626,8 @@ async function openImport() {
                 if (Decks.pairPending()) Decks.pairChosen();
                 home();
             }
-        },{deck:Decks.current,words:() => R.words,favourites:() => R.words.filter(w => R.inCategory(w,"M:fav"))});
+        },{deck:Decks.current,words:() => R.words,favourites:() => R.words.filter(w => R.inCategory(w,"M:fav"))},
+            () => appVersion || "unknown");
         if (columns) go("columns", columns);
     } catch { alert(t("Не удалось прочитать или сохранить колоду")); }
     finally {

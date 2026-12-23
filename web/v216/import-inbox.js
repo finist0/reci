@@ -7,6 +7,14 @@ export function address(text) {
     url.hash = "";
     return url.href;
 }
+// The last part of the link's path, readable: a name in Cyrillic comes percent-encoded.
+export function linkName(url) {
+    const name = new URL(url).pathname.split("/").pop();
+    try {
+        const text = decodeURIComponent(name);
+        return /[\/\\\x00-\x1f]/.test(text) ? name : text;
+    } catch { return name; }
+}
 
 const request = r => new Promise((resolve,reject) => {
     r.onsuccess = () => resolve(r.result);
@@ -202,7 +210,7 @@ export async function download(job,signal,transport = fetch,persist = replace) {
             } catch {}
         }
         filename ??= /(?:^|;)\s*filename=([a-z0-9._-]+)(?:;|$)/i.exec(disposition)?.[1];
-        const endpoint = new URL(url).pathname.split("/").pop();
+        const endpoint = linkName(url);
         const name = /\.colpkg$|^collection\.apkg$/i.test(endpoint) ? endpoint : filename || endpoint;
         // A report of a card names the link without its query and fragment: tokens live there.
         const origin = new URL(url);

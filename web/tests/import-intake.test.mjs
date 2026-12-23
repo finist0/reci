@@ -234,6 +234,14 @@ test("quota keeps the retry address and a denied range retries a plain GET",asyn
     assert.equal(await job.file.text(),"new");
 });
 
+test("a file named by its link has a readable name, and a broken escape or a hidden slash stays as it is",async () => {
+    for (const [link,name] of [["https://example.org/%D0%A1%D1%80%D0%BF%201.tsv?key=%41","Срп 1.tsv"],["https://example.org/50%.tsv","50%.tsv"],["https://example.org/a%2Fb.tsv","a%2Fb.tsv"]]) {
+        const job = {link};
+        await download(job,undefined,async () => new Response("a\tb"),async () => {});
+        assert.equal(job.name,name);
+    }
+});
+
 test("a resumable stream checkpoints complete chunks before the next read",async () => {
     const job = {link:input}, saved = [];
     let send;

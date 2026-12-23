@@ -326,11 +326,15 @@ export function mapNotes(source, mappings = {}, limits = {}, progress, { select 
 // The first pass checks the text and summarises it; every later pass parses the
 // decoded text again and hands over one note at a time.
 export function readText(bytes, options = {}) {
+    const facts = options.facts ?? {};
+    facts.format = "text";
     if (bytes.length > 64 * 1024 * 1024) fail("limit");
     let s;
     try { s = new TextDecoder("utf-8", { fatal: true }).decode(bytes); } catch { fail("invalidEncoding"); }
     const summary = new Summary();
-    const { types, html } = parseText(s, options, n => summary.add(n));
+    const { types, html } = parseText(s, options, n => { summary.add(n); facts.notes = summary.size; });
+    // Not the names: with a wrong header setting they are the first card.
+    facts.columns = Math.max(0, ...Object.values(types).map(type => type.fields.length));
     return { summary, types, html, scan: each => parseText(s, options, each) };
 }
 

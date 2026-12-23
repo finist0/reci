@@ -1,10 +1,12 @@
 import { t, locale, current } from "./decks.js";
 import { ImportLibrary, canonicalTag } from "./import-library.js";
-import { address, stage, renew, claim, jobs, discard, replace, download, limit } from "./import-inbox.js";
+import { address, linkName, stage, renew, claim, jobs, discard, replace, download, limit } from "./import-inbox.js";
 import * as review from "./import-review.js";
 import * as List from "./school-list.js";
 import * as Drafts from "./list-drafts.js";
 import * as Wiki from "./wiktionary.js";
+import * as Mail from "./import-mail.js";
+import { browser, osName, platform } from "./telemetry.js";
 
 const {separate,impact} = review;
 const {residentIdentity} = review;
@@ -55,7 +57,7 @@ function toggle(title,on,change) {
 }
 
 // school gives the current deck, its cards and its starred cards, for a word list made here.
-export async function openLibraryScreen(changed,school) {
+export async function openLibraryScreen(changed,school,app) {
 
     const hash = /^#import(-error)?=([\w-]+)$/.exec(location.hash);
     if (hash) history.replaceState(history.state,"",location.pathname + location.search);
@@ -63,14 +65,14 @@ export async function openLibraryScreen(changed,school) {
         if (!lock) { alert(t(errors.busy)); return; }
         const queued = (await jobs()).filter(row => !row.reserved);
         const initial = hash ? queued.find(j => j.id === hash[2]) : queued[0];
-        return screen(initial && await claim(initial.id,!!navigator.locks),hash && !initial && (hash[1] ? hash[2] : "staleRevision"),changed,school);
+        return screen(initial && await claim(initial.id,!!navigator.locks),hash && !initial && (hash[1] ? hash[2] : "staleRevision"),changed,school,app);
     };
     // The deck to study in columns when the screen closed for it.
     return navigator.locks ? navigator.locks.request("reci-import-review",{ifAvailable:true},work) : work(true);
 }
 
-async function screen(initial,initialError,changed,school) {
-    const dialog = node("dialog"), title = node("h2",t("Мои колоды")), message = node("p");
+async function screen(initial,initialError,changed,school,app) {
+    const dialog = node("dialog"), title = node("h2",t("Мои колоды")), message = node("p"), report = node("div");
     dialog.className = "import-dialog"; dialog.setAttribute("aria-label",title.textContent);
     message.setAttribute("role","status");
     const body = node("fieldset"), list = node("datalist"), close = button("←",() => leave());
@@ -80,7 +82,7 @@ async function screen(initial,initialError,changed,school) {
     close.setAttribute("aria-label",t("Назад"));
     header.className = "import-header";
     header.append(close,title);
-    dialog.append(header,message,body,list,cancel);
+    dialog.append(header,message,report,body,list,cancel);
     document.body.append(dialog);
     const ended = new Promise(resolve => dialog.addEventListener("close",resolve,{once:true}));
     dialog.oncancel = event => { event.preventDefault(); if (!busy) leave(undefined,!event.cancelable); };
@@ -91,6 +93,8 @@ async function screen(initial,initialError,changed,school) {
     // Columns read the deck from the study projection, which holds the pair learned.
     const ownPair = f => f.learned === school.deck().target && f.translation === school.deck().native;
     const studyColumns = id => button(t("Учить столбиком"),() => leave(id));
+    // The file of this import, and the step an action takes with it: null for any other action.
+    let tried = {}, step = null;
     async function catalogue(id) {
         library ??= await ImportLibrary.open(indexedDB,false);
         const snapshot = await library?.snapshot(families => families.find(f => f.id === id)?.learned ?? "");
@@ -137,12 +141,12 @@ async function screen(initial,initialError,changed,school) {
         if (busy) return;
         busy = true; body.disabled = close.disabled = true;
         cancel.hidden = !canCancel; controller = new AbortController();
-        message.textContent = "";
+        message.textContent = ""; report.replaceChildren(); step = null;
         try { await fn(); controller.signal.throwIfAborted(); }
         catch (error) {
             let failure = error;
             try {
-                if (controller.signal.aborted) { await retire(); if (listing) listView(); else libraryView(); return; }
+                if (controller.signal.aborted) { step = null; await retire(); if (listing) listView(); else libraryView(); return; }
                 if (error.message === "staleRevision" && !publication) {
                     await catalogue(job?.target ?? family?.id);
                     if (doc) { result = null; mappingView(); } else libraryView();
@@ -159,9 +163,22 @@ async function screen(initial,initialError,changed,school) {
             }
             message.textContent = t(failure.name === "QuotaExceededError" ? "Недостаточно места. Освободите место и повторите импорт." :
                 errors[failure.message] ?? "Не удалось прочитать или сохранить колоду");
+            await offerMail(Mail.errorCode(failure));
         } finally {
             busy = false; body.disabled = close.disabled = false; cancel.hidden = true; controller = null;
         }
+    }
+    async function offerMail(error) {
+        if (!step || !Mail.offered(step,error)) return;
+        const text = Mail.draft({...tried,step,error,app:app(),system:[platform(),await osName(),browser()].join(", ")});
+        const mail = node("a",t("Написать нам письмо")), copied = node("p");
+        mail.href = Mail.mailto(text); mail.className = "import-mail";
+        copied.setAttribute("role","status");
+        report.replaceChildren(node("p",t("Расскажите нам, что не получилось: откроется черновик письма с названием файла, диагностикой и ссылкой на колоду, если она известна. В ссылке может быть ключ доступа. Прочитайте черновик, поправьте и отправьте сами. Файл колоды к письму не прикладывается.")),
+            mail,node("p",Mail.ADDRESS),button(t("Скопировать текст письма"),async () => {
+                try { await navigator.clipboard.writeText(text); copied.textContent = t("Текст письма скопирован"); }
+                catch { copied.textContent = t("Не получилось скопировать"); }
+            }),copied);
     }
     function ask(data,each) {
         const signal = controller.signal;
@@ -186,7 +203,10 @@ async function screen(initial,initialError,changed,school) {
                 } else if (data.cards) {
                     each(data.cards);
                     clearTimeout(timer); timer = deadline();
-                } else finish(data.error && Error(data.error),data.result);
+                } else {
+                    tried.facts = data.facts;
+                    finish(data.error && Object.assign(Error(data.error),{name:data.name}),data.result);
+                }
             };
             worker.postMessage(data);
         });
@@ -194,6 +214,7 @@ async function screen(initial,initialError,changed,school) {
     async function parse() {
         controller.signal.throwIfAborted();
         doc = null; result = null;
+        tried = {name:job.name,size:job.file.size,link:tried.link ?? job.origin}; step = "read";
         doc = await ask({file:job.file,name:job.name || "",options,history:family?.mapping});
         if (!job.opened) { await replace({...job,opened:true}); job.opened = true; }
         controller.signal.throwIfAborted();
@@ -204,6 +225,7 @@ async function screen(initial,initialError,changed,school) {
     }
     async function accept(file) {
         if (!file) return;
+        tried = {name:file.name,size:file.size}; step = "open";
         if (file.size > limit) throw Error("limit");
         if (pickerMarker) await pickerMarker;
         if (job && !job.file && !job.link) {
@@ -325,6 +347,7 @@ async function screen(initial,initialError,changed,school) {
         const [linkLabel,link] = field(t("Ссылка HTTPS"),job?.link);
         link.type = "url"; body.append(linkLabel,node("p",t(cors)),button(t("Скачать и проверить"),() => run(async () => {
             const url = address(link.value);
+            tried = {name:linkName(url),link:url}; step = "download";
             if (!job?.link || url !== job.link) {
                 await pickerMarker; await retire();
                 // Keep ownership even if Cancel arrives during the IndexedDB write.
@@ -465,6 +488,7 @@ async function screen(initial,initialError,changed,school) {
             const choice = toggle(label,ids.every(id => selected.has(id)),on => {
                 for (const id of ids) if (on) selected.add(id); else selected.delete(id);
                 run(async () => {
+                    step = "read";
                     const samples = await ask({samples:[...selected]});
                     for (const type of doc.types) type.sample = samples[type.id] ?? [];
                     mappingView();
@@ -501,7 +525,7 @@ async function screen(initial,initialError,changed,school) {
             });
         }
         body.append(button(t("Предпросмотр"),() => run(async () => {
-            message.textContent = t("Подготовка предпросмотра…");
+            message.textContent = t("Подготовка предпросмотра…"); step = "preview";
             result = await ask({mappings,selected:[...selected],family,course:[current().target,current().native]});
             message.textContent = "";
             comparison = result.comparison;
@@ -557,6 +581,7 @@ async function screen(initial,initialError,changed,school) {
         body.append(button(t("Выбор полей"),mappingView));
     }
     async function save(studyNow) {
+        step = "save";
         const a = canonicalTag(readLanguage(learned)), b = canonicalTag(readLanguage(translation));
         const title = currentName();
         if (!comparison.total) throw Error("invalidMapping");
@@ -570,6 +595,7 @@ async function screen(initial,initialError,changed,school) {
         await renew(job.id);
         publication = await library.commit({id:fresh ? undefined : family?.id,name:title,learned:a,translation:b,origin:job.origin ?? job.name},{cards},revision,
             {job:job.id,mapping:result.names,impact:counts});
+        step = null;
         retryStudy = studyNow;
         libraryView();
         await retire();
@@ -597,7 +623,12 @@ async function screen(initial,initialError,changed,school) {
             }
             libraryView();
             if (job?.file && !job.opened) { options = {}; await parse(); }
-            if (initialError) message.textContent = t(errors[initialError] || errors.unsupportedFormat);
+            if (initialError) {
+                const code = Object.hasOwn(errors,initialError) ? initialError : "unsupportedFormat";
+                message.textContent = t(errors[code]);
+                step = "open";
+                await offerMail(code);
+            }
             else if (job?.target && !family) message.textContent = t("Исходная колода удалена. Подтвердите новый импорт.");
         },true);
         await ended;
