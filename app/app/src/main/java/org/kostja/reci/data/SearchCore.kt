@@ -69,7 +69,7 @@ object SearchCore {
     private fun noMarks(c: Char) = stable(c) || c == 'Ё' || c == 'Й' || c == 'й' || c == 'ё'
 
     // Letters, decimal digits and combining marks stay in a key.
-    private fun kept(cp: Int): Boolean = when {
+    internal fun kept(cp: Int): Boolean = when {
         cp < 0x80 -> cp in 0x61..0x7a || cp in 0x30..0x39 || cp in 0x41..0x5a
         cp in 0x400..0x4ff -> cp != 0x482
         cp in 0x300..0x36f -> true
@@ -273,7 +273,7 @@ object SearchCore {
         return out
     }
 
-    private fun literalKey(text: String) = Normalizer.normalize(text.trim().lowercase(), Normalizer.Form.NFC)
+    internal fun literalKey(text: String) = Normalizer.normalize(text.trim().lowercase(), Normalizer.Form.NFC)
 
     private fun fields(raw: List<Pair<String, String>>, literal: Boolean = false) = raw.mapNotNull { (lang, text) ->
         val strict = if (literal) literalKey(text) else fold(text, lang)

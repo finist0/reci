@@ -24,7 +24,7 @@ for (const [c, l] of Object.entries(LATIN)) TABLE[c.charCodeAt(0) - 0x400] = l;
 
 // Whether a character is a letter, a decimal digit or a combining mark: the ones a key keeps.
 const KEPT = new Map();
-function kept(ch, c) {
+export function kept(ch, c) {
     if (c < 0x80) return (c >= 0x61 && c <= 0x7a) || (c >= 0x30 && c <= 0x39) || (c >= 0x41 && c <= 0x5a);
     if (c >= 0x400 && c <= 0x4ff) return c !== 0x482;
     if (c >= 0x300 && c <= 0x36f) return true;
@@ -239,7 +239,7 @@ function topicTexts(tp, d) {
     return out;
 }
 
-const literalKey = s => s.trim().toLowerCase().normalize("NFC");
+export const literalKey = s => s.trim().toLowerCase().normalize("NFC");
 const folded = (fields, literal = false) => fields.map(([lang, text]) => {
     const strict = literal ? literalKey(text) : fold(text, lang);
     return { lang, strict, loose: !literal && lang === "sr" ? loose(strict) : strict };
