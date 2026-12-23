@@ -2163,28 +2163,28 @@ function settleDrill(run, ok) {
     run.answered = true;
     run.ok = ok;
     if (ok) run.right++;
-    else run.wrong.push(run.items[run.i].key);
+    else run.wrong.push(run.q.key);
     render();
 }
 
 const DRILLS = {meaning:"Слово → перевод", word:"Перевод → слово", spelling:"Как пишется", snake:"Змейка из букв", blank:"Пропущенное слово"};
-let drillPool = null;
-// The headwords of the pair's dictionary, for misspellings that are real words and for answers a
-// short list lacks.
-function dictionaryPool() {
-    if (drillPool?.words !== R.words) {
-        const heads = R.words.filter(w => !w.family && !w.alternateTranslation && !R.isArticle(w)).map(w => w.cyr);
-        drillPool = {words:R.words, pool:Drill.poolOf(heads, Decks.current().target)};
-    }
-    return drillPool.pool;
+let drillPool = null, drillDeck = null;
+// A private deck as the exercises read it, made again when the cards change.
+function drillDeckOf(f) {
+    const lang = Decks.current().target;
+    if (drillPool?.words !== R.words)
+        drillPool = {words:R.words, pool:Drill.poolOf(R.words.filter(w => !w.family && !R.isArticle(w)).map(w => [w.cyr, w.meanings]), lang)};
+    if (drillDeck?.family !== f || drillDeck.pool !== drillPool.pool)
+        drillDeck = {family:f, pool:drillPool.pool, deck:Drill.deckOf(columnRows(f), lang, drillPool.pool)};
+    return drillDeck.deck;
 }
 
 function drillsScreen(e) {
     const f = columnFamily(e);
     if (!f) return `<div class="screen-col">${header("")}</div>`;
-    const rows = columnRows(f), pool = dictionaryPool(), lang = Decks.current().target;
+    const deck = drillDeckOf(f);
     return `<div class="screen-col">${header(t("Задания"))}<div class="scroll list" data-scroll="drills">${Drill.TYPES.map(type => {
-        const n = Drill.questions(type, rows, lang, 1, pool).items.length;
+        const n = Drill.asked(deck, type).length;
         return n ? `<button class="row" ${act("drill", type + "|" + f.id)}><span class="row-word">${esc(t(DRILLS[type]))}</span><span class="row-sub">${esc(t("Вопросов: %d", n))}</span></button>`
             : `<div class="row" aria-disabled="true"><span class="row-word">${esc(t(DRILLS[type]))}</span><span class="row-sub">${esc(t("Не подходит для этого списка"))}</span></div>`;
     }).join("")}</div></div>`;
@@ -2194,17 +2194,21 @@ function drillsScreen(e) {
 // stay in the session: the schedule of ordinary study does not change.
 function startDrill(type, f, keys) {
     const seed = crypto.getRandomValues(new Uint32Array(1))[0];
-    const items = Drill.questions(type, columnRows(f), Decks.current().target, seed, dictionaryPool()).items.filter(q => !keys || keys.has(q.key));
-    return {items, i:0, answered:false, ok:false, picked:null, right:0, wrong:[], chosen:[], miss:null, missed:false};
+    return nextQuestion({pass:Drill.pass(drillDeckOf(f), type, seed, keys), i:-1, right:0, wrong:[]});
+}
+
+function nextQuestion(run) {
+    const i = run.i + 1;
+    return Object.assign(run, {i, q:i < run.pass.total ? run.pass.next() : null, answered:false, ok:false, picked:null, chosen:[], miss:null, missed:false});
 }
 
 function drillScreen(e) {
     const [type, id] = e.arg.split("|");
     const f = columnFamily({arg:id});
     if (!f) return `<div class="screen-col">${header("")}</div>`;
-    const run = e.run ??= startDrill(type, f), q = run.items[run.i];
+    const run = e.run ??= startDrill(type, f), q = run.q;
     if (!q) return `<div class="screen-col">${header(t(DRILLS[type]))}<div class="drill">
-        <p class="drill-prompt" role="status">${esc(t("Правильно: %d из %d", run.right, run.items.length))}</p>
+        <p class="drill-prompt" role="status">${esc(t("Правильно: %d из %d", run.right, run.pass.total))}</p>
         ${run.wrong.length ? `<button class="primary wide" ${act("drillagain", "wrong")}>${esc(t("Повторить ошибки"))}</button>` : ""}
         <button class="primary wide" ${act("drillagain", "all")}>${esc(t("Ещё раз"))}</button></div></div>`;
     const target = q.type === "meaning" || q.type === "blank";
@@ -2220,10 +2224,10 @@ function drillScreen(e) {
             ${act("drillpick", i)}${run.answered ? " disabled" : ""}>${esc(q.type === "meaning" ? native(o) : primary(o))}</button>`).join("")}</div>`;
     }
     const verdict = run.answered ? `<p class="drill-verdict ${run.ok ? "right" : "wrong"}" role="status">${esc(t(run.ok ? "Верно" : "Ошибка"))}${
-        q.type === "snake" ? ": " + esc(primary(q.letters.join(""))) : ""}${q.type === "blank" && q.translation ? "<br>" + esc(native(q.translation)) : ""}</p>
+        q.type === "snake" ? ": " + esc(primary(q.letters.join(""))) : ""}</p>
         <button class="primary wide" ${act("drillnext")} autofocus>${esc(t("Дальше"))}</button>` : "";
-    return `<div class="screen-col">${header(t(DRILLS[type]), "", {action:`<span class="drill-count">${run.i + 1} / ${run.items.length}</span>`})}
-        <div class="drill"><p class="drill-prompt${target ? " target" : ""}">${esc(prompt)}</p>${body}${verdict}</div></div>`;
+    return `<div class="screen-col">${header(t(DRILLS[type]), "", {action:`<span class="drill-count">${run.i + 1} / ${run.pass.total}</span>`})}
+        <div class="drill"><p class="drill-prompt${target ? " target" : ""}">${esc(prompt)}</p>${q.type === "blank" ? `<p class="drill-hint">${esc(native(q.translation))}</p>` : ""}${body}${verdict}</div></div>`;
 }
 
 const screens = {
@@ -2629,13 +2633,13 @@ const actions = {
     drills: id => go("drills", id),
     drill: arg => go("drill", arg),
     drillpick: i => {
-        const run = top().run, q = run.items[run.i];
+        const run = top().run, q = run.q;
         if (run.answered) return;
         run.picked = Number(i);
         settleDrill(run, run.picked === q.answer);
     },
     snaketap: i => {
-        const run = top().run, q = run.items[run.i], cell = Number(i);
+        const run = top().run, q = run.q, cell = Number(i);
         if (run.answered) return;
         if (Drill.snakeStep(q, run.chosen, cell)) {
             run.chosen.push(cell);
@@ -2653,8 +2657,7 @@ const actions = {
         render();
     },
     drillnext: () => {
-        const run = top().run;
-        Object.assign(run, {i:run.i + 1, answered:false, ok:false, picked:null, chosen:[], miss:null, missed:false});
+        nextQuestion(top().run);
         render();
     },
     drillagain: which => {

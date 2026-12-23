@@ -1,6 +1,6 @@
 // The shell and its lazy modules are an atomic install. Publish the next graph
 // under new URLs and keep the previous graph available to open documents.
-const CACHE = "reci-shell-216-3a758f616db8bbb9";
+const CACHE = "reci-shell-216-2d524ae7cd7fab33";
 const integrity = {
     "v216/anki/anki-entities.js": "sha256-5I00OUV7mXvVaRR/ypJ2TeFKZZ5bnzwGrCX4hVdkpH0=",
     "v216/anki/anki-error.js": "sha256-mgBgvZKk7e7LbwUMtWkBfvwJeWyiGoBGvjs2yWzB5CI=",
@@ -26,7 +26,7 @@ const integrity = {
     "v216/qrcodegen.js": "sha256-sRqW+2nj/YcejG9Rb/ZdMWzaUvsW2/7CylxKwdfYPfY=",
     "v216/repo.js": "sha256-2oakUMHEzO8e1j6bclx+uu+Dq8UOZcP3DVQehm6Fq8A=",
     "v216/schedule.js": "sha256-a4qcGu8gaYHzICHQV1pfdd4F7z7btJWrth8DCOh9rQU=",
-    "v216/school-exercises.js": "sha256-J+wNp229e88dEPoa7RVMfeRrTyIjgexfongdG1dR0tU=",
+    "v216/school-exercises.js": "sha256-nxec1KEbwswnDFXFMbJWYujskR/ejsNhrHD6VDWdeGw=",
     "v216/school-list.js": "sha256-JK0rahyryG644GzKvwqg5ZO+GTpRYPdD7aUDzmfLPXU=",
     "v216/search.js": "sha256-aQlyZn6xTMOe7i0YcRE/MBCwPq9bA7KAcU+TaIYoR9U=",
     "v216/season.js": "sha256-KOjk9tkcn/IvxnZSgZzl5TE8NBLjV5S92MDQ5qLn/Aw=",
@@ -39,7 +39,7 @@ const integrity = {
     "v216/tour.js": "sha256-7nbCYBdEr/NyxBBJVFYnfWFRLC3FDZAn7b+bBZRNPoI=",
     "v216/tours.js": "sha256-vc29Y6p8EvrfKD4+vJL85lL/lxLWlqv2gZlsm0x8nxM=",
     "v216/tutorial.js": "sha256-/3UdBfeVjDX/z4xFBQqNbZJr0peAuVcA5UsrcgOOIOA=",
-    "v216/ui.js": "sha256-Uj1C/Gck5B12hY1U+6cqg2xnBqsRmOKzByw3BhQRguU=",
+    "v216/ui.js": "sha256-Opr42gFFctcuO5ZL9ZZqqn/33EzXO1rSZE0aCcsITAs=",
     "v216/vendor/anki/fflate.mjs": "sha256-W0gc/eMs4Dreb4jovjVh/6y1aWKuRFHaRQaw7TpsN4w=",
     "v216/vendor/anki/fzstd.mjs": "sha256-GpAfxaWMNJu9tPKqHmiGN+9WiR7FgkOp8M2GMWaw0qQ=",
     "v216/vendor/anki/sql-wasm-browser.wasm": "sha256-aRj9VMEZIBG4WvA2WoGUEShbtVebmuanMId4oXUKJ2U=",
