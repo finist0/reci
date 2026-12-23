@@ -111,8 +111,7 @@ for (const deck of Decks.all) {
         }
         assert.match(words.map(w => w.meanings.join(" ")).join(" "), ONLY[deck.native], `no translations into ${deck.native}`);
         assert.ok(shown.some(w => w.pos === "compare") && shown.some(w => w.pos === "note"), "no articles came up");
-        // The Russian phrases have no English side yet, so the English deck for Russian leaves them out.
-        assert.equal(shown.some(w => w.pos === "phrase"), deck.id !== "ru-en", "phrases are in each deck with a translation of them");
+        assert.ok(shown.some(w => w.pos === "phrase"), "no phrases came up");
 
         for (const lang of ["sr", "en"]) {
             assert.deepEqual(runs[lang].map(w => w.key), shown.map(w => w.key), `the ${lang} interface picked other cards`);
