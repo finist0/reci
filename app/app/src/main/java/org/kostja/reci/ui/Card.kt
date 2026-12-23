@@ -88,6 +88,7 @@ import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
 import org.kostja.reci.data.State
 import org.kostja.reci.data.Telemetry
+import org.kostja.reci.data.TypedAnswer
 import org.kostja.reci.data.Word
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -125,6 +126,14 @@ fun CardScreen(
     val stage = remember(w?.key, showId, demo) { if (demo != null) t("Новое слово") else w?.let { stageLabel(it) } }
     var revealed by rememberSaveable(w?.key, showId) { mutableStateOf(w != null && Repo.answerOf(w) != null) }
     var answered by remember(w?.key, showId, demo) { mutableStateOf(if (demo != null) null else w?.let { Repo.answerOf(it) }) }
+    // «Вводить слово с клавиатуры»: what was typed for the word, once it is checked. Not on the
+    // lock card, where a keyboard would open over the keyguard.
+    var typed by rememberSaveable(w?.key, showId) { mutableStateOf<String?>(null) }
+    val turned = turnedTo(w?.let { "${it.key}#$showId" })
+    val typing = w != null && onDone == null && recall && !revealed && asksTyping(w)
+    val verdict = remember(w?.key, showId, typed, revealed) { if (w != null && revealed) typed?.let { checkTyped(it, w) } else null }
+    // Once checked, the buttons are there whatever the setting: a near miss is graded by them.
+    val marks = (Prefs.useMarks || verdict != null) && !typing
     // A long press on «Знаю» moves on at once, so a toast shows that it worked: the word learned,
     // or the check passed.
     var learnedToast by remember { mutableIntStateOf(0) }
@@ -211,12 +220,20 @@ fun CardScreen(
                                     Text(stage, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = p.accent, modifier = Modifier.tourAnchor("card.stage"))
                                     Spacer(Modifier.height(6.dp))
                                 }
+                                if (verdict != null) VerdictBox(verdict)
                                 WordBody(
                                     w,
                                     slide = demo == null && Prefs.cardMode == 2 && !Repo.isArticle(w),
                                     onGrammar = onGrammar,
                                     hideWord = recall && !revealed,
                                     onReveal = { revealed = true },
+                                    typing = if (!typing) null else ({
+                                        TypingField(w, turned) { text ->
+                                            typed = text
+                                            revealed = true
+                                            TypedAnswer.knows(checkTyped(text, w).kind)?.let { onAnswer(if (it) State.KNOWN else State.DONT_KNOW, false) }
+                                        }
+                                    }),
                                     explainMarks = onDone == null,
                                 )
                             }
@@ -225,7 +242,7 @@ fun CardScreen(
                     }
                 }
                 if (onDone == null && w != null && !quiet && Telemetry.enabled && !Telemetry.noticeClosed) StatsNotice()
-                if (short() && Prefs.useMarks && w != null) {
+                if (short() && marks && w != null) {
                     // The lock card drops «›» here: «✓» shows the next word and closes the card.
                     OneRow(
                         answered,
@@ -237,7 +254,7 @@ fun CardScreen(
                         done = onDone != null,
                     )
                 } else {
-                    if (Prefs.useMarks && w != null) {
+                    if (marks && w != null) {
                         MarksRow(answered, Repo.isArticle(w), Modifier.padding(horizontal = 14.dp, vertical = 4.dp), check = due, onAnswer = onAnswer)
                     }
                     BottomNav(onPrev = { Repo.step(-1) }, onNext = onNext, onDone = onDone)
