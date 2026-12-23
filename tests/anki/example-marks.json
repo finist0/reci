@@ -1,5 +1,5 @@
 {
- "source": "Made-up notes whose examples mark the studied word with bold, strong, underlined, nested or starred text, or not at all, and hold brackets and backslashes of their own",
+ "source": "Made-up notes whose examples mark the studied word with bold, strong, underlined, nested or starred text, or not at all, and hold brackets and backslashes of their own; the last writes furigana in brackets, as Japanese decks do",
  "cards": {
   "molim": {
    "examples": [
@@ -74,6 +74,18 @@
     [
      "[Dan] \\[dan\\] je lep.",
      "The day is nice."
+    ]
+   ]
+  },
+  "移行": {
+   "examples": [
+    [
+     "[移行]\\[いこう\\]が終わった。",
+     "The transition is over."
+    ],
+    [
+     "システムの移行\\[いこう\\]。",
+     "The system transition."
     ]
    ]
   }

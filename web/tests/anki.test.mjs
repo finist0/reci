@@ -175,6 +175,8 @@ test("examples mark the studied word as built-in cards do and escape the deck's 
     const reka = want.reka.examples[0][0];
     assert.deepEqual(markedParts(reka), [["Reka", true], [" [1] teče \\ brzo.", false]]);
     assert.equal(plainExample(reka), "Reka [1] teče \\ brzo.");
+    // Furigana in brackets stays text; the word before it is no whole word inside a Japanese line.
+    assert.deepEqual(markedParts(want["移行"].examples[1][0]), [["システムの移行[いこう]。", false]]);
     // Built-in examples read as before: an unclosed bracket is text.
     assert.deepEqual(markedParts("[Ja] sam [tu"), [["Ja", true], [" sam [tu", false]]);
     assert.deepEqual(markedParts("a]b [c[d] e"), [["a]b ", false], ["c[d", true], [" e", false]]);
