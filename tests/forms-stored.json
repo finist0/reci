@@ -1,0 +1,290 @@
+{
+ "comment": "The stored tables of Serbian pronouns and numerals on all three apps (pronounTable in web/v216/forms.js, Forms.pronounTable in data/Forms.kt and ReciCore) with the stored of assets/forms.json. tables: a card and its table, null for a card without one (a numeral not declined, an ordinal, which has the table of an adjective, a word of another part of speech). A table is a line for each section, its id, its title and the heads of its columns (- for none), then a line for each row: the case and its cells, | between them; a cell gives its lines joined by ~, each its forms with the note after them, - for an empty cell, and *n where it spans n columns. note: the remark under the table, its id and its example.",
+ "tables": [
+  {
+   "card": {
+    "cyr": "ја",
+    "pos": "pron"
+   },
+   "table": [
+    "cases | - | -",
+    "nom: ја",
+    "gen: мене / ме",
+    "dat: мени / ми",
+    "acc: мене / ме",
+    "ins: мном / мноме",
+    "loc: мени"
+   ],
+   "note": "clitics: без мене, према њему"
+  },
+  {
+   "card": {
+    "cyr": "ти",
+    "pos": "pron"
+   },
+   "table": [
+    "cases | - | -",
+    "nom: ти",
+    "gen: тебе / те",
+    "dat: теби / ти",
+    "acc: тебе / те",
+    "voc: ти",
+    "ins: тобом",
+    "loc: теби"
+   ],
+   "note": "clitics: без мене, према њему"
+  },
+  {
+   "card": {
+    "cyr": "ви",
+    "pos": "pron"
+   },
+   "table": [
+    "cases | - | -",
+    "nom: ви",
+    "gen: вас",
+    "dat: вама / вам",
+    "acc: вас",
+    "voc: ви",
+    "ins: вама",
+    "loc: вама"
+   ],
+   "note": "clitics: без мене, према њему"
+  },
+  {
+   "card": {
+    "cyr": "он",
+    "pos": "pron"
+   },
+   "table": [
+    "sg | - | м. р., ср. р., ж. р.",
+    "nom: он | оно | она",
+    "gen: њега / га *2 | ње / је",
+    "dat: њему / му *2 | њој / јој",
+    "acc: њега / га *2 | њу / је / ју",
+    "ins: њим / њиме *2 | њом / њоме",
+    "loc: њему *2 | њој"
+   ],
+   "note": "clitics: без мене, према њему"
+  },
+  {
+   "card": {
+    "cyr": "они",
+    "pos": "pron"
+   },
+   "table": [
+    "pl | - | м. р., ср. р., ж. р.",
+    "nom: они | она | оне",
+    "gen: њих / их *3",
+    "dat: њима / им *3",
+    "acc: њих / их *3",
+    "ins: њима *3",
+    "loc: њима *3"
+   ],
+   "note": "clitics: без мене, према њему"
+  },
+  {
+   "card": {
+    "cyr": "себе",
+    "pos": "pron"
+   },
+   "table": [
+    "cases | - | -",
+    "gen: себе",
+    "dat: себи",
+    "acc: себе / се",
+    "ins: собом",
+    "loc: себи"
+   ],
+   "note": "clitics: без мене, према њему"
+  },
+  {
+   "card": {
+    "cyr": "ко",
+    "pos": "pron"
+   },
+   "table": [
+    "cases | - | -",
+    "nom: ко",
+    "gen: кога / ког",
+    "dat: коме",
+    "acc: кога / ког",
+    "ins: ким / киме",
+    "loc: коме / ком"
+   ],
+   "note": null
+  },
+  {
+   "card": {
+    "cyr": "нико",
+    "pos": "pron"
+   },
+   "table": [
+    "cases | - | -",
+    "nom: нико",
+    "gen: никога / никог",
+    "dat: никоме / ником",
+    "acc: никога / никог",
+    "ins: никим",
+    "loc: никоме / ником"
+   ],
+   "note": "negative: ни од кога, ни о чему"
+  },
+  {
+   "card": {
+    "cyr": "мој",
+    "pos": "pron"
+   },
+   "table": [
+    "sg | Единственное число | м. р., ср. р., ж. р.",
+    "nom: мој | моје | моја",
+    "gen: мог / мога / мојег / мојега *2 | моје",
+    "dat: мом / моме / мојем / мојему *2 | мојој",
+    "acc: мој (град) ~ мог / мога / мојег / мојега (брата) | моје | моју",
+    "ins: мојим *2 | мојом",
+    "loc: мом / моме / мојем / мојему *2 | мојој",
+    "pl | Множественное число | м. р., ср. р., ж. р.",
+    "nom: моји | моја | моје",
+    "gen: мојих *3",
+    "dat: мојим *3",
+    "acc: моје | моја | моје",
+    "ins: мојим *3",
+    "loc: мојим *3"
+   ],
+   "note": null
+  },
+  {
+   "card": {
+    "cyr": "који",
+    "pos": "pron"
+   },
+   "table": [
+    "sg | Единственное число | м. р., ср. р., ж. р.",
+    "nom: који | које | која",
+    "gen: којег / којега / ког / кога *2 | које",
+    "dat: којем / којему / ком / коме *2 | којој",
+    "acc: који (град) ~ којег / којега / ког / кога (брата) | које | коју",
+    "ins: којим *2 | којом",
+    "loc: којем / којему / ком / коме *2 | којој",
+    "pl | Множественное число | м. р., ср. р., ж. р.",
+    "nom: који | која | које",
+    "gen: којих *3",
+    "dat: којим *3",
+    "acc: које | која | које",
+    "ins: којим *3",
+    "loc: којим *3"
+   ],
+   "note": null
+  },
+  {
+   "card": {
+    "cyr": "тај",
+    "pos": "pron"
+   },
+   "table": [
+    "sg | Единственное число | м. р., ср. р., ж. р.",
+    "nom: тај | то | та",
+    "gen: тог / тога *2 | те",
+    "dat: том / томе *2 | тој",
+    "acc: тај (град) ~ тог / тога (брата) | то | ту",
+    "ins: тим / тиме *2 | том",
+    "loc: том / томе *2 | тој",
+    "pl | Множественное число | м. р., ср. р., ж. р.",
+    "nom: ти | та | те",
+    "gen: тих *3",
+    "dat: тим *3",
+    "acc: те | та | те",
+    "ins: тим *3",
+    "loc: тим *3"
+   ],
+   "note": null
+  },
+  {
+   "card": {
+    "cyr": "сав",
+    "pos": "pron"
+   },
+   "table": [
+    "sg | Единственное число | м. р., ср. р., ж. р.",
+    "nom: сав | све | сва",
+    "gen: свег / свега *2 | све",
+    "dat: свем / свему *2 | свој",
+    "acc: сав (град) ~ свег / свега (брата) | све | сву",
+    "ins: свим / свиме *2 | свом",
+    "loc: свем / свему *2 | свој",
+    "pl | Множественное число | м. р., ср. р., ж. р.",
+    "nom: сви | сва | све",
+    "gen: свих *3",
+    "dat: свим / свима *3",
+    "acc: све | сва | све",
+    "ins: свим / свима *3",
+    "loc: свим / свима *3"
+   ],
+   "note": null
+  },
+  {
+   "card": {
+    "cyr": "оба",
+    "pos": "num"
+   },
+   "table": [
+    "pl | - | м. р., ср. р., ж. р.",
+    "nom: оба *2 | обе",
+    "gen: обају *2 | обеју",
+    "dat: обама *2 | обема",
+    "acc: оба *2 | обе",
+    "ins: обама *2 | обема",
+    "loc: обама *2 | обема"
+   ],
+   "note": "numerals: са оба брата"
+  },
+  {
+   "card": {
+    "cyr": "обојица",
+    "pos": "num"
+   },
+   "table": [
+    "cases | - | -",
+    "nom: обојица",
+    "gen: обојице",
+    "dat: обојици",
+    "acc: обојицу",
+    "ins: обојицом",
+    "loc: обојици"
+   ],
+   "note": null
+  },
+  {
+   "card": {
+    "cyr": "неколико",
+    "pos": "num"
+   },
+   "table": null,
+   "note": null
+  },
+  {
+   "card": {
+    "cyr": "трећи",
+    "pos": "num"
+   },
+   "table": null,
+   "note": null
+  },
+  {
+   "card": {
+    "cyr": "кућа",
+    "pos": "noun"
+   },
+   "table": null,
+   "note": null
+  },
+  {
+   "card": {
+    "cyr": "ја",
+    "pos": "noun"
+   },
+   "table": null,
+   "note": null
+  }
+ ]
+}

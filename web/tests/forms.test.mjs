@@ -1,6 +1,7 @@
 // Noun, adjective and verb forms by tests/forms.json, tests/forms-adj.json, tests/forms-verbs.json
 // and tests/forms-deck.json, which FormsTest.kt and ReciCore's FormsTests run too, over every noun,
-// adjective and verb of both Serbian decks, and the word lists of assets/forms.json.
+// adjective and verb of both Serbian decks, and the word lists of assets/forms.json; the stored
+// tables of pronouns and numerals by tests/forms-stored.json.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -11,7 +12,7 @@ import { fileURLToPath } from "node:url";
 globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
 globalThis.document = { addEventListener() {}, visibilityState: "visible" };
 
-const { nounForms, nounTable, hints, adjForms, adjHints, adjTable, verbForms, verbHints, verbCompound, verbTable, CASES } = await import("../v216/forms.js");
+const { nounForms, nounTable, hints, adjForms, adjHints, adjTable, verbForms, verbHints, verbCompound, verbTable, pronounTable, CASES } = await import("../v216/forms.js");
 const { deckLine, adjLine, verbLine } = await import("./forms-deck.mjs");
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -325,6 +326,38 @@ test("every verb of the decks with forms gets a table with the present, the past
             assert.ok(s.rows.some(r => r?.text), `${w.cyr} ${s.id}`);
             assert.ok(s.topic === null || topicsSr.includes(s.topic), `${w.cyr} ${s.topic}`);
             if (v.reflexive) assert.ok(s.rows.every(r => !r || /(^| )се( |$)/.test(r.text)), `${w.cyr} ${s.id}`);
+        }
+    }
+});
+
+const storedFixture = read("tests/forms-stored.json");
+const allForms = read("app/app/src/main/assets/forms.json");
+// A table as the fixture writes it: a line for a section, its id, title and heads, then a line for
+// each row, its cells; a cell its lines, each the forms and the note, joined by " ~ ", and *n
+// where it spans n columns.
+const storedCell = c => (c.lines.length ? c.lines.map(l => l.text + (l.note ? " " + l.note : "")).join(" ~ ") : "-") + (c.span > 1 ? " *" + c.span : "");
+const storedShown = tb => ({
+    table: tb && tb.sections.flatMap(s => [`${s.id} | ${s.title ?? "-"} | ${s.head.join(", ") || "-"}`, ...s.rows.map(r => `${r.label}: ${r.cells.map(storedCell).join(" | ")}`)]),
+    note: tb?.note ? `${tb.note.id}: ${tb.note.example}` : null,
+});
+
+test("each pronoun and numeral card of the fixture gets its stored table and remark", () => {
+    for (const c of storedFixture.tables) assert.deepEqual(storedShown(pronounTable(c.card, allForms)), { table: c.table, note: c.note }, c.card.cyr);
+});
+
+test("every stored table names a card of both Serbian decks and gives each case of a row once", () => {
+    const en = read("app/app/src/main/assets/words-sr-en.json");
+    const { stored } = allForms;
+    for (const [part, pos] of [["pronouns", "pron"], ["numerals", "num"]]) {
+        for (const [word, e] of Object.entries(stored[part])) {
+            for (const deck of [wordsRu, en]) assert.ok(deck.some(w => w.pos === pos && w.cyr === word), `${part}: ${word} has no card`);
+            const rows = Object.entries(e).filter(([k]) => k !== "note" && k !== "living");
+            assert.ok(rows.length && rows.every(([, r]) => r.split(" ").length === CASES.length), `${word}: a row of seven cases`);
+            assert.ok(!e.m === !e.n && !e.m === !e.f && !e.mPl === !e.nPl && !e.mPl === !e.fPl, `${word}: all three genders`);
+            assert.ok(!e.living || e.m, `${word}: living without the masculine`);
+            assert.ok(!e.note || stored.notes[e.note], `${word}: note ${e.note}`);
+            const t = pronounTable({ cyr: word, pos }, allForms);
+            assert.ok(t.sections.every(s => s.rows.length && s.rows.every(r => r.cells.reduce((n, c) => n + c.span, 0) === (s.head.length || 1))), word);
         }
     }
 });
