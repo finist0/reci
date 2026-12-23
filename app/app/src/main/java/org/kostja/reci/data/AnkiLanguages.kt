@@ -7,12 +7,15 @@ internal class AnkiLanguages(profiles: Map<String, String>) {
     data class Guess(val tag: String? = null, val confidence: String = "unknown")
     // Close languages of one script that a short list mixes up: a few Serbian verbs read as
     // Ukrainian more often than as Serbian. Each has the letters of the others that it lacks: a
-    // sample with one of them is not in that language (a hard sign is Bulgarian: Russian has it
-    // too rarely to count). Serbian is written in both scripts.
+    // sample with them is not in that language. Serbian is written in both scripts.
     private val confusable = mapOf(
         "cy" to mapOf("ru" to "ъіїєґђјљњћџ", "uk" to "ыэёъђјљњћџ", "bg" to "ыэёіїєґђјљњћџ", "sr" to "ыэёъьйщюяіїєґ"),
-        "la" to mapOf("sr" to "ąęłńóśźżwy", "hr" to "ąęłńóśźżwy", "bs" to "ąęłńóśźżwy", "pl" to "čđšžv"),
+        "la" to mapOf("sr" to "ąęłńśźżwy", "hr" to "ąęłńśźżwy", "bs" to "ąęłńśźżwy", "pl" to "čđšžv"),
     )
+    // Russian writes a hard sign only before these vowels, Bulgarian mostly elsewhere.
+    private val russianHardSign = Regex("ъ(?=[еёюя])")
+    private fun foreign(word: String, tag: String, missing: String) =
+        (if (tag == "ru") word.replace(russianHardSign, "") else word).filter { it in missing }
     private fun named(tag: String, labels: List<String>) = tag in labels || aliases[tag]?.split(" ")?.any { it in labels } == true
     private val word = Regex("""\p{L}[\p{L}\p{M}]*""")
     private val url = Regex("""https?://[^\s\p{Z}\u0085]+""", RegexOption.IGNORE_CASE)
@@ -184,9 +187,14 @@ internal class AnkiLanguages(profiles: Map<String, String>) {
         if (guess.confidence != "possible" || guess.tag == null || named(guess.tag, tokens(hint))) return guess
         val sample = sampled(values) ?: return guess
         val lacks = confusable[sample.script].orEmpty()
-        if (guess.tag !in lacks) return guess
-        val letters = sample.words.joinToString("").toSet()
-        val tag = order.firstOrNull { c -> c != other && lacks[c]?.none { it in letters } == true } ?: return guess
+        val own = lacks[guess.tag] ?: return guess
+        // One word speaks for the guess when its language has the letter. A letter that it lacks as
+        // well may come with a loan word, as in "hobby", so only the second such word counts.
+        fun fits(tag: String, missing: String): Boolean {
+            val strange = sample.words.map { foreign(it, tag, missing) }.filter { it.isNotEmpty() }
+            return strange.size < 2 && strange.all { letters -> letters.all { it in own } }
+        }
+        val tag = order.firstOrNull { c -> c != other && lacks[c]?.let { fits(c, it) } == true } ?: return guess
         return Guess(tag, "possible")
     }
 

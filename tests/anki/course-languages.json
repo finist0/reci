@@ -770,5 +770,160 @@
    "tag": "uk",
    "confidence": "possible"
   }
+ },
+ {
+  "name": "a hard sign before a vowel is Russian",
+  "words": [
+   "читать",
+   "писать",
+   "говорить",
+   "слушать",
+   "смотреть",
+   "спать",
+   "бегать",
+   "плавать",
+   "петь",
+   "играть",
+   "покупать",
+   "работать",
+   "съесть",
+   "объяснить"
+  ],
+  "meanings": [
+   "to eat",
+   "to drink",
+   "to go",
+   "to come",
+   "to see",
+   "to hear",
+   "to speak",
+   "to read",
+   "to write",
+   "to walk",
+   "to eat",
+   "to drink",
+   "to eat",
+   "to drink"
+  ],
+  "course": [
+   "ru",
+   "en"
+  ],
+  "learned": {
+   "tag": "ru",
+   "confidence": "possible"
+  },
+  "translation": {
+   "tag": "en",
+   "confidence": "possible"
+  }
+ },
+ {
+  "name": "one loan word does not stop the course",
+  "words": [
+   "pas",
+   "mačka",
+   "konj",
+   "krava",
+   "svinja",
+   "ovca",
+   "koza",
+   "kokoška",
+   "patka",
+   "zec",
+   "medved",
+   "vuk",
+   "lisica",
+   "miš",
+   "ptica",
+   "riba",
+   "hobby"
+  ],
+  "meanings": [
+   "читать",
+   "писать",
+   "говорить",
+   "слушать",
+   "смотреть",
+   "спать",
+   "бегать",
+   "плавать",
+   "петь",
+   "играть",
+   "покупать",
+   "работать",
+   "читать",
+   "писать",
+   "говорить",
+   "слушать",
+   "читать"
+  ],
+  "course": [
+   "sr",
+   "ru"
+  ],
+  "learned": {
+   "tag": "sr",
+   "confidence": "possible"
+  },
+  "translation": {
+   "tag": "ru",
+   "confidence": "possible"
+  }
+ },
+ {
+  "name": "two loan words do",
+  "words": [
+   "pas",
+   "mačka",
+   "konj",
+   "krava",
+   "svinja",
+   "ovca",
+   "koza",
+   "kokoška",
+   "patka",
+   "zec",
+   "medved",
+   "vuk",
+   "lisica",
+   "miš",
+   "ptica",
+   "riba",
+   "hobby",
+   "web"
+  ],
+  "meanings": [
+   "читать",
+   "писать",
+   "говорить",
+   "слушать",
+   "смотреть",
+   "спать",
+   "бегать",
+   "плавать",
+   "петь",
+   "играть",
+   "покупать",
+   "работать",
+   "читать",
+   "писать",
+   "говорить",
+   "слушать",
+   "читать",
+   "писать"
+  ],
+  "course": [
+   "sr",
+   "ru"
+  ],
+  "learned": {
+   "tag": "hr",
+   "confidence": "possible"
+  },
+  "translation": {
+   "tag": "ru",
+   "confidence": "possible"
+  }
  }
 ]

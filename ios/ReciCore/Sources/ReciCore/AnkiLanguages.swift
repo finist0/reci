@@ -16,12 +16,16 @@ struct AnkiLanguages {
     private static let word = try! NSRegularExpression(pattern: #"\p{L}[\p{L}\p{M}]*"#)
     // Close languages of one script that a short list mixes up: a few Serbian verbs read as
     // Ukrainian more often than as Serbian. Each has the letters of the others that it lacks: a
-    // sample with one of them is not in that language (a hard sign is Bulgarian: Russian has it
-    // too rarely to count). Serbian is written in both scripts.
+    // sample with them is not in that language. Serbian is written in both scripts.
     private static let confusable = [
         "cy": ["ru": "ъіїєґђјљњћџ", "uk": "ыэёъђјљњћџ", "bg": "ыэёіїєґђјљњћџ", "sr": "ыэёъьйщюяіїєґ"],
-        "la": ["sr": "ąęłńóśźżwy", "hr": "ąęłńóśźżwy", "bs": "ąęłńóśźżwy", "pl": "čđšžv"],
+        "la": ["sr": "ąęłńśźżwy", "hr": "ąęłńśźżwy", "bs": "ąęłńśźżwy", "pl": "čđšžv"],
     ]
+    // Russian writes a hard sign only before these vowels, Bulgarian mostly elsewhere.
+    private static func foreign(_ word: String, _ tag: String, _ missing: String) -> [Unicode.Scalar] {
+        let plain = tag == "ru" ? word.replacingOccurrences(of: "ъ(?=[еёюя])", with: "", options: .regularExpression) : word
+        return plain.unicodeScalars.filter(missing.unicodeScalars.contains)
+    }
     private static func named(_ tag: String, _ labels: [String]) -> Bool {
         labels.contains(tag) || aliases[tag]?.split(separator: " ").contains(where: { labels.contains(String($0)) }) == true
     }
@@ -196,10 +200,13 @@ struct AnkiLanguages {
 
     private func preferCourse(_ guess: Guess, _ values: [String], hint: String, _ order: [String], other: String?) -> Guess {
         guard guess.confidence == "possible", let tag = guess.tag, !Self.named(tag, Self.tokens(hint)),
-              let sample = Self.sampled(values), let lacks = Self.confusable[sample.script], lacks[tag] != nil else { return guess }
-        let letters = Set(sample.words.joined().unicodeScalars)
+              let sample = Self.sampled(values), let lacks = Self.confusable[sample.script], let own = lacks[tag] else { return guess }
+        // One word speaks for the guess when its language has the letter. A letter that it lacks as
+        // well may come with a loan word, as in "hobby", so only the second such word counts.
         for pick in order where pick != other {
-            if let missing = lacks[pick], letters.isDisjoint(with: missing.unicodeScalars) { return Guess(tag: pick, confidence: "possible") }
+            guard let missing = lacks[pick] else { continue }
+            let strange = sample.words.map { Self.foreign($0, pick, missing) }.filter { !$0.isEmpty }
+            if strange.count < 2 && strange.allSatisfy({ $0.allSatisfy(own.unicodeScalars.contains) }) { return Guess(tag: pick, confidence: "possible") }
         }
         return guess
     }

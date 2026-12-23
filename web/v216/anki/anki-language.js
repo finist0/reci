@@ -35,12 +35,14 @@ const latin = [["de","ßäöü"],["es","ñ¿¡"],["pt","ãõ"],["fr","œèêë"]
 
 // Close languages of one script that a short list mixes up: a few Serbian verbs read as
 // Ukrainian more often than as Serbian. Each has the letters of the others that it lacks: a
-// sample with one of them is not in that language (a hard sign is Bulgarian: Russian has it too
-// rarely to count). Serbian is written in both scripts.
+// sample with them is not in that language. Serbian is written in both scripts.
 const confusable = {
     cy: { ru: "ъіїєґђјљњћџ", uk: "ыэёъђјљњћџ", bg: "ыэёіїєґђјљњћџ", sr: "ыэёъьйщюяіїєґ" },
-    la: { sr: "ąęłńóśźżwy", hr: "ąęłńóśźżwy", bs: "ąęłńóśźżwy", pl: "čđšžv" },
+    la: { sr: "ąęłńśźżwy", hr: "ąęłńśźżwy", bs: "ąęłńśźżwy", pl: "čđšžv" },
 };
+// Russian writes a hard sign only before these vowels, Bulgarian mostly elsewhere.
+const russianHardSign = /ъ(?=[еёюя])/g;
+const foreign = (word, tag, lacks) => [...(tag === "ru" ? word.replace(russianHardSign, "") : word)].filter(c => lacks[tag].includes(c));
 const named = (tag, labels) => labels.has(tag) || (aliases[tag] ?? "").split(" ").some(name => labels.has(name));
 
 // Russian learning material often marks stress. Keep accents in other scripts.
@@ -97,8 +99,15 @@ function sampled(values) {
 
 function preferCourse(guess, values, hint, order, other) {
     if (guess.confidence !== "possible" || named(guess.tag, new Set(words(hint)))) return guess;
-    const { tokens, script } = sampled(values), lacks = confusable[script] ?? {}, letters = new Set(tokens.join(""));
-    const tag = guess.tag in lacks && order.find(c => c in lacks && c !== other && ![...lacks[c]].some(l => letters.has(l)));
+    const { tokens, script } = sampled(values), lacks = confusable[script] ?? {};
+    if (!(guess.tag in lacks)) return guess;
+    // One word speaks for the guess when its language has the letter. A letter that it lacks as
+    // well may come with a loan word, as in "hobby", so only the second such word counts.
+    const fits = c => {
+        const strange = tokens.map(w => foreign(w, c, lacks)).filter(letters => letters.length);
+        return strange.length < 2 && strange.every(letters => letters.every(l => lacks[guess.tag].includes(l)));
+    };
+    const tag = order.find(c => c in lacks && c !== other && fits(c));
     return tag ? { tag, confidence: "possible" } : guess;
 }
 
