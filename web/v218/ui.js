@@ -1829,7 +1829,7 @@ function formsScreen(e) {
     // word before it and нов, small above it, are there to show the case and the agreement.
     const ctx = x => [x.before, x.adj].filter(Boolean).join(" ");
     const cell = x => `<td class="sr-text noun-cell">${x ? (ctx(x) ? `<span class="form-ctx">${esc(primary(ctx(x)))}</span> ` : "")
-        + `<b class="form-noun">${x.noun.split(" / ").map(f => `<span class="nw">${esc(primary(f))}</span>`).join(" / ")}</b>` : ""}</td>`;
+        + `<b class="form-noun">${unbroken(x.noun)}</b>` : ""}</td>`;
     const c = p.count;
     const special = p.irregular ? `<span class="special">${esc(t("особое склонение"))}${specialOf(p)}</span>` : "";
     const links = R.formsLinksFor(w);
@@ -1849,6 +1849,9 @@ function formsScreen(e) {
     </div>`;
 }
 
+// Forms joined by " / ", each unbroken: a line breaks between them only.
+const unbroken = forms => forms.split(" / ").map(f => `<span class="nw">${esc(primary(f))}</span>`).join(" / ");
+
 // A form longer than its column, such as градовима on a small phone, makes the forms of the
 // table smaller, all alike, rather than break; one too long even then (пољопривредницима at
 // 320 px) breaks where it must.
@@ -1862,10 +1865,10 @@ function fitForms() {
             const room = td.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
             return [...td.querySelectorAll(".nw")].some(e => e.getBoundingClientRect().width > room + 0.5);
         });
-        const noun = table.querySelector(".form-noun");
-        let size = noun ? parseFloat(getComputedStyle(noun).fontSize) : 0;
-        while (noun && over() && size > FORM_MIN_PX) table.style.setProperty("--form-size", `${--size}px`);
-        if (noun && over()) table.classList.add("squeeze");
+        const form = table.querySelector(".nw");
+        let size = form ? parseFloat(getComputedStyle(form).fontSize) : 0;
+        while (over() && size > FORM_MIN_PX) table.style.setProperty("--form-size", `${--size}px`);
+        if (over()) table.classList.add("squeeze");
     }
 }
 
@@ -1947,7 +1950,7 @@ const STORED_NOTES = {
     numerals: "Падежные формы книжные; после предлога обычно говорят без них:",
 };
 
-const storedCell = c => c.lines.map(l => `<span class="nw">${esc(primary(l.text))}</span>${l.note ? ` <span class="form-ctx">${esc(primary(l.note))}</span>` : ""}`).join("<br>");
+const storedCell = c => c.lines.map(l => `${unbroken(l.text)}${l.note ? ` <span class="form-ctx">${esc(primary(l.note))}</span>` : ""}`).join("<br>");
 
 // A section of a stored table: with the three genders, the name of the case on a line of its own
 // above its forms, as in an adjective's table; with one or two columns, its short name before
@@ -1955,7 +1958,14 @@ const storedCell = c => c.lines.map(l => `<span class="nw">${esc(primary(l.text)
 function storedSection(s) {
     const wide = s.head.length > 2;
     const full = r => esc(t(CASE_NAMES[r.label]));
-    const cells = r => r.cells.map(c => `<td class="sr-text" colspan="${c.span}">${storedCell(c)}</td>`).join("");
+    const cells = r => {
+        let at = 0;
+        return r.cells.map(c => {
+            const heads = s.head.slice(at, at += c.span).map(h => t(h)).join(", ");
+            const forms = c.lines.map(l => primary(l.note ? `${l.text} ${l.note}` : l.text)).join(", ");
+            return `<td class="sr-text" colspan="${c.span}"${heads ? ` aria-label="${esc(`${heads}: ${forms}`)}"` : ""}>${storedCell(c)}</td>`;
+        }).join("");
+    };
     const head = s.head.length ? `<thead><tr>${wide ? "" : "<th></th>"}${s.head.map(h => `<th>${esc(t(h))}</th>`).join("")}</tr></thead>` : "";
     const body = s.rows.map(r => (wide
         ? `<tr class="case-row"><th colspan="${s.head.length}">${full(r)}</th></tr><tr data-case="${r.label}">${cells(r)}</tr>`
