@@ -17,21 +17,21 @@ async function app(t) {
 const raw = "Front: zar\nBack: <b>surely</b> [1]";
 
 // One card in a family "Dictionary" from a link, its note kept as the reader keeps it.
-async function seed(page) {
-    await page.eval(`(async raw => {
+async function seed(page, guid = "zar") {
+    await page.eval(`(async (raw, guid) => {
         const {ImportLibrary} = await import("./v216/import-library.js");
         const {deflateSync} = await import("./v216/vendor/anki/fflate.mjs");
         const db = await ImportLibrary.open();
         try {
             const note = {type:"Basic",fields:["Front","Back",null,null,null],raw:deflateSync(new TextEncoder().encode(raw))};
-            const card = {guid:"zar",word:"zar",meaning:"surely",example:"[Zar] ne \\\\[1\\\\]?",exampleTranslation:"Isn't it?",report:note,
+            const card = {guid,word:"zar",meaning:"surely",example:"[Zar] ne \\\\[1\\\\]?",exampleTranslation:"Isn't it?",report:note,
                 sections:[{id:"s",name:"Dictionary"}]};
             await db.commit({id:"course",name:"Dictionary",learned:"sr",translation:"en",origin:"https://example.org/deck.apkg"},
                 {cards:[card]},await db.revision());
             const [family] = (await db.snapshot()).families;
             await (await import("./v216/repo.js")).importChanged({...family,sections:family.sections.map(s => s.id)});
         } finally { db.channel?.close(); db.db.close(); }
-    })(${JSON.stringify(raw)})`);
+    })(${JSON.stringify(raw)}, ${JSON.stringify(guid)})`);
     await page.waitFor('document.querySelector("[data-imported-text] .headword")?.textContent === "zar"');
 }
 
@@ -58,7 +58,7 @@ test("a card of an imported deck is reported with its source prefilled, each par
     assert.equal(await page.eval('document.querySelector("[data-act=reportraw]").getAttribute("aria-checked")'), "true");
     assert.match(await page.eval('document.querySelector("[data-act=reportraw]").textContent'), /Приложить исходную запись \(1 КБ\)/);
     assert.equal(await sent(page), "Вместе с сообщением уйдёт: снимок карточки, название колоды, откуда колода, тип записи и поля, " +
-        "исходная запись, версия приложения, устройство и настройки.");
+        "исходная запись, слово карточки и её ключ в колоде, версия приложения, устройство и настройки.");
     assert.doesNotMatch(await page.text(), /не отправляются/);
     await page.tap('[data-act="reportrawopen"]');
     await page.waitFor('document.querySelector(".raw-note")');
@@ -87,15 +87,18 @@ test("a card of an imported deck is reported with its source prefilled, each par
 
 test("a report sends the card's snapshot unless removed", async t => {
     const [page, server] = await app(t);
-    await seed(page);
+    await seed(page, null);
     await page.tap('[data-act="report"]');
     await page.waitFor('document.querySelector(".picture-thumb")');
+    // Without ids in the deck, the key of the card is the start of its text.
+    assert.match(await sent(page), /слово карточки и начало её текста/);
     await page.tap('[data-act="problem"][data-arg="example"]');
     await page.tap('[data-act="sendreport"]');
     for (const end = Date.now() + 20000; !server.posts.some(p => p.kind === "feedback") && Date.now() < end;) await page.sleep(50);
     const m = server.posts.find(p => p.kind === "feedback").body;
     assert.equal(m.image.type, "image/jpeg");
     assert.equal(m.card.imported.source, "https://example.org/deck.apkg");
+    assert.ok(m.card.key.startsWith('t:["zar","surely"'), m.card.key);
 });
 
 test("the notes of a family go with it, and a library of the first version opens with its data", async t => {

@@ -829,11 +829,12 @@ function importedParts(r) {
 }
 
 // Says plainly what goes with the message: each part checked or not emptied, and what every
-// message carries.
+// message carries. The key of a card of a deck without ids is the start of its text.
 function reportSent(r) {
     const s = r.imported;
     const parts = [r.image && (r.image.snapshot ? t("снимок карточки") : t("картинка")), s.deck.trim() && t("название колоды"),
         s.source.trim() && t("откуда колода"), s.type.trim() && t("тип записи и поля"), s.raw && s.rawOn && t("исходная запись"),
+        s.key.startsWith("t:") ? t("слово карточки и начало её текста") : t("слово карточки и её ключ в колоде"),
         t("версия приложения, устройство и настройки")];
     return t("Вместе с сообщением уйдёт: %s.", parts.filter(Boolean).join(", "));
 }
