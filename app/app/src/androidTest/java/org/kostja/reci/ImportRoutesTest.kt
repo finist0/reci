@@ -460,16 +460,18 @@ class ImportRoutesTest {
             compose.onNodeWithTag(section).assertDoesNotExist()
             compose.onNodeWithContentDescription("Разделы").performScrollTo().assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp).performClick()
             compose.onNodeWithTag(section).assertIsOn()
-            inst.runOnMainSync { androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance()
-                .getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED).filterIsInstance<AppActivity>().forEach { it.finish() } }
-        } finally {
-            freshPrefs()
-            org.kostja.reci.data.ImportLibrary(ctx).use { db ->
-                db.families().filter { it.name == "Routes fixture" }.forEach { db.delete(it.id,db.revision) }
-            }
-            Repo.refreshLibrary()
-            waitIo()
+            finishApp()
+        } finally { forgetImport() }
+    }
+    private fun finishApp() = inst.runOnMainSync { androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance()
+        .getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED).filterIsInstance<AppActivity>().forEach { it.finish() } }
+    private fun forgetImport() {
+        freshPrefs()
+        org.kostja.reci.data.ImportLibrary(ctx).use { db ->
+            db.families().filter { it.name == "Routes fixture" }.forEach { db.delete(it.id,db.revision) }
         }
+        Repo.refreshLibrary()
+        waitIo()
     }
 
     @Test fun pasteLink() {
@@ -1085,6 +1087,42 @@ class ImportRoutesTest {
         button.performClick()
     }
 
+    private fun switch(deck: String) {
+        val switched = java.util.concurrent.CountDownLatch(1)
+        Repo.switchDeck(deck) { switched.countDown() }
+        Assert.assertTrue(switched.await(60,java.util.concurrent.TimeUnit.SECONDS))
+    }
+
+    @Test fun anUnsavedListWaitsWhenAnImportIsSavedAndStudied() {
+        Repo.resetAll()
+        waitIo()
+        launch()
+        tap("Создать список")
+        compose.onNodeWithText("Название списка").performTextInput("Черновик")
+        compose.onNodeWithText("Слова").performTextInput("pospanko – соня")
+        tap("Добавить слова")
+        reach(hasText("Слов: 1"))
+        toDecks()
+        preparePaste(fresh = false)
+        try {
+            tap("Сохранить и учить")
+            val question = "Список не сохранён. Закрыть и потерять его?"
+            compose.waitUntil(60000) {
+                compose.onAllNodesWithText(question).fetchSemanticsNodes().isNotEmpty() ||
+                    Decks.current.target == "fr" && Repo.current()?.imported == true
+            }
+            compose.onNodeWithText(question).assertDoesNotExist()
+            compose.waitUntil(60000) { compose.onAllNodesWithContentDescription("Настройки").fetchSemanticsNodes().isNotEmpty() }
+            finishApp()
+            switch("sr-ru")
+            launch()
+            tap("Создать список")
+            waitText("sr → ru")
+            Assert.assertEquals("Черновик",typed(reach(hasText("Название списка"))))
+            Assert.assertEquals("соня",typed(translation("pospanko")))
+        } finally { forgetImport() }
+    }
+
     @Test fun anUnsavedListOutlivesTheScreenAndTheProcessAndStaysInItsPair() {
         Repo.resetAll()
         waitIo()
@@ -1117,11 +1155,6 @@ class ImportRoutesTest {
         } finally { inst.runOnMainSync { restored.close() } }
 
         // The pair changes while My decks is open, as it does when its last deck is deleted.
-        fun switch(deck: String) {
-            val switched = java.util.concurrent.CountDownLatch(1)
-            Repo.switchDeck(deck) { switched.countDown() }
-            Assert.assertTrue(switched.await(60,java.util.concurrent.TimeUnit.SECONDS))
-        }
         launch()
         try {
             tap("Создать список")
