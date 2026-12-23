@@ -132,21 +132,33 @@ export function textWords(s) {
 
 // The cards of each imported deck by headKey, for its links and the words of
 // its examples. A word opens the first card it is the headword of, never the
-// card it is on.
+// card it is on. It is made in slices, as folding the headwords of a large deck
+// in one go would hold up a tap: step(ms) goes on for about ms milliseconds and
+// tells whether it is done.
 export class ImportedIndex {
     #decks = new Map();
+    #words;
+    #next = 0;
     constructor(words, lang, fold) {
         this.lang = lang;
         this.fold = fold;
-        for (const w of words) {
+        this.#words = words;
+    }
+
+    step(ms) {
+        const end = performance.now() + ms;
+        for (; this.#next < this.#words.length; this.#next++) {
+            if (this.#next % 32 === 0 && performance.now() > end) return false;
+            const w = this.#words[this.#next];
             if (!w.family) continue;
-            const key = headKey(w.cyr, lang, fold);
+            const key = headKey(w.cyr, this.lang, this.fold);
             if (!key) continue;
             let deck = this.#decks.get(w.family);
             if (!deck) this.#decks.set(w.family, deck = new Map());
             const keys = deck.get(key);
             if (keys) { if (keys.length < 2) keys.push(w.key); } else deck.set(key, [w.key]);
         }
+        return true;
     }
 
     open(family, word, self) {

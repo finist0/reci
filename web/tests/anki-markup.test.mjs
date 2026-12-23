@@ -88,6 +88,10 @@ test("a link or a word of an example opens the card of the same deck it is the h
     const words = Object.keys(fixture.cards).map(w => ({key: "I:" + w, cyr: w, family: "F"}))
         .concat(fixture.otherDeck.map(w => ({key: "I:G-" + w, cyr: w, family: "G"})));
     const index = new ImportedIndex(words, "sr", fold);
+    // A step out of time leaves the rest for the next one.
+    assert.equal(index.step(-1), false);
+    assert.equal(index.open("F", "stan", "I:kuća"), null);
+    assert.equal(index.step(Infinity), true);
     for (const o of fixture.open) assert.equal(index.open(o.family, o.word, o.self), o.opens, JSON.stringify(o));
     for (const e of fixture.examples) {
         assert.deepEqual(textWords(e.text).map(t => [t.word, index.open("F", t.word, e.self)]).filter(p => p[1]), e.opens, e.text);
