@@ -252,13 +252,26 @@ test("with reduced motion the letters go and come back at once", async t => {
     }
 });
 
-test("a deck learning Russian has no letters to pull out, one learning Serbian has", async t => {
+test("a deck learning Russian has a row of its letters, which stays whatever is typed", async t => {
     const search = async storage => {
         const page = await app(t, { storage: { "reci.prefs": JSON.stringify({ uiLang: "ru", ...storage }) } });
         await openSearch(page);
-        return page.eval(`({ chips: document.querySelectorAll('[role=radio]').length,
-            toggle: !!document.querySelector('[data-act="keys"]'), keys: !!document.querySelector('[data-keys]') })`);
+        return page;
     };
-    assert.deepEqual(await search({ deck: "sr-ru" }), { chips: 3, toggle: true, keys: true });
-    assert.deepEqual(await search({ deck: "ru-sr" }), { chips: 3, toggle: false, keys: false });
+    const rows = page => page.eval("[...document.querySelectorAll('[data-keys] .letters')].map(r => r.querySelector('.alphabet').textContent)");
+    assert.deepEqual(await rows(await search({ deck: "sr-ru" })), ["ћирилица", "latinica"]);
+    const page = await search({ deck: "ru-sr" });
+    assert.deepEqual(await rows(page), ["кириллица"]);
+    // Latin letters find the Russian word; the row stays, though they are of another alphabet.
+    await page.type("jabloko");
+    await page.waitFor("[...document.querySelectorAll('.row-word')].some(w => w.textContent.normalize('NFD').replace(/\\p{M}/gu, '') === 'яблоко')");
+    assert.deepEqual(await rows(page), ["кириллица"]);
+    await page.tap('[data-act="clear"]', "");
+    await page.tap('[data-act="letter"][data-arg="я"]');
+    assert.equal(await page.eval("document.querySelector('[data-input=search]').value"), "я");
+    assert.deepEqual(await rows(page), ["кириллица"]);
+    // A Russian query is of the language learned, a Serbian one is not: no letters for it.
+    await page.tap('[data-act="dir"][data-arg="sr"]');
+    assert.equal(await toggle(page), null);
+    assert.deepEqual(page.errors, []);
 });

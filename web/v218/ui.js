@@ -1477,8 +1477,9 @@ const ROW_ALPHABET = { "ћирилица": "cyr", "latinica": "lat" };
 
 function keyRows(rows, q) {
     keysAlphabet = SC.keyAlphabet("", q ?? "", keysAlphabet);
-    const shown = rows.filter(([name]) => !keysAlphabet || ROW_ALPHABET[name] === keysAlphabet);
-    return `<div class="keys-card">${shown.map(([alphabet, letters]) => `<div class="letters" data-alphabet="${ROW_ALPHABET[alphabet]}"><span class="alphabet">${alphabet}</span>${
+    // A single row is not one of two alphabets to choose from: it stays.
+    const shown = rows.filter(([name]) => rows.length === 1 || !keysAlphabet || ROW_ALPHABET[name] === keysAlphabet);
+    return `<div class="keys-card">${shown.map(([alphabet, letters]) => `<div class="letters" data-alphabet="${ROW_ALPHABET[alphabet] ?? ""}"><span class="alphabet">${alphabet}</span>${
         letters.map(l => `<button class="letter" ${act("letter", l)}>${l}</button>`).join("")}</div>`).join("")}</div>`;
 }
 
@@ -1487,7 +1488,7 @@ function keyRows(rows, q) {
 function showKeyRows(e) {
     const keys = root.querySelector("[data-keys]");
     const now = SC.keyAlphabet("", e.q ?? "", keysAlphabet);
-    if (!keys || now === keysAlphabet) return;
+    if (!keys || now === keysAlphabet || Decks.searchLetters().length === 1) return;
     const kept = now && keys.querySelector(`[data-alphabet="${now}"]`);
     if (kept) {
         keysAlphabet = now;

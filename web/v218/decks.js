@@ -239,12 +239,14 @@ export const accentSamples = () => (target() === "sr" ? ["ку̏ћа", "ку́ћ
 // Search: a word in the user's language, or in the language learned.
 export const meaningHint = () =>
     (current().native === "sr" ? t("слово по-сербски") : current().native === "en" ? t("слово по-английски") : t("слово по-русски"));
-// Serbian letters that neither a Russian nor a Latin keyboard has, offered under the search field
-// a row per alphabet, named in itself: ј and j look alike. The script the user reads first comes
-// first (Deck.kt).
+// The letters of the language learned that the user's keyboard lacks, offered under the search
+// field a row per alphabet, named in itself: ј and j look alike. The Serbian ones that neither a
+// Russian nor a Latin keyboard has, the script the user reads first before the other; the Russian
+// ones that a Serbian keyboard has not (Deck.kt).
 const CYRILLIC_LETTERS = ["ћирилица", ["ђ", "ј", "љ", "њ", "ћ", "џ"]];
 const LATIN_LETTERS = ["latinica", ["č", "ć", "đ", "š", "ž"]];
-export const searchLetters = () => (target() !== "sr" ? []
+const RUSSIAN_LETTERS = ["кириллица", ["ё", "й", "щ", "ъ", "ы", "ь", "э", "ю", "я"]];
+export const searchLetters = () => (target() === "ru" ? [RUSSIAN_LETTERS] : target() !== "sr" ? []
     : prefs.latinFirst ? [LATIN_LETTERS, CYRILLIC_LETTERS] : [CYRILLIC_LETTERS, LATIN_LETTERS]);
 export const wordHint = () => (target() === "sr" ? "реч, reč" : target() === "ru" ? "слово" : "word");
 
