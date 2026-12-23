@@ -232,8 +232,8 @@ object Repo {
         }
 
     // What a report of an imported card starts with; a library of its own, as the decks may be
-    // reloading.
-    internal fun importedReport(key: String) = ImportLibrary(ctx).use { it.report(key) }
+    // reloading. Null when it cannot be read: the form goes on without the deck details.
+    internal fun importedReport(key: String) = runCatching { ImportLibrary(ctx).use { it.report(key) } }.getOrNull()
 
     fun word(key: String): Word? {
         words

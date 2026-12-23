@@ -148,6 +148,18 @@ class ImportLibraryTest {
         }
     }
 
+    @Test fun aReportOfANoteThatCannotBeReadGoesOnWithoutTheDeckDetails() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        ctx.deleteDatabase("import-library.db")
+        ctx.deleteDatabase(ImportNotes.FILE)
+        Repo.init(ctx)
+        val preview = AnkiReader.map(AnkiText.read("#columns:Word\tMeaning\nvoda\twater\n".toByteArray()), mapOf("Text" to AnkiMapping(0, 1)))
+        val card = ImportLibrary(ctx).use { it.commit("Voda", "sr", "en", preview, expected = it.revision); it.cards("sr").single().id }
+        assertEquals(listOf("Voda", "Text"), Repo.importedReport(card)?.let { listOf(it.deck, it.note?.type) })
+        ImportNotes(ctx).use { it.writableDatabase.execSQL("UPDATE notes SET fields='['") }
+        assertNull(Repo.importedReport(card))
+    }
+
     @Test fun familyLifecycleAndLegacySettings() {
         val f = JSONObject(File("../../tests/import-library.json").readText())
         val ctx = ApplicationProvider.getApplicationContext<Context>()
