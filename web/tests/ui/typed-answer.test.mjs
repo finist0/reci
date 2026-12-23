@@ -87,6 +87,31 @@ test("a near miss waits for the buttons, also where they are turned off", async 
     assert.equal(await answer(page), DONT_KNOW);
 });
 
+test("the word of another card with the same translation waits for the buttons", async t => {
+    const page = await app(t, { currentKey: "пријатељ" });
+    await type(page, "другар");
+    await page.enter();
+    await page.waitFor("document.querySelector('.verdict.near')");
+    assert.equal(await page.eval("document.querySelector('.verdict b').textContent"), "Тоже верно, но на этой карточке другое слово");
+    assert.equal(await has(page, ".compared"), false);
+    assert.equal(await has(page, ".headword"), true);
+    assert.equal(await answer(page), null);
+    await page.tap(".mark", "Знаю");
+    assert.equal(await answer(page), KNOWN);
+});
+
+test("the Enter that ends a composition does not check the word", async t => {
+    const page = await app(t);
+    await type(page, "пробу");
+    // As Safari sends it: the composition is over, and only the code tells.
+    await page.eval(`document.querySelector('${FIELD}').dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", keyCode: 229, bubbles: true }))`);
+    assert.equal(await answer(page), null);
+    assert.equal(await has(page, ".verdict"), false);
+    assert.equal(await has(page, FIELD), true);
+    await page.enter();
+    await page.waitFor("document.querySelector('.verdict')");
+});
+
 test("«Не помню» shows the word as «Не знаю»", async t => {
     const page = await app(t);
     await page.tap('[data-act="giveup"]');
