@@ -92,10 +92,10 @@ test("each word a search finds in a field is marked in it, and none it does not 
             const meanings = w.pos === "compare" || w.pos === "note" ? [] : w.meanings;
             const fields = [[w.cyr, w.pos === "note" ? both : [d.target], true], ...meanings.map(m => [m, both, false]),
                 ...w.examples.flatMap(e => [[e.text, [d.target], false], [e.tr, both, false]]), [w.note, both, false]];
-            for (const q of ["kuc", "кућ", "дом", "sam", "ко", "к", "k", "д", "doma", "cizm"]) {
+            for (const q of ["kuc", "кућ", "дом", "sam", "ко", "к", "k", "д", "doma", "cizm", "malc", "малч", "ti", "šč", "eto"]) {
                 for (const dir of ["", d.target, d.native]) {
                     const found = S.run([S.index(d, [w])], { learn: d.target, dir, inText: true }, q).length > 0;
-                    const marked = fields.filter(([f, langs, head]) => S.marks(f, q, langs, head, dir).length > 0);
+                    const marked = fields.filter(([f, langs, head]) => S.marks(f, q, langs, head, dir, d.target).length > 0);
                     assert.equal(marked.length > 0, found, `${w.key} / ${q} / ${dir}`);
                     if ([...q].length === 1) assert.ok(marked.every(([, , head]) => head), `${w.key} / ${q}: the headword only`);
                 }
@@ -142,6 +142,20 @@ test("the search cases over the small decks", () => {
     const { cases } = json("../tests/search.json");
     assert.ok(cases.length > 30);
     for (const c of cases) {
+        const got = S.run(c.decks.map(id => indexes[id]), c.settings, c.query).map(s => [s.lang, s.type, s.total, s.hits]);
+        assert.deepEqual(got, c.expect, c.name);
+    }
+});
+
+const ru = json("../tests/search-ru.json");
+
+test("Russian typed on a Serbian keyboard: the soft key of a field and the Russian key of a query", () => {
+    for (const [field, soft] of ru.soft) assert.equal(S.ruSoft(field), soft, field);
+    for (const [query, key] of ru.query) assert.equal(S.ruQuery(query), key, query);
+});
+
+test("Russian typed on a Serbian keyboard: the search cases", () => {
+    for (const c of ru.cases) {
         const got = S.run(c.decks.map(id => indexes[id]), c.settings, c.query).map(s => [s.lang, s.type, s.total, s.hits]);
         assert.deepEqual(got, c.expect, c.name);
     }
@@ -203,6 +217,12 @@ test("an imported deck of 5000 cards is indexed with stems in time", async () =>
     t = performance.now();
     assert.equal(S.run([ix], { learn: "de" }, "Häuser")[0].total, 625);
     console.log(`a search in them: ${(performance.now() - t).toFixed(0)} ms`);
+});
+
+test("Russian typed on a Serbian keyboard is marked where the search finds it", () => {
+    for (const [input, query, langs, dir, head, learn, expect] of ru.marks) {
+        assert.equal(marked(input.replace(/\{([^}]*)\}/g, "$1"), S.marks(input, query, langs, head, dir, learn)), expect, JSON.stringify([input, query, langs, dir, head, learn]));
+    }
 });
 
 // The decks the app carries: the data change, so no exact order, only what must hold.

@@ -146,11 +146,11 @@ class SearchCoreTest {
                     meanings.map { Triple(it, both, false) } +
                     w.examples.flatMap { listOf(Triple(it.text, listOf(d.target), false), Triple(it.tr, both, false)) } +
                     Triple(w.note, both, false)
-                for (q in listOf("kuc", "кућ", "дом", "sam", "ко", "к", "k", "д", "doma", "cizm")) {
+                for (q in listOf("kuc", "кућ", "дом", "sam", "ко", "к", "k", "д", "doma", "cizm", "malc", "малч", "ti", "šč", "eto")) {
                     for (dir in listOf("", d.target, d.native)) {
                         val settings = SearchCore.Settings(learn = d.target, dir = dir, inText = true)
                         val found = SearchCore.run(listOf(SearchCore.index(d, listOf(w))), settings, q).isNotEmpty()
-                        val marked = fields.filter { (f, langs, head) -> SearchCore.marks(f, q, langs, head, dir).isNotEmpty() }
+                        val marked = fields.filter { (f, langs, head) -> SearchCore.marks(f, q, langs, head, dir, d.target).isNotEmpty() }
                         assertEquals("${w.key} / $q / $dir", found, marked.isNotEmpty())
                         if (q.codePointCount(0, q.length) == 1) assertTrue("${w.key} / $q: the headword only", marked.all { it.third })
                     }
@@ -192,10 +192,8 @@ class SearchCoreTest {
         }
     }
 
-    @Test
-    fun theSearchCasesOverTheSmallDecks() {
-        val cases = JSONObject(File("../../tests/search.json").readText()).getJSONArray("cases")
-        assertTrue(cases.length() > 30)
+    // Runs the search cases of a fixture over the small decks.
+    private fun runCases(cases: JSONArray) {
         for (i in 0 until cases.length()) {
             val c = cases.getJSONObject(i)
             val s = c.getJSONObject("settings")
@@ -206,6 +204,34 @@ class SearchCoreTest {
                 List(a.length()) { a.getJSONArray(it) }.map { listOf(it.getString(0), it.getString(1), it.getInt(2), strings(it.getJSONArray(3))) }
             }
             assertEquals(c.getString("name"), expect, got)
+        }
+    }
+
+    @Test
+    fun theSearchCasesOverTheSmallDecks() {
+        val cases = JSONObject(File("../../tests/search.json").readText()).getJSONArray("cases")
+        assertTrue(cases.length() > 30)
+        runCases(cases)
+    }
+
+    private val ru = JSONObject(File("../../tests/search-ru.json").readText())
+
+    private fun ruRows(name: String) = ru.getJSONArray(name).let { a -> List(a.length()) { a.getJSONArray(it) } }
+
+    @Test
+    fun russianOnASerbianKeyboardTheSoftKeyOfAFieldAndTheRussianKeyOfAQuery() {
+        for (r in ruRows("soft")) assertEquals(r.getString(0), r.getString(1), SearchCore.ruSoft(r.getString(0)))
+        for (r in ruRows("query")) assertEquals(r.getString(0), r.getString(1), SearchCore.ruQuery(r.getString(0)))
+    }
+
+    @Test
+    fun russianOnASerbianKeyboardTheSearchCases() = runCases(ru.getJSONArray("cases"))
+
+    @Test
+    fun russianOnASerbianKeyboardIsMarkedWhereTheSearchFindsIt() {
+        for (r in ruRows("marks")) {
+            val spans = SearchCore.marks(r.getString(0), r.getString(1), strings(r.getJSONArray(2)), r.getBoolean(4), r.getString(3), r.getString(5))
+            assertEquals(r.toString(), r.getString(6), marked(r.getString(0).replace(Regex("""\{([^}]*)\}"""), "$1"), spans))
         }
     }
 

@@ -253,11 +253,134 @@ public enum SearchCore {
         Translit.copied(query).precomposedStringWithCanonicalMapping.lowercased().unicodeScalars.allSatisfy { $0.value < 128 }
     }
 
-    // A query ready for one language, nil when nothing of it is left.
-    private static func queryKey(_ query: String, _ lang: String, _ plain: Bool) -> String? {
+    private static func isRussian(_ lang: String) -> Bool { lang == "ru" || lang.hasPrefix("ru-") }
+
+    // A letter of a Russian field as a Serbian keyboard types it, the way Pravopis transcribes
+    // Russian: ь and ъ dropped, э as е, ы as и, щ as шч. nil for a letter that stays.
+    private static func softOf(_ u: Unicode.Scalar) -> String? {
+        switch u {
+        case "ь", "ъ": return ""
+        case "э": return "е"
+        case "ы": return "и"
+        case "щ": return "шч"
+        default: return nil
+        }
+    }
+
+    // A folded Russian key in those letters: its loose key.
+    public static func ruSoft(_ key: String) -> String {
+        guard key.unicodeScalars.contains(where: { softOf($0) != nil }) else { return key }
+        var out = String.UnicodeScalarView()
+        for u in key.unicodeScalars {
+            if let l = softOf(u) { out.append(contentsOf: l.unicodeScalars) } else { out.append(u) }
+        }
+        return String(out)
+    }
+
+    // A letter of a soft key as plain Latin letters type it: ш ж ч as с з ц.
+    private static func roughOf(_ u: Unicode.Scalar) -> Unicode.Scalar {
+        switch u {
+        case "ш": return "с"
+        case "ж": return "з"
+        case "ч": return "ц"
+        default: return u
+        }
+    }
+
+    private static func ruRough(_ key: String) -> String {
+        guard key.unicodeScalars.contains(where: { roughOf($0) != $0 }) else { return key }
+        var out = String.UnicodeScalarView()
+        for u in key.unicodeScalars { out.append(roughOf(u)) }
+        return String(out)
+    }
+
+    private static let ruLetters: [Unicode.Scalar: String] = [
+        "a": "а", "b": "б", "c": "ц", "č": "ч", "ć": "ч", "d": "д", "đ": "дж", "e": "е", "f": "ф", "g": "г", "h": "х", "i": "и",
+        "k": "к", "l": "л", "m": "м", "n": "н", "o": "о", "p": "п", "r": "р", "s": "с", "š": "ш", "t": "т", "u": "у", "v": "в",
+        "y": "и", "z": "з", "ž": "ж",
+    ]
+
+    // The vowel a j before it makes: ja я, je and jo е (ё folds to е), ju ю; ji is ьи, soft и.
+    private static let jVowels: [Unicode.Scalar: String] = ["a": "я", "e": "е", "o": "е", "u": "ю"]
+
+    // Letters a Russian word is typed with on a Serbian keyboard and not on a Russian one.
+    private static let serbianLetters = Set("abcdefghijklmnopqrstuvwxyzčćđšžјљњћђџ".unicodeScalars)
+
+    // Letters only a Russian keyboard types: a query with one is looked up as written.
+    private static let russianOnly = Set("ьъэыщ".unicodeScalars)
+
+    // A folded Russian key with the Serbian letters of either alphabet in it as Russian ones,
+    // soft. The Cyrillic ones go into Latin letters first, so that ја is ja.
+    private static func asRussian(_ key: String) -> String {
+        var view = String.UnicodeScalarView()
+        for u in key.unicodeScalars { appendLatin(u, to: &view) }
+        let s = Array(view)
+        var out = ""
+        var i = 0
+        while i < s.count {
+            let c = s[i], next = i + 1 < s.count ? s[i + 1] : nil
+            if c == "d" && next == "ž" {
+                out += "дж"
+                i += 1
+            } else if (c == "l" || c == "n") && next == "j" && (i + 2 >= s.count || jVowels[s[i + 2]] == nil) {
+                out += ruLetters[c]!
+                i += 1
+            } else if c == "j" {
+                if let next, let v = jVowels[next] {
+                    out += v
+                    i += 1
+                } else if next != "i" {
+                    out += "й"
+                }
+            } else {
+                out += ruLetters[c] ?? String(Character(c))
+            }
+            i += 1
+        }
+        return ruSoft(out)
+    }
+
+    // The Russian key of a query typed on a Serbian keyboard; in plain Latin letters, rough.
+    public static func ruQuery(_ query: String) -> String {
+        let key = asRussian(fold(query, "ru"))
+        return isPlain(query) ? ruRough(key) : key
+    }
+
+    // The key of a field a query is matched against: strict, loose (the soft one of a Russian
+    // field) or rough.
+    private enum Mode { case strict, loose, rough }
+
+    private struct Query {
+        let q: String, sq: String, mode: Mode
+
+        init(_ q: String, _ mode: Mode) { (self.q, self.sq, self.mode) = (q, " " + q, mode) }
+    }
+
+    // The keys a query is looked up by in one language, each with the key of a field it is
+    // matched against. learn: the language learned. A query in plain Latin letters is loose. In
+    // a Russian pair a Russian field is also looked up by the letters of a Serbian keyboard: a
+    // query with them as Russian, soft or, in plain Latin letters, rough; one without them soft,
+    // unless it has a letter only a Russian keyboard types, so that a word typed as written
+    // finds only itself.
+    private static func queryKeys(_ query: String, _ lang: String, _ plain: Bool, _ learn: String) -> [Query] {
         let key = fold(query, lang)
-        // Plain Turkish I folds to ı: loosened as a loose key is.
-        return key.isEmpty ? nil : !plain ? key : serbian(lang) ? loose(key) : loosen(key)
+        if key.isEmpty { return [] }
+        if !isRussian(lang) || !isRussian(learn) {
+            // Plain Turkish I folds to ı: loosened as a loose key is.
+            return [plain ? Query(serbian(lang) ? loose(key) : loosen(key), .loose) : Query(key, .strict)]
+        }
+        if key.unicodeScalars.contains(where: serbianLetters.contains) {
+            return [Query(key, .strict), Query(ruQuery(query), plain ? .rough : .loose)]
+        }
+        return [Query(key, key.unicodeScalars.contains(where: russianOnly.contains) ? .strict : .loose)]
+    }
+
+    private static func key(_ f: Field, _ mode: Mode) -> String {
+        switch mode {
+        case .strict: return f.strict
+        case .loose: return f.loose
+        case .rough: return ruRough(f.loose)
+        }
     }
 
     private static func starts(_ s: String, _ prefix: String) -> Bool { s.utf16.starts(with: prefix.utf16) }
@@ -410,12 +533,12 @@ public enum SearchCore {
 
     // The keys of fields: a literal one as written in lower case; else folded, the loose key of
     // Serbian without the letters with marks, of an imported card in another language loosened,
-    // while our cards in Russian and English need none.
+    // while our cards in English need none; that of Russian soft.
     static func fields(_ raw: [(String, String)], literal: Bool = false, imported: Bool = false) -> [Field] {
         raw.compactMap { lang, text in
             let strict = literal ? literalKey(text) : fold(text, lang)
             let lo = literal ? strict : serbian(lang) ? loose(strict) : imported ? loosen(strict) : strict
-            return strict.isEmpty ? nil : Field(lang: lang, strict: strict, loose: lo)
+            return strict.isEmpty ? nil : Field(lang: lang, strict: strict, loose: !literal && isRussian(lang) ? ruSoft(lo) : lo)
         }
     }
 
@@ -511,12 +634,10 @@ public enum SearchCore {
         let plain = isPlain(query)
         // The text needs two letters typed: љ is one letter, though lj in a Serbian key.
         let typed = fold(query, "").unicodeScalars.count
-        var qs: [String: (String, String)] = [:]
-        for l in langs {
-            if let q = queryKey(query, l, plain) { qs[l] = (q, " " + q) }
-        }
+        var qs: [String: [Query]] = [:]
+        for l in langs { qs[l] = queryKeys(query, l, plain, settings.learn) }
         let literal = literalKey(query)
-        let privateQueries = Dictionary(uniqueKeysWithValues: langs.filter { _ in !literal.isEmpty }.map { ($0,(literal," " + literal)) })
+        let privateQueries = Dictionary(uniqueKeysWithValues: langs.filter { _ in !literal.isEmpty }.map { ($0,[Query(literal,.strict)]) })
         var hits: [Hit] = []
         for (di, ix) in indexes.enumerated() {
             let all = settings.inText && !settings.skipText ? ix.texts : nil
@@ -524,8 +645,8 @@ public enum SearchCore {
             // letters at least as a translation: one letter is a form of many words.
             let own = ix.deck.target
             var formed = Set<Int>(), stemmed = Set<Int>()
-            if typed >= textMin, let q = qs[own] {
-                formed = Set((plain ? ix.looseForms : ix.forms)[q.0] ?? [])
+            if typed >= textMin, let whole = qs[own]?.first?.q {
+                formed = Set((plain ? ix.looseForms : ix.forms)[whole] ?? [])
                 // A stemmer takes the query with its marks: isPlain() reads é as a stress mark.
                 if let stemmer = ix.stemmer, case let word = fold(query, own), !word.contains(" ") {
                     let k = loosen(stemmer()(word))
@@ -543,22 +664,19 @@ public enum SearchCore {
                     if tier >= 0 && score < (best[lang] ?? Int.max) { best[lang] = score }
                 }
                 for f in doc.titles {
-                    guard let q = queries[f.lang] else { continue }
-                    take(f.lang, titleTier(plain ? f.loose : f.strict, q.0, q.1), 0)
+                    for q in queries[f.lang] ?? [] { take(f.lang, titleTier(key(f, q.mode), q.q, q.sq), 0) }
                 }
                 if formed.contains(i) { take(own, 0, 1) }
                 // A stem may be another word's: such a hit comes after a headword with a word the query starts.
                 if stemmed.contains(i) { take(own, 2, 1) }
                 if settings.inText && typed >= textMin {
                     for f in doc.trans {
-                        guard let q = queries[f.lang] else { continue }
-                        take(f.lang, titleTier(plain ? f.loose : f.strict, q.0, q.1), 1)
+                        for q in queries[f.lang] ?? [] { take(f.lang, titleTier(key(f, q.mode), q.q, q.sq), 1) }
                     }
                 }
-                if let all {
+                if let all, typed >= textMin {
                     for f in all[i] {
-                        guard let q = queries[f.lang], typed >= textMin else { continue }
-                        take(f.lang, textTier(plain ? f.loose : f.strict, q.0, q.1), 0)
+                        for q in queries[f.lang] ?? [] { take(f.lang, textTier(key(f, q.mode), q.q, q.sq), 0) }
                     }
                 }
                 for (lang, score) in best {
@@ -582,8 +700,10 @@ public enum SearchCore {
     // other way round (sr-ru and ru-sr), else the first deck of the same translations and another
     // language learned (sr-en and ru-en). nil when there is none.
     public static func pairedDeck(_ d: Deck, _ all: [Deck]) -> Deck? {
-        all.first { $0.target == d.native && $0.native == d.target } ?? all.first { $0.native == d.native && $0.target != d.target }
+        mirror(d, all) ?? all.first { $0.native == d.native && $0.target != d.target }
     }
+
+    private static func mirror(_ d: Deck, _ all: [Deck]) -> Deck? { all.first { $0.target == d.native && $0.native == d.target } }
 
     private static func isMark(_ u: Unicode.Scalar) -> Bool {
         switch u.properties.generalCategory {
@@ -596,7 +716,7 @@ public enum SearchCore {
     // comes from in UTF-16 units: what fold() makes, one character with its marks at a time. A
     // character away from the part of the text in that language (away(at) true) parts words, as
     // a space does.
-    private static func foldedSpans(_ text: String, _ lang: String, _ plain: Bool, away: (Int) -> Bool = { _ in false }) -> (out: [UInt16], from: [Int], to: [Int]) {
+    private static func foldedSpans(_ text: String, _ lang: String, _ mode: Mode, away: (Int) -> Bool = { _ in false }) -> (out: [UInt16], from: [Int], to: [Int]) {
         var out: [UInt16] = [], from: [Int] = [], to: [Int] = []
         var gap = false
         let scalars = Array(text.unicodeScalars)
@@ -611,7 +731,7 @@ public enum SearchCore {
             let cluster = String(c)
             if cluster == "[" || cluster == "]" || cluster == "{" || cluster == "}" { continue }
             // A plain query looks a language other than Serbian up loosened, as fields() keeps it.
-            let f = away(s) ? "" : plain && !serbian(lang) ? loosen(fold(cluster, lang)) : fold(cluster, lang)
+            let f = away(s) ? "" : mode != .strict && !serbian(lang) ? loosen(fold(cluster, lang)) : fold(cluster, lang)
             if f.isEmpty {
                 gap = true
                 continue
@@ -628,7 +748,25 @@ public enum SearchCore {
                 to.append(e)
             }
         }
-        guard plain && serbian(lang) else { return (out, from, to) }
+        guard mode != .strict && (serbian(lang) || isRussian(lang)) else { return (out, from, to) }
+        if isRussian(lang) {
+            // The soft key, and the rough one: a letter gone takes no unit, щ takes two.
+            var ro: [UInt16] = [], rf: [Int] = [], rt: [Int] = []
+            for k in out.indices {
+                guard let u = Unicode.Scalar(out[k]) else {
+                    ro.append(out[k])
+                    rf.append(from[k])
+                    rt.append(to[k])
+                    continue
+                }
+                for l in (softOf(u) ?? String(Character(u))).unicodeScalars {
+                    ro.append(UInt16((mode == .rough ? roughOf(l) : l).value))
+                    rf.append(from[k])
+                    rt.append(to[k])
+                }
+            }
+            return (ro, rf, rt)
+        }
         // The loose key: the letters a keyboard without Serbian lacks, and dj as d.
         func looseOf(_ u: UInt16) -> UInt16 { UInt16(SearchCore.looseOf(UInt32(u))) }
         var lo: [UInt16] = [], lf: [Int] = [], lt: [Int] = []
@@ -679,10 +817,11 @@ public enum SearchCore {
     // not shown: the spans leave them out. dir: the language of the query, "" for either; a part
     // in another language is not marked, as the search did not look there. A shown text may be in
     // Latin letters or without stress marks: the folding makes no matter of it. The text needs two
-    // letters typed, as in the search, but a headword (head) any. The spans [start, end) in UTF-16
-    // units of the text without its braces, in order and apart: String.Index(utf16Offset:in:)
-    // gives their places in it.
-    public static func marks(_ text: String, _ query: String, _ langs: [String], head: Bool = false, dir: String = "") -> [Range<Int>] {
+    // letters typed, as in the search, but a headword (head) any. learn: the language learned,
+    // which makes a query on a Serbian keyboard Russian as the search does. The spans
+    // [start, end) in UTF-16 units of the text without its braces, in order and apart:
+    // String.Index(utf16Offset:in:) gives their places in it.
+    public static func marks(_ text: String, _ query: String, _ langs: [String], head: Bool = false, dir: String = "", learn: String = "") -> [Range<Int>] {
         let typed = fold(query, "").unicodeScalars.count
         if typed == 0 || text.isEmpty || (!head && typed < textMin) { return [] }
         let plain = isPlain(query)
@@ -690,12 +829,13 @@ public enum SearchCore {
         var spans: [(Int, Int)] = []
         for (k, lang) in langs.prefix(2).enumerated() {
             if lang.isEmpty || (!dir.isEmpty && lang != dir) { continue }
-            guard let key = queryKey(query, lang, plain) else { continue }
-            let q = Array(key.utf16)
-            let f = foldedSpans(shown, lang, plain) { quoted[$0] != (k == 1) }
-            guard q.count <= f.out.count else { continue }
-            for p in 0...(f.out.count - q.count) where (p == 0 || f.out[p - 1] == 0x20) && f.out[p..<(p + q.count)].elementsEqual(q) {
-                spans.append((f.from[p], f.to[p + q.count - 1]))
+            for key in queryKeys(query, lang, plain, learn) {
+                let q = Array(key.q.utf16)
+                let f = foldedSpans(shown, lang, key.mode) { quoted[$0] != (k == 1) }
+                guard !q.isEmpty, q.count <= f.out.count else { continue }
+                for p in 0...(f.out.count - q.count) where (p == 0 || f.out[p - 1] == 0x20) && f.out[p..<(p + q.count)].elementsEqual(q) {
+                    spans.append((f.from[p], f.to[p + q.count - 1]))
+                }
             }
         }
         spans.sort { $0.0 != $1.0 ? $0.0 < $1.0 : $0.1 < $1.1 }

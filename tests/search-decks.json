@@ -3,7 +3,8 @@
   "decks": [
     {"id": "sr-ru", "target": "sr", "native": "ru"},
     {"id": "ru-sr", "target": "ru", "native": "sr"},
-    {"id": "sr-en", "target": "sr", "native": "en"}
+    {"id": "sr-en", "target": "sr", "native": "en"},
+    {"id": "ru-en", "target": "ru", "native": "en"}
   ],
   "words": {
     "sr-ru": [
@@ -39,6 +40,15 @@
       {"key": "карман", "cyr": "карман", "pos": "noun", "meanings": ["џеп"], "rank": 2000},
       {"key": "ёлка", "cyr": "ёлка", "pos": "noun", "meanings": ["јелка"], "rank": 3000},
       {"key": "яблочный сок", "cyr": "яблочный сок", "pos": "phrase", "meanings": ["сок од јабуке"], "rank": 5000},
+      {"key": "это", "cyr": "это", "pos": "pron", "meanings": ["ово, то"], "rank": 10},
+      {"key": "ты", "cyr": "ты", "pos": "pron", "meanings": ["ти"], "rank": 20},
+      {"key": "мой", "cyr": "мой", "pos": "pron", "meanings": ["мој"], "rank": 30},
+      {"key": "мальчик", "cyr": "мальчик", "pos": "noun", "meanings": ["дечак"], "rank": 700},
+      {"key": "яблоко", "cyr": "яблоко", "pos": "noun", "meanings": ["јабука"], "rank": 1200},
+      {"key": "пятница", "cyr": "пятница", "pos": "noun", "meanings": ["петак"], "rank": 1500},
+      {"key": "объект", "cyr": "объект", "pos": "noun", "meanings": ["објекат"], "rank": 2500},
+      {"key": "шапка", "cyr": "шапка", "pos": "noun", "meanings": ["капа"], "rank": 4000},
+      {"key": "щи", "cyr": "щи", "pos": "noun", "meanings": ["супа од купуса"], "rank": 6000},
       {"key": "note:padezi", "cyr": "Падежи у руском", "pos": "note", "meanings": [], "rank": 300000, "note": "Руски има шест падежа: {дом}, {дома}, {дому}."}
     ],
     "sr-en": [
@@ -49,6 +59,9 @@
       {"key": "додати", "cyr": "додати", "pos": "verb", "meanings": ["to add"], "rank": 2200},
       {"key": "дом", "cyr": "дом", "pos": "noun", "meanings": ["home"], "rank": 2500},
       {"key": "придев", "cyr": "придев", "pos": "noun", "meanings": ["adjective"], "rank": 5000}
+    ],
+    "ru-en": [
+      {"key": "дом", "cyr": "дом", "pos": "noun", "meanings": ["house, home"], "rank": 50}
     ]
   },
   "grammar": {
