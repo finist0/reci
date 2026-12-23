@@ -21,7 +21,8 @@ async function app(t,prepare = () => {}) {
     return page;
 }
 
-const setVoices = (page,list) => page.eval(`window.fakeVoices = ${JSON.stringify(list.map(v => ({voiceURI:v.name,...v})))}; speechSynthesis.dispatchEvent(new Event("voiceschanged"))`);
+const voicesCome = list => `window.fakeVoices = ${JSON.stringify(list.map(v => ({voiceURI:v.name,...v})))}; speechSynthesis.dispatchEvent(new Event("voiceschanged"))`;
+const setVoices = (page,list) => page.eval(voicesCome(list));
 const speaker = "[data-imported-text] .speak";
 const head = 'document.querySelector("[data-imported-text] .headword")?.textContent';
 
@@ -146,24 +147,22 @@ test("the voices of the browser may come before the cards are loaded",async t =>
 test("voices that come late change only the speaker of an imported card",async t => {
     const page = await app(t);
     const german = [{name:"de-loc",lang:"de-DE",localService:true}];
-    const mark = selector => page.eval(`{ window.kept = document.querySelector(${JSON.stringify(selector)}); }`);
-    const kept = selector => page.eval(`window.kept === document.querySelector(${JSON.stringify(selector)})`);
+    // Whether the node is the same after the event. In one turn, as what else draws the card, such
+    // as a word index that comes in, may come between two.
+    const keeps = (selector,list) => page.eval(`(async () => {
+        const before = document.querySelector(${JSON.stringify(selector)});
+        ${voicesCome(list)};
+        await null;
+        return !!before && before === document.querySelector(${JSON.stringify(selector)});
+    })()`);
     await page.waitFor('document.querySelector(".meanings-box .meaning")');
-    await mark(".card-scroll");
-    await setVoices(page,german);
-    assert.equal(await kept(".card-scroll"),true);
+    assert.equal(await keeps(".card-scroll",german),true);
     await setVoices(page,[]);
 
     await importGerman(page);
-    // The card is drawn again once its showing is saved, whatever the voices do.
-    await page.eval('(async () => (await import("./v216/repo.js")).refreshLibrary())()');
-    await mark("[data-imported-text] .headword");
-    await setVoices(page,german);
+    assert.equal(await keeps("[data-imported-text] .headword",german),true);
     assert.equal(await page.eval(`document.querySelectorAll(${JSON.stringify(speaker)}).length`),1);
-    assert.equal(await kept("[data-imported-text] .headword"),true);
-    await mark(speaker);
-    await setVoices(page,[...german,{name:"fr-loc",lang:"fr-FR",localService:true}]);
-    assert.equal(await kept(speaker),true);
+    assert.equal(await keeps(speaker,[...german,{name:"fr-loc",lang:"fr-FR",localService:true}]),true);
     await page.tap(speaker);
     assert.deepEqual(await page.eval("window.spoken.at(-1)"),[await page.eval(head),"de-loc"]);
     await setVoices(page,[]);
