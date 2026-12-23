@@ -16,6 +16,8 @@ struct CardScreen: View {
         // not counted, not answered.
         let demo = engine.running?.id == Tours.card ? model.tourDemo : nil
         let shown = demo ?? model.showing.flatMap { model.repo.word($0.key) }
+        let typing = demo == nil && model.asksTyping
+        let verdict = demo == nil && model.showing?.revealed == true ? model.showing?.verdict : nil
         // On a short screen the bars around the card get tighter, so the card keeps room for its text.
         GeometryReader { screen in
             let short = screen.size.height < 700
@@ -35,7 +37,8 @@ struct CardScreen: View {
                         CardText(w: w, top: short ? 16 : 22, onReport: { reporting = w }) {
                             VStack(alignment: .leading, spacing: 6) {
                                 if let stage = s.stage { StageLabel(text: stage) }
-                                WordBody(w: w, covered: s.covered, hideWord: s.recall && !s.revealed,
+                                if let verdict { VerdictBox(verdict: verdict) }
+                                WordBody(w: w, covered: s.covered, hideWord: s.recall && !s.revealed, typing: typing,
                                          onUncover: { model.uncover() }, onReveal: { model.reveal() })
                             }
                         }
@@ -54,7 +57,9 @@ struct CardScreen: View {
                 .overlay { SeasonIcons() }
                 // The strip on the statistics moves the card: it waits until the card tour is over.
                 if model.showing != nil && model.telemetry.state.enabled && !model.telemetry.state.noticeClosed && !engine.holdsCard && engine.running == nil { StatsNotice() }
-                if model.prefs.useMarks, let w = shown {
+                // Once the typed word is checked, the buttons are there whatever the setting: a near
+                // miss is graded by them.
+                if (model.prefs.useMarks || verdict != nil) && !typing, let w = shown {
                     let answered = demo == nil ? model.showing?.answered : nil
                     let check = demo == nil && model.repo.isDue(model.repo.shownProgress(w))
                     if short {

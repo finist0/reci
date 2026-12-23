@@ -18,6 +18,8 @@ struct Showing {
     var mode: Int
     // Counted as shown: not while the card tour shows its own card over it.
     var counted = false
+    // What was typed for the word, once it is checked.
+    var verdict: TypedAnswer.Verdict? = nil
 }
 
 // The repository and the settings for the views. Every change bumps `version`, which redraws
@@ -627,6 +629,7 @@ final class AppModel: ObservableObject {
     func step(_ delta: Int) {
         repo.step(delta)
         syncShowing()
+        turnedTo = showing?.id
         // Speech has to start from the tap; a word to recall would be given away.
         if delta > 0, prefs.autoSpeak, let w = repo.current(), !w.isArticle, !repo.asksRecall(w) {
             if w.imported { speech.speakImported(w) } else { speech.speak(w.cyr) }
@@ -637,6 +640,30 @@ final class AppModel: ObservableObject {
     func reveal() {
         showing?.revealed = true
         changed()
+    }
+
+    // «Вводить слово с клавиатуры»: whether the card on screen waits for its word to be typed.
+    var asksTyping: Bool {
+        guard prefs.typeAnswer, let s = showing, s.recall, !s.revealed, let w = repo.word(s.key) else { return false }
+        return TypedAnswer.typeable(w.cyr, pos: w.pos, lang: w.importedLearned ?? deck.target)
+    }
+
+    // The word is shown and the verdict answers for the user; a near miss waits for the buttons.
+    func checkTyped(_ typed: String) {
+        guard let s = showing, let w = repo.word(s.key) else { return }
+        let v = TypedAnswer.check(typed, w.cyr, lang: w.importedLearned ?? deck.target)
+        showing?.verdict = v
+        reveal()
+        if let knows = TypedAnswer.knows(v.kind) { answer(knows ? Mark.known : Mark.dontKnow, learned: false) }
+    }
+
+    // The card the user turned to last, until its field takes the focus. The card on screen at the
+    // start or on the way back from another screen has none: a keyboard would jump up unasked.
+    private var turnedTo: String?
+
+    func takeTurn() -> Bool {
+        defer { turnedTo = nil }
+        return turnedTo != nil && turnedTo == showing?.id
     }
 
     func uncover() {
