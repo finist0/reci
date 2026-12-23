@@ -9,6 +9,7 @@ import * as Decks from "./decks.js";
 import * as Schedule from "./schedule.js";
 import * as Store from "./store.js";
 import { importedSenses } from "./anki/anki-text.js";
+import { plainText } from "./anki/anki-markup.js";
 import { prefs, setPref, setPrefs, getProgress, putProgress, dropProgress, clearProgress, emptyProgress, starOf, withStar, importData, useDeck, NEW, DONT_KNOW, UNSURE, KNOWN } from "./store.js";
 
 // A blocked browser database must not hold the dictionary on its loading screen.
@@ -79,7 +80,9 @@ function projectImports(d) {
         for (const c of f.cards) {
             const [word, meaning, example, gloss, note] = c.fields;
             const senses = importedSenses(meaning);
-            extra.push({...parse({key:c.id, cyr:word, meanings:senses.map(s => s.text), senses, level:-1, topic:"", pos:"imported", note}, d),
+            // Search, lists and the lock screen read the plain text; only the card shows the marks.
+            extra.push({...parse({key:c.id, cyr:word, meanings:senses.map(s => plainText(s.text)), senses, level:-1, topic:"", pos:"imported", note:plainText(note)}, d),
+                richNote:note,
                 family:f.id, learned:f.learned, translation:f.translation, sections:c.sections,
                 examples:importedExamples(example,gloss)});
         }

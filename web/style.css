@@ -528,6 +528,7 @@ input { font: inherit; color: var(--text); }
 .say-ex { width: calc(30px * var(--k, 1)); height: calc(30px * var(--k, 1)); border-radius: 50%; background: var(--hl); color: var(--accent); display: grid; place-items: center; flex: none; }
 .say-ex .ic { width: calc(16px * var(--k, 1)); height: calc(16px * var(--k, 1)); }
 .lw, .fw { cursor: pointer; }
+.lw.ilink { color: var(--link); }
 .lw:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: 3px; }
 .card-choice {
     position: fixed;

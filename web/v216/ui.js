@@ -20,6 +20,7 @@ import * as Tours from "./tours.js";
 import * as Tour from "./tour.js";
 import * as Season from "./season.js";
 import * as S from "./share.js";
+import { plainText, textRuns, listed, textWords, ImportedIndex } from "./anki/anki-markup.js";
 
 const esc = D.esc;
 
@@ -307,9 +308,45 @@ const topicLink = (id, anchor = "") => `<button class="link" ${act("ref", id)}${
 function importedMeanings(w, hidden) {
     return '<div class="meanings">' + w.senses.map(({text, label, note},i) =>
         (label ? sectionLabel(label) : "") +
-            '<div class="meaning">' + (w.senses.length > 1 ? '<span class="num">' + (i + 1) + '</span>' : "") + '<span ' + langAttr(w.translation) + '>' + esc(text) + '</span></div>' +
-            (note && !hidden ? '<div class="sense-note">' + esc(note) + '</div>' : "")).join("") + '</div>';
+            '<div class="meaning">' + (w.senses.length > 1 ? '<span class="num">' + (i + 1) + '</span>' : "") + '<span ' + langAttr(w.translation) + '>' + richHtml(w, text, !hidden) + '</span></div>' +
+            (note && !hidden ? '<div class="sense-note">' + richHtml(w, note, true) + '</div>' : "")).join("") + '</div>';
 }
+
+// The cards of the imported decks by their headwords, for the words that open them (ImportedIndex).
+let importedIndex = null;
+function importedCard(w, word) {
+    if (importedIndex?.words !== R.words) importedIndex = {words: R.words, index: new ImportedIndex(R.words, Decks.current().target, SC.fold)};
+    return importedIndex.index.open(w.family, word, w.key);
+}
+
+const openCard = (key, inner, cls = "lw") => `<span class="${cls}" role="link" tabindex="0" ${act("lemma", JSON.stringify([key]))}>${inner}</span>`;
+
+// A text of an imported card with the formatting its deck gave it (anki-markup.js): bold, italic,
+// line breaks and the links to other cards of the deck, which open them where links do (links).
+// A link to a word the deck has no card of is plain text.
+function richHtml(w, text, links) {
+    return text.split("\n").map(line => textRuns(line).map(r => {
+        let s = esc(r.text);
+        if (r.italic) s = `<em>${s}</em>`;
+        if (r.bold) s = `<strong>${s}</strong>`;
+        const key = links && r.link !== null ? importedCard(w, r.link) : null;
+        return key ? openCard(key, s, "lw ilink") : s;
+    }).join("")).join("<br>");
+}
+
+// An example of an imported card, its studied word highlighted: a tap on a word opens the card
+// of the deck it is the headword of, as the words of the examples of the built-in decks do.
+const importedExample = (w, text) => markedParts(text).map(([part, marked]) => {
+    let out = "", at = 0;
+    for (const {start, end, word} of textWords(part)) {
+        const key = importedCard(w, word);
+        if (!key) continue;
+        out += esc(part.slice(at, start)) + openCard(key, esc(word));
+        at = end;
+    }
+    out += esc(part.slice(at));
+    return marked ? `<b class="hl">${out}</b>` : out;
+}).join("");
 
 const meanings = (w, hidden = false, links = null) => w.family ? importedMeanings(w,hidden) : `<div class="meanings">${(hidden && w.recall?.length ? w.recall : w.meanings).map((m, i) =>
     `<div class="meaning"><span class="num">${i + 1}</span><span ${langAttr(w.translation ?? Decks.current().native)}>${hidden ? nativeHtml(m) : linkedText(m, false, links)}</span></div>`).join("")}</div>`;
@@ -409,7 +446,7 @@ const relatedRow = (r, links, self = "") => `
 // cards of its words, and says nothing. The words of its translation open cards as those of a
 // note do.
 const exampleRow = (e, links, heads, cls = "", tour = null, literal = null) => `
-            <div class="example ${cls}">${literal ? "" : `<button class="say-ex" ${act("say", plain(e.text))} aria-label="${t("Произнести пример")}">${icon("volume")}</button>`}<div class="ex-body"><span class="sr-text" ${langAttr(literal?.learned ?? Decks.current().target)}>${literal ? highlighted(e.text) : linkedText(e.text, true, links, heads, tour)}</span><span class="ru" ${langAttr(literal?.translation ?? Decks.current().native)}>${literal ? esc(e.tr) : linkedText(e.tr, false, links)}</span></div></div>`;
+            <div class="example ${cls}">${literal ? "" : `<button class="say-ex" ${act("say", plain(e.text))} aria-label="${t("Произнести пример")}">${icon("volume")}</button>`}<div class="ex-body"><span class="sr-text" ${langAttr(literal?.learned ?? Decks.current().target)}>${literal ? importedExample(literal, e.text) : linkedText(e.text, true, links, heads, tour)}</span><span class="ru" ${langAttr(literal?.translation ?? Decks.current().native)}>${literal ? esc(e.tr) : linkedText(e.tr, false, links)}</span></div></div>`;
 
 // The word of an example the card tour points at, on its demo card: [the example, the word].
 function tourWord(w, links) {
@@ -552,7 +589,7 @@ function wordBody(w, { slide = false, covered = slide, hideWord = false } = {}) 
         const word = hideWord ? `<button class="hidden-word" ${act("reveal")}>${t("Показать слово")}</button>` : `<div class="headword" style="font-size:${w.cyr.trimEnd().endsWith("?") || w.cyr.trim().split(/\s+/).length >= 6 ? `calc(var(--word-size) * ${WORD_SIZE.phrase})` : "var(--word-size)"}" ${langAttr(learned)} data-head>${esc(w.cyr)}</div>`;
         const meaning = covered && !hideWord ? `<button class="cover" ${act("uncover")}>${t("Показать перевод")}</button>` : meanings(w,hideWord);
         return `<div data-imported-text dir="auto">` + word + `<div class="meanings-box" dir="auto" ${langAttr(translation)}>${meaning}</div>` +
-            (hideWord || covered ? "" : (w.examples.length ? divider + sectionLabel(t("Примеры")) + '<div class="examples">' + w.examples.map(e => exampleRow(e,null,false,"",null,w)).join("") + "</div>" : "") + (w.note ? `<div class="useful"><div class="useful-title">${t("Полезно знать")}</div>${esc(w.note)}</div>` : "")) + "</div>";
+            (hideWord || covered ? "" : (w.examples.length ? divider + sectionLabel(t("Примеры")) + '<div class="examples">' + w.examples.map(e => exampleRow(e,null,false,"",null,w)).join("") + "</div>" : "") + (w.note ? `<div class="useful"><div class="useful-title">${t("Полезно знать")}</div><div>${richHtml(w, listed(w.richNote), true)}</div></div>` : "")) + "</div>";
     }
     if (R.isArticle(w)) return articleBody(w);
     if (hideWord) return recallBody(w);
@@ -847,8 +884,8 @@ async function cardSnapshot(w) {
     const blocks = [{ runs: [[w.cyr, { size: 40, weight: 600, serif: true, color: color("word") }]], gap: 12 }];
     for (const [i, s] of w.senses.entries()) {
         if (s.label) blocks.push({ runs: small(s.label), gap: 2 });
-        blocks.push({ runs: [[(w.senses.length > 1 ? i + 1 + ". " : "") + s.text, { size: 22, color: text }]], gap: s.note ? 0 : 6 });
-        if (s.note) blocks.push({ runs: [[s.note, { size: 17, color: secondary }]], gap: 6 });
+        blocks.push({ runs: [[(w.senses.length > 1 ? i + 1 + ". " : "") + plainText(s.text), { size: 22, color: text }]], gap: s.note ? 0 : 6 });
+        if (s.note) blocks.push({ runs: [[plainText(s.note), { size: 17, color: secondary }]], gap: 6 });
     }
     if (w.examples.length) blocks.push({ runs: small(t("Примеры")), gap: 4 });
     for (const e of w.examples) {
