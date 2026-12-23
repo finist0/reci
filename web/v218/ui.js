@@ -1585,9 +1585,11 @@ function searchScreen(e) {
             rows.length ? keysToggle(prefs.searchKeys) : ""}</div>
         <div class="flow tabs search-kinds" data-tour="search.types" data-tour-bring="no">${pairChip(d)}${SC.TYPES.map(kindChip).join("")}<button class="chip text-toggle ${inText ? "on" : ""}" aria-pressed="${inText}"
             aria-label="${t("Перевод: искать и в переводах, примерах и тексте статей")}" ${act("intext")}>${t("Перевод")}</button></div>
-        ${rows.length ? `<div class="keys-wrap ${prefs.searchKeys ? "open" : ""}" data-keys-wrap><div class="keys" data-keys>${keyRows(rows, e.q)}</div></div>` : ""}
         <div class="sr-only" aria-live="polite" data-live></div>
-        <div class="scroll list" data-scroll="search" data-results>${searchResults(e)}</div>
+        <div class="scroll" data-scroll="search">
+            ${rows.length ? `<div class="keys-wrap ${prefs.searchKeys ? "open" : ""}" data-keys-wrap><div class="keys" data-keys>${keyRows(rows, e.q)}</div></div>` : ""}
+            <div class="list" data-results>${searchResults(e)}</div>
+        </div>
     </div>`;
 }
 
@@ -2656,6 +2658,10 @@ addEventListener("resize", fit);
 document.fonts?.ready.then(fit);
 root.addEventListener("scroll", ev => ev.target.classList?.contains("card-scroll") && fade(ev.target), true);
 root.addEventListener("scroll", ev => ev.target.matches?.(SIDE_ROWS) && edges(ev.target), true);
+// The letters of the search are set off once results scroll under them.
+root.addEventListener("scroll", ev => {
+    if (ev.target.dataset?.scroll === "search") ev.target.classList.toggle("scrolled", ev.target.scrollTop > 0);
+}, true);
 // The cards a word offers stand by it: they go when the card under them moves, not when their
 // own list scrolls.
 root.addEventListener("scroll", ev => ev.target.closest?.(".card-choice") || closeChoice(), true);
@@ -3572,6 +3578,8 @@ root.addEventListener("input", ev => {
     if (name === "search") {
         e.more = {};
         runSearch(e);
+        // New hits start at the top: a letter can be typed over scrolled ones.
+        root.querySelector("[data-scroll=search]").scrollTop = 0;
         showResults(e);
         showKeyRows(e);
         return;

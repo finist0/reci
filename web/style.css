@@ -916,10 +916,15 @@ mark.found { background: var(--hl); color: inherit; border-radius: 3px; box-shad
 /* A 44px target around the 36px circle; the margin keeps the row height and the circle at the edge. */
 .keys-toggle { width: 44px; height: 44px; margin: -4px; padding: 4px; background-clip: content-box; color: var(--secondary); }
 .keys-toggle.on { background-color: var(--button); color: #fff; }
-/* The letters slide in from the right while the results make room below them; hidden, nothing
-   in them takes the focus. */
+/* The letters slide in from the right over the results and stay at the top while the results
+   scroll under them. At the top of the list the results start below them, so none is covered for
+   good: the room grows and shrinks as they slide. The ground hides what is under them and keeps a
+   tap beside them from reaching it. Hidden, nothing in them takes the focus. */
 .keys-wrap {
-    flex: none;
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--bg);
     display: grid;
     /* The rows scroll within the screen rather than widen it. */
     grid-template-columns: minmax(0, 1fr);
@@ -928,6 +933,9 @@ mark.found { background: var(--hl); color: inherit; border-radius: 3px; box-shad
     transition: grid-template-rows .2s ease;
 }
 .keys-wrap.open { grid-template-rows: 1fr; }
+.scrolled > .keys-wrap.open { box-shadow: 0 1px 0 var(--divider); }
+/* A result that takes the focus from the keyboard comes to a stop below the two rows. */
+.scroll:has(> .keys-wrap.open) { scroll-padding-top: 116px; }
 .keys { min-height: 0; transform: translateX(100%); visibility: hidden; transition: transform .2s ease, visibility 0s .2s; }
 .keys-wrap.open .keys { transform: none; visibility: visible; transition: transform .2s ease; }
 @media (prefers-reduced-motion: reduce) {

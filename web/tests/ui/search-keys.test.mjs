@@ -43,7 +43,7 @@ const layout = `(() => {
 const firstResultFree = `(() => {
     const row = document.querySelector('.row'), r = row.getBoundingClientRect();
     const keys = document.querySelector('[data-keys-wrap]')?.getBoundingClientRect().bottom ?? 0;
-    const list = document.querySelector('[data-results]').getBoundingClientRect();
+    const list = document.querySelector('[data-scroll=search]').getBoundingClientRect();
     return r.top >= keys && r.top >= list.top && r.bottom <= list.bottom
         && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('.row') === row;
 })()`;
@@ -121,6 +121,53 @@ test("the first result opens with the letters out and with them hidden", async t
     assert.ok(await page.eval(firstResultFree));
     await page.tap(".row");
     await page.waitFor("document.querySelector('.detail')");
+});
+
+// The letters over scrolled results: where they stand, whether they are set off, how many rows lie
+// under them, what a tap beside them finds and whether the last row is whole below them.
+const over = `(() => {
+    const list = document.querySelector('[data-scroll=search]'), wrap = document.querySelector('[data-keys-wrap]');
+    const k = wrap.getBoundingClientRect();
+    const rows = [...document.querySelectorAll('.row')].map(r => r.getBoundingClientRect());
+    const last = rows[rows.length - 1];
+    return { top: k.top, height: k.height, line: getComputedStyle(wrap).boxShadow !== "none",
+        under: rows.filter(r => r.top < k.bottom - 1 && r.bottom > k.top + 1).length,
+        beside: document.elementFromPoint(k.left + 4, k.top + k.height / 2)?.closest('.row') === null,
+        last: last.bottom <= list.getBoundingClientRect().bottom + 1 && last.top >= k.bottom };
+})()`;
+
+test("the letters stay over the results that scroll under them, and every result can be reached", async t => {
+    const page = await app(t);
+    await openSearch(page);
+    await page.type("к");
+    await page.waitFor(`${shown} && document.querySelectorAll('.row').length > 30`);
+    const rest = await page.eval(over);
+    assert.equal(rest.under, 0, "at the top of the list nothing is under the letters");
+    assert.equal(rest.line, false);
+
+    const scroll = to => page.eval(`(l => (l.scrollTop = ${to}))(document.querySelector('[data-scroll=search]'))`);
+    await scroll(300);
+    await page.waitFor("document.querySelector('[data-scroll=search]').classList.contains('scrolled')");
+    const scrolled = await page.eval(over);
+    assert.equal(scrolled.top, rest.top, "the letters stay where they were");
+    assert.equal(scrolled.height, rest.height);
+    assert.ok(scrolled.under > 0, "results pass under the letters");
+    assert.ok(scrolled.line, "the letters are set off from them");
+    assert.ok(scrolled.beside, "a tap beside the letters finds no result under them");
+    await scroll("l.scrollHeight");
+    assert.ok((await page.eval(over)).last, "the last result comes out whole below the letters");
+    // A letter goes in from over the results, and the new ones start at the top.
+    await page.tap('[data-act="letter"][data-arg="ћ"]');
+    assert.equal(await page.eval("document.querySelector('[data-input=search]').value"), "кћ");
+    assert.equal(await page.eval("document.querySelector('[data-scroll=search]').scrollTop"), 0);
+
+    // Hidden while scrolled, they leave no room and no line behind.
+    await page.eval("(i => { i.value = 'к'; i.dispatchEvent(new Event('input', { bubbles: true })); })(document.querySelector('[data-input=search]'))");
+    await scroll(300);
+    await page.tap('[data-act="keys"]');
+    await page.waitFor(hidden);
+    assert.equal((await page.eval(over)).line, false);
+    assert.deepEqual(page.errors, []);
 });
 
 test("a fresh install opens the search both ways, the letters out", async t => {
