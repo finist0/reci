@@ -73,6 +73,27 @@ final class DeckImportSession: ObservableObject {
         #endif
         try await DeckDownload.fetch(job,configuration:config)
     }
+
+    // Nothing of the device goes along: no cookies, no kept answers. The time left counts for the
+    // whole answer, not only for the wait between its parts.
+    nonisolated static func askWiktionary(_ url: URL, within left: TimeInterval) async throws -> (status: Int, body: Data) {
+        guard left > 0 else { throw URLError(.timedOut) }
+        let config = URLSessionConfiguration.ephemeral
+        // Wikimedia may refuse a client that names no contact.
+        config.httpAdditionalHeaders = ["User-Agent":"Reci/" + Stats.appVersion + " (https://finist0.github.io/reci/web/)"]
+        config.httpShouldSetCookies = false
+        config.httpCookieStorage = nil
+        config.urlCache = nil
+        config.timeoutIntervalForResource = left
+        #if DEBUG
+        DeckImportUITest.configure(config)
+        #endif
+        let session = URLSession(configuration:config)
+        defer { session.finishTasksAndInvalidate() }
+        let (body,response) = try await session.data(from:url)
+        guard let http = response as? HTTPURLResponse else { throw IntakeFailure.network }
+        return (http.statusCode,body)
+    }
     @Published var families: [ImportedFamily] = []
     @Published var editing: ImportedFamily?
     @Published var impact: DeckImpact?
@@ -112,9 +133,12 @@ final class DeckImportSession: ObservableObject {
     struct ListDraft {
         var name = "", text = ""
         var rows = [ListRow]()
+        var pending: Bool { !text.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty }
+        var unsaved: Bool { pending || !rows.isEmpty }
     }
     @Published var draft = ListDraft()
     @Published var listing = false
+    @Published private(set) var asking = false
     private var dictionary: [String:Word]?
 
     var textFile: Bool { job?.file.map { $0.pathExtension != "apkg" } ?? false }
@@ -123,7 +147,7 @@ final class DeckImportSession: ObservableObject {
         busy = true; message = ""
         operation = Task {
             defer {
-                busy = false; operation = nil
+                busy = false; asking = false; operation = nil
                 if Task.isCancelled { deliveredFile = nil; discard(); message = "" }
                 if let file = deliveredFile { deliveredFile = nil; acquire(file:file) }
             }
@@ -407,8 +431,40 @@ final class DeckImportSession: ObservableObject {
         draft.rows[i].text = text
         draft.rows[i].row = SchoolList.retyped(draft.rows[i].row,text)
     }
-    // A draft the library would refuse stays on screen with the reason.
-    func saveList(_ pair: LanguagePair, done: @escaping () -> Void) {
+    var untranslated: [ListRow] { draft.rows.filter { $0.row.meanings.isEmpty } }
+    // Only for the rows the user has seen in the confirmation. A row takes its translation as it
+    // comes, so what was found stays when a later word fails or the user stops.
+    func findMissing(_ rows: [ListRow], lang: String, in source: Wiktionary.Source) {
+        guard !busy else { return }
+        // Set and cleared together with busy, so that the draft keeps its place on screen.
+        asking = true
+        work {
+            var found = 0, failure = ""
+            for item in rows {
+                let end = ProcessInfo.processInfo.systemUptime + 15
+                do {
+                    let hit = try await Wiktionary.lookUp(item.row.word,lang,source) {
+                        try await Self.askWiktionary($0,within:end - ProcessInfo.processInfo.systemUptime)
+                    }
+                    guard let hit, let i = self.draft.rows.firstIndex(where:{ $0.id == item.id }) else { continue }
+                    let row = SchoolList.found(item.row,hit.found,url:hit.url)
+                    self.draft.rows[i].row = row
+                    self.draft.rows[i].text = row.meanings.joined(separator:"; ")
+                    found += 1
+                } catch let error as Wiktionary.Failure {
+                    failure = t(error == .busy ? "Викисловарь просит подождать. Повторите позже или впишите перевод сами."
+                        : "Викисловарь не ответил. Проверьте интернет и повторите или впишите перевод сами.") + " "
+                    break
+                }
+            }
+            self.message = failure + t("Нашлось в Викисловаре: %d из %d",found,rows.count)
+        }
+    }
+    // A draft the library would refuse stays on screen with the reason. Words still in the text
+    // box go in with the others.
+    func saveList(_ words: [Word], deck: Deck, done: @escaping () -> Void) {
+        if draft.pending { addWords(words,lang:deck.target) }
+        let pair = deck.pair
         let title = draft.name.trimmingCharacters(in:.whitespacesAndNewlines), rows = draft.rows.map(\.row)
         let problem: String? = title.isEmpty ? "Введите название списка" : rows.isEmpty ? "Добавьте в список хотя бы одно слово"
             : SchoolList.needsTranslation(rows) > 0 ? "Впишите перевод или уберите слова без перевода" : nil

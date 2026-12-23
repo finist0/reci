@@ -39,11 +39,21 @@ enum DeckImportUITest {
     static func configure(_ config: URLSessionConfiguration) {
         if fixture != nil { config.protocolClasses = [Provider.self] }
     }
+    // What the Wiktionary answers, by the word: a JSON object of wikitexts. A word the
+    // test did not expect is refused, so it shows in the message of the lookup.
+    private static func wiktionary(_ url: URL) -> Data? {
+        guard url.host?.hasSuffix(".wiktionary.org") == true,
+              let page = URLComponents(url:url,resolvingAgainstBaseURL:false)?.queryItems?.first(where:{ $0.name == "page" })?.value,
+              let text = ProcessInfo.processInfo.environment["RECI_WIKTIONARY"],
+              let answers = try? JSONDecoder().decode([String:String].self,from:Data(text.utf8)), let wikitext = answers[page] else { return nil }
+        return try? JSONSerialization.data(withJSONObject:["parse":["title":page,"wikitext":wikitext]])
+    }
     private final class Provider: URLProtocol {
         override class func canInit(with request: URLRequest) -> Bool { true }
         override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
         override func startLoading() {
-            guard let url = request.url, url.absoluteString == DeckImportUITest.address, let body = DeckImportUITest.fixture,
+            guard let url = request.url,
+                  let body = url.absoluteString == DeckImportUITest.address ? DeckImportUITest.fixture : DeckImportUITest.wiktionary(url),
                   let reply = HTTPURLResponse(url:url,statusCode:200,httpVersion:"HTTP/1.1",headerFields:["Content-Length":String(body.count)]) else {
                 client?.urlProtocol(self,didFailWithError:URLError(.cannotFindHost)); return
             }

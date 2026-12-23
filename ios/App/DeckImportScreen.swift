@@ -15,6 +15,8 @@ struct DeckImportScreen: View {
     @State private var picker = false
     @State private var pickedDocument = false
     @State private var language: DeckLanguage?
+    @State private var confirmWiktionary = false
+    @State private var confirmLeaving = false
     let pending: DeckJob?
     @Environment(\.locale) private var locale
     let model: AppModel
@@ -26,7 +28,7 @@ struct DeckImportScreen: View {
             Form {
                 if !session.message.isEmpty && !session.listing { Text(session.message).accessibilityIdentifier("importMessage") }
                 if studying { ProgressView() }
-                else if session.busy {
+                else if session.busy && !session.asking {
                     ProgressView()
                     if !session.previewCount.isEmpty { Text(t("Подготовка предпросмотра…") + " " + session.previewCount) }
                     if !session.saving { Button(t("Отмена")) { session.cancel() } }
@@ -58,16 +60,17 @@ struct DeckImportScreen: View {
             .navigationTitle(t("Мои колоды"))
             .toolbar {
                 ToolbarItem(placement:.cancellationAction) {
-                    Button { dismiss() } label: { Image(systemName:"chevron.backward") }.accessibilityLabel(t("Назад")).accessibilityIdentifier("importBack").disabled(session.busy || studying)
+                    Button { if session.draft.unsaved { confirmLeaving = true } else { dismiss() } } label: { Image(systemName:"chevron.backward") }.accessibilityLabel(t("Назад")).accessibilityIdentifier("importBack").disabled(session.busy || studying)
                 }
             }
         }
-        .interactiveDismissDisabled(session.busy || studying || picker || language != nil)
+        .interactiveDismissDisabled(session.busy || session.draft.unsaved || studying || picker || language != nil)
         .onDisappear { if !session.busy && !studying && !picker && language == nil { session.discard() } }
         .task {
             session.course = [model.deck.target, model.deck.native]
             session.start(pending)
         }
+        .modifier(ListAlerts(session:session,source:source,lang:model.deck.target,asking:$confirmWiktionary,leaving:$confirmLeaving) { dismiss() })
         .sheet(isPresented:$picker,onDismiss:{
             if !pickedDocument { session.cancelPicker() }
         }) {
@@ -182,9 +185,33 @@ struct DeckImportScreen: View {
         }
     }
 
-    private static let origins: [SchoolList.Origin:String] = [.deck:"Из словаря",.own:"Свой перевод",.privateCard:"Из моей колоды"]
-    // The message stands by the save button, which a long list puts far below the top.
+    private static let origins: [SchoolList.Origin:String] = [.deck:"Из словаря",.own:"Свой перевод",.privateCard:"Из моей колоды",.wiki:"Викисловарь"]
+    private var source: Wiktionary.Source? { Wiktionary.source(model.deck.target,model.deck.native) }
     @ViewBuilder private var listDraft: some View {
+        Group { listWords }.disabled(session.asking)
+        // The lookup, the message and the save button stand together, below a long list.
+        if let source { wiktionary(source) }
+        Section {
+            if !session.message.isEmpty { Text(session.message).accessibilityIdentifier("importMessage") }
+            Button(t("Сохранить список")) { session.saveList(model.repo.words,deck:model.deck,done:model.importedDecksChanged) }.accessibilityIdentifier("saveList")
+            Button(t("Мои колоды")) { session.listing = false }.accessibilityIdentifier("listBack")
+        }.disabled(session.asking)
+    }
+    @ViewBuilder private func wiktionary(_ source: Wiktionary.Source) -> some View {
+        let missing = session.untranslated
+        if session.asking {
+            Section {
+                ProgressView()
+                Button(t("Отмена")) { session.cancel() }.accessibilityIdentifier("stopWiktionary")
+            }
+        } else if !missing.isEmpty {
+            Section {
+                Text(t("Слова без перевода можно поискать в Викисловаре: по кнопке они будут отправлены на %s.",source.host))
+                Button(t("Найти в Викисловаре: %d",missing.count)) { confirmWiktionary = true }.accessibilityIdentifier("findInWiktionary")
+            }
+        }
+    }
+    @ViewBuilder private var listWords: some View {
         let deck = model.deck
         Section(t("Новый список")) {
             Text(verbatim:deck.target + " → " + deck.native)
@@ -212,11 +239,6 @@ struct DeckImportScreen: View {
                 }
                 Button(t("Убрать"),role:.destructive) { session.draft.rows.removeAll { $0.id == item.id } }.accessibilityIdentifier("listRemove-" + item.row.word)
             }
-        }
-        Section {
-            if !session.message.isEmpty { Text(session.message).accessibilityIdentifier("importMessage") }
-            Button(t("Сохранить список")) { session.saveList(deck.pair,done:model.importedDecksChanged) }.accessibilityIdentifier("saveList")
-            Button(t("Мои колоды")) { session.listing = false }.accessibilityIdentifier("listBack")
         }
     }
 
@@ -282,6 +304,29 @@ struct DeckImportScreen: View {
             router.path.removeAll()
             dismiss()
         }
+    }
+}
+
+// What a word list asks before it sends words away and before it is lost.
+private struct ListAlerts: ViewModifier {
+    @ObservedObject var session: DeckImportSession
+    let source: Wiktionary.Source?
+    let lang: String
+    @Binding var asking: Bool
+    @Binding var leaving: Bool
+    let leave: () -> Void
+
+    func body(content: Content) -> some View {
+        let missing = session.untranslated
+        content
+            .alert(source.map { t("Отправить эти слова на %s?",$0.host) } ?? "",isPresented:$asking,presenting:source) { source in
+                Button(t("Отмена"),role:.cancel) {}
+                Button(t("Отправить")) { session.findMissing(missing,lang:lang,in:source) }
+            } message: { _ in Text(verbatim:missing.map(\.row.word).joined(separator:"\n")) }
+            .alert(t("Список не сохранён. Закрыть и потерять его?"),isPresented:$leaving) {
+                Button(t("Отмена"),role:.cancel) {}
+                Button(t("Закрыть"),role:.destructive) { leave() }
+            }
     }
 }
 
