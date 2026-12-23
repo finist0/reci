@@ -1,4 +1,4 @@
-// The stored tables of pronouns and numerals: the way to them from the card, what they show and
+// The stored tables of pronouns, numerals and Russian words: the way to them from the card, what they show and
 // where they lead; an ordinal numeral is declined as an adjective.
 // Usage: node --test "web/tests/ui/*.test.mjs"   (CHROME=/path/to/chrome if it is not google-chrome)
 
@@ -86,16 +86,19 @@ test("оба shows only its plural, the masculine and the neuter as one", async 
     assert.equal(await page.eval("document.querySelector('[data-note=numerals] .sr-text').textContent"), "са оба брата");
 });
 
+// The forms that stand out of their cells.
+const OUTSIDE = `[...document.querySelectorAll('.stored-table td')].flatMap(td => {
+    const cell = td.getBoundingClientRect();
+    return [...td.querySelectorAll('.nw')].filter(e => [...e.getClientRects()].some(r => r.left < cell.left || r.right > cell.right + 0.5)).map(e => e.textContent);
+})`;
+
 for (const width of [320, 390]) {
     for (const word of ["мој", "никакав", "његов"]) {
         test(`every form of ${word} stays in its cell on a screen of ${width} px`, async t => {
             const page = await app(t);
             await page.send("Emulation.setDeviceMetricsOverride", { width, height: 700, deviceScaleFactor: 2, mobile: true });
             await forms(page, word);
-            assert.deepEqual(await page.eval(`[...document.querySelectorAll('.stored-table td')].flatMap(td => {
-                const cell = td.getBoundingClientRect();
-                return [...td.querySelectorAll('.nw')].filter(e => [...e.getClientRects()].some(r => r.left < cell.left || r.right > cell.right + 0.5)).map(e => e.textContent);
-            })`), []);
+            assert.deepEqual(await page.eval(OUTSIDE), []);
             assert.ok(await page.eval("[...document.querySelectorAll('.stored-table')].every(g => g.scrollWidth <= g.clientWidth)"));
         });
     }
@@ -119,3 +122,45 @@ test("a numeral without forms has no way to a table", async t => {
     await card(page, "неколико");
     assert.equal(await page.eval("document.querySelector('.forms-link')"), null);
 });
+
+const russian = (t, prefs = {}) => app(t, { storage: { "reci.prefs": JSON.stringify({ deck: "ru-sr", ...prefs }) } });
+// The card of a Russian word by its key, whatever the search shows it as.
+async function russianForms(page, key) {
+    await page.tap('[data-act="search"]');
+    await page.type(key);
+    await page.waitFor(`[...document.querySelectorAll(".row-word")].some(e => e.textContent.replace(/\u0301/g, "") === ${JSON.stringify(key)})`);
+    const shown = await page.eval(`[...document.querySelectorAll(".row-word")].find(e => e.textContent.replace(/\u0301/g, "") === ${JSON.stringify(key)}).textContent`);
+    await page.tap(".row-word", shown);
+    await page.waitFor("document.querySelector('.forms-link')");
+    await page.tap(".forms-link");
+    await page.waitFor("document.querySelector('.stored-table')");
+}
+
+test("a Russian noun shows both numbers with their stress, a verb its persons", async t => {
+    const page = await russian(t);
+    await russianForms(page, "дом");
+    const cases = await rows(page, "cases");
+    assert.deepEqual(cases[1][1], [[1, "до\u0301ма"], [1, "домо\u0301в"]]);
+    assert.equal(cases.length, 7, "with the second locative");
+    await page.open(server.url);
+    await russianForms(page, "читать");
+    assert.deepEqual((await rows(page, "pres"))[2], ["он / она / оно", [[1, "чита\u0301ет"]]]);
+    assert.deepEqual((await rows(page, "fut"))[0], ["я", [[1, "бу\u0301ду чита\u0301ть"]]]);
+    assert.deepEqual(page.errors, []);
+});
+
+test("a Russian table has no stress marks where the setting hides them", async t => {
+    const page = await russian(t, { accentMode: 2 });
+    await russianForms(page, "дом");
+    assert.deepEqual((await rows(page, "cases"))[1][1], [[1, "дома"], [1, "домов"]]);
+});
+
+for (const word of ["новый", "преподаватель", "читать", "два"]) {
+    test(`every form of the Russian ${word} stays in its cell on a screen of 320 px`, async t => {
+        const page = await russian(t);
+        await page.send("Emulation.setDeviceMetricsOverride", { width: 320, height: 700, deviceScaleFactor: 2, mobile: true });
+        await russianForms(page, word);
+        assert.deepEqual(await page.eval(OUTSIDE), []);
+        assert.ok(await page.eval("[...document.querySelectorAll('.stored-table')].every(g => g.scrollWidth <= g.clientWidth)"));
+    });
+}
