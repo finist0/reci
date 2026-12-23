@@ -102,6 +102,21 @@ final class DeckImportSession: ObservableObject {
     private var deliveredFile: URL?
     private var operation: Task<Void,Never>?
 
+    // A word list being made: it stays while the screen lives, also when the user goes back to
+    // the catalogue. Each row keeps the translation as typed, as the senses drop its spaces.
+    struct ListRow: Identifiable {
+        let id = UUID()
+        var row: SchoolList.Row
+        var text: String
+    }
+    struct ListDraft {
+        var name = "", text = ""
+        var rows = [ListRow]()
+    }
+    @Published var draft = ListDraft()
+    @Published var listing = false
+    private var dictionary: [String:Word]?
+
     var textFile: Bool { job?.file.map { $0.pathExtension != "apkg" } ?? false }
     func work(_ body: @escaping () async throws -> Void) {
         guard !busy else { return }
@@ -367,6 +382,46 @@ final class DeckImportSession: ObservableObject {
                 try await self.preview()
                 self.message = t("Колода изменилась. Проверьте обновлённый предпросмотр.")
             }
+        }
+    }
+    private func addRows(_ rows: [SchoolList.Row], _ lang: String) {
+        let merged = SchoolList.merge(draft.rows.map(\.row),rows,lang)
+        let added = merged.dropFirst(draft.rows.count).map { ListRow(row:$0,text:$0.meanings.joined(separator:"; ")) }
+        draft.rows += added
+    }
+    func addWords(_ words: [Word], lang: String) {
+        let entries = SchoolList.splitWords(draft.text,lang)
+        draft.text = ""
+        let index = dictionary ?? SchoolList.dictionaryIndex(words,lang)
+        dictionary = index
+        addRows(SchoolList.rowsOf(entries,index,lang),lang)
+    }
+    func addFavourites(_ favourites: [Word], lang: String) {
+        let found = SchoolList.favouriteRows(favourites)
+        addRows(found.rows,lang)
+        message = found.rows.isEmpty ? t("В избранном нет слов для этой пары языков")
+            : found.skipped > 0 ? t("Пропущены сравнения и заметки: %d",found.skipped) : ""
+    }
+    func retype(_ id: UUID, _ text: String) {
+        guard let i = draft.rows.firstIndex(where:{ $0.id == id }) else { return }
+        draft.rows[i].text = text
+        draft.rows[i].row = SchoolList.retyped(draft.rows[i].row,text)
+    }
+    // A draft the library would refuse stays on screen with the reason.
+    func saveList(_ pair: LanguagePair, done: @escaping () -> Void) {
+        let title = draft.name.trimmingCharacters(in:.whitespacesAndNewlines), rows = draft.rows.map(\.row)
+        let problem: String? = title.isEmpty ? "Введите название списка" : rows.isEmpty ? "Добавьте в список хотя бы одно слово"
+            : SchoolList.needsTranslation(rows) > 0 ? "Впишите перевод или уберите слова без перевода" : nil
+        if let problem { message = t(problem); return }
+        let db = importer
+        work {
+            self.saving = true
+            defer { self.saving = false }
+            try await intakeWorker { try db.saveList(rows,name:title,pair:pair) }
+            self.draft = ListDraft(); self.listing = false
+            self.message = t("Изменения сохранены")
+            done()
+            try await self.catalogue()
         }
     }
     enum Edit { case rename, correct, delete }

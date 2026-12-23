@@ -24,7 +24,7 @@ struct DeckImportScreen: View {
     var body: some View {
         NavigationStack {
             Form {
-                if !session.message.isEmpty { Text(session.message).accessibilityIdentifier("importMessage") }
+                if !session.message.isEmpty && !session.listing { Text(session.message).accessibilityIdentifier("importMessage") }
                 if studying { ProgressView() }
                 else if session.busy {
                     ProgressView()
@@ -45,6 +45,8 @@ struct DeckImportScreen: View {
                             .disabled(session.selected.isEmpty || session.maps.isEmpty)
                             .accessibilityIdentifier("previewImport")
                         Button(t("Отмена")) { session.discard() }
+                    } else if session.listing {
+                        listDraft
                     } else {
                         library
                     }
@@ -176,6 +178,45 @@ struct DeckImportScreen: View {
                 }.accessibilityLabel(family.name + " · " + family.learned + " → " + family.translation)
                 .accessibilityIdentifier("importFamily")
             }
+            if session.job == nil { Button(t("Создать список")) { session.listing = true }.accessibilityIdentifier("makeList") }
+        }
+    }
+
+    private static let origins: [SchoolList.Origin:String] = [.deck:"Из словаря",.own:"Свой перевод",.privateCard:"Из моей колоды"]
+    // The message stands by the save button, which a long list puts far below the top.
+    @ViewBuilder private var listDraft: some View {
+        let deck = model.deck
+        Section(t("Новый список")) {
+            Text(verbatim:deck.target + " → " + deck.native)
+            TextField(t("Название списка"),text:$session.draft.name).accessibilityIdentifier("listName")
+        }
+        Section(t("Слова")) {
+            Text(t("По слову в строке или через запятую. Перевод можно дать после тире."))
+            TextEditor(text:$session.draft.text).frame(minHeight:110)
+                .textInputAutocapitalization(.never).autocorrectionDisabled()
+                .accessibilityLabel(t("Слова")).accessibilityIdentifier("listWords")
+            Button(t("Добавить слова")) { session.addWords(model.repo.words,lang:deck.target) }.accessibilityIdentifier("addListWords")
+            Button(t("Добавить избранное")) {
+                let repo = model.repo
+                session.addFavourites(repo.words.filter { repo.inCategory($0,"M:fav") },lang:deck.target)
+            }.accessibilityIdentifier("addListFavourites")
+        }
+        if !session.draft.rows.isEmpty { Text(t("Слов: %d",session.draft.rows.count)).font(.headline) }
+        ForEach(session.draft.rows) { item in
+            Section {
+                Text(verbatim:item.row.word)
+                TextField(t("Нужен перевод"),text:Binding(get:{ item.text },set:{ session.retype(item.id,$0) }))
+                    .textInputAutocapitalization(.never).autocorrectionDisabled().accessibilityIdentifier("listMeaning-" + item.row.word)
+                if let origin = Self.origins[item.row.origin] {
+                    Text(t(origin)).font(.footnote).foregroundStyle(model.palette.secondary).accessibilityIdentifier("listOrigin-" + item.row.word)
+                }
+                Button(t("Убрать"),role:.destructive) { session.draft.rows.removeAll { $0.id == item.id } }.accessibilityIdentifier("listRemove-" + item.row.word)
+            }
+        }
+        Section {
+            if !session.message.isEmpty { Text(session.message).accessibilityIdentifier("importMessage") }
+            Button(t("Сохранить список")) { session.saveList(deck.pair,done:model.importedDecksChanged) }.accessibilityIdentifier("saveList")
+            Button(t("Мои колоды")) { session.listing = false }.accessibilityIdentifier("listBack")
         }
     }
 
