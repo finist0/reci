@@ -446,6 +446,37 @@
       "\u0002und\u0003 = main clause (verb in \u0004pos. 2\u0005)\nsee \u00061. a; b\u001f1. a; b\u0007",
       "\u0002und\u0003 = main clause (verb in \u0004pos. 2\u0005)",
       "see \u00061. a; b\u001f1. a; b\u0007"
+    ],
+    [
+      "\u00021.\u0003 dog \u00022.\u0003 cat",
+      "dog",
+      "cat"
+    ],
+    [
+      "\u00021.\u0003 dog\n\u00042.\u0005 cat; \u0004cur\u0005",
+      "dog",
+      "cat",
+      "\u0004cur\u0005"
+    ],
+    [
+      "\u00021. dog\u0003; \u00022. cat\u0003",
+      "\u0002dog\u0003",
+      "\u0002cat\u0003"
+    ],
+    [
+      "1. dog \u00022. cat\u0003",
+      "dog",
+      "\u0002cat\u0003"
+    ],
+    [
+      "\u00021. dog\n2. \u0004cat\u0005\u0003",
+      "\u0002dog\u0003",
+      "\u0002\u0004cat\u0005\u0003"
+    ],
+    [
+      "1. \u0006dom\u001fa; \u0002b\u0007 c\u0003 2. d",
+      "\u0006dom\u001fa; \u0002b\u0007 c\u0003",
+      "d"
     ]
   ]
 }
