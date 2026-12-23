@@ -1349,12 +1349,14 @@ function runSearch(e) {
     const settings = searchSettings();
     const q = (e.q ?? "").trim();
     const ix = searchIx();
-    // The deck searched along comes in when its cards do, the deck learned first.
-    const all = ix ? [ix, pairedIx()].filter(Boolean) : [];
+    // The deck searched along, if the direction looks there, comes in when its cards do, the deck
+    // learned first.
+    const along = SC.searchedDecks(Decks.learned(), settings.dir, Decks.all).some(d => d.id === pairedHeld);
+    const all = ix ? [ix, along && pairedIx()].filter(Boolean) : [];
     e.sections = q && ix ? SC.run(all, { ...settings, skipText: true }, q) : [];
     // Nothing is told while the index, the cards of the deck searched along or the text are
     // still on their way: a word of that deck would come after "nothing found".
-    const waiting = () => !!pairedHeld && R.loadingDeck(pairedHeld);
+    const waiting = () => along && R.loadingDeck(pairedHeld);
     e.pending = !!q && (!ix || settings.inText || waiting());
     if (!q || !ix || !settings.inText) return;
     let search = null;
@@ -2512,7 +2514,7 @@ function markFound(e) {
             return l === langs[0] ? n.nodeValue : `{${n.nodeValue}}`;
         }).join("");
         if (!langs.length) continue;
-        const spans = SC.marks(text, found, langs, !!b.closest("[data-head], h1"), dir);
+        const spans = SC.marks(text, found, langs, !!b.closest("[data-head], h1"), dir, d.target);
         if (!spans.length) continue;
         let at = 0;
         for (const n of nodes) {

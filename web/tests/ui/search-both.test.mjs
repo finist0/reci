@@ -66,6 +66,29 @@ test("both ways, a Russian word finds the card of the Russian deck, which opens 
     assert.deepEqual(page.errors, []);
 });
 
+test("the direction of the deck learned looks in it alone, the other one in both", async t => {
+    const page = await app(t);
+    await openSearch(page);
+    await page.tap('[data-act="intext"]');
+    await page.eval("document.querySelector('[data-input=search]').focus()");
+    // The Russian card is found by its Serbian translation while both directions are searched.
+    await type(page, "помоћ");
+    const foreign = "[...document.querySelectorAll('.row-deck')].length";
+    await page.waitFor(`${foreign} > 0`);
+    await page.tap('[data-act="dir"][data-arg="sr"]');
+    await page.waitFor(`${foreign} === 0 && document.querySelector('[data-live]').textContent !== ''`);
+    assert.ok((await sections(page)).some(([, rows]) => rows.some(([w]) => w === "помоћ")));
+    // Russian to Serbian: the card of the dictionary of that direction, and the user's own by
+    // its translation.
+    await page.tap('[data-act="dir"][data-arg="ru"]');
+    await page.tap('[data-act="clear"]', "");
+    await page.tap('[data-input="search"]');
+    await type(page, "помощь");
+    await page.waitFor(`${foreign} > 0 && [...document.querySelectorAll('.row-word')].some(w => w.textContent === 'помоћ')`);
+    assert.deepEqual((await sections(page))[0][1][0], ["помощь", "ru → sr"]);
+    assert.deepEqual(page.errors, []);
+});
+
 test("a card of the other deck is reported as a card of that deck", async t => {
     server.posts.length = 0;
     const page = await app(t);
