@@ -10,6 +10,8 @@ internal object AnkiHtml {
     const val MARK_CLOSE = '\u0003'
     // The mark of visible() that puts bold and underlined text between MARK_OPEN and MARK_CLOSE.
     val emphasized = { name: String, close: Boolean, _: String -> if (name in emphasis) (if (close) MARK_CLOSE else MARK_OPEN).toString() else "" }
+    // The no-break space an editor writes into an empty cell, before references are decoded.
+    private val noBreak = listOf("\u00a0", "&nbsp;", "&#160;", "&#xa0;", "&#xA0;")
     private fun letter(c: Char?) = c != null && (c in 'a'..'z' || c in 'A'..'Z')
 
     // With tags, the markup of the shown elements stays and only comments and
@@ -36,14 +38,19 @@ internal object AnkiHtml {
             val nameAt = i + if (close) 2 else 1
             if (!s.startsWith("<!",i) && (s[i] != '<' || !letter(s.getOrNull(nameAt)))) {
                 if (suppressed.isEmpty()) {
-                    if (s[i] !in "\t\n\u000c\r ") {
+                    val space = if (s[i] in "\t\n\u000c\r ") 1 else if (s[i] in "&\u00a0") noBreak.firstOrNull { s.startsWith(it, i) }?.length ?: 0 else 0
+                    if (space == 0) {
                         if (cell) append(" \u00b7 ").append(held)
                         cell = false
                         written = true
                         spaces.clear()
                         held.setLength(0)
                         append(s[i])
-                    } else if (!cell) { spaces += length; append(s[i]) }
+                    } else {
+                        if (!cell) repeat(space) { spaces += length; append(s[i + it]) }
+                        i += space
+                        continue
+                    }
                 }
                 i++
                 continue
@@ -70,11 +77,11 @@ internal object AnkiHtml {
                     written = false
                     spaces.clear()
                     held.setLength(0)
-                } else if (!close && (name == "td" || name == "th") && written) {
-                    // The indentation between the cells of a pretty-printed row goes.
+                } else if (!close && (name == "td" || name == "th")) {
+                    // The indentation of a pretty-printed row and the blank cells go.
                     for (space in spaces.asReversed()) deleteCharAt(space)
                     spaces.clear()
-                    cell = true
+                    cell = written
                 }
                 if (mark != null) (if (cell && (!close || held.isNotEmpty())) held else this).append(mark(name, close, s.substring(at, i)))
             }

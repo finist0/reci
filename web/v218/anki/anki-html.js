@@ -2,6 +2,9 @@ const hidden = new Set(["rt", "rp", "script", "style", "head", "title", "templat
 const breaks = new Set(["p", "br", "div", "li", "tr"]);
 const emphasis = new Set(["b", "strong", "u"]);
 
+// The no-break space an editor writes into an empty cell, before references are decoded.
+const noBreak = ["\u00a0", "&nbsp;", "&#160;", "&#xa0;", "&#xA0;"];
+
 // Work on the string itself. Even a detached browser document may resolve
 // resource URLs. Quoted '>' is data until its matching quote is closed.
 // With tags, the markup of the shown elements stays and only comments and
@@ -26,14 +29,19 @@ export function visibleText(s, tags = false, mark = null) {
         const declaration = s.startsWith("<!",i);
         if (!declaration && (s[i] !== "<" || !/[a-z]/i.test(s[i + (s[i + 1] === "/" ? 2 : 1)] ?? ""))) {
             if (!suppressed.length) {
-                if (!"\t\n\f\r ".includes(s[i])) {
+                const space = "\t\n\f\r ".includes(s[i]) ? s[i] : "&\u00a0".includes(s[i]) ? noBreak.find(b => s.startsWith(b, i)) : undefined;
+                if (!space) {
                     if (cell) out.push(" \u00b7 ", ...held);
                     cell = false;
                     written = true;
                     spaces = [];
                     held = [];
                     out.push(s[i]);
-                } else if (!cell) spaces.push(out.push(s[i]) - 1);
+                } else {
+                    if (!cell) spaces.push(out.push(space) - 1);
+                    i += space.length;
+                    continue;
+                }
             }
             i++;
             continue;
@@ -60,11 +68,11 @@ export function visibleText(s, tags = false, mark = null) {
                 cell = written = false;
                 spaces = [];
                 held = [];
-            } else if (!close && (name === "td" || name === "th") && written) {
-                // The indentation between the cells of a pretty-printed row goes.
+            } else if (!close && (name === "td" || name === "th")) {
+                // The indentation of a pretty-printed row and the blank cells go.
                 for (const space of spaces.reverse()) out.splice(space, 1);
                 spaces = [];
-                cell = true;
+                cell = written;
             }
             const text = mark?.(name, close, s.slice(at, i));
             if (text) (cell && (!close || held.length) ? held : out).push(text);
