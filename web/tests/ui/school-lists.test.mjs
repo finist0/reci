@@ -29,7 +29,7 @@ const rows = page => page.eval(`[...document.querySelectorAll("dialog .list-row"
 test("a list made from pasted words and the favourites is saved as a private deck of the pair",async t => {
     const page = await app(t);
     await page.eval(`import("./v216/repo.js").then(R => R.toggleFav(R.word("молим")))`);
-    await page.waitFor(`import("./v216/repo.js").then(R => R.progress(R.word("молим")).fav)`);
+    await page.waitFor(`import("./v216/repo.js").then(R => R.starred(R.word("молим")))`);
     await openSettings(page);
     await page.tap('[data-act="importdeck"]');
     await button(page,"Создать список");
