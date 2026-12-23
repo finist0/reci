@@ -289,7 +289,7 @@ object SearchCore {
                 val translation = requireNotNull(w.importedTranslation)
                 val translations = w.meanings.map { translation to it }
                 docs += Doc(w.key, "words", 0, w.rank, fields(listOf(deck.target to w.cyr), true), fields(translations, true), true) {
-                    translations + w.examples.flatMap { listOf(deck.target to it.text, translation to it.tr) } + (translation to w.note)
+                    translations + w.examples.flatMap { listOf(deck.target to plainExample(it.text), translation to it.tr) } + (translation to w.note)
                 }
             } else docs += Doc(w.key, typeOf(w), 0, w.rank, fields(cardTitles(w, deck)), fields(cardTranslations(w, deck))) { cardTexts(w, deck) }
         }

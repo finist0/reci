@@ -5,11 +5,15 @@ package org.kostja.reci.data
 internal object AnkiHtml {
     private val hidden = setOf("rt", "rp", "script", "style", "head", "title", "template", "iframe", "noscript", "object")
     private val breaks = setOf("p", "br", "div", "li", "tr")
+    private val emphasis = setOf("b", "strong", "u")
+    const val MARK_OPEN = '\u0002'
+    const val MARK_CLOSE = '\u0003'
     private fun letter(c: Char?) = c != null && (c in 'a'..'z' || c in 'A'..'Z')
 
     // With tags, the markup of the shown elements stays and only comments and
     // hidden elements go, so that a parser of the markup sees what a card shows.
-    fun visible(s: String, tags: Boolean = false): String = buildString {
+    // With marks, bold and underlined text is put between MARK_OPEN and MARK_CLOSE.
+    fun visible(s: String, tags: Boolean = false, marks: Boolean = false): String = buildString {
         val suppressed = ArrayList<String>()
         var i = 0
         while (i < s.length) {
@@ -41,6 +45,7 @@ internal object AnkiHtml {
                 if (!close) suppressed.add(name)
             } else if (suppressed.isEmpty()) {
                 if (tags) append(s, at, i) else if (name in breaks) append('\n')
+                else if (marks && name in emphasis) append(if (close) MARK_CLOSE else MARK_OPEN)
             }
         }
     }

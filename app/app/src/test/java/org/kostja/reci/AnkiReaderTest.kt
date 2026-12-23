@@ -26,7 +26,7 @@ class AnkiReaderTest {
         assertEquals(2,result.oversized)
         assertEquals(3,result.cards.size)
         val mesa = result.cards.single { it.word == "mesa" }
-        assertEquals(listOf("桌子","Una mesa.","一张桌子。"),listOf(mesa.meaning,mesa.example,mesa.exampleTranslation))
+        assertEquals(listOf("桌子","Una [mesa].","一张桌子。"),listOf(mesa.meaning,mesa.example,mesa.exampleTranslation))
         assertEquals("桌子",result.cards.single { it.word == "table" }.meaning)
     }
 
@@ -182,6 +182,28 @@ class AnkiReaderTest {
                 assertEquals(row.getString("confidence"), guess.confidence)
             }
         }
+    }
+
+    @Test
+    fun examplesMarkTheStudiedWordAsBuiltInCardsDoAndEscapeTheDecksOwnBrackets() {
+        val cards = AnkiReader.map(read("example-marks.tsv")).cards
+        val want = JSONObject(File(dir, "example-marks.json").readText()).getJSONObject("cards")
+        assertEquals(want.keys().asSequence().toList(), cards.map { it.word })
+        for (c in cards) {
+            val pairs = want.getJSONObject(c.word).getJSONArray("examples").let { a -> (0 until a.length()).map { strings(a.getJSONArray(it)) } }
+            assertEquals(c.word, pairs, importedExamples(c.example.orEmpty(), c.exampleTranslation.orEmpty()).map { listOf(it.text, it.tr) })
+        }
+        // The escaped brackets show as they are; only the mark is highlighted.
+        val reka = want.getJSONObject("reka").getJSONArray("examples").getJSONArray(0).getString(0)
+        assertEquals(listOf("Reka" to true, " [1] teče \\ brzo." to false), markedParts(reka))
+        assertEquals("Reka [1] teče \\ brzo.", plainExample(reka))
+        // Built-in examples read as before: an unclosed bracket is text.
+        assertEquals(listOf("Ja" to true, " sam [tu" to false), markedParts("[Ja] sam [tu"))
+        assertEquals(listOf("a]b " to false, "c[d" to true, " e" to false), markedParts("a]b [c[d] e"))
+        // A text deck without HTML marks only its starred words; a translation keeps its marks as text.
+        val note = AnkiText.read("molim\tplease\t<b>Hvala</b> *molim*\t*please*\n".toByteArray(), html = false)
+        val text = AnkiReader.map(note, mapOf("Text" to AnkiMapping(0, 1, 2, 3))).cards.single()
+        assertEquals(listOf("<b>Hvala</b> [molim]", "*please*"), listOf(text.example, text.exampleTranslation))
     }
 
     @Test

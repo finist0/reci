@@ -34,11 +34,12 @@ internal object AnkiReader {
 
     private val blankLines = Regex("""(?:\r?\n[ \t]*){2,}""")
 
-    fun clean(value: String, html: Boolean): String {
+    // With marks, the bold and underlined words stay between AnkiHtml.MARK_OPEN and MARK_CLOSE.
+    fun clean(value: String, html: Boolean, marks: Boolean = false): String {
         if (value.toByteArray().size > 65536) throw AnkiError("limit")
-        val text = sound.matcher(value).replaceAll("")
+        val text = sound.matcher(value).replaceAll("").let { if (marks) it.replace(unmark, "") else it }
         if (!html) return text.trimField()
-        val plain = AnkiHtml.visible(text)
+        val plain = AnkiHtml.visible(text, marks = marks)
         val decoded = StringBuilder(plain.length)
         var last = 0
         entity.each(plain) { m ->
@@ -56,7 +57,54 @@ internal object AnkiReader {
     // Unicode spaces, as in the other readers: a no-break space next to a line
     // break or a bracket must not stay in the text.
     private val lineBreak = Regex("""[\s\p{Z}]*\n[\s\p{Z}]*""")
-    private fun flat(html: String) = clean(html, true).replace(lineBreak, " ")
+    private fun flat(html: String, marks: Boolean = false) = clean(html, true, marks).replace(lineBreak, " ")
+    private val unmark = Regex("[${AnkiHtml.MARK_OPEN}${AnkiHtml.MARK_CLOSE}]")
+    private val star = Pattern.compile("""\*([^*\s\p{Z}](?:[^*]*[^*\s\p{Z}])?)\*""")
+    private fun starred(s: String) = star.matcher(s).replaceAll("${AnkiHtml.MARK_OPEN}\$1${AnkiHtml.MARK_CLOSE}")
+    private fun StringBuilder.escaped(c: Char) = (if (c == '\\' || c == '[' || c == ']') append('\\') else this).append(c)
+    private val wordTypes = setOf(Character.UPPERCASE_LETTER, Character.LOWERCASE_LETTER, Character.TITLECASE_LETTER,
+        Character.MODIFIER_LETTER, Character.OTHER_LETTER, Character.NON_SPACING_MARK, Character.ENCLOSING_MARK,
+        Character.COMBINING_SPACING_MARK, Character.DECIMAL_DIGIT_NUMBER, Character.LETTER_NUMBER, Character.OTHER_NUMBER)
+    private fun isWord(codePoint: Int) = Character.getType(codePoint).toByte() in wordTypes
+
+    // An example marks the headword as built-in cards do, "[x]": where the deck made it bold,
+    // underlined or *starred*, and in a line without such marks where the headword stands as it
+    // is, a whole word in any case. The deck's own brackets and backslashes are escaped.
+    private fun markExamples(text: String, head: String): String {
+        val word = buildString { head.forEach { escaped(it) } }.lowercase()
+        // A mark across a line break goes on in the next line: an example a line.
+        var depth = 0
+        return text.split('\n').joinToString("\n") { line ->
+            val out = StringBuilder()
+            val inner = StringBuilder()
+            var marked = false
+            fun flush() {
+                val core = inner.toString().trimField()
+                if (core.isEmpty()) out.append(inner) else {
+                    val at = inner.indexOf(core)
+                    out.append(inner, 0, at).append('[').append(core).append(']').append(inner, at + core.length, inner.length)
+                    marked = true
+                }
+                inner.setLength(0)
+            }
+            for (c in starred(line)) when {
+                c == AnkiHtml.MARK_OPEN -> depth++
+                c == AnkiHtml.MARK_CLOSE -> if (depth > 0 && --depth == 0) flush()
+                depth > 0 -> inner.escaped(c)
+                else -> out.escaped(c)
+            }
+            if (depth > 0) flush()
+            val s = out.toString()
+            if (marked || word.isEmpty()) return@joinToString s
+            for (i in 0..s.length - word.length) {
+                val end = i + word.length
+                if ((i == 0 || !isWord(s.codePointBefore(i))) && (end == s.length || !isWord(s.codePointAt(end))) &&
+                    s.substring(i, end).lowercase() == word) return@joinToString s.substring(0, i) + "[" + s.substring(i, end) + "]" + s.substring(end)
+            }
+            s
+        }
+    }
+
     private val elements = listOf("pre", "b", "ol", "li", "dd").associateWith { pattern("<$it\\b[^>]*>([\\s\\S]*?)</$it>") }
     private fun inside(html: String, tag: String) = buildList { elements.getValue(tag).each(html) { add(it.group(1)) } }
     private val underline = Regex("<u\\b", RegexOption.IGNORE_CASE)
@@ -64,7 +112,8 @@ internal object AnkiReader {
     private val rule = pattern("<hr\\b")
     private val definitionExamples = pattern("<dl\\b[\\s\\S]*?</dl>")
     private val usage = Pattern.compile("""^(.*?[^\s\p{Z}])[\s\p{Z}]*\(([^()]+)\)[\s\p{Z}]*([.!?\u2026]*)$""")
-    private val quotes = Regex("""^["\u201c\u201e]\s*|\s*["\u201d]$""")
+    private val openQuote = Regex("""^(\u0002?)["\u201c\u201e]\s*""")
+    private val closeQuote = Regex("""\s*["\u201d](\u0003?)$""")
 
     // The gloss block of a dictionary export: a main gloss, then part-of-speech
     // lines, each followed by bold glosses and a line of Cyrillic synonyms, then
@@ -128,15 +177,16 @@ internal object AnkiReader {
         if (senses.isEmpty()) return null
         val examples = ArrayList<Pair<String, String>>()
         if (start >= 0) elements.getValue("dd").each(source, start, end) { dd ->
-            val parts = flat(dd.group(1)).split('\u2015').map { it.trimField() }
+            val parts = flat(dd.group(1), true).split('\u2015').map { it.trimField() }
             val translation = parts.getOrNull(1).orEmpty()
-            if (parts[0].isNotEmpty() && translation.isNotEmpty()) examples += parts[0] to translation
+            if (parts[0].isNotEmpty() && translation.isNotEmpty()) examples += parts[0] to translation.replace(unmark, "")
         }
         var cut = rules.start()
         while (rules.find()) cut = rules.start()
         if (source.indexOf("mw-parser-output", cut) < 0) elements.getValue("li").each(source, cut) { li ->
-            val m = usage.matcher(flat(li.group(1)).replace("*", ""))
-            if (m.find()) examples += quotes.replace(m.group(1), "") to m.group(2).trimField() + m.group(3)
+            val m = usage.matcher(starred(flat(li.group(1), true)).replace("*", ""))
+            if (m.find()) examples += closeQuote.replace(openQuote.replace(m.group(1), "\$1"), "\$1") to
+                m.group(2).replace(unmark, "").trimField() + m.group(3)
         }
         return DictionaryEntry(senses, examples)
     }
@@ -199,8 +249,8 @@ internal object AnkiReader {
             val m = mappings.getOrDefault(n.notetypeId, defaults[n.notetypeId]) ?: return null
             if (n.oversized) { oversized++; return null }
             if (m.word == m.meaning || minOf(m.word, m.meaning) < 0) throw AnkiError("invalidMapping")
-            fun field(i: Int?) = i?.let {
-                val text = clean(n.fields.getOrNull(it).orEmpty(), source.html)
+            fun field(i: Int?, marks: Boolean = false) = i?.let {
+                val text = clean(n.fields.getOrNull(it).orEmpty(), source.html, marks)
                 val name = source.types[n.notetypeId]?.fields?.getOrNull(it)
                 if (name != null && source.readingFields[n.notetypeId]?.contains(name) == true)
                     reading.replace(text, "$1") else text
@@ -220,7 +270,7 @@ internal object AnkiReader {
                 return null
             }
             val card = AnkiCard(n.noteId, n.notetypeId, n.guid, n.sections, word, meaning,
-                examples?.joinToString("\n") { it.first } ?: field(m.example),
+                (examples?.joinToString("\n") { it.first } ?: field(m.example, true))?.let { markExamples(it, word) },
                 examples?.joinToString("\n") { it.second } ?: field(m.exampleTranslation), field(m.note))
             total += listOfNotNull(word, meaning, card.example, card.exampleTranslation, card.note).sumOf { it.toByteArray().size }
             if (count >= minOf(50000, limits.cards) || total > minOf(64 * MIB, limits.cleanBytes)) throw AnkiError("limit")

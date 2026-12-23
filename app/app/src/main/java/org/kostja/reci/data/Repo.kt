@@ -42,6 +42,38 @@ internal fun importedExamples(text: String, tr: String): List<Example> {
     return if (texts.size > 1 && texts.size == trs.size) texts.zip(trs) { t, r -> Example(t, r) } else listOf(Example(text, tr))
 }
 
+// "[x]" marks the headword inside an example sentence, as parts of text and whether each is
+// marked. A backslash keeps the next character as it is: an imported example escapes its own
+// brackets so.
+internal fun markedParts(text: String): List<Pair<String, Boolean>> {
+    fun closed(from: Int): Boolean {
+        var i = from
+        while (i < text.length) {
+            if (text[i] == '\\') i++ else if (text[i] == ']') return true
+            i++
+        }
+        return false
+    }
+    val parts = ArrayList<Pair<String, Boolean>>()
+    val part = StringBuilder()
+    var marked = false
+    var i = 0
+    while (i < text.length) {
+        val c = text[i]
+        if (c == '\\' && i + 1 < text.length) part.append(text[++i])
+        else if (!marked && c == '[' && closed(i + 1) || marked && c == ']') {
+            if (part.isNotEmpty() || marked) parts += part.toString() to marked
+            part.setLength(0)
+            marked = !marked
+        } else part.append(c)
+        i++
+    }
+    if (part.isNotEmpty()) parts += part.toString() to false
+    return parts
+}
+
+internal fun plainExample(text: String) = markedParts(text).joinToString("") { it.first }
+
 object Repo {
     private lateinit var ctx: Context
     private var importDb: ImportLibrary? = null

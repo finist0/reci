@@ -9,8 +9,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.kostja.reci.data.Deck
+import org.kostja.reci.data.Example
 import org.kostja.reci.data.Grammar
 import org.kostja.reci.data.SearchCore
+import org.kostja.reci.data.Word
 import org.kostja.reci.data.WordJson
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -251,5 +253,16 @@ class SearchCoreTest {
         assertThrows(CancellationException::class.java) {
             SearchCore.run(listOf(ix), settings, "дом") { throw CancellationException() }
         }
+    }
+
+    @Test
+    fun anImportedExampleIsFoundByItsTextWithoutTheMarksOfTheStudiedWord() {
+        val d = Deck("sr-en", "sr", "en", "", "")
+        val w = Word("I:1", "vrel", "", "imported", "", "", "", "", listOf("surely"), -1, "", 0,
+            listOf(Example("[Vrel] je \\[1\\] pala", "Surely it fell")), emptyList(), emptyList(), emptyList(), "",
+            importedLearned = "sr", importedTranslation = "en")
+        val ix = SearchCore.index(d, listOf(w))
+        for (q in listOf("vrel je [1] pala", "je [1]"))
+            assertEquals(q, listOf("sr-en:I:1"), SearchCore.run(listOf(ix), SearchCore.Settings(learn = "sr", inText = true), q).flatMap { it.hits })
     }
 }

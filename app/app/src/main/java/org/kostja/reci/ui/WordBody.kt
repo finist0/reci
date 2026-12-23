@@ -88,8 +88,10 @@ import org.kostja.reci.data.Grammar
 import org.kostja.reci.data.Labels
 import org.kostja.reci.data.LemmaCache
 import org.kostja.reci.data.Lemmas
+import org.kostja.reci.data.markedParts
 import org.kostja.reci.data.OtherDecks
 import org.kostja.reci.data.Prefs
+import org.kostja.reci.data.plainExample
 import org.kostja.reci.data.Repo
 import org.kostja.reci.data.Speaker
 import org.kostja.reci.data.Word
@@ -102,21 +104,12 @@ import kotlin.math.roundToInt
 
 // "[x]" marks the headword inside an example sentence.
 fun highlighted(text: String, color: Color): AnnotatedString = buildAnnotatedString {
-    var rest = text
-    while (true) {
-        val open = rest.indexOf('[')
-        val close = if (open >= 0) rest.indexOf(']', open) else -1
-        if (open < 0 || close < 0) {
-            append(rest)
-            break
-        }
-        append(rest.substring(0, open))
-        withStyle(SpanStyle(color = color, fontWeight = FontWeight.SemiBold)) { append(rest.substring(open + 1, close)) }
-        rest = rest.substring(close + 1)
+    for ((part, marked) in markedParts(text)) {
+        if (marked) withStyle(SpanStyle(color = color, fontWeight = FontWeight.SemiBold)) { append(part) } else append(part)
     }
 }
 
-fun plain(text: String) = Accents.strip(text.replace("[", "").replace("]", ""))
+fun plain(text: String) = Accents.strip(plainExample(text))
 
 // The text of a card, in the size the settings ask for (CardTextScale): wherever a card is shown,
 // on the card screen, on the lock card and on a card opened from the search, a link or the
@@ -596,7 +589,7 @@ private fun Details(w: Word, onGrammar: ((String) -> Unit)?, links: Map<String, 
                     Column(Modifier.weight(1f)) {
                         // The headword in it is this card's own: no link. The words of a phrase
                         // are its parts, and open their cards.
-                        if (w.imported) Text(e.text,fontFamily=Serif,fontSize=17.sp.card(),lineHeight=24.sp.card()) else LinkedText(
+                        if (w.imported) Text(highlighted(e.text, p.accent),fontFamily=Serif,fontSize=17.sp.card(),lineHeight=24.sp.card()) else LinkedText(
                             e.text, true, links, onGrammar, heads = w.pos == "phrase", fontFamily = Serif, fontSize = 17.sp, lineHeight = 24.sp,
                             anchor = tourWord?.takeIf { it.first == i }?.second,
                         )
