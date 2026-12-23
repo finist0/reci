@@ -1,0 +1,412 @@
+{
+ "cases": [
+  {
+   "name": "a damaged package from a file",
+   "report": {
+    "name": "Српски & ruski 100%.apkg",
+    "size": 12345678,
+    "step": "read",
+    "error": "invalidCollection",
+    "app": "2.17",
+    "system": "android, Android 14",
+    "facts": {
+     "format": "apkg 3",
+     "schema": 18,
+     "notes": 1200,
+     "types": [
+      [
+       "Front",
+       "Back"
+      ],
+      [
+       "Слово",
+       "Перевод",
+       "Пример"
+      ]
+     ]
+    }
+   },
+   "body": "Файл: Српски & ruski 100%.apkg, 12057 KB\nВставьте ссылку на колоду, если она есть:\n\nДиагностика:\nstep: read\nerror: invalidCollection\napp: 2.17\nsystem: android, Android 14\nformat: apkg 3, schema 18\nnotes read: 1200\nnote types: 2\nfields (2): Front, Back\nfields (3): Слово, Перевод, Пример",
+   "url": "mailto:reci.serbian.app@gmail.com?subject=%D0%9D%D0%B5%20%D1%83%D0%B4%D0%B0%D0%BB%D0%BE%D1%81%D1%8C%20%D0%B8%D0%BC%D0%BF%D0%BE%D1%80%D1%82%D0%B8%D1%80%D0%BE%D0%B2%D0%B0%D1%82%D1%8C%20%D0%BA%D0%BE%D0%BB%D0%BE%D0%B4%D1%83&body=%D0%A4%D0%B0%D0%B9%D0%BB%3A%20%D0%A1%D1%80%D0%BF%D1%81%D0%BA%D0%B8%20%26%20ruski%20100%25.apkg%2C%2012057%20KB%0D%0A%D0%92%D1%81%D1%82%D0%B0%D0%B2%D1%8C%D1%82%D0%B5%20%D1%81%D1%81%D1%8B%D0%BB%D0%BA%D1%83%20%D0%BD%D0%B0%20%D0%BA%D0%BE%D0%BB%D0%BE%D0%B4%D1%83%2C%20%D0%B5%D1%81%D0%BB%D0%B8%20%D0%BE%D0%BD%D0%B0%20%D0%B5%D1%81%D1%82%D1%8C%3A%0D%0A%0D%0A%D0%94%D0%B8%D0%B0%D0%B3%D0%BD%D0%BE%D1%81%D1%82%D0%B8%D0%BA%D0%B0%3A%0D%0Astep%3A%20read%0D%0Aerror%3A%20invalidCollection%0D%0Aapp%3A%202.17%0D%0Asystem%3A%20android%2C%20Android%2014%0D%0Aformat%3A%20apkg%203%2C%20schema%2018%0D%0Anotes%20read%3A%201200%0D%0Anote%20types%3A%202%0D%0Afields%20(2)%3A%20Front%2C%20Back%0D%0Afields%20(3)%3A%20%D0%A1%D0%BB%D0%BE%D0%B2%D0%BE%2C%20%D0%9F%D0%B5%D1%80%D0%B5%D0%B2%D0%BE%D0%B4%2C%20%D0%9F%D1%80%D0%B8%D0%BC%D0%B5%D1%80"
+  },
+  {
+   "name": "a link keeps its token and loses its user and password",
+   "report": {
+    "name": "deck.apkg",
+    "link": "https://me:secret@example.org/deck.apkg?token=a+b&x=1",
+    "step": "download",
+    "error": "network",
+    "app": "2.17",
+    "system": "android, Android 14",
+    "facts": {}
+   },
+   "body": "Файл: deck.apkg\nСсылка на колоду: https://example.org/deck.apkg?token=a+b&x=1\n\nДиагностика:\nstep: download\nerror: network\napp: 2.17\nsystem: android, Android 14",
+   "url": "mailto:reci.serbian.app@gmail.com?subject=%D0%9D%D0%B5%20%D1%83%D0%B4%D0%B0%D0%BB%D0%BE%D1%81%D1%8C%20%D0%B8%D0%BC%D0%BF%D0%BE%D1%80%D1%82%D0%B8%D1%80%D0%BE%D0%B2%D0%B0%D1%82%D1%8C%20%D0%BA%D0%BE%D0%BB%D0%BE%D0%B4%D1%83&body=%D0%A4%D0%B0%D0%B9%D0%BB%3A%20deck.apkg%0D%0A%D0%A1%D1%81%D1%8B%D0%BB%D0%BA%D0%B0%20%D0%BD%D0%B0%20%D0%BA%D0%BE%D0%BB%D0%BE%D0%B4%D1%83%3A%20https%3A%2F%2Fexample.org%2Fdeck.apkg%3Ftoken%3Da%2Bb%26x%3D1%0D%0A%0D%0A%D0%94%D0%B8%D0%B0%D0%B3%D0%BD%D0%BE%D1%81%D1%82%D0%B8%D0%BA%D0%B0%3A%0D%0Astep%3A%20download%0D%0Aerror%3A%20network%0D%0Aapp%3A%202.17%0D%0Asystem%3A%20android%2C%20Android%2014"
+  },
+  {
+   "name": "a link too long for the draft loses its query",
+   "report": {
+    "name": "a.apkg",
+    "size": 1,
+    "link": "https://example.org/a.apkg?key=kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+    "step": "read",
+    "error": "invalidArchive",
+    "app": "2.17",
+    "system": "android, Android 14",
+    "facts": {
+     "format": "apkg"
+    }
+   },
+   "body": "Файл: a.apkg, 1 KB\nСсылка на колоду: https://example.org/a.apkg\n\nДиагностика:\nstep: read\nerror: invalidArchive\napp: 2.17\nsystem: android, Android 14\nformat: apkg",
+   "url": "mailto:reci.serbian.app@gmail.com?subject=%D0%9D%D0%B5%20%D1%83%D0%B4%D0%B0%D0%BB%D0%BE%D1%81%D1%8C%20%D0%B8%D0%BC%D0%BF%D0%BE%D1%80%D1%82%D0%B8%D1%80%D0%BE%D0%B2%D0%B0%D1%82%D1%8C%20%D0%BA%D0%BE%D0%BB%D0%BE%D0%B4%D1%83&body=%D0%A4%D0%B0%D0%B9%D0%BB%3A%20a.apkg%2C%201%20KB%0D%0A%D0%A1%D1%81%D1%8B%D0%BB%D0%BA%D0%B0%20%D0%BD%D0%B0%20%D0%BA%D0%BE%D0%BB%D0%BE%D0%B4%D1%83%3A%20https%3A%2F%2Fexample.org%2Fa.apkg%0D%0A%0D%0A%D0%94%D0%B8%D0%B0%D0%B3%D0%BD%D0%BE%D1%81%D1%82%D0%B8%D0%BA%D0%B0%3A%0D%0Astep%3A%20read%0D%0Aerror%3A%20invalidArchive%0D%0Aapp%3A%202.17%0D%0Asystem%3A%20android%2C%20Android%2014%0D%0Aformat%3A%20apkg"
+  },
+  {
+   "name": "a link too long without its query is left out",
+   "report": {
+    "name": "a.apkg",
+    "size": 1025,
+    "link": "https://example.org/дддддддддддддддддддддддддддддддддддддддддддддддддддддддддддддддддддддддддддддддддддддддддддддддддддддддддддддддддддддддддддддддддддддддддддддддддддддддддддддддддддддддддддддддддддддддддддддддддддддддд",
+    "step": "download",
+    "error": "network",
+    "app": "2.17",
+    "system": "android, Android 14",
+    "facts": {}
+   },
+   "body": "Файл: a.apkg, 2 KB\nВставьте ссылку на колоду, если она есть:\n\nДиагностика:\nstep: download\nerror: network\napp: 2.17\nsystem: android, Android 14",
+   "url": "mailto:reci.serbian.app@gmail.com?subject=%D0%9D%D0%B5%20%D1%83%D0%B4%D0%B0%D0%BB%D0%BE%D1%81%D1%8C%20%D0%B8%D0%BC%D0%BF%D0%BE%D1%80%D1%82%D0%B8%D1%80%D0%BE%D0%B2%D0%B0%D1%82%D1%8C%20%D0%BA%D0%BE%D0%BB%D0%BE%D0%B4%D1%83&body=%D0%A4%D0%B0%D0%B9%D0%BB%3A%20a.apkg%2C%202%20KB%0D%0A%D0%92%D1%81%D1%82%D0%B0%D0%B2%D1%8C%D1%82%D0%B5%20%D1%81%D1%81%D1%8B%D0%BB%D0%BA%D1%83%20%D0%BD%D0%B0%20%D0%BA%D0%BE%D0%BB%D0%BE%D0%B4%D1%83%2C%20%D0%B5%D1%81%D0%BB%D0%B8%20%D0%BE%D0%BD%D0%B0%20%D0%B5%D1%81%D1%82%D1%8C%3A%0D%0A%0D%0A%D0%94%D0%B8%D0%B0%D0%B3%D0%BD%D0%BE%D1%81%D1%82%D0%B8%D0%BA%D0%B0%3A%0D%0Astep%3A%20download%0D%0Aerror%3A%20network%0D%0Aapp%3A%202.17%0D%0Asystem%3A%20android%2C%20Android%2014"
+  },
+  {
+   "name": "a text names no columns, which may be a card",
+   "report": {
+    "name": "words.tsv",
+    "size": 1024,
+    "step": "preview",
+    "error": "limit",
+    "app": "2.17",
+    "system": "android, Android 14",
+    "facts": {
+     "format": "text",
+     "notes": 7,
+     "columns": 2
+    }
+   },
+   "body": "Файл: words.tsv, 1 KB\nВставьте ссылку на колоду, если она есть:\n\nДиагностика:\nstep: preview\nerror: limit\napp: 2.17\nsystem: android, Android 14\nformat: text\nnotes read: 7\ncolumns: 2",
+   "url": "mailto:reci.serbian.app@gmail.com?subject=%D0%9D%D0%B5%20%D1%83%D0%B4%D0%B0%D0%BB%D0%BE%D1%81%D1%8C%20%D0%B8%D0%BC%D0%BF%D0%BE%D1%80%D1%82%D0%B8%D1%80%D0%BE%D0%B2%D0%B0%D1%82%D1%8C%20%D0%BA%D0%BE%D0%BB%D0%BE%D0%B4%D1%83&body=%D0%A4%D0%B0%D0%B9%D0%BB%3A%20words.tsv%2C%201%20KB%0D%0A%D0%92%D1%81%D1%82%D0%B0%D0%B2%D1%8C%D1%82%D0%B5%20%D1%81%D1%81%D1%8B%D0%BB%D0%BA%D1%83%20%D0%BD%D0%B0%20%D0%BA%D0%BE%D0%BB%D0%BE%D0%B4%D1%83%2C%20%D0%B5%D1%81%D0%BB%D0%B8%20%D0%BE%D0%BD%D0%B0%20%D0%B5%D1%81%D1%82%D1%8C%3A%0D%0A%0D%0A%D0%94%D0%B8%D0%B0%D0%B3%D0%BD%D0%BE%D1%81%D1%82%D0%B8%D0%BA%D0%B0%3A%0D%0Astep%3A%20preview%0D%0Aerror%3A%20limit%0D%0Aapp%3A%202.17%0D%0Asystem%3A%20android%2C%20Android%2014%0D%0Aformat%3A%20text%0D%0Anotes%20read%3A%207%0D%0Acolumns%3A%202"
+  },
+  {
+   "name": "folders and line breaks of a name are dropped, and nothing is known of the file",
+   "report": {
+    "name": "/home/me/a\r\nb c.apkg",
+    "step": "open",
+    "error": "readFailed",
+    "app": "2.17",
+    "system": "android, Android 14",
+    "facts": {}
+   },
+   "body": "Файл: a b c.apkg\nВставьте ссылку на колоду, если она есть:\n\nДиагностика:\nstep: open\nerror: readFailed\napp: 2.17\nsystem: android, Android 14",
+   "url": "mailto:reci.serbian.app@gmail.com?subject=%D0%9D%D0%B5%20%D1%83%D0%B4%D0%B0%D0%BB%D0%BE%D1%81%D1%8C%20%D0%B8%D0%BC%D0%BF%D0%BE%D1%80%D1%82%D0%B8%D1%80%D0%BE%D0%B2%D0%B0%D1%82%D1%8C%20%D0%BA%D0%BE%D0%BB%D0%BE%D0%B4%D1%83&body=%D0%A4%D0%B0%D0%B9%D0%BB%3A%20a%20b%20c.apkg%0D%0A%D0%92%D1%81%D1%82%D0%B0%D0%B2%D1%8C%D1%82%D0%B5%20%D1%81%D1%81%D1%8B%D0%BB%D0%BA%D1%83%20%D0%BD%D0%B0%20%D0%BA%D0%BE%D0%BB%D0%BE%D0%B4%D1%83%2C%20%D0%B5%D1%81%D0%BB%D0%B8%20%D0%BE%D0%BD%D0%B0%20%D0%B5%D1%81%D1%82%D1%8C%3A%0D%0A%0D%0A%D0%94%D0%B8%D0%B0%D0%B3%D0%BD%D0%BE%D1%81%D1%82%D0%B8%D0%BA%D0%B0%3A%0D%0Astep%3A%20open%0D%0Aerror%3A%20readFailed%0D%0Aapp%3A%202.17%0D%0Asystem%3A%20android%2C%20Android%2014"
+  },
+  {
+   "name": "an unknown file leaves its line to fill in",
+   "report": {
+    "name": "",
+    "step": "open",
+    "error": "unsupportedFormat",
+    "app": "2.17",
+    "system": "android, Android 14",
+    "facts": {}
+   },
+   "body": "Файл: \nВставьте ссылку на колоду, если она есть:\n\nДиагностика:\nstep: open\nerror: unsupportedFormat\napp: 2.17\nsystem: android, Android 14",
+   "url": "mailto:reci.serbian.app@gmail.com?subject=%D0%9D%D0%B5%20%D1%83%D0%B4%D0%B0%D0%BB%D0%BE%D1%81%D1%8C%20%D0%B8%D0%BC%D0%BF%D0%BE%D1%80%D1%82%D0%B8%D1%80%D0%BE%D0%B2%D0%B0%D1%82%D1%8C%20%D0%BA%D0%BE%D0%BB%D0%BE%D0%B4%D1%83&body=%D0%A4%D0%B0%D0%B9%D0%BB%3A%20%0D%0A%D0%92%D1%81%D1%82%D0%B0%D0%B2%D1%8C%D1%82%D0%B5%20%D1%81%D1%81%D1%8B%D0%BB%D0%BA%D1%83%20%D0%BD%D0%B0%20%D0%BA%D0%BE%D0%BB%D0%BE%D0%B4%D1%83%2C%20%D0%B5%D1%81%D0%BB%D0%B8%20%D0%BE%D0%BD%D0%B0%20%D0%B5%D1%81%D1%82%D1%8C%3A%0D%0A%0D%0A%D0%94%D0%B8%D0%B0%D0%B3%D0%BD%D0%BE%D1%81%D1%82%D0%B8%D0%BA%D0%B0%3A%0D%0Astep%3A%20open%0D%0Aerror%3A%20unsupportedFormat%0D%0Aapp%3A%202.17%0D%0Asystem%3A%20android%2C%20Android%2014"
+  },
+  {
+   "name": "long names are cut between characters and the end of a long draft is left out",
+   "report": {
+    "name": "語😀語😀語😀語😀語😀語😀語😀語😀語😀語😀語😀語😀語😀語😀語😀語😀語😀語😀語😀語😀語😀語😀語😀語😀語😀語😀語😀語😀語😀語😀語😀語😀語😀語😀語😀語😀語😀語😀語😀語😀.apkg",
+    "size": 0,
+    "step": "save",
+    "error": "IOException",
+    "app": "2.17",
+    "system": "android, Android 14",
+    "facts": {
+     "format": "apkg 2",
+     "schema": 11,
+     "notes": 0,
+     "types": [
+      [
+       "単語😀単語😀単語😀単語😀単語😀単語😀",
+       "f0",
+       "f1",
+       "f2",
+       "f3",
+       "f4",
+       "f5",
+       "f6",
+       "f7",
+       "f8",
+       "f9",
+       "f10",
+       "f11",
+       "f12",
+       "f13",
+       "f14",
+       "f15",
+       "f16",
+       "f17",
+       "f18",
+       "f19"
+      ],
+      [
+       "語",
+       "語",
+       "語",
+       "語",
+       "語",
+       "語",
+       "語",
+       "語"
+      ],
+      [
+       "語",
+       "語",
+       "語",
+       "語",
+       "語",
+       "語",
+       "語",
+       "語"
+      ],
+      [
+       "語",
+       "語",
+       "語",
+       "語",
+       "語",
+       "語",
+       "語",
+       "語"
+      ],
+      [
+       "語",
+       "語",
+       "語",
+       "語",
+       "語",
+       "語",
+       "語",
+       "語"
+      ],
+      [
+       "語",
+       "語",
+       "語",
+       "語",
+       "語",
+       "語",
+       "語",
+       "語"
+      ],
+      [
+       "語",
+       "語",
+       "語",
+       "語",
+       "語",
+       "語",
+       "語",
+       "語"
+      ],
+      [
+       "語",
+       "語",
+       "語",
+       "語",
+       "語",
+       "語",
+       "語",
+       "語"
+      ],
+      [
+       "語",
+       "語",
+       "語",
+       "語",
+       "語",
+       "語",
+       "語",
+       "語"
+      ],
+      [
+       "語",
+       "語",
+       "語",
+       "語",
+       "語",
+       "語",
+       "語",
+       "語"
+      ],
+      [
+       "語",
+       "語",
+       "語",
+       "語",
+       "語",
+       "語",
+       "語",
+       "語"
+      ]
+     ]
+    }
+   },
+   "body": "Файл: 語😀語😀語😀語😀語😀語😀語😀語😀語😀語😀語😀語😀語😀語😀語😀語😀語😀…, 0 KB\nВставьте ссылку на колоду, если она есть:\n\nДиагностика:\nstep: save\nerror: IOException\napp: 2.17\nsystem: android, Android 14\nformat: apkg 2, schema 11\nnotes read: 0\nnote types: 11\nfields (21): 単語😀単語😀単語😀単語😀…, f0, f1, f2, f3, f4, f5, f6, f7, f8, f9, f10, f11, f12, f13, f14, f15, f16, f17, f18, …\nfields (8): 語, 語, 語, 語, 語, 語, 語, 語\nfields (8): 語, 語, 語, 語, 語, 語, 語, 語\nfields (8): 語, 語, 語, 語, 語, 語, 語, 語\nfields (8): 語, 語, 語, 語, 語, 語, 語, 語\nfields (8): 語, 語, 語, 語, 語, 語, 語, 語\nfields (8): 語, 語, 語, 語, 語, 語, 語, 語\nfields (8): 語, 語, 語, 語, 語, 語, 語, 語\nfields (8): 語, 語, 語, 語, 語, 語, 語, 語\nfields (8): 語, 語, 語, 語, 語, 語, 語, 語",
+   "url": "mailto:reci.serbian.app@gmail.com?subject=%D0%9D%D0%B5%20%D1%83%D0%B4%D0%B0%D0%BB%D0%BE%D1%81%D1%8C%20%D0%B8%D0%BC%D0%BF%D0%BE%D1%80%D1%82%D0%B8%D1%80%D0%BE%D0%B2%D0%B0%D1%82%D1%8C%20%D0%BA%D0%BE%D0%BB%D0%BE%D0%B4%D1%83&body=%D0%A4%D0%B0%D0%B9%D0%BB%3A%20%E8%AA%9E%F0%9F%98%80%E8%AA%9E%F0%9F%98%80%E8%AA%9E%F0%9F%98%80%E8%AA%9E%F0%9F%98%80%E8%AA%9E%F0%9F%98%80%E8%AA%9E%F0%9F%98%80%E8%AA%9E%F0%9F%98%80%E8%AA%9E%F0%9F%98%80%E8%AA%9E%F0%9F%98%80%E8%AA%9E%F0%9F%98%80%E8%AA%9E%F0%9F%98%80%E8%AA%9E%F0%9F%98%80%E8%AA%9E%F0%9F%98%80%E8%AA%9E%F0%9F%98%80%E8%AA%9E%F0%9F%98%80%E8%AA%9E%F0%9F%98%80%E8%AA%9E%F0%9F%98%80%E2%80%A6%2C%200%20KB%0D%0A%D0%92%D1%81%D1%82%D0%B0%D0%B2%D1%8C%D1%82%D0%B5%20%D1%81%D1%81%D1%8B%D0%BB%D0%BA%D1%83%20%D0%BD%D0%B0%20%D0%BA%D0%BE%D0%BB%D0%BE%D0%B4%D1%83%2C%20%D0%B5%D1%81%D0%BB%D0%B8%20%D0%BE%D0%BD%D0%B0%20%D0%B5%D1%81%D1%82%D1%8C%3A%0D%0A%0D%0A%D0%94%D0%B8%D0%B0%D0%B3%D0%BD%D0%BE%D1%81%D1%82%D0%B8%D0%BA%D0%B0%3A%0D%0Astep%3A%20save%0D%0Aerror%3A%20IOException%0D%0Aapp%3A%202.17%0D%0Asystem%3A%20android%2C%20Android%2014%0D%0Aformat%3A%20apkg%202%2C%20schema%2011%0D%0Anotes%20read%3A%200%0D%0Anote%20types%3A%2011%0D%0Afields%20(21)%3A%20%E5%8D%98%E8%AA%9E%F0%9F%98%80%E5%8D%98%E8%AA%9E%F0%9F%98%80%E5%8D%98%E8%AA%9E%F0%9F%98%80%E5%8D%98%E8%AA%9E%F0%9F%98%80%E2%80%A6%2C%20f0%2C%20f1%2C%20f2%2C%20f3%2C%20f4%2C%20f5%2C%20f6%2C%20f7%2C%20f8%2C%20f9%2C%20f10%2C%20f11%2C%20f12%2C%20f13%2C%20f14%2C%20f15%2C%20f16%2C%20f17%2C%20f18%2C%20%E2%80%A6%0D%0Afields%20(8)%3A%20%E8%AA%9E%2C%20%E8%AA%9E%2C%20%E8%AA%9E%2C%20%E8%AA%9E%2C%20%E8%AA%9E%2C%20%E8%AA%9E%2C%20%E8%AA%9E%2C%20%E8%AA%9E%0D%0Afields%20(8)%3A%20%E8%AA%9E%2C%20%E8%AA%9E%2C%20%E8%AA%9E%2C%20%E8%AA%9E%2C%20%E8%AA%9E%2C%20%E8%AA%9E%2C%20%E8%AA%9E%2C%20%E8%AA%9E%0D%0Afields%20(8)%3A%20%E8%AA%9E%2C%20%E8%AA%9E%2C%20%E8%AA%9E%2C%20%E8%AA%9E%2C%20%E8%AA%9E%2C%20%E8%AA%9E%2C%20%E8%AA%9E%2C%20%E8%AA%9E%0D%0Afields%20(8)%3A%20%E8%AA%9E%2C%20%E8%AA%9E%2C%20%E8%AA%9E%2C%20%E8%AA%9E%2C%20%E8%AA%9E%2C%20%E2%80%A6"
+  }
+ ],
+ "read": {
+  "new-schema.apkg": {
+   "error": "unsupportedVersion",
+   "format": "apkg 2",
+   "schema": 999
+  },
+  "modern.apkg": {
+   "error": "limit",
+   "format": "apkg 3",
+   "schema": 18,
+   "notes": 1,
+   "types": [
+    [
+     "Front",
+     "Back"
+    ],
+    [
+     "Front",
+     "Back"
+    ],
+    [
+     "Front",
+     "Back",
+     "Example",
+     "Comment"
+    ],
+    [
+     "Occlusion",
+     "Image",
+     "Header",
+     "Back Extra",
+     "Comments"
+    ],
+    [
+     "Text",
+     "Back Extra"
+    ]
+   ]
+  },
+  "bad-quote.csv": {
+   "error": "invalidQuoting",
+   "format": "text"
+  },
+  "pair.tsv": {
+   "format": "text",
+   "notes": 6,
+   "columns": 3
+  }
+ },
+ "offered": [
+  {
+   "step": "open",
+   "error": "limit",
+   "offered": true
+  },
+  {
+   "step": "open",
+   "error": "unsupportedFormat",
+   "offered": true
+  },
+  {
+   "step": "open",
+   "error": "collectionBackup",
+   "offered": true
+  },
+  {
+   "step": "open",
+   "error": "readFailed",
+   "offered": true
+  },
+  {
+   "step": "download",
+   "error": "network",
+   "offered": true
+  },
+  {
+   "step": "read",
+   "error": "invalidArchive",
+   "offered": true
+  },
+  {
+   "step": "read",
+   "error": "invalidCollection",
+   "offered": true
+  },
+  {
+   "step": "read",
+   "error": "missingCollection",
+   "offered": true
+  },
+  {
+   "step": "read",
+   "error": "unsupportedVersion",
+   "offered": true
+  },
+  {
+   "step": "read",
+   "error": "needsTwoColumns",
+   "offered": true
+  },
+  {
+   "step": "preview",
+   "error": "invalidMapping",
+   "offered": true
+  },
+  {
+   "step": "save",
+   "error": "SQLiteException",
+   "offered": true
+  },
+  {
+   "step": "open",
+   "error": "busy",
+   "offered": false
+  },
+  {
+   "step": "open",
+   "error": "invalidURL",
+   "offered": false
+  },
+  {
+   "step": "read",
+   "error": "staleRevision",
+   "offered": false
+  },
+  {
+   "step": "save",
+   "error": "staleRevision",
+   "offered": false
+  },
+  {
+   "step": "save",
+   "error": "invalidMapping",
+   "offered": false
+  },
+  {
+   "step": "save",
+   "error": "invalidLanguage",
+   "offered": false
+  },
+  {
+   "step": "save",
+   "error": "quota",
+   "offered": false
+  }
+ ]
+}

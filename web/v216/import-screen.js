@@ -2,6 +2,8 @@ import { t, locale, current } from "./decks.js";
 import { ImportLibrary, canonicalTag } from "./import-library.js";
 import { address, stage, renew, claim, jobs, discard, replace, download, limit } from "./import-inbox.js";
 import * as review from "./import-review.js";
+import { ADDRESS, draft, errorCode, mailto, offered } from "./import-mail.js";
+import { browser, osName, platform } from "./telemetry.js";
 
 const {separate,impact} = review;
 const {residentIdentity} = review;
@@ -47,7 +49,7 @@ function toggle(title,on,change) {
     label.append(el,document.createTextNode(title)); return label;
 }
 
-export async function openLibraryScreen(changed) {
+export async function openLibraryScreen(changed,app) {
 
     const hash = /^#import(-error)?=([\w-]+)$/.exec(location.hash);
     if (hash) history.replaceState(history.state,"",location.pathname + location.search);
@@ -55,14 +57,14 @@ export async function openLibraryScreen(changed) {
         if (!lock) { alert(t(errors.busy)); return; }
         const queued = (await jobs()).filter(row => !row.reserved);
         const initial = hash ? queued.find(j => j.id === hash[2]) : queued[0];
-        await screen(initial && await claim(initial.id,!!navigator.locks),hash && !initial && (hash[1] ? hash[2] : "staleRevision"),changed);
+        await screen(initial && await claim(initial.id,!!navigator.locks),hash && !initial && (hash[1] ? hash[2] : "staleRevision"),changed,app);
     };
     if (navigator.locks) await navigator.locks.request("reci-import-review",{ifAvailable:true},work);
     else await work(true);
 }
 
-async function screen(initial,initialError,changed) {
-    const dialog = node("dialog"), title = node("h2",t("Мои колоды")), message = node("p");
+async function screen(initial,initialError,changed,app) {
+    const dialog = node("dialog"), title = node("h2",t("Мои колоды")), message = node("p"), report = node("div");
     dialog.className = "import-dialog"; dialog.setAttribute("aria-label",title.textContent);
     message.setAttribute("role","status");
     const body = node("fieldset"), list = node("datalist"), close = button("←",leave);
@@ -72,13 +74,15 @@ async function screen(initial,initialError,changed) {
     close.setAttribute("aria-label",t("Назад"));
     header.className = "import-header";
     header.append(close,title);
-    dialog.append(header,message,body,list,cancel);
+    dialog.append(header,message,report,body,list,cancel);
     document.body.append(dialog);
     const ended = new Promise(resolve => dialog.addEventListener("close",resolve,{once:true}));
     dialog.oncancel = event => { event.preventDefault(); if (!busy) leave(); };
     let job = initial, worker, controller, busy = false, library, family, revision = 0, families = [], progress;
     let doc, mappings, selected, editingType, options, result, comparison, counts, publication, retryStudy = false;
     let name, learned, translation, pickerMarker, correction;
+    // The file of this import, and the step an action takes with it: null for any other action.
+    let tried = {}, step = null;
     async function catalogue(id) {
         library ??= await ImportLibrary.open(indexedDB,false);
         const snapshot = await library?.snapshot(families => families.find(f => f.id === id)?.learned ?? "");
@@ -107,7 +111,7 @@ async function screen(initial,initialError,changed) {
         if (busy) return;
         busy = true; body.disabled = close.disabled = true;
         cancel.hidden = !canCancel; controller = new AbortController();
-        message.textContent = "";
+        message.textContent = ""; report.replaceChildren(); step = null;
         try { await fn(); controller.signal.throwIfAborted(); }
         catch (error) {
             let failure = error;
@@ -127,9 +131,22 @@ async function screen(initial,initialError,changed) {
             }
             message.textContent = t(failure.name === "QuotaExceededError" ? "Недостаточно места. Освободите место и повторите импорт." :
                 errors[failure.message] ?? "Не удалось прочитать или сохранить колоду");
+            await offerMail(errorCode(failure));
         } finally {
             busy = false; body.disabled = close.disabled = false; cancel.hidden = true; controller = null;
         }
+    }
+    async function offerMail(error) {
+        if (!step || !offered(step,error)) return;
+        const text = draft({...tried,step,error,app:app(),system:[platform(),await osName(),browser()].join(", ")});
+        const mail = node("a",t("Написать нам письмо")), copied = node("p");
+        mail.href = mailto(text); mail.className = "import-mail";
+        copied.setAttribute("role","status");
+        report.replaceChildren(node("p",t("Расскажите нам, что не получилось: откроется черновик письма с названием файла и диагностикой. Прочитайте его, поправьте и отправьте сами. Файл колоды к письму не прикладывается.")),
+            mail,node("p",ADDRESS),button(t("Скопировать текст письма"),async () => {
+                try { await navigator.clipboard.writeText(text); copied.textContent = t("Текст письма скопирован"); }
+                catch { copied.textContent = t("Не получилось скопировать"); }
+            }),copied);
     }
     function ask(data,each) {
         const signal = controller.signal;
@@ -154,7 +171,10 @@ async function screen(initial,initialError,changed) {
                 } else if (data.cards) {
                     each(data.cards);
                     clearTimeout(timer); timer = deadline();
-                } else finish(data.error && Error(data.error),data.result);
+                } else {
+                    tried.facts = data.facts;
+                    finish(data.error && Object.assign(Error(data.error),{name:data.name}),data.result);
+                }
             };
             worker.postMessage(data);
         });
@@ -162,6 +182,7 @@ async function screen(initial,initialError,changed) {
     async function parse() {
         controller.signal.throwIfAborted();
         doc = null; result = null;
+        tried = {name:job.name,size:job.file.size,link:tried.link ?? job.origin}; step = "read";
         doc = await ask({file:job.file,name:job.name || "",options,history:family?.mapping});
         if (!job.opened) { await replace({...job,opened:true}); job.opened = true; }
         controller.signal.throwIfAborted();
@@ -172,6 +193,7 @@ async function screen(initial,initialError,changed) {
     }
     async function accept(file) {
         if (!file) return;
+        tried = {name:file.name,size:file.size}; step = "open";
         if (file.size > limit) throw Error("limit");
         if (pickerMarker) await pickerMarker;
         if (job && !job.file && !job.link) {
@@ -287,6 +309,7 @@ async function screen(initial,initialError,changed) {
         const [linkLabel,link] = field(t("Ссылка HTTPS"),job?.link);
         link.type = "url"; body.append(linkLabel,node("p",t(cors)),button(t("Скачать и проверить"),() => run(async () => {
             const url = address(link.value);
+            tried = {name:new URL(url).pathname.split("/").pop(),link:url}; step = "download";
             if (!job?.link || url !== job.link) {
                 await pickerMarker; await retire();
                 // Keep ownership even if Cancel arrives during the IndexedDB write.
@@ -341,6 +364,7 @@ async function screen(initial,initialError,changed) {
             const choice = toggle(label,ids.every(id => selected.has(id)),on => {
                 for (const id of ids) if (on) selected.add(id); else selected.delete(id);
                 run(async () => {
+                    step = "read";
                     const samples = await ask({samples:[...selected]});
                     for (const type of doc.types) type.sample = samples[type.id] ?? [];
                     mappingView();
@@ -377,7 +401,7 @@ async function screen(initial,initialError,changed) {
             });
         }
         body.append(button(t("Предпросмотр"),() => run(async () => {
-            message.textContent = t("Подготовка предпросмотра…");
+            message.textContent = t("Подготовка предпросмотра…"); step = "preview";
             result = await ask({mappings,selected:[...selected],family,course:[current().target,current().native]});
             message.textContent = "";
             comparison = result.comparison;
@@ -433,6 +457,7 @@ async function screen(initial,initialError,changed) {
         body.append(button(t("Выбор полей"),mappingView));
     }
     async function save(studyNow) {
+        step = "save";
         const a = canonicalTag(readLanguage(learned)), b = canonicalTag(readLanguage(translation));
         const title = currentName();
         if (!comparison.total) throw Error("invalidMapping");
@@ -446,6 +471,7 @@ async function screen(initial,initialError,changed) {
         await renew(job.id);
         publication = await library.commit({id:fresh ? undefined : family?.id,name:title,learned:a,translation:b,origin:job.origin ?? job.name},{cards},revision,
             {job:job.id,mapping:result.names,impact:counts});
+        step = null;
         retryStudy = studyNow;
         libraryView();
         await retire();
@@ -470,7 +496,12 @@ async function screen(initial,initialError,changed) {
             }
             libraryView();
             if (job?.file && !job.opened) { options = {}; await parse(); }
-            if (initialError) message.textContent = t(errors[initialError] || errors.unsupportedFormat);
+            if (initialError) {
+                const code = Object.hasOwn(errors,initialError) ? initialError : "unsupportedFormat";
+                message.textContent = t(errors[code]);
+                step = "open";
+                await offerMail(code);
+            }
             else if (job?.target && !family) message.textContent = t("Исходная колода удалена. Подтвердите новый импорт.");
         },true);
         await ended;

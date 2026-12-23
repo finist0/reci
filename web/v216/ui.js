@@ -2453,7 +2453,7 @@ async function openImport() {
                 if (Decks.pairPending()) Decks.pairChosen();
                 home();
             }
-        });
+        },() => appVersion || "unknown");
     } catch { alert(t("Не удалось прочитать или сохранить колоду")); }
     finally {
         importOpen = false;

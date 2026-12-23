@@ -1,14 +1,14 @@
 // The shell and its lazy modules are an atomic install. Publish the next graph
 // under new URLs and keep the previous graph available to open documents.
-const CACHE = "reci-shell-216-81fd7a81ba411139";
+const CACHE = "reci-shell-216-c5159ec80bac0816";
 const integrity = {
     "v216/anki/anki-entities.js": "sha256-5I00OUV7mXvVaRR/ypJ2TeFKZZ5bnzwGrCX4hVdkpH0=",
     "v216/anki/anki-error.js": "sha256-mgBgvZKk7e7LbwUMtWkBfvwJeWyiGoBGvjs2yWzB5CI=",
     "v216/anki/anki-html.js": "sha256-Oi83jyu2gG1iJtN7wW/r5qOJ4SM25vQhvlveA71LmyI=",
     "v216/anki/anki-language.js": "sha256-avO0UP6c50U3DP+9o1vq+RCeMyQpLHo+jwmUaWN92xQ=",
-    "v216/anki/anki-reader.js": "sha256-TXu+BYqjmBkxEg8QWF/W9gG2dL0ACLYiUyG7ZSW4jlk=",
+    "v216/anki/anki-reader.js": "sha256-plpTjVJRWn6u44cwJmgSF9DEmHjq+O0DuZG2TVnUUec=",
     "v216/anki/anki-schema.js": "sha256-skxLVDeBw5Q3v2XOSVgm+a7/FltqFjc3DmhUIBxfItg=",
-    "v216/anki/anki-text.js": "sha256-zXbs2PdjDBFaRqcOE9CyFdpTnxvExz8QeZxjrBZc9X0=",
+    "v216/anki/anki-text.js": "sha256-2bRVo5MmTXv2MJaKMM59IMEZXq2DZtbevImw47aytQk=",
     "v216/anki/anki-zstd.js": "sha256-jtXbKg2kgAx4Jq9PCKah9tMz6Y3Szm5hgYht2hTRVSE=",
     "v216/anki/library-backup.js": "sha256-CYG3WcPzyDRl982rMfecJY2UAvLqo+K7ixbBoewSJqk=",
     "v216/app.js": "sha256-pIEnC75AVRCrPrOq1T4mZU3FR9VLmFcRwPB6VmplXrA=",
@@ -18,9 +18,10 @@ const integrity = {
     "v216/grammar.js": "sha256-t9NU1HSLB4mU3XQgJcQ0mCWfhr7u76FfagiTihIfPWc=",
     "v216/import-inbox.js": "sha256-auJpBrB0CMXD+3rfKqvac5UIulKg/EnrsYq1YmjfRNM=",
     "v216/import-library.js": "sha256-zlvQ5WDvyevl3hUN+AE1k2dj4lbLTkxb90PTT/v6Qac=",
+    "v216/import-mail.js": "sha256-QHPz6LAyhZUD4b2cfBQH7qwr0+pmZYba2JIKEmAcmz8=",
     "v216/import-review.js": "sha256-VH2VdZqnwI7W/FzXAO95AyyOyT7k0WtCPAuv+KhTWHw=",
-    "v216/import-screen.js": "sha256-pdzj4/mClzL/267Y+ZAQUm0wDDr35trWlaTuqmipdno=",
-    "v216/import-worker.js": "sha256-3MmfgnyJh0XMQKG1RiBZ7ucbVim/R0Uff+BZJSc6MrI=",
+    "v216/import-screen.js": "sha256-gEc7iD9ifA8MeRZunBGg6xdgq+FXu4aZTUfKvpGaZ3M=",
+    "v216/import-worker.js": "sha256-bLp11hJGD+S/0/hVYRtiETHP6+sM/Vt4zTcV+29SjmQ=",
     "v216/lemmas.js": "sha256-4yM2rueTkQShS35eOz2ee9wKqlMbh7WDiumo0Oi70O0=",
     "v216/picture.js": "sha256-MWoIjKw8dhxQXDHDOB5J2KZDeU6TQL0aK0kxomT2iEk=",
     "v216/qrcodegen.js": "sha256-sRqW+2nj/YcejG9Rb/ZdMWzaUvsW2/7CylxKwdfYPfY=",
@@ -37,7 +38,7 @@ const integrity = {
     "v216/tour.js": "sha256-7nbCYBdEr/NyxBBJVFYnfWFRLC3FDZAn7b+bBZRNPoI=",
     "v216/tours.js": "sha256-vc29Y6p8EvrfKD4+vJL85lL/lxLWlqv2gZlsm0x8nxM=",
     "v216/tutorial.js": "sha256-/3UdBfeVjDX/z4xFBQqNbZJr0peAuVcA5UsrcgOOIOA=",
-    "v216/ui.js": "sha256-2uOfCoQK4UGBiXGJKwAynY11edpPnryMdmUYuKJDSWY=",
+    "v216/ui.js": "sha256-Tx33M64crTyhb/YY0aWmzKYlVNkXrM/o8d8wzLlBe1E=",
     "v216/vendor/anki/fflate.mjs": "sha256-W0gc/eMs4Dreb4jovjVh/6y1aWKuRFHaRQaw7TpsN4w=",
     "v216/vendor/anki/fzstd.mjs": "sha256-GpAfxaWMNJu9tPKqHmiGN+9WiR7FgkOp8M2GMWaw0qQ=",
     "v216/vendor/anki/sql-wasm-browser.wasm": "sha256-aRj9VMEZIBG4WvA2WoGUEShbtVebmuanMId4oXUKJ2U=",
@@ -45,13 +46,13 @@ const integrity = {
     "v216/whatsnew.js": "sha256-8AOxL305wL4xBAt4zSpClsNBVsZY1h28CXirihMElHY=",
     "v216/word-index.js": "sha256-Q/+503KkZYCDT+5rhoBI/nR/lamihyGjIQeje2AaLPQ=",
     "index.html": "sha256-bdQP3aJP+0jV4ElpVvfdPkORFtkB3K4ymQSk+8+z8h4=",
-    "style.css": "sha256-qqKbJ7K8Sdu6tSxzL8UttOHW6TZDCx0tmKMEFjRsrJc=",
+    "style.css": "sha256-sTI1Uq8AMceNVPYsTpdOejIrWa/Z0eDKyote64DS6rI=",
     "./": "sha256-bdQP3aJP+0jV4ElpVvfdPkORFtkB3K4ymQSk+8+z8h4="
 };
 const ASSETS = "../app/app/src/main/";
 const CORE = [
     "./", "index.html", "privacy.html", "licenses.html", "style.css", "manifest.webmanifest", "icon-180.png", "icon-192.png", "icon-192-snow.png", "icon-192-garland.png",
-    "manifest-import.webmanifest", "v216/import-screen.js", "v216/import-inbox.js", "v216/import-worker.js", "v216/import-review.js",
+    "manifest-import.webmanifest", "v216/import-screen.js", "v216/import-inbox.js", "v216/import-worker.js", "v216/import-review.js", "v216/import-mail.js",
     "v216/anki/library-backup.js", "v216/anki/anki-reader.js", "v216/anki/anki-schema.js", "v216/anki/anki-error.js", "v216/anki/anki-html.js",
     "v216/anki/anki-text.js", "v216/anki/anki-language.js", "v216/anki/anki-entities.js", "v216/anki/anki-zstd.js",
     "v216/vendor/anki/fflate.mjs", "v216/vendor/anki/fzstd.mjs", "v216/vendor/anki/sql-wasm.mjs", "v216/vendor/anki/sql-wasm-browser.wasm",

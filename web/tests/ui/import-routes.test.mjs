@@ -320,6 +320,7 @@ test("a shared package reaches the offline worker and a quota failure leaves rev
     })`);
     await button(page,"Сохранить колоду");
     await page.waitFor('document.querySelector("dialog [role=status]").textContent.includes("Недостаточно места")');
+    assert.equal(await page.eval('!!document.querySelector("dialog a")'),false);
     assert.deepEqual((await snapshot(page)).families,[]);
     await button(page,"Сохранить колоду");
     await page.waitFor('document.querySelector("dialog fieldset").textContent.includes("Изменения сохранены")');
@@ -584,6 +585,71 @@ test("cancelling an opened-file write retires the bytes before mapping",async t 
     await page.waitFor('!document.querySelector("dialog fieldset").disabled');
     assert.deepEqual(await page.eval('import("./v216/import-inbox.js").then(m => m.jobs())'),[]);
     assert.ok(!(await page.eval('document.querySelector("dialog").innerText')).includes("Поменять поля местами"));
+});
+
+// The draft is read from the link: a click would hand it to the mail program of the machine.
+const mail = 'document.querySelector("dialog a[href^=\\"mailto:\\"]")';
+async function drop(page,expression,name) {
+    await page.eval(`(() => {
+        const dataTransfer = new DataTransfer();
+        dataTransfer.items.add(new File([${expression}],${JSON.stringify(name)}));
+        document.querySelector("dialog").dispatchEvent(new DragEvent("drop",{dataTransfer}));
+    })()`);
+}
+
+test("a damaged deck offers a mail with its diagnostics, which the next import takes away",async t => {
+    const page = await app(t);
+    await openSettings(page);
+    await page.tap('[data-act="importdeck"]');
+    await page.waitFor('document.querySelector("dialog input[type=file]:enabled")');
+    assert.equal(await page.eval(`!!${mail}`),false);
+    await drop(page,'"PK broken"',"Spanish & Co.apkg");
+    await page.waitFor(mail);
+    assert.match(await page.eval('document.querySelector("dialog").innerText'),/reci\.serbian\.app@gmail\.com/);
+    const url = new URL(await page.eval(`${mail}.href`));
+    assert.equal(url.pathname,"reci.serbian.app@gmail.com");
+    assert.equal(url.searchParams.get("subject"),"Не удалось импортировать колоду");
+    const text = url.searchParams.get("body").replaceAll("\r\n","\n");
+    assert.match(text,/^Файл: Spanish & Co\.apkg, 1 KB\nВставьте ссылку на колоду, если она есть:\n\nДиагностика:\nstep: read\nerror: invalidArchive\napp: \d+\.\d+.*\nsystem: web-[a-z]+, .+, Chrome \d+\nformat: apkg$/);
+    await page.eval('navigator.clipboard.writeText = text => { window.copiedText = text; return Promise.resolve(); }');
+    await button(page,"Скопировать текст письма");
+    await page.waitFor('document.querySelector("dialog").innerText.includes("Текст письма скопирован")');
+    assert.equal(await page.eval("window.copiedText"),text);
+    await drop(page,'"one\\ttwo"',"words.tsv");
+    await page.waitFor('document.querySelector("dialog").textContent.includes("Поменять поля местами")');
+    assert.equal(await page.eval(`!!${mail}`),false);
+});
+
+test("a deck that fails after a download names its link, a cancelled one offers no mail",async t => {
+    const page = await app(t);
+    await openSettings(page);
+    await page.tap('[data-act="importdeck"]');
+    await page.waitFor('document.querySelector("dialog input[type=url]:enabled")');
+    const link = "https://example.invalid/deck.apkg?token=secret";
+    await page.eval(`(() => {
+        const input = document.querySelector("dialog input[type=url]");
+        input.value = ${JSON.stringify(link)};
+        const send = window.fetch;
+        let calls = 0;
+        window.fetch = (url,options) => {
+            if (!String(url).startsWith("https://example.invalid/")) return send(url,options);
+            if (++calls === 1) return Promise.resolve(new Response("PK broken"));
+            return new Promise((_,no) => {
+                window.held = true;
+                options.signal.addEventListener("abort",() => no(new DOMException("aborted","AbortError")));
+            });
+        };
+    })()`);
+    await button(page,"Скачать и проверить");
+    await page.waitFor(mail);
+    const text = new URL(await page.eval(`${mail}.href`)).searchParams.get("body");
+    assert.match(text,/^Файл: deck\.apkg, 1 KB\r\nСсылка на колоду: https:\/\/example\.invalid\/deck\.apkg\?token=secret\r\n/);
+    await page.eval(`document.querySelector("dialog input[type=url]").value = ${JSON.stringify(link)}`);
+    await button(page,"Скачать и проверить");
+    await page.waitFor("window.held");
+    await button(page,"Отмена");
+    await page.waitFor('document.querySelector("dialog input[type=url]:enabled")?.value === ""');
+    assert.equal(await page.eval(`!!${mail}`),false);
 });
 
 test("an import left over opens only from «Мои колоды», where «Отмена» drops it",async t => {

@@ -4,8 +4,10 @@ import {deflateSync} from "./vendor/anki/fflate.mjs";
 import {AnkiLanguages,Sample,Hints} from "./anki/anki-language.js";
 
 import {Comparison,fieldsOf} from "./import-review.js";
-let source, detector, reviewed;
+// What the last file told of itself, sent with every answer for a report of a failure.
+let source, detector, reviewed, facts = {};
 export async function describe(file,name,options,history = {}) {
+    facts = {};
     if (file.size > 64*1024*1024) throw Error("limit");
     const bytes = new Uint8Array(await file.arrayBuffer());
     if (!/\.(apkg|colpkg|tsv|csv|txt)$/i.test(name)) {
@@ -15,7 +17,7 @@ export async function describe(file,name,options,history = {}) {
     }
     source?.close?.();
     source = reviewed = null;
-    source = await readAnki(name,bytes,options);
+    source = await readAnki(name,bytes,{...options,facts});
     const types = [], sections = source.summary.sections;
     if (sections.size > 512 || Object.keys(source.types).length > 512) throw Error("limit");
     for (const type of Object.values(source.types)) {
@@ -116,6 +118,6 @@ if (typeof WorkerGlobalScope !== "undefined" && self instanceof WorkerGlobalScop
             reviewed = review(data.mappings,data.selected,profiles,(done,total) => self.postMessage({done,total}),data.family,data.course);
             result = summary(reviewed);
         }
-        self.postMessage({result});
-    } catch (e) { self.postMessage({error:e.code || e.message}); }
+        self.postMessage({result,facts});
+    } catch (e) { self.postMessage({error:e.code || e.message,name:e.name,facts}); }
 };
