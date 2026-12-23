@@ -1,0 +1,60 @@
+{
+ "_comment": "Search over the cards of imported decks, run by Android SearchCoreTest, web search.test.mjs and iOS SearchCoreTests. index: a small word index of our deck listed (the format of assets/index-sr.txt), whose forms the imported cards of a deck that teaches Serbian are found by. decks: the decks the cards are imported into; each is searched alone. cards: the cards of each deck as the import library keeps them (meaning may carry the U+0001 marks of a dictionary entry: a label line and a note after a sense). cases: as in tests/search.json, over the deck named, with the sections expected. The cards of a deck that teaches Serbian (sr, any script or region) are folded as ours are and found by a whole form of their headword when the index has it; those of other languages are matched as written (the literal group).",
+ "listed": {"id": "sr-ru", "target": "sr", "native": "ru"},
+ "index": "reci-index 2 sr sr-ru\nбити\t\t0sam,0si,0je,2la\nкућа\t\t3e,3i,3u,3om\nмислити\t\t5m,5š,5mo\nса\t\t0s\nоко\t\t2a\nоко#2\toko\t3m\n",
+ "decks": [
+  {"id": "sr-ru", "target": "sr", "native": "ru"},
+  {"id": "pair.sr-Latn.ru", "target": "sr-Latn", "native": "ru"},
+  {"id": "pair.de.ru", "target": "de", "native": "ru"}
+ ],
+ "cards": {
+  "sr-ru": [
+   {"id": "i-kuca", "word": "kȕća", "translation": "ru", "meaning": "дом", "example": "Imamo malu kuću.", "gloss": "У нас маленький дом.", "note": ""},
+   {"id": "i-biti", "word": "бити", "translation": "ru", "meaning": "быть", "example": "", "gloss": "", "note": ""},
+   {"id": "i-sam", "word": "sam", "translation": "ru", "meaning": "один", "example": "", "gloss": "", "note": ""},
+   {"id": "x-sa", "word": "са", "translation": "ru", "meaning": "с", "example": "", "gloss": "", "note": ""},
+   {"id": "i-misliti", "word": "misliti", "translation": "ru", "meaning": "думать", "example": "Misliš li da je kasno?", "gloss": "Думаешь, уже поздно?", "note": ""},
+   {"id": "i-rec", "word": "реч", "translation": "ru", "meaning": "\u0001сущ.\nслово\u0001синоним: вербальный\nречь", "example": "", "gloss": "", "note": ""},
+   {"id": "i-zurka", "word": "žurka", "translation": "ru", "meaning": "вечеринка", "example": "", "gloss": "", "note": ""},
+   {"id": "i-jelka", "word": "jelka", "translation": "ru", "meaning": "Ёлка", "example": "", "gloss": "", "note": ""},
+   {"id": "i-oko", "word": "oko", "translation": "ru", "meaning": "глаз", "example": "", "gloss": "", "note": ""}
+  ],
+  "pair.sr-Latn.ru": [
+   {"id": "l-caj", "word": "čaj", "translation": "ru", "meaning": "чай", "example": "", "gloss": "", "note": ""},
+   {"id": "l-kuca", "word": "кућа", "translation": "ru", "meaning": "дом", "example": "", "gloss": "", "note": ""}
+  ],
+  "pair.de.ru": [
+   {"id": "d-hauser", "word": "Häuser", "translation": "ru", "meaning": "дома", "example": "", "gloss": "", "note": ""},
+   {"id": "d-baum", "word": "Tannenbaum", "translation": "ru", "meaning": "\u0001сущ.\nЁлка\u0001ель", "example": "", "gloss": "", "note": ""}
+  ]
+ },
+ "cases": [
+  {"name": "plain Latin finds a headword with marks and tone marks", "query": "kuca", "deck": "sr-ru", "settings": {"learn": "sr", "dir": "", "off": [], "inText": false}, "expect": [["sr", "words", 1, ["sr-ru:i-kuca"]]]},
+  {"name": "Latin with marks finds it", "query": "kuća", "deck": "sr-ru", "settings": {"learn": "sr", "dir": "", "off": [], "inText": false}, "expect": [["sr", "words", 1, ["sr-ru:i-kuca"]]]},
+  {"name": "Cyrillic finds a Latin headword", "query": "кућа", "deck": "sr-ru", "settings": {"learn": "sr", "dir": "", "off": [], "inText": false}, "expect": [["sr", "words", 1, ["sr-ru:i-kuca"]]]},
+  {"name": "Latin finds a Cyrillic headword", "query": "reč", "deck": "sr-ru", "settings": {"learn": "sr", "dir": "", "off": [], "inText": false}, "expect": [["sr", "words", 1, ["sr-ru:i-rec"]]]},
+  {"name": "plain Latin finds a Cyrillic headword with a mark", "query": "rec", "deck": "sr-ru", "settings": {"learn": "sr", "dir": "", "off": [], "inText": false}, "expect": [["sr", "words", 1, ["sr-ru:i-rec"]]]},
+  {"name": "a start of a headword finds it", "query": "žurk", "deck": "sr-ru", "settings": {"learn": "sr", "dir": "", "off": [], "inText": false}, "expect": [["sr", "words", 1, ["sr-ru:i-zurka"]]]},
+  {"name": "a form of our deck finds the card of its headword", "query": "kući", "deck": "sr-ru", "settings": {"learn": "sr", "dir": "", "off": [], "inText": false}, "expect": [["sr", "words", 1, ["sr-ru:i-kuca"]]]},
+  {"name": "the form in plain Latin too", "query": "kuci", "deck": "sr-ru", "settings": {"learn": "sr", "dir": "", "off": [], "inText": false}, "expect": [["sr", "words", 1, ["sr-ru:i-kuca"]]]},
+  {"name": "the form in Cyrillic is strict", "query": "куци", "deck": "sr-ru", "settings": {"learn": "sr", "dir": "", "off": [], "inText": false}, "expect": []},
+  {"name": "plain Latin finds a form with a mark", "query": "mislis", "deck": "sr-ru", "settings": {"learn": "sr", "dir": "", "off": [], "inText": false}, "expect": [["sr", "words", 1, ["sr-ru:i-misliti"]]]},
+  {"name": "a form finds by the whole of it, not by its start", "query": "bil", "deck": "sr-ru", "settings": {"learn": "sr", "dir": "", "off": [], "inText": false}, "expect": []},
+  {"name": "a headword before a card a form of it finds", "query": "sam", "deck": "sr-ru", "settings": {"learn": "sr", "dir": "", "off": [], "inText": false}, "expect": [["sr", "words", 2, ["sr-ru:i-sam", "sr-ru:i-biti"]]]},
+  {"name": "one letter finds no card by a form", "query": "s", "deck": "sr-ru", "settings": {"learn": "sr", "dir": "", "off": [], "inText": false}, "expect": [["sr", "words", 2, ["sr-ru:i-sam", "sr-ru:x-sa"]]]},
+  {"name": "the forms of homonyms of our deck together: of the first", "query": "oka", "deck": "sr-ru", "settings": {"learn": "sr", "dir": "", "off": [], "inText": false}, "expect": [["sr", "words", 1, ["sr-ru:i-oko"]]]},
+  {"name": "the forms of homonyms of our deck together: of the second", "query": "okom", "deck": "sr-ru", "settings": {"learn": "sr", "dir": "", "off": [], "inText": false}, "expect": [["sr", "words", 1, ["sr-ru:i-oko"]]]},
+  {"name": "a headword our deck lacks has no forms", "query": "žurke", "deck": "sr-ru", "settings": {"learn": "sr", "dir": "", "off": [], "inText": false}, "expect": []},
+  {"name": "the text of an example folded, without marks", "query": "mislis li", "deck": "sr-ru", "settings": {"learn": "sr", "dir": "", "off": [], "inText": true}, "expect": [["sr", "words", 1, ["sr-ru:i-misliti"]]]},
+  {"name": "a translation by its whole item, the marks of the entry cut off", "query": "слово", "deck": "sr-ru", "settings": {"learn": "sr", "dir": "", "off": [], "inText": true}, "expect": [["ru", "words", 1, ["sr-ru:i-rec"]]]},
+  {"name": "a translation folded as ours: ё as е", "query": "елка", "deck": "sr-ru", "settings": {"learn": "sr", "dir": "", "off": [], "inText": true}, "expect": [["ru", "words", 1, ["sr-ru:i-jelka"]]]},
+  {"name": "a deck in Latin script: Cyrillic finds it", "query": "чај", "deck": "pair.sr-Latn.ru", "settings": {"learn": "sr-Latn", "dir": "", "off": [], "inText": false}, "expect": [["sr-Latn", "words", 1, ["pair.sr-Latn.ru:l-caj"]]]},
+  {"name": "a deck in Latin script: plain Latin finds it", "query": "caj", "deck": "pair.sr-Latn.ru", "settings": {"learn": "sr-Latn", "dir": "", "off": [], "inText": false}, "expect": [["sr-Latn", "words", 1, ["pair.sr-Latn.ru:l-caj"]]]},
+  {"name": "a deck in Latin script: a form of our deck", "query": "kuci", "deck": "pair.sr-Latn.ru", "settings": {"learn": "sr-Latn", "dir": "", "off": [], "inText": false}, "expect": [["sr-Latn", "words", 1, ["pair.sr-Latn.ru:l-kuca"]]]},
+  {"name": "literal: a headword as written, any case", "query": "häuser", "deck": "pair.de.ru", "settings": {"learn": "de", "dir": "", "off": [], "inText": false}, "expect": [["de", "words", 1, ["pair.de.ru:d-hauser"]]]},
+  {"name": "literal: by its start", "query": "HÄU", "deck": "pair.de.ru", "settings": {"learn": "de", "dir": "", "off": [], "inText": false}, "expect": [["de", "words", 1, ["pair.de.ru:d-hauser"]]]},
+  {"name": "literal: no folding of marks", "query": "hauser", "deck": "pair.de.ru", "settings": {"learn": "de", "dir": "", "off": [], "inText": false}, "expect": []},
+  {"name": "literal: a translation by its whole item, the marks of the entry cut off", "query": "ёлка", "deck": "pair.de.ru", "settings": {"learn": "de", "dir": "", "off": [], "inText": true}, "expect": [["ru", "words", 1, ["pair.de.ru:d-baum"]]]},
+  {"name": "literal: a translation without ё as е", "query": "елка", "deck": "pair.de.ru", "settings": {"learn": "de", "dir": "", "off": [], "inText": true}, "expect": []}
+ ]
+}

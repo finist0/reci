@@ -121,6 +121,10 @@ final class WordIndexTests: XCTestCase {
             var words = Array(by.keys) + more
             words += ix.cards.map(\.key)
             for k in by.keys where f.cards(k) != Array(Set(by[k]!)).sorted() { return XCTFail("\(d.id): \(k)") }
+            // The forms of a headword, homonyms together, as the search takes them.
+            for (h, cs) in Dictionary(grouping: ix.cards, by: \.head) where Set(f.forms(h)) != Set(cs.flatMap(\.forms)) {
+                return XCTFail("\(d.id): forms of \(h)")
+            }
             for w in words {
                 XCTAssertEqual(f.resolve([w]), WordIndex.resolve(ix, by, [w]), "\(d.id): \(w)")
             }
