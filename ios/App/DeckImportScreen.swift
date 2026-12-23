@@ -25,6 +25,7 @@ struct DeckImportScreen: View {
     // Told the deck to study in columns before the screen closes for it.
     let columns: (String) -> Void
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var phase
 
     var body: some View {
         NavigationStack {
@@ -71,17 +72,15 @@ struct DeckImportScreen: View {
         .interactiveDismissDisabled(session.busy || session.draft.unsaved || studying || picker || language != nil)
         .onDisappear {
             // Saving and studying an import closes the screen over an unsaved list too.
-            if let pair = session.draft.pair, session.draft.unsaved { model.listDrafts[pair] = session.draft }
+            session.keepDraft()
             if !session.busy && !studying && !picker && language == nil { session.discard() }
         }
+        .onChange(of:phase) { if phase != .active { session.keepDraft() } }
         .task {
             session.course = [model.deck.target, model.deck.native]
             session.start(pending)
         }
-        .modifier(ListAlerts(session:session,source:source,lang:model.deck.target,asking:$confirmWiktionary,leaving:$confirmLeaving) {
-            session.draft = DeckImportSession.ListDraft()
-            close()
-        })
+        .modifier(ListAlerts(session:session,source:source,lang:model.deck.target,asking:$confirmWiktionary,leaving:$confirmLeaving,leave:close))
         .sheet(isPresented:$picker,onDismiss:{
             if !pickedDocument { session.cancelPicker() }
         }) {
@@ -124,18 +123,13 @@ struct DeckImportScreen: View {
         guard let n = session.impact else { return "" }
         return t("Карточек: %d, звёзд: %d, с прогрессом: %d",n.cards,n.stars,n.studied)
     }
-    private func openList() {
-        let pair = model.deck.pair
-        if session.draft.pair == nil {
-            session.draft = model.listDrafts.removeValue(forKey:pair) ?? DeckImportSession.ListDraft(pair:pair)
-        }
-        session.listing = true
-    }
     private func leave(for family: String? = nil) {
         leavingFor = family
         if session.draft.unsaved { confirmLeaving = true } else { close() }
     }
+    // Nothing to lose, or its loss is confirmed.
     private func close() {
+        session.dropDraft()
         if let leavingFor { columns(leavingFor) }
         dismiss()
     }
@@ -212,7 +206,7 @@ struct DeckImportScreen: View {
                 }.accessibilityLabel(family.name + " · " + family.learned + " → " + family.translation)
                 .accessibilityIdentifier("importFamily")
             }
-            if session.job == nil { Button(t("Создать список"),action:openList).accessibilityIdentifier("makeList") }
+            if session.job == nil { Button(t("Создать список")) { session.openList(model.deck.pair) }.accessibilityIdentifier("makeList") }
         }
     }
 

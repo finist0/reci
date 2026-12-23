@@ -529,6 +529,22 @@ final class DeckImportUITests: XCTestCase {
         XCTAssertEqual(words.value as? String,"")
     }
 
+    func testAnUnsavedListOutlivesTheApp() throws {
+        try launch()
+        openMyDecks()
+        let words = app.descendants(matching:.any)["listWords"].firstMatch, name = app.textFields["listName"]
+        app.shown(app.buttons["makeList"]).tap(.shows(words))
+        type(words,"pospanko - соня")
+        type(name,"Черновик\n")
+        app.shown(app.buttons["addListWords"]).tap(.shows(app.textFields["listMeaning-pospanko"]))
+        app.comeBack()
+        relaunchKeepingTheImport()
+        openMyDecks()
+        app.shown(app.buttons["makeList"]).tap(.shows(name))
+        XCTAssertEqual(name.value as? String,"Черновик")
+        checkRow("pospanko","соня","Свой перевод")
+    }
+
     func testAnUnsavedListWaitsWhenAnImportIsSavedAndStudied() throws {
         try launch()
         openMyDecks()

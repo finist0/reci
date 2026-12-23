@@ -38,8 +38,6 @@ final class AppModel: ObservableObject {
     private var toastShown = 0
     let speech = Speech()
     let drillDecks = DrillDecks()
-    // The unsaved word list of each pair of languages, kept while My decks is closed.
-    var listDrafts: [LanguagePair:DeckImportSession.ListDraft] = [:]
     // The voice of a card of another deck only looked at (Shown.speak).
     let lookSpeech = Speech()
     let telemetry: Telemetry
@@ -76,6 +74,7 @@ final class AppModel: ObservableObject {
             LockDeck.wallpaperDrawn = nil
             try? FileManager.default.removeItem(at: Dict.dir)
             try? FileManager.default.removeItem(at: DeckJob.inbox(base: DeckImportSession.intakeDirectory))
+            try? FileManager.default.removeItem(at: ListDrafts(base: DeckImportSession.intakeDirectory).dir)
             UserDefaults.standard.removeObject(forKey: Self.newsSeen)
             for k in Self.introKeys { UserDefaults.standard.removeObject(forKey: k) }
             crash.clear()

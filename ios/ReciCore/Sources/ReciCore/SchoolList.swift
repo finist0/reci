@@ -12,12 +12,12 @@ public enum SchoolList {
 
     // Where the translation of a row comes from: our dictionary, the user, Wiktionary, a private
     // card of the pair, or nowhere yet.
-    public enum Origin: String {
+    public enum Origin: String, Codable, Sendable {
         case untranslated = "", deck, own, wiki
         case privateCard = "private"
     }
 
-    public struct Row: Equatable {
+    public struct Row: Codable, Equatable, Sendable {
         public var word: String
         public var meanings: [String]
         public var example = "", exampleTr = "", note = ""

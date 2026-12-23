@@ -200,6 +200,30 @@ final class DeckHostTests: XCTestCase {
         XCTAssertEqual(after,["дом","окно","кошка"])
     }
 
+    func testAnUnsavedListIsReadByTheNextSessionUntilItIsSaved() async throws {
+        let dir = try directory(), deck = try XCTUnwrap(Decks.available.first { $0.target == "sr" && $0.native == "ru" })
+        let pair = deck.pair
+        let first = DeckImportSession(dir:dir)
+        first.openList(pair)
+        first.draft.name = "Черновик"
+        first.draft.text = "kuća – дом"
+        first.addWords([],lang:"sr")
+        first.draft.text = "molim – прошу"
+        first.keepDraft()
+        let next = DeckImportSession(dir:dir)
+        next.openList(pair)
+        XCTAssertEqual([next.draft.name,next.draft.text],["Черновик","molim – прошу"])
+        XCTAssertEqual(next.draft.rows.map(\.row),first.draft.rows.map(\.row))
+        XCTAssertEqual(next.draft.rows.map(\.text),["дом"])
+        next.saveList([],deck:deck) {}
+        try await waitUntil { !next.busy }
+        XCTAssertNotNil(next.savedList)
+        next.keepDraft()
+        let last = DeckImportSession(dir:dir)
+        last.openList(pair)
+        XCTAssertFalse(last.draft.unsaved)
+    }
+
     func testManualScanAfterAnEmptyClaimChecksAgain() async throws {
         let dir = try directory()
         let scan = DeckInboxScan()

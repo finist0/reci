@@ -43,11 +43,13 @@ final class DeckImportSession: ObservableObject {
 
     static let intakeDirectory = FileManager.default.urls(for:.applicationSupportDirectory,in:.userDomainMask)[0]
     private let jobBase: URL
+    private let drafts: ListDrafts
 
     init(dir: URL? = nil, catalogue: (@MainActor () async throws -> DeckCatalogue)? = nil,
          stageLink: @escaping @MainActor (URL,String?,String) async throws -> DeckJob = DeckImportSession.stageAddress,
          download: @escaping @MainActor (DeckJob) async throws -> Void = DeckImportSession.fetch) {
         jobBase = dir ?? Self.intakeDirectory
+        drafts = ListDrafts(base:jobBase)
         let db = DeckImporter(dir:dir ?? LockDeck.dir)
         importer = db
         readCatalogue = catalogue ?? { try await intakeWorker { try db.catalogue() } }
@@ -123,12 +125,16 @@ final class DeckImportSession: ObservableObject {
     private var deliveredFile: URL?
     private var operation: Task<Void,Never>?
 
-    // A word list being made: it stays when the user goes back to the catalogue, and the screen
-    // hands it over to the model when it closes. Each row keeps the translation as typed, as the senses drop its spaces.
+    // A word list being made: it stays when the user goes back to the catalogue. Each row keeps the
+    // translation as typed, as the senses drop its spaces.
     struct ListRow: Identifiable {
         let id = UUID()
         var row: SchoolList.Row
         var text: String
+        init(_ row: SchoolList.Row) {
+            self.row = row
+            text = row.meanings.joined(separator:"; ")
+        }
     }
     struct ListDraft {
         // The pair it is made for; nil until a list is begun.
@@ -412,9 +418,28 @@ final class DeckImportSession: ObservableObject {
             }
         }
     }
+    // The pair learned may change while the screen is open: the deck that gave it can be deleted here.
+    func openList(_ pair: LanguagePair) {
+        if draft.pair != pair {
+            keepDraft()
+            dictionary = nil
+            let kept = drafts.read(pair)
+            draft = ListDraft(pair:pair,name:kept?.name ?? "",text:kept?.text ?? "",rows:(kept?.rows ?? []).map(ListRow.init))
+        }
+        listing = true
+    }
+    // Written when the screen closes or leaves the foreground, as iOS ends an app without a word.
+    func keepDraft() {
+        guard let pair = draft.pair else { return }
+        try? drafts.write(ListDrafts.Draft(name:draft.name,text:draft.text,rows:draft.rows.map(\.row)),pair)
+    }
+    func dropDraft() {
+        if let pair = draft.pair { drafts.delete(pair) }
+        draft = ListDraft()
+    }
     private func addRows(_ rows: [SchoolList.Row], _ lang: String) {
         let merged = SchoolList.merge(draft.rows.map(\.row),rows,lang)
-        let added = merged.dropFirst(draft.rows.count).map { ListRow(row:$0,text:$0.meanings.joined(separator:"; ")) }
+        let added = merged.dropFirst(draft.rows.count).map(ListRow.init)
         draft.rows += added
     }
     func addWords(_ words: [Word], lang: String) {
@@ -478,7 +503,7 @@ final class DeckImportSession: ObservableObject {
             self.saving = true
             defer { self.saving = false }
             let saved = try await intakeWorker { try db.saveList(rows,name:title,pair:pair) }
-            self.draft = ListDraft(); self.listing = false; self.savedList = saved
+            self.dropDraft(); self.listing = false; self.savedList = saved
             self.message = t("Изменения сохранены")
             done()
             try await self.catalogue()
