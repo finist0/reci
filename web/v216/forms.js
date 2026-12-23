@@ -718,6 +718,9 @@ function joined(forms) {
     return forms.join(" / ");
 }
 
+// The persons of the rows of the imperative: 2sg, 1pl, 2pl.
+const IMPERATIVE_PERSONS = [1, 3, 4];
+
 // The table of a verb's forms (data/Forms.kt, ReciCore Forms.swift), its sections in the order
 // shown: the present (with a perfective one after да, ако: да урадим, ако урадим), the perfective
 // present and the negated one of бити and the like, the perfect, the future (ја ћу радити =
@@ -732,9 +735,6 @@ function joined(forms) {
 // imperative, whose forms carry a clitic or are said without a pronoun, have none and се after the
 // form. The imperative has only three persons, which its rows alone would not tell apart: each
 // is labelled with its pronoun in brackets, (ти) ради, as a pronoun it is said without.
-// The persons of the rows of the imperative: 2sg, 1pl, 2pl.
-const IMPERATIVE_PERSONS = [1, 3, 4];
-
 export function verbTable(v, data, inf) {
     const se = v.reflexive ? " се" : "";
     const persons = data.persons.split(", ");

@@ -1042,7 +1042,8 @@ extension Forms {
     // сам радио, but смејаћу се. So the present, the aorist and the compound tenses have the pronoun
     // of each person (label), with се and the auxiliary right after it; the future and the
     // imperative, whose forms carry a clitic or are said without a pronoun, have none and се after
-    // the form.
+    // the form. The imperative has only three persons, which its rows alone would not tell apart:
+    // each is labelled with its pronoun in brackets, (ти) ради, as a pronoun it is said without.
     public static func verbTable(_ v: Verb, data: VerbData, inf: String) -> [VerbSection] {
         let se = v.reflexive ? " се" : ""
         let p = data.persons
