@@ -14,10 +14,15 @@ enum AnkiHtml {
     // subtrees never enter the visible text or any HTML rendering engine.
     // With tags, the markup of the shown elements stays and only comments and
     // hidden elements go, so that a parser of the markup sees what a card shows.
-    // mark(name, close, markup) adds what it returns after each shown element.
+    // Without tags, the cells of a table row stay apart: a conjugation table would
+    // otherwise read "ichbinwar".
+    // mark(name, close, markup) adds what it returns after each shown element; in a
+    // new cell it waits for the text of the cell, so that the dot stays out of it.
     static func visible(_ value: String, tags: Bool = false, mark: ((String, Bool, String) -> String)? = nil) -> String {
         let s = Array(value.utf8)
-        var out = [UInt8](), suppressed = [String](), i = 0
+        var out = [UInt8](), suppressed = [String](), i = 0, cell = false, written = false
+        // The places of the whitespace since the last text, and the marks of a cell without text yet.
+        var spaces = [Int](), held = [UInt8]()
         func letter(_ i: Int) -> Bool {
             i < s.count && ((65...90).contains(s[i]) || (97...122).contains(s[i]))
         }
@@ -31,7 +36,19 @@ enum AnkiHtml {
             let close = i + 1 < s.count && s[i + 1] == 47
             let start = i + (close ? 2 : 1)
             guard s[i] == 60 && (letter(start) || (start < s.count && s[start] == 33)) else {
-                if suppressed.isEmpty { out.append(s[i]) }
+                if suppressed.isEmpty {
+                    if ![9, 10, 12, 13, 32].contains(s[i]) {
+                        if cell { out.append(contentsOf: Array(" \u{b7} ".utf8) + held) }
+                        cell = false
+                        written = true
+                        spaces = []
+                        held = []
+                        out.append(s[i])
+                    } else if !cell {
+                        spaces.append(out.count)
+                        out.append(s[i])
+                    }
+                }
                 i += 1
                 continue
             }
@@ -51,10 +68,25 @@ enum AnkiHtml {
                 if close && suppressed.last == name { suppressed.removeLast() }
                 if !close { suppressed.append(name) }
             } else if suppressed.isEmpty {
-                if tags { out.append(contentsOf: s[at..<i]) } else if breaks.contains(name) { out.append(10) }
-                if let mark { out.append(contentsOf: mark(name, close, String(decoding: s[at..<i], as: UTF8.self)).utf8) }
+                if tags { out.append(contentsOf: s[at..<i]) }
+                else if breaks.contains(name) {
+                    out.append(contentsOf: held + [10])
+                    cell = false
+                    written = false
+                    spaces = []
+                    held = []
+                } else if !close && (name == "td" || name == "th") && written {
+                    // The indentation between the cells of a pretty-printed row goes.
+                    for space in spaces.reversed() { out.remove(at: space) }
+                    spaces = []
+                    cell = true
+                }
+                if let mark {
+                    let text = mark(name, close, String(decoding: s[at..<i], as: UTF8.self)).utf8
+                    if cell && (!close || !held.isEmpty) { held.append(contentsOf: text) } else { out.append(contentsOf: text) }
+                }
             }
         }
-        return String(decoding: out, as: UTF8.self)
+        return String(decoding: out + held, as: UTF8.self)
     }
 }

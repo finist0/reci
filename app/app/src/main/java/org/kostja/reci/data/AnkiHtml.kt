@@ -14,9 +14,17 @@ internal object AnkiHtml {
 
     // With tags, the markup of the shown elements stays and only comments and
     // hidden elements go, so that a parser of the markup sees what a card shows.
-    // mark(name, close, markup) adds what it returns after each shown element.
+    // Without tags, the cells of a table row stay apart: a conjugation table would
+    // otherwise read "ichbinwar".
+    // mark(name, close, markup) adds what it returns after each shown element; in a
+    // new cell it waits for the text of the cell, so that the dot stays out of it.
     fun visible(s: String, tags: Boolean = false, mark: ((String, Boolean, String) -> String)? = null): String = buildString {
         val suppressed = ArrayList<String>()
+        var cell = false
+        var written = false
+        // The places of the whitespace since the last text, and the marks of a cell without text yet.
+        val spaces = ArrayList<Int>()
+        val held = StringBuilder()
         var i = 0
         while (i < s.length) {
             if (s.startsWith("<!--", i)) {
@@ -27,7 +35,16 @@ internal object AnkiHtml {
             val close = s.getOrNull(i + 1) == '/'
             val nameAt = i + if (close) 2 else 1
             if (!s.startsWith("<!",i) && (s[i] != '<' || !letter(s.getOrNull(nameAt)))) {
-                if (suppressed.isEmpty()) append(s[i])
+                if (suppressed.isEmpty()) {
+                    if (s[i] !in "\t\n\u000c\r ") {
+                        if (cell) append(" \u00b7 ").append(held)
+                        cell = false
+                        written = true
+                        spaces.clear()
+                        held.setLength(0)
+                        append(s[i])
+                    } else if (!cell) { spaces += length; append(s[i]) }
+                }
                 i++
                 continue
             }
@@ -46,9 +63,22 @@ internal object AnkiHtml {
                 if (close && suppressed.lastOrNull() == name) suppressed.removeAt(suppressed.lastIndex)
                 if (!close) suppressed.add(name)
             } else if (suppressed.isEmpty()) {
-                if (tags) append(s, at, i) else if (name in breaks) append('\n')
-                if (mark != null) append(mark(name, close, s.substring(at, i)))
+                if (tags) append(s, at, i)
+                else if (name in breaks) {
+                    append(held).append('\n')
+                    cell = false
+                    written = false
+                    spaces.clear()
+                    held.setLength(0)
+                } else if (!close && (name == "td" || name == "th") && written) {
+                    // The indentation between the cells of a pretty-printed row goes.
+                    for (space in spaces.asReversed()) deleteCharAt(space)
+                    spaces.clear()
+                    cell = true
+                }
+                if (mark != null) (if (cell && (!close || held.isNotEmpty())) held else this).append(mark(name, close, s.substring(at, i)))
             }
         }
+        append(held)
     }
 }

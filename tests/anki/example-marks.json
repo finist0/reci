@@ -1,5 +1,5 @@
 {
- "source": "Made-up notes whose examples mark the studied word with bold, strong, underlined, nested or starred text, or not at all, and hold brackets and backslashes of their own; the last writes furigana in brackets, as Japanese decks do",
+ "source": "Made-up notes whose examples mark the studied word with bold, strong, underlined, nested or starred text, or not at all, and hold brackets and backslashes of their own; one writes furigana in brackets, as Japanese decks do; the last is a conjugation table with the studied form bold in its cell",
  "cards": {
   "molim": {
    "examples": [
@@ -86,6 +86,14 @@
     [
      "システムの移行\\[いこう\\]。",
      "The system transition."
+    ]
+   ]
+  },
+  "pišem": {
+   "examples": [
+    [
+     "ja · [pišem] · pisao sam",
+     "I write, I wrote."
     ]
    ]
   }
