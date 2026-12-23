@@ -81,7 +81,7 @@ const CORE = [
     "v218/anki/anki-text.js", "v218/anki/anki-language.js", "v218/anki/anki-entities.js", "v218/anki/anki-zstd.js",
     "v218/vendor/anki/fflate.mjs", "v218/vendor/anki/fzstd.mjs", "v218/vendor/anki/sql-wasm.mjs", "v218/vendor/anki/sql-wasm-browser.wasm",
     ASSETS + "assets/anki-languages.json", "v218/import-library.js", "v218/app.js", "v218/data.js", "v218/decks.js", "v218/repo.js", "v218/schedule.js", "v218/search.js", "v218/speech.js", "v218/store.js", "v218/telemetry.js", "v218/ui.js", "v218/whatsnew.js", "v218/picture.js", "v218/theme.js", "v218/forms.js", "v218/grammar.js", "v218/tutorial.js", "v218/lemmas.js", "v218/word-index.js", "v218/tours.js", "v218/tour.js", "v218/tour-layout.js", "v218/season.js", "v218/share.js", "v218/qrcodegen.js",
-    ASSETS + "assets/decks.json", ASSETS + "assets/ui.json", ASSETS + "assets/words.json", ASSETS + "assets/grammar.json", ASSETS + "assets/grammar-sr-en.json",
+    ASSETS + "assets/decks.json", ASSETS + "assets/ui.json", ASSETS + "assets/words.json", ASSETS + "assets/grammar.json", ASSETS + "assets/grammar-sr-en.json", ASSETS + "assets/grammar-ru-sr.json",
     ASSETS + "assets/whatsnew.json", ASSETS + "assets/forms.json", ASSETS + "assets/tutorial.json", ASSETS + "assets/tours.json",
     ASSETS + "assets/index-sr.txt", ASSETS + "assets/index-ru.txt",
     ASSETS + "res/font/literata.ttf", ASSETS + "res/font/ruslan_display.ttf",

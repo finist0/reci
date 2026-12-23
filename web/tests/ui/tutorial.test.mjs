@@ -108,11 +108,24 @@ test("without the checks of learned words the help says nothing of them", async 
     assert.doesNotMatch(text, /через три недели|[Нн]а проверке/);
 });
 
+test("the help of ru-sr names the rules, and the phrases only when it has some", async t => {
+    const page = await app(t, { storage: { "reci.prefs": JSON.stringify({ deck: "ru-sr", uiLang: "ru" }) } });
+    await openHelp(page);
+    const phrases = await page.eval("import('./v218/repo.js').then(R => R.words.some(w => w.pos === 'phrase'))");
+    const card = await page.eval("[...document.querySelectorAll('.help-card')].find(c => c.textContent.includes('Что есть в справочнике?')).textContent");
+    assert.match(card, /Правила грамматики\./);
+    assert.match(card, /Разборы похожих слов и заметки\./);
+    assert.equal(/Выражения\./.test(card), phrases);
+});
+
 test("the help of a deck without a grammar reference leaves the rules out", async t => {
     const page = await app(t);
     await openSettings(page);
     await page.eval("document.querySelector('[data-menu=target]').value = 'ru'; document.querySelector('[data-menu=target]').dispatchEvent(new Event('change', { bubbles: true }))");
     await page.waitFor("import('./v218/decks.js').then(D => D.current().target === 'ru')");
+    // ru-sr has a reference; ru-en, sharing its progress, still has none.
+    await page.eval("document.querySelector('[data-menu=native]').value = 'en'; document.querySelector('[data-menu=native]').dispatchEvent(new Event('change', { bubbles: true }))");
+    await page.waitFor("import('./v218/decks.js').then(D => D.current().id === 'ru-en')");
     await page.tap('[data-act="howto"]');
     await page.waitFor("document.querySelector('.screen.howto .help-card')");
     const text = await helpText(page);
