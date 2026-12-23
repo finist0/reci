@@ -20,7 +20,11 @@ import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.kostja.reci.data.AnkiMapping
+import org.kostja.reci.data.AnkiReader
+import org.kostja.reci.data.AnkiText
 import org.kostja.reci.data.DictUpdate
+import org.kostja.reci.data.ImportLibrary
 import org.kostja.reci.data.Intro
 import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
@@ -38,6 +42,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowSettings
+import org.robolectric.shadows.ShadowTextToSpeech
 import org.json.JSONObject
 import java.util.concurrent.CopyOnWriteArrayList
 
@@ -336,5 +341,26 @@ class LockSettingsTest {
         Prefs.cardMode = 1
         Robolectric.buildActivity(LockActivity::class.java).setup().destroy()
         assertEquals(1, spoken.size)
+    }
+
+    // The voice of the device may go while the phone lies locked. The engine asked for it would
+    // take another one, maybe of a server.
+    @Test
+    fun theLockCardDoesNotAskForAVoiceRemovedFromTheDevice() {
+        val preview = AnkiReader.map(AnkiText.read("#columns:Word\tMeaning\nvoda\tвода\n".toByteArray()), mapOf("Text" to AnkiMapping(0, 1)))
+        val key = ImportLibrary(app).use { it.commit("Voda", "sr", "ru", preview, expected = it.revision); it.cards("sr").single().id }
+        Repo.refreshLibrary()
+        waitIo()
+        Prefs.setCurrent(0, key, null)
+        Prefs.autoSpeak = true
+        Prefs.cardMode = 2
+        val tts = engine(voice("sr-rs-x-abc-local", "sr-RS", false))
+        Robolectric.buildActivity(LockActivity::class.java).setup().destroy()
+        assertEquals("voda", tts.lastSpokenText)
+
+        tts.clearLastSpokenText()
+        ShadowTextToSpeech.reset()
+        Robolectric.buildActivity(LockActivity::class.java).setup().destroy()
+        assertNull(tts.lastSpokenText)
     }
 }

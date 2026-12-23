@@ -42,6 +42,18 @@ class RefusingTextToSpeech : ShadowTextToSpeech() {
     }
 }
 
+internal fun voice(name: String, tag: String, network: Boolean, features: Set<String> = emptySet()) =
+    Voice(name, Locale.forLanguageTag(tag), Voice.QUALITY_NORMAL, Voice.LATENCY_NORMAL, network, features)
+
+// A fresh engine with these voices, answered: the one of an earlier test stays in Speaker.
+internal fun engine(vararg voices: Voice): ShadowTextToSpeech {
+    voices.forEach(ShadowTextToSpeech::addVoice)
+    Speaker::class.java.getDeclaredField("tts").apply { isAccessible = true }.set(Speaker, null)
+    Speaker.connect()
+    Speaker.onInit(TextToSpeech.SUCCESS)
+    return shadowOf(ShadowTextToSpeech.getLastTextToSpeechInstance())
+}
+
 // The voice of the words of an imported deck in the engine and the speaker of its card:
 // ./gradlew testDebugUnitTest --tests '*ImportedSpeechTest'.
 @RunWith(RobolectricTestRunner::class)
@@ -57,18 +69,6 @@ class ImportedSpeechTest {
         cyr, cyr, "", "imported", "", "", "", "", listOf("house"), -1, "", 0,
         emptyList(), emptyList(), emptyList(), emptyList(), "", importedLearned = learned, importedTranslation = "en", senses = listOf(Sense("house")),
     )
-
-    private fun voice(name: String, tag: String, network: Boolean, features: Set<String> = emptySet()) =
-        Voice(name, Locale.forLanguageTag(tag), Voice.QUALITY_NORMAL, Voice.LATENCY_NORMAL, network, features)
-
-    // A fresh engine with these voices, answered: the one of an earlier test stays in Speaker.
-    private fun engine(vararg voices: Voice): ShadowTextToSpeech {
-        voices.forEach(ShadowTextToSpeech::addVoice)
-        Speaker::class.java.getDeclaredField("tts").apply { isAccessible = true }.set(Speaker, null)
-        Speaker.connect()
-        Speaker.onInit(TextToSpeech.SUCCESS)
-        return shadowOf(ShadowTextToSpeech.getLastTextToSpeechInstance())
-    }
 
     @Before
     fun noTestVoices() {
