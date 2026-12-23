@@ -3,10 +3,12 @@ package org.kostja.reci
 import android.content.Intent
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -53,9 +55,7 @@ class TypedAnswerUiTest {
         // Words only: an article after the first card has no field.
         Repo.setCategories(setOf("L3"))
         waitIo()
-        val w = Repo.word("пробудити")!!
         Prefs.cardMode = 1
-        Prefs.setCurrent(Prefs.position, w.key, WordJson.write(w))
     }
 
     @After
@@ -63,10 +63,12 @@ class TypedAnswerUiTest {
         activity?.close()
     }
 
-    private fun open(typing: Boolean = true) {
+    private fun open(typing: Boolean = true, word: String = "пробудити") {
+        val w = Repo.word(word)!!
+        Prefs.setCurrent(Prefs.position, w.key, WordJson.write(w))
         Prefs.typeAnswer = typing
         activity = ActivityScenario.launch(AppActivity::class.java)
-        compose.waitUntil(10_000) { Repo.current()?.key == "пробудити" }
+        compose.waitUntil(10_000) { Repo.current()?.key == word }
         compose.waitForIdle()
     }
 
@@ -138,6 +140,30 @@ class TypedAnswerUiTest {
         compose.onNodeWithText("Не знаю").performClick()
         compose.waitForIdle()
         assertEquals(State.DONT_KNOW, answer())
+    }
+
+    @Test
+    fun theWordOfAnotherCardWithTheSameTranslationWaitsForTheButtons() {
+        open(word = "пријатељ")
+        field().performTextInput("другар")
+        field().performImeAction()
+        compose.waitForIdle()
+        compose.onNodeWithText("Тоже верно, но на этой карточке другое слово").assertExists()
+        compose.onAllNodesWithTag("compared").assertCountEquals(0)
+        compose.onNodeWithText(Prefs.headword(Repo.current()!!)).assertExists()
+        assertEquals(null, answer())
+        compose.onNodeWithText("Знаю").performClick()
+        compose.waitForIdle()
+        assertEquals(State.KNOWN, answer())
+    }
+
+    // The same node: a screen reader names the empty field by it.
+    @Test
+    fun theEmptyFieldSaysWhatToType() {
+        open()
+        field().assert(hasText("Напишите слово"))
+        field().performTextInput("про")
+        compose.onAllNodesWithText("Напишите слово").assertCountEquals(0)
     }
 
     @Test
