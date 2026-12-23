@@ -86,16 +86,23 @@ object ExampleNotes {
     private lateinit var dir: File
     private lateinit var sp: SharedPreferences
 
-    private val io = Executors.newSingleThreadExecutor { r ->
-        Thread({ Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND); r.run() }, "example-notes")
+    private fun thread(name: String) = Executors.newSingleThreadExecutor { r ->
+        Thread({ Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND); r.run() }, name)
     }
+
+    // Every request, and what is kept of its answer.
+    private val io = thread("example-notes")
+
+    // Reads the shards kept, so that a tap on an example whose shard is one of them does not wait
+    // for the network. What it does not find goes on to io, never the other way.
+    private val disk = thread("example-notes-disk")
     private val main = Handler(Looper.getMainLooper())
 
     // The index kept for each deck, once read.
     private val indexes = ConcurrentHashMap<String, Index>()
 
-    // The decks with a check running; on the main thread only.
-    private val checking = HashSet<String>()
+    // The decks with a check running and who waits for its answer; on the main thread only.
+    private val checking = HashMap<String, MutableList<(Boolean) -> Unit>>()
 
     fun init(c: Context) {
         dir = File(c.applicationContext.filesDir, "notes")
@@ -119,21 +126,26 @@ object ExampleNotes {
 
     // Reads the index kept for the deck and, once a local day, fetches the site's; a failed fetch
     // is tried again an hour later at the earliest. Returns at once; `done` gets true when has()
-    // may answer otherwise than before, false at once when there is nothing to do.
-    fun check(d: Deck, done: (Boolean) -> Unit = {}) {
+    // may answer otherwise than before, false at once when there is nothing to do; a call made
+    // while a check runs gets the answer of that check.
+    fun check(d: Deck, done: (Boolean) -> Unit) {
+        checking[d.id]?.let {
+            it += done
+            return
+        }
         val t = DictUpdate.now()
         val due = sp.getInt(d.id + "/checked_day", 0) != DictUpdate.localDay(t) && t - sp.getLong(d.id + "/tried_at", 0) >= RETRY
-        if (d.id in checking || !due && indexes.containsKey(d.id)) return done(false)
-        checking += d.id
+        if (!due && indexes.containsKey(d.id)) return done(false)
+        checking[d.id] = arrayListOf(done)
         if (due) sp.edit { putLong(d.id + "/tried_at", t) }
         val before = indexes[d.id]
         io.execute {
             if (before == null) runCatching { parseIndex(file(d, "index.json").readBytes()) }.getOrNull()?.let { indexes[d.id] = it }
             val fetched = due && runCatching { fetchIndex(d) }.getOrDefault(false)
             main.post {
-                checking -= d.id
                 if (fetched) sp.edit { putInt(d.id + "/checked_day", DictUpdate.localDay(t)) }
-                done(indexes[d.id] !== before)
+                val changed = indexes[d.id] !== before
+                checking.remove(d.id)?.forEach { it(changed) }
             }
         }
     }
@@ -150,31 +162,59 @@ object ExampleNotes {
     }
 
     // The note on an example, from the shard kept if the index names its hash, else from the
-    // site. `done` gets it on the main thread, null when the example has none or the shard did
-    // not come whole.
+    // site. `done` gets it on the main thread: null when it did not come, and when the example has
+    // none, or none any more by an index read anew here; has() tells which.
     fun note(d: Deck, key: String, sentence: String, done: (String?) -> Unit) {
-        val index = indexes[d.id]
-        val s = shard(key)
-        val sha = index?.takeIf { id(key, sentence) in it.ids }?.shards?.get(s)
-        io.execute {
-            val found = sha?.let { runCatching { loadShard(d, s, it)?.let { shard -> find(shard, key, sentence) } }.getOrNull() }
-            main.post { done(found) }
+        disk.execute {
+            val kept = kept(d, key, sentence)
+            if (kept != null) {
+                main.post { done(kept) }
+            } else {
+                io.execute {
+                    val found = runCatching { fetched(d, key, sentence) }.getOrNull()
+                    main.post { done(found) }
+                }
+            }
         }
     }
 
-    private fun loadShard(d: Deck, s: String, sha: String): Shard? {
-        val f = file(d, "$s.json")
-        val data = runCatching { f.readBytes() }.getOrNull()?.takeIf { DictUpdate.sha(it) == sha }
-            ?: DictUpdate.get(url(d, "$s.json"))?.takeIf { it.size <= MAX_SIZE && DictUpdate.sha(it) == sha }?.also { keep(f, it) }
-            ?: return null
-        return parseShard(data, d.target)
+    // The hash the index names for the shard with the note on an example, or null when it has none.
+    private fun named(d: Deck, key: String, sentence: String): String? =
+        indexes[d.id]?.takeIf { id(key, sentence) in it.ids }?.shards?.get(shard(key))
+
+    private fun kept(d: Deck, key: String, sentence: String): String? {
+        val sha = named(d, key, sentence) ?: return null
+        val data = runCatching { file(d, shard(key) + ".json").readBytes() }.getOrNull()
+        return data?.takeIf { DictUpdate.sha(it) == sha }?.let { text(it, d, key, sentence) }
     }
+
+    // The site may have published other notes since the index was read, and its shard is then not
+    // the one the index names: the index is read once more, whenever it was read last.
+    private fun fetched(d: Deck, key: String, sentence: String): String? {
+        // Another tap may have brought it meanwhile.
+        kept(d, key, sentence)?.let { return it }
+        val sha = named(d, key, sentence) ?: return null
+        val name = shard(key) + ".json"
+        fun get() = DictUpdate.get(url(d, name))?.takeIf { it.size <= MAX_SIZE }
+        val came = get()
+        val data = if (came != null && DictUpdate.sha(came) == sha) {
+            came
+        } else {
+            if (!fetchIndex(d)) return null
+            val newer = named(d, key, sentence)?.takeIf { it != sha } ?: return null
+            came?.takeIf { DictUpdate.sha(it) == newer } ?: get()?.takeIf { DictUpdate.sha(it) == newer } ?: return null
+        }
+        keep(file(d, name), data)
+        return text(data, d, key, sentence)
+    }
+
+    private fun text(shard: ByteArray, d: Deck, key: String, sentence: String) = parseShard(shard, d.target)?.let { find(it, key, sentence) }
 
     // Unit tests: lets the work queued finish and hand its result over (`runMain` runs the main
     // looper), then forgets what was read, as a new start of the app would.
     @VisibleForTesting
     fun settle(runMain: () -> Unit) {
-        io.submit {}.get(60, TimeUnit.SECONDS)
+        for (queue in listOf(disk, io)) queue.submit {}.get(60, TimeUnit.SECONDS)
         runMain()
         checking.clear()
         indexes.clear()
