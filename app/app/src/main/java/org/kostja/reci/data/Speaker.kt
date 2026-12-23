@@ -114,6 +114,13 @@ object Speaker : TextToSpeech.OnInitListener {
         if (tts != null) onInit(TextToSpeech.SUCCESS)
     }
 
+    // The user may have installed or removed a voice while the app was away. An engine that is
+    // down answers null and keeps the voices it had: it comes back with them.
+    fun refresh() {
+        val voices = tts?.takeIf { ready }?.voices ?: return
+        if (voices.associateBy { it.name } != byName) reset()
+    }
+
     // Tests replace it to hear what would be said.
     internal var say: (String) -> Unit = ::speak
 
@@ -154,7 +161,11 @@ object Speaker : TextToSpeech.OnInitListener {
             // A voice of the tests is not the engine's.
             val engine = byName[v.name] ?: return
             if (named != v.name) {
-                t.voice = engine
+                // Refused, the engine would say the text in the voice it had, maybe one of a server.
+                if (t.setVoice(engine) != TextToSpeech.SUCCESS) {
+                    refresh()
+                    return
+                }
                 named = v.name
                 speaking = engine.locale
             }

@@ -443,6 +443,7 @@ class AppActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         Repo.refreshLibrary()
+        Speaker.refresh()
         startedOwn = false
     }
 
