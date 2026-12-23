@@ -148,6 +148,22 @@ class ExampleNoteUiTest {
         compose.onAllNodesWithTag("example-note-retry").assertCountEquals(0)
     }
 
+    // As a rotation does.
+    @Test
+    fun anOpenNoteStaysOpenOnAScreenMadeAnew() {
+        publish(word("велики"), "Пояснение.")
+        open("велики")
+        tap(ASK)
+        awaitText("Пояснение.")
+        activity!!.recreate()
+        awaitText("Пояснение.")
+        tap(ASK)
+        compose.onAllNodesWithTag(NOTE).assertCountEquals(0)
+        activity!!.recreate()
+        compose.waitUntil(20_000) { shown(ASK) > 0 }
+        compose.onAllNodesWithTag(NOTE).assertCountEquals(0)
+    }
+
     @Test
     fun notesPublishedAnewWhileTheCardIsOpenAreReadAtTheTap() {
         val w = word("велики")

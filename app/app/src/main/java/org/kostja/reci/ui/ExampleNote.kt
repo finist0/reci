@@ -20,6 +20,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -54,8 +56,8 @@ private var changes by mutableIntStateOf(0)
 // The note on one example of a card (ExampleNotes): opened by the "?" after the example, in its
 // place under the translation. It belongs to the sentence it was made for, so an answer that
 // comes after the card has changed shows on no other one.
-class ExampleNote(private val deck: Deck, private val key: String, private val sentence: String) {
-    var open by mutableStateOf(false)
+class ExampleNote(private val deck: Deck, private val key: String, private val sentence: String, opened: Boolean = false) {
+    var open by mutableStateOf(opened)
         private set
     var text by mutableStateOf<String?>(null)
         private set
@@ -65,7 +67,6 @@ class ExampleNote(private val deck: Deck, private val key: String, private val s
 
     fun toggle() {
         open = !open
-        if (open && text == null) load()
     }
 
     fun load() {
@@ -90,7 +91,11 @@ fun rememberExampleNote(w: Word, e: Example): ExampleNote? {
     LaunchedEffect(d.id, w.key) { ExampleNotes.check(d) { if (it) changes++ } }
     val now = changes
     val has = remember(d.id, w.key, e.text, now) { ExampleNotes.has(d, w.key, e.text) }
-    val note = remember(d.id, w.key, e.text) { ExampleNote(d, w.key, e.text) }
+    // An open note stays open when the screen is made anew, by a rotation, if it still shows the
+    // example: what is saved names it.
+    val id = d.id + "\n" + w.key + "\n" + e.text
+    val saver = Saver<ExampleNote, String>(save = { if (it.open) id else "" }, restore = { ExampleNote(d, w.key, e.text, opened = it == id) })
+    val note = rememberSaveable(id, saver = saver) { ExampleNote(d, w.key, e.text) }
     return note.takeIf { has }
 }
 
@@ -126,6 +131,8 @@ fun ExampleNoteButton(note: ExampleNote) {
 @Composable
 fun ExampleNoteText(w: Word, note: ExampleNote, onGrammar: ((String) -> Unit)?) {
     if (!note.open) return
+    // Asked for once it shows, by a tap or on a screen made anew.
+    LaunchedEffect(note) { if (note.text == null) note.load() }
     val p = LocalPalette.current
     Spacer(Modifier.height(8.dp))
     Column(
