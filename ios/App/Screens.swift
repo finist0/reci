@@ -413,6 +413,7 @@ struct SearchScreen: View {
                 .focused($focused)
                 .accessibilityIdentifier("searchField")
                 .searchField($q) { focused = true }
+                .modifier(KeyboardMemory(focused: focused))
                 .padding(.horizontal, 14)
             // The 44pt target of the icon takes 4pt of the paddings on each side, so its circle
             // keeps 14pt from the edge and the chips keep their place. The row keeps its height
@@ -502,8 +503,10 @@ struct SearchScreen: View {
         }
         .background(p.bg.ignoresSafeArea())
         // The keyboard would cover the tips of the tour: it comes when the tour is over.
-        .onAppear { if engine.running == nil { focused = true } }
-        .onChange(of: engine.running == nil) { _, over in if over && router.path.last == .search { focused = true } }
+        .onAppear { if engine.running == nil && model.prefs.searchIme { focused = true } }
+        .onChange(of: engine.running == nil) { _, over in
+            if over && router.path.last == .search && model.prefs.searchIme { focused = true }
+        }
         // The language of the keyboard: read again at each change of the text and of the keyboard.
         .onChange(of: q, initial: true) { _, _ in layout = KeyboardLanguage.current() }
         .onReceive(NotificationCenter.default.publisher(for: UITextInputMode.currentInputModeDidChangeNotification)) { _ in
@@ -708,7 +711,8 @@ struct SearchScreen: View {
                     HStack(spacing: 6) {
                         Text(row.alphabet).font(.ui(12)).foregroundStyle(p.secondary).frame(width: 64, alignment: .leading)
                         ForEach(row.letters, id: \.self) { letter in
-                            Button { q += letter; focused = true } label: {
+                            // A keyboard put away stays away: the letters can be typed without it.
+                            Button { q += letter; if model.prefs.searchIme { focused = true } } label: {
                                 Text(letter).font(.ui(18)).foregroundStyle(p.text).frame(width: 40, height: 40)
                                     .background(RoundedRectangle(cornerRadius: 10).fill(p.keysKey))
                             }
@@ -730,6 +734,26 @@ struct SearchScreen: View {
         .accessibilityIdentifier("searchKeys")
     }
 
+}
+
+// Remembers whether the user put the keyboard away in the search (Prefs.searchIme): with Return,
+// the only key of an iPhone that does. It stays away the next time too, until the field or the
+// icon of the letters is tapped. Scrolled away, it was in the way of the results only.
+private struct KeyboardMemory: ViewModifier {
+    @EnvironmentObject var model: AppModel
+    let focused: Bool
+    // Whether the keyboard covers the screen: of a keyboard of keys only a thin bar may come.
+    @State private var up = false
+
+    func body(content: Content) -> some View {
+        content
+            .onSubmit { if up { model.set { $0.searchIme = false } } }
+            .onChange(of: focused) { _, now in if now && !model.prefs.searchIme { model.set { $0.searchIme = true } } }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidChangeFrameNotification)) { n in
+                guard let frame = n.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
+                up = UIScreen.main.bounds.intersection(frame).height > 120
+            }
+    }
 }
 
 private let rowAlphabet = ["ћирилица": "cyr", "latinica": "lat"]
