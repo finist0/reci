@@ -871,7 +871,8 @@ function advance(w, p, a) {
 export function toggleFav(w) {
     if (w.family) return durable(w,p => ({...p,fav:!p.fav}),null,"star");
     const native = Decks.current().native;
-    return update(w,p => withStar(p,native,!starOf(p,native)));
+    update(w,p => withStar(p,native,!starOf(p,native)));
+    if (categories().includes("M:fav")) queueKey = "";
 }
 
 // A list with ticks opened: a tap there takes back only what was tapped since.

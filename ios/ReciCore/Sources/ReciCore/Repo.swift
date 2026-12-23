@@ -458,6 +458,7 @@ public final class Repo {
             if w.imported { var p = p; p.fav.toggle(); return p }
             return p.withStar(native, !p.starred(in: native))
         }
+        if categories.contains("M:fav") { queueKey = "" }
     }
 
     public func starred(_ w: Word) -> Bool { progress(w).starred(in: store.deck.native) }

@@ -660,6 +660,7 @@ object Repo {
     fun toggleFav(w: Word) {
         val native = Decks.current.native
         if (!restoringBackup) update(w) { if (w.imported) it.copy(fav = !it.fav) else it.withStar(native, !it.starredIn(native)) }
+        if ("M:fav" in categories) queueKey = emptyList()
     }
 
     fun starred(w: Word) = progress(w).starredIn(Decks.current.native)
