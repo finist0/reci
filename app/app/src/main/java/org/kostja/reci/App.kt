@@ -7,6 +7,7 @@ import org.kostja.reci.data.Crash
 import org.kostja.reci.data.Decks
 import org.kostja.reci.data.I18n
 import org.kostja.reci.data.DictUpdate
+import org.kostja.reci.data.ExampleNotes
 import org.kostja.reci.data.Forms
 import org.kostja.reci.data.Grammar
 import org.kostja.reci.data.Prefs
@@ -35,6 +36,7 @@ open class App : Application() {
         I18n.init(this)
         Telemetry.init(this)
         DictUpdate.init(this)
+        ExampleNotes.init(this)
         Grammar.init(this)
         Repo.init(this)
         Forms.init(this)
