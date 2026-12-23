@@ -1,6 +1,7 @@
 import * as R from "./repo.js";
 import { t } from "./decks.js";
 import { watchErrors } from "./telemetry.js";
+import { receiveShares } from "./page-lang.js";
 import { start } from "./ui.js";
 
 watchErrors();
@@ -16,8 +17,7 @@ if ("serviceWorker" in navigator) {
             installing?.addEventListener("statechange",() => { if (installing.state === "activated") advertise(); });
             return;
         }
-        if (navigator.serviceWorker.controller)
-            document.querySelector('link[rel="manifest"]').href = "manifest-import.webmanifest";
+        if (navigator.serviceWorker.controller) receiveShares();
     }
     receiver.catch(() => {});
     navigator.serviceWorker.addEventListener("controllerchange",() => advertise().catch(() => {}));

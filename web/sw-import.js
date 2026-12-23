@@ -75,7 +75,8 @@ const integrity = {
 const ASSETS = "../app/app/src/main/";
 const CORE = [
     "./", "index.html", "privacy.html", "privacy-sr.html", "licenses.html", "style.css", "manifest.webmanifest", "icon-180.png", "icon-192.png", "icon-192-snow.png", "icon-192-garland.png",
-    "manifest-import.webmanifest", "v218/import-screen.js", "v218/import-inbox.js", "v218/import-worker.js", "v218/import-review.js",
+    "manifest-import.webmanifest", "manifest-sr.webmanifest", "manifest-import-sr.webmanifest", "manifest-en.webmanifest", "manifest-import-en.webmanifest",
+    "v218/page-lang.js", "v218/import-screen.js", "v218/import-inbox.js", "v218/import-worker.js", "v218/import-review.js",
     "v218/anki/library-backup.js", "v218/anki/anki-reader.js", "v218/anki/anki-schema.js", "v218/anki/anki-error.js", "v218/anki/anki-html.js",
     "v218/anki/anki-text.js", "v218/anki/anki-language.js", "v218/anki/anki-entities.js", "v218/anki/anki-zstd.js",
     "v218/vendor/anki/fflate.mjs", "v218/vendor/anki/fzstd.mjs", "v218/vendor/anki/sql-wasm.mjs", "v218/vendor/anki/sql-wasm-browser.wasm",

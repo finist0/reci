@@ -26,6 +26,7 @@ import * as Drill from "./school-exercises.js";
 import { importedSenses } from "./anki/anki-text.js";
 import { createNoteView } from "./note-view.js";
 import { plainText, textRuns, listed, textWords } from "./anki/anki-markup.js";
+import { showLanguage } from "./page-lang.js";
 
 const esc = D.esc;
 
@@ -2471,7 +2472,7 @@ function render() {
     drawnWithoutLinks = false;
     applyTheme();
     Season.showIcon(Season.current());
-    document.documentElement.lang = Decks.lang();
+    showLanguage();
     const winter = e.name === "card" ? Th.winterTheme(prefs) : null;
     const artwork = winter ? `<img class="winter-artwork" src="${Th.winterArtwork(winter)}" alt="" aria-hidden="true" draggable="false">` : "";
     root.innerHTML = `<div class="screen ${e.name}${winter ? " winter" : ""}">${artwork}${drawScreen(e)}${Store.libraryWriteFailed && e.name !== "card" ? toast(t("Не удалось сохранить изменения в колоде")) : ""}</div>${crashDialog()}${newsDialog()}`;
