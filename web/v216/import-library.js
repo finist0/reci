@@ -5,7 +5,10 @@ import { maxCleanFieldBytes, fullClockMax, clockOffset, canonicalTag, compare, f
 const utf8 = new TextEncoder();
 const publishing = "reci.libraryRestore";
 const uid = prefix => prefix + crypto.randomUUID();
-const stores = ["families", "cards", "sections", "progress", "selections", "metadata"];
+// notes: what a report of a card read wrong sends along, by family and source identity, and the
+// family's origin under its id alone; no backup carries them.
+const stores = ["families", "cards", "sections", "progress", "selections", "metadata", "notes"];
+const notesOf = family => IDBKeyRange.bound(family + "\n", family + "\u000b", false, true);
 const request = req => new Promise((resolve, reject) => {
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
@@ -117,11 +120,12 @@ async function moveProgress(s,cards,from,to,{languageStore,storedCardCount}) {
 export class ImportLibrary {
     static async open(factory = indexedDB, create = true, reserved = false) {
         if (!create && factory.databases && !(await factory.databases()).some(d => d.name === "reci-import-library")) return null;
-        const req = factory.open("reci-import-library", 1);
+        const req = factory.open("reci-import-library", 2);
         let absent = false;
-        req.onupgradeneeded = () => {
-            if (!create) { absent = true; req.transaction.abort(); return; }
+        req.onupgradeneeded = e => {
+            if (!create && !e.oldVersion) { absent = true; req.transaction.abort(); return; }
             for (const s of stores) {
+                if (req.result.objectStoreNames.contains(s)) continue;
                 const store = req.result.createObjectStore(s);
                 if (s === "cards" || s === "sections") store.createIndex("family","family");
             }
@@ -291,7 +295,7 @@ export class ImportLibrary {
     published(job) {
         return this.transaction("readonly", s => request(s.metadata.get("receipt:" + job)));
     }
-    async commit({id = uid(""), name, learned, translation}, preview, expected, review) {
+    async commit({id = uid(""), name, learned, translation, origin}, preview, expected, review) {
         learned = canonicalTag(learned); translation = canonicalTag(translation);
         const routing = review ? await clocks() : null;
         let moved;
@@ -327,6 +331,8 @@ export class ImportLibrary {
                 s.metadata.put(publication,"receipt:" + review.job);
                 s.metadata.put([...receipts,{job:review.job,time:Date.now()}],"receipts");
             }
+            if (origin) s.notes.put({origin},id + "\n");
+            for (const c of preview.cards) if (c.note) s.notes.put(c.note,id + "\n" + identity(c));
             if (old && sameMeta && result.cards.every((c,i) => c === cards[i]) && result.sections.every((s,i) => s === sections[i])) {
                 unchanged();
                 return publication ?? id;
@@ -397,10 +403,26 @@ export class ImportLibrary {
             const sections = await request(s.sections.index("family").getAllKeys(id));
             for (const key of cards) { s.progress.delete(key); s.cards.delete(key); }
             for (const key of sections) s.sections.delete(key);
+            s.notes.delete(notesOf(id));
             s.families.delete(id);
             s.metadata.put(await request(s.metadata.get("bytes")) - f.size,"bytes");
             s.metadata.put(await request(s.metadata.get("count")) - cards.length, "count");
         });
+    }
+    // What a report of an imported card offers to send: the source identity of its note, the deck,
+    // the file or link it came from, the note type with its fields and the note as the deck holds
+    // it. Null for a card no longer in the library.
+    async report(card) {
+        const found = await this.transaction("readonly", async s => {
+            const c = await request(s.cards.get(card));
+            if (!c) return null;
+            const [family,origin,note] = await Promise.all([s.families.get(c.family),s.notes.get(c.family + "\n"),
+                s.notes.get(c.family + "\n" + c.source)].map(request));
+            return {key:c.source,deck:family.name,origin:origin?.origin ?? "",note};
+        });
+        if (!found?.note) return found && {...found,note:null};
+        const {inflateSync} = await import("./vendor/anki/fflate.mjs");
+        return {...found,note:{...found.note,raw:new TextDecoder().decode(inflateSync(found.note.raw))}};
     }
     async studyWrite(fn) {
         const result = await this.transaction("readwrite",async s => {

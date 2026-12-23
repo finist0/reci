@@ -761,6 +761,7 @@ const statsNotice = () => {
 const wordProblems = () =>
     [["translation", t("Перевод")], ["stress", t("Ударение")], ["example", t("Пример")], ["forms", t("Род или формы")], ["other", t("Другое")]];
 const articleProblems = () => [["text", t("Ошибка в тексте")], ["other", t("Другое")]];
+const importedProblems = () => [["parse", t("Карточка разобрана с ошибкой")], ["translation", t("Перевод")], ["example", t("Пример")], ["other", t("Другое")]];
 
 // The text of a card. The star, the flag and the school button scroll with it; the flag and the
 // school button come after the text, in the bottom corner of a short card and at the end of a
@@ -769,7 +770,7 @@ const cardScroll = (id, w, body, star = "") => `<div class="card-scroll" data-sc
     <div class="card-body">${body}</div>${star}
     <div class="card-icons">
         <button class="flag schools" ${act("schools")} aria-label="${t("Куда пойти учиться")}">${icon("school")}</button>
-        ${w.family ? "" : `<button class="flag" ${act("report", w.key)} aria-label="${t("Сообщить об ошибке")}" data-tour="card.flag">${icon("flag")}</button>`}
+        <button class="flag" ${act("report", w.key)} aria-label="${t("Сообщить об ошибке")}" data-tour="card.flag">${icon("flag")}</button>
     </div></div>`;
 
 const emailField = (name, value) =>
@@ -803,18 +804,81 @@ function reportDialog(e) {
     const r = e.report;
     if (!r) return "";
     const w = R.word(r.key);
-    const problems = R.isArticle(w) ? articleProblems() : wordProblems();
+    const problems = w.family ? importedProblems() : R.isArticle(w) ? articleProblems() : wordProblems();
     return `<div class="modal"><div class="dialog form">
         <div class="dialog-title">${t("Что не так с карточкой?")}</div>
         <div class="dialog-text">${esc(w.pos === "note" ? native(w.cyr) : primary(w.cyr))}</div>
         <div class="chips">${problems.map(([k, label]) => chip(label, r.problem === k, "problem", k)).join("")}</div>
         ${messageField("reporttext", r.text, 4, 2000, t("Что именно не так"), "", "report", r)}
         ${pictureField("report", r)}
+        ${w.family ? importedParts(r) : ""}
         ${emailField("reportemail", r.email)}
         ${formError(r)}
         <div class="dialog-buttons"><button ${act("closeform")}>${t("Отмена")}</button>
             <button ${act("sendreport")} ${r.problem && !r.busy ? "" : "disabled"}>${t("Отправить")}</button></div>
     </div></div>`;
+}
+
+// What a report of an imported card sends along, prefilled, each part to edit or leave out.
+function importedParts(r) {
+    const s = r.imported;
+    if (!s) return `<div class="picture-note">${t("Готовлю сведения о карточке…")}</div>`;
+    const field = (name, label, value, max) =>
+        `<label class="report-part">${esc(label)}<input type="text" data-input="${name}" maxlength="${max}" value="${esc(value)}"></label>`;
+    const kb = Math.ceil(new TextEncoder().encode(s.raw).length / 1024);
+    return `${field("reportdeck", t("Колода"), s.deck, 256)}${field("reportsource", t("Откуда колода"), s.source, 1024)}
+        <label class="report-part">${t("Тип записи и поля")}<textarea data-input="reporttype" rows="2" maxlength="2000">${esc(s.type)}</textarea></label>
+        ${s.raw ? `<div class="report-raw"><button role="checkbox" aria-checked="${s.rawOn}" ${act("reportraw")}>${s.rawOn ? "☑" : "☐"} ${t("Приложить исходную запись (%d КБ)", kb)}</button>
+            <button aria-expanded="${s.rawOpen}" ${act("reportrawopen")}>${s.rawOpen ? t("Скрыть запись") : t("Показать запись")}</button>
+            ${s.rawOpen ? `<pre class="packet raw-note">${esc(s.raw)}</pre>` : ""}</div>` : ""}
+        <div class="picture-note" data-report-sent>${esc(reportSent(r))}</div>`;
+}
+
+// Says plainly what goes with the message: each part checked or not emptied, and what every
+// message carries.
+function reportSent(r) {
+    const s = r.imported;
+    const parts = [r.image && (r.image.snapshot ? t("снимок карточки") : t("картинка")), s.deck.trim() && t("название колоды"),
+        s.source.trim() && t("откуда колода"), s.type.trim() && t("тип записи и поля"), s.raw && s.rawOn && t("исходная запись"),
+        t("версия приложения, устройство и настройки")];
+    return t("Вместе с сообщением уйдёт: %s.", parts.filter(Boolean).join(", "));
+}
+
+// The picture of an imported card a report starts with, drawn in the colours of the theme.
+async function cardSnapshot(w) {
+    const css = getComputedStyle(document.documentElement), color = k => css.getPropertyValue("--" + k).trim();
+    const text = color("text"), secondary = color("secondary"), accent = color("accent");
+    const small = s => [[s.toLocaleUpperCase(), { size: 14, weight: 600, color: secondary }]];
+    const blocks = [{ runs: [[w.cyr, { size: 40, weight: 600, serif: true, color: color("word") }]], gap: 12 }];
+    for (const [i, s] of w.senses.entries()) {
+        if (s.label) blocks.push({ runs: small(s.label), gap: 2 });
+        blocks.push({ runs: [[(w.senses.length > 1 ? i + 1 + ". " : "") + s.text, { size: 22, color: text }]], gap: s.note ? 0 : 6 });
+        if (s.note) blocks.push({ runs: [[s.note, { size: 17, color: secondary }]], gap: 6 });
+    }
+    if (w.examples.length) blocks.push({ runs: small(t("Примеры")), gap: 4 });
+    for (const e of w.examples) {
+        blocks.push({ runs: markedParts(e.text).map(([part, marked]) => [part, { size: 21, serif: true, weight: marked ? 600 : 400, color: marked ? accent : text }]) });
+        blocks.push({ runs: [[e.tr, { size: 17, color: secondary }]], gap: 10 });
+    }
+    if (w.note) blocks.push({ runs: [[t("Полезно знать") + ": " + w.note, { size: 17, color: text }]] });
+    const { cardPicture } = await import("./picture.js");
+    return cardPicture(blocks, color("card"));
+}
+
+// Fills in a report of an imported card; sending waits for it.
+async function prefillImported(w, r) {
+    r.busy = true;
+    try {
+        const [found, image, { roleLabels }] = await Promise.all([R.importedReport(w.key).catch(() => null), cardSnapshot(w).catch(() => null), import("./import-review.js")]);
+        const note = found?.note;
+        const fields = note ? (note.fields ?? []).map((label, i) => label && t(roleLabels[i]) + ": " + label).filter(Boolean).join(", ") : "";
+        r.imported = { key: found?.key ?? w.key, deck: found?.deck ?? "", source: (found?.origin ?? "").slice(0, 1024),
+            type: [note?.type, fields].filter(Boolean).join(" · ").slice(0, 2000), raw: note?.raw ?? "", rawOn: true, rawOpen: false };
+        r.image ??= image;
+    } finally {
+        r.busy = false;
+        schedule();
+    }
 }
 
 // The report of an error from the last start, offered once.
@@ -2689,8 +2753,18 @@ const actions = {
         schedule();
     },
     report: arg => {
-        if (R.word(arg)?.family) return;
-        top().report = { key: arg, problem: null, text: "", email: T.state.email, error: "", image: null, imageError: false };
+        const r = top().report = { key: arg, problem: null, text: "", email: T.state.email, error: "", image: null, imageError: false };
+        if (R.word(arg)?.family) prefillImported(R.word(arg), r);
+        schedule();
+    },
+    reportraw: () => {
+        const s = top().report.imported;
+        s.rawOn = !s.rawOn;
+        schedule();
+    },
+    reportrawopen: () => {
+        const s = top().report.imported;
+        s.rawOpen = !s.rawOpen;
         schedule();
     },
     problem: arg => {
@@ -2700,7 +2774,16 @@ const actions = {
     sendreport: () => {
         const r = top().report;
         const w = R.word(r.key);
-        if (!w || w.family || !r.problem || r.busy) return;
+        if (!w || !r.problem || r.busy) return;
+        if (w.family) {
+            // The parts sent along say what is wrong: a comment may be left out.
+            if (!checkEmail(r)) return;
+            const s = r.imported, imported = {};
+            for (const [k, v] of [["deck", s.deck], ["source", s.source], ["type", s.type], ["raw", s.rawOn ? s.raw : ""]]) if (v.trim()) imported[k] = v.trim();
+            top().report = null;
+            send({ kind: "card", text: r.text.trim(), card: { key: s.key.slice(0, 120), word: w.cyr.slice(0, 120), problem: r.problem, imported }, ...picture(r) }, r.email.trim());
+            return;
+        }
         if (!r.text.trim()) {
             r.error = t("Напишите, что не так");
             return schedule();
@@ -3009,9 +3092,20 @@ root.addEventListener("click", ev => {
     else run();
 });
 
+// The field keeps its focus: only the line of what goes along follows it.
+function reportPart(key, v) {
+    const r = top().report;
+    r.imported[key] = v;
+    const line = root.querySelector("[data-report-sent]");
+    if (line) line.textContent = reportSent(r);
+}
+
 const inputs = {
     reporttext: v => (top().report.text = v),
     reportemail: v => (top().report.email = v),
+    reportdeck: v => reportPart("deck", v),
+    reportsource: v => reportPart("source", v),
+    reporttype: v => reportPart("type", v),
     writetext: v => (top().write.text = v),
     writeemail: v => (top().write.email = v),
     search: v => (top().q = v),

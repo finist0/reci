@@ -1058,7 +1058,7 @@ input[type="range"] { width: 100%; accent-color: var(--accent); margin-top: 8px;
 .news-items { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; font-size: 15px; line-height: 21px; }
 .news-items li::marker { color: var(--accent); }
 
-.dialog textarea, .dialog input[type="email"] {
+.dialog textarea, .dialog input[type="email"], .dialog input[type="text"] {
     width: 100%;
     padding: 10px 12px;
     border: 1px solid var(--divider);
@@ -1087,6 +1087,12 @@ button.headword { display: block; text-align: left; }
 .picture-size { flex: 1; color: var(--secondary); font-size: 14px; }
 .picture-note { color: var(--secondary); font-size: 12px; }
 .counter { margin-left: auto; color: var(--faint); font-size: 12px; }
+/* What a report of an imported card sends along. */
+.report-part { display: flex; flex-direction: column; gap: 4px; color: var(--secondary); font-size: 13px; }
+.report-raw { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.report-raw button { min-height: 44px; color: var(--text); text-align: start; }
+.report-raw button[aria-expanded] { color: var(--accent); font-weight: 600; }
+.raw-note { flex-basis: 100%; max-height: 240px; overflow: auto; margin: 0; }
 .packet { margin: 0; padding: 10px; border-radius: 12px; background: var(--panel); font-size: 12px; white-space: pre-wrap; word-break: break-all; }
 .policy { color: var(--accent); font-size: 14px; }
 .ids { display: flex; flex-direction: column; gap: 2px; }

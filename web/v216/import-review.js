@@ -1,6 +1,8 @@
 // Identity is scoped to one family. Repeated GUIDs can carry separate memberships.
 // A named HTML reference can decode to two Unicode scalars.
 export const maxCleanFieldBytes = 2 * 65536;
+// The roles of the fields of a note, in the order fieldsOf keeps them.
+export const roleLabels = ["Слово","Перевод","Пример","Перевод примера","Примечание"];
 export const fieldsOf = c => [c.word,c.meaning,c.example ?? "",c.exampleTranslation ?? "",c.note ?? ""];
 export const identity = c => c.guid != null ? "g:" + c.guid : c.noteId != null ? "n:" + c.noteId : "t:" + JSON.stringify(fieldsOf(c));
 // A 64-bit hash, so that the comparison of a large deck keeps no cleaned text

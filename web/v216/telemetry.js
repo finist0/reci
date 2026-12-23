@@ -375,8 +375,11 @@ export async function sendFeedback(message, email, app) {
     const m = { id: state.feedbackId, platform: platform(), app: app || "unknown", os: await osName(), ...message,
                 env: environment() };
     // The server refuses control characters; pasted text may carry some.
-    m.text = (m.text ?? "").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "");
+    const control = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g;
+    m.text = (m.text ?? "").replace(control, "");
     if (!m.text) delete m.text;
+    const imported = m.card?.imported;
+    if (imported) for (const k of Object.keys(imported)) imported[k] = imported[k].replace(control, "");
     if (email && message.kind !== "crash") m.email = email;
     if (m.image) {
         m.picture = uuid();

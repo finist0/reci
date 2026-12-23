@@ -17,7 +17,7 @@ const errors = {
     unsupportedFormat:"Выберите файл APKG, CSV, TSV или TXT"
 };
 const roles = ["word","meaning","example","exampleTranslation","note"];
-const labels = ["Слово","Перевод","Пример","Перевод примера","Примечание"];
+const labels = review.roleLabels;
 function node(tag,text) {
     const el = document.createElement(tag);
     if (text != null) { el.textContent = text; el.dir = "auto"; }
@@ -445,7 +445,7 @@ async function screen(initial,initialError,changed) {
         const cards = [];
         await ask({cards:true},batch => cards.push(...batch));
         await renew(job.id);
-        publication = await library.commit({id:fresh ? undefined : family?.id,name:title,learned:a,translation:b},{cards},revision,
+        publication = await library.commit({id:fresh ? undefined : family?.id,name:title,learned:a,translation:b,origin:job.origin ?? job.name},{cards},revision,
             {job:job.id,mapping:result.names,impact:counts});
         retryStudy = studyNow;
         libraryView();

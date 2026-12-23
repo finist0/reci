@@ -1,5 +1,6 @@
 import {readAnki} from "./anki/anki-reader.js";
-import {mapNotes,cleanField,suggestType,senseLine,plainExample} from "./anki/anki-text.js";
+import {mapNotes,cleanField,suggestType,senseLine,plainExample,rawNote} from "./anki/anki-text.js";
+import {deflateSync} from "./vendor/anki/fflate.mjs";
 import {AnkiLanguages,Sample,Hints} from "./anki/anki-language.js";
 
 import {Comparison,fieldsOf} from "./import-review.js";
@@ -82,8 +83,13 @@ export function review(mappings,selected,profiles,progress,family) {
     return {count,skipped,groups:[...groups.values()],names,
         guess:detector.pair(sample,{learnedHint:hints.learned,translationHint:hints.translation}),
         comparison:comparison.result(),
-        replay:each => mapNotes(from,mappings,{},null,{select,keep:false,each:(note,card) => card && each(card)})};
+        replay:each => mapNotes(from,mappings,{},null,{select,keep:false,each:(note,card) => card && each(card,note,from.types[note.notetypeId])})};
 }
+
+// Each card takes its note along for a report of it read wrong: the note type, the fields mapped
+// to the roles of a card and the note as the deck holds it, compressed.
+const utf8 = new TextEncoder();
+export const noteOf = (note,type,fields) => ({type:type.name,fields,raw:deflateSync(utf8.encode(rawNote(type.fields,note.fields)))});
 
 if (typeof WorkerGlobalScope !== "undefined" && self instanceof WorkerGlobalScope) self.onmessage = async ({data}) => {
     try {
@@ -92,8 +98,8 @@ if (typeof WorkerGlobalScope !== "undefined" && self instanceof WorkerGlobalScop
         else if (data.cards) {
             // The page holds the cards for its one library transaction; here only a batch.
             let batch = [];
-            reviewed.replay(card => {
-                batch.push(card);
+            reviewed.replay((card,note,type) => {
+                batch.push({...card,note:noteOf(note,type,reviewed.names[type.id])});
                 if (batch.length < 256) return;
                 self.postMessage({cards:batch});
                 batch = [];

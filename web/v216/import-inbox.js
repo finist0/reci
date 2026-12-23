@@ -204,7 +204,10 @@ export async function download(job,signal,transport = fetch,persist = replace) {
         filename ??= /(?:^|;)\s*filename=([a-z0-9._-]+)(?:;|$)/i.exec(disposition)?.[1];
         const endpoint = new URL(url).pathname.split("/").pop();
         const name = /\.colpkg$|^collection\.apkg$/i.test(endpoint) ? endpoint : filename || endpoint;
-        const completed = {...job,file:new Blob(parts),name};
+        // A report of a card names the link without its query and fragment: tokens live there.
+        const origin = new URL(url);
+        origin.search = "";
+        const completed = {...job,file:new Blob(parts),name,origin:origin.href};
         delete completed.partial; delete completed.etag; delete completed.link;
         await persist(completed);
         delete job.partial; delete job.etag; delete job.link;

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { readAnki } from "../v216/anki/anki-reader.js";
-import { mapNotes, cleanField, suggestMapping, suggestType, Summary, importedSenses, senseLine, markedParts, plainExample } from "../v216/anki/anki-text.js";
+import { mapNotes, cleanField, suggestMapping, suggestType, Summary, importedSenses, senseLine, markedParts, plainExample, rawNote, rawLimit } from "../v216/anki/anki-text.js";
 
 const fixture = name => readFileSync(new URL("../../tests/anki/" + name, import.meta.url));
 // The readers stream notes; these tests look at them as a list.
@@ -183,6 +183,17 @@ test("examples mark the studied word as built-in cards do and escape the deck's 
     const map = { Text: { word: 0, meaning: 1, example: 2, exampleTranslation: 3 } };
     const [text] = mapNotes(await readAnki("marks.tsv", note, {html: false}), map).cards;
     assert.deepEqual([text.example, text.exampleTranslation], ["<b>Hvala</b> [molim]", "*please*"]);
+});
+
+test("a report keeps the note as the deck holds it, without control characters, its start and end when long", () => {
+    assert.equal(rawNote(["Front", "Back"], ["zar\u001f", "<b>surely</b>\n\u0001x"]), "Front: zar\nBack: <b>surely</b>\nx");
+    assert.equal(rawNote(["Front"], ["a", "b"]), "Front: a\n2: b");
+    const long = rawNote(["Back"], ["<pre>gloss</pre>" + "w".repeat(40000) + "<ol><li>*Zar* ne?</li></ol>"]);
+    assert.equal(long.length, rawLimit);
+    assert.ok(long.startsWith("Back: <pre>gloss</pre>") && long.endsWith("<ol><li>*Zar* ne?</li></ol>") && long.includes("w\n\u2026\nw"));
+    // No half of a surrogate pair at either cut.
+    const emoji = rawNote(["F"], ["x".repeat(12284) + "\u{1F600}".repeat(4000)]);
+    assert.ok(emoji.length <= rawLimit && !/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/.test(emoji));
 });
 
 test("a Wiktionary dictionary export keeps its glosses as senses and its usage lines as examples", async () => {

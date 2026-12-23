@@ -110,6 +110,18 @@ export function markedParts(text) {
 
 export const plainExample = text => markedParts(text).map(p => p[0]).join("");
 
+// The note as the deck holds it, for a report of a card read wrong: each field after its name,
+// without the control characters the feedback server refuses. A longer note keeps its start and
+// its end, where a dictionary export has its glosses and its examples.
+export const rawLimit = 16384;
+export function rawNote(names, fields) {
+    const text = fields.map((f, i) => (names[i] ?? String(i + 1)) + ": " + f).join("\n")
+        .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "");
+    if (text.length <= rawLimit) return text;
+    const head = text.slice(0, 12288).replace(/[\ud800-\udbff]$/, "");
+    return head + "\n…\n" + text.slice(text.length - (rawLimit - 12288 - 3)).replace(/^[\udc00-\udfff]/, "");
+}
+
 // The senses on one line, as a preview of the deck shows them.
 export const senseLine = text => importedSenses(text).map(s => s.text).join("; ");
 

@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {address,download,limit,receiveShare} from "../v216/import-inbox.js";
-import {describe,review,summary,sectionSamples} from "../v216/import-worker.js";
+import {describe,review,summary,sectionSamples,noteOf} from "../v216/import-worker.js";
+import {inflateSync} from "../v216/vendor/anki/fflate.mjs";
 import {compare,separate} from "../v216/import-review.js";
 import {mergePreview,canonicalTag} from "../v216/import-library.js";
 
@@ -25,6 +26,11 @@ test("mapping, sample and confidence follow the corrected order of the shared TS
     assert.equal(cardsOf(swapped)[0].word,"pain");
     assert.equal(original.count,6);
     assert.equal(cardsOf(original).length,6);
+    // The note goes along with its type, its mapped fields and its text before parsing.
+    let kept;
+    original.replay((card,note,type) => { kept ??= noteOf(note,type,original.names[type.id]); });
+    assert.deepEqual({...kept,raw:new TextDecoder().decode(inflateSync(kept.raw))},
+        {type:"Text",fields:original.names.Text,raw:"French: pain\nWord: bread\nNote: x"});
     const reordered = await describe(fixture("pair.tsv"),"pair.tsv",{header:true},swapped.names);
     assert.equal(reordered.types[0].mapping.word,0);
 });
@@ -93,6 +99,8 @@ test("a private download validates HTTPS, omits credentials and bounds the decod
     assert.equal(await job.file.text(),"hello");
     assert.equal(job.name,"deck.tsv");
     assert.equal(job.link,undefined);
+    // A report of a card names the link without the query, where tokens live.
+    assert.equal(job.origin,"https://example.invalid/deck.tsv");
     await assert.rejects(download({link:input},undefined,async () => new Response("x",{headers:{"Content-Length":String(limit+1)}}),persist),/limit/);
     await assert.rejects(download({link:input},undefined,async () => new Response("no",{status:403}),persist),/network/);
 });

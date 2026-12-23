@@ -46,6 +46,8 @@ let snapshot;
 let pending = Promise.resolve();
 let builtinWords = [];
 export let importedSections = [];
+// What a report of an imported card offers to send (ImportLibrary.report).
+export const importedReport = key => library.report(key);
 // A reader keeps several examples as parallel lines of the example and its translation.
 export function importedExamples(text, tr) {
     if (!text && !tr) return [];
