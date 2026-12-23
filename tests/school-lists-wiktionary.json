@@ -1,0 +1,853 @@
+{
+ "_comment": "Wiktionary answers saved from the live sites in December 2026 (text CC BY-SA 4.0, Wiktionary contributors; trimmed to a few languages where long), run by web wiktionary.test.mjs, Android WiktionaryTest and iOS WiktionaryTests. rest: answers of https://en.wiktionary.org/api/rest_v1/page/definition/<title> for a word of the language learned, translated into English. wikitext: answers of https://ru.wiktionary.org/w/api.php?action=parse&format=json&formatversion=2&redirects=1&prop=wikitext|revid&origin=*&page=<title>, translated into Russian. expect: null when no usable sense, else up to three senses in order, the first example of those senses with the word between [ and ] and its translation. titles: [word, language learned, the titles asked in order]. sources: [learned, translation, host or null when no parser covers the pair].",
+ "rest": [
+  {
+   "title": "kuća",
+   "learned": "sr",
+   "response": {
+    "sh": [
+     {
+      "partOfSpeech": "Noun",
+      "language": "Serbo-Croatian",
+      "definitions": [
+       {
+        "definition": "<a rel=\"mw:WikiLink\" href=\"/wiki/house\" title=\"house\">house</a>",
+        "parsedExamples": [
+         {
+          "example": "Da li je to tvoja <b>kuća</b><span typeof=\"mw:Entity\">?</span>",
+          "translation": "Is that your house?"
+         }
+        ],
+        "examples": [
+         "Da li je to tvoja <b>kuća</b><span typeof=\"mw:Entity\">?</span>"
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "senses": [
+     "house"
+    ],
+    "example": "Da li je to tvoja [kuća]?",
+    "exampleTr": "Is that your house?"
+   }
+  },
+  {
+   "title": "кућа",
+   "learned": "sr",
+   "response": {
+    "sh": [
+     {
+      "partOfSpeech": "Noun",
+      "language": "Serbo-Croatian",
+      "definitions": [
+       {
+        "definition": "<a rel=\"mw:WikiLink\" href=\"/wiki/house\" title=\"house\">house</a>",
+        "parsedExamples": [
+         {
+          "translation": "Is that your house?",
+          "example": "<span class=\"Cyrl\" lang=\"sh\" about=\"#mwt8\" typeof=\"mw:Transclusion\">Да ли је то твоја <b>кућа</b><span typeof=\"mw:Entity\">?</span></span><link rel=\"mw:PageProp/Category\" href=\"./Category:Serbo-Croatian_terms_with_redundant_script_codes#КУЋА\" about=\"#mwt8\">"
+         }
+        ],
+        "examples": [
+         "<span class=\"Cyrl\" lang=\"sh\" about=\"#mwt8\" typeof=\"mw:Transclusion\">Да ли је то твоја <b>кућа</b><span typeof=\"mw:Entity\">?</span></span><link rel=\"mw:PageProp/Category\" href=\"./Category:Serbo-Croatian_terms_with_redundant_script_codes#КУЋА\" about=\"#mwt8\">"
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "senses": [
+     "house"
+    ],
+    "example": "Да ли је то твоја [кућа]?",
+    "exampleTr": "Is that your house?"
+   }
+  },
+  {
+   "title": "говорить",
+   "learned": "ru",
+   "response": {
+    "ru": [
+     {
+      "partOfSpeech": "Verb",
+      "language": "Russian",
+      "definitions": [
+       {
+        "definition": "to <a rel=\"mw:WikiLink\" href=\"/wiki/speak\" title=\"speak\">speak</a>, to <a rel=\"mw:WikiLink\" href=\"/wiki/talk\" title=\"talk\">talk</a> (perfective поговорить)",
+        "parsedExamples": [
+         {
+          "example": "<a rel=\"mw:WikiLink\" href=\"/wiki/я#Russian\" title=\"я\">Я</a> <b>говорю́</b> <a rel=\"mw:WikiLink\" href=\"/wiki/по-русски#Russian\" title=\"по-русски\">по-ру́сски</a>.",
+          "transliteration": "Ja <b>govorjú</b> po-rússki.",
+          "translation": "I <b>speak</b> Russian."
+         }
+        ],
+        "examples": [
+         "<a rel=\"mw:WikiLink\" href=\"/wiki/я#Russian\" title=\"я\">Я</a> <b>говорю́</b> <a rel=\"mw:WikiLink\" href=\"/wiki/по-русски#Russian\" title=\"по-русски\">по-ру́сски</a>."
+        ]
+       },
+       {
+        "definition": "to <a rel=\"mw:WikiLink\" href=\"/wiki/say\" title=\"say\">say</a>, to <a rel=\"mw:WikiLink\" href=\"/wiki/tell\" title=\"tell\">tell</a> (perfective сказать)",
+        "parsedExamples": [
+         {
+          "example": "<a rel=\"mw:WikiLink\" href=\"/wiki/что#Russian\" title=\"что\">Что</a> <a rel=\"mw:WikiLink\" href=\"/wiki/она#Russian\" title=\"она\">она́</a> <b>говори́т</b><span typeof=\"mw:Entity\">?</span>",
+          "transliteration": "Što oná <b>govorít</b><span typeof=\"mw:Entity\">?</span>",
+          "translation": "What <b>is</b> she <b>saying</b>?"
+         }
+        ],
+        "examples": [
+         "<a rel=\"mw:WikiLink\" href=\"/wiki/что#Russian\" title=\"что\">Что</a> <a rel=\"mw:WikiLink\" href=\"/wiki/она#Russian\" title=\"она\">она́</a> <b>говори́т</b><span typeof=\"mw:Entity\">?</span>"
+        ]
+       }
+      ]
+     }
+    ],
+    "uk": [
+     {
+      "partOfSpeech": "Verb",
+      "language": "Ukrainian",
+      "definitions": [
+       {
+        "definition": "<span class=\"form-of-definition use-with-mention\" about=\"#mwt36\" typeof=\"mw:Transclusion\"><a rel=\"mw:WikiLink\" href=\"/wiki/Appendix:Glossary#third_person\" title=\"Appendix:Glossary\">third-person</a> <a rel=\"mw:WikiLink\" href=\"/wiki/Appendix:Glossary#singular_number\" title=\"Appendix:Glossary\">singular</a> <a rel=\"mw:WikiLink\" href=\"/wiki/Appendix:Glossary#present_tense\" title=\"Appendix:Glossary\">present</a> <a rel=\"mw:WikiLink\" href=\"/wiki/Appendix:Glossary#imperative_mood\" title=\"Appendix:Glossary\">imperative</a> of <span class=\"form-of-definition-link\"><i class=\"Cyrl mention\" lang=\"uk\"><a rel=\"mw:WikiLink\" href=\"/wiki/говорити#Ukrainian\" title=\"говорити\">говори́ти</a></i> <span class=\"mention-gloss-paren annotation-paren\">(</span><span lang=\"uk-Latn\" class=\"mention-tr tr Latn\">hovorýty</span><span class=\"mention-gloss-paren annotation-paren\">)</span></span></span>"
+       }
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "senses": [
+     "to speak, to talk (perfective поговорить)",
+     "to say, to tell (perfective сказать)"
+    ],
+    "example": "Я [говорю́] по-ру́сски.",
+    "exampleTr": "I speak Russian."
+   }
+  },
+  {
+   "title": "дом",
+   "learned": "ru",
+   "response": {
+    "be": [
+     {
+      "partOfSpeech": "Noun",
+      "language": "Belarusian",
+      "definitions": [
+       {
+        "definition": "<a rel=\"mw:WikiLink\" href=\"/wiki/home\" title=\"home\">home</a>, <a rel=\"mw:WikiLink\" href=\"/wiki/house\" title=\"house\">house</a>, <a rel=\"mw:WikiLink\" href=\"/wiki/abode\" title=\"abode\">abode</a> <span class=\"mention-gloss-paren\" about=\"#mwt8\" typeof=\"mw:Transclusion\">(</span><span class=\"mention-gloss\" about=\"#mwt8\">a dwelling</span><span class=\"mention-gloss-paren\" about=\"#mwt8\">)</span>"
+       },
+       {
+        "definition": "<a rel=\"mw:WikiLink\" href=\"/wiki/home\" title=\"home\">home</a> <span class=\"mention-gloss-paren\" about=\"#mwt11\" typeof=\"mw:Transclusion\">(</span><span class=\"mention-gloss\" about=\"#mwt11\">one’s native land<span typeof=\"mw:Entity\">;</span> the place or country in which one dwells<span typeof=\"mw:Entity\">;</span> the place where one’s ancestors dwell or dwelt</span><span class=\"mention-gloss-paren\" about=\"#mwt11\">)</span>",
+        "parsedExamples": [
+         {
+          "example": "Дзе ж мой <b>дом</b>, дзе мой люд<span typeof=\"mw:Entity\">?</span>",
+          "transliteration": "Dzje ž moj <b>dom</b>, dzje moj ljud<span typeof=\"mw:Entity\">?</span>",
+          "translation": "Where is my <b>home</b>, where are my people?"
+         }
+        ],
+        "examples": [
+         "Дзе ж мой <b>дом</b>, дзе мой люд<span typeof=\"mw:Entity\">?</span>"
+        ]
+       }
+      ]
+     },
+     {
+      "partOfSpeech": "Noun",
+      "language": "Belarusian",
+      "definitions": [
+       {
+        "definition": "<a rel=\"mw:WikiLink\" href=\"/wiki/building\" title=\"building\">building</a> <span class=\"mention-gloss-paren\" about=\"#mwt18\" typeof=\"mw:Transclusion\">(</span><span class=\"mention-gloss\" about=\"#mwt18\">a closed structure with walls and a roof</span><span class=\"mention-gloss-paren\" about=\"#mwt18\">)</span>"
+       }
+      ]
+     }
+    ],
+    "sh": [
+     {
+      "partOfSpeech": "Noun",
+      "language": "Serbo-Croatian",
+      "definitions": [
+       {
+        "definition": "<a rel=\"mw:WikiLink\" href=\"/wiki/home\" title=\"home\">home</a>, <a rel=\"mw:WikiLink\" href=\"/wiki/house\" title=\"house\">house</a>"
+       }
+      ]
+     }
+    ],
+    "ru": [
+     {
+      "partOfSpeech": "Noun",
+      "language": "Russian",
+      "definitions": [
+       {
+        "definition": "<a rel=\"mw:WikiLink\" href=\"/wiki/house\" title=\"house\">house</a>, <a rel=\"mw:WikiLink\" href=\"/wiki/building\" title=\"building\">building</a> <span class=\"mention-gloss-paren\" about=\"#mwt114\" typeof=\"mw:Transclusion\">(</span><span class=\"mention-gloss\" about=\"#mwt114\">a residential building</span><span class=\"mention-gloss-paren\" about=\"#mwt114\">)</span>",
+        "parsedExamples": [
+         {
+          "example": "<a rel=\"mw:WikiLink\" href=\"/wiki/обыскивать#Russian\" title=\"обыскивать\">обы́скивать</a> <b>дом</b> <a rel=\"mw:WikiLink\" href=\"/wiki/за#Russian\" title=\"за\">за</a> <b>до́мом</b>",
+          "transliteration": "obýskivatʹ <b>dom</b> za <b>dómom</b>",
+          "translation": "to search <b>house</b> by <b>house</b>"
+         },
+         {
+          "example": "<a rel=\"mw:WikiLink\" href=\"/wiki/квартирный#Russian\" title=\"квартирный\">кварти́рный</a> <b>дом</b>",
+          "transliteration": "kvartírnyj <b>dom</b>",
+          "translation": "apartment <b>building</b>; <b>block</b> of flats"
+         }
+        ],
+        "examples": [
+         "<a rel=\"mw:WikiLink\" href=\"/wiki/обыскивать#Russian\" title=\"обыскивать\">обы́скивать</a> <b>дом</b> <a rel=\"mw:WikiLink\" href=\"/wiki/за#Russian\" title=\"за\">за</a> <b>до́мом</b>",
+         "<a rel=\"mw:WikiLink\" href=\"/wiki/квартирный#Russian\" title=\"квартирный\">кварти́рный</a> <b>дом</b>"
+        ]
+       },
+       {
+        "definition": "<a rel=\"mw:WikiLink\" href=\"/wiki/house\" title=\"house\">house</a>, <a rel=\"mw:WikiLink\" href=\"/wiki/home\" title=\"home\">home</a>",
+        "parsedExamples": [
+         {
+          "example": "<a rel=\"mw:WikiLink\" href=\"/wiki/издательский#Russian\" title=\"издательский\">изда́тельский</a> <b>дом</b>",
+          "transliteration": "izdátelʹskij <b>dom</b>",
+          "translation": "publishing <b>house</b>"
+         },
+         {
+          "example": "<a rel=\"mw:WikiLink\" href=\"/wiki/сумасшедший_дом#Russian\" title=\"сумасшедший дом\">сумасше́дший <b>дом</b></a> <span typeof=\"mw:Entity\">/</span> <a rel=\"mw:WikiLink\" href=\"/wiki/дурдом#Russian\" title=\"дурдом\">дур<b>до́м</b></a>",
+          "transliteration": "sumasšédšij <b>dom</b> <span typeof=\"mw:Entity\">/</span> dur<b>dóm</b>",
+          "translation": "insane <b>asylum</b>; mad<b>house</b>"
+         },
+         {
+          "example": "<b>дом</b> <a rel=\"mw:WikiLink\" href=\"/wiki/отдых#Russian\" title=\"отдых\">о́тдыха</a>",
+          "transliteration": "<b>dom</b> ótdyxa",
+          "translation": "holiday <b>resort</b>"
+         },
+         {
+          "example": "<b>дом</b> <a rel=\"mw:WikiLink\" href=\"/wiki/престарелый#Russian\" title=\"престарелый\">престаре́лых</a>",
+          "transliteration": "<b>dom</b> prestarélyx",
+          "translation": "retirement <b>home</b>"
+         }
+        ],
+        "examples": [
+         "<a rel=\"mw:WikiLink\" href=\"/wiki/издательский#Russian\" title=\"издательский\">изда́тельский</a> <b>дом</b>",
+         "<a rel=\"mw:WikiLink\" href=\"/wiki/сумасшедший_дом#Russian\" title=\"сумасшедший дом\">сумасше́дший <b>дом</b></a> <span typeof=\"mw:Entity\">/</span> <a rel=\"mw:WikiLink\" href=\"/wiki/дурдом#Russian\" title=\"дурдом\">дур<b>до́м</b></a>",
+         "<b>дом</b> <a rel=\"mw:WikiLink\" href=\"/wiki/отдых#Russian\" title=\"отдых\">о́тдыха</a>",
+         "<b>дом</b> <a rel=\"mw:WikiLink\" href=\"/wiki/престарелый#Russian\" title=\"престарелый\">престаре́лых</a>"
+        ]
+       },
+       {
+        "definition": "<a rel=\"mw:WikiLink\" href=\"/wiki/plot\" title=\"plot\">plot</a> <span class=\"mention-gloss-paren\" about=\"#mwt125\" typeof=\"mw:Transclusion\">(</span><span class=\"mention-gloss\" about=\"#mwt125\">in some street addresses<span typeof=\"mw:Entity\">:</span> a group of buildings sharing the same street number</span><span class=\"mention-gloss-paren\" about=\"#mwt125\">)</span>",
+        "parsedExamples": [
+         {
+          "example": "<a rel=\"mw:WikiLink\" href=\"/wiki/московский#Russian\" title=\"московский\">Моско́вское</a> <a rel=\"mw:WikiLink\" href=\"/wiki/шоссе#Russian\" title=\"шоссе\">шоссе́</a>, <b>дом</b> 123, <a rel=\"mw:WikiLink\" href=\"/wiki/корпус#Russian\" title=\"корпус\">ко́рпус</a> 2, <a rel=\"mw:WikiLink\" href=\"/wiki/квартира#Russian\" title=\"квартира\">кварти́ра</a> 10",
+          "transliteration": "Moskóvskoje šossé, <b>dom</b> 123, kórpus 2, kvartíra 10",
+          "translation": "123 Moskovskoye highway, building 2, apartment 10"
+         }
+        ],
+        "examples": [
+         "<a rel=\"mw:WikiLink\" href=\"/wiki/московский#Russian\" title=\"московский\">Моско́вское</a> <a rel=\"mw:WikiLink\" href=\"/wiki/шоссе#Russian\" title=\"шоссе\">шоссе́</a>, <b>дом</b> 123, <a rel=\"mw:WikiLink\" href=\"/wiki/корпус#Russian\" title=\"корпус\">ко́рпус</a> 2, <a rel=\"mw:WikiLink\" href=\"/wiki/квартира#Russian\" title=\"квартира\">кварти́ра</a> 10"
+        ]
+       },
+       {
+        "definition": "<a rel=\"mw:WikiLink\" href=\"/wiki/home\" title=\"home\">home</a>",
+        "parsedExamples": [
+         {
+          "example": "<a rel=\"mw:WikiLink\" href=\"/wiki/родной#Russian\" title=\"родной\">родно́й</a> <b>дом</b>",
+          "transliteration": "rodnój <b>dom</b>",
+          "translation": "native <b>home</b>"
+         },
+         {
+          "example": "<b>Дом</b> <a rel=\"mw:WikiLink\" href=\"/wiki/англичанин#Russian\" title=\"англичанин\">англича́нина</a> — <a rel=\"mw:WikiLink\" href=\"/wiki/его#Russian\" title=\"его\">его́</a> <a rel=\"mw:WikiLink\" href=\"/wiki/крепость#Russian\" title=\"крепость\">кре́пость</a>.",
+          "transliteration": "<b>Dom</b> angličánina — jevó krépostʹ.",
+          "translation": "An Englishman's <b>home</b> is his castle."
+         }
+        ],
+        "examples": [
+         "<a rel=\"mw:WikiLink\" href=\"/wiki/родной#Russian\" title=\"родной\">родно́й</a> <b>дом</b>",
+         "<b>Дом</b> <a rel=\"mw:WikiLink\" href=\"/wiki/англичанин#Russian\" title=\"англичанин\">англича́нина</a> — <a rel=\"mw:WikiLink\" href=\"/wiki/его#Russian\" title=\"его\">его́</a> <a rel=\"mw:WikiLink\" href=\"/wiki/крепость#Russian\" title=\"крепость\">кре́пость</a>."
+        ]
+       },
+       {
+        "definition": "<a rel=\"mw:WikiLink\" href=\"/wiki/dynasty\" title=\"dynasty\">dynasty</a>, <a rel=\"mw:WikiLink\" href=\"/wiki/noble\" title=\"noble\">noble</a> <a rel=\"mw:WikiLink\" href=\"/wiki/house\" title=\"house\">house</a>",
+        "parsedExamples": [
+         {
+          "example": "<b>дом</b> <a rel=\"mw:WikiLink\" href=\"/wiki/Романов#Russian\" title=\"Романов\">Рома́новых</a>",
+          "transliteration": "<b>dom</b> Románovyx",
+          "translation": "the Romanov <b>dynasty</b>"
+         },
+         {
+          "example": "<a rel=\"mw:WikiLink\" href=\"/wiki/чума#Russian\" title=\"чума\">чума́</a> <a rel=\"mw:WikiLink\" href=\"/wiki/на#Russian\" title=\"на\">на</a> <a rel=\"mw:WikiLink\" href=\"/wiki/оба#Russian\" title=\"оба\">о́ба</a> <a rel=\"mw:WikiLink\" href=\"/wiki/ваш#Russian\" title=\"ваш\">ва́ши</a> <b>до́ма</b>",
+          "transliteration": "čumá na óba váši <b>dóma</b>",
+          "translation": "a plague on both your <b>houses</b>"
+         }
+        ],
+        "examples": [
+         "<b>дом</b> <a rel=\"mw:WikiLink\" href=\"/wiki/Романов#Russian\" title=\"Романов\">Рома́новых</a>",
+         "<a rel=\"mw:WikiLink\" href=\"/wiki/чума#Russian\" title=\"чума\">чума́</a> <a rel=\"mw:WikiLink\" href=\"/wiki/на#Russian\" title=\"на\">на</a> <a rel=\"mw:WikiLink\" href=\"/wiki/оба#Russian\" title=\"оба\">о́ба</a> <a rel=\"mw:WikiLink\" href=\"/wiki/ваш#Russian\" title=\"ваш\">ва́ши</a> <b>до́ма</b>"
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "senses": [
+     "house, building (a residential building)",
+     "house, home",
+     "plot (in some street addresses: a group of buildings sharing the same street number)"
+    ],
+    "example": "обы́скивать [дом] за [до́мом]",
+    "exampleTr": "to search house by house"
+   }
+  },
+  {
+   "title": "дом",
+   "learned": "sr",
+   "response": {
+    "be": [
+     {
+      "partOfSpeech": "Noun",
+      "language": "Belarusian",
+      "definitions": [
+       {
+        "definition": "<a rel=\"mw:WikiLink\" href=\"/wiki/home\" title=\"home\">home</a>, <a rel=\"mw:WikiLink\" href=\"/wiki/house\" title=\"house\">house</a>, <a rel=\"mw:WikiLink\" href=\"/wiki/abode\" title=\"abode\">abode</a> <span class=\"mention-gloss-paren\" about=\"#mwt8\" typeof=\"mw:Transclusion\">(</span><span class=\"mention-gloss\" about=\"#mwt8\">a dwelling</span><span class=\"mention-gloss-paren\" about=\"#mwt8\">)</span>"
+       },
+       {
+        "definition": "<a rel=\"mw:WikiLink\" href=\"/wiki/home\" title=\"home\">home</a> <span class=\"mention-gloss-paren\" about=\"#mwt11\" typeof=\"mw:Transclusion\">(</span><span class=\"mention-gloss\" about=\"#mwt11\">one’s native land<span typeof=\"mw:Entity\">;</span> the place or country in which one dwells<span typeof=\"mw:Entity\">;</span> the place where one’s ancestors dwell or dwelt</span><span class=\"mention-gloss-paren\" about=\"#mwt11\">)</span>",
+        "parsedExamples": [
+         {
+          "example": "Дзе ж мой <b>дом</b>, дзе мой люд<span typeof=\"mw:Entity\">?</span>",
+          "transliteration": "Dzje ž moj <b>dom</b>, dzje moj ljud<span typeof=\"mw:Entity\">?</span>",
+          "translation": "Where is my <b>home</b>, where are my people?"
+         }
+        ],
+        "examples": [
+         "Дзе ж мой <b>дом</b>, дзе мой люд<span typeof=\"mw:Entity\">?</span>"
+        ]
+       }
+      ]
+     },
+     {
+      "partOfSpeech": "Noun",
+      "language": "Belarusian",
+      "definitions": [
+       {
+        "definition": "<a rel=\"mw:WikiLink\" href=\"/wiki/building\" title=\"building\">building</a> <span class=\"mention-gloss-paren\" about=\"#mwt18\" typeof=\"mw:Transclusion\">(</span><span class=\"mention-gloss\" about=\"#mwt18\">a closed structure with walls and a roof</span><span class=\"mention-gloss-paren\" about=\"#mwt18\">)</span>"
+       }
+      ]
+     }
+    ],
+    "sh": [
+     {
+      "partOfSpeech": "Noun",
+      "language": "Serbo-Croatian",
+      "definitions": [
+       {
+        "definition": "<a rel=\"mw:WikiLink\" href=\"/wiki/home\" title=\"home\">home</a>, <a rel=\"mw:WikiLink\" href=\"/wiki/house\" title=\"house\">house</a>"
+       }
+      ]
+     }
+    ],
+    "ru": [
+     {
+      "partOfSpeech": "Noun",
+      "language": "Russian",
+      "definitions": [
+       {
+        "definition": "<a rel=\"mw:WikiLink\" href=\"/wiki/house\" title=\"house\">house</a>, <a rel=\"mw:WikiLink\" href=\"/wiki/building\" title=\"building\">building</a> <span class=\"mention-gloss-paren\" about=\"#mwt114\" typeof=\"mw:Transclusion\">(</span><span class=\"mention-gloss\" about=\"#mwt114\">a residential building</span><span class=\"mention-gloss-paren\" about=\"#mwt114\">)</span>",
+        "parsedExamples": [
+         {
+          "example": "<a rel=\"mw:WikiLink\" href=\"/wiki/обыскивать#Russian\" title=\"обыскивать\">обы́скивать</a> <b>дом</b> <a rel=\"mw:WikiLink\" href=\"/wiki/за#Russian\" title=\"за\">за</a> <b>до́мом</b>",
+          "transliteration": "obýskivatʹ <b>dom</b> za <b>dómom</b>",
+          "translation": "to search <b>house</b> by <b>house</b>"
+         },
+         {
+          "example": "<a rel=\"mw:WikiLink\" href=\"/wiki/квартирный#Russian\" title=\"квартирный\">кварти́рный</a> <b>дом</b>",
+          "transliteration": "kvartírnyj <b>dom</b>",
+          "translation": "apartment <b>building</b>; <b>block</b> of flats"
+         }
+        ],
+        "examples": [
+         "<a rel=\"mw:WikiLink\" href=\"/wiki/обыскивать#Russian\" title=\"обыскивать\">обы́скивать</a> <b>дом</b> <a rel=\"mw:WikiLink\" href=\"/wiki/за#Russian\" title=\"за\">за</a> <b>до́мом</b>",
+         "<a rel=\"mw:WikiLink\" href=\"/wiki/квартирный#Russian\" title=\"квартирный\">кварти́рный</a> <b>дом</b>"
+        ]
+       },
+       {
+        "definition": "<a rel=\"mw:WikiLink\" href=\"/wiki/house\" title=\"house\">house</a>, <a rel=\"mw:WikiLink\" href=\"/wiki/home\" title=\"home\">home</a>",
+        "parsedExamples": [
+         {
+          "example": "<a rel=\"mw:WikiLink\" href=\"/wiki/издательский#Russian\" title=\"издательский\">изда́тельский</a> <b>дом</b>",
+          "transliteration": "izdátelʹskij <b>dom</b>",
+          "translation": "publishing <b>house</b>"
+         },
+         {
+          "example": "<a rel=\"mw:WikiLink\" href=\"/wiki/сумасшедший_дом#Russian\" title=\"сумасшедший дом\">сумасше́дший <b>дом</b></a> <span typeof=\"mw:Entity\">/</span> <a rel=\"mw:WikiLink\" href=\"/wiki/дурдом#Russian\" title=\"дурдом\">дур<b>до́м</b></a>",
+          "transliteration": "sumasšédšij <b>dom</b> <span typeof=\"mw:Entity\">/</span> dur<b>dóm</b>",
+          "translation": "insane <b>asylum</b>; mad<b>house</b>"
+         },
+         {
+          "example": "<b>дом</b> <a rel=\"mw:WikiLink\" href=\"/wiki/отдых#Russian\" title=\"отдых\">о́тдыха</a>",
+          "transliteration": "<b>dom</b> ótdyxa",
+          "translation": "holiday <b>resort</b>"
+         },
+         {
+          "example": "<b>дом</b> <a rel=\"mw:WikiLink\" href=\"/wiki/престарелый#Russian\" title=\"престарелый\">престаре́лых</a>",
+          "transliteration": "<b>dom</b> prestarélyx",
+          "translation": "retirement <b>home</b>"
+         }
+        ],
+        "examples": [
+         "<a rel=\"mw:WikiLink\" href=\"/wiki/издательский#Russian\" title=\"издательский\">изда́тельский</a> <b>дом</b>",
+         "<a rel=\"mw:WikiLink\" href=\"/wiki/сумасшедший_дом#Russian\" title=\"сумасшедший дом\">сумасше́дший <b>дом</b></a> <span typeof=\"mw:Entity\">/</span> <a rel=\"mw:WikiLink\" href=\"/wiki/дурдом#Russian\" title=\"дурдом\">дур<b>до́м</b></a>",
+         "<b>дом</b> <a rel=\"mw:WikiLink\" href=\"/wiki/отдых#Russian\" title=\"отдых\">о́тдыха</a>",
+         "<b>дом</b> <a rel=\"mw:WikiLink\" href=\"/wiki/престарелый#Russian\" title=\"престарелый\">престаре́лых</a>"
+        ]
+       },
+       {
+        "definition": "<a rel=\"mw:WikiLink\" href=\"/wiki/plot\" title=\"plot\">plot</a> <span class=\"mention-gloss-paren\" about=\"#mwt125\" typeof=\"mw:Transclusion\">(</span><span class=\"mention-gloss\" about=\"#mwt125\">in some street addresses<span typeof=\"mw:Entity\">:</span> a group of buildings sharing the same street number</span><span class=\"mention-gloss-paren\" about=\"#mwt125\">)</span>",
+        "parsedExamples": [
+         {
+          "example": "<a rel=\"mw:WikiLink\" href=\"/wiki/московский#Russian\" title=\"московский\">Моско́вское</a> <a rel=\"mw:WikiLink\" href=\"/wiki/шоссе#Russian\" title=\"шоссе\">шоссе́</a>, <b>дом</b> 123, <a rel=\"mw:WikiLink\" href=\"/wiki/корпус#Russian\" title=\"корпус\">ко́рпус</a> 2, <a rel=\"mw:WikiLink\" href=\"/wiki/квартира#Russian\" title=\"квартира\">кварти́ра</a> 10",
+          "transliteration": "Moskóvskoje šossé, <b>dom</b> 123, kórpus 2, kvartíra 10",
+          "translation": "123 Moskovskoye highway, building 2, apartment 10"
+         }
+        ],
+        "examples": [
+         "<a rel=\"mw:WikiLink\" href=\"/wiki/московский#Russian\" title=\"московский\">Моско́вское</a> <a rel=\"mw:WikiLink\" href=\"/wiki/шоссе#Russian\" title=\"шоссе\">шоссе́</a>, <b>дом</b> 123, <a rel=\"mw:WikiLink\" href=\"/wiki/корпус#Russian\" title=\"корпус\">ко́рпус</a> 2, <a rel=\"mw:WikiLink\" href=\"/wiki/квартира#Russian\" title=\"квартира\">кварти́ра</a> 10"
+        ]
+       },
+       {
+        "definition": "<a rel=\"mw:WikiLink\" href=\"/wiki/home\" title=\"home\">home</a>",
+        "parsedExamples": [
+         {
+          "example": "<a rel=\"mw:WikiLink\" href=\"/wiki/родной#Russian\" title=\"родной\">родно́й</a> <b>дом</b>",
+          "transliteration": "rodnój <b>dom</b>",
+          "translation": "native <b>home</b>"
+         },
+         {
+          "example": "<b>Дом</b> <a rel=\"mw:WikiLink\" href=\"/wiki/англичанин#Russian\" title=\"англичанин\">англича́нина</a> — <a rel=\"mw:WikiLink\" href=\"/wiki/его#Russian\" title=\"его\">его́</a> <a rel=\"mw:WikiLink\" href=\"/wiki/крепость#Russian\" title=\"крепость\">кре́пость</a>.",
+          "transliteration": "<b>Dom</b> angličánina — jevó krépostʹ.",
+          "translation": "An Englishman's <b>home</b> is his castle."
+         }
+        ],
+        "examples": [
+         "<a rel=\"mw:WikiLink\" href=\"/wiki/родной#Russian\" title=\"родной\">родно́й</a> <b>дом</b>",
+         "<b>Дом</b> <a rel=\"mw:WikiLink\" href=\"/wiki/англичанин#Russian\" title=\"англичанин\">англича́нина</a> — <a rel=\"mw:WikiLink\" href=\"/wiki/его#Russian\" title=\"его\">его́</a> <a rel=\"mw:WikiLink\" href=\"/wiki/крепость#Russian\" title=\"крепость\">кре́пость</a>."
+        ]
+       },
+       {
+        "definition": "<a rel=\"mw:WikiLink\" href=\"/wiki/dynasty\" title=\"dynasty\">dynasty</a>, <a rel=\"mw:WikiLink\" href=\"/wiki/noble\" title=\"noble\">noble</a> <a rel=\"mw:WikiLink\" href=\"/wiki/house\" title=\"house\">house</a>",
+        "parsedExamples": [
+         {
+          "example": "<b>дом</b> <a rel=\"mw:WikiLink\" href=\"/wiki/Романов#Russian\" title=\"Романов\">Рома́новых</a>",
+          "transliteration": "<b>dom</b> Románovyx",
+          "translation": "the Romanov <b>dynasty</b>"
+         },
+         {
+          "example": "<a rel=\"mw:WikiLink\" href=\"/wiki/чума#Russian\" title=\"чума\">чума́</a> <a rel=\"mw:WikiLink\" href=\"/wiki/на#Russian\" title=\"на\">на</a> <a rel=\"mw:WikiLink\" href=\"/wiki/оба#Russian\" title=\"оба\">о́ба</a> <a rel=\"mw:WikiLink\" href=\"/wiki/ваш#Russian\" title=\"ваш\">ва́ши</a> <b>до́ма</b>",
+          "transliteration": "čumá na óba váši <b>dóma</b>",
+          "translation": "a plague on both your <b>houses</b>"
+         }
+        ],
+        "examples": [
+         "<b>дом</b> <a rel=\"mw:WikiLink\" href=\"/wiki/Романов#Russian\" title=\"Романов\">Рома́новых</a>",
+         "<a rel=\"mw:WikiLink\" href=\"/wiki/чума#Russian\" title=\"чума\">чума́</a> <a rel=\"mw:WikiLink\" href=\"/wiki/на#Russian\" title=\"на\">на</a> <a rel=\"mw:WikiLink\" href=\"/wiki/оба#Russian\" title=\"оба\">о́ба</a> <a rel=\"mw:WikiLink\" href=\"/wiki/ваш#Russian\" title=\"ваш\">ва́ши</a> <b>до́ма</b>"
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "senses": [
+     "home, house"
+    ],
+    "example": "",
+    "exampleTr": ""
+   }
+  },
+  {
+   "title": "дом",
+   "learned": "de",
+   "response": {
+    "be": [
+     {
+      "partOfSpeech": "Noun",
+      "language": "Belarusian",
+      "definitions": [
+       {
+        "definition": "<a rel=\"mw:WikiLink\" href=\"/wiki/home\" title=\"home\">home</a>, <a rel=\"mw:WikiLink\" href=\"/wiki/house\" title=\"house\">house</a>, <a rel=\"mw:WikiLink\" href=\"/wiki/abode\" title=\"abode\">abode</a> <span class=\"mention-gloss-paren\" about=\"#mwt8\" typeof=\"mw:Transclusion\">(</span><span class=\"mention-gloss\" about=\"#mwt8\">a dwelling</span><span class=\"mention-gloss-paren\" about=\"#mwt8\">)</span>"
+       },
+       {
+        "definition": "<a rel=\"mw:WikiLink\" href=\"/wiki/home\" title=\"home\">home</a> <span class=\"mention-gloss-paren\" about=\"#mwt11\" typeof=\"mw:Transclusion\">(</span><span class=\"mention-gloss\" about=\"#mwt11\">one’s native land<span typeof=\"mw:Entity\">;</span> the place or country in which one dwells<span typeof=\"mw:Entity\">;</span> the place where one’s ancestors dwell or dwelt</span><span class=\"mention-gloss-paren\" about=\"#mwt11\">)</span>",
+        "parsedExamples": [
+         {
+          "example": "Дзе ж мой <b>дом</b>, дзе мой люд<span typeof=\"mw:Entity\">?</span>",
+          "transliteration": "Dzje ž moj <b>dom</b>, dzje moj ljud<span typeof=\"mw:Entity\">?</span>",
+          "translation": "Where is my <b>home</b>, where are my people?"
+         }
+        ],
+        "examples": [
+         "Дзе ж мой <b>дом</b>, дзе мой люд<span typeof=\"mw:Entity\">?</span>"
+        ]
+       }
+      ]
+     },
+     {
+      "partOfSpeech": "Noun",
+      "language": "Belarusian",
+      "definitions": [
+       {
+        "definition": "<a rel=\"mw:WikiLink\" href=\"/wiki/building\" title=\"building\">building</a> <span class=\"mention-gloss-paren\" about=\"#mwt18\" typeof=\"mw:Transclusion\">(</span><span class=\"mention-gloss\" about=\"#mwt18\">a closed structure with walls and a roof</span><span class=\"mention-gloss-paren\" about=\"#mwt18\">)</span>"
+       }
+      ]
+     }
+    ],
+    "sh": [
+     {
+      "partOfSpeech": "Noun",
+      "language": "Serbo-Croatian",
+      "definitions": [
+       {
+        "definition": "<a rel=\"mw:WikiLink\" href=\"/wiki/home\" title=\"home\">home</a>, <a rel=\"mw:WikiLink\" href=\"/wiki/house\" title=\"house\">house</a>"
+       }
+      ]
+     }
+    ],
+    "ru": [
+     {
+      "partOfSpeech": "Noun",
+      "language": "Russian",
+      "definitions": [
+       {
+        "definition": "<a rel=\"mw:WikiLink\" href=\"/wiki/house\" title=\"house\">house</a>, <a rel=\"mw:WikiLink\" href=\"/wiki/building\" title=\"building\">building</a> <span class=\"mention-gloss-paren\" about=\"#mwt114\" typeof=\"mw:Transclusion\">(</span><span class=\"mention-gloss\" about=\"#mwt114\">a residential building</span><span class=\"mention-gloss-paren\" about=\"#mwt114\">)</span>",
+        "parsedExamples": [
+         {
+          "example": "<a rel=\"mw:WikiLink\" href=\"/wiki/обыскивать#Russian\" title=\"обыскивать\">обы́скивать</a> <b>дом</b> <a rel=\"mw:WikiLink\" href=\"/wiki/за#Russian\" title=\"за\">за</a> <b>до́мом</b>",
+          "transliteration": "obýskivatʹ <b>dom</b> za <b>dómom</b>",
+          "translation": "to search <b>house</b> by <b>house</b>"
+         },
+         {
+          "example": "<a rel=\"mw:WikiLink\" href=\"/wiki/квартирный#Russian\" title=\"квартирный\">кварти́рный</a> <b>дом</b>",
+          "transliteration": "kvartírnyj <b>dom</b>",
+          "translation": "apartment <b>building</b>; <b>block</b> of flats"
+         }
+        ],
+        "examples": [
+         "<a rel=\"mw:WikiLink\" href=\"/wiki/обыскивать#Russian\" title=\"обыскивать\">обы́скивать</a> <b>дом</b> <a rel=\"mw:WikiLink\" href=\"/wiki/за#Russian\" title=\"за\">за</a> <b>до́мом</b>",
+         "<a rel=\"mw:WikiLink\" href=\"/wiki/квартирный#Russian\" title=\"квартирный\">кварти́рный</a> <b>дом</b>"
+        ]
+       },
+       {
+        "definition": "<a rel=\"mw:WikiLink\" href=\"/wiki/house\" title=\"house\">house</a>, <a rel=\"mw:WikiLink\" href=\"/wiki/home\" title=\"home\">home</a>",
+        "parsedExamples": [
+         {
+          "example": "<a rel=\"mw:WikiLink\" href=\"/wiki/издательский#Russian\" title=\"издательский\">изда́тельский</a> <b>дом</b>",
+          "transliteration": "izdátelʹskij <b>dom</b>",
+          "translation": "publishing <b>house</b>"
+         },
+         {
+          "example": "<a rel=\"mw:WikiLink\" href=\"/wiki/сумасшедший_дом#Russian\" title=\"сумасшедший дом\">сумасше́дший <b>дом</b></a> <span typeof=\"mw:Entity\">/</span> <a rel=\"mw:WikiLink\" href=\"/wiki/дурдом#Russian\" title=\"дурдом\">дур<b>до́м</b></a>",
+          "transliteration": "sumasšédšij <b>dom</b> <span typeof=\"mw:Entity\">/</span> dur<b>dóm</b>",
+          "translation": "insane <b>asylum</b>; mad<b>house</b>"
+         },
+         {
+          "example": "<b>дом</b> <a rel=\"mw:WikiLink\" href=\"/wiki/отдых#Russian\" title=\"отдых\">о́тдыха</a>",
+          "transliteration": "<b>dom</b> ótdyxa",
+          "translation": "holiday <b>resort</b>"
+         },
+         {
+          "example": "<b>дом</b> <a rel=\"mw:WikiLink\" href=\"/wiki/престарелый#Russian\" title=\"престарелый\">престаре́лых</a>",
+          "transliteration": "<b>dom</b> prestarélyx",
+          "translation": "retirement <b>home</b>"
+         }
+        ],
+        "examples": [
+         "<a rel=\"mw:WikiLink\" href=\"/wiki/издательский#Russian\" title=\"издательский\">изда́тельский</a> <b>дом</b>",
+         "<a rel=\"mw:WikiLink\" href=\"/wiki/сумасшедший_дом#Russian\" title=\"сумасшедший дом\">сумасше́дший <b>дом</b></a> <span typeof=\"mw:Entity\">/</span> <a rel=\"mw:WikiLink\" href=\"/wiki/дурдом#Russian\" title=\"дурдом\">дур<b>до́м</b></a>",
+         "<b>дом</b> <a rel=\"mw:WikiLink\" href=\"/wiki/отдых#Russian\" title=\"отдых\">о́тдыха</a>",
+         "<b>дом</b> <a rel=\"mw:WikiLink\" href=\"/wiki/престарелый#Russian\" title=\"престарелый\">престаре́лых</a>"
+        ]
+       },
+       {
+        "definition": "<a rel=\"mw:WikiLink\" href=\"/wiki/plot\" title=\"plot\">plot</a> <span class=\"mention-gloss-paren\" about=\"#mwt125\" typeof=\"mw:Transclusion\">(</span><span class=\"mention-gloss\" about=\"#mwt125\">in some street addresses<span typeof=\"mw:Entity\">:</span> a group of buildings sharing the same street number</span><span class=\"mention-gloss-paren\" about=\"#mwt125\">)</span>",
+        "parsedExamples": [
+         {
+          "example": "<a rel=\"mw:WikiLink\" href=\"/wiki/московский#Russian\" title=\"московский\">Моско́вское</a> <a rel=\"mw:WikiLink\" href=\"/wiki/шоссе#Russian\" title=\"шоссе\">шоссе́</a>, <b>дом</b> 123, <a rel=\"mw:WikiLink\" href=\"/wiki/корпус#Russian\" title=\"корпус\">ко́рпус</a> 2, <a rel=\"mw:WikiLink\" href=\"/wiki/квартира#Russian\" title=\"квартира\">кварти́ра</a> 10",
+          "transliteration": "Moskóvskoje šossé, <b>dom</b> 123, kórpus 2, kvartíra 10",
+          "translation": "123 Moskovskoye highway, building 2, apartment 10"
+         }
+        ],
+        "examples": [
+         "<a rel=\"mw:WikiLink\" href=\"/wiki/московский#Russian\" title=\"московский\">Моско́вское</a> <a rel=\"mw:WikiLink\" href=\"/wiki/шоссе#Russian\" title=\"шоссе\">шоссе́</a>, <b>дом</b> 123, <a rel=\"mw:WikiLink\" href=\"/wiki/корпус#Russian\" title=\"корпус\">ко́рпус</a> 2, <a rel=\"mw:WikiLink\" href=\"/wiki/квартира#Russian\" title=\"квартира\">кварти́ра</a> 10"
+        ]
+       },
+       {
+        "definition": "<a rel=\"mw:WikiLink\" href=\"/wiki/home\" title=\"home\">home</a>",
+        "parsedExamples": [
+         {
+          "example": "<a rel=\"mw:WikiLink\" href=\"/wiki/родной#Russian\" title=\"родной\">родно́й</a> <b>дом</b>",
+          "transliteration": "rodnój <b>dom</b>",
+          "translation": "native <b>home</b>"
+         },
+         {
+          "example": "<b>Дом</b> <a rel=\"mw:WikiLink\" href=\"/wiki/англичанин#Russian\" title=\"англичанин\">англича́нина</a> — <a rel=\"mw:WikiLink\" href=\"/wiki/его#Russian\" title=\"его\">его́</a> <a rel=\"mw:WikiLink\" href=\"/wiki/крепость#Russian\" title=\"крепость\">кре́пость</a>.",
+          "transliteration": "<b>Dom</b> angličánina — jevó krépostʹ.",
+          "translation": "An Englishman's <b>home</b> is his castle."
+         }
+        ],
+        "examples": [
+         "<a rel=\"mw:WikiLink\" href=\"/wiki/родной#Russian\" title=\"родной\">родно́й</a> <b>дом</b>",
+         "<b>Дом</b> <a rel=\"mw:WikiLink\" href=\"/wiki/англичанин#Russian\" title=\"англичанин\">англича́нина</a> — <a rel=\"mw:WikiLink\" href=\"/wiki/его#Russian\" title=\"его\">его́</a> <a rel=\"mw:WikiLink\" href=\"/wiki/крепость#Russian\" title=\"крепость\">кре́пость</a>."
+        ]
+       },
+       {
+        "definition": "<a rel=\"mw:WikiLink\" href=\"/wiki/dynasty\" title=\"dynasty\">dynasty</a>, <a rel=\"mw:WikiLink\" href=\"/wiki/noble\" title=\"noble\">noble</a> <a rel=\"mw:WikiLink\" href=\"/wiki/house\" title=\"house\">house</a>",
+        "parsedExamples": [
+         {
+          "example": "<b>дом</b> <a rel=\"mw:WikiLink\" href=\"/wiki/Романов#Russian\" title=\"Романов\">Рома́новых</a>",
+          "transliteration": "<b>dom</b> Románovyx",
+          "translation": "the Romanov <b>dynasty</b>"
+         },
+         {
+          "example": "<a rel=\"mw:WikiLink\" href=\"/wiki/чума#Russian\" title=\"чума\">чума́</a> <a rel=\"mw:WikiLink\" href=\"/wiki/на#Russian\" title=\"на\">на</a> <a rel=\"mw:WikiLink\" href=\"/wiki/оба#Russian\" title=\"оба\">о́ба</a> <a rel=\"mw:WikiLink\" href=\"/wiki/ваш#Russian\" title=\"ваш\">ва́ши</a> <b>до́ма</b>",
+          "transliteration": "čumá na óba váši <b>dóma</b>",
+          "translation": "a plague on both your <b>houses</b>"
+         }
+        ],
+        "examples": [
+         "<b>дом</b> <a rel=\"mw:WikiLink\" href=\"/wiki/Романов#Russian\" title=\"Романов\">Рома́новых</a>",
+         "<a rel=\"mw:WikiLink\" href=\"/wiki/чума#Russian\" title=\"чума\">чума́</a> <a rel=\"mw:WikiLink\" href=\"/wiki/на#Russian\" title=\"на\">на</a> <a rel=\"mw:WikiLink\" href=\"/wiki/оба#Russian\" title=\"оба\">о́ба</a> <a rel=\"mw:WikiLink\" href=\"/wiki/ваш#Russian\" title=\"ваш\">ва́ши</a> <b>до́ма</b>"
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "expect": null
+  },
+  {
+   "title": "molim",
+   "learned": "sr",
+   "response": {
+    "sh": [
+     {
+      "partOfSpeech": "Verb",
+      "language": "Serbo-Croatian",
+      "definitions": [
+       {
+        "definition": "<span class=\"form-of-definition use-with-mention\" about=\"#mwt3\" typeof=\"mw:Transclusion\"><a rel=\"mw:WikiLink\" href=\"/wiki/Appendix:Glossary#first_person\" title=\"Appendix:Glossary\">first-person</a> <a rel=\"mw:WikiLink\" href=\"/wiki/Appendix:Glossary#singular_number\" title=\"Appendix:Glossary\">singular</a> <a rel=\"mw:WikiLink\" href=\"/wiki/Appendix:Glossary#present_tense\" title=\"Appendix:Glossary\">present</a> of <span class=\"form-of-definition-link\"><i class=\"Latn mention\" lang=\"sh\"><a rel=\"mw:WikiLink\" href=\"/wiki/moliti#Serbo-Croatian\" title=\"moliti\">moliti</a></i></span></span>"
+       }
+      ]
+     }
+    ]
+   },
+   "expect": null
+  },
+  {
+   "title": "ćerka",
+   "learned": "sr",
+   "response": {
+    "sh": [
+     {
+      "partOfSpeech": "Noun",
+      "language": "Serbo-Croatian",
+      "definitions": [
+       {
+        "definition": "<span class=\"usage-label-sense\" about=\"#mwt4\" typeof=\"mw:Transclusion\"></span> <span class=\"form-of-definition use-with-mention\" about=\"#mwt5\" typeof=\"mw:Transclusion\">alternative form of <span class=\"form-of-definition-link\"><i class=\"Latn mention\" lang=\"sh\"><a rel=\"mw:WikiLink\" href=\"/wiki/kćerka#Serbo-Croatian\" title=\"kćerka\">kćérka</a></i></span></span>"
+       }
+      ]
+     }
+    ]
+   },
+   "expect": null
+  }
+ ],
+ "wikitext": [
+  {
+   "title": "ћерка",
+   "learned": "sr",
+   "response": {
+    "parse": {
+     "title": "ћерка",
+     "revid": 8751286,
+     "wikitext": "= {{-sr-}} =\n\n=== Морфологические и синтаксические свойства ===\n{{сущ sr f|слоги={{по-слогам|ћерка}}|соотв=||}}\n\n{{морфо |прист1=|корень1=|суфф1=|оконч=}}\n\n=== Произношение ===\n{{transcription||}}\n\n=== Семантические свойства ===\n\n==== Значение ====\n# [[дочь]] {{пример||перевод=}}\n# \n# \n\n==== Синонимы ====\n# \n# \n\n==== Антонимы ====\n# \n# \n\n==== Гиперонимы ====\n# \n# \n\n==== Гипонимы ====\n# \n# \n\n=== Родственные слова ===\n{{родств-блок\n|умласк=\n|имена-собственные=\n|существительные=\n|прилагательные=\n|глаголы=\n|наречия=\n}}\n\n=== Этимология ===\nОт {{этимология:|sr}}\n\n=== Фразеологизмы и устойчивые сочетания ===\n* \n\n<!-- Служебное: -->\n{{improve|sr|морфо|транскрипция/мн|пример|синонимы|гиперонимы|этимология}}\n{{Категория|язык=sr|Отношения родства|}}\n{{длина слова|5|sr}}"
+    }
+   },
+   "expect": {
+    "senses": [
+     "дочь"
+    ],
+    "example": "",
+    "exampleTr": ""
+   }
+  },
+  {
+   "title": "kuća",
+   "learned": "sr",
+   "response": {
+    "parse": {
+     "title": "kuća",
+     "revid": 9979879,
+     "wikitext": "{{Cf|kuca}}\n\n= {{-hr-}} =\n\n=== Морфологические и синтаксические свойства ===\n{{сущ hr f reg|слоги={{по слогам|ku|ća}}|kuć}}\n\n{{морфо|прист1=|корень1=|суфф1=|оконч=|частица=}}\n\n=== Произношение ===\n{{transcriptions||}}\n\n=== Семантические свойства ===\n\n==== Значение ====\n# [[дом]] {{пример|Da li je to tvoja {{выдел|kuća}}?|перевод=Это твой {{выдел|дом}}?}}\n# \n\n==== Синонимы ====\n# \n# \n\n==== Антонимы ====\n# \n# \n\n==== Гиперонимы ====\n# \n# \n\n==== Гипонимы ====\n# \n# \n\n=== Родственные слова ===\n{{родств-блок\n|умласк=\n|уничиж=\n|увелич=\n|имена-собственные=\n|существительные=\n|прилагательные=\n|числительные=\n|местоимения=\n|глаголы=\n|наречия=\n|предикативы=\n|предлоги=\n}}\n\n=== Этимология ===\nПроисходит от {{этимология:|}}\n\n=== Фразеологизмы и устойчивые сочетания ===\n* \n\n=== Библиография ===\n* \n\n<!-- Служебное: -->\n{{improve|hr|морфо|транскрипция/мн|синонимы|гиперонимы|этимология}}\n{{Категория|язык=hr|Дома}}\n{{длина слова|4|hr}}"
+    }
+   },
+   "expect": {
+    "senses": [
+     "дом"
+    ],
+    "example": "Da li je to tvoja [kuća]?",
+    "exampleTr": "Это твой дом?"
+   }
+  },
+  {
+   "title": "добар",
+   "learned": "sr",
+   "response": {
+    "parse": {
+     "title": "добар",
+     "revid": 9356480,
+     "wikitext": "= {{-sr-}} =\n\n=== Морфологические и синтаксические свойства ===\n{{прил sr|слоги={{по-слогам|добар|}}\n|alt=dobar\n}}\n\n{{морфо|прист1=|корень1=|суфф1=|оконч=|частица=}}\n\n=== Произношение ===\n{{transcriptions||}}\n\n=== Семантические свойства ===\n\n==== Значение ====\n# [[хороший]], [[добрый]] {{пример||перевод=}}\n# \n\n==== Синонимы ====\n# \n# \n\n==== Антонимы ====\n# \n# \n \n\n==== Гиперонимы ====\n# \n# \n\n==== Гипонимы ====\n# \n# \n\n=== Родственные слова ===\n{{родств-блок\n|умласк=\n|уничиж=\n|увелич=\n|имена-собственные=\n|существительные=\n|прилагательные=\n|числительные=\n|местоимения=\n|глаголы=\n|наречия=\n|предикативы=\n|предлоги=\n}}\n\n=== Этимология ===\nПроисходит от {{этимология:|}}\n\n=== Фразеологизмы и устойчивые сочетания ===\n* [[добро јутро]]! [[добар дан]]! [[добро вече]]!\n\n=== Библиография ===\n* \n\n<!-- Служебное: -->\n{{improve|sr|морфо|транскрипция|пример|синонимы|гиперонимы|этимология}}\n{{Категория|язык=sr|||}}\n{{длина слова|5|sr}}"
+    }
+   },
+   "expect": {
+    "senses": [
+     "хороший, добрый"
+    ],
+    "example": "",
+    "exampleTr": ""
+   }
+  },
+  {
+   "title": "Haus",
+   "learned": "de",
+   "response": {
+    "parse": {
+     "title": "Haus",
+     "revid": 12787597,
+     "wikitext": "{{Cf|haus}}\n= {{-de-|haus}} =\n\n=== Морфологические и синтаксические свойства ===\n{{сущ de es er ern/n|e=1|Haus|Häus|слоги={{по-слогам|Haus}}}}\n\n{{морфо|прист1=|корень1=haus|суфф1=|оконч=}}\n\n=== Произношение ===\n{{transcriptions|haʊ̯s|ˈhɔʏ̯zɐ|De-Haus.ogg|De-Häuser.ogg‎}}\n{{transcriptions|haʊ̯s|ˈhɔʏ̯zɐ|De-Haus2.ogg|De-Häuser2.ogg‎}}\n\n=== Семантические свойства ===\n{{илл|Schiller Weimar.jpg|Haus [1], [2]}}\n\n==== Значение ====\n# [[дом]], [[здание]], [[строение]], [[постройка]] {{семантика|синонимы=|антонимы=-|гиперонимы=|гипонимы=}} {{пример|Ich gehe nach {{выдел|Hause}}|перевод=Я иду {{выдел|домой}}.}}\n# [[дом]], [[жилище]]; [[домашний очаг]]; [[хозяйство]], [[семейство]] {{семантика|синонимы=|антонимы=|гиперонимы=|гипонимы=}} {{пример||перевод=}}\n# [[династия]], [[дом]], [[род]] {{семантика|синонимы=|антонимы=-|гиперонимы=|гипонимы=}} {{пример|{{выдел|Haus}} Hapsburg|перевод={{выдел|династия}} Габсбургов}}\n# [[парламент]], [[палата]] (''парламента'') {{семантика|синонимы=|антонимы=-|гиперонимы=|гипонимы=}} {{пример|die beiden {{выдел|Häuser}} des britischen Parlaments|перевод=обе {{выдел|палаты}} британского парламента}}\n# {{разг.|de}} [[панцирь]], [[скорлупа]], [[раковина]], [[ракушка]] {{семантика|синонимы=|антонимы=-|гиперонимы=|гипонимы=-}} (''моллюсков, брюхоногих'') {{пример||перевод=}}\n# {{спорт.|de}} [[дом]] (''в кёрлинге'') {{семантика|синонимы=|антонимы=|гиперонимы=|гипонимы=}} {{пример||перевод=}}\n\n{{списки семантических связей}}\n\n=== Родственные слова ===\n{{родств-блок\n|умласк=Häuschen\n|существительные=\n|прилагательные=häuslich\n|глаголы=\n|наречия=häuslich\n}}\n\n=== Этимология ===\nПроисходит от {{этимология:*husan|de}}\n\n=== Фразеологизмы и устойчивые сочетания ===\n* das [[Weise Haus]]\n\n=== Библиография ===\n* \n\n<!-- Служебное: -->\n{{improve|de|примеры|синонимы|гиперонимы}}\n{{Категория|язык=de|Дом|Жилище|Оболочки|Организации|Семья}}\n{{длина слова|4|de}}"
+    }
+   },
+   "expect": {
+    "senses": [
+     "дом, здание, строение, постройка",
+     "дом, жилище, домашний очаг, хозяйство, семейство",
+     "династия, дом, род"
+    ],
+    "example": "Ich gehe nach [Hause]",
+    "exampleTr": "Я иду домой."
+   }
+  },
+  {
+   "title": "ljubav",
+   "learned": "sr",
+   "response": {
+    "parse": {
+     "title": "ljubav",
+     "revid": 14544617,
+     "wikitext": "= {{-bs-}} =\n\n=== Морфологические и синтаксические свойства ===\n{{сущ bs|слоги=ljubav|ljubav|род=женский|}}\n\n{{морфо|прист1=|корень1=|суфф1=|оконч=|частица=}}\n\n=== Произношение ===\n{{transcriptions||}}\n\n=== Семантические свойства ===\n\n==== Значение ====\n# [[любовь]] {{пример||перевод=}}\n# \n\n==== Синонимы ====\n# \n# \n\n==== Антонимы ====\n# \n# \n\n==== Гиперонимы ====\n# \n# \n\n==== Гипонимы ====\n# \n# \n\n=== Родственные слова ===\n{{родств-блок||\n|существительные=\n|прилагательные=\n|глаголы=\n|наречия=\n}}\n\n=== Этимология ===\nПроисходит от {{этимология:любо|bs}}\n\n=== Фразеологизмы и устойчивые сочетания ===\n* \n\n=== Библиография ===\n* \n\n<!-- Служебное: -->\n{{improve|bs|морфо|транскрипция/мн|пример|синонимы|гиперонимы}}\n{{Категория|язык=bs|Любовь}}\n{{длина слова|6|bs}}\n\n= {{-hr-}} =\n\n=== Морфологические и синтаксические свойства ===\n{{сущ hr f|слоги={{по-слогам|lju|bav}}|ljubav}}\n\n=== Произношение ===\n{{transcriptions||}}\n\n=== Семантические свойства ===\n\n==== Значение ====\n# [[любовь]] {{пример||перевод=}}\n# \n\n==== Синонимы ====\n# \n# \n\n==== Антонимы ====\n# \n# \n\n==== Гиперонимы ====\n# \n# \n\n==== Гипонимы ====\n# \n# \n\n=== Родственные слова ===\n{{родств-блок||\n|существительные=\n|прилагательные=\n|глаголы=\n|наречия=\n}}\n\n=== Этимология ===\nПроисходит от {{этимология:любо|hr}}\n{{длина слова|6|hr}}\n\n=== Фразеологизмы и устойчивые сочетания ===\n* \n\n=== Библиография ===\n* \n\n<!-- Служебное: -->\n{{improve|hr|морфо|транскрипция/мн|пример|синонимы|гиперонимы}}\n{{Категория|язык=hr|Любовь}}\n{{длина слова|6|hr}}\n\n{{multilang|2}}"
+    }
+   },
+   "expect": {
+    "senses": [
+     "любовь"
+    ],
+    "example": "",
+    "exampleTr": ""
+   }
+  },
+  {
+   "title": "молим",
+   "learned": "sr",
+   "response": {
+    "parse": {
+     "title": "молим",
+     "revid": 15111335,
+     "wikitext": "= {{-ru-|nocat}} =\n{{Форма-гл\n|база=молить\n|время=буд\n|лицо=1\n|число=мн\n|язык=ru\n}}\n= {{-bg-|nocat}} =\n{{Форма-гл\n|база=моля\n|время=наст\n|лицо=1\n|число=мн\n|язык=bg\n}}\n= {{-sh-|nocat}} =\n{{Форма-гл\n|база=молити\n|время=наст\n|лицо=1\n|число=ед\n|язык=sh\n}}\n{{multilang|3}}"
+    }
+   },
+   "expect": null
+  },
+  {
+   "title": "кућа",
+   "learned": "sr",
+   "response": {
+    "error": {
+     "code": "missingtitle",
+     "info": "The page you specified doesn't exist.",
+     "docref": "See https://ru.wiktionary.org/w/api.php for API usage. Subscribe to the mediawiki-api-announce mailing list at &lt;https://lists.wikimedia.org/postorius/lists/mediawiki-api-announce.lists.wikimedia.org/&gt; for notice of API deprecations and breaking changes."
+    },
+    "servedby": "mw-api-ext.eqiad.main-7db44cbf8-qtjgl"
+   },
+   "expect": null
+  }
+ ],
+ "titles": [
+  [
+   "кућа",
+   "sr",
+   [
+    "кућа",
+    "kuća"
+   ]
+  ],
+  [
+   "kuća",
+   "sr",
+   [
+    "kuća"
+   ]
+  ],
+  [
+   "Ђак",
+   "sr",
+   [
+    "Ђак",
+    "Đak"
+   ]
+  ],
+  [
+   "дом",
+   "ru",
+   [
+    "дом"
+   ]
+  ]
+ ],
+ "sources": [
+  [
+   "sr",
+   "ru",
+   "ru.wiktionary.org"
+  ],
+  [
+   "sr",
+   "en",
+   "en.wiktionary.org"
+  ],
+  [
+   "ru",
+   "en",
+   "en.wiktionary.org"
+  ],
+  [
+   "de",
+   "ru",
+   "ru.wiktionary.org"
+  ],
+  [
+   "ru",
+   "sr",
+   null
+  ],
+  [
+   "ru",
+   "ru",
+   null
+  ],
+  [
+   "en",
+   "en",
+   null
+  ],
+  [
+   "sr",
+   "de",
+   null
+  ]
+ ]
+}
