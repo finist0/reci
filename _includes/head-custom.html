@@ -18,13 +18,16 @@
     var here = langOf(location.pathname);
     if (!here) return;
 
-    document.addEventListener("click", function (e) {
+    // A middle click opens the link in a new tab with an auxclick, not a click.
+    function remember(e) {
         var a = e.target && e.target.closest ? e.target.closest("a[href]") : null;
         if (!a || a.origin !== location.origin) return;
         var lang = langOf(a.pathname);
         if (!lang || lang === here) return;
         try { localStorage.setItem(key, lang); } catch (err) {}
-    });
+    }
+    document.addEventListener("click", remember);
+    document.addEventListener("auxclick", remember);
 
     if (here !== "en") return;
     if (document.referrer.indexOf(location.origin + base) === 0) return;
