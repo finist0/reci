@@ -213,6 +213,11 @@ export async function launch({ telemetry = { noticeShown: true, noticeClosed: tr
             }
             await sleep(150);
         },
+        async escape() {
+            for (const type of ["rawKeyDown", "keyUp"])
+                await send("Input.dispatchKeyEvent", { type, key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+            await sleep(150);
+        },
         // Shift+reload: the new document skips the installed worker.
         async forceReload() {
             await page.eval("window.reciOld = true");

@@ -270,15 +270,41 @@ test("an unsaved list is not lost by Back or Escape, nor the words still in the 
     await button(page,"Добавить слова");
     await type(page,'document.querySelector("dialog textarea")',"pospanko – соня");
     await page.eval('window.confirmed = []; window.confirm = text => { window.confirmed.push(text); return false; }');
+    const question = "Список не сохранён. Закрыть и потерять его?";
     await button(page,"←");
-    await page.eval('document.querySelector("dialog").dispatchEvent(new Event("cancel",{cancelable:true}))');
-    assert.deepEqual(await page.eval("window.confirmed"),Array(2).fill("Список не сохранён. Закрыть и потерять его?"));
+    assert.deepEqual(await page.eval("window.confirmed"),[question]);
+    await page.escape();
+    assert.deepEqual(await page.eval("window.confirmed"),[question,question]);
     assert.deepEqual((await rows(page)).map(r => r[0]),["кућа"]);
+    // The browser lets a page hold back only one Escape in a row: the next one closes the dialog,
+    // and the list waits in My decks.
+    for (let i = 0; i < 3 && await page.eval('!!document.querySelector("dialog")'); i++) await page.escape();
+    await page.waitFor('!document.querySelector("dialog")');
+    await page.tap('[data-act="importdeck"]');
+    await button(page,"Создать список");
+    assert.deepEqual((await rows(page)).map(r => r[0]),["кућа"]);
+    assert.equal(await page.eval('document.querySelector("dialog textarea").value'),"pospanko – соня");
+    const asked = await page.eval("window.confirmed.length");
     await button(page,"Сохранить список");
     await button(page,"Учить столбиком");
     await page.waitFor('!document.querySelector("dialog") && document.querySelector(".screen.columns .col-row")');
     assert.deepEqual(await page.eval('[...document.querySelectorAll(".col-word")].map(w => w.textContent)'),["кућа","pospanko"]);
-    assert.equal(await page.eval("window.confirmed.length"),2,"a saved list is left without a question");
+    assert.equal(await page.eval("window.confirmed.length"),asked,"a saved list is left without a question");
+});
+
+test("a list is forgotten when its loss is confirmed",async t => {
+    const page = await app(t);
+    await openSettings(page);
+    await page.tap('[data-act="importdeck"]');
+    await button(page,"Создать список");
+    await type(page,'document.querySelector("dialog textarea")',"кућа");
+    await button(page,"Добавить слова");
+    await page.eval('window.confirm = () => true');
+    await button(page,"←");
+    await page.waitFor('!document.querySelector("dialog")');
+    await page.tap('[data-act="importdeck"]');
+    await button(page,"Создать список");
+    assert.deepEqual(await rows(page),[]);
 });
 
 test("a list saved is said to be saved when the decks cannot be read after it",async t => {
