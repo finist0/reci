@@ -4,6 +4,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -14,22 +15,38 @@ const N = await import("../v216/example-notes.js");
 const deck = { id: "sr-ru", target: "sr" };
 const HOUR = 3600 * 1000;
 
-// A fake site: the files by name, the requests made, and whether they went past the cache.
-function fakeSite() {
+// A fake site: the files by name, the requests made, and whether they went past the cache. With
+// cached, it answers as the service worker does (sw-import.js): the copy kept first, a new one
+// kept behind it.
+function fakeSite({ cached = false } = {}) {
     const site = { files: new Map(), gets: [], clock: new Date(2026, 11, 2, 9).getTime() };
+    const kept = new Map();
     site.publish = () => {
         site.files.set("sr-ru/index.json", fixture.index);
         for (const [s, text] of Object.entries(fixture.shards)) site.files.set(`sr-ru/${s}.json`, text);
     };
-    site.notes = N.createNotes({
-        base: "",
-        now: () => site.clock,
-        get: async (url, init) => {
-            site.gets.push(url + (init?.cache === "no-store" ? " no-store" : ""));
-            const body = site.files.get(url);
-            return { ok: body !== undefined, text: async () => body };
-        },
-    });
+    // The notes published anew with one text of the shard of «бити» changed.
+    site.republish = (from, to) => {
+        const d8 = fixture.shards.d8.replace(from, to);
+        assert.notEqual(d8, fixture.shards.d8);
+        site.files.set("sr-ru/d8.json", d8);
+        site.files.set("sr-ru/index.json", fixture.index.replace(/"d8": "[0-9a-f]+"/, `"d8": "${createHash("sha256").update(d8).digest("hex")}"`));
+    };
+    // The page opened anew: the loader has read nothing.
+    site.open = () => {
+        site.notes = N.createNotes({
+            base: "",
+            now: () => site.clock,
+            get: async (url, init) => {
+                const past = init?.cache === "no-store";
+                site.gets.push(url + (past ? " no-store" : ""));
+                const now = site.files.get(url), body = cached && !past ? kept.get(url) ?? now : now;
+                if (!past && now !== undefined) kept.set(url, now);
+                return { ok: body !== undefined, text: async () => body };
+            },
+        });
+    };
+    site.open();
     return site;
 }
 
@@ -75,9 +92,72 @@ test("a shard kept by the browser that is not the one the index names is asked p
     const c = fixture.lookups[0];
     s.files.set("sr-ru/d8.json", fixture.shards.d8 + " ");
     assert.equal(await s.notes.note(deck, c.key, c.sentence), null);
-    assert.deepEqual(s.gets.slice(1), ["sr-ru/d8.json", "sr-ru/d8.json no-store"]);
+    // The example still has a note: it did not come.
+    assert.equal(s.notes.has(deck, c.key, c.sentence), true);
+    assert.deepEqual(s.gets.slice(1), ["sr-ru/d8.json", "sr-ru/d8.json no-store", "sr-ru/index.json no-store"]);
     s.publish();
     assert.equal(await s.notes.note(deck, c.key, c.sentence), c.note);
+});
+
+for (const cached of [false, true]) {
+    test(`notes published anew after the index was read are read at the first tap${cached ? ", also when the browser gives the copies it kept" : ""}`, async () => {
+        const s = fakeSite({ cached });
+        s.publish();
+        await s.notes.check(deck);
+        const c = fixture.lookups[0];
+        assert.equal(await s.notes.note(deck, c.key, c.sentence), c.note);
+        s.republish("Пояснение", "Новое пояснение");
+        const anew = c.note.replace("Пояснение", "Новое пояснение");
+        assert.equal(await s.notes.note(deck, c.key, c.sentence), cached ? c.note : anew);
+        // The next day the page reads the index kept, and a shard newer than it.
+        s.clock += 24 * HOUR;
+        s.open();
+        await s.notes.check(deck);
+        assert.equal(await s.notes.note(deck, c.key, c.sentence), anew);
+    });
+}
+
+test("a note gone from the site is no failure: the example has none any more", async () => {
+    const s = fakeSite();
+    s.publish();
+    await s.notes.check(deck);
+    const c = fixture.lookups[0];
+    s.republish("Пояснение", "Новое");
+    s.files.set("sr-ru/index.json", s.files.get("sr-ru/index.json").replace(N.noteId(c.key, c.sentence), "00000000"));
+    assert.equal(await s.notes.note(deck, c.key, c.sentence), null);
+    assert.equal(s.notes.has(deck, c.key, c.sentence), false);
+});
+
+test("every call made while the index is fetched gets the answer", async () => {
+    const s = fakeSite();
+    s.publish();
+    assert.deepEqual(await Promise.all([s.notes.check(deck), s.notes.check(deck), s.notes.check(deck)]), [true, true, true]);
+    assert.deepEqual(s.gets, ["sr-ru/index.json"]);
+    assert.equal(await s.notes.check(deck), false);
+});
+
+test("a request the site does not answer is given up", async () => {
+    const real = AbortSignal.timeout, given = [], signals = [];
+    AbortSignal.timeout = ms => {
+        const stop = new AbortController();
+        given.push(ms);
+        setTimeout(() => stop.abort(), 0);
+        return stop.signal;
+    };
+    try {
+        const hanging = N.createNotes({
+            base: "",
+            get: (url, { signal }) => {
+                signals.push(signal);
+                return new Promise((_, no) => signal.addEventListener("abort", () => no(signal.reason)));
+            },
+        });
+        assert.equal(await hanging.check(deck), false);
+        assert.deepEqual(given, [10_000]);
+        assert.equal(signals.length, 1);
+    } finally {
+        AbortSignal.timeout = real;
+    }
 });
 
 test("the index is fetched once a day", async () => {

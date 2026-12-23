@@ -5,6 +5,7 @@ import * as Labels from "./data.js";
 import { prefs } from "./store.js";
 import { statTheme } from "./theme.js";
 import { learned as learnedDeck } from "./decks.js";
+import { timeout } from "./net.js";
 
 let categories = () => prefs.categories;
 export function useStudyCategories(read) { categories = read; }
@@ -24,8 +25,6 @@ function uuid() {
     const h = [...b].map(x => x.toString(16).padStart(2, "0")).join("");
     return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
 }
-
-const timeout = ms => (AbortSignal.timeout ? AbortSignal.timeout(ms) : undefined);
 
 const fresh = () => ({
     id: uuid(), feedbackId: uuid(), enabled: true, noticeShown: false,
