@@ -1,7 +1,6 @@
 package org.kostja.reci
 
 import android.content.Intent
-import android.content.Context
 import android.os.SystemClock
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
