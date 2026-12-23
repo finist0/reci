@@ -137,5 +137,12 @@ class Build(unittest.TestCase):
         self.assertIn("fields", self.run_build({"key": "бити", "ru": "Я здесь.", "note": "Связка."}).stderr)
 
 
+class Repo(unittest.TestCase):
+    def test_dict_notes_is_up_to_date(self):
+        old = bn.current()
+        self.assertEqual(old, bn.build(), "run data/scripts/build_example_notes.py")
+        self.assertTrue(old, "dict/notes/ is empty")
+
+
 if __name__ == "__main__":
     unittest.main()
