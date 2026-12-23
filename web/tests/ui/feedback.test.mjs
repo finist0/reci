@@ -29,6 +29,7 @@ const telemetry = page => page.eval("JSON.parse(localStorage.getItem('reci.telem
 // Nothing is sent for that long.
 async function noPosts(page, sent, ms) {
     for (const end = Date.now() + ms; Date.now() < end; await page.sleep(50)) assert.deepEqual(sent(), []);
+    assert.deepEqual(sent(), []);
 }
 
 async function waitPosts(page, kind, n = 1) {
