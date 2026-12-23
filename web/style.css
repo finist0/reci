@@ -827,6 +827,30 @@ mark.found { background: var(--hl); color: inherit; border-radius: 3px; box-shad
 .col-meaning { font-size: 15px; color: var(--secondary); overflow-wrap: anywhere; }
 .col-hidden { display: block; height: 1.1em; border-radius: 6px; background: var(--divider); }
 
+/* The exercises over a word list. */
+.drill { display: flex; flex-direction: column; gap: 14px; padding: 12px 26px 24px; overflow: auto; }
+.drill-count { font-size: 14px; color: var(--secondary); padding-inline-end: 14px; }
+.drill-prompt { font-size: 19px; text-align: center; margin: 8px 0; overflow-wrap: anywhere; }
+.drill-prompt.target { font: 600 24px var(--serif); color: var(--word); }
+.drill-hint { font-size: 14px; color: var(--secondary); text-align: center; margin: 0; }
+.drill-options { display: grid; gap: 10px; }
+.drill-option {
+    min-height: 48px; padding: 10px 14px; border-radius: 12px; text-align: start; font-size: 17px;
+    background: var(--card); border: 1px solid var(--divider); color: var(--text); overflow-wrap: anywhere;
+}
+.drill-option.right, .snake-cell.on { background: var(--known); border-color: var(--known); color: #fff; }
+.drill-option.wrong, .snake-cell.miss { background: var(--red); border-color: var(--red); color: #fff; }
+.drill-option:disabled { opacity: 1; }
+.drill-verdict { text-align: center; font-weight: 600; margin: 0; }
+.drill-verdict.right { color: var(--known); }
+.drill-verdict.wrong { color: var(--red); }
+.snake { display: grid; grid-template-columns: repeat(var(--size), 1fr); gap: 6px; width: min(100%, calc(var(--size) * 64px)); margin: 0 auto; }
+.snake-cell {
+    aspect-ratio: 1; border-radius: 10px; font: 600 20px var(--serif); color: var(--word);
+    background: var(--card); border: 1px solid var(--divider); -webkit-touch-callout: none; user-select: none;
+}
+.snake-cell.start { border: 3px solid var(--button); }
+
 .tiles { padding: 4px 14px 20px; display: flex; flex-direction: column; gap: 6px; }
 .tiles .group { padding-left: 12px; padding-right: 12px; }
 /* The chips scroll in their own row, so the icon stays on the screen with large text too. */

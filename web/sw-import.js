@@ -1,6 +1,6 @@
 // The shell and its lazy modules are an atomic install. Publish the next graph
 // under new URLs and keep the previous graph available to open documents.
-const CACHE = "reci-shell-216-d370f59e726783fa";
+const CACHE = "reci-shell-216-9e8e682f7bc698f7";
 const integrity = {
     "v216/anki/anki-entities.js": "sha256-5I00OUV7mXvVaRR/ypJ2TeFKZZ5bnzwGrCX4hVdkpH0=",
     "v216/anki/anki-error.js": "sha256-mgBgvZKk7e7LbwUMtWkBfvwJeWyiGoBGvjs2yWzB5CI=",
@@ -26,7 +26,8 @@ const integrity = {
     "v216/qrcodegen.js": "sha256-sRqW+2nj/YcejG9Rb/ZdMWzaUvsW2/7CylxKwdfYPfY=",
     "v216/repo.js": "sha256-2oakUMHEzO8e1j6bclx+uu+Dq8UOZcP3DVQehm6Fq8A=",
     "v216/schedule.js": "sha256-a4qcGu8gaYHzICHQV1pfdd4F7z7btJWrth8DCOh9rQU=",
-    "v216/school-list.js": "sha256-l+mQ37hWZ4tK4DY9DC804bX9lVwKFhFw6U0xMhyOeJE=",
+    "v216/school-exercises.js": "sha256-PTF3nJ4b2FVLBQuLs9sWFdX6VhgZU0gwLqRu06z+KbY=",
+    "v216/school-list.js": "sha256-JK0rahyryG644GzKvwqg5ZO+GTpRYPdD7aUDzmfLPXU=",
     "v216/search.js": "sha256-aQlyZn6xTMOe7i0YcRE/MBCwPq9bA7KAcU+TaIYoR9U=",
     "v216/season.js": "sha256-KOjk9tkcn/IvxnZSgZzl5TE8NBLjV5S92MDQ5qLn/Aw=",
     "v216/share.js": "sha256-vhlSkfn0zprEMbYgXxOERUQyLxsK2D7D3ESH+bFDp1k=",
@@ -38,7 +39,7 @@ const integrity = {
     "v216/tour.js": "sha256-7nbCYBdEr/NyxBBJVFYnfWFRLC3FDZAn7b+bBZRNPoI=",
     "v216/tours.js": "sha256-vc29Y6p8EvrfKD4+vJL85lL/lxLWlqv2gZlsm0x8nxM=",
     "v216/tutorial.js": "sha256-/3UdBfeVjDX/z4xFBQqNbZJr0peAuVcA5UsrcgOOIOA=",
-    "v216/ui.js": "sha256-s8stBuvGhCX1PRkkGTfnGhMVDroGRE5x0laAImNRwSM=",
+    "v216/ui.js": "sha256-Uj1C/Gck5B12hY1U+6cqg2xnBqsRmOKzByw3BhQRguU=",
     "v216/vendor/anki/fflate.mjs": "sha256-W0gc/eMs4Dreb4jovjVh/6y1aWKuRFHaRQaw7TpsN4w=",
     "v216/vendor/anki/fzstd.mjs": "sha256-GpAfxaWMNJu9tPKqHmiGN+9WiR7FgkOp8M2GMWaw0qQ=",
     "v216/vendor/anki/sql-wasm-browser.wasm": "sha256-aRj9VMEZIBG4WvA2WoGUEShbtVebmuanMId4oXUKJ2U=",
@@ -47,13 +48,13 @@ const integrity = {
     "v216/wiktionary.js": "sha256-HLoAVbUFIJKULIaQ58uA5ef01oKVUn2r0mEqGPoB9h0=",
     "v216/word-index.js": "sha256-Q/+503KkZYCDT+5rhoBI/nR/lamihyGjIQeje2AaLPQ=",
     "index.html": "sha256-bdQP3aJP+0jV4ElpVvfdPkORFtkB3K4ymQSk+8+z8h4=",
-    "style.css": "sha256-3ORdVkVf2UdLiCVNarliYl5PZxcX2hIwqIg3GJILHEo=",
+    "style.css": "sha256-1jLfPlDcFOAIeg2jDMSE5b61dzFL3DsvdkmFKH1IpiQ=",
     "./": "sha256-bdQP3aJP+0jV4ElpVvfdPkORFtkB3K4ymQSk+8+z8h4="
 };
 const ASSETS = "../app/app/src/main/";
 const CORE = [
     "./", "index.html", "privacy.html", "licenses.html", "style.css", "manifest.webmanifest", "icon-180.png", "icon-192.png", "icon-192-snow.png", "icon-192-garland.png",
-    "manifest-import.webmanifest", "v216/import-screen.js", "v216/import-inbox.js", "v216/import-worker.js", "v216/import-review.js", "v216/school-list.js", "v216/wiktionary.js",
+    "manifest-import.webmanifest", "v216/import-screen.js", "v216/import-inbox.js", "v216/import-worker.js", "v216/import-review.js", "v216/school-list.js", "v216/wiktionary.js", "v216/school-exercises.js",
     "v216/anki/library-backup.js", "v216/anki/anki-reader.js", "v216/anki/anki-schema.js", "v216/anki/anki-error.js", "v216/anki/anki-html.js",
     "v216/anki/anki-text.js", "v216/anki/anki-language.js", "v216/anki/anki-entities.js", "v216/anki/anki-zstd.js",
     "v216/vendor/anki/fflate.mjs", "v216/vendor/anki/fzstd.mjs", "v216/vendor/anki/sql-wasm.mjs", "v216/vendor/anki/sql-wasm-browser.wasm",
