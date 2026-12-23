@@ -1,6 +1,6 @@
 // The shell and its lazy modules are an atomic install. Publish the next graph
 // under new URLs and keep the previous graph available to open documents.
-const CACHE = "reci-shell-216-5361dbe475ce3104";
+const CACHE = "reci-shell-216-2ffc74f8000bc314";
 const integrity = {
     "v216/anki/anki-entities.js": "sha256-5I00OUV7mXvVaRR/ypJ2TeFKZZ5bnzwGrCX4hVdkpH0=",
     "v216/anki/anki-error.js": "sha256-mgBgvZKk7e7LbwUMtWkBfvwJeWyiGoBGvjs2yWzB5CI=",
@@ -19,7 +19,7 @@ const integrity = {
     "v216/import-inbox.js": "sha256-auJpBrB0CMXD+3rfKqvac5UIulKg/EnrsYq1YmjfRNM=",
     "v216/import-library.js": "sha256-zlvQ5WDvyevl3hUN+AE1k2dj4lbLTkxb90PTT/v6Qac=",
     "v216/import-review.js": "sha256-VH2VdZqnwI7W/FzXAO95AyyOyT7k0WtCPAuv+KhTWHw=",
-    "v216/import-screen.js": "sha256-ukUccY3LTGZZsYM3IsYjIF9WjU37WGnjO9Px2U2zsAc=",
+    "v216/import-screen.js": "sha256-BwiHDodVhjOpZFaLu2GmWwbEYX5tlqLke9jppdBVdzw=",
     "v216/import-worker.js": "sha256-iDeYVxbfGCBcRDDlRREscPwvMx3q2JN5rda0vIIk6xk=",
     "v216/lemmas.js": "sha256-4yM2rueTkQShS35eOz2ee9wKqlMbh7WDiumo0Oi70O0=",
     "v216/picture.js": "sha256-MWoIjKw8dhxQXDHDOB5J2KZDeU6TQL0aK0kxomT2iEk=",
@@ -44,6 +44,7 @@ const integrity = {
     "v216/vendor/anki/sql-wasm-browser.wasm": "sha256-aRj9VMEZIBG4WvA2WoGUEShbtVebmuanMId4oXUKJ2U=",
     "v216/vendor/anki/sql-wasm.mjs": "sha256-q4N9poRLUu5qa9wxTkX4uhols1Pa5NIMoC+Eepb7VG8=",
     "v216/whatsnew.js": "sha256-8AOxL305wL4xBAt4zSpClsNBVsZY1h28CXirihMElHY=",
+    "v216/wiktionary.js": "sha256-HLoAVbUFIJKULIaQ58uA5ef01oKVUn2r0mEqGPoB9h0=",
     "v216/word-index.js": "sha256-Q/+503KkZYCDT+5rhoBI/nR/lamihyGjIQeje2AaLPQ=",
     "index.html": "sha256-bdQP3aJP+0jV4ElpVvfdPkORFtkB3K4ymQSk+8+z8h4=",
     "style.css": "sha256-ec/DMki7dr7Pw6+RhK3ylsWTdw7STCY6y1B0UdHyT9M=",
@@ -52,7 +53,7 @@ const integrity = {
 const ASSETS = "../app/app/src/main/";
 const CORE = [
     "./", "index.html", "privacy.html", "licenses.html", "style.css", "manifest.webmanifest", "icon-180.png", "icon-192.png", "icon-192-snow.png", "icon-192-garland.png",
-    "manifest-import.webmanifest", "v216/import-screen.js", "v216/import-inbox.js", "v216/import-worker.js", "v216/import-review.js", "v216/school-list.js",
+    "manifest-import.webmanifest", "v216/import-screen.js", "v216/import-inbox.js", "v216/import-worker.js", "v216/import-review.js", "v216/school-list.js", "v216/wiktionary.js",
     "v216/anki/library-backup.js", "v216/anki/anki-reader.js", "v216/anki/anki-schema.js", "v216/anki/anki-error.js", "v216/anki/anki-html.js",
     "v216/anki/anki-text.js", "v216/anki/anki-language.js", "v216/anki/anki-entities.js", "v216/anki/anki-zstd.js",
     "v216/vendor/anki/fflate.mjs", "v216/vendor/anki/fzstd.mjs", "v216/vendor/anki/sql-wasm.mjs", "v216/vendor/anki/sql-wasm-browser.wasm",
