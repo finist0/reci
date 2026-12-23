@@ -69,6 +69,9 @@ sealed interface Screen {
     data class ShareQr(val id: String) : Screen
     // A private deck in columns, by the id of its family.
     data class Columns(val family: String) : Screen
+    // The exercises over that deck, then one of them (SchoolExercises.TYPES).
+    data class Drills(val family: String) : Screen
+    data class Drill(val type: String, val family: String) : Screen
 
     // The screen's name in the statistics of opened screens; none for a screen the statistics do
     // not count: the server knows only the names it was given.
@@ -87,7 +90,7 @@ sealed interface Screen {
             Help -> null
             ShareApp -> "shareapp"
             is ShareQr -> "qr"
-            is Columns -> null
+            is Columns, is Drills, is Drill -> null
         }
 
     // The route back to this screen, which fromSaved reads: a recreated activity keeps the stack.
@@ -115,6 +118,8 @@ sealed interface Screen {
             ShareApp -> "share"
             is ShareQr -> "share:$id"
             is Columns -> "columns:$family"
+            is Drills -> "drills:$family"
+            is Drill -> "drill:$type:$family"
         }
 
     companion object {
@@ -154,6 +159,8 @@ sealed interface Screen {
             route == "share" -> ShareApp
             route.startsWith("share:") -> ShareQr(route.removePrefix("share:"))
             route.startsWith("columns:") -> Columns(route.removePrefix("columns:"))
+            route.startsWith("drills:") -> Drills(route.removePrefix("drills:"))
+            route.startsWith("drill:") -> route.split(':', limit = 3).let { Drill(it[1], it[2]) }
             route.startsWith("list:") -> Words(route.removePrefix("list:"))
             route.startsWith("detail:") -> JSONObject(route.removePrefix("detail:")).let {
                 Detail(it.getString("key"), deck = it.optString("deck").ifEmpty { null }, found = it.optString("found").ifEmpty { null })
@@ -339,7 +346,9 @@ class AppActivity : ComponentActivity() {
                     )
                     Screen.ShareApp -> ShareAppScreen(open = { go(Screen.ShareQr(it)) }, back = back)
                     is Screen.ShareQr -> ShareQrScreen(s.id, back)
-                    is Screen.Columns -> ColumnsScreen(s.family, open = { go(Screen.Detail(it)) }, back = back)
+                    is Screen.Columns -> ColumnsScreen(s.family, open = { go(Screen.Detail(it)) }, drills = { go(Screen.Drills(s.family)) }, back = back)
+                    is Screen.Drills -> DrillsScreen(s.family, open = { go(Screen.Drill(it, s.family)) }, back = back)
+                    is Screen.Drill -> DrillScreen(s.type, s.family, back)
                     Screen.Schools -> SchoolsScreen(back)
                     // A card of another deck links to cards of that deck, unless the link names
                     // the deck ("o:"): a word of the current deck's language on it.

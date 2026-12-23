@@ -67,13 +67,16 @@ internal object SchoolList {
         return out
     }
 
+    // Whether a card is a word of the pair's dictionary: comparisons, notes and private cards are
+    // not.
+    fun inDictionary(w: Word) = !w.imported && !Repo.isArticle(w)
+
     // The built-in cards of a pair by the search key of their headword, the first in dictionary
-    // order for a headword several cards share. Comparisons, notes and private cards
-    // are not words to look up.
+    // order for a headword several cards share.
     fun dictionaryIndex(words: List<Word>, lang: String): Map<String, Word> {
         val index = HashMap<String, Word>()
         for (w in words) {
-            if (w.imported || w.pos == "compare" || w.pos == "note") continue
+            if (!inDictionary(w)) continue
             val key = SearchCore.fold(w.cyr, lang)
             if (key.isNotEmpty()) index.putIfAbsent(key, w)
         }
