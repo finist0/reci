@@ -205,7 +205,8 @@ private struct GlassLayer<S: Shape>: View {
                 // is made, the others being left before their blur starts.
                 try? await Task.sleep(for: .milliseconds(80))
                 if Task.isCancelled { return }
-                if let made = await GlassCopy.image(b.theme, pixels: pixels) { copy = (b.theme, made) }
+                // A step left while its copy was made keeps the copy of the step it went to.
+                if let made = await GlassCopy.image(b.theme, pixels: pixels), !Task.isCancelled { copy = (b.theme, made) }
             }
             .allowsHitTesting(false)
             .accessibilityHidden(true)
