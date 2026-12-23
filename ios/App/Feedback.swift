@@ -422,7 +422,7 @@ struct ReportSheet: View {
                 }
             }
             let f = form.wrappedValue
-            Text(ImportedReport.sent(picture: picture != nil, snapshot: picture != nil && picture == snapshot, deck: f.deck, source: f.source,
+            Text(ImportedReport.sent(picture: picture != nil, snapshot: picture != nil && picture == snapshot, key: f.key, deck: f.deck, source: f.source,
                                      type: f.type, raw: f.raw != nil && f.rawOn))
                 .font(.ui(12)).foregroundStyle(p.secondary).accessibilityIdentifier("reportSent")
         } else {

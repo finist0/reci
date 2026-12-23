@@ -59,11 +59,14 @@ final class ImportLibraryTests: XCTestCase {
     }
 
     func testTheLineSaysWhatGoesAndTheTypeLineNamesTheFieldOfEachRole() {
-        let all = ["снимок карточки", "название колоды", "откуда колода", "тип записи и поля", "исходная запись", "версия приложения, устройство и настройки"]
-        XCTAssertEqual(ImportedReport.sent(picture: true, snapshot: true, deck: "D", source: "a.apkg", type: "Basic", raw: true),
+        let all = ["снимок карточки", "название колоды", "откуда колода", "тип записи и поля", "исходная запись",
+                   "слово карточки и её ключ в колоде", "версия приложения, устройство и настройки"]
+        XCTAssertEqual(ImportedReport.sent(picture: true, snapshot: true, key: "g:k", deck: "D", source: "a.apkg", type: "Basic", raw: true),
                        t("Вместе с сообщением уйдёт: %s.", all.map { t($0) }.joined(separator: ", ")))
-        XCTAssertEqual(ImportedReport.sent(picture: true, snapshot: false, deck: " ", source: "", type: "", raw: false),
-                       t("Вместе с сообщением уйдёт: %s.", [t("картинка"), t("версия приложения, устройство и настройки")].joined(separator: ", ")))
+        // Without ids in the deck, the key is the start of the card's text.
+        XCTAssertEqual(ImportedReport.sent(picture: true, snapshot: false, key: "t:[\"voda\"", deck: " ", source: "", type: "", raw: false),
+                       t("Вместе с сообщением уйдёт: %s.", ["картинка", "слово карточки и начало её текста", "версия приложения, устройство и настройки"]
+                        .map { t($0) }.joined(separator: ", ")))
         let report = ImportedReport(key: "k", deck: "D", origin: nil, type: "Basic", fields: ["Front", "Back", nil, "", nil], raw: nil)
         XCTAssertEqual(report.typeLine, "Basic · " + t("Слово") + ": Front, " + t("Перевод") + ": Back")
     }

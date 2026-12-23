@@ -19,12 +19,14 @@ extension ImportedReport {
     }
 
     // Says plainly what goes with the message: each part checked or not emptied, and what every
-    // message carries.
-    public static func sent(picture: Bool, snapshot: Bool, deck: String, source: String, type: String, raw: Bool) -> String {
+    // message carries. The key of a card of a deck without ids is the start of its text.
+    public static func sent(picture: Bool, snapshot: Bool, key: String, deck: String, source: String, type: String, raw: Bool) -> String {
         func given(_ s: String) -> Bool { !s.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-        let parts = [picture ? (snapshot ? t("снимок карточки") : t("картинка")) : nil, given(deck) ? t("название колоды") : nil,
+        let parts: [String?] = [picture ? (snapshot ? t("снимок карточки") : t("картинка")) : nil, given(deck) ? t("название колоды") : nil,
                      given(source) ? t("откуда колода") : nil, given(type) ? t("тип записи и поля") : nil,
-                     raw ? t("исходная запись") : nil, t("версия приложения, устройство и настройки")]
+                     raw ? t("исходная запись") : nil,
+                     key.hasPrefix("t:") ? t("слово карточки и начало её текста") : t("слово карточки и её ключ в колоде"),
+                     t("версия приложения, устройство и настройки")]
         return t("Вместе с сообщением уйдёт: %s.", parts.compactMap { $0 }.joined(separator: ", "))
     }
 }
