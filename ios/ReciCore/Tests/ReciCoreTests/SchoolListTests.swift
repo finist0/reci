@@ -104,6 +104,43 @@ final class SchoolListTests: XCTestCase {
         XCTAssertEqual(after[1].meaning, "neznano")
     }
 
+    func testADeckInColumnsShowsEachCardsSensesAndOpensTheDictionaryCardOfItsHeadword() {
+        let f = fx["columns"] as! [String: Any]
+        let cards = (f["cards"] as! [[String]]).map { c in
+            Word(card: LibraryCard(id: c[0], translation: deck.native, word: c[1], meaning: c[2], example: "Један.\nДва.", gloss: "Один.\nДва.", note: "",
+                                   progress: nil, sections: []), pair: deck.pair)
+        }
+        let rows = SchoolList.columnRows(cards), expected = f["rows"] as! [[Any]]
+        XCTAssertEqual(rows.map(\.key), expected.map { $0[0] as! String })
+        XCTAssertEqual(rows.map(\.word), expected.map { $0[1] as! String })
+        XCTAssertEqual(rows.map(\.meanings), expected.map { $0[2] as! [String] })
+        XCTAssertEqual(rows.map { SchoolList.cardKey($0, index, deck.target) }, expected.map { $0[3] as! String })
+        XCTAssertEqual(rows[0].example, "Један.\nДва.")
+        XCTAssertEqual(rows[0].exampleTr, "Один.\nДва.")
+    }
+
+    func testAShuffleMovesEveryRowOnce() {
+        let f = fx["shuffle"] as! [String: Any]
+        var numbers = f["random"] as! [Double]
+        XCTAssertEqual(SchoolList.shuffled(f["order"] as! [Int]) { numbers.removeFirst() }, f["expect"] as! [Int])
+        XCTAssertEqual(SchoolList.shuffled([]), [])
+        XCTAssertEqual(SchoolList.shuffled(Array(0..<50)).sorted(), Array(0..<50))
+    }
+
+    func testTheCardsOfASavedListAreFoundByItsFamily() throws {
+        Fixtures.loadTables()
+        let store = Fixtures.tempStore()
+        store.switchDeck("sr-ru")
+        let importer = DeckImporter(dir: store.dir)
+        let first = try importer.saveList(rowsOf("кућа\nnepoznato - neznano"), name: "К пятнице", pair: deck.pair)
+        let second = try importer.saveList(rowsOf("молим"), name: "К субботе", pair: deck.pair)
+        let repo = Repo(store: Store(dir: store.dir), words: [])
+        XCTAssertEqual(repo.sections(of: first).map(\.name), ["К пятнице"])
+        XCTAssertEqual(repo.words(of: first).map(\.cyr), ["кућа", "nepoznato"])
+        XCTAssertEqual(repo.words(of: second).map(\.cyr), ["молим"])
+        XCTAssertTrue(repo.words(of: "none").isEmpty)
+    }
+
     func testAListIsSavedAsANewPrivateDeckOfThePair() throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)

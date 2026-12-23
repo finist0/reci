@@ -372,6 +372,44 @@ final class DeckImportUITests: XCTestCase {
         checkRow("кућа","дом; здание","Из словаря")
     }
 
+    // Makes a list and opens it in columns.
+    private func openColumns(_ name: String, _ text: String, last: String) {
+        openMyDecks()
+        let words = app.descendants(matching:.any)["listWords"].firstMatch
+        app.shown(app.buttons["makeList"]).tap(.shows(words))
+        type(words,text)
+        type(app.textFields["listName"],name + "\n")
+        app.shown(app.buttons["addListWords"]).tap(.shows(app.textFields["listMeaning-" + last]))
+        let study = app.buttons["studyColumns"]
+        app.shown(app.buttons["saveList"]).tap(.shows(study))
+        app.shown(study).tap(.shows(app.buttons["columnRow"].firstMatch))
+    }
+    private var columnRows: [String] { app.buttons.matching(identifier:"columnRow").allElementsBoundByIndex.map(\.label) }
+
+    func testAListInColumnsHidesASideShowsARowOnATapAndOpensTheCardOnAHold() throws {
+        try launch()
+        openColumns("Столбик","kuća\nmolim\npospanko - соня",last:"pospanko")
+        let molim = "пожалуйста (в ответ на «хвала»); прошу; что? (переспрос)"
+        XCTAssertEqual(columnRows,["кућа — дом; здание","молим — " + molim,"pospanko — соня"])
+        let meanings = app.buttons["Скрыть переводы"], words = app.buttons["Скрыть слова"]
+        meanings.tap(.selected(meanings))
+        XCTAssertEqual(columnRows,["кућа","молим","pospanko"])
+        app.buttons["pospanko"].tap(.shows(app.buttons["pospanko — соня"]))
+        words.tap(.selected(words))
+        XCTAssertEqual(columnRows,["дом; здание",molim,"соня"],"another side starts hidden again")
+        app.buttons["Перемешать"].tap(.unseen("a shuffle may give the same order"))
+        let shuffled = columnRows
+        XCTAssertEqual(shuffled.sorted(),["дом; здание",molim,"соня"].sorted())
+
+        let head = app.staticTexts["headword"], row = app.buttons["columnRow"].firstMatch
+        app.buttons["дом; здание"].press(forDuration:1,.shows(head))
+        XCTAssertTrue(app.shown(app.buttons["forms-link"]).exists,"the dictionary's card of the headword")
+        app.buttons["back"].firstMatch.tap(.shows(row))
+        XCTAssertEqual(columnRows,shuffled,"the order and the hidden side stay")
+        app.buttons["соня"].press(forDuration:1,.shows(head))
+        XCTAssertEqual(head.label,"pospanko")
+    }
+
     func testAnUnsavedListIsLeftOnlyAfterAQuestion() throws {
         try launch()
         openMyDecks()
