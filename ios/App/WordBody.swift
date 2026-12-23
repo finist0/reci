@@ -25,6 +25,8 @@ enum Route: Hashable {
     case shareQr(String)
     // A private deck in two columns, by the id of its family.
     case columns(String)
+    case drills(String)
+    case drill(SchoolExercises.Kind, String)
 }
 
 // The screen's name in the statistics of opened screens; none for the help, which the
@@ -41,7 +43,7 @@ extension Route {
         case .settings, .lockSetup: "settings"
         case .schools: "schools"
         case .list: "list"
-        case .help, .settingsPage, .columns: nil
+        case .help, .settingsPage, .columns, .drills, .drill: nil
         case .shareApp: "shareapp"
         case .shareQr: "qr"
         }
