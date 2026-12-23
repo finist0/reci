@@ -3266,11 +3266,13 @@ root.addEventListener("keydown", ev => {
 });
 
 // Enter checks the typed word; once it is answered, Enter turns the card. One listener for both:
-// the check takes the field away, and the same key would reach a second one from the page.
+// the check takes the field away, and the same key would reach a second one from the page. The
+// Enter that accepts a word of a Japanese or Chinese keyboard is not one: Safari sends it when the
+// composition is over, and only its code 229 tells.
 document.addEventListener("keydown", ev => {
-    if (ev.key !== "Enter" || ev.repeat || ev.isComposing) return;
+    if (ev.key !== "Enter" || ev.repeat || ev.isComposing || ev.keyCode === 229) return;
     if (ev.target.dataset?.input === "typed") actions.check();
-    else if (ev.target === document.body && top().name === "card" && show?.verdict && show.answered !== null && !Tour.running()) actions.next();
+    else if (ev.target === document.body && top().name === "card" && !top().report && show?.verdict && show.answered !== null && !Tour.running()) actions.next();
     else return;
     ev.preventDefault();
 });
