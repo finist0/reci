@@ -342,6 +342,24 @@ object Prefs {
         sp.contains(Decks.scoped("course_snapshot", deck)) &&
             sp.getStringSet(Decks.scoped("course_snapshot", deck), null) != categories
 
+    // What «Учить только их» in the favourites replaced: the sections learned before, for each
+    // pair under its native language. A course that all pairs of a language share has its own
+    // under "".
+    internal fun favBefore(deck: Deck, native: String): Set<String> {
+        val ids = favBefores(deck).optJSONArray(native) ?: return emptySet()
+        return (0 until ids.length()).map { ids.getString(it) }.toSet()
+    }
+
+    private fun favBefores(deck: Deck) = JSONObject(sp.getString(Decks.scoped("fav_before",deck),null) ?: "{}")
+
+    // The main thread and the one that writes the library both come here.
+    @Synchronized
+    internal fun keepFavBefore(deck: Deck, native: String, ids: Set<String>) {
+        val all = favBefores(deck).put(native,JSONArray(ids.toList()))
+        sp.edit { putString(Decks.scoped("fav_before",deck),all.toString()) }
+        changed()
+    }
+
     internal fun saveShippedCategories(deck: Deck, ids: Set<String>) {
         val shipped = ids.filterNot { it.startsWith("S:") }.toSet()
         val defaults = setOf("L3","L4") + Labels.sections.keys
@@ -355,6 +373,7 @@ object Prefs {
             putStringSet(Decks.scoped("categories", deck),projection)
             putBoolean(Decks.scoped("sections_added", deck), true)
         }
+        if (ids.isEmpty() || shipped.isNotEmpty()) keepFavBefore(deck,"",favBefore(deck,deck.native))
     }
 
     val todayCount: Int
@@ -491,7 +510,7 @@ object Prefs {
 
     private fun routeKeys(deck: Deck) = listOf("deck","last_builtin","learned_tag","translation_tag","translation_for."+deck.target)
     private fun backupKeys(deck: Deck) = portable(deck).map { it.second } + listOf("categories","sections_added",
-        "wide_card_count","position","snapshot","current_key","last_shown","pending_answer","course_snapshot").map { Decks.scoped(it,deck) }
+        "wide_card_count","position","snapshot","current_key","last_shown","pending_answer","course_snapshot","fav_before").map { Decks.scoped(it,deck) }
 
     internal fun previousScope(deck: Deck): JSONObject {
         val data = JSONObject()
@@ -572,6 +591,7 @@ object Prefs {
 
     fun importJson(o: JSONObject) {
         sp.edit {
+            remove(Decks.scoped("fav_before"))
             for ((name, key) in portable()) {
                 when (val v = o.opt(name)) {
                     is Boolean -> putBoolean(key, v)

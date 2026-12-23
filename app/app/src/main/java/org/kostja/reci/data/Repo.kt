@@ -98,22 +98,28 @@ object Repo {
         deckSections = library.sections(d.target,d.native)
         sections = deckSections.associate { it.id to (if (it.familyName == it.name) it.name else it.familyName + " · " + it.name) }
         val initial = if (d.words.isEmpty()) importedSections.keys else Prefs.categories
-        val saved = library.selection(d.target, d.native)
+        val stored = library.selection(d.target, d.native)
+        val saved = stored
             ?: if (library.pairs().isEmpty()) null else try {
                 library.initializeSelection(d.target,d.native,JSONArray(initial.toList()).toString())
             } catch (_: Exception) {
                 reportWriteFailure()
                 JSONArray(initial.toList()).toString()
             }
+        // The shared course stands in for a selection never made or left without its decks.
+        var shared = stored == null
         pairCategories = saved?.let {
             val values = JSONArray(it)
             val valid = (0 until values.length()).map { i -> values.getString(i) }
                 .filter { id -> !id.startsWith("S:") || id in importedSections }.toSet()
-            if (values.length() > 0 && valid.isEmpty()) initial else valid
+            if (values.length() > 0 && valid.isEmpty()) initial.also { shared = true } else valid
         }
         if (d.words.isNotEmpty() && saved != null) {
             var published = true
-            if (Prefs.legacyCourseEdited(d)) {
+            val edited = Prefs.legacyCourseEdited(d)
+            // With the shared course comes what the favourites replaced in it.
+            if (shared || edited) Prefs.keepFavBefore(d,d.native,Prefs.favBefore(d,""))
+            if (edited) {
                 pairCategories = categories.filter { it.startsWith("S:") }.toSet() + Prefs.categories
                 try { library.select(d.target,d.native,JSONArray(categories.toList()).toString()) }
                 catch (_: Exception) { published = false; reportWriteFailure() }
@@ -950,22 +956,67 @@ object Repo {
     // Set when nothing is left to show for the chosen sections.
     val exhausted = mutableStateOf(false)
 
-    fun setCategories(ids: Set<String>) {
+    private val onlyFav = setOf("M:fav")
+
+    private fun favSlot() = if (pairCategories != null) Decks.current.native else ""
+
+    // True while the favourites alone are learned.
+    fun learnsFavOnly() = categories == onlyFav
+
+    // The sections «Учить только их» replaced, without those of decks deleted since; empty when
+    // there is nothing to go back to.
+    fun favSaved(): Set<String> {
+        if (!learnsFavOnly()) return emptySet()
+        return Prefs.favBefore(Decks.current,favSlot()).filter { !it.startsWith("S:") || it in importedSections }.toSet()
+    }
+
+    // «Учить только их»: the favourites become the whole selection, the one they replace is kept.
+    // A set of its own for each tap: a refused write tells by it whether it was the last one.
+    fun learnFavOnly() = setCategories(setOf("M:fav"), keepReplaced = true)
+
+    // The words being learned then come back too: only their sections were left out meanwhile. A
+    // second tap finds nothing kept any more.
+    fun learnFavSaved() {
+        favSaved().ifEmpty { null }?.let { setCategories(it) }
+    }
+
+    // keepReplaced: the sections learned now can be brought back (learnFavSaved).
+    fun setCategories(ids: Set<String>, keepReplaced: Boolean = false) {
         if (restoringBackup) return
+        val d = Decks.current
+        val slot = favSlot()
+        val kept = Prefs.favBefore(d,slot)
+        // What the favourites replaced stays only while they alone are learned: a new order of
+        // them keeps it, other sections drop it.
+        val before: Set<String> = when {
+            ids != onlyFav -> emptySet()
+            learnsFavOnly() -> kept
+            keepReplaced -> categories
+            else -> emptySet()
+        }
+        // Written before the selection and dropped after it: stopped in between, the app keeps it
+        // without the favourites alone being learned, and then it counts for nothing.
+        if (before.isNotEmpty()) Prefs.keepFavBefore(d,slot,before)
         if (pairCategories != null) {
-            val d = Decks.current
             val previous = pairCategories
             pairCategories = ids
             io.execute {
                 try {
                     library.select(d.target,d.native,JSONArray(ids.toList()).toString())
+                    if (pairCategories === ids) Prefs.keepFavBefore(d,slot,before)
                     if (d.words.isNotEmpty()) Prefs.saveShippedCategories(d, ids)
                 } catch (_: Exception) {
-                    if (pairCategories === ids) pairCategories = previous
+                    if (pairCategories === ids) {
+                        pairCategories = previous
+                        Prefs.keepFavBefore(d,slot,kept)
+                    }
                     reportWriteFailure()
                 }
             }
-        } else Prefs.categories = ids
+        } else {
+            Prefs.categories = ids
+            Prefs.keepFavBefore(d,slot,before)
+        }
         resetPosition()
     }
 
