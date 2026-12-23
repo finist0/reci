@@ -6383,7 +6383,7 @@ reci-index 2 sr sr-ru
 премија		7ma,6e,6i,6om,6u
 збити се		3,3je,3ju,3la,3le,3li,3lo,3o,5,3će,3še
 бакин		5a,5e,5i,5ih,5im,5o,5og,5oga,5oj,5om,5ome,5u
-шесторица		
+шесторица		8e
 ненормално		
 олакшавати		8,8j,8jmo,8jte,8ju,8jući,8la,8le,8li,8lo,8m,8mo,8o,9e,8će,8ćemo,8ćete,8ćeš,8ću,8š
 додела		6ma,5e,5i,5om,5u
