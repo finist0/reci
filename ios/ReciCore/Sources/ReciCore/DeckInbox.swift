@@ -148,6 +148,8 @@ public final class DeckJob {
 
     public var waitsForPicker: Bool { FileManager.default.fileExists(atPath:dir.appendingPathComponent("picker").path) }
     public var link: String? { try? String(contentsOf:dir.appendingPathComponent("link"),encoding:.utf8) }
+    // The file name or the link the deck came from, once it is read.
+    public var origin: String? { try? String(contentsOf:dir.appendingPathComponent("origin"),encoding:.utf8) }
     public func stage(link: String) throws {
         try Self.address(link).absoluteString.write(to:dir.appendingPathComponent("link"),atomically:true,encoding:.utf8)
     }
@@ -163,6 +165,10 @@ public final class DeckJob {
             ext = try f.read(upToCount:2) == Data([80,75]) ? "apkg" : "txt"
         }
         try FileManager.default.moveItem(at:part,to:dir.appendingPathComponent("source." + ext))
+        // A report of a card names the file or the link the deck came from, the link without its
+        // query: tokens live there. address() has dropped the fragment and refused a user.
+        let origin = link.flatMap { URLComponents(string:$0) }.flatMap { c -> String? in var c = c; c.query = nil; return c.string }
+        try (origin ?? (name as NSString).lastPathComponent).write(to:dir.appendingPathComponent("origin"),atomically:true,encoding:.utf8)
         try? FileManager.default.removeItem(at:dir.appendingPathComponent("link"))
         try? FileManager.default.removeItem(at:dir.appendingPathComponent("picker"))
         try? FileManager.default.removeItem(at:dir.appendingPathComponent("bookmark"))

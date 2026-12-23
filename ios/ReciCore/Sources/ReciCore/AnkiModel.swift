@@ -92,13 +92,22 @@ struct AnkiCard {
     var note: String?
 }
 
+// What a report of a card read wrong sends along: the name of its note type, the fields given to
+// the roles of a card (word, meaning, example, its translation, note; nil where none) and the note
+// as the deck holds it (AnkiText.rawNote).
+struct AnkiNoteInfo: Equatable {
+    var type: String, fields: [String?], raw: String
+}
+
 // Counts and the first cards of a conversion. A later pass converts the notes
 // again instead of keeping every card.
 struct AnkiPreview {
     var count = 0
     var counts = [String: Int](), first = [String: [AnkiCard]]()
     var cloze = 0, emptyAfterMedia = 0, emptyRequired = 0, mediaReferences = 0, oversized = 0
-    var replay: ((AnkiCard) throws -> Void) throws -> Void = { _ in }
+    var replay: ((AnkiCard, AnkiNoteInfo?) throws -> Void) throws -> Void = { _ in }
 
-    func forEachCard(_ each: (AnkiCard) throws -> Void) throws { try replay(each) }
+    func forEachCard(_ each: (AnkiCard) throws -> Void) throws { try replay { card, _ in try each(card) } }
+    // With the note of each card, made in this pass only: a deck may hold thousands of long notes.
+    func forEachCardWithNote(_ each: (AnkiCard, AnkiNoteInfo?) throws -> Void) throws { try replay(each) }
 }

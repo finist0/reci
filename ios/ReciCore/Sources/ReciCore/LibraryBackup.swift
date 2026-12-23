@@ -563,6 +563,8 @@ public enum LibraryBackup {
             try check(has(db,"backupUndo") && db.rows("SELECT owner FROM backupUndo LIMIT 1").first?.first == owner)
             if let tables = image.tables {
                 try db.rows("DELETE FROM families"); try db.rows("DELETE FROM selections")
+                // The notes of the families replaced: a restored deck has none, even if the restore is undone.
+                try ImportNotes(dir:dir).clear()
                 try db.rows("CREATE TABLE IF NOT EXISTS importMappings(family TEXT PRIMARY KEY REFERENCES families ON DELETE CASCADE,value TEXT NOT NULL,legacy INTEGER NOT NULL)")
                 for (name,cols) in schema {
                     let count = cols.split(separator:",").count

@@ -55,6 +55,8 @@ final class DeckIntakeTests: XCTestCase {
         let staged = try XCTUnwrap(claimed.file)
         XCTAssertEqual(staged.pathExtension,"apkg")
         XCTAssertEqual(try Data(contentsOf:staged),try Data(contentsOf:file))
+        // A report of one of its cards names the file the deck came from.
+        XCTAssertEqual(claimed.origin,"export.bin")
         claimed.discard()
         XCTAssertNil(try DeckJob.acquire(base:dir,create:false))
         for s in ["http://example.invalid","https://me@example.invalid","https://example.invalid two words"] {
@@ -100,6 +102,15 @@ final class DeckIntakeTests: XCTestCase {
         XCTAssertEqual(requests,1)
         XCTAssertNil(job.link)
         XCTAssertEqual(try Data(contentsOf:XCTUnwrap(job.file)),bytes)
+        XCTAssertEqual(job.origin,link)
+    }
+    // Tokens live in the query and the fragment of a link: a report never sends them.
+    func testTheOriginOfALinkKeepsNeitherItsQueryNorItsFragment() throws {
+        let job = try DeckJob.stage(base:dir) { try $0.stage(link:self.link + "?token=secret#part") }
+        let part = job.dir.appendingPathComponent("part")
+        try Data("voda\twater\n".utf8).write(to:part)
+        try job.publish(part,name:"deck.tsv")
+        XCTAssertEqual(job.origin,link)
     }
     func testChangedValidatorAndRefusedRangeRestartWithoutAppending() async throws {
         for status in [206,416] {

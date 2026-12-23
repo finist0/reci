@@ -81,13 +81,38 @@ public struct CardInfo: Codable, Equatable {
     public var key: String
     public var word: String
     public var problem: String
-    public var latin: Bool
-    public var stress: Int
+    // A card of an imported deck has none of these three.
+    public var latin: Bool?
+    public var stress: Int?
     // Optional: messages queued on disk by an older version have none.
     public var deck: String?
+    public var imported: ImportedInfo?
 
     public init(key: String, word: String, problem: String, latin: Bool, stress: Int, deck: String) {
         (self.key, self.word, self.problem, self.latin, self.stress, self.deck) = (key, word, problem, latin, stress, deck)
+    }
+
+    // The card of a report of an imported card: its note's source identity as the key, so that a
+    // public deck's note can be found without the raw note, and only the parts left in.
+    public init(key: String, word: String, problem: String, deck: String, source: String, type: String, raw: String?) {
+        func part(_ s: String?) -> String? { s.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.flatMap { $0.isEmpty ? nil : $0 } }
+        (self.key, self.word, self.problem) = (key.prefix(units: 120), word.prefix(units: 120), problem)
+        imported = ImportedInfo(deck: part(deck), source: part(source), type: part(type), raw: part(raw))
+    }
+}
+
+// What a report of an imported card tells of the deck: its name, the file or link it came from,
+// the note type with the field of each role, the note as the deck holds it.
+public struct ImportedInfo: Codable, Equatable {
+    public var deck: String?, source: String?, type: String?, raw: String?
+}
+
+extension String {
+    // At most n UTF-16 units, as the server counts, and no half of a surrogate pair at the cut.
+    public func prefix(units n: Int) -> String {
+        var units = Array(utf16.prefix(n))
+        if let last = units.last, UTF16.isLeadSurrogate(last) { units.removeLast() }
+        return String(decoding: units, as: UTF16.self)
     }
 }
 
@@ -492,6 +517,14 @@ public final class Telemetry {
         return true
     }
 
+    // The server refuses control characters; pasted text and decks may carry some. Line breaks and
+    // tabs stay.
+    nonisolated static func withoutControls(_ text: String) -> String {
+        String(String.UnicodeScalarView(text.unicodeScalars.filter {
+            !(0...8 ~= $0.value || $0.value == 0x0B || $0.value == 0x0C || 0x0E...0x1F ~= $0.value || $0.value == 0x7F)
+        }))
+    }
+
     // Queues a message and tries to send it; true when it went out at once. It carries its own
     // id, so that it cannot be tied to the statistics of the same install. A crash report carries
     // no email and leaves the remembered one alone.
@@ -499,10 +532,16 @@ public final class Telemetry {
     public func sendFeedback(kind: String, text: String, card: CardInfo?, email: String, app: String, os: String,
                              env: [String: String]? = nil, image: Picture? = nil) async -> Bool {
         let email = kind == "crash" ? "" : email
-        // The server refuses control characters; pasted text may carry some.
-        let clean = String(String.UnicodeScalarView(text.unicodeScalars.filter {
-            !(0...8 ~= $0.value || $0.value == 0x0B || $0.value == 0x0C || 0x0E...0x1F ~= $0.value || $0.value == 0x7F)
-        }))
+        let clean = Self.withoutControls(text)
+        // The headword, the key and the parts of an imported card come from the deck.
+        var card = card
+        if var c = card, let imported = c.imported {
+            c.key = Self.withoutControls(c.key)
+            c.word = Self.withoutControls(c.word)
+            c.imported = ImportedInfo(deck: imported.deck.map(Self.withoutControls), source: imported.source.map(Self.withoutControls),
+                                      type: imported.type.map(Self.withoutControls), raw: imported.raw.map(Self.withoutControls))
+            card = c
+        }
         // A picture that cannot be stored is left out: the text still goes.
         var name: String?
         if let image {

@@ -94,6 +94,22 @@ enum AnkiText {
     // An example marks the headword as built-in cards do, "[x]": where the deck made it bold,
     // underlined or *starred*, and in a line without such marks where the headword stands as it
     // is, a whole word in any case. The deck's own brackets and backslashes are escaped.
+    // The note as the deck holds it, for a report of a card read wrong: each field after its name,
+    // without the control characters the feedback server refuses. A longer note keeps its start and
+    // its end, where a dictionary export has its glosses and its examples. Counted in UTF-16 units,
+    // as the server counts.
+    static let rawLimit = 16384
+    static func rawNote(_ names: [String], _ fields: [String]) -> String {
+        let text = Telemetry.withoutControls(fields.enumerated().map { i, f in (names.indices.contains(i) ? names[i] : String(i + 1)) + ": " + f }
+            .joined(separator: "\n"))
+        let units = Array(text.utf16)
+        guard units.count > rawLimit else { return text }
+        var head = units[..<12288], tail = units[(units.count - (rawLimit - 12288 - 3))...]
+        if let last = head.last, UTF16.isLeadSurrogate(last) { head = head.dropLast() }
+        if let first = tail.first, UTF16.isTrailSurrogate(first) { tail = tail.dropFirst() }
+        return String(decoding: head, as: UTF16.self) + "\n\u{2026}\n" + String(decoding: tail, as: UTF16.self)
+    }
+
     static func markExamples(_ text: String, _ head: String) -> String {
         var escaped = String.UnicodeScalarView()
         for c in head.unicodeScalars { escape(c, into: &escaped) }
@@ -353,8 +369,11 @@ enum AnkiText {
         }
         preview.count = count
         preview.replay = { visit in
-            _ = try AnkiText.map(source, mappings: mappings, limits: limits, select: select, each: { _, card in
-                if let card { try visit(card) }
+            _ = try AnkiText.map(source, mappings: mappings, limits: limits, select: select, each: { n, card in
+                guard let card else { return }
+                guard let type = source.types[n.notetypeId], let m = mappings[n.notetypeId] ?? defaults[n.notetypeId] else { return try visit(card, nil) }
+                let fields = [m.word, m.meaning, m.example, m.exampleTranslation, m.note].map { i in i.flatMap { type.fields.indices.contains($0) ? type.fields[$0] : nil } }
+                try visit(card, AnkiNoteInfo(type: type.name, fields: fields, raw: rawNote(type.fields, n.fields)))
             })
         }
         return preview

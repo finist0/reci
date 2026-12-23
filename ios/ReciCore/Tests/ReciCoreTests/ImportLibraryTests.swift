@@ -31,6 +31,43 @@ final class ImportLibraryTests: XCTestCase {
         var transitQueue: [String], favouritesAfterUpdate: [String], categories: [String]
     }
 
+    func testAReportFindsTheNoteAndTheOriginOfItsCardUntilTheDeckGoes() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at:dir) }
+        try FileManager.default.createDirectory(at:dir,withIntermediateDirectories:true)
+        let deck = try AnkiText.read(Data("#columns:Word\tMeaning\tNote\nvoda\twater\tx\n".utf8))
+        let preview = try AnkiText.map(deck, mappings: ["Text": AnkiMapping(word: 0, meaning: 1, note: 2)])
+        let key = try ImportLibrary.identity(preview.cards[0])
+        let lib = try ImportLibrary(dir:dir)
+        _ = try lib.publish(name:"Voda",learned:"sr",translation:"en",preview:preview,family:"voda",expected:0,origin:"deck.tsv")
+        let card = try XCTUnwrap(lib.cards("sr").first).id
+        XCTAssertEqual(try lib.report(card), ImportedReport(key:key,deck:"Voda",origin:"deck.tsv",type:"Text",
+                                                            fields:["Word","Meaning",nil,nil,"Note"],raw:"Word: voda\nMeaning: water\nNote: x"))
+        // The notes live apart from the library: an import that changes nothing keeps its revision.
+        let revision = try lib.revision()
+        _ = try lib.publish(name:"Voda",learned:"sr",translation:"en",preview:preview,family:"voda",expected:revision,origin:"deck.tsv")
+        XCTAssertEqual(try lib.revision(), revision)
+        // A restored library has no notes; the report still has the card's key and deck.
+        try ImportNotes(dir:dir).clear()
+        XCTAssertEqual(try lib.report(card), ImportedReport(key:key,deck:"Voda",origin:nil,type:nil,fields:[],raw:nil))
+        _ = try lib.publish(name:"Voda",learned:"sr",translation:"en",preview:preview,family:"voda",expected:revision,origin:"deck.tsv")
+        try lib.delete("voda",expected:try lib.revision())
+        XCTAssertNil(try lib.report(card))
+        let notes = try ImportNotes(dir:dir)
+        XCTAssertNil(try notes.origin("voda"))
+        XCTAssertNil(try notes.note("voda",key))
+    }
+
+    func testTheLineSaysWhatGoesAndTheTypeLineNamesTheFieldOfEachRole() {
+        let all = ["снимок карточки", "название колоды", "откуда колода", "тип записи и поля", "исходная запись", "версия приложения, устройство и настройки"]
+        XCTAssertEqual(ImportedReport.sent(picture: true, snapshot: true, deck: "D", source: "a.apkg", type: "Basic", raw: true),
+                       t("Вместе с сообщением уйдёт: %s.", all.map { t($0) }.joined(separator: ", ")))
+        XCTAssertEqual(ImportedReport.sent(picture: true, snapshot: false, deck: " ", source: "", type: "", raw: false),
+                       t("Вместе с сообщением уйдёт: %s.", [t("картинка"), t("версия приложения, устройство и настройки")].joined(separator: ", ")))
+        let report = ImportedReport(key: "k", deck: "D", origin: nil, type: "Basic", fields: ["Front", "Back", nil, "", nil], raw: nil)
+        XCTAssertEqual(report.typeLine, "Basic · " + t("Слово") + ": Front, " + t("Перевод") + ": Back")
+    }
+
     func testPrivateCoursePreservesAnOlderEmptyChoice() throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at:dir) }

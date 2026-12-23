@@ -309,13 +309,13 @@ public struct DeckImporter {
         return try !db.rows("SELECT 1 FROM publications WHERE job=?",[job]).isEmpty
     }
     public func save(_ review: DeckReview, name: String, learned: String, translation: String, family: String,
-                     revision: Int, job: String, impact: DeckImpact?) throws -> DeckPublication {
+                     revision: Int, job: String, impact: DeckImpact?, origin: String? = nil) throws -> DeckPublication {
         guard !name.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty else { throw AnkiError("invalidMapping") }
         let db = try ImportLibrary(dir:dir)
         // The review's comparison still holds if the library has not changed since.
         let compared = review.family == family && review.revision == revision ? review.comparison : nil
         return try db.publish(name:name,learned:learned,translation:translation,preview:review.preview,family:family,
-                      expected:revision,receipt:job,mapping:review.names,impact:impact,compared:compared)
+                      expected:revision,receipt:job,mapping:review.names,impact:impact,compared:compared,origin:origin)
     }
     public func rename(_ id: String, name: String, revision: Int) throws {
         guard !name.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty else { throw AnkiError("invalidMapping") }
@@ -326,5 +326,10 @@ public struct DeckImporter {
     }
     public func delete(_ id: String, revision: Int, impact: DeckImpact) throws {
         try ImportLibrary(dir:dir,create:false).delete(id,expected:revision,impact:impact)
+    }
+    // What a report of an imported card starts with; nil for a card the library no longer has.
+    public func report(_ card: String) throws -> ImportedReport? {
+        guard exists else { return nil }
+        return try ImportLibrary(dir:dir,create:false).report(card)
     }
 }

@@ -30,7 +30,7 @@ extension AnkiPreview {
             count = newValue.count
             counts = Dictionary(grouping: newValue, by: \.notetypeId).mapValues(\.count)
             first = Dictionary(grouping: newValue, by: \.notetypeId).mapValues { Array($0.prefix(3)) }
-            replay = { each in try newValue.forEach(each) }
+            replay = { each in try newValue.forEach { try each($0, nil) } }
         }
     }
 }
@@ -268,6 +268,27 @@ final class AnkiReaderTests: XCTestCase {
         XCTAssertEqual(AnkiText.markExamples("\u{2} \u{3} kuća \u{2}\u{2}a\u{3}b\u{3}", "kuća"), "  kuća [ab]")
         XCTAssertEqual(AnkiText.markExamples("e\u{301}kuća", "kuća"), "e\u{301}kuća")
         XCTAssertEqual(Array(AnkiText.markExamples("a\u{323}\u{301} b", "a\u{301}\u{323}").unicodeScalars), Array("a\u{323}\u{301} b".unicodeScalars))
+    }
+
+    func testAReportKeepsTheNoteAsTheDeckHoldsItWithoutControlCharactersItsStartAndEndWhenLong() {
+        XCTAssertEqual(AnkiText.rawNote(["Front", "Back"], ["zar\u{1F}", "<b>surely</b>\n\u{1}x"]), "Front: zar\nBack: <b>surely</b>\nx")
+        XCTAssertEqual(AnkiText.rawNote(["Front"], ["a", "b"]), "Front: a\n2: b")
+        let long = AnkiText.rawNote(["Back"], ["<pre>gloss</pre>" + String(repeating: "w", count: 40000) + "<ol><li>*Zar* ne?</li></ol>"])
+        XCTAssertEqual(long.utf16.count, AnkiText.rawLimit)
+        XCTAssertTrue(long.hasPrefix("Back: <pre>gloss</pre>") && long.hasSuffix("<ol><li>*Zar* ne?</li></ol>") && long.contains("w\n\u{2026}\nw"))
+        // No half of a surrogate pair at either cut: the text survives a trip through UTF-8 whole.
+        let emoji = AnkiText.rawNote(["F"], [String(repeating: "x", count: 12284) + String(repeating: "\u{1F600}", count: 4000)])
+        XCTAssertLessThanOrEqual(emoji.utf16.count, AnkiText.rawLimit)
+        XCTAssertFalse(emoji.unicodeScalars.contains("\u{FFFD}"))
+        XCTAssertTrue(emoji.hasPrefix("F: xxx") && emoji.hasSuffix("\u{1F600}"))
+    }
+
+    func testTheSavePassHandsEachCardItsNote() throws {
+        let deck = try AnkiText.read(Data("#columns:Word\tMeaning\tNote\nvoda\twater\tx\u{7}y\n".utf8))
+        let preview = try AnkiText.map(deck, mappings: ["Text": AnkiMapping(word: 0, meaning: 1, note: 2)])
+        var notes = [AnkiNoteInfo?]()
+        try preview.forEachCardWithNote { _, note in notes.append(note) }
+        XCTAssertEqual(notes, [AnkiNoteInfo(type: "Text", fields: ["Word", "Meaning", nil, nil, "Note"], raw: "Word: voda\nMeaning: water\nNote: xy")])
     }
 
     func testADecksOwnU0001MarksNoStructureOfAMeaning() throws {

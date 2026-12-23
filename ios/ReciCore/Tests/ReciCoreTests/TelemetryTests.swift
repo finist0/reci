@@ -389,6 +389,22 @@ final class TelemetryTests: XCTestCase {
         XCTAssertNil(t.state.last)
     }
 
+    func testAnImportedCardSendsOnlyThePartsLeftInWithoutControlCharacters() async {
+        let card = CardInfo(key: "t:\u{1}" + String(repeating: "k", count: 200), word: "a" + String(repeating: "\u{1F600}", count: 70),
+                            problem: "parse", deck: " D\u{7}eck ", source: "", type: "Basic", raw: nil)
+        XCTAssertEqual(card.word, "a" + String(repeating: "\u{1F600}", count: 59))
+        let went = await t.sendFeedback(kind: "card", text: "", card: card, email: "", app: "0.12", os: "iOS 18.6")
+        XCTAssertTrue(went)
+        let sent = posts.last { $0.url.hasSuffix("/feedback") }!.body["card"] as! [String: Any]
+        XCTAssertEqual(Set(sent.keys).subtracting(names("feedback", "card")), [])
+        XCTAssertTrue(names("feedback", "problems", "imported").contains(sent["problem"] as! String))
+        XCTAssertNil(sent["latin"])
+        XCTAssertEqual(sent["key"] as? String, "t:" + String(repeating: "k", count: 117))
+        let imported = sent["imported"] as! [String: String]
+        XCTAssertEqual(Set(imported.keys).subtracting(names("feedback", "imported")), [])
+        XCTAssertEqual(imported, ["deck": "Deck", "type": "Basic"])
+    }
+
     func testTheStateSurvivesARestart() async {
         t.count("cards")
         let again = Telemetry(file: t.file) { _, _ in 204 }

@@ -143,11 +143,12 @@ final class ImportLibrary {
     }
     func publish(name: String, learned: String, translation: String, preview: AnkiPreview,
                  family: String, expected: Int, receipt: String? = nil,
-                 mapping: [String:[String?]]? = nil, impact: DeckImpact? = nil, compared: ImportComparison? = nil) throws -> DeckPublication {
+                 mapping: [String:[String?]]? = nil, impact: DeckImpact? = nil, compared: ImportComparison? = nil, origin: String? = nil) throws -> DeckPublication {
         var ids: [String] = []
         var pair = try LanguagePair(learned: DeckImporter.inputLanguageTag(learned), translation: DeckImporter.inputLanguageTag(translation))
         guard (1...50000).contains(preview.count) else { throw AnkiError("limit") }
-        try change(expected,receipt:receipt) {
+        // The notes stay only if the library change does.
+        try ImportNotes(dir:dir).write { notes in try change(expected,receipt:receipt) {
             pair = try residentPair(pair)
             if let mapping {
                 let existing = try rows("SELECT learned,translation FROM families WHERE id=?",[family]).first
@@ -176,9 +177,10 @@ final class ImportLibrary {
             guard try rows("SELECT learned,translation FROM families WHERE id=?", [family]).first == [pair.learned,pair.translation] else {
                 throw AnkiError("pairMismatch")
             }
+            if let origin, !origin.isEmpty { try notes.origin(family, origin) }
             // Repeated notes are recognised by digests, so this map stays small.
             var seen = [String:String](), sections = [String:String]()
-            try preview.forEachCard { c in
+            try preview.forEachCardWithNote { c, note in
                 try Task.checkCancellation()
                 let fields = Self.fields(c)
                 guard fields.allSatisfy({ $0.utf8.count <= Self.maxCleanFieldBytes }) else { throw AnkiError("limit") }
@@ -191,6 +193,7 @@ final class ImportLibrary {
                     seen[key] = signature
                     try rows("INSERT OR IGNORE INTO cards VALUES(?,?,?,?,?,?,?,?)", [id,family,source] + fields)
                     try rows("UPDATE cards SET word=?,meaning=?,example=?,gloss=?,note=? WHERE id=? AND (word,meaning,example,gloss,note) != (?,?,?,?,?)", fields + [id] + fields)
+                    if let note { try notes.note(family, source, note) }
                 }
                 for s in c.sections {
                     let section: String
@@ -209,7 +212,7 @@ final class ImportLibrary {
             try checkCatalogueSize()
             let included = Set(sections.values)
             ids = try rows("SELECT id FROM sections WHERE family=? ORDER BY rowid",[family]).map { $0[0] }.filter(included.contains)
-        }
+        } }
         return DeckPublication(family:family,pair:pair,sections:ids)
     }
     func rename(_ family: String, name: String, expected: Int) throws {
@@ -286,6 +289,13 @@ final class ImportLibrary {
             if let impact { try verifyImpact(family,impact) }
             try rows("DELETE FROM families WHERE id=?", [family])
         }
+        // The deck is gone already; notes left behind are never read, and a restore clears them.
+        try? ImportNotes(dir:dir).forget(family)
+    }
+    func report(_ card: String) throws -> ImportedReport? {
+        guard let row = try rows("SELECT c.source,f.name,f.id FROM cards c JOIN families f ON f.id=c.family WHERE c.id=?", [card]).first else { return nil }
+        let notes = try ImportNotes(dir:dir), note = try notes.note(row[2], row[0])
+        return ImportedReport(key: row[0], deck: row[1], origin: try notes.origin(row[2]), type: note?.type, fields: note?.fields ?? [], raw: note?.raw)
     }
     func clearProgress(_ learned: String) throws {
         try change(nil) {

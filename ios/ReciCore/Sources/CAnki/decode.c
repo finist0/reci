@@ -21,6 +21,28 @@ int anki_inflate(const uint8_t *src, size_t length, uint8_t *dst, size_t size) {
     return ok;
 }
 
+/* The raw deflate of src in a buffer of malloc, for the caller to free; 0 when memory ran out or
+ * zlib failed. */
+int anki_deflate(const uint8_t *src, size_t length, uint8_t **dst, size_t *size) {
+    z_stream stream = {0};
+    if (deflateInit2(&stream, Z_DEFAULT_COMPRESSION, Z_DEFLATED, -MAX_WBITS, 8, Z_DEFAULT_STRATEGY) != Z_OK) return 0;
+    uLong bound = deflateBound(&stream, (uLong)length);
+    uint8_t *out = malloc(bound ? bound : 1);
+    int ok = 0;
+    if (out) {
+        stream.next_in = (Bytef *)src;
+        stream.avail_in = (uInt)length;
+        stream.next_out = out;
+        stream.avail_out = (uInt)bound;
+        ok = deflate(&stream, Z_FINISH) == Z_STREAM_END;
+    }
+    deflateEnd(&stream);
+    if (!ok) { free(out); return 0; }
+    *dst = out;
+    *size = stream.total_out;
+    return 1;
+}
+
 static int write_all(int fd, const uint8_t *p, size_t n) {
     while (n) {
         ssize_t done = write(fd, p, n);

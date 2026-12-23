@@ -17,10 +17,12 @@
         "crashText": 12000,
         "image": {"types": ["image/jpeg", "image/png"], "maxBytes": 1000000, "kinds": ["card", "app"]},
         "env": {"maxEntries": 40, "maxString": 120, "name": "^[\\p{L}\\p{N}_:.-]{1,32}$"},
-        "card": ["key", "word", "problem", "latin", "stress", "deck"],
+        "card": ["key", "word", "problem", "latin", "stress", "deck", "imported"],
+        "imported": ["deck", "source", "type", "raw"],
         "problems": {
             "word": ["translation", "stress", "example", "forms", "other"],
-            "article": ["text", "other"]
+            "article": ["text", "other"],
+            "imported": ["parse", "translation", "example", "other"]
         }
     },
     "forget": {
