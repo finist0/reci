@@ -128,9 +128,11 @@ fun WordBody(
     // Off on the lock screen card: a dialog over the keyguard would lead into the locked app. The
     // notes on the examples are off there with it.
     explainMarks: Boolean = true,
+    // The field that asks for the hidden word, in place of the button that shows it.
+    typing: (@Composable () -> Unit)? = null,
 ) {
     CompositionLocalProvider(LocalExampleNotes provides explainMarks) {
-        CardTextScale { WordText(w, slide, onGrammar, hideWord, onReveal, explainMarks) }
+        CardTextScale { WordText(w, slide, onGrammar, hideWord, onReveal, explainMarks, typing) }
     }
 }
 
@@ -169,12 +171,14 @@ private fun WordText(
     hideWord: Boolean,
     onReveal: () -> Unit,
     explainMarks: Boolean,
+    typing: (@Composable () -> Unit)?,
 ) {
     if (w.imported) {
         var covered by rememberSaveable(w.key, slide) { mutableStateOf(slide) }
         CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides LocalPalette.current.text) {
             Column {
-                if (hideWord) Text(t("Показать слово"), Modifier.clickable(onClick = onReveal))
+                if (hideWord && typing != null) typing()
+                else if (hideWord) Text(t("Показать слово"), Modifier.clickable(onClick = onReveal))
                 else Unscaled {
                     BoxWithConstraints(Modifier.fillMaxWidth()) {
                         val words = remember(w.cyr) { w.cyr.trim().split(Regex("\\s+")) }
@@ -222,7 +226,7 @@ private fun WordText(
     val size = if (w.pos == "phrase") (Prefs.wordSize * FontSize.PHRASE).toInt() else Prefs.wordSize
 
     if (hideWord) {
-        RecallBody(w, onReveal)
+        RecallBody(w, onReveal, typing)
         return
     }
     Column(Modifier.fillMaxWidth()) {
@@ -1102,11 +1106,11 @@ private fun ArticleBody(w: Word, onGrammar: ((String) -> Unit)?, links: Map<Stri
 
 // The translation side only: meanings and grammar, with a button that shows the word.
 @Composable
-private fun RecallBody(w: Word, onReveal: () -> Unit) {
+private fun RecallBody(w: Word, onReveal: () -> Unit, typing: (@Composable () -> Unit)?) {
     val sh = LocalShown.current
     val p = LocalPalette.current
     Column(Modifier.fillMaxWidth()) {
-        Text(
+        if (typing != null) typing() else Text(
             "· · ·",
             fontFamily = Serif,
             fontSize = 26.sp.card(),
@@ -1128,6 +1132,7 @@ private fun RecallBody(w: Word, onReveal: () -> Unit) {
                 for (e in w.examples) Text("«${sh.native(e.tr)}»", fontSize = 16.sp.card(), color = p.text, lineHeight = 22.sp.card())
             }
         }
+        if (typing != null) return@Column
         Spacer(Modifier.height(24.dp))
         Text(
             t("Показать слово"),
