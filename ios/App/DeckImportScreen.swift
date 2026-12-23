@@ -17,10 +17,13 @@ struct DeckImportScreen: View {
     @State private var language: DeckLanguage?
     @State private var confirmWiktionary = false
     @State private var confirmLeaving = false
+    @State private var leavingFor: String?
     let pending: DeckJob?
     @Environment(\.locale) private var locale
     let model: AppModel
     let router: Router
+    // Told the deck to study in columns before the screen closes for it.
+    let columns: (String) -> Void
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -39,6 +42,7 @@ struct DeckImportScreen: View {
                 } else if let review = session.review {
                     confirmation(review)
                 } else {
+                    if let id = session.savedList { columnsButton(id) }
                     if let savedStudy { Button(t("Продолжить")) { study(savedStudy) } }
                     if session.textFile { textOptions }
                     if let document = session.document {
@@ -60,7 +64,7 @@ struct DeckImportScreen: View {
             .navigationTitle(t("Мои колоды"))
             .toolbar {
                 ToolbarItem(placement:.cancellationAction) {
-                    Button { if session.draft.unsaved { confirmLeaving = true } else { dismiss() } } label: { Image(systemName:"chevron.backward") }.accessibilityLabel(t("Назад")).accessibilityIdentifier("importBack").disabled(session.busy || studying)
+                    Button { leave() } label: { Image(systemName:"chevron.backward") }.accessibilityLabel(t("Назад")).accessibilityIdentifier("importBack").disabled(session.busy || studying)
                 }
             }
         }
@@ -70,7 +74,7 @@ struct DeckImportScreen: View {
             session.course = [model.deck.target, model.deck.native]
             session.start(pending)
         }
-        .modifier(ListAlerts(session:session,source:source,lang:model.deck.target,asking:$confirmWiktionary,leaving:$confirmLeaving) { dismiss() })
+        .modifier(ListAlerts(session:session,source:source,lang:model.deck.target,asking:$confirmWiktionary,leaving:$confirmLeaving,leave:close))
         .sheet(isPresented:$picker,onDismiss:{
             if !pickedDocument { session.cancelPicker() }
         }) {
@@ -113,6 +117,17 @@ struct DeckImportScreen: View {
         guard let n = session.impact else { return "" }
         return t("Карточек: %d, звёзд: %d, с прогрессом: %d",n.cards,n.stars,n.studied)
     }
+    private func leave(for family: String? = nil) {
+        leavingFor = family
+        if session.draft.unsaved { confirmLeaving = true } else { close() }
+    }
+    private func close() {
+        if let leavingFor { columns(leavingFor) }
+        dismiss()
+    }
+    private func columnsButton(_ family: String) -> some View {
+        Button(t("Учить столбиком")) { leave(for:family) }.accessibilityIdentifier("studyColumns")
+    }
     private var titleField: some View {
         TextField(t("Название колоды"),text:$session.name).accessibilityIdentifier("deckName")
     }
@@ -146,6 +161,8 @@ struct DeckImportScreen: View {
         if let family = session.editing {
             Section(family.name) {
                 Text(impact)
+                // The columns read the cards of the pair being learned.
+                if family.learned == model.deck.target && family.translation == model.deck.native { columnsButton(family.id) }
                 titleField
                 Button(t("Переименовать")) { session.edit(.rename,done:model.importedDecksChanged) }
                     .disabled(session.name.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)

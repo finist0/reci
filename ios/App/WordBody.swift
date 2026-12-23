@@ -23,10 +23,12 @@ enum Route: Hashable {
     // Settings → Поделиться: the tiles, then the QR code of one of them.
     case shareApp
     case shareQr(String)
+    // A private deck in two columns, by the id of its family.
+    case columns(String)
 }
 
 // The screen's name in the statistics of opened screens; none for the help, which the
-// statistics do not count.
+// statistics do not count, and for the screens of a word list, which the server does not know.
 extension Route {
     var statName: String? {
         switch self {
@@ -39,7 +41,7 @@ extension Route {
         case .settings, .lockSetup: "settings"
         case .schools: "schools"
         case .list: "list"
-        case .help, .settingsPage: nil
+        case .help, .settingsPage, .columns: nil
         case .shareApp: "shareapp"
         case .shareQr: "qr"
         }

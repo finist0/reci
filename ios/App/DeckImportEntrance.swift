@@ -40,6 +40,9 @@ struct DeckImportEntrance: ViewModifier {
     // An import left over from before waits for «Мои колоды».
     @State private var arrivals = [DeckJob]()
     @State private var error = ""
+    // The deck to study in columns when the sheet closed for it: pushed once the sheet is gone,
+    // as a push under a sheet going away may be lost.
+    @State private var columns: String?
     private static let requested = Notification.Name("ReciDeckImportRequested")
 
     static func show() { NotificationCenter.default.post(name:requested,object:nil) }
@@ -78,8 +81,11 @@ struct DeckImportEntrance: ViewModifier {
                     await receive(url)
                 }
             }
-            .sheet(item:$showing,onDismiss:{ presentArrival() }) { item in
-                DeckImportScreen(pending:item.job,model:model,router:router).environment(\.locale,model.locale)
+            .sheet(item:$showing,onDismiss:{
+                if let id = columns { columns = nil; router.go(.columns(id)) }
+                presentArrival()
+            }) { item in
+                DeckImportScreen(pending:item.job,model:model,router:router,columns:{ columns = $0 }).environment(\.locale,model.locale)
             }
             .alert(error,isPresented:Binding(get:{ !error.isEmpty },set:{ if !$0 { error = "" } })) { Button(t("Понятно")) {} }
     }

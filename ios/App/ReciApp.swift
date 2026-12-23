@@ -163,6 +163,7 @@ struct AppRoot: View {
                         case .help: HelpScreen()
                         case .shareApp: ShareAppScreen()
                         case .shareQr(let id): ShareQrScreen(id: id)
+                        case .columns(let id): ColumnsScreen(family: id)
                         }
                     }
                     .toolbar(.hidden, for: .navigationBar)

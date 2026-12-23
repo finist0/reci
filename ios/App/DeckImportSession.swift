@@ -139,12 +139,14 @@ final class DeckImportSession: ObservableObject {
     @Published var draft = ListDraft()
     @Published var listing = false
     @Published private(set) var asking = false
+    // The list just saved, offered for study until the next thing done here.
+    @Published private(set) var savedList: String?
     private var dictionary: [String:Word]?
 
     var textFile: Bool { job?.file.map { $0.pathExtension != "apkg" } ?? false }
     func work(_ body: @escaping () async throws -> Void) {
         guard !busy else { return }
-        busy = true; message = ""
+        busy = true; message = ""; savedList = nil
         operation = Task {
             defer {
                 busy = false; asking = false; operation = nil
@@ -473,8 +475,8 @@ final class DeckImportSession: ObservableObject {
         work {
             self.saving = true
             defer { self.saving = false }
-            try await intakeWorker { try db.saveList(rows,name:title,pair:pair) }
-            self.draft = ListDraft(); self.listing = false
+            let saved = try await intakeWorker { try db.saveList(rows,name:title,pair:pair) }
+            self.draft = ListDraft(); self.listing = false; self.savedList = saved
             self.message = t("Изменения сохранены")
             done()
             try await self.catalogue()
