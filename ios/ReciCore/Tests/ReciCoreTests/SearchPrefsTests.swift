@@ -96,6 +96,7 @@ final class SearchPrefsTests: XCTestCase {
     }
 
     func testTheLettersAreOfferedOnlyForSerbian() {
+        Fixtures.loadTables()
         XCTAssertEqual(Decks.deck("sr-ru").searchLetters(latinFirst: false).map(\.alphabet), ["ћирилица", "latinica"])
         XCTAssertEqual(Decks.deck("sr-en").searchLetters(latinFirst: true).map(\.alphabet), ["latinica", "ћирилица"])
         XCTAssertTrue(Decks.deck("ru-sr").searchLetters(latinFirst: false).isEmpty)
