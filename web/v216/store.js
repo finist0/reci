@@ -329,10 +329,23 @@ export function legacyCourseEdited(id) {
         JSON.stringify(stored[scoped("courseSnapshot", id)]) !== JSON.stringify(shippedCourse(id));
 }
 
-export function publishCourse(id, ids) {
+// What «Учить только их» in the favourites replaced: the sections learned before, for each pair
+// under its native language. A course that all pairs of a language share has its own under "".
+export const favBefore = (id, native) => stored[scoped("favBefore",id)]?.[native] ?? [];
+
+export function keepFavBefore(id, native, ids) {
+    const key = scoped("favBefore",id);
+    stored[key] = {...stored[key], [native]:ids};
+    writePrefs();
+}
+
+export function publishCourse(id, ids, before = []) {
     const key = scoped("categories", id);
     const shipped = ids.filter(s => !s.startsWith("S:"));
-    if (shipped.length || !ids.length) stored[key] = shipped;
+    if (shipped.length || !ids.length) {
+        stored[key] = shipped;
+        keepFavBefore(id,"",before);
+    }
     stored[scoped("courseSnapshot", id)] = stored[key] ?? defaults.categories;
     writePrefs();
 }
@@ -461,8 +474,10 @@ export function importData(data) {
     progress.clear();
     for (const [k, v] of Object.entries(data.progress)) progress.set(k, sparse({ ...emptyProgress, ...v }));
     saveProgress();
-    if (data.prefs) setPrefs({ ...defaults, ...data.prefs, currentKey: null, lastShown: "", pendingAnswer: null });
-    else changed();
+    if (data.prefs) {
+        delete stored[scoped("favBefore")];
+        setPrefs({ ...defaults, ...data.prefs, currentKey: null, lastShown: "", pendingAnswer: null });
+    } else changed();
     return progress.size;
 }
 
@@ -522,7 +537,7 @@ export function scopeWrites(scopes,route) {
         }
         if (file.shuffleSeed64 != null) latest[slot(scope,"seedOrigin")] = {raw:file.shuffleSeed64,value:file.prefs.shuffleSeed};
         else delete latest[slot(scope,"seedOrigin")];
-        for (const k of ["lastShown","pendingAnswer","currentKey","courseSnapshot"]) delete latest[slot(scope,k)];
+        for (const k of ["lastShown","pendingAnswer","currentKey","courseSnapshot","favBefore"]) delete latest[slot(scope,k)];
         writes.push([slot(scope,PROGRESS),JSON.stringify(legacyProjection({app:"reci",progress:file.progress}).progress)]);
     }
     if (route) {

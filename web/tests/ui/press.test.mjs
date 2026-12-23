@@ -145,7 +145,7 @@ test("a hold on any star opens the favourites, to be learnt on their own", async
     await page.tap(".star");
     await page.longPress(".star");
     await page.waitFor("/Избранное · 0/.test(document.body.innerText)");
-    assert.ok(!(await page.eval("!!document.querySelector('.learn-fav')")), "nothing to learn in an empty list");
+    assert.equal(await page.eval("document.querySelector('.learn-fav')?.textContent"), "Вернуть прежние слова", "nothing to learn in an empty list, but the way back");
 });
 
 // The page is busy for a while once after the start, when it looks up the words of the cards:
