@@ -381,11 +381,17 @@ enum AnkiText {
 
     // The first pass checks the text and summarises it; every later pass parses
     // it again and hands over one note at a time.
-    static func read(_ bytes: Data, separator: UInt8? = nil, header: Bool = false, html: Bool? = nil, limits: AnkiLimits = AnkiLimits()) throws -> AnkiSource {
+    static func read(_ bytes: Data, separator: UInt8? = nil, header: Bool = false, html: Bool? = nil, limits: AnkiLimits = AnkiLimits(),
+                     facts: AnkiFacts = AnkiFacts()) throws -> AnkiSource {
+        facts.format = "text"
         guard bytes.count <= 64 * 1024 * 1024 else { throw AnkiError("limit") }
         guard String(data: bytes, encoding: .utf8) != nil else { throw AnkiError("invalidEncoding") }
         var summary = AnkiSummary()
-        let (types, isHtml) = try parse(bytes, separator: separator, header: header, html: html, limits: limits) { summary.add($0) }
+        let (types, isHtml) = try parse(bytes, separator: separator, header: header, html: html, limits: limits) {
+            summary.add($0)
+            facts.notes = summary.size
+        }
+        facts.columns = types.values.map(\.fields.count).max() ?? 0
         return AnkiSource(types: types, html: isHtml, summary: summary) { each in
             _ = try AnkiText.parse(bytes, separator: separator, header: header, html: html, limits: limits, each)
         }

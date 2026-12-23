@@ -8,6 +8,44 @@ private struct DeckLanguage: Identifiable {
     var id: Bool { learned }
 }
 
+private struct ImportMailOffer: View {
+    let text: String
+    @State private var note = ""
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        Section {
+            Text(ImportMail.invitation)
+            Button(t("Написать нам письмо")) {
+                openURL(ImportMail.mailto(text)) { opened in note = opened ? "" : ImportMail.noProgram }
+            }.accessibilityIdentifier("importMail").traceDraft(text)
+            if !note.isEmpty { Text(note) }
+            Text(ImportMail.address).textSelection(.enabled)
+            Button(t("Скопировать текст письма")) {
+                UIPasteboard.general.string = text
+                note = t("Текст письма скопирован")
+            }
+        }
+    }
+}
+
+extension ImportMail {
+    static var invitation: String { t("Расскажите нам, что не получилось: откроется черновик письма с названием файла и диагностикой. Прочитайте его, поправьте и отправьте сами. Файл колоды к письму не прикладывается.") }
+    static var noProgram: String { t("Нет почтовой программы. Скопируйте текст письма и отправьте его на адрес ниже.") }
+}
+
+private extension View {
+    // UI tests read the link in the accessibility value of its button: they never open a mail program.
+    func traceDraft(_ text: String) -> some View {
+        #if DEBUG
+        let traced = ProcessInfo.processInfo.arguments.contains { $0.hasPrefix("-uitest") }
+        return accessibilityValue(traced ? ImportMail.mailto(text).absoluteString : "")
+        #else
+        return self
+        #endif
+    }
+}
+
 struct DeckImportScreen: View {
     @StateObject private var session = DeckImportSession()
     @State private var studying = false
@@ -25,6 +63,7 @@ struct DeckImportScreen: View {
         NavigationStack {
             Form {
                 if !session.message.isEmpty { Text(session.message).accessibilityIdentifier("importMessage") }
+                if let mail = session.mail { ImportMailOffer(text:mail) }
                 if studying { ProgressView() }
                 else if session.busy {
                     ProgressView()

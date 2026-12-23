@@ -23,6 +23,13 @@ struct AnkiNote {
     var oversized = false
 }
 
+// What a reader learned of a file on the way, for a report of its failure (ImportMail). A text
+// tells the number of its columns only: with a wrong header setting their names are the first card.
+public final class AnkiFacts {
+    var format: String?, schema: Int64?, notes: Int?, columns: Int?, types: [[String]]?
+    public init() {}
+}
+
 // What the screens show before any note is converted: the sections, and per
 // note type the number of notes and the first rows for field suggestions.
 struct AnkiSummary {

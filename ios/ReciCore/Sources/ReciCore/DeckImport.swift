@@ -155,9 +155,9 @@ public struct ImportDocument {
         return parts.isEmpty ? nil : first.prefix(parts.count).joined(separator:"::")
     }
     public let samples: [String:[String]], defaults: [String:AnkiMapping]
-    public init(file: URL, separator: UInt8? = nil, header: Bool = false, html: Bool? = nil) throws {
+    public init(file: URL, separator: UInt8? = nil, header: Bool = false, html: Bool? = nil, facts: AnkiFacts = AnkiFacts()) throws {
         let input = try Data(contentsOf:file,options:.mappedIfSafe)
-        let parsed = try AnkiReader.read(input,name:file.lastPathComponent,scratch:file.deletingLastPathComponent(),separator:separator,header:header,html:html)
+        let parsed = try AnkiReader.read(input,name:file.lastPathComponent,scratch:file.deletingLastPathComponent(),separator:separator,header:header,html:html,facts:facts)
         source = parsed
         fields = parsed.types.mapValues(\.fields)
         types = parsed.types.mapValues(\.name)

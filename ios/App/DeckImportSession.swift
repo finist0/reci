@@ -86,6 +86,12 @@ final class DeckImportSession: ObservableObject {
     @Published var translation = ""
     @Published var link = ""
     @Published var message = ""
+    // The draft of a mail about the import that failed.
+    @Published private(set) var mail: String?
+    // The file of this import, and the step an action takes with it: nil for any other action.
+    private var tried: (name: String?, size: Int?, link: String?) = (nil,nil,nil)
+    private var facts = AnkiFacts()
+    private var step: String?
     @Published var html: Bool?
     @Published var header = false
     @Published var separator: UInt8?
@@ -105,11 +111,11 @@ final class DeckImportSession: ObservableObject {
     var textFile: Bool { job?.file.map { $0.pathExtension != "apkg" } ?? false }
     func work(_ body: @escaping () async throws -> Void) {
         guard !busy else { return }
-        busy = true; message = ""
+        busy = true; message = ""; mail = nil; step = nil
         operation = Task {
             defer {
                 busy = false; operation = nil
-                if Task.isCancelled { deliveredFile = nil; discard(); message = "" }
+                if Task.isCancelled { deliveredFile = nil; discard(); message = ""; mail = nil }
                 if let file = deliveredFile { deliveredFile = nil; acquire(file:file) }
             }
             do { try await body() }
@@ -119,9 +125,30 @@ final class DeckImportSession: ObservableObject {
                 if let job, !FileManager.default.fileExists(atPath:job.dir.path) { discard() }
                 let detail = Self.error(error)
                 message = message == t("Изменения сохранены") ? message + ". " + detail : detail
+                mail = step.flatMap { Self.draft(tried.name,size:tried.size,link:tried.link,step:$0,error:error,facts:facts) }
             }
         }
     }
+    static func draft(_ name: String?, size: Int?, link: String?, step: String, error: Error, facts: AnkiFacts = AnkiFacts()) -> String? {
+        let code = failure(error)
+        guard ImportMail.offered(step,code) else { return nil }
+        return ImportMail.draft(.init(name:name,size:size,link:link,step:step,error:code,app:Stats.appVersion,system:"ios, " + Stats.osName,facts:facts))
+    }
+    // An error we did not raise may quote the deck or a path in its text: only its domain and number are told.
+    private static func failure(_ error: Error) -> String {
+        if let error = error as? AnkiError { return error.code }
+        if let error = error as? IntakeFailure { return error.code }
+        if error is URLError { return "network" }
+        if (error as? CocoaError)?.code == .fileWriteOutOfSpace { return "quota" }
+        let other = error as NSError
+        return "\(other.domain) \(other.code)"
+    }
+    static func size(_ file: URL) -> Int? {
+        let access = file.startAccessingSecurityScopedResource()
+        defer { if access { file.stopAccessingSecurityScopedResource() } }
+        return (try? file.resourceValues(forKeys:[.fileSizeKey]))?.fileSize
+    }
+    private func nameLink(_ link: String) { tried = (URL(string:link)?.lastPathComponent,nil,link) }
     static func error(_ error: Error) -> String {
         let code = (error as? AnkiError)?.code
         if code == "limit" || error as? IntakeFailure == .limit { return t("Колода слишком велика. Экспортируйте меньший раздел.") }
@@ -205,11 +232,13 @@ final class DeckImportSession: ObservableObject {
     }
 
     private func restore(_ pending: DeckJob, resuming: Bool = false) async throws {
+        tried = (nil,nil,nil)
         let target = try? String(contentsOf:pending.dir.appendingPathComponent("target"),encoding:.utf8)
         try await self.choose(self.families.first { $0.id == target })
         if target != nil && self.editing == nil { self.message = t("Исходная колода удалена. Подтвердите новый импорт.") }
         self.link = pending.link ?? ""
         if pending.file == nil && pending.hasPickedFile {
+            step = "open"
             try await documentWorker { try pending.finishPickedFile(request:$0) }
         }
         if pending.file != nil { try await self.parse() }
@@ -258,7 +287,10 @@ final class DeckImportSession: ObservableObject {
             }
             let target = self.editing?.id
             let job: DeckJob
+            self.facts = AnkiFacts()
             if let file {
+                self.tried = (file.lastPathComponent,Self.size(file),nil)
+                self.step = "open"
                 job = try await documentWorker { request in
                     if let existing, existing.waitsForPicker {
                         if existing.file == nil { try existing.stage(file:file,request:request) }
@@ -282,6 +314,8 @@ final class DeckImportSession: ObservableObject {
             try Task.checkCancellation()
             try Data().write(to:job.dir.appendingPathComponent("opened"))
             if job.file == nil {
+                self.nameLink(job.link ?? address)
+                self.step = "download"
                 try await self.download(job)
             }
             self.header = false; self.separator = nil; self.html = nil
@@ -291,9 +325,16 @@ final class DeckImportSession: ObservableObject {
     func parse() async throws {
         guard let file = job?.file else { throw IntakeFailure.read }
         document = nil; review = nil
+        step = "read"
+        if tried.name == nil, let origin = job?.origin {
+            if origin.lowercased().hasPrefix("https://") { nameLink(origin) } else { tried.name = origin }
+        }
+        tried.size = Self.size(file)
+        let facts = AnkiFacts()
+        self.facts = facts
         let db = importer, id = editing?.id, sep = separator, head = header, html = html
         let (doc,history) = try await intakeWorker {
-            try (ImportDocument(file:file,separator:sep,header:head,html:html), id.map { try db.history($0) } ?? [:])
+            try (ImportDocument(file:file,separator:sep,header:head,html:html,facts:facts), id.map { try db.history($0) } ?? [:])
         }
         document = doc; maps = doc.mappings(history:history); selected = Set(doc.sections.keys)
         suggestName(doc)
@@ -309,6 +350,7 @@ final class DeckImportSession: ObservableObject {
     // The pair learned now, [learned, translation], which the language guess leans to.
     var course = [String]()
     func preview() async throws {
+        step = "preview"
         guard let doc = document, let profiles = Bundle.main.url(forResource:"anki-languages",withExtension:"json") else { throw IntakeFailure.read }
         suggestName(doc)
         let db = importer, mapping = maps, sections = selected, id = editing?.id, course = self.course
@@ -345,9 +387,11 @@ final class DeckImportSession: ObservableObject {
         let db = importer, rev = revision, title = name, a = learned, b = translation, counts = impact, origin = job.origin
         work {
             self.saving = true
+            self.step = "save"
             defer { self.saving = false }
             do {
                 let publication = try await intakeWorker { try db.save(r,name:title,learned:a,translation:b,family:id,revision:rev,job:job.id,impact:counts,origin:origin) }
+                self.step = nil
                 self.discard()
                 try await self.choose(nil)
                 self.message = t("Изменения сохранены")

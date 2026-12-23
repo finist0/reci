@@ -4,18 +4,21 @@ import CAnki
 enum AnkiReader {
     static let limit = 128 * 1024 * 1024
 
-    static func read(_ input: Data, name: String, scratch: URL, separator: UInt8? = nil, header: Bool = false, html: Bool? = nil, limits: AnkiLimits = AnkiLimits()) throws -> AnkiSource {
+    static func read(_ input: Data, name: String, scratch: URL, separator: UInt8? = nil, header: Bool = false, html: Bool? = nil, limits: AnkiLimits = AnkiLimits(),
+                     facts: AnkiFacts = AnkiFacts()) throws -> AnkiSource {
         guard input.count <= min(limits.input, 64 * 1024 * 1024) else { throw AnkiError("limit") }
         let name = name.lowercased()
         if name.hasSuffix(".colpkg") || name == "collection.apkg" { throw AnkiError("collectionBackup") }
-        if [".csv", ".tsv", ".txt"].contains(where: { name.hasSuffix($0) }) { return try AnkiText.read(input, separator: separator, header: header, html: html, limits: limits) }
+        if [".csv", ".tsv", ".txt"].contains(where: { name.hasSuffix($0) }) { return try AnkiText.read(input, separator: separator, header: header, html: html, limits: limits, facts: facts) }
         guard name.hasSuffix(".apkg") else { throw AnkiError("unsupportedFormat") }
+        facts.format = "apkg"
         // ZIP directory entries use offsets from the beginning of the archive.
         let bytes = input.startIndex == 0 ? input : input.subdata(in: input.startIndex..<input.endIndex)
         let archive = try AnkiArchive(bytes)
         let version: Int
         if archive.entries["meta"] != nil { version = try integer(archive.extract("meta", limit: 4096), field: 1) }
         else { version = archive.entries["collection.anki21"] == nil ? 1 : 2 }
+        facts.format = "apkg \(version)"
         guard (1...3).contains(version) else { throw AnkiError("unsupportedVersion") }
         let nameInArchive = ["", "collection.anki2", "collection.anki21", "collection.anki21b"][version]
         let copy = Scratch(scratch.appendingPathComponent(UUID().uuidString + ".sqlite"))
@@ -32,7 +35,7 @@ enum AnkiReader {
         do {
             let db = try open(copy.url)
             defer { sqlite3_close(db) }
-            return try discover(db, copy: copy, modern: version == 3, limits: limits)
+            return try discover(db, copy: copy, modern: version == 3, limits: limits, facts: facts)
         }
         catch is CancellationError { throw CancellationError() }
         catch let error as AnkiError { throw error }
@@ -132,7 +135,7 @@ enum AnkiReader {
         return String(decoding: UnsafeBufferPointer(start: p, count: Int(sqlite3_column_bytes(s, i))), as: UTF8.self)
     }
 
-    private static func discover(_ db: OpaquePointer?, copy: Scratch, modern: Bool, limits: AnkiLimits) throws -> AnkiSource {
+    private static func discover(_ db: OpaquePointer?, copy: Scratch, modern: Bool, limits: AnkiLimits, facts: AnkiFacts) throws -> AnkiSource {
         func rows(_ sql: String, _ max: Int, _ visit: (OpaquePointer) throws -> Void) throws { try Self.rows(db, sql, max, visit) }
         var required = Set(["col", "cards", "notes"] + (modern ? ["fields", "notetypes", "decks", "templates"] : []))
         try rows("SELECT name,sql FROM sqlite_master WHERE type='table'", 512) { s in
@@ -143,9 +146,10 @@ enum AnkiReader {
         }
         guard required.isEmpty else { throw AnkiError("invalidCollection") }
         var versionCount = 0
-        try rows("SELECT CAST(ver AS INTEGER) = \(modern ? 18 : 11) FROM col LIMIT 2", 2) { s in
+        try rows("SELECT CAST(ver AS INTEGER) FROM col LIMIT 2", 2) { s in
             versionCount += 1
-            guard sqlite3_column_int(s, 0) == 1 else { throw AnkiError("unsupportedVersion") }
+            facts.schema = sqlite3_column_int64(s, 0)
+            guard facts.schema == (modern ? 18 : 11) else { throw AnkiError("unsupportedVersion") }
         }
         guard versionCount == 1 else { throw AnkiError("unsupportedVersion") }
         var models = [Int64: Model](), decks = [Int64: String]()
@@ -213,6 +217,7 @@ enum AnkiReader {
             guard model.fields.keys.sorted() == Array(0..<model.fields.count) else { throw AnkiError("invalidCollection") }
             types[String(id)] = AnkiType(id: String(id), name: model.name, fields: (0..<model.fields.count).compactMap { model.fields[$0] })
         }
+        facts.types = types.sorted { $0.key < $1.key }.map { $0.value.fields }
         var memberships = [Int64: Set<AnkiSection>]()
         try rows("SELECT nid,did,odid FROM cards NOT INDEXED", 250000) { s in
             let original = sqlite3_column_int64(s, 2)
@@ -226,7 +231,11 @@ enum AnkiReader {
         } }
         let cloze = models.mapValues(\.cloze)
         var summary = AnkiSummary()
-        try notes(db, sections, cloze, limits) { summary.add($0) }
+        facts.notes = 0
+        try notes(db, sections, cloze, limits) {
+            summary.add($0)
+            facts.notes = summary.size
+        }
         return AnkiSource(types: types, html: true, hints: hints, readingFields: readingFields, summary: summary) { each in
             let db = try AnkiReader.open(copy.url)
             defer { sqlite3_close(db) }
