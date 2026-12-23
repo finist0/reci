@@ -415,28 +415,33 @@ async function screen(initial,initialError,changed,school,app) {
         const d = school.deck(), words = draft.rows.filter(r => !r.meanings.length).map(r => r.word);
         if (!confirm(t("Отправить эти слова на %s?",host) + "\n\n" + words.join("\n"))) return;
         run(async () => {
-            let found = 0, failure = null;
-            for (const word of words) {
-                controller.signal.throwIfAborted();
-                const each = new AbortController(), stop = () => each.abort();
-                controller.signal.addEventListener("abort",stop,{once:true});
-                const timer = setTimeout(stop,15000);
-                let hit;
-                try { hit = await Wiki.lookUp(word,d.target,d.native,each.signal); }
-                catch (error) {
+            try {
+                let found = 0, failure = null;
+                for (const word of words) {
                     controller.signal.throwIfAborted();
-                    failure = error.message === "busy" ? "wikiBusy" : "wikiNetwork";
-                    break;
-                } finally { clearTimeout(timer); controller.signal.removeEventListener("abort",stop); }
-                const i = draft.rows.findIndex(r => r.word === word);
-                if (hit) {
-                    draft.rows[i] = {...draft.rows[i],meanings:hit.senses,example:hit.example,exampleTr:hit.exampleTr,
-                        note:"Wiktionary (CC BY-SA 4.0): " + hit.url,origin:"wiki"};
-                    found++;
+                    const each = new AbortController(), stop = () => each.abort();
+                    controller.signal.addEventListener("abort",stop,{once:true});
+                    const timer = setTimeout(stop,15000);
+                    let hit;
+                    try { hit = await Wiki.lookUp(word,d.target,d.native,each.signal); }
+                    catch (error) {
+                        controller.signal.throwIfAborted();
+                        failure = error.message === "busy" ? "wikiBusy" : "wikiNetwork";
+                        break;
+                    } finally { clearTimeout(timer); controller.signal.removeEventListener("abort",stop); }
+                    const i = draft.rows.findIndex(r => r.word === word);
+                    if (hit) {
+                        draft.rows[i] = {...draft.rows[i],meanings:hit.senses,example:hit.example,exampleTr:hit.exampleTr,
+                            note:"Wiktionary (CC BY-SA 4.0): " + hit.url,origin:"wiki"};
+                        found++;
+                    }
                 }
+                listView();
+                message.textContent = (failure ? t(errors[failure]) + " " : "") + t("Нашлось в Викисловаре: %d из %d",found,words.length);
+            } finally {
+                // A dialog closed by force has kept its list, which may be saved elsewhere by now.
+                if (dialog.open) keepDraft();
             }
-            listView();
-            message.textContent = (failure ? t(errors[failure]) + " " : "") + t("Нашлось в Викисловаре: %d из %d",found,words.length);
         },true);
     }
     // A draft the library would refuse stays on screen with the reason.

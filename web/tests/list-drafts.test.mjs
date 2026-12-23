@@ -57,3 +57,11 @@ test("a record that cannot be read gives a new list and is replaced", async () =
         assert.deepEqual(drafts.open("sr_ru"), made, record);
     }
 });
+
+test("a record without its pair opens under the pair it was kept for", async () => {
+    const drafts = await page();
+    drafts.keep(made);
+    const [key] = storage.keys();
+    storage.set(key, JSON.stringify({...made, pair:undefined}));
+    assert.deepEqual(drafts.open("sr_ru"), made);
+});

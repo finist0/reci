@@ -20,7 +20,7 @@ export function open(pair) {
     if (unwritten.has(pair)) return unwritten.get(pair);
     try {
         const kept = JSON.parse(localStorage.getItem(key(pair)));
-        if (whole(kept)) return kept;
+        if (whole(kept)) return {...kept, pair};
     } catch {}
     return {pair, name:"", text:"", rows:[]};
 }

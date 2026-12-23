@@ -118,6 +118,8 @@ test("Wiktionary is asked only for the confirmed words without a translation",as
     assert.deepEqual(await page.eval("window.asked.map(([url,credentials]) => [new URL(url).host,new URL(url).searchParams.get('page'),credentials])"),
         [["ru.wiktionary.org","pospanko","omit"],["ru.wiktionary.org","nepoznato","omit"]]);
     assert.deepEqual(await rows(page),[["кућа","дом; здание","Из словаря"],["pospanko","любовь","Викисловарь"],["nepoznato","",""]]);
+    assert.deepEqual(await page.eval('JSON.parse(localStorage.getItem("reci.listDraft.sr_ru")).rows.map(r => r.meanings)'),
+        [["дом","здание"],["любовь"],[]],"the found translations are kept at once");
     await page.eval(`[...document.querySelectorAll("dialog .list-row")].at(-1).querySelector("button").click()`);
     await button(page,"Сохранить список");
     await page.waitFor(`[...document.querySelectorAll("dialog button")].some(b => b.textContent === "Вики · sr → ru")`);
