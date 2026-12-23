@@ -510,6 +510,8 @@ final class DeckImportSession: ObservableObject {
         // Set and cleared together with busy, so that the draft keeps its place on screen.
         asking = true
         work {
+            // The app may have left the foreground, and written the list, during the lookup.
+            defer { self.keepDraft() }
             var found = 0, failure = ""
             for item in rows {
                 let end = ProcessInfo.processInfo.systemUptime + 15
