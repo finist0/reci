@@ -510,9 +510,15 @@ enum AnkiText {
         }
         let examples = names.filter { $0.range(of:"^example_[a-z]{2}$",options:.regularExpression) != nil }
         let statedTranslation = stated.exampleTranslation != word && stated.exampleTranslation != meaning ? stated.exampleTranslation : nil
-        return AnkiMapping(word: word, meaning: meaning,
-                           example: statedExample ? stated.example : extra(["example_"+code(word),"example", "sentence", "ejemplo", "пример",examples.first { $0 != "example_"+code(meaning) } ?? ""]),
-                           exampleTranslation: statedExample && stated.exampleTranslation >= 0 ? statedTranslation : extra(["example_"+code(meaning),"example translation", "sentence translation", "ejemplozh", "examplezh", "例句翻译",examples.first { $0 != (code(word).isEmpty ? examples.first : "example_"+code(word)) } ?? ""]),
+        let wordExample = "example_" + code(word), meaningExample = "example_" + code(meaning)
+        let ownExample: String? = code(word).isEmpty ? examples.first : wordExample
+        let otherExample: String = examples.first { $0 != meaningExample } ?? ""
+        let otherTranslation: String = examples.first { $0 != ownExample } ?? ""
+        let example: Int? = statedExample ? stated.example
+            : extra([wordExample, "example", "sentence", "ejemplo", "пример", otherExample])
+        let exampleTranslation: Int? = statedExample && stated.exampleTranslation >= 0 ? statedTranslation
+            : extra([meaningExample, "example translation", "sentence translation", "ejemplozh", "examplezh", "例句翻译", otherTranslation])
+        return AnkiMapping(word: word, meaning: meaning, example: example, exampleTranslation: exampleTranslation,
                            note: extra(["note", "notes", "comment", "extra"]))
     }
 
