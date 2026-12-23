@@ -86,27 +86,18 @@ final class Router: ObservableObject {
 // "[x]" marks the headword inside an example sentence.
 func highlighted(_ text: String, _ accent: Color, size: CGFloat = 17) -> AttributedString {
     var out = AttributedString()
-    var rest = Substring(text)
-    while let open = rest.firstIndex(of: "[") {
-        out += AttributedString(String(rest[..<open]))
-        let afterOpen = rest.index(after: open)
-        guard let close = rest[afterOpen...].firstIndex(of: "]") else {
-            rest = rest[afterOpen...]
-            break
+    for part in Word.markedParts(text) {
+        var a = AttributedString(part.text)
+        if part.marked {
+            a.foregroundColor = accent
+            a.font = .serif(size, .semibold)
         }
-        var hl = AttributedString(String(rest[afterOpen..<close]))
-        hl.foregroundColor = accent
-        hl.font = .serif(size, .semibold)
-        out += hl
-        rest = rest[rest.index(after: close)...]
+        out += a
     }
-    out += AttributedString(String(rest))
     return out
 }
 
-func plain(_ text: String) -> String {
-    Translit.strip(text.replacingOccurrences(of: "[", with: "").replacingOccurrences(of: "]", with: ""))
-}
+func plain(_ text: String) -> String { Translit.strip(Word.plainExample(text)) }
 
 struct SectionLabel: View {
     @EnvironmentObject var model: AppModel

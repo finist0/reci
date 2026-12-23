@@ -156,6 +156,37 @@ public struct Word: Codable, Hashable, Identifiable {
         return texts.count > 1 && texts.count == trs.count ? zip(texts, trs).map { Example(text: $0, tr: $1) } : [Example(text: text, tr: tr)]
     }
 
+    // "[x]" marks the headword inside an example sentence, as parts of the text, marked or not. A
+    // backslash keeps the next character as it is: an imported example escapes its own brackets so.
+    public static func markedParts(_ text: String) -> [(text: String, marked: Bool)] {
+        let s = Array(text.unicodeScalars)
+        func closes(_ from: Int) -> Bool {
+            var i = from
+            while i < s.count {
+                if s[i] == "\\" { i += 1 } else if s[i] == "]" { return true }
+                i += 1
+            }
+            return false
+        }
+        var parts = [(text: String, marked: Bool)](), part = String.UnicodeScalarView(), marked = false, i = 0
+        while i < s.count {
+            let c = s[i]
+            if c == "\\" && i + 1 < s.count {
+                i += 1
+                part.append(s[i])
+            } else if (!marked && c == "[" && closes(i + 1)) || (marked && c == "]") {
+                if !part.isEmpty || marked { parts.append((text: String(part), marked: marked)) }
+                part = String.UnicodeScalarView()
+                marked.toggle()
+            } else { part.append(c) }
+            i += 1
+        }
+        if !part.isEmpty { parts.append((text: String(part), marked: false)) }
+        return parts
+    }
+
+    public static func plainExample(_ text: String) -> String { markedParts(text).map { $0.text }.joined() }
+
     init(card: LibraryCard, pair: LanguagePair) {
         key = card.id
         cyr = card.word

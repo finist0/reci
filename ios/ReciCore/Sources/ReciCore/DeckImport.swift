@@ -294,7 +294,7 @@ public struct DeckImporter {
         } else { diff.added = identities.count }
         let samples = preview.first.mapValues { rows in
             rows.map { card in
-                let fields: [String?] = [card.word,Word.senseLine(card.meaning),card.example,card.exampleTranslation,card.note]
+                let fields: [String?] = [card.word,Word.senseLine(card.meaning),card.example.map(Word.plainExample),card.exampleTranslation,card.note]
                 return fields.compactMap { $0 }.filter { !$0.isEmpty }.map { String($0.prefix(120)) }.joined(separator:" — ")
             }
         }

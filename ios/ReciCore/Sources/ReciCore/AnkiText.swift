@@ -9,11 +9,13 @@ enum AnkiText {
 
     private static let blankLines = try! NSRegularExpression(pattern:#"(?:\r?\n[ \t]*){2,}"#)
 
-    static func clean(_ value: String, html: Bool) throws -> String {
+    // With marks, the bold and underlined words stay between markOpen and markClose.
+    static func clean(_ value: String, html: Bool, marks: Bool = false) throws -> String {
         guard value.utf8.count <= 65536 else { throw AnkiError("limit") }
         var plain = sound.stringByReplacingMatches(in: value, range: NSRange(value.startIndex..., in: value), withTemplate: "")
+        if marks { plain = unmark(plain) }
         if html {
-            plain = AnkiHtml.visible(plain)
+            plain = AnkiHtml.visible(plain, marks: marks)
 
             let original = plain as NSString
             let result = NSMutableString(string: plain)
@@ -40,12 +42,91 @@ enum AnkiText {
     private static let rule = try! NSRegularExpression(pattern: #"(?i)<hr\b"#)
     private static let definitionExamples = try! NSRegularExpression(pattern: #"(?i)<dl\b[\s\S]*?</dl>"#)
     private static let usage = try! NSRegularExpression(pattern: #"^(.*?\S)\s*\(([^()]+)\)\s*([.!?\u2026]*)$"#)
-    private static let quotes = try! NSRegularExpression(pattern: #"^["\u201c\u201e]\s*|\s*["\u201d]$"#)
+    private static let quotes = try! NSRegularExpression(pattern: #"^(\u0002?)["\u201c\u201e]\s*|\s*["\u201d](\u0003?)$"#)
+    private static let star = try! NSRegularExpression(pattern: #"\*([^*\s](?:[^*]*[^*\s])?)\*"#)
 
     private static func replace(_ regex: NSRegularExpression, _ s: String, with template: String) -> String {
         regex.stringByReplacingMatches(in: s, range: NSRange(s.startIndex..., in: s), withTemplate: template)
     }
-    private static func flat(_ html: String) throws -> String { try replace(lineBreak, clean(html, html: true), with: " ") }
+    private static func flat(_ html: String, marks: Bool = false) throws -> String { try replace(lineBreak, clean(html, html: true, marks: marks), with: " ") }
+    private static func unmark(_ text: String) -> String {
+        var s = text
+        s.unicodeScalars.removeAll { $0 == AnkiHtml.markOpen || $0 == AnkiHtml.markClose }
+        return s
+    }
+    private static func starred(_ s: String) -> String { replace(star, s, with: String(AnkiHtml.markOpen) + "$1" + String(AnkiHtml.markClose)) }
+    private static func escape(_ c: Unicode.Scalar, into out: inout String.UnicodeScalarView) {
+        if c == "\\" || c == "[" || c == "]" { out.append("\\") }
+        out.append(c)
+    }
+    private static func isWord(_ c: Unicode.Scalar) -> Bool {
+        switch c.properties.generalCategory {
+        case .uppercaseLetter, .lowercaseLetter, .titlecaseLetter, .modifierLetter, .otherLetter,
+             .nonspacingMark, .spacingMark, .enclosingMark, .decimalNumber, .letterNumber, .otherNumber: return true
+        default: return false
+        }
+    }
+    // The scalar that starts at the UTF-16 offset j, as the web reader indexes the text.
+    private static func wordAt(_ units: [UInt16], _ j: Int) -> Bool {
+        guard j >= 0 && j < units.count else { return false }
+        var value = UInt32(units[j])
+        if UTF16.isLeadSurrogate(units[j]), j + 1 < units.count, UTF16.isTrailSurrogate(units[j + 1]) {
+            value = 0x10000 + ((value - 0xD800) << 10) + (UInt32(units[j + 1]) - 0xDC00)
+        }
+        return Unicode.Scalar(value).map(isWord) ?? false
+    }
+
+    // An example marks the headword as built-in cards do, "[x]": where the deck made it bold,
+    // underlined or *starred*, and in a line without such marks where the headword stands as it
+    // is, a whole word in any case. The deck's own brackets and backslashes are escaped.
+    static func markExamples(_ text: String, _ head: String) -> String {
+        var escaped = String.UnicodeScalarView()
+        for c in head.unicodeScalars { escape(c, into: &escaped) }
+        let word = String(escaped).lowercased(), length = word.utf16.count
+        // A mark across a line break goes on in the next line: an example a line.
+        var depth = 0, lines = [String]()
+        for line in text.unicodeScalars.split(separator: "\n", omittingEmptySubsequences: false) {
+            var out = String.UnicodeScalarView(), inner = String.UnicodeScalarView(), marked = false
+            func flush() {
+                if let first = inner.firstIndex(where: { !$0.properties.isWhitespace }),
+                   let last = inner.lastIndex(where: { !$0.properties.isWhitespace }) {
+                    out.append(contentsOf: inner[..<first])
+                    out.append("[")
+                    out.append(contentsOf: inner[first...last])
+                    out.append("]")
+                    out.append(contentsOf: inner[inner.index(after: last)...])
+                    marked = true
+                } else { out.append(contentsOf: inner) }
+                inner = String.UnicodeScalarView()
+            }
+            for c in starred(String(String.UnicodeScalarView(line))).unicodeScalars {
+                if c == AnkiHtml.markOpen { depth += 1 }
+                else if c == AnkiHtml.markClose { if depth > 0 { depth -= 1; if depth == 0 { flush() } } }
+                else if depth > 0 { escape(c, into: &inner) }
+                else { escape(c, into: &out) }
+            }
+            if depth > 0 { flush() }
+            lines.append(marked || length == 0 ? String(out) : markWord(String(out), word, length))
+        }
+        return lines.joined(separator: "\n")
+    }
+
+    // The first whole-word occurrence of word in any case, compared in UTF-16 as on the web.
+    private static func markWord(_ line: String, _ word: String, _ length: Int) -> String {
+        let units = Array(line.utf16)
+        var i = 0
+        while i + length <= units.count {
+            let before = i > 0 && wordAt(units, i - (i > 1 && UTF16.isTrailSurrogate(units[i - 1]) ? 2 : 1))
+            if !before && !wordAt(units, i + length) && !UTF16.isTrailSurrogate(units[i]) && !UTF16.isLeadSurrogate(units[i + length - 1]) {
+                let found = String(decoding: units[i..<i + length], as: UTF16.self)
+                if found.lowercased().utf16.elementsEqual(word.utf16) {
+                    return String(decoding: units[..<i], as: UTF16.self) + "[" + found + "]" + String(decoding: units[(i + length)...], as: UTF16.self)
+                }
+            }
+            i += 1
+        }
+        return line
+    }
     private static func inside(_ html: String, _ tag: String) -> [String] {
         let ns = html as NSString
         return elements[tag]!.matches(in: html, range: NSRange(location: 0, length: ns.length)).map { ns.substring(with: $0.range(at: 1)) }
@@ -111,17 +192,17 @@ enum AnkiText {
         guard !senses.isEmpty else { return nil }
         var examples = [(sentence: String, translation: String)]()
         for dd in inside(wiki, "dd") {
-            let parts = try flat(dd).components(separatedBy: "\u{2015}").map { $0.trimmingCharacters(in: fieldWhitespace) }
-            if parts.count > 1, !parts[0].isEmpty, !parts[1].isEmpty { examples.append((parts[0], parts[1])) }
+            let parts = try flat(dd, marks: true).components(separatedBy: "\u{2015}").map { $0.trimmingCharacters(in: fieldWhitespace) }
+            if parts.count > 1, !parts[0].isEmpty, !parts[1].isEmpty { examples.append((parts[0], unmark(parts[1]))) }
         }
         if let last = rule.matches(in: source, range: NSRange(source.startIndex..., in: source)).last, let cut = Range(last.range, in: source) {
             let tail = String(source[cut.lowerBound...])
             if !tail.contains("mw-parser-output") {
                 for li in inside(tail, "li") {
-                    let text = try flat(li).replacingOccurrences(of: "*", with: ""), ns = text as NSString
+                    let text = try starred(flat(li, marks: true)).replacingOccurrences(of: "*", with: ""), ns = text as NSString
                     guard let m = usage.firstMatch(in: text, range: NSRange(location: 0, length: ns.length)) else { continue }
-                    examples.append((replace(quotes, ns.substring(with: m.range(at: 1)), with: ""),
-                                     ns.substring(with: m.range(at: 2)).trimmingCharacters(in: fieldWhitespace) + ns.substring(with: m.range(at: 3))))
+                    examples.append((replace(quotes, ns.substring(with: m.range(at: 1)), with: "$1$2"),
+                                     unmark(ns.substring(with: m.range(at: 2))).trimmingCharacters(in: fieldWhitespace) + ns.substring(with: m.range(at: 3))))
                 }
             }
         }
@@ -190,9 +271,9 @@ enum AnkiText {
             guard let m = mappings[n.notetypeId] ?? defaults[n.notetypeId] else { return nil }
             if n.oversized { preview.oversized += 1; return nil }
             guard m.word != m.meaning, min(m.word, m.meaning) >= 0 else { throw AnkiError("invalidMapping") }
-            func field(_ i: Int?) throws -> String? {
+            func field(_ i: Int?, marks: Bool = false) throws -> String? {
                 guard let i else { return nil }
-                let text = try clean(n.fields.indices.contains(i) ? n.fields[i] : "", html: source.html)
+                let text = try clean(n.fields.indices.contains(i) ? n.fields[i] : "", html: source.html, marks: marks)
                 if let names = source.types[n.notetypeId]?.fields, names.indices.contains(i),
                    source.readingFields[n.notetypeId]?.contains(names[i]) == true {
                     return reading.stringByReplacingMatches(in: text, range: NSRange(text.startIndex..., in: text), withTemplate: "$1")
@@ -223,8 +304,9 @@ enum AnkiText {
                 else { preview.emptyRequired += 1 }
                 return nil
             }
+            let example = try examples.map { list in list.map { $0.sentence }.joined(separator: "\n") } ?? field(m.example, marks: true)
             let card = try AnkiCard(noteId: n.noteId, notetypeId: n.notetypeId, guid: n.guid, sections: n.sections, word: word, meaning: meaning,
-                                    example: examples.map { list in list.map { $0.sentence }.joined(separator: "\n") } ?? field(m.example),
+                                    example: example.map { markExamples($0, word) },
                                     exampleTranslation: examples.map { list in list.map { $0.translation }.joined(separator: "\n") } ?? field(m.exampleTranslation),
                                     note: field(m.note))
             total += [word, meaning, card.example, card.exampleTranslation, card.note].compactMap { $0 }.reduce(0) { $0 + $1.utf8.count }

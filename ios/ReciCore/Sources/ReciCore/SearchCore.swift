@@ -357,7 +357,7 @@ public enum SearchCore {
                 let translations = w.meanings.map { (translation,$0) }
                 docs.append(Doc(key:w.key,type:"words",order:0,rank:w.rank,titles:fields([(deck.target,w.cyr)],literal:true),
                                 trans:fields(translations,literal:true),literal:true,raw:{
-                    translations + w.examples.flatMap { [(deck.target,$0.text),(translation,$0.tr)] } + [(translation,w.note)]
+                    translations + w.examples.flatMap { [(deck.target,Word.plainExample($0.text)),(translation,$0.tr)] } + [(translation,w.note)]
                 }))
                 continue
             }

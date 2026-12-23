@@ -646,7 +646,7 @@ struct ExampleRow: View {
         HStack(alignment: .top, spacing: 0) {
             if literal {
                 VStack(alignment:.leading,spacing:4) {
-                    Text(verbatim:e.text).font(.serif(17*k))
+                    Text(highlighted(e.text, model.palette.accent, size: 17*k)).font(.serif(17*k))
                     Text(verbatim:e.tr).font(.ui(14*k)).foregroundStyle(model.palette.secondary)
                 }
             } else {

@@ -57,7 +57,7 @@ final class AnkiReaderTests: XCTestCase {
         XCTAssertEqual(result.cards.count,3)
         let mesa = try XCTUnwrap(result.cards.first { $0.word == "mesa" })
         XCTAssertEqual(mesa.meaning,"桌子")
-        XCTAssertEqual(mesa.example,"Una mesa.")
+        XCTAssertEqual(mesa.example,"Una [mesa].")
         XCTAssertEqual(mesa.exampleTranslation,"一张桌子。")
         XCTAssertEqual(result.cards.first { $0.word == "table" }?.meaning,"桌子")
         let doc = try ImportDocument(file:root.appendingPathComponent("mixed-vocabulary.apkg"))
@@ -234,6 +234,40 @@ final class AnkiReaderTests: XCTestCase {
             let pair = try guess(source, mapping: AnkiMapping(word: word, meaning: 1 - word))
             XCTAssertEqual([pair.learned.tag, pair.translation.tag], want)
         }
+    }
+
+    func testExamplesMarkTheStudiedWordAsBuiltInCardsDoAndEscapeTheDecksOwnBrackets() throws {
+        let cards = try AnkiText.map(read("example-marks.tsv")).cards
+        let fixture = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: root.appendingPathComponent("example-marks.json"))) as? [String: Any])
+        let want = try XCTUnwrap(fixture["cards"] as? [String: [String: Any]])
+        XCTAssertEqual(cards.map(\.word).sorted(), want.keys.sorted())
+        for card in cards {
+            XCTAssertEqual(Word.importedExamples(card.example ?? "", card.exampleTranslation ?? "").map { [$0.text, $0.tr] },
+                           want[card.word]?["examples"] as? [[String]], card.word)
+        }
+        func parts(_ text: String) -> [String] { Word.markedParts(text).map { ($0.marked ? "+" : "-") + $0.text } }
+        // The escaped brackets show as they are; only the mark is highlighted.
+        let reka = try XCTUnwrap((want["reka"]?["examples"] as? [[String]])?.first?.first)
+        XCTAssertEqual(parts(reka), ["+Reka", #"- [1] teče \ brzo."#])
+        XCTAssertEqual(Word.plainExample(reka), #"Reka [1] teče \ brzo."#)
+        // Furigana in brackets stays text; the word before it is no whole word inside a Japanese line.
+        let furigana = try XCTUnwrap((want["移行"]?["examples"] as? [[String]])?.last?.first)
+        XCTAssertEqual(parts(furigana), ["-システムの移行[いこう]。"])
+        // Built-in examples read as before: an unclosed bracket is text.
+        XCTAssertEqual(parts("[Ja] sam [tu"), ["+Ja", "- sam [tu"])
+        XCTAssertEqual(parts("a]b [c[d] e"), ["-a]b ", "+c[d", "- e"])
+        // A text deck without HTML marks only its starred words; a translation keeps its marks as text.
+        let text = try AnkiText.read(Data("molim\tplease\t<b>Hvala</b> *molim*\t*please*\n".utf8), html: false)
+        let card = try XCTUnwrap(try AnkiText.map(text, mappings: ["Text": AnkiMapping(word: 0, meaning: 1, example: 2, exampleTranslation: 3)]).cards.first)
+        XCTAssertEqual([card.example, card.exampleTranslation], ["<b>Hvala</b> [molim]", "*please*"])
+        // Edge cases, as the web reader marks them.
+        XCTAssertEqual(AnkiText.markExamples("\u{1D4B3} Molim \u{1D4B3} molim", "molim"), "\u{1D4B3} [Molim] \u{1D4B3} molim")
+        XCTAssertEqual(AnkiText.markExamples("a\r\nmolim b\r", "molim"), "a\r\n[molim] b\r")
+        XCTAssertEqual(AnkiText.markExamples(#"Vidi [x] i \ y"#, "[x]"), #"Vidi [\[x\]] i \\ y"#)
+        XCTAssertEqual(AnkiText.markExamples("\u{3}kuća\u{2}", "kuća"), "[kuća]")
+        XCTAssertEqual(AnkiText.markExamples("\u{2} \u{3} kuća \u{2}\u{2}a\u{3}b\u{3}", "kuća"), "  kuća [ab]")
+        XCTAssertEqual(AnkiText.markExamples("e\u{301}kuća", "kuća"), "e\u{301}kuća")
+        XCTAssertEqual(Array(AnkiText.markExamples("a\u{323}\u{301} b", "a\u{301}\u{323}").unicodeScalars), Array("a\u{323}\u{301} b".unicodeScalars))
     }
 
     func testAWiktionaryDictionaryExportKeepsGlossesAsSensesAndUsageLinesAsExamples() throws {

@@ -212,6 +212,14 @@ final class SearchCoreTests: XCTestCase {
         XCTAssertGreaterThan(all.reduce(0) { $0 + $1.total }, dom.reduce(0) { $0 + $1.total }, "the text finds more")
     }
 
+    func testAnImportedExampleIsFoundByItsTextWithoutTheMarksOfTheStudiedWord() {
+        let d = Deck(id: "sr-en", target: "sr", native: "en", words: "", grammar: "")
+        let card = LibraryCard(id: "I:1", translation: "en", word: "vrel", meaning: "surely", example: #"[Vrel] je \[1\] pala"#, gloss: "Surely it fell",
+                               note: "", progress: nil, sections: [])
+        let w = Word(card: card, pair: d.pair)
+        for q in ["vrel je [1] pala", "je [1]"] { XCTAssertTrue(finds(w, d, q, dir: ""), q) }
+    }
+
     func testASearchOffTheMainThreadStopsOnceCancelled() {
         let ix = real("sr-ru")
         let settings = SearchCore.Settings(learn: "sr", inText: true)
