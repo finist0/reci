@@ -1,0 +1,5 @@
+/* The App Intents of the lock screen: iOS shows them in the language of the phone, not of the app. */
+"Ответить на карточку" = "Answer the card";
+"Отмечает слово на экране блокировки и показывает следующее." = "Marks the word on the lock screen and shows the next one.";
+"Знаю" = "Know";
+"Draws the current word card as a picture for the lock screen wallpaper." = "Draws the current word card as a picture for the lock screen wallpaper.";
