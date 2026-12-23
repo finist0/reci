@@ -429,16 +429,12 @@ export function heldLemmas(o, then) {
     if (ix?.look) return void then(ix.look);
     if (o.lemThens) return void o.lemThens.push(then);
     o.lemThens = [then];
-    const p = Lemmas.preparing(o.words, o.deck.target, o.deck.target === "sr" ? formsData : null);
-    const slice = () => {
-        if (others.get(o.deck.id) !== o) return void (o.lemThens = null);
-        if (!p.step(SLICE_MS)) return void soon(slice);
-        const lem = p.result();
-        o.lem = { resolve: (asked, self = "") => Lemmas.resolve(lem, asked, self) };
-        for (const f of o.lemThens) f(o.lem);
+    const held = () => others.get(o.deck.id) === o || void (o.lemThens = null);
+    sliced(o.words, o.deck.target, held, soon, lem => {
+        o.lem = lem;
+        for (const f of o.lemThens) f(lem);
         o.lemThens = null;
-    };
-    soon(slice);
+    });
 }
 
 // The cards of a deck held and loaded, else null.
@@ -526,6 +522,19 @@ const SLICE_MS = 12;
 
 const idle = f => (globalThis.requestIdleCallback ? requestIdleCallback(f, { timeout: 500 }) : setTimeout(f));
 
+// Makes the lookup of words of a deck teaching target in slices of SLICE_MS, the first started by
+// start, the others soon after; gives it to done, unless alive() turns false before.
+function sliced(words, target, alive, start, done) {
+    const p = Lemmas.preparing(words, target, target === "sr" ? formsData : null);
+    const slice = () => {
+        if (!alive()) return;
+        if (!p.step(SLICE_MS)) return void soon(slice);
+        const lem = p.result();
+        done({ resolve: (asked, self = "") => Lemmas.resolve(lem, asked, self) });
+    };
+    start(slice);
+}
+
 // Runs f as a task of its own, after what is waiting already: a timeout of 0 would be held back
 // to 4 ms once nested.
 const soon = (() => {
@@ -571,18 +580,13 @@ export function lemmaLookup(then) {
     if (ix.look) return ix.look;
     if (lookup?.words === words) return lookup.lem;
     if (looking !== words) {
-        const ws = words, target = Decks.current().target;
-        const p = Lemmas.preparing(ws, target, target === "sr" ? formsData : null);
+        const ws = words;
         looking = ws;
-        const slice = () => {
-            if (looking !== ws) return;
-            if (!p.step(SLICE_MS)) return void soon(slice);
-            const lem = p.result();
-            lookup = { words: ws, lem: { resolve: (asked, self = "") => Lemmas.resolve(lem, asked, self) } };
+        sliced(ws, Decks.current().target, () => looking === ws, idle, lem => {
+            lookup = { words: ws, lem };
             looking = null;
             if (ws === words) then?.();
-        };
-        idle(slice);
+        });
     }
     return null;
 }
