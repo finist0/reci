@@ -89,9 +89,11 @@ func linkTexts(_ w: Word) -> [(text: String, own: Bool)] {
 
 // The words of a card of deck d that may open cards: those of the language of d. A word card's own
 // headword in its examples is none of them; the words of a phrase in its examples are its parts.
-func linkWords(_ w: Word, _ d: Deck) -> Set<String> {
+// note: the words of a note on an example instead (ExampleNoteText).
+func linkWords(_ w: Word, _ d: Deck, note: String? = nil) -> Set<String> {
     let heads = w.isArticle || w.pos == "phrase"
-    return Set(linkTexts(w).flatMap { text, own in
+    let texts: [(text: String, own: Bool)] = note.map { [(text: $0, own: false)] } ?? linkTexts(w)
+    return Set(texts.flatMap { text, own in
         Lemmas.pieces(text, own: own, target: d.target, native: d.native).filter { $0.learned && (heads || !$0.head) }.map(\.text)
     })
 }
@@ -100,9 +102,9 @@ extension AppModel {
     // The cards the words of a card open, by Lemmas.lookupKey; a word card's own headword in its
     // examples opens none, nor the card itself. The words of a phrase in its examples are its
     // parts, and open theirs.
-    func wordLinks(_ w: Word) async -> [String: [String]] {
+    func wordLinks(_ w: Word, note: String? = nil) async -> [String: [String]] {
         let d = deck
-        let asked = linkWords(w, d)
+        let asked = linkWords(w, d, note: note)
         if asked.isEmpty { return [:] }
         Timing.card()
         defer {
@@ -131,9 +133,9 @@ extension AppModel {
     // The cards the words of a card of another deck, only looked at (h), open in that deck: found
     // in its index; without one, in its cards once the whole deck is in, not in the few read alone
     // before it. nil until then.
-    func wordLinks(_ w: Word, of h: OtherDecks.Held) async -> [String: [String]]? {
+    func wordLinks(_ w: Word, of h: OtherDecks.Held, note: String? = nil) async -> [String: [String]]? {
         let d = h.deck
-        let asked = linkWords(w, d)
+        let asked = linkWords(w, d, note: note)
         if asked.isEmpty { return [:] }
         if let look = await LemmaCache.index(d, kept: dict.kept(d)) { return look.resolve(asked, self: w.key) }
         guard OtherDecks.shared.held(d.id) === h else { return nil }
@@ -648,16 +650,40 @@ struct ExampleSpeaker: View {
     }
 }
 
-// An example of a card: the speaker, the text whose words open their cards, its translation.
+// An example of a card: the speaker, the text whose words open their cards, its translation, and
+// the note on it, if it has one (ExampleNote.swift).
 struct ExampleRow: View {
     @EnvironmentObject var model: AppModel
     @Environment(\.shown) private var sh
+    let w: Word
     let e: Example
     let links: [String: [String]]?
     @Environment(\.cardScale) private var k
     var literal = false
     var heads = true
     var anchor: String?
+    @State private var note: OpenedNote?
+
+    private var noteId: String { OpenedNote.id(sh.deck(model), w.key, e.text) }
+    private var opened: OpenedNote? { note?.id == noteId ? note : nil }
+
+    private func loadNote() {
+        guard let notes = model.notes else { return }
+        let id = noteId, d = sh.deck(model), key = w.key, sentence = e.text
+        note = OpenedNote(id: id)
+        Task { @MainActor in
+            let text = await notes.note(d, key: key, sentence: sentence)
+            let gone = !notes.has(d, key: key, sentence: sentence)
+            // The site has other notes now, and none on this example: its "?" goes.
+            if gone { model.notesRead += 1 }
+            guard note?.id == id else { return }
+            note = gone ? nil : OpenedNote(id: id, text: text, failed: text == nil)
+            if !gone {
+                let said = text?.filter { !"{}".contains($0) } ?? t("Не удалось загрузить пояснение")
+                AccessibilityNotification.Announcement(said).post()
+            }
+        }
+    }
 
     var body: some View {
         HStack(alignment: .top, spacing: 0) {
@@ -668,9 +694,20 @@ struct ExampleRow: View {
                 }
             } else {
                 ExampleSpeaker(text: plain(e.text))
-                LinkedText(text: e.text, own: true, links: links, heads: heads, serif: true, size: 17, under: e.tr, anchor: anchor)
-                    .padding(.top, 3)
+                VStack(alignment: .leading, spacing: 0) {
+                    LinkedText(text: e.text, own: true, links: links, heads: heads, serif: true, size: 17, under: e.tr, anchor: anchor)
+                        .padding(.top, 3)
+                    if let opened { ExampleNoteText(w: w, note: opened, retry: loadNote) }
+                }
+                if model.notes?.has(sh.deck(model), key: w.key, sentence: e.text) == true {
+                    ExampleNoteButton(open: opened != nil) {
+                        if opened != nil { note = nil } else { loadNote() }
+                    }
+                }
             }
+        }
+        .task(id: "\(sh.deck(model).id)\n\(w.key)") {
+            if !literal, let notes = model.notes, await notes.check(sh.deck(model)) { model.notesRead += 1 }
         }
     }
 }

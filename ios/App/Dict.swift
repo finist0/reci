@@ -74,7 +74,7 @@ enum Dict {
     }
 
     // Stops reading past DictUpdate.maxSize instead of taking in whatever the answer holds.
-    private static func download(_ url: URL) async -> Data? {
+    static func download(_ url: URL) async -> Data? {
         var req = URLRequest(url: url, timeoutInterval: 10)
         req.cachePolicy = .reloadIgnoringLocalCacheData
         guard let answer = try? await URLSession.shared.bytes(for: req),
