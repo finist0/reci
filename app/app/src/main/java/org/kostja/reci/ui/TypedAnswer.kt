@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.kostja.reci.data.Decks
 import org.kostja.reci.data.Prefs
+import org.kostja.reci.data.Repo
 import org.kostja.reci.data.TypedAnswer
 import org.kostja.reci.data.Word
 import org.kostja.reci.data.t
@@ -56,7 +57,7 @@ private val Word.learnedTag get() = importedLearned ?: Decks.current.target
 
 fun asksTyping(w: Word) = Prefs.typeAnswer && TypedAnswer.typeable(w.cyr, w.pos, w.learnedTag)
 
-fun checkTyped(typed: String, w: Word) = TypedAnswer.check(typed, w.cyr, w.learnedTag)
+fun checkTyped(typed: String, w: Word) = TypedAnswer.check(typed, w.cyr, w.learnedTag) { TypedAnswer.synonyms(w, Repo.words) }
 
 // Whether [showing] came by turning the card on this screen. Not so the card the screen opens on,
 // at the start or on the way back from another screen: a keyboard would jump up unasked.
@@ -129,6 +130,8 @@ fun VerdictBox(v: TypedAnswer.Verdict) {
             TypedAnswer.Hint.SE -> t("Почти: посмотрите на возвратную частицу")
             TypedAnswer.Hint.ARTICLE -> t("Почти: посмотрите на артикль")
             TypedAnswer.Hint.MARKS -> t("Почти: посмотрите на буквы")
+            TypedAnswer.Hint.PART -> t("Почти: это одно из слов карточки")
+            TypedAnswer.Hint.SYNONYM -> t("Тоже верно, но на этой карточке другое слово")
             else -> t("Почти: похоже на опечатку")
         }
     }
@@ -145,7 +148,7 @@ fun VerdictBox(v: TypedAnswer.Verdict) {
                     else -> p.known
                 },
             )
-            if (v.kind != TypedAnswer.Kind.RIGHT) {
+            if (v.kind != TypedAnswer.Kind.RIGHT && v.diff.isNotEmpty()) {
                 val letters = buildAnnotatedString {
                     for ((type, text) in v.diff) when (type) {
                         TypedAnswer.Type.EQUAL -> append(text)
