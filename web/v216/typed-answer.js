@@ -2,26 +2,46 @@
 // TypedAnswer.kt and TypedAnswer.swift; tests/typed-answer.json holds the cases all three run.
 //
 // The keys are those of the search. Serbian and Russian are folded: stress marks, case, ё, and
-// the two scripts of Serbian as one. The other languages stay as written but for case and
-// punctuation: fold() takes marks off Latin vowels, and "esta" would pass for "está".
+// the two scripts of Serbian as one; Turkish and Azerbaijani too, for the capital of ı. The other
+// languages stay as written but for case and punctuation.
 
-import { fold, loose, isPlain, literalKey, kept } from "./search.js";
+import { fold, loose, loosen, isPlain, items, literalKey, kept } from "./search.js";
 
 // The verdicts: the word, the word in plain Latin letters (kuca), a near miss, another word,
 // nothing typed.
 export const RIGHT = "right", LOOSE = "loose", NEAR = "near", WRONG = "wrong", EMPTY = "empty";
-// What a near miss is about: «се», the article, the marks of the letters, a slip of the finger.
-export const SE = "se", ARTICLE = "article", MARKS = "marks", TYPO = "typo";
+// What a near miss is about: «се», the article, the marks of the letters, a slip of the finger,
+// one of several words of the answer, the word of another card with the same translation.
+export const SE = "se", ARTICLE = "article", MARKS = "marks", TYPO = "typo", PART = "part", SYNONYM = "synonym";
 
 const MAX_WORDS = 3;
 
 const ARTICLES = {
+    en: ["a", "an", "the"],
     de: ["der", "die", "das", "ein", "eine"],
     fr: ["le", "la", "les", "l", "un", "une"],
     es: ["el", "la", "los", "las", "un", "una"],
     it: ["il", "lo", "la", "i", "gli", "le", "l", "un", "una", "uno"],
     pt: ["o", "a", "os", "as", "um", "uma"],
     nl: ["de", "het", "een"],
+    sv: ["en", "ett", "den", "det"],
+    da: ["en", "et", "den", "det"],
+    no: ["en", "ei", "et", "den", "det"],
+    nb: ["en", "ei", "et", "den", "det"],
+    nn: ["ein", "ei", "eit", "den", "det"],
+    el: ["ο", "η", "το", "οι", "τα", "ένας", "μία", "μια", "ένα"],
+};
+
+const REFLEXIVE = {
+    sr: ["se"], hr: ["se"], bs: ["se"], sh: ["se"], cnr: ["se"], sl: ["se", "si"], cs: ["se", "si"], sk: ["sa", "si"],
+    pl: ["się"], bg: ["се"], mk: ["се"], de: ["sich"], nl: ["zich"], fr: ["se", "s"],
+};
+
+// The abbreviations of a dictionary for the object of a verb: jdn./etw. beobachten.
+const OBJECTS = {
+    de: ["jdn", "jdm", "jds", "jmd", "jmdn", "jmdm", "jmds", "etw"],
+    en: ["sb", "sth", "smb", "smth"],
+    fr: ["qn", "qc", "qqn", "qqch"],
 };
 
 // Written without spaces: one other character is another word there, not a slip.
@@ -45,26 +65,71 @@ function words(text) {
     return out;
 }
 
+const FOLDED = ["sr", "ru", "tr", "az"];
+
+// The signs a dictionary puts between the parts of one word: auf|fallen, um·schreiben.
+const JOINTS = /(\S)[|·‧\u00ad](?=\S)/g;
+
 // An English verb may be written with "to" or without it.
 function key(text, p) {
-    if (p === "sr" || p === "ru") return fold(text, p);
-    const k = words(literalKey(text));
+    const s = text.replace(JOINTS, "$1");
+    if (FOLDED.includes(p)) return fold(s, p);
+    const k = words(literalKey(s));
     return p === "en" && k.startsWith("to ") ? k.slice(3) : k;
 }
 
-const withoutBrackets = s => s.replace(/\([^()]*\)/g, " ");
+const withoutBrackets = s => s.replace(/\([^()]*\)/g, "");
+// A transcription or a reading: dog [dɒɡ].
+const withoutSquare = s => s.replace(/\[[^[\]]*\]/g, "");
+
+// Outside the brackets: what parts whole answers, what parts the forms or synonyms of one, and a
+// slash that joins single words (le/la collègue).
+const BREAK = /(?:[;؛；]|\s[/／]|[/／]\s)(?![^()]*\))/;
+const COMMA = /[,،、，](?![^()]*\))/;
+const SLASH = /[/／](?![^()]*\))/;
+
+// An article, a reflexive word or an object on its own is no answer, but belongs to what follows.
+const minor = (s, p) => [ARTICLES, REFLEXIVE, OBJECTS].some(m => m[p]?.includes(key(s, p)));
+
+// "le/la petit/petite ami" is "le petit ami" and "la petite ami": the first words of the slashes
+// together, then the second ones.
+function sides(s) {
+    const ws = s.split(/\s+/).map(w => w.split(/[/／]/));
+    const n = Math.max(...ws.map(w => w.length));
+    return n === 1 ? [] : Array.from({ length: n }, (_, i) => ws.map(w => w[Math.min(i, w.length - 1)]).join(" "));
+}
+
+const withoutObjects = (s, p) => s.split(/\s+/).filter(w => !OBJECTS[p]?.includes(key(w, p))).join(" ");
+
+// The ways to write one answer: with the words or letters in brackets and without them, each side
+// of a slash, without the abbreviation of an object.
+const ways = (s, p) => [s, s.replace(/[()]/g, ""), withoutBrackets(s)].flatMap(b => [b, ...sides(b)]).flatMap(b => [b, withoutObjects(b, p)]);
 
 // What passes for the answer: all of it, a part of "a / b" or "a; b", the part before a comma
-// ("go, went, gone", "der Hund, -e"), each with the words in brackets and without them.
-function variants(answer) {
-    const parts = answer.split(/[;/]/);
-    return [answer, ...parts, ...parts.map(p => p.split(",")[0])].flatMap(p => [p, withoutBrackets(p)]);
+// ("go, went, gone", "der Hund, -e"). And what is only one of its words: the parts after a comma
+// and the sides of a slash that joins them ("der Hund/die Hunde").
+function variants(answer, p) {
+    const whole = withoutSquare(answer);
+    const parts = [];
+    for (const s of whole.split(BREAK)) {
+        if (parts.length && minor(parts.at(-1), p)) parts.push(`${parts.pop().trim()}/${s.trim()}`);
+        else parts.push(s);
+    }
+    // "Haus, das" does not ask for "das", "der, die, das" does. After "-" comes an ending.
+    const rest = parts.flatMap(s => {
+        const [first, ...others] = s.split(COMMA);
+        return [...others.filter(o => !/^\s*[-–~]/.test(o) && (minor(first, p) || !minor(o, p))), ...s.split(SLASH).filter(o => !minor(o, p))];
+    });
+    return {
+        full: [whole, ...parts, ...parts.map(s => s.split(COMMA)[0])].flatMap(s => ways(s, p)),
+        part: rest.flatMap(s => ways(s, p)),
+    };
 }
 
 // Whether a card of this word asks to type it: not a phrase, nor an article of the reference.
 export function typeable(answer, pos, lang) {
     if (pos === "phrase" || pos === "compare" || pos === "note") return false;
-    const k = key(withoutBrackets(answer), primary(lang));
+    const k = key(withoutBrackets(withoutSquare(answer)), primary(lang));
     return k !== "" && k.split(" ").length <= MAX_WORDS;
 }
 
@@ -82,22 +147,29 @@ function distance(x, y) {
 
 const slips = letters => (letters < 5 ? 0 : letters < 10 ? 1 : 2);
 
-const withoutSe = k => k.split(" ").filter(w => w !== "se").join(" ");
+const without = (k, some) => k.split(" ").filter(w => !some.includes(w)).join(" ");
 
 function withoutArticle(k, articles) {
     const at = k.indexOf(" ");
     return at > 0 && articles.includes(k.slice(0, at)) ? k.slice(at + 1) : k;
 }
 
-const unmarked = k => k.normalize("NFD").replace(/[\u0300-\u036f]/g, "").normalize("NFC").replaceAll("ß", "ss");
+// The vowel points of Hebrew and Arabic: most texts leave them out.
+const POINTS = /[\u0591-\u05bd\u05bf\u05c1\u05c2\u05c4\u05c5\u05c7\u064b-\u0652\u0670]/g;
+const withoutPoints = s => s.replace(POINTS, "");
+const pointed = s => withoutPoints(s) !== s;
+
+const unmarked = k => loosen(withoutPoints(k.normalize("NFD").replace(/[\u0300-\u036f]/g, "")).normalize("NFC"));
 
 // The typed key t against the key k of one variant: the kind and what a near miss is about.
 function compare(t, k, p, plain) {
     if (t === k) return [RIGHT, null];
+    // Not by loose(): it takes the "dj" of подједнако for đ too, and "podednako" would pass.
+    if (p === "sr" && plain && (t === loosen(k) || t === loosen(k.replaceAll("đ", "dj")))) return [LOOSE, null];
     const lax = s => (p === "sr" && plain ? loose(s) : s);
     const a = lax(t), b = lax(k);
-    if (a === b) return [LOOSE, null];
-    if (p === "sr" && withoutSe(a) === withoutSe(b)) return [NEAR, SE];
+    const reflexive = REFLEXIVE[p];
+    if (a !== b && reflexive && without(a, reflexive) === without(b, reflexive)) return [NEAR, SE];
     const articles = ARTICLES[p];
     if (articles && withoutArticle(a, articles) === withoutArticle(b, articles)) return [NEAR, ARTICLE];
     if (UNSPACED.includes(p)) return [WRONG, null];
@@ -108,27 +180,49 @@ function compare(t, k, p, plain) {
     return distance(x, y) <= slips(y.filter(c => c !== " ").length) ? [NEAR, TYPO] : [WRONG, null];
 }
 
-const ORDER = [RIGHT, LOOSE, NEAR, WRONG];
+// One word of several, typed as it is, says more than a near miss of the whole.
+const ORDER = [RIGHT, LOOSE, PART, NEAR, WRONG];
+const rank = (kind, hint) => ORDER.indexOf(hint === PART ? PART : kind);
+
+const passes = kind => kind === RIGHT || kind === LOOSE;
 
 // The verdict on what was typed for a word: its kind, what a near miss is about, and the letters
-// of both (diff). The best of the variants counts, the first of equals.
-export function check(typed, answer, lang) {
-    const p = primary(lang), t = key(typed, p);
-    if (!t) return { kind: EMPTY, hint: null, diff: [] };
+// of both (diff). The best of the variants counts, the first of equals. synonyms gives the words of
+// other cards that the question of this one asks for as well; it reads the whole deck, so it is
+// called only for an answer that does not pass.
+export function check(typed, answer, lang, synonyms = () => []) {
+    const p = primary(lang);
+    if (!key(typed, p)) return { kind: EMPTY, hint: null, diff: [] };
     const plain = isPlain(typed);
+    const { full, part } = variants(answer, p);
     let best = null;
-    for (const v of variants(answer)) {
-        const k = key(v, p);
-        if (!k) continue;
-        const [kind, hint] = compare(t, k, p, plain);
-        if (!best || ORDER.indexOf(kind) < ORDER.indexOf(best.kind)) best = { kind, hint, variant: v };
-    }
-    return { kind: best.kind, hint: best.hint, diff: diff(typed, best.variant, p) };
+    const weigh = (v, partial) => {
+        // Points count only where both have them.
+        const [x, y] = pointed(typed) && pointed(v) ? [typed, v] : [typed, v].map(withoutPoints);
+        const k = key(y, p);
+        if (!k) return;
+        let [kind, hint] = compare(key(x, p), k, p, plain);
+        if (partial && passes(kind)) [kind, hint] = [NEAR, PART];
+        if (!best || rank(kind, hint) < rank(best.kind, best.hint)) best = { kind, hint, x, y };
+    };
+    for (const v of full) weigh(v, false);
+    for (const v of part) weigh(v, true);
+    const guess = best.kind === WRONG || best.hint === TYPO || best.hint === MARKS;
+    if (guess && synonyms().some(s => passes(check(typed, s, lang).kind))) return { kind: NEAR, hint: SYNONYM, diff: [] };
+    return { kind: best.kind, hint: best.hint, diff: diff(best.x, best.y, p) };
+}
+
+// The words of the other cards of the deck that the translation of w asks for as well: the same
+// part of speech and a translation in common.
+export function synonyms(w, words) {
+    const senses = c => c.meanings.flatMap(m => items(m.toLowerCase()));
+    const own = new Set(senses(w));
+    return words.filter(c => c.key !== w.key && c.pos === w.pos && senses(c).some(m => own.has(m))).map(c => c.cyr);
 }
 
 // The answer a verdict gives: true is «Знаю», false «Не знаю»; a near miss gives none, since only
 // the user can tell a slip from a word not known.
-export const knows = kind => (kind === NEAR ? null : kind === RIGHT || kind === LOOSE);
+export const knows = kind => (kind === NEAR ? null : passes(kind));
 
 const CYRILLIC = /[\u0400-\u04ff]/;
 
