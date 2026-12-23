@@ -401,6 +401,10 @@ private func choiceEdge(_ tap: CGPoint) -> Edge {
     tap.y < UIScreen.main.bounds.height / 2 ? .top : .bottom
 }
 
+// The taps on words so far: a tap whose cards take a while to read opens nothing once another
+// word was tapped.
+@MainActor private var wordTaps = 0
+
 // A word that opens a card, or offers its cards to choose from, under it or over it: one of the
 // deck of the card.
 private struct LinkedWord: View {
@@ -414,8 +418,6 @@ private struct LinkedWord: View {
     // On a card only looked at before its deck is in, the cards offered read alone: the few
     // cards read for the card itself have none of them.
     @State private var read: OtherDecks.Held?
-    // Their read under way: a new tap on the word gives it up.
-    @State private var reading: Task<Void, Never>?
 
     var body: some View {
         text
@@ -423,17 +425,17 @@ private struct LinkedWord: View {
             .onTapGesture(coordinateSpace: .global) { at in
                 TouchLog.note("tap on the word of \(keys.joined(separator: ", "))")
                 edge = choiceEdge(at)
-                reading?.cancel()
+                wordTaps += 1
                 if keys.count == 1 {
                     router.go(.detail(keys[0], deck: sh.other?.deck.id))
                 } else if let o = sh.other, keys.contains(where: { o.byKey[$0] == nil }) {
                     // Kept here, not with the cards of the deck read alone: those changed would
                     // draw the card anew, this word with it, and the choice would be lost.
-                    let d = o.deck, want = keys, kept = model.dict.stored(o.deck), from = router.path
-                    reading = Task {
+                    let d = o.deck, want = keys, kept = model.dict.stored(o.deck), from = router.path, tap = wordTaps
+                    Task {
                         let words = await Task.detached(priority: .userInitiated) { Dict.cards(deck: d, keys: want, patch: kept) }.value
-                        // The user may have left the card meanwhile: nothing opens over the next screen.
-                        guard !Task.isCancelled, router.path == from, !words.isEmpty else { return }
+                        // The user may have left the card or tapped another word meanwhile.
+                        guard wordTaps == tap, router.path == from, !words.isEmpty else { return }
                         read = OtherDecks.Held(deck: d, words: words)
                         choosing = true
                     }
@@ -483,7 +485,9 @@ private struct ForeignWord: View {
                 TouchLog.note("tap on «\(word)» of \(deck)")
                 edge = choiceEdge(at)
                 opening?.cancel()
-                opening = Task { await open() }
+                wordTaps += 1
+                let tap = wordTaps
+                opening = Task { await open(tap) }
             }
             .accessibilityIdentifier("foreign-word")
             .popover(isPresented: $choosing, attachmentAnchor: .rect(.bounds), arrowEdge: edge) {
@@ -517,13 +521,13 @@ private struct ForeignWord: View {
     // nothing, and the deck is not loaded. Else the cards found are read alone and shown at once,
     // while the deck is held and loaded unless held already. Without an index the word is looked
     // up in the cards once they are in.
-    private func open() async {
+    private func open(_ tap: Int) async {
         Timing.tapped()
         guard let d = Decks.all.first(where: { $0.id == deck }) else { return }
         let others = OtherDecks.shared
         let at = router.path
         // The index and the deck take a while on the first tap: the user may have gone on.
-        let still = { !Task.isCancelled && router.path == at }
+        let still = { !Task.isCancelled && wordTaps == tap && router.path == at }
         let key = Lemmas.lookupKey(word, target: d.target)
         if deck == model.deck.id {
             let found = await model.lookUp([word])[key] ?? []
