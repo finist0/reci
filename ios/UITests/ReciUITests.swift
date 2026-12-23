@@ -399,6 +399,26 @@ final class ReciUITests: XCTestCase {
         }
     }
 
+    // Put away with Return, the keyboard stays away until the icon of the letters or the field is
+    // tapped. A simulator with a keyboard of keys attached shows none: nothing to put away there.
+    func testTheKeyboardPutAwayWithReturnStaysAwayTheNextTime() throws {
+        let field = app.textFields["searchField"]
+        app.buttons["Поиск"].tap(.shows(field))
+        field.takeFocus()
+        let keyboard = app.keyboards.firstMatch
+        try XCTSkipUnless(keyboard.appears(within: uiWait) && keyboard.frame.height > 120, "no keyboard on the screen")
+        field.typeText("\n")
+        XCTAssertTrue(keyboard.waitForNonExistence(timeout: uiWait))
+        back(toTheCard)
+        app.buttons["Поиск"].tap(.shows(field))
+        XCTAssertFalse(Effect.focus(field).holds(), "the search opens without the keyboard")
+        app.buttons["letter:ћ"].tap(.value(field, in: ["ћ"]))
+        XCTAssertFalse(Effect.focus(field).holds(), "a letter calls no keyboard")
+        app.buttons["keysToggle"].tap(.focus(field))
+        back(toTheCard)
+        app.buttons["Поиск"].tap(.focus(field))
+    }
+
     func testTheSearchIsAsLeftAfterARestart() {
         let toggle = app.buttons["keysToggle"]
         app.buttons["Поиск"].tap(.shows(toggle))

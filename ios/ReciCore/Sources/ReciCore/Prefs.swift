@@ -53,7 +53,10 @@ public struct Prefs: Codable, Equatable {
     // language of the query ("" for either; nil until chosen), the types of cards left out (names
     // parted by commas), whether the text of the cards is searched too. searchByMeaning is the
     // choice of an older version, read while searchDir is nil (SearchCore.effectiveDir).
+    // searchIme: whether the keyboard comes up with the search, false once the user put it away
+    // there, true once they called it again.
     public var searchKeys = true
+    public var searchIme = true
     public var searchDir: String? = nil
     public var searchOff = ""
     public var searchInText = false
@@ -76,7 +79,7 @@ public struct Prefs: Codable, Equatable {
         case theme, wordSize, order, shuffleSeed, currentKey, categories, todayDate, todayCount
         case lockMode, lastShown, pendingAnswer
         case themeMode
-        case searchKeys, searchByMeaning, searchDir, searchOff, searchInText
+        case searchKeys, searchIme, searchByMeaning, searchDir, searchOff, searchInText
         case glassBlur, glassDim
     }
 
@@ -109,6 +112,7 @@ public struct Prefs: Codable, Equatable {
         pendingAnswer = try c.decodeIfPresent(PendingAnswer.self, forKey: .pendingAnswer)
         themeMode = try c.decodeIfPresent(String.self, forKey: .themeMode)
         searchKeys = try c.decodeIfPresent(Bool.self, forKey: .searchKeys) ?? d.searchKeys
+        searchIme = try c.decodeIfPresent(Bool.self, forKey: .searchIme) ?? d.searchIme
         searchByMeaning = try c.decodeIfPresent(Bool.self, forKey: .searchByMeaning) ?? d.searchByMeaning
         searchDir = try c.decodeIfPresent(String.self, forKey: .searchDir)
         searchOff = try c.decodeIfPresent(String.self, forKey: .searchOff) ?? d.searchOff
