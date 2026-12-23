@@ -86,11 +86,12 @@ class FormsStoredUiTest {
     @Test
     fun aPossessivePronounShowsItsGendersAndTheAccusativeOfALivingBeing() {
         forms("мој")
+        // Before any scrolling: the table opens at its top.
+        compose.onNodeWithText("Единственное число", ignoreCase = true).assertIsDisplayed()
         tag("forms-stored-sg-gen").assert(hasContentDescription("м. р., ср. р.: мог / мога / мојег / мојега", substring = true))
         tag("forms-stored-sg-acc").assert(hasText("мој (град)", substring = true)).assert(hasText("(брата)", substring = true))
         compose.onAllNodesWithTag("forms-stored-sg-voc").assertCountEquals(0)
         tag("forms-stored-pl-gen").assert(hasContentDescription("м. р., ср. р., ж. р.: мојих", substring = true))
-        compose.onNodeWithText("Единственное число", ignoreCase = true).assertIsDisplayed()
     }
 
     @Test
