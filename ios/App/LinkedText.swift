@@ -130,6 +130,17 @@ extension AppModel {
         return found
     }
 
+    // The cards of the imported decks by their headwords (ImportedIndex), made off the main thread
+    // once per dictionary.
+    func importedIndex() async -> ImportedIndex {
+        let repo = self.repo
+        if let last = ImportedLinks.last, last.repo === repo { return last.index }
+        let (words, lang) = (repo.words, deck.target)
+        let index = await Task.detached(priority: .userInitiated) { ImportedIndex(words, lang: lang) }.value
+        if self.repo === repo { ImportedLinks.last = (repo, index) }
+        return index
+    }
+
     // The cards the words of a card of another deck, only looked at (h), open in that deck: found
     // in its index; without one, in its cards once the whole deck is in, not in the few read alone
     // before it. nil until then.
@@ -659,7 +670,6 @@ struct ExampleRow: View {
     let e: Example
     let links: [String: [String]]?
     @Environment(\.cardScale) private var k
-    var literal = false
     var heads = true
     var anchor: String?
     @State private var note: OpenedNote?
@@ -689,9 +699,10 @@ struct ExampleRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 0) {
-            if literal {
+            // The words of an imported example open the cards of its deck.
+            if w.imported {
                 VStack(alignment:.leading,spacing:4) {
-                    Text(highlighted(e.text, model.palette.accent, size: 17*k)).font(.serif(17*k))
+                    ImportedText(w: w, text: e.text, font: .serif(17*k), example: true)
                     Text(verbatim:e.tr).font(.ui(14*k)).foregroundStyle(model.palette.secondary)
                 }
             } else {
@@ -709,8 +720,92 @@ struct ExampleRow: View {
             }
         }
         .task(id: "\(sh.deck(model).id)\n\(w.key)") {
-            if !literal, let notes = model.notes, await notes.check(sh.deck(model)) { model.notesRead += 1 }
+            if !w.imported, let notes = model.notes, await notes.check(sh.deck(model)) { model.notesRead += 1 }
         }
+    }
+}
+
+@MainActor
+enum ImportedLinks {
+    // The repo itself, not its address: a freed one's address may be taken by the next.
+    static var last: (repo: Repo, index: ImportedIndex)?
+}
+
+// A text of an imported card with the formatting of its deck (AnkiMarkup): bold, italic and line
+// breaks, and its links to the cards of the deck, in the link colour, which open them. A link to a
+// word the deck has no card of is text. In an example a word opens the card of the deck it is the
+// headword of, unmarked, as the words of the built-in examples do, and the studied word is
+// highlighted. Nothing opens while opens is off. A link opens through an address of the text
+// that names the card by its place in keys.
+struct ImportedText: View {
+    @EnvironmentObject var model: AppModel
+    @EnvironmentObject var router: Router
+    let w: Word
+    let text: String
+    let font: Font
+    var color: Color?
+    var example = false
+    var opens = true
+    @State private var index: ImportedIndex?
+    private static let scheme = "reci-card:"
+
+    var body: some View {
+        let p = model.palette
+        let (shown, keys) = content()
+        Text(shown)
+            .font(font)
+            .foregroundStyle(color ?? p.text)
+            .tint(example ? color ?? p.text : p.link)
+            .environment(\.openURL, OpenURLAction { url in
+                if let n = Int(url.absoluteString.dropFirst(Self.scheme.count)), keys.indices.contains(n) { router.go(.detail(keys[n])) }
+                return .handled
+            })
+            .task(id: opens ? ObjectIdentifier(model.repo) : nil) {
+                if opens { index = await model.importedIndex() } else { index = nil }
+            }
+    }
+
+    private func content() -> (AttributedString, [String]) {
+        var out = AttributedString(), keys = [String]()
+        func opening(_ s: String, _ key: String?) -> AttributedString {
+            var a = AttributedString(s)
+            if let key {
+                a.link = URL(string: Self.scheme + String(keys.count))
+                keys.append(key)
+            }
+            return a
+        }
+        if example {
+            for part in Word.markedParts(text) {
+                let u = part.text.unicodeScalars
+                var shown = AttributedString(), at = u.startIndex
+                for t in AnkiMarkup.words(part.text) {
+                    guard let key = index?.open(w.importedFamily, t.word, except: w.key) else { continue }
+                    shown += AttributedString(String(String.UnicodeScalarView(u[at..<t.range.lowerBound])))
+                    shown += opening(t.word, key)
+                    at = t.range.upperBound
+                }
+                shown += AttributedString(String(String.UnicodeScalarView(u[at...])))
+                if part.marked {
+                    shown.foregroundColor = model.palette.accent
+                    shown.font = font.weight(.semibold)
+                }
+                out += shown
+            }
+        } else {
+            for (i, line) in text.components(separatedBy: "\n").enumerated() {
+                if i > 0 { out += AttributedString("\n") }
+                for r in AnkiMarkup.runs(line) {
+                    var a = opening(r.text, r.link.flatMap { index?.open(w.importedFamily, $0, except: w.key) })
+                    var intent: InlinePresentationIntent = []
+                    if r.bold { intent.insert(.stronglyEmphasized) }
+                    if r.italic { intent.insert(.emphasized) }
+                    if !intent.isEmpty { a.inlinePresentationIntent = intent }
+                    out += a
+                }
+            }
+        }
+        return (out, keys)
     }
 }
 
