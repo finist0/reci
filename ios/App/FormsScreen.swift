@@ -508,11 +508,13 @@ private struct StoredForms: View {
             if let title = s.title { SectionLabel(text: t(title)) }
             VStack(alignment: .leading, spacing: 8) {
                 if !s.head.isEmpty {
-                    HStack(spacing: 4) {
+                    HStack(spacing: 0) {
                         if !wide { Color.clear.frame(width: FormsScreen.caseColumn, height: 1) }
-                        ForEach(s.head, id: \.self) { h in
-                            Text(t(h)).font(.ui(13, .semibold)).foregroundStyle(p.secondary)
-                                .padding(.horizontal, 6).frame(maxWidth: .infinity, alignment: .leading)
+                        HStack(spacing: 4) {
+                            ForEach(s.head, id: \.self) { h in
+                                Text(t(h)).font(.ui(13, .semibold)).foregroundStyle(p.secondary)
+                                    .padding(.horizontal, 6).frame(maxWidth: .infinity, alignment: .leading)
+                            }
                         }
                     }
                 }
