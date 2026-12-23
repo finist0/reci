@@ -52,7 +52,9 @@ test("a word of an imported example opens the card of the deck it is the headwor
     const example = '[...document.querySelectorAll(".example")].at(-1)';
     assert.deepEqual(await page.eval(`[...${example}.querySelectorAll(".lw")].map(e => e.textContent)`),
         fixture.examples[0].opens.map(([word]) => word));
-    assert.equal(await page.eval(`${example}.innerText`),fixture.cards.dom.example);
+    // The card stores the studied word as "[dom]" and shows it highlighted, without the brackets.
+    assert.equal(await page.eval(`${example}.innerText`),fixture.cards.dom.example.replace(/[[\]]/g,""));
+    assert.deepEqual(await page.eval(`[...${example}.querySelectorAll(".hl")].map(e => e.textContent)`),["dom"]);
     const pas = await page.eval("import('./v216/repo.js').then(R => R.words.find(w => w.cyr === 'pas, psa').key)");
     await page.tap(`.example .lw[data-arg='${JSON.stringify([pas])}']`);
     await page.waitFor('[...document.querySelectorAll(".headword")].some(e => e.textContent === "pas, psa")');
