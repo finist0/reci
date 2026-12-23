@@ -15,6 +15,7 @@ const fallback = { ru: "ru-RU", en: "en-US", sr: "sr-RS" };
 
 function pick() {
     voice = null;
+    latinOnly = false;
     voiceFor = current().target;
     if (!synth) return null;
     const voices = synth.getVoices();
