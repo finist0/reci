@@ -378,8 +378,12 @@ export async function sendFeedback(message, email, app) {
     const control = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g;
     m.text = (m.text ?? "").replace(control, "");
     if (!m.text) delete m.text;
+    // The headword and the key of an imported card come from the deck as well.
     const imported = m.card?.imported;
-    if (imported) for (const k of Object.keys(imported)) imported[k] = imported[k].replace(control, "");
+    if (imported) {
+        for (const k of ["key", "word"]) m.card[k] = m.card[k].replace(control, "");
+        for (const k of Object.keys(imported)) imported[k] = imported[k].replace(control, "");
+    }
     if (email && message.kind !== "crash") m.email = email;
     if (m.image) {
         m.picture = uuid();

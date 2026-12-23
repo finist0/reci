@@ -412,6 +412,11 @@ test("messages go out in order", async () => {
 test("control characters are dropped from a message", async () => {
     await T.sendFeedback({ kind: "app", text: "a\u000cb\nc\u0000" }, "", "0.12");
     assert.equal(requests[0].body.text, "ab\nc");
+    // An imported card brings its headword, key and parts from the deck.
+    const imported = { deck: "D\u0007eck", source: "a.apkg", type: "Basic\u000b", raw: "Front: x\u001f" };
+    await T.sendFeedback({ kind: "card", card: { key: "t:\u0001x", word: "x\u000by", problem: "parse", imported } }, "", "0.12");
+    assert.deepEqual(requests[1].body.card, { key: "t:x", word: "xy", problem: "parse",
+        imported: { deck: "Deck", source: "a.apkg", type: "Basic", raw: "Front: x" } });
 });
 
 test("a message sent while an earlier one is on its way goes out too", async () => {

@@ -132,6 +132,9 @@ export const plainExample = text => markedParts(text).map(p => p[0]).join("");
 // The note as the deck holds it, for a report of a card read wrong: each field after its name,
 // without the control characters the feedback server refuses. A longer note keeps its start and
 // its end, where a dictionary export has its glosses and its examples.
+// The names of the card roles, in the order of a mapping's fields.
+export const roleLabels = ["Слово","Перевод","Пример","Перевод примера","Примечание"];
+
 export const rawLimit = 16384;
 export function rawNote(names, fields) {
     const text = fields.map((f, i) => (names[i] ?? String(i + 1)) + ": " + f).join("\n")

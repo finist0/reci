@@ -3,7 +3,7 @@
 
 import * as Store from "./store.js";
 import * as D from "./data.js";
-import { markedParts, plainExample } from "./anki/anki-text.js";
+import { markedParts, plainExample, roleLabels } from "./anki/anki-text.js";
 import * as R from "./repo.js";
 import * as Decks from "./decks.js";
 import { t, plural, primary, native } from "./decks.js";
@@ -865,15 +865,19 @@ async function cardSnapshot(w) {
     return cardPicture(blocks, color("card"));
 }
 
+// A cut that leaves no half of a surrogate pair: the server stores and posts the text as it is.
+const cut = (s, n) => s.slice(0, n).replace(/[\ud800-\udbff]$/, "");
+
 // Fills in a report of an imported card; sending waits for it.
 async function prefillImported(w, r) {
     r.busy = true;
     try {
-        const [found, image, { roleLabels }] = await Promise.all([R.importedReport(w.key).catch(() => null), cardSnapshot(w).catch(() => null), import("./import-review.js")]);
+        // The library may be closed for a moment (a deck being reloaded): the form goes on without it.
+        const [found, image] = await Promise.all([Promise.resolve().then(() => R.importedReport(w.key)).catch(() => null), cardSnapshot(w).catch(() => null)]);
         const note = found?.note;
         const fields = note ? (note.fields ?? []).map((label, i) => label && t(roleLabels[i]) + ": " + label).filter(Boolean).join(", ") : "";
-        r.imported = { key: found?.key ?? w.key, deck: found?.deck ?? "", source: (found?.origin ?? "").slice(0, 1024),
-            type: [note?.type, fields].filter(Boolean).join(" · ").slice(0, 2000), raw: note?.raw ?? "", rawOn: true, rawOpen: false };
+        r.imported = { key: found?.key ?? w.key, deck: cut(found?.deck ?? "", 256), source: cut(found?.origin ?? "", 1024),
+            type: cut([note?.type, fields].filter(Boolean).join(" · "), 2000), raw: note?.raw ?? "", rawOn: true, rawOpen: false };
         r.image ??= image;
     } finally {
         r.busy = false;
@@ -2781,7 +2785,7 @@ const actions = {
             const s = r.imported, imported = {};
             for (const [k, v] of [["deck", s.deck], ["source", s.source], ["type", s.type], ["raw", s.rawOn ? s.raw : ""]]) if (v.trim()) imported[k] = v.trim();
             top().report = null;
-            send({ kind: "card", text: r.text.trim(), card: { key: s.key.slice(0, 120), word: w.cyr.slice(0, 120), problem: r.problem, imported }, ...picture(r) }, r.email.trim());
+            send({ kind: "card", text: r.text.trim(), card: { key: cut(s.key, 120), word: cut(w.cyr, 120), problem: r.problem, imported }, ...picture(r) }, r.email.trim());
             return;
         }
         if (!r.text.trim()) {
