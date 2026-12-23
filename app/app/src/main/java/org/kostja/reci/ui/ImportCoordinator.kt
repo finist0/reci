@@ -142,7 +142,9 @@ internal open class ImportCoordinator(private val ctx: Context, private val limi
                 }
             } catch (_: UnsupportedOperationException) { null }
             val basename = display ?: uri.lastPathSegment.orEmpty()
-            if (basename.isNotEmpty()) File(dir,ORIGIN).writeText(basename)
+            // The last path segment of a document is the provider's id for it, which can hold the
+            // folders above the file or only a number: a report names the file by its display name.
+            if (!display.isNullOrEmpty()) File(dir,ORIGIN).writeText(display)
             val name = basename.takeIf { it.substringAfterLast('.',"").lowercase(Locale.ROOT) in setOf("apkg","colpkg","txt","csv","tsv") } ?: when (mime) {
                 "text/plain" -> "deck.txt"
                 "text/csv" -> "deck.csv"
