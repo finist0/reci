@@ -69,6 +69,10 @@ export async function openLibraryScreen(auto,changed,school) {
     return navigator.locks ? navigator.locks.request("reci-import-review",{ifAvailable:true},work) : work(true);
 }
 
+// The unsaved list of each pair of languages. It outlives the dialog, which a second Escape or Back
+// closes whatever the page says.
+const drafts = new Map();
+
 async function screen(initial,initialError,changed,school) {
     const dialog = node("dialog"), title = node("h2",t("Мои колоды")), message = node("p");
     dialog.className = "import-dialog"; dialog.setAttribute("aria-label",title.textContent);
@@ -83,7 +87,7 @@ async function screen(initial,initialError,changed,school) {
     dialog.append(header,message,body,list,cancel);
     document.body.append(dialog);
     const ended = new Promise(resolve => dialog.addEventListener("close",resolve,{once:true}));
-    dialog.oncancel = event => { event.preventDefault(); if (!busy) leave(); };
+    dialog.oncancel = event => { event.preventDefault(); if (!busy) leave(undefined,!event.cancelable); };
     let job = initial, worker, controller, busy = false, library, family, revision = 0, families = [], progress;
     let doc, mappings, selected, editingType, options, result, comparison, counts, publication, retryStudy = false;
     let name, learned, translation, pickerMarker, correction;
@@ -99,6 +103,16 @@ async function screen(initial,initialError,changed,school) {
         family = families.find(f => f.id === id);
         counts = family && impact(family,progress);
     }
+    function openDraft() {
+        const {target,native} = school.deck(), pair = target + "\n" + native;
+        draft = drafts.get(pair) ?? {pair,name:"",text:"",rows:[]};
+        drafts.set(pair,draft);
+        listView();
+    }
+    function forgetDraft() {
+        drafts.delete(draft.pair);
+        draft = null;
+    }
     function forgetJob() {
         job = null;
         worker?.terminate(); worker = null; doc = null; result = null;
@@ -107,9 +121,12 @@ async function screen(initial,initialError,changed,school) {
         if (job) await discard(job.id);
         forgetJob();
     }
-    // The words of an unsaved list are gone with the dialog.
-    function leave(study) {
-        if (draft && (draft.rows.length || draft.text.trim()) && !confirm(t("Список не сохранён. Закрыть и потерять его?"))) return;
+    // An unsaved list is lost only by a yes; when the dialog closes without asking it stays.
+    function leave(study,forced = false) {
+        if (!forced && draft) {
+            if ((draft.rows.length || draft.text.trim()) && !confirm(t("Список не сохранён. Закрыть и потерять его?"))) return;
+            forgetDraft();
+        }
         run(async () => {
             await pickerMarker;
             try { await retire(); }
@@ -290,7 +307,7 @@ async function screen(initial,initialError,changed,school) {
         } else {
             for (const f of families) body.append(button(f.name + " · " + f.learned + " → " + f.translation,
                 () => run(async () => { await retire(); await catalogue(f.id); libraryView(); })));
-            if (!job) body.append(button(t("Создать список"),() => { draft ??= {name:"",text:"",rows:[]}; listView(); }));
+            if (!job) body.append(button(t("Создать список"),openDraft));
         }
         body.append(node("h3",t(family ? "Обновить эту колоду" : "Импортировать")));
         if (!family && !families.length) body.append(node("p",t("Выберите файл Anki (.apkg), CSV, TSV или TXT либо вставьте прямую HTTPS-ссылку на файл колоды.")));
@@ -409,7 +426,7 @@ async function screen(initial,initialError,changed,school) {
         run(async () => {
             library ??= await ImportLibrary.open();
             const id = await library.commit({name:title,learned:d.target,translation:d.native},List.previewOf(draft.rows,title));
-            draft = null; listing = false;
+            forgetDraft(); listing = false;
             // The list is saved whatever happens now: the view says so and offers to read it again.
             try { await changed(); await catalogue(); }
             catch { publication = id; libraryView(); return; }
