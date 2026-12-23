@@ -26,6 +26,11 @@ const has = (page, sel) => page.eval(`!!document.querySelector(${JSON.stringify(
 const currentKey = page => page.eval("import('./v216/repo.js').then(R => R.current()?.key)");
 const telemetry = page => page.eval("JSON.parse(localStorage.getItem('reci.telemetry'))");
 
+// Nothing is sent for that long.
+async function noPosts(page, sent, ms) {
+    for (const end = Date.now() + ms; Date.now() < end; await page.sleep(50)) assert.deepEqual(sent(), []);
+}
+
 async function waitPosts(page, kind, n = 1) {
     for (const end = Date.now() + 20000; posts(kind).length < n && Date.now() < end;) await page.sleep(50);
     assert.equal(posts(kind).length, n, `${kind} posts`);
@@ -61,8 +66,7 @@ test("an error from the last start is offered once and sent on yes", async t => 
 test("a declined error report is dropped unsent", async t => {
     const page = await app(t, { storage: { "reci.crash.v2": "TypeError: w is undefined" } });
     await page.tap('[data-act="dropcrash"]');
-    await page.sleep(300);
-    assert.deepEqual(posts("feedback"), []);
+    await noPosts(page, () => posts("feedback"), 300);
     assert.equal(await page.eval("localStorage.getItem('reci.crash.v2')"), null);
 });
 
@@ -70,8 +74,7 @@ test("with statistics off nothing is sent", async t => {
     const page = await app(t, { telemetry: { noticeShown: false, noticeClosed: false, enabled: false } });
     assert.equal(await page.eval('!!document.querySelector(".tip.notice")'),false);
     await page.tap('[data-act="next"]');
-    await page.sleep(500);
-    assert.deepEqual(server.posts, []);
+    await noPosts(page, () => server.posts, 500);
 });
 
 test("the statistics switch and what is sent", async t => {
@@ -162,8 +165,7 @@ test("a mistyped email is caught before sending", async t => {
     await page.type("me@example");
     await page.tap('[data-act="sendreport"]');
     assert.match(await page.text(), /Проверьте адрес почты/);
-    await page.sleep(300);
-    assert.deepEqual(posts("feedback"), []);
+    await noPosts(page, () => posts("feedback"), 300);
 });
 
 test("an article offers the kinds of errors that fit it", async t => {

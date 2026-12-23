@@ -38,8 +38,7 @@ test("an update shows its news once", async t => {
     await page.tap(".news button", "Понятно");
     assert.equal(await news(page), null);
     await page.reload();
-    await page.sleep(500);
-    assert.equal(await news(page), null);
+    assert.ok(await page.stays("!document.querySelector('.news')", 500), "the news came again");
 });
 
 test("an update from before the window shows every version since, under its number", async t => {
