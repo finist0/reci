@@ -1,3 +1,5 @@
+import { plainText } from "./anki/anki-markup.js";
+
 // Identity is scoped to one family. Repeated GUIDs can carry separate memberships.
 // A named HTML reference can decode to two Unicode scalars.
 export const maxCleanFieldBytes = 2 * 65536;
@@ -39,9 +41,10 @@ export class Comparison {
         if (ambiguous && (names || !family?.mapping || family.legacy)) this.#weak.add(type);
         if (names && names[0] !== names[1] && names[0] === next[1] && names[1] === next[0]) this.#direction = "reversed";
         if (old) {
-            const [a,b] = old.fields;
-            if (a !== b && a === c.meaning && b === c.word) this.#direction = "reversed";
-            else if (a !== b && a === c.word && b === c.meaning) this.#evidence.add(type);
+            // A family of an earlier version has the same texts without their formatting.
+            const [a,b] = old.fields.map(plainText), meaning = plainText(c.meaning);
+            if (a !== b && a === meaning && b === c.word) this.#direction = "reversed";
+            else if (a !== b && a === c.word && b === meaning) this.#evidence.add(type);
             else if (ambiguous && this.#direction === "same") this.#direction = "uncertain";
         }
         // A text card's identity is its whole text.

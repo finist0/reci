@@ -1,5 +1,7 @@
 package org.kostja.reci
 
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
 import java.io.File
 import org.json.JSONArray
 import org.json.JSONObject
@@ -53,6 +55,30 @@ class AnkiMarkupTest {
         // In a single pass a note met before its target keeps the title, or nothing without one.
         assertEquals("one room\ntwo rooms\nNext to dom and .", AnkiMarkup.plain(first.single { it.word == "stan" }.note.orEmpty()))
         assertEquals(cards.getJSONObject("stan").getString("note"), preview.cards.single { it.word == "stan" }.note)
+    }
+
+    private fun strings(o: JSONObject, name: String) = strings(o.getJSONArray(name))
+
+    @Test fun theFormattingOfATextDoesNotChangeTheDirectionAStoredDeckTeaches() {
+        val updates = fixture.getJSONObject("updates")
+        val stored = updates.getJSONArray("stored").let { a -> (0 until a.length()).map { strings(a.getJSONArray(it)) } }
+        fun preview(rows: List<List<String>>, each: (AnkiCard) -> Unit = {}) = AnkiReader.map(AnkiSource(
+            rows.map { AnkiNote(it[0], "t", it.drop(1), listOf(AnkiSection("s", "Deck"))) },
+            mapOf("t" to AnkiType("t", "t", listOf("1", "2"))), true), mapOf("t" to AnkiMapping(0, 1))) { _, card -> each(card!!) }
+        ImportLibrary(ApplicationProvider.getApplicationContext<Context>()).use { library ->
+            val family = library.commit("Deck", "sr", "en", preview(stored), expected = library.revision, mapping = """{"t":["Front","Back"]}""")
+            for (c in objects(updates.getJSONArray("cases"))) {
+                val comparison = ImportComparison(library, family, """{"t":["Word","Meaning"]}""")
+                val front = strings(c, "front")
+                val back = strings(c, "back")
+                preview(stored.indices.map { listOf(stored[it][0], front[it], back[it]) }, comparison::add)
+                assertEquals(c.toString(), c.getString("direction"), comparison.change.name.lowercase())
+                c.optJSONArray("counts")?.let { n ->
+                    assertEquals(c.toString(), (0 until n.length()).map(n::getInt),
+                        listOf(comparison.changes.first, comparison.changes.second, comparison.unchanged))
+                }
+            }
+        }
     }
 
     @Test fun aFieldWithoutFormattingIsStoredAsBeforeAndOneWithoutANoteIdStaysPlain() {

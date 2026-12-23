@@ -118,10 +118,12 @@ extension ImportLibrary {
             let edges = Set(try db.rows("SELECT s.source,s.name FROM memberships m JOIN sections s ON s.id=m.section WHERE m.card=?",[row[0]]))
             if matched.insert(key).inserted { uncovered[key] = Set(edges.map { $0[0] }) }
             uncovered[key]?.subtract(c.sections.map(\.id))
-            if before[0] != before[1] && before[0] == c.meaning && before[1] == c.word { result.direction = .reversed }
+            // A family of an earlier version has the same texts without their formatting.
+            let old = before.prefix(2).map(AnkiMarkup.plain), new = [c.word,AnkiMarkup.plain(c.meaning)]
+            if old[0] != old[1] && old == Array(new.reversed()) { result.direction = .reversed }
             if weak {
-                if before[0] != before[1] && before.prefix(2) == fields.prefix(2) { evidence.insert(c.notetypeId) }
-                if before.prefix(2) != fields.prefix(2), result.direction == .same { result.direction = .uncertain }
+                if old[0] != old[1] && old == new { evidence.insert(c.notetypeId) }
+                if old != new, result.direction == .same { result.direction = .uncertain }
             }
             seen[key] = (seen[key] ?? true) && before == fields && c.sections.allSatisfy { edges.contains([$0.id,$0.name]) }
         }

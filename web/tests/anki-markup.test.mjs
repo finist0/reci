@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {mapNotes, importedSenses, senseLine, cleanField, richField, NoteLinks} from "../v218/anki/anki-text.js";
 import {plainText, listed, textRuns, textWords, ImportedIndex} from "../v218/anki/anki-markup.js";
+import {Comparison} from "../v218/import-review.js";
+import {mergePreview} from "../v218/import-library.js";
 import {fold} from "../v218/search.js";
 
 const fixture = JSON.parse(readFileSync(new URL("../../tests/anki/markup.json", import.meta.url), "utf8"));
@@ -40,6 +42,22 @@ test("a link to a note by its id finds the note before or after it only once bot
     // In a single pass a note met before its target keeps the title, or nothing without one.
     assert.equal(plainText(first.find(c => c.word === "stan").note), "one room\ntwo rooms\nNext to dom and .");
     assert.equal(convert().find(c => c.word === "stan").note, fixture.cards.stan.note);
+});
+
+test("the formatting of a text does not change the direction a stored deck teaches", () => {
+    const {stored, cases} = fixture.updates;
+    const deck = rows => ({types: {t: {id: "t", name: "t", fields: ["1", "2"]}}, html: true, summary: {size: rows.length},
+        scan: each => rows.forEach(([guid, ...fields]) => each({guid, noteId: null, notetypeId: "t", fields, sections: [{id: "s", name: "Deck"}]}))});
+    const columns = {t: {word: 0, meaning: 1}};
+    const family = {...mergePreview({id: "F", name: "Deck", learned: "sr", translation: "en", sections: [], cards: []}, mapNotes(deck(stored), columns)),
+        mapping: {t: ["Front", "Back"]}};
+    for (const c of cases) {
+        const comparison = new Comparison(family, {t: ["Word", "Meaning"]});
+        mapNotes(deck(stored.map(([guid], i) => [guid, c.front[i], c.back[i]])), columns, {}, null, {each: (_, card) => comparison.add(card)});
+        const result = comparison.result();
+        assert.equal(result.direction, c.direction, JSON.stringify(c));
+        if (c.counts) assert.deepEqual([result.added, result.changed, result.unchanged], c.counts);
+    }
 });
 
 test("a field without formatting is stored as before, and one without a note id stays plain", () => {

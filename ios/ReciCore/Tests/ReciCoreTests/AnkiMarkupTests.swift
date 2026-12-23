@@ -45,6 +45,29 @@ final class AnkiMarkupTests: XCTestCase {
         XCTAssertEqual(preview.cards.first { $0.word == "stan" }?.note, cards["stan"]?["note"] as? String)
     }
 
+    func testTheFormattingOfATextDoesNotChangeTheDirectionAStoredDeckTeaches() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let updates = fixture["updates"] as! [String: Any], stored = updates["stored"] as! [[String]]
+        func preview(_ rows: [[String]], _ each: (AnkiCard) throws -> Void = { _ in }) throws -> AnkiPreview {
+            let source = AnkiSource(notes: rows.map { AnkiNote(guid: $0[0], notetypeId: "t", fields: Array($0.dropFirst()), sections: [AnkiSection(id: "s", name: "Deck")]) },
+                                    types: ["t": AnkiType(id: "t", name: "t", fields: ["1", "2"])], html: true)
+            return try AnkiText.map(source, mappings: ["t": AnkiMapping(word: 0, meaning: 1)], each: { _, card in try each(XCTUnwrap(card)) })
+        }
+        let library = try ImportLibrary(dir: dir)
+        _ = try library.publish(name: "Deck", learned: "sr", translation: "en", preview: preview(stored), family: "F", expected: 0,
+                                mapping: ["t": ["Front", "Back"]])
+        for c in updates["cases"] as! [[String: Any]] {
+            var comparison = try ImportLibrary.Comparison(library, "F")
+            let front = c["front"] as! [String], back = c["back"] as! [String]
+            _ = try preview(stored.indices.map { [stored[$0][0], front[$0], back[$0]] }) { try comparison.add($0, ["Word", "Meaning"]) }
+            let result = comparison.finish()
+            XCTAssertEqual("\(result.direction)", c["direction"] as? String, "\(c)")
+            if let counts = c["counts"] as? [Int] { XCTAssertEqual([result.added, result.changed, result.unchanged], counts, "\(c)") }
+        }
+    }
+
     func testAFieldWithoutFormattingIsStoredAsBeforeAndOneWithoutANoteIdStaysPlain() throws {
         // The reader's own control characters never come in from a deck, not even as references.
         XCTAssertEqual(try AnkiText.richField("a\u{2}b&#6;c&#x1f;d\u{10}e<b>f</b>"), "abcde\u{2}f\u{3}")
