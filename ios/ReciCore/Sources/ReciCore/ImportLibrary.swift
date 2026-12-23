@@ -358,11 +358,11 @@ final class ImportLibrary {
     private func cards(where filter: String, _ arg: String) throws -> [LibraryCard] {
         try rows("SELECT " +
                 "c.id,translation,word,meaning,example,gloss,note,coalesce(value,''),coalesce(group_concat(m.section),'' " +
-                ") FROM cards c JOIN families f ON f.id=c.family LEFT JOIN progress p ON p.card=c.id LEFT JOIN " +
+                "),c.family FROM cards c JOIN families f ON f.id=c.family LEFT JOIN progress p ON p.card=c.id LEFT JOIN " +
                 "memberships m ON m.card=c.id WHERE " + filter + " GROUP BY c.id ORDER BY f.rowid,c.rowid", [arg]).map { r in
             let progress = r[7].isEmpty ? nil : try JSONDecoder().decode(Progress.self, from: Data(r[7].utf8))
             return LibraryCard(id:r[0],translation:r[1],word:r[2],meaning:r[3],example:r[4],gloss:r[5],note:r[6],
-                               progress:progress,sections:r[8].split(separator:",").map(String.init))
+                               progress:progress,sections:r[8].split(separator:",").map(String.init),family:r[9])
         }
     }
 }

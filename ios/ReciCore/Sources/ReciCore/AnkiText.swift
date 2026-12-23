@@ -9,33 +9,194 @@ enum AnkiText {
 
     private static let blankLines = try! NSRegularExpression(pattern:#"(?:\r?\n[ \t]*){2,}"#)
 
+    // The reader's own control characters, which no deck may bring in, not even by a character
+    // reference: U+0001 marks the structure of a dictionary entry (Word.importedSenses), the others
+    // the formatting of a card (AnkiMarkup) and, while an example is read, its marked words.
+    private static func own(_ n: UInt32) -> Bool { (1...7).contains(n) || (0x10...0x12).contains(n) || n == 0x1F }
+
+    // A field without its sounds and the reader's own characters.
+    private static func shown(_ value: String) throws -> String {
+        guard value.utf8.count <= 65536 else { throw AnkiError("limit") }
+        var s = sound.stringByReplacingMatches(in: value, range: NSRange(value.startIndex..., in: value), withTemplate: "")
+        s.unicodeScalars.removeAll { own($0.value) }
+        return s
+    }
+
+    private static func decoded(_ plain: String) -> String {
+        let original = plain as NSString
+        let result = NSMutableString(string: plain)
+        for match in entity.matches(in: plain, range: NSRange(location: 0, length: original.length)).reversed() {
+            let name = original.substring(with: match.range(at: 1))
+            var replacement = AnkiEntities.named[name]
+            if name.hasPrefix("#") {
+                let hex = name.lowercased().hasPrefix("#x")
+                let n = UInt32(name.dropFirst(hex ? 2 : 1), radix: hex ? 16 : 10) ?? 0
+                replacement = own(n) ? "" : n == 0 ? "\u{FFFD}" : UnicodeScalar(n).map(String.init) ?? "\u{FFFD}"
+            }
+            if let replacement { result.replaceCharacters(in: match.range, with: replacement) }
+        }
+        return result as String
+    }
+
+    private static func tidy(_ s: String) -> String { replace(blankLines, s, with: "\n").trimmingCharacters(in: fieldWhitespace) }
+
     // With marks, the bold and underlined words stay between markOpen and markClose.
     static func clean(_ value: String, html: Bool, marks: Bool = false) throws -> String {
-        guard value.utf8.count <= 65536 else { throw AnkiError("limit") }
-        var plain = sound.stringByReplacingMatches(in: value, range: NSRange(value.startIndex..., in: value), withTemplate: "")
-        if marks { plain = unmark(plain) }
-        if html {
-            plain = AnkiHtml.visible(plain, marks: marks)
+        let plain = try shown(value)
+        return html ? tidy(decoded(AnkiHtml.visible(plain, mark: marks ? AnkiHtml.emphasized : nil))) : plain.trimmingCharacters(in: fieldWhitespace)
+    }
 
-            let original = plain as NSString
-            let result = NSMutableString(string: plain)
-            for match in entity.matches(in: plain, range: NSRange(location: 0, length: original.length)).reversed() {
-                let name = original.substring(with: match.range(at: 1))
-                var replacement = AnkiEntities.named[name]
-                if name.hasPrefix("#") {
-                    let hex = name.lowercased().hasPrefix("#x")
-                    let n = UInt32(name.dropFirst(hex ? 2 : 1), radix: hex ? 16 : 10) ?? 0
-                    // U+0001 to U+0003 are the reader's own marks.
-                    replacement = (1...3).contains(n) ? "" : n == 0 ? "\u{FFFD}" : UnicodeScalar(n).map(String.init) ?? "\u{FFFD}"
-                }
-                if let replacement { result.replaceCharacters(in: match.range, with: replacement) }
-            }
-            plain = result as String
+    private static func replacing(_ s: String, _ regex: NSRegularExpression, _ f: ([String?]) -> String) -> String {
+        let ns = s as NSString
+        var out = "", last = 0
+        for m in regex.matches(in: s, range: NSRange(location: 0, length: ns.length)) {
+            out += ns.substring(with: NSRange(location: last, length: m.range.location - last))
+            out += f((0..<m.numberOfRanges).map { m.range(at: $0).location == NSNotFound ? nil : ns.substring(with: m.range(at: $0)) })
+            last = m.range.location + m.range.length
         }
-        // U+0001 marks the structure of a dictionary entry (Word.importedSenses): only the reader writes it.
-        plain.unicodeScalars.removeAll { $0 == "\u{1}" }
-        if html { plain = replace(blankLines, plain, with: "\n") }
-        return plain.trimmingCharacters(in: fieldWhitespace)
+        return out + ns.substring(from: last)
+    }
+
+    // As \s and \p{Cc} of the web reader.
+    private static func spaceOrControl(_ c: Unicode.Scalar) -> Bool {
+        c.properties.isWhitespace || c.properties.generalCategory == .control || c == "\u{FEFF}"
+    }
+
+    private static let href = try! NSRegularExpression(pattern: #"(?i)[ \t\n\f\r]href[ \t\n\f\r]*=[ \t\n\f\r]*(?:"([^"]*)"|'([^']*)'|([^ \t\n\f\r>]+))"#)
+
+    // The target of a link: the last part of the path of its address when that can be a headword,
+    // as a dictionary's /wiki/kuća; else empty, and the text of the link is its target.
+    private static func linkTarget(_ markup: String) -> String {
+        let ns = markup as NSString
+        var value = ""
+        if let m = href.firstMatch(in: markup, range: NSRange(location: 0, length: ns.length)),
+           let g = (1...3).first(where: { m.range(at: $0).location != NSNotFound }) {
+            value = ns.substring(with: m.range(at: g))
+        }
+        var path = String(value.prefix { $0 != "?" && $0 != "#" })
+        while path.hasSuffix("/") { path.removeLast() }
+        let last = path.components(separatedBy: "/").last ?? ""
+        guard let part = last.removingPercentEncoding?.replacingOccurrences(of: "_", with: " ") else { return "" }
+        if part.unicodeScalars.contains(where: { $0 != " " && ($0 == "." || $0 == ":" || spaceOrControl($0)) }) { return "" }
+        return part.trimmingCharacters(in: fieldWhitespace)
+    }
+
+    private static let noteLink = try! NSRegularExpression(pattern: #"\[((?:[^\[\n]|\\\[)*)\|nid([0-9]{13})\]"#)
+    private static let noteToken = try! NSRegularExpression(pattern: #"(?<![A-Za-z0-9])nidd([0-9]{13})(?![0-9])"#)
+    private static let wikiLink = try! NSRegularExpression(pattern: #"\[\[([^\[\]|\n]+)(?:\|([^\[\]\n]+))?\]\]"#)
+    private static let emptyStyles = try! NSRegularExpression(pattern: #"\u0002\u0003|\u0004\u0005|\u0003\u0002|\u0005\u0004"#)
+
+    // The notes other notes link to by their id ([title|nid…] of Note Linker, nidd… of the add-on
+    // that previews linked notes) and their headwords. A pass collects the ids it meets and the
+    // headwords of the notes collected so far; the next pass knows every id and finds the headword
+    // of each before any link to it is written, whether the link comes before its note or after it.
+    final class NoteLinks {
+        var referenced = Set<String>(), words = [String: String]()
+        private static let linkedId = try! NSRegularExpression(pattern: #"\|nid([0-9]{13})\]|nidd([0-9]{13})"#)
+
+        func note(_ n: AnkiNote, _ fields: [String], _ word: String) {
+            for field in fields {
+                let ns = field as NSString
+                for m in Self.linkedId.matches(in: field, range: NSRange(location: 0, length: ns.length)) where referenced.count < 10000 {
+                    referenced.insert(ns.substring(with: m.range(at: m.range(at: 1).location != NSNotFound ? 1 : 2)))
+                }
+            }
+            if let id = n.noteId, !word.isEmpty, referenced.contains(id) { words[id] = AnkiMarkup.plain(word) }
+        }
+    }
+
+    private static func linked(_ target: String, _ text: String) -> String {
+        var spaced = String.UnicodeScalarView()
+        for c in target.unicodeScalars {
+            if !spaceOrControl(c) { spaced.append(c) } else if spaced.last != " " { spaced.append(" ") }
+        }
+        return String(AnkiMarkup.link) + String(spaced).trimmingCharacters(in: fieldWhitespace) + String(AnkiMarkup.linkText) + text + String(AnkiMarkup.linkEnd)
+    }
+
+    // Keeps a link only when it stays on one line and inside no other one, with its text for its
+    // target when it has none, and every style closed at the end of its line.
+    private static func balancedLinks(_ s: String) -> String {
+        let u = Array(s.unicodeScalars)
+        func find(_ c: Unicode.Scalar, from: Int) -> Int { u[min(from, u.count)...].firstIndex(of: c) ?? -1 }
+        var links = String.UnicodeScalarView(), i = 0
+        while i < u.count {
+            let c = u[i]
+            if c == AnkiMarkup.link {
+                let mid = find(AnkiMarkup.linkText, from: i + 1)
+                let end = mid < 0 ? -1 : find(AnkiMarkup.linkEnd, from: mid + 1)
+                let body = end < 0 ? "" : String(String.UnicodeScalarView(u[(mid + 1)..<end]))
+                let text = AnkiMarkup.plain(body).trimmingCharacters(in: fieldWhitespace)
+                if end >= 0 && !text.isEmpty && !body.unicodeScalars.contains(where: { $0 == "\n" || $0 == "\u{1}" || $0 == AnkiMarkup.link || $0 == AnkiMarkup.linkText }) {
+                    let target = String(String.UnicodeScalarView(u[(i + 1)..<mid])).trimmingCharacters(in: fieldWhitespace)
+                    links.append(contentsOf: linked(target.isEmpty ? text : target, body).unicodeScalars)
+                    i = end + 1
+                } else { i = max(mid, i) + 1 }
+                continue
+            }
+            if c != AnkiMarkup.linkText && c != AnkiMarkup.linkEnd { links.append(c) }
+            i += 1
+        }
+        var out = String.UnicodeScalarView(), bold = 0, italic = 0, reopen = false
+        for c in links {
+            if reopen && c != AnkiMarkup.bullet && c != AnkiMarkup.numbered {
+                if bold > 0 { out.append(AnkiMarkup.bold) }
+                if italic > 0 { out.append(AnkiMarkup.italic) }
+                reopen = false
+            }
+            switch c {
+            case AnkiMarkup.bold: bold += 1; if bold == 1 { out.append(c) }
+            case AnkiMarkup.unbold: if bold > 0 { bold -= 1; if bold == 0 { out.append(c) } }
+            case AnkiMarkup.italic: italic += 1; if italic == 1 { out.append(c) }
+            case AnkiMarkup.unitalic: if italic > 0 { italic -= 1; if italic == 0 { out.append(c) } }
+            case "\n":
+                if italic > 0 { out.append(AnkiMarkup.unitalic) }
+                if bold > 0 { out.append(AnkiMarkup.unbold) }
+                out.append(c)
+                reopen = true
+            default: out.append(c)
+            }
+        }
+        if italic > 0 { out.append(AnkiMarkup.unitalic) }
+        if bold > 0 { out.append(AnkiMarkup.unbold) }
+        return String(out)
+    }
+
+    // The meaning or the note of a card with its bold, italic, links and, in a note (list), the
+    // items of its lists: the text of clean() with these marks among it. noteWord gives the
+    // headword of a note by its id.
+    static func richField(_ source: String, list: Bool = false, noteWord: (String) -> String? = { _ in nil }) throws -> String {
+        var lists = [String]()
+        var s = AnkiHtml.visible(try shown(source)) { name, close, markup in
+            switch name {
+            case "b", "strong": return String(close ? AnkiMarkup.unbold : AnkiMarkup.bold)
+            case "i", "em": return String(close ? AnkiMarkup.unitalic : AnkiMarkup.italic)
+            case "ul", "ol":
+                if close { _ = lists.popLast() } else { lists.append(name) }
+                return ""
+            case "li": return !close && list && !lists.isEmpty ? String(lists.last == "ol" ? AnkiMarkup.numbered : AnkiMarkup.bullet) : ""
+            case "a": return close ? String(AnkiMarkup.linkEnd) : String(AnkiMarkup.link) + linkTarget(markup) + String(AnkiMarkup.linkText)
+            default: return ""
+            }
+        }
+        s = decoded(s)
+        s = replacing(s, noteLink) { g in
+            let title = g[1]!.replacingOccurrences(of: "\\[", with: "[")
+            guard let head = noteWord(g[2]!) else { return title }
+            return linked(head, AnkiMarkup.plain(title).trimmingCharacters(in: fieldWhitespace).isEmpty ? head : title)
+        }
+        s = replacing(s, noteToken) { g in noteWord(g[1]!).map { linked($0, $0) } ?? "" }
+        s = replacing(s, wikiLink) { g in
+            let head = AnkiMarkup.plain(g[1]!).trimmingCharacters(in: fieldWhitespace)
+            return head.isEmpty ? g[0]! : linked(head, g[2] ?? g[1]!)
+        }
+        s = balancedLinks(s)
+        s = AnkiMarkup.keepShown(s, tidy(AnkiMarkup.plain(s)))
+        while true {
+            let next = emptyStyles.stringByReplacingMatches(in: s, range: NSRange(location: 0, length: (s as NSString).length), withTemplate: "")
+            if next.unicodeScalars.count == s.unicodeScalars.count { break }
+            s = next
+        }
+        return try s.utf8.count > 65536 ? clean(source, html: true) : s
     }
 
     private static let lineBreak = try! NSRegularExpression(pattern: #"\s*\n\s*"#)
@@ -298,8 +459,10 @@ enum AnkiText {
     // Converts the notes one at a time. select may drop a note or narrow its
     // sections; each sees every selected note with its card, or nil when it is
     // skipped. The preview keeps the first three cards of each note type.
+    // The replay of the preview shares links with this pass (NoteLinks).
     static func map(_ source: AnkiSource, mappings: [String: AnkiMapping?] = [:], limits: AnkiLimits = AnkiLimits(),
-                    select: @escaping (AnkiNote) -> AnkiNote? = { $0 }, each: (AnkiNote, AnkiCard?) throws -> Void = { _, _ in },
+                    select: @escaping (AnkiNote) -> AnkiNote? = { $0 }, links: NoteLinks = NoteLinks(),
+                    each: (AnkiNote, AnkiCard?) throws -> Void = { _, _ in },
                     progress: (Int,Int) -> Void = { _,_ in }) throws -> AnkiPreview {
         var preview = AnkiPreview(), total = 0, count = 0, done = 0
         let mediaPattern = source.html ? #"(?i)\[sound:[^\]\n]*\]|<(?:img|video|audio)\b"# : #"(?i)\[sound:[^\]\n]*\]"#
@@ -309,9 +472,16 @@ enum AnkiText {
             guard let m = mappings[n.notetypeId] ?? defaults[n.notetypeId] else { return nil }
             if n.oversized { preview.oversized += 1; return nil }
             guard m.word != m.meaning, min(m.word, m.meaning) >= 0 else { throw AnkiError("invalidMapping") }
-            func field(_ i: Int?, marks: Bool = false) throws -> String? {
+            // A note without an id of its own is known by its text (ImportLibrary.sourceKey),
+            // which must stay what earlier versions kept.
+            let rich = source.html && (n.guid != nil || n.noteId != nil)
+            // role: the meaning and the note keep their formatting (richField), the example its
+            // marked words (marks).
+            func field(_ i: Int?, _ role: String? = nil) throws -> String? {
                 guard let i else { return nil }
-                let text = try clean(n.fields.indices.contains(i) ? n.fields[i] : "", html: source.html, marks: marks)
+                let raw = n.fields.indices.contains(i) ? n.fields[i] : ""
+                let text = try rich && (role == "meaning" || role == "note") ? richField(raw, list: role == "note", noteWord: { links.words[$0] })
+                    : clean(raw, html: source.html, marks: role == "example")
                 if let names = source.types[n.notetypeId]?.fields, names.indices.contains(i),
                    source.readingFields[n.notetypeId]?.contains(names[i]) == true {
                     return reading.stringByReplacingMatches(in: text, range: NSRange(text.startIndex..., in: text), withTemplate: "$1")
@@ -328,7 +498,8 @@ enum AnkiText {
             }
             let entry = try source.html ? dictionaryEntry(n.fields.indices.contains(m.meaning) ? n.fields[m.meaning] : "") : nil
             let word = try field(m.word) ?? ""
-            let meaning = try entry?.senses.joined(separator: "\n") ?? field(m.meaning) ?? ""
+            if rich { links.note(n, [m.meaning, m.note].compactMap { $0 }.map { n.fields.indices.contains($0) ? n.fields[$0] : "" }, word) }
+            let meaning = try entry?.senses.joined(separator: "\n") ?? field(m.meaning, "meaning") ?? ""
             let examples: [(sentence: String, translation: String)]? = entry.flatMap { m.example == nil && m.exampleTranslation == nil && !$0.examples.isEmpty ? $0.examples : nil }
             func media(_ i: Int) -> Int {
                 guard n.fields.indices.contains(i) else { return 0 }
@@ -342,11 +513,11 @@ enum AnkiText {
                 else { preview.emptyRequired += 1 }
                 return nil
             }
-            let example = try examples.map { list in list.map { $0.sentence }.joined(separator: "\n") } ?? field(m.example, marks: true)
+            let example = try examples.map { list in list.map { $0.sentence }.joined(separator: "\n") } ?? field(m.example, "example")
             let card = try AnkiCard(noteId: n.noteId, notetypeId: n.notetypeId, guid: n.guid, sections: n.sections, word: word, meaning: meaning,
                                     example: example.map { markExamples($0, word) },
                                     exampleTranslation: examples.map { list in list.map { $0.translation }.joined(separator: "\n") } ?? field(m.exampleTranslation),
-                                    note: field(m.note))
+                                    note: field(m.note, "note"))
             total += [word, meaning, card.example, card.exampleTranslation, card.note].compactMap { $0 }.reduce(0) { $0 + $1.utf8.count }
             guard count < min(50000, limits.cards), total <= min(64 * 1024 * 1024, limits.cleanBytes) else { throw AnkiError("limit") }
             count += 1
@@ -369,7 +540,7 @@ enum AnkiText {
         }
         preview.count = count
         preview.replay = { visit in
-            _ = try AnkiText.map(source, mappings: mappings, limits: limits, select: select, each: { n, card in
+            _ = try AnkiText.map(source, mappings: mappings, limits: limits, select: select, links: links, each: { n, card in
                 guard let card else { return }
                 guard let type = source.types[n.notetypeId], let m = mappings[n.notetypeId] ?? defaults[n.notetypeId] else { return try visit(card, nil) }
                 let fields = [m.word, m.meaning, m.example, m.exampleTranslation, m.note].map { i in i.flatMap { type.fields.indices.contains($0) ? type.fields[$0] : nil } }

@@ -5,13 +5,17 @@ enum AnkiHtml {
     static let breaks: Set<String> = ["p", "br", "div", "li", "tr"]
     static let emphasis: Set<String> = ["b", "strong", "u"]
     static let markOpen: Unicode.Scalar = "\u{2}", markClose: Unicode.Scalar = "\u{3}"
+    // The mark of visible() that puts bold and underlined text between markOpen and markClose.
+    static let emphasized: (String, Bool, String) -> String = { name, close, _ in
+        AnkiHtml.emphasis.contains(name) ? String(close ? AnkiHtml.markClose : AnkiHtml.markOpen) : ""
+    }
 
     // Walk the UTF-8 bytes so quoted attributes, comments and suppressed
     // subtrees never enter the visible text or any HTML rendering engine.
     // With tags, the markup of the shown elements stays and only comments and
     // hidden elements go, so that a parser of the markup sees what a card shows.
-    // With marks, bold and underlined text is put between markOpen and markClose.
-    static func visible(_ value: String, tags: Bool = false, marks: Bool = false) -> String {
+    // mark(name, close, markup) adds what it returns after each shown element.
+    static func visible(_ value: String, tags: Bool = false, mark: ((String, Bool, String) -> String)? = nil) -> String {
         let s = Array(value.utf8)
         var out = [UInt8](), suppressed = [String](), i = 0
         func letter(_ i: Int) -> Bool {
@@ -48,7 +52,7 @@ enum AnkiHtml {
                 if !close { suppressed.append(name) }
             } else if suppressed.isEmpty {
                 if tags { out.append(contentsOf: s[at..<i]) } else if breaks.contains(name) { out.append(10) }
-                else if marks && emphasis.contains(name) { out.append(UInt8((close ? markClose : markOpen).value)) }
+                if let mark { out.append(contentsOf: mark(name, close, String(decoding: s[at..<i], as: UTF8.self)).utf8) }
             }
         }
         return String(decoding: out, as: UTF8.self)

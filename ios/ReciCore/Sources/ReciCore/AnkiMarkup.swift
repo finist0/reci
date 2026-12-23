@@ -1,0 +1,170 @@
+import Foundation
+
+// The simple formatting an imported card keeps (anki-markup.js, AnkiMarkup.kt). The meaning and
+// the note of a card store it as control characters no deck editor types: bold and italic open
+// and close, a link is its target, its text and an end, and a line of the note may start as an
+// item of a list. Only the card itself shows them; everything else reads plain().
+//
+// The texts are walked by Unicode scalars, as the other two walk their UTF-16 units: a Character
+// may join several ("\r\n" is one), and would not match the plain text it is compared with.
+public enum AnkiMarkup {
+    static let bold: Unicode.Scalar = "\u{2}", unbold: Unicode.Scalar = "\u{3}"
+    static let italic: Unicode.Scalar = "\u{4}", unitalic: Unicode.Scalar = "\u{5}"
+    static let link: Unicode.Scalar = "\u{6}", linkText: Unicode.Scalar = "\u{1F}", linkEnd: Unicode.Scalar = "\u{7}"
+    static let bullet: Unicode.Scalar = "\u{10}", numbered: Unicode.Scalar = "\u{11}"
+    private static let masked: Unicode.Scalar = "\u{12}"
+
+    static func isMarker(_ c: Unicode.Scalar) -> Bool { (2...7).contains(c.value) || c == bullet || c == numbered || c == linkText }
+    public static func hasMarkers(_ s: String) -> Bool { s.unicodeScalars.contains(where: isMarker) }
+
+    public struct Run: Equatable {
+        public let text: String
+        public let bold: Bool
+        public let italic: Bool
+        public let link: String?
+    }
+
+    // The text a card shows, without its marks and link targets.
+    public static func plain(_ s: String) -> String {
+        guard hasMarkers(s) else { return s }
+        var out = String.UnicodeScalarView(), target = false
+        for c in s.unicodeScalars {
+            if c == link { target = true }
+            else if c == linkText { target = false }
+            else if !target && !isMarker(c) { out.append(c) }
+        }
+        return String(out)
+    }
+
+    // s with only the shown characters of want left, want being what is left of its plain text
+    // once characters are taken out of it. The marks stay where they were among the characters kept.
+    static func keepShown(_ s: String, _ want: String) -> String {
+        let want = Array(want.unicodeScalars)
+        var out = String.UnicodeScalarView(), j = 0, target = false
+        for c in s.unicodeScalars {
+            if c == link { target = true }
+            else if c == linkText { target = false }
+            if target || isMarker(c) { out.append(c) }
+            else if j < want.count && want[j] == c { out.append(c); j += 1 }
+        }
+        return String(out)
+    }
+
+    // The runs of one line: each with its text, its style and the target of its link.
+    public static func runs(_ s: String) -> [Run] {
+        var runs = [Run](), inBold = false, inItalic = false, href: String? = nil
+        var target: String.UnicodeScalarView? = nil, text = String.UnicodeScalarView()
+        func flush() {
+            if !text.isEmpty { runs.append(Run(text: String(text), bold: inBold, italic: inItalic, link: href)) }
+            text = String.UnicodeScalarView()
+        }
+        for c in s.unicodeScalars {
+            if target != nil && c != linkText { target?.append(c); continue }
+            switch c {
+            case bold, unbold: flush(); inBold = c == bold
+            case italic, unitalic: flush(); inItalic = c == italic
+            case link: flush(); target = String.UnicodeScalarView()
+            case linkText: href = target.map { String($0) }; target = nil
+            case linkEnd: flush(); href = nil
+            case bullet, numbered: break
+            default: text.append(c)
+            }
+        }
+        flush()
+        return runs
+    }
+
+    // The items of the lists of a note with their bullets and numbers as text.
+    public static func listed(_ s: String) -> String {
+        var n = 0
+        return s.components(separatedBy: "\n").map { line -> String in
+            let u = Array(line.unicodeScalars)
+            let kind = u.first
+            if kind != numbered { n = 0 }
+            guard kind == bullet || kind == numbered else { return line }
+            var i = 1
+            while i < u.count && (u[i] == " " || u[i] == "\t") { i += 1 }
+            if kind == numbered { n += 1 }
+            return (kind == bullet ? "• " : "\(n). ") + String(String.UnicodeScalarView(u[i...]))
+        }.joined(separator: "\n")
+    }
+
+    private static let wholeLink = try! NSRegularExpression(pattern: #"\u0006[^\u001f]*\u001f[^\u0007]*\u0007"#)
+
+    // Splits a meaning into its senses at the matches of separator, as the plain text is split: a
+    // link is never cut, and a style open at the end of a sense goes on in the next one. Each sense
+    // closes its styles.
+    static func splitRich(_ s: String, _ separator: String) -> [String] {
+        let ns = s as NSString
+        var links = [String](), masked = "", last = 0
+        for m in wholeLink.matches(in: s, range: NSRange(location: 0, length: ns.length)) {
+            masked += ns.substring(with: NSRange(location: last, length: m.range.location - last)) + String(Self.masked)
+            links.append(ns.substring(with: m.range))
+            last = m.range.location + m.range.length
+        }
+        masked += ns.substring(from: last)
+        var next = 0, inBold = false, inItalic = false
+        return masked.replacingOccurrences(of: separator, with: "\n", options: .regularExpression).components(separatedBy: "\n").map { part in
+            var piece = ""
+            if inBold { piece.unicodeScalars.append(bold) }
+            if inItalic { piece.unicodeScalars.append(italic) }
+            for c in part.unicodeScalars {
+                if c == Self.masked { piece += links[next]; next += 1 } else { piece.unicodeScalars.append(c) }
+            }
+            for c in piece.unicodeScalars {
+                if c == bold || c == unbold { inBold = c == bold }
+                else if c == italic || c == unitalic { inItalic = c == italic }
+            }
+            if inItalic { piece.unicodeScalars.append(unitalic) }
+            if inBold { piece.unicodeScalars.append(unbold) }
+            return piece
+        }
+    }
+
+    // The key a word is found by among the headwords of an imported deck: the headword up to a
+    // comma, a semicolon, a bracket or a slash, folded. An inflected form or a word without the
+    // article of its headword is no match.
+    public static func headKey(_ word: String, _ lang: String) -> String {
+        let u = word.unicodeScalars
+        let end = u.firstIndex { ",;(/".unicodeScalars.contains($0) } ?? u.endIndex
+        return SearchCore.fold(String(String.UnicodeScalarView(u[..<end])), lang)
+    }
+
+    // The words of an example: letters with their marks and the hyphens inside a word, as
+    // Lemmas.pieces takes them, each with where it is in the text.
+    public static func words(_ s: String) -> [(range: Range<String.Index>, word: String)] {
+        let u = s.unicodeScalars
+        var out = [(range: Range<String.Index>, word: String)](), start: String.Index? = nil, i = u.startIndex
+        while i < u.endIndex {
+            let next = u.index(after: i)
+            let inside = Lemmas.isLetter(u[i]) || (u[i] == "-" && start != nil && next < u.endIndex && Lemmas.isLetter(u[next]))
+            if inside && start == nil { start = i }
+            if !inside, let from = start { out.append((from..<i, String(String.UnicodeScalarView(u[from..<i])))); start = nil }
+            i = next
+        }
+        if let from = start { out.append((from..<u.endIndex, String(String.UnicodeScalarView(u[from...])))) }
+        return out
+    }
+}
+
+// The cards of each imported deck by AnkiMarkup.headKey, for its links and the words of its
+// examples. A word opens the first card it is the headword of, never the card it is on.
+public final class ImportedIndex: @unchecked Sendable {
+    public let lang: String
+    private var decks = [String: [String: [String]]]()
+
+    public init(_ words: [Word], lang: String) {
+        self.lang = lang
+        for w in words {
+            guard let family = w.importedFamily else { continue }
+            let key = AnkiMarkup.headKey(w.cyr, lang)
+            guard !key.isEmpty else { continue }
+            if decks[family, default: [:]][key, default: []].count < 2 { decks[family, default: [:]][key, default: []].append(w.key) }
+        }
+    }
+
+    public func open(_ family: String?, _ word: String, except own: String) -> String? {
+        guard let family else { return nil }
+        return decks[family]?[AnkiMarkup.headKey(word, lang)]?.first { $0 != own }
+    }
+}

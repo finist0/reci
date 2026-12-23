@@ -1,0 +1,95 @@
+import Foundation
+import XCTest
+@testable import ReciCore
+
+// The formatting and the links of imported cards, from the notes web/tests/anki-markup.test.mjs
+// and AnkiMarkupTest.kt read.
+final class AnkiMarkupTests: XCTestCase {
+    private let fixture = try! JSONSerialization.jsonObject(with: Data(contentsOf: Fixtures.root.appendingPathComponent("tests/anki/markup.json"))) as! [String: Any]
+    private var notes: [[String: Any]] { fixture["notes"] as! [[String: Any]] }
+    private var cards: [String: [String: Any]] { fixture["cards"] as! [String: [String: Any]] }
+    private var mapping: AnkiMapping {
+        let m = (fixture["mapping"] as! [Any]).map { $0 as? Int }
+        return AnkiMapping(word: m[0]!, meaning: m[1]!, example: m[2], exampleTranslation: m[3], note: m[4])
+    }
+    private var source: AnkiSource {
+        AnkiSource(notes: notes.map { n in
+            AnkiNote(guid: n["guid"] as? String, notetypeId: "t", fields: n["fields"] as! [String], sections: [AnkiSection(id: "s", name: "Deck")], noteId: n["id"] as? String)
+        }, types: ["t": AnkiType(id: "t", name: "t", fields: fixture["fields"] as! [String])], html: true)
+    }
+
+    func testAnImportedCardKeepsBoldItalicLineBreaksListsAndLinksToItsDeck() throws {
+        // The replay of the preview has the links the first pass collected, as the import has.
+        let converted = try AnkiText.map(source, mappings: ["t": mapping]).cards
+        XCTAssertEqual(converted.map(\.word), notes.map { ($0["fields"] as! [String])[0] })
+        XCTAssertEqual(Set(converted.map(\.word)), Set(cards.keys))
+        for c in converted {
+            let want = try XCTUnwrap(cards[c.word])
+            XCTAssertEqual(c.meaning, want["meaning"] as? String, c.word)
+            XCTAssertEqual(c.note ?? "", want["note"] as? String, c.word)
+            XCTAssertEqual(c.example ?? "", want["example"] as? String, c.word)
+            let senses = Word.importedSenses(c.meaning)
+            XCTAssertEqual(senses.map(\.text), want["senses"] as? [String], c.word)
+            XCTAssertEqual(senses.map { AnkiMarkup.plain($0.text) }, want["meanings"] as? [String], c.word)
+            XCTAssertEqual(Word.senseLine(c.meaning), (want["meanings"] as! [String]).joined(separator: "; "), c.word)
+            XCTAssertEqual(AnkiMarkup.plain(c.note ?? ""), want["plainNote"] as? String, c.word)
+            XCTAssertEqual(AnkiMarkup.listed(c.note ?? ""), want["shownNote"] as? String, c.word)
+        }
+    }
+
+    func testALinkToANoteByItsIdFindsTheNoteBeforeOrAfterItOnceBothPassesRan() throws {
+        var first = [AnkiCard]()
+        let preview = try AnkiText.map(source, mappings: ["t": mapping], each: { _, card in if let card { first.append(card) } })
+        // In a single pass a note met before its target keeps the title, or nothing without one.
+        XCTAssertEqual(AnkiMarkup.plain(first.first { $0.word == "stan" }?.note ?? ""), "one room\ntwo rooms\nNext to dom and .")
+        XCTAssertEqual(preview.cards.first { $0.word == "stan" }?.note, cards["stan"]?["note"] as? String)
+    }
+
+    func testAFieldWithoutFormattingIsStoredAsBeforeAndOneWithoutANoteIdStaysPlain() throws {
+        // The reader's own control characters never come in from a deck, not even as references.
+        XCTAssertEqual(try AnkiText.richField("a\u{2}b&#6;c&#x1f;d\u{10}e<b>f</b>"), "abcde\u{2}f\u{3}")
+        for s in ["kuća", "a, b; c", "one<br>two&nbsp;three", "<div>x</div>\n\n<p>  y  </p>", " [x] {y} "] {
+            XCTAssertEqual(try AnkiText.richField(s), try AnkiText.clean(s, html: true), s)
+        }
+        // The text identity of notes without ids must not change (ImportLibrary.sourceKey).
+        let anonymous = try XCTUnwrap(notes.first { $0["id"] as? String == nil })["fields"] as! [String]
+        let card = try XCTUnwrap(cards[anonymous[0]])
+        XCTAssertEqual(card["meaning"] as? String, try AnkiText.clean(anonymous[1], html: true))
+        XCTAssertEqual(card["note"] as? String, try AnkiText.clean(anonymous[3], html: true))
+        // The examples keep none of these marks: their bold is the studied word, marked as "[x]".
+        for c in try AnkiText.map(source, mappings: ["t": mapping]).cards {
+            XCTAssertEqual(AnkiMarkup.plain(c.example ?? ""), c.example ?? "")
+        }
+    }
+
+    func testALineOfACardSplitsIntoItsRunsOfTextStyleAndLink() {
+        for o in fixture["runs"] as! [[String: Any]] {
+            let line = o["line"] as! String
+            let want = (o["runs"] as! [[String: Any]]).map { r in
+                AnkiMarkup.Run(text: r["text"] as! String, bold: r["bold"] as? Bool ?? false, italic: r["italic"] as? Bool ?? false, link: r["link"] as? String)
+            }
+            XCTAssertEqual(AnkiMarkup.runs(line), want, line)
+        }
+    }
+
+    func testALinkOrAWordOfAnExampleOpensTheCardOfTheSameDeckItIsTheHeadwordOf() {
+        func word(_ key: String, _ cyr: String, _ family: String) -> Word {
+            Word(card: LibraryCard(id: key, translation: "en", word: cyr, meaning: "", example: "", gloss: "", note: "", progress: nil, sections: [], family: family),
+                 pair: LanguagePair(learned: "sr", translation: "en"))
+        }
+        let words = notes.map { ($0["fields"] as! [String])[0] }.map { word("I:" + $0, $0, "F") }
+            + (fixture["otherDeck"] as! [String]).map { word("I:G-" + $0, $0, "G") }
+        let index = ImportedIndex(words, lang: "sr")
+        for o in fixture["open"] as! [[String: Any]] {
+            XCTAssertEqual(index.open(o["family"] as? String, o["word"] as! String, except: o["self"] as! String), o["opens"] as? String, "\(o)")
+        }
+        for e in fixture["examples"] as! [[String: Any]] {
+            let text = e["text"] as! String
+            let got = AnkiMarkup.words(text).compactMap { t in index.open("F", t.word, except: e["self"] as! String).map { [t.word, $0] } }
+            XCTAssertEqual(got, e["opens"] as! [[String]], text)
+        }
+        for e in fixture["words"] as! [[String: Any]] {
+            XCTAssertEqual(AnkiMarkup.words(e["text"] as! String).map(\.word), e["words"] as! [String])
+        }
+    }
+}
