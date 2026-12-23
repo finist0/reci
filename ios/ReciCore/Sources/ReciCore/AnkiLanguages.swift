@@ -14,6 +14,9 @@ struct AnkiLanguages {
     private static let lang = try! NSRegularExpression(pattern: #"(?i)<[a-z][^<>]*?\s(?:xml:)?lang\s*=\s*["']?([a-z]{2,8})\b"#)
     private static let url = try! NSRegularExpression(pattern: #"(?i)https?://\S+"#)
     private static let word = try! NSRegularExpression(pattern: #"\p{L}[\p{L}\p{M}]*"#)
+    // Close languages of one script that a short list mixes up: a few Serbian verbs read as
+    // Ukrainian more often than as Serbian. Serbian is written in both scripts.
+    private static let confusable = ["cy": ["ru", "uk", "bg", "sr"], "la": ["sr", "hr", "bs", "pl"]]
     private static let cyrillicStress = try! NSRegularExpression(pattern: #"([\u0400-\u052f])[\u0300\u0301]+"#)
     private static func tokens(_ text: String) -> [String] {
         let folded = text.precomposedStringWithCanonicalMapping.lowercased()
@@ -172,25 +175,44 @@ struct AnkiLanguages {
         var translation: String { joined(1) }
     }
 
-    func pair(_ sample: Sample, learnedHint: String = "", translationHint: String = "") throws -> (learned: Guess, translation: Guess) {
-        try (guess(sample.words, hint: learnedHint, title: sample.sharedTitle),
-             guess(sample.meanings, hint: translationHint))
+    // course is the pair learned now, [learned, translation]: within a confusable group a
+    // "possible" guess gives way to its language of the same role, else to the other one,
+    // but never to the language of the other column.
+    func pair(_ sample: Sample, learnedHint: String = "", translationHint: String = "", course: [String] = []) throws -> (learned: Guess, translation: Guess) {
+        let word = try guess(sample.words, hint: learnedHint, title: sample.sharedTitle)
+        let meaning = try guess(sample.meanings, hint: translationHint)
+        let learned = preferCourse(word, sample.words, course, other: meaning.tag)
+        return (learned, preferCourse(meaning, sample.meanings, Array(course.reversed()), other: learned.tag))
     }
 
-    func guess(_ values: [String], hint: String = "", title: String = "") throws -> Guess {
+    private func preferCourse(_ guess: Guess, _ values: [String], _ order: [String], other: String?) -> Guess {
+        guard guess.confidence == "possible", let script = Self.sampled(values)?.script, let group = Self.confusable[script],
+              let tag = guess.tag, group.contains(tag), let pick = order.first(where: { group.contains($0) && $0 != other }) else { return guess }
+        return Guess(tag: pick, confidence: "possible")
+    }
+
+    // Up to 200 evenly spaced distinct values with letters, their words and their script; nil
+    // for fewer than three.
+    private static func sampled(_ values: [String]) -> (unique: [String], words: [String], script: String)? {
         let n = min(200, values.count)
         var seen = Set<String>(), unique = [String]()
         for i in 0..<n {
             let sample = values[i * values.count / n].precomposedStringWithCanonicalMapping
-            let value = Self.url.stringByReplacingMatches(in: sample, range: NSRange(sample.startIndex..., in: sample), withTemplate: "")
-            if Self.word.firstMatch(in: value, range: NSRange(value.startIndex..., in: value)) != nil,
+            let value = url.stringByReplacingMatches(in: sample, range: NSRange(sample.startIndex..., in: sample), withTemplate: "")
+            if word.firstMatch(in: value, range: NSRange(value.startIndex..., in: value)) != nil,
                seen.insert(value).inserted { unique.append(value) }
         }
-        guard unique.count >= 3 else { return Guess() }
-        let text = String(decoding: unique.joined(separator: " ").utf16.prefix(16000), as: UTF16.self)
-        let words = Self.tokens(text), grams = Self.grams(words)
+        guard unique.count >= 3 else { return nil }
+        let words = tokens(String(decoding: unique.joined(separator: " ").utf16.prefix(16000), as: UTF16.self))
+        return (unique, words, scriptOf(words.joined()))
+    }
+
+    func guess(_ values: [String], hint: String = "", title: String = "") throws -> Guess {
+        guard let sampled = Self.sampled(values) else { return Guess() }
+        let (unique, words, script) = sampled
+        let grams = Self.grams(words)
         guard !grams.isEmpty else { return Guess() }
-        let joined = words.joined(), script = Self.scriptOf(joined)
+        let joined = words.joined()
         func direct(_ tag: String) -> Guess { Guess(tag: tag, confidence: tag == "zh" || unique.count < 5 ? "possible" : "likely") }
         let labels = Self.tokens(hint)
         if (joined.unicodeScalars.contains("і") && joined.unicodeScalars.contains(where: "ыэ".unicodeScalars.contains)) || joined.unicodeScalars.contains(where: { "ѓќѕўәқңөұүһғĉĝĥĵŝŭ".unicodeScalars.contains($0) }) { return Guess() }
