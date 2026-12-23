@@ -88,7 +88,7 @@ import org.kostja.reci.data.t
 
 private val CASE_NAMES = mapOf(
     "nom" to "именительный", "gen" to "родительный", "dat" to "дательный", "acc" to "винительный",
-    "voc" to "звательный", "ins" to "творительный", "loc" to "местный",
+    "voc" to "звательный", "ins" to "творительный", "loc" to "местный", "prep" to "предложный",
 )
 
 // The table of forms of a word, by its part of speech: the cases of a noun, the cases, comparison
@@ -302,10 +302,12 @@ private val STORED_NOTES = mapOf(
     "clitics" to "Краткие формы не ставят после предлога и в начале фразы:",
     "negative" to "С предлогом отрицательное местоимение распадается:",
     "numerals" to "Падежные формы книжные; после предлога обычно говорят без них:",
+    "prepositions" to "После предлога местоимение начинается с «н»:",
+    "living" to "О живых винительный падеж как родительный:",
 )
 
-// The forms of a word stored whole (a pronoun, a numeral): its sections, the remark under them
-// and the topics its card would link.
+// The forms of a word stored whole (a Serbian pronoun or numeral, a Russian word): its sections,
+// the remark under them and the topics its card would link.
 @Composable
 private fun StoredForms(w: Word, tb: Forms.StoredTable, open: (String) -> Unit) {
     val p = LocalPalette.current
@@ -323,7 +325,7 @@ private fun StoredForms(w: Word, tb: Forms.StoredTable, open: (String) -> Unit) 
         Text(
             buildAnnotatedString {
                 append(t(STORED_NOTES.getValue(n.id)) + " ")
-                withStyle(SpanStyle(fontFamily = Serif)) { append(Prefs.primary(n.example)) }
+                withStyle(SpanStyle(fontFamily = Serif)) { append(Prefs.primary(Prefs.marked(n.example))) }
             },
             fontSize = 15.sp, color = p.secondary, modifier = Modifier.testTag("forms-stored-note"),
         )
@@ -333,12 +335,20 @@ private fun StoredForms(w: Word, tb: Forms.StoredTable, open: (String) -> Unit) 
 
 // A section of a stored table: with the three genders, the name of the case on a line of its own
 // above its forms, as in an adjective's table; with one or two columns, its short name before
-// them, the full one for TalkBack. Each row is read whole.
+// them, the full one for TalkBack. The rows of the other sections have the name their label gives, a
+// UI string or a word of the language, or none. Each row is read whole.
 @Composable
 private fun StoredSection(s: Forms.StoredSection) {
     val p = LocalPalette.current
     val wide = s.head.size > 2
-    val label = caseColumnWidth(s.rows.map { it.label }, rememberTextMeasurer())
+    val names = s.rows.map {
+        when (s.labels) {
+            "cases" -> t(CASE_SHORT.getValue(it.label))
+            "ui" -> if (it.label.isEmpty()) "" else t(it.label)
+            else -> it.label
+        }
+    }
+    val label = nameColumnWidth(names, rememberTextMeasurer())
     Column(
         Modifier
             .fillMaxWidth()
@@ -357,23 +367,27 @@ private fun StoredSection(s: Forms.StoredSection) {
                 }
             }
         }
-        for (r in s.rows) {
+        s.rows.forEachIndexed { i, r ->
             val tag = "forms-stored-${s.id}-${r.label}"
-            val full = t(CASE_NAMES.getValue(r.label))
+            val full = if (s.labels == "cases") t(CASE_NAMES.getValue(r.label)) else names[i]
             RowLine("$tag-line")
             if (wide) {
                 Column(Modifier.testTag(tag).semantics(mergeDescendants = true) {}) {
-                    Text(full, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = p.secondary)
-                    Spacer(Modifier.height(4.dp))
+                    if (r.label.isNotEmpty()) {
+                        Text(full, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = p.secondary)
+                        Spacer(Modifier.height(4.dp))
+                    }
                     StoredCells(r, s.head, Modifier)
                 }
             } else {
                 Row(Modifier.testTag(tag).semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        t(CASE_SHORT.getValue(r.label)), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = p.secondary,
-                        maxLines = 1, softWrap = false,
-                        modifier = Modifier.width(label).semantics { contentDescription = full },
-                    )
+                    if (r.label.isNotEmpty()) {
+                        Text(
+                            names[i], fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = p.secondary,
+                            maxLines = 1, softWrap = false,
+                            modifier = Modifier.width(label).semantics { contentDescription = full },
+                        )
+                    }
                     StoredCells(r, s.head, Modifier.weight(1f))
                 }
             }
@@ -394,7 +408,7 @@ private fun StoredCells(r: Forms.StoredRow, head: List<String>, modifier: Modifi
             val text = buildAnnotatedString {
                 c.lines.forEachIndexed { i, l ->
                     if (i > 0) append("\n")
-                    append(Prefs.primary(l.text))
+                    append(Prefs.primary(Prefs.marked(l.text)))
                     if (l.note.isNotEmpty()) withStyle(SpanStyle(color = p.secondary)) { append(" " + Prefs.primary(l.note)) }
                 }
             }
@@ -558,6 +572,7 @@ private fun special(forms: Forms.Paradigm): String {
 // and in the user's language and the article on the cases. A screen reader hears the full name.
 private val CASE_SHORT = mapOf(
     "nom" to "им.", "gen" to "род.", "dat" to "дат.", "acc" to "вин.", "voc" to "зв.", "ins" to "твор.", "loc" to "местн.",
+    "prep" to "предл.",
 )
 private val CASE_TITLES = mapOf(
     "nom" to "Именительный падеж", "gen" to "Родительный падеж", "dat" to "Дательный падеж", "acc" to "Винительный падеж",
@@ -602,12 +617,11 @@ fun caseQuestions(q: String): String {
     return if (own == null || own == q) Prefs.primary(q) else Prefs.primary(q) + " — " + own
 }
 
-// The width of the column of the cases: that of its widest short name, at least CASE_COLUMN; the
+// The width of the column of the names of the rows: that of the widest, at least CASE_COLUMN; the
 // names grow with the font of the system, a column in dp does not.
 @Composable
-private fun caseColumnWidth(cases: List<String>, measurer: TextMeasurer): Dp {
+private fun nameColumnWidth(names: List<String>, measurer: TextMeasurer): Dp {
     val density = LocalDensity.current
-    val names = cases.map { t(CASE_SHORT.getValue(it)) }
     return remember(names, density) {
         val w = names.maxOfOrNull { measurer.measure(it, CASE_STYLE, softWrap = false, maxLines = 1).size.width } ?: 0
         maxOf(CASE_COLUMN, with(density) { w.toDp() } + CELL_PAD * 2 + 1.dp)
@@ -633,7 +647,7 @@ private fun FormsTable(key: String, forms: Forms.Paradigm, open: (String) -> Uni
             .padding(vertical = 8.dp, horizontal = 6.dp),
     ) {
         val numbers = listOfNotNull(forms.sg, forms.pl).size
-        val caseColumn = caseColumnWidth(rows.map { it.case }, measurer)
+        val caseColumn = nameColumnWidth(rows.map { t(CASE_SHORT.getValue(it.case)) }, measurer)
         val room = with(density) { ((maxWidth - caseColumn) / numbers - CELL_PAD * 2).toPx() }
         // Measured as Text draws it: over the style of the theme, whose letter spacing widens a form.
         val style = LocalTextStyle.current.merge(TextStyle(fontFamily = Serif, fontSize = FORM_SP.sp, fontWeight = FontWeight.SemiBold))
