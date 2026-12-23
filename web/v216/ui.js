@@ -1029,7 +1029,7 @@ function tutorialContext() {
     const has = [];
     if (R.topics.length > 0) has.push("reference");
     if (Lm.otherDeck(Decks.current(), Decks.all)) has.push("otherDeck");
-    if (Decks.current().target === "sr") has.push("forms");
+    if (["sr", "ru"].includes(Decks.current().target)) has.push("forms");
     if (prefs.useMarks) has.push("marks");
     if (prefs.reviewKnown) has.push("review");
     // The link to the tour of the favourites, which has nothing to show without a starred card.
@@ -1546,7 +1546,7 @@ function block(b, keep) {
 // --- Forms of a noun (ui/FormsScreen.kt) ---
 
 const CASE_NAMES = { nom: "именительный", gen: "родительный", dat: "дательный", acc: "винительный",
-    voc: "звательный", ins: "творительный", loc: "местный" };
+    voc: "звательный", ins: "творительный", loc: "местный", prep: "предложный" };
 
 // What makes an irregular word irregular: its special cell, as "мн. ч. браћа" or "винительный
 // кћер".
@@ -1559,7 +1559,7 @@ function specialOf(p) {
 
 // The table names a case short; a tap on the name opens its full name, its question in Serbian
 // and in the user's language and the article on the cases. A screen reader hears the full name.
-const CASE_SHORT = { nom: "им.", gen: "род.", dat: "дат.", acc: "вин.", voc: "зв.", ins: "твор.", loc: "местн." };
+const CASE_SHORT = { nom: "им.", gen: "род.", dat: "дат.", acc: "вин.", voc: "зв.", ins: "твор.", loc: "местн.", prep: "предл." };
 const CASE_TITLES = { nom: "Именительный падеж", gen: "Родительный падеж", dat: "Дательный падеж", acc: "Винительный падеж",
     voc: "Звательный падеж", ins: "Творительный падеж", loc: "Местный падеж" };
 // The question of the table in Russian, which ui.json gives in the other languages; the vocative
@@ -1632,7 +1632,7 @@ function formsScreen(e) {
 }
 
 // Forms joined by " / ", each unbroken: a line breaks between them only.
-const unbroken = forms => forms.split(" / ").map(f => `<span class="nw">${esc(primary(f))}</span>`).join(" / ");
+const unbroken = forms => forms.split(" / ").map(f => `<span class="nw">${esc(primary(marked(f)))}</span>`).join(" / ");
 
 // A form longer than its column, such as градовима on a small phone, makes the forms of the
 // table smaller, all alike, rather than break; one too long even then (пољопривредницима at
@@ -1730,37 +1730,41 @@ const STORED_NOTES = {
     clitics: "Краткие формы не ставят после предлога и в начале фразы:",
     negative: "С предлогом отрицательное местоимение распадается:",
     numerals: "Падежные формы книжные; после предлога обычно говорят без них:",
+    prepositions: "После предлога местоимение начинается с «н»:",
+    living: "О живых винительный падеж как родительный:",
 };
 
 const storedCell = c => c.lines.map(l => `${unbroken(l.text)}${l.note ? ` <span class="form-ctx">${esc(primary(l.note))}</span>` : ""}`).join("<br>");
 
 // A section of a stored table: with the three genders, the name of the case on a line of its own
 // above its forms, as in an adjective's table; with one or two columns, its short name before
-// them, the full one for a screen reader.
+// them, the full one for a screen reader. The rows of the other sections have the name their label
+// gives, a UI string or a word of the language, or none.
 function storedSection(s) {
     const wide = s.head.length > 2;
-    const full = r => esc(t(CASE_NAMES[r.label]));
+    const cases = s.labels === "cases";
+    const full = r => esc(cases ? t(CASE_NAMES[r.label]) : s.labels === "ui" ? t(r.label) : r.label);
     const cells = r => {
         let at = 0;
         return r.cells.map(c => {
             const heads = s.head.slice(at, at += c.span).map(h => t(h)).join(", ");
-            const forms = c.lines.map(l => primary(l.note ? `${l.text} ${l.note}` : l.text)).join(", ");
+            const forms = c.lines.map(l => primary(marked(l.note ? `${l.text} ${l.note}` : l.text))).join(", ");
             return `<td class="sr-text" colspan="${c.span}"${heads ? ` aria-label="${esc(`${heads}: ${forms}`)}"` : ""}>${storedCell(c)}</td>`;
         }).join("");
     };
     const head = s.head.length ? `<thead><tr>${wide ? "" : "<th></th>"}${s.head.map(h => `<th>${esc(t(h))}</th>`).join("")}</tr></thead>` : "";
     const body = s.rows.map(r => (wide
         ? `<tr class="case-row"><th colspan="${s.head.length}">${full(r)}</th></tr><tr data-case="${r.label}">${cells(r)}</tr>`
-        : `<tr data-case="${r.label}"><th aria-label="${full(r)}">${esc(t(CASE_SHORT[r.label]))}</th>${cells(r)}</tr>`)).join("");
+        : `<tr data-case="${esc(r.label)}">${!r.label ? "" : cases ? `<th aria-label="${full(r)}">${esc(t(CASE_SHORT[r.label]))}</th>` : `<th${s.labels === "words" ? ' class="sr-text"' : ""}>${full(r)}</th>`}${cells(r)}</tr>`)).join("");
     return `${s.title ? sectionLabel(t(s.title)) : ""}<div class="g-table forms-table stored-table${wide ? " adj-table" : ""}" data-section="${s.id}">
         <table>${head}<tbody>${body}</tbody></table></div>`;
 }
 
-// The forms of a word stored whole (a pronoun, a numeral): its sections, the remark under them
+// The forms of a word stored whole (a Serbian pronoun or numeral, a Russian word): its sections, the remark under them
 // and the topics its card would link.
 function storedScreen(w, tb) {
     const links = R.storedLinksFor(w);
-    const note = tb.note ? `<div class="forms-note" data-note="${tb.note.id}">${esc(t(STORED_NOTES[tb.note.id]))} <span class="sr-text">${esc(primary(tb.note.example))}</span></div>` : "";
+    const note = tb.note ? `<div class="forms-note" data-note="${tb.note.id}">${esc(t(STORED_NOTES[tb.note.id]))} <span class="sr-text">${esc(primary(marked(tb.note.example)))}</span></div>` : "";
     return `<div class="screen-col forms-screen">${header(primary(w.cyr))}
         <div class="scroll" data-scroll="forms">
             <div class="gram">${gramLine(w)}</div>
