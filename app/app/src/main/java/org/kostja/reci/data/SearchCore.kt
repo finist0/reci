@@ -21,14 +21,24 @@ object SearchCore {
         val titles: List<Field>,
         val trans: List<Field>,
         val literal: Boolean = false,
+        val imported: Boolean = false,
         internal val raw: () -> List<Pair<String, String>>,
     )
 
     // The search index of a deck. The text is folded on the first search that asks for it, once
-    // even when two searches ask at the same time. forms: the places in docs of the imported
-    // Serbian cards by the forms of their headwords, by the strict key and by the loose one.
-    class Index(val deck: Deck, val docs: List<Doc>, internal val forms: Map<String, List<Int>> = emptyMap(), internal val looseForms: Map<String, List<Int>> = emptyMap()) {
-        internal val texts: List<List<Field>> by lazy { docs.map { fields(it.raw(), it.literal) } }
+    // even when two searches ask at the same time. The places in docs of the imported cards by
+    // other keys of their headwords: forms and looseForms, by the forms of a Serbian headword,
+    // strict and loose; stems, by the stems of the words of a headword, loose. stemmer makes a
+    // stemmer of the language of the deck, null for none.
+    class Index(
+        val deck: Deck,
+        val docs: List<Doc>,
+        internal val forms: Map<String, List<Int>> = emptyMap(),
+        internal val looseForms: Map<String, List<Int>> = emptyMap(),
+        internal val stems: Map<String, List<Int>> = emptyMap(),
+        internal val stemmer: (() -> (String) -> String)? = null,
+    ) {
+        internal val texts: List<List<Field>> by lazy { docs.map { fields(it.raw(), it.literal, it.imported) } }
     }
 
     class Section(val lang: String, val type: String, val hits: List<String>) {
@@ -52,6 +62,14 @@ object SearchCore {
 
     // Serbian by its primary subtag: an imported deck may name its script or region (sr-Latn).
     fun serbian(lang: String) = lang == "sr" || lang.startsWith("sr-")
+
+    // Our decks mark stress on Latin vowels too: Serbian in Latin letters, quoted in their Russian
+    // and English text. In another language an acute or a grave on a Latin vowel is a letter of
+    // its own (é), and only the stress marks of Cyrillic vowels go.
+    private fun latinStress(lang: String) = lang.isEmpty() || lang == "ru" || lang == "en" || serbian(lang)
+
+    // Turkish and Azerbaijani have a dotless ı: I is its capital, İ that of i.
+    private fun turkic(lang: String) = lang.substringBefore('-').let { it == "tr" || it == "az" }
 
     private fun nfc(s: String) = Normalizer.normalize(s, Normalizer.Form.NFC)
     private fun nfd(s: String) = Normalizer.normalize(s, Normalizer.Form.NFD)
@@ -91,8 +109,9 @@ object SearchCore {
     }
 
     // The key a text is looked up by, in the language it is in:
-    // 1. stress and length marks off, as Accents.copied takes them;
-    // 2. NFC, lower case, ё as е;
+    // 1. stress and length marks off, as Accents.copied takes them (only those of Cyrillic vowels
+    //    in a language other than ours, as Accents.strip does);
+    // 2. NFC, lower case (Turkish I as ı), ё as е;
     // 3. brackets [ ] { } off, any run of characters other than letters, decimal digits and
     //    combining marks a single space, no space at the ends;
     // 4. Serbian in Latin letters: NFD, the 30 Serbian Cyrillic letters as Translit.toLatin
@@ -100,7 +119,8 @@ object SearchCore {
     // Done in one pass over the text, with checks that only spare work.
     fun fold(text: String, lang: String): String {
         var s = text
-        if (!s.all(::noMarks)) s = nfc(Accents.copied(s))
+        if (!s.all(::noMarks)) s = nfc(if (latinStress(lang)) Accents.copied(s) else Accents.strip(s))
+        if (turkic(lang)) s = s.replace('I', 'ı').replace('İ', 'i')
         s = s.lowercase().replace('ё', 'е')
         // A Serbian letter with a mark goes into Latin letters apart from it (NFD), so the text of
         // such letters is put into Latin after the pass.
@@ -143,10 +163,46 @@ object SearchCore {
         return sb.toString().replace("dj", "d")
     }
 
+    // A folded key of an imported card in a language other than Serbian without what a keyboard
+    // of another language lacks: the marks of Latin letters (é ü ñ å as e u n a) and the Latin
+    // letters NFD leaves whole (ß ø ł æ œ ı đ ð þ). Other scripts keep their marks: a vowel sign
+    // of Hindi or the dakuten of Japanese is part of the letter.
+    fun loosen(key: String): String {
+        if (key.all { it < '\u00C0' }) return key
+        val sb = StringBuilder(key.length + 2)
+        var latin = false
+        for (c in nfd(key)) {
+            if (c in '\u0300'..'\u036F') {
+                if (!latin) sb.append(c)
+                continue
+            }
+            latin = c in 'a'..'z' || c in '\u00C0'..'\u024F' || c in '\u1E00'..'\u1EFF'
+            when (c) {
+                'ß' -> sb.append("ss")
+                'ø' -> sb.append('o')
+                'ł' -> sb.append('l')
+                'æ' -> sb.append("ae")
+                'œ' -> sb.append("oe")
+                'ı' -> sb.append('i')
+                'đ', 'ð' -> sb.append('d')
+                'þ' -> sb.append("th")
+                else -> sb.append(c)
+            }
+        }
+        return nfc(sb.toString())
+    }
+
     // A query in plain Latin letters says nothing of the marks it lacks: it is looked up loosely,
     // and frequency alone tells кућа from куца. One with marks or in Cyrillic is looked up as
     // written.
     fun isPlain(query: String) = nfc(Accents.copied(query)).lowercase().all { it.code < 128 }
+
+    // A query ready for one language, null when nothing of it is left.
+    private fun queryKey(query: String, lang: String, plain: Boolean): String? {
+        val key = fold(query, lang)
+        // Plain Turkish I folds to ı: loosened as a loose key is.
+        return if (key.isEmpty()) null else if (!plain) key else if (serbian(lang)) loose(key) else loosen(key)
+    }
 
     // How well a field matches: 0 all of it, 1 its start, 2 the start of a word in it; text only
     // by the start of a word, 3. -1 when it does not.
@@ -279,32 +335,55 @@ object SearchCore {
 
     private fun literalKey(text: String) = Normalizer.normalize(text.trim().lowercase(), Normalizer.Form.NFC)
 
-    private fun fields(raw: List<Pair<String, String>>, literal: Boolean = false) = raw.mapNotNull { (lang, text) ->
+    // The keys of fields: a literal one as written in lower case; else folded, the loose key of
+    // Serbian without the letters with marks, of an imported card in another language loosened,
+    // while our cards in Russian and English need none.
+    private fun fields(raw: List<Pair<String, String>>, literal: Boolean = false, imported: Boolean = false) = raw.mapNotNull { (lang, text) ->
         val strict = if (literal) literalKey(text) else fold(text, lang)
-        if (strict.isEmpty()) null else Field(lang, strict, if (!literal && serbian(lang)) loose(strict) else strict)
+        val lo = when {
+            literal -> strict
+            serbian(lang) -> loose(strict)
+            imported -> loosen(strict)
+            else -> strict
+        }
+        if (strict.isEmpty()) null else Field(lang, strict, lo)
     }
 
     // The search index of a deck: its cards and the sections of its reference with their
     // headwords and the items of their translations folded. The cards of an imported deck that
-    // teaches Serbian are folded as ours are, and found by the forms of their headword too when
-    // our deck has it: forms(head) gives them folded, for the headword folded. Those of other
-    // languages are matched as written.
-    fun index(deck: Deck, words: List<Word>, topics: List<GrammarTopic> = emptyList(), forms: (String) -> List<String> = { emptyList() }): Index {
+    // teaches Serbian are folded as ours are and found by the forms of their headword too when our
+    // deck has it: forms(head) gives them folded, for the headword folded. Those of a language
+    // stemmer makes stemmers of are folded with a loose key for a keyboard without the marks of the
+    // language, and found by the stems of the words of their headword. Those of other languages
+    // are matched as written.
+    fun index(
+        deck: Deck,
+        words: List<Word>,
+        topics: List<GrammarTopic> = emptyList(),
+        forms: (String) -> List<String> = { emptyList() },
+        stemmer: (() -> (String) -> String)? = null,
+    ): Index {
         val docs = ArrayList<Doc>(words.size + topics.size)
         val strictForms = HashMap<String, MutableList<Int>>()
         val looseForms = HashMap<String, MutableList<Int>>()
-        val literal = !serbian(deck.target)
+        val stems = HashMap<String, MutableList<Int>>()
+        val sr = serbian(deck.target)
+        val stemming = if (sr || words.none { it.imported }) null else stemmer
+        val stem = stemming?.invoke()
+        val literal = !sr && stem == null
         for (w in words) {
             if (w.imported) {
                 val translation = requireNotNull(w.importedTranslation)
                 val translations = w.meanings.map { translation to it }
-                if (!literal) {
-                    for (f in forms(fold(w.cyr, deck.target))) {
+                val head = fold(w.cyr, deck.target)
+                if (sr) {
+                    for (f in forms(head)) {
                         strictForms.getOrPut(f) { ArrayList(1) } += docs.size
                         looseForms.getOrPut(loose(f)) { ArrayList(1) } += docs.size
                     }
                 }
-                docs += Doc(w.key, "words", 0, w.rank, fields(listOf(deck.target to w.cyr), literal), fields(translations, literal), literal) {
+                if (stem != null) for (p in head.split(' ')) stems.getOrPut(loosen(stem(p))) { ArrayList(1) } += docs.size
+                docs += Doc(w.key, "words", 0, w.rank, fields(listOf(deck.target to w.cyr), literal, true), fields(translations, literal, true), literal, true) {
                     translations + w.examples.flatMap { listOf(deck.target to plainExample(it.text), translation to it.tr) } + (translation to w.note)
                 }
             } else docs += Doc(w.key, typeOf(w), 0, w.rank, fields(cardTitles(w, deck)), fields(cardTranslations(w, deck))) { cardTexts(w, deck) }
@@ -314,7 +393,7 @@ object SearchCore {
             split(tp.title, deck.native, deck.target, titles)
             docs += Doc("topic:${tp.id}", "articles", 1, i, fields(titles), emptyList()) { topicTexts(tp, deck) }
         }
-        return Index(deck, docs, strictForms, looseForms)
+        return Index(deck, docs, strictForms, looseForms, stems, stemming)
     }
 
     // The direction of the search a user left: the language of the query, "" for either. A
@@ -363,21 +442,23 @@ object SearchCore {
         val typed = fold(query, "").let { it.codePointCount(0, it.length) }
         val qs = HashMap<String, Pair<String, String>>()
         for (l in langs) {
-            val key = fold(query, l)
-            if (key.isNotEmpty()) {
-                val q = if (plain && serbian(l)) loose(key) else key
-                qs[l] = q to " $q"
-            }
+            val q = queryKey(query, l, plain) ?: continue
+            qs[l] = q to " $q"
         }
         val literal = literalKey(query)
         val privateQueries = if (literal.isEmpty()) emptyMap() else langs.associateWith { literal to " $literal" }
         val hits = ArrayList<Hit>()
         indexes.forEachIndexed { di, ix ->
             val all = if (settings.inText && !settings.skipText) ix.texts else null
-            // An imported card a whole form of its headword finds, by two letters at least as a
-            // translation: one letter is a form of many words.
+            // An imported card a whole form of its headword or the stem of a word finds, by two
+            // letters at least as a translation: one letter is a form of many words.
             val own = ix.deck.target
-            val formed = qs[own]?.takeIf { typed >= TEXT_MIN }?.let { (if (plain) ix.looseForms else ix.forms)[it.first] }.orEmpty().toHashSet()
+            val whole = qs[own]?.first?.takeIf { typed >= TEXT_MIN }
+            val formed = whole?.let { (if (plain) ix.looseForms else ix.forms)[it] }.orEmpty().toHashSet()
+            // A stemmer takes the query with its marks: isPlain() reads é as a stress mark.
+            val word = if (whole != null && ix.stemmer != null) fold(query, own) else ""
+            val stemKey = if (word.isNotEmpty() && ' ' !in word) ix.stemmer?.invoke()?.let { loosen(it(word)) } else null
+            val stemmed = stemKey?.let { ix.stems[it] }.orEmpty().toHashSet()
             ix.docs.forEachIndexed { i, doc ->
                 if (i % 256 == 255) check()
                 if (doc.type in settings.off) return@forEachIndexed
@@ -394,6 +475,8 @@ object SearchCore {
                     take(f.lang, titleTier(if (plain) f.loose else f.strict, q.first, q.second), 0)
                 }
                 if (i in formed) take(own, 0, 1)
+                // A stem may be another word's: such a hit comes after a headword with a word the query starts.
+                if (i in stemmed) take(own, 2, 1)
                 if (settings.inText && typed >= TEXT_MIN) {
                     for (f in doc.trans) {
                         val q = queries[f.lang] ?: continue
@@ -445,7 +528,8 @@ object SearchCore {
             val s = m.range.first
             val e = m.range.last + 1
             if (c == "[" || c == "]" || c == "{" || c == "}") continue
-            val f = if (away(s)) "" else fold(c, lang)
+            // A plain query looks a language other than Serbian up loosened, as fields() keeps it.
+            val f = if (away(s)) "" else fold(c, lang).let { if (plain && !serbian(lang)) loosen(it) else it }
             if (f.isEmpty()) {
                 gap = true
                 continue
@@ -534,9 +618,7 @@ object SearchCore {
         for (k in 0 until minOf(2, langs.size)) {
             val lang = langs[k]
             if (lang.isEmpty() || (dir.isNotEmpty() && lang != dir)) continue
-            val key = fold(query, lang)
-            if (key.isEmpty()) continue
-            val q = if (plain && serbian(lang)) loose(key) else key
+            val q = queryKey(query, lang, plain) ?: continue
             val f = foldedSpans(shown, lang, plain) { quoted[it] != (k == 1) }
             var p = f.out.indexOf(q)
             while (p >= 0) {
