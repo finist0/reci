@@ -822,4 +822,84 @@ class ImportRoutesTest {
     }
     @Test fun shareDocument() = grantedArchive(true)
     @Test fun viewDocument() = grantedArchive(false)
+
+    private fun typed(node: SemanticsNodeInteraction) =
+        node.fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.EditableText].text
+
+    @Test fun aListMadeFromPastedWordsAndTheFavouritesIsSavedAsAPrivateDeckOfThePair() {
+        Repo.resetAll()
+        waitIo()
+        inst.runOnMainSync { Repo.toggleFav(requireNotNull(Repo.word("молим"))) }
+        try {
+            launch()
+            tap("Создать список")
+            compose.onNodeWithText("Название списка").performTextInput("К пятнице")
+            compose.onNodeWithText("Слова").performTextInput("kuća, molim\nnepoznato – neznano\nnepoznato drugo")
+            tap("Добавить слова")
+            waitText("Слов: 4")
+            Assert.assertEquals("",typed(compose.onNodeWithText("Слова")))
+            tap("Добавить избранное")
+            waitText("Слов: 4")
+            val rows = listOf("кућа" to "дом; здание","молим" to "пожалуйста (в ответ на «хвала»); прошу; что? (переспрос)",
+                "nepoznato" to "neznano","nepoznato drugo" to "")
+            for ((word,translation) in rows) Assert.assertEquals(word,translation,typed(compose.onNodeWithTag("translation-$word")))
+            val tops = rows.map { compose.onNodeWithTag("translation-" + it.first).fetchSemanticsNode().positionInRoot.y }
+            Assert.assertEquals(tops.sorted(),tops)
+            compose.onAllNodesWithText("Из словаря").assertCountEquals(2)
+            compose.onAllNodesWithText("Свой перевод").assertCountEquals(1)
+
+            tap("Сохранить список")
+            waitText("Впишите перевод или уберите слова без перевода")
+            compose.onNodeWithTag("translation-nepoznato drugo").performTextReplacement("  ")
+            compose.onAllNodesWithText("Убрать")[3].performScrollTo().performClick()
+            waitText("Слов: 3")
+            compose.onNodeWithTag("translation-кућа").performTextReplacement("дом;  кућа-здание")
+            tap("Сохранить список")
+            waitText("К пятнице · sr → ru")
+            waitText("Изменения сохранены")
+
+            org.kostja.reci.data.ImportLibrary(ctx).use { db ->
+                val family = db.families().single { it.name == "К пятнице" }
+                Assert.assertEquals("sr" to "ru",family.learned to family.translation)
+                val section = db.sections("sr","ru").single { it.family == family.id }
+                Assert.assertEquals("К пятнице",section.name)
+                Assert.assertEquals(listOf("кућа" to "дом; кућа-здание",rows[1],"nepoznato" to "neznano"),
+                    db.cards("sr").filter { section.id in it.sections }.map { it.word to it.meaning })
+                val sources = db.readableDatabase.rawQuery("SELECT source FROM cards WHERE family=?",arrayOf(family.id)).use { c ->
+                    buildList { while (c.moveToNext()) add(c.getString(0)) }
+                }
+                Assert.assertTrue(sources.toString(),sources.size == 3 && sources.all { it.startsWith("g:") })
+            }
+            compose.waitUntil(60000) { Repo.deckSections.any { it.name == "К пятнице" } }
+        } finally {
+            org.kostja.reci.data.ImportLibrary(ctx).use { db ->
+                db.families().filter { it.name == "К пятнице" }.forEach { db.delete(it.id,db.revision) }
+            }
+            Repo.resetAll()
+            Repo.refreshLibrary()
+            waitIo()
+        }
+    }
+
+    @Test fun aListKeepsItsNameAndWordsWhenItCannotBeSavedYet() {
+        Repo.resetAll()
+        waitIo()
+        launch()
+        tap("Создать список")
+        tap("Сохранить список")
+        waitText("Введите название списка")
+        compose.onNodeWithText("Название списка").performTextInput("Пусто")
+        tap("Сохранить список")
+        waitText("Добавьте в список хотя бы одно слово")
+        tap("Добавить избранное")
+        waitText("В избранном нет слов для этой пары языков")
+        compose.onNodeWithText("Слова").performTextInput("ђак")
+        tap("Добавить слова")
+        waitText("Слов: 1")
+        compose.onNode(hasText("Мои колоды") and hasClickAction()).performScrollTo().performClick()
+        tap("Создать список")
+        Assert.assertEquals("Пусто",typed(compose.onNodeWithText("Название списка")))
+        Assert.assertEquals("школьник; ученик",typed(compose.onNodeWithTag("translation-ђак")))
+        compose.onNodeWithText("Из словаря").assertExists()
+    }
 }
