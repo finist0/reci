@@ -2562,14 +2562,13 @@ function switchDeck(d) {
 }
 
 let importOpen = false, manualImportPending = false;
-async function openImport(auto = false) {
+async function openImport() {
 
-    if (importOpen) { if (!auto) manualImportPending = true; return; }
-    const incoming = /^#import(?:-error)?=/.test(location.hash);
+    if (importOpen) { manualImportPending = true; return; }
     importOpen = true;
     try {
         const {openLibraryScreen} = await import("./import-screen.js");
-        const columns = await openLibraryScreen(auto,async publication => {
+        const columns = await openLibraryScreen(async publication => {
             await R.importChanged(publication);
             if (publication) {
                 show = null;
@@ -2578,7 +2577,7 @@ async function openImport(auto = false) {
             }
         },{deck:Decks.current,words:() => R.words,favourites:() => R.words.filter(w => R.inCategory(w,"M:fav"))});
         if (columns) go("columns", columns);
-    } catch { if (!auto || incoming) alert(t("Не удалось прочитать или сохранить колоду")); }
+    } catch { alert(t("Не удалось прочитать или сохранить колоду")); }
     finally {
         importOpen = false;
         if (manualImportPending) { manualImportPending = false; void openImport(); }
@@ -3451,9 +3450,8 @@ window.addEventListener("online", () => T.flush());
 export async function start() {
     // Not before: the deck picked on a first start changes the settings while the cards load.
     T.useStudyCategories(R.categories);
-    // Manual entry always scans again, including after a share in another tab.
-    if (/^#import(?:-error)?=/.test(location.hash)) void openImport(true);
-    else queueMicrotask(() => openImport(true));
+    // Only an arriving deck opens «Мои колоды» by itself; an import left over waits there.
+    if (/^#import(?:-error)?=/.test(location.hash)) void openImport();
     window.addEventListener("hashchange",() => {
         if (/^#import(?:-error)?=/.test(location.hash)) void openImport();
     });

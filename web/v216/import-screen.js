@@ -54,15 +54,14 @@ function toggle(title,on,change) {
 }
 
 // school gives the current deck, its cards and its starred cards, for a word list made here.
-export async function openLibraryScreen(auto,changed,school) {
+export async function openLibraryScreen(changed,school) {
 
     const hash = /^#import(-error)?=([\w-]+)$/.exec(location.hash);
     if (hash) history.replaceState(history.state,"",location.pathname + location.search);
     const work = async lock => {
-        if (!lock) { if (!auto || hash) alert(t(errors.busy)); return; }
+        if (!lock) { alert(t(errors.busy)); return; }
         const queued = (await jobs()).filter(row => !row.reserved);
         const initial = hash ? queued.find(j => j.id === hash[2]) : queued[0];
-        if (auto && !initial && !hash) return;
         return screen(initial && await claim(initial.id,!!navigator.locks),hash && !initial && (hash[1] ? hash[2] : "staleRevision"),changed,school);
     };
     // The deck to study in columns when the screen closed for it.
@@ -346,7 +345,7 @@ async function screen(initial,initialError,changed,school) {
         },true)));
         if (job?.file) {
             body.append(node("p",t("Незавершённый импорт")));
-            textOptions(); body.append(button(t("Продолжить"),() => run(parse,true)));
+            textOptions(); body.append(button(t("Продолжить"),() => run(parse,true)),button(t("Отмена"),() => run(async () => { await retire(); libraryView(); })));
         }
     }
     function listView() {
