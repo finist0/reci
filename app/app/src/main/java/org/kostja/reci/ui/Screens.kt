@@ -50,6 +50,8 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
@@ -526,7 +528,7 @@ fun SearchScreen(open: (key: String, deck: String?, query: String) -> Unit, open
     val query = rememberTextFieldState()
     // The text alone: a move of the cursor changes nothing below.
     val text by remember { derivedStateOf { query.text.toString() } }
-    val d = Decks.current
+    val d = Decks.searched
     val dir = SearchCore.effectiveDir(Prefs.searchDir, Prefs.searchByMeaning, d.target, d.native)
     val off = SearchCore.offTypes(Prefs.searchOff)
     val inText = Prefs.searchInText
@@ -543,18 +545,22 @@ fun SearchScreen(open: (key: String, deck: String?, query: String) -> Unit, open
 
     val words = Repo.words
     val topics = Grammar.topics
-    val ix by produceState(SearchCache.peek(d, words, topics), d, words, topics) {
-        value = withContext(Dispatchers.Default) { SearchCache.of(d, words, topics) }
+    val own = Decks.current
+    val ix by produceState(SearchCache.peek(own, words, topics), own, words, topics) {
+        value = withContext(Dispatchers.Default) { SearchCache.of(own, words, topics) }
     }
-    // The deck searched along, if the direction looks there (AppActivity holds it): searched once
-    // its cards and its index are in, the deck learned first. Its index, of its cards only, goes
-    // with its cards.
-    val paired = SearchCore.searchedDecks(d, dir, Decks.all).getOrNull(1)
-    val other = paired?.let { OtherDecks.held(it.id) }
-    val pix by produceState(other?.searchIndex, other) {
-        value = other?.let { o -> withContext(Dispatchers.Default) { o.index() } }
+    // The decks the direction looks in, that of the pair searched first. One that is not learned
+    // (AppActivity holds it) is searched once its cards and its index are in; its index, of its
+    // cards only, goes with its cards.
+    val searched = SearchCore.searchedDecks(d, dir, Decks.all)
+    val held = searched.filter { it.id != own.id }.mapNotNull { OtherDecks.held(it.id) }
+    val made = remember { mutableStateMapOf<OtherDecks.Held, SearchCore.Index>() }
+    LaunchedEffect(held) {
+        for (h in held) if (h !in made) made[h] = withContext(Dispatchers.Default) { h.index() }
     }
-    val indexes = listOfNotNull(ix, pix.takeIf { other != null }).takeIf { ix != null }.orEmpty()
+    val indexOf = { s: Deck -> if (s.id == own.id) ix else OtherDecks.held(s.id)?.let { made[it] ?: it.searchIndex } }
+    val onItsWay = { s: Deck -> indexOf(s) == null && (s.id == own.id || OtherDecks.loading(s.id) || OtherDecks.held(s.id) != null) }
+    val indexes = if (onItsWay(d)) emptyList() else searched.mapNotNull(indexOf)
     // The headwords and, with «Перевод», the translations are searched at once; the text, after
     // a pause and off the main thread, its hits replacing these when they come. A newer query or
     // setting cancels an older search.
@@ -572,10 +578,9 @@ fun SearchScreen(open: (key: String, deck: String?, query: String) -> Unit, open
     }
     val textReady = inText && texts?.first == textKey
     val sections = if (textReady) texts!!.second else heads
-    // Nothing is told while the index or the text is still being searched, nor while the deck
-    // searched along is loading or being indexed: its hits may be all there is.
-    val waiting = paired != null && (OtherDecks.loading(paired.id) || other != null && pix == null)
-    val pending = typed.isNotEmpty() && (ix == null || inText && !textReady || waiting)
+    // Nothing is told while the text is still being searched, nor while a deck is loading or
+    // being indexed: its hits may be all there is.
+    val pending = typed.isNotEmpty() && (searched.any(onItsWay) || inText && indexes.isNotEmpty() && !textReady)
     val more = remember(typed, settings, inText) { mutableStateMapOf<String, Int>() }
 
     Column(Modifier.fillMaxSize().background(p.bg).systemBarsPadding()) {
@@ -661,6 +666,8 @@ fun SearchScreen(open: (key: String, deck: String?, query: String) -> Unit, open
         }
         val types = rememberScrollState()
         Row(Modifier.fillMaxWidth().edgeFade(types).horizontalScroll(types).padding(start = 14.dp, end = 14.dp, bottom = 6.dp).testTag("searchTypes")) {
+            PairChip(d)
+            Spacer(Modifier.width(8.dp))
             Row(Modifier.tourAnchor("search.types", bring = false), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (type in SearchCore.TYPES) {
                     ToggleChip(t(TYPE_NAMES.getValue(type)), null, type !in off) {
@@ -733,7 +740,7 @@ fun SearchScreen(open: (key: String, deck: String?, query: String) -> Unit, open
                 }
                 val shown = SECTION_ROWS + (more[id] ?: 0)
                 // A card can be in two sections, one per language: the key names the section too.
-                items(s.hits.take(shown), key = { "$id|$it" }) { hit -> HitRow(hit, typed, other, open, openTopic) }
+                items(s.hits.take(shown), key = { "$id|$it" }) { hit -> HitRow(hit, typed, open, openTopic) }
                 if (s.total > shown) {
                     item(key = "m:$id") {
                         Text(
@@ -797,6 +804,52 @@ internal fun DirChip(text: String, label: String, selected: Boolean, onClick: ()
             .padding(horizontal = 14.dp, vertical = 8.dp),
     ) {
         ArrowText(text, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = if (selected) Color.White else p.text)
+    }
+}
+
+// The pair of languages searched: a menu of all, the deck learned when none is picked. In the
+// accent colour while another pair is searched than the one learned.
+@Composable
+private fun PairChip(d: Deck) {
+    val p = LocalPalette.current
+    val name = { x: Deck -> "${Decks.name(x.target)} → ${Decks.name(x.native)}" }
+    val away = d.id != Decks.current.id
+    val tint = if (away) Color.White else p.text
+    var open by remember { mutableStateOf(false) }
+    Box {
+        Row(
+            Modifier
+                .clip(RoundedCornerShape(50))
+                .background(if (away) p.buttonFill else p.card)
+                .border(1.dp, if (away) p.buttonFill else p.divider, RoundedCornerShape(50))
+                .clickable(role = Role.DropdownList) { open = true }
+                .semantics {
+                    contentDescription = t("Словарь поиска")
+                    stateDescription = name(d)
+                }
+                .padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 8.dp)
+                .testTag("searchPair"),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(painterResource(R.drawable.ic_language), null, tint = tint, modifier = Modifier.size(19.dp))
+            Icon(painterResource(R.drawable.ic_expand_more), null, tint = tint, modifier = Modifier.size(19.dp))
+        }
+        DropdownMenu(open, onDismissRequest = { open = false }) {
+            for (x in Decks.searchPairs) {
+                val on = x.id == d.id
+                DropdownMenuItem(
+                    text = {
+                        ArrowText(name(x), fontSize = 16.sp, color = if (on) p.accent else p.text, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal)
+                    },
+                    onClick = {
+                        open = false
+                        // The deck learned is no choice of a pair: the search follows it again.
+                        Prefs.searchPair = x.id.takeIf { it != Decks.current.id }
+                    },
+                    modifier = Modifier.testTag("searchPair:${x.id}"),
+                )
+            }
+        }
     }
 }
 
@@ -897,13 +950,12 @@ private class EdgeFadeNode(var scroll: ScrollState) : Modifier.Node(), DrawModif
 // section of the reference with its group. What is typed is marked in it as on the card it opens
 // (markFound): in the language and the direction searched, a headword or a title by any number of
 // letters.
-// A hit is "deck:key": a card of the deck searched along (other) is put in its languages, with
-// the direction of its deck after it, and opens for a look.
+// A hit is "deck:key": a card of a deck not learned is put in its languages, with the direction
+// of its deck after it, and opens for a look.
 @Composable
 private fun HitRow(
     hit: String,
     typed: String,
-    other: OtherDecks.Held?,
     open: (key: String, deck: String?, query: String) -> Unit,
     openTopic: (id: String, query: String) -> Unit,
 ) {
@@ -911,8 +963,7 @@ private fun HitRow(
     val deckId = hit.substringBefore(':')
     val key = hit.substringAfter(':')
     val foreign = deckId != Decks.current.id
-    if (foreign && other?.deck?.id != deckId) return
-    val sh = if (foreign) Shown(other!!.deck, other) else Shown()
+    val sh = if (foreign) OtherDecks.held(deckId)?.let { Shown(it.deck, it) } ?: return else Shown()
     val highlight = p.highlight
     val dir = foundDir()
     // A text of the row in the language own, from the card's text raw with its parts in { }.

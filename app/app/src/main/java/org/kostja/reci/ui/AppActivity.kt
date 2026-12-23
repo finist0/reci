@@ -235,18 +235,20 @@ class AppActivity : ComponentActivity() {
                 val home = { while (stack.size > 1) back() }
                 BackHandler(enabled = stack.size > 1) { back() }
                 val s = stack.last()
-                // The deck searched along (SearchCore.pairedDeck) is held while the search, or a
-                // card of it, is on the stack; the deck of a card that a tap on a word of the
-                // user's language opened (Lemmas.otherDeck), while that card is. Each is let go
-                // once the user leaves them.
-                val paired = if (stack.any { it == Screen.Search }) {
-                    SearchCore.pairedDeck(Decks.current, Decks.all)?.id
-                } else {
-                    stack.firstNotNullOfOrNull { (it as? Screen.Detail)?.deck }
+                // The decks other than the one learned are held while the search that looks in them
+                // is on the stack, those of any direction, so that a change of it loads none again;
+                // the deck of a card only looked at, while that card is: one the search found or a
+                // tap on a word of the user's language opened (Lemmas.otherDeck).
+                val held = buildSet<String> {
+                    if (Screen.Search in stack) SearchCore.searchedDecks(Decks.searched, "", Decks.all).mapTo(this) { it.id }
+                    stack.mapNotNullTo(this) { (it as? Screen.Detail)?.deck }
+                    remove(Decks.current.id)
                 }
-                DisposableEffect(paired) {
-                    paired?.let { OtherDecks.hold(it, "search") }
-                    onDispose { paired?.let { OtherDecks.release(it, "search") } }
+                for (id in held) key(id) {
+                    DisposableEffect(Unit) {
+                        OtherDecks.hold(id, "search")
+                        onDispose { OtherDecks.release(id, "search") }
+                    }
                 }
                 val touring = Tours.running.value?.depth == stack.size
                 TourTrigger(stack.size == 1, Repo.current(), busy = Intro.showing.value == Intro.Show.OFFER)

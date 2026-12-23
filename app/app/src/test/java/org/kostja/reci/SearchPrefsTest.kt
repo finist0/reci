@@ -6,6 +6,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.json.JSONObject
+import org.kostja.reci.data.Decks
 import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.SearchCore
 import org.robolectric.RobolectricTestRunner
@@ -96,6 +97,28 @@ class SearchPrefsTest {
         assertEquals("words,articles", Prefs.searchOff)
         assertEquals(true, Prefs.searchInText)
         assertEquals(false, Prefs.searchIme)
+    }
+
+    @Test
+    fun thePairSearchedIsTheDeckLearnedUntilAnotherIsPicked() {
+        Prefs.deck = "sr-ru"
+        assertEquals("sr-ru", Decks.searched.id)
+        assertEquals(listOf("sr-ru", "ru-sr", "sr-en", "ru-en").sorted(), Decks.searchPairs.map { it.id }.sorted())
+        Prefs.deck = "ru-sr"
+        assertEquals("it follows the deck", "ru-sr", Decks.searched.id)
+        Prefs.searchPair = "ru-en"
+        Prefs.init(app)
+        assertEquals("ru-en", Decks.searched.id)
+        assertEquals("the deck learned stays", "ru-sr", Decks.current.id)
+        assertEquals(listOf("кириллица"), Decks.searchLetters.map { it.first })
+        val out = Prefs.exportJson()
+        assertEquals("ru-en", out.getString("searchPair"))
+        Prefs.searchPair = null
+        Prefs.importJson(out)
+        assertEquals("ru-en", Prefs.searchPair)
+        Prefs.importJson(JSONObject("""{"latinFirst": false}"""))
+        assertEquals("a file that names none searches the deck learned", null, Prefs.searchPair)
+        assertEquals("ru-sr", Decks.searched.id)
     }
 
     @Test

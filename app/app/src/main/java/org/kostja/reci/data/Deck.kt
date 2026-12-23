@@ -94,6 +94,13 @@ object Decks {
     val current: Deck
         get() = available.firstOrNull { it.id == Prefs.deck } ?: all.first()
 
+    // The deck of the pair of languages the search looks in: the one learned unless the user picked
+    // another there, whose cards are only looked at.
+    val searched: Deck get() = SearchCore.searchPair(Prefs.searchPair, current, all)
+
+    // The pairs of languages the search offers: those of our decks, and the one learned.
+    val searchPairs: List<Deck> get() = (all + current).distinctBy { it.id }
+
     // Serbian and the languages close to it.
     private val serbian = setOf("sr", "hr", "bs", "sh", "cnr", "mk", "sl")
 
@@ -179,27 +186,27 @@ object Decks {
     // Search: a word in the user's language, or in the language learned.
     val meaningHint: String
         get() = t(
-            when (current.native) {
+            when (searched.native) {
                 "sr" -> "слово по-сербски"
                 "en" -> "слово по-английски"
                 else -> "слово по-русски"
             }
         )
 
-    // The letters of the language learned that the user's keyboard lacks, offered under the search
+    // The letters of the language searched that the user's keyboard lacks, offered under the search
     // field a row per alphabet, named in itself: ј and j look alike. The Serbian ones that neither
     // a Russian nor a Latin keyboard has, the script the user reads first before the other; the
     // Russian ones that a Serbian keyboard has not.
     val searchLetters: List<Pair<String, List<String>>>
         get() = when {
-            current.target == "ru" -> listOf(RUSSIAN_LETTERS)
-            current.target != "sr" -> emptyList()
+            searched.target == "ru" -> listOf(RUSSIAN_LETTERS)
+            searched.target != "sr" -> emptyList()
             Prefs.latinFirst -> listOf(LATIN_LETTERS, CYRILLIC_LETTERS)
             else -> listOf(CYRILLIC_LETTERS, LATIN_LETTERS)
         }
 
     val wordHint: String
-        get() = when (current.target) {
+        get() = when (searched.target) {
             "ru" -> "слово"
             "en" -> "word"
             else -> "реч, reč"

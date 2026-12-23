@@ -207,6 +207,17 @@ object Prefs {
         get() = bool("search_ime", true)
         set(v) = setBool("search_ime", v)
 
+    // The deck of the pair of languages searched, null for the one learned (Decks.searched).
+    var searchPair: String?
+        get() {
+            version.intValue
+            return sp.getString("search_pair", null)
+        }
+        set(v) {
+            sp.edit { if (v == null) remove("search_pair") else putString("search_pair", v) }
+            changed()
+        }
+
     // The choice of an older version, words or their translations: read while searchDir is unset,
     // null when never made.
     val searchByMeaning: Boolean?
@@ -455,6 +466,7 @@ object Prefs {
         "themeMode" to "theme_mode",
         "searchKeys" to "search_keys", "searchByMeaning" to "search_by_meaning", "searchDir" to "search_dir",
         "searchOff" to "search_off", "searchInText" to "search_in_text", "searchIme" to "search_ime",
+        "searchPair" to "search_pair",
     )
 
     internal fun backupRoute(): JSONObject {
@@ -536,7 +548,7 @@ object Prefs {
             val v = data.opt(name)
             if (v == null || v == JSONObject.NULL) continue
             when (name) {
-                "uiLang","themeMode","searchDir","searchOff" -> edit.putString(key,v as String)
+                "uiLang","themeMode","searchDir","searchOff","searchPair" -> edit.putString(key,v as String)
                 "latinFirst","showBothScripts","autoSpeak","useMarks","reviewKnown","accentKey",
                 "searchKeys","searchByMeaning","searchInText","searchIme" -> edit.putBoolean(key,v as Boolean)
                 "cardCount" -> {
@@ -599,6 +611,8 @@ object Prefs {
                 remove("search_dir")
                 if (o.opt("searchByMeaning") !is Boolean) remove("search_by_meaning")
             }
+            // A file of a phone that searched the deck learned names no pair.
+            if (o.opt("searchPair") !is String) remove("search_pair")
             o.optJSONArray("categories")?.let { a ->
                 putStringSet(Decks.scoped("categories"), (0 until a.length()).map { a.getString(it) }.toSet())
                 putBoolean(Decks.scoped("sections_added"), true)
