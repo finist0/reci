@@ -117,9 +117,10 @@ class SearchClearTest {
     private fun text(s: String) = SemanticsMatcher("the text is '$s'") { it.config.getOrNull(SemanticsProperties.EditableText)?.text == s }
     private val empty = text("")
 
-    // The rows the list on screen has composed, each as the text TalkBack reads for it.
+    // The rows the list on screen has composed, each as the text TalkBack reads for it. The panel
+    // of the letters, a child of the list too, has no text of its own.
     private fun rows(): List<String> = compose.onNode(hasScrollToIndexAction()).onChildren().fetchSemanticsNodes()
-        .map { n -> n.config.getOrNull(SemanticsProperties.Text).orEmpty().joinToString(" ") { it.text } }
+        .map { n -> n.config.getOrNull(SemanticsProperties.Text).orEmpty().joinToString(" ") { it.text } }.filter { it.isNotEmpty() }
 
     private fun box(node: SemanticsNodeInteraction): DpRect = node.getUnclippedBoundsInRoot()
     private fun DpRect.rect() = Rect(left.value, top.value, right.value, bottom.value)

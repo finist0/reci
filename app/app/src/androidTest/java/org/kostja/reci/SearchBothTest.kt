@@ -96,10 +96,21 @@ class SearchBothTest {
     private fun words(): List<String> = compose.onAllNodesWithTag("hitWord", useUnmergedTree = true).fetchSemanticsNodes()
         .map { n -> n.config.getOrNull(SemanticsProperties.Text)?.joinToString { it.text }.orEmpty() }
 
+    // Clicks the text of a row the list was scrolled to: the letters may lie over it there.
+    private fun clickRow(text: SemanticsMatcher) {
+        val row = compose.onAllNodes(text, useUnmergedTree = true)[0]
+        compose.onAllNodesWithTag("searchKeys").fetchSemanticsNodes().firstOrNull()?.let { letters ->
+            val under = letters.positionInRoot.y + letters.size.height - row.fetchSemanticsNode().positionInRoot.y
+            if (under > 0) compose.onNode(hasScrollToIndexAction()).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, -under) }
+            compose.waitForIdle()
+        }
+        row.performClick()
+    }
+
     private fun openRow(text: String) {
         compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(text))
         // The word of a row, not the field, which may hold the same text.
-        compose.onAllNodes(hasTestTag("hitWord") and hasText(text), useUnmergedTree = true)[0].performClick()
+        clickRow(hasTestTag("hitWord") and hasText(text))
         compose.waitForIdle()
     }
 
@@ -303,7 +314,7 @@ class SearchBothTest {
         compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Падежи: обзор"))
         // The row is marked as the topic is once opened.
         assertTrue("the row: ${markedTexts()}", "Падежи: обзор" in markedTexts())
-        compose.onAllNodesWithText("Падежи: обзор", useUnmergedTree = true)[0].performClick()
+        clickRow(hasText("Падежи: обзор"))
         awaitMarks()
         assertTrue("the title: ${markedTexts()}", "Падежи: обзор" in markedTexts())
         activity.onActivity { it.onBackPressedDispatcher.onBackPressed() }
@@ -315,7 +326,7 @@ class SearchBothTest {
         compose.waitUntil(30_000) {
             runCatching { compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Падежи: обзор")) }.isSuccess
         }
-        compose.onAllNodesWithText("Падежи: обзор", useUnmergedTree = true)[0].performClick()
+        clickRow(hasText("Падежи: обзор"))
         awaitMarks()
         assertTrue(marked().toString(), marked().all { it.matches(Regex("Србиј|Srbij")) })
         assertTrue("the title is not marked: ${markedTexts()}", "Падежи: обзор" !in markedTexts())

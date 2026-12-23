@@ -1,6 +1,7 @@
 package org.kostja.reci
 
 import android.view.inputmethod.EditorInfo
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -26,6 +27,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
@@ -164,7 +166,8 @@ class SearchKeysTest {
         compose.onAllNodesWithTag("searchKeys").assertCountEquals(0)
         compose.onAllNodesWithTag("letter:ћ").assertCountEquals(0)
         assertEquals(start, fixed())
-        assertEquals((out.top - keys.height).value, bounds(first).top.value, 0.5f)
+        // But for the pixel the list keeps of them.
+        assertEquals((out.top - keys.height).value, bounds(first).top.value, 1f)
         show.assertIsDisplayed().assert(state("Свёрнуто"))
         field.assertIsFocused().assert(hasText("ку"))
         assertEquals(false, Prefs.searchKeys)
@@ -400,6 +403,38 @@ class SearchKeysTest {
         compose.onNodeWithText("${Decks.wordHint} / ${Decks.meaningHint}").assertIsDisplayed()
         compose.onNodeWithTag("letter:ћ").assertIsDisplayed()
         hide.assertIsDisplayed()
+    }
+
+    // The letters stay at the top while the results scroll under them; at the top of the list
+    // nothing is under them, and the last result comes out whole below them.
+    @Test
+    fun theLettersStayOverTheResultsThatScrollUnderThem() {
+        openSearch()
+        field.performTextInput("к")
+        compose.waitForIdle()
+        val panel = compose.onNodeWithTag("searchKeys")
+        val rest = panel.getUnclippedBoundsInRoot()
+        val rows = { compose.onAllNodesWithTag("hitWord", useUnmergedTree = true) }
+        // The rows of one moment: the keyboard may come up meanwhile and leave fewer.
+        val under = {
+            val letters = panel.fetchSemanticsNode().let { it.positionInRoot.y..it.positionInRoot.y + it.size.height }
+            rows().fetchSemanticsNodes().count { it.positionInRoot.y < letters.endInclusive && it.positionInRoot.y + it.size.height > letters.start }
+        }
+        assertTrue("enough results to scroll", rows().fetchSemanticsNodes().size > 3)
+        assertEquals("at the top nothing is under the letters", 0, under())
+
+        val list = compose.onNode(hasScrollToIndexAction())
+        list.performScrollToIndex(20)
+        compose.waitForIdle()
+        assertEquals("the letters stay where they were", rest, panel.getUnclippedBoundsInRoot())
+        assertTrue("results pass under the letters", under() > 0)
+        // A tap beside the letters stays with them: the search stays open.
+        panel.performTouchInput { click(Offset(2f, height / 2f)) }
+        compose.waitForIdle()
+        field.assertExists()
+        compose.onNodeWithTag("letter:ћ").performClick()
+        compose.waitForIdle()
+        field.assert(hasText("кћ"))
     }
 
     // The keyboard of the emulator may not come up at all: what the search does with the choice it
