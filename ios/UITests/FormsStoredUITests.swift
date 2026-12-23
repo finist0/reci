@@ -1,6 +1,6 @@
 import XCTest
 
-// The stored tables of pronouns and numerals, the counterpart of FormsStoredUiTest.kt and
+// The stored tables of pronouns, numerals and Russian words, the counterpart of FormsStoredUiTest.kt and
 // web/tests/ui/forms-stored.test.mjs.
 final class FormsStoredUITests: XCTestCase {
     private var app: XCUIApplication!
@@ -14,9 +14,9 @@ final class FormsStoredUITests: XCTestCase {
 
     // The card of a word, found by the search: its row starts with the word and goes on with no
     // letter, so that оба does not open обала.
-    private func card(_ word: String) {
+    private func card(_ word: String, search: String = "Поиск") {
         let field = app.textFields["searchField"]
-        app.buttons["Поиск"].tap(.shows(field))
+        app.buttons[search].tap(.shows(field))
         field.takeFocus()
         field.typeText(word)
         let row = app.buttons.matching(NSPredicate(format: "label MATCHES %@", "(?s)\(word)(\\P{L}.*)?")).firstMatch
@@ -62,6 +62,30 @@ final class FormsStoredUITests: XCTestCase {
         XCTAssertTrue(label("forms-stored-pl-gen").contains("м. р., ср. р.: обају"), label("forms-stored-pl-gen"))
         XCTAssertFalse(el("forms-stored-sg-nom").exists)
         XCTAssertTrue(label("forms-stored-note").contains("са оба брата"), label("forms-stored-note"))
+    }
+
+    // A new install whose phone speaks Serbian learns Russian, its interface in Serbian.
+    private func russianForms(_ word: String, first: String) {
+        app.terminate()
+        app.launchArguments = ["-uitest-reset", "-AppleLanguages", "(sr)"]
+        app.launch()
+        XCTAssertTrue(app.firstScreen())
+        card(word, search: "Претрага")
+        app.shown(app.buttons["forms-link"]).tap(.shows(el(first)))
+    }
+
+    func testARussianNounShowsBothNumbersWithTheirStress() {
+        russianForms("дом", first: "forms-stored-cases-nom")
+        XCTAssertTrue(label("forms-stored-cases-gen").contains("до\u{301}ма"), label("forms-stored-cases-gen"))
+        XCTAssertTrue(label("forms-stored-cases-gen").contains("домо\u{301}в"), label("forms-stored-cases-gen"))
+        XCTAssertTrue(el("forms-stored-cases-prep").exists)
+    }
+
+    func testARussianVerbShowsItsPersonsAndItsFuture() {
+        russianForms("читать", first: "forms-stored-pres-я")
+        XCTAssertTrue(label("forms-stored-pres-он / она / оно").contains("чита\u{301}ет"), label("forms-stored-pres-он / она / оно"))
+        XCTAssertTrue(label("forms-stored-fut-я").contains("бу\u{301}ду чита\u{301}ть"), label("forms-stored-fut-я"))
+        XCTAssertTrue(label("forms-stored-ger-").contains("чита\u{301}я"), label("forms-stored-ger-"))
     }
 
     func testAnOrdinalNumeralHasTheTableOfAnAdjective() {
