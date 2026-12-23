@@ -57,6 +57,7 @@ internal fun ImportScreen(s: ImportSession, pick: () -> Unit, close: () -> Unit,
                     if (s.busy) {
                         CircularProgressIndicator()
                         if (s.previewCount.isNotEmpty()) Text(t("Подготовка предпросмотра…") + " " + s.previewCount)
+                        if (s.wikiJob != null) TextButton(onClick=s::stopWiktionary) { Text(t("Отмена")) }
                     } else if (s.abandoned != null) {
                         Text(t("Незавершённый импорт"))
                         Button(onClick={ s.recover(true) }) { Text(t("Продолжить")) }
@@ -187,6 +188,8 @@ internal fun ImportScreen(s: ImportSession, pick: () -> Unit, close: () -> Unit,
 
 @Composable
 private fun ListDraftView(s: ImportSession, d: ListDraft) {
+    val wiki = Wiktionary.source(d.pair.learned,d.pair.translation)
+    val missing by remember(d) { derivedStateOf { SchoolList.needsTranslation(d.rows) } }
     // Above the list: the button that gave the message may stand at its far end.
     if (s.message.isNotEmpty()) Text(s.message,Modifier.padding(horizontal=18.dp,vertical=8.dp))
     LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(18.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -199,6 +202,10 @@ private fun ListDraftView(s: ImportSession, d: ListDraft) {
                 OutlinedTextField(d.text,{ d.text = it },modifier=Modifier.fillMaxWidth(),minLines=5,label={ Text(t("Слова")) })
                 Button(onClick=s::addWords) { Text(t("Добавить слова")) }
                 TextButton(onClick=s::addFavourites) { Text(t("Добавить избранное")) }
+                if (wiki != null && missing > 0) {
+                    Text(t("Слова без перевода можно поискать в Викисловаре: по кнопке они будут отправлены на %s.",wiki.host))
+                    TextButton(onClick=s::askWiktionary) { Text(t("Найти в Викисловаре: %d",missing)) }
+                }
             }
         }
         if (d.rows.isNotEmpty()) item { Text(t("Слов: %d",d.rows.size),style=MaterialTheme.typography.titleSmall) }
@@ -210,6 +217,11 @@ private fun ListDraftView(s: ImportSession, d: ListDraft) {
             }
         }
     }
+    val words = s.wikiWords
+    if (wiki != null && words != null) AlertDialog(onDismissRequest={ s.wikiWords = null },
+        text={ Text(t("Отправить эти слова на %s?",wiki.host) + "\n\n" + words.joinToString("\n"),Modifier.verticalScroll(rememberScrollState())) },
+        confirmButton={ TextButton(onClick=s::findMissing) { Text(t("Отправить")) } },
+        dismissButton={ TextButton(onClick={ s.wikiWords = null }) { Text(t("Отмена")) } })
 }
 
 @Composable
@@ -225,6 +237,7 @@ private fun DraftRow(d: ListDraft, row: SchoolList.Row) = Column(verticalArrange
             "deck" -> "Из словаря"
             "own" -> "Свой перевод"
             "private" -> "Из моей колоды"
+            "wiki" -> "Викисловарь"
             else -> null
         }?.let { Text(t(it),Modifier.weight(1f),style=MaterialTheme.typography.bodySmall) }
         val remove = t("Убрать")

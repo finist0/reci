@@ -22,6 +22,12 @@ internal class ListDraft(val pair: LanguagePair) {
         rows = rows.map { if (it.word == word) SchoolList.retyped(it,text) else it }
     }
     fun remove(word: String) { rows = rows.filter { it.word != word } }
+    fun fill(word: String, found: Wiktionary.Found) {
+        rows = rows.map {
+            if (it.word != word) it else it.copy(meanings = found.senses, example = found.example, exampleTr = found.exampleTr,
+                note = "Wiktionary (CC BY-SA 4.0): " + found.url, origin = "wiki")
+        }
+    }
 }
 
 // The unsaved lists, a file for each pair, so that a list outlives its screen and the process and

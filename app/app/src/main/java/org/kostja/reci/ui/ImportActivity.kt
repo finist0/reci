@@ -55,6 +55,9 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
     var draft by mutableStateOf<ListDraft?>(null)
     var listing by mutableStateOf(false)
     private var lookup: Pair<List<Word>,Map<String,Word>>? = null
+    // The words a confirmation asks to send to Wiktionary, while it is open.
+    var wikiWords by mutableStateOf<List<String>?>(null)
+    var wikiJob by mutableStateOf<Job?>(null)
 
     private fun work(action: suspend () -> Unit) {
         if (busy) return
@@ -433,6 +436,48 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
         d.rows = withContext(Dispatchers.Default) { SchoolList.merge(d.rows,rows,d.pair.learned) }
         message = if (rows.isEmpty()) t("В избранном нет слов для этой пары языков")
             else if (skipped > 0) t("Пропущены сравнения и заметки: %d",skipped) else ""
+    }
+    fun askWiktionary() {
+        wikiWords = requireNotNull(draft).rows.filter { it.meanings.isEmpty() }.map { it.word }
+    }
+    // Only the words listed in the confirmation leave the device, one request each. Found rows
+    // keep their place when a later word fails or the lookup is stopped.
+    fun findMissing() {
+        val words = requireNotNull(wikiWords)
+        wikiWords = null
+        val d = requireNotNull(draft)
+        work {
+            wikiJob = currentCoroutineContext()[Job]
+            try {
+                var found = 0
+                var failure: String? = null
+                for (word in words) {
+                    val deadline = android.os.SystemClock.elapsedRealtime() + 15000
+                    val hit = try {
+                        runInterruptible(Dispatchers.IO) { Wiktionary.lookUp(word,d.pair.learned,d.pair.translation) { coordinator.wiktionary(it,deadline) } }
+                    } catch (cancel: CancellationException) { throw cancel }
+                    catch (e: Exception) {
+                        currentCoroutineContext().ensureActive()
+                        failure = if (e.message == "busy") "Викисловарь просит подождать. Повторите позже или впишите перевод сами."
+                            else "Викисловарь не ответил. Проверьте интернет и повторите или впишите перевод сами."
+                        break
+                    }
+                    if (hit != null) {
+                        d.fill(word,hit)
+                        found++
+                    }
+                }
+                message = (failure?.let { t(it) + " " }.orEmpty()) + t("Нашлось в Викисловаре: %d из %d",found,words.size)
+            } finally {
+                wikiJob = null
+                // The app may have gone to the background, where the draft is kept, before the answers.
+                keepDraft()
+            }
+        }
+    }
+    fun stopWiktionary() {
+        wikiJob?.cancel()
+        coordinator.cancelRead()
     }
     // A draft the library would refuse stays on screen with the reason. Words left in the text
     // field are added first.
