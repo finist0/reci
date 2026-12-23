@@ -17,9 +17,9 @@ data class Word(
     val acc: String,
     val pos: String,
     val gram: String,
-    // Gender of the main Russian translation when it differs from the Serbian one.
+    // Gender of the main translation, Russian or Serbian, when it differs from the word's.
     val ruGram: String,
-    // Set when the Russian translation looks alike (проблем/проблема), the worst gender trap.
+    // Set when the translation looks alike (проблем/проблема), the worst gender trap.
     val ruNoun: String,
     val forms: String,
     val meanings: List<String>,
@@ -91,6 +91,19 @@ enum class Order(private val ru: String) {
 // Russian names, which t() turns into the user's language when they are read.
 object Labels {
     private fun <K> translated(m: Map<K, String>): Map<K, String> = m.mapValuesTo(LinkedHashMap()) { t(it.value) }
+
+    private val genderHints = mapOf(
+        "ru" to ("  ≠ рус. «%s» %s" to "  · в рус. %s"),
+        "sr" to ("  ≠ серб. «%s» %s" to "  · в серб. %s"),
+    )
+
+    // The gender of the translation after the gender of a noun, for a reader of the translations:
+    // the strong mark names a translation that looks alike. Null where the genders agree.
+    fun genderHint(w: Word, d: Deck): String? {
+        val (strong, weak) = genderHints[d.native]?.takeIf { w.ruGram.isNotBlank() } ?: return null
+        val gram = Prefs.native(w.ruGram, d)
+        return if (w.ruNoun.isBlank()) t(weak, gram) else t(strong, Prefs.native(w.ruNoun, d), gram)
+    }
 
     fun isShippedCategory(id: String) = id in sectionsRu || id in listsRu ||
         id.startsWith("T:") && id.drop(2) in topicsRu || levelsRu.keys.any { id == "L$it" }

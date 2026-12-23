@@ -374,6 +374,17 @@ public struct GrammarTopic: Codable, Hashable, Identifiable {
 public enum Labels {
     private static func translated<K>(_ list: KeyValuePairs<K, String>) -> [(K, String)] { list.map { ($0.key, t($0.value)) } }
 
+    // The strong and the weak mark by the language of the translations.
+    private static let genderHints = ["ru": ("  ≠ рус. «%s» %s", "  · в рус. %s"), "sr": ("  ≠ серб. «%s» %s", "  · в серб. %s")]
+
+    // The gender of the translation after the gender of a noun, for a reader of the translations:
+    // the strong mark names a translation that looks alike. Nil where the genders agree.
+    public static func genderHint(_ w: Word, _ prefs: Prefs) -> String? {
+        guard !w.ruGram.isEmpty, let hint = genderHints[prefs.deck.native] else { return nil }
+        let gram = prefs.native(w.ruGram)
+        return w.ruNoun.isEmpty ? t(hint.1, gram) : t(hint.0, prefs.native(w.ruNoun), gram)
+    }
+
     public static var levels: [(Int, String)] { translated(levelsRu) }
     public static var topics: [(String, String)] { translated(topicsRu) }
     public static var sections: [(String, String)] { translated(sectionsRu) }

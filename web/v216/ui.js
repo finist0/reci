@@ -289,10 +289,10 @@ function gramLine(w, links = false) {
 
 function gramMark(w) {
     if (!w.gram) return "";
-    // The gender in Russian is a hint for those who read Russian translations only.
-    if (!w.ruGram || Decks.current().native !== "ru") return `<b class="${w.pos === "noun" ? "noun-gram" : ""}">${esc(native(w.gram))}</b>`;
+    // The gender of the translation is a hint for those who read the translations only.
+    const rest = D.genderHint(w);
+    if (!rest) return `<b class="${w.pos === "noun" ? "noun-gram" : ""}">${esc(native(w.gram))}</b>`;
     const strong = !!w.ruNoun;
-    const rest = strong ? t("  ≠ рус. «%s» %s", w.ruNoun, w.ruGram) : t("  · в рус. %s", w.ruGram);
     return `<span class="gender ${strong ? "strong" : ""}"><b>${esc(native(w.gram))}</b>${esc(rest)}</span>`;
 }
 
