@@ -4,6 +4,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -12,6 +13,7 @@ import org.kostja.reci.data.Deck
 import org.kostja.reci.data.Example
 import org.kostja.reci.data.Grammar
 import org.kostja.reci.data.SearchCore
+import org.kostja.reci.data.Stem
 import org.kostja.reci.data.Word
 import org.kostja.reci.data.WordIndex
 import org.kostja.reci.data.WordJson
@@ -208,7 +210,7 @@ class SearchCoreTest {
     }
 
     @Test
-    fun theSearchCasesOverTheCardsOfImportedDecksSerbianFoldedAndFoundByOurFormsOthersAsWritten() {
+    fun theSearchCasesOverTheCardsOfImportedDecksSerbianByOurFormsOthersByStemsOrAsWritten() {
         val im = JSONObject(File("../../tests/search-imported.json").readText())
         val listed = im.getJSONObject("listed").let { Deck(it.getString("id"), it.getString("target"), it.getString("native"), "", "") }
         val finder = WordIndex.finder(im.getString("index"), listed)!!
@@ -222,7 +224,7 @@ class SearchCoreTest {
                     meanings = senses.map { it.text }, senses = senses, level = -1, topic = "", rank = 0,
                     examples = importedExamples(c.getString("example"), c.getString("gloss")), syn = emptyList(), ant = emptyList(),
                     related = emptyList(), note = c.getString("note"), importedLearned = d.target, importedTranslation = c.getString("translation"))
-            }, forms = finder::forms)
+            }, forms = finder::forms, stemmer = Stem.of(d.target))
         }
         val cases = im.getJSONArray("cases")
         assertTrue(cases.length() > 20)
@@ -236,6 +238,28 @@ class SearchCoreTest {
             }
             assertEquals(c.getString("name"), expect, got)
         }
+    }
+
+    @Test
+    fun aKeyOfAnImportedCardLoosensToWhatAKeyboardWithoutItsMarksTypes() {
+        val loosen = JSONObject(File("../../tests/search-imported.json").readText()).getJSONArray("loosen")
+        assertTrue(loosen.length() > 10)
+        for (i in 0 until loosen.length()) {
+            val (key, want) = strings(loosen.getJSONArray(i))
+            assertEquals(key, want, SearchCore.loosen(key))
+        }
+    }
+
+    @Test
+    fun theStemmersGiveTheStemsOfTheSharedFixture() {
+        val stems = JSONObject(File("../../tests/search-imported.json").readText()).getJSONArray("stems").let { a -> List(a.length()) { strings(a.getJSONArray(it)) } }
+        assertEquals(12, stems.map { it[0] }.distinct().size)
+        for ((lang, rows) in stems.groupBy { it[0] }) {
+            val stem = Stem.of(lang)!!()
+            for ((_, word, want) in rows) assertEquals("$lang $word", want, stem(word))
+        }
+        assertNull(Stem.of("pl"))
+        assertNull(Stem.of("sr"))
     }
 
     // The decks the app carries: the data change, so no exact order, only what must hold.
