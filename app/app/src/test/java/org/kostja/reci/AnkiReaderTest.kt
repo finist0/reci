@@ -116,7 +116,8 @@ class AnkiReaderTest {
             val sample = row.getJSONArray("rows")
             val rows = (0 until sample.length()).map { strings(sample.getJSONArray(it)) }
             val actual = AnkiReader.suggest(strings(row.getJSONArray("fields")),rows.first(),rows)
-            assertEquals(AnkiMapping(row.getInt("word"),row.getInt("meaning"),row.getInt("example"),row.getInt("exampleTranslation")),actual)
+            fun role(name: String) = if (row.has(name)) row.getInt(name) else null
+            assertEquals(AnkiMapping(row.getInt("word"),row.getInt("meaning"),role("example"),role("exampleTranslation"),role("note")),actual)
         }
         val clean = fixture.getJSONArray("clean")
         for (i in 0 until clean.length()) {
