@@ -4,6 +4,8 @@ enum AnkiHtml {
     static let hidden: Set<String> = ["rt", "rp", "script", "style", "head", "title", "template", "iframe", "noscript", "object"]
     static let breaks: Set<String> = ["p", "br", "div", "li", "tr"]
     static let emphasis: Set<String> = ["b", "strong", "u"]
+    // The no-break space an editor writes into an empty cell, before references are decoded.
+    private static let noBreak = ["\u{a0}", "&nbsp;", "&#160;", "&#xa0;", "&#xA0;"].map { Array($0.utf8) }
     static let markOpen: Unicode.Scalar = "\u{2}", markClose: Unicode.Scalar = "\u{3}"
     // The mark of visible() that puts bold and underlined text between markOpen and markClose.
     static let emphasized: (String, Bool, String) -> String = { name, close, _ in
@@ -37,16 +39,22 @@ enum AnkiHtml {
             let start = i + (close ? 2 : 1)
             guard s[i] == 60 && (letter(start) || (start < s.count && s[start] == 33)) else {
                 if suppressed.isEmpty {
-                    if ![9, 10, 12, 13, 32].contains(s[i]) {
+                    let space: Int = [9, 10, 12, 13, 32].contains(s[i]) ? 1
+                        : s[i] == 38 || s[i] == 0xC2 ? noBreak.first { s[i...].starts(with: $0) }?.count ?? 0 : 0
+                    if space == 0 {
                         if cell { out.append(contentsOf: Array(" \u{b7} ".utf8) + held) }
                         cell = false
                         written = true
                         spaces = []
                         held = []
                         out.append(s[i])
-                    } else if !cell {
-                        spaces.append(out.count)
-                        out.append(s[i])
+                    } else {
+                        if !cell {
+                            spaces.append(contentsOf: out.count..<out.count + space)
+                            out.append(contentsOf: s[i..<i + space])
+                        }
+                        i += space
+                        continue
                     }
                 }
                 i += 1
@@ -75,11 +83,11 @@ enum AnkiHtml {
                     written = false
                     spaces = []
                     held = []
-                } else if !close && (name == "td" || name == "th") && written {
-                    // The indentation between the cells of a pretty-printed row goes.
+                } else if !close && (name == "td" || name == "th") {
+                    // The indentation of a pretty-printed row and the blank cells go.
                     for space in spaces.reversed() { out.remove(at: space) }
                     spaces = []
-                    cell = true
+                    cell = written
                 }
                 if let mark {
                     let text = mark(name, close, String(decoding: s[at..<i], as: UTF8.self)).utf8
