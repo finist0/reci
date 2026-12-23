@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const A = await import("../v216/typed-answer.js");
+const A = await import("../v217/typed-answer.js");
 const fx = JSON.parse(readFileSync(new URL("../../tests/typed-answer.json", import.meta.url), "utf-8"));
 
 test("a typed word is checked against the word of the card", () => {

@@ -33,18 +33,6 @@ const endings = {
 };
 const latin = [["de","ßäöü"],["es","ñ¿¡"],["pt","ãõ"],["fr","œèêë"],["it","ìò"],["pl","łśźżęą"],["tr","ğşı"],["bs hr sr","đčć"]];
 
-// Close languages of one script that a short list mixes up: a few Serbian verbs read as
-// Ukrainian more often than as Serbian. Each has the letters of the others that it lacks: a
-// sample with them is not in that language. Serbian is written in both scripts.
-const confusable = {
-    cy: { ru: "ъіїєґђјљњћџ", uk: "ыэёъђјљњћџ", bg: "ыэёіїєґђјљњћџ", sr: "ыэёъьйщюяіїєґ" },
-    la: { sr: "ąęłńśźżwy", hr: "ąęłńśźżwy", bs: "ąęłńśźżwy", pl: "čđšžv" },
-};
-// Russian writes a hard sign only before these vowels, Bulgarian mostly elsewhere.
-const russianHardSign = /ъ(?=[еёюя])/g;
-const foreign = (word, tag, lacks) => [...(tag === "ru" ? word.replace(russianHardSign, "") : word)].filter(c => lacks[tag].includes(c));
-const named = (tag, labels) => labels.has(tag) || (aliases[tag] ?? "").split(" ").some(name => labels.has(name));
-
 // Russian learning material often marks stress. Keep accents in other scripts.
 const cyrillicStress = /([\u0400-\u052f])[\u0300\u0301]+/gu;
 function words(text) {
@@ -81,34 +69,6 @@ function scriptOf(text) {
         n("cy") * 4 < total * 3 && n("la") * 4 < total * 3 && /[ђћ]/u.test(text)) return "sr";
     for (const [tag,count] of histogram) if (count * 4 >= total * 3) return tag;
     return "";
-}
-
-// Up to 200 evenly spaced distinct values with letters, their words and their script; null
-// for fewer than three.
-function sampled(values) {
-    const unique = new Set();
-    const count = Math.min(200, values.length);
-    for (let i = 0; i < count; i++) {
-        const value = values[Math.floor(i * values.length / count)].normalize("NFC").replace(/https?:\/\/\S+/giu, "");
-        if (/\p{L}/u.test(value)) unique.add(value);
-    }
-    if (unique.size < 3) return null;
-    const tokens = words([...unique].join(" ").slice(0, 16000));
-    return { unique, tokens, script: scriptOf(tokens.join("")) };
-}
-
-function preferCourse(guess, values, hint, order, other) {
-    if (guess.confidence !== "possible" || named(guess.tag, new Set(words(hint)))) return guess;
-    const { tokens, script } = sampled(values), lacks = confusable[script] ?? {};
-    if (!(guess.tag in lacks)) return guess;
-    // One word speaks for the guess when its language has the letter. A letter that it lacks as
-    // well may come with a loan word, as in "hobby", so only the second such word counts.
-    const fits = c => {
-        const strange = tokens.map(w => foreign(w, c, lacks)).filter(letters => letters.length);
-        return strange.length < 2 && strange.every(letters => letters.every(l => lacks[guess.tag].includes(l)));
-    };
-    const tag = order.find(c => c in lacks && c !== other && fits(c));
-    return tag ? { tag, confidence: "possible" } : guess;
 }
 
 // Evenly spaced cards of a pass whose length is known only at its end: every
@@ -185,22 +145,26 @@ export class AnkiLanguages {
     }
     // The preview already reflects skipped notes and the user's field mapping.
     // Supplying a different mapping can therefore swap the two suggestions.
-    // course is the pair learned now, [learned, translation]: within a confusable group a
-    // "possible" guess gives way to its language of the same role, else to the other one, but
-    // never to the language of the other column or one the letters rule out. A guess that a
-    // field or the deck names stays: many right guesses are only "possible".
-    pair(sample, { learnedHint = "", translationHint = "", course = [] } = {}) {
-        const word = this.guess(sample.words, learnedHint, sample.sharedTitle), meaning = this.guess(sample.meanings, translationHint);
-        const learned = preferCourse(word, sample.words, learnedHint + " " + sample.sharedTitle, course, meaning.tag);
-        return { learned, translation: preferCourse(meaning, sample.meanings, translationHint, [...course].reverse(), learned.tag) };
+    pair(sample, { learnedHint = "", translationHint = "" } = {}) {
+        return {
+            learned: this.guess(sample.words, learnedHint, sample.sharedTitle),
+            translation: this.guess(sample.meanings, translationHint),
+        };
     }
     guess(values, hint = "", title = "") {
-        const sample = sampled(values);
-        if (!sample) return { tag: null, confidence: "unknown" };
-        const { unique, tokens, script } = sample, counts = grams(tokens);
+        const unique = new Set();
+        const count = Math.min(200, values.length);
+        for (let i = 0; i < count; i++) {
+            const value = values[Math.floor(i * values.length / count)].normalize("NFC").replace(/https?:\/\/\S+/giu, "");
+            if (/\p{L}/u.test(value)) unique.add(value);
+        }
+        if (unique.size < 3) return { tag: null, confidence: "unknown" };
+        const text = [...unique].join(" ").slice(0, 16000);
+        const tokens = words(text), counts = grams(tokens);
         if (!counts.size) return { tag: null, confidence: "unknown" };
 
         const labels = new Set(words(hint)), textWords = tokens.join("");
+        const script = scriptOf(textWords);
         const direct = tag => ({ tag, confidence: tag === "zh" || unique.size < 5 ? "possible" : "likely" });
         if ((textWords.includes("і") && /[ыэ]/u.test(textWords)) || /[ѓќѕўәқңөұүһғĉĝĥĵŝŭ]/u.test(textWords)) return { tag: null, confidence: "unknown" };
         if (script === "zh" && ["ja","japanese","日本語","японский"].some(h => labels.has(h))) return { tag: "ja", confidence: "possible" };
@@ -231,7 +195,7 @@ export class AnkiLanguages {
                 const owners = this.stems.get(t.slice(0, 4));
                 return owners?.size === 1 && owners.has(tag);
             }).length;
-            const hinted = named(tag, labels);
+            const hinted = labels.has(tag) || (aliases[tag] ?? "").split(" ").some(name => labels.has(name));
             const score = Math.floor(180 * distinctiveRoots / tokens.length) + Math.floor(90 * morphology / tokens.length)
                 + Math.floor(100 * weighted / evidence) + Math.floor(180 * matches / tokens.length) + bonus;
             return {tag, score, matches, hinted};

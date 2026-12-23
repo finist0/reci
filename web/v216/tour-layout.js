@@ -21,12 +21,6 @@ export const MAIN_MAX = 480;
 // A tip beside its target takes at most this share of the width.
 export const SIDE = 0.6;
 export const MIN_ARROW = 16;
-// The largest corner radius of a ring as drawn: an arrow ends on the straight part of its edge.
-export const CORNER = 22;
-// How far the middle of a finished arrow leaves the straight line: a share of its length, at
-// most a few pixels.
-const BEND = 0.06;
-const BULGE = 5;
 const STEP = 8;
 const SEGMENTS = 12;
 // The widths of a tip under or over its target, as shares of the inner width.
@@ -103,10 +97,6 @@ const distinct = (xs, key = x => x) => xs.filter((x, i) => xs.findIndex(y => key
 // into it. `lone`: the step has no text of its own, so its only tip is best told in the main tip.
 export function place(ar, anchors, tip, main, lone = false) {
     const p = new Planner(ar, anchors, tip, main);
-    return screens(p, anchors, lone).map(s => p.tidy(s));
-}
-
-function screens(p, anchors, lone) {
     const order = anchors.map((_, i) => i).sort((a, b) => anchors[a].t - anchors[b].t || anchors[a].l - anchors[b].l);
     if (lone && order.length === 1) return [p.merged(order[0])];
     const all = p.attempt(order);
@@ -359,32 +349,6 @@ class Planner {
         }
     }
 
-    // A screen as it is drawn: a lone tip told in the main tip goes next to its target, under it
-    // or else over it; each arrow goes nearly straight between the edges that face each other,
-    // where it is clear. The search above keeps its bends for the ways only they find.
-    tidy(placed) {
-        const { inner } = this;
-        const p = { ...placed, arrows: placed.arrows.slice() };
-        let docked = false;
-        if (p.rings.length === 1 && !p.tips[0]) {
-            const ring = p.rings[0], m = p.main;
-            const y = [ring.b + GAP, ring.t - GAP - m.h].find(y => y >= inner.t - EPS && y + m.h <= inner.b + EPS);
-            if (y !== undefined) {
-                p.main = new Box(m.l, y, m.r, y + m.h);
-                docked = true;
-            }
-        }
-        for (const [n, ring] of p.rings.entries()) {
-            const own = p.tips[n] ?? p.main;
-            const others = [...p.tips.filter((b, k) => b && k !== n), ...(p.tips[n] ? [p.main] : []), ...p.rings.filter((_, k) => k !== n)];
-            const a = first(direct(own, ring), a => this.clear(a, own, ring, others, p.arrows.filter((_, k) => k !== n)));
-            if (a) p.arrows[n] = a;
-            // The arrow from where the main tip was does not reach it here.
-            else if (docked) return placed;
-        }
-        return p;
-    }
-
     clear(a, own, ring, boxes, arrows) {
         if (a.length < MIN_ARROW) return false;
         const { w, h } = this.area;
@@ -409,38 +373,6 @@ function pairs(a0, a1, r0, r1, rc) {
     const ri = Math.min(8, (r1 - r0) / 2);
     const starts = distinct([clamp(rc, a0 + inset, a1 - inset), a0 + inset, a1 - inset]);
     return starts.flatMap(f => distinct([clamp(f, r0 + ri, r1 - ri), rc]).map(t => [f, t]));
-}
-
-// Arrows from a tip to the edge of the ring that faces it, past the rounded corners of the ring:
-// the shortest first, each bent a little to either side, then straight.
-function direct(b, ring) {
-    const inset = Math.min(CORNER, ring.w / 2, ring.h / 2);
-    // Along one axis: from the edge [a0, a1] of the tip, at the middle of the ring or near either
-    // end, to the nearest point of the flat part of the ring's edge [r0, r1].
-    const along = (a0, a1, r0, r1, rc) => {
-        const end = Math.min(16, (a1 - a0) / 2);
-        return distinct([clamp(rc, a0 + end, a1 - end), a0 + end, a1 - end]).map(f => [f, clamp(f, r0 + inset, r1 - inset)]);
-    };
-    const ends = [];
-    if (b.b <= ring.t || b.t >= ring.b) {
-        const over = b.b <= ring.t, y = over ? b.b : b.t, ry = over ? ring.t : ring.b;
-        for (const [f, t] of along(b.l, b.r, ring.l, ring.r, ring.cx)) ends.push([pt(f, y), pt(t, ry)]);
-        // Past the tips stacked above it, from the side that the ring lies beyond.
-        if (ring.cx > b.r || ring.cx < b.l) {
-            const sy = over ? b.b - Math.min(16, b.h / 2) : b.t + Math.min(16, b.h / 2);
-            ends.push([pt(ring.cx > b.r ? b.r : b.l, sy), pt(clamp(ring.cx, ring.l + inset, ring.r - inset), ry)]);
-        }
-    }
-    if (b.r <= ring.l || b.l >= ring.r) {
-        const left = b.r <= ring.l, x = left ? b.r : b.l, rx = left ? ring.l : ring.r;
-        for (const [f, t] of along(b.t, b.b, ring.t, ring.b, ring.cy)) ends.push([pt(x, f), pt(rx, t)]);
-    }
-    const length = ([f, t]) => Math.hypot(t.x - f.x, t.y - f.y);
-    return ends.sort((a, b) => length(a) - length(b)).flatMap(([f, t]) => {
-        const k = Math.min(BEND, BULGE / length([f, t]));
-        const mx = (f.x + t.x) / 2, my = (f.y + t.y) / 2, dx = t.x - f.x, dy = t.y - f.y;
-        return [2 * k, -2 * k, 0].map(c => new Arrow(f, pt(mx - dy * c, my + dx * c), t));
-    });
 }
 
 function straight(b, ring) {

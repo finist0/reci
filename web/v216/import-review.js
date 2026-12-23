@@ -73,7 +73,7 @@ export function compare(family, preview, mapping) {
     for (const c of preview.cards) comparison.add(c);
     return comparison.result();
 }
-export const primaryAliases = new Map([["iw","he"],["in","id"],["ji","yi"],["mo","ro"]]);
+const primaryAliases = new Map([["iw","he"],["in","id"],["ji","yi"],["mo","ro"]]);
 // Storage keys must survive changes to the host's locale database.
 const languageTag = /^(?:(?:[A-Za-z]{2,3}|[A-Za-z]{5,8})(?:-[A-Za-z]{4})?(?:-(?:[A-Za-z]{2}|[0-9]{3}))?(?:-(?:[A-Za-z0-9]{5,8}|[0-9][A-Za-z0-9]{3}))*(?:-[0-9A-WY-Za-wy-z](?:-[A-Za-z0-9]{2,8})+)*(?:-[Xx](?:-[A-Za-z0-9]{1,8})+)?|[Xx](?:-[A-Za-z0-9]{1,8})+)$/;
 export function storageTag(tag) {

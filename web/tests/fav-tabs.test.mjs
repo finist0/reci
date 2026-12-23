@@ -7,7 +7,7 @@ import { cpSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { mergePreview } from "../v216/import-library.js";
+import { mergePreview } from "../v217/import-library.js";
 
 const read = name => readFileSync(new URL("../" + name, import.meta.url), "utf8");
 const storage = new Map();
@@ -19,7 +19,7 @@ globalThis.fetch = async url => ({ ok: true, json: async () => JSON.parse(read(u
 const dir = mkdtempSync(join(tmpdir(), "reci-tabs-"));
 after(() => rmSync(dir, { recursive: true }));
 async function openTab(name) {
-    cpSync(new URL("../v216", import.meta.url), join(dir, name), { recursive: true });
+    cpSync(new URL("../v217", import.meta.url), join(dir, name), { recursive: true });
     const load = file => import(pathToFileURL(join(dir, name, file)));
     return { R: await load("repo.js"), S: await load("store.js") };
 }

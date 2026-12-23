@@ -7,10 +7,10 @@ import { readFileSync } from "node:fs";
 globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
 globalThis.document = { addEventListener() {}, visibilityState: "visible" };
 
-const L = await import("../v216/school-list.js");
-const { parse } = await import("../v216/repo.js");
-const { mergePreview } = await import("../v216/import-library.js");
-const { importedSenses } = await import("../v216/anki/anki-text.js");
+const L = await import("../v217/school-list.js");
+const { parse } = await import("../v217/repo.js");
+const { mergePreview } = await import("../v217/import-library.js");
+const { importedSenses } = await import("../v217/anki/anki-text.js");
 
 const fx = JSON.parse(readFileSync(new URL("../../tests/school-lists.json", import.meta.url)));
 const deck = fx.deck;

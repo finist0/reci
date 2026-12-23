@@ -22,11 +22,11 @@ async function app(t, width, height) {
 }
 
 async function articles(page) {
-    await page.eval("import('./v216/repo.js').then(R => R.setCategories(['X:compare']))");
+    await page.eval("import('./v217/repo.js').then(R => R.setCategories(['X:compare']))");
     await page.waitFor("document.querySelector('.mark[data-brief]')");
 }
 
-const currentKey = page => page.eval("import('./v216/repo.js').then(R => R.current()?.key)");
+const currentKey = page => page.eval("import('./v217/repo.js').then(R => R.current()?.key)");
 
 const rect = (page, sel) => page.eval(`(() => {
     const r = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect();

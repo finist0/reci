@@ -19,7 +19,7 @@ globalThis.localStorage = {
 };
 globalThis.document = { addEventListener() {}, visibilityState: "visible" };
 
-const S = await import("../v216/store.js");
+const S = await import("../v217/store.js");
 const fixture = JSON.parse(readFileSync(resolve(WEB, "../tests/glass.json"), "utf-8"));
 const sample = JSON.parse(readFileSync(resolve(WEB, "../tests/progress-sample.json"), "utf-8"));
 

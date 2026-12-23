@@ -18,8 +18,8 @@ async function app(t, options) {
     return page;
 }
 
-const current = page => page.eval("import('./v216/repo.js').then(R => { const w = R.current(); return w && { key: w.key, cyr: w.cyr, acc: w.acc, level: w.level, pos: w.pos }; })");
-const prefs = page => page.eval("import('./v216/store.js').then(S => ({ ...S.prefs }))");
+const current = page => page.eval("import('./v217/repo.js').then(R => { const w = R.current(); return w && { key: w.key, cyr: w.cyr, acc: w.acc, level: w.level, pos: w.pos }; })");
+const prefs = page => page.eval("import('./v217/store.js').then(S => ({ ...S.prefs }))");
 const has = (page, sel) => page.eval(`!!document.querySelector(${JSON.stringify(sel)})`);
 const textOf = (page, sel) => page.eval(`document.querySelector(${JSON.stringify(sel)})?.textContent.trim() ?? null`);
 
@@ -41,7 +41,7 @@ test("What to learn: one level in alphabetical order", async t => {
     await page.tap('[data-act="back"]');
     const w = await current(page);
     assert.equal(w.level, 1);
-    const first = await page.eval(`import('./v216/repo.js').then(R => {
+    const first = await page.eval(`import('./v217/repo.js').then(R => {
         const coll = new Intl.Collator("sr");
         return R.words.filter(w => w.level === 1 && w.pos !== "phrase").map(w => w.cyr).sort(coll.compare)[0];
     })`);
@@ -185,7 +185,7 @@ test("Stress marks: full, the stressed vowel only, none", async t => {
 
 test("Examples follow the stress setting", async t => {
     const page = await app(t);
-    const marked = "import('./v216/repo.js').then(R => R.current().examples.map(e => e.text).find(s => /[̀-ͯ]/.test(s)) ?? null)";
+    const marked = "import('./v217/repo.js').then(R => R.current().examples.map(e => e.text).find(s => /[̀-ͯ]/.test(s)) ?? null)";
     for (let i = 0; i < 20 && !(await page.eval(marked)); i++) await page.tap('[data-act="next"]');
     const sr = await page.eval(marked);
     assert.ok(sr, "no example with stress marks in the first cards");

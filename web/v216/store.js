@@ -88,8 +88,6 @@ const defaults = {
     activeSize: 20,
     cardCount: 0,
     useMarks: true,
-    // Where a card hides the word, a field to type it instead of the button that shows it.
-    typeAnswer: false,
     reviewKnown: true,
     accentMode: 1,
     accentKey: true,
@@ -218,10 +216,8 @@ function withPrefsLock(apply,db = prefsDatabase) {
 }
 
 const retryPrefs = new Map();
-// A write under the library lock: apply runs in its turn, failed when the lock is refused. Null
-// when the write is done at once.
-function prefsWrite() {
-    if (!privatePreferences && !catalogue.length) { write(PREFS,stored); return null; }
+function writePrefs() {
+    if (!privatePreferences && !catalogue.length) { write(PREFS,stored); return; }
     const patch = new Map();
     for (const key of new Set([...Object.keys(previousPrefs),...Object.keys(stored)])) {
         if (JSON.stringify(previousPrefs[key]) !== JSON.stringify(stored[key])) patch.set(key,stored[key]);
@@ -243,17 +239,12 @@ function prefsWrite() {
         write(PREFS,latest);
         if (!refused.has(PREFS)) retryPrefs.clear();
     };
-    return {apply,failed:() => { remember(); refused.add(PREFS); changed(); }};
+    lastPrefsWrite = withPrefsLock(apply)?.catch(() => { remember(); refused.add(PREFS); changed(); });
 }
-function writePrefs() {
-    const w = prefsWrite();
-    if (w) lastPrefsWrite = withPrefsLock(w.apply)?.catch(w.failed);
-}
-// The hints went with the tours, and the switch of the seasonal look of 2.11..2.14 and the colours
-// of Своя тема of 2.14 went too: what an older version kept of them goes with the next write. A
-// progress file that has them loads, and they are left out.
-for (const k of ["hintDone", "newKnownCount", "favHints", "favHintAt", "seasonal",
-    "customDark", "customBg", "customCard", "customAccent", "customWord"]) delete stored[k];
+// The hints went with the tours, and the switch of the seasonal look of 2.11..2.14 went too: what
+// an older version kept of them goes with the next write. A progress file that has them loads,
+// and they are left out.
+for (const k of ["hintDone", "newKnownCount", "favHints", "favHintAt", "seasonal"]) delete stored[k];
 
 // The deck in use; null until decks.js picks one on a first start.
 let catalogue = [];
@@ -338,39 +329,10 @@ export function legacyCourseEdited(id) {
         JSON.stringify(stored[scoped("courseSnapshot", id)]) !== JSON.stringify(shippedCourse(id));
 }
 
-// What «Учить только их» in the favourites replaced: the sections learned before, for each pair
-// under its native language. A course that all pairs of a language share has its own under "".
-// A key for each: tabs with different pairs open write whole keys.
-export const favBefore = (id, native) => stored[scoped("favBefore."+native,id)] ?? [];
-
-export function keepFavBefore(id, native, ids) {
-    stored[scoped("favBefore."+native,id)] = ids;
-    writePrefs();
-}
-
-const favBeforeKeys = (o, prefix) => Object.keys(o).filter(k => k.startsWith(prefix+"favBefore."));
-
-// Takes up what another tab kept; true when it was not known here.
-export function rereadFavBefore() {
-    const latest = read(PREFS), id = deck(), prefix = scoped("",id);
-    let dirty = false;
-    for (const key of new Set([...favBeforeKeys(stored,prefix),...favBeforeKeys(latest,prefix)])) {
-        if (retryPrefs.has(key) || JSON.stringify(stored[key]) === JSON.stringify(latest[key])) continue;
-        for (const o of [stored,previousPrefs]) {
-            if (key in latest) o[key] = latest[key]; else delete o[key];
-        }
-        dirty = true;
-    }
-    return dirty;
-}
-
-export function publishCourse(id, ids, before = []) {
+export function publishCourse(id, ids) {
     const key = scoped("categories", id);
     const shipped = ids.filter(s => !s.startsWith("S:"));
-    if (shipped.length || !ids.length) {
-        stored[key] = shipped;
-        keepFavBefore(id,"",before);
-    }
+    if (shipped.length || !ids.length) stored[key] = shipped;
     stored[scoped("courseSnapshot", id)] = stored[key] ?? defaults.categories;
     writePrefs();
 }
@@ -381,22 +343,8 @@ export function setPref(name, value) {
 }
 
 export function setPrefs(values) {
-    keepPrefs(values);
-    changed();
-}
-
-// As keepPref, for several at once.
-export function keepPrefs(values) {
     for (const [k, v] of Object.entries(values)) if (k in defaults) prefs[k] = v;
     writePrefs();
-}
-
-// The progress, then the settings, in one turn of the library lock: a page closed between two
-// turns keeps what one says without the other (repo.js markShown).
-export function setPrefsWithProgress(values) {
-    for (const [k, v] of Object.entries(values)) if (k in defaults) prefs[k] = v;
-    const writes = [progressWrite(),prefsWrite()].filter(Boolean);
-    if (writes.length) lastPrefsWrite = lastProgressWrite = withPrefsLock(() => { for (const w of writes) w.apply(); })?.catch(() => { for (const w of writes) w.failed(); });
     changed();
 }
 
@@ -425,9 +373,6 @@ export const emptyProgress = { state: NEW, fav: false, seen: 0, last: 0, due: 0,
 // favs. A record without one for this translation, as 2.15 saved them all, has the star of fav.
 export const starOf = (p, native) => p?.favs?.[native] ?? p?.fav === true;
 export const withStar = (p, native, on) => ({ ...p, favs: { ...p.favs, [native]: on } });
-// What a progress file or a backup may hold as favs: a star, true or false, for each translation.
-export const validStars = favs => favs !== null && typeof favs === "object" && !Array.isArray(favs) &&
-    Object.values(favs).every(v => typeof v === "boolean");
 export const getProgress = key => progress.get(key);
 
 // The schedule fields at 0 are left out: most words never get them, and the storage is small.
@@ -445,19 +390,15 @@ export const hasProgress = () => progress.size > 0;
 
 let saveTimer = 0;
 
-// The write of the progress, as prefsWrite.
-function progressWrite() {
+export function saveProgress() {
     clearTimeout(saveTimer);
     saveTimer = 0;
     const key = progressKey, values = Object.fromEntries(progress);
-    if (!privatePreferences) { write(key,values); return null; }
+    if (!privatePreferences) { write(key,values); return; }
     const generation = studyGeneration();
-    return {apply:() => { if (localStorage.getItem("reci.libraryRestore") === null && currentGeneration(generation)) write(key,values); },
-        failed:() => { refused.add(key); changed(); }};
-}
-export function saveProgress() {
-    const w = progressWrite();
-    if (w) lastProgressWrite = withPrefsLock(w.apply)?.catch(w.failed);
+    lastProgressWrite = withPrefsLock(() => {
+        if (localStorage.getItem("reci.libraryRestore") === null && currentGeneration(generation)) write(key,values);
+    })?.catch(() => { refused.add(key); changed(); });
 }
 
 // Switches the settings of the cards and the progress to another deck.
@@ -516,15 +457,12 @@ export function exportData() {
 }
 
 export function importData(data) {
-    if (data?.app !== "reci" || typeof data.progress !== "object" ||
-        Object.values(data.progress).some(p => p?.favs !== undefined && !validStars(p.favs))) throw new Error("not a progress file");
+    if (data?.app !== "reci" || typeof data.progress !== "object") throw new Error("not a progress file");
     progress.clear();
     for (const [k, v] of Object.entries(data.progress)) progress.set(k, sparse({ ...emptyProgress, ...v }));
     saveProgress();
-    if (data.prefs) {
-        for (const key of favBeforeKeys(stored,scoped(""))) delete stored[key];
-        setPrefs({ ...defaults, ...data.prefs, currentKey: null, lastShown: "", pendingAnswer: null });
-    } else changed();
+    if (data.prefs) setPrefs({ ...defaults, ...data.prefs, currentKey: null, lastShown: "", pendingAnswer: null });
+    else changed();
     return progress.size;
 }
 
@@ -585,7 +523,6 @@ export function scopeWrites(scopes,route) {
         if (file.shuffleSeed64 != null) latest[slot(scope,"seedOrigin")] = {raw:file.shuffleSeed64,value:file.prefs.shuffleSeed};
         else delete latest[slot(scope,"seedOrigin")];
         for (const k of ["lastShown","pendingAnswer","currentKey","courseSnapshot"]) delete latest[slot(scope,k)];
-        for (const key of favBeforeKeys(latest,slot(scope,""))) delete latest[key];
         writes.push([slot(scope,PROGRESS),JSON.stringify(legacyProjection({app:"reci",progress:file.progress}).progress)]);
     }
     if (route) {

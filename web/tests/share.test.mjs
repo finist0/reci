@@ -1,5 +1,5 @@
 // "Поделиться приложением": the links against tests/share-app.json, which ShareAppTest.kt and
-// ReciCore's ShareAppTests check too, and the QR codes of v216/qrcodegen.js against ZXing's in
+// ReciCore's ShareAppTests check too, and the QR codes of v217/qrcodegen.js against ZXing's in
 // tests/qr.json and against a reader of their own (qr-reader.mjs).
 // Usage: node --test web/tests/share.test.mjs
 
@@ -25,9 +25,9 @@ globalThis.fetch = async url => {
     return { ok: true, json: async () => JSON.parse(text), text: async () => text };
 };
 
-const R = await import("../v216/repo.js");
-const Decks = await import("../v216/decks.js");
-const S = await import("../v216/share.js");
+const R = await import("../v217/repo.js");
+const Decks = await import("../v217/decks.js");
+const S = await import("../v217/share.js");
 await R.load();
 
 const fixture = JSON.parse(readFileSync(resolve(WEB, "../tests/share-app.json"), "utf-8"));

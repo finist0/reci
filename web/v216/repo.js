@@ -4,7 +4,6 @@ import { lists, strip } from "./data.js";
 import { nounForms, nounTable, adjForms, adjTable, verbForms, verbTable } from "./forms.js";
 import * as Lemmas from "./lemmas.js";
 import * as WordIndex from "./word-index.js";
-import { serbian as teachesSerbian } from "./search.js";
 import * as G from "./grammar.js";
 import * as Decks from "./decks.js";
 import * as Schedule from "./schedule.js";
@@ -61,19 +60,14 @@ export function sectionFamilies() {
     return (snapshot?.families ?? []).filter(f => f.learned === d.target && f.translation === d.native);
 }
 const pairKey = d => JSON.stringify([d.target, d.native]);
-const ownSelection = d => !!library && !!snapshot?.selections.has(pairKey(d));
-
-// The selection of the pair, or null when it has none or its decks are all gone.
-function pairCategories(d) {
-    if (!ownSelection(d)) return null;
-    const saved = snapshot.selections.get(pairKey(d));
+export function categories() {
+    if (!library || !snapshot) return prefs.categories;
+    const d = Decks.current();
+    const saved = snapshot?.selections.get(pairKey(d));
+    if (!saved) return prefs.categories;
     const available = new Set(importedSections.map(([id]) => id));
     const valid = saved.filter(id => !id.startsWith("S:") || available.has(id));
-    return saved.length && !valid.length ? null : valid;
-}
-export function categories() {
-    const d = Decks.current();
-    return pairCategories(d) ?? (d.words || !ownSelection(d) ? prefs.categories : importedSections.map(([id]) => id));
+    return saved.length && !valid.length ? (d.words ? prefs.categories : [...available]) : valid;
 }
 
 function projectImports(d) {
@@ -204,7 +198,7 @@ async function loadDecks(privateLibrary) {
     ownsLibrary = !!library && !privateLibrary;
     Store.coordinatePrefs(library?.db);
     if (library) library.studyGeneration = Store.studyGeneration();
-    globalThis.addEventListener?.("storage",prefsStored);
+    globalThis.addEventListener?.("storage",invalidateRestoredStudy);
     if (!library) Decks.init(decks, ui);
     else await readLibrary(families => {
         Decks.init(decks, ui, families);
@@ -222,10 +216,8 @@ async function loadDecks(privateLibrary) {
     if (library) observeLibrary();
 }
 
-function prefsStored(event) {
-    if (event.key !== "reci.prefs") return;
-    if (JSON.parse(event.newValue)?.backupGeneration !== Store.studyGeneration()) location.reload();
-    else pending.then(() => { if (Store.rereadFavBefore()) Store.changed(); });
+function invalidateRestoredStudy(event) {
+    if (event.key === "reci.prefs" && JSON.parse(event.newValue)?.backupGeneration !== Store.studyGeneration()) location.reload();
 }
 
 function observeLibrary() {
@@ -235,9 +227,8 @@ function observeLibrary() {
         changeProjection(async () => {
             if (library !== source) return;
             if (event.data === "restored") { location.reload(); return; }
-            await pending;
-            Store.rereadFavBefore();
             if (event.data !== "study") return refresh();
+            await pending;
             const d = Decks.current();
             if (await library.revision() !== snapshot.revision) return refresh();
             const revision = snapshot.revision;
@@ -295,18 +286,15 @@ async function migratePair(d,state = snapshot) {
                 ids = [...Store.shippedCourse(d.id),...saved.filter(id => id.startsWith("S:"))];
                 await library.select(d.target,d.native,ids);
                 state.selections.set(pairKey(d),ids);
-                Store.keepFavBefore(d.id,d.native,Store.favBefore(d.id,""));
             }
-            Store.publishCourse(d.id,ids,Store.favBefore(d.id,d.native));
+            Store.publishCourse(d.id,ids);
         }
         return;
     }
     const ids = d.words ? [...Store.shippedCourse(d.id)] : imported.flatMap(f => f.sections.map(s => s.id));
     const winner = await library.initializeSelection(d.target,d.native,ids);
     state.selections.set(pairKey(d),winner);
-    if (!d.words) return;
-    Store.keepFavBefore(d.id,d.native,Store.favBefore(d.id,""));
-    Store.publishCourse(d.id,winner,Store.favBefore(d.id,d.native));
+    if (d.words) Store.publishCourse(d.id,winner);
 }
 
 function install(w,g,keepHistory = false) {
@@ -408,7 +396,7 @@ const indexes = new Map();
 
 function indexLookup(ix) {
     const by = WordIndex.lookup(ix);
-    return { resolve: (words, self = "") => WordIndex.resolve(ix, by, words, self), forms: k => WordIndex.forms(ix, by, k) };
+    return { resolve: (words, self = "") => WordIndex.resolve(ix, by, words, self) };
 }
 
 // Gives `then` the lookup of the words of deck d in its index, or null if there is none.
@@ -430,16 +418,6 @@ export function wordIndex(d, then) {
     return e.look || null;
 }
 
-// Gives `then` the forms of a headword for search.js index of deck d, whose cards are words, from
-// the index of our deck that teaches Serbian: d itself, else the first one listed, as a deck of
-// imported cards has no index. undefined, at once, when no imported card needs them; also when
-// there is no index.
-export function searchForms(d, words, then) {
-    const from = !teachesSerbian(d.target) || !words.some(w => w.family) ? null : d.target === "sr" && d.words ? d : Decks.all.find(x => x.target === "sr");
-    if (!from) return void then(undefined);
-    wordIndex(from, look => then(look?.forms));
-}
-
 // The lookup of the words of a deck held (lemmas.js), for a tap on a word of the user's language
 // on a card: made once while the deck is held, in slices as that of the deck learned, though
 // not in idle moments, as a finger waits for it; `then` gets it. A deck let go meanwhile stops
@@ -451,12 +429,16 @@ export function heldLemmas(o, then) {
     if (ix?.look) return void then(ix.look);
     if (o.lemThens) return void o.lemThens.push(then);
     o.lemThens = [then];
-    const held = () => others.get(o.deck.id) === o || void (o.lemThens = null);
-    sliced(o.words, o.deck.target, held, soon, lem => {
-        o.lem = lem;
-        for (const f of o.lemThens) f(lem);
+    const p = Lemmas.preparing(o.words, o.deck.target, o.deck.target === "sr" ? formsData : null);
+    const slice = () => {
+        if (others.get(o.deck.id) !== o) return void (o.lemThens = null);
+        if (!p.step(SLICE_MS)) return void soon(slice);
+        const lem = p.result();
+        o.lem = { resolve: (asked, self = "") => Lemmas.resolve(lem, asked, self) };
+        for (const f of o.lemThens) f(o.lem);
         o.lemThens = null;
-    });
+    };
+    soon(slice);
 }
 
 // The cards of a deck held and loaded, else null.
@@ -544,19 +526,6 @@ const SLICE_MS = 12;
 
 const idle = f => (globalThis.requestIdleCallback ? requestIdleCallback(f, { timeout: 500 }) : setTimeout(f));
 
-// Makes the lookup of words of a deck teaching target in slices of SLICE_MS, the first started by
-// start, the others soon after; gives it to done, unless alive() turns false before.
-function sliced(words, target, alive, start, done) {
-    const p = Lemmas.preparing(words, target, target === "sr" ? formsData : null);
-    const slice = () => {
-        if (!alive()) return;
-        if (!p.step(SLICE_MS)) return void soon(slice);
-        const lem = p.result();
-        done({ resolve: (asked, self = "") => Lemmas.resolve(lem, asked, self) });
-    };
-    start(slice);
-}
-
 // Runs f as a task of its own, after what is waiting already: a timeout of 0 would be held back
 // to 4 ms once nested.
 const soon = (() => {
@@ -602,13 +571,18 @@ export function lemmaLookup(then) {
     if (ix.look) return ix.look;
     if (lookup?.words === words) return lookup.lem;
     if (looking !== words) {
-        const ws = words;
+        const ws = words, target = Decks.current().target;
+        const p = Lemmas.preparing(ws, target, target === "sr" ? formsData : null);
         looking = ws;
-        sliced(ws, Decks.current().target, () => looking === ws, idle, lem => {
-            lookup = { words: ws, lem };
+        const slice = () => {
+            if (looking !== ws) return;
+            if (!p.step(SLICE_MS)) return void soon(slice);
+            const lem = p.result();
+            lookup = { words: ws, lem: { resolve: (asked, self = "") => Lemmas.resolve(lem, asked, self) } };
             looking = null;
             if (ws === words) then?.();
-        });
+        };
+        idle(slice);
     }
     return null;
 }
@@ -715,10 +689,9 @@ function saveLibrary(write) {
 }
 
 // Study actions can arrive while the preceding showing is still committing.
-// A quiet write changes nothing on the screen, unless it ends the notice of a failed one.
-function privateWrite(work,onFailure = false,quiet = false) {
+function privateWrite(work,onFailure = false) {
     const result = pending.then(work).then(value => {
-        if (!quiet || Store.libraryWriteFailed) Store.librarySaved(true);
+        Store.librarySaved(true);
         return value;
     }, () => {
         Store.librarySaved(false);
@@ -751,7 +724,7 @@ function durable(w, transform, publish,operation = "schedule") {
         publish?.();
         await Store.prefsWritten();
         return true;
-    },operation === "show" ? null : false,operation === "show");
+    },operation === "show" ? null : false);
 }
 
 function update(w, f) {
@@ -882,8 +855,7 @@ function advance(w, p, a) {
 export function toggleFav(w) {
     if (w.family) return durable(w,p => ({...p,fav:!p.fav}),null,"star");
     const native = Decks.current().native;
-    update(w,p => withStar(p,native,!starOf(p,native)));
-    if (categories().includes("M:fav")) queueKey = "";
+    return update(w,p => withStar(p,native,!starOf(p,native)));
 }
 
 // A list with ticks opened: a tap there takes back only what was tapped since.
@@ -954,20 +926,21 @@ function today() {
 
 export const todayCount = () => (prefs.todayDate === today() ? prefs.todayCount : 0);
 
-// A reload shows the same card again, and a showing must count once. True when it counted. That of
-// an imported card is saved some time after the card is drawn, which is not drawn anew for it: a
-// press or a selection begun meanwhile would be lost.
+// A reload shows the same card again, and a showing must count once. True when it counted.
 export function markShown(w) {
     const showing = `${w.key}#${prefs.cardCount}`;
     if (revisit || prefs.lastShown === showing) return false;
     const record = p => ({...p,seen:Math.min(2147483647, p.seen+1),last:clock.now(),showAt:0});
-    const counted = () => {
+    const publish = () => {
         const t = today();
-        return {todayDate:t,todayCount:prefs.todayDate === t ? prefs.todayCount+1 : 1,lastShown:showing};
+        setPrefs({todayDate:t,todayCount:prefs.todayDate === t ? prefs.todayCount+1 : 1,lastShown:showing});
     };
-    if (w.family) return durable(w,p => prefs.lastShown === showing ? null : record(p),() => Store.keepPrefs(counted()),"show");
+    if (w.family) return durable(w,p => prefs.lastShown === showing ? null : record(p),publish,"show");
     update(w,record);
-    Store.setPrefsWithProgress(counted());
+    // Saved before lastShown: the library lock runs the two writes in this order, so a page
+    // closed between them counts the showing again rather than losing it.
+    Store.saveProgress();
+    publish();
     return true;
 }
 
@@ -1189,64 +1162,18 @@ let revisit = false;
 // Set when nothing is left to show for the chosen sections.
 export let exhausted = false;
 
-const onlyFav = ids => ids.length === 1 && ids[0] === "M:fav";
-// Where the selection of the pair is the shared course, so is what the favourites replaced.
-const favSlot = d => (pairCategories(d) ? d.native : "");
-
-// True while the favourites alone are learned.
-export const learnsFavOnly = () => onlyFav(categories());
-
-// The sections «Учить только их» replaced, without those of decks deleted since; empty when there
-// is nothing to go back to.
-export function favSaved() {
-    if (!learnsFavOnly()) return [];
-    const d = Decks.current(), available = new Set(importedSections.map(([id]) => id));
-    return Store.favBefore(d.id,favSlot(d)).filter(id => !id.startsWith("S:") || available.has(id));
-}
-
-// «Учить только их»: the favourites become the whole selection, the one they replace is kept.
-export const learnFavOnly = () => setCategories(["M:fav"],prefs.order,true);
-
-// The words being learned then come back too: only their sections were left out meanwhile.
-// A second tap finds nothing kept any more.
-export function learnFavSaved() {
-    const ids = favSaved();
-    return ids.length > 0 && setCategories(ids,prefs.order);
-}
-
-// What the favourites replaced stays only while they alone are learned: a new order of them keeps
-// it, other sections drop it.
-function nextFavBefore(d, ids, keep) {
-    if (!onlyFav(ids)) return [];
-    if (learnsFavOnly()) return Store.favBefore(d.id,favSlot(d));
-    return keep ? categories() : [];
-}
-
-// keepReplaced: the sections learned now can be brought back (learnFavSaved).
-export function setCategories(ids, order, keepReplaced = false) {
+export function setCategories(ids, order) {
     const d = Decks.current();
-    if (ownSelection(d)) {
+    if (library && snapshot?.selections.has(pairKey(d))) {
         return privateWrite(async () => {
-            const before = nextFavBefore(d,ids,keepReplaced);
-            // On disk before the selection, which other tabs hear of: they read it then. Kept
-            // without the favourites alone being learned, it counts for nothing.
-            if (before.length) {
-                Store.keepFavBefore(d.id,d.native,before);
-                await Store.prefsWritten();
-            }
             await library.select(d.target,d.native,ids);
             snapshot.selections.set(pairKey(d),ids);
-            Store.keepFavBefore(d.id,d.native,before);
-            if (d.words) Store.publishCourse(d.id,ids,before);
+            if (d.words) Store.publishCourse(d.id,ids);
             setPref("order",order);
             resetPosition();
             return true;
         });
-    }
-    const before = nextFavBefore(d,ids,keepReplaced);
-    if (before.length) Store.keepFavBefore(d.id,"",before);
-    setPrefs({ categories: ids, order });
-    Store.keepFavBefore(d.id,"",before);
+    } else setPrefs({ categories: ids, order });
     resetPosition();
 }
 

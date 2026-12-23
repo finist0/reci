@@ -249,11 +249,10 @@ export const searchLetters = () => (target() !== "sr" ? []
 export const wordHint = () => (target() === "sr" ? "реч, reč" : target() === "ru" ? "слово" : "word");
 
 export const noVoice = () => (target() === "ru" ? t("Нет русского голоса") : target() === "en" ? t("Нет английского голоса")
-    : target() === "sr" ? t("Нет сербского, хорватского или боснийского голоса") : t("Нет голоса этого языка на устройстве"));
+    : t("Нет сербского, хорватского или боснийского голоса"));
 
-// What the voice test says: in the language of an imported deck, its name.
-export const greeting = () => (target() === "ru" ? "Добрый день" : target() === "en" ? "Good afternoon" : target() === "sr" ? "Добар дан"
-    : langName(target(), target()));
+// What the voice test says.
+export const greeting = () => (target() === "ru" ? "Добрый день" : target() === "en" ? "Good afternoon" : "Добар дан");
 
 export function shareText() {
     switch (current().id) {

@@ -18,13 +18,13 @@ globalThis.localStorage = {
     removeItem: k => storage.delete(k),
 };
 globalThis.document = { addEventListener() {}, visibilityState: "visible" };
-// A summer day (v216/season.js): in the season of snow a browser that never picked a theme gets a
+// A summer day (v217/season.js): in the season of snow a browser that never picked a theme gets a
 // winter one, and the tests that ask for the default would follow the day they run on.
 const SUMMER = "2026-07-01";
 globalThis.reciToday = SUMMER;
 
-const S = await import("../v216/store.js");
-const Th = await import("../v216/theme.js");
+const S = await import("../v217/store.js");
+const Th = await import("../v217/theme.js");
 
 const file = prefs => ({ app: "reci", format: 1, prefs, progress: {} });
 const shown = dark => Th.currentPalette(S.prefs, dark);
@@ -142,7 +142,7 @@ test("the colours of Своя тема of 2.14 go from the storage", async () =>
     const custom = fixture.choice.find(o => o.prefs.themeMode === "custom" && "customBg" in o.prefs);
     storage.set("reci.prefs", JSON.stringify(custom.prefs));
     try {
-        const old = await import("../v216/store.js?custom");
+        const old = await import("../v217/store.js?custom");
         old.setPrefs({ wordSize: old.prefs.wordSize });
         const kept = JSON.parse(storage.get("reci.prefs"));
         for (const k of Object.keys(custom.prefs).filter(k => k.startsWith("custom"))) assert.equal(k in kept, false, k);

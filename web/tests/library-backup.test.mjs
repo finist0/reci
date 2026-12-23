@@ -1,8 +1,8 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {readLibrary,exportLibrary,scopedBackup,validateScope} from "../v216/anki/library-backup.js";
-import {legacyProjection,scopeWrites,importData} from "../v216/store.js";
+import {readLibrary,exportLibrary,scopedBackup,validateScope} from "../v217/anki/library-backup.js";
+import {legacyProjection,scopeWrites,importData} from "../v217/store.js";
 
 const fixture = name => readFileSync(new URL("../../tests/"+name,import.meta.url));
 const storage = new Map();
@@ -33,7 +33,7 @@ test("a full backup preserves repeated source GUIDs, memberships and both transl
 });
 
 test("Android Long shuffle seeds retain their decimal identity and effective browser seed",async () => {
-    const {parseScope} = await import("../v216/anki/library-backup.js");
+    const {parseScope} = await import("../v217/anki/library-backup.js");
     const file = parseScope('{"app":"reci","prefs":{"shuffleSeed":9504000000000001},"progress":{}}');
     assert.equal(file.shuffleSeed64,"9504000000000001");
     assert.equal(file.prefs.shuffleSeed,Number(BigInt.asIntN(32,9504000000000001n)));
@@ -42,7 +42,7 @@ test("Android Long shuffle seeds retain their decimal identity and effective bro
 });
 
 test("a sparse shipped record can be shown and graded immediately after a full restore",async () => {
-    const S = await import("../v216/store.js"), R = await import("../v216/repo.js");
+    const S = await import("../v217/store.js"), R = await import("../v217/repo.js");
     const {scopes} = await readLibrary(fixture("library-backup/sample.recibackup"));
     for (const [key,value] of scopeWrites(scopes)) localStorage.setItem(key,value);
     S.rereadBackup();
@@ -59,7 +59,7 @@ test("a sparse shipped record can be shown and graded immediately after a full r
 });
 
 test("a showing at the exchange boundary survives export and restore",async () => {
-    const S = await import("../v216/store.js"), R = await import("../v216/repo.js");
+    const S = await import("../v217/store.js"), R = await import("../v217/repo.js");
     const {scopes} = await readLibrary(fixture("library-backup/counter.recibackup"));
     globalThis.indexedDB = {databases:async () => []};
     assert.equal(scopes.get("sr-ru").progress.stari.seen,2147480000);
@@ -73,7 +73,7 @@ test("a showing at the exchange boundary survives export and restore",async () =
 });
 
 test("full export refuses local progress outside the restore domain",async () => {
-    const S = await import("../v216/store.js");
+    const S = await import("../v217/store.js");
     globalThis.indexedDB = {databases:async () => []};
     localStorage.setItem("reci.progress",'{"stale":{"seen":-1}}');
     S.rereadBackup();
@@ -89,7 +89,7 @@ test("the star of each translation is a boolean in a backup and in a progress fi
 });
 
 test("compatible restore rejects a forged decimal before publication",async () => {
-    const {restoreProjection} = await import("../v216/anki/library-backup.js");
+    const {restoreProjection} = await import("../v217/anki/library-backup.js");
     for (const raw of ["bad","10"]) {
         const file = {app:"reci",prefs:{shuffleSeed:9},shuffleSeed64:raw,progress:{}};
         await assert.rejects(restoreProjection("sr-ru",file),/invalidBackup/);
@@ -121,7 +121,7 @@ test("database discovery without enumeration already owns the file reservation",
 });
 
 test("language aliases keep one historical spelling per scope",async () => {
-    const {encode} = await import("../v216/anki/library-backup.js");
+    const {encode} = await import("../v217/anki/library-backup.js");
     const file = {app:"reci",progress:{}};
     const make = tags => encode({languages:["sr",...tags],scopes:[file,...tags.map(() => file)],
         route:{learned:"sr",translation:"ru"}});
@@ -132,7 +132,7 @@ test("language aliases keep one historical spelling per scope",async () => {
 });
 
 test("installed language scopes retain their independent clocks and progress",async () => {
-    const {languageStore} = await import("../v216/decks.js");
+    const {languageStore} = await import("../v217/decks.js");
     const {scopes,data} = await readLibrary(fixture("library-backup/resident-scopes.recibackup"));
     assert.deepEqual(scopes,(await readLibrary(fixture("library-backup/grouped-scopes.recibackup"))).scopes);
     for (const [i,tag] of ["sr","srp","sh","sr-Latn"].entries()) {
@@ -144,9 +144,9 @@ test("installed language scopes retain their independent clocks and progress",as
 });
 
 test("a text-derived identity survives HTML entity expansion and exchange",async () => {
-    const {mapNotes,readText} = await import("../v216/anki/anki-text.js");
-    const {mergePreview} = await import("../v216/import-library.js");
-    const {encode} = await import("../v216/anki/library-backup.js");
+    const {mapNotes,readText} = await import("../v217/anki/anki-text.js");
+    const {mergePreview} = await import("../v217/import-library.js");
+    const {encode} = await import("../v217/anki/library-backup.js");
     const preview = mapNotes(readText(fixture("library-backup/expanded.tsv")));
     const family = mergePreview({id:"one",name:"Words",learned:"fr",translation:"en",sections:[],cards:[]},preview);
     const word = family.cards[0].fields[0];
@@ -192,7 +192,7 @@ test("scoped JSON carries shipped progress and keeps device settings on the rece
 // transaction survives between connections as it does on a page restart.
 test("the journal recovers old or committed generations at each callback",async () => {
     globalThis.IDBKeyRange ??= {bound:() => undefined};
-    const {ImportLibrary} = await import("../v216/import-library.js");
+    const {ImportLibrary} = await import("../v217/import-library.js");
     const image = await readLibrary(fixture("library-backup/sample.recibackup"));
     for (const stop of ["prepared","library","publishing","reci.progress","reci.prefs","committed","successor"]) {
         storage.clear();
@@ -257,7 +257,7 @@ test("the journal recovers old or committed generations at each callback",async 
 });
 
 test("a queued study writer publishes the exported clock and retry together",async t => {
-    const {ImportLibrary} = await import("../v216/import-library.js");
+    const {ImportLibrary} = await import("../v217/import-library.js");
     storage.clear();
     storage.set("reci.prefs",'{"cardCount":10}');
     const store = {openCursor() {
@@ -280,7 +280,7 @@ test("a queued study writer publishes the exported clock and retry together",asy
 });
 
 test("full export keeps overdue retries ordered at the clock boundary",async () => {
-    const {fullClockMax} = await import("../v216/import-review.js");
+    const {fullClockMax} = await import("../v217/import-review.js");
     storage.clear();
     storage.set("reci.prefs",JSON.stringify({cardCount:fullClockMax}));
     storage.set("reci.progress",'{"first":{"showAt":50},"second":{"showAt":10}}');

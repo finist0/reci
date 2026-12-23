@@ -7,8 +7,8 @@ import { readFileSync } from "node:fs";
 globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
 globalThis.document = { addEventListener() {}, visibilityState: "visible" };
 
-const E = await import("../v216/school-exercises.js");
-const { fold } = await import("../v216/search.js");
+const E = await import("../v217/school-exercises.js");
+const { fold } = await import("../v217/search.js");
 const fx = JSON.parse(readFileSync(new URL("../../tests/school-exercises.json", import.meta.url)));
 
 test("the numbers of a seed are the same on every platform", () => {

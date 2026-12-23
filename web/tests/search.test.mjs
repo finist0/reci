@@ -12,8 +12,8 @@ globalThis.document = { addEventListener() {}, visibilityState: "visible" };
 
 const WEB = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const json = path => JSON.parse(readFileSync(resolve(WEB, path), "utf-8"));
-const S = await import("../v216/search.js");
-const { parse } = await import("../v216/repo.js");
+const S = await import("../v217/search.js");
+const { parse } = await import("../v217/repo.js");
 
 const text = json("../tests/search-text.json");
 const fx = json("../tests/search-decks.json");
@@ -148,9 +148,9 @@ test("the search cases over the small decks", () => {
 });
 
 test("the search cases over the cards of imported decks, Serbian by our forms, others by stems or as written", async () => {
-    const WI = await import("../v216/word-index.js");
-    const { importedExamples } = await import("../v216/repo.js");
-    const { importedSenses } = await import("../v216/anki/anki-text.js");
+    const WI = await import("../v217/word-index.js");
+    const { importedExamples } = await import("../v217/repo.js");
+    const { importedSenses } = await import("../v217/anki/anki-text.js");
     const im = json("../tests/search-imported.json");
     const wix = WI.read(im.index, im.listed);
     const by = WI.lookup(wix);
@@ -215,7 +215,7 @@ function real(id) {
 }
 
 test("the fast folding gives the keys of the plain steps for every field of the decks the app carries", async () => {
-    const D = await import("../v216/data.js");
+    const D = await import("../v217/data.js");
     const plain = (text, lang) => {
         const s = D.copied(text).normalize("NFC").toLowerCase().replaceAll("ё", "е").replace(/[[\]{}]/g, "")
             .replace(/[^\p{L}\p{Nd}\p{M}]+/gu, " ").trim();

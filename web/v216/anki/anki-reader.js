@@ -75,16 +75,15 @@ function rows(db, sql, limit, visit) {
     } finally { stmt.free(); }
 }
 
-function discover(db, modern, facts, limits = {}) {
+function discover(db, modern, limits = {}) {
     db.run("PRAGMA trusted_schema=OFF; PRAGMA query_only=ON");
     const required = new Set(["col", "cards", "notes", ...(modern ? ["notetypes", "fields", "decks", "templates"] : [])]);
     rows(db, "SELECT name,type,sql FROM sqlite_master WHERE type='table'", 512, ([name, type, sql]) => {
         if (type === "table" && /^CREATE TABLE\b/i.test(sql) && !/\b(?:GENERATED|AS\s*\()/i.test(sql)) required.delete(name);
     });
     if (required.size) fail("invalidCollection");
-    const versions = db.exec("SELECT CAST(ver AS INTEGER) FROM col LIMIT 2")[0]?.values ?? [];
-    facts.schema = versions[0]?.[0];
-    if (versions.length !== 1 || facts.schema !== (modern ? 18 : 11)) fail("unsupportedVersion");
+    const versions = db.exec(`SELECT CAST(ver AS INTEGER) = ${modern ? 18 : 11} FROM col LIMIT 2`)[0]?.values ?? [];
+    if (versions.length !== 1 || versions[0][0] !== 1) fail("unsupportedVersion");
     const decks = new Map(), models = new Map();
     const hints = Object.create(null), readingFields = Object.create(null);
     function template(model, text) {
@@ -128,7 +127,6 @@ function discover(db, modern, facts, limits = {}) {
     }
     if (models.size > 512 || decks.size > 512) fail("limit");
     for (const m of models.values()) if (Object.keys(m.fields).length !== m.fields.length) fail("invalidCollection");
-    facts.types = [...models.values()].map(m => m.fields);
     const memberships = new Map();
     rows(db, "SELECT CAST(nid AS TEXT),CAST(did AS TEXT),CAST(odid AS TEXT) FROM cards NOT INDEXED", 250000, ([nid, current, original]) => {
         const did = original !== "0" && decks.has(original) ? original : current;
@@ -148,8 +146,7 @@ function discover(db, modern, facts, limits = {}) {
         each({ noteId: id, guid: columnText.decode(guid), notetypeId: mid, fields:oversized ? [] : fields, oversized, cloze: model.cloze, sections });
     });
     const summary = new Summary();
-    facts.notes = 0;
-    scan(n => { summary.add(n); facts.notes = summary.size; });
+    scan(n => summary.add(n));
     return { summary, scan, close: () => db.close(), hints, readingFields, html: true, types: Object.fromEntries([...models].map(([id,m]) => [id, { id, name: m.name, fields: m.fields }])) };
 }
 
@@ -178,20 +175,16 @@ function protoInteger(bytes, wanted, visitBytes) {
     return 0;
 }
 
-// options.facts takes what is learned of the file on the way, for a report of a failure.
 export async function readAnki(name, bytes, options = {}) {
-    const facts = options.facts ?? {};
     const collectionLimit = Math.min(64 * MiB, options.limits?.collection ?? Infinity);
     if (bytes.length > Math.min(64 * MiB, options.limits?.input ?? Infinity)) fail("limit");
     if (/\.colpkg$|^collection\.apkg$/i.test(name)) fail("collectionBackup");
-    if (/\.(csv|tsv|txt)$/i.test(name)) return readText(bytes, { ...options, facts });
+    if (/\.(csv|tsv|txt)$/i.test(name)) return readText(bytes, options);
     if (!/\.apkg$/i.test(name)) fail("unsupportedFormat");
-    facts.format = "apkg";
     let entries;
     try { entries = directory(bytes); } catch (e) { fail(e.message === "limit" ? "limit" : "invalidArchive"); }
     const version = entries.has("meta") ? protoInteger(await extract(bytes, entries.get("meta"), 4096), 1)
         : entries.has("collection.anki21") ? 2 : 1;
-    facts.format += " " + version;
     if (![1, 2, 3].includes(version)) fail("unsupportedVersion");
     const members = ["", "collection.anki2", "collection.anki21", "collection.anki21b"];
     let data = await extract(bytes, entries.get(members[version]), collectionLimit);
@@ -206,6 +199,6 @@ export async function readAnki(name, bytes, options = {}) {
         // Every pass over the notes steps through this database again, so it
         // stays open until the source is closed.
         const db = new SQL.Database(data);
-        try { return discover(db, version === 3, facts, options.limits); } catch (e) { db.close(); throw e; }
+        try { return discover(db, version === 3, options.limits); } catch (e) { db.close(); throw e; }
     } catch (e) { fail(["limit", "unsupportedVersion"].includes(e.message) ? e.message : "invalidCollection"); }
 }

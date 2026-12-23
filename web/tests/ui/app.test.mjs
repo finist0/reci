@@ -18,11 +18,11 @@ async function app(t) {
     return page;
 }
 
-const currentKey = page => page.eval("import('./v216/repo.js').then(R => R.current()?.key)");
+const currentKey = page => page.eval("import('./v217/repo.js').then(R => R.current()?.key)");
 
 test("opens on the most frequent word of the default levels", async t => {
     const page = await app(t);
-    const expected = await page.eval("import('./v216/repo.js').then(R => R.words.find(w => w.level === 3 || w.level === 4).key)");
+    const expected = await page.eval("import('./v217/repo.js').then(R => R.words.find(w => w.level === 3 || w.level === 4).key)");
     assert.equal(await currentKey(page), expected);
     assert.equal(await page.eval("document.title"), "НЕРодная речь");
     assert.deepEqual(page.errors, []);
@@ -118,7 +118,7 @@ test("the app starts offline from the service worker cache", async t => {
         await page.reload();
         await page.waitFor("navigator.serviceWorker.controller", 30000);
     });
-    await page.waitFor("caches.match(new URL('v216/anki/library-backup.js',location.href))", 30000);
+    await page.waitFor("caches.match(new URL('v217/anki/library-backup.js',location.href))", 30000);
     await page.offline(true);
     await page.reload();
     assert.ok(await page.eval("!!document.querySelector('.headword, .article-title')"));

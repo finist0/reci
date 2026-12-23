@@ -8,23 +8,18 @@ import * as R from "./repo.js";
 import * as Decks from "./decks.js";
 import { t, plural, primary, native } from "./decks.js";
 import { prefs, setPref, setPrefs, keepPref, onChange, unsavedBackup, hasProgress, unsaved, cardScale, headSize, glassFilter, glassDim, WORD_SIZE, GLASS, GLASS_DIM, DONT_KNOW, UNSURE, KNOWN } from "./store.js";
-import { speak, voiceName, noVoice, onVoices, canSpeak, importedVoice, sayImported } from "./speech.js";
+import { speak, voiceName, onVoices, canSpeak } from "./speech.js";
 import * as T from "./telemetry.js";
 import * as W from "./whatsnew.js";
 import * as Th from "./theme.js";
 import * as G from "./grammar.js";
 import * as SC from "./search.js";
-import * as Typed from "./typed-answer.js";
 import * as Tut from "./tutorial.js";
 import * as Lm from "./lemmas.js";
 import * as Tours from "./tours.js";
 import * as Tour from "./tour.js";
 import * as Season from "./season.js";
 import * as S from "./share.js";
-import * as List from "./school-list.js";
-import * as Drill from "./school-exercises.js";
-import { importedSenses } from "./anki/anki-text.js";
-import { createNoteView } from "./note-view.js";
 
 const esc = D.esc;
 
@@ -144,8 +139,7 @@ function saveScroll(entry) {
 }
 
 // The help is not counted in the statistics.
-// The server counts only the screens it knows.
-const UNCOUNTED = new Set(["howto", "columns", "drills", "drill"]);
+const UNCOUNTED = new Set(["howto"]);
 
 // The tour of a screen, if it has one (tours.js). The tour of the forms tells a tap on a case,
 // which only the table of a noun has: on an adjective or a verb it would wait for a target that
@@ -363,18 +357,13 @@ function linksOf(w) {
     const lem = R.cardLookup(lookupDone);
     drawnWithoutLinks ||= !lem;
     if (!lem) return null;
-    const heads = R.isArticle(w) || w.pos === "phrase";
+    const d = Decks.current(), heads = R.isArticle(w) || w.pos === "phrase";
     const texts = [...w.examples.map(e => [e.text, true]),
         ...[...w.meanings, ...w.examples.map(e => e.tr), w.note, ...w.tips, ...glosses(w)].filter(Boolean).map(s => [s, false])];
-    cardLinks = { key: w.key, words: R.words, links: lem.resolve(learnedWords(texts, heads), w.key) };
-    return cardLinks.links;
-}
-
-// The words of the language learned in the texts of a card, each [text, own].
-function learnedWords(texts, heads) {
-    const d = Decks.current();
-    return new Set(texts.flatMap(([text, own]) =>
+    const asked = new Set(texts.flatMap(([text, own]) =>
         Lm.pieces(text, own, d.target, d.native).filter(p => p.learned && (heads || !p.head)).map(p => p.text)));
+    cardLinks = { key: w.key, words: R.words, links: lem.resolve(asked, w.key) };
+    return cardLinks.links;
 }
 
 // The translations of the words a card lists after a dash (relatedRow): their words open cards
@@ -418,33 +407,9 @@ const relatedRow = (r, links, self = "") => `
 
 // An example with the speaker before it, which says it; a tap on the example itself opens the
 // cards of its words, and says nothing. The words of its translation open cards as those of a
-// note do. key: the card, where the example may have a note of its own.
-const exampleRow = (e, links, heads, cls = "", tour = null, literal = null, key = null) => `
-            <div class="example ${cls}"${key === null ? "" : ` data-card="${esc(key)}" data-example="${esc(e.text)}"`}>${literal ? "" : `<button class="say-ex" ${act("say", plain(e.text))} aria-label="${t("Произнести пример")}">${icon("volume")}</button>`}<div class="ex-body"><span class="sr-text" ${langAttr(literal?.learned ?? Decks.current().target)}>${literal ? highlighted(e.text) : linkedText(e.text, true, links, heads, tour)}</span><span class="ru" ${langAttr(literal?.translation ?? Decks.current().native)}>${literal ? esc(e.tr) : linkedText(e.tr, false, links)}</span>${key === null ? "" : `<div class="ex-note" aria-live="polite" ${langAttr(Decks.current().native)}>${noteView.note(key, e.text)}</div>`}</div>${
-                key === null ? "" : `<span class="ex-ask">${noteView.button(Decks.current(), key, e.text)}</span>`}</div>`;
-
-// The notes on the examples of the card on screen (note-view.js). The words of a note open cards
-// as those of a note of the card do.
-const noteView = createNoteView({ act, redraw: redrawNotes, linked(key, text) {
-    const lem = R.cardLookup(lookupDone);
-    drawnWithoutLinks ||= !lem;
-    return linkedText(text, false, lem?.resolve(learnedWords([[text, false]], true), key));
-} });
-
-function redrawNotes(sentence) {
-    onShownDeck(() => {
-        for (const row of root.querySelectorAll("[data-example]")) {
-            const { card, example } = row.dataset;
-            if (sentence !== undefined && sentence !== example) continue;
-            const ask = row.querySelector(".ex-ask"), note = row.querySelector(".ex-note");
-            const focused = row.contains(document.activeElement) && document.activeElement.matches(".ask-ex, .retry-ex");
-            ask.innerHTML = noteView.button(Decks.current(), card, example);
-            note.innerHTML = noteView.note(card, example);
-            if (focused) ask.firstElementChild?.focus();
-        }
-    });
-    fit();
-}
+// note do.
+const exampleRow = (e, links, heads, cls = "", tour = null, literal = null) => `
+            <div class="example ${cls}">${literal ? "" : `<button class="say-ex" ${act("say", plain(e.text))} aria-label="${t("Произнести пример")}">${icon("volume")}</button>`}<div class="ex-body"><span class="sr-text" ${langAttr(literal?.learned ?? Decks.current().target)}>${literal ? highlighted(e.text) : linkedText(e.text, true, links, heads, tour)}</span><span class="ru" ${langAttr(literal?.translation ?? Decks.current().native)}>${literal ? esc(e.tr) : linkedText(e.tr, false, links)}</span></div></div>`;
 
 // The word of an example the card tour points at, on its demo card: [the example, the word].
 function tourWord(w, links) {
@@ -558,10 +523,9 @@ function details(w) {
     let out = "";
     const links = linksOf(w);
     const word = tourWord(w, links);
-    noteView.show(top(), Decks.current(), w.key);
     if (w.examples.length) {
         out += divider + sectionLabel(t("Примеры")) + '<div class="examples">' +
-            w.examples.map((e, i) => exampleRow(e, links, w.pos === "phrase", "", word?.[0] === i ? word[1] : null, null, w.key)).join("") + "</div>";
+            w.examples.map((e, i) => exampleRow(e, links, w.pos === "phrase", "", word?.[0] === i ? word[1] : null)).join("") + "</div>";
     }
     if (w.syn.length || w.ant.length) {
         out += divider;
@@ -582,22 +546,16 @@ function details(w) {
     return out;
 }
 
-// Only a voice of the device says the word of an imported card, else there is no speaker (speech.js).
-const importedSpeaker = w => importedVoice(w)
-    ? `<div class="gramrow"><button class="speak" ${act("sayimported", w.key)} aria-label="${t("Произнести")}">${icon("volume")}</button></div>` : "";
-
-// typing: the field that asks for the hidden word, in place of the button that shows it.
-function wordBody(w, { slide = false, covered = slide, hideWord = false, typing = "" } = {}) {
+function wordBody(w, { slide = false, covered = slide, hideWord = false } = {}) {
     if (w.family) {
         const learned = w.learned, translation = w.translation;
-        const word = hideWord ? typing || `<button class="hidden-word" ${act("reveal")}>${t("Показать слово")}</button>` : `<div class="headword" style="font-size:${w.cyr.trimEnd().endsWith("?") || w.cyr.trim().split(/\s+/).length >= 6 ? `calc(var(--word-size) * ${WORD_SIZE.phrase})` : "var(--word-size)"}" ${langAttr(learned)} data-head>${esc(w.cyr)}</div>`;
+        const word = hideWord ? `<button class="hidden-word" ${act("reveal")}>${t("Показать слово")}</button>` : `<div class="headword" style="font-size:${w.cyr.trimEnd().endsWith("?") || w.cyr.trim().split(/\s+/).length >= 6 ? `calc(var(--word-size) * ${WORD_SIZE.phrase})` : "var(--word-size)"}" ${langAttr(learned)} data-head>${esc(w.cyr)}</div>`;
         const meaning = covered && !hideWord ? `<button class="cover" ${act("uncover")}>${t("Показать перевод")}</button>` : meanings(w,hideWord);
-        const speaker = hideWord ? "" : importedSpeaker(w);
-        return `<div data-imported-text ${hideWord ? "" : `data-speaks="${esc(w.key)}"`} dir="auto">` + word + speaker + `<div class="meanings-box" dir="auto" ${langAttr(translation)}>${meaning}</div>` +
+        return `<div data-imported-text dir="auto">` + word + `<div class="meanings-box" dir="auto" ${langAttr(translation)}>${meaning}</div>` +
             (hideWord || covered ? "" : (w.examples.length ? divider + sectionLabel(t("Примеры")) + '<div class="examples">' + w.examples.map(e => exampleRow(e,null,false,"",null,w)).join("") + "</div>" : "") + (w.note ? `<div class="useful"><div class="useful-title">${t("Полезно знать")}</div>${esc(w.note)}</div>` : "")) + "</div>";
     }
     if (R.isArticle(w)) return articleBody(w);
-    if (hideWord) return recallBody(w, typing);
+    if (hideWord) return recallBody(w);
     const sec = secondary(w.cyr);
     // Phrases are several words long and would wrap badly at the headword size.
     const size = w.pos === "phrase" ? `calc(var(--word-size) * ${WORD_SIZE.phrase})` : "var(--word-size)";
@@ -615,17 +573,17 @@ function wordBody(w, { slide = false, covered = slide, hideWord = false, typing 
 }
 
 // The translation side only: meanings and grammar, with a button that shows the word.
-function recallBody(w, typing) {
+function recallBody(w) {
     // The translations of the examples as a hint; the sentences themselves would give the word away.
     const hints = w.examples.length
         ? divider + sectionLabel(Decks.howToSay()) + `<div class="hints">${w.examples.map(e => `<div>«${esc(native(e.tr))}»</div>`).join("")}</div>`
         : "";
     return `
-        ${typing || '<div class="hidden-word">· · ·</div>'}
+        <div class="hidden-word">· · ·</div>
         <div class="gram">${gramLine(w)}</div>
         ${meanings(w, true)}
         ${hints}
-        ${typing ? "" : `<button class="reveal" ${act("reveal")}>${t("Показать слово")}</button>`}`;
+        <button class="reveal" ${act("reveal")}>${t("Показать слово")}</button>`;
 }
 
 // Comparisons ("compare") and short notes ("note") share the card but not the word layout.
@@ -633,7 +591,6 @@ function articleBody(w) {
     const compare = w.pos === "compare";
     const links = linksOf(w);
     const d = Decks.current();
-    noteView.show(top(), d, w.key);
     // A comparison is titled by its meaning, else by the words it compares.
     const title = compare && !native(w.meanings[0] ?? "") ? `<div class="article-title" ${langAttr(d.target)} data-head>${esc(primary(w.cyr))}</div>`
         : `<div class="article-title" ${langAttr(d.native)} data-head>${nativeHtml(compare ? w.meanings[0] : w.cyr)}</div>`;
@@ -652,7 +609,7 @@ function articleBody(w) {
     }
     // The words in [ ] are those the article compares: links to their cards.
     if (w.examples.length) {
-        out += divider + sectionLabel(t("Примеры")) + '<div class="examples">' + w.examples.map(e => exampleRow(e, links, true, "plain", null, null, w.key)).join("") + "</div>";
+        out += divider + sectionLabel(t("Примеры")) + '<div class="examples">' + w.examples.map(e => exampleRow(e, links, true, "plain")).join("") + "</div>";
     }
     return out;
 }
@@ -671,54 +628,6 @@ function stageLabel(w) {
     return t("Новое слово");
 }
 
-// --- Typing the word («Вводить слово с клавиатуры», typed-answer.js) ---
-
-const learnedTag = w => w.learned ?? Decks.current().target;
-
-// Whether the card on screen waits for its word to be typed.
-const asksTyping = (w, s) => prefs.typeAnswer && s.recall && !s.revealed && Typed.typeable(w.cyr, w.pos, learnedTag(w));
-
-const typingField = (w, s) => `
-    <div class="typing">
-        <input data-input="typed" type="text" lang="${esc(learnedTag(w))}" dir="auto" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
-            enterkeyhint="done" placeholder="${t("Напишите слово")}" aria-label="${t("Напишите слово")}" value="${esc(s.typed ?? "")}">
-        <button class="reveal" ${act("check")}>${t("Проверить")}</button>
-        <button class="link" ${act("giveup")}>${t("Не помню")}</button>
-    </div>`;
-
-function verdictText({ kind, hint }) {
-    if (kind === Typed.RIGHT) return t("Верно");
-    if (kind === Typed.LOOSE) return t("Верно, но пишется так:");
-    if (kind === Typed.WRONG) return t("Неверно");
-    return hint === Typed.SE ? t("Почти: посмотрите на возвратную частицу") : hint === Typed.ARTICLE ? t("Почти: посмотрите на артикль")
-        : hint === Typed.MARKS ? t("Почти: посмотрите на буквы") : hint === Typed.PART ? t("Почти: это одно из слов карточки")
-        : hint === Typed.SYNONYM ? t("Тоже верно, но на этой карточке другое слово") : t("Почти: похоже на опечатку");
-}
-
-// Above the word once it is checked: the verdict, and what was typed against the word.
-function verdictBox(w, v) {
-    if (v.kind === Typed.EMPTY) return "";
-    const tags = { marked: "u", extra: "del", missing: "ins" };
-    const letters = v.kind === Typed.RIGHT || !v.diff.length ? "" : `<div class="compared" lang="${esc(learnedTag(w))}" dir="auto">${v.diff.map(([type, text]) =>
-        tags[type] ? `<${tags[type]}>${esc(text)}</${tags[type]}>` : esc(text)).join("")}</div>`;
-    return `<div class="verdict ${v.kind}"><b>${verdictText(v)}</b>${letters}${v.kind === Typed.NEAR ? `<div class="note">${t("Оцените сами: «Знаю» или «Не знаю»")}</div>` : ""}</div>`;
-}
-
-// The word is shown and the verdict answers for the user; a near miss waits for the buttons.
-function checkTyped(typed) {
-    const w = R.word(show.key);
-    show.verdict = Typed.check(typed, w.cyr, learnedTag(w), () => Typed.synonyms(w, R.words));
-    show.revealed = true;
-    if (show.verdict.kind !== Typed.EMPTY) announce(`${verdictText(show.verdict)} ${w.cyr}`);
-    schedule();
-    const knows = Typed.knows(show.verdict.kind);
-    if (knows !== null) answer(knows ? KNOWN : DONT_KNOW, false);
-}
-
-// Set by a turn of the card: the field of the next one takes the focus then, but not on the way
-// back from another screen, where a keyboard would jump up unasked.
-let turned = false;
-
 // Fixed for one showing of a card: answering moves the word to its next stage, but the card on
 // screen keeps the layout it was shown with. A later answer replaces the earlier one.
 let show = null;
@@ -726,8 +635,6 @@ let show = null;
 async function recordImpression(w) {
     const counted = await R.markShown(w);
     if (counted) T.count("cards");
-    // They count the cards of the day.
-    if (counted && top().name === "settings") schedule();
     return counted !== null;
 }
 
@@ -809,27 +716,22 @@ function cardScreen() {
             <div class="card-wrap"><div class="empty">
                 <div class="empty-title">${t("Здесь пока пусто")}</div>
                 <div class="empty-text">${t("В выбранных разделах не осталось слов")}</div>
-                ${R.favSaved().length ? `<button class="primary" ${act("favback")}>${t("Вернуть прежние слова")}</button>` : ""}
                 <button class="primary" ${act("categories")}>${t("Выбрать слова")}</button>
             </div></div>` + bottomNav();
     }
     const s = demo ? demoShow(w) : cardShow(w);
-    const typing = asksTyping(w, s);
-    // Once checked, the buttons are there whatever the setting: a near miss is graded by them.
-    const verdict = s.revealed ? s.verdict : null;
     const fav = R.starred(w);
     return head + `
         <div class="card-wrap">
             ${cardScroll(`card-${esc(s.id)}`, w, `
                 ${s.stage ? `<div class="stage" data-tour="card.stage">${esc(s.stage)}</div>` : ""}
-                ${verdict ? verdictBox(w, verdict) : ""}
-                ${wordBody(w, { typing: typing ? typingField(w, s) : "", slide: !demo && prefs.cardMode === 2 && !R.isArticle(w), covered: s.covered, hideWord: s.recall && !s.revealed })}`,
+                ${wordBody(w, { slide: !demo && prefs.cardMode === 2 && !R.isArticle(w), covered: s.covered, hideWord: s.recall && !s.revealed })}`,
                 `<button class="star ${fav ? "on" : ""}" ${act("fav", w.key)} data-long="favorites" aria-label="${t("Избранное")}" data-tour="card.star">${icon(fav ? "star" : "star_border")}</button>`)}
             ${learnedToast ? toast(learnedToast) : sentToast ? toast(sentToast) : ""}
         </div>
         ${Store.libraryWriteFailed ? toast(t("Не удалось сохранить изменения в колоде")) : unsaved() ? unsavedNotice() : Tour.holds() ? "" : statsNotice()}
         <div class="controls">
-            ${(prefs.useMarks || verdict) && !typing ? marksRow(s.answered, R.isArticle(w)) : ""}
+            ${prefs.useMarks ? marksRow(s.answered, R.isArticle(w)) : ""}
             ${bottomNav()}
         </div>
         ${reportDialog(top())}
@@ -1238,15 +1140,9 @@ const searchIx = () => (searchIndex?.words === R.words && searchIndex?.topics ==
 // searches what was typed meanwhile.
 function makeIndex(e) {
     if (searchIx()) return;
-    // The forms of our Serbian deck and a stemmer, whose file loads on demand, serve only the
-    // cards of an imported deck.
     setTimeout(() => {
-        const [d, words, topics] = [Decks.current(), R.words, R.topics];
-        R.searchForms(d, words, async forms => {
-            const stemmer = words.some(w => w.family) ? await SC.stemmer(d.target) : null;
-            if (!searchIx()) searchIndex = { words, topics, ix: SC.index(d, words, topics, forms, stemmer) };
-            searchAgain(e);
-        });
+        if (!searchIx()) searchIndex = { words: R.words, topics: R.topics, ix: SC.index(Decks.current(), R.words, R.topics) };
+        searchAgain(e);
     }, 0);
 }
 
@@ -1576,16 +1472,8 @@ function listScreen(e) {
     return `<div class="screen-col">${header(`${categoryName(e.arg)} · ${n}`)}
         ${searchField("list", t("найти в списке"), e.q, "inset")}
         <div class="scroll list" data-scroll="list" data-results>${listResults(e)}</div>
-        ${e.arg === "M:fav" ? learnFavButton(n) : ""}
+        ${e.arg === "M:fav" && n ? `<button class="primary wide learn-fav" ${act("learnfav")} data-tour="fav.learn">${t("Учить только их")}</button>` : ""}
     </div>`;
-}
-
-// While the favourites alone are learned, the button is the way back to the sections before them,
-// even with no favourite left. Chosen by hand they replaced nothing that was kept.
-function learnFavButton(n) {
-    const [action,title] = R.favSaved().length ? ["favback",t("Вернуть прежние слова")]
-        : R.learnsFavOnly() ? ["categories",t("Выбрать слова")] : ["learnfav",t("Учить только их")];
-    return n || action === "favback" ? `<button class="primary wide learn-fav" ${act(action)} data-tour="fav.learn">${title}</button>` : "";
 }
 
 // --- Grammar (ui/GrammarScreens.kt) ---
@@ -2001,7 +1889,7 @@ function settingsRoot() {
     ${groupTitle(t("Звук"))}
     ${panel(toggle(t("Произносить слово сразу"), null, prefs.autoSpeak, "autospeak") + line +
         navRow(t("Голос"), !canSpeak() ? t("Браузер не умеет озвучивать")
-            : voice ? t("%s · нажмите, чтобы послушать", voice[0].toUpperCase() + voice.slice(1)) : noVoice(), "testvoice"))}
+            : voice ? t("%s · нажмите, чтобы послушать", voice[0].toUpperCase() + voice.slice(1)) : Decks.noVoice(), "testvoice"))}
     ${panel(section("data") + line +
         navRow(t("Написать разработчику"), T.state.queue.length ? t("Ждут отправки: %d", T.state.queue.length) : t("Идея, ошибка или вопрос"), "write") + line +
         section("feedback") + line + navRow(t("Поделиться"), null, "shareapp") + line + section("about"))}`;
@@ -2015,7 +1903,6 @@ function learningSettings() {
     t("Видно только слово: перевод открывается по нажатию.")][prefs.cardMode];
     const sizes = [10, 15, 20, 30];
     return panel(choice(t("Карточки"), [t("Обучение"), t("Перевод"), t("Слово")], prefs.cardMode, "cardmode") + `<div class="note">${esc(modeText)}</div>` + line +
-        toggle(t("Вводить слово с клавиатуры"), prefs.cardMode === 2 ? t("В режиме «Слово» вводить нечего") : t("Поле для ввода вместо кнопки «Показать слово»"), prefs.typeAnswer, "typeanswer") + line +
         choice(t("Слов в работе одновременно"), sizes.map(String), Math.max(0, sizes.indexOf(prefs.activeSize)), "activesize") + line +
         toggle(t("Кнопки «Не знаю / Знаю»"), null, prefs.useMarks, "usemarks") + line +
         toggle(t("Проверять выученные слова"), t("Через неделю, потом всё реже, до раза в год; забытые слова\u00A0— чаще"), prefs.reviewKnown, "reviewknown") + line +
@@ -2230,119 +2117,7 @@ function qrScreen(e) {
     </div>`;
 }
 
-// --- A private deck in columns (school-list.js) ---
-
-let listIndex = null;
-// The dictionary of the deck learned by headword, for the card a row opens.
-function listDictionary() {
-    if (listIndex?.words !== R.words) listIndex = {words:R.words, index:List.dictionaryIndex(R.words, Decks.current().target)};
-    return listIndex.index;
-}
-
-const columnFamily = e => R.sectionFamilies().find(f => f.id === e.arg);
-const columnRows = f => List.columnRows(f, text => importedSenses(text).map(s => s.text));
-const COLUMN_SIDES = [["", "Оба столбика"], ["word", "Скрыть слова"], ["meaning", "Скрыть переводы"]];
-
-// A hidden half is not in the page until it is shown, so a screen reader does not read it out.
-function columnsScreen(e) {
-    const f = columnFamily(e);
-    if (!f) return `<div class="screen-col">${header("")}</div>`;
-    const rows = columnRows(f), hide = e.hide ?? "";
-    if (e.order?.length !== rows.length) e.order = rows.map((_, i) => i);
-    e.shown ??= new Set();
-    const side = ([value, label]) => `<button class="chip ${hide === value ? "on" : ""}" role="radio" aria-checked="${hide === value}" ${act("colhide", value)}>${esc(t(label))}</button>`;
-    const cell = (text, hidden) => (hidden ? '<span class="col-hidden"></span>' : esc(text));
-    return `<div class="screen-col">${header(f.name)}
-        <div class="flow tabs" role="radiogroup" aria-label="${esc(t("Столбики"))}">${COLUMN_SIDES.map(side).join("")}</div>
-        <div class="flow"><button class="chip" ${act("colshuffle")}>${esc(t("Перемешать"))}</button><button class="chip" ${act("drills", f.id)}>${esc(t("Задания"))}</button></div>
-        <div class="scroll list columns" data-scroll="columns">${e.order.map(i => {
-            const r = rows[i], open = e.shown.has(r.key);
-            const word = primary(r.word), meaning = native(r.meanings.join("; "));
-            const hideWord = hide === "word" && !open, hideMeaning = hide === "meaning" && !open;
-            return `<button class="col-row" ${act("colreveal", r.key)} data-long="colcard"${hide ? ` aria-expanded="${open}"` : ""}
-                aria-label="${esc(hideWord ? meaning : hideMeaning ? word : word + " — " + meaning)}"><span class="col-word">${cell(word, hideWord)}</span><span class="col-meaning">${cell(meaning, hideMeaning)}</span></button>`;
-        }).join("")}</div>
-    </div>`;
-}
-
-// --- The exercises over a private deck (school-exercises.js) ---
-
-// An answer counts once: a second tap on an option or a cell does nothing.
-function settleDrill(run, ok) {
-    run.answered = true;
-    run.ok = ok;
-    if (ok) run.right++;
-    else run.wrong.push(run.q.key);
-    render();
-}
-
-const DRILLS = {meaning:"Слово → перевод", word:"Перевод → слово", spelling:"Как пишется", snake:"Змейка из букв", blank:"Пропущенное слово"};
-let drillPool = null, drillDeck = null;
-// A private deck as the exercises read it, made again when the cards change.
-function drillDeckOf(f) {
-    const lang = Decks.current().target;
-    if (drillPool?.words !== R.words)
-        drillPool = {words:R.words, pool:Drill.poolOf(R.words.filter(w => !w.family && !R.isArticle(w)).map(w => [w.cyr, w.meanings]), lang, Decks.current().native)};
-    if (drillDeck?.family !== f || drillDeck.pool !== drillPool.pool)
-        drillDeck = {family:f, pool:drillPool.pool, deck:Drill.deckOf(columnRows(f), lang, drillPool.pool)};
-    return drillDeck.deck;
-}
-
-function drillsScreen(e) {
-    const f = columnFamily(e);
-    if (!f) return `<div class="screen-col">${header("")}</div>`;
-    const deck = drillDeckOf(f);
-    return `<div class="screen-col">${header(t("Задания"))}<div class="scroll list" data-scroll="drills">${Drill.TYPES.map(type => {
-        const n = Drill.asked(deck, type).length;
-        return n ? `<button class="row" ${act("drill", type + "|" + f.id)}><span class="row-word">${esc(t(DRILLS[type]))}</span><span class="row-sub">${esc(t("Вопросов: %d", n))}</span></button>`
-            : `<div class="row" aria-disabled="true"><span class="row-word">${esc(t(DRILLS[type]))}</span><span class="row-sub">${esc(t("Не подходит для этого списка"))}</span></div>`;
-    }).join("")}</div></div>`;
-}
-
-// One pass over the questions; only keys, if given, are asked again (the mistakes). The answers
-// stay in the session: the schedule of ordinary study does not change.
-function startDrill(type, f, keys) {
-    const seed = crypto.getRandomValues(new Uint32Array(1))[0];
-    return nextQuestion({pass:Drill.pass(drillDeckOf(f), type, seed, keys), i:-1, right:0, wrong:[]});
-}
-
-function nextQuestion(run) {
-    const i = run.i + 1;
-    return Object.assign(run, {i, q:i < run.pass.total ? run.pass.next() : null, answered:false, ok:false, picked:null, chosen:[], miss:null, missed:false});
-}
-
-function drillScreen(e) {
-    const [type, id] = e.arg.split("|");
-    const f = columnFamily({arg:id});
-    if (!f) return `<div class="screen-col">${header("")}</div>`;
-    const run = e.run ??= startDrill(type, f), q = run.q;
-    if (!q) return `<div class="screen-col">${header(t(DRILLS[type]))}<div class="drill">
-        <p class="drill-prompt" role="status">${esc(t("Правильно: %d из %d", run.right, run.pass.total))}</p>
-        ${run.wrong.length ? `<button class="primary wide" ${act("drillagain", "wrong")}>${esc(t("Повторить ошибки"))}</button>` : ""}
-        <button class="primary wide" ${act("drillagain", "all")}>${esc(t("Ещё раз"))}</button></div></div>`;
-    const target = q.type === "meaning" || q.type === "blank";
-    const prompt = q.type === "meaning" ? primary(q.prompt) : q.type === "blank" ? primary(run.answered ? q.sentence : q.prompt) : native(q.prompt);
-    let body;
-    if (q.type === "snake") {
-        body = `<p class="drill-hint">${esc(t("Найдите слово: начните с выделенной буквы и идите по соседним клеткам"))}</p>
-            <div class="snake" style="--size:${q.size}">${q.cells.map((c, i) => `<button class="snake-cell${i === q.start ? " start" : ""}${run.chosen.includes(i) ? " on" : ""}${run.miss === i ? " miss" : ""}"
-                ${i === q.start ? `aria-label="${esc(primary(c))}, ${esc(t("Начало слова"))}"` : ""} ${act("snaketap", i)} aria-pressed="${run.chosen.includes(i)}"${run.answered ? " disabled" : ""}>${esc(primary(c))}</button>`).join("")}</div>
-            ${run.chosen.length && !run.answered ? `<button class="chip" ${act("snakeundo")}>${esc(t("Убрать букву"))}</button>` : ""}`;
-    } else {
-        body = `<div class="drill-options">${q.options.map((o, i) => `<button class="drill-option${run.answered && i === q.answer ? " right" : ""}${run.answered && i === run.picked && i !== q.answer ? " wrong" : ""}"
-            ${act("drillpick", i)}${run.answered ? " disabled" : ""}>${esc(q.type === "meaning" ? native(o) : primary(o))}</button>`).join("")}</div>`;
-    }
-    const verdict = run.answered ? `<p class="drill-verdict ${run.ok ? "right" : "wrong"}" role="status">${esc(t(run.ok ? "Верно" : "Ошибка"))}${
-        q.type === "snake" ? ": " + esc(primary(q.letters.join(""))) : ""}</p>
-        <button class="primary wide" ${act("drillnext")} autofocus>${esc(t("Дальше"))}</button>` : "";
-    return `<div class="screen-col">${header(t(DRILLS[type]), "", {action:`<span class="drill-count">${run.i + 1} / ${run.pass.total}</span>`})}
-        <div class="drill"><p class="drill-prompt${target ? " target" : ""}">${esc(prompt)}</p>${q.type === "blank" ? `<p class="drill-hint">${esc(native(q.translation))}</p>` : ""}${body}${verdict}</div></div>`;
-}
-
 const screens = {
-    drills: drillsScreen,
-    drill: drillScreen,
-    columns: columnsScreen,
     pair: pairScreen,
     schools: schoolsScreen,
     shareapp: shareAppScreen,
@@ -2381,7 +2156,7 @@ function render() {
     if (rendered === e) saveScroll(e);
     const focused = document.activeElement?.dataset?.input;
     // Restore focus after a toggle or the theme editor redraws the settings.
-    const toggle = document.activeElement?.matches?.("[aria-pressed][data-act], [aria-checked][data-act], [data-act=edittheme], [data-act=examplenote]") ? document.activeElement.dataset : null;
+    const toggle = document.activeElement?.matches?.("[aria-pressed][data-act], [aria-checked][data-act], [data-act=edittheme]") ? document.activeElement.dataset : null;
     drawnWithoutLinks = false;
     applyTheme();
     Season.showIcon(Season.current());
@@ -2432,8 +2207,6 @@ function render() {
     } else if (toggle) {
         root.querySelector(`[data-act="${toggle.act}"][data-arg="${CSS.escape(toggle.arg)}"]`)?.focus();
     }
-    if (turned && !Tour.running()) root.querySelector('[data-input="typed"]')?.focus();
-    turned = false;
     rendered = e;
     fit();
     Tour.afterRender();
@@ -2457,7 +2230,7 @@ function markFound(e) {
     for (const area of areas) {
         const walk = document.createTreeWalker(area, NodeFilter.SHOW_TEXT);
         for (let n = walk.nextNode(); n; n = walk.nextNode()) {
-            if (!n.nodeValue || n.parentElement.closest(".next-topic, .cover, .reveal, .ex-ask, .ex-note")) continue;
+            if (!n.nodeValue || n.parentElement.closest(".next-topic, .cover, .reveal")) continue;
             let b = n.parentElement;
             while (b !== area && getComputedStyle(b).display === "inline") b = b.parentElement;
             if (!blocks.has(b)) blocks.set(b, []);
@@ -2525,10 +2298,10 @@ function fit() {
         if (row.querySelector("[data-brief]") && cut()) row.classList.add("tight");
         if (cut()) row.classList.add("nodot");
     }
-    fitHeads();
     for (const el of root.querySelectorAll(".card-scroll")) fade(el);
     for (const el of root.querySelectorAll(SIDE_ROWS)) edges(el);
     fitForms();
+    fitHeads();
 }
 
 // The headword is smaller where its widest word would not fit its line, rather than broken inside
@@ -2587,19 +2360,7 @@ function schedule() {
     });
 }
 
-// The browser may bring its voices at any time: before the cards are loaded, or under a finger on
-// the card. So the card is not drawn anew: only the speaker of an imported one comes or goes.
-onVoices(() => {
-    if (top().name === "settings") schedule();
-    for (const body of root.querySelectorAll("[data-speaks]")) {
-        // The deck of a card under the open import dialog may have just been deleted.
-        const w = R.word(body.dataset.speaks);
-        const shown = body.querySelector(":scope > .gramrow"), speaker = w && importedSpeaker(w);
-        if (!speaker) shown?.remove();
-        else if (!shown) body.querySelector(":scope > .headword").insertAdjacentHTML("afterend", speaker);
-    }
-    fit();
-});
+onVoices(() => top().name === "settings" && schedule());
 systemDark.addEventListener("change", schedule);
 
 // The clock on the card ticks once a minute while the page is visible.
@@ -2679,23 +2440,22 @@ function switchDeck(d) {
 }
 
 let importOpen = false, manualImportPending = false;
-async function openImport() {
+async function openImport(auto = false) {
 
-    if (importOpen) { manualImportPending = true; return; }
+    if (importOpen) { if (!auto) manualImportPending = true; return; }
+    const incoming = /^#import(?:-error)?=/.test(location.hash);
     importOpen = true;
     try {
         const {openLibraryScreen} = await import("./import-screen.js");
-        const columns = await openLibraryScreen(async publication => {
+        await openLibraryScreen(auto,async publication => {
             await R.importChanged(publication);
             if (publication) {
                 show = null;
                 if (Decks.pairPending()) Decks.pairChosen();
                 home();
             }
-        },{deck:Decks.current,words:() => R.words,favourites:() => R.words.filter(w => R.inCategory(w,"M:fav"))},
-            () => appVersion || "unknown");
-        if (columns) go("columns", columns);
-    } catch { alert(t("Не удалось прочитать или сохранить колоду")); }
+        });
+    } catch { if (!auto || incoming) alert(t("Не удалось прочитать или сохранить колоду")); }
     finally {
         importOpen = false;
         if (manualImportPending) { manualImportPending = false; void openImport(); }
@@ -2753,59 +2513,6 @@ const actions = {
         render();
     },
     detail: arg => go("detail", arg),
-    drills: id => go("drills", id),
-    drill: arg => go("drill", arg),
-    drillpick: i => {
-        const run = top().run, q = run.q;
-        if (run.answered) return;
-        run.picked = Number(i);
-        settleDrill(run, run.picked === q.answer);
-    },
-    snaketap: i => {
-        const run = top().run, q = run.q, cell = Number(i);
-        if (run.answered) return;
-        if (Drill.snakeStep(q, run.chosen, cell)) {
-            run.chosen.push(cell);
-            run.miss = null;
-            if (run.chosen.length === q.letters.length) return void settleDrill(run, !run.missed);
-        } else {
-            run.missed = true;
-            run.miss = cell;
-        }
-        render();
-    },
-    snakeundo: () => {
-        const run = top().run;
-        if (!run.answered) run.chosen.pop();
-        render();
-    },
-    drillnext: () => {
-        nextQuestion(top().run);
-        render();
-    },
-    drillagain: which => {
-        const e = top(), [type, id] = e.arg.split("|");
-        e.run = startDrill(type, columnFamily({arg:id}), which === "wrong" ? new Set(e.run.wrong) : null);
-        render();
-    },
-    colhide: side => {
-        const e = top();
-        e.hide = side;
-        e.shown = new Set();
-        render();
-    },
-    colshuffle: () => {
-        const e = top();
-        e.order = List.shuffled(e.order);
-        e.shown = new Set();
-        render();
-    },
-    colreveal: key => {
-        const e = top();
-        if (!e.hide) return;
-        if (!e.shown.delete(key)) e.shown.add(key);
-        render();
-    },
     // The popup of a case in the table of forms: a tap on a case opens it, on the open one closes it.
     case: (arg, el) => caseOpen(top().caseOpen === arg ? null : arg, el === document.activeElement, arg),
     caseref: arg => {
@@ -2824,9 +2531,6 @@ const actions = {
     "learned-card": arg => go("detail", arg, null, null),
     list: arg => go("list", arg),
     say: arg => speak(arg),
-    examplenote: (arg, el) => noteView.toggle(Decks.current(), el.closest("[data-card]").dataset.card, arg),
-    retrynote: (arg, el) => noteView.load(Decks.current(), el.closest("[data-card]").dataset.card, arg),
-    sayimported: key => sayImported(R.word(key)),
     word: arg => {
         const e = top();
         openWord(arg, e.name === "detail" ? e.arg : R.current()?.key);
@@ -2854,8 +2558,11 @@ const actions = {
         });
     },
     // The starred cards are a list of one's own: it is learnt on its own straight from the list.
-    learnfav: () => afterStudy(R.learnFavOnly(),toCard),
-    favback: () => afterStudy(R.learnFavSaved(),toCard),
+    learnfav: () => {
+        afterStudy(R.setCategories(["M:fav"],prefs.order),saved => {
+            if (saved !== false) history.go(1 - stack.length);
+        });
+    },
     reveal: () => {
         if (show) show.revealed = true;
         schedule();
@@ -2864,21 +2571,12 @@ const actions = {
         if (show) show.covered = false;
         schedule();
     },
-    check: () => checkTyped(show.typed ?? ""),
-    giveup: () => checkTyped(""),
-    prev: () => {
-        R.step(-1);
-        turned = true;
-    },
+    prev: () => R.step(-1),
     next: () => {
         R.step(1);
-        turned = true;
         const w = R.current();
         // Speech has to start inside the tap.
-        if (prefs.autoSpeak && w && !R.isArticle(w) && !R.asksRecall(w)) {
-            if (w.family) sayImported(w);
-            else speak(w.cyr);
-        }
+        if (prefs.autoSpeak && w && !w.family && !R.isArticle(w) && !R.asksRecall(w)) speak(w.cyr);
     },
     mark: arg => answer(Number(arg), false),
     familyToggle: id => {
@@ -2958,7 +2656,6 @@ const actions = {
     },
     cardmode: arg => setPref("cardMode", Number(arg)),
     activesize: arg => setPref("activeSize", [10, 15, 20, 30][Number(arg)]),
-    typeanswer: () => setPref("typeAnswer", !prefs.typeAnswer),
     usemarks: () => setPref("useMarks", !prefs.useMarks),
     reviewknown: () => setPref("reviewKnown", !prefs.reviewKnown),
     theme: browseTheme,
@@ -3200,11 +2897,6 @@ function countAnswer(w, a, learnedNow) {
     else T.count("answers", learnedNow ? "long" : a === KNOWN ? "know" : "dontknow");
 }
 
-// history.go(0) would reload the page on the card screen.
-function toCard(saved) {
-    if (saved !== false && stack.length > 1) history.go(1 - stack.length);
-}
-
 function afterStudy(result,complete) {
     if (result instanceof Promise) result.then(complete);
     else complete(result);
@@ -3243,10 +2935,6 @@ const longActions = {
     learned: () => answer(KNOWN, true),
     list: el => go("list", el.dataset.arg),
     favorites: () => go("list", "M:fav"),
-    colcard: el => {
-        const row = columnRows(columnFamily(top())).find(r => r.key === el.dataset.arg);
-        go("detail", List.cardKey(row, listDictionary(), Decks.current().target));
-    },
 };
 
 // What a hold does, from a finger, a mouse or the keyboard.
@@ -3263,18 +2951,6 @@ root.addEventListener("keydown", ev => {
         closeChoice();
         root.querySelector(`[data-act="lemma"][data-arg="${CSS.escape(from)}"]`)?.focus();
     }
-});
-
-// Enter checks the typed word; once it is answered, Enter turns the card. One listener for both:
-// the check takes the field away, and the same key would reach a second one from the page. The
-// Enter that accepts a word of a Japanese or Chinese keyboard is not one: Safari sends it when the
-// composition is over, and only its code 229 tells.
-document.addEventListener("keydown", ev => {
-    if (ev.key !== "Enter" || ev.repeat || ev.isComposing || ev.keyCode === 229) return;
-    if (ev.target.dataset?.input === "typed") actions.check();
-    else if (ev.target === document.body && top().name === "card" && !top().report && show?.verdict && show.answered !== null && !Tour.running()) actions.next();
-    else return;
-    ev.preventDefault();
 });
 
 // Arrows move within a group of radio chips and choose, as in a native radio group.
@@ -3408,16 +3084,12 @@ root.addEventListener("click", ev => {
     const sel = getSelection();
     if (ev.detail > 0 && !sel.isCollapsed && el.contains(sel.anchorNode) &&
         (ev.detail > 1 || sel.toString() !== selectedAtPress)) return;
-    onShownDeck(() => actions[el.dataset.act]?.(el.dataset.arg, el));
-});
-
-// Runs with the deck of the card on screen: on a card of another deck, with its cards and its
-// languages.
-function onShownDeck(run) {
+    // On a card of another deck the actions see its cards and languages.
     const o = top().deck && R.heldDeck(top().deck);
+    const run = () => actions[el.dataset.act]?.(el.dataset.arg, el);
     if (o) R.viewAs(o, run);
     else run();
-}
+});
 
 // The field keeps its focus: only the line of what goes along follows it.
 function reportPart(key, v) {
@@ -3428,7 +3100,6 @@ function reportPart(key, v) {
 }
 
 const inputs = {
-    typed: v => (show.typed = v),
     reporttext: v => (top().report.text = v),
     reportemail: v => (top().report.email = v),
     reportdeck: v => reportPart("deck", v),
@@ -3600,10 +3271,9 @@ window.addEventListener("online", () => T.flush());
 export async function start() {
     // Not before: the deck picked on a first start changes the settings while the cards load.
     T.useStudyCategories(R.categories);
-    // Only an arriving deck opens «Мои колоды» by itself; an import left over waits there.
-    if (/^#import(?:-error)?=/.test(location.hash)) void openImport();
-    // Listing the imports drops those older than a day, files of many megabytes.
-    import("./import-inbox.js").then(inbox => inbox.jobs()).catch(() => {});
+    // Manual entry always scans again, including after a share in another tab.
+    if (/^#import(?:-error)?=/.test(location.hash)) void openImport(true);
+    else queueMicrotask(() => openImport(true));
     window.addEventListener("hashchange",() => {
         if (/^#import(?:-error)?=/.test(location.hash)) void openImport();
     });

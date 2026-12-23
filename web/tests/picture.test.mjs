@@ -1,9 +1,9 @@
-// The size a picture for a message is scaled to (v216/picture.js), the same as data/Picture.kt.
+// The size a picture for a message is scaled to (v217/picture.js), the same as data/Picture.kt.
 // Usage: node --test web/tests/picture.test.mjs
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fit, MAX_SIDE } from "../v216/picture.js";
+import { fit, MAX_SIDE } from "../v217/picture.js";
 
 test("a picture is scaled to its longer side, keeping its shape", () => {
     assert.equal(MAX_SIDE, 1600);

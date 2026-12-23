@@ -45,7 +45,7 @@ test("a refused write shows a warning that saves the progress to a file; it goes
     assert.deepEqual(page.errors, []);
 });
 
-const deck = page => page.eval("import('./v216/decks.js').then(D => D.current().id)");
+const deck = page => page.eval("import('./v217/decks.js').then(D => D.current().id)");
 const chooseTarget = (page, value) => page.eval(`(() => { const s = document.querySelector('[data-menu="target"]');
     s.value = ${JSON.stringify(value)}; s.dispatchEvent(new Event("change", { bubbles: true })) })()`);
 
@@ -67,7 +67,7 @@ test("leaving the language learned while the progress is unsaved offers to save 
     // The other deck of Serbian shares the progress: no question.
     await page.eval(`(() => { const s = document.querySelector('[data-menu="native"]');
         s.value = [...s.options].map(o => o.value).find(v => v !== s.value); s.dispatchEvent(new Event("change", { bubbles: true })) })()`);
-    await page.waitFor(`import('./v216/decks.js').then(D => D.current().id !== "${first}")`);
+    await page.waitFor(`import('./v217/decks.js').then(D => D.current().id !== "${first}")`);
     assert.equal(await page.eval("!!document.querySelector('[data-act=\"switchsave\"]')"), false);
 
     await chooseTarget(page, "ru");
@@ -101,6 +101,6 @@ test("leaving the language learned while the progress is unsaved offers to save 
     await page.tap('[data-act="switchsave"]');
     await page.waitFor("window.shared");
     await page.eval("window.finishShare()");
-    await page.waitFor("import('./v216/decks.js').then(D => D.current().target === 'ru')");
+    await page.waitFor("import('./v217/decks.js').then(D => D.current().target === 'ru')");
     assert.deepEqual(page.errors, []);
 });

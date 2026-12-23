@@ -1,12 +1,7 @@
-import { t, locale, current } from "./decks.js";
+import { t, locale } from "./decks.js";
 import { ImportLibrary, canonicalTag } from "./import-library.js";
-import { address, linkName, stage, renew, claim, jobs, discard, replace, download, limit } from "./import-inbox.js";
+import { address, stage, renew, claim, jobs, discard, replace, download, limit } from "./import-inbox.js";
 import * as review from "./import-review.js";
-import * as List from "./school-list.js";
-import * as Drafts from "./list-drafts.js";
-import * as Wiki from "./wiktionary.js";
-import * as Mail from "./import-mail.js";
-import { browser, osName, platform } from "./telemetry.js";
 
 const {separate,impact} = review;
 const {residentIdentity} = review;
@@ -19,11 +14,7 @@ const errors = {
     collectionBackup:"Резервная копия Anki не поддерживается. Экспортируйте колоду.",
     invalidMapping:"Проверьте языки и поля слова и перевода", invalidLanguage:"Проверьте языки и поля слова и перевода",
     staleRevision:"Колода изменилась. Откройте её снова.", network:cors, busy:"Завершите или закройте другой импорт",
-    unsupportedFormat:"Выберите файл APKG, CSV, TSV или TXT",
-    listName:"Введите название списка", listEmpty:"Добавьте в список хотя бы одно слово",
-    listMissing:"Впишите перевод или уберите слова без перевода",
-    wikiNetwork:"Викисловарь не ответил. Проверьте интернет и повторите или впишите перевод сами.",
-    wikiBusy:"Викисловарь просит подождать. Повторите позже или впишите перевод сами."
+    unsupportedFormat:"Выберите файл APKG, CSV, TSV или TXT"
 };
 const roles = ["word","meaning","example","exampleTranslation","note"];
 const labels = review.roleLabels;
@@ -56,45 +47,39 @@ function toggle(title,on,change) {
     label.append(el,document.createTextNode(title)); return label;
 }
 
-// school gives the current deck, its cards and its starred cards, for a word list made here.
-export async function openLibraryScreen(changed,school,app) {
+export async function openLibraryScreen(auto,changed) {
 
     const hash = /^#import(-error)?=([\w-]+)$/.exec(location.hash);
     if (hash) history.replaceState(history.state,"",location.pathname + location.search);
     const work = async lock => {
-        if (!lock) { alert(t(errors.busy)); return; }
+        if (!lock) { if (!auto || hash) alert(t(errors.busy)); return; }
         const queued = (await jobs()).filter(row => !row.reserved);
         const initial = hash ? queued.find(j => j.id === hash[2]) : queued[0];
-        return screen(initial && await claim(initial.id,!!navigator.locks),hash && !initial && (hash[1] ? hash[2] : "staleRevision"),changed,school,app);
+        if (auto && !initial && !hash) return;
+        await screen(initial && await claim(initial.id,!!navigator.locks),hash && !initial && (hash[1] ? hash[2] : "staleRevision"),changed);
     };
-    // The deck to study in columns when the screen closed for it.
-    return navigator.locks ? navigator.locks.request("reci-import-review",{ifAvailable:true},work) : work(true);
+    if (navigator.locks) await navigator.locks.request("reci-import-review",{ifAvailable:true},work);
+    else await work(true);
 }
 
-async function screen(initial,initialError,changed,school,app) {
-    const dialog = node("dialog"), title = node("h2",t("Мои колоды")), message = node("p"), report = node("div");
+async function screen(initial,initialError,changed) {
+    const dialog = node("dialog"), title = node("h2",t("Мои колоды")), message = node("p");
     dialog.className = "import-dialog"; dialog.setAttribute("aria-label",title.textContent);
     message.setAttribute("role","status");
-    const body = node("fieldset"), list = node("datalist"), close = button("←",() => leave());
+    const body = node("fieldset"), list = node("datalist"), close = button("←",leave);
     list.id = "import-language-codes";
     const cancel = button(t("Отмена"),() => controller?.abort());
     const header = node("header");
     close.setAttribute("aria-label",t("Назад"));
     header.className = "import-header";
     header.append(close,title);
-    dialog.append(header,message,report,body,list,cancel);
+    dialog.append(header,message,body,list,cancel);
     document.body.append(dialog);
     const ended = new Promise(resolve => dialog.addEventListener("close",resolve,{once:true}));
-    dialog.oncancel = event => { event.preventDefault(); if (!busy) leave(undefined,!event.cancelable); };
+    dialog.oncancel = event => { event.preventDefault(); if (!busy) leave(); };
     let job = initial, worker, controller, busy = false, library, family, revision = 0, families = [], progress;
     let doc, mappings, selected, editingType, options, result, comparison, counts, publication, retryStudy = false;
     let name, learned, translation, pickerMarker, correction;
-    let draft = null, dictionary, listing = false, columns;
-    // Columns read the deck from the study projection, which holds the pair learned.
-    const ownPair = f => f.learned === school.deck().target && f.translation === school.deck().native;
-    const studyColumns = id => button(t("Учить столбиком"),() => leave(id));
-    // The file of this import, and the step an action takes with it: null for any other action.
-    let tried = {}, step = null;
     async function catalogue(id) {
         library ??= await ImportLibrary.open(indexedDB,false);
         const snapshot = await library?.snapshot(families => families.find(f => f.id === id)?.learned ?? "");
@@ -102,17 +87,6 @@ async function screen(initial,initialError,changed,school,app) {
         progress = snapshot?.progress ?? new Map();
         family = families.find(f => f.id === id);
         counts = family && impact(family,progress);
-    }
-    function openDraft() {
-        const {target,native} = school.deck();
-        keepDraft();
-        draft = Drafts.open(target + "_" + native);
-        listView();
-    }
-    function keepDraft() { if (draft) Drafts.keep(draft); }
-    function forgetDraft() {
-        Drafts.drop(draft.pair);
-        draft = null;
     }
     function forgetJob() {
         job = null;
@@ -122,18 +96,11 @@ async function screen(initial,initialError,changed,school,app) {
         if (job) await discard(job.id);
         forgetJob();
     }
-    // An unsaved list is lost only by a yes. A second Escape or Back closes the dialog whatever the
-    // page says; the list then stays.
-    function leave(study,forced = false) {
-        if (!forced && draft) {
-            if ((draft.rows.length || draft.text.trim()) && !confirm(t("Список не сохранён. Закрыть и потерять его?"))) return;
-            forgetDraft();
-        }
+    function leave() {
         run(async () => {
             await pickerMarker;
             try { await retire(); }
             catch (error) { if (error.code !== "lostReview") throw error; }
-            columns = study;
             dialog.close();
         });
     }
@@ -141,17 +108,15 @@ async function screen(initial,initialError,changed,school,app) {
         if (busy) return;
         busy = true; body.disabled = close.disabled = true;
         cancel.hidden = !canCancel; controller = new AbortController();
-        message.textContent = ""; report.replaceChildren(); step = null;
+        message.textContent = "";
         try { await fn(); controller.signal.throwIfAborted(); }
         catch (error) {
             let failure = error;
             try {
-                if (controller.signal.aborted) { step = null; await retire(); if (listing) listView(); else libraryView(); return; }
+                if (controller.signal.aborted) { await retire(); libraryView(); return; }
                 if (error.message === "staleRevision" && !publication) {
                     await catalogue(job?.target ?? family?.id);
                     if (doc) { result = null; mappingView(); } else libraryView();
-                } else if (listing) {
-                    listView();
                 } else if (!doc && !publication) {
                     libraryView();
                     if (!job) body.append(button(t("Мои колоды"),() => run(async () => { await catalogue(); libraryView(); })));
@@ -163,22 +128,9 @@ async function screen(initial,initialError,changed,school,app) {
             }
             message.textContent = t(failure.name === "QuotaExceededError" ? "Недостаточно места. Освободите место и повторите импорт." :
                 errors[failure.message] ?? "Не удалось прочитать или сохранить колоду");
-            await offerMail(Mail.errorCode(failure));
         } finally {
             busy = false; body.disabled = close.disabled = false; cancel.hidden = true; controller = null;
         }
-    }
-    async function offerMail(error) {
-        if (!step || !Mail.offered(step,error)) return;
-        const text = Mail.draft({...tried,step,error,app:app(),system:[platform(),await osName(),browser()].join(", ")});
-        const mail = node("a",t("Написать нам письмо")), copied = node("p");
-        mail.href = Mail.mailto(text); mail.className = "import-mail";
-        copied.setAttribute("role","status");
-        report.replaceChildren(node("p",t("Расскажите нам, что не получилось: откроется черновик письма с названием файла, диагностикой и ссылкой на колоду, если она известна. В ссылке может быть ключ доступа. Прочитайте черновик, поправьте и отправьте сами. Файл колоды к письму не прикладывается.")),
-            mail,node("p",Mail.ADDRESS),button(t("Скопировать текст письма"),async () => {
-                try { await navigator.clipboard.writeText(text); copied.textContent = t("Текст письма скопирован"); }
-                catch { copied.textContent = t("Не получилось скопировать"); }
-            }),copied);
     }
     function ask(data,each) {
         const signal = controller.signal;
@@ -203,10 +155,7 @@ async function screen(initial,initialError,changed,school,app) {
                 } else if (data.cards) {
                     each(data.cards);
                     clearTimeout(timer); timer = deadline();
-                } else {
-                    tried.facts = data.facts;
-                    finish(data.error && Object.assign(Error(data.error),{name:data.name}),data.result);
-                }
+                } else finish(data.error && Error(data.error),data.result);
             };
             worker.postMessage(data);
         });
@@ -214,7 +163,6 @@ async function screen(initial,initialError,changed,school,app) {
     async function parse() {
         controller.signal.throwIfAborted();
         doc = null; result = null;
-        tried = {name:job.name,size:job.file.size,link:tried.link ?? job.origin}; step = "read";
         doc = await ask({file:job.file,name:job.name || "",options,history:family?.mapping});
         if (!job.opened) { await replace({...job,opened:true}); job.opened = true; }
         controller.signal.throwIfAborted();
@@ -225,7 +173,6 @@ async function screen(initial,initialError,changed,school,app) {
     }
     async function accept(file) {
         if (!file) return;
-        tried = {name:file.name,size:file.size}; step = "open";
         if (file.size > limit) throw Error("limit");
         if (pickerMarker) await pickerMarker;
         if (job && !job.file && !job.link) {
@@ -307,7 +254,6 @@ async function screen(initial,initialError,changed,school,app) {
         await changed(); await catalogue(); libraryView(); message.textContent = t("Изменения сохранены");
     }
     function libraryView() {
-        listing = false;
         body.replaceChildren();
         if (publication) {
             body.append(node("p",t("Изменения сохранены")));
@@ -316,19 +262,14 @@ async function screen(initial,initialError,changed,school,app) {
             return;
         }
         if (family) {
-            body.append(node("h3",family.name),node("p",impactText()));
-            if (ownPair(family)) body.append(studyColumns(family.id));
-            nameField(family.name);
+            body.append(node("h3",family.name),node("p",impactText())); nameField(family.name);
             body.append(button(t("Переименовать"),() => run(() => managed("rename"))));
             languages(family.learned,family.translation);
             body.append(button(t("Изменить языки"),() => run(() => managed("correct"))),
                 button(t("Удалить колоду"),() => run(() => managed("delete"))),
                 button(t("Назад"),() => run(async () => { await retire(); await catalogue(); libraryView(); })));
-        } else {
-            for (const f of families) body.append(button(f.name + " · " + f.learned + " → " + f.translation,
-                () => run(async () => { await retire(); await catalogue(f.id); libraryView(); })));
-            if (!job) body.append(button(t("Создать список"),openDraft));
-        }
+        } else for (const f of families) body.append(button(f.name + " · " + f.learned + " → " + f.translation,
+            () => run(async () => { await retire(); await catalogue(f.id); libraryView(); })));
         body.append(node("h3",t(family ? "Обновить эту колоду" : "Импортировать")));
         if (!family && !families.length) body.append(node("p",t("Выберите файл Anki (.apkg), CSV, TSV или TXT либо вставьте прямую HTTPS-ссылку на файл колоды.")));
         if (job?.link && job.attempted) body.append(node("p",t("Загрузка не завершена. Проверьте ссылку и нажмите «Скачать и проверить» ещё раз.")));
@@ -347,7 +288,6 @@ async function screen(initial,initialError,changed,school,app) {
         const [linkLabel,link] = field(t("Ссылка HTTPS"),job?.link);
         link.type = "url"; body.append(linkLabel,node("p",t(cors)),button(t("Скачать и проверить"),() => run(async () => {
             const url = address(link.value);
-            tried = {name:linkName(url),link:url}; step = "download";
             if (!job?.link || url !== job.link) {
                 await pickerMarker; await retire();
                 // Keep ownership even if Cancel arrives during the IndexedDB write.
@@ -367,98 +307,8 @@ async function screen(initial,initialError,changed,school,app) {
         },true)));
         if (job?.file) {
             body.append(node("p",t("Незавершённый импорт")));
-            textOptions(); body.append(button(t("Продолжить"),() => run(parse,true)),button(t("Отмена"),() => run(async () => { await retire(); libraryView(); })));
+            textOptions(); body.append(button(t("Продолжить"),() => run(parse,true)));
         }
-    }
-    function listView() {
-        listing = true;
-        body.replaceChildren();
-        const d = school.deck(), lang = d.target;
-        const index = () => dictionary ??= List.dictionaryIndex(school.words(),lang);
-        const add = rows => { draft.rows = List.merge(draft.rows,rows,lang); listView(); };
-        const addTyped = () => { const typed = draft.text; draft.text = ""; add(List.rowsOf(List.splitWords(typed,lang),index(),lang)); };
-        const [nameLabel,title] = field(t("Название списка"),draft.name);
-        title.maxLength = 256;
-        title.oninput = () => { draft.name = title.value; };
-        const textLabel = node("label",t("Слова")), text = node("textarea");
-        text.rows = 5; text.dir = "auto"; text.value = draft.text;
-        text.oninput = () => { draft.text = text.value; };
-        textLabel.append(text);
-        body.append(node("h3",t("Новый список")),node("p",d.target + " → " + d.native),nameLabel,
-            node("p",t("По слову в строке или через запятую. Перевод можно дать после тире.")),textLabel,
-            button(t("Добавить слова"),addTyped),
-            button(t("Добавить избранное"),() => {
-                const {rows,skipped} = List.favouriteRows(school.favourites());
-                add(rows);
-                message.textContent = rows.length ? skipped ? t("Пропущены сравнения и заметки: %d",skipped) : "" : t("В избранном нет слов для этой пары языков");
-            }));
-        const missing = List.needsTranslation(draft.rows), wiki = Wiki.source(d.target,d.native);
-        if (wiki && missing) body.append(node("p",t("Слова без перевода можно поискать в Викисловаре: по кнопке они будут отправлены на %s.",wiki.host)),
-            button(t("Найти в Викисловаре: %d",missing),() => findMissing(wiki.host)));
-        if (draft.rows.length) body.append(node("h4",t("Слов: %d",draft.rows.length)));
-        const origins = {deck:"Из словаря",own:"Свой перевод",private:"Из моей колоды",wiki:"Викисловарь"};
-        draft.rows.forEach((row,i) => {
-            const item = node("div"), [label,input] = field(row.word,row.meanings.join("; "));
-            item.className = "list-row";
-            input.placeholder = t("Нужен перевод");
-            input.oninput = () => { draft.rows[i] = List.retyped(draft.rows[i],input.value); };
-            item.append(label);
-            if (origins[row.origin]) item.append(node("small",t(origins[row.origin])));
-            item.append(button(t("Убрать"),() => { draft.rows.splice(i,1); listView(); }));
-            body.append(item);
-        });
-        body.append(button(t("Сохранить список"),() => { if (draft.text.trim()) addTyped(); saveList(); }),button(t("Мои колоды"),libraryView));
-    }
-    // Only the words listed in the confirmation leave the device, one request each. Found rows keep
-    // their place when a later word fails.
-    function findMissing(host) {
-        const d = school.deck(), words = draft.rows.filter(r => !r.meanings.length).map(r => r.word);
-        if (!confirm(t("Отправить эти слова на %s?",host) + "\n\n" + words.join("\n"))) return;
-        run(async () => {
-            try {
-                let found = 0, failure = null;
-                for (const word of words) {
-                    controller.signal.throwIfAborted();
-                    const each = new AbortController(), stop = () => each.abort();
-                    controller.signal.addEventListener("abort",stop,{once:true});
-                    const timer = setTimeout(stop,15000);
-                    let hit;
-                    try { hit = await Wiki.lookUp(word,d.target,d.native,each.signal); }
-                    catch (error) {
-                        controller.signal.throwIfAborted();
-                        failure = error.message === "busy" ? "wikiBusy" : "wikiNetwork";
-                        break;
-                    } finally { clearTimeout(timer); controller.signal.removeEventListener("abort",stop); }
-                    const i = draft.rows.findIndex(r => r.word === word);
-                    if (hit) {
-                        draft.rows[i] = {...draft.rows[i],meanings:hit.senses,example:hit.example,exampleTr:hit.exampleTr,
-                            note:"Wiktionary (CC BY-SA 4.0): " + hit.url,origin:"wiki"};
-                        found++;
-                    }
-                }
-                listView();
-                message.textContent = (failure ? t(errors[failure]) + " " : "") + t("Нашлось в Викисловаре: %d из %d",found,words.length);
-            } finally {
-                // A dialog closed by force has kept its list, which may be saved elsewhere by now.
-                if (dialog.open) keepDraft();
-            }
-        },true);
-    }
-    // A draft the library would refuse stays on screen with the reason.
-    function saveList() {
-        const title = draft.name.trim(), d = school.deck();
-        const problem = !title ? "listName" : !draft.rows.length ? "listEmpty" : List.needsTranslation(draft.rows) ? "listMissing" : null;
-        if (problem) { message.textContent = t(errors[problem]); return; }
-        run(async () => {
-            library ??= await ImportLibrary.open();
-            const id = await library.commit({name:title,learned:d.target,translation:d.native},List.previewOf(draft.rows,title));
-            forgetDraft(); listing = false;
-            // The list is saved whatever happens now: the view says so and offers to read it again.
-            try { await changed(); await catalogue(); }
-            catch { publication = id; libraryView(); return; }
-            libraryView(); message.textContent = t("Изменения сохранены");
-            body.prepend(studyColumns(id));
-        });
     }
     function textOptions() {
         if (doc ? !doc.text : /\.(apkg|colpkg)$/i.test(job.name)) return;
@@ -470,7 +320,6 @@ async function screen(initial,initialError,changed,school,app) {
             toggle(t("Первая строка содержит названия полей"),!!options.header,v => reparse("header",v)));
     }
     function mappingView() {
-        listing = false;
         body.replaceChildren(); textOptions();
         if (job?.target && !family) body.append(node("p",t("Исходная колода удалена. Подтвердите новый импорт.")));
         const branches = new Map();
@@ -493,7 +342,6 @@ async function screen(initial,initialError,changed,school,app) {
             const choice = toggle(label,ids.every(id => selected.has(id)),on => {
                 for (const id of ids) if (on) selected.add(id); else selected.delete(id);
                 run(async () => {
-                    step = "read";
                     const samples = await ask({samples:[...selected]});
                     for (const type of doc.types) type.sample = samples[type.id] ?? [];
                     mappingView();
@@ -530,8 +378,8 @@ async function screen(initial,initialError,changed,school,app) {
             });
         }
         body.append(button(t("Предпросмотр"),() => run(async () => {
-            message.textContent = t("Подготовка предпросмотра…"); step = "preview";
-            result = await ask({mappings,selected:[...selected],family,course:[current().target,current().native]});
+            message.textContent = t("Подготовка предпросмотра…");
+            result = await ask({mappings,selected:[...selected],family});
             message.textContent = "";
             comparison = result.comparison;
             confirmView();
@@ -586,7 +434,6 @@ async function screen(initial,initialError,changed,school,app) {
         body.append(button(t("Выбор полей"),mappingView));
     }
     async function save(studyNow) {
-        step = "save";
         const a = canonicalTag(readLanguage(learned)), b = canonicalTag(readLanguage(translation));
         const title = currentName();
         if (!comparison.total) throw Error("invalidMapping");
@@ -600,7 +447,6 @@ async function screen(initial,initialError,changed,school,app) {
         await renew(job.id);
         publication = await library.commit({id:fresh ? undefined : family?.id,name:title,learned:a,translation:b,origin:job.origin ?? job.name},{cards},revision,
             {job:job.id,mapping:result.names,impact:counts});
-        step = null;
         retryStudy = studyNow;
         libraryView();
         await retire();
@@ -614,9 +460,6 @@ async function screen(initial,initialError,changed,school,app) {
     dialog.ondragover = e => e.preventDefault();
     dialog.ondrop = e => { e.preventDefault(); if (!publication && e.dataTransfer.files.length === 1) run(() => accept(e.dataTransfer.files[0]),true); };
     dialog.showModal();
-    // A page that goes away tells no more than this.
-    document.addEventListener("visibilitychange",keepDraft);
-    addEventListener("pagehide",keepDraft);
     const heartbeat = setInterval(() => { if (job) renew(job.id).catch(() => {}); },30000);
     try {
         await run(async () => {
@@ -628,20 +471,9 @@ async function screen(initial,initialError,changed,school,app) {
             }
             libraryView();
             if (job?.file && !job.opened) { options = {}; await parse(); }
-            if (initialError) {
-                const code = Object.hasOwn(errors,initialError) ? initialError : "unsupportedFormat";
-                message.textContent = t(errors[code]);
-                step = "open";
-                await offerMail(code);
-            }
+            if (initialError) message.textContent = t(errors[initialError] || errors.unsupportedFormat);
             else if (job?.target && !family) message.textContent = t("Исходная колода удалена. Подтвердите новый импорт.");
         },true);
         await ended;
-        return columns;
-    } finally {
-        keepDraft();
-        document.removeEventListener("visibilitychange",keepDraft);
-        removeEventListener("pagehide",keepDraft);
-        clearInterval(heartbeat); worker?.terminate(); library?.channel?.close(); library?.db.close(); dialog.remove();
-    }
+    } finally { clearInterval(heartbeat); worker?.terminate(); library?.channel?.close(); library?.db.close(); dialog.remove(); }
 }

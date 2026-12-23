@@ -4,10 +4,8 @@ import {deflateSync} from "./vendor/anki/fflate.mjs";
 import {AnkiLanguages,Sample,Hints} from "./anki/anki-language.js";
 
 import {Comparison,fieldsOf} from "./import-review.js";
-// What the last file told of itself, sent with every answer for a report of a failure.
-let source, detector, reviewed, facts = {};
+let source, detector, reviewed;
 export async function describe(file,name,options,history = {}) {
-    facts = {};
     if (file.size > 64*1024*1024) throw Error("limit");
     const bytes = new Uint8Array(await file.arrayBuffer());
     if (!/\.(apkg|colpkg|tsv|csv|txt)$/i.test(name)) {
@@ -17,7 +15,7 @@ export async function describe(file,name,options,history = {}) {
     }
     source?.close?.();
     source = reviewed = null;
-    source = await readAnki(name,bytes,{...options,facts});
+    source = await readAnki(name,bytes,options);
     const types = [], sections = source.summary.sections;
     if (sections.size > 512 || Object.keys(source.types).length > 512) throw Error("limit");
     for (const type of Object.values(source.types)) {
@@ -55,7 +53,7 @@ export function summary({replay,...packet}) {
 }
 // One pass keeps the counts, the first cards of each type, the language sample
 // and the comparison with the family it updates, not the cards.
-export function review(mappings,selected,profiles,progress,family,course = []) {
+export function review(mappings,selected,profiles,progress,family) {
     const ids = new Set(selected), from = source;
     const select = n => {
         if (!Object.hasOwn(mappings,n.notetypeId)) return null;
@@ -83,7 +81,7 @@ export function review(mappings,selected,profiles,progress,family,course = []) {
     }});
     detector ??= new AnkiLanguages(profiles);
     return {count,skipped,groups:[...groups.values()],names,
-        guess:detector.pair(sample,{learnedHint:hints.learned,translationHint:hints.translation,course}),
+        guess:detector.pair(sample,{learnedHint:hints.learned,translationHint:hints.translation}),
         comparison:comparison.result(),
         replay:each => mapNotes(from,mappings,{},null,{select,keep:false,each:(note,card) => card && each(card,note,from.types[note.notetypeId])})};
 }
@@ -115,9 +113,9 @@ if (typeof WorkerGlobalScope !== "undefined" && self instanceof WorkerGlobalScop
         else if (data.samples) result = sectionSamples(data.samples);
         else {
             const profiles = detector ? null : await fetch(new URL("../../app/app/src/main/assets/anki-languages.json",import.meta.url)).then(r => r.json());
-            reviewed = review(data.mappings,data.selected,profiles,(done,total) => self.postMessage({done,total}),data.family,data.course);
+            reviewed = review(data.mappings,data.selected,profiles,(done,total) => self.postMessage({done,total}),data.family);
             result = summary(reviewed);
         }
-        self.postMessage({result,facts});
-    } catch (e) { self.postMessage({error:e.code || e.message,name:e.name,facts}); }
+        self.postMessage({result});
+    } catch (e) { self.postMessage({error:e.code || e.message}); }
 };

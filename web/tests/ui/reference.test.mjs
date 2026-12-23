@@ -190,7 +190,7 @@ test("a topic the deck's reference lacks opens the index instead", async t => {
     await reference(page);
     await topic(page, "Глагол бити");
     // The deck changes under the open topic, as after a switch.
-    await page.eval(`Promise.all([import('./v216/repo.js'), import('./v216/store.js')])
+    await page.eval(`Promise.all([import('./v217/repo.js'), import('./v217/store.js')])
         .then(([R, S]) => R.switchDeck("ru-sr").then(() => S.setPref("wordSize", S.prefs.wordSize)))`);
     await page.waitFor("document.querySelector('.screen.grammar')");
     assert.equal(await has(page, ".screen.topic"), false);

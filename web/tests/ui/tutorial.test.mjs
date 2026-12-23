@@ -92,7 +92,7 @@ test("the help is questions on cards in sections", async t => {
 
 test("without the answer buttons the help drops what they do", async t => {
     const page = await app(t);
-    await page.eval("import('./v216/store.js').then(S => S.setPref('useMarks', false))");
+    await page.eval("import('./v217/store.js').then(S => S.setPref('useMarks', false))");
     await openHelp(page);
     const text = await helpText(page);
     assert.match(text, /Каждая пятая карточка/);
@@ -101,7 +101,7 @@ test("without the answer buttons the help drops what they do", async t => {
 
 test("without the checks of learned words the help says nothing of them", async t => {
     const page = await app(t);
-    await page.eval("import('./v216/store.js').then(S => S.setPref('reviewKnown', false))");
+    await page.eval("import('./v217/store.js').then(S => S.setPref('reviewKnown', false))");
     await openHelp(page);
     const text = await helpText(page);
     assert.match(text, /Удерживайте «Знаю» — слово сразу станет выученным/);
@@ -112,7 +112,7 @@ test("the help of a deck without a grammar reference leaves the rules out", asyn
     const page = await app(t);
     await openSettings(page);
     await page.eval("document.querySelector('[data-menu=target]').value = 'ru'; document.querySelector('[data-menu=target]').dispatchEvent(new Event('change', { bubbles: true }))");
-    await page.waitFor("import('./v216/decks.js').then(D => D.current().target === 'ru')");
+    await page.waitFor("import('./v217/decks.js').then(D => D.current().target === 'ru')");
     await page.tap('[data-act="howto"]');
     await page.waitFor("document.querySelector('.screen.howto .help-card')");
     const text = await helpText(page);
