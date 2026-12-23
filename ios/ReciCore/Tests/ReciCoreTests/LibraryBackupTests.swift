@@ -301,7 +301,7 @@ final class LibraryBackupTests: XCTestCase {
         let reservation = dir.appendingPathComponent("study-reservation.db")
         if FileManager.default.fileExists(atPath:reservation.path) { try FileManager.default.removeItem(at:reservation) }
         try FileManager.default.createDirectory(at:reservation,withIntermediateDirectories:false)
-        XCTAssertNil(Store(dir:dir).widgetSelection())
+        XCTAssertNil(Store(dir:dir).widgetRepo(words:Fixtures.words,cards:nil))
     }
 
     func testOldStoreCannotWriteAfterFirstRestoreCreatesTheLibrary() throws {
