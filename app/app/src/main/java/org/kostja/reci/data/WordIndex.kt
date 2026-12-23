@@ -265,6 +265,23 @@ object WordIndex {
             return at.map { keys[it] }
         }
 
+        // The forms of the cards whose headword is the folded k, homonyms together, folded. The
+        // forms of a card follow its headword in the table.
+        fun forms(k: String): List<String> {
+            val out = LinkedHashSet<String>()
+            for (c in cards(k)) {
+                if (heads[c] != k) continue
+                var e = java.util.Arrays.binarySearch(card, c)
+                while (e > 0 && card[e - 1] == c) e--
+                e++
+                while (e < card.size && card[e] == c) {
+                    out += heads[c].substring(0, fromHead[e]) + text.substring(start[e], end[e])
+                    e++
+                }
+            }
+            return out.toList()
+        }
+
         // The cards each of the words opens, as resolve gives them for an Index.
         fun resolve(words: Collection<String>, self: String = ""): Map<String, List<String>> {
             val out = LinkedHashMap<String, List<String>>()

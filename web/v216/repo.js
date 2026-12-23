@@ -4,6 +4,7 @@ import { lists, strip } from "./data.js";
 import { nounForms, nounTable, adjForms, adjTable, verbForms, verbTable } from "./forms.js";
 import * as Lemmas from "./lemmas.js";
 import * as WordIndex from "./word-index.js";
+import { serbian as teachesSerbian } from "./search.js";
 import * as G from "./grammar.js";
 import * as Decks from "./decks.js";
 import * as Schedule from "./schedule.js";
@@ -396,7 +397,7 @@ const indexes = new Map();
 
 function indexLookup(ix) {
     const by = WordIndex.lookup(ix);
-    return { resolve: (words, self = "") => WordIndex.resolve(ix, by, words, self) };
+    return { resolve: (words, self = "") => WordIndex.resolve(ix, by, words, self), forms: k => WordIndex.forms(ix, by, k) };
 }
 
 // Gives `then` the lookup of the words of deck d in its index, or null if there is none.
@@ -416,6 +417,16 @@ export function wordIndex(d, then) {
     if (e.look !== null) then?.(e.look || null);
     else if (then) e.thens.push(then);
     return e.look || null;
+}
+
+// Gives `then` the forms of a headword for search.js index of deck d, whose cards are words, from
+// the index of our deck that teaches Serbian: d itself, else the first one listed, as a deck of
+// imported cards has no index. undefined, at once, when no imported card needs them; also when
+// there is no index.
+export function searchForms(d, words, then) {
+    const from = !teachesSerbian(d.target) || !words.some(w => w.family) ? null : d.target === "sr" && d.words ? d : Decks.all.find(x => x.target === "sr");
+    if (!from) return void then(undefined);
+    wordIndex(from, look => then(look?.forms));
 }
 
 // The lookup of the words of a deck held (lemmas.js), for a tap on a word of the user's language

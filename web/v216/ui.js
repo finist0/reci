@@ -1140,10 +1140,10 @@ const searchIx = () => (searchIndex?.words === R.words && searchIndex?.topics ==
 // searches what was typed meanwhile.
 function makeIndex(e) {
     if (searchIx()) return;
-    setTimeout(() => {
-        if (!searchIx()) searchIndex = { words: R.words, topics: R.topics, ix: SC.index(Decks.current(), R.words, R.topics) };
+    setTimeout(() => R.searchForms(Decks.current(), R.words, forms => {
+        if (!searchIx()) searchIndex = { words: R.words, topics: R.topics, ix: SC.index(Decks.current(), R.words, R.topics, forms) };
         searchAgain(e);
-    }, 0);
+    }), 0);
 }
 
 function searchAgain(e) {

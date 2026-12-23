@@ -206,6 +206,13 @@ export function lookup(ix) {
     return by;
 }
 
+// The forms of the cards whose headword is the folded k, homonyms together, folded.
+export function forms(ix, by, k) {
+    const out = new Set();
+    for (const i of by.get(k) ?? []) if (ix.cards[i].head === k) for (const f of ix.cards[i].forms) out.add(f);
+    return [...out];
+}
+
 // The cards each of the words opens, as Lemmas.resolve gives them: by the word folded
 // (Lemmas.lookupKey), in the order they are offered in, the cards it is the headword of if any,
 // else those it is a form of; a word of the card self opens none.

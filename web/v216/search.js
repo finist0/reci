@@ -49,6 +49,9 @@ function unmarked(nfd) {
     return out;
 }
 
+// Serbian by its primary subtag: an imported deck may name its script or region (sr-Latn).
+export const serbian = lang => lang === "sr" || lang.startsWith("sr-");
+
 // The key a text is looked up by, in the language it is in:
 // 1. stress and length marks off, as copied() takes them;
 // 2. NFC, lower case, ё as е;
@@ -67,8 +70,8 @@ export function fold(text, lang) {
     if (s.includes("ё")) s = s.replaceAll("ё", "е");
     // A Serbian letter with a mark goes into Latin letters apart from it (NFD), so the text of
     // such letters is put into Latin after the pass.
-    const later = lang === "sr" && !STABLE.test(s);
-    const sr = lang === "sr" && !later;
+    const later = serbian(lang) && !STABLE.test(s);
+    const sr = serbian(lang) && !later;
     let out = "", gap = false;
     for (let i = 0; i < s.length; i++) {
         let c = s.charCodeAt(i), ch = s[i];
@@ -111,7 +114,7 @@ export const isPlain = query => [...unmarked(query.normalize("NFD")).normalize("
 // A query ready for one language, or null when nothing of it is left.
 function queryKey(query, lang, plain) {
     const key = fold(query, lang);
-    return key ? (plain && lang === "sr" ? loose(key) : key) : null;
+    return key ? (plain && serbian(lang) ? loose(key) : key) : null;
 }
 
 // How well a field matches: 0 all of it, 1 its start, 2 the start of a word in it; text only by
@@ -242,18 +245,28 @@ function topicTexts(tp, d) {
 const literalKey = s => s.trim().toLowerCase().normalize("NFC");
 const folded = (fields, literal = false) => fields.map(([lang, text]) => {
     const strict = literal ? literalKey(text) : fold(text, lang);
-    return { lang, strict, loose: !literal && lang === "sr" ? loose(strict) : strict };
+    return { lang, strict, loose: !literal && serbian(lang) ? loose(strict) : strict };
 }).filter(f => f.strict);
 
 // The search index of a deck: its cards and the sections of its reference with their headwords
 // and the items of their translations folded; the text is folded on the first search that asks
-// for it.
-export function index(deck, words, topics = []) {
-    const docs = words.map(w => {
+// for it. The cards of an imported deck that teaches Serbian are folded as ours are, and found by
+// the forms of their headword too when our deck has it: forms(head) gives them folded, for the
+// headword folded. Those of other languages are matched as written. forms and looseForms: the
+// places in docs of those cards by the forms, by the strict key and by the loose one.
+export function index(deck, words, topics = [], forms = () => []) {
+    const strictForms = new Map(), looseForms = new Map();
+    const add = (map, k, i) => (map.get(k)?.push(i) ?? map.set(k, [i]));
+    const literal = !serbian(deck.target);
+    const docs = words.map((w, i) => {
         if (w.family) {
             const translations = w.meanings.map(m => [w.translation,m]);
-            return {key:w.key, type:"words", order:0, rank:w.rank, literal:true,
-                titles:folded([[w.learned,w.cyr]],true), trans:folded(translations,true),
+            if (!literal) for (const f of forms(fold(w.cyr, w.learned))) {
+                add(strictForms, f, i);
+                add(looseForms, loose(f), i);
+            }
+            return {key:w.key, type:"words", order:0, rank:w.rank, literal,
+                titles:folded([[w.learned,w.cyr]],literal), trans:folded(translations,literal),
                 raw:() => [...translations,...w.examples.flatMap(e => [[w.learned,plainExample(e.text)],[w.translation,e.tr]]),[w.translation,w.note]]};
         }
         return { key: w.key, type: typeOf(w), order: 0, rank: w.rank, titles: folded(cardTitles(w, deck)),
@@ -264,7 +277,7 @@ export function index(deck, words, topics = []) {
         split(tp.title, deck.native, deck.target, titles);
         docs.push({ key: "topic:" + tp.id, type: "articles", order: 1, rank: i, titles: folded(titles), trans: [], raw: () => topicTexts(tp, deck) });
     });
-    return { deck, docs, texts: null };
+    return { deck, docs, texts: null, forms: strictForms, looseForms };
 }
 
 function texts(ix) {
@@ -341,6 +354,10 @@ export function start(indexes, settings, query) {
         for (; di < indexes.length; di++, i = 0) {
             const ix = indexes[di];
             const all = inText && !skipText ? texts(ix) : null;
+            // An imported card a whole form of its headword finds, by two letters at least as a
+            // translation: one letter is a form of many words.
+            const own = { lang: ix.deck.target };
+            const formed = new Set(typed >= TEXT_MIN && qs.has(own.lang) ? (plain ? ix.looseForms : ix.forms).get(qs.get(own.lang)[0]) : null);
             for (; i < ix.docs.length; i++) {
                 if (i % 256 === 255 && performance.now() > end) return false;
                 const doc = ix.docs[i];
@@ -357,6 +374,7 @@ export function start(indexes, settings, query) {
                     const q = queries.get(f.lang);
                     if (q) take(f, titleTier(plain ? f.loose : f.strict, q[0], q[1]), 0);
                 }
+                if (formed.has(i)) take(own, 0, 1);
                 if (inText && typed >= TEXT_MIN) {
                     for (const f of doc.trans) {
                         const q = queries.get(f.lang);
@@ -427,7 +445,7 @@ function foldedSpans(text, lang, plain, away = () => false) {
             to.push(e);
         }
     }
-    if (!plain || lang !== "sr") return { out, from, to };
+    if (!plain || !serbian(lang)) return { out, from, to };
     // The loose key: the letters a keyboard without Serbian lacks, and dj as d.
     let lo = "";
     const lf = [], lt = [];

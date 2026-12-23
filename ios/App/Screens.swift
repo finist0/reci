@@ -516,7 +516,8 @@ struct SearchScreen: View {
                 return
             }
             let (deck, words, topics) = (model.deck, repo.words, repo.topics)
-            let built = await Task.detached(priority: .userInitiated) { SearchCore.index(deck, words, topics) }.value
+            let finder = await LemmaCache.searchForms(deck, words, dict: model.dict)
+            let built = await Task.detached(priority: .userInitiated) { SearchCore.index(deck, words, topics, forms: { finder?.forms($0) ?? [] }) }.value
             // A newer dictionary came meanwhile: its own index is on the way.
             if Task.isCancelled { return }
             SearchCache.last = (repo, built)

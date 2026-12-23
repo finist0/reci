@@ -29,15 +29,21 @@ public enum SearchCore {
     }
 
     // The search index of a deck; the text is folded on the first search that asks for it.
+    // forms: the places in docs of the imported Serbian cards by the forms of their headwords, by
+    // the strict key and by the loose one.
     public final class Index {
         public let deck: Deck
         let docs: [Doc]
+        let forms: [String: [Int]]
+        let looseForms: [String: [Int]]
         private var folded: [[Field]]?
         private let lock = NSLock()
 
-        init(deck: Deck, docs: [Doc]) {
+        init(deck: Deck, docs: [Doc], forms: [String: [Int]] = [:], looseForms: [String: [Int]] = [:]) {
             self.deck = deck
             self.docs = docs
+            self.forms = forms
+            self.looseForms = looseForms
         }
 
         var texts: [[Field]] {
@@ -128,6 +134,9 @@ public enum SearchCore {
         if (0x400...0x45F).contains(v), let l = latin[Int(v) - 0x400] { out.append(contentsOf: l) } else { out.append(u) }
     }
 
+    // Serbian by its primary subtag: an imported deck may name its script or region (sr-Latn).
+    public static func serbian(_ lang: String) -> Bool { lang == "sr" || lang.hasPrefix("sr-") }
+
     // The key a text is looked up by, in the language it is in:
     // 1. stress and length marks off, as Translit.copied takes them;
     // 2. NFC, lower case, ё as е;
@@ -142,8 +151,8 @@ public enum SearchCore {
         s = s.lowercased()
         // A Serbian letter with a mark goes into Latin letters apart from it (NFD), so the text of
         // such letters is put into Latin after the pass.
-        let later = lang == "sr" && !s.unicodeScalars.allSatisfy { stable($0.value) || $0 == "ё" }
-        let sr = lang == "sr" && !later
+        let later = serbian(lang) && !s.unicodeScalars.allSatisfy { stable($0.value) || $0 == "ё" }
+        let sr = serbian(lang) && !later
         var out = String.UnicodeScalarView()
         var gap = false
         for u0 in s.unicodeScalars {
@@ -343,20 +352,31 @@ public enum SearchCore {
     static func fields(_ raw: [(String, String)], literal: Bool = false) -> [Field] {
         raw.compactMap { lang, text in
             let strict = literal ? literalKey(text) : fold(text, lang)
-            return strict.isEmpty ? nil : Field(lang: lang, strict: strict, loose: !literal && lang == "sr" ? loose(strict) : strict)
+            return strict.isEmpty ? nil : Field(lang: lang, strict: strict, loose: !literal && serbian(lang) ? loose(strict) : strict)
         }
     }
 
     // The search index of a deck: its cards and the sections of its reference with their
-    // headwords and the items of their translations folded.
-    public static func index(_ deck: Deck, _ words: [Word], _ topics: [GrammarTopic] = []) -> Index {
+    // headwords and the items of their translations folded. The cards of an imported deck that
+    // teaches Serbian are folded as ours are, and found by the forms of their headword too when
+    // our deck has it: forms(head) gives them folded, for the headword folded. Those of other
+    // languages are matched as written.
+    public static func index(_ deck: Deck, _ words: [Word], _ topics: [GrammarTopic] = [], forms: (String) -> [String] = { _ in [] }) -> Index {
         var docs: [Doc] = []
         docs.reserveCapacity(words.count + topics.count)
+        var strictForms: [String: [Int]] = [:], looseForms: [String: [Int]] = [:]
+        let literal = !serbian(deck.target)
         for w in words {
             if let translation = w.importedTranslation {
                 let translations = w.meanings.map { (translation,$0) }
-                docs.append(Doc(key:w.key,type:"words",order:0,rank:w.rank,titles:fields([(deck.target,w.cyr)],literal:true),
-                                trans:fields(translations,literal:true),literal:true,raw:{
+                if !literal {
+                    for f in forms(fold(w.cyr, deck.target)) {
+                        strictForms[f, default: []].append(docs.count)
+                        looseForms[loose(f), default: []].append(docs.count)
+                    }
+                }
+                docs.append(Doc(key:w.key,type:"words",order:0,rank:w.rank,titles:fields([(deck.target,w.cyr)],literal:literal),
+                                trans:fields(translations,literal:literal),literal:literal,raw:{
                     translations + w.examples.flatMap { [(deck.target,Word.plainExample($0.text)),(translation,$0.tr)] } + [(translation,w.note)]
                 }))
                 continue
@@ -370,7 +390,7 @@ public enum SearchCore {
             docs.append(Doc(key: "topic:" + tp.id, type: "articles", order: 1, rank: i, titles: fields(titles),
                             trans: [], raw: { topicTexts(tp, deck) }))
         }
-        return Index(deck: deck, docs: docs)
+        return Index(deck: deck, docs: docs, forms: strictForms, looseForms: looseForms)
     }
 
     // The direction of the search a user left: the language of the query, "" for either. A
@@ -421,7 +441,7 @@ public enum SearchCore {
         for l in langs {
             let key = fold(query, l)
             if !key.isEmpty {
-                let q = plain && l == "sr" ? loose(key) : key
+                let q = plain && serbian(l) ? loose(key) : key
                 qs[l] = (q, " " + q)
             }
         }
@@ -430,6 +450,11 @@ public enum SearchCore {
         var hits: [Hit] = []
         for (di, ix) in indexes.enumerated() {
             let all = settings.inText && !settings.skipText ? ix.texts : nil
+            // An imported card a whole form of its headword finds, by two letters at least as a
+            // translation: one letter is a form of many words.
+            let own = ix.deck.target
+            var formed = Set<Int>()
+            if typed >= textMin, let q = qs[own] { formed = Set((plain ? ix.looseForms : ix.forms)[q.0] ?? []) }
             for (i, doc) in ix.docs.enumerated() where !settings.off.contains(doc.type) {
                 if i % 256 == 255 && cancelled() { return [] }
                 // The score of a hit: a headword by its tier, an item of a translation just after a
@@ -444,6 +469,7 @@ public enum SearchCore {
                     guard let q = queries[f.lang] else { continue }
                     take(f.lang, titleTier(plain ? f.loose : f.strict, q.0, q.1), 0)
                 }
+                if formed.contains(i) { take(own, 0, 1) }
                 if settings.inText && typed >= textMin {
                     for f in doc.trans {
                         guard let q = queries[f.lang] else { continue }
@@ -522,7 +548,7 @@ public enum SearchCore {
                 to.append(e)
             }
         }
-        guard plain && lang == "sr" else { return (out, from, to) }
+        guard plain && serbian(lang) else { return (out, from, to) }
         // The loose key: the letters a keyboard without Serbian lacks, and dj as d.
         func looseOf(_ u: UInt16) -> UInt16 { UInt16(SearchCore.looseOf(UInt32(u))) }
         var lo: [UInt16] = [], lf: [Int] = [], lt: [Int] = []
@@ -586,7 +612,7 @@ public enum SearchCore {
             if lang.isEmpty || (!dir.isEmpty && lang != dir) { continue }
             let key = fold(query, lang)
             if key.isEmpty { continue }
-            let q = Array((plain && lang == "sr" ? loose(key) : key).utf16)
+            let q = Array((plain && serbian(lang) ? loose(key) : key).utf16)
             let f = foldedSpans(shown, lang, plain) { quoted[$0] != (k == 1) }
             guard q.count <= f.out.count else { continue }
             for p in 0...(f.out.count - q.count) where (p == 0 || f.out[p - 1] == 0x20) && f.out[p..<(p + q.count)].elementsEqual(q) {
