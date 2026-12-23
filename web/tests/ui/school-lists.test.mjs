@@ -1,0 +1,90 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {launch,serve} from "./chrome.mjs";
+import {openSettings} from "./settings-navigation.mjs";
+
+const dialog = "dialog.import-dialog";
+async function app(t) {
+    const server = await serve();
+    t.after(() => server.close());
+    const page = await launch();
+    t.after(() => page.close());
+    await page.open(server.url);
+    return page;
+}
+async function button(page,text) {
+    await page.waitFor(`[...document.querySelectorAll("dialog button")].some(b => b.textContent === ${JSON.stringify(text)} && !b.matches(":disabled"))`);
+    await page.tap(dialog+" button",text);
+}
+const type = (page,selector,text) => page.eval(`(() => {
+    const el = ${selector};
+    el.value = ${JSON.stringify(text)};
+    el.dispatchEvent(new Event("input",{bubbles:true}));
+})()`);
+const labelled = title => `[...document.querySelectorAll("dialog[open] label")].find(l => l.firstChild.textContent === ${JSON.stringify(title)}).control`;
+const status = page => page.eval('document.querySelector("dialog [role=status]").textContent');
+const rows = page => page.eval(`[...document.querySelectorAll("dialog .list-row")].map(r => [r.querySelector("label").firstChild.textContent,r.querySelector("input").value,r.querySelector("small")?.textContent ?? ""])`);
+
+test("a list made from pasted words and the favourites is saved as a private deck of the pair",async t => {
+    const page = await app(t);
+    await page.eval(`import("./v216/repo.js").then(R => R.toggleFav(R.word("молим")))`);
+    await page.waitFor(`import("./v216/repo.js").then(R => R.progress(R.word("молим")).fav)`);
+    await openSettings(page);
+    await page.tap('[data-act="importdeck"]');
+    await button(page,"Создать список");
+    await type(page,labelled("Название списка"),"К пятнице");
+    await type(page,'document.querySelector("dialog textarea")',"kuća, molim\nnepoznato – neznano\nnepoznato drugo");
+    await button(page,"Добавить слова");
+    await page.waitFor('document.querySelectorAll("dialog .list-row").length === 4');
+    assert.equal(await page.eval('document.querySelector("dialog textarea").value'),"");
+    await button(page,"Добавить избранное");
+    assert.deepEqual(await rows(page),[
+        ["кућа","дом; здание","Из словаря"],
+        ["молим","пожалуйста (в ответ на «хвала»); прошу; что? (переспрос)","Из словаря"],
+        ["nepoznato","neznano","Свой перевод"],
+        ["nepoznato drugo","",""]]);
+
+    await button(page,"Сохранить список");
+    assert.equal(await status(page),"Впишите перевод или уберите слова без перевода");
+    await type(page,labelled("nepoznato drugo"),"  ");
+    await page.eval(`[...document.querySelectorAll("dialog .list-row")].at(-1).querySelector("button").click()`);
+    await page.waitFor('document.querySelectorAll("dialog .list-row").length === 3');
+    await type(page,labelled("кућа"),"дом;  кућа-здание");
+    await button(page,"Сохранить список");
+    await page.waitFor(`[...document.querySelectorAll("dialog button")].some(b => b.textContent === "К пятнице · sr → ru")`);
+    assert.equal(await status(page),"Изменения сохранены");
+
+    const saved = await page.eval(`import("./v216/import-library.js").then(async ({ImportLibrary}) => {
+        const db = await ImportLibrary.open(indexedDB,false);
+        const s = await db.snapshot();
+        db.channel?.close(); db.db.close();
+        const f = s.families[0];
+        return [s.families.length,f.name,f.learned,f.translation,f.sections.map(x => x.name),
+            f.cards.map(c => [c.source.slice(0,2),...c.fields.slice(0,2)])];
+    })`);
+    assert.deepEqual(saved,[1,"К пятнице","sr","ru",["К пятнице"],[
+        ["g:","кућа","дом; кућа-здание"],
+        ["g:","молим","пожалуйста (в ответ на «хвала»); прошу; что? (переспрос)"],
+        ["g:","nepoznato","neznano"]]]);
+    await page.waitFor(`import("./v216/repo.js").then(R => R.importedSections.some(([,name]) => name === "К пятнице"))`);
+});
+
+test("a list keeps its name and words when it cannot be saved yet",async t => {
+    const page = await app(t);
+    await openSettings(page);
+    await page.tap('[data-act="importdeck"]');
+    await button(page,"Создать список");
+    await button(page,"Сохранить список");
+    assert.equal(await status(page),"Введите название списка");
+    await type(page,labelled("Название списка"),"Пусто");
+    await button(page,"Сохранить список");
+    assert.equal(await status(page),"Добавьте в список хотя бы одно слово");
+    await button(page,"Добавить избранное");
+    assert.equal(await status(page),"В избранном нет слов для этой пары языков");
+    await type(page,'document.querySelector("dialog textarea")',"ђак");
+    await button(page,"Добавить слова");
+    await button(page,"Мои колоды");
+    await button(page,"Создать список");
+    assert.equal(await page.eval(`${labelled("Название списка")}.value`),"Пусто");
+    assert.deepEqual(await rows(page),[["ђак","школьник; ученик","Из словаря"]]);
+});
