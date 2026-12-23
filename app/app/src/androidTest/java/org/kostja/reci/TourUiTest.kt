@@ -114,12 +114,14 @@ class TourUiTest {
         return steps
     }
 
-    // A tap on the dimmed screen at the middle of a target, in the coordinates of the root.
     // The targets tapped through the dimmed screen: a test checks that it reached each.
     private val tapped = mutableSetOf<String>()
 
+    // A tap on the dimmed screen at the middle of a target, in the coordinates of the root, unless
+    // a tip or the card of the tour lies there.
     private fun tapOver(anchor: String) {
         val r = TourAnchors.rects[anchor] ?: return
+        if (compose.tourTipAt(r.center)) return
         compose.onNodeWithTag("tour", useUnmergedTree = true).performTouchInput { click(Offset(r.center.x, r.center.y)) }
         compose.waitForIdle()
         tapped += anchor
@@ -185,14 +187,10 @@ class TourUiTest {
         val favourites = Repo.words.count { Repo.starred(it) }
         // Taps on the dimmed targets: the star, «Знаю», the deck, the settings.
         val targets = listOf("card.star", "card.know", "card.deck", "card.settings", "card.flag", "card.word")
-        for (step in 0 until 5) {
-            for (a in targets) tapOver(a)
-            if (Tours.running.value == null) break
-            awaitStep()
-            tap("tour.next")
-        }
+        // On every screen: a target may lie under a tip until its own step.
         while (Tours.running.value != null) {
             awaitStep()
+            for (a in targets) tapOver(a)
             tap("tour.next")
         }
         assertEquals(targets.toSet(), tapped)

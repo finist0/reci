@@ -151,10 +151,7 @@ class TourScreensUiTest {
 
     private fun tapOver(anchor: String) {
         val r = TourAnchors.rects[anchor] ?: return
-        val tour = SemanticsMatcher("a tip or the card of the tour") { n ->
-            n.config.getOrNull(SemanticsProperties.TestTag).let { it == "tour.main" || it?.startsWith("tour.tip:") == true }
-        }
-        if (compose.onAllNodes(tour, useUnmergedTree = true).fetchSemanticsNodes().any { r.center in it.boundsInRoot }) return
+        if (compose.tourTipAt(r.center)) return
         compose.onNodeWithTag("tour", useUnmergedTree = true).performTouchInput { click(Offset(r.center.x, r.center.y)) }
         compose.waitForIdle()
         tapped += anchor
