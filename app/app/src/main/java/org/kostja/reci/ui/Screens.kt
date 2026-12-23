@@ -1188,7 +1188,7 @@ private fun LookBody(key: String, other: OtherDecks.Held?, back: () -> Unit, onS
                 .clip(RoundedCornerShape(28.dp))
                 .background(p.card)
         ) {
-            CardText(top = 24.dp, onReport = if (w.imported) null else { { reporting = true } }, onSchools = onSchools) {
+            CardText(top = 24.dp, onReport = { reporting = true }, onSchools = onSchools) {
                 WordBody(w, slide = false, onGrammar = onGrammar)
             }
         }
@@ -1212,7 +1212,7 @@ private fun DetailBody(key: String, back: () -> Unit, report: Boolean, onSchools
                 .clip(RoundedCornerShape(28.dp))
                 .background(p.card)
         ) {
-            CardText(top = 24.dp, onReport = if (w.imported) null else { { reporting = true } }, onSchools = onSchools) {
+            CardText(top = 24.dp, onReport = { reporting = true }, onSchools = onSchools) {
                 WordBody(w, slide = false, onGrammar = onGrammar)
             }
         }

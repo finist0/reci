@@ -118,6 +118,36 @@ class ImportLibraryTest {
         }
     }
 
+    @Test fun aReportFindsTheNoteAndTheOriginOfItsCardUntilTheDeckGoes() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        ctx.deleteDatabase("import-library.db")
+        ctx.deleteDatabase(ImportNotes.FILE)
+        val deck = AnkiText.read("#columns:Word\tMeaning\tNote\nvoda\twater\tx\u0007y\n".toByteArray())
+        val preview = AnkiReader.map(deck, mapOf("Text" to AnkiMapping(0, 1, note = 2)))
+        val note = AnkiNoteInfo("Text", listOf("Word", "Meaning", null, null, "Note"), "Word: voda\nMeaning: water\nNote: xy")
+        val notes = buildList { preview.forEachCardWithNote { _, n -> add(n) } }.single()!!
+        assertEquals(listOf(note.type, note.fields, note.raw), listOf(notes.type, notes.fields, notes.raw))
+        val key = ImportLibrary.sourceKey(preview.cards.single())
+        ImportLibrary(ctx).use { lib ->
+            val family = lib.commit("Voda", "sr", "en", preview, expected = 0, origin = "deck.tsv")
+            val card = lib.cards("sr").single().id
+            val report = requireNotNull(lib.report(card))
+            assertEquals(listOf(key, "Voda", "deck.tsv", note.type, note.fields, note.raw),
+                listOf(report.key, report.deck, report.origin, report.note?.type, report.note?.fields, report.note?.raw))
+            // The notes live apart from the library: an import that changes nothing keeps its revision.
+            val revision = lib.revision
+            lib.commit("Voda", "sr", "en", preview, family, revision, origin = "deck.tsv")
+            assertEquals(revision, lib.revision)
+            // A restored library has no notes; the report still has the card's key and deck.
+            ImportNotes(ctx).use { it.clear() }
+            assertEquals(listOf(key, "Voda", null, null), lib.report(card)!!.let { listOf(it.key, it.deck, it.origin, it.note) })
+            lib.commit("Voda", "sr", "en", preview, family, lib.revision, origin = "deck.tsv")
+            lib.delete(family, lib.revision)
+            assertNull(lib.report(card))
+            ImportNotes(ctx).use { assertEquals(listOf(null, null), listOf(it.origin(family), it.note(family, key))) }
+        }
+    }
+
     @Test fun familyLifecycleAndLegacySettings() {
         val f = JSONObject(File("../../tests/import-library.json").readText())
         val ctx = ApplicationProvider.getApplicationContext<Context>()

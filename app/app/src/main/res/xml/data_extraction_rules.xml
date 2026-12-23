@@ -1,13 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The statistics id must not move to another phone or survive a reinstall, and a picture
-     waiting to go to the developer must not land in a backup. -->
+     waiting to go to the developer must not land in a backup. Nor do the notes kept for a report
+     of an imported card, which no backup of the library carries. -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="sharedpref" path="telemetry.xml" />
         <exclude domain="sharedpref" path="telemetry_picture.xml" />
+        <exclude domain="database" path="import-notes.db" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="telemetry.xml" />
         <exclude domain="sharedpref" path="telemetry_picture.xml" />
+        <exclude domain="database" path="import-notes.db" />
     </device-transfer>
 </data-extraction-rules>

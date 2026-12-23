@@ -77,6 +77,8 @@ internal open class ImportCoordinator(private val ctx: Context, private val limi
             Thread(task,"Anki input deadline").apply { isDaemon = true }
         }.apply { removeOnCancelPolicy = true }
         private val owners = mutableMapOf<File,ImportCoordinator>()
+        // The file in a job of the picked file's name or the link, without query or fragment.
+        private const val ORIGIN = "origin"
     }
 
     fun abandoned(): File? = synchronized(owners) {
@@ -140,6 +142,7 @@ internal open class ImportCoordinator(private val ctx: Context, private val limi
                 }
             } catch (_: UnsupportedOperationException) { null }
             val basename = display ?: uri.lastPathSegment.orEmpty()
+            if (basename.isNotEmpty()) File(dir,ORIGIN).writeText(basename)
             val name = basename.takeIf { it.substringAfterLast('.',"").lowercase(Locale.ROOT) in setOf("apkg","colpkg","txt","csv","tsv") } ?: when (mime) {
                 "text/plain" -> "deck.txt"
                 "text/csv" -> "deck.csv"
@@ -228,6 +231,8 @@ internal open class ImportCoordinator(private val ctx: Context, private val limi
                                 }
                             }
                             if (identity && total >= 0 && partial.length() != total) throw network()
+                            // A report of a card names the link without its query: tokens live there.
+                            File(dir,ORIGIN).writeText(initial.toString().substringBefore('?'))
                             return publish(downloadName(connection,uri),partial,dir).also { metadata.delete() }
                         } catch (e: Exception) {
                             if (!reusable || e !is java.io.IOException) forget()
@@ -342,7 +347,8 @@ internal open class ImportCoordinator(private val ctx: Context, private val limi
 
     fun commit(review: ImportReview, name: String, learned: String, translation: String, family: String, revision: Long, mapping: String? = null, job: String? = null, impact: Triple<Int,Int,Int>? = null) {
         require(name.isNotBlank() && review.preview.count > 0) { "invalidMapping" }
-        ImportLibrary(ctx).use { it.commit(name.trim(),learned.trim(),translation.trim(),review.preview,family,revision,confirmedPair = true,mapping = mapping,job = job,impact = impact) }
+        val origin = job?.let { root.resolve(it).resolve(ORIGIN).takeIf(File::isFile)?.readText() }
+        ImportLibrary(ctx).use { it.commit(name.trim(),learned.trim(),translation.trim(),review.preview,family,revision,confirmedPair = true,mapping = mapping,job = job,impact = impact,origin = origin) }
     }
 
     fun rename(f: ImportFamily, name: String, revision: Long) {

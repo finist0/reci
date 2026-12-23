@@ -33,6 +33,7 @@ import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.text.TextRange
@@ -59,6 +60,10 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.kostja.reci.data.AnkiMapping
+import org.kostja.reci.data.AnkiReader
+import org.kostja.reci.data.AnkiText
+import org.kostja.reci.data.ImportLibrary
 import org.kostja.reci.data.Picture
 import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
@@ -309,6 +314,48 @@ class FeedbackTest {
         compose.onNodeWithContentDescription("Назад").performClick()
         compose.onNodeWithContentDescription("Назад").performClick()
         compose.awaitCard()
+    }
+
+    // An imported card has the flag as well; its form starts with what the deck says of the card,
+    // and only what is left in goes.
+    @Test
+    fun anImportedCardIsReportedWithThePartsLeftInTheForm() {
+        val deck = AnkiText.read("#columns:Word\tMeaning\tNote\nvodica\tводичка\tx\n".toByteArray())
+        val preview = AnkiReader.map(deck, mapOf("Text" to AnkiMapping(0, 1, note = 2)))
+        val (family, card) = ImportLibrary(ctx).use { db ->
+            val family = db.commit("Report fixture", "sr", "ru", preview, expected = db.revision, origin = "moja.tsv")
+            family to db.cards("sr").single { it.word == "vodica" }.id
+        }
+        try {
+            Repo.refreshLibrary()
+            waitIo()
+            launch(route = "report:$card")
+            compose.waitUntil(10_000) { compose.onAllNodesWithTag("reportDeck").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithTag("reportDeck").assert(hasText("Report fixture"))
+            compose.onNodeWithTag("reportSource").assert(hasText("moja.tsv"))
+            compose.onNodeWithTag("reportType").assert(hasText("Text · Слово: Word, Перевод: Meaning, Примечание: Note"))
+            compose.onNodeWithTag("picture").assertExists()
+            assertTrue(exists("снимок карточки, название колоды, откуда колода, тип записи и поля, исходная запись", substring = true))
+            click("Карточка разобрана с ошибкой")
+            compose.onNodeWithTag("reportSource").performScrollTo().performTextClearance()
+            compose.onNodeWithTag("reportRaw").performScrollTo().performClick()
+            compose.waitForIdle()
+            assertTrue(exists("Вместе с сообщением уйдёт: снимок карточки, название колоды, тип записи и поля, версия приложения, устройство и настройки.", substring = true))
+            // The comment may stay empty: the parts say what is wrong.
+            click("Отправить")
+            waitPosts("feedback")
+            val m = FakeServer.of("feedback")[0]
+            val sent = m.getJSONObject("card")
+            assertEquals(listOf("vodica", "parse"), listOf(sent.getString("word"), sent.getString("problem")))
+            assertTrue(sent.getString("key").startsWith("t:"))
+            assertEquals("""{"deck":"Report fixture","type":"Text · Слово: Word, Перевод: Meaning, Примечание: Note"}""", sent.getJSONObject("imported").toString())
+            assertFalse(sent.has("deck"))
+            assertEquals("image/jpeg", m.getJSONObject("image").getString("type"))
+        } finally {
+            ImportLibrary(ctx).use { db -> db.delete(family, db.revision) }
+            Repo.refreshLibrary()
+            waitIo()
+        }
     }
 
     @Test

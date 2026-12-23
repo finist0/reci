@@ -542,6 +542,8 @@ internal object LibraryBackup {
                     check(sql.has("backupUndo"))
                     image.library?.let { tables ->
                         sql.execSQL("DELETE FROM families"); sql.execSQL("DELETE FROM selections")
+                        // The notes of the families replaced: a restored deck has none, even if the restore is undone.
+                        ImportNotes(ctx).use { it.clear() }
                         sql.execSQL("CREATE TABLE IF NOT EXISTS legacyMappings(family TEXT PRIMARY KEY REFERENCES families ON DELETE CASCADE)")
                         val sectionIndex = mutableMapOf<String,Int>()
                 for ((name,fields) in columns) {

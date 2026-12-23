@@ -200,7 +200,7 @@ fun CardScreen(
                         key(w.key, showId) {
                             CardText(
                                 top = if (short()) 16.dp else 22.dp,
-                                onReport = if (w.imported) null else { { if (onReport != null) onReport(w.key) else reporting = w } },
+                                onReport = { if (onReport != null) onReport(w.key) else reporting = w },
                                 onSchools = onSchools,
                                 star = {
                                     Star(w, Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 10.dp).tourAnchor("card.star"), onList = onFavorites)

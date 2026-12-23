@@ -39,12 +39,19 @@ internal data class AnkiMapping(val word: Int = 0, val meaning: Int = 1, val exa
 internal data class AnkiCard(val noteId: String?, val notetypeId: String, val guid: String?, val sections: List<AnkiSection>, val word: String, val meaning: String,
                              val example: String?, val exampleTranslation: String?, val note: String?)
 
+// What a report of a card read wrong sends along: the name of its note type, the fields given to
+// the roles of a card (word, meaning, example, its translation, note; null where none) and the
+// note as the deck holds it (AnkiReader.rawNote).
+internal class AnkiNoteInfo(val type: String, val fields: List<String?>, val raw: String)
+
 // Counts and the first cards of a conversion. Later passes convert the notes
 // again instead of keeping every card.
 internal class AnkiPreview(val count: Int, val first: List<AnkiCard>, val types: Map<String, Pair<Int, AnkiCard>>,
                            val cloze: Int, val emptyAfterMedia: Int, val emptyRequired: Int, val mediaReferences: Int,
-                           val oversized: Int, private val replay: ((AnkiCard) -> Unit) -> Unit) {
-    fun forEachCard(each: (AnkiCard) -> Unit) = replay(each)
+                           val oversized: Int, private val replay: ((AnkiCard, AnkiNoteInfo?) -> Unit) -> Unit) {
+    fun forEachCard(each: (AnkiCard) -> Unit) = replay { card, _ -> each(card) }
+    // With the note of each card, made in this pass only: a deck may hold thousands of long notes.
+    fun forEachCardWithNote(each: (AnkiCard, AnkiNoteInfo?) -> Unit) = replay(each)
 }
 
 internal data class AnkiLimits(val input: Int = 64 * 1024 * 1024, val collection: Int = 64 * 1024 * 1024,

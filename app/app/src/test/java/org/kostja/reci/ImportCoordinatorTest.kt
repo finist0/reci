@@ -251,7 +251,9 @@ class ImportCoordinatorTest {
             val uri = Uri.parse("content://provider/file")
             assertEquals(DeckInput.Document(uri),sharedDeck(Intent(Intent.ACTION_VIEW,uri)))
             assertEquals(DeckInput.Document(uri),sharedDeck(Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM,uri)))
-            val parsed = c.read(c.download(link,dir))
+            val parsed = c.read(c.download("$link?token=secret#part",dir))
+            // A report of a card names the link the deck came from, without the token of its query.
+            assertEquals(link,dir.resolve("origin").readText())
             val mapping = parsed.types.mapValues { AnkiMapping(1,0) }
             assertTrue(c.review(parsed,mapping).preview.cards.any { it.word == "bread" && it.meaning == "pain" })
         } finally { dir.deleteRecursively() }

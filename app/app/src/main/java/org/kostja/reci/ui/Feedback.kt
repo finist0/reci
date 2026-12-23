@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -33,6 +34,7 @@ import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
@@ -43,6 +45,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import kotlinx.coroutines.withContext
@@ -54,6 +57,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -66,6 +70,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.json.JSONObject
 import org.kostja.reci.R
+import org.kostja.reci.data.AnkiNoteInfo
 import org.kostja.reci.data.Crash
 import org.kostja.reci.data.Env
 import org.kostja.reci.data.Decks
@@ -77,6 +82,7 @@ import org.kostja.reci.data.ShareApp
 import org.kostja.reci.data.State
 import org.kostja.reci.data.Telemetry
 import org.kostja.reci.data.Word
+import org.kostja.reci.data.markedParts
 import org.kostja.reci.data.t
 
 // Sends the ping and the waiting messages when it is time; cheap to call on every start.
@@ -163,6 +169,116 @@ fun ReportFlag(modifier: Modifier = Modifier, onClick: () -> Unit) {
 
 private val WORD_PROBLEMS get() = listOf("translation" to t("Перевод"), "stress" to t("Ударение"), "example" to t("Пример"), "forms" to t("Род или формы"), "other" to t("Другое"))
 private val ARTICLE_PROBLEMS get() = listOf("text" to t("Ошибка в тексте"), "other" to t("Другое"))
+private val IMPORTED_PROBLEMS get() = listOf("parse" to t("Карточка разобрана с ошибкой"), "translation" to t("Перевод"), "example" to t("Пример"), "other" to t("Другое"))
+// The roles of a card in the order of the fields of AnkiNoteInfo.
+private val ROLE_LABELS = listOf("Слово", "Перевод", "Пример", "Перевод примера", "Примечание")
+
+// The parts of a report of an imported card as the form holds them; raw is null when the library
+// keeps no note of the card.
+internal class ImportedParts(val key: String, val deck: String, val source: String, val type: String, val raw: String?, val rawOn: Boolean)
+
+// The note type of an imported card and the field each role of the card was taken from.
+internal fun typeLine(note: AnkiNoteInfo?): String {
+    if (note == null) return ""
+    val fields = note.fields.mapIndexedNotNull { i, label -> label?.takeIf { it.isNotEmpty() }?.let { t(ROLE_LABELS[i]) + ": " + it } }
+    return listOf(note.type, fields.joinToString(", ")).filter { it.isNotEmpty() }.joinToString(" · ")
+}
+
+// The card of a report of an imported card: its note's source identity as the key, so that a public
+// deck's note can be found without the raw note, and only the parts left in.
+internal fun importedCard(w: Word, problem: String, parts: ImportedParts): JSONObject {
+    val imported = JSONObject()
+    for ((k, v) in listOf("deck" to parts.deck, "source" to parts.source, "type" to parts.type, "raw" to if (parts.rawOn) parts.raw.orEmpty() else ""))
+        if (v.isNotBlank()) imported.put(k, v.trim())
+    return JSONObject().put("key", fitToLimit("", parts.key, 120).first).put("word", fitToLimit("", w.cyr, 120).first)
+        .put("problem", problem).put("imported", imported)
+}
+
+// Says plainly what goes with the message: each part checked or not emptied, and what every message
+// carries.
+internal fun reportSent(picture: Boolean, snapshot: Boolean, parts: ImportedParts): String {
+    val items = listOfNotNull(
+        if (!picture) null else if (snapshot) t("снимок карточки") else t("картинка"),
+        t("название колоды").takeIf { parts.deck.isNotBlank() },
+        t("откуда колода").takeIf { parts.source.isNotBlank() },
+        t("тип записи и поля").takeIf { parts.type.isNotBlank() },
+        t("исходная запись").takeIf { parts.rawOn && !parts.raw.isNullOrEmpty() },
+        t("версия приложения, устройство и настройки"),
+    )
+    return t("Вместе с сообщением уйдёт: %s.", items.joinToString(", "))
+}
+
+// The picture of an imported card a report starts with, drawn in the colours of the theme.
+private fun cardSnapshot(w: Word, p: Palette): ByteArray? {
+    val text = p.text.toArgb()
+    val secondary = p.secondary.toArgb()
+    fun small(s: String) = listOf(Picture.Run(s.uppercase(), 14, secondary, bold = true))
+    val blocks = mutableListOf(Picture.Block(listOf(Picture.Run(w.cyr, 40, p.word.toArgb(), bold = true, serif = true)), 12))
+    for ((i, s) in w.senses.withIndex()) {
+        if (s.label.isNotEmpty()) blocks += Picture.Block(small(s.label), 2)
+        blocks += Picture.Block(listOf(Picture.Run((if (w.senses.size > 1) "${i + 1}. " else "") + s.text, 22, text)), if (s.note.isNotEmpty()) 0 else 6)
+        if (s.note.isNotEmpty()) blocks += Picture.Block(listOf(Picture.Run(s.note, 17, secondary)), 6)
+    }
+    if (w.examples.isNotEmpty()) blocks += Picture.Block(small(t("Примеры")), 4)
+    for (e in w.examples) {
+        blocks += Picture.Block(markedParts(e.text).map { (part, marked) -> Picture.Run(part, 21, if (marked) p.accent.toArgb() else text, bold = marked, serif = true) })
+        blocks += Picture.Block(listOf(Picture.Run(e.tr, 17, secondary)), 10)
+    }
+    if (w.note.isNotEmpty()) blocks += Picture.Block(listOf(Picture.Run(t("Полезно знать") + ": " + w.note, 17, text)))
+    return Picture.jpeg(Picture.card(blocks, p.card.toArgb()))
+}
+
+// What a report of an imported card starts with, each part editable or removable before it goes.
+private class ImportedForm(val key: String, deck: String, source: String, type: String, val raw: String?) {
+    val deck = TextFieldState(fitToLimit("", deck, 256).first)
+    val source = TextFieldState(fitToLimit("", source, 1024).first)
+    val type = TextFieldState(fitToLimit("", type, 2000).first)
+    var rawOn by mutableStateOf(true)
+    var rawOpen by mutableStateOf(false)
+    val parts get() = ImportedParts(key, deck.text.toString(), source.text.toString(), type.text.toString(), raw, rawOn)
+}
+
+@Composable
+private fun PartField(label: String, state: TextFieldState, limit: Int, tag: String, lines: TextFieldLineLimits = TextFieldLineLimits.SingleLine) {
+    OutlinedTextField(
+        state,
+        inputTransformation = remember(limit) { MessageLimit(limit) },
+        label = { Text(label) },
+        lineLimits = lines,
+        modifier = Modifier.fillMaxWidth().testTag(tag),
+    )
+}
+
+@Composable
+private fun ImportedFields(form: ImportedForm?, picture: PictureState) {
+    val p = LocalPalette.current
+    if (form == null) {
+        Text(t("Готовлю сведения о карточке…"), color = p.secondary, fontSize = 14.sp, modifier = Modifier.testTag("reportLoading"))
+        return
+    }
+    PartField(t("Колода"), form.deck, 256, "reportDeck")
+    PartField(t("Откуда колода"), form.source, 1024, "reportSource")
+    PartField(t("Тип записи и поля"), form.type, 2000, "reportType", TextFieldLineLimits.MultiLine(2, 6))
+    val raw = form.raw
+    if (!raw.isNullOrEmpty()) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(form.rawOn, role = Role.Checkbox) { form.rawOn = it }.testTag("reportRaw"),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Checkbox(form.rawOn, onCheckedChange = null)
+            Text(t("Приложить исходную запись (%d КБ)", (raw.toByteArray().size + 1023) / 1024), modifier = Modifier.padding(start = 8.dp))
+        }
+        TextButton(onClick = { form.rawOpen = !form.rawOpen }, modifier = Modifier.testTag("reportRawOpen")) {
+            Text(if (form.rawOpen) t("Скрыть запись") else t("Показать запись"))
+        }
+        if (form.rawOpen) {
+            Box(Modifier.heightIn(max = 240.dp).clip(RoundedCornerShape(12.dp)).background(p.panel).verticalScroll(rememberScrollState()).padding(10.dp)) {
+                Text(raw, fontFamily = FontFamily.Monospace, fontSize = 12.sp, lineHeight = 16.sp, color = p.text, modifier = Modifier.testTag("reportRawText"))
+            }
+        }
+    }
+    Text(reportSent(picture.jpeg != null, picture.snapshot, form.parts), fontSize = 12.sp, color = p.secondary, modifier = Modifier.testTag("reportSent"))
+}
 
 @Composable
 private fun sentToast(): (Boolean) -> Unit {
@@ -237,6 +353,8 @@ private class PictureState {
     var jpeg by mutableStateOf<ByteArray?>(null)
     var busy by mutableStateOf(false)
     var failed by mutableStateOf(false)
+    // The picture is the app's own drawing of the card, not one the user picked.
+    var snapshot by mutableStateOf(false)
 
     val json get() = jpeg?.let(Picture::json)
 }
@@ -254,7 +372,10 @@ private fun AttachPicture(state: PictureState) {
         scope.launch {
             val jpeg = withContext(Dispatchers.Default) { load()?.let { Picture.jpeg(Picture.scaled(it)) } }
             state.failed = jpeg == null
-            if (jpeg != null) state.jpeg = jpeg
+            if (jpeg != null) {
+                state.jpeg = jpeg
+                state.snapshot = false
+            }
             state.busy = false
         }
     }
@@ -303,8 +424,6 @@ private fun PictureField(state: PictureState) {
 @Composable
 // deck: the deck of the card, another one for a card only looked at.
 fun ReportDialog(w: Word, deck: String = Decks.current.id, onDismiss: () -> Unit) {
-    if (w.imported) return
-    if (w.imported) return
     val p = LocalPalette.current
     val ctx = LocalContext.current
     val toast = sentToast()
@@ -315,33 +434,47 @@ fun ReportDialog(w: Word, deck: String = Decks.current.id, onDismiss: () -> Unit
     var email by remember { mutableStateOf(Telemetry.email) }
     val picture = remember { PictureState() }
     var error by remember { mutableStateOf("") }
+    var form by remember { mutableStateOf<ImportedForm?>(null) }
+    if (w.imported) LaunchedEffect(w.key) {
+        picture.busy = true
+        val (report, jpeg) = withContext(Dispatchers.IO) { Repo.importedReport(w.key) to cardSnapshot(w, p) }
+        form = ImportedForm(report?.key ?: w.key, report?.deck.orEmpty(), report?.origin.orEmpty(), typeLine(report?.note), report?.note?.raw)
+        if (jpeg != null) {
+            picture.jpeg = jpeg
+            picture.snapshot = true
+        }
+        picture.busy = false
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         modifier = Modifier.testTag("reportDialog").dialogFrame(),
         title = { Text(t("Что не так с карточкой?")) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(if (w.pos == "note") Prefs.native(w.cyr) else Prefs.primary(w.cyr), color = p.secondary)
+                Text(if (w.imported) w.cyr else if (w.pos == "note") Prefs.native(w.cyr) else Prefs.primary(w.cyr), color = p.secondary)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for ((k, t) in if (Repo.isArticle(w)) ARTICLE_PROBLEMS else WORD_PROBLEMS) {
+                    for ((k, t) in if (w.imported) IMPORTED_PROBLEMS else if (Repo.isArticle(w)) ARTICLE_PROBLEMS else WORD_PROBLEMS) {
                         SelectChip(t, problem == k) { problem = k }
                     }
                 }
                 MessageField(text, 2000, t("Что именно не так"), 4, 10, "comment", picture)
+                if (w.imported) ImportedFields(form, picture)
                 EmailField(email) { email = it }
                 if (error.isNotEmpty()) Text(error, color = MarkDontKnow, fontSize = 14.sp)
             }
         },
         confirmButton = {
-            TextButton(enabled = problem != null && !picture.busy, onClick = {
+            TextButton(enabled = problem != null && !picture.busy && (!w.imported || form != null), onClick = {
                 val mail = email.trim()
                 error = when {
-                    text.text.isBlank() -> t("Напишите, что не так")
+                    // The parts sent along say what is wrong with an imported card.
+                    text.text.isBlank() && !w.imported -> t("Напишите, что не так")
                     mail.isNotEmpty() && !Telemetry.isEmail(mail) -> t("Проверьте адрес почты")
                     else -> ""
                 }
                 if (error.isNotEmpty()) return@TextButton
-                val card = JSONObject()
+                val imported = form
+                val card = if (imported != null) importedCard(w, problem!!, imported.parts) else JSONObject()
                     .put("key", w.key.take(120)).put("word", Translit.plain(w.cyr).take(120)).put("problem", problem)
                     .put("latin", Prefs.latinFirst).put("stress", Prefs.accentMode).put("deck", w.alternateTranslation?.let { Decks.pick(Decks.current.target, it).id } ?: deck)
                 Telemetry.sendFeedback("card", text.text.trim().toString(), card, mail, Env.of(ctx), picture.json, toast)

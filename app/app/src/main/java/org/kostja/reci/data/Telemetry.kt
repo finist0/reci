@@ -19,6 +19,9 @@ import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.Executors
 
+// Control characters the server refuses in a message; line breaks and tabs are kept.
+internal val CONTROL = Regex("[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]")
+
 // Anonymous daily statistics and messages to the developer, sent to the project's server.
 // Kept in a file of their own, out of the progress file and the Android backup, so that a
 // restored or copied install never carries the same id.
@@ -35,8 +38,6 @@ object Telemetry {
     // The spaces \s matches in JavaScript, where the server checks the address.
     private const val SPACE = "\\s\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff"
     private val EMAIL = Regex("^[^$SPACE@<>\"]{1,64}@[^$SPACE@<>\"]{1,128}\\.[^$SPACE@<>\"]{2,32}$")
-    // Control characters the server refuses in a message; line breaks and tabs are kept.
-    private val CONTROL = Regex("[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]")
     private val LOCALE = Regex("""^[\w-]{1,40}$""")
     // Everything the server's check lets through in app and system names.
     private val TEXT_JUNK = Regex("""[^\p{L}\p{N}_ .:+()/-]""")
@@ -318,6 +319,11 @@ object Telemetry {
         val clean = text.replace(CONTROL, "")
         if (clean.isNotEmpty()) m.put("text", clean)
         if (card != null) m.put("card", card)
+        // The headword and the key of an imported card come from the deck, as its parts do.
+        card?.optJSONObject("imported")?.let { parts ->
+            for (k in listOf("key", "word")) card.put(k, card.getString(k).replace(CONTROL, ""))
+            for (k in parts.keys().asSequence().toList()) parts.put(k, parts.getString(k).replace(CONTROL, ""))
+        }
         if (mail.isNotEmpty()) m.put("email", mail)
         // The id is read under the lock forget takes, so a message never goes out with the id of
         // an install that was just forgotten. A picture makes a megabyte to write: that is done on

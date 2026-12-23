@@ -534,6 +534,14 @@ class TelemetryTest {
     }
 
     @Test
+    fun anImportedCardLosesTheControlCharactersOfItsDeck() {
+        val imported = JSONObject().put("deck", "D\u0007eck").put("raw", "Front: x\u001f")
+        feedback("card", "", JSONObject().put("key", "t:\u0001x").put("word", "x\u000by").put("problem", "parse").put("imported", imported))
+        assertEquals("""{"key":"t:x","word":"xy","problem":"parse","imported":{"deck":"Deck","raw":"Front: x"}}""",
+            posts.single().second.getJSONObject("card").toString())
+    }
+
+    @Test
     fun countsMadeWhileAPingIsOnItsWayAreKept() {
         Telemetry.count("cards")
         reply = {

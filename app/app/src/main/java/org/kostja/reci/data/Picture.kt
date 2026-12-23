@@ -2,8 +2,19 @@ package org.kostja.reci.data
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.ImageDecoder
+import android.graphics.Paint
+import android.graphics.Typeface
 import android.net.Uri
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.StaticLayout
+import android.text.TextPaint
+import android.text.style.AbsoluteSizeSpan
+import android.text.style.ForegroundColorSpan
+import android.text.style.StyleSpan
+import android.text.style.TypefaceSpan
 import android.util.Base64
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
@@ -51,6 +62,42 @@ object Picture {
         }
     } catch (e: Exception) {
         null
+    }
+
+    // A piece of text of a card picture: its size in pixels and its colour.
+    class Run(val text: String, val size: Int, val color: Int, val bold: Boolean = false, val serif: Boolean = false)
+    // A paragraph of runs and the space under it, in pixels.
+    class Block(val runs: List<Run>, val gap: Int = 0)
+
+    // A card drawn from its text: the report of an imported card starts with it, with no screenshot
+    // and no permission to ask for. At most MAX_SIDE high: the rest is cut off.
+    fun card(blocks: List<Block>, background: Int): Bitmap {
+        val width = 720
+        val pad = 36
+        val layouts = blocks.map { b ->
+            val text = SpannableStringBuilder()
+            for (r in b.runs) {
+                val start = text.length
+                text.append(r.text)
+                for (span in listOfNotNull(AbsoluteSizeSpan(r.size), ForegroundColorSpan(r.color),
+                        StyleSpan(Typeface.BOLD).takeIf { r.bold }, TypefaceSpan("serif").takeIf { r.serif }))
+                    text.setSpan(span, start, text.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
+            StaticLayout.Builder.obtain(text, 0, text.length, TextPaint(Paint.ANTI_ALIAS_FLAG), width - 2 * pad).build() to b.gap
+        }
+        val height = minOf(MAX_SIDE, 2 * pad + layouts.sumOf { (l, gap) -> l.height + gap })
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        canvas.drawColor(background)
+        var y = pad
+        for ((l, gap) in layouts) {
+            canvas.save()
+            canvas.translate(pad.toFloat(), y.toFloat())
+            l.draw(canvas)
+            canvas.restore()
+            y += l.height + gap
+        }
+        return bitmap
     }
 
     // The "image" field of a message.

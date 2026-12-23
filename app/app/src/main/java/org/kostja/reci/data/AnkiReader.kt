@@ -191,6 +191,19 @@ internal object AnkiReader {
         return DictionaryEntry(senses, examples)
     }
 
+    // The note as the deck holds it, for a report of a card read wrong: each field after its name,
+    // without the control characters the feedback server refuses. A longer note keeps its start
+    // and its end, where a dictionary export has its glosses and its examples.
+    const val RAW_LIMIT = 16384
+    private const val RAW_HEAD = 12288
+    fun rawNote(names: List<String>, fields: List<String>): String {
+        val text = fields.withIndex().joinToString("\n") { (i, f) -> (names.getOrNull(i) ?: (i + 1).toString()) + ": " + f }.replace(CONTROL, "")
+        if (text.length <= RAW_LIMIT) return text
+        val head = text.substring(0, RAW_HEAD).let { if (it.last().isHighSurrogate()) it.dropLast(1) else it }
+        val tail = text.substring(text.length - (RAW_LIMIT - RAW_HEAD - 3)).let { if (it.first().isLowSurrogate()) it.drop(1) else it }
+        return head + "\n\u2026\n" + tail
+    }
+
     fun suggest(fields: List<String>, sample: List<String> = emptyList(), rows: List<List<String>> = emptyList()): AnkiMapping {
         val names = fields.map { it.trim().lowercase().replaceFirst(Regex("^example1_"),"example_") }
         fun find(vararg aliases: String) = aliases.filter { it.isNotEmpty() }.firstNotNullOfOrNull { name -> names.indexOf(name).takeIf { it >= 0 } } ?: -1
@@ -296,7 +309,15 @@ internal object AnkiReader {
             each(n, card)
         }
         return AnkiPreview(count, first, types, cloze, empty, emptyRequired, mediaReferences, oversized) { sink ->
-            map(source, mappings, limits, sections) { _, card -> if (card != null) sink(card) }
+            map(source, mappings, limits, sections) { note, card ->
+                if (card != null) {
+                    val type = source.types[note.notetypeId]
+                    val m = mappings.getOrDefault(note.notetypeId, defaults[note.notetypeId])
+                    sink(card, if (type == null || m == null) null else AnkiNoteInfo(type.name,
+                        listOf(m.word, m.meaning, m.example, m.exampleTranslation, m.note).map { it?.let { i -> type.fields.getOrNull(i) } },
+                        rawNote(type.fields, note.fields)))
+                }
+            }
         }
     }
 

@@ -242,6 +242,10 @@ object Repo {
             return loaded != null
         }
 
+    // What a report of an imported card starts with; a library of its own, as the decks may be
+    // reloading.
+    internal fun importedReport(key: String) = ImportLibrary(ctx).use { it.report(key) }
+
     fun word(key: String): Word? {
         words
         return byKey[key]

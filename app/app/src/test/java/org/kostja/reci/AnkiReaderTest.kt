@@ -207,6 +207,19 @@ class AnkiReaderTest {
     }
 
     @Test
+    fun aReportKeepsTheNoteAsTheDeckHoldsItWithoutControlCharactersItsStartAndEndWhenLong() {
+        assertEquals("Front: zar\nBack: <b>surely</b>\nx", AnkiReader.rawNote(listOf("Front", "Back"), listOf("zar\u001f", "<b>surely</b>\n\u0001x")))
+        assertEquals("Front: a\n2: b", AnkiReader.rawNote(listOf("Front"), listOf("a", "b")))
+        val long = AnkiReader.rawNote(listOf("Back"), listOf("<pre>gloss</pre>" + "w".repeat(40000) + "<ol><li>*Zar* ne?</li></ol>"))
+        assertEquals(AnkiReader.RAW_LIMIT, long.length)
+        assertTrue(long.startsWith("Back: <pre>gloss</pre>") && long.endsWith("<ol><li>*Zar* ne?</li></ol>") && "w\n\u2026\nw" in long)
+        // No half of a surrogate pair at either cut.
+        val emoji = AnkiReader.rawNote(listOf("F"), listOf("x".repeat(12284) + "\uD83D\uDE00".repeat(4000)))
+        assertTrue(emoji.length <= AnkiReader.RAW_LIMIT)
+        assertFalse(Regex("[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]").containsMatchIn(emoji))
+    }
+
+    @Test
     fun aWiktionaryDictionaryExportKeepsGlossesAsSensesAndUsageLinesAsExamples() {
         // The second deck hides markup in comments and hidden elements; none of it may count.
         for (name in listOf("serbian-wiktionary", "dictionary-hidden")) {

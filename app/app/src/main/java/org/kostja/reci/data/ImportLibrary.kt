@@ -12,6 +12,10 @@ internal enum class MappingChange { SAME, REVERSED, UNCERTAIN }
 
 internal data class ImportFamily(val id: String, val name: String, val learned: String, val translation: String)
 
+// What a report of an imported card offers to send: the source identity of its note, its deck,
+// the file or link the deck came from, and the note; null where none is kept (ImportNotes).
+internal class ImportReport(val key: String, val deck: String, val origin: String?, val note: AnkiNoteInfo?)
+
 // SQLiteOpenHelper has close() on API 28 but only implements AutoCloseable from API 29.
 internal class ImportLibrary(private val context: Context) : SQLiteOpenHelper(context, "import-library.db", null, 2), Closeable {
     override fun onConfigure(db: SQLiteDatabase) = db.setForeignKeyConstraintsEnabled(true)
@@ -71,11 +75,12 @@ internal class ImportLibrary(private val context: Context) : SQLiteOpenHelper(co
 
 
     fun commit(name: String, learned: String, translation: String, preview: AnkiPreview,
-               family: String = UUID.randomUUID().toString(), expected: Long = revision, confirmedPair: Boolean = false, mapping: String? = null, job: String? = null, impact: Triple<Int,Int,Int>? = null): String {
+               family: String = UUID.randomUUID().toString(), expected: Long = revision, confirmedPair: Boolean = false, mapping: String? = null, job: String? = null, impact: Triple<Int,Int,Int>? = null, origin: String? = null): String {
         val requested = LanguagePair(inputLanguageTag(learned),inputLanguageTag(translation))
         require(preview.count in 1..50000) { "limit" }
         var moved: Pair<String,Set<String>>? = null
-        change(expected,job) {
+        // The notes stay only if the library change does.
+        ImportNotes(context).use { kept -> kept.write { notes -> change(expected,job) {
             val pair = residentPair(requested)
             checkImpact(family,expected,impact)
             run("INSERT OR IGNORE INTO families(id,name,learned,translation) VALUES(?,?,?,?)", family, name, pair.learned, pair.translation)
@@ -93,10 +98,11 @@ internal class ImportLibrary(private val context: Context) : SQLiteOpenHelper(co
             if (confirmedPair) moved = rebase(family,pair.learned)
             if (confirmedPair) run("UPDATE families SET name=?,learned=?,translation=? WHERE id=? AND (name,learned,translation) != (?,?,?)", name, pair.learned, pair.translation, family,name,pair.learned,pair.translation)
             require(rows("SELECT learned,translation FROM families WHERE id=?", family).single() == listOf(pair.learned, pair.translation)) { "pairMismatch" }
+            if (!origin.isNullOrEmpty()) notes.origin(family, origin)
             // Repeated notes are recognised by digests, so this map stays small.
             val seen = HashMap<String, String>()
             val sections = HashMap<String, String>()
-            preview.forEachCard { c ->
+            preview.forEachCardWithNote { c, note ->
                 val fields = listOf(c.word, c.meaning, c.example.orEmpty(), c.exampleTranslation.orEmpty(), c.note.orEmpty())
                 require(fields.all { it.toByteArray().size <= MAX_CLEAN_FIELD_BYTES }) { "limit" }
                 val source = sourceKey(c,fields)
@@ -111,6 +117,7 @@ internal class ImportLibrary(private val context: Context) : SQLiteOpenHelper(co
                     run("INSERT OR IGNORE INTO cards(id,family,source,word,meaning,example,gloss,note) VALUES(?,?,?,?,?,?,?,?)",
                         id, family, source, *fields.toTypedArray())
                     run("UPDATE cards SET word=?,meaning=?,example=?,gloss=?,note=? WHERE id=? AND (word,meaning,example,gloss,note) != (?,?,?,?,?)", *fields.toTypedArray(), id,*fields.toTypedArray())
+                    if (note != null) notes.note(family, source, note)
                 }
                 for (s in c.sections) {
                     val section = sections.getOrPut(s.id) {
@@ -127,7 +134,7 @@ internal class ImportLibrary(private val context: Context) : SQLiteOpenHelper(co
             val totals = rows("SELECT count(*),sum(length(CAST(word||meaning||example||gloss||note AS BLOB))) FROM cards").single()
             require(totals[0].toLong() <= 250000 && totals[1].toLong() <= 256L * 1024 * 1024) { "limit" }
             checkCatalogueSize()
-        }
+        } } }
         moved?.let { (old,ids) -> Prefs.clearMovedCursor(old,ids) }
         return family
     }
@@ -191,9 +198,12 @@ internal class ImportLibrary(private val context: Context) : SQLiteOpenHelper(co
         }
         moved?.let { (old,ids) -> Prefs.clearMovedCursor(old,ids) }
     }
-    fun delete(family: String, expected: Long, impact: Triple<Int,Int,Int>? = null) = change(expected) {
-        checkImpact(family,expected,impact)
-        run("DELETE FROM families WHERE id=?", family)
+    fun delete(family: String, expected: Long, impact: Triple<Int,Int,Int>? = null) {
+        change(expected) {
+            checkImpact(family,expected,impact)
+            run("DELETE FROM families WHERE id=?", family)
+        }
+        ImportNotes(context).use { it.forget(family) }
     }
 
     private fun checkImpact(family: String, expected: Long, shown: Triple<Int,Int,Int>?) {
@@ -226,6 +236,12 @@ internal class ImportLibrary(private val context: Context) : SQLiteOpenHelper(co
     fun selection(learned: String, translation: String) = readableDatabase.rows(
         "SELECT value FROM selections WHERE learned=? AND translation=?", learned, translation
     ).firstOrNull()?.first()
+    fun report(card: String): ImportReport? {
+        val (source, deck, family) = readableDatabase.rows("SELECT c.source,f.name,f.id FROM cards c JOIN families f ON f.id=c.family WHERE c.id=?", card)
+            .firstOrNull() ?: return null
+        return ImportNotes(context).use { ImportReport(source, deck, it.origin(family), it.note(family, source)) }
+    }
+
     companion object {
         fun sourceKey(c: AnkiCard, fields: List<String> = listOf(c.word,c.meaning,c.example.orEmpty(),c.exampleTranslation.orEmpty(),c.note.orEmpty())) =
             c.guid?.let { "g:"+it } ?: c.noteId?.let { "n:"+it } ?: "t:"+JSONArray(fields).toString()
