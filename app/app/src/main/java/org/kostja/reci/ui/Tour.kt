@@ -3,6 +3,7 @@ package org.kostja.reci.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -54,6 +55,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -100,9 +102,10 @@ import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 
-// A tour over the real screen (data/Tours.kt): the screen dimmed, a white ring around each
-// target, a white arrow to it from its tip, and the main tip with the buttons. The screen under
-// it takes no touch and is hidden from TalkBack; Back skips the tour.
+// A tour over the real screen (data/Tours.kt): the screen dimmed, a white ring in a soft halo
+// around each target, a thin white arrow to it from its tip, and the main tip with the buttons.
+// The tips take the card, text and link colours of the theme. The screen under it takes no touch
+// and is hidden from TalkBack; Back skips the tour.
 
 // Set by the screens a tour may run over (AppActivity): the lock card, drawn by the same
 // composables, marks nothing.
@@ -156,11 +159,10 @@ fun touring() = LocalTour.current && Tours.running.value != null
 private val PAD_H = 14.dp
 private val PAD_V = 10.dp
 private val BETWEEN = 8.dp
-private val TIP_SHAPE = RoundedCornerShape(14.dp)
-private val TIP_TEXT = Color(0xFF1F2420)
-private val TIP_FAINT = Color(0xFF7A7F78)
-private val SCRIM = Color(0xFF101410).copy(alpha = 0.5f)
-private val tipStyle = TextStyle(fontSize = 15.sp, lineHeight = 20.sp, color = TIP_TEXT)
+private val TIP_SHAPE = RoundedCornerShape(16.dp)
+private val SCRIM = Color(0xFF0C110E).copy(alpha = 0.58f)
+private val GLOW = Color.White.copy(alpha = 0.28f)
+private val tipStyle = TextStyle(fontSize = 15.sp, lineHeight = 20.sp)
 private val buttonStyle = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
 
 // A text of tours.json with its **bold** parts in the accent colour.
@@ -289,7 +291,7 @@ fun TourOverlay(word: Word?, extra: Set<String> = emptySet()) {
         }
         val skipText = t(Tours.content.skip)
         val tips = if (step == null) (if (onCard) listOf(skipText) else emptyList()) else found.map { tipText(step.tips[it], reader) }
-        val tipAccent = if (p.winter) p.buttonFill else p.link
+        val tipAccent = p.link
         val tipTexts = tips.map { tourText(it, tipAccent) }
         val mainText = if (step == null && !onCard) tourText(skipText, tipAccent) else step?.main?.takeIf { it.isNotBlank() }?.let { tourText(t(it), tipAccent) }
 
@@ -330,10 +332,12 @@ fun TourOverlay(word: Word?, extra: Set<String> = emptySet()) {
             Text(
                 tipTexts[target],
                 style = tipStyle,
+                color = p.text,
                 modifier = Modifier
                     .place(tip)
                     .shadow(8.dp, TIP_SHAPE)
-                    .background(Color.White, TIP_SHAPE)
+                    .background(p.card, TIP_SHAPE)
+                    .border(1.dp, p.divider, TIP_SHAPE)
                     .padding(horizontal = PAD_H, vertical = PAD_V)
                     // TalkBack hears it with the main tip, which says the whole step.
                     .semantics { hideFromAccessibility() }
@@ -352,7 +356,8 @@ fun TourOverlay(word: Word?, extra: Set<String> = emptySet()) {
                 Modifier
                     .place(shown.main)
                     .shadow(10.dp, TIP_SHAPE)
-                    .background(Color.White, TIP_SHAPE)
+                    .background(p.card, TIP_SHAPE)
+                    .border(1.dp, p.divider, TIP_SHAPE)
                     .padding(horizontal = PAD_H, vertical = PAD_V)
                     // Read out as soon as it changes: the next step is heard after «Дальше» even
                     // where the focus stays where it was. On the main tip, which is there and
@@ -371,7 +376,7 @@ fun TourOverlay(word: Word?, extra: Set<String> = emptySet()) {
                         .then(if (shown.scroll) Modifier.verticalScroll(rememberScrollState()) else Modifier),
                     verticalArrangement = Arrangement.spacedBy(BETWEEN),
                 ) {
-                    for (text in paragraphs(shown.merged)) Text(text, style = tipStyle)
+                    for (text in paragraphs(shown.merged)) Text(text, style = tipStyle, color = p.text)
                 }
                 Spacer(Modifier.height(BETWEEN))
                 // Every tour may be skipped, one of a single tip too: a skip tells how to see the tours
@@ -396,11 +401,11 @@ fun TourOverlay(word: Word?, extra: Set<String> = emptySet()) {
                     }
                     if (!run.skipped) {
                         TextButton(onClick = Tours::skip, modifier = Modifier.testTag("tour.skip")) {
-                            Text(t("Пропустить"), style = buttonStyle, color = TIP_FAINT, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(t("Пропустить"), style = buttonStyle, color = p.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                     if (!run.skipped && steps.size > 1) {
-                        Text("${stepAt + 1} / ${steps.size}", fontSize = 13.sp, color = TIP_FAINT, maxLines = 1, modifier = Modifier.testTag("tour.count"))
+                        Text("${stepAt + 1} / ${steps.size}", fontSize = 13.sp, color = p.secondary, maxLines = 1, modifier = Modifier.testTag("tour.count"))
                     }
                 }
             }
@@ -438,42 +443,43 @@ private fun brokenAt(s: String, end: Int) = end in 1 until s.length && s[end - 1
 
 private fun Modifier.place(b: TourLayout.Box): Modifier = offset(b.l.dp, b.t.dp).size(b.w.dp, b.h.dp)
 
-// The dimmed screen with a hole and a white ring at each target, and the arrows.
+// The dimmed screen with a hole at each target, a white ring in a soft halo round it, and the
+// arrows with open heads.
 @Composable
 private fun Scrim(shown: TourLayout.Placement?) {
     Canvas(Modifier.fillMaxSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }) {
         drawRect(SCRIM)
         if (shown == null) return@Canvas
         val px = density
-        fun radius(b: TourLayout.Box) = CornerRadius(min(min(b.w, b.h) / 2, 22f) * px)
+        fun radius(b: TourLayout.Box) = CornerRadius(min(min(b.w, b.h) / 2, TourLayout.CORNER) * px)
         for (b in shown.rings) {
             drawRoundRect(Color.Transparent, Offset(b.l * px, b.t * px), Size(b.w * px, b.h * px), radius(b), blendMode = BlendMode.Clear)
         }
-        val stroke = 2.5f * px
+        val stroke = Stroke(2f * px, cap = StrokeCap.Round, join = StrokeJoin.Round)
         for (b in shown.rings) {
-            drawRoundRect(Color.White, Offset(b.l * px, b.t * px), Size(b.w * px, b.h * px), radius(b), style = Stroke(stroke))
+            drawRoundRect(GLOW, Offset(b.l * px, b.t * px), Size(b.w * px, b.h * px), radius(b), style = Stroke(7f * px))
+            drawRoundRect(Color.White, Offset(b.l * px, b.t * px), Size(b.w * px, b.h * px), radius(b), style = stroke)
         }
         for (a in shown.arrows) {
             val path = Path().apply {
                 moveTo(a.from.x * px, a.from.y * px)
                 quadraticTo(a.via.x * px, a.via.y * px, a.to.x * px, a.to.y * px)
             }
-            drawPath(path, Color.White, style = Stroke(stroke, cap = StrokeCap.Round))
+            drawPath(path, Color.White, style = stroke)
             // The head points along the end of the curve.
             val dx = a.to.x - a.via.x
             val dy = a.to.y - a.via.y
             val len = hypot(dx, dy).takeIf { it > 0.01f } ?: continue
             val ux = dx / len
             val uy = dy / len
-            val back = 9f
+            val back = 8f
             val half = 5f
             val head = Path().apply {
-                moveTo(a.to.x * px, a.to.y * px)
-                lineTo((a.to.x - ux * back - uy * half) * px, (a.to.y - uy * back + ux * half) * px)
+                moveTo((a.to.x - ux * back - uy * half) * px, (a.to.y - uy * back + ux * half) * px)
+                lineTo(a.to.x * px, a.to.y * px)
                 lineTo((a.to.x - ux * back + uy * half) * px, (a.to.y - uy * back - ux * half) * px)
-                close()
             }
-            drawPath(head, Color.White)
+            drawPath(head, Color.White, style = stroke)
         }
     }
 }
