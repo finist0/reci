@@ -73,6 +73,7 @@ import org.kostja.reci.R
 import org.kostja.reci.data.AnkiNoteInfo
 import org.kostja.reci.data.Crash
 import org.kostja.reci.data.Env
+import org.kostja.reci.data.ImportReport
 import org.kostja.reci.data.Decks
 import org.kostja.reci.data.Picture
 import org.kostja.reci.data.Prefs
@@ -182,6 +183,15 @@ internal fun typeLine(note: AnkiNoteInfo?): String {
     if (note == null) return ""
     val fields = note.fields.mapIndexedNotNull { i, label -> label?.takeIf { it.isNotEmpty() }?.let { t(ROLE_LABELS[i]) + ": " + it } }
     return listOf(note.type, fields.joinToString(", ")).filter { it.isNotEmpty() }.joinToString(" · ")
+}
+
+// What the form of a report of an imported card starts with: the library's report, its type line
+// and the card's picture. A note that cannot be read leaves the deck's details out, as a library
+// that cannot be read does, and a card that cannot be drawn its picture; neither stops the report.
+internal fun importedPrefill(key: String, draw: () -> ByteArray?): Triple<ImportReport?, String, ByteArray?> {
+    val report = Repo.importedReport(key)
+    val type = runCatching { typeLine(report?.note) }
+    return Triple(report.takeIf { type.isSuccess }, type.getOrDefault(""), runCatching(draw).getOrNull())
 }
 
 // The card of a report of an imported card: its note's source identity as the key, so that a public
@@ -438,8 +448,8 @@ fun ReportDialog(w: Word, deck: String = Decks.current.id, onDismiss: () -> Unit
     var form by remember { mutableStateOf<ImportedForm?>(null) }
     if (w.imported) LaunchedEffect(w.key) {
         picture.busy = true
-        val (report, jpeg) = withContext(Dispatchers.IO) { Repo.importedReport(w.key) to cardSnapshot(w, p) }
-        form = ImportedForm(report?.key ?: w.key, report?.deck.orEmpty(), report?.origin.orEmpty(), typeLine(report?.note), report?.note?.raw)
+        val (report, type, jpeg) = withContext(Dispatchers.IO) { importedPrefill(w.key) { cardSnapshot(w, p) } }
+        form = ImportedForm(report?.key ?: w.key, report?.deck.orEmpty(), report?.origin.orEmpty(), type, report?.note?.raw)
         if (jpeg != null) {
             picture.jpeg = jpeg
             picture.snapshot = true
