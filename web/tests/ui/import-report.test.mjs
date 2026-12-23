@@ -24,7 +24,7 @@ async function seed(page) {
         const db = await ImportLibrary.open();
         try {
             const note = {type:"Basic",fields:["Front","Back",null,null,null],raw:deflateSync(new TextEncoder().encode(raw))};
-            const card = {guid:"zar",word:"zar",meaning:"surely",example:"[Zar] ne \\\\[1\\\\]?",exampleTranslation:"Isn't it?",note,
+            const card = {guid:"zar",word:"zar",meaning:"surely",example:"[Zar] ne \\\\[1\\\\]?",exampleTranslation:"Isn't it?",report:note,
                 sections:[{id:"s",name:"Dictionary"}]};
             await db.commit({id:"course",name:"Dictionary",learned:"sr",translation:"en",origin:"https://example.org/deck.apkg"},
                 {cards:[card]},await db.revision());
@@ -117,7 +117,7 @@ test("the notes of a family go with it, and a library of the first version opens
         old.close();
         const db = await ImportLibrary.open({open: (n, version) => indexedDB.open(name, version)}, false);
         const id = await db.commit({name: "D", learned: "sr", translation: "en", origin: "deck.apkg"},
-            {cards: [{guid: "a", word: "a", meaning: "b", sections: [{id: "s", name: "S"}], note: {type: "T", fields: [], raw: new Uint8Array([3, 0])}}]},
+            {cards: [{guid: "a", word: "a", meaning: "b", sections: [{id: "s", name: "S"}], report: {type: "T", fields: [], raw: new Uint8Array([3, 0])}}]},
             await db.revision());
         const card = (await db.snapshot()).families[0].cards[0].id;
         const report = await db.report(card);

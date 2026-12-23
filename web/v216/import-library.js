@@ -332,7 +332,7 @@ export class ImportLibrary {
                 s.metadata.put([...receipts,{job:review.job,time:Date.now()}],"receipts");
             }
             if (origin) s.notes.put({origin},id + "\n");
-            for (const c of preview.cards) if (c.note) s.notes.put(c.note,id + "\n" + identity(c));
+            for (const c of preview.cards) if (c.report) s.notes.put(c.report,id + "\n" + identity(c));
             if (old && sameMeta && result.cards.every((c,i) => c === cards[i]) && result.sections.every((s,i) => s === sections[i])) {
                 unchanged();
                 return publication ?? id;

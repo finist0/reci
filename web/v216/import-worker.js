@@ -90,6 +90,9 @@ export function review(mappings,selected,profiles,progress,family) {
 // to the roles of a card and the note as the deck holds it, compressed.
 const utf8 = new TextEncoder();
 export const noteOf = (note,type,fields) => ({type:type.name,fields,raw:deflateSync(utf8.encode(rawNote(type.fields,note.fields)))});
+// The cards a page commits, each with that note as its report: card.note is the card's own note.
+export const reportedCards = (reviewed,each) =>
+    reviewed.replay((card,note,type) => each({...card,report:noteOf(note,type,reviewed.names[type.id])}));
 
 if (typeof WorkerGlobalScope !== "undefined" && self instanceof WorkerGlobalScope) self.onmessage = async ({data}) => {
     try {
@@ -98,8 +101,8 @@ if (typeof WorkerGlobalScope !== "undefined" && self instanceof WorkerGlobalScop
         else if (data.cards) {
             // The page holds the cards for its one library transaction; here only a batch.
             let batch = [];
-            reviewed.replay((card,note,type) => {
-                batch.push({...card,note:noteOf(note,type,reviewed.names[type.id])});
+            reportedCards(reviewed,card => {
+                batch.push(card);
                 if (batch.length < 256) return;
                 self.postMessage({cards:batch});
                 batch = [];

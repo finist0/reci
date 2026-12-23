@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {address,download,limit,receiveShare} from "../v216/import-inbox.js";
-import {describe,review,summary,sectionSamples,noteOf} from "../v216/import-worker.js";
+import {describe,review,summary,sectionSamples,noteOf,reportedCards} from "../v216/import-worker.js";
 import {inflateSync} from "../v216/vendor/anki/fflate.mjs";
 import {compare,separate} from "../v216/import-review.js";
 import {mergePreview,canonicalTag} from "../v216/import-library.js";
@@ -33,6 +33,27 @@ test("mapping, sample and confidence follow the corrected order of the shared TS
         {type:"Text",fields:original.names.Text,raw:"French: pain\nWord: bread\nNote: x"});
     const reordered = await describe(fixture("pair.tsv"),"pair.tsv",{header:true},swapped.names);
     assert.equal(reordered.types[0].mapping.word,0);
+});
+test("an imported card keeps its own note beside the note its report sends",async () => {
+    const {types,sections} = await describe(fixture("pair.tsv"),"pair.tsv",{header:true});
+    assert.equal(types[0].mapping.note,2);
+    const cards = [];
+    reportedCards(review({Text:types[0].mapping},sections.map(([id]) => id),profiles),c => cards.push(c));
+    assert.equal(cards[0].report.type,"Text");
+    const family = {...mergePreview({id:"F:notes",name:"Notes",learned:"sr",translation:"en",cards:[],sections:[]},{cards}),size:0};
+    const storage = new Map([["reci.prefs",JSON.stringify({deck:"sr-en"})]]);
+    globalThis.localStorage = {getItem:k => storage.get(k) ?? null,setItem:(k,v) => storage.set(k,v)};
+    globalThis.document = {addEventListener() {}};
+    globalThis.fetch = async url => {
+        const data = readFileSync(new URL("../" + url,import.meta.url),"utf8");
+        return {ok:true,json:async () => JSON.parse(data),text:async () => data};
+    };
+    const state = {families:[family],progress:new Map(),selections:new Map([[JSON.stringify(["sr","en"]),[family.sections[0].id]]]),revision:1};
+    const R = await import("../v216/repo.js");
+    await R.load({channel:{},snapshot:async choose => { choose?.(state.families); return structuredClone(state); },
+        revision:async () => state.revision,select:async () => {},put:async () => {}});
+    assert.deepEqual(R.words.filter(w => w.family === family.id).map(w => [w.cyr,w.note]),
+        ["bread","milk","child","school","flower","friend"].map(w => [w,"x"]));
 });
 test("modern package subdecks retain stable ids and report skipped media and cloze",async () => {
     const {types,sections} = await describe(fixture("modern.apkg"),"modern.apkg",{sqlite});
