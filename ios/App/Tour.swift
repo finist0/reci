@@ -654,7 +654,7 @@ private struct TourLayer: View {
                         .padding(.horizontal, TipText.padH).padding(.vertical, TipText.padV)
                         .frame(width: tip.w, height: tip.h, alignment: .topLeading)
                         .background(RoundedRectangle(cornerRadius: TipText.corner).fill(model.palette.card).shadow(color: .black.opacity(0.25), radius: 9, y: 3))
-                        .overlay(RoundedRectangle(cornerRadius: TipText.corner).strokeBorder(model.palette.divider, lineWidth: 1))
+                        .overlay(RoundedRectangle(cornerRadius: TipText.corner).strokeBorder(model.palette.tourEdge, lineWidth: 1))
                         .position(x: tip.cx, y: tip.cy)
                         // VoiceOver hears it with the main tip, which says the whole step.
                         .accessibilityElement(children: .ignore)
@@ -732,7 +732,7 @@ private struct TourLayer: View {
         .padding(.horizontal, TipText.padH).padding(.vertical, TipText.padV)
         .frame(width: b.w, height: b.h, alignment: .topLeading)
         .background(RoundedRectangle(cornerRadius: TipText.corner).fill(model.palette.card).shadow(color: .black.opacity(0.3), radius: 12, y: 4))
-        .overlay(RoundedRectangle(cornerRadius: TipText.corner).strokeBorder(model.palette.divider, lineWidth: 1))
+        .overlay(RoundedRectangle(cornerRadius: TipText.corner).strokeBorder(model.palette.tourEdge, lineWidth: 1))
         .position(x: b.cx, y: b.cy)
         .id("\(run.id)|\(stepAt)|\(run.group)|\(run.part)|\(run.skipped)")
         .onAppear {
@@ -768,10 +768,10 @@ private struct TourLayer: View {
                     engine.end()
                 }
             } label: {
-                Text(run.skipped ? t("Понятно") : last ? t("Готово") : t("Дальше")).font(font).foregroundStyle(.white).lineLimit(1)
+                Text(run.skipped ? t("Понятно") : last ? t("Готово") : t("Дальше")).font(font).foregroundStyle(model.palette.tourLabel).lineLimit(1)
                     .fixedSize()
                     .padding(.horizontal, 18).padding(.vertical, 10)
-                    .background(Capsule().fill(model.palette.buttonFill))
+                    .background(Capsule().fill(model.palette.tourFill))
             }
             .accessibilityIdentifier("tour.next")
         }

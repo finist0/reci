@@ -14,6 +14,8 @@ struct Palette {
     let name: String
     let bg, card, accent, word, highlight: Color
     let buttonFill: Color
+    let tourFill, tourLabel, tourEdge: Color
+    let divider: Color
     let faint: Color
     let dark: Bool
     let winter: Bool
@@ -33,6 +35,10 @@ struct Palette {
         word = Color(hex: c.word)
         highlight = Color(hex: c.highlight)
         buttonFill = Color(hex: c.buttonFill)
+        tourFill = Color(hex: c.tourFill)
+        tourLabel = Color(hex: c.tourLabel)
+        tourEdge = Color(hex: c.tourEdge)
+        divider = Color(hex: c.divider)
         faint = Color(hex: c.faint)
         dark = c.dark
         winter = c.winter
@@ -47,7 +53,6 @@ struct Palette {
 
     var text: Color { Color(hex: dark ? 0xF1EFEC : 0x1E1F24) }
     var secondary: Color { Color(hex: dark ? 0xA3A7AF : 0x6E6A64) }
-    var divider: Color { Color(hex: dark ? 0x2B2E35 : 0xEAE3D8) }
     var titleRed: Color { Color(hex: dark ? 0xE5574A : 0xB8322A) }
 }
 

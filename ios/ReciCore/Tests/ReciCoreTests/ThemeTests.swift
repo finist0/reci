@@ -10,16 +10,8 @@ final class ThemeTests: XCTestCase {
     private func hex(_ c: UInt32) -> String { String(format: "#%06X", c) }
 
     // WCAG 2 contrast ratio of two colours 0xRRGGBB.
-    private func luminance(_ c: UInt32) -> Double {
-        let v: [Double] = [(c >> 16) & 0xFF, (c >> 8) & 0xFF, c & 0xFF].map { x in
-            let s = Double(x) / 255
-            return s <= 0.03928 ? s / 12.92 : pow((s + 0.055) / 1.055, 2.4)
-        }
-        return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]
-    }
-
     private func contrast(_ a: UInt32, _ b: UInt32) -> Double {
-        let (x, y) = (max(luminance(a), luminance(b)), min(luminance(a), luminance(b)))
+        let (x, y) = (max(ThemeColors.luminance(a), ThemeColors.luminance(b)), min(ThemeColors.luminance(a), ThemeColors.luminance(b)))
         return (x + 0.05) / (y + 0.05)
     }
     private func repo() -> Repo { Repo(store: Fixtures.tempStore(), words: Fixtures.words) }
@@ -91,6 +83,28 @@ final class ThemeTests: XCTestCase {
         let p = WinterTheme.palette
         XCTAssertGreaterThanOrEqual(contrast(0xFFFFFF, p.buttonFill), 4.5)
         XCTAssertGreaterThanOrEqual(contrast(p.accent, p.card), 4.5)
+    }
+
+    // The dimmed screen under a tip, as Scrim in App/Tour.swift leaves it.
+    private func dimmed(_ c: UInt32) -> UInt32 {
+        func channel(_ shift: UInt32, _ scrim: Double) -> UInt32 {
+            let v = Double((c >> shift) & 0xFF)
+            return UInt32((0.42 * v + 0.58 * scrim).rounded()) << shift
+        }
+        return channel(16, 0x0C) | channel(8, 0x11) | channel(0, 0x0E)
+    }
+
+    func testTheMainButtonOfATourReadsInEveryThemeAndTheEdgeOfATipStandsOutInTheDarkOnes() {
+        let all = themePalettes + [WinterTheme.palette]
+        let tour = fixture["tour"] as! [[String: String]]
+        XCTAssertEqual(all.map(\.name), tour.map { $0["name"]! })
+        for (p, o) in zip(all, tour) {
+            XCTAssertEqual([hex(p.tourFill), hex(p.tourLabel), hex(p.tourEdge)], [o["fill"]!, o["label"]!, o["edge"]!], p.name)
+            XCTAssertGreaterThanOrEqual(contrast(p.tourLabel, p.tourFill), 4.5, p.name)
+            if p.dark {
+                for under in [p.bg, p.card] { XCTAssertGreaterThanOrEqual(contrast(p.tourEdge, dimmed(under)), 3.0, p.name) }
+            }
+        }
     }
 
     // The faint text (a mark that is off, a hint) on the dark card of the winter themes.

@@ -25,9 +25,25 @@ public struct ThemeColors: Equatable {
 
     // What a palette takes from its base alone, as in Theme.kt.
     public var buttonFill: UInt32 { winter ? 0x2879AF : accent }
+    // The main button of a tour, whose label must read at 4.5:1: a dark one on the pale accents of
+    // the dark palettes, a white one elsewhere, on the link shade where the accent is too light.
+    public var tourFill: UInt32 { dark || 1.05 / (Self.luminance(accent) + 0.05) >= 4.5 ? buttonFill : link }
+    public var tourLabel: UInt32 { dark && !winter ? bg : 0xFFFFFF }
+    // The edge of a tip of a tour: the divider of a dark theme is lost on the dimmed screen.
+    public var tourEdge: UInt32 { dark ? faint : divider }
+    public var divider: UInt32 { dark ? 0x2B2E35 : 0xEAE3D8 }
     public var panel: UInt32 { winter ? 0x142B44 : dark ? 0x262A32 : 0xF3EDE3 }
     // Hints and marks that are off (Theme.kt).
     public var faint: UInt32 { dark ? 0x6F737B : 0xA8A29A }
+
+    // WCAG 2 relative luminance.
+    static func luminance(_ c: UInt32) -> Double {
+        func channel(_ shift: UInt32) -> Double {
+            let v = Double((c >> shift) & 0xFF) / 255
+            return v <= 0.03928 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4)
+        }
+        return 0.2126 * channel(16) + 0.7152 * channel(8) + 0.0722 * channel(0)
+    }
 }
 
 public let themePalettes = [
