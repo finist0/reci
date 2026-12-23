@@ -349,11 +349,12 @@ struct Meanings: View {
                     if !sense.label.isEmpty { SectionLabel(text: sense.label) }
                     HStack(alignment: .top, spacing: 10) {
                         if w.senses.count > 1 { badge(i + 1) }
-                        Text(verbatim: sense.text).font(meaning).foregroundStyle(p.text)
+                        // While the word is hidden its links open nothing, as on the cards of the app.
+                        ImportedText(w: w, text: sense.text, font: meaning, opens: !hidden)
                     }
                     // The note of a dictionary entry stays hidden with the word.
                     if !hidden && !sense.note.isEmpty {
-                        Text(verbatim: sense.note).font(.ui(14 * k)).foregroundStyle(p.secondary).padding(.leading, 22 * k + 10)
+                        ImportedText(w: w, text: sense.note, font: .ui(14 * k), color: p.secondary).padding(.leading, 22 * k + 10)
                     }
                 }
             } else {
@@ -525,7 +526,7 @@ struct Details: View {
                 // The headword in an example is this card's own: no link. The words of a phrase
                 // are its parts, and open their cards.
                 ForEach(Array(w.examples.enumerated()), id: \.offset) { i, e in
-                    ExampleRow(e: e, links: links, literal: w.imported, heads: w.pos == "phrase", anchor: pick?.0 == i ? pick?.1 : nil).padding(.bottom, 10)
+                    ExampleRow(e: e, links: links, imported: w.imported ? w : nil, heads: w.pos == "phrase", anchor: pick?.0 == i ? pick?.1 : nil).padding(.bottom, 10)
                 }
             }
             if !w.syn.isEmpty || !w.ant.isEmpty {
@@ -555,7 +556,7 @@ struct Details: View {
                     ForEach(notes, id: \.self) { tip in
                         HStack(alignment: .top, spacing: 6) {
                             Text("•").font(.ui(15 * k)).foregroundStyle(p.text)
-                            if w.imported { Text(verbatim:tip).font(.ui(15*k)) } else { LinkedText(text: tip, own: false, links: links, size: 15) }
+                            if w.imported { ImportedText(w: w, text: AnkiMarkup.listed(w.richNote), font: .ui(15*k)) } else { LinkedText(text: tip, own: false, links: links, size: 15) }
                         }
                     }
                 }

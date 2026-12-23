@@ -96,9 +96,9 @@ private struct CardSnapshot: View {
             Text(verbatim: w.cyr).font(.serif(40, .semibold)).foregroundStyle(p.word).padding(.bottom, 12)
             ForEach(Array(w.senses.enumerated()), id: \.offset) { i, s in
                 if !s.label.isEmpty { small(s.label).padding(.bottom, 2) }
-                Text(verbatim: (w.senses.count > 1 ? "\(i + 1). " : "") + s.text).font(.ui(22)).foregroundStyle(p.text)
+                Text(verbatim: (w.senses.count > 1 ? "\(i + 1). " : "") + AnkiMarkup.plain(s.text)).font(.ui(22)).foregroundStyle(p.text)
                     .padding(.bottom, s.note.isEmpty ? 6 : 0)
-                if !s.note.isEmpty { Text(verbatim: s.note).font(.ui(17)).foregroundStyle(p.secondary).padding(.bottom, 6) }
+                if !s.note.isEmpty { Text(verbatim: AnkiMarkup.plain(s.note)).font(.ui(17)).foregroundStyle(p.secondary).padding(.bottom, 6) }
             }
             if !w.examples.isEmpty { small(t("Примеры")).padding(.bottom, 4) }
             ForEach(Array(w.examples.enumerated()), id: \.offset) { _, e in
