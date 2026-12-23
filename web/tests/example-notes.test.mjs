@@ -128,6 +128,21 @@ test("a note gone from the site is no failure: the example has none any more", a
     assert.equal(s.notes.has(deck, c.key, c.sentence), false);
 });
 
+test("a note removed while the page is open does not come back the next day from the copy the browser kept", async () => {
+    const s = fakeSite({ cached: true });
+    s.publish();
+    await s.notes.check(deck);
+    const c = fixture.lookups[0];
+    s.files.set("sr-ru/index.json", '{"format": 1, "shards": {}, "ids": []}');
+    s.files.delete("sr-ru/d8.json");
+    assert.equal(await s.notes.note(deck, c.key, c.sentence), null);
+    assert.equal(s.notes.has(deck, c.key, c.sentence), false);
+    s.clock += 24 * HOUR;
+    assert.equal(await s.notes.check(deck), false);
+    assert.equal(s.gets.at(-1), "sr-ru/index.json no-store");
+    assert.equal(s.notes.has(deck, c.key, c.sentence), false);
+});
+
 test("every call made while the index is fetched gets the answer", async () => {
     const s = fakeSite();
     s.publish();

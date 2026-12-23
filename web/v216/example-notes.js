@@ -111,13 +111,14 @@ export function createNotes({ get = (url, init) => fetch(url, init), base = "../
 
         // Fetches the site's index once a local day; a failed fetch is tried again an hour later
         // at the earliest. True when has() may answer otherwise than before; a call made while
-        // the index is fetched gets the answer of that fetch.
+        // the index is fetched gets the answer of that fetch. A page left open asks past the
+        // cache: the worker may still keep an index older than the one note() has read.
         check(deck) {
             const s = slot(deck), t = now();
             if (s.checking) return s.checking;
             if (s.checkedDay === localDay(t) || t - s.triedAt < RETRY) return Promise.resolve(false);
             s.triedAt = t;
-            s.checking = readIndex(deck, { signal: timeout(WAIT) }).finally(() => (s.checking = null));
+            s.checking = readIndex(deck, { signal: timeout(WAIT), cache: s.index ? "no-store" : "default" }).finally(() => (s.checking = null));
             return s.checking;
         },
 
