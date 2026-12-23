@@ -500,7 +500,7 @@ function openLemma(arg, el) {
 // learned, in the word index of the deck of that language (Lm.otherDeck), which needs none of its
 // cards: a word of none opens nothing, and its deck is not loaded. Else the deck is held for the
 // tap and loaded unless held already. One card opens for a look, several are offered under the
-// word. The card opened holds the deck while it is on the stack (holdPaired), so that the deck goes
+// word. The card opened holds the deck while it is on the stack (holdDecks), so that the deck goes
 // once the user leaves it. Each tap holds the deck for itself, so that one let go does not take
 // the deck from another, and of quick taps the last one decides. Without an index the word is
 // looked up in the cards of the deck once they are in.
@@ -1195,39 +1195,43 @@ function searchAgain(e) {
     }
 }
 
-// The deck searched along with the one learned (pairedDeck): sr-ru with ru-sr, sr-en with ru-en.
-// Its cards are held while the search, or a card of it opened from there, is on the stack, and
-// let go when the user leaves them; its index, of its cards only, goes with them. Without the
-// search, the deck of a card of another deck on the stack is held the same way: one a tap on a
-// word of the user's language opened (openAway).
-let pairedHeld = null;
-let pairedIndex = null;
+// The decks other than the one learned, held by id: { words, ix }, its cards and their search
+// index, made once they are in. They are held while the search that looks in them is on the stack,
+// those of any direction, so that a change of it loads none again; the deck of a card only looked
+// at, while that card is: one the search found or a tap on a word of the user's language opened
+// (openAway). Let go when the user leaves them, the index with them.
+const held = new Map();
 
-function holdPaired() {
-    const want = stack.some(x => x.name === "search") ? SC.pairedDeck(Decks.learned(), Decks.all)?.id ?? null
-        : stack.find(x => x.deck)?.deck ?? null;
-    if (want === pairedHeld) return;
-    if (pairedHeld) R.releaseDeck(pairedHeld, "search");
-    pairedHeld = want;
-    pairedIndex = null;
-    if (want) R.holdDeck(want, "search", () => {
-        const e = top();
-        if (e.name === "search") searchAgain(e);
-        else if (e.deck === want) schedule();
-    });
+function holdDecks() {
+    const want = new Set(stack.map(x => x.deck).filter(Boolean));
+    if (stack.some(x => x.name === "search")) for (const d of SC.searchedDecks(Decks.searched(), "", Decks.all)) want.add(d.id);
+    want.delete(Decks.learned().id);
+    for (const id of [...held.keys()]) if (!want.has(id)) {
+        R.releaseDeck(id, "search");
+        held.delete(id);
+    }
+    for (const id of want) if (!held.has(id)) {
+        held.set(id, {});
+        R.holdDeck(id, "search", () => {
+            const e = top();
+            if (e.name === "search") searchAgain(e);
+            else if (e.deck === id) schedule();
+        });
+    }
 }
 
-const pairedIx = () => {
-    const o = pairedHeld && R.heldDeck(pairedHeld);
+const heldIx = id => {
+    const o = R.heldDeck(id);
     if (!o) return null;
-    if (pairedIndex?.words !== o.words) pairedIndex = { words: o.words, ix: SC.index(o.deck, o.words) };
-    return pairedIndex.ix;
+    const h = held.get(id);
+    if (h.words !== o.words) Object.assign(h, { words: o.words, ix: SC.index(o.deck, o.words) });
+    return h.ix;
 };
 
 // The search as the user left it: the language of the query ("" for either), the types left out,
 // whether the text is searched too.
 function searchSettings() {
-    const d = Decks.current();
+    const d = Decks.searched();
     return {
         learn: d.target,
         dir: SC.effectiveDir(prefs.searchDir, prefs.searchByMeaning, d.target, d.native),
@@ -1249,17 +1253,18 @@ function runSearch(e) {
     const gen = (e.gen = (e.gen ?? 0) + 1);
     const settings = searchSettings();
     const q = (e.q ?? "").trim();
-    const ix = searchIx();
-    // The deck searched along, if the direction looks there, comes in when its cards do, the deck
-    // learned first.
-    const along = SC.searchedDecks(Decks.learned(), settings.dir, Decks.all).some(d => d.id === pairedHeld);
-    const all = ix ? [ix, along && pairedIx()].filter(Boolean) : [];
-    e.sections = q && ix ? SC.run(all, { ...settings, skipText: true }, q) : [];
-    // Nothing is told while the index, the cards of the deck searched along or the text are
-    // still on their way: a word of that deck would come after "nothing found".
-    const waiting = () => along && R.loadingDeck(pairedHeld);
-    e.pending = !!q && (!ix || settings.inText || waiting());
-    if (!q || !ix || !settings.inText) return;
+    // The decks the direction looks in, that of the pair searched first; one not learned comes in
+    // when its cards do.
+    const own = Decks.learned().id;
+    const decks = SC.searchedDecks(Decks.searched(), settings.dir, Decks.all).map(d => d.id);
+    const onItsWay = id => (id === own ? !searchIx() : R.loadingDeck(id));
+    const all = onItsWay(decks[0]) ? [] : decks.map(id => (id === own ? searchIx() : heldIx(id))).filter(Boolean);
+    e.sections = q && all.length ? SC.run(all, { ...settings, skipText: true }, q) : [];
+    // Nothing is told while an index, the cards of a deck or the text are still on their way: a
+    // word of that deck would come after "nothing found".
+    const waiting = () => decks.some(onItsWay);
+    e.pending = !!q && (settings.inText && all.length > 0 || waiting());
+    if (!q || !all.length || !settings.inText) return;
     let search = null;
     const step = () => {
         if (e.gen !== gen) return;
@@ -1280,7 +1285,7 @@ function sectionTitle(s, many) {
     return many ? `${Decks.name(s.lang)} · ${type}` : type;
 }
 
-// A hit is "deck:key". A card of the deck searched along is drawn in its languages, with the
+// A hit is "deck:key". A card of a deck not learned is drawn in its languages, with the
 // direction of its deck after it, and opens for a look (act "other").
 function hitRow(id) {
     const at = id.indexOf(":");
@@ -1446,8 +1451,16 @@ const ARROW_PATHS = {
 const arrows = html => html.replace(/[→⇄]/g, a => `<span class="arrow"><svg viewBox="0 0 16 10" aria-hidden="true"><path d="${ARROW_PATHS[a]}"/></svg><span class="sr-only">${a}</span></span>`);
 
 
+// The pair of languages searched, a native menu under a chip: the deck learned when none is
+// picked. In the accent colour while another pair is searched than the one learned.
+function pairChip(d) {
+    const name = x => `${Decks.name(x.target)} → ${Decks.name(x.native)}`;
+    return `<label class="pair-chip ${d.id === Decks.learned().id ? "" : "on"}">${icon("language")}${icon("expand_more")}<select data-menu="searchpair"
+        aria-label="${t("Словарь поиска")}">${Decks.searchPairs().map(x => `<option value="${esc(x.id)}"${x.id === d.id ? " selected" : ""}>${esc(name(x))}</option>`).join("")}</select></label>`;
+}
+
 function searchScreen(e) {
-    const d = Decks.current();
+    const d = Decks.searched();
     const { dir, off, inText } = searchSettings();
     // The letters a keyboard lacks are of no use for a query in the native language.
     const rows = dir === d.native ? [] : Decks.searchLetters();
@@ -1471,7 +1484,7 @@ function searchScreen(e) {
             dirChip(d.target, `${d.target} → ${d.native}`, `${Decks.name(d.target)} → ${Decks.name(d.native)}`)}${
             dirChip(d.native, `${d.native} → ${d.target}`, `${Decks.name(d.native)} → ${Decks.name(d.target)}`)}</div>${
             rows.length ? keysToggle(prefs.searchKeys) : ""}</div>
-        <div class="flow tabs search-kinds" data-tour="search.types" data-tour-bring="no">${SC.TYPES.map(kindChip).join("")}<button class="chip text-toggle ${inText ? "on" : ""}" aria-pressed="${inText}"
+        <div class="flow tabs search-kinds" data-tour="search.types" data-tour-bring="no">${pairChip(d)}${SC.TYPES.map(kindChip).join("")}<button class="chip text-toggle ${inText ? "on" : ""}" aria-pressed="${inText}"
             aria-label="${t("Перевод: искать и в переводах, примерах и тексте статей")}" ${act("intext")}>${t("Перевод")}</button></div>
         ${rows.length ? `<div class="keys-wrap ${prefs.searchKeys ? "open" : ""}" data-keys-wrap><div class="keys" data-keys>${keyRows(rows, e.q)}</div></div>` : ""}
         <div class="sr-only" aria-live="polite" data-live></div>
@@ -2338,7 +2351,7 @@ function render() {
     if (document.querySelector(".import-dialog[open]")) return;
     // Drawn with the deck learned, never inside a look at a card of another deck.
     if (R.viewing) return void schedule();
-    holdPaired();
+    holdDecks();
     const e = reachable(Decks.pairPending() ? pair : top());
     // Re-rendering the same screen keeps its scroll; returning to a screen restores it.
     if (rendered === e) saveScroll(e);
@@ -2409,7 +2422,7 @@ function render() {
 function markFound(e) {
     const found = e.name === "search" ? (e.q ?? "").trim() : e.found;
     if (!found) return;
-    const d = Decks.learned();
+    const d = Decks.searched();
     const dir = SC.effectiveDir(prefs.searchDir, prefs.searchByMeaning, d.target, d.native);
     const areas = e.name === "detail" ? root.querySelectorAll(".card-body")
         : e.name === "search" ? root.querySelectorAll("[data-results] .row")
@@ -3433,6 +3446,11 @@ const menus = {
     target: v => askSwitch(Decks.pickLearned(v)),
     native: v => askSwitch(Decks.pick(Decks.current().target, v)),
     uilang: v => setPref("uiLang", v),
+    // The deck learned is no choice of a pair: the search follows it again.
+    searchpair: v => {
+        Object.assign(top(), { sections: undefined, more: {} });
+        setPref("searchPair", v === Decks.learned().id ? null : v);
+    },
 };
 
 root.addEventListener("click", ev => {
