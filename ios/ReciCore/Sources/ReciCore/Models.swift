@@ -130,12 +130,14 @@ public struct Word: Codable, Hashable, Identifiable {
     // A meaning keeps the structure of a dictionary entry in its lines, marked by a control character
     // no deck editor types: a line that starts with it names the part of speech of the senses below,
     // and a sense line that has it inside ends with a note, shown under the sense. A meaning without it
-    // is split into senses at line breaks, semicolons and sense numbers.
+    // is split into senses at line breaks, semicolons and sense numbers. Numbers count only in a list that
+    // starts with "1." or "1)" on a line of its own: "Pos. 2)" or a year inside a rule or sentence is text.
     static let senseMark = "\u{1}"
 
     static func importedSenses(_ text: String) -> [Sense] {
         guard text.contains(senseMark) else {
-            let separator = #"(?:(?:^|[;\s]+)\d+[.)]\s+|[;\n]+)"#
+            let numbered = AnkiMarkup.plain(text).range(of: #"(?:^|\n)[ \t]*1[.)]\s"#, options: .regularExpression) != nil
+            let separator = numbered ? #"(?:(?:^|[;\s]+)\d{1,2}[.)]\s+|[;\n]+)"# : #"[;\n]+"#
             let senses = AnkiMarkup.hasMarkers(text)
                 ? AnkiMarkup.splitRich(text, separator).map { AnkiMarkup.keepShown($0, AnkiMarkup.plain($0).trimmingCharacters(in: .whitespacesAndNewlines)) }
                     .filter { !AnkiMarkup.plain($0).isEmpty }
