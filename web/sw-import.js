@@ -1,14 +1,15 @@
 // The shell and its lazy modules are an atomic install. Publish the next graph
 // under new URLs and keep the previous graph available to open documents.
-const CACHE = "reci-shell-216-054bb68572795942";
+const CACHE = "reci-shell-216-4cd4ed13abb95bf3";
 const integrity = {
     "v216/anki/anki-entities.js": "sha256-5I00OUV7mXvVaRR/ypJ2TeFKZZ5bnzwGrCX4hVdkpH0=",
     "v216/anki/anki-error.js": "sha256-mgBgvZKk7e7LbwUMtWkBfvwJeWyiGoBGvjs2yWzB5CI=",
-    "v216/anki/anki-html.js": "sha256-Oi83jyu2gG1iJtN7wW/r5qOJ4SM25vQhvlveA71LmyI=",
-    "v216/anki/anki-language.js": "sha256-WBGG5/VQOqoOekymnv1uCBd/DdWMUlfNNihk5db2DDg=",
+    "v216/anki/anki-html.js": "sha256-B1p0Y00vmrwSt0XybIRsXVa9h5DKpuCUSyr9bLrXtdI=",
+    "v216/anki/anki-language.js": "sha256-Aw3Yo2VXLJmB9cnxkNKQom6tsmEoArI4lGCIz0MGt3k=",
+    "v216/anki/anki-markup.js": "sha256-W8RaV3ENjxfNSog9nk9Z68neaAhSljyWlq2CEuUIYak=",
     "v216/anki/anki-reader.js": "sha256-TXu+BYqjmBkxEg8QWF/W9gG2dL0ACLYiUyG7ZSW4jlk=",
     "v216/anki/anki-schema.js": "sha256-skxLVDeBw5Q3v2XOSVgm+a7/FltqFjc3DmhUIBxfItg=",
-    "v216/anki/anki-text.js": "sha256-zXbs2PdjDBFaRqcOE9CyFdpTnxvExz8QeZxjrBZc9X0=",
+    "v216/anki/anki-text.js": "sha256-wXd3Au2ylkPIDsYsDA6nyC/ZUvrAazb7juXVIzuv/RI=",
     "v216/anki/anki-zstd.js": "sha256-jtXbKg2kgAx4Jq9PCKah9tMz6Y3Szm5hgYht2hTRVSE=",
     "v216/anki/library-backup.js": "sha256-CYG3WcPzyDRl982rMfecJY2UAvLqo+K7ixbBoewSJqk=",
     "v216/app.js": "sha256-pIEnC75AVRCrPrOq1T4mZU3FR9VLmFcRwPB6VmplXrA=",
@@ -21,7 +22,7 @@ const integrity = {
     "v216/import-library.js": "sha256-zlvQ5WDvyevl3hUN+AE1k2dj4lbLTkxb90PTT/v6Qac=",
     "v216/import-review.js": "sha256-vlyaQYQywSppVuXsUN2NWqreRJWjt295WDA67H6s6XI=",
     "v216/import-screen.js": "sha256-WJnXabzP6rV9ITTxFh61pELnOkYxzNoFoNR3dJ4jr9U=",
-    "v216/import-worker.js": "sha256-3MmfgnyJh0XMQKG1RiBZ7ucbVim/R0Uff+BZJSc6MrI=",
+    "v216/import-worker.js": "sha256-yzSqhzX98z9/AP3kFBCgtNq2T8kkszy9W6/4WbS+kas=",
     "v216/lemmas.js": "sha256-4yM2rueTkQShS35eOz2ee9wKqlMbh7WDiumo0Oi70O0=",
     "v216/list-drafts.js": "sha256-kUajsJ9g/0xKKgsL/nrVLaJf/aKdKv437kqYObuQpfI=",
     "v216/net.js": "sha256-3xrTPZQrbslZyVBWUzQBkAmtkziENT3x4Yb0x3ylijs=",
@@ -31,7 +32,7 @@ const integrity = {
     "v216/repo.js": "sha256-TrrDRsVvJTVi5Zjn/BBrHR4bkE+mLEI5kxgC1gTSWqg=",
     "v216/schedule.js": "sha256-a4qcGu8gaYHzICHQV1pfdd4F7z7btJWrth8DCOh9rQU=",
     "v216/school-exercises.js": "sha256-+Eh6eOs05iZ7GHakaJwqkgHMnZ9S8V8lI3j7Hb1nEtE=",
-    "v216/school-list.js": "sha256-g6YezK0DTqTVC2+vnwFvcr8iUQswGc4xSm1Yu9pAWdE=",
+    "v216/school-list.js": "sha256-av23SD2mAzW2hO4Ki4OI40n8qdA6Dn3hYl6iZBRseHc=",
     "v216/search.js": "sha256-U/k8q5CGNkxLetW+84x3+32S1akdRSZK20OYBPKbDGw=",
     "v216/season.js": "sha256-KOjk9tkcn/IvxnZSgZzl5TE8NBLjV5S92MDQ5qLn/Aw=",
     "v216/share.js": "sha256-vhlSkfn0zprEMbYgXxOERUQyLxsK2D7D3ESH+bFDp1k=",
@@ -73,7 +74,7 @@ const ASSETS = "../app/app/src/main/";
 const CORE = [
     "./", "index.html", "privacy.html", "licenses.html", "style.css", "manifest.webmanifest", "icon-180.png", "icon-192.png", "icon-192-snow.png", "icon-192-garland.png",
     "manifest-import.webmanifest", "v216/import-screen.js", "v216/import-inbox.js", "v216/import-worker.js", "v216/import-review.js",
-    "v216/anki/library-backup.js", "v216/anki/anki-reader.js", "v216/anki/anki-schema.js", "v216/anki/anki-error.js", "v216/anki/anki-html.js",
+    "v216/anki/library-backup.js", "v216/anki/anki-reader.js", "v216/anki/anki-schema.js", "v216/anki/anki-error.js", "v216/anki/anki-html.js", "v216/anki/anki-markup.js",
     "v216/anki/anki-text.js", "v216/anki/anki-language.js", "v216/anki/anki-entities.js", "v216/anki/anki-zstd.js",
     "v216/vendor/anki/fflate.mjs", "v216/vendor/anki/fzstd.mjs", "v216/vendor/anki/sql-wasm.mjs", "v216/vendor/anki/sql-wasm-browser.wasm",
     ASSETS + "assets/anki-languages.json", "v216/import-library.js", "v216/app.js", "v216/data.js", "v216/decks.js", "v216/repo.js", "v216/schedule.js", "v216/search.js", "v216/speech.js", "v216/store.js", "v216/telemetry.js", "v216/ui.js", "v216/whatsnew.js", "v216/picture.js", "v216/theme.js", "v216/forms.js", "v216/grammar.js", "v216/tutorial.js", "v216/lemmas.js", "v216/word-index.js", "v216/tours.js", "v216/tour.js", "v216/tour-layout.js", "v216/season.js", "v216/share.js", "v216/qrcodegen.js",

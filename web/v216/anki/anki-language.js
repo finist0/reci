@@ -1,5 +1,6 @@
 import { fail } from "./anki-error.js";
 import { importedSenses } from "./anki-text.js";
+import { plainText } from "./anki-markup.js";
 
 const distinctive = [["ur","ٹڈڑںے"],["fa","پچژگ"],["sr","ђћ"],["uk","їєґ"],["ru","ыэё"]];
 const aliases = {
@@ -128,7 +129,7 @@ export class Sample {
         if (this.#seen++ % this.#stride) return;
         this.words.push(card.word);
         // The notes of a dictionary entry are in the learned language.
-        this.meanings.push(importedSenses(card.meaning).map(s => s.text).join("\n"));
+        this.meanings.push(importedSenses(card.meaning).map(s => plainText(s.text)).join("\n"));
         if (this.words.length < 400) return;
         this.words = this.words.filter((_, i) => i % 2 === 0);
         this.meanings = this.meanings.filter((_, i) => i % 2 === 0);

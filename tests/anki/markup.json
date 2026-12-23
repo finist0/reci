@@ -1,0 +1,334 @@
+{
+ "source": "Made-up notes of a deck with bold, italic, line breaks, lists, links between its notes and markup to drop. Each reader converts them with the fields mapped as Front, Back, Example and Notes; cards lists what it stores and what a card shows.",
+ "fields": [
+  "Front",
+  "Back",
+  "Example",
+  "Notes"
+ ],
+ "notes": [
+  {
+   "id": "1700000000001",
+   "guid": "fmt-kuca",
+   "fields": [
+    "kuća",
+    "<b>house</b>, <i>home</i>; <span style=\"color:red\">a <b>building</b></span>",
+    "Moja <b>kuća</b> je velika.",
+    "Plural: <b>kuće</b>.<br>See [[stan]] and <a href=\"https://en.wiktionary.org/wiki/dom#Serbo-Croatian\">dom</a>, also <a href=\"https://example.com/page.html\">a site</a>.<script>alert(1)</script><img src=\"kuca.jpg\">"
+   ]
+  },
+  {
+   "id": "1700000000002",
+   "guid": "fmt-stan",
+   "fields": [
+    "stan",
+    "flat, apartment",
+    "Stan je u centru.",
+    "<ul><li>one room</li><li>two <i>rooms</i></li></ul>Next to [dom|nid1700000000003] and [|nid1700000000001]."
+   ]
+  },
+  {
+   "id": "1700000000003",
+   "guid": "fmt-dom",
+   "fields": [
+    "dom",
+    "<b>home<br>household</b>",
+    "Moj dom, moja kuća i moj pas.",
+    "<ol><li>first</li><li>second</li></ol>Before nidd1700000000002, gone nidd1700000000099; [missing|nid1700000000099] [[pas, psa|the dog]] [sic] {x} 2 &amp; 3"
+   ]
+  },
+  {
+   "id": "1700000000004",
+   "guid": "fmt-pas",
+   "fields": [
+    "pas, psa",
+    "1. dog 2. <b>hound; cur</b>",
+    "Pas laje na <b>kuću</b>.",
+    "<a href=\"x\">outer <a href=\"y\">inner</a> tail</a> <b>unclosed"
+   ]
+  },
+  {
+   "id": null,
+   "guid": null,
+   "fields": [
+    "mačka",
+    "<b>cat</b>",
+    "",
+    "No id: [[pas]] <i>stays plain</i>"
+   ]
+  },
+  {
+   "id": "1700000000006",
+   "guid": "fmt-own",
+   "fields": [
+    "ptica",
+    "bird \u0002 own mark <b>bold</b>",
+    "",
+    "<i>fine</i> &#7; [[pas]]"
+   ]
+  }
+ ],
+ "mapping": [
+  0,
+  1,
+  2,
+  null,
+  3
+ ],
+ "runLines": [
+  "\u0002house\u0003, \u0004home\u0004 \u0002bold \u0004both\u0005\u0003 x",
+  "See \u0006stan\u001fstan\u0007 and \u0006pas, psa\u001fthe \u0002dog\u0003\u0007.",
+  "\u0010• not a list marker here\u0011"
+ ],
+ "otherDeck": [
+  "stan"
+ ],
+ "open": [
+  {
+   "family": "F",
+   "word": "stan",
+   "self": "I:kuća",
+   "opens": "I:stan"
+  },
+  {
+   "family": "F",
+   "word": "Stan",
+   "self": "I:kuća",
+   "opens": "I:stan"
+  },
+  {
+   "family": "F",
+   "word": "pas",
+   "self": "I:dom",
+   "opens": "I:pas, psa"
+  },
+  {
+   "family": "F",
+   "word": "pas, psa",
+   "self": "I:dom",
+   "opens": "I:pas, psa"
+  },
+  {
+   "family": "F",
+   "word": "a site",
+   "self": "I:kuća",
+   "opens": null
+  },
+  {
+   "family": "F",
+   "word": "kuća",
+   "self": "I:kuća",
+   "opens": null
+  },
+  {
+   "family": "G",
+   "word": "stan",
+   "self": "I:kuća",
+   "opens": "I:G-stan"
+  },
+  {
+   "family": "F",
+   "word": "kuću",
+   "self": "I:pas, psa",
+   "opens": null
+  },
+  {
+   "family": "F",
+   "word": "кућа",
+   "self": "I:dom",
+   "opens": "I:kuća"
+  }
+ ],
+ "examples": [
+  {
+   "text": "Moj dom, moja kuća i moj pas.",
+   "self": "I:dom",
+   "opens": [
+    [
+     "kuća",
+     "I:kuća"
+    ],
+    [
+     "pas",
+     "I:pas, psa"
+    ]
+   ]
+  },
+  {
+   "text": "Pas laje na kuću.",
+   "self": "I:pas, psa",
+   "opens": []
+  }
+ ],
+ "words": [
+  {
+   "text": "Ko-ko je 'ovde' -a b- 12 čaša.",
+   "words": [
+    "Ko-ko",
+    "je",
+    "ovde",
+    "a",
+    "b",
+    "čaša"
+   ]
+  }
+ ],
+ "cards": {
+  "kuća": {
+   "meaning": "\u0002house\u0003, \u0004home\u0005; a \u0002building\u0003",
+   "example": "Moja [kuća] je velika.",
+   "note": "Plural: \u0002kuće\u0003.\nSee \u0006stan\u001fstan\u0007 and \u0006dom\u001fdom\u0007, also \u0006a site\u001fa site\u0007.",
+   "senses": [
+    "\u0002house\u0003, \u0004home\u0005",
+    "a \u0002building\u0003"
+   ],
+   "meanings": [
+    "house, home",
+    "a building"
+   ],
+   "plainNote": "Plural: kuće.\nSee stan and dom, also a site.",
+   "shownNote": "Plural: \u0002kuće\u0003.\nSee \u0006stan\u001fstan\u0007 and \u0006dom\u001fdom\u0007, also \u0006a site\u001fa site\u0007."
+  },
+  "stan": {
+   "meaning": "flat, apartment",
+   "example": "[Stan] je u centru.",
+   "note": "\u0010one room\n\u0010two \u0004rooms\u0005\nNext to \u0006dom\u001fdom\u0007 and \u0006kuća\u001fkuća\u0007.",
+   "senses": [
+    "flat, apartment"
+   ],
+   "meanings": [
+    "flat, apartment"
+   ],
+   "plainNote": "one room\ntwo rooms\nNext to dom and kuća.",
+   "shownNote": "• one room\n• two \u0004rooms\u0005\nNext to \u0006dom\u001fdom\u0007 and \u0006kuća\u001fkuća\u0007."
+  },
+  "dom": {
+   "meaning": "\u0002home\u0003\n\u0002household\u0003",
+   "example": "Moj [dom], moja kuća i moj pas.",
+   "note": "\u0011first\n\u0011second\nBefore \u0006stan\u001fstan\u0007, gone ; missing \u0006pas, psa\u001fthe dog\u0007 [sic] {x} 2 & 3",
+   "senses": [
+    "\u0002home\u0003",
+    "\u0002household\u0003"
+   ],
+   "meanings": [
+    "home",
+    "household"
+   ],
+   "plainNote": "first\nsecond\nBefore stan, gone ; missing the dog [sic] {x} 2 & 3",
+   "shownNote": "1. first\n2. second\nBefore \u0006stan\u001fstan\u0007, gone ; missing \u0006pas, psa\u001fthe dog\u0007 [sic] {x} 2 & 3"
+  },
+  "pas, psa": {
+   "meaning": "1. dog 2. \u0002hound; cur\u0003",
+   "example": "Pas laje na [kuću].",
+   "note": "outer \u0006y\u001finner\u0007 tail \u0002unclosed\u0003",
+   "senses": [
+    "dog",
+    "\u0002hound\u0003",
+    "\u0002cur\u0003"
+   ],
+   "meanings": [
+    "dog",
+    "hound",
+    "cur"
+   ],
+   "plainNote": "outer inner tail unclosed",
+   "shownNote": "outer \u0006y\u001finner\u0007 tail \u0002unclosed\u0003"
+  },
+  "mačka": {
+   "meaning": "cat",
+   "example": "",
+   "note": "No id: [[pas]] stays plain",
+   "senses": [
+    "cat"
+   ],
+   "meanings": [
+    "cat"
+   ],
+   "plainNote": "No id: [[pas]] stays plain",
+   "shownNote": "No id: [[pas]] stays plain"
+  },
+  "ptica": {
+   "meaning": "bird  own mark \u0002bold\u0003",
+   "example": "",
+   "note": "\u0004fine\u0005  \u0006pas\u001fpas\u0007",
+   "senses": [
+    "bird  own mark \u0002bold\u0003"
+   ],
+   "meanings": [
+    "bird  own mark bold"
+   ],
+   "plainNote": "fine  pas",
+   "shownNote": "\u0004fine\u0005  \u0006pas\u001fpas\u0007"
+  }
+ },
+ "runs": [
+  {
+   "line": "\u0002house\u0003, \u0004home\u0004 \u0002bold \u0004both\u0005\u0003 x",
+   "runs": [
+    {
+     "text": "house",
+     "bold": true
+    },
+    {
+     "text": ", "
+    },
+    {
+     "text": "home",
+     "italic": true
+    },
+    {
+     "text": " ",
+     "italic": true
+    },
+    {
+     "text": "bold ",
+     "bold": true,
+     "italic": true
+    },
+    {
+     "text": "both",
+     "bold": true,
+     "italic": true
+    },
+    {
+     "text": " x"
+    }
+   ]
+  },
+  {
+   "line": "See \u0006stan\u001fstan\u0007 and \u0006pas, psa\u001fthe \u0002dog\u0003\u0007.",
+   "runs": [
+    {
+     "text": "See "
+    },
+    {
+     "text": "stan",
+     "link": "stan"
+    },
+    {
+     "text": " and "
+    },
+    {
+     "text": "the ",
+     "link": "pas, psa"
+    },
+    {
+     "text": "dog",
+     "bold": true,
+     "link": "pas, psa"
+    },
+    {
+     "text": "."
+    }
+   ]
+  },
+  {
+   "line": "\u0010• not a list marker here\u0011",
+   "runs": [
+    {
+     "text": "• not a list marker here"
+    }
+   ]
+  }
+ ]
+}

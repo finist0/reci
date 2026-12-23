@@ -2,6 +2,7 @@
 // from the dictionary of the pair where it has them, saved as a private deck of the library.
 // Ported to data/SchoolList.kt and ReciCore/SchoolList.swift; tests/school-lists.json checks all three.
 import { fold } from "./search.js";
+import { plainText } from "./anki/anki-markup.js";
 
 const LIST_MARK = /^(?:\d+[.)]|[-–—•*])\s+/;
 const PAIR_MARK = /\t| [-–—] /;
@@ -89,8 +90,8 @@ export function previewOf(rows, name, guid = () => crypto.randomUUID()) {
 }
 
 // The rows of a private deck studied in columns and in the exercises: {key, word, meanings,
-// example, exampleTr}, in the deck's order.
-export const columnRows = (family, senses) => family.cards.map(c => ({key:c.id, word:c.fields[0], meanings:senses(c.fields[1]),
+// example, exampleTr}, in the deck's order. The meanings come without the formatting of the deck.
+export const columnRows = (family, senses) => family.cards.map(c => ({key:c.id, word:c.fields[0], meanings:senses(c.fields[1]).map(plainText),
     example:c.fields[2], exampleTr:c.fields[3]}));
 
 // The card a long press opens for a row: the dictionary's card of the headword, else the row's own.
