@@ -779,21 +779,26 @@ private fun LinkedText(
     val tapped by rememberUpdatedState { at: Offset ->
         val hit = layout?.let { wordAt(it, words, at) }
         val away = if (hit == null && other != null) layout?.let { wordAt(it, foreign, at) } else null
+        if (hit != null || away != null) wordTaps++
         if (hit != null && onGrammar != null) {
             val (keys, under) = hit
             val looked = sh.other
             when {
                 keys.size == 1 -> onGrammar("w:" + keys[0])
                 looked == null || keys.all { looked.byKey[it] != null } -> choice = Triple(under, keys, null)
-                else -> scope.launch {
-                    val id = looked.deck.id
-                    val read = OtherDecks.held(id) ?: withContext(Dispatchers.IO) { OtherDecks.peek(id, keys) } ?: return@launch
-                    choice = Triple(under, keys, read)
+                else -> {
+                    val tap = wordTaps
+                    scope.launch {
+                        val id = looked.deck.id
+                        val read = OtherDecks.held(id) ?: withContext(Dispatchers.IO) { OtherDecks.peek(id, keys) } ?: return@launch
+                        if (wordTaps == tap) choice = Triple(under, keys, read)
+                    }
                 }
             }
         } else if (away != null && other != null && onGrammar != null) {
             val (word, under) = away
-            scope.launch { openOther(other, word[0], onGrammar) { keys, held -> otherChoice = Triple(under, keys, held) } }
+            val tap = wordTaps
+            scope.launch { openOther(other, word[0], tap, onGrammar) { keys, held -> otherChoice = Triple(under, keys, held) } }
         }
     }
     val cards = words.flatMap { it.second }.distinct()
@@ -848,6 +853,13 @@ private fun LinkedText(
 // What holds the deck of the user's language for a tap on a word of it.
 private const val TAP_HOLDER = "tap"
 
+// The taps on words so far, on the main thread: a tap whose cards take a while to find or read
+// opens nothing once another word was tapped.
+private var wordTaps = 0
+
+// The last tap that held the deck: an earlier one leaves it to that one to let the deck go.
+private var holdingTap = 0
+
 // The card a word of the user's language opens in the deck of that language (id), the word looked
 // up as a word of the language learned is in the deck learned (LemmaCache). The index the app
 // carries finds the cards without the cards of the deck: one card opens at once, its screen showing
@@ -857,33 +869,38 @@ private const val TAP_HOLDER = "tap"
 // once its cards are in, as before there were indexes. The card opened holds the deck while it is on screen.
 // A word of the current deck's language on a card only looked at is looked up in the current deck,
 // and its card opens as any of that deck; choose gets no deck then.
-private suspend fun openOther(id: String, word: String, onGrammar: (String) -> Unit, choose: (List<String>, OtherDecks.Held?) -> Unit) {
+private suspend fun openOther(id: String, word: String, tap: Int, onGrammar: (String) -> Unit, choose: (List<String>, OtherDecks.Held?) -> Unit) {
     val d = Decks.all.firstOrNull { it.id == id } ?: return
     val key = Lemmas.lookupKey(word, d.target)
     if (id == Decks.current.id) {
         val words = Repo.words
         val keys = withContext(Dispatchers.Default) { LemmaCache.of(d, words).resolve(listOf(word))[key] } ?: return
+        if (wordTaps != tap) return
         if (keys.size == 1) onGrammar("o:$id:${keys[0]}") else choose(keys, null)
         return
     }
     val shipped = withContext(Dispatchers.Default) { LemmaCache.shipped(d) }
     val found = if (shipped == null) null else withContext(Dispatchers.Default) { shipped.resolve(listOf(word))[key] } ?: return
+    if (wordTaps != tap) return
     if (found?.size == 1) {
         onGrammar("o:$id:${found[0]}")
         return
     }
     OtherDecks.hold(id, TAP_HOLDER)
+    holdingTap = tap
     var chosen = false
     try {
         // The cards offered, read alone: the deck, loaded meanwhile, is for the card picked.
         if (found != null) {
             val alone = OtherDecks.held(id) ?: withContext(Dispatchers.IO) { OtherDecks.peek(id, found) } ?: return
+            if (wordTaps != tap) return
             choose(found, alone)
             chosen = true
             return
         }
         val held = snapshotFlow { OtherDecks.held(id) to OtherDecks.loading(id) }.first { it.first != null || !it.second }.first ?: return
         val keys = withContext(Dispatchers.Default) { LemmaCache.of(d, held.words).resolve(listOf(word))[key] } ?: return
+        if (wordTaps != tap) return
         if (keys.size == 1) {
             onGrammar("o:$id:${keys[0]}")
         } else {
@@ -891,7 +908,10 @@ private suspend fun openOther(id: String, word: String, onGrammar: (String) -> U
             chosen = true
         }
     } finally {
-        if (!chosen) OtherDecks.releaseSoon(id, TAP_HOLDER)
+        // At once after a later tap, which opens nothing of this one and may hold the deck next.
+        if (!chosen && holdingTap == tap) {
+            if (wordTaps == tap) OtherDecks.releaseSoon(id, TAP_HOLDER) else OtherDecks.release(id, TAP_HOLDER)
+        }
     }
 }
 
