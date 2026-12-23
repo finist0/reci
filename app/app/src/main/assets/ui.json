@@ -2784,9 +2784,9 @@
   "en": "The star removes from favourites. The row stays while the list is open: change your mind and put it back",
   "sr": "Звездица — уклони из омиљеног. Ред остаје док је списак отворен: ако се предомислиш, врати"
  },
- "Учить только избранное: прежний выбор в «Что учим» заменится": {
-  "en": "Learn the favourites only: this replaces your choice in “What to learn”",
-  "sr": "Учи само омиљено: досадашњи избор у „Шта учимо” биће замењен"
+ "Учить только избранное. Та же кнопка потом вернёт прежние слова": {
+  "en": "Learn the favourites only. The same button later brings back the previous words",
+  "sr": "Учи само омиљено. Исто дугме касније враћа претходне речи"
  },
  "**Как словарь**: ищи слово на любом из двух языков. «%s» — сразу на обоих, или выбери один": {
   "en": "**Like a dictionary**: look a word up in either language. “%s” searches both at once, or pick one",
@@ -3088,9 +3088,9 @@
   "en": "How to learn only the favourites?",
   "sr": "Како учити само омиљено?"
  },
- "Кнопка «Учить только их» внизу списка оставит в учёбе только избранные карточки. Прежний выбор в «Что учим» заменится.": {
-  "en": "The button “Learn only these” at the bottom of the list keeps only the starred cards in learning. The earlier choice in “What to learn” is replaced.",
-  "sr": "Дугме „Учи само њих” на дну списка оставља у учењу само омиљене картице. Претходни избор у „Шта учимо” биће замењен."
+ "Кнопка «Учить только их» внизу списка оставит в учёбе только избранные карточки. Потом на её месте будет «Вернуть прежние слова».": {
+  "en": "The button “Learn only these” at the bottom of the list keeps only the starred cards in learning. Later “Back to the previous words” takes its place.",
+  "sr": "Дугме „Учи само њих” на дну списка оставља у учењу само омиљене картице. Касније је на његовом месту „Врати претходне речи”."
  },
  "На каком языке искать?": {
   "en": "In which language to search?",
