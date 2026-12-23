@@ -7,6 +7,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
@@ -15,13 +16,19 @@ import java.util.Locale
 
 @Composable
 internal fun ImportScreen(s: ImportSession, pick: () -> Unit, close: () -> Unit, study: () -> Unit) {
-    androidx.activity.compose.BackHandler(enabled = s.saving) {}
     var deleting by remember { mutableStateOf(false) }
+    // What to do once the unsaved list may be lost, while that is asked.
+    var losing by remember { mutableStateOf<(() -> Unit)?>(null) }
+    val unsaved = s.draft?.let { it.rows.isNotEmpty() || it.text.isNotBlank() } == true
+    fun leave(go: () -> Unit) {
+        if (unsaved) losing = go else go()
+    }
+    androidx.activity.compose.BackHandler(enabled = s.saving || unsaved) { if (!s.saving) leave(close) }
     Surface(color=LocalPalette.current.bg,contentColor=LocalPalette.current.text) {
         Box(Modifier.fillMaxSize()) {
             WinterTheme.from(Prefs.themeMode)?.let { WinterArtwork(it,Modifier.matchParentSize()) }
             Column(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
-                Header(t("Мои колоды"), onBack = { if (!s.saving) close() })
+                Header(t("Мои колоды"), onBack = { if (!s.saving) leave(close) })
                 Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(18.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (s.message.isNotEmpty()) Text(s.message)
@@ -73,7 +80,7 @@ internal fun ImportScreen(s: ImportSession, pick: () -> Unit, close: () -> Unit,
                             s.affected?.let { Text(t("Карточек: %d, звёзд: %d, с прогрессом: %d",it.first,it.second,it.third)) }
                         val valid = (!s.changingPair || s.affected != null) && p.count > 0 && s.name.isNotBlank() && s.learned.isNotBlank() && s.translation.isNotBlank()
                         Button(onClick = { s.commit() }, enabled = valid) { Text(t("Сохранить колоду")) }
-                        TextButton(onClick = { s.commit(study) }, enabled = valid) { Text(t("Сохранить и учить")) }
+                        TextButton(onClick = { leave { s.commit(study) } }, enabled = valid) { Text(t("Сохранить и учить")) }
                         TextButton(onClick = { s.review = null }) { Text(t("Выбор полей")) }
                     } else if (source != null) {
                         if (s.branches.size > 1) {
@@ -124,6 +131,8 @@ internal fun ImportScreen(s: ImportSession, pick: () -> Unit, close: () -> Unit,
                         }
                         Button(onClick=s::preview,enabled=s.selected.isNotEmpty() && s.mappings.values.any { it != null }) { Text(t("Предпросмотр")) }
                         TextButton(onClick=s::discardFile) { Text(t("Отмена")) }
+                    } else if (s.listing) {
+                        ListDraftView(s,requireNotNull(s.draft))
                     } else {
                         val family = s.editing
                         if (family != null) {
@@ -147,18 +156,56 @@ internal fun ImportScreen(s: ImportSession, pick: () -> Unit, close: () -> Unit,
                             if (host != null) Text(host)
                             TextButton(onClick={ s.take(DeckInput.Link(s.url)) },enabled=s.url.isNotBlank()) { Text(t("Скачать и проверить")) }
                         }
-                        if (family == null) s.families.forEach {
-                            TextButton(onClick={ s.openFamily(it) }) { Text(it.name + " · " + it.learned + " → " + it.translation) }
+                        if (family == null) {
+                            s.families.forEach {
+                                TextButton(onClick={ s.openFamily(it) }) { Text(it.name + " · " + it.learned + " → " + it.translation) }
+                            }
+                            if (s.job == null) TextButton(onClick=s::openList) { Text(t("Создать список")) }
                         } else TextButton(onClick={ s.choose(null) }) { Text(t("Мои колоды")) }
                     }
                 }
             }
         }
     }
+    losing?.let { go ->
+        AlertDialog(onDismissRequest={ losing=null },text={ Text(t("Список не сохранён. Закрыть и потерять его?")) },
+            confirmButton={ TextButton(onClick={ losing=null; go() }) { Text(t("Закрыть")) } },
+            dismissButton={ TextButton(onClick={ losing=null }) { Text(t("Отмена")) } })
+    }
     val impact = s.affected
     if (deleting && impact != null) AlertDialog(onDismissRequest={ deleting=false },text={ Text(t("Удалить колоду вместе с её прогрессом и избранным?") + " " + t("Карточек: %d, звёзд: %d, с прогрессом: %d",impact.first,impact.second,impact.third)) },
         confirmButton={ TextButton(onClick={ deleting=false; s.delete() }) { Text(t("Удалить колоду")) } },
         dismissButton={ TextButton(onClick={ deleting=false }) { Text(t("Отмена")) } })
+}
+
+@Composable
+private fun ListDraftView(s: ImportSession, d: ListDraft) {
+    val deck = Decks.current
+    Text(t("Новый список"),style=MaterialTheme.typography.titleMedium)
+    Text(deck.target + " → " + deck.native)
+    OutlinedTextField(d.name,{ d.name = it.take(256) },modifier=Modifier.fillMaxWidth(),singleLine=true,label={ Text(t("Название списка")) })
+    Text(t("По слову в строке или через запятую. Перевод можно дать после тире."))
+    OutlinedTextField(d.text,{ d.text = it },modifier=Modifier.fillMaxWidth(),minLines=5,label={ Text(t("Слова")) })
+    Button(onClick=s::addWords) { Text(t("Добавить слова")) }
+    TextButton(onClick=s::addFavourites) { Text(t("Добавить избранное")) }
+    if (d.rows.isNotEmpty()) Text(t("Слов: %d",d.rows.size),style=MaterialTheme.typography.titleSmall)
+    for (row in d.rows) key(row.word) {
+        // The word stays above the field: a label inside it would hide the placeholder until focused.
+        Text(row.word)
+        OutlinedTextField(d.typed[row.word] ?: row.meanings.joinToString("; "),{ d.retype(row,it) },
+            modifier=Modifier.fillMaxWidth().testTag("translation-" + row.word),placeholder={ Text(t("Нужен перевод")) })
+        Row(verticalAlignment=Alignment.CenterVertically) {
+            when (row.origin) {
+                "deck" -> "Из словаря"
+                "own" -> "Свой перевод"
+                "private" -> "Из моей колоды"
+                else -> null
+            }?.let { Text(t(it),Modifier.weight(1f),style=MaterialTheme.typography.bodySmall) }
+            TextButton(onClick={ d.remove(row) }) { Text(t("Убрать")) }
+        }
+    }
+    Button(onClick=s::saveList) { Text(t("Сохранить список")) }
+    TextButton(onClick={ s.listing = false }) { Text(t("Мои колоды")) }
 }
 
 private fun guess(g: AnkiLanguages.Guess) = listOfNotNull(g.tag?.let(::languageName), t(when (g.confidence) {

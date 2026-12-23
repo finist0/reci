@@ -11,6 +11,26 @@ import kotlinx.coroutines.*
 import org.kostja.reci.data.*
 import java.io.File
 import java.util.UUID
+import kotlin.coroutines.resume
+
+// A word list being made in My decks, kept while the screen lives.
+internal class ListDraft {
+    var name by mutableStateOf("")
+    var text by mutableStateOf("")
+    var rows by mutableStateOf(emptyList<SchoolList.Row>())
+    // A translation as typed: the row keeps it parted into senses, so a field showing the row
+    // would drop a separator or a space the moment it is typed.
+    var typed by mutableStateOf(emptyMap<String,String>())
+
+    fun retype(row: SchoolList.Row, text: String) {
+        typed = typed + (row.word to text)
+        rows = rows.map { if (it.word == row.word) SchoolList.retyped(it,text) else it }
+    }
+    fun remove(row: SchoolList.Row) {
+        typed = typed - row.word
+        rows = rows.filter { it.word != row.word }
+    }
+}
 
 internal class ImportSession(val context: Context, val coordinator: ImportCoordinator) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -51,6 +71,9 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
     var abandoned by mutableStateOf<File?>(null)
     var job: File? = null
     var family = UUID.randomUUID().toString()
+    var draft by mutableStateOf<ListDraft?>(null)
+    var listing by mutableStateOf(false)
+    private var lookup: Pair<List<Word>,Map<String,Word>>? = null
 
     private fun work(action: suspend () -> Unit) {
         if (busy) return
@@ -360,7 +383,8 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
         require(affected != null) { "staleRevision" }
         coordinator.delete(requireNotNull(editing),revision,requireNotNull(affected))
     }
-    private fun write(action: () -> Unit) = work {
+    private fun write(action: () -> Unit) = work { writing(action) }
+    private suspend fun writing(action: () -> Unit) {
         saving = true
         try { withContext(Dispatchers.IO) { action() } }
         catch (e: Exception) {
@@ -369,13 +393,61 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
             catalogue()
             choose(families.firstOrNull { it.id == id })
             message = errorText(e.message)
-            return@work
+            return
         }
         Repo.refreshLibrary()
         discardFile()
         choose(null)
         message = t("Изменения сохранены")
         catalogue()
+    }
+    fun openList() {
+        if (draft == null) draft = ListDraft()
+        listing = true
+    }
+    // A shared file can open the screen before the dictionary is loaded.
+    private suspend fun loadedWords() = suspendCancellableCoroutine<List<Word>> { c -> Repo.afterLoad { c.resume(Repo.words) } }
+    private suspend fun dictionary(): Map<String,Word> {
+        val words = loadedWords()
+        val cached = lookup
+        if (cached != null && cached.first === words) return cached.second
+        val lang = Decks.current.target
+        return withContext(Dispatchers.Default) { SchoolList.dictionaryIndex(words,lang) }.also { lookup = words to it }
+    }
+    fun addWords() = work { addTyped(requireNotNull(draft)) }
+    private suspend fun addTyped(d: ListDraft) {
+        val lang = Decks.current.target
+        val rows = SchoolList.rowsOf(SchoolList.splitWords(d.text,lang),dictionary(),lang)
+        d.text = ""
+        d.rows = SchoolList.merge(d.rows,rows,lang)
+    }
+    fun addFavourites() = work {
+        val d = requireNotNull(draft)
+        val (rows,skipped) = SchoolList.favouriteRows(loadedWords().filter { Repo.inCategory(it,"M:fav") })
+        d.rows = SchoolList.merge(d.rows,rows,Decks.current.target)
+        message = if (rows.isEmpty()) t("В избранном нет слов для этой пары языков")
+            else if (skipped > 0) t("Пропущены сравнения и заметки: %d",skipped) else ""
+    }
+    // A draft the library would refuse stays on screen with the reason. Words left in the text
+    // field are added first.
+    fun saveList() = work {
+        val d = requireNotNull(draft)
+        if (d.text.isNotBlank()) addTyped(d)
+        val title = d.name.trim()
+        val problem = when {
+            title.isEmpty() -> "Введите название списка"
+            d.rows.isEmpty() -> "Добавьте в список хотя бы одно слово"
+            SchoolList.needsTranslation(d.rows) > 0 -> "Впишите перевод или уберите слова без перевода"
+            else -> null
+        }
+        if (problem != null) { message = t(problem); return@work }
+        val pair = Decks.current.pair
+        val preview = SchoolList.previewOf(d.rows,title)
+        writing {
+            coordinator.commitList(title,pair,preview)
+            listing = false
+            draft = null
+        }
     }
     fun discardFile() {
         job?.let { dir -> cleanup.launch { coordinator.discard(dir) } }
