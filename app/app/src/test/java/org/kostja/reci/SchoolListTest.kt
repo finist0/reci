@@ -90,6 +90,27 @@ class SchoolListTest {
     }
 
     @Test
+    fun theColumnsShowEachCardWithItsSensesAndOpenOurCardOfTheWord() {
+        val c = fx.getJSONObject("columns")
+        val cards = c.getJSONArray("cards").let { a -> List(a.length()) { strings(a.getJSONArray(it)) } }.map { (id, word, meaning) ->
+            WordJson.parse(JSONObject().put("key", id).put("cyr", word).toString(), deck)!!
+                .copy(meanings = importedSenses(meaning).map { it.text }, importedLearned = deck.target, importedTranslation = deck.native)
+        }
+        val expected = c.getJSONArray("rows").let { a -> List(a.length()) { a.getJSONArray(it) } }
+            .map { listOf(it.getString(0), it.getString(1), strings(it.getJSONArray(2)), it.getString(3)) }
+        assertEquals(expected, SchoolList.columnRows(cards).map { listOf(it.key, it.word, it.meanings, SchoolList.cardKey(it, index, lang)) })
+    }
+
+    @Test
+    fun shufflingSwapsEachPlaceFromTheLastDown() {
+        val s = fx.getJSONObject("shuffle")
+        fun ints(name: String) = s.getJSONArray(name).let { a -> List(a.length()) { a.getInt(it) } }
+        val random = s.getJSONArray("random")
+        var at = 0
+        assertEquals(ints("expect"), SchoolList.shuffled(ints("order")) { random.getDouble(at++) })
+    }
+
+    @Test
     fun aSavedListIsADeckOfOneSectionWhoseCardsKeepTheirIdentityWhenARowChanges() {
         val p = fx.getJSONObject("preview")
         val name = p.getString("name")
