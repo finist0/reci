@@ -214,7 +214,7 @@ test("a letter snake is walked from the marked cell through neighbours",async t 
     const words = {"дом; здание":"кућа","дочь":"ћерка","карман":"џеп"};
     for (let i = 0; i < 3; i++) {
         await page.waitFor(`document.querySelector(".drill-count")?.textContent === "${i + 1} / 3"`);
-        const word = await page.eval(`${JSON.stringify(words)}[document.querySelector(".drill-prompt").textContent]`);
+        const word = await page.eval(`(${JSON.stringify(words)})[document.querySelector(".drill-prompt").textContent]`);
         const path = await page.eval(`(() => {
             const letters = [...${JSON.stringify(words)}[document.querySelector(".drill-prompt").textContent]];
             const cells = [...document.querySelectorAll(".snake-cell")], size = Math.round(Math.sqrt(cells.length));
