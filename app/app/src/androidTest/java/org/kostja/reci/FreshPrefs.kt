@@ -16,6 +16,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
@@ -31,7 +32,9 @@ import org.kostja.reci.data.Grammar
 import org.kostja.reci.data.Intro
 import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
+import org.kostja.reci.data.Tours
 import org.kostja.reci.ui.SearchCache
+import org.kostja.reci.ui.WIDE_SETTLED_MS
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
@@ -65,6 +68,17 @@ fun freshPrefs(more: SharedPreferences.Editor.() -> Unit = {}) {
 // the first test once waited in vain for the 10 s the tests used to give it. A card that never
 // comes still fails, after as long as a load of the dictionary may take.
 fun ComposeTestRule.awaitCard() = waitUntil(60_000) { Repo.current() != null }
+
+// A wide table brings its tour once it has kept its width for a while; a narrow one brings none.
+fun ComposeTestRule.settleWideTable() {
+    waitForIdle()
+    mainClock.advanceTimeBy(2 * WIDE_SETTLED_MS)
+    try {
+        waitUntil(2 * WIDE_SETTLED_MS) { Tours.running.value != null }
+    } catch (_: ComposeTimeoutException) {
+    }
+    waitForIdle()
+}
 
 // Waits until the dictionary is loaded, after any load or deck switch started before.
 fun waitIo() {

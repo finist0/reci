@@ -52,7 +52,6 @@ import org.kostja.reci.data.WhatsNew
 import org.kostja.reci.data.Word
 import org.kostja.reci.ui.AppActivity
 import org.kostja.reci.ui.TourAnchors
-import org.kostja.reci.ui.WIDE_SETTLED_MS
 import org.kostja.reci.ui.listHas
 import java.io.File
 
@@ -193,14 +192,6 @@ class TourScreensUiTest {
             else -> Labels.category(first)
         }
         compose.onAllNodes(hasText(title) and hasClickAction()).onFirst().performSemanticsAction(SemanticsActions.OnClick)
-        compose.waitForIdle()
-    }
-
-    // A wide table brings its tour once it has kept its width for a while.
-    private fun settle() {
-        compose.waitForIdle()
-        compose.mainClock.advanceTimeBy(2 * WIDE_SETTLED_MS)
-        Thread.sleep(2 * WIDE_SETTLED_MS)
         compose.waitForIdle()
     }
 
@@ -347,7 +338,7 @@ class TourScreensUiTest {
         }
         // Narrow tables only.
         open("clitics")
-        settle()
+        compose.settleWideTable()
         shot("topic-clitics")
         assertNull(Tours.running.value)
         assertFalse(Tours.TOPIC in Prefs.tours!!.done)
@@ -356,7 +347,7 @@ class TourScreensUiTest {
         var wide: String? = null
         for (id in listOf("noun-m", "comparison", "numbers", "cases", "prepositions", "future")) {
             open(id)
-            settle()
+            compose.settleWideTable()
             if (Tours.running.value != null) {
                 wide = id
                 break

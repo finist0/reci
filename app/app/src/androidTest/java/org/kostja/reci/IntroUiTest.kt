@@ -26,6 +26,8 @@ import org.kostja.reci.data.WhatsNew
 import org.kostja.reci.lock.LockService
 import org.kostja.reci.ui.AppActivity
 import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 // The first start screens: the language pair, the lock screen offer and the steps it shows in
 // the settings: ./gradlew connectedDebugAndroidTest.
@@ -77,8 +79,9 @@ class IntroUiTest {
         LockService.sync(ctx)
         Overlay.set(overlayFound)
         if (Prefs.deck != "sr-ru") {
-            Repo.switchDeck("sr-ru")
-            Thread.sleep(500)
+            val switched = CountDownLatch(1)
+            Repo.switchDeck("sr-ru") { switched.countDown() }
+            assertTrue("deck did not switch", switched.await(60, TimeUnit.SECONDS))
             waitIo()
         }
     }

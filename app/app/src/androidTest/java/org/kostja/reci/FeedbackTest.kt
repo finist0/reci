@@ -147,8 +147,7 @@ class FeedbackTest {
         compose.awaitCard()
         compose.onNodeWithTag("statsNotice").assertDoesNotExist()
         click("Дальше")
-        Thread.sleep(500)
-        assertEquals(emptyList<Any>(), FakeServer.posts.toList())
+        holds("something was sent", 500) { FakeServer.posts.isEmpty() }
     }
 
     @Test
@@ -173,8 +172,7 @@ class FeedbackTest {
         File(ctx.filesDir, "crash-v2.txt").writeText("java.lang.IllegalStateException: boom")
         launch()
         click("Не отправлять")
-        Thread.sleep(500)
-        assertEquals(emptyList<Any>(), FakeServer.of("feedback"))
+        holds("something was sent", 500) { FakeServer.of("feedback").isEmpty() }
         assertFalse(File(ctx.filesDir, "crash-v2.txt").exists())
     }
 
@@ -274,8 +272,7 @@ class FeedbackTest {
         compose.onNodeWithTag("email").performTextInput("me@example")
         click("Отправить")
         assertTrue(exists("Проверьте адрес почты"))
-        Thread.sleep(300)
-        assertEquals(0, FakeServer.of("feedback").size)
+        holds("something was sent", 300) { FakeServer.of("feedback").isEmpty() }
     }
 
     @Test

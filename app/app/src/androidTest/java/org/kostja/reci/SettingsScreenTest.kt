@@ -30,8 +30,6 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
-import androidx.test.runner.lifecycle.Stage
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -48,7 +46,6 @@ import org.kostja.reci.data.Repo
 import org.kostja.reci.data.Speaker
 import org.kostja.reci.data.State
 import org.kostja.reci.data.Translit
-import org.kostja.reci.lock.LockActivity
 import org.kostja.reci.lock.LockService
 import org.kostja.reci.ui.AppActivity
 import org.kostja.reci.ui.Palettes
@@ -619,29 +616,13 @@ class SettingsScreenTest {
         compose.openSettings("Экран блокировки и разрешения")
         click("Карточка при включении экрана")
         assertTrue(Prefs.lockEnabled)
-        Thread.sleep(1000)
-
-        shell("input keyevent KEYCODE_SLEEP")
-        Thread.sleep(1500)
-        shell("input keyevent KEYCODE_WAKEUP")
-        var card: LockActivity? = null
-        for (i in 0 until 50) {
-            inst.runOnMainSync {
-                card = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED)
-                    .filterIsInstance<LockActivity>().firstOrNull()
-            }
-            if (card != null) break
-            Thread.sleep(200)
-        }
+        val card = lockCardAfterScreenOff()
         assertTrue("no card on the lock screen", card != null)
         inst.runOnMainSync { card!!.finish() }
         shell("wm dismiss-keyguard")
         // A keyguard still fading out dims the screen of the test that runs next.
         val keyguard = inst.targetContext.getSystemService(android.app.KeyguardManager::class.java)
-        for (i in 0 until 50) {
-            if (!keyguard.isKeyguardLocked) break
-            Thread.sleep(100)
-        }
+        comes(5_000) { !keyguard.isKeyguardLocked }
         Thread.sleep(500)
     }
 }

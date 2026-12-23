@@ -51,7 +51,6 @@ import org.kostja.reci.ui.SearchScreen
 import org.kostja.reci.ui.SettingsScreen
 import org.kostja.reci.ui.TourAnchors
 import org.kostja.reci.ui.TourOverlay
-import org.kostja.reci.ui.WIDE_SETTLED_MS
 import org.kostja.reci.ui.WordListScreen
 import org.kostja.reci.ui.listHas
 import java.io.File
@@ -255,11 +254,7 @@ class TourScreensFitTest(private val width: Int, private val height: Int, privat
                 id = candidate
                 Tours.open(Tours.TOPIC, 1)
             }
-            // A wide table brings its tour once it has kept its width for a while.
-            compose.waitForIdle()
-            compose.mainClock.advanceTimeBy(2 * WIDE_SETTLED_MS)
-            Thread.sleep(2 * WIDE_SETTLED_MS)
-            compose.waitForIdle()
+            compose.settleWideTable()
             if (Tours.running.value != null) {
                 wide = candidate
                 break

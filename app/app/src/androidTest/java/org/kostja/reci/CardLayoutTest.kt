@@ -283,8 +283,7 @@ class CardLayoutTest {
         assertFalse(p.has("answers"))
         compose.onNodeWithText("Не знаю").performClick()
         compose.waitUntil(10_000) { Telemetry.counts().has("lockans") }
-        Thread.sleep(500)
-        assertEquals(1, FakeServer.of("ping").size)
+        holds("a second ping", 500) { FakeServer.of("ping").size == 1 }
         assertFalse(Telemetry.counts().has("answers"))
     }
 
