@@ -27,7 +27,20 @@ import org.kostja.reci.ui.WordBody
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
 import org.robolectric.shadows.ShadowTextToSpeech
+
+// An engine that may refuse a voice, as one that is down or has lost it.
+@Implements(TextToSpeech::class)
+class RefusingTextToSpeech : ShadowTextToSpeech() {
+    @Implementation
+    override fun setVoice(voice: Voice): Int = if (refuses) TextToSpeech.ERROR else super.setVoice(voice)
+
+    companion object {
+        var refuses = false
+    }
+}
 
 // The voice of the words of an imported deck in the engine and the speaker of its card:
 // ./gradlew testDebugUnitTest --tests '*ImportedSpeechTest'.
@@ -66,6 +79,7 @@ class ImportedSpeechTest {
     fun restore() {
         Speaker.voicesOverride.value = null
         Speaker.heard = null
+        RefusingTextToSpeech.refuses = false
         Prefs.autoSpeak = autoSpeak
         Prefs.cardMode = cardMode
     }
@@ -94,6 +108,46 @@ class ImportedSpeechTest {
         assertNull(tts.lastSpokenText)
         Speaker.speak("кућа")
         assertEquals("кућа", tts.lastSpokenText)
+    }
+
+    // The engine would say the word in the voice it had, so nothing is said until it takes the voice.
+    @Test
+    @Config(shadows = [RefusingTextToSpeech::class])
+    fun anImportedWordIsNotSaidInTheVoiceBeforeARefusedOne() {
+        val tts = engine(voice("de-de-x-abc-local", "de-DE", false))
+        RefusingTextToSpeech.refuses = true
+        repeat(2) { Speaker.speakImported(imported("Haus", "de")) }
+        assertNull(tts.lastSpokenText)
+        RefusingTextToSpeech.refuses = false
+        Speaker.speakImported(imported("Haus", "de"))
+        assertEquals("de-de-x-abc-local", tts.currentVoice?.name)
+        assertEquals("Haus", tts.lastSpokenText)
+    }
+
+    // An engine may tell a voice of a server only by its features, and the voice named for the
+    // language alone may be any of them.
+    @Test
+    @Suppress("DEPRECATION")
+    fun aVoiceKnownToBeLocalIsPreferred() {
+        val network = TextToSpeech.Engine.KEY_FEATURE_NETWORK_SYNTHESIS
+        val embedded = TextToSpeech.Engine.KEY_FEATURE_EMBEDDED_SYNTHESIS
+        engine(voice("de-DE-language", "de-DE", false), voice("de-de-x-abc", "de-DE", false), voice("de-de-x-xyz-local", "de-DE", false),
+            voice("fr-FR-language", "fr-FR", false), voice("fr-fr-x-abc", "fr-FR", false, setOf(network, embedded)),
+            voice("es-es-x-abc", "es-ES", false, setOf(network)))
+        assertEquals("de-de-x-xyz-local", Speaker.onDevice("de")?.first?.name)
+        assertEquals("fr-fr-x-abc", Speaker.onDevice("fr")?.first?.name)
+        assertNull(Speaker.onDevice("es"))
+    }
+
+    @Test
+    fun aVoiceInstalledWhileTheAppIsAwayIsFoundOnReturn() {
+        val tts = engine(voice("de-de-local", "de-DE", false, setOf(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED)))
+        assertNull(Speaker.onDevice("de"))
+        ShadowTextToSpeech.addVoice(voice("fr-fr-local", "fr-FR", false))
+        Speaker.refresh()
+        assertNull(Speaker.onDevice("de"))
+        Speaker.speakImported(imported("maison", "fr"))
+        assertEquals("maison", tts.lastSpokenText)
     }
 
     @Test
