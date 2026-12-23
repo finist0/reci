@@ -20,7 +20,7 @@ class ScreenRouteTest {
             Screen.Schools, Screen.Detail("кућа"), Screen.Detail("cmp:pa-a"), Screen.Detail("кућа", report = true),
             Screen.Words("L3"), Screen.Words("M:моја: листа"), Screen.GrammarIndex, Screen.GrammarTopic("padezi"),
             Screen.Forms("кућа"), Screen.Help, Screen.ShareApp, Screen.ShareQr("apk"),
-            Screen.Columns("5e8f"),
+            Screen.Columns("5e8f"), Screen.Drills("5e8f"), Screen.Drill("snake", "5e8f"),
             // Opened from the search: a card of the deck searched along, what was searched.
             Screen.Detail("cmp:куча-дом", deck = "ru-sr", found = "дом: \"{a}\""), Screen.Detail("кућа", found = "kuc"),
             Screen.GrammarTopic("padezi", found = "падеж"),
@@ -60,6 +60,7 @@ class ScreenRouteTest {
         assertEquals(null, Screen.fromRoute("share:apk"))
         assertEquals(null, Screen.fromRoute("tour:1"))
         assertEquals(null, Screen.fromRoute("columns:5e8f"))
+        assertEquals(null, Screen.fromRoute("drill:snake:5e8f"))
     }
 
     // A link that names a deck opens a card of it for a look; one that names the current deck

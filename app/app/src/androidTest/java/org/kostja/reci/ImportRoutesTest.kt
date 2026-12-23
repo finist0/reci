@@ -969,4 +969,67 @@ class ImportRoutesTest {
         Assert.assertEquals("школьник; ученик",typed(compose.onNodeWithTag("translation-ђак")))
         compose.onNodeWithText("Из словаря").assertExists()
     }
+
+    @Test fun anUnsavedListIsNotLostByBackNorTheWordsStillInTheFieldBySave() {
+        Repo.resetAll()
+        waitIo()
+        launch()
+        tap("Создать список")
+        compose.onNodeWithText("Название списка").performTextInput("Черновик")
+        compose.onNodeWithText("Слова").performTextInput("кућа")
+        tap("Добавить слова")
+        waitText("Слов: 1")
+        compose.onNodeWithText("Слова").performTextInput("pospanko – соня")
+        val question = "Список не сохранён. Закрыть и потерять его?"
+        for (back in listOf({ compose.onNodeWithContentDescription("Назад").performClick(); Unit },
+            { scenario!!.onActivity { it.onBackPressedDispatcher.onBackPressed() } })) {
+            back()
+            waitText(question)
+            compose.onNodeWithText("Отмена").performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText(question).assertDoesNotExist()
+            Assert.assertEquals("дом; здание",typed(compose.onNodeWithTag("translation-кућа")))
+        }
+        try {
+            tap("Сохранить список")
+            waitText("Черновик · sr → ru")
+            org.kostja.reci.data.ImportLibrary(ctx).use { db ->
+                val family = db.families().single { it.name == "Черновик" }
+                val section = db.sections("sr","ru").single { it.family == family.id }
+                Assert.assertEquals(listOf("кућа","pospanko"),db.cards("sr").filter { section.id in it.sections }.map { it.word })
+            }
+        } finally {
+            org.kostja.reci.data.ImportLibrary(ctx).use { db -> db.families().filter { it.name == "Черновик" }.forEach { db.delete(it.id,db.revision) } }
+            Repo.refreshLibrary()
+            waitIo()
+        }
+    }
+
+    @Test fun aSavedListIsSaidToBeSavedWhenTheDecksCannotBeReadAfterIt() {
+        Repo.resetAll()
+        waitIo()
+        var saved = false
+        ImportActivity.createCoordinator = { context -> object : ImportCoordinator(context) {
+            override fun catalogue(): Pair<Long,List<org.kostja.reci.data.ImportFamily>> {
+                check(!saved) { "the decks cannot be read" }
+                return super.catalogue()
+            }
+            override fun commitList(name: String, pair: org.kostja.reci.data.LanguagePair, preview: org.kostja.reci.data.AnkiPreview) =
+                super.commitList(name,pair,preview).also { saved = true }
+        } }
+        launch()
+        tap("Создать список")
+        compose.onNodeWithText("Название списка").performTextInput("Сохранён")
+        compose.onNodeWithText("Слова").performTextInput("кућа")
+        try {
+            tap("Сохранить список")
+            waitText("Изменения сохранены. Не удалось прочитать или сохранить колоду")
+            waitText("Учить столбиком")
+            compose.onNodeWithText("Сохранить список").assertDoesNotExist()
+        } finally {
+            org.kostja.reci.data.ImportLibrary(ctx).use { db -> db.families().filter { it.name == "Сохранён" }.forEach { db.delete(it.id,db.revision) } }
+            Repo.refreshLibrary()
+            waitIo()
+        }
+    }
 }
