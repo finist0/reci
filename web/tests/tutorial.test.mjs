@@ -37,8 +37,7 @@ test("Anki help covers all platforms in every interface language", () => {
 });
 
 // The help of the web: each section with a tour links to it, as on Android, and no line of
-// another platform. The tour of 2.8, its hints and its invitation are still in the shared file;
-// no app shows them.
+// another platform.
 test("the help of the web links to the tours of its screens and keeps to the web", () => {
     const page = Tut.page(content.help, { platform: "web", target: "sr", has: ["marks", "review", "reference", "forms", "favs"] });
     assert.ok(page.length > 5);

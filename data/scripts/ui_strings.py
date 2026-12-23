@@ -37,15 +37,10 @@ def unescape(s):
 
 
 def tutorial_texts():
-    """Every Russian text of assets/tutorial.json: titles, lines, hints, and the sections, the
-    questions and the lines of the answers of the help."""
+    """Every Russian text of assets/tutorial.json: the sections, the questions and the lines of the
+    answers of the help."""
     data = json.loads((TABLE.parent / "tutorial.json").read_text(encoding="utf-8"))
-    items = list(data.get("hints", []))
-    if "invite" in data:
-        items.append(data["invite"])
-    for step in data.get("tour", []):
-        yield step["title"]
-        items += step.get("lines", [])
+    items = []
     for section in data.get("help", []):
         yield section["title"]
         for card in section.get("cards", []):
