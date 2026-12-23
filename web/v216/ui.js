@@ -1374,6 +1374,37 @@ const searchField = (name, hint, q = "", cls = "", attrs = "") => `<div class="f
 // an empty field keeps the row it had.
 let keysAlphabet = "";
 
+// Whether a finger types, on a keyboard that covers the screen.
+const touchKeyboard = () => matchMedia("(pointer: coarse)").matches;
+// Whether the search takes the focus, and with it the keyboard, unasked: not on a phone whose user
+// put the keyboard away there.
+const searchTakesFocus = () => prefs.searchIme || !touchKeyboard();
+
+// The keyboard of a phone takes its height from the visual viewport, and nothing else tells that
+// it went: on Android the field keeps the focus. The search remembers it put away while the field
+// or nothing had the focus: a menu that has it took the keyboard down, not the user.
+let bare = { width: 0, height: 0 }, keyboardUp = false;
+function watchKeyboard() {
+    const v = globalThis.visualViewport;
+    if (!v || v.scale > 1.01 || !touchKeyboard()) return;
+    if (v.width !== bare.width) {
+        bare = { width: v.width, height: 0 };
+        keyboardUp = false;
+    }
+    bare.height = Math.max(bare.height, v.height);
+    const up = bare.height - v.height > 120;
+    if (up === keyboardUp) return;
+    keyboardUp = up;
+    const el = document.activeElement;
+    if (top()?.name !== "search" || !(el === document.body || el?.dataset.input === "search")) return;
+    if (prefs.searchIme !== up) keepPref("searchIme", up);
+}
+// The first look, before any keyboard, tells the height without one.
+watchKeyboard();
+globalThis.visualViewport?.addEventListener("resize", watchKeyboard);
+// Another app in front takes the keyboard down too.
+document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" && (keyboardUp = false));
+
 const ROW_ALPHABET = { "ћирилица": "cyr", "latinica": "lat" };
 
 function keyRows(rows, q) {
@@ -1433,7 +1464,7 @@ function searchScreen(e) {
     return `<div class="screen-col">
         <div class="searchbar">
             <button class="round" ${act("back")} aria-label="${t("Назад")}">${icon("back")}</button>
-            ${searchField("search", hint, e.q, "", 'autocapitalize="off" spellcheck="false" autofocus')}
+            ${searchField("search", hint, e.q, "", 'autocapitalize="off" spellcheck="false"' + (searchTakesFocus() ? " autofocus" : ""))}
         </div>
         <div class="search-tabs"><div class="flow tabs" role="radiogroup" aria-label="${t("Направление поиска")}" data-tour="search.dir" data-tour-label="${esc(`${d.target} ⇄ ${d.native}`)}" data-tour-bring="no">${
             dirChip("", `${d.target} ⇄ ${d.native}`, t("Оба направления"))}${
@@ -2357,7 +2388,7 @@ function render() {
         // Nothing: the main tip of the tour has the focus.
     } else if (rendered !== e) {
         root.querySelector("[autofocus]")?.focus();
-    } else if (focused) {
+    } else if (focused && (focused !== "search" || searchTakesFocus())) {
         const input = root.querySelector(`[data-input="${focused}"]`);
         input?.focus();
         if (input?.selectionStart != null) input.setSelectionRange(input.value.length, input.value.length);
@@ -2821,7 +2852,8 @@ const actions = {
         const input = root.querySelector('[data-input="search"]');
         input.setRangeText(arg, input.selectionStart, input.selectionEnd, "end");
         input.dispatchEvent(new Event("input", { bubbles: true }));
-        input.focus();
+        // A keyboard put away stays away: the letters can be typed without it.
+        if (searchTakesFocus()) input.focus();
     },
     // The field is emptied as if by the keyboard, so the results follow; it keeps the focus.
     clear: arg => {
@@ -2840,6 +2872,14 @@ const actions = {
         button.classList.toggle("on", open);
         button.setAttribute("aria-expanded", open);
         button.setAttribute("aria-label", open ? t("Скрыть буквы") : t("Показать буквы"));
+        // The icon also brings back a keyboard put away. The field may have kept the focus: it is
+        // the focus coming that brings the keyboard.
+        if (!searchTakesFocus()) {
+            const input = root.querySelector('[data-input="search"]');
+            input.blur();
+            input.focus();
+            keepPref("searchIme", true);
+        }
     },
     // The settings of the search redraw the screen, which searches again from its first rows.
     dir: arg => {

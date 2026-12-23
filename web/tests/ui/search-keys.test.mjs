@@ -275,3 +275,62 @@ test("a deck learning Russian has a row of its letters, which stays whatever is 
     assert.equal(await toggle(page), null);
     assert.deepEqual(page.errors, []);
 });
+
+// A phone: a finger, a narrow screen, and a visual viewport the test makes as high as it likes.
+async function phone(t, prefs = {}) {
+    const page = await app(t, { storage: { "reci.prefs": JSON.stringify({ uiLang: "ru", ...prefs }) } });
+    await page.send("Emulation.setDeviceMetricsOverride", { width: 360, height: 740, deviceScaleFactor: 2, mobile: true });
+    await page.send("Emulation.setTouchEmulationEnabled", { enabled: true });
+    await page.waitFor("matchMedia('(pointer: coarse)').matches");
+    await page.eval(`(() => { let high = 740;
+        Object.defineProperty(visualViewport, "height", { configurable: true, get: () => high });
+        window.viewport = h => { high = h; visualViewport.dispatchEvent(new Event("resize")); };
+        viewport(740); })()`);
+    return page;
+}
+
+const ime = page => page.eval("JSON.parse(localStorage.getItem('reci.prefs')).searchIme");
+const focused = "document.activeElement?.dataset?.input === 'search'";
+
+test("the keyboard put away in the search stays away the next time, until it is called again", async t => {
+    const page = await phone(t);
+    await openSearch(page);
+    await page.eval("viewport(420)");
+    // Android leaves the focus in the field as the keyboard goes.
+    await page.eval("viewport(740)");
+    assert.equal(await ime(page), false);
+    await page.tap('[data-act="back"]');
+    await page.waitFor("document.querySelector('.screen.card')");
+    await page.tap('[data-act="search"]');
+    await page.waitFor("document.querySelector('[data-input=search]')");
+    assert.equal(await page.eval(focused), false, "the search opens without the keyboard");
+    // A letter goes in and calls no keyboard; the icon does.
+    await page.tap('[data-act="letter"][data-arg="ћ"]');
+    assert.equal(await page.eval("document.querySelector('[data-input=search]').value"), "ћ");
+    assert.equal(await page.eval(focused), false);
+    await page.tap('[data-act="keys"]');
+    await page.waitFor(focused);
+    assert.equal(await ime(page), true);
+    await page.tap('[data-act="back"]');
+    await openSearch(page);
+    assert.deepEqual(page.errors, []);
+});
+
+test("the keyboard gone with the search left for a card is not one put away", async t => {
+    const page = await phone(t);
+    await openSearch(page);
+    await page.eval("viewport(420)");
+    await page.type("кућа");
+    await page.tap(".row");
+    await page.waitFor("document.querySelector('.detail')");
+    await page.eval("viewport(740)");
+    await page.tap('[data-act="back"]');
+    await page.waitFor(focused);
+    assert.notEqual(await ime(page), false);
+});
+
+test("with a mouse the search takes the focus whatever a phone remembered", async t => {
+    const page = await app(t, { storage: { "reci.prefs": JSON.stringify({ uiLang: "ru", searchIme: false }) } });
+    await openSearch(page);
+    assert.deepEqual(page.errors, []);
+});
