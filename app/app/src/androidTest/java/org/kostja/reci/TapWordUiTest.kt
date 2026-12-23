@@ -346,6 +346,30 @@ class TapWordUiTest {
         compose.waitUntil(10_000) { !ruSrHeld() }
     }
 
+    // Two words tapped one right after the other: the last tap decides. «форма» has one card,
+    // which would open, and «стоит» two, which are offered. The clock stands still from the first
+    // finger up to the second, so the cards of the first word are still being looked up then.
+    @Test
+    fun ofTwoQuickTapsOnTwoWordsTheLastOneDecides() {
+        open("велики")
+        val shown = note(bigTip)
+        awaitLinks(shown)
+        val first = middle(shown, "форма")
+        val last = middle(shown, "стоит")
+        textOf(shown).performTouchInput {
+            down(first)
+            up()
+            down(last)
+            up()
+        }
+        val offered = { compose.onAllNodesWithTag("card-choice").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(20_000) { offered() }
+        holds("the card of the first word opened", 1_500) {
+            compose.waitForIdle()
+            offered() && shownOn("велики") && !exists("ru → sr")
+        }
+    }
+
     // «уже» is a card of ru-sr and a form of узкий: the card of the headword opens, nothing is
     // offered.
     @Test
