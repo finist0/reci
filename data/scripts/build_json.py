@@ -321,10 +321,15 @@ def check_ru(e):
         errs.append(f"bad gram {e.get('gram')!r}")
     if unstressed(e.get("acc", "")) != e.get("cyr"):
         errs.append(f"acc {e.get('acc')!r} does not match cyr {e.get('cyr')!r}")
-    ru = [e.get("acc", ""), e.get("forms", "")] + e.get("syn", []) + e.get("ant", [])
+    # A phrase gives its word-for-word Serbian translation in forms, after "дословно:", as the
+    # phrases of the Serbian deck give the Russian one (mark_languages() keeps it Serbian).
+    forms, literal = e.get("forms", ""), ""
+    if e.get("pos") == "phrase":
+        forms, _, literal = forms.partition("дословно:")
+    ru = [e.get("acc", ""), forms] + e.get("syn", []) + e.get("ant", [])
     ru += [r.get("ru", "") for r in e.get("related", [])]
     # A note may quote Russian words, so only Latin letters are wrong in it.
-    sr = list(e.get("meanings", [])) + [r.get("sr", "") for r in e.get("related", [])] + [e.get("gram", "")]
+    sr = list(e.get("meanings", [])) + [r.get("sr", "") for r in e.get("related", [])] + [e.get("gram", ""), literal]
     if LATIN.search(e.get("note", "")):
         errs.append(f"latin letters in note {e['note']!r}")
     for x in e.get("examples", []):
