@@ -616,39 +616,40 @@ mark.found { background: var(--hl); color: inherit; border-radius: 3px; box-shad
 .hint { font-size: 12px; color: var(--secondary); padding: 0 26px 8px; }
 .note { font-size: 13px; line-height: 18px; color: var(--secondary); padding: 0 18px 12px; }
 
-/* A tour over the screen (tour.js): the screen dimmed with holes at the targets, white rings and
-   arrows, white tips. The tips are white in any theme, their bold parts and the main button a
-   dark green that reads on white. The sizes match those tour.js measures with (PAD_H, PAD_V,
+/* A tour over the screen (tour.js): the screen dimmed with holes at the targets, a white ring in
+   a soft halo round each and thin white arrows with open heads. The tips take the card, text and
+   link colours of the theme, so that a dark theme has no glaring white boxes; a hairline keeps
+   them apart from the dimmed screen. The sizes match those tour.js measures with (PAD_H, PAD_V,
    BETWEEN) and those of Android. */
 .tour-layer { position: fixed; inset: 0; z-index: 100; -webkit-user-select: none; user-select: none; touch-action: none; }
 .tour-layer[hidden], .tour-layer [hidden] { display: none !important; }
 .tour-scrim { position: absolute; inset: 0; }
-.tour-dim { fill: rgba(16, 20, 16, .5); }
-.tour-ring, .tour-arrow { fill: none; stroke: #fff; stroke-width: 2.5; stroke-linecap: round; }
-.tour-head { fill: #fff; }
+.tour-dim { fill: rgba(12, 17, 14, .58); }
+.tour-glow { fill: none; stroke: rgba(255, 255, 255, .28); stroke-width: 7; }
+.tour-ring, .tour-arrow, .tour-head { fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .tour-tip, .tour-main {
     position: absolute;
     padding: 10px 14px;
-    border-radius: 14px;
-    background: #fff;
-    color: #1F2420;
+    border-radius: 16px;
+    background: var(--card);
+    color: var(--text);
     font: 15px/20px var(--sans);
     overflow-wrap: normal;
-    box-shadow: 0 3px 10px rgba(0, 0, 0, .3);
+    box-shadow: 0 0 0 1px var(--divider), 0 6px 18px rgba(0, 0, 0, .25);
 }
-.tour-tip b, .tour-main b { font-weight: 600; color: #4F7F34; }
+.tour-tip b, .tour-main b { font-weight: 600; color: var(--link); }
 .tour-measure { visibility: hidden; left: 0; top: 0; width: max-content; }
-.tour-main { display: flex; flex-direction: column; outline: none; box-shadow: 0 4px 14px rgba(0, 0, 0, .35); }
-.tour-main:focus-visible { outline: 2px solid #4F7F34; outline-offset: 2px; }
+.tour-main { display: flex; flex-direction: column; outline: none; box-shadow: 0 0 0 1px var(--divider), 0 8px 24px rgba(0, 0, 0, .3); }
+.tour-main:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .tour-texts { display: flex; flex-direction: column; gap: 8px; flex: 1 1 auto; min-height: 0; margin-bottom: 8px; }
 .tour-texts.scroll { overflow-y: auto; }
 .tour-texts.none { margin-bottom: 0; }
 .tour-texts p { margin: 0; }
 .tour-buttons { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex: none; overflow: hidden; }
-.tour-skip { min-width: 0; padding: 8px 4px; color: #7A7F78; font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tour-count { flex: none; color: #7A7F78; font-size: 13px; white-space: nowrap; }
-.tour-next { flex: none; min-height: 40px; padding: 0 20px; border-radius: 999px; background: #4F7F34; color: #fff; font-size: 15px; font-weight: 600; white-space: nowrap; }
-.tour-next:focus-visible, .tour-skip:focus-visible { outline: 2px solid #1F2420; outline-offset: 2px; }
+.tour-skip { min-width: 0; padding: 8px 4px; color: var(--secondary); font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tour-count { flex: none; color: var(--secondary); font-size: 13px; white-space: nowrap; }
+.tour-next { flex: none; min-height: 40px; padding: 0 20px; border-radius: 999px; background: var(--button); color: #fff; font-size: 15px; font-weight: 600; white-space: nowrap; }
+.tour-next:focus-visible, .tour-skip:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 
 /* Settings → How to use. */
 .help-row, .help-top { margin-top: 14px; }
