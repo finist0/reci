@@ -29,6 +29,9 @@ internal object AnkiReader {
     private val mediaTag = pattern("""<(?:img|video|audio)\b""")
     private val sound = pattern("""\[sound:[^\]\n]*]""")
     private val reading = Regex(""" ?([\u3400-\u9fff\u3005]+)\[[\u3041-\u30ff]+]""")
+    // German textbooks mark an umlaut plural as "der Bahnhof, ¨-e"; decks typed
+    // without the ¨ key put a straight quote there.
+    private val umlautPlural = Regex("""(,[ \t]*)"-""")
     private val deletion = Regex("""\{\{c\d+::""", RegexOption.IGNORE_CASE)
 
 
@@ -521,6 +524,9 @@ internal object AnkiReader {
         return if (name != null && source.readingFields[n.notetypeId]?.contains(name) == true) reading.replace(text, "$1") else text
     }
 
+    private fun headword(source: AnkiSource, n: AnkiNote, m: AnkiMapping) =
+        withoutReadings(source, n, m.word, clean(n.fields.getOrNull(m.word).orEmpty(), source.html)).replace(umlautPlural, "$1\u00a8-")
+
     // The headwords of the notes other notes link to by their id ([title|nid…] of Note Linker,
     // nidd… of the add-on that previews linked notes). They are found before any note is
     // converted, as a link may come before its note. A deck without such links is read once for it.
@@ -544,7 +550,7 @@ internal object AnkiReader {
         if (ids.isNotEmpty()) each { n, m ->
             val id = n.noteId
             if (id != null && id in ids) {
-                val word = withoutReadings(source, n, m.word, clean(n.fields.getOrNull(m.word).orEmpty(), true))
+                val word = headword(source, n, m)
                 if (word.isNotEmpty()) words[id] = word
             }
         }
@@ -585,7 +591,7 @@ internal object AnkiReader {
                 withoutReadings(source, n, it, text)
             }
             if (isCloze(n, m)) { cloze++; return null }
-            val word = field(m.word).orEmpty()
+            val word = headword(source, n, m)
             val entry = if (source.html) dictionaryEntry(n.fields.getOrNull(m.meaning).orEmpty()) else null
             val meaning = entry?.senses?.joinToString("\n") ?: field(m.meaning, "meaning").orEmpty()
             val examples = entry?.examples?.takeIf { m.example == null && m.exampleTranslation == null && it.isNotEmpty() }

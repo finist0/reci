@@ -96,6 +96,16 @@
     "",
     "<table>\n <tr>\n  <td><b>ja </b></td>\n  <td> <b>idem</b></td>\n  <td><b></b></td>\n  <td><i>išao</i></td>\n </tr>\n <tr><td>ti</td><td><a href=\"/wiki/kuća\">ideš</a></td></tr>\n</table>"
    ]
+  },
+  {
+   "id": "1700000000010",
+   "guid": "fmt-vogel",
+   "fields": [
+    "der Vogel, \"-",
+    "bird",
+    "",
+    "See [|nid1700000000010]."
+   ]
   }
  ],
  "mapping": [
@@ -328,6 +338,19 @@
    ],
    "plainNote": "ja · idem · išao\nti · ideš",
    "shownNote": "\u0002ja\u0003 · \u0002idem\u0003 · \u0004išao\u0005\nti · \u0006kuća\u001fideš\u0007"
+  },
+  "der Vogel, ¨-": {
+   "meaning": "bird",
+   "example": "",
+   "note": "See \u0006der Vogel, ¨-\u001fder Vogel, ¨-\u0007.",
+   "senses": [
+    "bird"
+   ],
+   "meanings": [
+    "bird"
+   ],
+   "plainNote": "See der Vogel, ¨-.",
+   "shownNote": "See \u0006der Vogel, ¨-\u001fder Vogel, ¨-\u0007."
   }
  },
  "runs": [

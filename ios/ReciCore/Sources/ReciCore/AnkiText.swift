@@ -540,6 +540,13 @@ enum AnkiText {
         return replace(reading, text, with: "$1")
     }
 
+    // German textbooks mark an umlaut plural as "der Bahnhof, ¨-e"; decks typed without the ¨
+    // key put a straight quote there.
+    private static func headword(_ source: AnkiSource, _ n: AnkiNote, _ m: AnkiMapping) throws -> String {
+        try withoutReadings(source, n, m.word, clean(raw(n, m.word), html: source.html))
+            .replacingOccurrences(of: #"(,[ \t]*)"-"#, with: "$1\u{a8}-", options: .regularExpression)
+    }
+
     // The headwords of the notes other notes link to by their id ([title|nid…] of Note Linker,
     // nidd… of the add-on that previews linked notes). They are found before any note is
     // converted, as a link may come before its note. A deck without such links is read once for it.
@@ -568,7 +575,7 @@ enum AnkiText {
         if !ids.isEmpty {
             try each { n, m in
                 guard let id = n.noteId, ids.contains(id) else { return }
-                let word = try withoutReadings(source, n, m.word, clean(raw(n, m.word), html: true))
+                let word = try headword(source, n, m)
                 if !word.isEmpty { words[id] = word }
             }
         }
@@ -605,7 +612,7 @@ enum AnkiText {
                 return nil
             }
             let entry = try source.html ? dictionaryEntry(raw(n, m.meaning)) : nil
-            let word = try field(m.word) ?? ""
+            let word = try headword(source, n, m)
             let meaning = try entry?.senses.joined(separator: "\n") ?? field(m.meaning, "meaning") ?? ""
             let examples: [(sentence: String, translation: String)]? = entry.flatMap { m.example == nil && m.exampleTranslation == nil && !$0.examples.isEmpty ? $0.examples : nil }
             func media(_ i: Int) -> Int {
