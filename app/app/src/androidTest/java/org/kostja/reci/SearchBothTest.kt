@@ -176,6 +176,23 @@ class SearchBothTest {
     }
 
     @Test
+    fun theDirectionOfTheDeckLearnedLooksInItAloneTheOtherOneInBoth() {
+        openSearch()
+        chip.performScrollTo().performClick()
+        // The Russian card is found by its Serbian translation while both directions are searched.
+        field.performTextInput("помоћ")
+        compose.waitUntil(30_000) { "помощь" in words() }
+        compose.onNodeWithContentDescription("Сербский → Русский").performClick()
+        compose.waitUntil(30_000) { "помоћ" in words() && "помощь" !in words() }
+        // Russian to Serbian: the card of the dictionary of that direction, and the user's own
+        // by its translation.
+        compose.onNodeWithContentDescription("Русский → Сербский").performClick()
+        field.performTextClearance()
+        field.performTextInput("помощь")
+        compose.waitUntil(30_000) { "помощь" in words() && "помоћ" in words() }
+    }
+
+    @Test
     fun aCardOfTheRussianDeckIsReportedAsACardOfThatDeck() {
         openSearch()
         type("помощь")

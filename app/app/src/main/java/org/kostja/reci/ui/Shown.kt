@@ -76,7 +76,7 @@ fun foundDir(): String = Decks.current.let { SearchCore.effectiveDir(Prefs.searc
 // FOUND.
 fun AnnotatedString.Builder.markFound(found: String?, langs: List<String>, color: Color, head: Boolean = false, braced: String? = null) {
     if (found.isNullOrEmpty()) return
-    for (r in SearchCore.marks(braced ?: toAnnotatedString().text, found, langs, head, foundDir())) {
+    for (r in SearchCore.marks(braced ?: toAnnotatedString().text, found, langs, head, foundDir(), Decks.current.target)) {
         addStyle(SpanStyle(background = color), r.first, r.last + 1)
         addStringAnnotation(FOUND, "", r.first, r.last + 1)
     }
