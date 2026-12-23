@@ -340,7 +340,7 @@ class FeedbackTest {
             compose.onNodeWithTag("reportSource").performScrollTo().performTextClearance()
             compose.onNodeWithTag("reportRaw").performScrollTo().performClick()
             compose.waitForIdle()
-            assertTrue(exists("Вместе с сообщением уйдёт: снимок карточки, название колоды, тип записи и поля, версия приложения, устройство и настройки.", substring = true))
+            assertTrue(exists("Вместе с сообщением уйдёт: снимок карточки, название колоды, тип записи и поля, слово карточки и начало её текста, версия приложения, устройство и настройки.", substring = true))
             // The comment may stay empty: the parts say what is wrong.
             click("Отправить")
             waitPosts("feedback")

@@ -195,7 +195,7 @@ internal fun importedCard(w: Word, problem: String, parts: ImportedParts): JSONO
 }
 
 // Says plainly what goes with the message: each part checked or not emptied, and what every message
-// carries.
+// carries. The key of a card of a deck without ids is the start of its text.
 internal fun reportSent(picture: Boolean, snapshot: Boolean, parts: ImportedParts): String {
     val items = listOfNotNull(
         if (!picture) null else if (snapshot) t("снимок карточки") else t("картинка"),
@@ -203,6 +203,7 @@ internal fun reportSent(picture: Boolean, snapshot: Boolean, parts: ImportedPart
         t("откуда колода").takeIf { parts.source.isNotBlank() },
         t("тип записи и поля").takeIf { parts.type.isNotBlank() },
         t("исходная запись").takeIf { parts.rawOn && !parts.raw.isNullOrEmpty() },
+        if (parts.key.startsWith("t:")) t("слово карточки и начало её текста") else t("слово карточки и её ключ в колоде"),
         t("версия приложения, устройство и настройки"),
     )
     return t("Вместе с сообщением уйдёт: %s.", items.joinToString(", "))

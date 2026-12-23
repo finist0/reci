@@ -37,16 +37,18 @@ class ImportedReportTest {
     fun anEmptiedPartAndAnUncheckedNoteStayBehind() {
         val few = ImportedParts(all.key, "  ", "", "Basic", "Front: x", rawOn = false)
         assertEquals("""{"type":"Basic"}""", importedCard(w, "other", few).getJSONObject("imported").toString())
-        assertEquals(t("Вместе с сообщением уйдёт: %s.", t("картинка") + ", " + t("тип записи и поля") + ", " + t("версия приложения, устройство и настройки")),
-            reportSent(picture = true, snapshot = false, parts = few))
+        assertEquals(t("Вместе с сообщением уйдёт: %s.", listOf("картинка", "тип записи и поля", "слово карточки и начало её текста",
+            "версия приложения, устройство и настройки").joinToString(", ") { t(it) }), reportSent(picture = true, snapshot = false, parts = few))
     }
 
     @Test
     fun theLineNamesEachPartThatGoes() {
-        val parts = listOf("снимок карточки", "название колоды", "откуда колода", "тип записи и поля", "исходная запись", "версия приложения, устройство и настройки")
+        val parts = listOf("снимок карточки", "название колоды", "откуда колода", "тип записи и поля", "исходная запись",
+            "слово карточки и начало её текста", "версия приложения, устройство и настройки")
         assertEquals(t("Вместе с сообщением уйдёт: %s.", parts.joinToString(", ") { t(it) }), reportSent(picture = true, snapshot = true, parts = all))
-        assertEquals(t("Вместе с сообщением уйдёт: %s.", t("версия приложения, устройство и настройки")),
-            reportSent(picture = false, snapshot = false, parts = ImportedParts("k", "", "", "", null, rawOn = true)))
+        // A deck with ids keys its cards by them, and the word and the key go with every report.
+        assertEquals(t("Вместе с сообщением уйдёт: %s.", t("слово карточки и её ключ в колоде") + ", " + t("версия приложения, устройство и настройки")),
+            reportSent(picture = false, snapshot = false, parts = ImportedParts("g:k", "", "", "", null, rawOn = true)))
     }
 
     @Test
