@@ -405,6 +405,10 @@ final class AppModel: ObservableObject {
     var prefs: Prefs { repo.prefs }
     var deck: Deck { repo.prefs.deck }
 
+    // The deck of the pair of languages the search looks in: the one learned unless the user picked
+    // another there, whose cards are only looked at.
+    var searched: Deck { SearchCore.searchPair(prefs.searchPair, deck, Decks.all) }
+
     // Dates and system texts in the language of the interface.
     var locale: Locale {
         switch I18n.lang {

@@ -331,8 +331,9 @@ extension AppModel {
         s.target = d.target
         s.accentMode = prefs.accentMode
         s.accentKey = prefs.accentKey
-        let dir = SearchCore.effectiveDir(prefs.searchDir, prefs.searchByMeaning, d.target, d.native)
-        s.letters = !d.searchLetters(latinFirst: prefs.latinFirst).isEmpty && dir != d.native
+        let pair = searched
+        let dir = SearchCore.effectiveDir(prefs.searchDir, prefs.searchByMeaning, pair.target, pair.native)
+        s.letters = !pair.searchLetters(latinFirst: prefs.latinFirst).isEmpty && dir != pair.native
         s.listDone = TourEngine.shared.state?.done.contains(Tours.list) == true
         s.otherDeck = Lemmas.otherDeck(d, Decks.all) != nil
         var c: Tours.CardHas?

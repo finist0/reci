@@ -175,6 +175,9 @@ public enum Decks {
         return s.prefix(1).uppercased() + String(s.dropFirst())
     }
 
+    // The pairs of languages the search offers: those of our decks, and the one learned.
+    public static func searchPairs(_ learned: Deck) -> [Deck] { all.contains { $0.id == learned.id } ? all : all + [learned] }
+
     // The settings choose the language learned and the language of the translations, not a deck.
     public static var targets: [String] {
         var seen = Set<String>()

@@ -221,12 +221,11 @@ struct AppRoot: View {
             .environmentObject(model)
         }
         .modifier(FollowSystemScheme(model: model))
-        // The deck searched along (SearchCore.pairedDeck) is held while the search, or a card of
-        // it, is on the stack; the deck of a card that a tap on a word of the user's language
-        // opened (Lemmas.otherDeck), while that card is. Each is let go once the user leaves them.
-        .onChange(of: pairedHeld, initial: true) { old, now in
-            if let now { OtherDecks.shared.hold(now, "search") { [dict = model.dict] in dict.stored($0) } }
-            if let old, old != now { OtherDecks.shared.release(old, "search") }
+        // The decks not learned are held while something on the stack needs them, and let go once
+        // the user leaves it.
+        .onChange(of: heldDecks, initial: true) { old, now in
+            for id in now { OtherDecks.shared.hold(id, "search") { [dict = model.dict] in dict.stored($0) } }
+            for id in old.subtracting(now) { OtherDecks.shared.release(id, "search") }
         }
         .alert(t("Приложение закрылось с ошибкой"), isPresented: .constant(model.crashOffer != nil)) {
             Button(t("Не отправлять"), role: .cancel) { model.answerCrash(send: false) }
@@ -240,14 +239,17 @@ struct AppRoot: View {
 }
 
 extension AppRoot {
-    // The deck searched along while the search is on the stack, else the deck of a card of
-    // another deck on it: one that a tap on a word of the user's language opened.
-    private var pairedHeld: String? {
-        if router.path.contains(.search) { return SearchCore.pairedDeck(model.deck, Decks.all)?.id }
+    // The decks other than the one learned that the search looks in while it is on the stack, in
+    // any direction, so that a change of it loads none again; and the deck of each card only looked
+    // at: one the search found or a tap on a word of the user's language opened (Lemmas.otherDeck).
+    private var heldDecks: Set<String> {
+        var ids: Set<String> = []
         for r in router.path {
-            if case .detail(_, let deck?, _) = r, deck != model.deck.id { return deck }
+            if r == .search { ids.formUnion(SearchCore.searchedDecks(model.searched, "", Decks.all).map(\.id)) }
+            if case .detail(_, let deck?, _) = r { ids.insert(deck) }
         }
-        return nil
+        ids.remove(model.deck.id)
+        return ids
     }
 
     private var newsTitle: String {

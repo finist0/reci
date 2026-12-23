@@ -91,7 +91,7 @@ final class EdgeFadeUITests: XCTestCase {
     func testTheRowsOfTheSearchFadeWhereTheyHaveMore() {
         openSearch()
         check("dirs", first: el("dir:"), last: el("dir:ru"))
-        check("types", first: el("kind:words"), last: el("inText"))
+        check("types", first: el("searchPair"), last: el("inText"))
         // An empty field shows both alphabets, or one by the language of the keyboard.
         XCTAssertTrue(el("searchKeys").appears(within: uiWait), "no letters")
         let rows = ["ћирилица", "latinica"].filter { el("fade:letters:\($0)").exists }
