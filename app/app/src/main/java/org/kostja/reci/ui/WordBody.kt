@@ -37,6 +37,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.withFrameNanos
@@ -670,8 +671,10 @@ private fun wordLinks(w: Word, on: Boolean): Map<String, List<String>>? {
     val other = sh.other
     val words = other?.words ?: Repo.words
     val d = sh.deck
-    val found by produceState<Map<String, List<String>>?>(null, w, words, d, on) {
-        value = null
+    // The links of a card stay until those looked up anew are in, for the same card, its texts
+    // included, and the same deck only: on a card only looked at its deck comes in under it, and a
+    // tap in the moment without links would be lost.
+    val found by key(w, d, on) { produceState<Map<String, List<String>>?>(null, words) {
         if (!on || words.isEmpty()) return@produceState
         // A card of another deck is looked up in the index of its deck; without one, in its cards
         // once the whole deck is in: the few cards read alone before it would open next to none.
@@ -687,7 +690,7 @@ private fun wordLinks(w: Word, on: Boolean): Map<String, List<String>>? {
             look?.resolve(asked, w.key)
         }
         LemmaCache.readAhead()
-    }
+    } }
     return found
 }
 
