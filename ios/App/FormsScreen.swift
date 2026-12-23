@@ -17,11 +17,12 @@ struct FormsScreen: View {
     @State private var hintGaps: [CGFloat] = []
 
     static let caseNames = ["nom": "именительный", "gen": "родительный", "dat": "дательный", "acc": "винительный",
-                            "voc": "звательный", "ins": "творительный", "loc": "местный"]
+                            "voc": "звательный", "ins": "творительный", "loc": "местный", "prep": "предложный"]
     // The table names a case short; a tap on the name opens its full name, its question in
     // Serbian and in the user's language and the article on the cases. VoiceOver reads the full
     // name.
-    static let caseShort = ["nom": "им.", "gen": "род.", "dat": "дат.", "acc": "вин.", "voc": "зв.", "ins": "твор.", "loc": "местн."]
+    static let caseShort = ["nom": "им.", "gen": "род.", "dat": "дат.", "acc": "вин.", "voc": "зв.", "ins": "твор.", "loc": "местн.",
+                            "prep": "предл."]
     static let caseTitles = ["nom": "Именительный падеж", "gen": "Родительный падеж", "dat": "Дательный падеж",
                              "acc": "Винительный падеж", "voc": "Звательный падеж", "ins": "Творительный падеж", "loc": "Местный падеж"]
     // The question of the table in Russian, which ui.json gives in the other languages; the
@@ -481,7 +482,7 @@ private struct StoredForms: View {
             ForEach(tb.sections, id: \.id) { s in section(s) }
             if let n = tb.note {
                 (Text(remark(n.id) + " ").font(.ui(15)).foregroundColor(p.secondary)
-                    + Text(model.prefs.primary(n.example)).font(.serif(15)).foregroundColor(p.secondary))
+                    + Text(model.prefs.primary(model.prefs.marked(n.example))).font(.serif(15)).foregroundColor(p.secondary))
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("forms-stored-note")
             }
@@ -496,8 +497,18 @@ private struct StoredForms: View {
         switch id {
         case "clitics": t("Краткие формы не ставят после предлога и в начале фразы:")
         case "negative": t("С предлогом отрицательное местоимение распадается:")
+        case "prepositions": t("После предлога местоимение начинается с «н»:")
+        case "living": t("О живых винительный падеж как родительный:")
         default: t("Падежные формы книжные; после предлога обычно говорят без них:")
         }
+    }
+
+    // The column of the persons of a Russian verb: "он / она / оно" on one line.
+    private static let wordColumn: CGFloat = 108
+
+    // The whole name of a row: that of a case, a UI string, a word of the language learned or none.
+    private func fullName(_ label: String, _ labels: String) -> String {
+        labels == "cases" ? t(FormsScreen.caseNames[label] ?? label) : labels == "ui" && !label.isEmpty ? t(label) : label
     }
 
     private func section(_ s: Forms.StoredSection) -> some View {
@@ -519,19 +530,22 @@ private struct StoredForms: View {
                     }
                 }
                 ForEach(s.rows, id: \.label) { r in
-                    let full = t(FormsScreen.caseNames[r.label] ?? r.label)
+                    let full = fullName(r.label, s.labels)
                     RowLine(id: "forms-stored-\(s.id)-line-" + r.label)
                     Group {
                         if wide {
                             VStack(alignment: .leading, spacing: 4) {
-                                Text(full).font(.ui(13, .semibold)).foregroundStyle(p.secondary)
+                                if !r.label.isEmpty { Text(full).font(.ui(13, .semibold)).foregroundStyle(p.secondary) }
                                 cells(r, s.head, columns)
                             }
                         } else {
                             HStack(alignment: .center, spacing: 0) {
-                                Text(t(FormsScreen.caseShort[r.label] ?? r.label)).font(.ui(13, .semibold)).foregroundStyle(p.secondary)
-                                    .frame(width: FormsScreen.caseColumn, alignment: .leading)
-                                    .accessibilityLabel(full)
+                                if !r.label.isEmpty {
+                                    Text(s.labels == "cases" ? t(FormsScreen.caseShort[r.label] ?? r.label) : full)
+                                        .font(.ui(13, .semibold)).foregroundStyle(p.secondary)
+                                        .frame(width: s.labels == "words" ? Self.wordColumn : FormsScreen.caseColumn, alignment: .leading)
+                                        .accessibilityLabel(full)
+                                }
                                 cells(r, s.head, columns)
                             }
                         }
@@ -564,10 +578,10 @@ private struct StoredForms: View {
         let p = model.palette, prefs = model.prefs
         var text = Text("")
         for (i, l) in c.lines.enumerated() {
-            text = text + Text((i > 0 ? "\n" : "") + prefs.primary(l.text)).foregroundColor(p.text)
+            text = text + Text((i > 0 ? "\n" : "") + prefs.primary(prefs.marked(l.text))).foregroundColor(p.text)
             if !l.note.isEmpty { text = text + Text(" " + prefs.primary(l.note)).foregroundColor(p.secondary) }
         }
-        let spoken: String = c.lines.map { prefs.primary($0.note.isEmpty ? $0.text : $0.text + " " + $0.note) }.joined(separator: ", ")
+        let spoken: String = c.lines.map { prefs.primary(prefs.marked($0.note.isEmpty ? $0.text : $0.text + " " + $0.note)) }.joined(separator: ", ")
         let names: String = heads.map { t($0) }.joined(separator: ", ")
         return text.font(.serif(16)).fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, 6).padding(.vertical, 4)

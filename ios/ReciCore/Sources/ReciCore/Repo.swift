@@ -177,6 +177,8 @@ public final class Repo {
     public var verbForms: Forms.VerbData?
     // The tables of pronouns and numerals stored whole, set with forms.
     public var storedForms: Forms.StoredData?
+    // The tables of the Russian words, set for a deck that teaches Russian and nil for the others.
+    public var russianForms: Forms.RussianData?
 
     // The forms of an adjective or a verb, or nil where it has no table (data/Forms.kt). An
     // ordinal numeral (трећи) is declined as an adjective.
@@ -184,9 +186,10 @@ public final class Repo {
         adjForms.flatMap { Forms.adjective(pos: w.pos == "num" ? "adj" : w.pos, cyr: w.cyr, forms: w.forms, data: $0) }
     }
 
-    // The table of a pronoun or a numeral stored whole, or nil.
+    // The table stored whole of a Serbian pronoun or numeral or of a Russian word, or nil.
     public func storedOf(_ w: Word) -> Forms.StoredTable? {
         storedForms.flatMap { Forms.pronounTable(pos: w.pos, cyr: w.cyr, data: $0) }
+            ?? russianForms.flatMap { Forms.russianTable(key: w.key, inf: w.acc.isEmpty ? w.cyr : w.acc, data: $0) }
     }
 
     public func verbFormsOf(_ w: Word) -> Forms.Verb? {
@@ -204,14 +207,7 @@ public final class Repo {
 
     // Whether the word has a table of forms, and so a way to it from its card.
     public func hasTable(_ w: Word) -> Bool {
-        switch w.pos {
-        case "noun": formsOf(w) != nil
-        case "adj": adjFormsOf(w) != nil
-        case "verb": verbFormsOf(w) != nil
-        case "num": adjFormsOf(w) != nil || storedOf(w) != nil
-        case "pron": storedOf(w) != nil
-        default: false
-        }
+        formsOf(w) != nil || adjFormsOf(w) != nil || verbFormsOf(w) != nil || storedOf(w) != nil
     }
 
     // The topics of the reference a card links to, by the rules of the language learned; table,
@@ -227,7 +223,8 @@ public final class Repo {
     // The topics under the table of forms of a noun: its declension, the cases and the prepositions.
     public func formsLinksFor(_ w: Word) -> [String] { links(w).formsLinks }
 
-    // The topics under a stored table (a pronoun, a numeral): those its card would link without one.
+    // The topics under a stored table (a pronoun, a numeral, a Russian word): those its card would
+    // link without one.
     public func storedLinksFor(_ w: Word) -> [String] { links(w, table: false).links }
 
     // Topics worth opening from a word card, most specific first. A noun, an adjective or бити with

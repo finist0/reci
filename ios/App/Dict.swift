@@ -43,7 +43,10 @@ enum Dict {
     static let verbForms: Forms.VerbData? = bundled("forms").flatMap { try? Forms.VerbData.parse($0) }
     static let storedForms: Forms.StoredData? = bundled("forms").flatMap { try? Forms.StoredData.parse($0) }
 
-    // A deck that teaches Serbian has the tables of forms; the others have none.
+    // The tables of the words of the decks that teach Russian, large, read for such a deck only.
+    static let russianForms: Forms.RussianData? = bundled("forms-ru").flatMap { try? Forms.RussianData.parse($0) }
+
+    // The tables of forms go by the language learned; other languages than these two have none.
     @MainActor
     static func giveForms(_ repo: Repo) {
         let sr = repo.prefs.deck.target == "sr"
@@ -51,6 +54,7 @@ enum Dict {
         repo.adjForms = sr ? adjForms : nil
         repo.verbForms = sr ? verbForms : nil
         repo.storedForms = sr ? storedForms : nil
+        repo.russianForms = repo.prefs.deck.target == "ru" ? russianForms : nil
     }
 
     // UI tests: "-uitest-noref" stands for a deck without a reference, whichever the app carries.
