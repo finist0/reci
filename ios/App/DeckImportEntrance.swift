@@ -83,7 +83,7 @@ struct DeckImportEntrance: ViewModifier {
             }
             .sheet(item:$showing,onDismiss:{
                 if let id = columns { columns = nil; router.go(.columns(id)) }
-                presentArrival()
+                Task { presentArrival() }
             }) { item in
                 DeckImportScreen(pending:item.job,model:model,router:router,columns:{ columns = $0 }).environment(\.locale,model.locale)
             }
