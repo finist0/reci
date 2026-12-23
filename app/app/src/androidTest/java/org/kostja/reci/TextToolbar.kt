@@ -140,6 +140,19 @@ class TextToolbar(private val activity: ActivityScenario<out Activity>, private 
         }
     }
 
+    // UiAutomation keeps the list of windows it read until it hears of a change. Before the
+    // platform learnt to drop a list read while a window was changing, such a list stayed until the
+    // next change: the toolbar was on screen, and the tree went without it. Setting the service
+    // info makes UiAutomation forget what it keeps; a wait does so once a second.
+    private fun readAnew() {
+        val now = SystemClock.uptimeMillis()
+        if (now - readAt < 1_000) return
+        readAt = now
+        automation.serviceInfo = automation.serviceInfo
+    }
+
+    private var readAt = born
+
     fun items(): Set<String> =
         tree() + if (lent) menu().map { "${it.title}" }.filter { it == copy || it == selectAll } else emptySet()
 
@@ -165,6 +178,7 @@ class TextToolbar(private val activity: ActivityScenario<out Activity>, private 
         val all = automation.windows.filter { !it.isActive }.mapNotNull { w -> w.root?.let { w to it } }
             .flatMap { (w, r) -> walk(r).filter { it.text != null || it.contentDescription != null }.map { n -> "${w.title}: ${n.text ?: n.contentDescription} at ${Rect().also { n.getBoundsInScreen(it) }}" } }
         note("on screen $all")
+        note("popup windows ${inputWindows().filter { "PopupWindow" in it.name }}")
         lastTap?.let { (x, y) -> note("input windows at the last tap $x, $y: ${inputWindowsAt(x, y)}") }
     }
 
@@ -172,6 +186,7 @@ class TextToolbar(private val activity: ActivityScenario<out Activity>, private 
     fun await(shown: Boolean, why: String, item: String = selectAll) {
         val end = SystemClock.uptimeMillis() + 10_000
         while ((item in items()) != shown) {
+            readAnew()
             if (SystemClock.uptimeMillis() >= end) runCatching { onScreen() }.onFailure { note("on screen not read: $it") }
             assertTrue("$why (${state()})", SystemClock.uptimeMillis() < end)
             pause(50)
@@ -244,6 +259,7 @@ class TextToolbar(private val activity: ActivityScenario<out Activity>, private 
                 return
             }
             assertTrue("no $item in the toolbar (${state()})", now < start + 10_000)
+            readAnew()
             pause(50)
         }
     }
@@ -317,18 +333,27 @@ class TextToolbar(private val activity: ActivityScenario<out Activity>, private 
         }
     }
 
-    // The windows the input system has at a point of the screen, the top one first, as its dump
-    // lists them: where a real touch there goes. A window that takes no touch is marked.
-    private fun inputWindowsAt(x: Int, y: Int): List<String> {
+    // A window as the input system has it. One that takes no touch is marked.
+    private class InputWindow(val name: String, val frame: Rect, private val pid: String, private val touch: String?) {
+        override fun toString() = "$name pid $pid" + if (touch == null) " (no touch)" else " touch $touch"
+    }
+
+    // The windows of the input system, the top one first, as its dump lists them.
+    private fun inputWindows(): List<InputWindow> {
         val entry = Regex("""^\s+\d+: name=(.*?), id=\d+, displayId=0, inputConfig=([^,]*),.*? frame=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\].*? touchableRegion=(\S*), ownerPid=(\d+)""")
         return shellOut("dumpsys input").lineSequence()
             .dropWhile { it.trim() != "Windows:" }.drop(1)
             .takeWhile { it.startsWith("      ") }
             .mapNotNull { entry.find(it)?.groupValues }
-            .filter { g -> val f = g.subList(3, 7).map(String::toInt); x in f[0] until f[2] && y in f[1] until f[3] }
-            .map { g -> "${g[1]} pid ${g[8]}" + if ("NOT_TOUCHABLE" in g[2] || g[7] == "<empty>") " (no touch)" else " touch ${g[7]}" }
+            .map { g ->
+                val f = g.subList(3, 7).map(String::toInt)
+                InputWindow(g[1], Rect(f[0], f[1], f[2], f[3]), g[8], g[7].takeIf { "NOT_TOUCHABLE" !in g[2] && it != "<empty>" })
+            }
             .toList()
     }
+
+    // Where a real touch at a point goes.
+    private fun inputWindowsAt(x: Int, y: Int) = inputWindows().filter { it.frame.contains(x, y) }
 
     // A real touch through the input system, as a finger gives it.
     fun input(command: String) {
