@@ -1,5 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
 import {launch,serve} from "./chrome.mjs";
 import {openSettings} from "./settings-navigation.mjs";
 
@@ -87,4 +88,44 @@ test("a list keeps its name and words when it cannot be saved yet",async t => {
     await button(page,"Создать список");
     assert.equal(await page.eval(`${labelled("Название списка")}.value`),"Пусто");
     assert.deepEqual(await rows(page),[["ђак","школьник; ученик","Из словаря"]]);
+});
+
+test("Wiktionary is asked only for the confirmed words without a translation",async t => {
+    const page = await app(t);
+    const fx = JSON.parse(readFileSync(new URL("../../../tests/school-lists-wiktionary.json",import.meta.url)));
+    const answers = {pospanko:fx.wikitext.find(c => c.title === "ljubav").response,nepoznato:fx.wikitext.find(c => c.title === "кућа").response};
+    await openSettings(page);
+    await page.tap('[data-act="importdeck"]');
+    await button(page,"Создать список");
+    await type(page,labelled("Название списка"),"Вики");
+    await type(page,'document.querySelector("dialog textarea")',"кућа, pospanko, nepoznato");
+    await button(page,"Добавить слова");
+    assert.match(await page.eval('document.querySelector("dialog").innerText'),/по кнопке они будут отправлены на ru\.wiktionary\.org/);
+    await page.eval(`(() => {
+        const answers = ${JSON.stringify(answers)};
+        window.asked = []; window.confirmed = [];
+        window.confirm = text => { window.confirmed.push(text); return window.confirmed.length > 1; };
+        window.fetch = async (url,init) => {
+            window.asked.push([url,init.credentials]);
+            return new Response(JSON.stringify(answers[new URL(url).searchParams.get("page")]),{status:200});
+        };
+    })()`);
+    await button(page,"Найти в Викисловаре: 2");
+    assert.deepEqual(await page.eval("window.asked"),[],"a declined confirmation sends nothing");
+    await button(page,"Найти в Викисловаре: 2");
+    await page.waitFor('document.querySelector("dialog [role=status]").textContent.includes("1 из 2")');
+    assert.equal(await page.eval("window.confirmed[1]"),"Отправить эти слова на ru.wiktionary.org?\n\npospanko\nnepoznato");
+    assert.deepEqual(await page.eval("window.asked.map(([url,credentials]) => [new URL(url).host,new URL(url).searchParams.get('page'),credentials])"),
+        [["ru.wiktionary.org","pospanko","omit"],["ru.wiktionary.org","nepoznato","omit"]]);
+    assert.deepEqual(await rows(page),[["кућа","дом; здание","Из словаря"],["pospanko","любовь","Викисловарь"],["nepoznato","",""]]);
+    await page.eval(`[...document.querySelectorAll("dialog .list-row")].at(-1).querySelector("button").click()`);
+    await button(page,"Сохранить список");
+    await page.waitFor(`[...document.querySelectorAll("dialog button")].some(b => b.textContent === "Вики · sr → ru")`);
+    const card = await page.eval(`import("./v216/import-library.js").then(async ({ImportLibrary}) => {
+        const db = await ImportLibrary.open(indexedDB,false);
+        const s = await db.snapshot();
+        db.channel?.close(); db.db.close();
+        return s.families[0].cards[1].fields;
+    })`);
+    assert.deepEqual(card,["pospanko","любовь","","","Wiktionary (CC BY-SA 4.0): https://ru.wiktionary.org/wiki/ljubav"]);
 });
