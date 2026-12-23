@@ -1,7 +1,7 @@
 // The dictionary and the learning rules, ported from data/Repo.kt; keep the two in step.
 
 import { lists, strip } from "./data.js";
-import { nounForms, nounTable, adjForms, adjTable, verbForms, verbTable } from "./forms.js";
+import { nounForms, nounTable, adjForms, adjTable, verbForms, verbTable, pronounTable } from "./forms.js";
 import * as Lemmas from "./lemmas.js";
 import * as WordIndex from "./word-index.js";
 import * as G from "./grammar.js";
@@ -170,6 +170,8 @@ export let topics = [];
 let formsData = null;
 let adjData = null;
 let verbData = null;
+// The whole of forms.json, which the tables of pronouns and numerals come from.
+let allForms = null;
 
 export const load = privateLibrary => changeProjection(() => loadDecks(privateLibrary));
 
@@ -194,6 +196,7 @@ async function loadDecks(privateLibrary) {
     formsData = forms?.nouns ?? null;
     adjData = forms?.adjectives ?? null;
     verbData = forms?.verbs ?? null;
+    allForms = forms;
     library = privateLibrary ?? (await openLibrary());
     ownsLibrary = !!library && !privateLibrary;
     Store.coordinatePrefs(library?.db);
@@ -593,13 +596,17 @@ export function lemmaLookup(then) {
 const serbian = () => !viewing && Decks.current().target === "sr";
 export const formsOf = w => (formsData && serbian() ? nounForms(w, formsData) : null);
 export const formsTable = p => nounTable(p, formsData);
-export const adjFormsOf = w => (adjData && serbian() ? adjForms(w, adjData) : null);
+// An ordinal numeral (трећи) is declined as an adjective.
+export const adjFormsOf = w => (adjData && serbian() ? adjForms(w.pos === "num" ? { ...w, pos: "adj" } : w, adjData) : null);
 export const verbFormsOf = w => (verbData && serbian() ? verbForms(w, verbData) : null);
 export const adjTableOf = a => adjTable(a, adjData);
 export const verbTableOf = (v, w) => verbTable(v, verbData, strip(w.cyr).replace(/ се$/, ""));
+// The table of a pronoun or a numeral stored whole, or null.
+export const storedOf = w => (allForms?.stored && serbian() ? pronounTable(w, allForms) : null);
 
 // Whether the word has a table of forms, and so a way to it from its card.
-export const hasTable = w => !!(w.pos === "noun" ? formsOf(w) : w.pos === "adj" ? adjFormsOf(w) : w.pos === "verb" ? verbFormsOf(w) : null);
+export const hasTable = w => !!(w.pos === "noun" ? formsOf(w) : w.pos === "adj" ? adjFormsOf(w) : w.pos === "verb" ? verbFormsOf(w)
+    : w.pos === "num" ? adjFormsOf(w) ?? storedOf(w) : storedOf(w));
 
 // The topics of a word card by the rules of the language learned (grammar.js, Grammar.kt), only
 // those the deck's reference has.
@@ -610,6 +617,9 @@ export const inlineLinkFor = w => linksOf(w).inline;
 
 // The topics under the table of forms of a noun: its declension, the cases and the prepositions.
 export const formsLinksFor = w => linksOf(w).formsLinks;
+
+// The topics under a stored table: those its card would link without one.
+export const storedLinksFor = w => G.links(Decks.current().target, w, false, id => !!topic(id)).links;
 
 // Topics worth opening from a word card, most specific first. A noun, an adjective or бити with a
 // table of forms links them from there.

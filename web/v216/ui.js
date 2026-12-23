@@ -277,7 +277,7 @@ function legendDialog(e) {
 }
 
 // The name of the way from a card to its table of forms, by the part of speech.
-const FORMS_LINK = { noun: "склонение", adj: "формы", verb: "спряжение" };
+const FORMS_LINK = { noun: "склонение", adj: "формы", verb: "спряжение", pron: "склонение", num: "склонение" };
 
 // The part of speech and its marks; with links, also the topic that belongs on this line and the
 // way to the forms of a word with a table.
@@ -1599,6 +1599,8 @@ function formsScreen(e) {
     if (a) return adjScreen(w, a);
     const v = w && R.verbFormsOf(w);
     if (v) return verbScreen(w, v);
+    const stored = w && R.storedOf(w);
+    if (stored) return storedScreen(w, stored);
     const p = w && R.formsOf(w);
     if (!p) return `<div class="screen-col">${header("")}</div>`;
     const rows = R.formsTable(p);
@@ -1713,6 +1715,48 @@ function adjScreen(w, a) {
             ${a.comp ? `${sectionLabel(t("Степени сравнения"))}<div class="forms-line sr-text" data-part="comp">${esc(primary(variants(a.comp)))} — ${esc(primary(variants(a.sup)))}</div>` : ""}
             ${a.adverb ? `${sectionLabel(t("Наречие"))}<div class="forms-line sr-text" data-part="adverb">${esc(primary(variants(a.adverb)))}${a.adverbComp ? ` — ${esc(primary(variants(a.adverbComp)))} — ${esc(primary(variants(sup)))}` : ""}</div>` : ""}
             ${a.comp || a.adverb ? tableLink("comparison") : ""}
+        </div>
+    </div>`;
+}
+
+// --- Stored tables of a pronoun and a numeral (ui/FormsScreen.kt) ---
+
+// The remarks under a stored table, by the id its entry gives; an example in the language learned
+// follows each.
+const STORED_NOTES = {
+    clitics: "Краткие формы не ставят после предлога и в начале фразы:",
+    negative: "С предлогом отрицательное местоимение распадается:",
+    numerals: "Падежные формы книжные; после предлога обычно говорят без них:",
+};
+
+const storedCell = c => c.lines.map(l => `<span class="nw">${esc(primary(l.text))}</span>${l.note ? ` <span class="form-ctx">${esc(primary(l.note))}</span>` : ""}`).join("<br>");
+
+// A section of a stored table: with the three genders, the name of the case on a line of its own
+// above its forms, as in an adjective's table; with one or two columns, its short name before
+// them, the full one for a screen reader.
+function storedSection(s) {
+    const wide = s.head.length > 2;
+    const full = r => esc(t(CASE_NAMES[r.label]));
+    const cells = r => r.cells.map(c => `<td class="sr-text" colspan="${c.span}">${storedCell(c)}</td>`).join("");
+    const head = s.head.length ? `<thead><tr>${wide ? "" : "<th></th>"}${s.head.map(h => `<th>${esc(t(h))}</th>`).join("")}</tr></thead>` : "";
+    const body = s.rows.map(r => (wide
+        ? `<tr class="case-row"><th colspan="${s.head.length}">${full(r)}</th></tr><tr data-case="${r.label}">${cells(r)}</tr>`
+        : `<tr data-case="${r.label}"><th aria-label="${full(r)}">${esc(t(CASE_SHORT[r.label]))}</th>${cells(r)}</tr>`)).join("");
+    return `${s.title ? sectionLabel(t(s.title)) : ""}<div class="g-table forms-table stored-table${wide ? " adj-table" : ""}" data-section="${s.id}">
+        <table>${head}<tbody>${body}</tbody></table></div>`;
+}
+
+// The forms of a word stored whole (a pronoun, a numeral): its sections, the remark under them
+// and the topics its card would link.
+function storedScreen(w, tb) {
+    const links = R.storedLinksFor(w);
+    const note = tb.note ? `<div class="forms-note" data-note="${tb.note.id}">${esc(t(STORED_NOTES[tb.note.id]))} <span class="sr-text">${esc(primary(tb.note.example))}</span></div>` : "";
+    return `<div class="screen-col forms-screen">${header(primary(w.cyr))}
+        <div class="scroll" data-scroll="forms">
+            <div class="gram">${gramLine(w)}</div>
+            ${tb.sections.map(storedSection).join("")}
+            ${note}
+            ${links.length ? `<div class="links">${links.map(topicLink).join("")}</div>` : ""}
         </div>
     </div>`;
 }

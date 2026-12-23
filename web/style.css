@@ -431,6 +431,11 @@ input { font: inherit; color: var(--text); }
 .forms-table .form-noun { color: var(--text); font-weight: 600; font-size: var(--form-size, 17px); line-height: 1.2; }
 .forms-table .nw { white-space: nowrap; }
 .forms-table.squeeze .nw { white-space: normal; overflow-wrap: anywhere; }
+/* A stored table (a pronoun, a numeral) names a case in plain text, with the padding the button of
+   the noun table has, and its forms in the size of a noun's. */
+.stored-table tbody th { padding: 6px 5px; font-weight: 600; font-size: 13px; }
+.stored-table td { font-size: 17px; line-height: 1.25; vertical-align: middle; }
+.stored-table .form-ctx { display: inline; font-size: 14px; }
 .case-name {
     display: block; width: 100%; min-height: 44px; padding: 6px 5px; text-align: left;
     color: var(--secondary); font-weight: 600; font-size: 13px;

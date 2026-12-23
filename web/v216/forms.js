@@ -765,3 +765,76 @@ export function verbTable(v, data, inf) {
     if (v.aor) add("aorist", null, true, said(v.aor));
     return sections;
 }
+
+// --- Stored tables: pronouns, numerals and the words of a Russian deck ---
+
+// A row of a stored table: a cell for each case of the language, "-" for none, variants joined by
+// "/".
+const storedRow = s => s.split(" ").map(c => (c === "-" ? [] : c.split("/")));
+const NUMBERS = { sg: "ед. ч.", pl: "мн. ч." };
+const GENDER_HEADS = ["м. р.", "ср. р.", "ж. р."];
+const line = (forms, note = "") => ({ text: forms.join(" / "), note });
+const sameLines = (a, b) => a.length === b.length && a.every((l, i) => l.text === b[i].text && l.note === b[i].note);
+
+// The rows of the cases: a row for each case some column has a form in.
+function caseRows(columns, cases) {
+    const cells = columns.map(c => storedRow(c.row));
+    return cases.flatMap((c, i) => {
+        const row = cells.map((col, k) => {
+            const forms = col[i] ?? [];
+            // A masculine accusative that tells a thing from a living being shows both.
+            const living = c === "acc" ? columns[k].living : null;
+            return { lines: !forms.length ? [] : living ? [line(forms, living.notes[0]), line(living.forms, living.notes[1])] : [line(forms)], span: 1 };
+        });
+        return row.some(x => x.lines.length) ? [{ label: c, cells: row }] : [];
+    });
+}
+
+// Neighbouring cells with the same forms become one, as the genders an adjective's form is the
+// same in.
+function merged(rows) {
+    return rows.map(r => ({
+        ...r,
+        cells: r.cells.reduce((out, c) => {
+            const prev = out.at(-1);
+            if (prev && sameLines(prev.lines, c.lines)) prev.span += 1;
+            else out.push({ ...c });
+            return out;
+        }, []),
+    }));
+}
+
+// The table of a word stored whole: e, its entry; lang, the cases of the language in the order of
+// its rows, the nouns shown after the masculine accusative of a thing and of a living being
+// ("(град)", "(брата)") and the examples of the remarks. A word declined by number has the rows
+// "sg" and "pl", either may be missing; one declined by gender too has "m", "n", "f" for the
+// singular, "mPl", "nPl", "fPl" for the plural, either may be missing, and the accusative of a
+// living being in "living". Its sections: id, title (a UI string, or null for the only one), the
+// heads of the columns (UI strings, none for a word of one number without a gender), the rows
+// (label: a case; cells: each its lines, text and the note after it, and the columns it spans);
+// note: the id of a remark under the table and its example.
+export function storedTable(e, lang) {
+    const sections = [];
+    const add = (id, title, head, rows) => sections.push({ id, title, head, rows });
+    if (e.m || e.mPl) {
+        const both = !!e.m && !!e.mPl;
+        const living = e.living && { forms: e.living.split("/"), notes: lang.nouns.map(n => `(${n})`) };
+        if (e.m) add("sg", both ? "Единственное число" : null, GENDER_HEADS, merged(caseRows([{ row: e.m, living }, { row: e.n }, { row: e.f }], lang.cases)));
+        if (e.mPl) add("pl", both ? "Множественное число" : null, GENDER_HEADS, merged(caseRows([{ row: e.mPl }, { row: e.nPl }, { row: e.fPl }], lang.cases)));
+    } else {
+        const cols = ["sg", "pl"].filter(n => e[n]);
+        add("cases", null, cols.length > 1 ? cols.map(n => NUMBERS[n]) : [], caseRows(cols.map(n => ({ row: e[n] })), lang.cases));
+    }
+    return { sections, note: e.note ? { id: e.note, example: lang.notes[e.note] } : null };
+}
+
+// The stored table of a Serbian pronoun or numeral card ("stored" of forms.json, all of which is
+// data), or null for a word without one. Its accusative shows a thing and a living being with the
+// nouns of the adjective table.
+export function pronounTable(w, data) {
+    const set = w.pos === "pron" ? data.stored.pronouns : w.pos === "num" ? data.stored.numerals : null;
+    const e = set?.[strip(w.cyr)];
+    if (!e) return null;
+    const t = data.adjectives.table;
+    return storedTable(e, { cases: CASES, nouns: [t.m[0], t.living], notes: data.stored.notes });
+}
