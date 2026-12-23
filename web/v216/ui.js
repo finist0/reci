@@ -2460,7 +2460,7 @@ async function openImport(auto = false) {
                 if (Decks.pairPending()) Decks.pairChosen();
                 home();
             }
-        });
+        },{deck:Decks.current,words:() => R.words,favourites:() => R.words.filter(w => R.inCategory(w,"M:fav"))});
     } catch { if (!auto || incoming) alert(t("Не удалось прочитать или сохранить колоду")); }
     finally {
         importOpen = false;

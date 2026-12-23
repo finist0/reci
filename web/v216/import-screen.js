@@ -2,6 +2,7 @@ import { t, locale } from "./decks.js";
 import { ImportLibrary, canonicalTag } from "./import-library.js";
 import { address, stage, renew, claim, jobs, discard, replace, download, limit } from "./import-inbox.js";
 import * as review from "./import-review.js";
+import * as List from "./school-list.js";
 
 const {separate,impact} = review;
 const {residentIdentity} = review;
@@ -14,7 +15,9 @@ const errors = {
     collectionBackup:"Резервная копия Anki не поддерживается. Экспортируйте колоду.",
     invalidMapping:"Проверьте языки и поля слова и перевода", invalidLanguage:"Проверьте языки и поля слова и перевода",
     staleRevision:"Колода изменилась. Откройте её снова.", network:cors, busy:"Завершите или закройте другой импорт",
-    unsupportedFormat:"Выберите файл APKG, CSV, TSV или TXT"
+    unsupportedFormat:"Выберите файл APKG, CSV, TSV или TXT",
+    listName:"Введите название списка", listEmpty:"Добавьте в список хотя бы одно слово",
+    listMissing:"Впишите перевод или уберите слова без перевода"
 };
 const roles = ["word","meaning","example","exampleTranslation","note"];
 const labels = review.roleLabels;
@@ -47,7 +50,8 @@ function toggle(title,on,change) {
     label.append(el,document.createTextNode(title)); return label;
 }
 
-export async function openLibraryScreen(auto,changed) {
+// school gives the current deck, its cards and its starred cards, for a word list made here.
+export async function openLibraryScreen(auto,changed,school) {
 
     const hash = /^#import(-error)?=([\w-]+)$/.exec(location.hash);
     if (hash) history.replaceState(history.state,"",location.pathname + location.search);
@@ -56,13 +60,13 @@ export async function openLibraryScreen(auto,changed) {
         const queued = (await jobs()).filter(row => !row.reserved);
         const initial = hash ? queued.find(j => j.id === hash[2]) : queued[0];
         if (auto && !initial && !hash) return;
-        await screen(initial && await claim(initial.id,!!navigator.locks),hash && !initial && (hash[1] ? hash[2] : "staleRevision"),changed);
+        await screen(initial && await claim(initial.id,!!navigator.locks),hash && !initial && (hash[1] ? hash[2] : "staleRevision"),changed,school);
     };
     if (navigator.locks) await navigator.locks.request("reci-import-review",{ifAvailable:true},work);
     else await work(true);
 }
 
-async function screen(initial,initialError,changed) {
+async function screen(initial,initialError,changed,school) {
     const dialog = node("dialog"), title = node("h2",t("Мои колоды")), message = node("p");
     dialog.className = "import-dialog"; dialog.setAttribute("aria-label",title.textContent);
     message.setAttribute("role","status");
@@ -80,6 +84,7 @@ async function screen(initial,initialError,changed) {
     let job = initial, worker, controller, busy = false, library, family, revision = 0, families = [], progress;
     let doc, mappings, selected, editingType, options, result, comparison, counts, publication, retryStudy = false;
     let name, learned, translation, pickerMarker, correction;
+    let draft = null, dictionary;
     async function catalogue(id) {
         library ??= await ImportLibrary.open(indexedDB,false);
         const snapshot = await library?.snapshot(families => families.find(f => f.id === id)?.learned ?? "");
@@ -268,8 +273,11 @@ async function screen(initial,initialError,changed) {
             body.append(button(t("Изменить языки"),() => run(() => managed("correct"))),
                 button(t("Удалить колоду"),() => run(() => managed("delete"))),
                 button(t("Назад"),() => run(async () => { await retire(); await catalogue(); libraryView(); })));
-        } else for (const f of families) body.append(button(f.name + " · " + f.learned + " → " + f.translation,
-            () => run(async () => { await retire(); await catalogue(f.id); libraryView(); })));
+        } else {
+            for (const f of families) body.append(button(f.name + " · " + f.learned + " → " + f.translation,
+                () => run(async () => { await retire(); await catalogue(f.id); libraryView(); })));
+            if (!job) body.append(button(t("Создать список"),() => { draft ??= {name:"",text:"",rows:[]}; listView(); }));
+        }
         body.append(node("h3",t(family ? "Обновить эту колоду" : "Импортировать")));
         if (!family && !families.length) body.append(node("p",t("Выберите файл Anki (.apkg), CSV, TSV или TXT либо вставьте прямую HTTPS-ссылку на файл колоды.")));
         if (job?.link && job.attempted) body.append(node("p",t("Загрузка не завершена. Проверьте ссылку и нажмите «Скачать и проверить» ещё раз.")));
@@ -309,6 +317,52 @@ async function screen(initial,initialError,changed) {
             body.append(node("p",t("Незавершённый импорт")));
             textOptions(); body.append(button(t("Продолжить"),() => run(parse,true)));
         }
+    }
+    function listView() {
+        body.replaceChildren();
+        const d = school.deck(), lang = d.target;
+        const index = () => dictionary ??= List.dictionaryIndex(school.words(),lang);
+        const add = rows => { draft.rows = List.merge(draft.rows,rows,lang); listView(); };
+        const [nameLabel,title] = field(t("Название списка"),draft.name);
+        title.maxLength = 256;
+        title.oninput = () => { draft.name = title.value; };
+        const textLabel = node("label",t("Слова")), text = node("textarea");
+        text.rows = 5; text.dir = "auto"; text.value = draft.text;
+        text.oninput = () => { draft.text = text.value; };
+        textLabel.append(text);
+        body.append(node("h3",t("Новый список")),node("p",d.target + " → " + d.native),nameLabel,
+            node("p",t("По слову в строке или через запятую. Перевод можно дать после тире.")),textLabel,
+            button(t("Добавить слова"),() => { draft.text = ""; add(List.rowsOf(List.splitWords(text.value,lang),index(),lang)); }),
+            button(t("Добавить избранное"),() => {
+                const {rows,skipped} = List.favouriteRows(school.favourites(),index(),{learned:d.target,translation:d.native},lang);
+                add(rows);
+                message.textContent = rows.length ? skipped ? t("Не подошли к этой паре языков: %d",skipped) : "" : t("В избранном нет слов для этой пары языков");
+            }));
+        if (draft.rows.length) body.append(node("h4",t("Слов: %d",draft.rows.length)));
+        const origins = {deck:"Из словаря",own:"Свой перевод",private:"Из моей колоды"};
+        draft.rows.forEach((row,i) => {
+            const item = node("div"), [label,input] = field(row.word,row.meanings.join("; "));
+            item.className = "list-row";
+            input.placeholder = t("Нужен перевод");
+            input.oninput = () => { draft.rows[i] = List.retyped(draft.rows[i],input.value); };
+            item.append(label);
+            if (origins[row.origin]) item.append(node("small",t(origins[row.origin])));
+            item.append(button(t("Убрать"),() => { draft.rows.splice(i,1); listView(); }));
+            body.append(item);
+        });
+        body.append(button(t("Сохранить список"),saveList),button(t("Мои колоды"),libraryView));
+    }
+    // A draft the library would refuse stays on screen with the reason.
+    function saveList() {
+        const title = draft.name.trim(), d = school.deck();
+        const problem = !title ? "listName" : !draft.rows.length ? "listEmpty" : List.needsTranslation(draft.rows) ? "listMissing" : null;
+        if (problem) { message.textContent = t(errors[problem]); return; }
+        run(async () => {
+            library ??= await ImportLibrary.open();
+            await library.commit({name:title,learned:d.target,translation:d.native},List.previewOf(draft.rows,title),revision);
+            draft = null;
+            await changed(); await catalogue(); libraryView(); message.textContent = t("Изменения сохранены");
+        });
     }
     function textOptions() {
         if (doc ? !doc.text : /\.(apkg|colpkg)$/i.test(job.name)) return;
