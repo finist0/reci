@@ -33,6 +33,10 @@ const endings = {
 };
 const latin = [["de","ßäöü"],["es","ñ¿¡"],["pt","ãõ"],["fr","œèêë"],["it","ìò"],["pl","łśźżęą"],["tr","ğşı"],["bs hr sr","đčć"]];
 
+// Close languages of one script that a short list mixes up: a few Serbian verbs read as
+// Ukrainian more often than as Serbian. Serbian is written in both scripts.
+const confusable = { cy: ["ru", "uk", "bg", "sr"], la: ["sr", "hr", "bs", "pl"] };
+
 // Russian learning material often marks stress. Keep accents in other scripts.
 const cyrillicStress = /([\u0400-\u052f])[\u0300\u0301]+/gu;
 function words(text) {
@@ -69,6 +73,27 @@ function scriptOf(text) {
         n("cy") * 4 < total * 3 && n("la") * 4 < total * 3 && /[ђћ]/u.test(text)) return "sr";
     for (const [tag,count] of histogram) if (count * 4 >= total * 3) return tag;
     return "";
+}
+
+// Up to 200 evenly spaced distinct values with letters, their words and their script; null
+// for fewer than three.
+function sampled(values) {
+    const unique = new Set();
+    const count = Math.min(200, values.length);
+    for (let i = 0; i < count; i++) {
+        const value = values[Math.floor(i * values.length / count)].normalize("NFC").replace(/https?:\/\/\S+/giu, "");
+        if (/\p{L}/u.test(value)) unique.add(value);
+    }
+    if (unique.size < 3) return null;
+    const tokens = words([...unique].join(" ").slice(0, 16000));
+    return { unique, tokens, script: scriptOf(tokens.join("")) };
+}
+
+function preferCourse(guess, values, order, other) {
+    if (guess.confidence !== "possible") return guess;
+    const group = confusable[sampled(values).script] ?? [];
+    const tag = group.includes(guess.tag) && order.find(c => group.includes(c) && c !== other);
+    return tag ? { tag, confidence: "possible" } : guess;
 }
 
 // Evenly spaced cards of a pass whose length is known only at its end: every
@@ -145,26 +170,21 @@ export class AnkiLanguages {
     }
     // The preview already reflects skipped notes and the user's field mapping.
     // Supplying a different mapping can therefore swap the two suggestions.
-    pair(sample, { learnedHint = "", translationHint = "" } = {}) {
-        return {
-            learned: this.guess(sample.words, learnedHint, sample.sharedTitle),
-            translation: this.guess(sample.meanings, translationHint),
-        };
+    // course is the pair learned now, [learned, translation]: within a confusable group a
+    // "possible" guess gives way to its language of the same role, else to the other one,
+    // but never to the language of the other column.
+    pair(sample, { learnedHint = "", translationHint = "", course = [] } = {}) {
+        const word = this.guess(sample.words, learnedHint, sample.sharedTitle), meaning = this.guess(sample.meanings, translationHint);
+        const learned = preferCourse(word, sample.words, course, meaning.tag);
+        return { learned, translation: preferCourse(meaning, sample.meanings, [...course].reverse(), learned.tag) };
     }
     guess(values, hint = "", title = "") {
-        const unique = new Set();
-        const count = Math.min(200, values.length);
-        for (let i = 0; i < count; i++) {
-            const value = values[Math.floor(i * values.length / count)].normalize("NFC").replace(/https?:\/\/\S+/giu, "");
-            if (/\p{L}/u.test(value)) unique.add(value);
-        }
-        if (unique.size < 3) return { tag: null, confidence: "unknown" };
-        const text = [...unique].join(" ").slice(0, 16000);
-        const tokens = words(text), counts = grams(tokens);
+        const sample = sampled(values);
+        if (!sample) return { tag: null, confidence: "unknown" };
+        const { unique, tokens, script } = sample, counts = grams(tokens);
         if (!counts.size) return { tag: null, confidence: "unknown" };
 
         const labels = new Set(words(hint)), textWords = tokens.join("");
-        const script = scriptOf(textWords);
         const direct = tag => ({ tag, confidence: tag === "zh" || unique.size < 5 ? "possible" : "likely" });
         if ((textWords.includes("і") && /[ыэ]/u.test(textWords)) || /[ѓќѕўәқңөұүһғĉĝĥĵŝŭ]/u.test(textWords)) return { tag: null, confidence: "unknown" };
         if (script === "zh" && ["ja","japanese","日本語","японский"].some(h => labels.has(h))) return { tag: "ja", confidence: "possible" };
