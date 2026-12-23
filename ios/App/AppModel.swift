@@ -488,6 +488,7 @@ final class AppModel: ObservableObject {
     // The widgets may have answered cards while the app was in the background.
     func reload() {
         TouchLog.note("reload on return")
+        speech.refresh()
         refreshStudyLibrary()
         sendStats()
         checkDictionary()

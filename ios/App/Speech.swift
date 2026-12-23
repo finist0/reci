@@ -12,24 +12,40 @@ final class Speech {
     // The voice speaks the language the deck teaches.
     var deck = Decks.deck(nil) {
         didSet {
-            if deck != oldValue {
-                picked = false
-                voice = nil
-                language = nil
-                latinOnly = false
-            }
+            if deck != oldValue { forget() }
         }
+    }
+
+    private func forget() {
+        picked = false
+        voice = nil
+        language = nil
+        latinOnly = false
+    }
+
+    // The user may have installed or removed a voice while the app was away.
+    func refresh() {
+        Self.known = nil
+        forget()
     }
 
     // Every system voice speaks on the device. UI tests list the tags of the voices there are in
     // RECI_VOICES, so that a card has its speaker or not whatever the simulator has.
-    private static let systemVoices: [SystemVoice] = {
+    private static var systemVoices: [SystemVoice] {
+        if let known { return known }
+        let voices = readVoices()
+        known = voices
+        return voices
+    }
+    private static var known: [SystemVoice]?
+
+    private static func readVoices() -> [SystemVoice] {
         let process = ProcessInfo.processInfo
         if let tags = process.environment["RECI_VOICES"], process.arguments.contains(where: { $0.hasPrefix("-uitest") }) {
             return tags.split(separator: ",").map { SystemVoice(name: "uitest." + $0, tag: String($0), local: true) }
         }
         return AVSpeechSynthesisVoice.speechVoices().map { SystemVoice(name: $0.identifier, tag: $0.language, local: true) }
-    }()
+    }
 
     private func pick() {
         if picked { return }
@@ -66,7 +82,7 @@ final class Speech {
         let text = latinOnly ? Translit.toLatin(cyr) : cyr
         if !deck.voices.isEmpty {
             say(text, voice ?? AVSpeechSynthesisVoice(language: deck.target == "ru" ? "ru-RU" : deck.target == "en" ? "en-US" : "sr-RS"))
-        } else if language != nil {
+        } else if let voice {
             say(text, voice)
         }
     }
@@ -80,8 +96,9 @@ final class Speech {
     }
 
     func speakImported(_ w: Word) {
-        guard let found = imported(w) else { return }
-        say(found.latin ? Translit.toLatin(found.text) : found.text, AVSpeechSynthesisVoice(identifier: found.voice.name))
+        // Without the voice, removed since, the system would say the word in its own.
+        guard let found = imported(w), let voice = AVSpeechSynthesisVoice(identifier: found.voice.name) else { return }
+        say(found.latin ? Translit.toLatin(found.text) : found.text, voice)
     }
 
     private func say(_ text: String, _ voice: AVSpeechSynthesisVoice?) {
