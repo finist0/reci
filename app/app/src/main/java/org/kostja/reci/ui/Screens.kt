@@ -142,6 +142,7 @@ import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
 import org.kostja.reci.data.SearchCore
 import org.kostja.reci.data.State
+import org.kostja.reci.data.Stem
 import org.kostja.reci.data.Translit
 import org.kostja.reci.data.Word
 import org.kostja.reci.data.plural
@@ -501,7 +502,7 @@ internal object SearchCache {
         last?.let { (w, g, ix) -> if (w === words && g === topics && ix.deck == deck) ix else null }
 
     fun of(deck: Deck, words: List<Word>, topics: List<GrammarTopic>): SearchCore.Index =
-        peek(deck, words, topics) ?: SearchCore.index(deck, words, topics, LemmaCache.searchForms(deck)).also { last = Triple(words, topics, it) }
+        peek(deck, words, topics) ?: SearchCore.index(deck, words, topics, LemmaCache.searchForms(deck), Stem.of(deck.target)).also { last = Triple(words, topics, it) }
 }
 
 // The rows a section shows before "More", and how many more each press shows.
