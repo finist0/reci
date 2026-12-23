@@ -1160,6 +1160,62 @@ final class ReciUITests: XCTestCase {
         XCTAssertFalse(mark("markKnow").waitForExistence(timeout: uiQuiet))
     }
 
+    // The mode «Перевод» with «Вводить слово с клавиатуры» on, and the word кућа on the card.
+    private func typing(_ more: String...) {
+        openSettings()
+        app.enterSettings("learning")
+        reach(app.buttons["Перевод"].firstMatch).tap(.selected(app.buttons["Перевод"].firstMatch))
+        for title in ["Вводить слово с клавиатуры"] + more {
+            let row = app.switches[title].firstMatch
+            let on = reach(row).value as? String == "1"
+            row.tap(at: CGVector(dx: 0.95, dy: 0.5), .value(row, in: [on ? "0" : "1"]))
+        }
+        app.backToSettings()
+        back(toTheCard)
+        app.terminate()
+        app.launchArguments = ["-uitest", "-AppleLanguages", "(ru)", "-uitest-current", "кућа"]
+        app.launch()
+        XCTAssertTrue(app.firstScreen())
+        XCTAssertTrue(typed.appears(within: uiWait))
+        XCTAssertFalse(app.buttons["Показать слово"].exists)
+        XCTAssertFalse(mark("markKnow").exists)
+    }
+
+    private var typed: XCUIElement { app.textFields["typedWord"] }
+
+    func testATypedWordAnswersForTheUser() {
+        XCTAssertFalse(typed.exists)
+        typing()
+        typed.takeFocus()
+        // Plain Latin letters pass; the return key checks.
+        typed.typeText("kuca\n")
+        XCTAssertTrue(app.staticTexts["headword"].appears(within: uiWait))
+        XCTAssertEqual(app.staticTexts["verdict"].label, "Верно, но пишется так:")
+        XCTAssertEqual(app.staticTexts["compared"].label, "kuća")
+        XCTAssertTrue(app.shown(mark("markKnow")).isSelected)
+        // Another answer replaces it.
+        mark("markDontKnow").tap(.selected(mark("markDontKnow")))
+        XCTAssertFalse(mark("markKnow").isSelected)
+    }
+
+    func testANearMissWaitsForTheButtonsAlsoWhereTheyAreTurnedOff() {
+        typing("Кнопки «Не знаю / Знаю»")
+        typed.takeFocus()
+        typed.typeText("kuča")
+        app.buttons["checkTyped"].tap(.shows(app.staticTexts["verdict"]))
+        XCTAssertEqual(app.staticTexts["verdict"].label, "Почти: посмотрите на буквы")
+        XCTAssertFalse(app.shown(mark("markKnow")).isSelected)
+        XCTAssertFalse(mark("markDontKnow").isSelected)
+        mark("markKnow").tap(.selected(mark("markKnow")))
+    }
+
+    func testDontRememberShowsTheWord() {
+        typing()
+        app.shown(app.buttons["giveUp"]).tap(.shows(app.staticTexts["headword"]))
+        XCTAssertFalse(app.staticTexts["verdict"].exists)
+        XCTAssertTrue(app.shown(mark("markDontKnow")).isSelected)
+    }
+
     func testSchoolsOpenFromTheCardAndFromTheSettings() {
         let empty = app.staticTexts["schoolsEmpty"]
         // The school button and the flag come after the text of a long card.
