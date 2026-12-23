@@ -15,8 +15,16 @@ struct AnkiLanguages {
     private static let url = try! NSRegularExpression(pattern: #"(?i)https?://\S+"#)
     private static let word = try! NSRegularExpression(pattern: #"\p{L}[\p{L}\p{M}]*"#)
     // Close languages of one script that a short list mixes up: a few Serbian verbs read as
-    // Ukrainian more often than as Serbian. Serbian is written in both scripts.
-    private static let confusable = ["cy": ["ru", "uk", "bg", "sr"], "la": ["sr", "hr", "bs", "pl"]]
+    // Ukrainian more often than as Serbian. Each has the letters of the others that it lacks: a
+    // sample with one of them is not in that language (a hard sign is Bulgarian: Russian has it
+    // too rarely to count). Serbian is written in both scripts.
+    private static let confusable = [
+        "cy": ["ru": "ъіїєґђјљњћџ", "uk": "ыэёъђјљњћџ", "bg": "ыэёіїєґђјљњћџ", "sr": "ыэёъьйщюяіїєґ"],
+        "la": ["sr": "ąęłńóśźżwy", "hr": "ąęłńóśźżwy", "bs": "ąęłńóśźżwy", "pl": "čđšžv"],
+    ]
+    private static func named(_ tag: String, _ labels: [String]) -> Bool {
+        labels.contains(tag) || aliases[tag]?.split(separator: " ").contains(where: { labels.contains(String($0)) }) == true
+    }
     private static let cyrillicStress = try! NSRegularExpression(pattern: #"([\u0400-\u052f])[\u0300\u0301]+"#)
     private static func tokens(_ text: String) -> [String] {
         let folded = text.precomposedStringWithCanonicalMapping.lowercased()
@@ -176,19 +184,24 @@ struct AnkiLanguages {
     }
 
     // course is the pair learned now, [learned, translation]: within a confusable group a
-    // "possible" guess gives way to its language of the same role, else to the other one,
-    // but never to the language of the other column.
+    // "possible" guess gives way to its language of the same role, else to the other one, but
+    // never to the language of the other column or one the letters rule out. A guess that a
+    // field or the deck names stays: many right guesses are only "possible".
     func pair(_ sample: Sample, learnedHint: String = "", translationHint: String = "", course: [String] = []) throws -> (learned: Guess, translation: Guess) {
         let word = try guess(sample.words, hint: learnedHint, title: sample.sharedTitle)
         let meaning = try guess(sample.meanings, hint: translationHint)
-        let learned = preferCourse(word, sample.words, course, other: meaning.tag)
-        return (learned, preferCourse(meaning, sample.meanings, Array(course.reversed()), other: learned.tag))
+        let learned = preferCourse(word, sample.words, hint: learnedHint + " " + sample.sharedTitle, course, other: meaning.tag)
+        return (learned, preferCourse(meaning, sample.meanings, hint: translationHint, Array(course.reversed()), other: learned.tag))
     }
 
-    private func preferCourse(_ guess: Guess, _ values: [String], _ order: [String], other: String?) -> Guess {
-        guard guess.confidence == "possible", let script = Self.sampled(values)?.script, let group = Self.confusable[script],
-              let tag = guess.tag, group.contains(tag), let pick = order.first(where: { group.contains($0) && $0 != other }) else { return guess }
-        return Guess(tag: pick, confidence: "possible")
+    private func preferCourse(_ guess: Guess, _ values: [String], hint: String, _ order: [String], other: String?) -> Guess {
+        guard guess.confidence == "possible", let tag = guess.tag, !Self.named(tag, Self.tokens(hint)),
+              let sample = Self.sampled(values), let lacks = Self.confusable[sample.script], lacks[tag] != nil else { return guess }
+        let letters = Set(sample.words.joined().unicodeScalars)
+        for pick in order where pick != other {
+            if let missing = lacks[pick], letters.isDisjoint(with: missing.unicodeScalars) { return Guess(tag: pick, confidence: "possible") }
+        }
+        return guess
     }
 
     // Up to 200 evenly spaced distinct values with letters, their words and their script; nil
@@ -239,7 +252,7 @@ struct AnkiLanguages {
             let matches = words.filter(p.words.contains).count
             let morphology = words.filter { w in Self.endings[tag]?.contains(where: { w.hasSuffix($0) }) == true }.count
             let roots = words.filter { stems[String(decoding: $0.utf16.prefix(4), as: UTF16.self)] == Set([tag]) }.count
-            let hinted = labels.contains(tag) || Self.aliases[tag]?.split(separator: " ").contains(where: { labels.contains(String($0)) }) == true
+            let hinted = Self.named(tag, labels)
             var score = 180 * roots / words.count + 90 * morphology / words.count
             score += 100 * weighted / evidence + 180 * matches / words.count
             if bonus { score += 16 }

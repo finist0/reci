@@ -184,17 +184,19 @@ final class AnkiReaderTests: XCTestCase {
         struct Want: Decodable { var tag: String, confidence: String }
         struct Case: Decodable {
             var name: String, words: [String], meanings: [String], course: [String]
+            var title: String?, learnedHint: String?, translationHint: String?
             var learned: Want, translation: Want
         }
         let profiles = try JSONDecoder().decode([String: String].self, from: Data(contentsOf: Fixtures.assets.appendingPathComponent("anki-languages.json")))
         let detector = AnkiLanguages(profiles)
         for row in try JSONDecoder().decode([Case].self, from: Data(contentsOf: root.appendingPathComponent("course-languages.json"))) {
             var sample = AnkiLanguages.Sample()
+            let sections = row.title.map { [AnkiSection(id: "s", name: $0)] } ?? []
             for (word, meaning) in zip(row.words, row.meanings) {
-                sample.add(AnkiCard(noteId: nil, notetypeId: "T", guid: nil, sections: [], word: word, meaning: meaning,
+                sample.add(AnkiCard(noteId: nil, notetypeId: "T", guid: nil, sections: sections, word: word, meaning: meaning,
                                     example: nil, exampleTranslation: nil, note: nil))
             }
-            let pair = try detector.pair(sample, course: row.course)
+            let pair = try detector.pair(sample, learnedHint: row.learnedHint ?? "", translationHint: row.translationHint ?? "", course: row.course)
             let got: [String?] = [pair.learned.tag, pair.learned.confidence, pair.translation.tag, pair.translation.confidence]
             let want: [String?] = [row.learned.tag, row.learned.confidence, row.translation.tag, row.translation.confidence]
             XCTAssertEqual(got, want, row.name)
