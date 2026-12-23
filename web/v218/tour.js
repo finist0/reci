@@ -120,7 +120,8 @@ function has(w, screen) {
     if (d.target === "sr") s.add("sr");
     if (prefs.accentMode === 0) s.add("fullAccents");
     if (prefs.accentKey) s.add("accentKey");
-    if (Decks.searchLetters().length && SC.effectiveDir(prefs.searchDir, prefs.searchByMeaning, d.target, d.native) !== d.native) s.add("letters");
+    const p = Decks.searched();
+    if (Decks.searchLetters().length && SC.effectiveDir(prefs.searchDir, prefs.searchByMeaning, p.target, p.native) !== p.native) s.add("letters");
     if (Tours.load()?.done.includes(Tours.LIST)) s.add("listDone");
     if (Lm.otherDeck(d, Decks.all)) s.add("otherDeck");
     if (screen?.name === "list") listHas(screen.arg, s);

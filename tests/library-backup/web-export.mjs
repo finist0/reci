@@ -75,7 +75,7 @@ const scope = JSON.parse(readFileSync(new URL("compatible.json",import.meta.url)
 Object.assign(scope.prefs,{latinFirst:true,showBothScripts:false,autoSpeak:true,cardMode:2,activeSize:27,
     useMarks:false,reviewKnown:true,accentMode:2,accentKey:false,theme:1,themeMode:"palette",wordSize:49,
     glassBlur:47,glassDim:19,order:1,shuffleSeed:1981,searchKeys:false,searchDir:"sr",searchOff:"notes",
-    searchInText:true,searchByMeaning:true,searchIme:false});
+    searchInText:true,searchByMeaning:true,searchIme:false,searchPair:"ru-en"});
 const second = {...f,id:"other",learned:"sr",sections:[{id:"S:2",source:"1",name:"Words"}],
     cards:[{...cards[0],id:"I:other",sections:["S:2"]}]};
 const bytes = encode({snapshot:{families:[f,second],progress:[["I:0",{fav:true}],["I:other",{fav:false}]]},

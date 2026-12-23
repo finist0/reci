@@ -386,6 +386,20 @@ test("search offers the letters of the language learned that the keyboard lacks"
     });
 });
 
+test("the hint and the letters of the search go by the pair picked there, the deck learned stays", async () => {
+    await withEnglish(async () => {
+        assert.deepEqual([Decks.searched().id, Decks.wordHint()], ["sr-ru", "реч, reč"]);
+        const own = Decks.meaningHint();
+        S.setPref("searchPair", "ru-en");
+        assert.deepEqual([Decks.searched().id, Decks.current().id, Decks.wordHint()], ["ru-en", "sr-ru", "слово"]);
+        assert.notEqual(Decks.meaningHint(), own);
+        assert.deepEqual(Decks.searchLetters().map(([a]) => a), ["кириллица"]);
+        S.setPref("searchPair", null);
+        await R.switchDeck("ru-sr");
+        assert.equal(Decks.searched().id, "ru-sr", "none picked: the search follows the deck learned");
+    });
+});
+
 test("a deck without a reference links to no topic", async () => {
     await withEnglish(async () => {
         assert.deepEqual(R.formsLinksFor(R.word("кућа")), ["noun-f-a", "cases", "prepositions"]);

@@ -72,12 +72,23 @@ test("the direction, the types and the switch of the text are stored, redraw and
     S.setPrefs({ searchDir: null, searchOff: "", searchInText: false });
 });
 
+test("the pair searched is stored and travels in a progress file", () => {
+    assert.equal(S.prefs.searchPair, null, "the deck learned is searched");
+    S.setPref("searchPair", "ru-en");
+    assert.equal(saved().searchPair, "ru-en");
+    const out = JSON.parse(JSON.stringify(S.exportData()));
+    S.setPrefs({ searchPair: null });
+    S.importData(out);
+    assert.equal(S.prefs.searchPair, "ru-en");
+});
+
 test("a file of a version before them opens the search as a fresh install", () => {
     S.setPrefs({ searchKeys: false, searchByMeaning: true });
     S.importData({ app: "reci", format: 1, prefs: { latinFirst: true }, progress: {} });
     assert.equal(S.prefs.latinFirst, true);
     assert.equal(S.prefs.searchKeys, true);
     assert.equal(S.prefs.searchIme, true);
+    assert.equal(S.prefs.searchPair, null);
     assert.equal(S.prefs.searchByMeaning, false);
     assert.equal(S.prefs.searchDir, null);
     assert.equal(S.prefs.searchOff, "");

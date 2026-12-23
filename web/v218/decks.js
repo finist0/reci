@@ -5,6 +5,7 @@
 import * as Store from "./store.js";
 import { prefs, setPref, deck, useDeck, setStores, hasProgress, FIRST } from "./store.js";
 import { toLatin } from "./data.js";
+import { searchPair } from "./search.js";
 
 
 export function sectionOnCard(selected,memberships) {
@@ -130,6 +131,11 @@ let viewed = null;
 // The deck learned, whatever card is drawn.
 export const learned = () => available.find(d => d.id === deck()) ?? all[0];
 export const current = () => viewed ?? learned();
+// The deck of the pair of languages the search looks in: the one learned unless the user picked
+// another there, whose cards are only looked at.
+export const searched = () => searchPair(prefs.searchPair, learned(), all);
+// The pairs of languages the search offers: those of our decks, and the one learned.
+export const searchPairs = () => (all.includes(learned()) ? all : [...all, learned()]);
 
 // Runs fn with deck d taken as the current one: its languages, not its progress (repo.js viewAs).
 export function viewAs(d, fn) {
@@ -238,17 +244,17 @@ export const accentSamples = () => (target() === "sr" ? ["ку̏ћа", "ку́ћ
 
 // Search: a word in the user's language, or in the language learned.
 export const meaningHint = () =>
-    (current().native === "sr" ? t("слово по-сербски") : current().native === "en" ? t("слово по-английски") : t("слово по-русски"));
-// The letters of the language learned that the user's keyboard lacks, offered under the search
+    (searched().native === "sr" ? t("слово по-сербски") : searched().native === "en" ? t("слово по-английски") : t("слово по-русски"));
+// The letters of the language searched that the user's keyboard lacks, offered under the search
 // field a row per alphabet, named in itself: ј and j look alike. The Serbian ones that neither a
 // Russian nor a Latin keyboard has, the script the user reads first before the other; the Russian
 // ones that a Serbian keyboard has not (Deck.kt).
 const CYRILLIC_LETTERS = ["ћирилица", ["ђ", "ј", "љ", "њ", "ћ", "џ"]];
 const LATIN_LETTERS = ["latinica", ["č", "ć", "đ", "š", "ž"]];
 const RUSSIAN_LETTERS = ["кириллица", ["ё", "й", "щ", "ъ", "ы", "ь", "э", "ю", "я"]];
-export const searchLetters = () => (target() === "ru" ? [RUSSIAN_LETTERS] : target() !== "sr" ? []
+export const searchLetters = () => (searched().target === "ru" ? [RUSSIAN_LETTERS] : searched().target !== "sr" ? []
     : prefs.latinFirst ? [LATIN_LETTERS, CYRILLIC_LETTERS] : [CYRILLIC_LETTERS, LATIN_LETTERS]);
-export const wordHint = () => (target() === "sr" ? "реч, reč" : target() === "ru" ? "слово" : "word");
+export const wordHint = () => (searched().target === "sr" ? "реч, reč" : searched().target === "ru" ? "слово" : "word");
 
 export const noVoice = () => (target() === "ru" ? t("Нет русского голоса") : target() === "en" ? t("Нет английского голоса")
     : target() === "sr" ? t("Нет сербского, хорватского или боснийского голоса") : t("Нет голоса этого языка на устройстве"));

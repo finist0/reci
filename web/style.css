@@ -889,6 +889,21 @@ mark.found { background: var(--hl); color: inherit; border-radius: 3px; box-shad
 .search-tabs .flow.tabs { flex: 1; min-width: 0; padding: 0; }
 /* The types of the search and the switch of the text, in a row of their own below the direction. */
 .search-kinds { padding: 0 14px 8px; flex: none; }
+.pair-chip {
+    position: relative;
+    flex: none;
+    display: flex;
+    align-items: center;
+    padding: 7px 8px 7px 12px;
+    border: 1px solid var(--divider);
+    border-radius: 999px;
+    background: var(--card);
+}
+.pair-chip.on { background: var(--button); border-color: var(--button); color: #fff; }
+.pair-chip:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pair-chip svg { width: 19px; height: 19px; }
+/* 16px, or an iPhone zooms the page in as the menu opens. */
+.pair-chip select { position: absolute; inset: 0; width: 100%; opacity: 0; font-size: 16px; cursor: pointer; }
 /* The arrow of a direction chip, at the middle of the small letters around it. */
 .arrow svg { width: 1.15em; height: .72em; vertical-align: middle; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
 /* The deck of a card found in the deck searched along. */

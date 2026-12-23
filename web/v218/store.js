@@ -114,9 +114,11 @@ const defaults = {
     // by commas), whether the text of the cards is searched too. searchByMeaning is the choice of
     // an older version, read while searchDir is null: true was the native language. searchIme:
     // whether the keyboard of a phone comes up with the search, false once the user put it away
-    // there, true once they called it again.
+    // there, true once they called it again. searchPair: the deck of the pair of languages
+    // searched, null for the one learned.
     searchKeys: true,
     searchIme: true,
+    searchPair: null,
     searchDir: null,
     searchOff: "",
     searchInText: false,

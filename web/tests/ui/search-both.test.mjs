@@ -89,6 +89,42 @@ test("the direction of the deck learned looks in it alone, the other one in both
     assert.deepEqual(page.errors, []);
 });
 
+test("another pair of languages is searched without changing the deck learned, and remembered", async t => {
+    const page = await app(t);
+    await openSearch(page);
+    const pick = id => page.eval(`(s => { s.value = ${JSON.stringify(id)}; s.dispatchEvent(new Event("change", { bubbles: true })); })(document.querySelector('[data-menu=searchpair]'))`);
+    const state = () => page.eval(`({ pairs: [...document.querySelectorAll('[data-menu=searchpair] option')].map(o => o.value).sort(),
+        chosen: document.querySelector('[data-menu=searchpair]').value, dirs: [...document.querySelectorAll('[data-act=dir]')].map(c => c.textContent.trim()),
+        letters: [...document.querySelectorAll('.alphabet')].map(a => a.textContent) })`);
+    let s = await state();
+    assert.deepEqual(s.pairs, ["ru-en", "ru-sr", "sr-en", "sr-ru"]);
+    assert.equal(s.chosen, "sr-ru", "the deck learned");
+    await pick("ru-en");
+    await page.waitFor("document.querySelector('.pair-chip.on')");
+    s = await state();
+    assert.deepEqual(s.dirs, ["ru ⇄ en", "ru → en", "en → ru"]);
+    assert.deepEqual(s.letters, ["кириллица"]);
+    // Its own direction looks in that deck alone; a card of it is only looked at.
+    await page.tap('[data-act="dir"][data-arg="ru"]');
+    await page.tap('[data-input="search"]');
+    await type(page, "помощь");
+    await page.waitFor("document.querySelectorAll('.row-deck').length > 0");
+    assert.ok((await sections(page)).every(([, rows]) => rows.every(([, deck]) => deck === "ru → en")), "that deck alone");
+    await page.tap(".row", "помощь");
+    await page.waitFor("document.querySelector('.screen.detail .headword mark.found')");
+    assert.equal(await page.eval("document.querySelector('.head h1').textContent"), "ru → en");
+    assert.equal(await page.eval("!!document.querySelector('.marks, .star')"), false, "no answers and no star");
+    assert.equal(await page.eval("JSON.parse(localStorage.getItem('reci.prefs')).deck"), "sr-ru", "the deck learned stays");
+    await page.reload();
+    await openSearch(page);
+    assert.equal((await state()).chosen, "ru-en", "remembered");
+    // The deck learned is no choice of a pair: the search follows it again.
+    await pick("sr-ru");
+    await page.waitFor("document.querySelector('.pair-chip:not(.on)')");
+    assert.equal(await page.eval("JSON.parse(localStorage.getItem('reci.prefs')).searchPair"), null);
+    assert.deepEqual(page.errors, []);
+});
+
 test("a card of the other deck is reported as a card of that deck", async t => {
     server.posts.length = 0;
     const page = await app(t);
