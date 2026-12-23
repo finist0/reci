@@ -216,7 +216,7 @@ class ExampleNoteUiTest {
     // Every example has a note, whichever card the lock screen shows, and the app has read which.
     @Test
     fun theLockCardHasNoQuestionMark() {
-        compose.awaitCard()
+        compose.waitUntil(60_000) { Repo.isLoaded }
         val ids = Repo.words.flatMap { w -> w.examples.map { ExampleNotes.id(w.key, it.text) } }
         site["index.json"] = JSONObject().put("format", 1).put("shards", JSONObject()).put("ids", JSONArray(ids)).toString().toByteArray()
         activity = ActivityScenario.launch(AppActivity::class.java)
