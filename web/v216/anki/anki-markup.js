@@ -1,7 +1,8 @@
 // The simple formatting an imported card keeps (AnkiMarkup.kt, AnkiMarkup.swift).
 // The meaning and the note of a card store it as control characters no deck
 // editor types: bold and italic open and close, a link is its target, its text
-// and an end, and a line of the note may start as an item of a list. Only the
+// and an end, and a line of the note may start as an item of a list: BULLET, or
+// the number of the item in binary, NUMBERED for 1 and BULLET for 0. Only the
 // card itself shows them; everything else reads plainText().
 export const BOLD = "\u0002", UNBOLD = "\u0003", ITALIC = "\u0004", UNITALIC = "\u0005";
 export const LINK = "\u0006", LINK_TEXT = "\u001f", LINK_END = "\u0007", BULLET = "\u0010", NUMBERED = "\u0011";
@@ -62,16 +63,30 @@ export function textRuns(s) {
     return runs;
 }
 
+const itemMark = /^[\u0010\u0011]+/;
+export const numbered = n => n.toString(2).replaceAll("1", NUMBERED).replaceAll("0", BULLET);
+
 // The items of the lists of a note with their bullets and numbers as text.
 export function listed(s) {
-    let n = 0;
     return s.split("\n").map(line => {
-        const kind = line[0];
-        if (kind !== NUMBERED) n = 0;
-        if (kind !== BULLET && kind !== NUMBERED) return line;
-        let i = 1;
-        while (line[i] === " " || line[i] === "\t") i++;
-        return (kind === BULLET ? "• " : ++n + ". ") + line.slice(i);
+        const item = itemMark.exec(line)?.[0];
+        if (!item) return line;
+        const n = [...item].reduce((n, c) => n * 2 + (c === NUMBERED ? 1 : 0), 0);
+        return (item[0] === BULLET ? "• " : n + ". ") + line.slice(item.length).replace(/^[ \t]+/, "");
+    }).join("\n");
+}
+
+// s, whose styles close in each line, with the marks of its blank lines gone,
+// but for that of an item whose text starts in a line below, as <li><p> does.
+export function withoutBlankMarks(s) {
+    let item = "";
+    return s.split("\n").map(line => {
+        const own = itemMark.exec(line)?.[0] ?? "", plain = plainText(line);
+        item = own || item;
+        if (!/\P{White_Space}/u.test(plain)) return plain;
+        const out = item + line.slice(own.length);
+        item = "";
+        return out;
     }).join("\n");
 }
 

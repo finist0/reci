@@ -66,6 +66,26 @@
     "",
     "<i>fine</i> &#7; [[pas]]"
    ]
+  },
+  {
+   "id": "1700000000007",
+   "guid": "fmt-spisak",
+   "fields": [
+    "spisak",
+    "list",
+    "",
+    "<ol><li>one<br>detail</li><li>two<ul><li>inner</li></ul></li><li></li><li><p>four</p></li></ol><ol><li>again</li></ol>"
+   ]
+  },
+  {
+   "id": "1700000000008",
+   "guid": "fmt-popis",
+   "fields": [
+    "popis",
+    "inventory",
+    "",
+    "<i><b><ul><li>tilted</li></ul></b></i>"
+   ]
   }
  ],
  "mapping": [
@@ -205,7 +225,7 @@
   "dom": {
    "meaning": "\u0002home\u0003\n\u0002household\u0003",
    "example": "Moj [dom], moja kuća i moj pas.",
-   "note": "\u0011first\n\u0011second\nBefore \u0006stan\u001fstan\u0007, gone ; missing \u0006pas, psa\u001fthe dog\u0007 [sic] {x} 2 & 3",
+   "note": "\u0011first\n\u0011\u0010second\nBefore \u0006stan\u001fstan\u0007, gone ; missing \u0006pas, psa\u001fthe dog\u0007 [sic] {x} 2 & 3",
    "senses": [
     "\u0002home\u0003",
     "\u0002household\u0003"
@@ -259,6 +279,32 @@
    ],
    "plainNote": "fine  pas",
    "shownNote": "\u0004fine\u0005  \u0006pas\u001fpas\u0007"
+  },
+  "spisak": {
+   "meaning": "list",
+   "example": "",
+   "note": "\u0011one\ndetail\n\u0011\u0010two\n\u0010inner\n\u0011\u0010\u0010four\n\u0011again",
+   "senses": [
+    "list"
+   ],
+   "meanings": [
+    "list"
+   ],
+   "plainNote": "one\ndetail\ntwo\ninner\nfour\nagain",
+   "shownNote": "1. one\ndetail\n2. two\n• inner\n4. four\n1. again"
+  },
+  "popis": {
+   "meaning": "inventory",
+   "example": "",
+   "note": "\u0010\u0002\u0004tilted\u0005\u0003",
+   "senses": [
+    "inventory"
+   ],
+   "meanings": [
+    "inventory"
+   ],
+   "plainNote": "tilted",
+   "shownNote": "• \u0002\u0004tilted\u0005\u0003"
   }
  },
  "runs": [
