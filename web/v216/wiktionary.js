@@ -30,18 +30,22 @@ export const requestURL = (src, title) => src.kind === "rest"
 export const articleURL = (src, title) => `https://${src.host}/wiki/${encodeURIComponent(title.replaceAll(" ", "_"))}`;
 
 const ENTITIES = {amp:"&", lt:"<", gt:">", quot:"\"", apos:"'", nbsp:" "};
+const character = (code, all) => code <= 0x10FFFF ? String.fromCodePoint(code) : all;
 const decode = text => text.replace(/&(?:#(\d+)|#x([0-9a-fA-F]+)|([a-z]+));/g, (all, dec, hex, name) =>
-    dec ? String.fromCodePoint(Number(dec)) : hex ? String.fromCodePoint(parseInt(hex, 16)) : ENTITIES[name] ?? all);
+    dec ? character(Number(dec), all) : hex ? character(parseInt(hex, 16), all) : ENTITIES[name] ?? all);
 const squeeze = text => text.trim().split(/\s+/).filter(Boolean).join(" ");
 // A sense is one item of a row, whose senses are parted by semicolons.
 const sense = text => squeeze(text.replaceAll(";", ","));
 
 // HTML of the REST answer as text; bold, the word in an example, as the [ ] mark of a card.
 function plain(html, mark) {
-    let text = html.replace(/[[\]]/g, "");
-    if (mark) text = text.replace(/<b>/g, "[").replace(/<\/b>/g, "]");
-    return squeeze(decode(text.replace(/<[^>]*>/g, "")));
+    const text = mark ? html.replace(/<b>/g, "\u0001").replace(/<\/b>/g, "\u0002") : html;
+    return marked(decode(text.replace(/<[^>]*>/g, "")), mark);
 }
+
+// Text with the word of an example between \u0001 and \u0002: brackets of the text itself are
+// dropped, as a card would show them as a mark.
+const marked = (text, mark) => squeeze(text.replace(/[[\]]/g, "")).replace(/\u0001/g, mark ? "[" : "").replace(/\u0002/g, mark ? "]" : "");
 
 // The senses of the first usable entries and the first example among them, or null. A
 // definition that only names another form ("first-person singular of …") translates nothing.
@@ -62,26 +66,28 @@ export function parseRest(json, learned) {
     if (!code) return null;
     const found = [];
     for (const entry of json[code]) for (const d of entry.definitions ?? []) {
-        if (d.definition.includes("form-of-definition")) continue;
+        const definition = d.definition ?? "";
+        if (definition.includes("form-of-definition")) continue;
         const e = (d.parsedExamples ?? []).find(x => x.example);
-        found.push({sense:sense(plain(d.definition, false)), example:e ? plain(e.example, true) : "", exampleTr:e ? plain(e.translation ?? "", false) : ""});
+        found.push({sense:sense(plain(definition, false)), example:e ? plain(e.example, true) : "", exampleTr:e ? plain(e.translation ?? "", false) : ""});
     }
     return result(found);
 }
 
+const LINK = /\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g;
+
 // Wikitext without templates and links; {{выдел|…}}, the word in an example, as the [ ] mark of
-// a card. Brackets of the text itself are dropped, as a card would show them as a mark.
+// a card. Links go first, as the marked word is often one.
 function clean(wikitext, mark) {
-    const text = wikitext.replace(/\{\{выдел\|([^{}|]*)\}\}/g, "\u0001$1\u0002");
+    const text = wikitext.replace(LINK, "$1").replace(/\{\{выдел\|([^{}|]*)\}\}/g, "\u0001$1\u0002");
     let out = "", depth = 0;
     for (let i = 0; i < text.length; i++) {
         if (text.startsWith("{{", i)) { depth++; i++; }
         else if (depth && text.startsWith("}}", i)) { depth--; i++; }
         else if (!depth) out += text[i];
     }
-    out = out.replace(/<ref[^>]*\/>|<ref[^>]*>[\s\S]*?<\/ref>|<[^>]*>/g, "").replace(/'{2,}/g, "")
-        .replace(/\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g, "$1").replace(/[[\]]/g, "");
-    return squeeze(decode(out)).replace(/\u0001/g, mark ? "[" : "").replace(/\u0002/g, mark ? "]" : "");
+    out = out.replace(/<ref[^>]*\/>|<ref[^>]*>[\s\S]*?<\/ref>|<[^>]*>/g, "").replace(/'{2,}/g, "");
+    return marked(decode(out), mark);
 }
 
 // The parameters of the template starting at `at`: [positional, named].
