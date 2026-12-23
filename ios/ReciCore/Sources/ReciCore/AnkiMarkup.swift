@@ -111,10 +111,10 @@ public enum AnkiMarkup {
 
     private static let wholeLink = try! NSRegularExpression(pattern: #"\u0006[^\u001f]*\u001f[^\u0007]*\u0007"#)
 
-    // Splits a meaning into its senses at the matches of separator, as the plain text is split: a
-    // link is never cut, and a style open at the end of a sense goes on in the next one. Each sense
-    // closes its styles.
-    static func splitRich(_ s: String, _ separator: String) -> [String] {
+    // Splits a meaning into its senses where separator matches its plain text, so a mark around a
+    // sense number does not hide it: a link is never cut, and a style open at the end of a sense
+    // goes on in the next one. Each sense closes its styles.
+    static func splitRich(_ s: String, _ separator: NSRegularExpression) -> [String] {
         // Earlier versions stored a deck's own U+0012, which is no link here.
         var s = s
         s.unicodeScalars.removeAll { $0 == Self.masked }
@@ -126,22 +126,46 @@ public enum AnkiMarkup {
             last = m.range.location + m.range.length
         }
         masked += ns.substring(from: last)
-        var next = 0, inBold = false, inItalic = false
-        return masked.replacingOccurrences(of: separator, with: "\n", options: .regularExpression).components(separatedBy: "\n").map { part in
-            var piece = ""
-            if inBold { piece.unicodeScalars.append(bold) }
-            if inItalic { piece.unicodeScalars.append(italic) }
-            for c in part.unicodeScalars {
-                if c == Self.masked { piece += links[next]; next += 1 } else { piece.unicodeScalars.append(c) }
-            }
-            for c in piece.unicodeScalars {
-                if c == bold || c == unbold { inBold = c == bold }
-                else if c == italic || c == unitalic { inItalic = c == italic }
-            }
-            if inItalic { piece.unicodeScalars.append(unitalic) }
-            if inBold { piece.unicodeScalars.append(unbold) }
-            return piece
+        let shown = String(String.UnicodeScalarView(masked.unicodeScalars.filter { !(2...5).contains($0.value) }))
+        let cuts = separator.matches(in: shown, range: NSRange(location: 0, length: (shown as NSString).length)).map(\.range)
+        var parts = [String](), piece = String.UnicodeScalarView()
+        var bolded = false, italicised = false, inBold = false, inItalic = false, at = 0, next = 0, nextLink = 0
+        // Writes the marks between the style of the text written last and this one.
+        func style(_ b: Bool, _ i: Bool) {
+            if inItalic && !i { piece.append(unitalic) }
+            if inBold && !b { piece.append(unbold) }
+            if b && !inBold { piece.append(bold) }
+            if i && !inItalic { piece.append(italic) }
+            inBold = b
+            inItalic = i
         }
+        func close() {
+            style(false, false)
+            parts.append(String(piece))
+            piece = String.UnicodeScalarView()
+        }
+        for c in masked.unicodeScalars {
+            if c == bold || c == unbold { bolded = c == bold; continue }
+            if c == italic || c == unitalic { italicised = c == italic; continue }
+            // The matches count UTF-16 units.
+            let cut: NSRange? = next < cuts.count ? cuts[next] : nil
+            if let cut, at == cut.location { close() }
+            let text = cut.map { at < $0.location } ?? true
+            at += c.value > 0xFFFF ? 2 : 1
+            if let cut, at == cut.location + cut.length { next += 1 }
+            if !text { continue }
+            style(bolded, italicised)
+            guard c == Self.masked else { piece.append(c); continue }
+            let whole = links[nextLink].unicodeScalars
+            nextLink += 1
+            piece.append(contentsOf: whole)
+            for m in whole {
+                if m == bold || m == unbold { bolded = m == bold; inBold = bolded }
+                else if m == italic || m == unitalic { italicised = m == italic; inItalic = italicised }
+            }
+        }
+        close()
+        return parts
     }
 
     // The key a word is found by among the headwords of an imported deck: the headword up to a

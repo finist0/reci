@@ -90,23 +90,44 @@ export function withoutBlankMarks(s) {
     }).join("\n");
 }
 
-// Splits a meaning into its senses as split() would its plain text: a link is
-// never cut, and a style open at the end of a sense goes on in the next one.
-// Each sense closes its styles.
+// Splits a meaning into its senses where separator (global) matches its plain
+// text, so a mark around a sense number does not hide it: a link is never cut,
+// and a style open at the end of a sense goes on in the next one. Each sense
+// closes its styles.
 export function splitRich(s, separator) {
     if (!MARKERS.test(s)) return s.split(separator);
     const links = [];
     // Earlier versions stored a deck's own U+0012, which is no link here.
     const masked = s.replaceAll("\u0012", "").replace(/\u0006[^\u001f]*\u001f[^\u0007]*\u0007/g, link => { links.push(link); return "\u0012"; });
-    let next = 0, bold = false, italic = false;
-    return masked.split(separator).map(part => {
-        const piece = (bold ? BOLD : "") + (italic ? ITALIC : "") + part.replace(/\u0012/g, () => links[next++]);
-        for (const c of piece) {
-            if (c === BOLD || c === UNBOLD) bold = c === BOLD;
-            else if (c === ITALIC || c === UNITALIC) italic = c === ITALIC;
+    const cuts = [...masked.replace(/[\u0002-\u0005]/g, "").matchAll(separator)].map(m => [m.index, m.index + m[0].length]);
+    const parts = [];
+    let piece = "", bold = false, italic = false, inBold = false, inItalic = false, at = 0, cut = 0, link = 0;
+    // Writes the marks between the style of the text written last and this one.
+    const style = (b, i) => {
+        piece += (inItalic && !i ? UNITALIC : "") + (inBold && !b ? UNBOLD : "") + (b && !inBold ? BOLD : "") + (i && !inItalic ? ITALIC : "");
+        inBold = b;
+        inItalic = i;
+    };
+    const close = () => { style(false, false); parts.push(piece); piece = ""; };
+    for (const c of masked.split("")) {
+        if (c === BOLD || c === UNBOLD) { bold = c === BOLD; continue; }
+        if (c === ITALIC || c === UNITALIC) { italic = c === ITALIC; continue; }
+        if (at === cuts[cut]?.[0]) close();
+        const text = !(at >= cuts[cut]?.[0]);
+        at++;
+        if (at === cuts[cut]?.[1]) cut++;
+        if (!text) continue;
+        style(bold, italic);
+        if (c !== "\u0012") { piece += c; continue; }
+        const whole = links[link++];
+        piece += whole;
+        for (const m of whole) {
+            if (m === BOLD || m === UNBOLD) bold = inBold = m === BOLD;
+            else if (m === ITALIC || m === UNITALIC) italic = inItalic = m === ITALIC;
         }
-        return piece + (italic ? UNITALIC : "") + (bold ? UNBOLD : "");
-    });
+    }
+    close();
+    return parts;
 }
 
 // The key a word is found by among the headwords of an imported deck: the

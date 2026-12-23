@@ -133,16 +133,15 @@ public struct Word: Codable, Hashable, Identifiable {
     // is split into senses at line breaks, semicolons and sense numbers. Numbers count only in a list that
     // starts with "1." or "1)" on a line of its own: "Pos. 2)" or a year inside a rule or sentence is text.
     static let senseMark = "\u{1}"
+    private static let senseNumber = try! NSRegularExpression(pattern: #"(?:(?:^|[;\s]+)\d{1,2}[.)]\s+|[;\n]+)"#)
+    private static let senseBreak = try! NSRegularExpression(pattern: #"[;\n]+"#)
 
     static func importedSenses(_ text: String) -> [Sense] {
         guard text.contains(senseMark) else {
             let numbered = AnkiMarkup.plain(text).range(of: #"(?:^|\n)[ \t]*1[.)]\s"#, options: .regularExpression) != nil
-            let separator = numbered ? #"(?:(?:^|[;\s]+)\d{1,2}[.)]\s+|[;\n]+)"# : #"[;\n]+"#
-            let senses = AnkiMarkup.hasMarkers(text)
-                ? AnkiMarkup.splitRich(text, separator).map { AnkiMarkup.keepShown($0, AnkiMarkup.plain($0).trimmingCharacters(in: .whitespacesAndNewlines)) }
-                    .filter { !AnkiMarkup.plain($0).isEmpty }
-                : text.replacingOccurrences(of:separator,with:"\n",options:.regularExpression)
-                    .split(separator:"\n").map { $0.trimmingCharacters(in:.whitespacesAndNewlines) }.filter { !$0.isEmpty }
+            let senses = AnkiMarkup.splitRich(text, numbered ? senseNumber : senseBreak)
+                .map { AnkiMarkup.keepShown($0, AnkiMarkup.plain($0).trimmingCharacters(in: .whitespacesAndNewlines)) }
+                .filter { !AnkiMarkup.plain($0).isEmpty }
             return (senses.isEmpty ? [text] : senses).map { Sense(text: $0) }
         }
         var label = "", senses = [Sense]()

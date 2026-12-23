@@ -104,29 +104,54 @@ internal object AnkiMarkup {
 
     private val wholeLink = Regex("\\u0006[^\\u001f]*\\u001f[^\\u0007]*\\u0007")
 
-    // Splits a meaning into its senses as split() would its plain text: a link is never cut, and a
-    // style open at the end of a sense goes on in the next one. Each sense closes its styles.
+    // Splits a meaning into its senses where separator matches its plain text, so a mark around a
+    // sense number does not hide it: a link is never cut, and a style open at the end of a sense
+    // goes on in the next one. Each sense closes its styles.
     fun splitRich(s: String, separator: Regex): List<String> {
         if (!hasMarkers(s)) return s.split(separator)
         val links = ArrayList<String>()
         // Earlier versions stored a deck's own U+0012, which is no link here.
         val masked = wholeLink.replace(s.replace("\u0012", "")) { links += it.value; "\u0012" }
-        var next = 0
+        val cuts = separator.findAll(masked.filter { it !in BOLD..UNITALIC }).map { it.range }.toList()
+        val parts = ArrayList<String>()
+        val piece = StringBuilder()
         var bold = false
         var italic = false
-        return masked.split(separator).map { part ->
-            val piece = StringBuilder()
-            if (bold) piece.append(BOLD)
-            if (italic) piece.append(ITALIC)
-            for (c in part) if (c == '\u0012') piece.append(links[next++]) else piece.append(c)
-            for (c in piece) when (c) {
-                BOLD, UNBOLD -> bold = c == BOLD
-                ITALIC, UNITALIC -> italic = c == ITALIC
-            }
-            if (italic) piece.append(UNITALIC)
-            if (bold) piece.append(UNBOLD)
-            piece.toString()
+        var inBold = false
+        var inItalic = false
+        // Writes the marks between the style of the text written last and this one.
+        fun style(b: Boolean, i: Boolean) {
+            if (inItalic && !i) piece.append(UNITALIC)
+            if (inBold && !b) piece.append(UNBOLD)
+            if (b && !inBold) piece.append(BOLD)
+            if (i && !inItalic) piece.append(ITALIC)
+            inBold = b
+            inItalic = i
         }
+        fun close() { style(false, false); parts += piece.toString(); piece.setLength(0) }
+        var at = 0
+        var next = 0
+        var link = 0
+        for (c in masked) {
+            if (c == BOLD || c == UNBOLD) { bold = c == BOLD; continue }
+            if (c == ITALIC || c == UNITALIC) { italic = c == ITALIC; continue }
+            val cut = cuts.getOrNull(next)
+            if (at == cut?.first) close()
+            if (at == cut?.last) next++
+            val text = cut == null || at < cut.first
+            at++
+            if (!text) continue
+            style(bold, italic)
+            if (c != '\u0012') { piece.append(c); continue }
+            val whole = links[link++]
+            piece.append(whole)
+            for (m in whole) when (m) {
+                BOLD, UNBOLD -> { bold = m == BOLD; inBold = bold }
+                ITALIC, UNITALIC -> { italic = m == ITALIC; inItalic = italic }
+            }
+        }
+        close()
+        return parts
     }
 
     // The key a word is found by among the headwords of an imported deck: the headword up to a

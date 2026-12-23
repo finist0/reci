@@ -192,7 +192,7 @@ const inside = (html, tag) => [...html.matchAll(new RegExp("<" + tag + "\\b[^>]*
 const senseMark = "\u0001";
 export function importedSenses(text) {
     if (!text.includes(senseMark)) {
-        const separator = /(?:^|\n)[ \t]*1[.)]\s/.test(plainText(text)) ? /(?:(?:^|[;\s]+)\d{1,2}[.)]\s+|[;\n]+)/u : /[;\n]+/u;
+        const separator = /(?:^|\n)[ \t]*1[.)]\s/.test(plainText(text)) ? /(?:(?:^|[;\s]+)\d{1,2}[.)]\s+|[;\n]+)/gu : /[;\n]+/gu;
         const senses = splitRich(text, separator).map(s => keepShown(s, plainText(s).trim())).filter(s => plainText(s));
         return (senses.length ? senses : [text]).map(s => ({text:s, label:"", note:""}));
     }
