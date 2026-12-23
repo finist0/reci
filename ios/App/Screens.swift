@@ -821,21 +821,17 @@ struct ListScreen: View {
             }
             .scrollContentBackground(.hidden)
             // The starred cards are a list of one's own: it is learnt on its own straight from the list.
-            if favs && count > 0 {
-                Button {
-                    model.repo.setCategories(["M:fav"], order: model.prefs.order)
-                    model.syncShowing()
-                    model.changed()
-                    router.path.removeAll()
-                } label: {
-                    Text(t("Учить только их"))
-                        .font(.ui(17, .semibold)).foregroundStyle(.white)
-                        .frame(maxWidth: .infinity).frame(height: 54)
-                        .background(Capsule().fill(p.buttonFill))
+            // While the favourites alone are learned, the button is the way back to the sections
+            // before them, even with no favourite left. Chosen by hand they replaced nothing that
+            // was kept.
+            if favs {
+                if !model.repo.favSaved.isEmpty {
+                    learnButton(t("Вернуть прежние слова")) { toCard { model.repo.learnFavSaved() } }
+                } else if count > 0 && model.repo.learnsFavOnly {
+                    learnButton(t("Выбрать слова")) { router.go(.categories) }
+                } else if count > 0 {
+                    learnButton(t("Учить только их")) { toCard { model.repo.learnFavOnly() } }
                 }
-                .accessibilityIdentifier("learnFav")
-                .tourAnchor("fav.learn")
-                .padding(14)
             }
         }
         .background(p.bg.ignoresSafeArea())
@@ -846,6 +842,25 @@ struct ListScreen: View {
                 model.repo.listOpened()
             }
         }
+    }
+
+    private func toCard(_ choose: () -> Bool) {
+        guard choose() else { return }
+        model.syncShowing()
+        model.changed()
+        router.path.removeAll()
+    }
+
+    private func learnButton(_ text: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(text)
+                .font(.ui(17, .semibold)).foregroundStyle(.white)
+                .frame(maxWidth: .infinity).frame(height: 54)
+                .background(Capsule().fill(model.palette.buttonFill))
+        }
+        .accessibilityIdentifier("learnFav")
+        .tourAnchor("fav.learn")
+        .padding(14)
     }
 
     private func title(_ w: Word) -> String {

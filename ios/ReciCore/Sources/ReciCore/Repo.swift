@@ -61,6 +61,7 @@ public final class Repo {
         importedSections = deckSections.map { ($0.id, $0.familyName == $0.name ? $0.name : $0.familyName + " · " + $0.name) }
         let initial = deck.words.isEmpty ? importedSections.map { $0.0 } : prefs.categories
         var saved = try library.selection(deck.target, deck.native)
+        let opened = saved != nil
         if saved == nil, try !library.pairs().isEmpty {
             do { saved = try store.studyWrite(studyGeneration) { try library.initializeSelection(deck.target,deck.native,initial) } }
             catch { saved = initial; selectionFailure() }
@@ -71,7 +72,11 @@ public final class Repo {
             return !ids.isEmpty && valid.isEmpty ? initial : valid
         }
         if !deck.words.isEmpty, var ids = pairCategories {
-            if store.legacyCourseEdited {
+            let edited = store.legacyCourseEdited
+            // The shared course becomes the selection of the pair, with what the favourites
+            // replaced in it.
+            if !opened || edited { store.keepFavBefore(deck.native,store.favBefore("")) }
+            if edited {
                 ids = prefs.categories + ids.filter { $0.hasPrefix("S:") }
                 do { try store.studyWrite(studyGeneration) { try library.select(deck.target,deck.native,ids) }; pairCategories = ids }
                 catch { selectionFailure() }
@@ -710,13 +715,48 @@ public final class Repo {
     // Set when nothing is left to show for the chosen sections.
     public private(set) var exhausted = false
 
-    @discardableResult public func setCategories(_ ids: [String], order: Int) -> Bool {
+    private static let onlyFav = ["M:fav"]
+
+    // True while the favourites alone are learned.
+    public var learnsFavOnly: Bool { categories == Repo.onlyFav }
+
+    private var favSlot: String { pairCategories != nil ? store.deck.native : "" }
+
+    // The sections «Учить только их» replaced, without those of decks deleted since; empty when
+    // there is nothing to go back to.
+    public var favSaved: [String] {
+        guard learnsFavOnly else { return [] }
+        let available = Set(importedSections.map { $0.0 })
+        return store.favBefore(favSlot).filter { !$0.hasPrefix("S:") || available.contains($0) }
+    }
+
+    // «Учить только их»: the favourites become the whole selection, the one they replace is kept.
+    @discardableResult public func learnFavOnly() -> Bool {
+        setCategories(Repo.onlyFav, order: prefs.order, keepReplaced: true)
+    }
+
+    // The words being learned then come back too: only their sections were left out meanwhile. A
+    // second tap finds nothing kept any more.
+    @discardableResult public func learnFavSaved() -> Bool {
+        let ids = favSaved
+        return !ids.isEmpty && setCategories(ids, order: prefs.order)
+    }
+
+    // keepReplaced: the sections learned now can be brought back (learnFavSaved).
+    @discardableResult public func setCategories(_ ids: [String], order: Int, keepReplaced: Bool = false) -> Bool {
         var p = prefs
+        // What the favourites replaced stays only while they alone are learned: a new order of
+        // them keeps it, other sections drop it.
+        let before: [String] = ids != Repo.onlyFav ? [] : learnsFavOnly ? store.favBefore(favSlot) : keepReplaced ? categories : []
         if (pairCategories != nil || ids.contains(where:{ $0.hasPrefix("S:") })) {
             guard let library = store.library, (try? store.studyWrite(studyGeneration, { try library.select(store.deck.target,store.deck.native,ids) })) != nil else { onLibraryWriteError?(); return false }
+            store.keepFavBefore(store.deck.native,before)
             if !store.deck.words.isEmpty { store.publishCourse(ids); p.categories = prefs.categories }
             pairCategories = ids
-        } else { p.categories = ids }
+        } else {
+            store.keepFavBefore("",before)
+            p.categories = ids
+        }
         p.order = order
         prefs = p
         resetPosition()
