@@ -73,7 +73,7 @@ async function screen(initial,initialError,changed,school) {
     const dialog = node("dialog"), title = node("h2",t("Мои колоды")), message = node("p");
     dialog.className = "import-dialog"; dialog.setAttribute("aria-label",title.textContent);
     message.setAttribute("role","status");
-    const body = node("fieldset"), list = node("datalist"), close = button("←",leave);
+    const body = node("fieldset"), list = node("datalist"), close = button("←",() => leave());
     list.id = "import-language-codes";
     const cancel = button(t("Отмена"),() => controller?.abort());
     const header = node("header");
@@ -90,7 +90,7 @@ async function screen(initial,initialError,changed,school) {
     let draft = null, dictionary, listing = false, columns;
     // Columns read the deck from the study projection, which holds the pair learned.
     const ownPair = f => f.learned === school.deck().target && f.translation === school.deck().native;
-    const studyColumns = id => button(t("Учить столбиком"),() => { columns = id; dialog.close(); });
+    const studyColumns = id => button(t("Учить столбиком"),() => leave(id));
     async function catalogue(id) {
         library ??= await ImportLibrary.open(indexedDB,false);
         const snapshot = await library?.snapshot(families => families.find(f => f.id === id)?.learned ?? "");
@@ -107,11 +107,12 @@ async function screen(initial,initialError,changed,school) {
         if (job) await discard(job.id);
         forgetJob();
     }
-    function leave() {
+    function leave(study) {
         run(async () => {
             await pickerMarker;
             try { await retire(); }
             catch (error) { if (error.code !== "lostReview") throw error; }
+            columns = study;
             dialog.close();
         });
     }
@@ -128,6 +129,8 @@ async function screen(initial,initialError,changed,school) {
                 if (error.message === "staleRevision" && !publication) {
                     await catalogue(job?.target ?? family?.id);
                     if (doc) { result = null; mappingView(); } else libraryView();
+                } else if (listing) {
+                    listView();
                 } else if (!doc && !publication) {
                     libraryView();
                     if (!job) body.append(button(t("Мои колоды"),() => run(async () => { await catalogue(); libraryView(); })));
@@ -373,6 +376,7 @@ async function screen(initial,initialError,changed,school) {
         run(async () => {
             let found = 0, failure = null;
             for (const word of words) {
+                controller.signal.throwIfAborted();
                 const each = new AbortController(), stop = () => each.abort();
                 controller.signal.addEventListener("abort",stop,{once:true});
                 const timer = setTimeout(stop,15000);
@@ -401,8 +405,8 @@ async function screen(initial,initialError,changed,school) {
         if (problem) { message.textContent = t(errors[problem]); return; }
         run(async () => {
             library ??= await ImportLibrary.open();
-            const id = await library.commit({name:title,learned:d.target,translation:d.native},List.previewOf(draft.rows,title),revision);
-            draft = null;
+            const id = await library.commit({name:title,learned:d.target,translation:d.native},List.previewOf(draft.rows,title));
+            draft = null; listing = false;
             await changed(); await catalogue(); libraryView(); message.textContent = t("Изменения сохранены");
             body.prepend(studyColumns(id));
         });
