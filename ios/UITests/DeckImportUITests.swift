@@ -345,6 +345,56 @@ final class DeckImportUITests: XCTestCase {
         app.shown(family).tap(.shows(app.staticTexts["Карточек: 3, звёзд: 0, с прогрессом: 0"]))
     }
 
+    func testWiktionaryIsAskedOnlyForTheConfirmedWordsWithoutATranslation() throws {
+        let answers = ["pospanko":"= {{-sr-}} =\n==== Значение ====\n# [[соня]] {{пример||перевод=}}",
+                       "nepoznato":"= {{-de-}} =\n==== Значение ====\n# нет"]
+        app.launchEnvironment["RECI_WIKTIONARY"] = String(decoding:try JSONEncoder().encode(answers),as:UTF8.self)
+        try launch()
+        openMyDecks()
+        let words = app.descendants(matching:.any)["listWords"].firstMatch
+        app.shown(app.buttons["makeList"]).tap(.shows(words))
+        type(words,"кућа, pospanko, nepoznato")
+        type(app.textFields["listName"],"Вики\n")
+        app.shown(app.buttons["addListWords"]).tap(.shows(app.textFields["listMeaning-pospanko"]))
+        let find = app.buttons["findInWiktionary"], ask = app.alerts.firstMatch
+        XCTAssertEqual(app.shown(find).label,"Найти в Викисловаре: 2")
+        find.tap(.shows(ask))
+        XCTAssertTrue(ask.label.contains("ru.wiktionary.org"),ask.label)
+        XCTAssertTrue(ask.staticTexts["pospanko\nnepoznato"].exists,ask.debugDescription)
+        ask.buttons["Отмена"].tap(.hides(ask))
+        XCTAssertFalse(app.staticTexts["importMessage"].exists,"a declined confirmation asks nothing")
+        app.shown(find).tap(.shows(ask))
+        ask.buttons["Отправить"].tap(.hides(ask))
+        XCTAssertTrue(listMessage("Нашлось в Викисловаре: 1 из 2"))
+        XCTAssertEqual(app.shown(find).label,"Найти в Викисловаре: 1")
+        checkRow("nepoznato","Нужен перевод",nil)
+        checkRow("pospanko","соня","Викисловарь")
+        checkRow("кућа","дом; здание","Из словаря")
+    }
+
+    func testAnUnsavedListIsLeftOnlyAfterAQuestion() throws {
+        try launch()
+        openMyDecks()
+        let words = app.descendants(matching:.any)["listWords"].firstMatch
+        app.shown(app.buttons["makeList"]).tap(.shows(words))
+        type(words,"кућа")
+        let back = app.buttons["importBack"], ask = app.alerts.firstMatch
+        back.tap(.shows(ask))
+        ask.buttons["Отмена"].tap(.hides(ask))
+        // Words still in the box go into the list with the others.
+        type(app.textFields["listName"],"Дом\n")
+        let family = app.buttons["importFamily"]
+        app.shown(app.buttons["saveList"]).tap(.shows(family))
+        app.shown(family).tap(.shows(app.staticTexts["Карточек: 1, звёзд: 0, с прогрессом: 0"]))
+        // Nothing is left to lose: no question.
+        back.tap(.hides(back))
+        tap("myDecks")
+        app.shown(app.buttons["makeList"]).tap(.shows(words))
+        type(words,"око")
+        back.tap(.shows(ask))
+        ask.buttons["Закрыть"].tap(.hides(words))
+    }
+
     func testAListKeepsItsNameAndWordsWhenItCannotBeSavedYet() throws {
         try launch()
         openMyDecks()
