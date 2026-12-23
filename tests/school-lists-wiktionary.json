@@ -1,5 +1,5 @@
 {
- "_comment": "Wiktionary answers saved from the live sites in December 2026 (text CC BY-SA 4.0, Wiktionary contributors; trimmed to a few languages where long), run by web wiktionary.test.mjs, Android WiktionaryTest and iOS WiktionaryTests. rest: answers of https://en.wiktionary.org/api/rest_v1/page/definition/<title> for a word of the language learned, translated into English. wikitext: answers of https://ru.wiktionary.org/w/api.php?action=parse&format=json&formatversion=2&redirects=1&prop=wikitext|revid&origin=*&page=<title>, translated into Russian. expect: null when no usable sense, else up to three senses in order, the first example of those senses with the word between [ and ] and its translation. titles: [word, language learned, the titles asked in order]. sources: [learned, translation, host or null when no parser covers the pair]. Entries titled \"synthetic: ...\" are made up for edge cases the saved answers lack.",
+ "_comment": "Wiktionary answers saved from the live sites in December 2026 (text CC BY-SA 4.0, Wiktionary contributors; trimmed to a few languages where long), run by web wiktionary.test.mjs, Android WiktionaryTest and iOS WiktionaryTests. rest: answers of https://en.wiktionary.org/api/rest_v1/page/definition/<title> for a word of the language learned, translated into English. wikitext: answers of https://ru.wiktionary.org/w/api.php?action=parse&format=json&formatversion=2&redirects=1&prop=wikitext|revid&origin=*&page=<title>, translated into Russian. expect: null when no usable sense, else up to three senses in order, the first example of those senses with the word between [ and ] and its translation. titles: [word, language learned, the titles asked in order]. sources: [learned, translation, host or null when no parser covers the pair]. failures: [learned, translation, status, answer, what the lookup of a word makes of it: none (the next title is asked), busy or network]. Entries titled \"synthetic: ...\" are made up for edge cases the saved answers lack.",
  "rest": [
   {
    "title": "kuća",
@@ -911,6 +911,91 @@
    "sr",
    "de",
    null
+  ]
+ ],
+ "failures": [
+  [
+   "sr",
+   "en",
+   404,
+   {},
+   "none"
+  ],
+  [
+   "sr",
+   "en",
+   400,
+   {},
+   "none"
+  ],
+  [
+   "sr",
+   "en",
+   429,
+   {},
+   "busy"
+  ],
+  [
+   "sr",
+   "en",
+   500,
+   {},
+   "network"
+  ],
+  [
+   "sr",
+   "ru",
+   200,
+   {
+    "error": {
+     "code": "missingtitle",
+     "info": "synthetic"
+    }
+   },
+   "none"
+  ],
+  [
+   "sr",
+   "ru",
+   200,
+   {
+    "error": {
+     "code": "invalidtitle",
+     "info": "synthetic"
+    }
+   },
+   "none"
+  ],
+  [
+   "sr",
+   "ru",
+   200,
+   {
+    "error": {
+     "code": "ratelimited",
+     "info": "synthetic"
+    }
+   },
+   "busy"
+  ],
+  [
+   "sr",
+   "ru",
+   200,
+   {
+    "error": {
+     "code": "internal_api_error_DBQueryError",
+     "info": "synthetic"
+    }
+   },
+   "network"
+  ],
+  [
+   "sr",
+   "ru",
+   429,
+   {},
+   "busy"
   ]
  ]
 }

@@ -1,5 +1,5 @@
 {
- "_comment": "Word lists for a lesson, run by web school-list.test.mjs, Android SchoolListTest and iOS SchoolListTests. deck and words: the sr-ru cards looked up, in dictionary order (око before око#2). split: [language, pasted text, entries as [word, translation senses typed after a dash or a tab]]. rows: {text, rows as [word, meanings, example, example translation, origin]} for the text split as Serbian and looked up in words; origin deck (our dictionary), own (typed), empty (no translation yet). favourites: the starred cards in order, each {key} a card of words, {alternate, key} the same card starred in a deck of another translation, {alternate, cyr, meanings} one this pair lacks, {private} a private card of the pair given; expect rows as above (origin private for a private card) and the number skipped. merge: a draft and the rows added to it, the words of the result. retyped: [text typed into the translation of a row, whose senses only semicolons part, its senses, origin]. preview: rows saved as a list named name, each card [guid, word, meaning, example, example translation, note]. columns: the cards of a private deck as [id, word, meaning] and its rows in columns as [id, word, senses, the card a long press opens: the dictionary's of the headword, else its own]. shuffle: the order shuffled by Fisher-Yates from the last place down, each place swapped with floor(random * (place + 1)), random taking the numbers given in turn.",
+ "_comment": "Word lists for a lesson, run by web school-list.test.mjs, Android SchoolListTest and iOS SchoolListTests. deck and words: the sr-ru cards looked up, in dictionary order (око before око#2). split: [language, pasted text, entries as [word, translation senses typed after a dash or a tab]]. rows: {text, rows as [word, meanings, example, example translation, origin]} for the text split as Serbian and looked up in words; origin deck (our dictionary), own (typed), empty (no translation yet). favourites: the starred cards of the pair in order, each {key} a card of words or {private} a private card with its note; expect rows as above (origin private for a private card) with the note last, and the number skipped, comparisons and notes. merge: a draft and the rows added to it, the words of the result. retyped: [text typed into the translation of a row, whose senses only semicolons part, its senses, origin]. preview: rows saved as a list named name, each card [guid, word, meaning, example, example translation, note]. columns: the cards of a private deck as [id, word, meaning] and its rows in columns as [id, word, senses, the card a long press opens: the dictionary's of the headword, else its own]. shuffle: the order shuffled by Fisher-Yates from the last place down, each place swapped with floor(random * (place + 1)), random taking the numbers given in turn.",
  "deck": {
   "id": "sr-ru",
   "target": "sr",
@@ -673,10 +673,6 @@
   }
  ],
  "favourites": {
-  "pair": {
-   "learned": "sr",
-   "translation": "ru"
-  },
   "items": [
    {
     "key": "молим"
@@ -686,39 +682,18 @@
    },
    {
     "private": {
-     "learned": "sr",
-     "translation": "ru",
      "cyr": "zdravo",
      "meanings": [
       "привет",
       "здравствуй"
      ],
      "example": "Zdravo, Ana!",
-     "exampleTr": "Привет, Аня!"
+     "exampleTr": "Привет, Аня!",
+     "note": "Wiktionary (CC BY-SA 4.0): https://ru.wiktionary.org/wiki/zdravo"
     }
    },
    {
-    "private": {
-     "learned": "sr",
-     "translation": "en",
-     "cyr": "hvala",
-     "meanings": [
-      "thanks"
-     ],
-     "example": "",
-     "exampleTr": ""
-    }
-   },
-   {
-    "alternate": "en",
     "key": "ђак"
-   },
-   {
-    "alternate": "en",
-    "cyr": "nema",
-    "meanings": [
-     "there is not"
-    ]
    }
   ],
   "expect": [
@@ -731,7 +706,8 @@
     ],
     "- Хвала на кафи! - [Мо̏лим].",
     "- Спасибо за кофе! - Пожалуйста.",
-    "deck"
+    "deck",
+    ""
    ],
    [
     "zdravo",
@@ -741,7 +717,8 @@
     ],
     "Zdravo, Ana!",
     "Привет, Аня!",
-    "private"
+    "private",
+    "Wiktionary (CC BY-SA 4.0): https://ru.wiktionary.org/wiki/zdravo"
    ],
    [
     "ђак",
@@ -751,10 +728,11 @@
     ],
     "Сваки [ђа̑к] има свеску.",
     "У каждого школьника есть тетрадь.",
-    "deck"
+    "deck",
+    ""
    ]
   ],
-  "skipped": 3
+  "skipped": 1
  },
  "merge": {
   "draft": "кућа\nnepoznato",
