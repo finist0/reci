@@ -23,6 +23,12 @@ public enum TourLayout {
     // A tip beside its target takes at most this share of the width.
     public static let side = 0.6
     public static let minArrow = 16.0
+    // The largest corner radius of a ring as drawn: an arrow ends on the straight part of its edge.
+    public static let corner = 22.0
+    // How far the middle of a finished arrow leaves the straight line: a share of its length, at
+    // most a few points.
+    static let bend = 0.06
+    static let bulge = 5.0
     static let step = 8.0
     static let segments = 12
     // The widths of a tip under or over its target, as shares of the inner width.
@@ -130,6 +136,10 @@ public enum TourLayout {
     public static func place(_ area: Area, _ anchors: [Box], tip: @escaping (Int, Double) -> Size,
                              main: @escaping (Double, [Int]) -> Size, lone: Bool = false) -> [Placement] {
         let p = Planner(area: area, anchors: anchors, tip: tip, main: main)
+        return screens(p, anchors, lone: lone).map(p.tidy)
+    }
+
+    static func screens(_ p: Planner, _ anchors: [Box], lone: Bool) -> [Placement] {
         let order = anchors.indices.sorted { a, b in anchors[a].t != anchors[b].t ? anchors[a].t < anchors[b].t : anchors[a].l < anchors[b].l }
         if lone && order.count == 1 { return [p.merged(order[0])] }
         if let one = p.attempt(order) { return [one] }
@@ -449,12 +459,82 @@ public enum TourLayout {
             return Arrow(from: from, via: Pt((from.x + to.x) / 2, (from.y + to.y) / 2), to: to)
         }
 
+        // A screen as it is drawn: a lone tip told in the main tip goes next to its target, under
+        // it or else over it; each arrow goes nearly straight between the edges that face each
+        // other, where it is clear. The search above keeps its bends for the ways only they find.
+        func tidy(_ placed: Placement) -> Placement {
+            var p = placed
+            var docked = false
+            if p.rings.count == 1 && p.tips[0] == nil {
+                let ring = p.rings[0], m = p.main
+                if let y = [ring.b + gap, ring.t - gap - m.h].first(where: { $0 >= inner.t - eps && $0 + m.h <= inner.b + eps }) {
+                    p.main = Box(m.l, y, m.r, y + m.h)
+                    docked = true
+                }
+            }
+            for (n, ring) in p.rings.enumerated() {
+                let own = p.tips[n] ?? p.main
+                var others: [Box] = p.tips.enumerated().compactMap { $0.offset != n ? $0.element : nil }
+                if p.tips[n] != nil { others.append(p.main) }
+                others += p.rings.enumerated().filter { $0.offset != n }.map(\.element)
+                let drawn = p.arrows.enumerated().filter { $0.offset != n }.map(\.element)
+                if let a = direct(own, ring).first(where: { clear($0, own, ring, others, drawn) }) {
+                    p.arrows[n] = a
+                } else if docked {
+                    // The arrow from where the main tip was does not reach it here.
+                    return placed
+                }
+            }
+            return p
+        }
+
         func clear(_ a: Arrow, _ own: Box, _ ring: Box, _ boxes: [Box], _ arrows: [Arrow]) -> Bool {
             if a.length < minArrow { return false }
             let screen = Box(0, 0, area.w, area.h)
             if a.points.contains(where: { $0.x < screen.l || $0.x > screen.r || $0.y < screen.t || $0.y > screen.b }) { return false }
             return problem(a, own, ring, boxes.map { $0.grow(2) }, arrows) == nil
         }
+    }
+
+    // Arrows from a tip to the edge of the ring that faces it, past the rounded corners of the
+    // ring: the shortest first, each bent a little to either side, then straight.
+    static func direct(_ b: Box, _ ring: Box) -> [Arrow] {
+        let inset = min(corner, ring.w / 2, ring.h / 2)
+        func clamp(_ v: Double, _ lo: Double, _ hi: Double) -> Double { min(max(v, lo), hi) }
+        // Along one axis: from the edge [a0, a1] of the tip, at the middle of the ring or near
+        // either end, to the nearest point of the flat part of the ring's edge [r0, r1].
+        func along(_ a0: Double, _ a1: Double, _ r0: Double, _ r1: Double, _ rc: Double) -> [(Double, Double)] {
+            let end = min(16, (a1 - a0) / 2)
+            var starts: [Double] = []
+            for s in [clamp(rc, a0 + end, a1 - end), a0 + end, a1 - end] where !starts.contains(s) { starts.append(s) }
+            return starts.map { ($0, clamp($0, r0 + inset, r1 - inset)) }
+        }
+        var ends: [(Pt, Pt)] = []
+        if b.b <= ring.t || b.t >= ring.b {
+            let over = b.b <= ring.t
+            let y = over ? b.b : b.t, ry = over ? ring.t : ring.b
+            for (f, t) in along(b.l, b.r, ring.l, ring.r, ring.cx) { ends.append((Pt(f, y), Pt(t, ry))) }
+            // Past the tips stacked above it, from the side that the ring lies beyond.
+            if ring.cx > b.r || ring.cx < b.l {
+                let sy = over ? b.b - min(16, b.h / 2) : b.t + min(16, b.h / 2)
+                ends.append((Pt(ring.cx > b.r ? b.r : b.l, sy), Pt(clamp(ring.cx, ring.l + inset, ring.r - inset), ry)))
+            }
+        }
+        if b.r <= ring.l || b.l >= ring.r {
+            let left = b.r <= ring.l
+            let x = left ? b.r : b.l, rx = left ? ring.l : ring.r
+            for (f, t) in along(b.t, b.b, ring.t, ring.b, ring.cy) { ends.append((Pt(x, f), Pt(rx, t))) }
+        }
+        func length(_ e: (Pt, Pt)) -> Double { hypot(e.1.x - e.0.x, e.1.y - e.0.y) }
+        // In the order they come where two are as long, as the other ports' stable sorts.
+        let order = ends.indices.sorted { (length(ends[$0]), $0) < (length(ends[$1]), $1) }
+        var out: [Arrow] = []
+        for (f, t) in order.map({ ends[$0] }) {
+            let k = min(bend, bulge / length((f, t)))
+            let mx = (f.x + t.x) / 2, my = (f.y + t.y) / 2, dx = t.x - f.x, dy = t.y - f.y
+            for c in [2 * k, -2 * k, 0] { out.append(Arrow(from: f, via: Pt(mx - dy * c, my + dx * c), to: t)) }
+        }
+        return out
     }
 
     // What is wrong with an arrow from `own` to `ring` among the other boxes and arrows, if anything.

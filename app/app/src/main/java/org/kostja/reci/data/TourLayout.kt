@@ -27,6 +27,12 @@ object TourLayout {
     // A tip beside its target takes at most this share of the width.
     const val SIDE = 0.6f
     const val MIN_ARROW = 16f
+    // The largest corner radius of a ring as drawn: an arrow ends on the straight part of its edge.
+    const val CORNER = 22f
+    // How far the middle of a finished arrow leaves the straight line: a share of its length, at
+    // most a few dp.
+    private const val BEND = 0.06f
+    private const val BULGE = 5f
     private const val STEP = 8f
     private const val SEGMENTS = 12
     // The widths of a tip under or over its target, as shares of the inner width.
@@ -92,6 +98,10 @@ object TourLayout {
         lone: Boolean = false,
     ): List<Placement> {
         val p = Planner(area, anchors, tip, main)
+        return screens(p, anchors, lone).map(p::tidy)
+    }
+
+    private fun screens(p: Planner, anchors: List<Box>, lone: Boolean): List<Placement> {
         val order = anchors.indices.sortedWith(compareBy({ anchors[it].t }, { anchors[it].l }))
         if (lone && order.size == 1) return listOf(p.merged(order[0]))
         p.attempt(order)?.let { return listOf(it) }
@@ -361,11 +371,80 @@ object TourLayout {
             return Arrow(from, Pt((from.x + to.x) / 2, (from.y + to.y) / 2), to)
         }
 
+        // A screen as it is drawn: a lone tip told in the main tip goes next to its target, under
+        // it or else over it; each arrow goes nearly straight between the edges that face each
+        // other, where it is clear. The search above keeps its bends for the ways only they find.
+        fun tidy(placed: Placement): Placement {
+            var mainBox = placed.main
+            var docked = false
+            if (placed.rings.size == 1 && placed.tips[0] == null) {
+                val ring = placed.rings[0]
+                listOf(ring.b + GAP, ring.t - GAP - mainBox.h).firstOrNull { it >= inner.t - EPS && it + mainBox.h <= inner.b + EPS }?.let {
+                    mainBox = Box(mainBox.l, it, mainBox.r, it + mainBox.h)
+                    docked = true
+                }
+            }
+            val arrows = placed.arrows.toMutableList()
+            for ((n, ring) in placed.rings.withIndex()) {
+                val own = placed.tips[n] ?: mainBox
+                val others = placed.tips.filterIndexed { k, _ -> k != n }.filterNotNull() +
+                    (if (placed.tips[n] != null) listOf(mainBox) else emptyList()) + placed.rings.filterIndexed { k, _ -> k != n }
+                val a = direct(own, ring).firstOrNull { clear(it, own, ring, others, arrows.filterIndexed { k, _ -> k != n }) }
+                if (a != null) {
+                    arrows[n] = a
+                } else if (docked) {
+                    // The arrow from where the main tip was does not reach it here.
+                    return placed
+                }
+            }
+            return placed.copy(main = mainBox, arrows = arrows)
+        }
+
         fun clear(a: Arrow, own: Box, ring: Box, boxes: List<Box>, arrows: List<Arrow>): Boolean {
             if (a.length < MIN_ARROW) return false
             val screen = Box(0f, 0f, area.w, area.h)
             if (a.points.any { it.x < screen.l || it.x > screen.r || it.y < screen.t || it.y > screen.b }) return false
             return problem(a, own, ring, boxes.map { it.grow(2f) }, arrows) == null
+        }
+    }
+
+    private fun clamp(v: Float, lo: Float, hi: Float) = min(max(v, lo), hi)
+
+    // Arrows from a tip to the edge of the ring that faces it, past the rounded corners of the
+    // ring: the shortest first, each bent a little to either side, then straight.
+    private fun direct(b: Box, ring: Box): List<Arrow> {
+        val inset = minOf(CORNER, ring.w / 2, ring.h / 2)
+        // Along one axis: from the edge [a0, a1] of the tip, at the middle of the ring or near
+        // either end, to the nearest point of the flat part of the ring's edge [r0, r1].
+        fun along(a0: Float, a1: Float, r0: Float, r1: Float, rc: Float): List<Pair<Float, Float>> {
+            val end = min(16f, (a1 - a0) / 2)
+            return listOf(clamp(rc, a0 + end, a1 - end), a0 + end, a1 - end).distinct().map { it to clamp(it, r0 + inset, r1 - inset) }
+        }
+        val ends = mutableListOf<Pair<Pt, Pt>>()
+        if (b.b <= ring.t || b.t >= ring.b) {
+            val over = b.b <= ring.t
+            val y = if (over) b.b else b.t
+            val ry = if (over) ring.t else ring.b
+            for ((f, t) in along(b.l, b.r, ring.l, ring.r, ring.cx)) ends += Pt(f, y) to Pt(t, ry)
+            // Past the tips stacked above it, from the side that the ring lies beyond.
+            if (ring.cx > b.r || ring.cx < b.l) {
+                val sy = if (over) b.b - min(16f, b.h / 2) else b.t + min(16f, b.h / 2)
+                ends += Pt(if (ring.cx > b.r) b.r else b.l, sy) to Pt(clamp(ring.cx, ring.l + inset, ring.r - inset), ry)
+            }
+        }
+        if (b.r <= ring.l || b.l >= ring.r) {
+            val left = b.r <= ring.l
+            val x = if (left) b.r else b.l
+            val rx = if (left) ring.l else ring.r
+            for ((f, t) in along(b.t, b.b, ring.t, ring.b, ring.cy)) ends += Pt(x, f) to Pt(rx, t)
+        }
+        return ends.sortedBy { (f, t) -> hypot(t.x - f.x, t.y - f.y) }.flatMap { (f, t) ->
+            val k = min(BEND, BULGE / hypot(t.x - f.x, t.y - f.y))
+            val mx = (f.x + t.x) / 2
+            val my = (f.y + t.y) / 2
+            val dx = t.x - f.x
+            val dy = t.y - f.y
+            listOf(2 * k, -2 * k, 0f).map { c -> Arrow(f, Pt(mx - dy * c, my + dx * c), t) }
         }
     }
 

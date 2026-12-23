@@ -87,3 +87,31 @@ test("a step with no target is the main tip alone", () => {
     assert.deepEqual(L.problems(ar, p), []);
     assert.equal(p.main.b, 640 - 24 - L.MARGIN);
 });
+
+// How far the middle of an arrow is from the straight line between its ends.
+const bulge = a => Math.hypot(a.via.x - (a.from.x + a.to.x) / 2, a.via.y - (a.from.y + a.to.y) / 2) / 2;
+
+test("a lone tip told in the main tip sits next to its target", () => {
+    for (const c of fixture.cases) {
+        for (const p of placed.get(c.name).filter(p => p.rings.length === 1 && !p.tips[0])) {
+            const r = p.rings[0];
+            assert.ok(Math.abs(p.main.t - r.b - L.GAP) < 0.01 || Math.abs(r.t - p.main.b - L.GAP) < 0.01, c.name);
+        }
+    }
+});
+
+test("nearly every arrow goes almost straight", () => {
+    const arrows = fixture.cases.flatMap(c => placed.get(c.name).flatMap(p => p.arrows));
+    assert.ok(arrows.filter(a => bulge(a) <= 5.01).length >= 0.9 * arrows.length);
+});
+
+test("an arrow with nothing in its way goes almost straight onto the flat edge of the ring", () => {
+    const ar = L.area(390, 844);
+    for (const [x, y] of [[40, 60], [250, 60], [40, 700], [300, 700]]) {
+        const [p] = L.place(ar, [new L.Box(x, y, x + 60, y + 44)], () => ({ w: 0, h: 0 }), w => ({ w, h: 120 }), true);
+        const [a] = p.arrows, r = p.rings[0];
+        assert.ok(bulge(a) <= 5.01, `${x},${y}`);
+        assert.ok(a.to.x >= r.l + Math.min(L.CORNER, r.h / 2) - 0.01 && a.to.x <= r.r - Math.min(L.CORNER, r.h / 2) + 0.01, `${x},${y}`);
+        assert.deepEqual(L.problems(ar, p), []);
+    }
+});

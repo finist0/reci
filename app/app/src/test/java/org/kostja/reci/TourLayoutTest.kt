@@ -12,8 +12,10 @@ import org.kostja.reci.data.TourLayout.Size
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.File
+import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
+import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 
@@ -63,6 +65,9 @@ class TourLayoutTest {
     }
 
     private val cases = fixture.getJSONArray("cases").let { a -> List(a.length()) { a.getJSONObject(it) } }
+
+    // How far the middle of an arrow is from the straight line between its ends.
+    private fun bulge(a: TourLayout.Arrow) = hypot(a.via.x - (a.from.x + a.to.x) / 2, a.via.y - (a.from.y + a.to.y) / 2) / 2
 
     @Test
     fun nothingIsOverAnythingElseOnAnyScreen() {
@@ -117,5 +122,35 @@ class TourLayoutTest {
         assertTrue(TourLayout.cuts(TourLayout.Pt(0f, 15f), TourLayout.Pt(30f, 15f), b))
         assertTrue(!TourLayout.cuts(TourLayout.Pt(0f, 10f), TourLayout.Pt(30f, 10f), b))
         assertTrue(!TourLayout.cuts(TourLayout.Pt(0f, 0f), TourLayout.Pt(9f, 30f), b))
+    }
+
+    @Test
+    fun aLoneTipToldInTheMainTipSitsNextToItsTarget() {
+        for (c in cases) {
+            for (p in place(c).filter { it.rings.size == 1 && it.tips[0] == null }) {
+                val r = p.rings[0]
+                assertTrue(c.getString("name"), abs(p.main.t - r.b - TourLayout.GAP) < 0.01f || abs(r.t - p.main.b - TourLayout.GAP) < 0.01f)
+            }
+        }
+    }
+
+    @Test
+    fun nearlyEveryArrowGoesAlmostStraight() {
+        val arrows = cases.flatMap { c -> place(c).flatMap { it.arrows } }
+        assertTrue(arrows.count { bulge(it) <= 5.01f } >= 0.9 * arrows.size)
+    }
+
+    @Test
+    fun anArrowWithNothingInItsWayGoesAlmostStraightOntoTheFlatEdgeOfTheRing() {
+        val area = TourLayout.Area(390f, 844f)
+        for ((x, y) in listOf(40f to 60f, 250f to 60f, 40f to 700f, 300f to 700f)) {
+            val p = TourLayout.place(area, listOf(Box(x, y, x + 60, y + 44)), tip = { _, _ -> Size(0f, 0f) }, main = { w, _ -> Size(w, 120f) }, lone = true).single()
+            val a = p.arrows.single()
+            val r = p.rings.single()
+            val inset = min(TourLayout.CORNER, r.h / 2)
+            assertTrue("$x,$y", bulge(a) <= 5.01f)
+            assertTrue("$x,$y", a.to.x >= r.l + inset - 0.01f && a.to.x <= r.r - inset + 0.01f)
+            assertEquals(emptyList<String>(), TourLayout.problems(area, p))
+        }
     }
 }
