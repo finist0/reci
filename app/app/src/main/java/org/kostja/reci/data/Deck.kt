@@ -185,11 +185,14 @@ object Decks {
                 else -> "слово по-русски"
             }
         )
-    // Serbian letters that neither a Russian nor a Latin keyboard has, offered under the search
-    // field a row per alphabet, named in itself: ј and j look alike. The script the user reads
-    // first comes first.
+
+    // The letters of the language learned that the user's keyboard lacks, offered under the search
+    // field a row per alphabet, named in itself: ј and j look alike. The Serbian ones that neither
+    // a Russian nor a Latin keyboard has, the script the user reads first before the other; the
+    // Russian ones that a Serbian keyboard has not.
     val searchLetters: List<Pair<String, List<String>>>
         get() = when {
+            current.target == "ru" -> listOf(RUSSIAN_LETTERS)
             current.target != "sr" -> emptyList()
             Prefs.latinFirst -> listOf(LATIN_LETTERS, CYRILLIC_LETTERS)
             else -> listOf(CYRILLIC_LETTERS, LATIN_LETTERS)
@@ -300,3 +303,4 @@ fun plural(n: Int, one: String, few: String, many: String): String {
 
 private val CYRILLIC_LETTERS = "ћирилица" to listOf("ђ", "ј", "љ", "њ", "ћ", "џ")
 private val LATIN_LETTERS = "latinica" to listOf("č", "ć", "đ", "š", "ž")
+private val RUSSIAN_LETTERS = "кириллица" to listOf("ё", "й", "щ", "ъ", "ы", "ь", "э", "ю", "я")
