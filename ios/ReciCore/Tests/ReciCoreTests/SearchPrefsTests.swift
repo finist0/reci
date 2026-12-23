@@ -73,21 +73,25 @@ final class SearchPrefsTests: XCTestCase {
         XCTAssertEqual(store.prefs.searchOff, "")
         XCTAssertFalse(store.prefs.searchInText)
         XCTAssertTrue(store.prefs.searchIme, "the keyboard comes with the search")
+        XCTAssertNil(store.prefs.searchPair, "the deck learned is searched")
         store.prefs.searchDir = "ru"
         store.prefs.searchOff = "compare,articles"
         store.prefs.searchInText = true
         store.prefs.searchIme = false
+        store.prefs.searchPair = "ru-en"
         store.savePrefs()
         let again = Store(dir: store.dir)
         XCTAssertEqual(again.prefs.searchDir, "ru")
         XCTAssertEqual(again.prefs.searchOff, "compare,articles")
         XCTAssertTrue(again.prefs.searchInText)
         XCTAssertFalse(again.prefs.searchIme)
+        XCTAssertEqual(again.prefs.searchPair, "ru-en")
         let saved = try stored(again)
         XCTAssertEqual(saved["searchDir"] as? String, "ru")
         XCTAssertEqual(saved["searchOff"] as? String, "compare,articles")
         XCTAssertEqual(saved["searchInText"] as? Bool, true)
         XCTAssertEqual(saved["searchIme"] as? Bool, false)
+        XCTAssertEqual(saved["searchPair"] as? String, "ru-en")
     }
 
     func testAnOlderChoiceOfTranslationsReadsAsTheNativeDirection() throws {

@@ -18,6 +18,14 @@ final class SearchBothUITests: XCTestCase {
 
     override func setUp() { launch() }
 
+    // Keeps what the app stored, as a restart of the phone does.
+    private func restart() {
+        app.terminate()
+        app.launchArguments = ["-uitest", "-AppleLanguages", "(ru)"]
+        app.launch()
+        XCTAssertTrue(app.firstScreen())
+    }
+
     private var field: XCUIElement { app.textFields["searchField"] }
 
     private func openSearch() {
@@ -101,6 +109,39 @@ final class SearchBothUITests: XCTestCase {
         type("помощь")
         XCTAssertTrue(row("помощь").appears(within: uiWait))
         XCTAssertTrue(row("помоћ").appears(within: uiWait))
+    }
+
+    func testAnotherPairOfLanguagesIsSearchedWithoutChangingTheDeckLearned() {
+        openSearch()
+        let pair = app.descendants(matching: .any)["searchPair"].firstMatch
+        // The item of the menu, not the chip of the direction, which reads the same once it is picked.
+        let english = app.buttons["Русский → Английский"].firstMatch
+        XCTAssertEqual(pair.value as? String, "Сербский → Русский")
+        pair.tap(.shows(english))
+        english.tap(.value(pair, in: ["Русский → Английский"]))
+        // Its own direction looks in that deck alone; a card of it is only looked at.
+        app.buttons["dir:ru"].tap(.selected(app.buttons["dir:ru"]))
+        type("помощь")
+        let r = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'помощь' AND label CONTAINS 'ru → en'")).firstMatch
+        XCTAssertTrue(r.appears(within: uiWait))
+        r.tap(.hides(field))
+        XCTAssertTrue(app.staticTexts["ru → en"].appears(within: uiWait), "the header names the direction")
+        XCTAssertFalse(app.buttons["Знаю"].exists, "no answers on a card only looked at")
+
+        restart()
+        openSearch()
+        XCTAssertEqual(pair.value as? String, "Русский → Английский", "the pair picked is remembered")
+        // The deck learned is no choice of a pair: the search follows it again.
+        let own = app.buttons["Сербский → Русский"].firstMatch
+        pair.tap(.shows(own))
+        own.tap(.value(pair, in: ["Сербский → Русский"]))
+        type("помощь")
+        let back = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'помощь' AND label CONTAINS 'ru → sr'")).firstMatch
+        XCTAssertTrue(back.appears(within: uiWait), "the deck that goes with the one learned is searched again")
+        XCTAssertFalse(r.exists)
+        restart()
+        openSearch()
+        XCTAssertEqual(pair.value as? String, "Сербский → Русский", "and that is remembered too")
     }
 
     func testOneLetterMarksOnlyTheHeadword() {

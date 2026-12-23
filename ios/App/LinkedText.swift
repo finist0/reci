@@ -277,7 +277,7 @@ struct LinkedText: View {
         let shown = pieces.map(\.text).joined()
         let braced = pieces.map { $0.other ? "{" + $0.text + "}" : $0.text }.joined()
         let lang = own ? d.target : d.native
-        let spans = SearchCore.marks(braced, q, [lang, lang == d.target ? d.native : d.target], dir: sh.dir(model), learn: model.deck.target)
+        let spans = SearchCore.marks(braced, q, [lang, lang == d.target ? d.native : d.target], dir: sh.dir(model), learn: model.searched.target)
         var at = 0
         var out: [[Range<Int>]] = []
         for piece in pieces {

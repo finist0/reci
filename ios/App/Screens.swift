@@ -328,9 +328,9 @@ struct SearchScreen: View {
     @FocusState private var focused: Bool
     @ObservedObject private var engine = TourEngine.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    // The index of the deck learned; that of another deck is of its cards only and stays with
+    // them (OtherDecks.index), which ReciApp holds.
     @State private var index: SearchCore.Index?
-    // The index of the deck searched along (ReciApp holds its cards), of its cards only.
-    @State private var pindex: SearchCore.Index?
     // The hits with the text, for the query and settings they were found for.
     @State private var texts: (key: String, sections: [SearchCore.Section])?
     @State private var more: [String: Int] = [:]
@@ -348,23 +348,31 @@ struct SearchScreen: View {
     }
 
     private var dir: String {
-        SearchCore.effectiveDir(model.prefs.searchDir, model.prefs.searchByMeaning, model.deck.target, model.deck.native)
+        SearchCore.effectiveDir(model.prefs.searchDir, model.prefs.searchByMeaning, model.searched.target, model.searched.native)
     }
 
     private var settings: SearchCore.Settings {
-        SearchCore.Settings(learn: model.deck.target, dir: dir, off: Set(SearchCore.offTypes(model.prefs.searchOff)))
+        SearchCore.Settings(learn: model.searched.target, dir: dir, off: Set(SearchCore.offTypes(model.prefs.searchOff)))
     }
 
     private var typed: String { q.trimmingCharacters(in: .whitespaces) }
 
-    // The deck searched along, if the direction looks there, and its cards, once they are in.
-    private var paired: Deck? { SearchCore.searchedDecks(model.deck, dir, Decks.all).dropFirst().first }
-    private var other: OtherDecks.Held? { paired.flatMap { others.held($0.id) } }
+    // The decks the direction looks in, that of the pair searched first; those of them not
+    // learned, with their cards, once they are in.
+    private var decks: [Deck] { SearchCore.searchedDecks(model.searched, dir, Decks.all) }
+    private var held: [OtherDecks.Held] { decks.filter { $0.id != model.deck.id }.compactMap { others.held($0.id) } }
 
-    // The deck learned first; the deck searched along once its cards are indexed.
+    private func indexOf(_ d: Deck) -> SearchCore.Index? { d.id == model.deck.id ? index : others.held(d.id)?.index }
+
+    // Whether the cards of a deck are still loading or being indexed.
+    private func onItsWay(_ d: Deck) -> Bool {
+        indexOf(d) == nil && (d.id == model.deck.id || others.loading(d.id) || others.held(d.id) != nil)
+    }
+
+    // The pair searched first; the deck searched along once its cards are indexed.
     private var indexes: [SearchCore.Index] {
-        guard let index else { return [] }
-        return [index] + (other == nil ? [] : pindex.map { [$0] } ?? [])
+        let decks = self.decks
+        return decks.first.map(onItsWay) == false ? decks.compactMap(indexOf) : []
     }
 
     private var textKey: String {
@@ -389,16 +397,16 @@ struct SearchScreen: View {
         return heads.sections
     }
 
-    // Nothing is told while the index or the text is still being searched, nor while the deck
-    // searched along is loading or being indexed: its hits may be all there is.
+    // Nothing is told while the text is still being searched, nor while a deck is loading or
+    // being indexed: its hits may be all there is.
     private var pending: Bool {
-        let waiting = paired.map { others.loading($0.id) || other != nil && pindex == nil } ?? false
-        return !typed.isEmpty && (index == nil || model.prefs.searchInText && texts?.key != textKey || waiting)
+        if typed.isEmpty { return false }
+        return decks.contains(where: onItsWay) || model.prefs.searchInText && !indexes.isEmpty && texts?.key != textKey
     }
 
     var body: some View {
         let p = model.palette
-        let d = model.deck
+        let d = model.searched
         let dir = self.dir
         let off = SearchCore.offTypes(model.prefs.searchOff)
         let inText = model.prefs.searchInText
@@ -437,18 +445,21 @@ struct SearchScreen: View {
             .padding(.vertical, 6).padding(.leading, 14).padding(.trailing, 14 - inset)
             SideScroll(id: "types") {
                 HStack(spacing: 8) {
-                    ForEach(SearchCore.types, id: \.self) { type in
-                        toggleChip(t(typeNames[type] ?? type), nil, on: !off.contains(type), id: "kind:\(type)") {
-                            var now = Set(off)
-                            if now.contains(type) { now.remove(type) } else { now.insert(type) }
-                            model.set { $0.searchOff = SearchCore.types.filter { now.contains($0) }.joined(separator: ",") }
+                    pairMenu
+                    HStack(spacing: 8) {
+                        ForEach(SearchCore.types, id: \.self) { type in
+                            toggleChip(t(typeNames[type] ?? type), nil, on: !off.contains(type), id: "kind:\(type)") {
+                                var now = Set(off)
+                                if now.contains(type) { now.remove(type) } else { now.insert(type) }
+                                model.set { $0.searchOff = SearchCore.types.filter { now.contains($0) }.joined(separator: ",") }
+                            }
+                        }
+                        toggleChip(t("Перевод"), t("Перевод: искать и в переводах, примерах и тексте статей"), on: inText, id: "inText") {
+                            model.set { $0.searchInText.toggle() }
                         }
                     }
-                    toggleChip(t("Перевод"), t("Перевод: искать и в переводах, примерах и тексте статей"), on: inText, id: "inText") {
-                        model.set { $0.searchInText.toggle() }
-                    }
+                    .tourAnchor("search.types")
                 }
-                .tourAnchor("search.types")
                 .padding(.horizontal, 14)
             }
             .padding(.bottom, 8)
@@ -527,15 +538,8 @@ struct SearchScreen: View {
             SearchCache.last = (repo, built)
             index = built
         }
-        // The index of the deck searched along, once its cards are in; made once for them.
-        .task(id: other.map { ObjectIdentifier($0) }) {
-            guard let other else {
-                pindex = nil
-                return
-            }
-            let built = await others.index(other)
-            if !Task.isCancelled { pindex = built }
-        }
+        // The indexes of the decks not learned, once their cards are in; made once for them.
+        .task(id: held.map { ObjectIdentifier($0) }) { for h in held { _ = await others.index(h) } }
         // The text: after a pause, off the main thread; a newer query or setting cancels it.
         .task(id: textKey) {
             more = [:]
@@ -582,6 +586,36 @@ struct SearchScreen: View {
         .accessibilityAddTraits(on ? .isSelected : [])
         .accessibilityIdentifier("dir:\(value)")
     }
+
+    // The pair of languages searched: a menu of all, the deck learned when none is picked. In the
+    // accent colour while another pair is searched than the one learned.
+    private var pairMenu: some View {
+        let p = model.palette
+        let learned = model.deck
+        let on = model.searched.id != learned.id
+        // The deck learned is no choice of a pair: the search follows it again.
+        let choice = Binding(get: { model.searched.id }, set: { id in model.set { $0.searchPair = id == learned.id ? nil : id } })
+        return Menu {
+            Picker(t("Словарь поиска"), selection: choice) {
+                ForEach(Decks.searchPairs(learned), id: \.id) { Text(verbatim: pairName($0)).tag($0.id) }
+            }
+        } label: {
+            HStack(spacing: 4) {
+                Image(systemName: "globe").font(.system(size: 15, weight: .medium))
+                Image(systemName: "chevron.down").font(.system(size: 11, weight: .semibold))
+            }
+            .foregroundStyle(on ? .white : p.text)
+            .frame(height: 17)
+            .padding(.horizontal, 12).padding(.vertical, 8)
+            .background(Capsule().fill(on ? p.buttonFill : p.card))
+            .overlay(Capsule().stroke(on ? p.buttonFill : p.divider))
+        }
+        .accessibilityLabel(t("Словарь поиска"))
+        .accessibilityValue(pairName(model.searched))
+        .accessibilityIdentifier("searchPair")
+    }
+
+    private func pairName(_ d: Deck) -> String { "\(Decks.name(d.target)) → \(Decks.name(d.native))" }
 
     // A type of cards, or the text, looked in or not: a switch for VoiceOver. On and off by its
     // colours alone, the text as the types: a tick would make it grow.

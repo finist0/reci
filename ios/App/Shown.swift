@@ -65,7 +65,8 @@ final class OtherDecks: ObservableObject {
     // UI tests: "-uitest-decks-on-touch" lets them in, once they are read, only as the next touch
     // after the test asked for it begins (TouchLog.arm): a deck that comes in under a finger.
     static let decksOnTouch = ProcessInfo.processInfo.arguments.contains("-uitest-decks-on-touch")
-    // Bumped when the cards of a deck come in or go, so that the screens are drawn again.
+    // Bumped when the cards of a deck or their search index come in or go, so that the screens are
+    // drawn again.
     @Published private(set) var version = 0
 
     // Holds the cards of deck id for holder, and loads them unless they are held already: its
@@ -201,6 +202,7 @@ final class OtherDecks: ObservableObject {
         let (deck, words) = (h.deck, h.words)
         let ix = await Task.detached(priority: .userInitiated) { SearchCore.index(deck, words) }.value
         h.index = ix
+        version += 1
         return ix
     }
 }
@@ -248,10 +250,10 @@ struct Shown {
         m.lookSpeech.speak(text)
     }
 
-    // The direction the search looked in, "" for both: the one chosen for the deck learned,
+    // The direction the search looked in, "" for both: the one chosen for the pair searched,
     // which a card of the deck searched along goes by too.
     @MainActor func dir(_ m: AppModel) -> String {
-        SearchCore.effectiveDir(m.prefs.searchDir, m.prefs.searchByMeaning, m.deck.target, m.deck.native)
+        SearchCore.effectiveDir(m.prefs.searchDir, m.prefs.searchByMeaning, m.searched.target, m.searched.native)
     }
 
     // A text shown in the language own of the deck of the card, with what was searched marked:
@@ -263,7 +265,7 @@ struct Shown {
         guard let q = found, !q.isEmpty else { return a }
         let d = deck(m)
         let langs = [own, own == d.target ? d.native : d.target]
-        markSpans(&a, shown, SearchCore.marks(braced ?? shown, q, langs, head: head, dir: dir(m), learn: m.deck.target), m.palette.highlight)
+        markSpans(&a, shown, SearchCore.marks(braced ?? shown, q, langs, head: head, dir: dir(m), learn: m.searched.target), m.palette.highlight)
         return a
     }
 
