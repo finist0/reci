@@ -86,7 +86,7 @@ function serbian(w, table) {
         case "noun": return table ? [] : [nounTopic("sr", w), "prepositions"];
         case "verb": return w.key === "бити" && !table ? ["biti", "perfect"] : [];
         case "prep": return ["prepositions", "cases"];
-        case "pron": return ["pronouns", "clitics"];
+        case "pron": return table ? [] : ["pronouns", "clitics"];
         case "adj": return table ? [] : ["adjectives", "comparison"];
         case "num": return ["numbers"];
         case "part": case "conj": return ["clitics", "questions"];
@@ -113,8 +113,8 @@ function russian(w, table) {
 
 // The topics a word card links to, by the language learned: inline on the grammar line itself
 // (the aspect of a verb), links under it, most specific first, and formsLinks under the table
-// of forms of a noun. A word with a table (a noun, an adjective, бити) links its topics from
-// there. Only the topics the deck's reference has (has); a language with no rules links nothing.
+// of forms of a noun. A word with a table (a noun, an adjective, a pronoun, бити) links its topics
+// from there. Only the topics the deck's reference has (has); a language with no rules links nothing.
 export function links(target, w, table, has) {
     if (target !== "sr" && target !== "ru") return { inline: null, links: [], formsLinks: [] };
     const be = target === "sr" ? "бити" : "быть";

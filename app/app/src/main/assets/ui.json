@@ -3899,5 +3899,8 @@
  "Нужна ссылка на страницу или файл колоды в интернете. Перед тем как добавить её в каталог, мы проверим колоду и лицензию.": {"en": "We need a link to the deck's page or file on the Internet. We will check the deck and its licence before adding it to the catalogue.", "sr": "Потребна је веза до странице или датотеке шпила на интернету. Проверићемо шпил и лиценцу пре него што га додамо у каталог."},
  "Предложить эту колоду в каталог": {"en": "Suggest this deck for the catalogue", "sr": "Предложи овај шпил за каталог"},
  "Хотите учить другой язык? Можно импортировать колоду Anki для любого языка.": {"en": "Want to learn another language? You can import an Anki deck for any language.", "sr": "Желите да учите други језик? Можете да увезете Anki шпил за било који језик."},
- "Импортировать колоду": {"en": "Import a deck", "sr": "Увези шпил"}
+ "Импортировать колоду": {"en": "Import a deck", "sr": "Увези шпил"},
+ "Краткие формы не ставят после предлога и в начале фразы:": {"en": "A short form never follows a preposition or begins a sentence:", "sr": "Кратки облици не стоје после предлога ни на почетку реченице:"},
+ "С предлогом отрицательное местоимение распадается:": {"en": "With a preposition, a negative pronoun splits around it:", "sr": "Уз предлог се одрична заменица раставља:"},
+ "Падежные формы книжные; после предлога обычно говорят без них:": {"en": "The case forms are bookish; after a preposition the plain form is usual:", "sr": "Падежни облици су књишки; после предлога обично остаје основни облик:"}
 }
