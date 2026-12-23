@@ -2924,6 +2924,690 @@
      }
     }
    ]
+  },
+  {
+   "lang": "de",
+   "rows": [
+    {
+     "key": "d1",
+     "word": "Haus",
+     "meanings": [
+      "дом"
+     ],
+     "example": "Das \\[alte\\] [Haus] steht.",
+     "exampleTr": "Дом стоит."
+    },
+    {
+     "key": "d2",
+     "word": "Baum",
+     "meanings": [
+      "дерево"
+     ],
+     "example": "\\[Der\\] Baum.",
+     "exampleTr": ""
+    },
+    {
+     "key": "d3",
+     "word": "Hund",
+     "meanings": [
+      "собака"
+     ],
+     "example": "Der [Hund] schläft.",
+     "exampleTr": ""
+    },
+    {
+     "key": "d4",
+     "word": "Weg",
+     "meanings": [
+      "путь"
+     ],
+     "example": "",
+     "exampleTr": ""
+    }
+   ],
+   "pool": [],
+   "seeds": [
+    {
+     "seed": 7,
+     "exercises": {
+      "meaning": {
+       "items": [
+        {
+         "type": "meaning",
+         "key": "d1",
+         "prompt": "Haus",
+         "options": [
+          "дерево",
+          "дом",
+          "путь",
+          "собака"
+         ],
+         "answer": 1
+        },
+        {
+         "type": "meaning",
+         "key": "d3",
+         "prompt": "Hund",
+         "options": [
+          "путь",
+          "дом",
+          "собака",
+          "дерево"
+         ],
+         "answer": 2
+        },
+        {
+         "type": "meaning",
+         "key": "d2",
+         "prompt": "Baum",
+         "options": [
+          "дом",
+          "путь",
+          "собака",
+          "дерево"
+         ],
+         "answer": 3
+        },
+        {
+         "type": "meaning",
+         "key": "d4",
+         "prompt": "Weg",
+         "options": [
+          "путь",
+          "собака",
+          "дом",
+          "дерево"
+         ],
+         "answer": 0
+        }
+       ],
+       "skipped": 0
+      },
+      "word": {
+       "items": [
+        {
+         "type": "word",
+         "key": "d1",
+         "prompt": "дом",
+         "options": [
+          "Haus",
+          "Hund",
+          "Baum",
+          "Weg"
+         ],
+         "answer": 0
+        },
+        {
+         "type": "word",
+         "key": "d3",
+         "prompt": "собака",
+         "options": [
+          "Baum",
+          "Weg",
+          "Haus",
+          "Hund"
+         ],
+         "answer": 3
+        },
+        {
+         "type": "word",
+         "key": "d2",
+         "prompt": "дерево",
+         "options": [
+          "Haus",
+          "Weg",
+          "Hund",
+          "Baum"
+         ],
+         "answer": 3
+        },
+        {
+         "type": "word",
+         "key": "d4",
+         "prompt": "путь",
+         "options": [
+          "Hund",
+          "Baum",
+          "Haus",
+          "Weg"
+         ],
+         "answer": 3
+        }
+       ],
+       "skipped": 0
+      },
+      "spelling": {
+       "items": [
+        {
+         "type": "spelling",
+         "key": "d1",
+         "prompt": "дом",
+         "options": [
+          "Haus",
+          "Huas",
+          "Has",
+          "Hus"
+         ],
+         "answer": 0
+        },
+        {
+         "type": "spelling",
+         "key": "d3",
+         "prompt": "собака",
+         "options": [
+          "Hudn",
+          "Hnd",
+          "Hnud",
+          "Hund"
+         ],
+         "answer": 3
+        },
+        {
+         "type": "spelling",
+         "key": "d2",
+         "prompt": "дерево",
+         "options": [
+          "Bam",
+          "Buam",
+          "Bau",
+          "Baum"
+         ],
+         "answer": 3
+        },
+        {
+         "type": "spelling",
+         "key": "d4",
+         "prompt": "путь",
+         "options": [
+          "Wge",
+          "Wegg",
+          "Weeg",
+          "Weg"
+         ],
+         "answer": 3
+        }
+       ],
+       "skipped": 0
+      },
+      "snake": {
+       "items": [
+        {
+         "type": "snake",
+         "key": "d1",
+         "prompt": "дом",
+         "size": 3,
+         "cells": [
+          "s",
+          "a",
+          "h",
+          "h",
+          "a",
+          "a",
+          "a",
+          "u",
+          "s"
+         ],
+         "start": 3,
+         "path": [
+          3,
+          6,
+          7,
+          8
+         ],
+         "letters": [
+          "h",
+          "a",
+          "u",
+          "s"
+         ]
+        },
+        {
+         "type": "snake",
+         "key": "d3",
+         "prompt": "собака",
+         "size": 3,
+         "cells": [
+          "d",
+          "h",
+          "h",
+          "n",
+          "u",
+          "n",
+          "u",
+          "h",
+          "n"
+         ],
+         "start": 7,
+         "path": [
+          7,
+          4,
+          3,
+          0
+         ],
+         "letters": [
+          "h",
+          "u",
+          "n",
+          "d"
+         ]
+        },
+        {
+         "type": "snake",
+         "key": "d2",
+         "prompt": "дерево",
+         "size": 3,
+         "cells": [
+          "m",
+          "u",
+          "b",
+          "m",
+          "u",
+          "a",
+          "b",
+          "a",
+          "u"
+         ],
+         "start": 2,
+         "path": [
+          2,
+          5,
+          4,
+          3
+         ],
+         "letters": [
+          "b",
+          "a",
+          "u",
+          "m"
+         ]
+        },
+        {
+         "type": "snake",
+         "key": "d4",
+         "prompt": "путь",
+         "size": 3,
+         "cells": [
+          "e",
+          "w",
+          "w",
+          "g",
+          "g",
+          "e",
+          "w",
+          "g",
+          "w"
+         ],
+         "start": 1,
+         "path": [
+          1,
+          0,
+          3
+         ],
+         "letters": [
+          "w",
+          "e",
+          "g"
+         ]
+        }
+       ],
+       "skipped": 0
+      },
+      "blank": {
+       "items": [
+        {
+         "type": "blank",
+         "key": "d1",
+         "prompt": "Das [alte] … steht.",
+         "options": [
+          "Haus",
+          "Baum",
+          "Hund",
+          "Weg"
+         ],
+         "answer": 0,
+         "sentence": "Das [alte] Haus steht.",
+         "translation": "Дом стоит."
+        },
+        {
+         "type": "blank",
+         "key": "d3",
+         "prompt": "Der … schläft.",
+         "options": [
+          "Baum",
+          "Weg",
+          "Haus",
+          "Hund"
+         ],
+         "answer": 3,
+         "sentence": "Der Hund schläft.",
+         "translation": ""
+        }
+       ],
+       "skipped": 2
+      }
+     }
+    },
+    {
+     "seed": 2026,
+     "exercises": {
+      "meaning": {
+       "items": [
+        {
+         "type": "meaning",
+         "key": "d2",
+         "prompt": "Baum",
+         "options": [
+          "путь",
+          "собака",
+          "дом",
+          "дерево"
+         ],
+         "answer": 3
+        },
+        {
+         "type": "meaning",
+         "key": "d3",
+         "prompt": "Hund",
+         "options": [
+          "дом",
+          "путь",
+          "собака",
+          "дерево"
+         ],
+         "answer": 2
+        },
+        {
+         "type": "meaning",
+         "key": "d4",
+         "prompt": "Weg",
+         "options": [
+          "собака",
+          "дерево",
+          "путь",
+          "дом"
+         ],
+         "answer": 2
+        },
+        {
+         "type": "meaning",
+         "key": "d1",
+         "prompt": "Haus",
+         "options": [
+          "дом",
+          "дерево",
+          "собака",
+          "путь"
+         ],
+         "answer": 0
+        }
+       ],
+       "skipped": 0
+      },
+      "word": {
+       "items": [
+        {
+         "type": "word",
+         "key": "d2",
+         "prompt": "дерево",
+         "options": [
+          "Baum",
+          "Weg",
+          "Hund",
+          "Haus"
+         ],
+         "answer": 0
+        },
+        {
+         "type": "word",
+         "key": "d3",
+         "prompt": "собака",
+         "options": [
+          "Hund",
+          "Weg",
+          "Haus",
+          "Baum"
+         ],
+         "answer": 0
+        },
+        {
+         "type": "word",
+         "key": "d4",
+         "prompt": "путь",
+         "options": [
+          "Weg",
+          "Baum",
+          "Haus",
+          "Hund"
+         ],
+         "answer": 0
+        },
+        {
+         "type": "word",
+         "key": "d1",
+         "prompt": "дом",
+         "options": [
+          "Hund",
+          "Baum",
+          "Weg",
+          "Haus"
+         ],
+         "answer": 3
+        }
+       ],
+       "skipped": 0
+      },
+      "spelling": {
+       "items": [
+        {
+         "type": "spelling",
+         "key": "d2",
+         "prompt": "дерево",
+         "options": [
+          "Baum",
+          "Baaum",
+          "Buam",
+          "Bam"
+         ],
+         "answer": 0
+        },
+        {
+         "type": "spelling",
+         "key": "d3",
+         "prompt": "собака",
+         "options": [
+          "Hund",
+          "Hnd",
+          "Hnud",
+          "Hudn"
+         ],
+         "answer": 0
+        },
+        {
+         "type": "spelling",
+         "key": "d4",
+         "prompt": "путь",
+         "options": [
+          "Weg",
+          "We",
+          "Weeg",
+          "Wegg"
+         ],
+         "answer": 0
+        },
+        {
+         "type": "spelling",
+         "key": "d1",
+         "prompt": "дом",
+         "options": [
+          "Hasu",
+          "Huas",
+          "Has",
+          "Haus"
+         ],
+         "answer": 3
+        }
+       ],
+       "skipped": 0
+      },
+      "snake": {
+       "items": [
+        {
+         "type": "snake",
+         "key": "d2",
+         "prompt": "дерево",
+         "size": 3,
+         "cells": [
+          "b",
+          "b",
+          "u",
+          "m",
+          "u",
+          "a",
+          "b",
+          "b",
+          "b"
+         ],
+         "start": 8,
+         "path": [
+          8,
+          5,
+          4,
+          3
+         ],
+         "letters": [
+          "b",
+          "a",
+          "u",
+          "m"
+         ]
+        },
+        {
+         "type": "snake",
+         "key": "d3",
+         "prompt": "собака",
+         "size": 3,
+         "cells": [
+          "h",
+          "u",
+          "n",
+          "h",
+          "h",
+          "d",
+          "h",
+          "u",
+          "d"
+         ],
+         "start": 0,
+         "path": [
+          0,
+          1,
+          2,
+          5
+         ],
+         "letters": [
+          "h",
+          "u",
+          "n",
+          "d"
+         ]
+        },
+        {
+         "type": "snake",
+         "key": "d4",
+         "prompt": "путь",
+         "size": 3,
+         "cells": [
+          "g",
+          "g",
+          "w",
+          "w",
+          "g",
+          "e",
+          "w",
+          "g",
+          "w"
+         ],
+         "start": 8,
+         "path": [
+          8,
+          5,
+          4
+         ],
+         "letters": [
+          "w",
+          "e",
+          "g"
+         ]
+        },
+        {
+         "type": "snake",
+         "key": "d1",
+         "prompt": "дом",
+         "size": 3,
+         "cells": [
+          "u",
+          "a",
+          "h",
+          "s",
+          "a",
+          "a",
+          "u",
+          "a",
+          "s"
+         ],
+         "start": 2,
+         "path": [
+          2,
+          1,
+          0,
+          3
+         ],
+         "letters": [
+          "h",
+          "a",
+          "u",
+          "s"
+         ]
+        }
+       ],
+       "skipped": 0
+      },
+      "blank": {
+       "items": [
+        {
+         "type": "blank",
+         "key": "d3",
+         "prompt": "Der … schläft.",
+         "options": [
+          "Hund",
+          "Weg",
+          "Baum",
+          "Haus"
+         ],
+         "answer": 0,
+         "sentence": "Der Hund schläft.",
+         "translation": ""
+        },
+        {
+         "type": "blank",
+         "key": "d1",
+         "prompt": "Das [alte] … steht.",
+         "options": [
+          "Haus",
+          "Weg",
+          "Hund",
+          "Baum"
+         ],
+         "answer": 0,
+         "sentence": "Das [alte] Haus steht.",
+         "translation": "Дом стоит."
+        }
+       ],
+       "skipped": 2
+      }
+     }
+    }
+   ]
   }
  ]
 }
