@@ -1,5 +1,5 @@
 {
- "_comment": "Wiktionary answers saved from the live sites in December 2026 (text CC BY-SA 4.0, Wiktionary contributors; trimmed to a few languages where long), run by web wiktionary.test.mjs, Android WiktionaryTest and iOS WiktionaryTests. rest: answers of https://en.wiktionary.org/api/rest_v1/page/definition/<title> for a word of the language learned, translated into English. wikitext: answers of https://ru.wiktionary.org/w/api.php?action=parse&format=json&formatversion=2&redirects=1&prop=wikitext|revid&origin=*&page=<title>, translated into Russian. expect: null when no usable sense, else up to three senses in order, the first example of those senses with the word between [ and ] and its translation. titles: [word, language learned, the titles asked in order]. sources: [learned, translation, host or null when no parser covers the pair].",
+ "_comment": "Wiktionary answers saved from the live sites in December 2026 (text CC BY-SA 4.0, Wiktionary contributors; trimmed to a few languages where long), run by web wiktionary.test.mjs, Android WiktionaryTest and iOS WiktionaryTests. rest: answers of https://en.wiktionary.org/api/rest_v1/page/definition/<title> for a word of the language learned, translated into English. wikitext: answers of https://ru.wiktionary.org/w/api.php?action=parse&format=json&formatversion=2&redirects=1&prop=wikitext|revid&origin=*&page=<title>, translated into Russian. expect: null when no usable sense, else up to three senses in order, the first example of those senses with the word between [ and ] and its translation. titles: [word, language learned, the titles asked in order]. sources: [learned, translation, host or null when no parser covers the pair]. Entries titled \"synthetic: ...\" are made up for edge cases the saved answers lack.",
  "rest": [
   {
    "title": "kuća",
@@ -655,6 +655,35 @@
     ]
    },
    "expect": null
+  },
+  {
+   "title": "synthetic: entities and a definition without text",
+   "learned": "sr",
+   "response": {
+    "sh": [
+     {
+      "definitions": [
+       {
+        "definition": "house &#91;building&#93; &#1114112;",
+        "parsedExamples": [
+         {
+          "example": "Ovo je <b>kuća</b> &#91;n&#93;.",
+          "translation": "This is a house."
+         }
+        ]
+       },
+       {}
+      ]
+     }
+    ]
+   },
+   "expect": {
+    "senses": [
+     "house building &#1114112,"
+    ],
+    "example": "Ovo je [kuća] n.",
+    "exampleTr": "This is a house."
+   }
   }
  ],
  "wikitext": [
@@ -774,6 +803,40 @@
     "servedby": "mw-api-ext.eqiad.main-7db44cbf8-qtjgl"
    },
    "expect": null
+  },
+  {
+   "title": "synthetic: a marked word that is a piped link",
+   "learned": "sr",
+   "response": {
+    "parse": {
+     "title": "x",
+     "wikitext": "= {{-sr-}} =\n==== Значение ====\n# [[дом]] {{пример|Ово је {{выдел|[[кућа|кући]]}} лепо.|перевод=Это дома.}}"
+    }
+   },
+   "expect": {
+    "senses": [
+     "дом"
+    ],
+    "example": "Ово је [кући] лепо.",
+    "exampleTr": "Это дома."
+   }
+  },
+  {
+   "title": "synthetic: brackets written as entities",
+   "learned": "sr",
+   "response": {
+    "parse": {
+     "title": "x",
+     "wikitext": "= {{-sr-}} =\n==== Значение ====\n# [[дом]] &#91;x&#93; {{пример|Ово је {{выдел|кућа}} &#91;n&#93;.|перевод=Это дом.}}"
+    }
+   },
+   "expect": {
+    "senses": [
+     "дом x"
+    ],
+    "example": "Ово је [кућа] n.",
+    "exampleTr": "Это дом."
+   }
   }
  ],
  "titles": [
