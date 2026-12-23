@@ -388,6 +388,9 @@ export const emptyProgress = { state: NEW, fav: false, seen: 0, last: 0, due: 0,
 // favs. A record without one for this translation, as 2.15 saved them all, has the star of fav.
 export const starOf = (p, native) => p?.favs?.[native] ?? p?.fav === true;
 export const withStar = (p, native, on) => ({ ...p, favs: { ...p.favs, [native]: on } });
+// What a progress file or a backup may hold as favs: a star, true or false, for each translation.
+export const validStars = favs => favs !== null && typeof favs === "object" && !Array.isArray(favs) &&
+    Object.values(favs).every(v => typeof v === "boolean");
 export const getProgress = key => progress.get(key);
 
 // The schedule fields at 0 are left out: most words never get them, and the storage is small.
@@ -476,7 +479,8 @@ export function exportData() {
 }
 
 export function importData(data) {
-    if (data?.app !== "reci" || typeof data.progress !== "object") throw new Error("not a progress file");
+    if (data?.app !== "reci" || typeof data.progress !== "object" ||
+        Object.values(data.progress).some(p => p?.favs !== undefined && !validStars(p.favs))) throw new Error("not a progress file");
     progress.clear();
     for (const [k, v] of Object.entries(data.progress)) progress.set(k, sparse({ ...emptyProgress, ...v }));
     saveProgress();

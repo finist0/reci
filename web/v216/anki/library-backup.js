@@ -3,7 +3,7 @@ import {Zip,ZipDeflate} from "../vendor/anki/fflate.mjs";
 import * as review from "../import-review.js";
 import {ImportLibrary} from "../import-library.js";
 import {all,languageStore} from "../decks.js";
-import {emptyProgress,backupReservation,scopedBackup as storedScope,scopeWrites,legacyProjection,prefsWritten,backupTranslations,backupPair,storedCardCount,backupSettings} from "../store.js";
+import {emptyProgress,validStars,backupReservation,scopedBackup as storedScope,scopeWrites,legacyProjection,prefsWritten,backupTranslations,backupPair,storedCardCount,backupSettings} from "../store.js";
 
 const {clockOffset,fullClockMax,storageTag,maxCleanFieldBytes} = review;
 const {residentIdentity} = review;
@@ -88,7 +88,7 @@ export function validateScope(file, clockMax = fullClockMax) {
         check(key && !key.startsWith("I:") && object(p));
         for (const [field,value] of Object.entries(p)) {
             if (field === "fav") check(typeof value === "boolean");
-            else if (field === "favs") check(object(value) && Object.values(value).every(v => typeof v === "boolean"));
+            else if (field === "favs") check(validStars(value));
             else {
                 const max = {state:3,phase:3,ivl:365,ease:350,due:Number.MAX_SAFE_INTEGER,last:Number.MAX_SAFE_INTEGER,
                     step:2147483647,streak:2147483647,lapses:2147483647,seen:2147483647,showAt:clockMax}[field];

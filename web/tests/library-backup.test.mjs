@@ -80,9 +80,12 @@ test("full export refuses local progress outside the restore domain",async () =>
     await assert.rejects(exportLibrary(),/invalidBackup/);
 });
 
-test("the star of each translation is a boolean in a backup",() => {
+test("the star of each translation is a boolean in a backup and in a progress file",() => {
     validateScope({app:"reci",progress:{kuca:{fav:true,favs:{en:false,ru:true}}}});
-    for (const favs of [{en:1},[true],"en"]) assert.throws(() => validateScope({app:"reci",progress:{kuca:{favs}}}),/invalidBackup/);
+    for (const favs of [{en:1},[true],"en",null]) {
+        assert.throws(() => validateScope({app:"reci",progress:{kuca:{favs}}}),/invalidBackup/);
+        assert.throws(() => importData({app:"reci",progress:{kuca:{favs}}}),/not a progress file/);
+    }
 });
 
 test("compatible restore rejects a forged decimal before publication",async () => {
