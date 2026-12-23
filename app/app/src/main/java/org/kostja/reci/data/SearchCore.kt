@@ -197,6 +197,13 @@ object SearchCore {
     // written.
     fun isPlain(query: String) = nfc(Accents.copied(query)).lowercase().all { it.code < 128 }
 
+    // A query ready for one language, null when nothing of it is left.
+    private fun queryKey(query: String, lang: String, plain: Boolean): String? {
+        val key = fold(query, lang)
+        // Plain Turkish I folds to ı: loosened as a loose key is.
+        return if (key.isEmpty()) null else if (!plain) key else if (serbian(lang)) loose(key) else loosen(key)
+    }
+
     // How well a field matches: 0 all of it, 1 its start, 2 the start of a word in it; text only
     // by the start of a word, 3. -1 when it does not.
     fun titleTier(field: String, q: String, sq: String = " $q") = when {
@@ -435,12 +442,8 @@ object SearchCore {
         val typed = fold(query, "").let { it.codePointCount(0, it.length) }
         val qs = HashMap<String, Pair<String, String>>()
         for (l in langs) {
-            val key = fold(query, l)
-            if (key.isNotEmpty()) {
-                // Plain Turkish I folds to ı: loosened as a loose key is.
-                val q = if (!plain) key else if (serbian(l)) loose(key) else loosen(key)
-                qs[l] = q to " $q"
-            }
+            val q = queryKey(query, l, plain) ?: continue
+            qs[l] = q to " $q"
         }
         val literal = literalKey(query)
         val privateQueries = if (literal.isEmpty()) emptyMap() else langs.associateWith { literal to " $literal" }
@@ -615,9 +618,7 @@ object SearchCore {
         for (k in 0 until minOf(2, langs.size)) {
             val lang = langs[k]
             if (lang.isEmpty() || (dir.isNotEmpty() && lang != dir)) continue
-            val key = fold(query, lang)
-            if (key.isEmpty()) continue
-            val q = if (plain && serbian(lang)) loose(key) else key
+            val q = queryKey(query, lang, plain) ?: continue
             val f = foldedSpans(shown, lang, plain) { quoted[it] != (k == 1) }
             var p = f.out.indexOf(q)
             while (p >= 0) {

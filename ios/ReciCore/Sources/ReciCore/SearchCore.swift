@@ -253,6 +253,13 @@ public enum SearchCore {
         Translit.copied(query).precomposedStringWithCanonicalMapping.lowercased().unicodeScalars.allSatisfy { $0.value < 128 }
     }
 
+    // A query ready for one language, nil when nothing of it is left.
+    private static func queryKey(_ query: String, _ lang: String, _ plain: Bool) -> String? {
+        let key = fold(query, lang)
+        // Plain Turkish I folds to ı: loosened as a loose key is.
+        return key.isEmpty ? nil : !plain ? key : serbian(lang) ? loose(key) : loosen(key)
+    }
+
     private static func starts(_ s: String, _ prefix: String) -> Bool { s.utf16.starts(with: prefix.utf16) }
 
     private static func has(_ s: String, _ part: String) -> Bool { s.range(of: part, options: .literal) != nil }
@@ -506,12 +513,7 @@ public enum SearchCore {
         let typed = fold(query, "").unicodeScalars.count
         var qs: [String: (String, String)] = [:]
         for l in langs {
-            let key = fold(query, l)
-            if !key.isEmpty {
-                // Plain Turkish I folds to ı: loosened as a loose key is.
-                let q = !plain ? key : serbian(l) ? loose(key) : loosen(key)
-                qs[l] = (q, " " + q)
-            }
+            if let q = queryKey(query, l, plain) { qs[l] = (q, " " + q) }
         }
         let literal = literalKey(query)
         let privateQueries = Dictionary(uniqueKeysWithValues: langs.filter { _ in !literal.isEmpty }.map { ($0,(literal," " + literal)) })
@@ -688,9 +690,8 @@ public enum SearchCore {
         var spans: [(Int, Int)] = []
         for (k, lang) in langs.prefix(2).enumerated() {
             if lang.isEmpty || (!dir.isEmpty && lang != dir) { continue }
-            let key = fold(query, lang)
-            if key.isEmpty { continue }
-            let q = Array((plain && serbian(lang) ? loose(key) : key).utf16)
+            guard let key = queryKey(query, lang, plain) else { continue }
+            let q = Array(key.utf16)
             let f = foldedSpans(shown, lang, plain) { quoted[$0] != (k == 1) }
             guard q.count <= f.out.count else { continue }
             for p in 0...(f.out.count - q.count) where (p == 0 || f.out[p - 1] == 0x20) && f.out[p..<(p + q.count)].elementsEqual(q) {
