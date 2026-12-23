@@ -12,14 +12,14 @@ final class AnkiMarkupTests: XCTestCase {
         let m = (fixture["mapping"] as! [Any]).map { $0 as? Int }
         return AnkiMapping(word: m[0]!, meaning: m[1]!, example: m[2], exampleTranslation: m[3], note: m[4])
     }
-    private var source: AnkiSource {
+    private var source: AnkiSource { deckOf(notes) }
+    private func deckOf(_ notes: [[String: Any]]) -> AnkiSource {
         AnkiSource(notes: notes.map { n in
             AnkiNote(guid: n["guid"] as? String, notetypeId: "t", fields: n["fields"] as! [String], sections: [AnkiSection(id: "s", name: "Deck")], noteId: n["id"] as? String)
         }, types: ["t": AnkiType(id: "t", name: "t", fields: fixture["fields"] as! [String])], html: true)
     }
 
     func testAnImportedCardKeepsBoldItalicLineBreaksListsAndLinksToItsDeck() throws {
-        // The replay of the preview has the links the first pass collected, as the import has.
         let converted = try AnkiText.map(source, mappings: ["t": mapping]).cards
         XCTAssertEqual(converted.map(\.word), notes.map { ($0["fields"] as! [String])[0] })
         XCTAssertEqual(Set(converted.map(\.word)), Set(cards.keys))
@@ -37,25 +37,35 @@ final class AnkiMarkupTests: XCTestCase {
         }
     }
 
-    func testALinkToANoteByItsIdFindsTheNoteBeforeOrAfterItOnceBothPassesRan() throws {
-        var first = [AnkiCard]()
-        let preview = try AnkiText.map(source, mappings: ["t": mapping], each: { _, card in if let card { first.append(card) } })
-        // In a single pass a note met before its target keeps the title, or nothing without one.
-        XCTAssertEqual(AnkiMarkup.plain(first.first { $0.word == "stan" }?.note ?? ""), "one room\ntwo rooms\nNext to dom and .")
-        XCTAssertEqual(preview.cards.first { $0.word == "stan" }?.note, cards["stan"]?["note"] as? String)
+    private func library() throws -> ImportLibrary {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        addTeardownBlock { try FileManager.default.removeItem(at: dir) }
+        return try ImportLibrary(dir: dir)
+    }
+
+    func testTheSameDeckReadAgainLeavesEveryCardUnchangedANoteItHoldsTwiceIncluded() throws {
+        // stan links to a note after it: the first pass over the deck already knows its headword.
+        let names = ["Front", "Back", "Example", nil, "Notes"]
+        let library = try self.library()
+        _ = try library.publish(name: "Deck", learned: "sr", translation: "en", preview: AnkiText.map(source, mappings: ["t": mapping]),
+                                family: "F", expected: 0, mapping: ["t": names])
+        var comparison = try ImportLibrary.Comparison(library, "F")
+        let twice = deckOf(notes + notes.filter { $0["id"] as? String == fixture["repeated"] as? String })
+        _ = try AnkiText.map(twice, mappings: ["t": mapping], each: { _, card in try comparison.add(XCTUnwrap(card), names) })
+        let result = comparison.finish()
+        XCTAssertEqual("\(result.direction)", "same")
+        XCTAssertEqual([result.added, result.changed, result.unchanged], [0, 0, notes.count])
     }
 
     func testTheFormattingOfATextDoesNotChangeTheDirectionAStoredDeckTeaches() throws {
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: dir) }
         let updates = fixture["updates"] as! [String: Any], stored = updates["stored"] as! [[String]]
         func preview(_ rows: [[String]], _ each: (AnkiCard) throws -> Void = { _ in }) throws -> AnkiPreview {
             let source = AnkiSource(notes: rows.map { AnkiNote(guid: $0[0], notetypeId: "t", fields: Array($0.dropFirst()), sections: [AnkiSection(id: "s", name: "Deck")]) },
                                     types: ["t": AnkiType(id: "t", name: "t", fields: ["1", "2"])], html: true)
             return try AnkiText.map(source, mappings: ["t": AnkiMapping(word: 0, meaning: 1)], each: { _, card in try each(XCTUnwrap(card)) })
         }
-        let library = try ImportLibrary(dir: dir)
+        let library = try self.library()
         _ = try library.publish(name: "Deck", learned: "sr", translation: "en", preview: preview(stored), family: "F", expected: 0,
                                 mapping: ["t": ["Front", "Back"]])
         for c in updates["cases"] as! [[String: Any]] {

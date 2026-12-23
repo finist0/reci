@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {mapNotes, NoteLinks} from "../v216/anki/anki-text.js";
+import {mapNotes} from "../v216/anki/anki-text.js";
 
 const fixture = JSON.parse(readFileSync(new URL("../../tests/anki/markup.json", import.meta.url), "utf8"));
 const roles = ["word", "meaning", "example", "exampleTranslation", "note"];
@@ -9,11 +9,7 @@ const mapping = {t: Object.fromEntries(roles.map((role, i) => [role, fixture.map
 const source = {types: {t: {id: "t", name: "t", fields: fixture.fields}}, html: true, summary: {size: fixture.notes.length},
     scan: each => fixture.notes.forEach(n => each({guid: n.guid, noteId: n.id, notetypeId: "t", fields: n.fields, sections: [{id: "s", name: "Deck"}]}))};
 
-function convert() {
-    const links = new NoteLinks();
-    mapNotes(source, mapping, {}, null, {keep: false, links});
-    return mapNotes(source, mapping, {}, null, {links}).cards;
-}
+const convert = () => mapNotes(source, mapping).cards;
 
 test("search, lists and the lock screen get the plain text of an imported card, the card its marks", async () => {
     const {mergePreview} = await import("../v216/import-library.js");

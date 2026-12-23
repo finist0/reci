@@ -26,13 +26,13 @@ class AnkiMarkupTest {
         AnkiMapping(at(0)!!, at(1)!!, at(2), at(3), at(4))
     }
     private fun JSONObject.text(name: String) = if (isNull(name)) null else getString(name)
-    private val source = AnkiSource(notes.map { n ->
+    private fun deckOf(notes: List<JSONObject>) = AnkiSource(notes.map { n ->
         AnkiNote(n.text("guid"), "t", strings(n.getJSONArray("fields")), listOf(AnkiSection("s", "Deck")), noteId = n.text("id"))
     }, mapOf("t" to AnkiType("t", "t", strings(fixture.getJSONArray("fields")))), true)
+    private val source = deckOf(notes)
     private val cards = fixture.getJSONObject("cards")
 
     @Test fun anImportedCardKeepsBoldItalicLineBreaksListsAndLinksToItsDeck() {
-        // The replay of the preview has the links the first pass collected, as the import has.
         val converted = AnkiReader.map(source, mapOf("t" to mapping)).cards
         assertEquals(cards.keys().asSequence().toList(), converted.map { it.word })
         for (c in converted) {
@@ -49,12 +49,18 @@ class AnkiMarkupTest {
         }
     }
 
-    @Test fun aLinkToANoteByItsIdFindsTheNoteBeforeOrAfterItOnceBothPassesRan() {
-        val first = ArrayList<AnkiCard>()
-        val preview = AnkiReader.map(source, mapOf("t" to mapping)) { _, card -> if (card != null) first += card }
-        // In a single pass a note met before its target keeps the title, or nothing without one.
-        assertEquals("one room\ntwo rooms\nNext to dom and .", AnkiMarkup.plain(first.single { it.word == "stan" }.note.orEmpty()))
-        assertEquals(cards.getJSONObject("stan").getString("note"), preview.cards.single { it.word == "stan" }.note)
+    @Test fun theSameDeckReadAgainLeavesEveryCardUnchangedANoteItHoldsTwiceIncluded() {
+        // stan links to a note after it: the first pass over the deck already knows its headword.
+        val names = """{"t":["Front","Back","Example",null,"Notes"]}"""
+        ImportLibrary(ApplicationProvider.getApplicationContext<Context>()).use { library ->
+            val family = library.commit("Deck", "sr", "en", AnkiReader.map(source, mapOf("t" to mapping)), expected = library.revision, mapping = names)
+            val comparison = ImportComparison(library, family, names)
+            val twice = deckOf(notes + notes.single { it.text("id") == fixture.getString("repeated") })
+            AnkiReader.map(twice, mapOf("t" to mapping)) { _, card -> comparison.add(card!!) }
+            assertEquals(MappingChange.SAME, comparison.change)
+            assertEquals(Triple(0, 0, 0), comparison.changes)
+            assertEquals(notes.size, comparison.unchanged)
+        }
     }
 
     private fun strings(o: JSONObject, name: String) = strings(o.getJSONArray(name))
