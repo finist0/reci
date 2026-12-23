@@ -2,6 +2,7 @@
 
 Run: cd data/scripts && python -m unittest test_check   (the venv of data/requirements.txt)
 """
+import json
 import unittest
 
 import build_json
@@ -65,3 +66,34 @@ class WasCheckTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TipsTest(unittest.TestCase):
+    """Each deck in the user's own language has a file of tips for its cards."""
+
+    def setUp(self):
+        self.deck = build_json.DECK
+
+    def tearDown(self):
+        build_json.DECK = self.deck
+
+    def add(self, deck, *tips):
+        build_json.DECK = build_json.DECKS[deck]
+        words = {"дело": {"key": "дело"}}
+        return build_json.add_tips(words, [json.dumps(t, ensure_ascii=False) for t in tips]), words
+
+    def test_a_tip_goes_to_its_card(self):
+        errs, words = self.add("ru-sr", {"key": "дело", "tip": "Как дела́? - Како си?"})
+        self.assertEqual((errs, words["дело"]["tips"]), (0, ["Как дела́? - Како си?"]))
+
+    def test_a_tip_without_its_card_is_refused(self):
+        errs, words = self.add("ru-sr", {"key": "делать", "tip": "Шта радиш?"})
+        self.assertEqual((errs, words["дело"]), (1, {"key": "дело"}))
+
+    def test_a_serbian_tip_is_in_cyrillic(self):
+        errs, words = self.add("ru-sr", {"key": "дело", "tip": "Kako si?"})
+        self.assertEqual((errs, words["дело"]), (1, {"key": "дело"}))
+
+    def test_the_english_decks_take_no_tips_of_these(self):
+        self.assertTrue(all("tips" not in build_json.DECKS[d] for d in ("sr-en", "ru-en")))
+        self.assertNotEqual(build_json.DECKS["sr-ru"]["tips"], build_json.DECKS["ru-sr"]["tips"])
