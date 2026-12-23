@@ -216,9 +216,10 @@ for (const [width, height] of [[320, 568], [277, 492], [240, 427]]) {
             assert.ok(r.lines > 10, `${where}: ${JSON.stringify(r)}`);
             assert.deepEqual(r.out, [], where);
             assert.equal(r.sideways, false, `${where}: the card scrolls sideways`);
-            // Its end scrolls into view: the flag of the card.
-            await page.eval("(e => { e.scrollTop = e.scrollHeight; })(document.querySelector('.card-scroll'))");
-            await page.waitFor(`(f => { const r = f.getBoundingClientRect(), c = document.querySelector('.card-wrap').getBoundingClientRect();
+            // Its end scrolls into view: the flag of the card. Scrolled at each look, as the card is
+            // drawn anew once the lookup of its words is in, which may move its text.
+            await page.waitFor(`(f => { const s = document.querySelector('.card-scroll'); s.scrollTop = s.scrollHeight;
+                const r = f.getBoundingClientRect(), c = document.querySelector('.card-wrap').getBoundingClientRect();
                 return r.bottom <= c.bottom + 1 && r.top >= c.top - 1; })(document.querySelector('[data-act="report"]'))`);
             const id = await page.eval("document.querySelector('.card-scroll').dataset.scroll");
             await page.tap('[data-act="next"]');
