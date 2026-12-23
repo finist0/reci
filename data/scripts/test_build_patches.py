@@ -11,6 +11,19 @@ from pathlib import Path
 import build_patches as bp
 
 FIXTURE = json.loads((Path(__file__).resolve().parents[2] / "tests" / "dict-patches.json").read_text())
+# git sets GIT_DIR, GIT_INDEX_FILE and others for the commands it runs (rebase --exec, hooks).
+# They win over "git -C <temporary repository>", so the test repositories would be the real one.
+OUTER_GIT = {}
+
+
+def setUpModule():
+    OUTER_GIT.update((k, v) for k, v in os.environ.items() if k.startswith("GIT_"))
+    for k in OUTER_GIT:
+        del os.environ[k]
+
+
+def tearDownModule():
+    os.environ.update(OUTER_GIT)
 
 
 def card(key, rank, meanings):
