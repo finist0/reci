@@ -138,7 +138,7 @@ public enum Grammar {
                 if key == "бити" { ids = table ? [] : ["biti", "perfect"] } else { inline = "aspect" }
             case "noun": ids = table ? [] : [nounTopic, "prepositions"]
             case "prep": ids = ["prepositions", "cases"]
-            case "pron": ids = ["pronouns", "clitics"]
+            case "pron": ids = table ? [] : ["pronouns", "clitics"]
             case "adj": ids = table ? [] : ["adjectives", "comparison"]
             case "num": ids = ["numbers"]
             case "part", "conj": ids = ["clitics", "questions"]

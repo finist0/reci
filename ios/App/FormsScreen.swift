@@ -29,7 +29,7 @@ struct FormsScreen: View {
     static let caseQuestions = ["ко? шта?": "кто? что?", "кога? чега?": "кого? чего?", "коме? чему?": "кому? чему?",
                                 "кога? шта?": "кого? что?", "чиме?": "чем?", "с ким?": "с кем?", "о коме? о чему?": "о ком? о чём?"]
     static let caseTopic = "cases"
-    private static let caseColumn: CGFloat = 56
+    fileprivate static let caseColumn: CGFloat = 56
     fileprivate static let cellPad: CGFloat = 5
     private static let formPoints: CGFloat = 17
     private static let formMinPoints: CGFloat = 12
@@ -45,6 +45,9 @@ struct FormsScreen: View {
             } else if let w = repo.word(key), let v = repo.verbFormsOf(w) {
                 Header(title: prefs.primary(w.cyr))
                 ScrollView { VerbForms(w: w, v: v).padding(.horizontal, 20).padding(.bottom, 24).frame(maxWidth: 640, alignment: .leading) }
+            } else if let w = repo.word(key), let tb = repo.storedOf(w) {
+                Header(title: prefs.primary(w.cyr))
+                ScrollView { StoredForms(w: w, tb: tb).padding(.horizontal, 20).padding(.bottom, 24).frame(maxWidth: 640, alignment: .leading) }
             } else if let w = repo.word(key), let forms = repo.formsOf(w) {
                 Header(title: prefs.primary(w.cyr))
                 ScrollView {
@@ -458,6 +461,117 @@ private struct AdjForms: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .background(RoundedRectangle(cornerRadius: 8).fill(p.card))
             .accessibilityLabel(genders + ": " + prefs.primary(spoken))
+    }
+}
+
+// The forms of a word stored whole (a pronoun, a numeral): its sections, the remark under them
+// and the topics its card would link (storedScreen in web/v216/ui.js). With the three genders the
+// name of a case stands on a line of its own above its forms, as in an adjective's table; with one
+// or two columns its short name stands before them, the full one for VoiceOver. Each row is one
+// accessibility element, each cell read with the heads of its columns.
+private struct StoredForms: View {
+    @EnvironmentObject var model: AppModel
+    let w: Word
+    let tb: Forms.StoredTable
+
+    var body: some View {
+        let p = model.palette
+        VStack(alignment: .leading, spacing: 14) {
+            GramLine(w: w)
+            ForEach(tb.sections, id: \.id) { s in section(s) }
+            if let n = tb.note {
+                (Text(remark(n.id) + " ").font(.ui(15)).foregroundColor(p.secondary)
+                    + Text(model.prefs.primary(n.example)).font(.serif(15)).foregroundColor(p.secondary))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("forms-stored-note")
+            }
+            ForEach(model.repo.storedLinksFor(w), id: \.self) { id in TableLink(id: id) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    // The remark under a table, by the id its entry gives; the example in the language learned
+    // follows it.
+    private func remark(_ id: String) -> String {
+        switch id {
+        case "clitics": t("Краткие формы не ставят после предлога и в начале фразы:")
+        case "negative": t("С предлогом отрицательное местоимение распадается:")
+        default: t("Падежные формы книжные; после предлога обычно говорят без них:")
+        }
+    }
+
+    private func section(_ s: Forms.StoredSection) -> some View {
+        let p = model.palette
+        let wide = s.head.count > 2
+        let columns = max(s.head.count, 1)
+        return VStack(alignment: .leading, spacing: 6) {
+            if let title = s.title { SectionLabel(text: t(title)) }
+            VStack(alignment: .leading, spacing: 8) {
+                if !s.head.isEmpty {
+                    HStack(spacing: 4) {
+                        if !wide { Color.clear.frame(width: FormsScreen.caseColumn, height: 1) }
+                        ForEach(s.head, id: \.self) { h in
+                            Text(t(h)).font(.ui(13, .semibold)).foregroundStyle(p.secondary)
+                                .padding(.horizontal, 6).frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    }
+                }
+                ForEach(s.rows, id: \.label) { r in
+                    let full = t(FormsScreen.caseNames[r.label] ?? r.label)
+                    RowLine(id: "forms-stored-\(s.id)-line-" + r.label)
+                    Group {
+                        if wide {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(full).font(.ui(13, .semibold)).foregroundStyle(p.secondary)
+                                cells(r, s.head, columns)
+                            }
+                        } else {
+                            HStack(alignment: .center, spacing: 0) {
+                                Text(t(FormsScreen.caseShort[r.label] ?? r.label)).font(.ui(13, .semibold)).foregroundStyle(p.secondary)
+                                    .frame(width: FormsScreen.caseColumn, alignment: .leading)
+                                    .accessibilityLabel(full)
+                                cells(r, s.head, columns)
+                            }
+                        }
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("forms-stored-\(s.id)-" + r.label)
+                }
+            }
+            .padding(10)
+            .background(RoundedRectangle(cornerRadius: 14).fill(p.highlight.opacity(0.5)))
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    // The cells of a row in columns of the same width, which a zero-high row fixes: a cell spans
+    // the columns whose forms it shares.
+    private func cells(_ r: Forms.StoredRow, _ head: [String], _ columns: Int) -> some View {
+        let starts = r.cells.reduce(into: [0]) { $0.append($0.last! + $1.span) }
+        return Grid(alignment: .topLeading, horizontalSpacing: 4, verticalSpacing: 0) {
+            GridRow { ForEach(0..<columns, id: \.self) { _ in Color.clear.frame(maxWidth: .infinity, maxHeight: 0) } }
+            GridRow {
+                ForEach(Array(r.cells.enumerated()), id: \.offset) { i, c in
+                    cell(c, Array(head.dropFirst(starts[i]).prefix(c.span))).gridCellColumns(c.span)
+                }
+            }
+        }
+    }
+
+    private func cell(_ c: Forms.StoredCell, _ heads: [String]) -> some View {
+        let p = model.palette, prefs = model.prefs
+        var text = Text("")
+        for (i, l) in c.lines.enumerated() {
+            text = text + Text((i > 0 ? "\n" : "") + prefs.primary(l.text)).foregroundColor(p.text)
+            if !l.note.isEmpty { text = text + Text(" " + prefs.primary(l.note)).foregroundColor(p.secondary) }
+        }
+        let spoken: String = c.lines.map { prefs.primary($0.note.isEmpty ? $0.text : $0.text + " " + $0.note) }.joined(separator: ", ")
+        let names: String = heads.map { t($0) }.joined(separator: ", ")
+        return text.font(.serif(16)).fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 6).padding(.vertical, 4)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background(RoundedRectangle(cornerRadius: 8).fill(p.card))
+            .accessibilityLabel(names.isEmpty ? spoken : names + ": " + spoken)
     }
 }
 

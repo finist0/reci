@@ -308,7 +308,7 @@ private fun Meaning(n: Int, text: String, links: Map<String, List<String>>? = nu
 }
 
 // The name of the way from a card to its table of forms, by the part of speech.
-private val FORMS_LINK = mapOf("noun" to "склонение", "adj" to "формы", "verb" to "спряжение")
+private val FORMS_LINK = mapOf("noun" to "склонение", "adj" to "формы", "verb" to "спряжение", "pron" to "склонение", "num" to "склонение")
 
 // The line wraps, so a verb's aspect chip and the way to its forms fit a narrow screen or a large
 // font.

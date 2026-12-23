@@ -1,0 +1,106 @@
+// The stored tables of pronouns and numerals: the way to them from the card, what they show and
+// where they lead; an ordinal numeral is declined as an adjective.
+// Usage: node --test "web/tests/ui/*.test.mjs"   (CHROME=/path/to/chrome if it is not google-chrome)
+
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import { serve, launch } from "./chrome.mjs";
+
+let server;
+before(async () => (server = await serve()));
+after(() => server.close());
+
+async function app(t, opts) {
+    const page = await launch(opts);
+    t.after(() => page.close());
+    await page.open(server.url);
+    return page;
+}
+
+// The card of a word, found by the search; its row shows it as `shown` (in Latin, say).
+async function card(page, word, shown = word) {
+    await page.tap('[data-act="search"]');
+    await page.type(word);
+    await page.tap(".row-word", shown);
+    await page.waitFor("document.querySelector('.headword')");
+}
+
+async function forms(page, word, shown = word) {
+    await card(page, word, shown);
+    await page.tap(".forms-link");
+    await page.waitFor("document.querySelector('.forms-screen .forms-table')");
+}
+
+// The rows of a section as [label, cells], a cell [colspan, text]; the label of a section with the
+// three genders is the full name on the line above its forms.
+const rows = (page, id) => page.eval(`[...document.querySelectorAll('[data-section="${id}"] tr[data-case]')].map(r => [
+    (r.querySelector('th') ?? r.previousElementSibling.querySelector('th')).innerText.trim(),
+    [...r.querySelectorAll('td')].map(e => [+e.getAttribute("colspan"), e.innerText.replace(/\\s+/g, " ").trim()]),
+])`);
+const tableLinks = page => page.eval("[...document.querySelectorAll('.forms-screen .links .link')].map(e => e.textContent)");
+
+test("a personal pronoun's grammar line leads to its cases instead of the topic links", async t => {
+    const page = await app(t);
+    await card(page, "ја");
+    assert.equal(await page.eval("document.querySelector('.gram .forms-link').textContent"), "склонение ›");
+    assert.equal(await page.eval("document.querySelector('.links')"), null, "no § links under a pronoun with a table");
+    await page.tap(".forms-link");
+    await page.waitFor("document.querySelector('.stored-table')");
+    assert.deepEqual(await rows(page, "cases"), [
+        ["им.", [[1, "ја"]]], ["род.", [[1, "мене / ме"]]], ["дат.", [[1, "мени / ми"]]], ["вин.", [[1, "мене / ме"]]],
+        ["твор.", [[1, "мном / мноме"]]], ["местн.", [[1, "мени"]]],
+    ]);
+    assert.equal(await page.eval("document.querySelector('.stored-table thead')"), null, "one number, no heads");
+    assert.equal(await page.eval("document.querySelector('.stored-table tr[data-case=gen] th').getAttribute('aria-label')"), "родительный");
+    assert.equal(await page.eval("document.querySelector('[data-note=clitics]').textContent"),
+        "Краткие формы не ставят после предлога и в начале фразы: без мене, према њему");
+    const links = await tableLinks(page);
+    assert.equal(links.length, 2, "pronouns and clitics");
+    await page.tap(".forms-screen .links .link", links[0]);
+    await page.waitFor("document.querySelector('.screen.topic')");
+});
+
+test("a possessive pronoun shows its genders, the forms they share once, and the accusative of a living being", async t => {
+    const page = await app(t);
+    await forms(page, "мој");
+    const sg = await rows(page, "sg");
+    assert.deepEqual(sg[0], ["именительный", [[1, "мој"], [1, "моје"], [1, "моја"]]]);
+    assert.deepEqual(sg[1], ["родительный", [[2, "мог / мога / мојег / мојега"], [1, "моје"]]]);
+    assert.deepEqual(sg[3], ["винительный", [[1, "мој (град) мог / мога / мојег / мојега (брата)"], [1, "моје"], [1, "моју"]]]);
+    assert.equal(sg.length, 6, "no vocative row");
+    assert.deepEqual((await rows(page, "pl"))[1], ["родительный", [[3, "мојих"]]]);
+    assert.match(await page.eval("document.querySelector('.forms-screen').innerText"), /Единственное число[\s\S]*Множественное число/i);
+});
+
+test("он shows the three genders of the singular with their clitics", async t => {
+    const page = await app(t);
+    await forms(page, "он");
+    assert.deepEqual((await rows(page, "sg"))[3], ["винительный", [[2, "њега / га"], [1, "њу / је / ју"]]]);
+    assert.equal(await page.eval("document.querySelectorAll('.forms-screen .label').length"), 0, "one section, no title");
+});
+
+test("оба shows only its plural, the masculine and the neuter as one", async t => {
+    const page = await app(t);
+    await forms(page, "оба");
+    assert.deepEqual((await rows(page, "pl"))[1], ["родительный", [[2, "обају"], [1, "обеју"]]]);
+    assert.equal(await page.eval("document.querySelector('[data-note=numerals] .sr-text').textContent"), "са оба брата");
+});
+
+test("the table follows the Latin setting", async t => {
+    const page = await app(t, { storage: { "reci.prefs": JSON.stringify({ deck: "sr-ru", latinFirst: true }) } });
+    await forms(page, "ја", "ja");
+    assert.deepEqual((await rows(page, "cases"))[1], ["род.", [[1, "mene / me"]]]);
+});
+
+test("an ordinal numeral has the table of an adjective", async t => {
+    const page = await app(t);
+    await forms(page, "трећи");
+    await page.waitFor("document.querySelector('.adj-table')");
+    assert.match(await page.eval("document.querySelector('.forms-screen').innerText"), /трећи град · треће село · трећа кућа/);
+});
+
+test("a numeral without forms has no way to a table", async t => {
+    const page = await app(t);
+    await card(page, "неколико");
+    assert.equal(await page.eval("document.querySelector('.forms-link')"), null);
+});
