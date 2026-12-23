@@ -61,6 +61,8 @@ Examples:
 ## Stress
 
 - A combining acute U+0301 right after the stressed vowel: `рабо́та`, `[пи́шешь]`.
+- `data/scripts/check_ru_stress.py <dump>` compares every stressed word with Wiktionary and fails on
+  a difference. A right form the dump lacks goes into `data/ru-stress-allowed.tsv` with the reason.
 - `ё` is always stressed and takes no mark: `ещё`, `[пришёл]`.
 - Words of one syllable take no mark: `дом`, `[был]`. Every word of two or more syllables in
   `acc`, the brackets, `syn`, `ant`, `related.ru` and `forms` has exactly one mark.

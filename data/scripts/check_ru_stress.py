@@ -1,123 +1,85 @@
 #!/usr/bin/env python3
-"""Compare the stress marks of the Russian deck with Wiktionary (the kaikki.org Russian dump).
+"""Compare the stress marks of the Russian decks with Wiktionary (the kaikki.org Russian dump).
 
-Usage: check_ru_stress.py <ru.jsonl> [--fix] [cards.jsonl ...]
-Lists every Russian word whose stress the dump gives otherwise. With --fix, a word whose forms
-in the dump all agree on one stress is set to it; the rest stay listed for a person to decide.
-Without files, all of data/ru-sr/words is checked.
+Usage: check_ru_stress.py <ru.jsonl> [cards.jsonl ...]
+Lists every stressed Russian word the dump gives only with another stress, in any text of a card, and
+exits with 1 if there is one. The forms data/ru-stress-allowed.tsv names are right although the dump
+lacks them. Without files, data/ru-sr/words and data/en/ru are checked.
 """
 import json
 import re
 import sys
 import unicodedata
-from collections import Counter, defaultdict
+from collections import defaultdict
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
-SRC = ROOT / "data" / "ru-sr" / "words"
-ACUTE = "́"
-VOWELS = set("аеёиоуыэюя")
-WORD = re.compile(r"[А-Яа-яЁё́]+")
-# Serbian labels in the forms of a card: кратко (short forms), ген., мн., свр.
-LABELS = {"кратко", "ген", "мн", "комп", "свр", "несвр", "нескл", "двовид", "инстр", "дат", "вин", "лок"}
-
-
-def nfc(s):
-    return unicodedata.normalize("NFC", s)
+DATA = Path(__file__).resolve().parents[1]
+ALLOWED = DATA / "ru-stress-allowed.tsv"
+ACUTE = "\u0301"
+WORD = re.compile(rf"[А-Яа-яЁё{ACUTE}]+(?:-[А-Яа-яЁё{ACUTE}]+)*")
 
 
 def bare(w):
     return w.replace(ACUTE, "").lower()
 
 
-def stressed(w):
-    """The word lower-cased with its stress: the position of the acute, or of ё."""
-    w = w.lower()
-    if ACUTE in w:
-        return w
-    return w if "ё" in w else None
+def stressed_words(text):
+    """The words of text with a stress, lower-cased: an acute, or ё, which is always stressed."""
+    return [w for w in WORD.findall(unicodedata.normalize("NFC", text).lower()) if ACUTE in w or "ё" in w]
 
 
-def texts(card):
-    """(field, text) of the Russian parts of a card that carry stress marks."""
-    yield "acc", card.get("acc", "")
-    yield "forms", card.get("forms", "")
-    for i, ex in enumerate(card.get("examples", [])):
-        b = re.search(r"\[([^\]]*)\]", ex.get("ru", ""))
-        if b:
-            yield f"ex{i}", b.group(1)
-    for f in ("syn", "ant"):
-        for i, w in enumerate(card.get(f, [])):
-            yield f"{f}{i}", w
-    for i, r in enumerate(card.get("related", [])):
-        yield f"rel{i}", r.get("ru", "")
+def strings(value):
+    """Every text of a card but its keys: they carry no stress, and "was" keeps old spellings."""
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, dict):
+        for k, v in value.items():
+            if k not in ("key", "was"):
+                yield from strings(v)
+    elif isinstance(value, list):
+        for v in value:
+            yield from strings(v)
+
+
+def main_only(w):
+    """The word without its secondary stresses, which come before the main one."""
+    *first, last = w.split(ACUTE)
+    return "".join(first) + ACUTE + last if first else w
+
+
+def read_dump(path, need):
+    """The stressed forms the dump gives for each bare word of need, also with the main stress alone."""
+    known = defaultdict(set)
+    with open(path, encoding="utf-8") as dump:
+        for line in dump:
+            e = json.loads(line)
+            for f in e.get("forms", []) + [{"form": e.get("word", "")}]:
+                if " " in f.get("form", "") or "romanization" in f.get("tags", []):
+                    continue
+                for w in stressed_words(f.get("form", "")):
+                    if bare(w) in need:
+                        known[bare(w)] |= {w, main_only(w)}
+    return known
+
+
+def mismatches(dump, paths, allowed):
+    """(file, key, word, the forms of the dump) of each word the dump stresses otherwise."""
+    found = [(p.name, card["key"], w)
+             for p in paths for card in map(json.loads, p.read_text(encoding="utf-8").splitlines())
+             for s in strings(card) for w in stressed_words(s)]
+    known = read_dump(dump, {bare(w) for _, _, w in found})
+    return [(name, key, w, sorted(known[bare(w)])) for name, key, w in dict.fromkeys(found)
+            if known[bare(w)] and w not in known[bare(w)] and w not in allowed]
 
 
 def main():
-    dump = sys.argv[1]
-    fix = "--fix" in sys.argv
-    paths = [Path(a) for a in sys.argv[2:] if a != "--fix"] or sorted(SRC.glob("*.jsonl"))
-    files = {p: [json.loads(l) for l in p.read_text(encoding="utf-8").splitlines() if l.strip()] for p in paths}
-    need = {bare(w) for cards in files.values() for c in cards for _, t in texts(c)
-            for w in WORD.findall(nfc(t)) if sum(ch in VOWELS for ch in w.lower()) > 1}
-    known = defaultdict(set)
-    for line in open(dump, encoding="utf-8"):
-        e = json.loads(line)
-        for f in e.get("forms", []) + [{"form": e.get("word", "")}]:
-            form = nfc(f.get("form", ""))
-            if " " in form or "romanization" in f.get("tags", []):
-                continue
-            k = bare(form)
-            if k in need and (s := stressed(form)):
-                known[k].add(s)
-    stat = Counter()
-    for path, cards in files.items():
-        changed = False
-        for c in cards:
-            for field, t in texts(c):
-                for w in WORD.findall(nfc(t)):
-                    k = bare(w)
-                    if field == "forms" and k in LABELS:
-                        continue
-                    if k not in known or sum(ch in VOWELS for ch in k) < 2:
-                        continue
-                    if w.lower() in known[k]:
-                        stat["agrees"] += 1
-                        continue
-                    if fix and len(known[k]) == 1:
-                        right = next(iter(known[k]))
-                        new = "".join(r.upper() if o.isupper() else r for o, r in zip(w.replace(ACUTE, ""), right.replace(ACUTE, "")))
-                        pos = right.find(ACUTE)
-                        if pos > 0:
-                            new = new[:pos] + ACUTE + new[pos:]
-                        _replace(c, field, w, new)
-                        changed = True
-                        stat["fixed"] += 1
-                        print(f"fixed\t{c['key']}\t{field}\t{w}\t{new}")
-                    else:
-                        stat["differs"] += 1
-                        print(f"differs\t{c['key']}\t{field}\t{w}\t{' / '.join(sorted(known[k]))}")
-        if changed:
-            path.write_text("".join(json.dumps(c, ensure_ascii=False, separators=(",", ":")) + "\n" for c in cards),
-                            encoding="utf-8")
-    print(dict(stat), file=sys.stderr)
-
-
-def _replace(card, field, old, new):
-    if field == "acc":
-        card["acc"] = card["acc"].replace(old, new, 1)
-    elif field == "forms":
-        card["forms"] = card["forms"].replace(old, new, 1)
-    elif field.startswith("ex"):
-        ex = card["examples"][int(field[2:])]
-        b = re.search(r"\[([^\]]*)\]", ex["ru"])
-        ex["ru"] = ex["ru"][:b.start(1)] + b.group(1).replace(old, new, 1) + ex["ru"][b.end(1):]
-    elif field.startswith("rel"):
-        r = card["related"][int(field[3:])]
-        r["ru"] = r["ru"].replace(old, new, 1)
-    else:
-        f, i = field[:3], int(field[3:])
-        card[f][i] = card[f][i].replace(old, new, 1)
+    paths = [Path(a) for a in sys.argv[2:]] or \
+        [p for d in ("ru-sr/words", "en/ru") for p in sorted((DATA / d).glob("*.jsonl"))]
+    allowed = {line.split("\t")[0] for line in ALLOWED.read_text(encoding="utf-8").splitlines()}
+    bad = mismatches(sys.argv[1], paths, allowed)
+    for name, key, w, right in bad:
+        print(f"{name}\t{key}\t{w}\t{' / '.join(right)}")
+    sys.exit(bool(bad))
 
 
 if __name__ == "__main__":
