@@ -1,4 +1,4 @@
-import { t, locale } from "./decks.js";
+import { t, locale, current } from "./decks.js";
 import { ImportLibrary, canonicalTag } from "./import-library.js";
 import { address, stage, renew, claim, jobs, discard, replace, download, limit } from "./import-inbox.js";
 import * as review from "./import-review.js";
@@ -378,7 +378,7 @@ async function screen(initial,initialError,changed) {
         }
         body.append(button(t("Предпросмотр"),() => run(async () => {
             message.textContent = t("Подготовка предпросмотра…");
-            result = await ask({mappings,selected:[...selected],family});
+            result = await ask({mappings,selected:[...selected],family,course:[current().target,current().native]});
             message.textContent = "";
             comparison = result.comparison;
             confirmView();

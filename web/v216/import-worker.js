@@ -53,7 +53,7 @@ export function summary({replay,...packet}) {
 }
 // One pass keeps the counts, the first cards of each type, the language sample
 // and the comparison with the family it updates, not the cards.
-export function review(mappings,selected,profiles,progress,family) {
+export function review(mappings,selected,profiles,progress,family,course = []) {
     const ids = new Set(selected), from = source;
     const select = n => {
         if (!Object.hasOwn(mappings,n.notetypeId)) return null;
@@ -81,7 +81,7 @@ export function review(mappings,selected,profiles,progress,family) {
     }});
     detector ??= new AnkiLanguages(profiles);
     return {count,skipped,groups:[...groups.values()],names,
-        guess:detector.pair(sample,{learnedHint:hints.learned,translationHint:hints.translation}),
+        guess:detector.pair(sample,{learnedHint:hints.learned,translationHint:hints.translation,course}),
         comparison:comparison.result(),
         replay:each => mapNotes(from,mappings,{},null,{select,keep:false,each:(note,card) => card && each(card,note,from.types[note.notetypeId])})};
 }
@@ -113,7 +113,7 @@ if (typeof WorkerGlobalScope !== "undefined" && self instanceof WorkerGlobalScop
         else if (data.samples) result = sectionSamples(data.samples);
         else {
             const profiles = detector ? null : await fetch(new URL("../../app/app/src/main/assets/anki-languages.json",import.meta.url)).then(r => r.json());
-            reviewed = review(data.mappings,data.selected,profiles,(done,total) => self.postMessage({done,total}),data.family);
+            reviewed = review(data.mappings,data.selected,profiles,(done,total) => self.postMessage({done,total}),data.family,data.course);
             result = summary(reviewed);
         }
         self.postMessage({result});
