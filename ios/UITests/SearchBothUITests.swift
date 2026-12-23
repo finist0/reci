@@ -85,6 +85,24 @@ final class SearchBothUITests: XCTestCase {
         XCTAssertTrue(m.allSatisfy { plain($0) == "headword:помощь" || plain($0).hasSuffix(":помощь") }, "\(m)")
     }
 
+    func testTheDirectionOfTheDeckLearnedLooksInItAloneTheOtherOneInBoth() {
+        openSearch()
+        app.shown(inText).tap(.value(inText, in: ["Включено", "1"]))
+        // The Russian card is found by its Serbian translation while both directions are searched.
+        type("помоћ")
+        XCTAssertTrue(row("помощь").appears(within: uiWait))
+        app.buttons["dir:sr"].tap(.selected(app.buttons["dir:sr"]))
+        XCTAssertTrue(row("помощь").waitForNonExistence(timeout: uiWait))
+        XCTAssertTrue(row("помоћ").exists)
+        // Russian to Serbian: the card of the dictionary of that direction, and the user's own
+        // by its translation.
+        app.buttons["dir:ru"].tap(.selected(app.buttons["dir:ru"]))
+        clear()
+        type("помощь")
+        XCTAssertTrue(row("помощь").appears(within: uiWait))
+        XCTAssertTrue(row("помоћ").appears(within: uiWait))
+    }
+
     func testOneLetterMarksOnlyTheHeadword() {
         openSearch()
         type("к")

@@ -357,14 +357,14 @@ struct SearchScreen: View {
 
     private var typed: String { q.trimmingCharacters(in: .whitespaces) }
 
-    // The deck searched along and its cards, once they are in.
-    private var paired: Deck? { SearchCore.pairedDeck(model.deck, Decks.all) }
+    // The deck searched along, if the direction looks there, and its cards, once they are in.
+    private var paired: Deck? { SearchCore.searchedDecks(model.deck, dir, Decks.all).dropFirst().first }
     private var other: OtherDecks.Held? { paired.flatMap { others.held($0.id) } }
 
     // The deck learned first; the deck searched along once its cards are indexed.
     private var indexes: [SearchCore.Index] {
         guard let index else { return [] }
-        return [index] + (pindex.map { [$0] } ?? [])
+        return [index] + (other == nil ? [] : pindex.map { [$0] } ?? [])
     }
 
     private var textKey: String {

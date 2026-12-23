@@ -34,7 +34,7 @@ func grammarMarked(_ a: AttributedString, _ s: String, _ model: AppModel, _ sh: 
     let shown = segs.map(\.text).joined()
     let braced = segs.map { $0.kind == .p ? $0.text : "{" + $0.text + "}" }.joined()
     var out = a
-    markSpans(&out, shown, SearchCore.marks(braced, q, [d.native, d.target], head: head, dir: sh.dir(model)), model.palette.highlight)
+    markSpans(&out, shown, SearchCore.marks(braced, q, [d.native, d.target], head: head, dir: sh.dir(model), learn: d.target), model.palette.highlight)
     return out
 }
 
@@ -45,7 +45,7 @@ func lineMarked(_ a: AttributedString, lang: String, _ model: AppModel, _ sh: Sh
     let d = model.deck
     let text = String(a.characters)
     var out = a
-    markSpans(&out, text, SearchCore.marks(text, q, [lang, lang == d.target ? d.native : d.target], dir: sh.dir(model)), model.palette.highlight)
+    markSpans(&out, text, SearchCore.marks(text, q, [lang, lang == d.target ? d.native : d.target], dir: sh.dir(model), learn: d.target), model.palette.highlight)
     return out
 }
 
