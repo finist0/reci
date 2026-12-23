@@ -1,0 +1,25 @@
+{
+    "comment": "The mark after the gender of a noun when its main translation has another gender (Labels.genderHint, data.js genderHint), for each deck, interface language and script. word: the fields of the card; hint: the text after the gender, empty for none. cards: what build_json.py writes into each deck for some of its nouns: [ruGram, ruNoun], empty strings for no mark.",
+    "cases": [
+        {"deck": "sr-ru", "ui": "ru", "latin": false, "word": {"gram": "м. р.", "ruGram": "ж. р.", "ruNoun": "проблема"}, "hint": "  ≠ рус. «проблема» ж. р."},
+        {"deck": "sr-ru", "ui": "ru", "latin": true, "word": {"gram": "ж. р.", "ruGram": "м. р.", "ruNoun": ""}, "hint": "  · в рус. м. р."},
+        {"deck": "sr-ru", "ui": "sr", "latin": true, "word": {"gram": "м. р.", "ruGram": "ж. р.", "ruNoun": "проблема"}, "hint": "  ≠ rus. „проблема” ж. р."},
+        {"deck": "ru-sr", "ui": "sr", "latin": false, "word": {"gram": "ж. р.", "ruGram": "м. р.", "ruNoun": "проблем"}, "hint": "  ≠ срп. „проблем” м. р."},
+        {"deck": "ru-sr", "ui": "sr", "latin": true, "word": {"gram": "ж. р.", "ruGram": "м. р.", "ruNoun": "проблем"}, "hint": "  ≠ srp. „problem” m. r."},
+        {"deck": "ru-sr", "ui": "sr", "latin": false, "word": {"gram": "м. р.", "ruGram": "ж. р.", "ruNoun": ""}, "hint": "  · у срп. ж. р."},
+        {"deck": "ru-sr", "ui": "sr", "latin": true, "word": {"gram": "с. р.", "ruGram": "ж. р.", "ruNoun": ""}, "hint": "  · u srp. ž. r."},
+        {"deck": "ru-sr", "ui": "ru", "latin": false, "word": {"gram": "ж. р.", "ruGram": "м. р.", "ruNoun": "проблем"}, "hint": "  ≠ серб. «проблем» м. р."},
+        {"deck": "ru-sr", "ui": "ru", "latin": true, "word": {"gram": "ж. р.", "ruGram": "м. р.", "ruNoun": "проблем"}, "hint": "  ≠ серб. «problem» m. r."},
+        {"deck": "ru-sr", "ui": "en", "latin": false, "word": {"gram": "ж. р.", "ruGram": "м. р.", "ruNoun": "проблем"}, "hint": "  ≠ Serb. “проблем” м. р."},
+        {"deck": "ru-sr", "ui": "sr", "latin": false, "word": {"gram": "м. р.", "ruGram": "", "ruNoun": ""}, "hint": ""},
+        {"deck": "ru-en", "ui": "en", "latin": false, "word": {"gram": "m.", "ruGram": "ж. р.", "ruNoun": ""}, "hint": ""},
+        {"deck": "sr-en", "ui": "en", "latin": true, "word": {"gram": "m.", "ruGram": "ж. р.", "ruNoun": "проблема"}, "hint": ""}
+    ],
+    "cards": {
+        "sr-ru": {"проблем": ["ж. р.", "проблема"], "кафа": ["м. р.", "кофе"], "панда": ["", ""], "брат": ["", ""]},
+        "ru-sr": {"проблема": ["м. р.", "проблем"], "минута": ["м. р.", "минут"], "год": ["ж. р.", "година"], "кофе": ["ж. р.", "кафа"],
+                  "боль": ["м. р.", "бол"], "огонь": ["ж. р.", ""], "вокзал": ["ж. р.", ""], "евро": ["", ""], "брат": ["", ""]},
+        "sr-en": {"проблем": ["", ""]},
+        "ru-en": {"проблема": ["", ""]}
+    }
+}

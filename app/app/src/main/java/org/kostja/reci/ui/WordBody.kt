@@ -387,8 +387,9 @@ private fun GramMark(w: Word) {
     val p = LocalPalette.current
     if (w.gram.isBlank()) return
     Spacer(Modifier.width(8.dp))
-    // The gender in Russian is a hint for those who read Russian translations only.
-    if (w.ruGram.isBlank() || sh.deck.native != "ru") {
+    // The gender of the translation is a hint for those who read the translations only.
+    val hint = Labels.genderHint(w, sh.deck)
+    if (hint == null) {
         Text(
             sh.native(w.gram),
             fontSize = 14.sp.card(),
@@ -399,8 +400,8 @@ private fun GramMark(w: Word) {
         val strong = w.ruNoun.isNotBlank()
         Text(
             buildAnnotatedString {
-                withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(w.gram) }
-                if (strong) append(t("  ≠ рус. «%s» %s", w.ruNoun, w.ruGram)) else append(t("  · в рус. %s", w.ruGram))
+                withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(sh.native(w.gram)) }
+                append(hint)
             },
             fontSize = 13.sp.card(),
             color = if (strong) Color.White else MarkDontKnow,

@@ -338,15 +338,15 @@ struct GramLine: View {
         guard !w.gram.isEmpty else { return out }
         var g = AttributedString("  " + prefs.native(w.gram))
         g.font = .ui(14 * k, .semibold)
-        // The gender in Russian is a hint for those who read Russian translations only.
-        if w.ruGram.isEmpty || sh.deck(model).native != "ru" {
+        // The gender of the translation is a hint for those who read the translations only.
+        guard let hint = Labels.genderHint(w, prefs) else {
             g.foregroundColor = w.pos == "noun" ? model.palette.accent : model.palette.text
             return out + g
         }
-        // A different gender than in Russian; the strong mark when the Russian word looks alike.
+        // A different gender than in the translation; the strong mark when the translation looks alike.
         g.foregroundColor = w.ruNoun.isEmpty ? markUnsure : markDontKnow
         out += g
-        out += AttributedString(w.ruNoun.isEmpty ? t("  · в рус. %s", w.ruGram) : t("  ≠ рус. «%s» %s", w.ruNoun, w.ruGram))
+        out += AttributedString(hint)
         return out
     }
 }

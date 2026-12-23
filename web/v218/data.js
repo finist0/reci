@@ -1,7 +1,7 @@
 // Labels and text helpers, the same as in the Android app (data/Models.kt, Translit.kt, Accents.kt).
 // The labels are Russian; t() turns them into the user's language when they are read.
 
-import { t } from "./decks.js";
+import { t, native, current } from "./decks.js";
 
 const levelsRu = [
     [1, "A1 · Начальный"],
@@ -83,6 +83,16 @@ const posNames = {
 };
 
 export const pos = code => (posNames[code] ? t(posNames[code]) : code);
+
+const genderHints = { ru: ["  ≠ рус. «%s» %s", "  · в рус. %s"], sr: ["  ≠ серб. «%s» %s", "  · в серб. %s"] };
+
+// The gender of the translation after the gender of a noun, for a reader of the translations:
+// the strong mark names a translation that looks alike. Empty where the genders agree.
+export function genderHint(w) {
+    const hint = w.ruGram && genderHints[current().native];
+    if (!hint) return "";
+    return w.ruNoun ? t(hint[0], native(w.ruNoun), native(w.ruGram)) : t(hint[1], native(w.ruGram));
+}
 
 const latin = {
     "а": "a", "б": "b", "в": "v", "г": "g", "д": "d", "ђ": "đ", "е": "e", "ж": "ž", "з": "z",
