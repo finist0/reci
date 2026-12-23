@@ -183,6 +183,11 @@ object Prefs {
         } else putInt(Decks.scoped("card_count"),cardCount+1)
     }
 
+    // Where a card hides the word, a field to type it instead of the button that shows it.
+    var typeAnswer: Boolean
+        get() = bool("type_answer", false)
+        set(v) = setBool("type_answer", v)
+
     var useMarks: Boolean
         get() = bool("use_marks", true)
         set(v) = setBool("use_marks", v)
@@ -461,7 +466,7 @@ object Prefs {
     // customWord) are gone: a file that has them loads, and they are left out.
     private fun portable(deck: Deck = Decks.current) = listOf(
         "latinFirst" to "latin_first", "showBothScripts" to "show_both", "autoSpeak" to "auto_speak",
-        "useMarks" to "use_marks", "reviewKnown" to "review_known",
+        "useMarks" to "use_marks", "typeAnswer" to "type_answer", "reviewKnown" to "review_known",
         "cardMode" to "card_mode", "activeSize" to "active_size", "cardCount" to Decks.scoped("card_count",deck),
         "accentMode" to "accent_mode", "accentKey" to "accent_key", "theme" to "theme", "wordSize" to "word_size", "glassBlur" to "glass_blur", "glassDim" to "glass_dim", "order" to "order",
         "shuffleSeed" to Decks.scoped("shuffle_seed",deck), "uiLang" to "ui_lang",
@@ -550,7 +555,7 @@ object Prefs {
             if (v == null || v == JSONObject.NULL) continue
             when (name) {
                 "uiLang","themeMode","searchDir","searchOff" -> edit.putString(key,v as String)
-                "latinFirst","showBothScripts","autoSpeak","useMarks","reviewKnown","accentKey",
+                "latinFirst","showBothScripts","autoSpeak","useMarks","typeAnswer","reviewKnown","accentKey",
                 "searchKeys","searchByMeaning","searchInText" -> edit.putBoolean(key,v as Boolean)
                 "cardCount" -> {
                     val clock = (v as Number).toLong()
