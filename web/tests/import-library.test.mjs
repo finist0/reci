@@ -60,8 +60,8 @@ test("a seeded pair migrates once and the learning queue uses its sections and p
     assert.deepEqual(R.categories(),f.categories);
     await R.switchDeck(D.pick(f.learned,f.translation).id);
     assert.ok(D.targets().includes(f.learned));
-    const [field,...senses] = JSON.parse(readFileSync(new URL("../../tests/anki/german-review.json",import.meta.url))).senses;
-    assert.deepEqual(importedSenses(field).map(s => s.text),senses);
+    for (const [field,...senses] of JSON.parse(readFileSync(new URL("../../tests/anki/german-review.json",import.meta.url))).senseCases)
+        assert.deepEqual(importedSenses(field).map(s => s.text),senses);
     assert.deepEqual(R.sectionFamilies().map(row => row.id),[family.id]);
     const section = family.sections.find(s => s.source === "15").id;
     for (const s of family.sections) assert.equal(R.counts().get(s.id)[0],f.sectionCounts[s.name]);
