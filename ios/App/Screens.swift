@@ -463,16 +463,6 @@ struct SearchScreen: View {
                 .padding(.horizontal, 14)
             }
             .padding(.bottom, 8)
-            // The letters slide in from the right, and the results make room below them. They
-            // fade as they go, so the list rising over them does not cover them half gone. One
-            // row: the alphabet of the last letter typed; in an empty field that of the keyboard. A
-            // single row is not one of two alphabets to choose from: it stays.
-            if !rows.isEmpty && model.prefs.searchKeys {
-                let shown = SearchCore.keyAlphabet(layout, q, last: alphabet)
-                keys(rows.filter { rows.count == 1 || shown.isEmpty || rowAlphabet[$0.alphabet] == shown })
-                    .transition(.move(edge: .trailing).combined(with: .opacity))
-                    .onChange(of: shown, initial: true) { _, now in alphabet = now }
-            }
             List {
                 ForEach(sections, id: \.id) { s in
                     let type = t(typeNames[s.type] ?? s.type)
@@ -496,6 +486,22 @@ struct SearchScreen: View {
             }
             .scrollContentBackground(.hidden)
             .contentMargins(.top, 0, for: .scrollContent)
+            // The letters slide in from the right over the results and stay at the top while the
+            // results scroll under them. At the top of the list the results start below them, so
+            // none is covered for good; the room they leave grows and shrinks as they slide. One
+            // row: the alphabet of the last letter typed; in an empty field that of the keyboard. A
+            // single row is not one of two alphabets to choose from: it stays.
+            .safeAreaInset(edge: .top, spacing: 0) {
+                if !rows.isEmpty && model.prefs.searchKeys {
+                    let shown = SearchCore.keyAlphabet(layout, q, last: alphabet)
+                    keys(rows.filter { rows.count == 1 || shown.isEmpty || rowAlphabet[$0.alphabet] == shown })
+                        .transition(.move(edge: .trailing))
+                        .onChange(of: shown, initial: true) { _, now in alphabet = now }
+                        // VoiceOver reaches the letters before the results they lie over.
+                        .accessibilitySortPriority(1)
+                }
+            }
+            .accessibilityElement(children: .contain)
         }
         // UI tests: the sections of the hits, whether the list has made their rows or not, in the
         // value of an element "searchSections" ("sr:words|ru:words"). Over the whole screen, as
@@ -764,6 +770,11 @@ struct SearchScreen: View {
         .background(RoundedRectangle(cornerRadius: 16).fill(p.keysCard).shadow(color: .black.opacity(0.14), radius: 3, y: 2))
         .padding(.horizontal, 14).padding(.top, 2).padding(.bottom, 10)
         .frame(maxWidth: .infinity)
+        // The ground hides the results scrolled under the letters, and keeps a tap beside them
+        // from reaching one.
+        .background(p.bg)
+        .overlay(alignment: .bottom) { Rectangle().fill(p.divider).frame(height: 0.5) }
+        .contentShape(Rectangle())
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("searchKeys")
     }

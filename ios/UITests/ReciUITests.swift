@@ -43,6 +43,11 @@ extension XCUIApplication {
             }
             return (tops(tree) + [keyboard.frame.minY]).min()
         }
+        // The letters of the search lie over the top of its list: a row under them takes no tap, and
+        // a drag that starts on them moves nothing.
+        func lettersBottom(_ s: XCUIElementSnapshot) -> CGFloat? {
+            s.identifier == "searchKeys" ? s.frame.maxY : s.children.lazy.compactMap(lettersBottom).first
+        }
         let origin = coordinate(withNormalizedOffset: .zero)
         var back = false
         var last = ""
@@ -52,17 +57,18 @@ extension XCUIApplication {
                 continue
             }
             let frame = shot.frame
+            let top = max(frame.minY, lettersBottom(tree) ?? 0)
             let bottom = keyboardTop(tree).map { min(frame.maxY, $0) } ?? frame.maxY
             let found = (try? el.snapshot())?.frame
-            if let f = found, f.minY >= frame.minY - 1 && f.maxY <= bottom + 1 { return true }
+            if let f = found, f.minY >= top - 1 && f.maxY <= bottom + 1 { return true }
             // The list stood still: its end.
             let now = first(.cell, shot).map { "\($0.frame)" } ?? ""
             if now == last && found == nil { back.toggle() }
             last = now
             let up = found.map { $0.maxY > bottom } ?? !back
-            let span = max(30, min(240, bottom - frame.minY - 40))
-            let low = origin.withOffset(CGVector(dx: frame.midX, dy: frame.minY + 20 + span))
-            let high = origin.withOffset(CGVector(dx: frame.midX, dy: frame.minY + 20))
+            let span = max(30, min(240, bottom - top - 40))
+            let low = origin.withOffset(CGVector(dx: frame.midX, dy: top + 20 + span))
+            let high = origin.withOffset(CGVector(dx: frame.midX, dy: top + 20))
             (up ? low : high).press(forDuration: 0.05, thenDragTo: up ? high : low, withVelocity: .slow, thenHoldForDuration: 0.2)
         }
         return false
@@ -367,6 +373,28 @@ final class ReciUITests: XCTestCase {
         field.typeText("хотеть")
         XCTAssertTrue(hit("хотеть").appears(within: uiWait), "the Russian card of the new deck")
         XCTAssertFalse(hit("хтети").exists, "none of the deck before")
+    }
+
+    // The letters stay at the top while the results scroll under them; at the top of the list
+    // nothing is under them.
+    func testTheLettersStayOverTheResultsThatScrollUnderThem() {
+        let field = app.textFields["searchField"]
+        app.buttons["Поиск"].tap(.shows(field))
+        field.takeFocus()
+        field.typeText("к")
+        let panel = app.element("searchKeys")
+        XCTAssertTrue(panel.appears(within: uiWait))
+        let first = app.cells.firstMatch
+        XCTAssertTrue(first.appears(within: uiWait))
+        let rest = panel.frame
+        XCTAssertGreaterThanOrEqual(first.frame.minY, rest.maxY - 1, "at the top nothing is under the letters")
+
+        app.collectionViews.firstMatch.swipeUp()
+        XCTAssertEqual(panel.frame, rest, "the letters stay where they were")
+        XCTAssertTrue(eventually {
+            self.app.cells.allElementsBoundByIndex.contains { $0.frame.minY < rest.maxY && $0.frame.maxY > rest.minY }
+        }, "results pass under the letters")
+        app.shown(app.buttons["letter:ћ"]).tap(.value(field, in: ["кћ"]))
     }
 
     func testTheFirstResultOpensWithTheLettersOutAndWithThemHidden() {
