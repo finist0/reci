@@ -1,6 +1,6 @@
 // The shell and its lazy modules are an atomic install. Publish the next graph
 // under new URLs and keep the previous graph available to open documents.
-const CACHE = "reci-shell-216-3d4b917d9c3fa1b6";
+const CACHE = "reci-shell-216-315951504c4dc242";
 const integrity = {
     "v216/anki/anki-entities.js": "sha256-5I00OUV7mXvVaRR/ypJ2TeFKZZ5bnzwGrCX4hVdkpH0=",
     "v216/anki/anki-error.js": "sha256-mgBgvZKk7e7LbwUMtWkBfvwJeWyiGoBGvjs2yWzB5CI=",
@@ -31,13 +31,13 @@ const integrity = {
     "v216/share.js": "sha256-vhlSkfn0zprEMbYgXxOERUQyLxsK2D7D3ESH+bFDp1k=",
     "v216/speech.js": "sha256-NDxHnxaR/KggSPUGyNXI9qwO0TJ972XrPcc3Ih/62Oc=",
     "v216/store.js": "sha256-T7BjIagQbQOteYtSfqdkDQBkL0PqJF4lm/uisquKEgc=",
-    "v216/telemetry.js": "sha256-lCmTS4k60ueh8irB9ZwmZTn/03m2k1EkJPkkwwlkvoc=",
+    "v216/telemetry.js": "sha256-tX7a8nglImDQ56T2gkYodJQFTGxHGfuB3FtEw61oK90=",
     "v216/theme.js": "sha256-wAKX0U3KX//l1nru7Fw6ugqU4BDdc5pNKEvM41Pd0VI=",
     "v216/tour-layout.js": "sha256-YHk6iWUprKIDUePXVxmGcTVxewwy3dzsvzAA0j1xJsk=",
     "v216/tour.js": "sha256-7nbCYBdEr/NyxBBJVFYnfWFRLC3FDZAn7b+bBZRNPoI=",
     "v216/tours.js": "sha256-vc29Y6p8EvrfKD4+vJL85lL/lxLWlqv2gZlsm0x8nxM=",
     "v216/tutorial.js": "sha256-/3UdBfeVjDX/z4xFBQqNbZJr0peAuVcA5UsrcgOOIOA=",
-    "v216/ui.js": "sha256-ZEIfeueL3ltV85xDmFSkwqRDg97cbfVduw5Nf3Mz284=",
+    "v216/ui.js": "sha256-ZzI8TDr3zbja92OQNLZLNreRKq5mZvmn45dY1qPeuho=",
     "v216/vendor/anki/fflate.mjs": "sha256-W0gc/eMs4Dreb4jovjVh/6y1aWKuRFHaRQaw7TpsN4w=",
     "v216/vendor/anki/fzstd.mjs": "sha256-GpAfxaWMNJu9tPKqHmiGN+9WiR7FgkOp8M2GMWaw0qQ=",
     "v216/vendor/anki/sql-wasm-browser.wasm": "sha256-aRj9VMEZIBG4WvA2WoGUEShbtVebmuanMId4oXUKJ2U=",
@@ -50,7 +50,7 @@ const integrity = {
 };
 const ASSETS = "../app/app/src/main/";
 const CORE = [
-    "./", "index.html", "privacy.html", "licenses.html", "style.css", "manifest.webmanifest", "icon-180.png", "icon-192.png", "icon-192-snow.png", "icon-192-garland.png",
+    "./", "index.html", "privacy.html", "privacy-sr.html", "licenses.html", "style.css", "manifest.webmanifest", "icon-180.png", "icon-192.png", "icon-192-snow.png", "icon-192-garland.png",
     "manifest-import.webmanifest", "v216/import-screen.js", "v216/import-inbox.js", "v216/import-worker.js", "v216/import-review.js",
     "v216/anki/library-backup.js", "v216/anki/anki-reader.js", "v216/anki/anki-schema.js", "v216/anki/anki-error.js", "v216/anki/anki-html.js",
     "v216/anki/anki-text.js", "v216/anki/anki-language.js", "v216/anki/anki-entities.js", "v216/anki/anki-zstd.js",

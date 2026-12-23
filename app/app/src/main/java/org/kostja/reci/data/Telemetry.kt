@@ -27,7 +27,9 @@ internal val CONTROL = Regex("[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]")
 // restored or copied install never carries the same id.
 object Telemetry {
     const val SERVER = "https://reci.finist.workers.dev"
-    const val PRIVACY = "https://finist0.github.io/reci/web/privacy.html"
+    // The policy is in Russian and in Serbian; the English interface links the Russian one.
+    fun privacyPage(lang: String) = if (lang == "sr") "privacy-sr.html" else "privacy.html"
+    val privacy get() = "https://finist0.github.io/reci/web/" + privacyPage(I18n.lang)
     const val LICENSES = "https://finist0.github.io/reci/web/licenses.html"
     private const val RETRY = 60 * 60 * 1000L
     const val NO_NETWORK = -1
