@@ -40,14 +40,17 @@ test("the choice of translations is stored and redraws the screen", () => {
     S.setPref("searchByMeaning", false);
 });
 
-test("both travel in a progress file and come back from it", () => {
-    S.setPrefs({ searchKeys: false, searchByMeaning: true });
+test("they travel in a progress file and come back from it", () => {
+    assert.equal(S.prefs.searchIme, true, "the keyboard comes with the search");
+    S.setPrefs({ searchKeys: false, searchByMeaning: true, searchIme: false });
     const out = JSON.parse(JSON.stringify(S.exportData()));
     assert.equal(out.prefs.searchKeys, false);
     assert.equal(out.prefs.searchByMeaning, true);
-    S.setPrefs({ searchKeys: true, searchByMeaning: false });
+    assert.equal(out.prefs.searchIme, false);
+    S.setPrefs({ searchKeys: true, searchByMeaning: false, searchIme: true });
     S.importData(out);
     assert.equal(S.prefs.searchKeys, false);
+    assert.equal(S.prefs.searchIme, false);
     assert.equal(S.prefs.searchByMeaning, true);
 });
 
@@ -74,6 +77,7 @@ test("a file of a version before them opens the search as a fresh install", () =
     S.importData({ app: "reci", format: 1, prefs: { latinFirst: true }, progress: {} });
     assert.equal(S.prefs.latinFirst, true);
     assert.equal(S.prefs.searchKeys, true);
+    assert.equal(S.prefs.searchIme, true);
     assert.equal(S.prefs.searchByMeaning, false);
     assert.equal(S.prefs.searchDir, null);
     assert.equal(S.prefs.searchOff, "");

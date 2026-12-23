@@ -112,8 +112,11 @@ const defaults = {
     // The search as left last time: the letters a phone keyboard lacks pulled out or hidden, the
     // language of the query ("" for either; null until chosen), the types left out (names parted
     // by commas), whether the text of the cards is searched too. searchByMeaning is the choice of
-    // an older version, read while searchDir is null: true was the native language.
+    // an older version, read while searchDir is null: true was the native language. searchIme:
+    // whether the keyboard of a phone comes up with the search, false once the user put it away
+    // there, true once they called it again.
     searchKeys: true,
+    searchIme: true,
     searchDir: null,
     searchOff: "",
     searchInText: false,
