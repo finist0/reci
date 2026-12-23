@@ -18,8 +18,10 @@
     var here = langOf(location.pathname);
     if (!here) return;
 
-    // A middle click opens the link in a new tab with an auxclick, not a click.
+    // A middle click opens the link in a new tab with an auxclick, not a click. A right click,
+    // which only opens a menu, sends an auxclick too.
     function remember(e) {
+        if (e.type === "auxclick" && e.button !== 1) return;
         var a = e.target && e.target.closest ? e.target.closest("a[href]") : null;
         if (!a || a.origin !== location.origin) return;
         var lang = langOf(a.pathname);
