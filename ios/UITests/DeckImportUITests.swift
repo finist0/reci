@@ -506,6 +506,32 @@ final class DeckImportUITests: XCTestCase {
         type(words,"око")
         back.tap(.shows(ask))
         ask.buttons["Закрыть"].tap(.hides(words))
+        // A confirmed loss is a loss.
+        tap("myDecks")
+        app.shown(app.buttons["makeList"]).tap(.shows(words))
+        XCTAssertEqual(words.value as? String,"")
+    }
+
+    func testAnUnsavedListWaitsWhenAnImportIsSavedAndStudied() throws {
+        try launch()
+        openMyDecks()
+        let words = app.descendants(matching:.any)["listWords"].firstMatch, name = app.textFields["listName"]
+        app.shown(app.buttons["makeList"]).tap(.shows(words))
+        type(words,"око")
+        type(name,"Черновик\n")
+        let link = app.textFields["importURL"]
+        app.shown(app.buttons["listBack"]).tap(.shows(link))
+        app.shown(link).takeFocus()
+        link.typeText(url + "\n")
+        tap("downloadImport")
+        preview(learned:"sr")
+        choose("translationLanguage","ru")
+        tap("studyImport")
+        XCTAssertTrue(app.staticTexts["headword"].appears(within:uiLoad))
+        openMyDecks()
+        app.shown(app.buttons["makeList"]).tap(.shows(words))
+        XCTAssertEqual(words.value as? String,"око")
+        XCTAssertEqual(name.value as? String,"Черновик")
     }
 
     func testAListKeepsItsNameAndWordsWhenItCannotBeSavedYet() throws {
