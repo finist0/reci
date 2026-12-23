@@ -155,6 +155,8 @@ private struct WordFields: View {
                             .background(GeometryReader { g in
                                 Color.clear.onAppear { headRoom = g.size.width }.onChange(of:g.size.width) { _,width in headRoom = width }
                             }).accessibilityIdentifier("headword")
+                        // Only a voice of the device says the word, else there is no speaker (Speech).
+                        if model.speech.imported(w) != nil { wordSpeaker { model.speech.speakImported(w) } }
                     }
                     if covered && !hideWord { Button(t("Показать перевод"), action: onUncover) }
                     else { Meanings(w:w,hidden:hideWord,links:nil).padding(.top,12) }
@@ -195,10 +197,20 @@ private struct WordFields: View {
         return max((text as NSString).size(withAttributes:[.font:font]).width / 3,text.split(whereSeparator: \.isWhitespace).map { (String($0) as NSString).size(withAttributes: [.font: font]).width }.max() ?? 0)
     }
 
+    // The speaker under the headword, which says it; it grows with the text.
+    private func wordSpeaker(_ say: @escaping () -> Void) -> some View {
+        Button(action: say) {
+            Image(systemName: "speaker.wave.2.fill").modifier(CardSymbol()).foregroundStyle(p.accent)
+                .frame(width: 38 * k, height: 38 * k)
+                .background(Circle().fill(p.highlight))
+        }
+        .accessibilityLabel(t("Произнести"))
+        .accessibilityIdentifier("word-speaker")
+    }
+
     private var wordView: some View {
         // Phrases are several words long and would wrap badly at the headword size.
         let size = CGFloat(w.pos == "phrase" ? Double(prefs.wordSize) * FontSize.phrase : Double(prefs.wordSize))
-        let speaker: CGFloat = 38 * k
         return VStack(alignment: .leading, spacing: 0) {
             if let sec = prefs.secondary(w.cyr) {
                 Text(sec).font(.ui(15 * k)).foregroundStyle(p.secondary).padding(.trailing, 40)
@@ -234,13 +246,7 @@ private struct WordFields: View {
             // large font the grammar and the forms take several lines, and in their middle it was
             // far from the word it says. It grows with the text.
             HStack(alignment: .top, spacing: 12) {
-                Button { sh.speak(model, w.cyr) } label: {
-                    Image(systemName: "speaker.wave.2.fill").modifier(CardSymbol()).foregroundStyle(p.accent)
-                        .frame(width: speaker, height: speaker)
-                        .background(Circle().fill(p.highlight))
-                }
-                .accessibilityLabel(t("Произнести"))
-                .accessibilityIdentifier("word-speaker")
+                wordSpeaker { sh.speak(model, w.cyr) }
                 VStack(alignment: .leading, spacing: 2) {
                     GramLine(w: w, links: true)
                     if !w.forms.isEmpty { Text(prefs.primary(prefs.marked(Translit.withForms(w.forms, w.formsAcc)))).font(.ui(14 * k)).foregroundStyle(p.secondary) }
