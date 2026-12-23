@@ -616,6 +616,20 @@ object SearchCore {
 
     private fun mirror(d: Deck, all: List<Deck>) = all.firstOrNull { it.target == d.native && it.native == d.target }
 
+    // The decks a search looks in, the pair of languages searched first and always: its cards
+    // are found from either side. The query in the language learned (dir pair.target) is looked
+    // up in the pair alone; in the other one in its mirror too, the dictionary of that
+    // direction; in either ("") in the deck searched along with it too.
+    fun searchedDecks(pair: Deck, dir: String, all: List<Deck>): List<Deck> = when (dir) {
+        pair.target -> listOf(pair)
+        pair.native -> listOfNotNull(pair, mirror(pair, all))
+        else -> listOfNotNull(pair, pairedDeck(pair, all))
+    }
+
+    // The pair of languages searched: the deck stored (Prefs.searchPair), the deck learned when
+    // none is or the one stored is no longer listed.
+    fun searchPair(stored: String?, learned: Deck, all: List<Deck>): Deck = all.firstOrNull { it.id == stored } ?: learned
+
     // A character of a text with the marks that follow it, as the folding sees them.
     private val cluster = Regex("""\P{M}\p{M}*|\p{M}+""")
 

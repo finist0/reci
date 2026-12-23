@@ -705,6 +705,20 @@ public enum SearchCore {
 
     private static func mirror(_ d: Deck, _ all: [Deck]) -> Deck? { all.first { $0.target == d.native && $0.native == d.target } }
 
+    // The decks a search looks in, the pair of languages searched first and always: its cards
+    // are found from either side. The query in the language learned (dir pair.target) is looked
+    // up in the pair alone; in the other one in its mirror too, the dictionary of that
+    // direction; in either ("") in the deck searched along with it too.
+    public static func searchedDecks(_ pair: Deck, _ dir: String, _ all: [Deck]) -> [Deck] {
+        if dir == pair.target { return [pair] }
+        let other = dir == pair.native ? mirror(pair, all) : pairedDeck(pair, all)
+        return [pair] + (other.map { [$0] } ?? [])
+    }
+
+    // The pair of languages searched: the deck stored (Prefs.searchPair), the deck learned when
+    // none is or the one stored is no longer listed.
+    public static func searchPair(_ stored: String?, _ learned: Deck, _ all: [Deck]) -> Deck { all.first { $0.id == stored } ?? learned }
+
     private static func isMark(_ u: Unicode.Scalar) -> Bool {
         switch u.properties.generalCategory {
         case .nonspacingMark, .spacingMark, .enclosingMark: return true
