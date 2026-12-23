@@ -2179,7 +2179,7 @@ let drillPool = null, drillDeck = null;
 function drillDeckOf(f) {
     const lang = Decks.current().target;
     if (drillPool?.words !== R.words)
-        drillPool = {words:R.words, pool:Drill.poolOf(R.words.filter(w => !w.family && !R.isArticle(w)).map(w => [w.cyr, w.meanings]), lang)};
+        drillPool = {words:R.words, pool:Drill.poolOf(R.words.filter(w => !w.family && !R.isArticle(w)).map(w => [w.cyr, w.meanings]), lang, Decks.current().native)};
     if (drillDeck?.family !== f || drillDeck.pool !== drillPool.pool)
         drillDeck = {family:f, pool:drillPool.pool, deck:Drill.deckOf(columnRows(f), lang, drillPool.pool)};
     return drillDeck.deck;

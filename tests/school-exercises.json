@@ -1,5 +1,5 @@
 {
- "_comment": "The exercises over a word list, made by web school-exercises.js and checked by web school-exercises.test.mjs, Android SchoolExercisesTest and iOS SchoolExercisesTests: every port must make exactly these. random: xorshift32 (x ^= x << 13; x ^= x >>> 17; x ^= x << 5 on 32 bits, a zero seed taken as 1), each value the state modulo n. letters: [word, language, the cells it takes or null]. misspellings: [word, language, the misspellings in order]. parts: [a sense, what it is compared by]. sets: rows of a list (key, word, senses, example with its word in [ ], its translation), the language learned, the dictionary as [headword, its senses], and for each seed the questions of every exercise in order, with the number of rows skipped. The set of one topic has words that share a sense, a sense that differs by a remark in brackets, and one headword on two cards: none of them may be a wrong option. A question of a choice is {type, key, prompt, options, answer: the index of the right option}; blank adds the sentence and its translation, the senses of the word when the example has none; snake is {type, key, prompt, size, cells, start, path, letters}.",
+ "_comment": "The exercises over a word list, made by web school-exercises.js and checked by web school-exercises.test.mjs, Android SchoolExercisesTest and iOS SchoolExercisesTests: every port must make exactly these. random: xorshift32 (x ^= x << 13; x ^= x >>> 17; x ^= x << 5 on 32 bits, a zero seed taken as 1), each value the state modulo n. letters: [word, language, the cells it takes or null]. misspellings: [word, language, the misspellings in order]. parts: [a sense, its language, what it is compared by]. sets: rows of a list (key, word, senses, example with its word in [ ], its translation), the language learned, that of the translation, the dictionary as [headword, its senses], and for each seed the questions of every exercise in order, with the number of rows skipped. The set of one topic has words that share a sense, a sense that differs by a remark in brackets, and one headword on two cards: none of them may be a wrong option. A question of a choice is {type, key, prompt, options, answer: the index of the right option}; blank adds the sentence and its translation, the senses of the word when the example has none; snake is {type, key, prompt, size, cells, start, path, letters}.",
  "random": {
   "n": 1000,
   "seed0": [
@@ -182,19 +182,22 @@
  "parts": [
   [
    "что (союз)",
+   "ru",
    [
     "что"
    ]
   ],
   [
-   "Око, примерно",
+   "Около, примерно",
+   "ru",
    [
-    "око",
+    "около",
     "примерно"
    ]
   ],
   [
    "ещё/опять",
+   "ru",
    [
     "еще",
     "опять"
@@ -202,24 +205,42 @@
   ],
   [
    "(частица)",
+   "ru",
    [
     "частица"
    ]
   ],
   [
    "что? (переспрос)",
+   "ru",
    [
     "что"
    ]
   ],
   [
    "...",
+   "ru",
    []
+  ],
+  [
+   "Кућа (мала)",
+   "sr",
+   [
+    "kuća"
+   ]
+  ],
+  [
+   "kuća",
+   "sr",
+   [
+    "kuća"
+   ]
   ]
  ],
  "sets": [
   {
    "lang": "sr",
+   "translation": "ru",
    "rows": [
     {
      "key": "кућа",
@@ -2276,6 +2297,7 @@
   },
   {
    "lang": "sr",
+   "translation": "ru",
    "rows": [
     {
      "key": "t1",
@@ -4199,6 +4221,7 @@
   },
   {
    "lang": "ru",
+   "translation": "sr",
    "rows": [
     {
      "key": "r1",
@@ -4237,6 +4260,15 @@
      ],
      "example": "",
      "exampleTr": ""
+    },
+    {
+     "key": "r5",
+     "word": "домик",
+     "meanings": [
+      "kuća"
+     ],
+     "example": "[Домик] у моря.",
+     "exampleTr": "Kuća pored mora."
     }
    ],
    "pool": [
@@ -4288,48 +4320,60 @@
          "key": "r1",
          "prompt": "говорить",
          "options": [
-          "још",
           "причати",
           "кућа",
-          "дом"
+          "трг",
+          "још"
          ],
-         "answer": 1
+         "answer": 0
         },
         {
          "type": "meaning",
          "key": "r3",
          "prompt": "площадь",
          "options": [
-          "још",
-          "дом",
+          "кућа",
           "трг",
-          "причати"
+          "причати",
+          "још"
          ],
-         "answer": 2
+         "answer": 1
         },
         {
          "type": "meaning",
          "key": "r2",
          "prompt": "дом",
          "options": [
-          "трг",
+          "говорити",
+          "кућа",
           "још",
-          "причати",
-          "кућа"
+          "трг"
          ],
-         "answer": 3
+         "answer": 1
+        },
+        {
+         "type": "meaning",
+         "key": "r5",
+         "prompt": "домик",
+         "options": [
+          "kuća",
+          "говорити",
+          "причати",
+          "дом"
+         ],
+         "answer": 0
         },
         {
          "type": "meaning",
          "key": "r4",
          "prompt": "ещё",
          "options": [
-          "још",
           "говорити",
-          "дом",
+          "кућа",
+          "још",
           "трг"
          ],
-         "answer": 0
+         "answer": 2
         }
        ],
        "skipped": 0
@@ -4341,24 +4385,24 @@
          "key": "r1",
          "prompt": "говорити; причати",
          "options": [
+          "ещё",
           "говорить",
-          "дом",
           "площадь",
-          "ещё"
+          "домик"
          ],
-         "answer": 0
+         "answer": 1
         },
         {
          "type": "word",
          "key": "r3",
          "prompt": "трг",
          "options": [
+          "площадь",
           "ещё",
-          "дом",
-          "говорить",
-          "площадь"
+          "домик",
+          "говорить"
          ],
-         "answer": 3
+         "answer": 0
         },
         {
          "type": "word",
@@ -4366,23 +4410,35 @@
          "prompt": "кућа; дом",
          "options": [
           "ещё",
+          "дом",
           "говорить",
-          "площадь",
-          "дом"
+          "площадь"
          ],
-         "answer": 3
+         "answer": 1
+        },
+        {
+         "type": "word",
+         "key": "r5",
+         "prompt": "kuća",
+         "options": [
+          "домик",
+          "площадь",
+          "говорить",
+          "ещё"
+         ],
+         "answer": 0
         },
         {
          "type": "word",
          "key": "r4",
          "prompt": "још",
          "options": [
-          "говорить",
+          "домик",
           "площадь",
-          "дом",
-          "ещё"
+          "ещё",
+          "говорить"
          ],
-         "answer": 3
+         "answer": 2
         }
        ],
        "skipped": 0
@@ -4394,48 +4450,60 @@
          "key": "r1",
          "prompt": "говорити; причати",
          "options": [
+          "гаворить",
           "говорить",
-          "говореть",
-          "гвоорить",
-          "говарить"
+          "говарить",
+          "гооврить"
          ],
-         "answer": 0
+         "answer": 1
         },
         {
          "type": "spelling",
          "key": "r3",
          "prompt": "трг",
          "options": [
-          "площодь",
-          "площад",
+          "площадь",
           "плащадь",
-          "площадь"
+          "плщоадь",
+          "плошадь"
          ],
-         "answer": 3
+         "answer": 0
         },
         {
          "type": "spelling",
          "key": "r2",
          "prompt": "кућа; дом",
          "options": [
-          "до",
           "дам",
-          "доом",
-          "дом"
+          "дом",
+          "домм",
+          "дмо"
          ],
-         "answer": 3
+         "answer": 1
+        },
+        {
+         "type": "spelling",
+         "key": "r5",
+         "prompt": "kuća",
+         "options": [
+          "домик",
+          "дмик",
+          "домек",
+          "доимк"
+         ],
+         "answer": 0
         },
         {
          "type": "spelling",
          "key": "r4",
          "prompt": "још",
          "options": [
-          "её",
           "ещёё",
-          "ешё",
-          "ещё"
+          "её",
+          "ещё",
+          "еёщ"
          ],
-         "answer": 3
+         "answer": 2
         }
        ],
        "skipped": 0
@@ -4448,33 +4516,33 @@
          "prompt": "говорити; причати",
          "size": 4,
          "cells": [
-          "р",
-          "о",
-          "в",
-          "ю",
-          "и",
-          "г",
-          "о",
           "х",
-          "т",
-          "ь",
           "ъ",
           "а",
           "у",
           "е",
           "ъ",
-          "а"
+          "и",
+          "т",
+          "а",
+          "о",
+          "р",
+          "ь",
+          "ч",
+          "в",
+          "о",
+          "г"
          ],
-         "start": 5,
+         "start": 15,
          "path": [
-          5,
+          15,
+          14,
+          13,
+          9,
+          10,
           6,
-          2,
-          1,
-          0,
-          4,
-          8,
-          9
+          7,
+          11
          ],
          "letters": [
           "г",
@@ -4493,32 +4561,32 @@
          "prompt": "трг",
          "size": 4,
          "cells": [
-          "ж",
+          "а",
+          "д",
           "м",
           "н",
+          "щ",
+          "ь",
           "ц",
           "ъ",
-          "п",
-          "я",
-          "ь",
           "о",
           "л",
-          "ш",
-          "д",
-          "ш",
+          "п",
+          "я",
           "о",
-          "щ",
-          "а"
+          "ш",
+          "ш",
+          "ю"
          ],
-         "start": 5,
+         "start": 10,
          "path": [
-          5,
+          10,
           9,
-          13,
-          14,
-          15,
-          11,
-          7
+          8,
+          4,
+          0,
+          1,
+          5
          ],
          "letters": [
           "п",
@@ -4536,21 +4604,21 @@
          "prompt": "кућа; дом",
          "size": 3,
          "cells": [
-          "д",
-          "я",
           "е",
-          "о",
           "м",
+          "о",
           "р",
           "а",
+          "д",
           "к",
-          "м"
+          "м",
+          "я"
          ],
-         "start": 0,
+         "start": 5,
          "path": [
-          0,
-          3,
-          4
+          5,
+          2,
+          1
          ],
          "letters": [
           "д",
@@ -4560,25 +4628,64 @@
         },
         {
          "type": "snake",
+         "key": "r5",
+         "prompt": "kuća",
+         "size": 4,
+         "cells": [
+          "ч",
+          "к",
+          "т",
+          "е",
+          "у",
+          "к",
+          "и",
+          "д",
+          "с",
+          "ж",
+          "м",
+          "о",
+          "ц",
+          "д",
+          "и",
+          "м"
+         ],
+         "start": 7,
+         "path": [
+          7,
+          11,
+          10,
+          6,
+          5
+         ],
+         "letters": [
+          "д",
+          "о",
+          "м",
+          "и",
+          "к"
+         ]
+        },
+        {
+         "type": "snake",
          "key": "r4",
          "prompt": "још",
          "size": 3,
          "cells": [
-          "н",
-          "ё",
-          "щ",
-          "ш",
-          "о",
+          "и",
+          "а",
+          "х",
           "е",
-          "ч",
-          "к",
-          "т"
+          "щ",
+          "т",
+          "х",
+          "ё",
+          "и"
          ],
-         "start": 5,
+         "start": 3,
          "path": [
-          5,
-          2,
-          1
+          3,
+          4,
+          7
          ],
          "letters": [
           "е",
@@ -4593,12 +4700,26 @@
        "items": [
         {
          "type": "blank",
+         "key": "r1",
+         "prompt": "Я … по-сербски.",
+         "options": [
+          "говорю",
+          "площади",
+          "дом",
+          "ещё"
+         ],
+         "answer": 0,
+         "sentence": "Я говорю по-сербски.",
+         "translation": "Говорим српски."
+        },
+        {
+         "type": "blank",
          "key": "r3",
          "prompt": "Мы встретились на ….",
          "options": [
-          "ещё",
+          "дом",
           "говорю",
-          "говорить",
+          "домик",
           "площади"
          ],
          "answer": 3,
@@ -4610,9 +4731,9 @@
          "key": "r2",
          "prompt": "… стоит у реки.",
          "options": [
-          "ещё",
+          "площади",
           "площадь",
-          "говорить",
+          "ещё",
           "дом"
          ],
          "answer": 3,
@@ -4621,17 +4742,17 @@
         },
         {
          "type": "blank",
-         "key": "r1",
-         "prompt": "Я … по-сербски.",
+         "key": "r5",
+         "prompt": "… у моря.",
          "options": [
           "говорю",
-          "площади",
           "ещё",
-          "дом"
+          "площадь",
+          "домик"
          ],
-         "answer": 0,
-         "sentence": "Я говорю по-сербски.",
-         "translation": "Говорим српски."
+         "answer": 3,
+         "sentence": "Домик у моря.",
+         "translation": "Kuća pored mora."
         }
        ],
        "skipped": 1
@@ -4645,13 +4766,49 @@
        "items": [
         {
          "type": "meaning",
-         "key": "r2",
-         "prompt": "дом",
+         "key": "r1",
+         "prompt": "говорить",
+         "options": [
+          "дом",
+          "кућа",
+          "причати",
+          "трг"
+         ],
+         "answer": 2
+        },
+        {
+         "type": "meaning",
+         "key": "r5",
+         "prompt": "домик",
          "options": [
           "још",
           "говорити",
           "причати",
-          "дом"
+          "kuća"
+         ],
+         "answer": 3
+        },
+        {
+         "type": "meaning",
+         "key": "r2",
+         "prompt": "дом",
+         "options": [
+          "још",
+          "причати",
+          "говорити",
+          "кућа"
+         ],
+         "answer": 3
+        },
+        {
+         "type": "meaning",
+         "key": "r4",
+         "prompt": "ещё",
+         "options": [
+          "дом",
+          "причати",
+          "говорити",
+          "још"
          ],
          "answer": 3
         },
@@ -4660,36 +4817,12 @@
          "key": "r3",
          "prompt": "площадь",
          "options": [
-          "говорити",
-          "кућа",
-          "трг",
-          "дом"
-         ],
-         "answer": 2
-        },
-        {
-         "type": "meaning",
-         "key": "r4",
-         "prompt": "ещё",
-         "options": [
-          "трг",
-          "говорити",
           "још",
-          "причати"
-         ],
-         "answer": 2
-        },
-        {
-         "type": "meaning",
-         "key": "r1",
-         "prompt": "говорить",
-         "options": [
-          "говорити",
-          "кућа",
           "трг",
+          "говорити",
           "дом"
          ],
-         "answer": 0
+         "answer": 1
         }
        ],
        "skipped": 0
@@ -4698,25 +4831,37 @@
        "items": [
         {
          "type": "word",
+         "key": "r1",
+         "prompt": "говорити; причати",
+         "options": [
+          "домик",
+          "ещё",
+          "дом",
+          "говорить"
+         ],
+         "answer": 3
+        },
+        {
+         "type": "word",
+         "key": "r5",
+         "prompt": "kuća",
+         "options": [
+          "говорить",
+          "домик",
+          "площадь",
+          "ещё"
+         ],
+         "answer": 1
+        },
+        {
+         "type": "word",
          "key": "r2",
          "prompt": "кућа; дом",
          "options": [
           "дом",
           "говорить",
-          "площадь",
-          "ещё"
-         ],
-         "answer": 0
-        },
-        {
-         "type": "word",
-         "key": "r3",
-         "prompt": "трг",
-         "options": [
-          "площадь",
-          "дом",
-          "говорить",
-          "ещё"
+          "ещё",
+          "площадь"
          ],
          "answer": 0
         },
@@ -4725,24 +4870,24 @@
          "key": "r4",
          "prompt": "још",
          "options": [
+          "домик",
+          "говорить",
           "ещё",
-          "площадь",
-          "дом",
-          "говорить"
+          "дом"
          ],
-         "answer": 0
+         "answer": 2
         },
         {
          "type": "word",
-         "key": "r1",
-         "prompt": "говорити; причати",
+         "key": "r3",
+         "prompt": "трг",
          "options": [
-          "дом",
-          "площадь",
+          "домик",
           "ещё",
-          "говорить"
+          "площадь",
+          "дом"
          ],
-         "answer": 3
+         "answer": 2
         }
        ],
        "skipped": 0
@@ -4751,25 +4896,37 @@
        "items": [
         {
          "type": "spelling",
+         "key": "r1",
+         "prompt": "говорити; причати",
+         "options": [
+          "гаворить",
+          "говореть",
+          "говроить",
+          "говорить"
+         ],
+         "answer": 3
+        },
+        {
+         "type": "spelling",
+         "key": "r5",
+         "prompt": "kuća",
+         "options": [
+          "дмик",
+          "домик",
+          "домки",
+          "дамик"
+         ],
+         "answer": 1
+        },
+        {
+         "type": "spelling",
          "key": "r2",
          "prompt": "кућа; дом",
          "options": [
           "дом",
-          "домм",
-          "дам",
-          "до"
-         ],
-         "answer": 0
-        },
-        {
-         "type": "spelling",
-         "key": "r3",
-         "prompt": "трг",
-         "options": [
-          "площадь",
-          "площад",
-          "плащадь",
-          "площодь"
+          "доом",
+          "до",
+          "дмо"
          ],
          "answer": 0
         },
@@ -4778,24 +4935,24 @@
          "key": "r4",
          "prompt": "још",
          "options": [
-          "ещё",
+          "еёщ",
           "её",
-          "ешё",
-          "еёщ"
+          "ещё",
+          "ешё"
          ],
-         "answer": 0
+         "answer": 2
         },
         {
          "type": "spelling",
-         "key": "r1",
-         "prompt": "говорити; причати",
+         "key": "r3",
+         "prompt": "трг",
          "options": [
-          "гаворить",
-          "говореть",
-          "гвоорить",
-          "говорить"
+          "плщоадь",
+          "плащадь",
+          "площадь",
+          "полщадь"
          ],
-         "answer": 3
+         "answer": 2
         }
        ],
        "skipped": 0
@@ -4804,133 +4961,34 @@
        "items": [
         {
          "type": "snake",
-         "key": "r2",
-         "prompt": "кућа; дом",
-         "size": 3,
-         "cells": [
-          "ш",
-          "д",
-          "ь",
-          "ж",
-          "м",
-          "о",
-          "м",
-          "р",
-          "д"
-         ],
-         "start": 8,
-         "path": [
-          8,
-          5,
-          4
-         ],
-         "letters": [
-          "д",
-          "о",
-          "м"
-         ]
-        },
-        {
-         "type": "snake",
-         "key": "r3",
-         "prompt": "трг",
-         "size": 4,
-         "cells": [
-          "а",
-          "я",
-          "ь",
-          "о",
-          "щ",
-          "о",
-          "л",
-          "и",
-          "а",
-          "э",
-          "п",
-          "д",
-          "д",
-          "ь",
-          "г",
-          "к"
-         ],
-         "start": 10,
-         "path": [
-          10,
-          6,
-          5,
-          4,
-          8,
-          12,
-          13
-         ],
-         "letters": [
-          "п",
-          "л",
-          "о",
-          "щ",
-          "а",
-          "д",
-          "ь"
-         ]
-        },
-        {
-         "type": "snake",
-         "key": "r4",
-         "prompt": "још",
-         "size": 3,
-         "cells": [
-          "ш",
-          "ё",
-          "н",
-          "ч",
-          "щ",
-          "в",
-          "ш",
-          "е",
-          "н"
-         ],
-         "start": 7,
-         "path": [
-          7,
-          4,
-          1
-         ],
-         "letters": [
-          "е",
-          "щ",
-          "ё"
-         ]
-        },
-        {
-         "type": "snake",
          "key": "r1",
          "prompt": "говорити; причати",
          "size": 4,
          "cells": [
-          "к",
+          "р",
           "и",
           "т",
           "ь",
-          "ы",
-          "р",
-          "н",
-          "а",
-          "ц",
           "о",
-          "г",
-          "а",
-          "х",
           "в",
+          "а",
+          "ъ",
+          "й",
           "о",
-          "б"
+          "э",
+          "а",
+          "а",
+          "г",
+          "й",
+          "ъ"
          ],
-         "start": 10,
+         "start": 13,
          "path": [
-          10,
-          14,
           13,
           9,
           5,
+          4,
+          0,
           1,
           2,
           3
@@ -4945,6 +5003,144 @@
           "т",
           "ь"
          ]
+        },
+        {
+         "type": "snake",
+         "key": "r5",
+         "prompt": "kuća",
+         "size": 4,
+         "cells": [
+          "а",
+          "э",
+          "к",
+          "д",
+          "г",
+          "к",
+          "и",
+          "е",
+          "с",
+          "е",
+          "м",
+          "о",
+          "н",
+          "ч",
+          "в",
+          "д"
+         ],
+         "start": 15,
+         "path": [
+          15,
+          11,
+          10,
+          6,
+          2
+         ],
+         "letters": [
+          "д",
+          "о",
+          "м",
+          "и",
+          "к"
+         ]
+        },
+        {
+         "type": "snake",
+         "key": "r2",
+         "prompt": "кућа; дом",
+         "size": 3,
+         "cells": [
+          "ъ",
+          "и",
+          "и",
+          "д",
+          "е",
+          "а",
+          "о",
+          "м",
+          "г"
+         ],
+         "start": 3,
+         "path": [
+          3,
+          6,
+          7
+         ],
+         "letters": [
+          "д",
+          "о",
+          "м"
+         ]
+        },
+        {
+         "type": "snake",
+         "key": "r4",
+         "prompt": "још",
+         "size": 3,
+         "cells": [
+          "ц",
+          "е",
+          "щ",
+          "ш",
+          "ш",
+          "ё",
+          "и",
+          "а",
+          "х"
+         ],
+         "start": 1,
+         "path": [
+          1,
+          2,
+          5
+         ],
+         "letters": [
+          "е",
+          "щ",
+          "ё"
+         ]
+        },
+        {
+         "type": "snake",
+         "key": "r3",
+         "prompt": "трг",
+         "size": 4,
+         "cells": [
+          "л",
+          "п",
+          "и",
+          "у",
+          "о",
+          "д",
+          "ь",
+          "з",
+          "щ",
+          "а",
+          "а",
+          "ж",
+          "ж",
+          "а",
+          "й",
+          "ш"
+         ],
+         "start": 1,
+         "path": [
+          1,
+          0,
+          4,
+          8,
+          9,
+          5,
+          6
+         ],
+         "letters": [
+          "п",
+          "л",
+          "о",
+          "щ",
+          "а",
+          "д",
+          "ь"
+         ]
         }
        ],
        "skipped": 0
@@ -4953,29 +5149,15 @@
        "items": [
         {
          "type": "blank",
-         "key": "r1",
-         "prompt": "Я … по-сербски.",
-         "options": [
-          "площади",
-          "говорю",
-          "площадь",
-          "ещё"
-         ],
-         "answer": 1,
-         "sentence": "Я говорю по-сербски.",
-         "translation": "Говорим српски."
-        },
-        {
-         "type": "blank",
          "key": "r2",
          "prompt": "… стоит у реки.",
          "options": [
-          "площади",
-          "ещё",
+          "дом",
           "говорить",
-          "дом"
+          "говорю",
+          "ещё"
          ],
-         "answer": 3,
+         "answer": 0,
          "sentence": "Дом стоит у реки.",
          "translation": "Кућа стоји поред реке."
         },
@@ -4984,14 +5166,42 @@
          "key": "r3",
          "prompt": "Мы встретились на ….",
          "options": [
-          "говорю",
-          "дом",
+          "площади",
           "говорить",
-          "площади"
+          "дом",
+          "домик"
          ],
-         "answer": 3,
+         "answer": 0,
          "sentence": "Мы встретились на площади.",
          "translation": "Срели смо се на тргу."
+        },
+        {
+         "type": "blank",
+         "key": "r5",
+         "prompt": "… у моря.",
+         "options": [
+          "домик",
+          "говорить",
+          "площадь",
+          "ещё"
+         ],
+         "answer": 0,
+         "sentence": "Домик у моря.",
+         "translation": "Kuća pored mora."
+        },
+        {
+         "type": "blank",
+         "key": "r1",
+         "prompt": "Я … по-сербски.",
+         "options": [
+          "домик",
+          "дом",
+          "ещё",
+          "говорю"
+         ],
+         "answer": 3,
+         "sentence": "Я говорю по-сербски.",
+         "translation": "Говорим српски."
         }
        ],
        "skipped": 1
@@ -5002,6 +5212,7 @@
   },
   {
    "lang": "de",
+   "translation": "ru",
    "rows": [
     {
      "key": "d1",

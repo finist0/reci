@@ -26,14 +26,14 @@ test("misspellings follow the slips of the language, then swaps, drops and doubl
     for (const [word, lang, list] of fx.misspellings) assert.deepEqual([...E.misspellings(word, lang)], list, word);
 });
 
-const deckOf = set => E.deckOf(set.rows, set.lang, E.poolOf(set.pool, set.lang));
+const deckOf = set => E.deckOf(set.rows, set.lang, E.poolOf(set.pool, set.lang, set.translation));
 function questions(deck, type, seed, only) {
     const pass = E.pass(deck, type, seed, only);
     return {items:Array.from({length:pass.total}, () => pass.next()), skipped:deck.rows.length - pass.total};
 }
 
 test("a sense is compared by its parts without remarks", () => {
-    for (const [text, parts] of fx.parts) assert.deepEqual(E.senseParts(text), parts, text);
+    for (const [text, lang, parts] of fx.parts) assert.deepEqual(E.senseParts(text, lang), parts, text);
 });
 
 test("a seed makes the same questions as the fixture", () => {
@@ -46,8 +46,8 @@ test("the mistakes are asked again without the other words", () => {
     for (const type of E.TYPES) assert.deepEqual(questions(deck, type, 5, only).items.map(q => q.key).sort(), ["кућа", "џеп"], type);
 });
 
-function noSynonym(q, row, senses) {
-    const own = new Set(row.meanings.flatMap(E.senseParts));
+function noSynonym(q, row, senses, translation) {
+    const own = new Set(row.meanings.flatMap(m => E.senseParts(m, translation)));
     q.options.forEach((o, i) => {
         if (i !== q.answer) assert.ok(![...senses(o)].some(p => own.has(p)), `${q.type} ${q.key}: ${o} would be right too`);
     });
@@ -60,7 +60,7 @@ test("every question has one right option, all options told apart, and a walkabl
         // What a word means, over all its cards in the list and the dictionary.
         const meant = new Map(), learn = (word, meanings) => {
             const key = fold(word, set.lang);
-            meant.set(key, new Set([...meant.get(key) ?? [], ...meanings.flatMap(E.senseParts)]));
+            meant.set(key, new Set([...meant.get(key) ?? [], ...meanings.flatMap(m => E.senseParts(m, set.translation))]));
         };
         for (const [word, meanings] of set.pool) learn(word, meanings);
         for (const r of set.rows) {
@@ -96,10 +96,10 @@ test("every question has one right option, all options told apart, and a walkabl
                 if (type === "meaning") {
                     assert.ok(row.meanings.includes(right));
                     const own = senses(row.word);
-                    assert.ok(q.options.every((o, i) => i === q.answer || !E.senseParts(o).some(p => own.has(p))), `${q.key} ${seed}: ${q.options}`);
+                    assert.ok(q.options.every((o, i) => i === q.answer || !E.senseParts(o, set.translation).some(p => own.has(p))), `${q.key} ${seed}: ${q.options}`);
                 } else if (type === "word") {
                     assert.equal(right, row.word);
-                    noSynonym(q, row, senses);
+                    noSynonym(q, row, senses, set.translation);
                 } else if (type === "spelling") {
                     assert.equal(right, row.word);
                     assert.equal(q.options.length, 4);
@@ -107,7 +107,7 @@ test("every question has one right option, all options told apart, and a walkabl
                 } else {
                     assert.equal(q.options.length, 4);
                     assert.ok(q.translation, "the translation tells which of the fitting words is meant");
-                    noSynonym(q, row, senses);
+                    noSynonym(q, row, senses, set.translation);
                     assert.equal(q.sentence.toLowerCase().replace(right.toLowerCase(), "…"), q.prompt.toLowerCase());
                 }
             }
@@ -134,14 +134,15 @@ test("a snake takes any path through the right letters, not only the one it was 
     assert.equal(E.snakeStep(q, [0, 1], 5), false, "a wrong letter");
 });
 
-// A deck of made-up words: every word its own sense and example but for one sense they all share
-// when shared is set, as in a deck whose part of speech was taken for the translation.
-function largeDeck(n, shared) {
+// A deck of made-up words, each with an example; meanings gives the senses of the word i of n.
+function largeDeck(n, meanings) {
     const syllables = ["ba", "ce", "di", "fo", "gu", "ka", "le", "mi", "no", "pu"];
     const name = i => [...String(i).padStart(5, "0")].map(d => syllables[d]).join("");
-    return Array.from({length:n}, (_, i) => ({key:"k" + i, word:name(i), meanings:shared ? [shared] : ["смысл " + i, "значение " + i],
+    return Array.from({length:n}, (_, i) => ({key:"k" + i, word:name(i), meanings:meanings(i, n),
         example:`Ovo je [${name(i)}a] ovde.`, exampleTr:"Это " + i}));
 }
+
+const ownSense = i => ["смысл " + i, "значение " + i];
 
 // The steps a piece of work takes, seen in the calls it makes to strings, lists, sets and maps; a
 // set made of a list adds its items one by one.
@@ -160,19 +161,27 @@ function steps(work) {
 }
 
 test("the list of exercises of a large deck takes work in step with its size", () => {
-    const pool = E.poolOf(fx.sets[0].pool, "sr");
-    for (const shared of [null, "сущ."]) {
+    const pool = E.poolOf(fx.sets[0].pool, "sr", "ru");
+    const decks = {
+        "a sense of its own":ownSense,
+        // The part of speech was taken for the translation.
+        "one sense for all":() => ["сущ."],
+        // The grammar stands with the translation, the nouns first.
+        "a few senses for most":(i, n) => [`смысл ${i}, ${i < 0.9 * n ? "сущ., м. р." : "глагол, несов."}`],
+    };
+    for (const [name, meanings] of Object.entries(decks)) {
+        const none = name === "one sense for all" ? ["meaning", "word", "blank"] : [];
         const open = n => steps(() => {
-            const deck = E.deckOf(largeDeck(n, shared), "sr", pool);
-            for (const type of E.TYPES) assert.equal(E.asked(deck, type).length, shared && type !== "spelling" && type !== "snake" ? 0 : n, type);
+            const deck = E.deckOf(largeDeck(n, meanings), "sr", pool);
+            for (const type of E.TYPES) assert.equal(E.asked(deck, type).length, none.includes(type) ? 0 : n, `${name}: ${type}`);
         });
         const small = open(500), large = open(4000);
-        assert.ok(large < 9 * small, `${shared}: ${small} steps for 500 cards, ${large} for 4000`);
+        assert.ok(large < 9 * small, `${name}: ${small} steps for 500 cards, ${large} for 4000`);
     }
 });
 
 test("a question of a large deck is made when it is asked", () => {
-    const deck = E.deckOf(largeDeck(4000), "sr", E.poolOf([], "sr"));
+    const deck = E.deckOf(largeDeck(4000, ownSense), "sr", E.poolOf([], "sr", "ru"));
     for (const type of E.TYPES) {
         const pass = E.pass(deck, type, 3);
         assert.equal(pass.total, 4000);
