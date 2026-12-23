@@ -283,6 +283,75 @@ class ImportRoutesTest {
 
     @Test fun chooseDocument() = pickDocument(fixture())
 
+    // Answers the file picker with document and keeps the mail program shut.
+    private fun answering(document: Uri, sent: java.util.concurrent.atomic.AtomicReference<Intent>) = object : Instrumentation.ActivityMonitor() {
+        override fun onStartActivity(intent: Intent): Instrumentation.ActivityResult? = when (intent.action) {
+            Intent.ACTION_OPEN_DOCUMENT -> Instrumentation.ActivityResult(Activity.RESULT_OK,Intent().setData(document))
+            Intent.ACTION_SENDTO -> { sent.set(intent); Instrumentation.ActivityResult(Activity.RESULT_CANCELED,null) }
+            else -> null
+        }
+    }
+
+    @Test fun aDamagedDeckOffersAMailWithItsDiagnostics() {
+        val uri = testDocument("Spanish & Co.apkg")
+        document = uri
+        requireNotNull(ctx.contentResolver.openOutputStream(uri)).use { it.write("PK broken".toByteArray()) }
+        val sent = java.util.concurrent.atomic.AtomicReference<Intent>()
+        val monitor = answering(uri,sent)
+        inst.addMonitor(monitor)
+        try {
+            launch()
+            waitText("Выбрать файл")
+            compose.onNodeWithText("Написать нам письмо").assertDoesNotExist()
+            tap("Выбрать файл")
+            tap("Написать нам письмо")
+            compose.waitUntil(60000) { sent.get() != null }
+            compose.onNodeWithText("reci.serbian.app@gmail.com").assertExists()
+            val address = requireNotNull(sent.get().data)
+            Assert.assertEquals("mailto",address.scheme)
+            Assert.assertTrue(address.toString().startsWith("mailto:reci.serbian.app@gmail.com?subject="))
+            val text = Uri.decode(address.toString().substringAfter("&body=")).replace("\r\n","\n")
+            Assert.assertTrue(text,text.startsWith("Файл: Spanish & Co.apkg, 1 KB\nВставьте ссылку на колоду, если она есть:\n\nДиагностика:\nstep: read\nerror: invalidArchive\napp: "))
+            Assert.assertTrue(text,text.contains("\nsystem: android, Android ") && text.endsWith("\nformat: apkg"))
+            tap("Скопировать текст письма")
+            waitText("Текст письма скопирован")
+        } finally { inst.removeMonitor(monitor) }
+    }
+
+    @Test fun aFailedDownloadNamesItsLinkAndADismissedReviewOffersNoMail() {
+        val fail = java.util.concurrent.atomic.AtomicBoolean(true)
+        val coordinator = ImportCoordinator(ctx) { uri ->
+            object : HttpURLConnection(uri.toURL()) {
+                override fun getResponseCode() = if (fail.get()) 503 else 200
+                override fun getInputStream() = inst.context.assets.open("anki/pair.tsv")
+                override fun getContentLengthLong() = -1L
+                override fun connect() {}
+                override fun disconnect() {}
+                override fun usingProxy() = false
+            }
+        }
+        val session = org.kostja.reci.ui.ImportSession(ctx,coordinator)
+        fun take(link: String) {
+            inst.runOnMainSync { session.take(org.kostja.reci.ui.DeckInput.Link(link)) }
+            compose.waitUntil(60000) { !session.busy }
+        }
+        try {
+            val link = "https://example.org/pair.tsv?token=secret"
+            take(link)
+            val draft = requireNotNull(session.mail)
+            Assert.assertTrue(draft,draft.startsWith("Файл: pair.tsv\nСсылка на колоду: $link\n"))
+            Assert.assertTrue(draft,draft.contains("\nstep: download\nerror: network\n"))
+            take("http://example.org/pair.tsv")
+            Assert.assertNull("A bad link is for the user to mend",session.mail)
+            fail.set(false)
+            take(link)
+            Assert.assertNotNull(session.source)
+            Assert.assertNull(session.mail)
+            inst.runOnMainSync { session.discardFile() }
+            Assert.assertNull(session.mail)
+        } finally { inst.runOnMainSync { session.close() } }
+    }
+
     @Test fun pickTextWithUnknownExtension() = pickDocument(fixture("pair.tsv","vocab.export"))
 
     private fun pickDocument(uri: Uri) {

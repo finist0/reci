@@ -1,13 +1,20 @@
 package org.kostja.reci.ui
 
+import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import org.kostja.reci.data.*
@@ -25,6 +32,7 @@ internal fun ImportScreen(s: ImportSession, pick: () -> Unit, close: () -> Unit,
                 Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(18.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (s.message.isNotEmpty()) Text(s.message)
+                    s.mail?.let { MailOffer(it) }
                     val source = s.source
                     val review = s.review
                     if (!s.busy && s.textFile != null && review == null) {
@@ -159,6 +167,25 @@ internal fun ImportScreen(s: ImportSession, pick: () -> Unit, close: () -> Unit,
     if (deleting && impact != null) AlertDialog(onDismissRequest={ deleting=false },text={ Text(t("Удалить колоду вместе с её прогрессом и избранным?") + " " + t("Карточек: %d, звёзд: %d, с прогрессом: %d",impact.first,impact.second,impact.third)) },
         confirmButton={ TextButton(onClick={ deleting=false; s.delete() }) { Text(t("Удалить колоду")) } },
         dismissButton={ TextButton(onClick={ deleting=false }) { Text(t("Отмена")) } })
+}
+
+@Composable
+private fun MailOffer(text: String) {
+    val ctx = LocalContext.current
+    var note by remember(text) { mutableStateOf("") }
+    Text(t("Расскажите нам, что не получилось: откроется черновик письма с названием файла и диагностикой. Прочитайте его, поправьте и отправьте сами. Файл колоды к письму не прикладывается."))
+    Button(onClick={
+        note = try {
+            ctx.startActivity(Intent(Intent.ACTION_SENDTO,Uri.parse(ImportMail.mailto(text))))
+            ""
+        } catch (_: ActivityNotFoundException) { t("Нет почтовой программы. Скопируйте текст письма и отправьте его на адрес ниже.") }
+    }) { Text(t("Написать нам письмо")) }
+    if (note.isNotEmpty()) Text(note)
+    SelectionContainer { Text(ImportMail.ADDRESS) }
+    TextButton(onClick={
+        ctx.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("text",text))
+        note = t("Текст письма скопирован")
+    }) { Text(t("Скопировать текст письма")) }
 }
 
 private fun guess(g: AnkiLanguages.Guess) = listOfNotNull(g.tag?.let(::languageName), t(when (g.confidence) {

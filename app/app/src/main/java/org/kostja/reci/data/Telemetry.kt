@@ -43,7 +43,8 @@ object Telemetry {
     private val TEXT_JUNK = Regex("""[^\p{L}\p{N}_ .:+()/-]""")
 
     private lateinit var sp: SharedPreferences
-    private lateinit var appVersion: String
+    lateinit var appVersion: String
+        private set
 
     // Answers an HTTP POST with its status, NO_NETWORK when it could not be sent or TIMED_OUT when
     // the server did not answer in time. Tests replace it.

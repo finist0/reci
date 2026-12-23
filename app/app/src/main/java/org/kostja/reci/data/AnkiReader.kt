@@ -339,9 +339,10 @@ internal object AnkiReader {
         }
     }
 
-    fun read(file: File, scratch: File, separator: Char? = null, header: Boolean = false, html: Boolean? = null, limits: AnkiLimits = AnkiLimits()): AnkiSource {
+    fun read(file: File, scratch: File, separator: Char? = null, header: Boolean = false, html: Boolean? = null, limits: AnkiLimits = AnkiLimits(),
+             facts: AnkiFacts = AnkiFacts()): AnkiSource {
         try {
-            return load(file, scratch, separator, header, html, limits)
+            return load(file, scratch, separator, header, html, limits, facts)
         } catch (e: java.util.concurrent.CancellationException) {
             throw e
         } catch (_: OutOfMemoryError) {
@@ -363,18 +364,20 @@ internal object AnkiReader {
         "needsTwoColumns", "invalidMapping", "invalidQuoting", "invalidSeparator", "unsupportedVersion", "unsupportedFormat",
         "collectionBackup", "missingCollection")
 
-    private fun load(file: File, scratch: File, separator: Char?, header: Boolean, html: Boolean?, limits: AnkiLimits): AnkiSource {
+    private fun load(file: File, scratch: File, separator: Char?, header: Boolean, html: Boolean?, limits: AnkiLimits,
+                     facts: AnkiFacts): AnkiSource {
         require(file.length() <= minOf(64 * MIB, limits.input)) { "limit" }
         val ext = file.extension.lowercase()
         require(ext != "colpkg" && !file.name.equals("collection.apkg", true)) { "collectionBackup" }
-        if (ext in setOf("txt", "csv", "tsv")) return AnkiText.read({ file.inputStream() }, separator, header, html, limits)
+        if (ext in setOf("txt", "csv", "tsv")) return AnkiText.read({ file.inputStream() }, separator, header, html, limits, facts)
         require(ext == "apkg") { "unsupportedFormat" }
+        facts.format = "apkg"
         val archive = try { ZipFile(file) } catch (_: java.io.IOException) { error("invalidArchive") }
         // Later passes read the notes from this copy, so it lives as long as the job.
         val copy = File.createTempFile(COPY_PREFIX, COPY_SUFFIX, scratch)
         try {
-            val version = archive.use { zip -> collection(zip, copy, limits) }
-            return open(copy).use { discover(it, copy, version == 3, limits) }
+            val version = archive.use { zip -> collection(zip, copy, limits, facts) }
+            return open(copy).use { discover(it, copy, version == 3, limits, facts) }
         } catch (e: Throwable) {
             copy.delete()
             throw e
@@ -395,7 +398,7 @@ internal object AnkiReader {
 
     // Writes the collection to copy and returns its package version. Only a
     // Zstandard collection passes through memory, because the decoder needs it whole.
-    private fun collection(zip: ZipFile, copy: File, limits: AnkiLimits): Int {
+    private fun collection(zip: ZipFile, copy: File, limits: AnkiLimits, facts: AnkiFacts): Int {
         require(zip.size() <= 10000) { "limit" }
         val names = HashSet<String>()
         for (entry in zip.entries()) require(names.add(entry.name) && entry.name != ".." &&
@@ -415,6 +418,7 @@ internal object AnkiReader {
         val version = if ("meta" in names) protobuf(extract("meta", 4096), 1)
             else if ("collection.anki21" in names) 2 else 1
         val member = listOf("", "collection.anki2", "collection.anki21", "collection.anki21b")
+        facts.format = "apkg $version"
         require(version in 1..3) { "unsupportedVersion" }
         val limit = minOf(64 * MIB, limits.collection)
         val head = ByteArray(100)
@@ -505,7 +509,7 @@ internal object AnkiReader {
         }
     }
 
-    private fun discover(db: SQLiteDatabase, copy: File, modern: Boolean, limits: AnkiLimits): AnkiSource {
+    private fun discover(db: SQLiteDatabase, copy: File, modern: Boolean, limits: AnkiLimits, facts: AnkiFacts): AnkiSource {
         fun rows(sql: String, limit: Int, body: (Cursor) -> Unit) = db.rows(sql, limit, body)
         val required = mutableSetOf("col", "notes", "cards")
         if (modern) required.addAll(listOf("decks", "notetypes", "fields", "templates"))
@@ -516,7 +520,11 @@ internal object AnkiReader {
         }
         require(required.isEmpty()) { "invalidCollection" }
         var versions = 0
-        rows("SELECT CAST(ver AS INTEGER) = ${if (modern) 18 else 11} FROM col LIMIT 2", 2) { versions++; require(it.getInt(0) == 1) { "unsupportedVersion" } }
+        rows("SELECT CAST(ver AS INTEGER) FROM col LIMIT 2", 2) {
+            versions++
+            facts.schema = it.getLong(0)
+            require(it.getLong(0) == if (modern) 18L else 11L) { "unsupportedVersion" }
+        }
         require(versions == 1) { "unsupportedVersion" }
         val decks = HashMap<Long, String>()
         val models = HashMap<Long, Model>()
@@ -566,6 +574,7 @@ internal object AnkiReader {
             require(m.fields.keys.toList() == m.fields.values.indices.toList()) { "invalidCollection" }
             id.toString() to AnkiType(id.toString(), m.name, m.fields.values.toList())
         }
+        facts.types = types.values.map { it.fields }
         val members = HashMap<Long, MutableSet<Long>>()
         rows("SELECT nid,did,odid FROM cards NOT INDEXED", 250000) {
             val id = it.getLong(2).takeIf { original -> original != 0L && original in decks } ?: it.getLong(1)
@@ -575,7 +584,8 @@ internal object AnkiReader {
         val sections = members.mapValues { (_, ids) -> ids.map { AnkiSection(it.toString(), decks.getValue(it)) }.sortedWith(compareBy({ it.name }, { it.id })) }
         val cloze = models.mapValues { it.value.cloze }
         val summary = AnkiSummary()
-        notes(db, sections, cloze, limits, summary::add)
+        facts.notes = 0
+        notes(db, sections, cloze, limits) { summary.add(it); facts.notes = summary.size }
         return AnkiSource(types, true, summary, hints, readingFields) { each -> open(copy).use { notes(it, sections, cloze, limits, each) } }
     }
 

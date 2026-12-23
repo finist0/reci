@@ -18,9 +18,11 @@ internal object AnkiText {
 
     // The first pass checks the text and summarises it; every later pass parses
     // it again from open() and hands over one note at a time.
-    fun read(open: () -> InputStream, separator: Char?, header: Boolean, html: Boolean?, limits: AnkiLimits): AnkiSource {
+    fun read(open: () -> InputStream, separator: Char?, header: Boolean, html: Boolean?, limits: AnkiLimits, facts: AnkiFacts): AnkiSource {
         val summary = AnkiSummary()
-        val (types, isHtml) = parse(open, separator, header, html, limits, summary::add)
+        facts.format = "text"
+        val (types, isHtml) = parse(open, separator, header, html, limits) { summary.add(it); facts.notes = summary.size }
+        facts.columns = types.values.maxOfOrNull { it.fields.size } ?: 0
         return AnkiSource(types, isHtml, summary) { each -> parse(open, separator, header, html, limits, each) }
     }
 
