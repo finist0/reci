@@ -397,7 +397,7 @@ enum AnkiText {
 
     private static let languageNames: [String: String] = Dictionary(AnkiLanguages.aliases.flatMap { tag, names in names.split(separator: " ").map { (String($0), tag) } }, uniquingKeysWith: { first, _ in first })
     private static let roleWords = ["word": "word", "wort": "word", "term": "word", "vocab": "word", "vocabulary": "word",
-        "meaning": "meaning", "translation": "meaning", "definition": "meaning",
+        "meaning": "meaning", "translation": "meaning", "definition": "definition",
         "ex": "example", "example": "example", "examples": "example", "sentence": "example", "sentences": "example", "satz": "example", "beispiel": "example"]
     private struct FieldLanguage { var lang: String, role: String }
 
@@ -428,7 +428,8 @@ enum AnkiText {
     // Roles from the languages field names state. The learned language is the one
     // of a word field, else the other one of a meaning field, else the other one of
     // the only tagged example beside an untagged one, else the first of several
-    // tagged examples, else the first of several tagged plain fields. A tagged
+    // tagged plain fields, else the first of several tagged examples. A definition
+    // names no side: a dictionary defines a word in its own language. A tagged
     // meaning field beside a plain one of its language translates the example.
     private static func languageRoles(_ fields: [String], usable: [Int]) -> (word: Int, meaning: Int, example: Int, exampleTranslation: Int) {
         let info = fields.map(fieldLanguage)
@@ -440,14 +441,14 @@ enum AnkiText {
             for i in list where !seen.contains(lang(i)) { seen.append(lang(i)) }
             return seen
         }
-        let examples = tagged.filter { role($0) == "example" }, plain = tagged.filter { role($0) != "example" }
+        let examples = tagged.filter { role($0) == "example" }, plain = tagged.filter { !["example", "definition"].contains(role($0)) }
         let untagged = info.indices.first { info[$0] != nil && lang($0).isEmpty && role($0) == "example" } ?? -1
         var learned = tagged.first { role($0) == "word" }.map(lang) ?? ""
         var native = tagged.first { role($0) == "meaning" }.map(lang) ?? ""
         if learned.isEmpty && native.isEmpty {
             if langs(examples).count == 1 && untagged >= 0 { native = langs(examples)[0] }
-            else if langs(examples).count > 1 { learned = langs(examples)[0] }
             else if langs(plain).count > 1 { learned = langs(plain)[0] }
+            else if langs(examples).count > 1 { learned = langs(examples)[0] }
         }
         if learned == native { native = "" }
         if learned.isEmpty && !native.isEmpty { learned = langs(tagged).first { $0 != native } ?? "" }
@@ -458,7 +459,7 @@ enum AnkiText {
             return -1
         }
         let word = find(learned, ["word", ""]) { usable.contains($0) }
-        let meaning = find(native, ["", "meaning"]) { usable.contains($0) }
+        let meaning = find(native, ["", "meaning", "definition"]) { usable.contains($0) }
         var example = find(learned, ["example"]), translation = find(native, ["example"])
         if example < 0 && translation >= 0 { example = untagged }
         if translation < 0 { translation = find(native, ["meaning"]) { $0 != meaning } }
@@ -502,16 +503,16 @@ enum AnkiText {
             guard let best else { return i }
             return rank(i) > rank(best) ? i : best
         } ?? -1
+        let statedExample = stated.example >= 0 && stated.example != word && stated.example != meaning
         func extra(_ aliases: [String]) -> Int? {
-            guard let i = find(aliases), i != word, i != meaning else { return nil }
+            guard let i = find(aliases), i != word, i != meaning, !(statedExample && i == stated.example) else { return nil }
             return i
         }
         let examples = names.filter { $0.range(of:"^example_[a-z]{2}$",options:.regularExpression) != nil }
-        let statedExample = stated.example >= 0 && stated.example != word && stated.example != meaning
-        let statedTranslation = stated.exampleTranslation >= 0 && stated.exampleTranslation != word && stated.exampleTranslation != meaning ? stated.exampleTranslation : nil
+        let statedTranslation = stated.exampleTranslation != word && stated.exampleTranslation != meaning ? stated.exampleTranslation : nil
         return AnkiMapping(word: word, meaning: meaning,
                            example: statedExample ? stated.example : extra(["example_"+code(word),"example", "sentence", "ejemplo", "пример",examples.first { $0 != "example_"+code(meaning) } ?? ""]),
-                           exampleTranslation: statedExample ? statedTranslation : extra(["example_"+code(meaning),"example translation", "sentence translation", "ejemplozh", "examplezh", "例句翻译",examples.first { $0 != (code(word).isEmpty ? examples.first : "example_"+code(word)) } ?? ""]),
+                           exampleTranslation: statedExample && stated.exampleTranslation >= 0 ? statedTranslation : extra(["example_"+code(meaning),"example translation", "sentence translation", "ejemplozh", "examplezh", "例句翻译",examples.first { $0 != (code(word).isEmpty ? examples.first : "example_"+code(word)) } ?? ""]),
                            note: extra(["note", "notes", "comment", "extra"]))
     }
 

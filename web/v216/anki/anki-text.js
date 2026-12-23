@@ -330,7 +330,7 @@ export const aliases = {
 };
 const languageNames = new Map(Object.entries(aliases).flatMap(([tag, names]) => names.split(" ").map(name => [name, tag])));
 const roleWords = new Map(Object.entries({word: "word", wort: "word", term: "word", vocab: "word", vocabulary: "word",
-    meaning: "meaning", translation: "meaning", definition: "meaning",
+    meaning: "meaning", translation: "meaning", definition: "definition",
     ex: "example", example: "example", examples: "example", sentence: "example", sentences: "example", satz: "example", beispiel: "example"}));
 
 // The language and role a field name states: "de1", "German", "WordDE",
@@ -359,20 +359,21 @@ function fieldLanguage(name) {
 // Roles from the languages field names state. The learned language is the one
 // of a word field, else the other one of a meaning field, else the other one of
 // the only tagged example beside an untagged one, else the first of several
-// tagged examples, else the first of several tagged plain fields. A tagged
+// tagged plain fields, else the first of several tagged examples. A definition
+// names no side: a dictionary defines a word in its own language. A tagged
 // meaning field beside a plain one of its language translates the example.
 function languageRoles(fields, usable) {
     const info = fields.map(fieldLanguage);
     const tagged = info.flatMap((f, i) => f?.lang ? [i] : []);
     const langs = list => [...new Set(list.map(i => info[i].lang))];
-    const examples = tagged.filter(i => info[i].role === "example"), plain = tagged.filter(i => info[i].role !== "example");
+    const examples = tagged.filter(i => info[i].role === "example"), plain = tagged.filter(i => !["example", "definition"].includes(info[i].role));
     const untagged = info.findIndex(f => f && !f.lang && f.role === "example");
     let learned = info[tagged.find(i => info[i].role === "word")]?.lang ?? "";
     let native = info[tagged.find(i => info[i].role === "meaning")]?.lang ?? "";
     if (!learned && !native) {
         if (langs(examples).length === 1 && untagged >= 0) native = langs(examples)[0];
-        else if (langs(examples).length > 1) learned = langs(examples)[0];
         else if (langs(plain).length > 1) learned = langs(plain)[0];
+        else if (langs(examples).length > 1) learned = langs(examples)[0];
     }
     if (learned === native) native = "";
     learned ||= native ? langs(tagged).find(l => l !== native) ?? "" : "";
@@ -384,7 +385,7 @@ function languageRoles(fields, usable) {
         }
         return -1;
     };
-    const word = find(learned, ["word", ""], i => usable.includes(i)), meaning = find(native, ["", "meaning"], i => usable.includes(i));
+    const word = find(learned, ["word", ""], i => usable.includes(i)), meaning = find(native, ["", "meaning", "definition"], i => usable.includes(i));
     let example = find(learned, ["example"]), translation = find(native, ["example"]);
     if (example < 0 && translation >= 0) example = untagged;
     if (translation < 0) translation = find(native, ["meaning"], i => i !== meaning);
@@ -419,10 +420,11 @@ export function suggestMapping(fields, sample = [], rows = []) {
     }
     const examples = names.filter(n => /^example_[a-z]{2}$/.test(n));
     const result = { word, meaning }, named = stated.example >= 0 && stated.example !== word && stated.example !== meaning;
+    const translated = named && stated.exampleTranslation >= 0;
     for (const [role, i] of [["example", named ? stated.example : find("example_"+code(word),"example", "sentence", "ejemplo", "пример",examples.find(n => n !== "example_"+code(meaning)))],
-        ["exampleTranslation", named ? stated.exampleTranslation : find("example_"+code(meaning),"example translation", "sentence translation", "ejemplozh", "examplezh", "例句翻译",examples.find(n => n !== (code(word) ? "example_"+code(word) : examples[0])))],
+        ["exampleTranslation", translated ? stated.exampleTranslation : find("example_"+code(meaning),"example translation", "sentence translation", "ejemplozh", "examplezh", "例句翻译",examples.find(n => n !== (code(word) ? "example_"+code(word) : examples[0])))],
         ["note", find("note", "notes", "comment", "extra")]]) {
-        if (i >= 0 && i !== word && i !== meaning) result[role] = i;
+        if (i >= 0 && i !== word && i !== meaning && !(named && role !== "example" && i === stated.example)) result[role] = i;
     }
     return result;
 }

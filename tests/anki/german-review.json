@@ -413,6 +413,132 @@
       ],
       "word": 2,
       "meaning": 7
+    },
+    {
+      "fields": [
+        "Serbian",
+        "English",
+        "Example_EN",
+        "Example_SR"
+      ],
+      "rows": [
+        [
+          "kuća",
+          "house",
+          "The house is big.",
+          "Kuća je velika."
+        ]
+      ],
+      "word": 0,
+      "meaning": 1,
+      "example": 3,
+      "exampleTranslation": 2
+    },
+    {
+      "fields": [
+        "Word",
+        "Definition_EN",
+        "Translation_RU",
+        "Example_EN",
+        "Example_RU"
+      ],
+      "rows": [
+        [
+          "house",
+          "a building to live in",
+          "дом",
+          "The house is big.",
+          "Дом большой."
+        ]
+      ],
+      "word": 0,
+      "meaning": 2,
+      "example": 3,
+      "exampleTranslation": 4
+    },
+    {
+      "fields": [
+        "Word",
+        "Meaning",
+        "Definition_EN",
+        "Example_EN",
+        "Example_RU"
+      ],
+      "rows": [
+        [
+          "house",
+          "дом",
+          "a building to live in",
+          "The house is big.",
+          "Дом большой."
+        ]
+      ],
+      "word": 0,
+      "meaning": 1,
+      "example": 3,
+      "exampleTranslation": 4
+    },
+    {
+      "fields": [
+        "German Word",
+        "Meaning",
+        "Example_DE",
+        "Example Translation"
+      ],
+      "rows": [
+        [
+          "das Haus",
+          "house",
+          "Das Haus ist alt.",
+          "The house is old."
+        ]
+      ],
+      "word": 0,
+      "meaning": 1,
+      "example": 2,
+      "exampleTranslation": 3
+    },
+    {
+      "fields": [
+        "German Word",
+        "English",
+        "German Sentence",
+        "Sentence Translation"
+      ],
+      "rows": [
+        [
+          "das Haus",
+          "house",
+          "Das Haus ist alt.",
+          "The house is old."
+        ]
+      ],
+      "word": 0,
+      "meaning": 1,
+      "example": 2,
+      "exampleTranslation": 3
+    },
+    {
+      "fields": [
+        "Word",
+        "Russian",
+        "Definition_EN",
+        "Example_EN",
+        "Example_RU"
+      ],
+      "rows": [
+        [
+          "house",
+          "дом",
+          "a building to live in",
+          "The house is big.",
+          "Дом большой."
+        ]
+      ],
+      "word": 0,
+      "meaning": 1,
+      "example": 3,
+      "exampleTranslation": 4
     }
   ],
   "senseCases": [
