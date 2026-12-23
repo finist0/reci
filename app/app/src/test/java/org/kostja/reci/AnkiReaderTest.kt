@@ -197,6 +197,9 @@ class AnkiReaderTest {
         val reka = want.getJSONObject("reka").getJSONArray("examples").getJSONArray(0).getString(0)
         assertEquals(listOf("Reka" to true, " [1] teče \\ brzo." to false), markedParts(reka))
         assertEquals("Reka [1] teče \\ brzo.", plainExample(reka))
+        // Furigana in brackets stays text; the word before it is no whole word inside a Japanese line.
+        val furigana = want.getJSONObject("移行").getJSONArray("examples").getJSONArray(1).getString(0)
+        assertEquals(listOf("システムの移行[いこう]。" to false), markedParts(furigana))
         // Built-in examples read as before: an unclosed bracket is text.
         assertEquals(listOf("Ja" to true, " sam [tu" to false), markedParts("[Ja] sam [tu"))
         assertEquals(listOf("a]b " to false, "c[d" to true, " e" to false), markedParts("a]b [c[d] e"))
@@ -230,8 +233,9 @@ class AnkiReaderTest {
 
     @Test
     fun aWiktionaryDictionaryExportKeepsGlossesAsSensesAndUsageLinesAsExamples() {
-        // The second deck hides markup in comments and hidden elements; none of it may count.
-        for (name in listOf("serbian-wiktionary", "dictionary-hidden")) {
+        // The second deck hides markup in comments and hidden elements; none of it may count. The
+        // third marks its examples badly: no mark may spill into the next example.
+        for (name in listOf("serbian-wiktionary", "dictionary-hidden", "dictionary-marks")) {
             val cards = AnkiReader.map(read("$name.tsv")).cards
             val want = JSONObject(File(dir, "$name.json").readText()).getJSONObject("cards")
             assertEquals(want.keys().asSequence().toList(), cards.map { it.word })

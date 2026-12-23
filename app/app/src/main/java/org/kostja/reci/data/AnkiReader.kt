@@ -48,7 +48,8 @@ internal object AnkiReader {
             decoded.append(plain, last, m.start()).append(if (!key.startsWith("#")) AnkiEntities.named[key] ?: m.group() else {
                 val hex = key.startsWith("#x", true)
                 val n = key.drop(if (hex) 2 else 1).toIntOrNull(if (hex) 16 else 10) ?: 0
-                if (n in 1..0x10ffff && n !in 0xd800..0xdfff) String(Character.toChars(n)) else "\uFFFD"
+                // U+0001 to U+0003 are the reader's own marks.
+                if (n in 1..3) "" else if (n in 1..0x10ffff && n !in 0xd800..0xdfff) String(Character.toChars(n)) else "\uFFFD"
             })
             last = m.end()
         }
@@ -62,6 +63,18 @@ internal object AnkiReader {
     private val unmark = Regex("[${AnkiHtml.MARK_OPEN}${AnkiHtml.MARK_CLOSE}]")
     private val star = Pattern.compile("""\*([^*\s\p{Z}](?:[^*]*[^*\s\p{Z}])?)\*""")
     private fun starred(s: String) = star.matcher(s).replaceAll("${AnkiHtml.MARK_OPEN}\$1${AnkiHtml.MARK_CLOSE}")
+    // Each example of a dictionary entry stands alone: a mark it leaves open closes at its end.
+    private fun balanced(s: String): String {
+        var depth = 0
+        val out = StringBuilder()
+        for (c in s) {
+            if (c == AnkiHtml.MARK_CLOSE && depth == 0) continue
+            if (c == AnkiHtml.MARK_OPEN) depth++ else if (c == AnkiHtml.MARK_CLOSE) depth--
+            out.append(c)
+        }
+        repeat(depth) { out.append(AnkiHtml.MARK_CLOSE) }
+        return out.toString()
+    }
     private fun StringBuilder.escaped(c: Char) = (if (c == '\\' || c == '[' || c == ']') append('\\') else this).append(c)
     private val wordTypes = setOf(Character.UPPERCASE_LETTER, Character.LOWERCASE_LETTER, Character.TITLECASE_LETTER,
         Character.MODIFIER_LETTER, Character.OTHER_LETTER, Character.NON_SPACING_MARK, Character.ENCLOSING_MARK,
@@ -95,8 +108,12 @@ internal object AnkiReader {
                 else -> out.escaped(c)
             }
             if (depth > 0) flush()
-            val s = out.toString()
-            if (marked || word.isEmpty()) return@joinToString s
+            var s = out.toString()
+            // A deck that sets the whole example in bold marks no word in it.
+            val whole = markedParts(s)
+            if (whole.size == 1 && whole[0].second) s = buildString { whole[0].first.forEach { escaped(it) } }
+            else if (marked) return@joinToString s
+            if (word.isEmpty()) return@joinToString s
             for (i in 0..s.length - word.length) {
                 val end = i + word.length
                 if ((i == 0 || !isWord(s.codePointBefore(i))) && (end == s.length || !isWord(s.codePointAt(end))) &&
@@ -112,7 +129,7 @@ internal object AnkiReader {
     private val cyrillic = Regex("[\u0400-\u052f]")
     private val rule = pattern("<hr\\b")
     private val definitionExamples = pattern("<dl\\b[\\s\\S]*?</dl>")
-    private val usage = Pattern.compile("""^(.*?[^\s\p{Z}])[\s\p{Z}]*\(([^()]+)\)[\s\p{Z}]*([.!?\u2026]*)$""")
+    private val usage = Pattern.compile("""^(.*?[^\s\p{Z}])[\s\p{Z}]*\(([^()]+)\)[\s\p{Z}]*([.!?\u2026\u0002\u0003]*)$""")
     private val openQuote = Regex("""^(\u0002?)["\u201c\u201e]\s*""")
     private val closeQuote = Regex("""\s*["\u201d](\u0003?)$""")
 
@@ -180,14 +197,14 @@ internal object AnkiReader {
         if (start >= 0) elements.getValue("dd").each(source, start, end) { dd ->
             val parts = flat(dd.group(1), true).split('\u2015').map { it.trimField() }
             val translation = parts.getOrNull(1).orEmpty()
-            if (parts[0].isNotEmpty() && translation.isNotEmpty()) examples += parts[0] to translation.replace(unmark, "")
+            if (parts[0].isNotEmpty() && translation.isNotEmpty()) examples += balanced(parts[0]) to translation.replace(unmark, "")
         }
         var cut = rules.start()
         while (rules.find()) cut = rules.start()
         if (source.indexOf("mw-parser-output", cut) < 0) elements.getValue("li").each(source, cut) { li ->
             val m = usage.matcher(starred(flat(li.group(1), true)).replace("*", ""))
-            if (m.find()) examples += closeQuote.replace(openQuote.replace(m.group(1), "\$1"), "\$1") to
-                m.group(2).replace(unmark, "").trimField() + m.group(3)
+            if (m.find()) examples += balanced(closeQuote.replace(openQuote.replace(m.group(1), "\$1"), "\$1")) to
+                m.group(2).replace(unmark, "").trimField() + m.group(3).replace(unmark, "")
         }
         return DictionaryEntry(senses, examples)
     }
