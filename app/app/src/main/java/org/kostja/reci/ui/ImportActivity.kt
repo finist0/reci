@@ -11,6 +11,7 @@ import kotlinx.coroutines.*
 import org.kostja.reci.data.*
 import java.io.File
 import java.util.UUID
+import kotlin.coroutines.resume
 
 internal class ImportSession(val context: Context, val coordinator: ImportCoordinator) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -51,6 +52,9 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
     var abandoned by mutableStateOf<File?>(null)
     var job: File? = null
     var family = UUID.randomUUID().toString()
+    var draft by mutableStateOf<ListDraft?>(null)
+    var listing by mutableStateOf(false)
+    private var lookup: Pair<List<Word>,Map<String,Word>>? = null
 
     private fun work(action: suspend () -> Unit) {
         if (busy) return
@@ -76,6 +80,10 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
         work {
             catalogue()
             message = error.orEmpty()
+            if (state?.getBoolean("list") == true) {
+                openDraft()
+                listing = true
+            }
             val orphan = withContext(Dispatchers.IO) { coordinator.abandoned() }
             if (input == null && state == null) abandoned = orphan
             state?.getString("family")?.let { id ->
@@ -361,7 +369,8 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
         require(affected != null) { "staleRevision" }
         coordinator.delete(requireNotNull(editing),revision,requireNotNull(affected))
     }
-    private fun write(action: () -> Unit) = work {
+    private fun write(action: () -> Unit) = work { writing(action) }
+    private suspend fun writing(action: suspend () -> Unit) {
         saving = true
         try { withContext(Dispatchers.IO) { action() } }
         catch (e: Exception) {
@@ -370,13 +379,83 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
             catalogue()
             choose(families.firstOrNull { it.id == id })
             message = errorText(e.message)
-            return@work
+            return
         }
         Repo.refreshLibrary()
         discardFile()
         choose(null)
         message = t("Изменения сохранены")
         catalogue()
+    }
+    fun openList() {
+        scope.launch {
+            openDraft()
+            listing = true
+        }
+    }
+    // The pair is settled once the cards are loaded, and may change while the screen is open: the
+    // deck that gave it can be deleted here.
+    private suspend fun openDraft() {
+        loadedWords()
+        val pair = Decks.current.pair
+        if (draft?.pair == pair) return
+        keepDraft()
+        draft = ListDrafts.read(context,pair)
+    }
+    fun keepDraft() { draft?.let { ListDrafts.write(context,it) } }
+    fun dropDraft() {
+        val pair = draft?.pair ?: return
+        listing = false
+        draft = null
+        ListDrafts.delete(context,pair)
+    }
+    // A shared file can open the screen before the dictionary is loaded.
+    private suspend fun loadedWords() = suspendCancellableCoroutine<List<Word>> { c -> Repo.afterLoad { c.resume(Repo.words) } }
+    private suspend fun dictionary(): Map<String,Word> {
+        val words = loadedWords()
+        val cached = lookup
+        if (cached != null && cached.first === words) return cached.second
+        val lang = Decks.current.target
+        return withContext(Dispatchers.Default) { SchoolList.dictionaryIndex(words,lang) }.also { lookup = words to it }
+    }
+    fun addWords() = work { addTyped(requireNotNull(draft)) }
+    private suspend fun addTyped(d: ListDraft) {
+        val lang = d.pair.learned
+        val index = dictionary()
+        d.rows = withContext(Dispatchers.Default) {
+            SchoolList.merge(d.rows,SchoolList.rowsOf(SchoolList.splitWords(d.text,lang),index,lang),lang)
+        }
+        d.text = ""
+    }
+    fun addFavourites() = work {
+        val d = requireNotNull(draft)
+        val (rows,skipped) = SchoolList.favouriteRows(loadedWords().filter { Repo.inCategory(it,"M:fav") })
+        d.rows = withContext(Dispatchers.Default) { SchoolList.merge(d.rows,rows,d.pair.learned) }
+        message = if (rows.isEmpty()) t("В избранном нет слов для этой пары языков")
+            else if (skipped > 0) t("Пропущены сравнения и заметки: %d",skipped) else ""
+    }
+    // A draft the library would refuse stays on screen with the reason. Words left in the text
+    // field are added first.
+    fun saveList() = work {
+        // From the first moment: a list being saved can no longer be given up.
+        saving = true
+        val d = requireNotNull(draft)
+        if (d.text.isNotBlank()) addTyped(d)
+        val title = d.name.trim()
+        val problem = when {
+            title.isEmpty() -> "Введите название списка"
+            d.rows.isEmpty() -> "Добавьте в список хотя бы одно слово"
+            SchoolList.needsTranslation(d.rows) > 0 -> "Впишите перевод или уберите слова без перевода"
+            else -> null
+        }
+        if (problem != null) { message = t(problem); return@work }
+        val preview = SchoolList.previewOf(d.rows,title)
+        writing {
+            coordinator.commitList(title,d.pair,preview)
+            // On the main thread, where the draft is kept, or it could be written again after the
+            // deletion; also when the screen is closed meanwhile, as the list is saved by now.
+            withContext(NonCancellable + Dispatchers.Main) { dropDraft() }
+        }
     }
     fun discardFile() {
         job?.let { dir -> cleanup.launch { coordinator.discard(dir) } }
@@ -454,8 +533,15 @@ class ImportActivity : ComponentActivity() {
             out.putString("job",session.job?.name)
             out.putBoolean("editing",session.editing != null)
             out.putString("family",session.family)
+            out.putBoolean("list",session.listing)
         }
         super.onSaveInstanceState(out)
+    }
+    // The launcher icon finishes this screen without a question, and the system may end the process
+    // once the app is in the background.
+    override fun onPause() {
+        session.keepDraft()
+        super.onPause()
     }
     override fun onDestroy() {
         if (!isChangingConfigurations && ::session.isInitialized) session.close(discard=isFinishing)

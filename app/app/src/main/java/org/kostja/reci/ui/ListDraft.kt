@@ -1,0 +1,78 @@
+package org.kostja.reci.ui
+
+import android.content.Context
+import androidx.compose.runtime.*
+import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONException
+import org.json.JSONObject
+import org.kostja.reci.data.*
+import java.io.File
+import java.io.IOException
+import java.util.concurrent.Executors
+
+// A word list being made in My decks for one pair of languages.
+internal class ListDraft(val pair: LanguagePair) {
+    var name by mutableStateOf("")
+    var text by mutableStateOf("")
+    var rows by mutableStateOf(emptyList<SchoolList.Row>())
+
+    fun retype(word: String, text: String) {
+        rows = rows.map { if (it.word == word) SchoolList.retyped(it,text) else it }
+    }
+    fun remove(word: String) { rows = rows.filter { it.word != word } }
+}
+
+// The unsaved lists, a file for each pair, so that a list outlives its screen and the process and
+// never opens under another pair. One thread reads and writes them in the order asked.
+internal object ListDrafts {
+    private val io = Executors.newSingleThreadExecutor()
+    private val order = io.asCoroutineDispatcher()
+
+    private fun file(ctx: Context, pair: LanguagePair) =
+        File(ctx.noBackupFilesDir,"list-drafts/" + pair.learned + "_" + pair.translation + ".json")
+
+    fun write(ctx: Context, d: ListDraft) {
+        val name = d.name
+        val text = d.text
+        val rows = d.rows
+        io.execute {
+            val file = file(ctx,d.pair)
+            val part = File(file.path + ".part")
+            try {
+                file.parentFile?.mkdirs()
+                part.writeText(JSONObject().put("name",name).put("text",text).put("rows",JSONArray(rows.map {
+                    JSONObject().put("word",it.word).put("meanings",JSONArray(it.meanings)).put("example",it.example)
+                        .put("exampleTr",it.exampleTr).put("note",it.note).put("origin",it.origin)
+                })).toString())
+                part.renameTo(file)
+            } catch (_: IOException) { part.delete() } // The disk is full: the last kept copy stays.
+        }
+    }
+
+    // The list left in this pair, or a new one: also for a file a power loss left empty or another
+    // version wrote.
+    suspend fun read(ctx: Context, pair: LanguagePair): ListDraft = withContext(order) {
+        try { parsed(file(ctx,pair).readText(),pair) }
+        catch (_: IOException) { ListDraft(pair) }
+        catch (_: JSONException) { ListDraft(pair) }
+    }
+
+    private fun parsed(text: String, pair: LanguagePair): ListDraft {
+        val kept = JSONObject(text)
+        val rows = kept.getJSONArray("rows")
+        val d = ListDraft(pair)
+        d.name = kept.getString("name")
+        d.text = kept.getString("text")
+        d.rows = List(rows.length()) { i ->
+            val r = rows.getJSONObject(i)
+            val meanings = r.getJSONArray("meanings")
+            SchoolList.Row(r.getString("word"),List(meanings.length(),meanings::getString),r.getString("example"),
+                r.getString("exampleTr"),r.getString("note"),r.getString("origin"))
+        }
+        return d
+    }
+
+    fun delete(ctx: Context, pair: LanguagePair) = io.execute { file(ctx,pair).delete() }
+}
