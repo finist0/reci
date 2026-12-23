@@ -910,6 +910,67 @@ class ImportRoutesTest {
         }
     }
 
+    @Test fun wiktionaryIsAskedOnlyForTheConfirmedWordsWithoutATranslation() {
+        val saved = org.json.JSONObject(inst.context.assets.open("school-lists-wiktionary.json").bufferedReader().use { it.readText() })
+            .getJSONArray("wikitext")
+        fun response(title: String) = (0 until saved.length()).map { saved.getJSONObject(it) }
+            .first { it.getString("title") == title }.getJSONObject("response").toString()
+        val answers = mapOf("pospanko" to response("ljubav"),"nepoznato" to response("кућа"))
+        val asked = java.util.Collections.synchronizedList(ArrayList<String>())
+        ImportActivity.createCoordinator = { context ->
+            ImportCoordinator(context) { uri ->
+                val page = java.net.URLDecoder.decode(uri.rawQuery.substringAfter("&page="),"UTF-8")
+                asked += uri.host + " " + page
+                object : HttpURLConnection(uri.toURL()) {
+                    override fun getResponseCode() = 200
+                    override fun getInputStream() = answers.getValue(page).byteInputStream()
+                    override fun connect() {}
+                    override fun disconnect() {}
+                    override fun usingProxy() = false
+                }
+            }
+        }
+        try {
+            launch()
+            tap("Создать список")
+            compose.onNodeWithText("Название списка").performTextInput("Вики")
+            compose.onNodeWithText("Слова").performTextInput("кућа, pospanko, nepoznato")
+            tap("Добавить слова")
+            reach(hasText("Слов: 3"))
+            reach(hasText("Найти в Викисловаре: 2"))
+            waitText("Слова без перевода можно поискать в Викисловаре: по кнопке они будут отправлены на ru.wiktionary.org.")
+            tap("Найти в Викисловаре: 2")
+            waitText("Отправить эти слова на ru.wiktionary.org?\n\npospanko\nnepoznato")
+            compose.onNodeWithText("Отмена").performClick()
+            compose.waitForIdle()
+            Assert.assertEquals("a declined confirmation sends nothing",emptyList<String>(),asked.toList())
+            tap("Найти в Викисловаре: 2")
+            compose.onNodeWithText("Отправить").performClick()
+            waitText("Нашлось в Викисловаре: 1 из 2")
+            Assert.assertEquals(listOf("ru.wiktionary.org pospanko","ru.wiktionary.org nepoznato"),asked.toList())
+            Assert.assertEquals("дом; здание",typed(translation("кућа")))
+            Assert.assertEquals("любовь",typed(translation("pospanko")))
+            Assert.assertEquals("",typed(translation("nepoznato")))
+            reach(hasText("Викисловарь"))
+            remove("nepoznato")
+            saveList()
+            waitText("Вики · sr → ru")
+            org.kostja.reci.data.ImportLibrary(ctx).use { db ->
+                val family = db.families().single { it.name == "Вики" }
+                val section = db.sections("sr","ru").single { it.family == family.id }
+                val card = db.cards("sr").filter { section.id in it.sections }[1]
+                Assert.assertEquals(listOf("pospanko","любовь","","","Wiktionary (CC BY-SA 4.0): https://ru.wiktionary.org/wiki/ljubav"),
+                    listOf(card.word,card.meaning,card.example,card.gloss,card.note))
+            }
+        } finally {
+            org.kostja.reci.data.ImportLibrary(ctx).use { db ->
+                db.families().filter { it.name == "Вики" }.forEach { db.delete(it.id,db.revision) }
+            }
+            Repo.refreshLibrary()
+            waitIo()
+        }
+    }
+
     @Test fun aListKeepsItsNameAndWordsWhenItCannotBeSavedYet() {
         Repo.resetAll()
         waitIo()
