@@ -298,11 +298,20 @@ final class TapWordUITests: XCTestCase {
         onCard("прљав", "after a tap on an English word")
     }
 
-    // The Russian card «грязь», only looked at, opened from прљав.
-    private func lookAtDirt() {
-        open("прљав")
+    // The Russian card «грязь», only looked at, opened from прљав. With an argument that says how
+    // the cards of its deck come in, прљав is opened with no search, which would hold the deck
+    // before the tap.
+    private func lookAtDirt(decks: String? = nil) {
+        if let decks {
+            app.terminate()
+            app.launchArguments = fresh + [decks, "-uitest-open", "w:прљав"]
+            app.launch()
+            onCard("прљав")
+        } else {
+            open("прљав")
+        }
         let w = foreign("грязь")
-        XCTAssertTrue(w.appears(within: uiWait))
+        XCTAssertTrue(w.appears(within: uiWait), "«грязь» of the related row is no word of its own")
         app.shown(w).tap(.shows(app.staticTexts["ru → sr"]))
         onCard("грязь")
     }
@@ -332,6 +341,18 @@ final class TapWordUITests: XCTestCase {
     // picked opens for a look.
     func testOnACardOnlyLookedAtAWordOfTwoCardsOffersThoseOfItsDeck() {
         lookAtDirt()
+        pickStand()
+    }
+
+    // The same before the deck of the card is in: the cards offered are read alone. TapWordUiTest.kt
+    // onACardOnlyLookedAtBeforeItsDeckIsInAWordOfTwoCardsOffersThemAll on Android.
+    func testOnACardOnlyLookedAtBeforeItsDeckIsInAWordOfTwoCardsOffersThemAll() {
+        lookAtDirt(decks: "-uitest-decks-wait")
+        pickStand()
+    }
+
+    // A tap on «стоит» of «грязь» offers both its cards, and стоять is picked.
+    private func pickStand() {
         let w = word("стоит")
         XCTAssertTrue(w.appears(within: uiWait), "«стоит» of a card only looked at opens no card")
         let choices = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'choice:'"))
@@ -353,18 +374,10 @@ final class TapWordUITests: XCTestCase {
     // A card of ru-sr a tap opens before its deck is in, read alone, links its rows at once: on
     // грязь the antonym чистота and the related грязный, and грязный opens its card, read alone
     // too, whose rows link as well. Before, they read as words to say aloud until the deck came.
-    // The cards of ru-sr never come in ("-uitest-decks-wait"), and the card is opened with no
-    // search, which would hold the deck before the tap. TapWordUiTest.kt
+    // The cards of ru-sr never come in ("-uitest-decks-wait"). TapWordUiTest.kt
     // theRowsOfACardOpenedBeforeItsDeckIsInLinkAtOnce on Android.
     func testTheRowsOfACardOpenedBeforeItsDeckIsInLinkAtOnce() {
-        app.terminate()
-        app.launchArguments = fresh + ["-uitest-decks-wait", "-uitest-open", "w:прљав"]
-        app.launch()
-        onCard("прљав")
-        let w = foreign("грязь")
-        XCTAssertTrue(w.appears(within: uiWait), "«грязь» of the related row is no word of its own")
-        app.shown(w).tap(.shows(app.staticTexts["ru → sr"]))
-        onCard("грязь")
+        lookAtDirt(decks: "-uitest-decks-wait")
         for word in ["чистота", "грязный"] {
             XCTAssertTrue(linkedRow(word).appears(within: uiWait), "«\(word)» is no link on the card read alone")
         }
@@ -381,14 +394,7 @@ final class TapWordUITests: XCTestCase {
     // no cards for the moment the whole deck took their place, and the tap was lost.
     // TapWordUiTest.kt aTapOnAWordAsTheDeckOfItsCardComesInOpensItsCard on Android.
     func testATapOnAWordAsTheDeckOfItsCardComesInOpensItsCard() {
-        app.terminate()
-        app.launchArguments = fresh + ["-uitest-decks-on-touch", "-uitest-open", "w:прљав"]
-        app.launch()
-        onCard("прљав")
-        let gloss = foreign("грязь")
-        XCTAssertTrue(gloss.appears(within: uiWait), "«грязь» of the related row is no word of its own")
-        app.shown(gloss).tap(.shows(app.staticTexts["ru → sr"]))
-        onCard("грязь")
+        lookAtDirt(decks: "-uitest-decks-on-touch")
         // The cards its rows name come after the card, and redraw it too.
         XCTAssertTrue(linkedRow("чистота").appears(within: uiWait), "«чистота» is no link on the card read alone")
         let w = word("Машина")
